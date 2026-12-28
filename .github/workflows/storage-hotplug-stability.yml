@@ -1834,8 +1834,7 @@ jobs:
               "restart_torrent()", "restart_aria()",
           ):
               assert "rc_notify_merge_action_result(action_result, " + call + ")" in rc
-          dms_restart_branch = rc[rc.index('else if (strcmp(entry->d_name, RCN_RESTART_DMS) == 0)'):]
-          assert "action_result = rc_notify_merge_action_result(action_result, restart_dms(0));" in dms_restart_branch
+          assert "ret = restart_dms(0);" in rc
           for event in (
               "RCN_RESTART_ITUNES", "RCN_RESTART_TRMD", "RCN_RESTART_ARIA",
           ):

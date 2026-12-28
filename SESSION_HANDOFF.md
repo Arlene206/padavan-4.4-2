@@ -21,7 +21,8 @@ Production fix source SHA is `a507e2415806e0e8ce651b4285b7622df127ca9b`.
 2. Commit `fb87c658d6d1f9428874d7bc7ca35f2debc0f670` changed the inline workflow assertion to match the actual PID 1 notification branch and updated `dev_log.md`.
 3. Exact storage rerun `#52408700079` on `fb87` passed that corrected DMS assertion and preceding checks, then failed in `scripts/check_storage_safe_remove.py:3565`: another duplicate checker block still required direct `notify_rc_status("on_hotplug_mass_storage")` from the applet.
 4. This current checker repair changes that block to assert `storage_queue_rollback_start_retry("safe removal", &saved_errno)` after lock release, no applet-local alarm/NVRAM retry, and the helper's actual failure log. The earlier reusable checker section already verifies the helper delegates to `rc_notify_schedule_deferred_hotplug_retry("on_hotplug_mass_storage")` and preserves the first errno.
-5. The current commit's exact storage rerun is pending. Do not mark storage PASS until all steps complete.
+5. Exact checker-repair run #52409385642 on ccdbecadb63862f5ff91f546cc5721fb9704d0d5 is IN_PROGRESS at the Transmission/Aria launcher syntax step (last poll). Do not mark storage PASS until all steps complete.
+6. AI handoff docs #52409385679 on ccdbecadb63862f5ff91f546cc5721fb9704d0d5 FAILED because this handoff omitted the exact mandatory-checkpoint declaration sentence. Restore that sentence in this handoff; the docs-only correction triggers an exact-head rerun.
 
 ## Exact-head verification
 
@@ -56,6 +57,8 @@ Production fix source SHA is `a507e2415806e0e8ce651b4285b7622df127ca9b`.
 3. Check the AI handoff docs run for this commit and update this handoff only when a verification transition changes the boundary.
 
 ## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
 
 Before ending a session, inspect live repository state and exact-head Actions relevant to changed source/test commits. Record verified PASS/FAIL/PENDING transitions. If checkpoint and next first action remain accurate, state explicitly that no file update or commit was needed. Never make a no-op commit.
 

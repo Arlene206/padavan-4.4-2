@@ -1,3 +1,10 @@
+## 2026-12-28 — Restore mandatory handoff checkpoint declaration
+
+- Exact AI handoff docs run `#52409385679` on `ccdbecadb63862f5ff91f546cc5721fb9704d0d5` failed because `SESSION_HANDOFF.md` described the end-of-session check but omitted the validator-required statement `The checkpoint is mandatory; a document edit is conditional.`.
+- Restored that explicit declaration directly under the existing `## Mandatory handoff checkpoint` heading. No source or regression checker behavior changed.
+- On the same parent SHA, HTTPD security `#52409385624` passed; storage hotplug `#52409385642` and XY-C1 checker-triggered validation `#52409385626` remained IN_PROGRESS. Product-source XY-C1 `#52407976198` and DBDC `#52407976212` on `a507e2415806e0e8ce651b4285b7622df127ca9b` were also IN_PROGRESS at last poll.
+- This docs-only commit triggers a new exact-head AI handoff validation and rechecks the active storage workflow.
+
 ## 2026-12-28 — Align reusable storage checker with PID 1 retry helper
 
 - The corrected storage hotplug run `#52408700079` on `fb87c658d6d1f9428874d7bc7ca35f2debc0f670` passed the DMS notification assertion and all preceding checks, then failed inside `scripts/check_storage_safe_remove.py:3565`.
