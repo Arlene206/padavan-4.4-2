@@ -1,3 +1,13 @@
+## 2026-12-28 — Update emergency-shutdown checker for shared mask recovery helper
+
+- Parent main SHA: `6cd900388bb07a32e4ebd8598fd93d13b0622c58`. Emergency-shutdown run #52232980032 passed synchronous recovery-shell wait test, PID1 signal-policy GNU89/Werror/ASan/UBSan compile/run and the signal-contract checker, then failed in `check_pid1_emergency_shutdown_wait.py:118` with `ValueError: substring not found`.
+- The checker still located the alarm retry restore by looking for a direct `pid1_signal_alarm_fallback_wait_restore_mask()` call in `init_main_loop`. Production intentionally centralizes that operation in `init_main_loop_restore_work_mask()`; the updated source contract follows the wrapper and verifies policy fallback to full-set `SIG_UNBLOCK`, original errno preservation, persistent recovery gating and test coverage for both fallback success and dual failure.
+- No production C or runtime test changed. Exact-head emergency-shutdown verification of this checker-only commit is pending.
+- On exact `6cd9003`, HTTPD, MiniUPnP NFQUEUE/UDP/network/select/SSDP/options and AI documentation checks passed; 802.1x was still in progress. Exact-source process inventory #52232787661 and process-lifecycle regression #52232787664 both passed on `9427b6c`. The inventory artifact #18024657929 reports 8,022 source candidates, 7,634 text files, 125 API occurrences and 13,892 lifecycle occurrences; it is lexical navigation evidence only.
+- XY-C1 Build/TRX/artifact PASS remains recorded on exact earlier production tree `ecb0200`; no physical L4 result is claimed.
+
+---
+
 ## 2026-12-28 — Align PID 1 shutdown contract checker with shared mask recovery
 
 - Parent main SHA: `9427b6c635f7054f8d59e884d01554b51f8cd736`. PID1 mdev/security run #52232787665 passed, including the policy test compiled with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. The PID1 emergency-shutdown run #52232787638 also passed its synchronous child-wait and compiled signal-policy tests, then failed in `scripts/check_pid1_signal_contract.py`.

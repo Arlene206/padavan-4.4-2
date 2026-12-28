@@ -116,7 +116,7 @@ fallback_wait_start = fallback_wait.index(
 )
 fallback_wait_block = fallback_wait[fallback_wait_start:]
 restore_mask_at = fallback_wait_block.index(
-    "pid1_signal_alarm_fallback_wait_restore_mask("
+    "init_main_loop_restore_work_mask("
 )
 pending_check_at = fallback_wait_block.index(
     "if (!signal_state.usr1_pending &&"
@@ -135,12 +135,28 @@ assert restore_mask_at < pending_check_at < slice_at < sleep_at < advance_at < r
 assert "wait_mask_ready = 0;" in fallback_wait_block[restore_mask_at:pending_check_at]
 assert "wait_mask_ready = 1;" in fallback_wait_block[reblock_at:]
 assert "signal_state.shutdown_pending" in fallback_wait_block[pending_check_at:sleep_at]
+restore_loop_helper = body(init, "init_main_loop_restore_work_mask(")
+assert "pid1_signal_alarm_fallback_wait_restore_mask(" in restore_loop_helper
+assert "*original_mask_ready = 0;" in restore_loop_helper
+assert "*work_mask_recovery_pending = 1;" in restore_loop_helper
+assert "pid1_sigchld_reap_polling = 1;" in restore_loop_helper
+assert "queued-work signals were safely unblocked" in restore_loop_helper
+assert fallback_wait_block.index("if (mask_status != 0)") > restore_mask_at
+assert "work_mask_recovery_pending" in fallback_wait
+assert "while (!work_mask_recovery_pending &&" in fallback_wait
+assert "SIG_UNBLOCK, &wait_mask, NULL" in fallback_wait
+assert "work_mask_recovery_pending = 0;" in fallback_wait
+assert "fake_alarm_fallback_mask.fail_call_2 = 6" in test
+assert "fallback_status == EBUSY" in test
 assert "PID1_SIGNAL_ALARM_FALLBACK_POLL_SECONDS" in policy
 restore_policy = body(policy, "pid1_signal_alarm_fallback_wait_restore_mask(")
 reblock_policy = body(policy, "pid1_signal_alarm_fallback_wait_block_mask(")
 slice_policy = body(policy, "pid1_signal_alarm_fallback_wait_slice(")
 advance_policy = body(policy, "pid1_signal_alarm_fallback_advance(")
 assert "SIG_SETMASK" in restore_policy and "pid1_signal_update_mask" in restore_policy
+assert "SIG_UNBLOCK" in restore_policy and "wait_mask" in restore_policy
+assert "fallback_status_out" in restore_policy
+assert "errno = restore_status" in restore_policy
 assert "SIG_BLOCK" in reblock_policy and "pid1_signal_update_mask" in reblock_policy
 assert "PID1_SIGNAL_ALARM_FALLBACK_POLL_SECONDS" in slice_policy
 assert "pid1_signal_timespec_subtract" in advance_policy

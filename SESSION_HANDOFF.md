@@ -56,22 +56,23 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Product-source baseline remains `50f03d642ac421ab348404f9d74f0cb73de76d23`. XY-C1 full Build/TRX/artifact validation passed on exact `ecb020014a323b71db962815005e119f59a3d249` in #52229915525 (artifact #18024032260, 13,053,403 bytes); exact current-source build #52232787667 on `9427b6c` was still in progress at last poll. Physical-router L4 remains NOT VERIFIED.
-- Storage ZeroTier marker correction `0c5a433b3e98ff35d987c163cd57f52b08f4e7c7` expects actual `TEST_ZT_LAUNCH_STATUS=23`; latest storage run #52232787629 on `9427b6c` was in progress, so storage slice not yet marked complete.
-- PID 1 signal-mask recovery source commit `9427b6c635f7054f8d59e884d01554b51f8cd736` adds a full-work-mask unblock fallback after failed `SIG_SETMASK`, and bounded retry/polling if both mask operations fail. The GNU89/Werror/ASan/UBSan policy test and broad PID1 boot source checker passed in mdev job #52232787665. A distinct emergency-shutdown signal-contract job #52232787638 failed only because `scripts/check_pid1_signal_contract.py` still demanded the removed direct `init_signal_mask_update(SIG_SETMASK,...)` call; that is a stale checker contract, not a runtime test failure.
-- THIS COMMIT changes the emergency-shutdown source contract to assert the shared recovery wrapper, all three call sites, full-mask retry gate and saved-mask reblocking. No production source/test changes are made here.
-- On `9427b6c`, process lifecycle regression #52232787664, process inventory #52232787661, XY-C1 #52232787667, USB storage #52232787629 and several other independent jobs were still running at last poll. Check their exact SHA results before claiming PASS/FAIL.
+- Product-source baseline remains `50f03d642ac421ab348404f9d74f0cb73de76d23`. XY-C1 full Build/TRX/artifact PASS exists on exact `ecb020014a323b71db962815005e119f59a3d249` (#52229915525, artifact #18024032260, 13,053,403 bytes); exact current-source Build on `9427b6c` was still in progress at last poll. Physical-router L4 remains NOT VERIFIED.
+- ZeroTier staged-restart storage integration was validated PASS on exact `0c5a433b3e98ff35d987c163cd57f52b08f4e7c7` by USB storage run #52232296874.
+- PID1 signal-mask recovery production commit `9427b6c635f7054f8d59e884d01554b51f8cd736` was validated by mdev #52232787665 PASS, notification queue #52232787565 PASS and policy C tests under GNU89/Werror/ASan/UBSan PASS. Process inventory #52232787661 also PASS, producing inventory artifact #18024657929 (508,352 bytes). Process-lifecycle regression #52232787664 PASS. In the emergency-shutdown workflow on `9427b6c`, these same compiled tests and signal-contract checker passed, then its alarm-fallback ordering checker failed because it still searched for the now-centralized `pid1_signal_alarm_fallback_wait_restore_mask()` call inside the main loop.
+- Checker follow-up `6cd900388bb07a32e4ebd8598fd93d13b0622c58` correctly updated the signal-contract checker and passed its exact Actions jobs, but triggered the emergency-shutdown workflow again; that run passed both compiled test steps and the signal-contract step, then failed the next source checker with `ValueError` at line 118 for the same stale direct-call locator. THIS COMMIT points that checker at `init_main_loop_restore_work_mask()` and adds assertions that the wrapper invokes the fallback policy, that persistent retry is gated, and that SIG_UNBLOCK and dual-failure tests remain required. No production behavior/test changes.
+- Exact `6cd9003` other completed jobs: HTTPD #52232979985 PASS; MiniUPnP NFQUEUE #52232980023 PASS; MiniUPnP UDP #52232980013 PASS; MiniUPnP network/lease #52232980014 PASS; AI docs #52232979965 PASS; MiniUPnP select #52232980038 PASS; MiniUPnP SSDP #52232979960 PASS; MiniUPnP options #52232980019 PASS. 802.1x #52232980022 was still running at last poll.
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
 
 ## Verification boundary
 
-- Parent main SHA for THIS COMMIT: `9427b6c635f7054f8d59e884d01554b51f8cd736`.
-- Exact-head mdev security regression #52232787665 PASSED, including PID1 boot contract and required boot shell regression. The emergency-shutdown job's synchronous recovery-shell test and compiled PID1 signal policy tests PASSED; its later static signal-contract step failed at the obsolete direct-mask assertion. The emergency-shutdown ordering step was skipped.
-- Process lifecycle, inventory, XY-C1 firmware and USB storage runs were still in progress at last observation. No local checkout or physical-router L4 test was available.
+- Parent main SHA for THIS COMMIT: `6cd900388bb07a32e4ebd8598fd93d13b0622c58`.
+- Exact `6cd9003` emergency-shutdown run #52232980032 FAILED only in `scripts/check_pid1_emergency_shutdown_wait.py` line 118 with `ValueError: substring not found`; its recovery-shell wait test, PID1 signal-policy compile/run and signal-contract checker all passed. This commit fixes the stale source locator; exact-head verification still pending.
+- Process inventory artifact #18024657929 was generated on `9427b6c`, with 8,022 candidates scanned/selected, 7,634 text files, 388 binary blobs excluded, no missing files/read errors, 125 API occurrences and 13,892 lifecycle occurrences. It is a lexical index only, not a defect report or interprocedural graph.
+- Process lifecycle regression #52232787664 on `9427b6c` PASS. USB storage #52232787629, XY-C1 #52232787667, DBDC #52232787703 and 802.1x on `6cd9003` need their exact terminal states reconciled. No local checkout or physical L4 test is available.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head emergency-shutdown run triggered by THIS checker correction. If it fails, read logs and repair only the remaining stale source assertion.
-2. Reconcile all `9427b6c` runs: process lifecycle/inventory, XY-C1 Build/TRX/artifact and USB storage (including the ZeroTier marker). Record exact job/step outcomes.
-3. Continue a distinct P1 service-start/rollback or RC startup propagation defect; do not reopen completed WAN/SoftEther slices without new evidence.
+1. Inspect the emergency-shutdown job triggered by THIS checker correction and validate the new alarm-fallback ordering contract.
+2. Reconcile pending `9427b6c` USB storage, XY-C1 Build/TRX/artifact and DBDC runs plus the 802.1x `6cd9003` job. Inspect logs for any failed steps.
+3. Select another distinct, caller-backed P1 RC/service-lifecycle defect using the inventory as a navigation aid, then patch its source and regression test.
 
