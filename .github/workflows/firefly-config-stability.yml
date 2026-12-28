@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/firefly-config-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/firefly_process_identity_policy.h"
       - "trunk/user/rc/src/tests/firefly_process_identity_policy.c"
       - "trunk/user/rc/src/firefly_config_file.h"
@@ -15,6 +17,8 @@ on:
       - "trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c"
       - "trunk/user/firefly/mt-daapd-svn/src/os-unix.c"
       - "trunk/user/firefly/mt-daapd-svn/src/main.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/io.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/plugins/out-daap.c"
       - "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h"
       - "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c"
       - "trunk/user/firefly/mt-daapd-svn/src/firefly_signal_policy.h"
@@ -24,6 +28,8 @@ on:
     paths:
       - ".github/workflows/firefly-config-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/firefly_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/firefly_config_file.c"
@@ -32,6 +38,8 @@ on:
       - "trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c"
       - "trunk/user/firefly/mt-daapd-svn/src/os-unix.c"
       - "trunk/user/firefly/mt-daapd-svn/src/main.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/io.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/plugins/out-daap.c"
       - "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h"
       - "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c"
       - "trunk/user/firefly/mt-daapd-svn/src/firefly_signal_policy.h"
@@ -94,6 +102,10 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
+          services = Path("trunk/user/rc/src/services.c").read_text()
+          header = Path("trunk/user/rc/src/rc.h").read_text()
+          firefly_io = Path("trunk/user/firefly/mt-daapd-svn/src/io.c").read_text()
+          daap_plugin = Path("trunk/user/firefly/mt-daapd-svn/src/plugins/out-daap.c").read_text()
           config = Path("trunk/user/rc/src/firefly_config_file.h").read_text()
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
           test = Path("trunk/user/rc/src/tests/firefly_config_file.c").read_text()
@@ -221,8 +233,34 @@ jobs:
           assert "firefly_config_directory_status(parent, expected_owner)" in directory_prepare
           assert "mkdir(path, 0755)" in directory_prepare
           assert "firefly_config_directory_status(path, expected_owner)" in directory_prepare
+          # The mt-daapd listener binds all IPv4 interfaces. DAAP media-item
+          # requests are explicitly exempt from password checks, and the
+          # generated default config has no general.password entry.
+          assert "server.sin_addr.s_addr = htonl(INADDR_ANY);" in firefly_io
+          daap_auth = body(daap_plugin, "plugin_auth(")
+          assert 'strncasecmp(uri,"/databases/1/items/",19)==0' in "".join(daap_auth.split())
+          assert 'pi_ws_matchesrole(pwsc,username,password,"user")' in daap_auth
+          defaults = body(config, "firefly_config_write_defaults(")
+          assert '"admin_pw"' in defaults
+          assert '"password"' not in defaults
+
           firefly_start = body(source, "run_itunes_with_enable_state(")
           firefly_start_compact = "".join(firefly_start.split())
+          assert 'services_protected_listener_start_status("Firefly")!=0' in firefly_start_compact
+          assert firefly_start_compact.index('services_protected_listener_start_status("Firefly")') < firefly_start_compact.index("is_itunes_run()")
+          protected_registry_start = services.index("services_protected_listener_boot_stop_functions[] = {")
+          protected_registry_end = services.index("\n};", protected_registry_start)
+          protected_registry = services[protected_registry_start:protected_registry_end]
+          assert "#if defined(USE_STORAGE) && defined(APP_FIREFLY)" in protected_registry
+          assert "stop_itunes_for_firewall_revoke," in protected_registry
+          assert "int stop_itunes_for_firewall_revoke(void);" in header
+          revoke_stop = body(source, "stop_itunes_for_firewall_revoke(void)")
+          assert revoke_stop.index("storage_operation_lock_acquire(file_lock)") < revoke_stop.index("stop_itunes_locked()") < revoke_stop.index("file_unlock(storage_lock)")
+          assert "control_firefly_fw()" not in revoke_stop
+          public_start = body(source, "run_itunes(void)")
+          assert public_start.index("storage_operation_lock_acquire(file_lock)") < public_start.index("run_itunes_with_start_state()") < public_start.index("file_unlock(storage_lock)")
+          assert "run_itunes_with_start_state();" in body(source, "start_stor_apps(void)")
+
           assert 'firefly_config_directory_status("/etc",geteuid())' in firefly_start_compact
           assert 'firefly_config_directory_status("/etc/storage",geteuid())' in firefly_start_compact
           assert 'firefly_config_directory_prepare("/etc/storage",conf_path,geteuid())' in firefly_start_compact

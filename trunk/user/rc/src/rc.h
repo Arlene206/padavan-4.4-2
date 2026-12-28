@@ -827,6 +827,7 @@ int restart_dms(int force_rescan);
 #if defined (APP_FIREFLY)
 int is_itunes_run(void);
 int stop_itunes(void);
+int stop_itunes_for_firewall_revoke(void);
 int run_itunes(void);
 int restart_itunes(void);
 #endif

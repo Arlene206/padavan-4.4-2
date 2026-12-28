@@ -5324,6 +5324,34 @@ stop_itunes(void)
 	return status;
 }
 
+/*
+ * Firewall revocation already follows a ruleset refresh. Stop Firefly under
+ * the shared storage/eject lock without recursively rebuilding firewall state.
+ */
+int
+stop_itunes_for_firewall_revoke(void)
+{
+	int storage_lock, status, status_errno = 0;
+
+	storage_lock = storage_operation_lock_acquire(file_lock);
+	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
+		logmessage("Firefly",
+			   "cannot acquire storage operation lock; refusing firewall-revoked stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return -1;
+	}
+
+	status = stop_itunes_locked();
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
+	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
+	return status;
+}
+
 static int
 storage_read_firefly_credentials_status(char *username, size_t username_size,
 					char *password, size_t password_size)
@@ -5415,6 +5443,14 @@ run_itunes_with_enable_state(int service_enabled)
 
 	if (!service_enabled)
 		return 0;
+
+	/*
+	 * mt-daapd's HTTP listener binds INADDR_ANY, while the DAAP plugin
+	 * intentionally exempts media-item requests from password checks. Keep
+	 * this storage-backed listener behind the protected-listener firewall gate.
+	 */
+	if (services_protected_listener_start_status("Firefly") != 0)
+		return -1;
 
 	process_state = is_itunes_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)
@@ -5516,8 +5552,8 @@ run_itunes_with_enable_state(int service_enabled)
 	return 0;
 }
 
-int
-run_itunes(void)
+static int
+run_itunes_with_start_state(void)
 {
 	int service_enabled;
 	int enable_status = storage_service_enabled_status(
@@ -5526,6 +5562,29 @@ run_itunes(void)
 	if (enable_status != 0)
 		return enable_status;
 	return run_itunes_with_enable_state(service_enabled);
+}
+
+int
+run_itunes(void)
+{
+	int storage_lock, status, status_errno = 0;
+
+	storage_lock = storage_operation_lock_acquire(file_lock);
+	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
+		logmessage("Firefly", "cannot acquire storage operation lock; refusing standalone start");
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return -1;
+	}
+
+	status = run_itunes_with_start_state();
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
+	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
+	return status;
 }
 
 int restart_itunes(void)
@@ -7452,7 +7511,9 @@ start_stor_apps(void)
 	start_status = rc_first_service_start_status(start_status, service_status);
 #endif
 #if defined (APP_FIREFLY)
-	service_status = run_itunes();
+	service_status = run_itunes_with_start_state();
+	if (service_status != 0)
+		logmessage("Storage", "Firefly startup did not reach its daemon postconditions");
 	start_status = rc_first_service_start_status(start_status, service_status);
 #endif
 #if defined (APP_TRMD)
