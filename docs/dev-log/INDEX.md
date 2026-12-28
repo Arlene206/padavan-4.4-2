@@ -1,3 +1,10 @@
+## 2026-12-28 rolling-window rotation — part-089
+
+- [part-089.md](2026/12/part-089.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-27 — Repair Samba source-checker Python syntax** through **2026-12-28 08:14 UTC+8 — Gate static IPoE native IPv6 on physical MTU readiness**; 116356 UTF-8 bytes; Git blob `6f4498b6adeee40f4bfb51a358a42bceafbf7d23`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `386fa7435bff9c44eaba946df9a65733f52de125`). The oldest 100 complete records are preserved without rewriting; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-089.md` | 100 | 2026-12-27 — Repair Samba source-checker Python syntax → 2026-12-28 08:14 UTC+8 — Gate static IPoE native IPv6 on physical MTU readiness | 116356 | `6f4498b6adeee40f4bfb51a358a42bceafbf7d23` |
+
 ## 2026-12-27 rolling-window rotation — part-088
 
 - [part-088.md](2026/12/part-088.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-27 — 修正 PID 1 wait-status checker 的多行参数匹配** through **2026-12-27 — Align DDNS lock checker with status-normalized errno handling**; 92692 UTF-8 bytes; Git blob `229c026cbe904f3da426bda8542b03f6af103a21`.
