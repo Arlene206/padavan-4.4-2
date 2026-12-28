@@ -1,3 +1,10 @@
+## 2026-12-28 — Restore PID 1 DMS checker and handoff verification boundary
+
+- Exact storage run `#52409731619` on `b8b834e7f467f42692832cb38a430459439d5c73` reached 64/66 checks then failed at inline caller-graph line 901 because a prior docs-only tree reconstruction restored an older `.github` subtree containing `assert "ret = restart_dms(0);" in rc`. The correct PID 1 DMS notification assertion from `fb87c658d6d1f9428874d7bc7ca35f2debc0f670` is restored byte-for-byte. Product source was not implicated.
+- Exact AI docs run `#52410106586` on `109d9bfc043e380c61b34dd05d596c68102469bd` failed because the handoff section was titled `## Exact-head verification` rather than the validator-required `## Verification boundary`; the section is now renamed with current evidence.
+- Product source `a507e2415806e0e8ce651b4285b7622df127ca9b` is now L3 verified: XY-C1 `#52407976198` PASS with artifact `18097472398` (13,061,474 bytes); both DBDC boards in `#52407976212` PASS with artifacts `18098410427` and `18098146815`.
+- This commit changes only the storage workflow regression contract and session handoff/dev log. A new exact-head storage and AI docs run is required; no physical-router L4 claim.
+
 ## 2026-12-28 — Restore explicit atomic-main-commit handoff rule
 
 - Exact AI handoff docs run `#52409731681` on `b8b834e7f467f42692832cb38a430459439d5c73` failed because the handoff described complete-tree commits but omitted the validator-required phrase `one atomic main commit`.
