@@ -750,7 +750,10 @@ jobs:
           assert "goto out;" in restart_smbd and "return restart_status;" in restart_smbd
           assert "action_result = rc_notify_merge_action_result(" in rc
           assert "action_result, restart_smbd());" in rc
-          assert 'ret = restart_smbd();' in rc
+          # The short-lived applet must enqueue the restart so PID 1 owns
+          # the LAN readiness snapshot consumed by run_samba().
+          assert 'ret = notify_rc_status(RCN_RESTART_SMBD);' in rc
+          assert 'ret = restart_smbd();' not in rc
           assert "\n\t\t\trestart_smbd();\n" not in rc
 
           daemon_policy = Path("trunk/user/rc/src/samba_daemon_policy.h").read_text()
