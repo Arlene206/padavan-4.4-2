@@ -252,7 +252,9 @@ required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=0755 || exit 1
 # Linux 4.4 tmpfs defaults its root directory to 01777. Keep the
 # system configuration namespace private before publishing trusted CA files.
 required_mount -t tmpfs tmpfs /etc   -o size=$size_etc,noatime,mode=0755 || exit 1
-mount -t tmpfs tmpfs /home  -o size=1M
+# Keep the shared home namespace root-managed; user write access belongs
+# in the individual home directories created below.
+mount -t tmpfs tmpfs /home  -o size=1M,mode=0755
 required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1
 required_dir 755 /media || exit 1
 mount -t tmpfs tmpfs /mnt   -o size=8K

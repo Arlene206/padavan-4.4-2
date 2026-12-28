@@ -181,6 +181,12 @@ required_mounts = (
 for command in required_mounts:
     assert command in normalized, "missing required mount guard: " + command
 
+home_mount = normalized.index("mount -t tmpfs tmpfs /home -o size=1M,mode=0755")
+mdev_scan = normalized.index("mdev -s || exit 1")
+assert home_mount < mdev_scan, (
+    "/home must be a root-managed namespace before mdev coldplug"
+)
+
 assert "mkdir -p -m 1777 /var/tmp" in normalized, (
     "/var/tmp must retain sticky world-writable temporary-file semantics"
 )

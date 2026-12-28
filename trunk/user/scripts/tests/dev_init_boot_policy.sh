@@ -21,6 +21,11 @@ dev_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=
 	echo "/dev tmpfs must be private before mdev coldplug" >&2
 	exit 54
 }
+home_mount_line=$(grep -nF 'mount -t tmpfs tmpfs /home  -o size=1M,mode=0755' "$dev_init_source" | cut -d: -f1)
+[ -n "$home_mount_line" ] && [ "$home_mount_line" -lt "$mdev_scan_line" ] || {
+	echo "/home namespace must be root-managed before mdev coldplug" >&2
+	exit 57
+}
 var_tmp_mode_line=$(grep -nF 'mkdir -p -m 1777 /var/tmp' "$dev_init_source" | cut -d: -f1)
 [ -n "$var_tmp_mode_line" ] || {
 	echo "/var/tmp must be sticky to protect cross-user temporary files" >&2
