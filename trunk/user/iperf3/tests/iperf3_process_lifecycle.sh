@@ -37,8 +37,8 @@ if [ "${IPERF3_TEST_HOLD_LAUNCH:-0}" -eq 1 ]; then
     if [ "$launch_status" -eq 0 ]; then
         launch_pid=${IPERF3_TEST_SERVER_PID:-450}
         mkdir -p "$IPERF3_TEST_PROC_ROOT/$launch_pid"
-        printf '%s (iperf3) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
-            "$launch_pid" "${launch_pid}00" > "$IPERF3_TEST_PROC_ROOT/$launch_pid/stat"
+        printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
+            "$launch_pid" iperf3 "${launch_pid}00" > "$IPERF3_TEST_PROC_ROOT/$launch_pid/stat"
         ln -s "$IPERF3_TEST_BIN" "$IPERF3_TEST_PROC_ROOT/$launch_pid/exe"
         printf '%s\000-s\000' "$IPERF3_TEST_BIN" > "$IPERF3_TEST_PROC_ROOT/$launch_pid/cmdline"
     fi
