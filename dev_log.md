@@ -1,3 +1,12 @@
+## 2026-12-28 20:13 UTC+8 — Normalize PID 1 main-loop call checks in boot checker
+
+- Parent main: `f17a9368f4116a2db97402a8cfc574d665470e3d`; result: THIS COMMIT.
+- Exact `46147e55e67eeab21ea7d7749f517800c98d4383` mdev/boot Actions compiled and passed the PID 1 signal, console, router-result and file-presence policy tests, plus the dev_init boot shell regressions, then failed at `check_dev_init_boot.py:695`. The four-argument `init_signals()` call is wrapped across C source lines, but three duplicated boot-contract sections still searched the unnormalized main-loop body and used raw-text ordering.
+- Replace all three copies of the call assertion and the corresponding pre-call ordering assertion with checks against `loop_compact`. No firmware source changed.
+- Exact `f17a9368f4116a2db97402a8cfc574d665470e3d` emergency-wait and HTTPD Actions are still validating the preceding PID 1 signal checker correction; new process-lifecycle, mdev and FRP/HTTPD dependent checks are required after this boot-checker update.
+ 
+---
+
 ## 2026-12-28 20:42 UTC+8 — Normalize wrapped SIGUSR2 safety-policy call assertion
 
 - Fresh exact-head PID 1/HTTPD Actions against the previous checker commit still stopped at `check_pid1_signal_contract.py:108`: the source call to `pid1_signal_reserved_event_safety_status()` is wrapped across lines, while the checker compared a spaced single-line token against the raw function body.

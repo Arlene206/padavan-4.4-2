@@ -692,10 +692,10 @@ assert "fallback_status == EBUSY" in signal_test
 assert "fake_alarm_fallback_mask.how[5] == SIG_UNBLOCK" in signal_test
 assert "queued-work signals were safely unblocked" in restore_loop_helper
 assert "signal_status = pid1_signal_status_merge(" in loop
-assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status, &sigusr2_handler_status)" in loop
+assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)" in loop_compact
 assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status, &sigusr2_handler_status)")
+assert loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
@@ -1429,10 +1429,10 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
     assert token in signal_test, "PID 1 signal mask unit case missing: " + token
 assert "return first_status;" in signal_init
 assert "signal_status = pid1_signal_status_merge(" in loop
-assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status, &sigusr2_handler_status)" in loop
+assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)" in loop_compact
 assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status, &sigusr2_handler_status)")
+assert loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
@@ -2376,10 +2376,10 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
     assert token in signal_test, "PID 1 signal mask unit case missing: " + token
 assert "return first_status;" in signal_init
 assert "signal_status = pid1_signal_status_merge(" in loop
-assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status, &sigusr2_handler_status)" in loop
+assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)" in loop_compact
 assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status, &sigusr2_handler_status)")
+assert loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
