@@ -1836,10 +1836,12 @@ jobs:
                   "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status);",
                   own_band_merge,
               )
+              # peer_rollback is already sliced from peer_pos through peer_failure;
+              # every local position below is measured in that compacted slice.
               assert (
-                  peer_pos < peer_band_pos < own_band_pos < own_auth_gate_pos
+                  peer_band_pos < own_band_pos < own_auth_gate_pos
                   < own_auth_pos < rollback_seed < own_band_merge < own_auth_merge
-                  < peer_cleanup_guard < peer_failure
+                  < peer_cleanup_guard
               )
 
               # The peer authenticator is started only after peer interfaces.
