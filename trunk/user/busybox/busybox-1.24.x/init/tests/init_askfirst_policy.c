@@ -77,10 +77,40 @@ test_wait_for_input_returns_when_data_is_already_ready(void)
 	close(pipe_fds[1]);
 }
 
+static void
+test_wait_for_input_rejects_poll_error(void)
+{
+	int pipe_fds[2];
+
+	assert(pipe(pipe_fds) == 0);
+	close(pipe_fds[0]);
+	errno = 0;
+	assert(init_askfirst_wait_for_input(pipe_fds[1]) == -1);
+	assert(errno == EIO);
+	close(pipe_fds[1]);
+}
+
+static void
+test_wait_for_input_rejects_invalid_descriptor(void)
+{
+	int pipe_fds[2];
+	int invalid_fd;
+
+	assert(pipe(pipe_fds) == 0);
+	invalid_fd = pipe_fds[0];
+	close(pipe_fds[0]);
+	close(pipe_fds[1]);
+	errno = 0;
+	assert(init_askfirst_wait_for_input(invalid_fd) == -1);
+	assert(errno == EBADF);
+}
+
 int
 main(void)
 {
 	test_wait_for_input_does_not_change_shared_nonblocking_flags();
 	test_wait_for_input_returns_when_data_is_already_ready();
+	test_wait_for_input_rejects_poll_error();
+	test_wait_for_input_rejects_invalid_descriptor();
 	return 0;
 }

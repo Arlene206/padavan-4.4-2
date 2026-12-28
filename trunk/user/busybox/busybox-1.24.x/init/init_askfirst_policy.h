@@ -26,6 +26,14 @@ init_askfirst_wait_for_input(int fd)
 		errno = EBADF;
 		return -1;
 	}
+	if (pfd.revents & POLLERR) {
+		errno = EIO;
+		return -1;
+	}
+	if (!(pfd.revents & (POLLIN | POLLHUP))) {
+		errno = EIO;
+		return -1;
+	}
 	return 0;
 }
 

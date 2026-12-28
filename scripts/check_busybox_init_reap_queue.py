@@ -529,12 +529,23 @@ assert "errno == EINTR || errno == EAGAIN" in askfirst
 assert "cannot wait for askfirst console input" in askfirst
 assert "cannot read askfirst console input" in askfirst
 assert "_exit(EXIT_FAILURE)" in askfirst
-assert "poll(&pfd, 1, -1)" in ASKFIRST_POLICY
+askfirst_wait = section(
+    ASKFIRST_POLICY,
+    "static inline int\ninit_askfirst_wait_for_input",
+    "\n#endif",
+)
+assert "poll(&pfd, 1, -1)" in askfirst_wait
+assert askfirst_wait.index("POLLNVAL") < askfirst_wait.index("POLLERR")
+assert "errno = EBADF;" in askfirst_wait
+assert "errno = EIO;" in askfirst_wait
+assert "POLLIN | POLLHUP" in askfirst_wait
 assert "F_SETFL" in ASKFIRST_POLICY
 assert "init_askfirst_wait_for_input" in ASKFIRST_TEST
 for test_name in (
     "test_wait_for_input_does_not_change_shared_nonblocking_flags",
     "test_wait_for_input_returns_when_data_is_already_ready",
+    "test_wait_for_input_rejects_poll_error",
+    "test_wait_for_input_rejects_invalid_descriptor",
 ):
     assert f"{test_name}(void)" in ASKFIRST_TEST, test_name
     assert f"{test_name}();" in ASKFIRST_TEST, test_name
