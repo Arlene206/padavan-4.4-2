@@ -362,8 +362,8 @@ jobs:
           signal_init_compact = "".join(signal_init.split())
           assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status||!sigusr2_handler_status)" in signal_init_compact
           assert "*sigchld_handler_status=EIO;" in signal_init_compact
-          assert "*optional_signal_status=0;
-          *sigusr2_handler_status=EIO;" in signal_init_compact
+          assert "*optional_signal_status=0;" in signal_init_compact
+          assert "*sigusr2_handler_status=EIO;" in signal_init_compact
           assert "signals_event_required,ARRAY_SIZE(signals_event_required)" in signal_init_compact
           assert "pid1_signal_event_failure_is_optional(signals_event[i])" in signal_init_compact
           assert "*optional_signal_status=pid1_signal_status_merge(*optional_signal_status,status)" in signal_init_compact
