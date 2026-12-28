@@ -487,8 +487,22 @@ int reload_lan_addr6(void)
 	 */
 	status = lan6_read_service_option_snapshot(
 		"lan_addr6", lan_addr6, sizeof(lan_addr6), &ipv6_type);
-	if (status == 0 && ipv6_type == IPV6_DISABLED)
+	if (status == 0 && ipv6_type == IPV6_DISABLED) {
 		lan_addr6[0] = '\0';
+	} else if (status == 0) {
+		/*
+		 * Never flush the live bridge address based on malformed stored
+		 * state. The snapshot callback can be old or externally corrupted;
+		 * reject it before the destructive clear/add transaction.
+		 */
+		status = lan6_host_address_text_status(lan_addr6);
+		if (status != 0) {
+			errno = status;
+			logmessage("LAN IPv6",
+				   "refusing to reload invalid stored LAN address; preserving current bridge state (status=%d)",
+				   status);
+		}
+	}
 	status = rc_lan_addr6_reload_from_snapshot_with_recovery(
 		status, lan_addr6, clear_lan_addr6_for_reload,
 		add_lan_addr6_for_reload, restore_lan_addr6_for_reload,

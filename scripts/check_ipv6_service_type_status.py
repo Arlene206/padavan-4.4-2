@@ -578,10 +578,14 @@ reload_snapshot_read = reload_lan_addr6.index(
 reload_disabled = reload_lan_addr6.index(
     "ipv6_type == IPV6_DISABLED", reload_snapshot_read
 )
-reload_apply = reload_lan_addr6.index(
-    "rc_lan_addr6_reload_from_snapshot_with_recovery(", reload_disabled
+reload_validate = reload_lan_addr6.index(
+    "lan6_host_address_text_status(lan_addr6)", reload_disabled
 )
-assert reload_snapshot_read < reload_disabled < reload_apply
+reload_apply = reload_lan_addr6.index(
+    "rc_lan_addr6_reload_from_snapshot_with_recovery(", reload_validate
+)
+assert reload_snapshot_read < reload_disabled < reload_validate < reload_apply
+assert "preserving current bridge state" in reload_lan_addr6
 assert "lan6_read_config_value_status(" not in reload_lan_addr6
 
 lan_addr6_host_snapshot = function_body(

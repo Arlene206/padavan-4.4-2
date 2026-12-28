@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "lan_addr6_reload_policy.h"
+#include "lan6_reset_snapshot_policy.h"
 
 static int clear_status, add_status, restore_status;
 static int clear_attempts, add_attempts, restore_attempts, operation_order;
@@ -480,6 +481,32 @@ test_reload_snapshot_read_error_skips_clear_and_recovery(void)
 }
 
 static void
+test_invalid_stored_address_snapshot_skips_clear_and_recovery(void)
+{
+	const char *invalid_addresses[] = {
+		"not-an-ipv6-address",
+		"2001:db8::1/129",
+		"2001:db8::1\\n192.0.2.9 bad.example"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(invalid_addresses) / sizeof(invalid_addresses[0]); ++i) {
+		int status = lan6_host_address_text_status(invalid_addresses[i]);
+		int recovery_status = -1;
+
+		assert(status != 0);
+		reset_fake_operations(0, 0, invalid_addresses[i]);
+		assert(rc_lan_addr6_reload_from_snapshot_with_recovery(
+			       status, invalid_addresses[i], fake_clear_address,
+			       fake_add_address, fake_restore_address,
+			       &recovery_status) == status);
+		assert(clear_attempts == 0 && add_attempts == 0);
+		assert(restore_attempts == 0 && operation_order == 0);
+		assert(recovery_status == 0);
+	}
+}
+
+static void
 test_reload_recovery_success_keeps_normal_clear_add_order(void)
 {
 	const char address[] = "2001:db8::46/64";
@@ -524,6 +551,7 @@ main(void)
 	test_reload_empty_snapshot_never_attempts_address_recovery();
 	test_reload_recovery_requires_restore_callback_before_mutation();
 	test_reload_snapshot_read_error_skips_clear_and_recovery();
+	test_invalid_stored_address_snapshot_skips_clear_and_recovery();
 	test_reload_recovery_success_keeps_normal_clear_add_order();
 	test_add_failure_is_returned_after_successful_clear();
 	test_empty_configuration_only_clears_existing_address();
