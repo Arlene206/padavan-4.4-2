@@ -348,6 +348,7 @@ nvram() {
 				return 1
 			fi
 			case "$2" in
+				zerotier_enable) printf '%s\n' "${TEST_ZEROTIER_ENABLE_STATE:-0}" ;;
 				zerotier_moonid) printf '%s\n' "$TEST_NVRAM_MOONID_STATE" ;;
 				zerotier_secret) cat "$TEST_NVRAM_SECRET_STATE" ;;
 				zerotiermoon_enable) printf '%s\n' "$TEST_NVRAM_MOON_ENABLE_STATE" ;;
@@ -476,6 +477,9 @@ TEST_NVRAM_MOON_ENABLE_STATE="1"
 TEST_NVRAM_ID_STATE="fedcba9876543210"
 
 # Invalid but readable selectors must not stop a previously running daemon.
+# Exercise both direct start and the full locked restart path; restart must share
+# the exact same replacement-config preflight before its destructive stop.
+TEST_ZEROTIER_ENABLE_STATE=1
 for setting in zerotiermoon_enable zerotier_id; do
 	if [ "$setting" = "zerotiermoon_enable" ]; then
 		TEST_NVRAM_MOON_ENABLE_STATE=2
@@ -492,7 +496,18 @@ for setting in zerotiermoon_enable zerotier_id; do
 	[ "$(cat "$TEST_STATE")" = "running" ] || fail "invalid selector $setting stopped the existing daemon"
 	[ ! -s "$TEST_KILL_LOG" ] || fail "invalid selector $setting signalled the existing daemon"
 	[ ! -s "$TEST_ACTION_LOG" ] || fail "invalid selector $setting changed network state"
+
+	: > "$TEST_KILL_LOG"
+	: > "$TEST_ACTION_LOG"
+	echo running > "$TEST_STATE"
+	if zerotier_lifecycle_locked_action restart; then
+		fail "restart accepted invalid replacement selector $setting"
+	fi
+	[ "$(cat "$TEST_STATE")" = "running" ] || fail "restart with invalid selector $setting stopped the existing daemon"
+	[ ! -s "$TEST_KILL_LOG" ] || fail "restart with invalid selector $setting signalled the existing daemon"
+	[ ! -s "$TEST_ACTION_LOG" ] || fail "restart with invalid selector $setting changed network state"
 done
+TEST_ZEROTIER_ENABLE_STATE=0
 TEST_NVRAM_MOON_ENABLE_STATE="1"
 TEST_NVRAM_ID_STATE="fedcba9876543210"
 
@@ -4185,22 +4200,28 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 ) || fail "ZeroTier lifecycle lock validation, concurrency or status regression"
 echo "ZeroTier lifecycle lock rejects unsafe inodes and serializes independent callers: PASS"
 
-# Restart keeps checked enable-read, stop and optional start in one lock scope.
+# Restart keeps checked enable-read, config preflight, stop and launch
+# inside one lifecycle-lock scope.
 (
 	logger() { return 0; }
 	TEST_ZT_RESTART_LOG="$TEST_TMP/zt-restart.log"
 	TEST_ZT_ENABLE_STATUS=0
 	TEST_ZT_ENABLE_VALUE=0
+	TEST_ZT_PREPARE_STATUS=0
 	TEST_ZT_STOP_STATUS=0
-	TEST_ZT_START_STATUS=0
+	TEST_ZT_LAUNCH_STATUS=0
 	nvram() {
 		[ "$1" = get_checked ] && [ "$2" = zerotier_enable ] || return 99
 		printf 'read\n' >> "$TEST_ZT_RESTART_LOG"
 		[ "$TEST_ZT_ENABLE_STATUS" -eq 0 ] || return "$TEST_ZT_ENABLE_STATUS"
 		printf '%s\n' "$TEST_ZT_ENABLE_VALUE"
 	}
+	zerotier_prepare_start_config() {
+		printf 'prepare\n' >> "$TEST_ZT_RESTART_LOG"
+		return "$TEST_ZT_PREPARE_STATUS"
+	}
 	stop_zero() { printf 'stop\n' >> "$TEST_ZT_RESTART_LOG"; return "$TEST_ZT_STOP_STATUS"; }
-	start_zero() { printf 'start\n' >> "$TEST_ZT_RESTART_LOG"; return "$TEST_ZT_START_STATUS"; }
+	zerotier_launch_prepared() { printf 'launch\n' >> "$TEST_ZT_RESTART_LOG"; return "$TEST_ZT_LAUNCH_STATUS"; }
 
 	: > "$TEST_ZT_RESTART_LOG"
 	TEST_ZT_ENABLE_STATUS=19
@@ -4215,10 +4236,17 @@ echo "ZeroTier lifecycle lock rejects unsafe inodes and serializes independent c
 
 	: > "$TEST_ZT_RESTART_LOG"
 	TEST_ZT_ENABLE_VALUE=1
+	TEST_ZT_PREPARE_STATUS=29
+	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
+	[ "$zt_status" -eq 29 ] || exit 1
+	[ "$(cat "$TEST_ZT_RESTART_LOG")" = "$(printf 'read\nprepare')" ] || exit 1
+
+	: > "$TEST_ZT_RESTART_LOG"
+	TEST_ZT_PREPARE_STATUS=0
 	TEST_ZT_STOP_STATUS=17
 	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
 	[ "$zt_status" -eq 17 ] || exit 1
-	[ "$(cat "$TEST_ZT_RESTART_LOG")" = "$(printf 'read\nstop')" ] || exit 1
+	[ "$(cat "$TEST_ZT_RESTART_LOG")" = "$(printf 'read\nprepare\nstop')" ] || exit 1
 
 	: > "$TEST_ZT_RESTART_LOG"
 	TEST_ZT_STOP_STATUS=0
@@ -4228,11 +4256,11 @@ echo "ZeroTier lifecycle lock rejects unsafe inodes and serializes independent c
 
 	: > "$TEST_ZT_RESTART_LOG"
 	TEST_ZT_ENABLE_VALUE=1
-	TEST_ZT_START_STATUS=23
+	TEST_ZT_LAUNCH_STATUS=23
 	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
 	[ "$zt_status" -eq 23 ] || exit 1
-	[ "$(cat "$TEST_ZT_RESTART_LOG")" = "$(printf 'read\nstop\nstart')" ] || exit 1
+	[ "$(cat "$TEST_ZT_RESTART_LOG")" = "$(printf 'read\nprepare\nstop\nlaunch')" ] || exit 1
 ) || fail "ZeroTier restart selector, ordering or failure propagation regression"
-echo "ZeroTier restart preserves checked enable state and stop/start status ordering: PASS"
+echo "ZeroTier restart preflights replacement config before stop and preserves status ordering: PASS"
 
 echo "ZeroTier Moon orbit propagates CLI failure and rolls back readiness state: PASS"

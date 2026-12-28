@@ -1864,8 +1864,7 @@ zero_route() {
 	fi
 	return "$route_status"
 }
-start_zero() {
-	logger -t "zerotier" "正在启动zerotier"
+zerotier_prepare_start_config() {
 	if ! zerotier_load_start_settings; then
 		logger -t "zerotier" "无法读取ZeroTier启动配置，取消本次启动"
 		return 1
@@ -1887,6 +1886,10 @@ start_zero() {
 		logger -t "zerotier" "旧静态路由状态尚不安全，保留当前ZeroTier服务"
 		return 1
 	fi
+	return 0
+}
+
+zerotier_launch_prepared() {
 	if ! kill_z; then
 		logger -t "zerotier" "旧进程未能确认退出，取消启动"
 		return 1
@@ -1904,6 +1907,14 @@ start_zero() {
 	fi
 	zt_moon_use_preflight=0
 	return "$zt_start_instance_status"
+}
+
+start_zero() {
+	logger -t "zerotier" "正在启动zerotier"
+	if ! zerotier_prepare_start_config; then
+		return 1
+	fi
+	zerotier_launch_prepared
 }
 # Read a stable process identity token from /proc/PID/stat. The final
 # start_time field distinguishes two processes that reused the same PID.
@@ -2806,11 +2817,19 @@ zerotier_lifecycle_locked_action() {
 		start) start_zero ;;
 		stop) stop_zero ;;
 		restart)
-			# Preserve the running daemon if a checked selector read fails.
+			# Validate every replacement setting before touching the old daemon.
 			zerotier_read_enable_state || return $?
+			if [ "$zt_enable_value" = 1 ]; then
+				if zerotier_prepare_start_config; then
+					:
+				else
+					zt_restart_preflight_status=$?
+					return "$zt_restart_preflight_status"
+				fi
+			fi
 			if stop_zero; then :; else zt_restart_stop_status=$?; return "$zt_restart_stop_status"; fi
 			[ "$zt_enable_value" = 1 ] || return 0
-			start_zero
+			zerotier_launch_prepared
 			;;
 		*) return 2 ;;
 	esac

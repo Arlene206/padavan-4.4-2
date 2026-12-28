@@ -1163,11 +1163,28 @@ require('9>&-' in start_instance,
 require('nvram get_checked zerotier_enable' in read_enable and
         "''|0|1" in read_enable and 'return 22' in read_enable,
         "restart must validate the checked enable selector before changing service state")
+prepare_start = shell_function_body(script, "zerotier_prepare_start_config()")
+launch_prepared = shell_function_body(script, "zerotier_launch_prepared()")
+start = shell_function_body(script, "start_zero()")
+require("zerotier_load_start_settings" in prepare_start and
+        "zerotier_preflight_moon_settings" in prepare_start and
+        "zerotier_read_nat_enabled" in prepare_start and
+        "zerotier_preflight_static_routes" in prepare_start and
+        "zerotier_static_route_state_preflight_cleanup" in prepare_start and
+        start.index("zerotier_prepare_start_config") < start.index("zerotier_launch_prepared") and
+        "kill_z" in launch_prepared and "zerotier_replay_firewall_state" in launch_prepared,
+        "ZeroTier start must separate complete non-destructive config preflight from launch side effects")
 restart_branch = locked_action.split("restart)", 1)[1].split(";;", 1)[0]
 restart_order = [restart_branch.find(token) for token in
-                 ("zerotier_read_enable_state", "stop_zero", '[ "$zt_enable_value" = 1 ]', "start_zero")]
-require(all(position >= 0 for position in restart_order) and restart_order == sorted(restart_order),
-        "restart must read enable state, stop, then conditionally start within the same locked action")
+                 ("zerotier_read_enable_state", 'if [ "$zt_enable_value" = 1 ]; then',
+                  "zerotier_prepare_start_config", "stop_zero", "zerotier_launch_prepared")]
+require(all(position >= 0 for position in restart_order) and restart_order == sorted(restart_order) and
+        '[ "$zt_enable_value" = 1 ] || return 0' in restart_branch,
+        "restart must preflight enabled replacement settings before stop, then launch only after successful stop")
+require("restart with invalid selector" in test and
+        'TEST_ZEROTIER_ENABLE_STATE=1' in test and
+        "read\\nprepare\\nstop\\nlaunch" in test,
+        "ZeroTier regression must prove failed replacement preflight preserves a live daemon and restart phase order")
 dispatcher = script[script.rfind('case "${1:-}" in'):]
 require('start|stop|restart)' in dispatcher and
         'zerotier_lifecycle_lock_run "$1" 10' in dispatcher and
