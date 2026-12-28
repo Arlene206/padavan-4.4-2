@@ -25,9 +25,22 @@ wan_teardown_invalidate_man_gateway_snapshot(char *gateway, char *address,
 
 
 /*
- * Static/DHCP IPoE always clears its indexed DNS snapshot. Other WAN modes
- * clear it only when a checked global MAN DNS snapshot proves one is present.
- * A failed read must preserve the demand-PPP snapshot rather than look empty.
+ * Static/DHCP IPoE on the wired WAN always clears its indexed DNS snapshot.
+ * A USB-modem WAN must not claim that the global wired MAN DNS is still present
+ * merely because its configured protocol selector also says IPoE.
+ */
+static inline int
+wan_teardown_force_clear_dns_snapshot(int modem_status, int modem_unit_id,
+				      int protocol_status,
+				      int is_static_ipoe, int is_dhcp_ipoe)
+{
+	return modem_status == 0 && modem_unit_id == 0 && protocol_status == 0 &&
+		(is_static_ipoe || is_dhcp_ipoe);
+}
+
+/*
+ * Other WAN modes clear their indexed DNS snapshot only when a checked global
+ * MAN DNS snapshot proves one is present. A failed read preserves PPP state.
  */
 static inline int
 wan_teardown_should_clear_dns_snapshot(int force_clear, int read_status,

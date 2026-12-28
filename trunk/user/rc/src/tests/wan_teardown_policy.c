@@ -348,6 +348,19 @@ test_failed_man_gateway_snapshot_invalidates_all_partial_fields(void)
 }
 
 static void
+test_modem_wan_does_not_force_clear_man_dns_snapshot(void)
+{
+	/* Only a verified wired IPoE path owns the global MAN DNS lifecycle. */
+	assert(wan_teardown_force_clear_dns_snapshot(0, 0, 0, 1, 0));
+	assert(wan_teardown_force_clear_dns_snapshot(0, 0, 0, 0, 1));
+	assert(!wan_teardown_force_clear_dns_snapshot(0, 1, 0, 0, 1));
+	assert(!wan_teardown_force_clear_dns_snapshot(0, 2, 0, 1, 0));
+	assert(!wan_teardown_force_clear_dns_snapshot(EIO, 0, 0, 0, 1));
+	assert(!wan_teardown_force_clear_dns_snapshot(0, 0, EIO, 0, 1));
+	assert(!wan_teardown_force_clear_dns_snapshot(0, 0, 0, 0, 0));
+}
+
+static void
 test_ipoe_dns_snapshot_is_always_cleared(void)
 {
 	int clear_dns = 0;
@@ -420,6 +433,7 @@ main(void)
 	test_abort_status_preserves_primary_and_reports_resume_failures();
 	test_teardown_abort_errno_preserves_primary_and_normalizes_failures();
 	test_failed_man_gateway_snapshot_invalidates_all_partial_fields();
+	test_modem_wan_does_not_force_clear_man_dns_snapshot();
 	test_ipoe_dns_snapshot_is_always_cleared();
 	test_ppp_dns_snapshot_is_cleared_only_when_man_dns_is_present();
 	test_ppp_dns_snapshot_survives_global_read_failure();

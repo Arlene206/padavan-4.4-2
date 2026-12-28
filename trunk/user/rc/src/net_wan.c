@@ -6796,10 +6796,10 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	 * A failed global NVRAM read is not an empty setting: retain the indexed
 	 * snapshot and report the read failure while continuing independent cleanup.
 	 */
-	force_clear_wan_dns =
-		modem_status == 0 && proto_status == 0 &&
-		(wan_proto == IPV4_WAN_PROTO_IPOE_STATIC ||
-		 wan_proto == IPV4_WAN_PROTO_IPOE_DHCP);
+	force_clear_wan_dns = wan_teardown_force_clear_dns_snapshot(
+		modem_status, modem_unit_id, proto_status,
+		wan_proto == IPV4_WAN_PROTO_IPOE_STATIC,
+		wan_proto == IPV4_WAN_PROTO_IPOE_DHCP);
 	wan_dns_read_status = route_status_accumulate(proto_status, modem_status);
 	if (wan_dns_read_status == 0 && !force_clear_wan_dns)
 		wan_dns_read_status = rc_wan_nvram_copy_value(
