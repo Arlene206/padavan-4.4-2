@@ -1024,7 +1024,7 @@ assert "if (read_status != 0) return read_status;" in reload_snapshot
 assert "rc_lan_addr6_reload_apply_with_recovery(" in reload_snapshot
 reload_lan = compact(body(NET_LAN6_SOURCE, "reload_lan_addr6(void)"))
 snapshot_read = reload_lan.index("lan6_read_service_option_snapshot(")
-snapshot_disabled = reload_lan.index("ipv6_type==IPV6_DISABLED", snapshot_read)
+snapshot_disabled = reload_lan.index("status == 0 && ipv6_type == IPV6_DISABLED", snapshot_read)
 snapshot_apply = reload_lan.index(
     "rc_lan_addr6_reload_from_snapshot_with_recovery(", snapshot_disabled
 )
