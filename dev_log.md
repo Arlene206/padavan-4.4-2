@@ -1,3 +1,11 @@
+## 2026-12-28 18:57 UTC+8 — Align storage caller graph with Firefly start-state helper
+
+- Exact-main USB storage hotplug run #52279726766, job #161676791273, failed at step 64 after all 63 preceding steps passed (including GNU89/ASan/UBSan policy tests, shell syntax, BusyBox ash lifecycle tests, storage operation-lock source checks and whole-caller-graph checks).
+- The only failed assertion required `start_stor_apps()` to call `run_itunes()`, but current source correctly calls `run_itunes_with_start_state()` so the checked Firefly enable snapshot is passed through the storage startup flow. The public `run_itunes()` API separately acquires the storage operation lock and calls that same helper. Updated the caller graph assertion to match the actual checked API; no source behavior was changed.
+- Run #52279726766 exact SHA was `dd700e5960bbaea36b5bf78272825f02932653fd`; this checker-only correction requires a fresh exact-SHA hotplug run.
+
+---
+
 ## 2026-12-28 18:55 UTC+8 — Align telnetd checker with the guarded firmware-restore entry point
 
 - Exact-main run #52279725727 (job #161676739790, step 4) failed only because `scripts/check_telnetd_lifecycle.py` explicitly asserted that `start_ss_for_firmware_restore()` did not call the protected-listener firewall gate. That assertion contradicted the new intentional security requirement from `dd700e5960bbaea36b5bf78272825f02932653fd`; the runtime telnetd C lock regression in the same job passed.

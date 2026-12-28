@@ -1725,7 +1725,7 @@ require(storage_start.count("rc_first_service_start_status(") == 8 and
             "service_status = run_samba();",
             "service_status = run_nfsd_locked();",
             "service_status = run_dms(0);",
-            "service_status = run_itunes();",
+            "service_status = run_itunes_with_start_state();",
             "service_status = run_torrent_with_start_state(&torrent_run_started);",
             "service_status = run_aria_with_start_state(&aria_run_started);",
             "firewall_status = restart_firewall();",
