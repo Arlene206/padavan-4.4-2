@@ -429,11 +429,8 @@ frp_lifecycle_locked_action restart || fail "restart with valid preflight did no
 frp_service_running frpc || fail "valid restart did not relaunch FRPC"
 frp_service_running frps || fail "valid restart did not relaunch FRPS"
 [ "$(sed -n '1p' "$ACTION_LOG")" = prepare ] || fail "restart did not preflight before teardown"
-[ "$(grep -n '^watchdog-remove
-echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
- "$ACTION_LOG" | cut -d: -f1)" -lt "$(grep -n '^launch
-echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
- "$ACTION_LOG" | cut -d: -f1)" ] || fail "restart launched before removing old watchdog"
+	awk '$0 == "watchdog-remove" { removed = NR } $0 == "launch" { launched = NR } END { exit !(removed && launched && removed < launched) }' "$ACTION_LOG" || fail "restart launched before removing old watchdog"
+	awk '$0 ~ /^-TERM:/ { stopped = NR } $0 == "launch" { launched = NR } END { exit !(stopped && launched && stopped < launched) }' "$ACTION_LOG" || fail "restart launched before stopping old daemons"
 grep -Eq '^-TERM:' "$ACTION_LOG" || fail "restart launch occurred without stopping old daemon generations"
 echo "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS"
 echo "FRP watchdog detects missing roles and queues one PID1 notification: PASS"
