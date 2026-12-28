@@ -51,6 +51,16 @@ The repository startup protocol, relay records, main/backup refs, and PR #1 were
 2. Continue P1 RC/PID 1 startup-result propagation with a new caller-backed slice. A candidate requiring resolution—not yet a confirmed defect—is the unchecked `init_gpio_leds_buttons()` call inside `init_router()`: locate its actual declaration/definition and establish whether it is result-bearing or intentionally optional before changing anything. Do not infer a return contract from the call alone.
 3. For any confirmed defect, modify source, add a focused C/policy regression plus source contract, run the local/host test, commit atomically, and inspect Actions for the exact commit SHA. PENDING jobs do not block unrelated work.
 
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+
+Before ending this session, inspect the live repository state, compare the current `main` and immutable backup refs, and recheck exact-head Actions for any material source/test commit. Record resolved PASS/FAIL/PENDING changes that alter the verification boundary. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit merely to change a recorded SHA.
+
+# Cross-session execution mandate
+
+Continue the same repository work across GPT conversations: recover once, then execute. Every logical source/test slice uses one atomic main commit, created from one complete Git tree and updated by a non-forced compare-and-swap. Before context exhaustion, finish the safe current slice, record the exact commit SHA, test evidence, CI state and the next concrete task in this handoff. Do not ask the user what to do next.
+
 ## Continuity constraints
 
 - Do not repeat the startup protocol/branch audit completed at the beginning of this work period.

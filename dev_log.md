@@ -1,3 +1,14 @@
+## 2026-12-28 — Repair handoff contract and close GPIO verification gap
+
+- The refreshed `SESSION_HANDOFF.md` at `11efccd83b6d2fb4531e4eddf74db06993a9677f` failed exact AI handoff documentation run #52404137296. The failing assertion required the handoff itself to include the mandatory end-of-session checkpoint rule and cross-session execution mandate; this was a documentation-contract failure, not a source or runtime test failure.
+- Corrected the handoff to include the mandatory accuracy checkpoint, conditional documentation gate, and explicit atomic-main-commit/cross-session continuation requirements. This follow-up is paired with the corresponding dev-log record.
+- Wireless DBDC production cross-build #52402753653 completed SUCCESS on ancestor SHA `5397aed3974d338fe3aeea0b0d311af45ab99cdf`; both JCG-Q10Pro / BOARD_MT7915_DBDC and JCG-836PRO / BOARD_MT7615_DBDC jobs completed firmware build, TRX verification and artifact upload. This validates that ancestor only.
+- XY-C1 Firmware Validation #52403534149 remained IN_PROGRESS on SHA `82e3b7bff96c0fa39f4b20dbcd4d41a38917c368`; all pre-build checks passed and `Build XY-C1` remained active, with TRX/artifact steps pending. No L3 claim.
+- Exact-head AI handoff docs run #52404137296 failed only because the new handoff omitted the required mandatory checkpoint section and cross-session mandate. A new exact-head run is required after this correction.
+- No product-source edits in this checkpoint; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-28 15:00 EST — PID 1 dispatch, DHCP retry durability, and GPIO discovery recovery
 
 - `68b2032b1f7d0d67cb9e6de509a2d56956030583` routes Samba and MiniDLNA aliases through PID 1; `f8d39f45c026808db24622ab09ae19b8675669f8` does the same for the networkmap restart alias. This keeps `br0` readiness decisions in PID 1 rather than short-lived RC applets. Follow-up source-contract commits: `b262cf02e6f682debc7d8a9aa7c4dd2de100a01f`, `b725e1ad969db147616707153ae8fba9263da575`, `06bf873387b20599c87ad0ce3de5ee8f8814cdb8`.
