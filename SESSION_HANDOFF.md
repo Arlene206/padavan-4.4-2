@@ -9,10 +9,11 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Latest overall `main`: `0191e4fb9a0925d09da909cb924152529bb481f5`.
-- Latest integrated product-source SHA: `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`. Its production changes are the LAN IPv6 snapshot publication fix, DHCPv6 callback/DNSMasq lock-order fix, and fail-closed IPv6 restart gate. Commit `0191e4f` is validation-only follow-up; it does not alter product C source.
+- Main immediately before this documentation handoff: `bfb08517f4c51cbbc550e4818414ff25e7692194`; this update is documentation-only.
+- Latest integrated product-source SHA: `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`. Validation-only checker follow-up: `0191e4fb9a0925d09da909cb924152529bb481f5`; it does not alter product C source.
+- Firmware L3 is now VERIFIED on exact product-source SHA `c68cbc`: XY-C1 build + TRX verification + artifact upload PASS; both DBDC board builds and artifact uploads PASS.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. PR #1 remains closed/unmerged. No development branch is used.
-- Full local firmware checkout/build is not claimed. Physical-router L4 remains NOT VERIFIED.
+- No full local firmware checkout/build is claimed. Physical-router L4 remains NOT VERIFIED.
 
 ## Latest completed work — 2026-12-28 continuation
 
@@ -22,7 +23,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Validation repair commits: `5138237b82e956d49f9d3fb95b636be5ea81f3eb` and `9ae518da6e3719a76108febdae0bee3ba78e1a05` align DHCPv6 DNS callback ordering checks; `0191e4fb9a0925d09da909cb924152529bb481f5` aligns stop-failure lifecycle checkers and the WAN-route workflow's expected regression output. The earlier `47e65fc71fac3118ee539f6130638ff4ada88971` repaired the LAN DHCP checker/workflow contract after the source snapshot change.
 - Exact Actions on validation SHA `0191e4f`: WAN route #52258942234 PASS; DHCPv6 IA/delegated-prefix #52258942257 PASS; AI handoff #52258942155 PASS; HTTPD #52258942159 PASS; IPv6 service-type #52258942147 PASS; WAN DHCP callback #52258942157 PASS. Workflow-size guard #52258942179 was IN_PROGRESS at checkpoint. XY-C1 #52258942181 completed successfully as host-only validation; its Build XY-C1, TRX and artifact steps were SKIPPED because this SHA contains only checker/workflow edits, so this is not firmware evidence.
 - Exact Actions on product-source SHA `c68cbc`: process-lifecycle inventory #52258606451 PASS; process fail-closed #52258606415 PASS; HTTPD #52258606340 PASS; NVRAM transaction #52258606390 PASS; DNSMasq lifecycle #52258606385 PASS; AP/router mode #52258606368 PASS; Firewall Startup #52258606350 PASS; workflow-size #52258606418 PASS; AI handoff #52258606366 PASS. Earlier IPv6 #52258606417, WAN route #52258606460 and WAN callback #52258606533 failed on stale checker expectations; the corresponding exact-SHA validation suite on `0191e4f` now passes.
-- Firmware on product-source SHA `c68cbc`: XY-C1 #52258606274 and Wireless DBDC #52258606419 remained IN_PROGRESS at last poll. XY Build was in progress with TRX/artifact pending; both DBDC board cross-builds were in progress with artifact uploads pending. Do not claim firmware L3 until all required builds, TRX verification and artifact uploads succeed on their exact source SHA. L4 remains NOT VERIFIED.
+- Firmware L3 on product-source SHA `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` is now VERIFIED: XY-C1 #52258606274 PASS (Build, TRX verification, upload); Wireless DBDC #52258606419 PASS (JCG-836PRO/BOARD_MT7615_DBDC and JCG-Q10Pro/BOARD_MT7915_DBDC builds and both uploads). Exact uploaded artifacts: `XY-C1-firmware-c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` (13,054,486 bytes), `JCG-836PRO-mipsel-linux-musl-c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` (21,643,485 bytes), and `JCG-Q10Pro-mipsel-linux-musl-c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` (18,514,492 bytes). All three were unexpired at verification and expire 2027-01-04. Physical-router L4 remains NOT VERIFIED.
 
 ## Completed work and exact-SHA evidence
 
@@ -78,22 +79,22 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- The LAN IPv6 host snapshot publication, DHCPv6 callback/DNSMasq lock-order, and IPv6 restart fail-closed slices are implemented and committed. Their regression contracts were repaired and the latest exact-SHA host suites on `0191e4fb9a0925d09da909cb924152529bb481f5` pass.
-- The product-source head remains `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`; checker-only head `0191e4f` does not alter product source. Firmware XY-C1 and both DBDC board builds on `c68cbc` were still running at the last checkpoint.
-- Do not repeat the previous WAN/VIPTV or DHCPv6 callback lock-order audits absent new evidence. The next code slice should be a distinct caller-backed P1 in RC startup/result propagation or router/network-state transitions.
+- The LAN IPv6 host snapshot publication, DHCPv6 callback/DNSMasq lock-order, and IPv6 restart fail-closed slices are implemented and committed. Their regression contracts were repaired and exact-SHA host suites on `0191e4f` pass.
+- Firmware L3 is complete on product-source `c68cbc` (XY-C1 + TRX + artifact, both DBDC boards + artifacts). No firmware source changes followed that product SHA; `0191e4f` and the latest docs handoff are validation/docs-only.
+- No new caller-backed P1 defect was confirmed in the bounded follow-up review of LAN bridge readiness and boot-service status handling. Do not turn optional-service skip branches or the existing bridge-UP readiness contract into speculative fixes.
+- Do not repeat the completed WAN/VIPTV or DHCPv6 callback lock-order audits absent new evidence. Continue with a distinct caller-backed P1 in RC startup/result propagation or router/network-state transitions.
 
 ## Verification boundary
 
-- Latest overall `main`: `0191e4fb9a0925d09da909cb924152529bb481f5`.
-- Latest integrated product-source SHA: `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`; `0191e4f` only updates test contracts/workflow expectations.
-- Exact host Actions on `0191e4f`: WAN route, DHCPv6 IA/delegated-prefix, AI handoff, HTTPD, IPv6 service-type and WAN DHCP callback all PASS (#52258942234, #52258942257, #52258942155, #52258942159, #52258942147, #52258942157). Workflow-size #52258942179 was IN_PROGRESS at last poll. XY-C1 #52258942181 was host-only; firmware build/TRX/artifact were SKIPPED.
-- Exact production-source firmware Actions on `c68cbc`: XY-C1 #52258606274 and Wireless DBDC #52258606419 were IN_PROGRESS at last poll. Build/TRX/artifact are not yet confirmed. Do not promote L3.
-- No full local firmware build or physical-router testing is claimed. Physical-router L4 remains NOT VERIFIED.
+- Latest integrated product-source SHA: `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`; validation-only head `0191e4fb9a0925d09da909cb924152529bb481f5`; parent of this docs-only update `bfb08517f4c51cbbc550e4818414ff25e7692194`.
+- Exact host Actions on `0191e4f`: WAN route, DHCPv6 IA/delegated-prefix, AI handoff, HTTPD, IPv6 service-type and WAN DHCP callback all PASS (#52258942234, #52258942257, #52258942155, #52258942159, #52258942147, #52258942157). Workflow-size #52258942179 remains IN_PROGRESS at last poll (checkout step still running); no failure reported. XY-C1 #52258942181 was host-only; firmware steps were SKIPPED.
+- Exact production-source firmware Actions on `c68cbc`: XY-C1 #52258606274 PASS including Build, TRX verification and artifact upload; Wireless DBDC #52258606419 PASS including both JCG board builds and both artifact uploads. Firmware L3 VERIFIED on this exact SHA.
+- No full local firmware checkout/build is claimed. Physical-router testing remains NOT VERIFIED; L4 is not claimed.
 - Immutable backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 #52258606274 and DBDC #52258606419 on exact product-source SHA `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`. Confirm XY Build, TRX verification and artifact upload, and both DBDC board builds plus artifact uploads. Inspect job logs if any step fails. Do not use the host-only XY run #52258942181 as firmware evidence.
-2. Poll workflow-size #52258942179 on current checker head `0191e4fb9a0925d09da909cb924152529bb481f5`.
-3. After those gates, continue a distinct P1 caller-backed source fix in RC startup/result propagation or router/network-state consistency. Do not repeat completed callback/IPTV lock-order reviews without new evidence. Use one complete Git tree/commit and non-forced expected-SHA update; never modify the backup.
+1. Poll workflow-size #52258942179 on validation head `0191e4fb9a0925d09da909cb924152529bb481f5`; it remained IN_PROGRESS at last check and is independent of product firmware CI.
+2. Continue with a distinct caller-backed P1 in RC startup/result propagation or router/network-state transitions. Do not repeat completed DHCPv6 callback/IPTV lock-order reviews or make speculative edits to optional-service skip/bridge-readiness behavior. Use one complete Git tree/commit and non-forced expected-SHA update; never modify the backup.
+3. Preserve the verified firmware evidence on product SHA `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` when making later checker/docs-only commits; any product source change needs a new exact-SHA firmware run before its L3 can be claimed.
 

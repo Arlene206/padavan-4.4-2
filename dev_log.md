@@ -1,3 +1,13 @@
+## 2026-12-28 — Exact-SHA firmware validation completed
+
+- Firmware Actions for production-source SHA `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` have now completed successfully. XY-C1 #52258606274 PASS for Build XY-C1, TRX verification and artifact upload. Wireless DBDC #52258606419 PASS for both JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC cross-builds and both artifact uploads.
+- Verified artifact metadata: `XY-C1-firmware-c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` 13,054,486 bytes; `JCG-836PRO-mipsel-linux-musl-c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` 21,643,485 bytes; `JCG-Q10Pro-mipsel-linux-musl-c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` 18,514,492 bytes. All three were unexpired and expire 2027-01-04.
+- This verifies firmware L3 for exact product SHA `c68cbc`; it does not establish a local firmware build or physical-router L4 test.
+- Workflow-size guard #52258942179 for validation head `0191e4f` remained IN_PROGRESS at last poll, still in source checkout; no failure was reported.
+- A bounded follow-up review of LAN bridge readiness and boot-service aggregation found no additional high-confidence defect; no speculative source change was made. Immutable backup remains untouched.
+
+---
+
 ## 2026-12-28 — Fail closed IPv6 restart and release DHCPv6 callback fence before DNSMasq refresh
 
 - LAN IPv6 snapshot publication fix: `4b09348a686920b994fe608f4884f998f57cdb22` makes host-address and IPv6-type publication atomic. Previously the getter set the enabled selector before checking whether the derived host address fit the caller's buffer; ENAMETOOLONG could return with a partially published enabled state. The policy helper now leaves an empty host and disabled selector on any read/length error, and commits both outputs only after validation. Added C regressions and checker coverage.
