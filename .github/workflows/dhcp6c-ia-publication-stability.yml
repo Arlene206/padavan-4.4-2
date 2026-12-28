@@ -39,12 +39,8 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/dhcp6c_iaid_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/dhcp6c_ia_publication_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6.h"
-      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_config.h"
-      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
-      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_max_rt_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/dhcp6c_max_rt_policy.c"
-      - "scripts/check_dhcp6c_ia_publication.py"
       - "trunk/user/rc/src/net_wan6.c"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/process_presence_start_policy.h"
@@ -101,6 +97,9 @@ on:
       - "trunk/user/rc/src/tests/dhcp6c_callback_generation.c"
       - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/tests/wan_ifname_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6.h"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_max_rt_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/dhcp6c_max_rt_policy.c"
   workflow_dispatch:
 permissions:
   contents: read
