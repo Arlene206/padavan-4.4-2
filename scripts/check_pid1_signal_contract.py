@@ -43,7 +43,7 @@ shutdown = body(init, "catch_sig_shutdown(int sig)")
 reap = body(init, "catch_sig_reap(int sig)")
 fatal = body(init, "handle_sig_fatal(int sig)")
 main_loop = body(init, "init_main_loop(void)")
-setup = body(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status, int *sigusr2_handler_status)")
+setup = body(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status,")
 assert "pid1_signal_record_event(&signal_state, sig);" in event
 assert not any(token in event for token in ("printf(", "dprintf(", "strsignal(", "notify_shutdown", "shutdown_router("))
 assert "pid1_signal_record_shutdown(&signal_state, sig);" in shutdown

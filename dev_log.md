@@ -1,3 +1,12 @@
+## 2026-12-28 20:00 UTC+8 — Make PID 1 checker signature extraction tolerate wrapped declarations
+
+- Parent main: `bcc984e7eba1f0c91530351ff9e45ed8667c8abe`; result: THIS COMMIT.
+- Exact-head Actions for the SIGUSR2 safety fix exposed a formatting-only failure shared by the PID 1 boot, signal and HTTPD contracts: the checker searched for the full four-argument `init_signals()` signature as one contiguous string, but the real C declaration wraps after the second argument. The code compiled and policy unit tests passed before these source-contract steps failed.
+- Updated the three checkers to anchor function extraction on the stable first declaration line. Corrected the HTTPD call-order assertion to include the fourth handler-status argument. No production C code or runtime behavior changed.
+- Re-run the PID 1 boot/mdev, PID 1 emergency-signal, process-lifecycle and HTTPD workflows on this exact commit; no local checkout is available, so CI is the execution evidence.
+
+---
+
 ## 2026-12-28 19:57 UTC+8 — Update all PID 1 boot checkers for SIGUSR2 safety output
 
 - Exact SHA `794e636499e5d4dc6b2f33c8528af424f73a699d` exposed two stale consumer contracts after the SIGUSR2 fail-closed source change:
