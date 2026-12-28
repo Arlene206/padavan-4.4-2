@@ -360,7 +360,9 @@ assert "test_late_reply_cannot_reuse_ia_during_pending_teardown" in test
 assert "test_successful_lease_refresh_cancels_stale_prefix_cleanup" in test
 assert "dhcp6c_ia_nobinding_requires_request" in policy
 assert "test_nobinding_is_detected_before_ia_suboption_application" in test
-assert "if (siav->lvtype == DHCP6_LISTVAL_NUM16 &&" in update_ia
+assert "siav->lvtype != DHCP6_LISTVAL_NUM16" in update_ia
+assert "dhcp6c_ia_status_allows_lease_update(siav->val_num16)" in update_ia
+assert "no_resources_available = 1;" in update_ia
 assert "siav->val_num16 == D6_OPT_STCODE_NOBINDING" in update_ia
 nobinding_preflight = update_ia.index("if (dhcp6c_ia_nobinding_requires_request(")
 main_suboption_loop = update_ia.index("/* update IA configuration information */")
