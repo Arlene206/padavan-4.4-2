@@ -3447,7 +3447,7 @@ jobs:
           assert "result = -1;" in unmount and "continue;" in unmount
           assert unmount.index("eval(\"/usr/bin/opt-umount.sh\"") < unmount.index("if (hook_status != 0)") < unmount.index("if (umount(entry->mountpoint) != 0)")
           assert unmount.index("if (umount(entry->mountpoint) != 0)") < unmount.index("(void)rmdir(entry->mountpoint)")
-          ejected_start = service.index("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)")
+          ejected_start = service.index("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,")
           ejected_end = service.index("struct storage_unmount_mount_entry", ejected_start)
           ejected = service[ejected_start:ejected_end]
           assert "if (!procpt)" in ejected and "return -1;" in ejected
@@ -3471,7 +3471,8 @@ jobs:
           assert rollback_at < rollback_abort < ejected.index('eval("/usr/bin/opt-umount.sh"')
           assert ejected.index("if (umount(entry->mountpoint) != 0)") < ejected.index("(void)rmdir(entry->mountpoint)")
           public_eject = service[service.index("umount_ejected(void)"):service.index("struct storage_unmount_mount_entry", service.index("umount_ejected(void)"))]
-          assert "umount_ejected_locked(0, 1)" in public_eject
+          assert "umount_ejected_locked(0, 1, &retry_storage_start)" in public_eject
+          assert public_eject.index("file_unlock(storage_lock);") < public_eject.index("storage_queue_rollback_start_retry(")
           incomplete_gate = ejected.index("if (result != 0)", ejected.index("free_storage_ejected_partitions(partitions)"))
           mount_count = ejected.index("mount_count = count_stor_mountpoint();")
           restart_apps = ejected.index("start_status = start_stor_apps();")
@@ -3483,7 +3484,7 @@ jobs:
           assert 'nvram_set_int_temp("usb_hotplug_ms", 1);' in ejected[mount_count:] and "alarm(5);" in ejected[mount_count:]
           assert "usb_hotplug_ms" not in ejected[incomplete_gate:mount_count]
           scheduler_start = service.index("storage_schedule_ejected_cleanup_retry(void)")
-          scheduler_end = service.index("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)", scheduler_start)
+          scheduler_end = service.index("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,", scheduler_start)
           retry_scheduler = service[scheduler_start:scheduler_end]
           assert 'nvram_set_int_temp("usb_unplug_ms", 1);' in retry_scheduler and "alarm(5);" in retry_scheduler
           public_eject = service[service.index("umount_ejected(void)"):service.index("struct storage_unmount_mount_entry", service.index("umount_ejected(void)"))]
@@ -3625,7 +3626,7 @@ jobs:
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
           policy = Path("trunk/user/rc/src/storage_ejected_inventory_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/storage_ejected_inventory_policy.c").read_text()
-          start = source.index("static int\numount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)")
+          start = source.index("static int\numount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,")
           end = source.index("\nstruct storage_unmount_mount_entry", start)
           ejected_body = source[start:end]
           assert "storage_ejected_parse_mount_line" in ejected_body
