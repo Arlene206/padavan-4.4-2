@@ -82,6 +82,7 @@ tar() {
 			printf '%s' "new CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			printf '%s' "new trust anchor" > "$copyscripts_tar_extract_dir/certs/new-anchor.pem"
 			command ln -s new-anchor.pem "$copyscripts_tar_extract_dir/certs/00-new-hash"
+			command ln -s new-anchor.pem "$copyscripts_tar_extract_dir/certs/a-old-hash"
 			command ln -s new-anchor.pem "$copyscripts_tar_extract_dir/certs/zz-fail-hash"
 			return 0
 			;;
@@ -249,6 +250,7 @@ reset_case
 command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
 printf '%s' "old CA bundle" > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
 printf '%s' "old trust anchor" > "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem"
+command ln -s old-anchor.pem "$COPYSCRIPTS_CERT_DIR/certs/a-old-hash"
 command ln -s old-anchor.pem "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash"
 MOCK_TAR_MODE=transaction-output
 MV_FAIL_DESTINATION="$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash"
@@ -297,6 +299,29 @@ if install_ca_trust_store; then fail "incomplete CA rollback was reported as suc
 	fail "rollback did not continue restoring independent old CA links"
 grep -q "CA 发布回滚不完整" "$LOG" ||
 	fail "incomplete rollback did not emit a recovery warning"
+
+# Retrying the same rollback after its transient restore error must be safe.
+# In particular, a-old-hash was successfully restored on the first pass; its
+# consumed staged replacement must not make the retry delete the old link.
+MV_FAIL_RESTORE_MATCH=0
+if ! rollback_ca_trust_stage "$copyscripts_ca_stage_certs" \
+	"$COPYSCRIPTS_CERT_DIR/certs" "$copyscripts_ca_stage_dir/backup" \
+	"$copyscripts_ca_stage_dir/journal" "$copyscripts_ca_stage_dir/restored"; then
+	fail "retrying CA rollback after a transient restore failure did not recover"
+fi
+[ -L "$COPYSCRIPTS_CERT_DIR/certs/a-old-hash" ] &&
+[ "$COPYSCRIPTS_CERT_DIR/certs/a-old-hash" -ef "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem" ] ||
+	fail "retry rollback deleted an old hash link restored by the first pass"
+[ "$(cat "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt")" = "old CA bundle" ] ||
+	fail "retry rollback did not restore the original CA bundle"
+[ -L "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash" ] &&
+[ "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash" -ef "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem" ] ||
+	fail "retry rollback did not restore the late hash link"
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/new-anchor.pem" ] ||
+	fail "retry rollback left a newly-added trust anchor"
+if ! cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"; then
+	fail "completed retry rollback could not remove its private stage"
+fi
 
 echo "CA trust-store bootstrap success regression: PASS"
 echo "CA trust-store bootstrap failure propagation regression: PASS"
