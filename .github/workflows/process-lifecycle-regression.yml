@@ -1314,10 +1314,10 @@ jobs:
           assert "entries, path_count);" in pidfile
           assert "assert(fake.inventory_scans == 3)" in regression
           signal_start = pidfile.index(
-              "static int\\nprocess_pidfile_signal_identity_target("
+              "static int\nprocess_pidfile_signal_identity_target("
           )
           signal_end = pidfile.index(
-              "\\nstatic int\\nprocess_pidfile_signal_target(", signal_start
+              "\nstatic int\nprocess_pidfile_signal_target(", signal_start
           )
           signal = pidfile[signal_start:signal_end]
           missing_snapshot = signal.rindex("process_snapshot_release(&snapshot);")
