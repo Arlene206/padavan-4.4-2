@@ -1,3 +1,31 @@
+## 2026-12-28 — Preserve unknown MiniUPnP interface-index errors
+
+- Parent main: `41b97a6aa2a6e765f27620169fde082578ea3874`; result: `272b455fd8fb2884885e82ab9c59a22d620f1a91`.
+- Caller-backed review found `miniupnpd_lan_interface_check_live()` classified every zero return from `if_nametoindex()` as a missing interface. That collapsed permission, resource, and errno-less failures into MISSING rather than UNKNOWN/UNAVAILABLE.
+- Added `miniupnpd_lan_interface_index_status()`: a nonzero index is READY; only ENODEV/ENXIO are MISSING; all other zero-index results are UNAVAILABLE. The live probe clears errno before lookup, classifies the result before opening the ioctl socket, and preserves the errno or uses EIO when none is available.
+- Added cases for READY, ENODEV/ENXIO, EACCES/EPERM/EIO, and errno-less failure. The MiniUPnP workflow enforces helper behavior, source ordering, and regression cases.
+- Focused GNU89 / `-Wall -Wextra -Werror` / ASan / UBSan host regression PASS. Exact SHA 272 Actions: 23 PASS, 0 FAIL, 1 PENDING; DBDC both boards Build/TRX/artifact PASS, XY-C1 #52300109967 still pending. No full local firmware build or hardware L4 is claimed.
+
+## 2026-12-28 — Align process lifecycle checker with hardened log regression
+
+- Parent main: `1783c83add0c3aa99c24d27ce6adba969abe23d6`; result: `41b97a6aa2a6e765f27620169fde082578ea3874`.
+- `shutils_log_errno.c` uses `logmessage("errno-test", "probe %d: %s", 17, untrusted_value)`, while `check_process_lifecycle_integration.py` still expected the former two-argument marker. Updated the checker to the exact test call; no production source changed.
+- Exact Process inventory/fail-closed #52299576100, service ESRCH race #52299576104, LLTD lifecycle #52299576170 and HTTPD #52299576174 PASS.
+
+## 2026-12-28 — Repair mdev SIGUSR2 checker and preserve IPv6 output contracts
+
+- PID 1 consumers had moved to the four-output `init_signals()` contract. `1c5ce0a67cc14e6cb3d97d2dbfaecdc27c889148` updated the five stale mdev workflow call markers and SIGUSR2 assertions; `1783c83add0c3aa99c24d27ce6adba969abe23d6` fixed malformed embedded Python assertion syntax. Exact mdev #52299507904 PASS.
+- The IPv6 restart policy regression retained both legacy WAN-route and new DNSMasq stop-gate output markers in `4e5fded0594d31092e869085851401edeb8e7acc`. WAN route #52299330053, IPv6 service-type #52299330082, Process inventory #52299330078, AP/router #52299330162, HTTPD #52299330121 and NVRAM #52299330526 PASS.
+- XY-C1 #52299330047 was host-only for that checker/test-only SHA: Build, TRX, and artifact steps were SKIPPED, not firmware L3 evidence.
+
+## 2026-12-28 — Repair dependent workflow and PID 1 source-check contracts
+
+- `655d74133a7d46a0c1bb461bcb60fcd977243234` removed a duplicate `net_wan.c` path from Firewall Startup workflow triggers.
+- `fe4257ff47aece9cbb584c9fbd81798153cb6eba` aligned PID 1 boot and NVRAM transaction checkers with the four-output SIGUSR2 status contract. `8e11cfbe04764f8b6f37c41e223dc18609239d2e` repaired the dependent WAN-route IPv6 output marker.
+- These were checker/workflow-only repairs, not product-source builds. Firmware L3 must always be tied to the exact production-source SHA.
+
+---
+
 ## 2026-12-28 — Align SIGUSR2 and IPv6 restart checker contracts
 
 - Parent main: `7ae4c12c86d81da922aa21369c0560e7ca310c66`; result: THIS COMMIT.

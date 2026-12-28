@@ -2,24 +2,40 @@
 
 > Startup recovery and the main/backup audit were completed once. Do not repeat them.
 
-## Verified repository state
-- Repository: `Arlene206/padavan-4.4-2`
-- Parent main for these checker repairs: `7ae4c12c86d81da922aa21369c0560e7ca310c66`.
-- Product-source work retained: `1f7059f8eb112b56f781580ce0f7c8c3ac619825` revokes AP-boot protected-listener permission on a WAN-only AP-to-router transition; `7ae4c12c86d81da922aa21369c0560e7ca310c66` gates IPv6-disabled DNSMasq restart on confirmed prior stop.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
-- Exact-head `7ae4c12` results: DNSMasq, Firewall Startup, Process lifecycle inventory, WAN DHCP callback, HTTPD security, AP/router checked-consumer and IPv6 service-type all PASS. WAN route failed only because its inline checker expected the old IPv6 test message; Process/mdev/Aliyun WebDAV exact-parent runs also failed at the same stale SIGUSR2 source-check token. Both checker defects are corrected in this commit; exact-head Actions pending.
-- At last inspection on `7ae4c12`, XY-C1, Wireless DBDC, Process inventory/lifecycle fail-closed and NVRAM transaction runs remained in progress. Recheck only if relevant, matching exact SHA.
-- The AP-boot -> router transition fix was validated by its host unit/source contract in the Process/Firewall workflows on `7ae4c12`; no full firmware build or router hardware/L4 validation is claimed for that source fix.
+## Current repository state
 
-## First tasks for the next continuation
-1. Verify all Actions triggered by this checker-contract commit, especially Process lifecycle/mdev/Aliyun WebDAV SIGUSR2 contracts and WAN route IPv6 output contract. Match every run's `head_sha` to live main; repair any additional causal failure.
-2. Continue the P1 service lifecycle review from the roadmap with caller-backed evidence. The protected-listener runtime state trace found no reset path that could reauthorize a router boot after a prior firewall failure; do not add speculative code.
-3. Confirm whether XY-C1 Build/TRX/artifact and Wireless DBDC target builds from the exact production-source SHA `7ae4c12` complete; host-only success is not L3 evidence. Hardware L4 remains separate.
+- Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
+- Product-source baseline: `272b455fd8fb2884885e82ab9c59a22d620f1a91`. This handoff/log checkpoint is documentation-only and is based on that source SHA. Fetch live `main` before any subsequent write.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. PR #1 remains closed/unmerged.
+- Current product-source commits include `1f7059f8eb112b56f781580ce0f7c8c3ac619825` (revoke AP-boot protected-listener exception after a WAN-only AP-to-router transition), `7ae4c12c86d81da922aa21369c0560e7ca310c66` (do not restart DNSMasq after IPv6 disable unless its preceding stop succeeded), and `272b455fd8fb2884885e82ab9c59a22d620f1a91` (preserve unknown `if_nametoindex()` errors as UNAVAILABLE rather than misclassifying them as MISSING).
+- Additional caller-backed review of `start_services_once()` and AP-mode IPTV startup found no actionable defect: `start_iptv_proxies()` independently verifies live LAN readiness, AP/router mode, and bridge configuration before launching proxies. Do not repeat this trace without new evidence.
 
-## Avoid repeated work
-- Do not repeat startup recovery, immutable-backup audit, iNIC compensation audit or PID 1 SIGUSR2 handler/block policy review.
-- Keep the cycle: source/test -> relevant local regression -> one complete Git tree/commit -> non-forced expected-SHA `main` update -> exact-commit Actions.
-- Keep checker-only validation separate from firmware L3 and router hardware L4. This commit changes contracts only.
+## Active task
+
+- Exact-head verification for product SHA `272b455fd8fb2884885e82ab9c59a22d620f1a91` now has 23 PASS, 0 FAIL, 1 PENDING among 24 push workflows.
+- Wireless DBDC production cross-build #52300110176 is PASS on the exact SHA:
+  - JCG-836PRO / `BOARD_MT7615_DBDC`: firmware cross-build, DBDC RC/TRX verification, and artifact upload all PASS.
+  - JCG-Q10Pro / `BOARD_MT7915_DBDC`: firmware cross-build, DBDC RC/TRX verification, and artifact upload all PASS.
+- AP/router checked-consumer #52300109915 PASS; MiniUPnP daemon lifecycle #52300110211 PASS; Firewall Startup #52300109788 PASS; WAN route #52300110342 PASS; Process inventory #52300109793 and fail-closed #52300109813 PASS; NVRAM transaction #52300109880 PASS; remaining completed workflows on this SHA PASS.
+- XY-C1 Firmware Validation #52300109967 remains IN_PROGRESS at last poll. Its Build XY-C1, TRX verification, and artifact-upload steps are all still running. This is the sole remaining exact-head production L3 requirement.
+- Checker-only repairs and their evidence are recorded in `dev_log.md`: `655d74133a7d46a0c1bb461bcb60fcd977243234`, `fe4257ff47aece9cbb584c9fbd81798153cb6eba`, `8e11cfbe04764f8b6f37c41e223dc18609239d2e`, `1c5ce0a67cc14e6cb3d97d2dbfaecdc27c889148`, `1783c83add0c3aa99c24d27ce6adba969abe23d6`, `4e5fded0594d31092e869085851401edeb8e7acc`, and `41b97a6aa2a6e765f27620169fde082578ea3874`.
+- Continue a distinct caller-backed P1 in RC startup/result propagation or router/network-state transitions. PENDING does not block independent work. Do not invent fixes from source-review speculation.
+
+## Verification boundary
+
+- MiniUPnP interface-index policy regression passed a focused host compile with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. This exercised the pure policy helper, not a full local firmware checkout.
+- DBDC Build/TRX/artifact evidence is VERIFIED on exact source SHA `272b455fd8fb2884885e82ab9c59a22d620f1a91`. XY-C1 Build/TRX/artifact is still PENDING on that same SHA; do not mark overall firmware L3 VERIFIED until it completes.
+- No full local firmware build is claimed. Physical-router L4 remains NOT VERIFIED.
+
+## Exact first action for the next GPT
+
+1. Recheck live `main` and exact-head XY-C1 run #52300109967 for source SHA `272b455fd8fb2884885e82ab9c59a22d620f1a91`. Confirm Build XY-C1, TRX output verification, and artifact upload all PASS; inspect logs if anything fails.
+2. While XY-C1 is pending, continue a distinct caller-backed P1 implementation slice. Do not repeat startup recovery, backup audit, protected-listener runtime-state trace, or AP-mode IPTV bridge-readiness trace.
+3. Keep source/test, atomic commit, and exact-SHA Actions together. If later product C changes, trigger and verify fresh firmware builds for the resulting exact SHA.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live `main`, the current handoff, and relevant exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the checkpoint with no file change and no commit. Do not ask the user what to do next.
 
 ---
 
