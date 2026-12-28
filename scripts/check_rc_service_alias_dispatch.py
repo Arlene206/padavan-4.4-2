@@ -5,6 +5,9 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 RC = (ROOT / "trunk/user/rc/src/rc.c").read_text()
+LAN = (ROOT / "trunk/user/rc/src/net_lan.c").read_text()
+STOR = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
+SERVICES_EX = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
 
 
 def block_body(source: str, opening_brace: int) -> tuple[str, int]:
@@ -127,4 +130,42 @@ for event_name, band, restart_call in (
     assert compact(restart_call) in dispatch_compact
     assert "rc_notify_merge_action_result" in dispatch_compact
 
-print("RC DHCP and Wi-Fi restart alias PID 1 dispatch contracts: PASS")
+# Samba and MiniDLNA depend on bridge readiness stored in PID 1's address space.
+# A short-lived RC applet has only the default EIO readiness value and must not
+# call these start/restart entry points directly.
+assert "static int lan_interface_start_status = EIO;" in LAN
+samba_start, _ = body_after(STOR, "int run_samba(void)")
+assert "samba_require_lan_interface_ready" in samba_start
+samba_gate, _ = body_after(
+    SERVICES_EX, "samba_require_lan_interface_ready(const char *operation)"
+)
+assert "lan_interface_readiness_status()" in samba_gate
+
+mini_start, _ = body_after(
+    STOR, "run_dms_with_enable_state(int force_rescan, int service_enabled)"
+)
+mini_restart, _ = body_after(STOR, "restart_dms(int force_rescan)")
+assert "lan_interface_readiness_status()" in mini_start
+assert "lan_interface_readiness_status()" in mini_restart
+
+for alias_name, event_name, direct_call in (
+    ("run_samba", "RCN_RESTART_SMBD", "restart_smbd("),
+    ("run_minidlna", "RCN_RESTART_DMS", "restart_dms("),
+):
+    alias, _ = body_after(RC, f'else if (!strcmp(base, "{alias_name}"))')
+    alias_compact = compact(alias)
+    assert f"notify_rc_status({event_name})" in alias_compact
+    assert direct_call not in alias_compact
+
+for event_name, restart_call in (
+    ("RCN_RESTART_SMBD", "restart_smbd()"),
+    ("RCN_RESTART_DMS", "restart_dms(0)"),
+):
+    dispatch, _ = body_after(
+        RC, f"else if (strcmp(entry->d_name, {event_name}) == 0)"
+    )
+    dispatch_compact = compact(dispatch)
+    assert compact(restart_call) in dispatch_compact
+    assert "rc_notify_merge_action_result" in dispatch_compact
+
+print("RC context-sensitive service alias PID 1 dispatch contracts: PASS")

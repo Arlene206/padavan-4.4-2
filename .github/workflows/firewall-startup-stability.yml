@@ -187,7 +187,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Verify DHCP restart alias uses PID 1 AP-mode preflight
+      - name: Verify context-sensitive service aliases dispatch through PID 1
         run: |
           set -eu
           python3 scripts/check_rc_service_alias_dispatch.py

@@ -6860,7 +6860,8 @@ main(int argc, char **argv)
 	}
 #if defined(APP_SMBD)
 	else if (!strcmp(base, "run_samba")) {
-		ret = restart_smbd();
+		/* PID 1 owns the confirmed br0 readiness state used by Samba. */
+		ret = notify_rc_status(RCN_RESTART_SMBD);
 	}
 #endif
 #if defined(APP_FTPD)
@@ -6875,7 +6876,8 @@ main(int argc, char **argv)
 #endif
 #if defined(APP_MINIDLNA)
 	else if (!strcmp(base, "run_minidlna")) {
-		ret = restart_dms(0);
+		/* PID 1 owns the confirmed br0 readiness state used by MiniDLNA. */
+		ret = notify_rc_status(RCN_RESTART_DMS);
 	}
 #endif
 #if defined(APP_FIREFLY)

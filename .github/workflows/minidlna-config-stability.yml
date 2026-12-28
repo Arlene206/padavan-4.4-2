@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - ".github/workflows/minidlna-config-stability.yml"
+      - "scripts/check_rc_service_alias_dispatch.py"
+      - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/minidlna_config_file.h"
@@ -12,6 +14,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/minidlna-config-stability.yml"
+      - "scripts/check_rc_service_alias_dispatch.py"
+      - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/minidlna_config_file.h"
@@ -26,6 +30,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify MiniDLNA start alias uses PID 1 bridge readiness
+        run: |
+          set -eu
+          python3 scripts/check_rc_service_alias_dispatch.py
+          python3 -m py_compile scripts/check_rc_service_alias_dispatch.py
       - name: Compile and run MiniDLNA atomic publication and INI injection regression
         run: |
           set -eu
