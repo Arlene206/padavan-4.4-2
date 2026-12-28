@@ -876,7 +876,7 @@ jobs:
               return_pos = compact.index("returnpreflight_status;", failure_pos)
               stop_pos = compact.index(authenticator_stop + "();", return_pos)
               assert preflight_pos < failure_pos < return_pos < stop_pos
-              assert "return -1;" in restart
+              assert "return-1;" not in compact[failure_pos:stop_pos]
           for restart in (wl_restart, rt_restart):
               compact = "".join(restart.split())
               assert "isolation_status=restart_guest_lan_isolation();" in compact

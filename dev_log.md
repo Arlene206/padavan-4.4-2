@@ -1,3 +1,9 @@
+## 2026-12-28 — Wireless restart workflow contract repair
+- Updated the radio-state and HTTPD regression contracts for the restart preflight's real status propagation: the original generator errno is returned before authentication/radio teardown, rather than being collapsed to `-1`.
+- Commits: `878a57ef6cb0df5fed9565fe3a24e03bcdf86047` implemented source/test/checker behavior; `1cef05fb604d8fa1c8af6e25a53e2b2effdc8602` aligned the duplicated preflight call contracts; `728d979ef0d2e5ebca2905f1d469111e4da4bd47` aligned the preflight error-return ordering check.
+- Exact-head HTTPD run #52406028878 on `728d979ef0d2e5ebca2905f1d469111e4da4bd47` exposed one additional stale assertion requiring a literal `return -1;` somewhere in both restart functions. The replacement now checks that no such collapsed return exists inside the preflight failure gate; exact-main rerun is pending.
+- Product source changed in `878a57ef6cb0df5fed9565fe3a24e03bcdf86047`; this milestone updates CI contracts and the chronological log only.
+
 ## 2026-12-28 — Storage rollback PID 1 dispatch workflow contract repair
 - Corrected the storage hotplug workflow's call-graph assertions for the new `umount_ejected_locked(..., retry_storage_start)` contract and added checks that physical eject, targeted safe removal, and eject-all queue rollback with PID 1 only after releasing the storage operation lock.
 - Product source changed in the preceding implementation milestone (`4f357395602805db7bd6507e34a4c16494846c57`); this commit changes workflow regression coverage and the chronological log only.
