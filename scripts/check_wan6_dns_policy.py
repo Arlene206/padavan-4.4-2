@@ -97,11 +97,13 @@ require(refresh_pending in callback,
         "unchanged successful DHCPv6 DNS leases must retry resolver reconciliation")
 require(session_unlock in callback and refresh_gate in callback and refresh_call in callback,
         "resolver reconciliation must be deferred until after callback-session unlock")
-require(callback.index("dns_status = store_wan_dns6(dns6_new);") <
-        callback.index(refresh_pending) <
-        callback.index(session_unlock) <
-        callback.index(refresh_gate) <
-        callback.index(refresh_call),
+dns_store_at = callback.index("dns_status = store_wan_dns6(dns6_new);")
+refresh_pending_at = callback.index(refresh_pending, dns_store_at)
+session_unlock_at = callback.index(session_unlock, refresh_pending_at)
+refresh_gate_at = callback.index(refresh_gate, session_unlock_at)
+refresh_call_at = callback.index(refresh_call, refresh_gate_at)
+require(dns_store_at < refresh_pending_at < session_unlock_at <
+        refresh_gate_at < refresh_call_at,
         "DHCPv6 DNS reconciliation must follow the checked store and release its session lock first")
 CALLBACK_POLICY = (ROOT / "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h").read_text()
 CALLBACK_TEST = (ROOT / "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c").read_text()
