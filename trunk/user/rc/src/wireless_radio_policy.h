@@ -533,6 +533,25 @@ wireless_radio_state_transition(int is_on, const wireless_radio_state_ops_t *ops
  */
 
 /*
+ * The sysfs module probe is tri-state: absent, present, or unknown. Never
+ * collapse a negative inspection result into "module absent", because that
+ * would skip required hardware-NAT interface registration.
+ */
+static inline int
+wireless_radio_module_presence_resolve(int probe_status, int *module_loaded)
+{
+	if (!module_loaded)
+		return -EINVAL;
+	*module_loaded = 0;
+	if (probe_status < 0)
+		return probe_status;
+	if (probe_status > 1)
+		return -EIO;
+	*module_loaded = probe_status;
+	return 0;
+}
+
+/*
  * An interface may be successfully raised before a required hardware-NAT
  * registration fails. Roll it back immediately so callers cannot leave an
  * unbridged, half-initialized VIF up while reporting startup failure.

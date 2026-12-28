@@ -3912,30 +3912,49 @@ jobs:
           down = "".join(body(
               source, "wireless_radio_force_interface_down(void *context, const char *ifname)"
           ).split())
-          hw_nat_gate = 'if(ret==0&&is_up&&is_module_loaded("hw_nat")){'
+          module_probe = (
+              'module_status=wireless_radio_module_presence_resolve('
+              'is_module_loaded_status("hw_nat"),&module_loaded);'
+          )
+          module_gate = "if(module_status==0&&module_loaded){"
           hw_nat_call = 'hw_nat_wait_status=doSystem("iwpriv%ssethw_nat_register=%d"'
           hw_nat_errno = "hw_nat_errno=errno;"
           hw_nat_normalize = (
               "hw_nat_status=wireless_radio_command_error_status("
               "hw_nat_wait_status,hw_nat_errno);"
           )
+          module_failure_gate = "if(hw_nat_status!=0){"
+          assert module_probe in control
+          assert 'is_module_loaded("hw_nat")' not in control
+          assert "wireless_radio_module_presence_resolve" in policy
+          assert "if(probe_status<0)returnprobe_status;" in "".join(
+              body(policy, "wireless_radio_module_presence_resolve(").split()
+          )
+          assert "if(probe_status>1)return-EIO;" in "".join(
+              body(policy, "wireless_radio_module_presence_resolve(").split()
+          )
+          assert "test_hw_nat_module_probe_fails_closed" in tests
+          assert "wireless_radio_module_presence_resolve(-EACCES,&module_loaded)" in "".join(tests.split())
           assert hw_nat_call in control
           assert hw_nat_errno in control
           assert hw_nat_normalize in control
           assert "rc_service_lifecycle_restore_errno(-hw_nat_status);" in control
           assert "wireless_radio_registration_failure_rollback(" in control
-          hw_nat_gate_at = control.index(hw_nat_gate)
-          hw_nat_clear_at = control.index("errno=0;", hw_nat_gate_at)
+          module_probe_at = control.index(module_probe)
+          module_gate_at = control.index(module_gate, module_probe_at)
+          hw_nat_clear_at = control.index("errno=0;", module_gate_at)
           hw_nat_call_at = control.index(hw_nat_call, hw_nat_clear_at)
           hw_nat_errno_at = control.index(hw_nat_errno, hw_nat_call_at)
           hw_nat_normalize_at = control.index(hw_nat_normalize, hw_nat_errno_at)
           hw_nat_rollback_at = control.index(
-              "wireless_radio_registration_failure_rollback(", hw_nat_normalize_at
+              "wireless_radio_registration_failure_rollback(", control.index(module_failure_gate, module_probe_at)
           )
           assert (
-              hw_nat_gate_at < hw_nat_clear_at < hw_nat_call_at
+              module_probe_at < module_gate_at < hw_nat_clear_at < hw_nat_call_at
               < hw_nat_errno_at < hw_nat_normalize_at < hw_nat_rollback_at
           )
+          assert control.index("hw_nat_status=module_status;") < control.index(module_failure_gate)
+          assert "cannotverifyhardwareNATmodulestate" in control
           assert "ifconfig(ifname,0,NULL,NULL)" in down
           assert "bring_down(context,ifname)" in rollback
           assert "returnregistration_status;" in rollback

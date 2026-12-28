@@ -941,6 +941,29 @@ fake_wireless_interface_down(void *opaque, const char *ifname)
 }
 
 static int
+test_hw_nat_module_probe_fails_closed(void)
+{
+	int module_loaded = 1;
+
+	if (wireless_radio_module_presence_resolve(0, &module_loaded) != 0 ||
+	    module_loaded != 0)
+		return 1;
+	if (wireless_radio_module_presence_resolve(1, &module_loaded) != 0 ||
+	    module_loaded != 1)
+		return 1;
+	if (wireless_radio_module_presence_resolve(-EACCES, &module_loaded) !=
+		    -EACCES || module_loaded != 0)
+		return 1;
+	if (wireless_radio_module_presence_resolve(-EIO, &module_loaded) !=
+		    -EIO || module_loaded != 0)
+		return 1;
+	if (wireless_radio_module_presence_resolve(2, &module_loaded) != -EIO ||
+	    module_loaded != 0)
+		return 1;
+	return wireless_radio_module_presence_resolve(1, NULL) != -EINVAL;
+}
+
+static int
 test_hw_nat_registration_failure_rolls_back_interface_activation(void)
 {
 	struct fake_wireless_interface_down fake;
@@ -2767,6 +2790,7 @@ main(void)
 	    test_interface_failures_are_not_published() ||
 	    test_interface_and_hw_nat_failures_preserve_first_error() ||
     test_early_marker_error_precedes_later_restart_failures() ||
+	    test_hw_nat_module_probe_fails_closed() ||
 	    test_hw_nat_registration_failure_rolls_back_interface_activation() ||
 	    test_main_ap_bridge_attach_failure_rolls_back_interface() ||
 	    test_main_ap_m2u_failure_rolls_back_interface() ||

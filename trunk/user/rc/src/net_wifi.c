@@ -63,29 +63,41 @@ wif_control(const char *wifname, int is_up)
 	logmessage(LOGNAME, "%s: ifname: %s, isup: %d", __func__, wifname, is_up);
 	ret = ifconfig(wifname, is_up ? IFUP : 0, NULL, NULL);
 #if defined (USE_MT7615_AP) || defined (USE_MT7915_AP) || defined (USE_MT76X2_AP)
-	/* Register only an interface that was actually brought up. */
-	if (ret == 0 && is_up && is_module_loaded("hw_nat")) {
-		int hw_nat_wait_status, hw_nat_errno, hw_nat_status;
+	/* Unknown sysfs state is not proof that hardware NAT is absent. */
+	if (ret == 0 && is_up) {
+		int module_loaded = 0;
+		int module_status, hw_nat_status;
+		int hw_nat_wait_status = 0, hw_nat_errno = 0;
 		int rollback_status = 0;
 
-		errno = 0;
-		hw_nat_wait_status = doSystem("iwpriv %s set hw_nat_register=%d",
-					      wifname, 1);
-		hw_nat_errno = errno;
-		hw_nat_status = wireless_radio_command_error_status(
-			hw_nat_wait_status, hw_nat_errno);
+		module_status = wireless_radio_module_presence_resolve(
+			is_module_loaded_status("hw_nat"), &module_loaded);
+		hw_nat_status = module_status;
+		if (module_status == 0 && module_loaded) {
+			errno = 0;
+			hw_nat_wait_status = doSystem("iwpriv %s set hw_nat_register=%d",
+						      wifname, 1);
+			hw_nat_errno = errno;
+			hw_nat_status = wireless_radio_command_error_status(
+				hw_nat_wait_status, hw_nat_errno);
+		}
 		if (hw_nat_status != 0) {
 			ret = wireless_radio_registration_failure_rollback(
 				wifname, hw_nat_status,
 				wireless_radio_force_interface_down, NULL,
 				&rollback_status);
-			logmessage(LOGNAME,
-				   "%s: hardware NAT registration failed for %s (status=%d, wait_status=%d, errno=%d)",
-				   __func__, wifname, hw_nat_status, hw_nat_wait_status,
-				   hw_nat_errno);
+			if (module_status != 0)
+				logmessage(LOGNAME,
+					   "%s: cannot verify hardware NAT module state for %s (status=%d)",
+					   __func__, wifname, hw_nat_status);
+			else
+				logmessage(LOGNAME,
+					   "%s: hardware NAT registration failed for %s (status=%d, wait_status=%d, errno=%d)",
+					   __func__, wifname, hw_nat_status,
+					   hw_nat_wait_status, hw_nat_errno);
 			if (rollback_status != 0)
 				logmessage(LOGNAME,
-					   "%s: failed to bring %s down after hardware NAT registration failure (status=%d)",
+					   "%s: failed to bring %s down after hardware NAT startup failure (status=%d)",
 					   __func__, wifname, rollback_status);
 			rc_service_lifecycle_restore_errno(-hw_nat_status);
 		}
