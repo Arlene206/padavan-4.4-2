@@ -181,7 +181,7 @@ main_signal_setup = section(
 )
 stop_handler_setup = section(
     main_signal_setup,
-    "/* Stop handler arms SIGCONT before explicitly unblocking it. */,
+    "/* Stop handler arms SIGCONT before explicitly unblocking it. */",
     "/* Does not work as intended",
 )
 assert "if (sigfillset(&sa.sa_mask) != 0)" in stop_handler_setup
