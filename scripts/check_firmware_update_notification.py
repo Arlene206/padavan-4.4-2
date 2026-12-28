@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 RC_DIR = ROOT / "trunk/user/rc/src"
 rc_source = (RC_DIR / "rc.c").read_text()
+net_source = (RC_DIR / "net.c").read_text()
 rc_header = (RC_DIR / "rc.h").read_text()
 policy = (RC_DIR / "rc_notify_batch_policy.h").read_text()
 policy_test = (RC_DIR / "tests/rc_notify_batch_policy.c").read_text()
@@ -474,9 +475,17 @@ for printer_state_check in (usb_printer_snapshot, usb_printer_restore):
     assert "PROCESS_PRESENCE_UNKNOWN" in printer_state_check
 
 iptv_snapshot = block(rc_source, "firmware_update_snapshot_iptv_service(")
-assert all('"' + name + '"' in iptv_snapshot for name in (
+iptv_group_snapshot = block(
+    net_source, "iptv_proxy_daemon_group_snapshot_status("
+)
+assert all('"' + name + '"' in iptv_group_snapshot for name in (
     "igmpproxy", "udpxy", "msd_lite", "xupnpd"
 ))
+assert "iptv_proxy_daemon_group_snapshot_status(" in iptv_snapshot
+assert "process_inventory_scan(" not in iptv_snapshot
+assert "net_iptv_proxy_lifecycle_lock_acquire(" in iptv_group_snapshot
+assert "process_inventory_scan(process_names[i], &process)" in iptv_group_snapshot
+assert "net_iptv_proxy_lifecycle_lock_finish(" in iptv_group_snapshot
 assert "firmware_update_service_group_snapshot_presence" in iptv_snapshot
 dns_forwarder_restore_case = background_restore.split(
     "case FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER:", 1

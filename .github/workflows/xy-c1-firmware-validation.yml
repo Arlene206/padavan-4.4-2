@@ -104,6 +104,7 @@ on:
       - "trunk/user/libdisk/src/tests/disk_inventory_policy.c"
       - "trunk/user/ebtables/**"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/smp.c"
       - "trunk/user/rc/src/smp_affinity_policy.h"
       - "trunk/user/rc/src/tests/smp_affinity_policy.c"
