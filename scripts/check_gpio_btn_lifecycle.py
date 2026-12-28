@@ -361,7 +361,22 @@ assert "status = safe_remove_usb_device(port, NULL);" in usb_remove_action
 assert 'ez_action_log_failure("USB safe removal", status);' in usb_remove_action
 assert "static void\nez_action_log_failure(" in btn_action
 script_action = function_body(btn_action, "ez_action_user_script(int script_param)")
-assert 'status = doSystem("%s %d", ez_script, script_param);' in script_action
+script_presence = script_action.index(
+    "status = check_if_file_exist_status(ez_script, &script_exists);"
+)
+script_probe_error = script_action.index("if (status != 0)", script_presence)
+script_probe_log = script_action.index(
+    'ez_action_log_failure("user button script inspection", status);',
+    script_probe_error,
+)
+script_probe_return = script_action.index("return;", script_probe_log)
+script_absent_gate = script_action.index("if (!script_exists)", script_probe_return)
+script_launch = script_action.index('status = doSystem("%s %d", ez_script, script_param);')
+assert (
+    script_presence < script_probe_error < script_probe_log < script_probe_return
+    < script_absent_gate < script_launch
+)
+assert "check_if_file_exist(ez_script)" not in script_action
 assert 'ez_action_log_failure("user button script", status);' in script_action
 result_logger = function_body(btn_action, "ez_action_log_failure(")
 assert "if (status != 0)" in result_logger

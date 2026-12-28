@@ -236,9 +236,15 @@ static void
 ez_action_user_script(int script_param)
 {
 	const char *ez_script = "/etc/storage/ez_buttons_script.sh";
+	int script_exists = 0;
 	int status;
 
-	if (!check_if_file_exist(ez_script))
+	status = check_if_file_exist_status(ez_script, &script_exists);
+	if (status != 0) {
+		ez_action_log_failure("user button script inspection", status);
+		return;
+	}
+	if (!script_exists)
 		return;
 
 	logmessage("gpio_btn", "Execute %s %d", ez_script, script_param);
