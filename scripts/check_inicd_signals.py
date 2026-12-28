@@ -392,10 +392,10 @@ inic_start_compact = " ".join(inic_start.split())
 initial_isolate = "operation_status = phy_isolate_inic(1);"
 rgmii_enable = "operation_status = phy_disable_inic(0);"
 radio_off_transition = (
-    "wireless_inic_radio_transition(0, &wireless_inic_radio_ops, &radio_context)"
+    "wireless_inic_radio_transition_report_cleanup( 0, &wireless_inic_radio_ops, &radio_context, &radio_transition_cleanup_status)"
 )
 radio_on_transition = (
-    "wireless_inic_radio_transition(1, &wireless_inic_radio_ops, &radio_context)"
+    "wireless_inic_radio_transition_report_cleanup( 1, &wireless_inic_radio_ops, &radio_context, &radio_transition_cleanup_status)"
 )
 ifup_call = "wif_control_success(ifname_inic, 1)"
 bridge_call = "wireless_bridge_membership_record("
@@ -409,6 +409,7 @@ assert radio_off_transition in inic_start_compact
 assert radio_on_transition in inic_start_compact
 assert inic_start_compact.index(initial_isolate) < inic_start_compact.index(rgmii_enable)
 assert inic_start_compact.index(radio_off_transition) < inic_start_compact.index(ifup_call)
+assert "radio-transition=%d" in inic_start
 assert inic_start_compact.index(ifup_call) < inic_start_compact.index(radio_on_transition)
 assert inic_start_compact.index(radio_on_transition) < inic_start_compact.index(bridge_call)
 assert "phy_isolate_inic(0)" not in inic_start_compact

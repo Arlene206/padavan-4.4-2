@@ -1,3 +1,11 @@
+## 2026-12-28 19:36 UTC+8 — Fix final iNIC rollback consumer test contracts
+
+- Exact-head `1a9855c867b210cacf8dd088cfa072d3ea1239cb` confirmed the updated wireless source assertions now reach the periodic iNIC health section, but failed because the workflow searched a raw multiline function body using a whitespace-normalized call token. The follow-on ordering assertion also mixed raw and compact offsets. Switched the call/error/return ordering check to one compact source string.
+- The same exact SHA exposed stale iNIC signal checker startup assertions at `scripts/check_inicd_signals.py:408`, still expecting the compatibility wrapper for radio-off/radio-on startup. Updated those assertions to require the report-bearing helper and cleanup result, without reducing ordering guarantees.
+- Exact-head Actions: AI handoff doc contract PASS; workflow file-size guard PASS; Wireless radio state and iNIC signal lifecycle FAILED on these stale source contracts; XY-C1 firmware build remained in progress when polled. A fresh exact-head run is required for both corrected checks.
+
+---
+
 ## 2026-12-28 19:34 UTC+8 — Align iNIC signal and wireless checks with cleanup-reporting callers
 
 - Exact-head `6ff681f8af04cc8b36d1714df811037284b43076` produced two expected stale-contract failures after moving the startup and periodic health callers to the reporting API:

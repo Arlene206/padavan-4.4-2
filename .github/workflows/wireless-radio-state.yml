@@ -2483,7 +2483,10 @@ jobs:
           assert "saved_errno = errno;" in inic_check_compact[mode_read_pos:mode_parse_pos]
           assert "if (status != 0)" in inic_check
           assert "return wireless_radio_restart_status(0, status);" in inic_check
-          assert inic_check.index(disable_call) < inic_check.index("if (status != 0)", inic_check.index(disable_call)) < inic_check.index("return wireless_radio_restart_status(0, status);", inic_check.index(disable_call))
+          disable_pos = inic_check_compact.index(disable_call)
+          disable_error_pos = inic_check_compact.index("if (status != 0)", disable_pos)
+          disable_return_pos = inic_check_compact.index("return wireless_radio_restart_status(0, status);", disable_pos)
+          assert disable_pos < disable_error_pos < disable_return_pos
           radio_policy_test = (rc / "tests/wireless_radio_policy.c").read_text()
           assert "test_inic_radio_disable_isolates_before_power_off_and_publication" in radio_policy_test
           assert "test_inic_radio_isolation_failure_still_powers_off_without_publishing" in radio_policy_test
