@@ -261,7 +261,7 @@ require(
     "deferred VPN-client notification failure needs a regression",
 )
 
-down_hook = body(WAN, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+down_hook = body(WAN, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
 down_hook_inspect = down_hook.index("check_if_file_exist_status(")
 down_hook_inspect_error = down_hook.index(
     "if (post_script_check_status != 0)", down_hook_inspect

@@ -1,3 +1,11 @@
+## 2026-12-28 — Update WAN detect_wan checker for deferred teardown signature
+
+- Parent: `aab859c14e470b197c000abd5c68746b848c4e89`. WAN route-status #52207986136 passed DNS/read-status, VLAN/bridge and firewall contracts, then failed at `scripts/check_wan_detect_wan_status.py:264` because its `wan_down_internal()` lookup still expected the old 3-argument signature. The current definition has a fourth `defer_authenticator_stop` parameter.
+- Updated that lookup to the stable 3-argument prefix plus comma. No product C source changed.
+- On parent `aab859c14e470b197c000abd5c68746b848c4e89`, AI handoff #52207986131 PASS; Process fail-closed #52207986029 and HTTPD #52207986087 were QUEUED at last poll. Exact route-status rerun after this fix pending. No MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-28 — Complete modem checker migration to deferred WAN teardown
 
 - Parent: `c7cbeeed5b50aef488c0ca0a70db0ca31c190e65`. Review of the updated `check_modem_wan_start_status.py` found one remaining stale order assertion at line 1318: although the expected stop call at line 1313 had been updated, the subsequent ordering check still searched for the removed `wan_down(man_ifname, unit, 1)` call.
