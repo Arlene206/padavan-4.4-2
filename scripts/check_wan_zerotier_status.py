@@ -203,13 +203,14 @@ require(
 start_preflight_at = prepare_start.index("if ! zerotier_static_route_state_preflight_cleanup; then")
 start_abort_at = prepare_start.index("return 1", start_preflight_at)
 start_guard_end_at = prepare_start.index("\n\tfi", start_abort_at)
-start_kill_at = launch_prepared.index("kill_z")
+launch_kill_at = launch_prepared.index("if ! kill_z; then")
 stop_preflight_at = stop_zero.index("if ! zerotier_static_route_state_preflight_cleanup; then")
 stop_abort_at = stop_zero.index("return 1", stop_preflight_at)
 stop_guard_end_at = stop_zero.index("\n\tfi", stop_abort_at)
 stop_kill_at = stop_zero.index("kill_z")
 require(
-    start_preflight_at < start_abort_at < start_guard_end_at < start_kill_at
+    start_preflight_at < start_abort_at < start_guard_end_at
+    and launch_kill_at >= 0
     and stop_preflight_at < stop_abort_at < stop_guard_end_at < stop_kill_at
     and "pending route start restarted the daemon" in ZEROTIER_TEST
     and "pending route start signalled the managed daemon" in ZEROTIER_TEST

@@ -673,7 +673,7 @@ for marker in ("locked FRPS-only stop failed", "read NVRAM before stopping",
                "FRPS-only stop killed outbound FRPC", "UNKNOWN FRPC",
                "UNKNOWN server identity before signalling"):
     require(marker in stop_test, f"FRPS selective stop regression omits {marker}")
-for marker in ("frp_notify_pid1", "watchdog launched FRP without passing through PID1",
+for marker in ("frp_notify_pid1", "watchdog launched or prepared FRP without passing through PID1",
                "PID1 notification failure", "missing roles and queues one PID1 notification"):
     require(marker in test, f"FRP watchdog notification regression omits {marker}")
 require(workflow.count('      - "trunk/user/rc/Makefile"\n') == 2,
