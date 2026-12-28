@@ -88,6 +88,15 @@ assert 'aria_expected_exe_after=$(stat -L -c \'%d:%i\' "$SVC_PATH" 2>/dev/null)'
 assert 'aria_expected_exe_path_after=$(readlink -f "$SVC_PATH" 2>/dev/null)' in process_scan
 assert 'aria_process_pids=$aria_scan_verified_pids' in process_scan
 assert process_scan.index('aria_process_pids=$aria_scan_verified_pids') > process_scan.index('for aria_scan_entry in $aria_process_candidates; do')
+# A complete scan with no managed candidate is ABSENT even before storage is
+# published; only a live candidate requires the managed config/download roots.
+exe_recheck = process_scan.index('aria_expected_exe_after=$(stat -L -c')
+exe_path_recheck = process_scan.index('aria_expected_exe_path_after=$(readlink -f')
+empty_inventory = process_scan.index('[ -n "$aria_scan_verified_pids" ] || return 1')
+config_recheck = process_scan.index('aria_process_config_dir_identity || return 2')
+download_recheck = process_scan.index('aria_process_download_dir_identity || return 2')
+assert exe_recheck < empty_inventory < config_recheck < download_recheck
+assert exe_path_recheck < empty_inventory
 assert "TEST_FULL_SCAN_REUSE_ON_STAT=1" in test
 assert "TEST_FULL_SCAN_NONMATCH_ON_STAT=1" in test
 reset_state = test.split("reset_state() {", 1)[1].split("\n}", 1)[0]

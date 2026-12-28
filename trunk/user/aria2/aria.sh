@@ -440,15 +440,22 @@ aria_process_state_once()
 		fi
 	done
 
-	aria_process_config_dir_identity || return 2
-	[ "$aria_expected_config_dir_identity" = "$aria_expected_config_dir_identity_initial" ] || return 2
-	aria_process_download_dir_identity || return 2
-	[ "$aria_expected_download_dir_identity" = "$aria_expected_download_dir_identity_initial" ] || return 2
+	# The executable identity is needed to distinguish a complete scan from
+	# an incomplete one, but storage publication is not needed to prove that
+	# no managed daemon exists. Check the candidate set before requiring its
+	# config/download directories so an unpublished mount remains ABSENT.
 	aria_expected_exe_after=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	[ "$aria_expected_exe_after" = "$aria_expected_exe" ] || return 2
 	aria_expected_exe_path_after=$(readlink -f "$SVC_PATH" 2>/dev/null) || return 2
 	[ "$aria_expected_exe_path_after" = "$aria_expected_exe_path" ] || return 2
 	[ -n "$aria_scan_verified_pids" ] || return 1
+
+	# A live matching process must still be bound to the same managed storage
+	# roots captured before and throughout procfs enumeration.
+	aria_process_config_dir_identity || return 2
+	[ "$aria_expected_config_dir_identity" = "$aria_expected_config_dir_identity_initial" ] || return 2
+	aria_process_download_dir_identity || return 2
+	[ "$aria_expected_download_dir_identity" = "$aria_expected_download_dir_identity_initial" ] || return 2
 	aria_process_pids=$aria_scan_verified_pids
 	return 0
 }
