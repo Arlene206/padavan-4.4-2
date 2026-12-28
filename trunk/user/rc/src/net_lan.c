@@ -4631,7 +4631,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int nvram_rollback_status = 0, network_rollback_status = 0;
 	int network_rollback_cleanup_status = 0, network_transaction_applied = 0;
 	int refresh_hosts, networkmap_retry_pending;
-	int networkmap_status, networkmap_retry_status;
+	int networkmap_retry_status;
 	int is_ap_mode = 1, refresh_as_ap = 1;
 	int ap_mode_status, refresh_mode_status;
 	int lease_dns_valid, lease_wins_valid, lease_domain_valid;
@@ -5041,25 +5041,16 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 
 	if (lan_dhcp_networkmap_request_required(
 		address_changed, is_renew, networkmap_retry_pending)) {
-		if (networkmap_retry_pending) {
-			networkmap_retry_status = notify_rc_status(RCN_RESTART_NETWORKMAP);
-			if (networkmap_retry_status != 0)
-				logmessage("DHCP LAN Client",
-					   "cannot requeue pending networkmap refresh (errno=%d)",
-					   errno ? errno : EIO);
-		} else {
-			networkmap_status = restart_networkmap();
-			if (networkmap_status != 0) {
-				logmessage("DHCP LAN Client",
-					   "networkmap refresh after lease update failed on %s (status=%d)",
-					   lan_ifname, networkmap_status);
-				networkmap_retry_status = notify_rc_status(RCN_RESTART_NETWORKMAP);
-				if (networkmap_retry_status != 0)
-					logmessage("DHCP LAN Client",
-						   "cannot queue deferred networkmap refresh (errno=%d)",
-						   errno ? errno : EIO);
-			}
-		}
+		/*
+		 * udhcpc invokes this callback in a short-lived rc applet process.
+		 * Its copy of lan_interface_start_status is still EIO; only PID 1
+		 * owns the successful start_lan() result. Always queue the refresh.
+		 */
+		networkmap_retry_status = notify_rc_status(RCN_RESTART_NETWORKMAP);
+		if (networkmap_retry_status != 0)
+			logmessage("DHCP LAN Client",
+				   "networkmap refresh notification after lease update failed on %s (status=%d)",
+				   lan_ifname, networkmap_retry_status);
 	}
 
 #if defined(APP_SMBD)

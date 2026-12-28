@@ -91,6 +91,7 @@ lifecycle_lock = read("trunk/user/rc/src/networkmap_lifecycle_lock.h")
 lifecycle_lock_test = read("trunk/user/rc/src/tests/networkmap_lifecycle_lock.c")
 rc = read("trunk/user/rc/src/rc.c")
 rc_header = read("trunk/user/rc/src/rc.h")
+net_lan = read("trunk/user/rc/src/net_lan.c")
 workflow = read(".github/workflows/networkmap-signal-stability.yml")
 
 for token in (
@@ -644,6 +645,13 @@ networkmap_alias = function_body(
 networkmap_alias_compact = re.sub(r"\s+", "", networkmap_alias)
 assert "notify_rc_status(RCN_RESTART_NETWORKMAP)" in networkmap_alias_compact
 assert "restart_networkmap()" not in networkmap_alias_compact
+lan_bound = function_body(
+    net_lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)"
+)
+assert "lan_dhcp_networkmap_retry_pending()" in lan_bound
+assert "notify_rc_status(RCN_RESTART_NETWORKMAP)" in lan_bound
+assert "restart_networkmap()" not in lan_bound
+
 assert "int start_networkmap(int first_call);" in rc_header
 assert "int stop_networkmap(void);" in rc_header
 assert "int restart_networkmap(void);" in rc_header
