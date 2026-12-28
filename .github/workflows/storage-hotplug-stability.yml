@@ -1887,7 +1887,12 @@ jobs:
               ("run_aria(void)", "run_aria_with_start_state"),
           ):
               wrapper_body = function_body(storage, wrapper_signature)
-              assert "return " + helper_name + "(NULL);" in wrapper_body
+              wrapper_compact = "".join(wrapper_body.split())
+              lock_at = wrapper_compact.index("storage_operation_lock_acquire(file_lock)")
+              helper_at = wrapper_compact.index(helper_name + "(NULL)")
+              unlock_at = wrapper_compact.index("file_unlock(storage_lock)")
+              assert lock_at < helper_at < unlock_at
+              assert "rc_service_lifecycle_restore_errno(status_errno);" in wrapper_body
           storage_media_publish_compact = "".join(storage_media_publish.split())
           assert "config_file_open_parent_dir(link_path,target_name,sizeof(target_name))" in storage_media_publish_compact
           assert "fstat(directory_fd,&parent_info)" in storage_media_publish_compact
