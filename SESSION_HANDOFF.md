@@ -56,20 +56,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Product-source baseline: `50f03d642ac421ab348404f9d74f0cb73de76d23`; active descendants are test/checker/workflow changes. Current main before this correction was `ecb020014a323b71db962815005e119f59a3d249`.
-- USB storage hotplug run #52229738236 on exact parent `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e` failed at `scripts/check_storage_safe_remove.py:1956`, after the preceding storage teardown checks passed. The failure was a stale ZeroTier restart source assertion requiring `start_zero`; current `zerotier_lifecycle_locked_action()` uses `zerotier_prepare_start_config()` before `stop_zero()`, then `zerotier_launch_prepared()` after a confirmed successful stop.
-- THIS COMMIT updates the integrated storage checker to require the actual staged-restart sequence, verify both preflight and stop errno propagation, ensure disabled mode does not launch, and check that the ZeroTier regression contains the preparation-failure case. No production source or runtime test was weakened or changed.
-- Exact-main checks on predecessor `ecb0200`: Process inventory/lifecycle #52229915593 PASS; HTTPD #52229915533 PASS; AI handoff #52229915627 PASS; workflow size #52229915565 PASS. XY-C1 #52229915525 was IN_PROGRESS at last observation with all source-contract/pre-build steps PASS and Build XY-C1 running. Earlier mdev #52229738251 PASS on `0110e7b`.
+- Product-source baseline: `50f03d642ac421ab348404f9d74f0cb73de76d23`. XY-C1 firmware validation on exact `ecb020014a323b71db962815005e119f59a3d249` completed successfully in run #52229915525: Build XY-C1 PASS, TRX verification PASS, artifact upload PASS (artifact #18024032260, 13,053,403 bytes). The later `4a1d81e` checker-only push run #52231681109 completed success but skipped all three build/artifact steps because no firmware inputs changed. Therefore the available L3 evidence is the actual `ecb0200` product-source tree, not the later checker-only SHA.
+- USB storage run #52231680910 on `4a1d81e75ef9c31594f59750faf8d483896ad9fc` failed in the final storage source-contract check. The staged ZeroTier order assertions passed; the test-presence assertion then looked for stale `TEST_ZT_START_STATUS=23`, while the actual regression correctly uses `TEST_ZT_LAUNCH_STATUS=23`. This commit corrects that exact checker token only. No product source or runtime regression changed.
+- Exact `4a1d81e` non-storage push checks PASS: XY-C1 validation wrapper #52231681109 (build steps skipped), MiniUPnP UDP #52231680807, 802.1x #52231680928, MiniUPnP options #52231680893, HTTPD #52231680853, MiniUPnP SSDP #52231680872, MiniUPnP network/lease #52231680792, NFQUEUE #52231680866, select #52231680874 and AI handoff docs #52231680868. The storage workflow failed only at the stale test token.
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
 
 ## Verification boundary
 
-- Parent main SHA for THIS COMMIT: `ecb020014a323b71db962815005e119f59a3d249`.
-- Exact-head storage-hotplug Actions for THIS COMMIT are pending. The previous storage run #52229738236 failed only at the stale ZeroTier integration assertion in the final source checker; preceding host/runtime checks passed. No local checkout is available, so the Python checker was not run locally.
-- XY-C1 run #52229915525 is a `push` run on exact predecessor `ecb0200`; its Build XY-C1 step was still in progress, with TRX and artifact steps pending. Do not report L3 until Build, TRX verification and artifact upload all pass on one exact production-source SHA. Physical-router L4 remains NOT VERIFIED.
+- Parent main SHA for this checker correction: `4a1d81e75ef9c31594f59750faf8d483896ad9fc`.
+- Exact-head USB storage Actions for this correction are pending. Prior #52231680910 completed all earlier host/runtime and storage teardown checks and failed at the final ZeroTier regression-presence assertion due solely to the checker expecting `TEST_ZT_START_STATUS=23` instead of the fixture's `TEST_ZT_LAUNCH_STATUS=23`. No local checkout/test was available.
+- Full XY-C1 Build/TRX/artifact evidence exists on exact source tree `ecb020014a323b71db962815005e119f59a3d249` in #52229915525, artifact #18024032260. #52231681109 on the checker-only descendant `4a1d81e` skipped those build steps. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-main storage-hotplug run triggered by THIS COMMIT; if it fails, read the failed job log and fix the specific assertion without reducing behavior coverage.
-2. Reconcile XY-C1 #52229915525; if it completed, verify Build XY-C1, TRX verification and artifact upload all passed on its exact SHA. If it remains pending, continue independent work rather than polling repeatedly.
-3. Resume the P1 RC/PID 1 startup-result propagation queue with a distinct caller-backed defect; otherwise continue the P1 service lifecycle/rollback queue. Do not reopen already completed WAN/SoftEther slices without new evidence.
+1. Inspect USB storage run triggered by this checker correction; read the exact failed step/job logs if it still fails, otherwise mark the staged ZeroTier integration slice complete.
+2. Continue the P1 PID 1 signal-mask fallback repair: when restoring PID 1's original work-signal mask fails, do not leave SIGUSR1/SIGALRM/SIGCHLD/shutdown signals blocked indefinitely. Add a tested SIG_UNBLOCK fallback for the entire queued-work signal set and bounded normal-context recovery when both restore and fallback fail.
+3. Re-run PID 1 mdev/process-lifecycle workflows on the exact resulting SHA. No local checkout or hardware L4 is available; do not claim either.
+

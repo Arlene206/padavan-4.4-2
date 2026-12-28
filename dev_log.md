@@ -1,3 +1,13 @@
+## 2026-12-28 — Correct ZeroTier restart regression marker in storage integration checker
+
+- Parent main SHA: `4a1d81e75ef9c31594f59750faf8d483896ad9fc`. USB storage run #52231680910 completed the preceding storage safety checks and failed only at the final ZeroTier regression-presence assertion.
+- The staged-restart source-order contract passed. The remaining marker expected `TEST_ZT_START_STATUS=23`, but the current fixture uses `TEST_ZT_LAUNCH_STATUS=23`; the assertion therefore rejected the correct regression fixture. Updated the marker to the real test variable. No product source or runtime test changed.
+- Exact `4a1d81e` non-storage checks passed: 802.1x, HTTPD, all six MiniUPnP security/regression runs, and AI handoff. XY-C1 run #52231681109 completed but Build/TRX/artifact steps were skipped because this checker-only change did not touch firmware inputs.
+- Separately, XY-C1 run #52229915525 on exact product tree `ecb020014a323b71db962815005e119f59a3d249` completed Build XY-C1, TRX verification and artifact upload successfully (artifact #18024032260, 13,053,403 bytes). Physical-router L4 remains NOT VERIFIED.
+- Exact-head USB storage validation for THIS COMMIT is pending. No local checkout or local test run was available.
+
+---
+
 ## 2026-12-28 — Align storage hotplug ZeroTier restart contract with staged launch
 
 - Parent main SHA: `ecb020014a323b71db962815005e119f59a3d249`. USB storage hotplug run #52229738236 on `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e` failed in `scripts/check_storage_safe_remove.py` at line 1956: the checker searched for `start_zero`, which no longer exists in the lifecycle-locked restart action.

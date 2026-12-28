@@ -1979,7 +1979,7 @@ require('zerotier_lifecycle_lock_execute "$zt_lock_file" "$zt_wait_seconds" zero
 require("TEST_ZT_ENABLE_STATUS=19" in zerotier_test and
         "TEST_ZT_PREPARE_STATUS=29" in zerotier_test and
         "TEST_ZT_STOP_STATUS=17" in zerotier_test and
-        "TEST_ZT_START_STATUS=23" in zerotier_test and
+        "TEST_ZT_LAUNCH_STATUS=23" in zerotier_test and
         "ZeroTier restart selector, ordering or failure propagation regression" in zerotier_test,
         "ZeroTier restart regression must cover selector, preflight, stop and launch errors")
 require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "ZeroTier", stop_zerotier())' in stop_all,
