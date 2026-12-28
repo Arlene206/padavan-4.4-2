@@ -35,6 +35,7 @@ assert "init_reap_queue_has_capacity" in stop_handler
 assert "init_reap_queue_push" in stop_handler
 assert "if (signal(SIGCONT, record_signo) == SIG_ERR)" in stop_handler
 assert "cannot install PID1 SIGCONT handler" in stop_handler
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in stop_handler
 assert "if (sigemptyset(&sigcont_set) != 0)" in stop_handler
 assert "else if (sigaddset(&sigcont_set, SIGCONT) != 0)" in stop_handler
 assert "if (signal(SIGCONT, SIG_DFL) == SIG_ERR)" in stop_handler
@@ -180,12 +181,11 @@ main_signal_setup = section(
 )
 stop_handler_setup = section(
     main_signal_setup,
-    "/* Stop handler must allow only SIGCONT inside itself */",
+    "/* Stop handler arms SIGCONT before explicitly unblocking it. */,
     "/* Does not work as intended",
 )
 assert "if (sigfillset(&sa.sa_mask) != 0)" in stop_handler_setup
 assert "sigdelset(&sa.sa_mask, SIGCONT)" not in stop_handler_setup
-assert "if (sigfillset(&sa.sa_mask) != 0)" in stop_handler_setup
 assert "cannot initialize PID1 stop-handler signal mask" in stop_handler_setup
 assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in stop_handler_setup
 assert "if (sigaction_set(SIGTSTP, &sa) != 0)" in stop_handler_setup
