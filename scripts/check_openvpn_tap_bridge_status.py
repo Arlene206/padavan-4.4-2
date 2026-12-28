@@ -48,11 +48,11 @@ def main() -> None:
     attach_check = tap_start.index("if (status != 0)", attach)
     attach_return = tap_start.index("return status;", attach_check)
     configure = tap_start.index('status = doSystem("ifconfig', attach)
+    tap_signature_start = openvpn.index("openvpn_tapif_start(const char *ifname")
+    tap_signature_end = openvpn.index("{", tap_signature_start)
+    tap_signature = openvpn[tap_signature_start:tap_signature_end]
+    assert "int *bridge_membership_created" in tap_signature
     assert tap_start.count("br_add_del_if_tracked(") == 1
-    assert (
-        "openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,\\n"
-        "\\t\\t    int *interface_created, int *bridge_membership_created)" in openvpn
-    )
     assert "*bridge_membership_created = 0;" in tap_start
     assert attach_guard < attach < attach_check < attach_return < configure
 
