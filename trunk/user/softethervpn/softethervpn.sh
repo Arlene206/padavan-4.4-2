@@ -419,8 +419,20 @@ func_start(){
 		return 1
 	fi
 	func_exec_dir_prepare || return $?
-	func_copy_config_if_present vpn_client.config || return $?
-	func_copy_config_if_present vpn_server.config || return $?
+	case "$1" in
+		vpnserver)
+			func_copy_config_if_present vpn_server.config || return $?
+			;;
+		vpnclient)
+			func_copy_config_if_present vpn_client.config || return $?
+			;;
+		vpncmd)
+			;;
+		*)
+			func_log "refusing unsupported SoftEther executable: $1"
+			return 1
+			;;
+	esac
 	func_install_exec_link "$vpn_ro_dir/$1" "$vpn_exec_dir/$1" || return $?
 	func_install_exec_link "$vpn_ro_dir/hamcore.se2" "$vpn_exec_dir/hamcore.se2" || return $?
 	if [ "$1" = "vpncmd" ]; then

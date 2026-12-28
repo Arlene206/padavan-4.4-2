@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Product-source baseline includes WAN static/protocol-unknown route-down deferral (`73a92b2ee23aff69c1bec9f5b763ab62a98884ae`) and firmware-update authenticator preservation (`b5bb50efe1efc357913ab1e7d87e630bd5d3b700`); this commit aligns the Process lifecycle integration checker with that firmware behavior.
+- Latest integrated product-source baseline before the active SoftEther slice: `3a3426c3bede1f1ccd701191fe37aec77a405fde`. It includes WAN/MAN resolver-status propagation (exact WAN route #52214799019 PASS on checker descendant `422e74e`), FRP/ZeroTier restart preflight (exact FRP #52221796249 and ZeroTier #52221796294 PASS on `b60cd07`), WAN ARP identity/config snapshot checks (exact current-main WAN ARP #52227103553 PASS), and atomic Internet-probe NVRAM settings (exact signal lifecycle #52227024603 PASS on `3a3426c`). XY-C1 #52227024523 and DBDC #52227024538 on `3a3426c` were still IN_PROGRESS at last check; no L3 claim is made.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 - No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
@@ -56,21 +56,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Production fix `26786e52d536eb1d60ea2f02a1a633081d6a995a` captures resolver refresh failures in WAN startup and WAN/MAN up/down operation results without rolling back live links or short-circuiting teardown. WAN/MAN up preserve the pre-refresh DHCP route-only status.
-- Exact WAN route #52214032349 on `26786e5` failed at step 24 due to whitespace removal inside quoted labels; steps 1–23 passed.
-- Exact WAN route #52214484062 on `ea1a2b6` failed at the startup matcher due to doubled regex backslashes; other independent regressions on that SHA passed.
-- Exact WAN route #52214599122 on `768edaf` passed the startup matcher but failed WAN-up ordering because the checker selected an earlier, pre-refresh status aggregation. This follow-up searches for the aggregate after the refresh call; no production C changed.
+- SoftEtherVPN per-service configuration isolation in `trunk/user/softethervpn/softethervpn.sh`.
+- Previous `func_start()` staged both `vpn_client.config` and `vpn_server.config` for every executable. A malformed or unreadable client config could block server startup (and vice versa), while `vpncmd` unnecessarily depended on both daemon configs. Copying both also risked overwriting the peer daemon's runtime configuration.
+- This commit selects only `vpn_server.config` for `vpnserver`, only `vpn_client.config` for `vpnclient`, and neither for `vpncmd`; unsupported executable selectors fail closed. Regression coverage invokes the actual helper with fake executables and poisoned unrelated symlinks, checking both daemon directions and config-free `vpncmd`.
+- Existing `softethervpn-staging.yml` already covers source and test paths on push/pull_request; no workflow change is needed. No local checkout or local shell test is available.
 
 ## Verification boundary
 
-- Main baseline for this correction: `768edafd7cba5e343f8c33ce55a57dc6336f0729`. Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup writes.
-- WAN route runs #52214032349, #52214484062, and #52214599122 all FAILED in the new resolver source-contract checker, each at a different test-matcher defect. In every case all steps before step 24 passed; subsequent steps were skipped by fail-fast. Do not treat any of those SHAs as resolver task PASS.
-- This corrective commit fixes post-refresh status aggregation matching. Need fresh exact-head run and confirm the full WAN route matrix.
-- No local build or physical-router verification was performed. XY-C1 #52209380106 is historical evidence for `bfa0ed5` only; physical L4 remains NOT VERIFIED.
+- Pre-slice main parent: `713495e6471652a29a0378f0f10d23ca38271b9a`; immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- Exact-host SoftEther runtime staging and shell syntax must pass on this commit's exact push SHA before this slice is marked HOST VERIFIED.
+- XY-C1 #52227024523 and DBDC #52227024538 were still IN_PROGRESS on product-source SHA `3a3426c3bede1f1ccd701191fe37aec77a405fde` at last check. This SoftEther change has no L3 or physical-router L4 verification.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head WAN route run for this commit; use its logs if any source-contract assertion fails. Only mark resolver propagation complete after the entire run passes.
-2. Check WAN DHCP callback, WAN teardown, DNSMasq, other exact-head regressions and XY-C1 Build/TRX/artifact. Queued/running remains PENDING.
-3. Continue with an independent production defect once this CI slice is green; keep source, regression, atomic commit and exact-SHA Actions in the same loop.
-
+1. Inspect the exact-head `SoftEtherVPN runtime staging security` push run for THIS COMMIT; if it fails, fetch its job log and repair the regression/source contract without weakening coverage.
+2. Confirm other Actions triggered by this source/test change; leave independent queued/running jobs pending rather than waiting idly.
+3. Once SoftEther staging passes, rotate to a distinct high-risk module from the whole-userland ledger; do not resume closed WAN resolver or plugin-preflight work absent new evidence.

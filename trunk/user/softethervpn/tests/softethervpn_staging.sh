@@ -16,10 +16,10 @@ fail()
 extract_helpers()
 {
   awk '
-    /^func_exec_dir_validate\(\)$/ || /^func_exec_dir_prepare\(\)$/ || /^func_install_exec_link\(\)$/ || /^func_copy_config_if_present\(\)$/ || /^func_cleanup_config_stage\(\)$/ || /^func_save_config_if_present\(\)$/ { capture = 1 }
+    /^func_exec_dir_validate\(\)$/ || /^func_exec_dir_prepare\(\)$/ || /^func_install_exec_link\(\)$/ || /^func_copy_config_if_present\(\)$/ || /^func_cleanup_config_stage\(\)$/ || /^func_save_config_if_present\(\)$/ || /^func_start\(\)\{/ { capture = 1 }
     capture { print }
     capture && /^}$/ { capture = 0; found++ }
-    END { if (found != 6) exit 1 }
+    END { if (found != 7) exit 1 }
   ' "$SOURCE" > "$HELPERS" || fail "could not extract runtime-directory helpers"
 }
 
@@ -424,5 +424,70 @@ grep -F 'func_exec_dir_prepare || return $?' "$SOURCE" >/dev/null ||
 grep -F 'mkdir -p $vpn_exec_dir' "$SOURCE" >/dev/null &&
   fail "unsafe mkdir -p runtime staging remains"
 
+# Each daemon stages only its own config; vpncmd stages neither.
+SOFTETHERVPN_TEST_STAGE_MODE_LOG=
+SOFTETHERVPN_START_LOG="$TMP/start.log"
+export SOFTETHERVPN_START_LOG
+vpn_ro_dir="$TMP/start-romfs"
+mkdir "$vpn_ro_dir"
+for executable in vpnserver vpnclient vpncmd; do
+  cat > "$vpn_ro_dir/$executable" <<'EOF'
+#!/bin/sh
+printf '%s:%s\n' "${0##*/}" "$*" >> "$SOFTETHERVPN_START_LOG"
+EOF
+  chmod 755 "$vpn_ro_dir/$executable"
+done
+: > "$vpn_ro_dir/hamcore.se2"
+
+vpn_conf="$TMP/start-server-persist"
+vpn_exec_dir="$TMP/start-server-runtime"
+mkdir "$vpn_conf" "$vpn_exec_dir"
+chmod 700 "$vpn_exec_dir"
+printf 'server-config\n' > "$vpn_conf/vpn_server.config"
+printf 'client-runtime-keep\n' > "$vpn_exec_dir/vpn_client.config"
+printf 'client-symlink-victim\n' > "$TMP/client-config-victim"
+ln -s "$TMP/client-config-victim" "$vpn_conf/vpn_client.config"
+func_start vpnserver || fail "server start depended on unrelated client config"
+[ "$(cat "$vpn_exec_dir/vpn_server.config")" = "server-config" ] ||
+  fail "server startup did not stage its own configuration"
+[ "$(cat "$vpn_exec_dir/vpn_client.config")" = "client-runtime-keep" ] ||
+  fail "server startup changed the live client's runtime configuration"
+[ -L "$vpn_conf/vpn_client.config" ] &&
+[ "$(cat "$TMP/client-config-victim")" = "client-symlink-victim" ] ||
+  fail "server startup accessed the unrelated client config"
+
+vpn_conf="$TMP/start-client-persist"
+vpn_exec_dir="$TMP/start-client-runtime"
+mkdir "$vpn_conf" "$vpn_exec_dir"
+chmod 700 "$vpn_exec_dir"
+printf 'client-config\n' > "$vpn_conf/vpn_client.config"
+printf 'server-runtime-keep\n' > "$vpn_exec_dir/vpn_server.config"
+printf 'server-symlink-victim\n' > "$TMP/server-config-victim"
+ln -s "$TMP/server-config-victim" "$vpn_conf/vpn_server.config"
+func_start vpnclient || fail "client start depended on unrelated server config"
+[ "$(cat "$vpn_exec_dir/vpn_client.config")" = "client-config" ] ||
+  fail "client startup did not stage its own configuration"
+[ "$(cat "$vpn_exec_dir/vpn_server.config")" = "server-runtime-keep" ] ||
+  fail "client startup changed the live server's runtime configuration"
+[ -L "$vpn_conf/vpn_server.config" ] &&
+[ "$(cat "$TMP/server-config-victim")" = "server-symlink-victim" ] ||
+  fail "client startup accessed the unrelated server config"
+
+vpn_conf="$TMP/start-cmd-persist"
+vpn_exec_dir="$TMP/start-cmd-runtime"
+mkdir "$vpn_conf" "$vpn_exec_dir"
+chmod 700 "$vpn_exec_dir"
+printf 'cmd-client-victim\n' > "$TMP/cmd-client-victim"
+printf 'cmd-server-victim\n' > "$TMP/cmd-server-victim"
+ln -s "$TMP/cmd-client-victim" "$vpn_conf/vpn_client.config"
+ln -s "$TMP/cmd-server-victim" "$vpn_conf/vpn_server.config"
+func_start vpncmd || fail "vpncmd depended on daemon configuration files"
+[ ! -e "$vpn_exec_dir/vpn_client.config" ] &&
+[ ! -e "$vpn_exec_dir/vpn_server.config" ] ||
+  fail "vpncmd staged a daemon configuration"
+[ "$(cat "$TMP/cmd-client-victim")" = "cmd-client-victim" ] &&
+[ "$(cat "$TMP/cmd-server-victim")" = "cmd-server-victim" ] ||
+  fail "vpncmd accessed daemon config symlink targets"
+
 sh -n "$SOURCE"
-echo "SoftEther runtime symlink, ownership, permission and atomic persistent-config publication regression: PASS"
+echo "SoftEther per-service config isolation, vpncmd independence, runtime staging and atomic publication regression: PASS"

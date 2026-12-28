@@ -1,3 +1,11 @@
+## 2026-12-28 — Isolate SoftEther daemon configuration staging
+
+- Base main SHA: `713495e6471652a29a0378f0f10d23ca38271b9a`. `func_start()` previously copied both persisted daemon configs on every invocation, so a malformed/unreadable client config could block server startup (and vice versa), while `vpncmd` unnecessarily depended on both. Copying both could also overwrite the peer daemon's live runtime config.
+- Startup now selects exactly one config by executable: server-only for `vpnserver`, client-only for `vpnclient`, and none for `vpncmd`; unknown selectors fail closed. The regression invokes actual startup logic with fake executables, poisoned peer symlinks, preserved peer runtime files, and config-free `vpncmd`.
+- Source/test/docs are included atomically in THIS COMMIT. Exact SoftEther staging workflow push validation is pending; no local shell test, MIPS L3, or router L4 was performed.
+- Latest independent evidence: WAN ARP #52227103553 PASS on `713495e`; detect-internet signal #52227024603 PASS on `3a3426c`; XY-C1 #52227024523 and DBDC #52227024538 were still IN_PROGRESS on `3a3426c`.
+
+
 ## 2026-12-28 — Find resolver status aggregation after the refresh call
 
 - Parent: `768edafd7cba5e343f8c33ce55a57dc6336f0729`. Exact WAN route #52214599122 on `768edafd` fixed startup matcher escaping, then failed at the WAN-up assertion. The function had several earlier `route_status_accumulate()` calls, so matching the first occurrence incorrectly treated an unrelated pre-refresh merge as the resolver result merge.
