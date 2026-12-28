@@ -172,7 +172,7 @@ required_mounts = (
     "required_mount -t proc proc /proc || exit 1",
     "required_mount -t sysfs sysfs /sys || exit 1",
     "required_mount -t tmpfs tmpfs /dev -o size=8K || exit 1",
-    "required_mount -t tmpfs tmpfs /etc -o size=$size_etc,noatime || exit 1",
+    "required_mount -t tmpfs tmpfs /etc -o size=$size_etc,noatime,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /tmp -o size=$size_tmp || exit 1",
     "required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1",

@@ -392,6 +392,8 @@ mv "$TMP_DIR/ssl/certs-real" "$TMP_DIR/ssl/certs"
 
 chmod 777 "$TMP_DIR"
 expect_ca_path_rejected "a group/world-writable CA parent directory"
+chmod 1777 "$TMP_DIR"
+expect_ca_path_rejected "a sticky world-writable CA parent directory"
 chmod 700 "$TMP_DIR"
 chmod 777 "$TMP_DIR/ssl"
 expect_ca_path_rejected "a group/world-writable CA root directory"
