@@ -3579,7 +3579,6 @@ wireless_restart_peer_stop_interfaces(void *opaque)
 	return wireless_restart_stop_band_with_retry(context->is_5g);
 }
 
-static void
 static int
 wireless_restart_peer_fail_closed_stop_authenticator(void *opaque)
 {

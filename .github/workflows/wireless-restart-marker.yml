@@ -22,6 +22,7 @@ on:
       - "trunk/user/rc/src/tests/wireless_restart_policy.c"
       - "trunk/user/rc/src/tests/wireless_radio_policy.c"
       - "scripts/check_wireless_wisp_identity.py"
+      - "scripts/check_wireless_dbdc_peer_fail_closed.py"
 
 jobs:
   wireless-restart-marker:
