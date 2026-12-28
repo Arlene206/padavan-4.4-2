@@ -3842,10 +3842,15 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #endif
 #if BOARD_HAS_5G_RADIO
 	int marker_status;
+	int preflight_status;
 
-	if (wireless_restart_preflight(need_reload_conf, gen_ralink_config_5g) < 0) {
-		logmessage(LOGNAME, "Wireless restart aborted: failed to generate 5GHz configuration");
-		return -1;
+	preflight_status = wireless_restart_preflight(
+		need_reload_conf, gen_ralink_config_5g);
+	if (preflight_status < 0) {
+		logmessage(LOGNAME,
+			   "Wireless restart aborted: failed to generate 5GHz configuration (status=%d)",
+			   preflight_status);
+		return preflight_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	/* Snapshot the peer radio before either band is taken down so rollback
@@ -4123,6 +4128,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 {
 	int auth_start_status;
 	int marker_status;
+	int preflight_status;
 	int isolation_status;
 	int restart_status = 0;
 	int stop_status, rollback_status;
@@ -4138,9 +4144,13 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int wl_radio_status;
 #endif
 
-	if (wireless_restart_preflight(need_reload_conf, gen_ralink_config_2g) < 0) {
-		logmessage(LOGNAME, "Wireless restart aborted: failed to generate 2.4GHz configuration");
-		return -1;
+	preflight_status = wireless_restart_preflight(
+		need_reload_conf, gen_ralink_config_2g);
+	if (preflight_status < 0) {
+		logmessage(LOGNAME,
+			   "Wireless restart aborted: failed to generate 2.4GHz configuration (status=%d)",
+			   preflight_status);
+		return preflight_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	/* Capture the peer band target before the primary radio is stopped. */

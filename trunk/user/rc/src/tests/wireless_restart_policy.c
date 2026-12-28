@@ -61,9 +61,9 @@ static int
 test_generation_failure_is_propagated(void)
 {
     generator_calls = 0;
-    generator_status = -5;
+    generator_status = -EACCES;
 
-    if (wireless_restart_preflight(1, fake_generate_config) != -5)
+    if (wireless_restart_preflight(1, fake_generate_config) != -EACCES)
         return 1;
     if (generator_calls != 1)
         return 1;

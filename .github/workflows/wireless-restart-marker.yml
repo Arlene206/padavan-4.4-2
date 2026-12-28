@@ -15,6 +15,7 @@ on:
       - "scripts/check_wireless_dbdc_peer_fail_closed.py"
       - "scripts/check_wireless_stop_failure_auth_cleanup.py"
       - "scripts/check_wireless_auth_start_failure_cleanup.py"
+      - "scripts/check_wireless_restart_preflight.py"
   pull_request:
     paths:
       - ".github/workflows/wireless-restart-marker.yml"
@@ -27,12 +28,15 @@ on:
       - "scripts/check_wireless_dbdc_peer_fail_closed.py"
       - "scripts/check_wireless_stop_failure_auth_cleanup.py"
       - "scripts/check_wireless_auth_start_failure_cleanup.py"
+      - "scripts/check_wireless_restart_preflight.py"
 
 jobs:
   wireless-restart-marker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify wireless restart preflight preserves generator failure status
+        run: python3 scripts/check_wireless_restart_preflight.py
       - name: Test restart marker failure handling
         run: |
           set -eu
