@@ -472,7 +472,7 @@ jobs:
           readiness_call = wan_launch_compact.index("startup_status=detect_wan_wait_for_ready();")
           success_check = wan_launch_compact.index("if(startup_status==0)")
           assert launch_failure < readiness_call < success_check
-          assert "else if(action==PROCESS_PRESENCE_START_NOTIFY)status=detect_wan_wait_for_ready();" in wan_if_absent_compact
+          assert "elseif(action==PROCESS_PRESENCE_START_NOTIFY)status=detect_wan_wait_for_ready();" in wan_if_absent_compact
           assert "process_presence_start_status_for_action(action,scan_error,0)" in wan_if_absent_compact
           assert '"detect_wan"' in body(services, "stop_misc(void)")
           assert any('"detect_wan"' in line and 'detect_wan_main' in line for line in dispatcher.splitlines())
