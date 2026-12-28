@@ -1021,7 +1021,14 @@ static void stop_handler(int sig UNUSED_PARAM)
 
 	saved_bb_got_signal = bb_got_signal;
 	saved_errno = errno;
-	signal(SIGCONT, record_signo);
+	if (signal(SIGCONT, record_signo) == SIG_ERR) {
+		int signal_error = errno > 0 ? errno : EIO;
+
+		message(L_LOG | L_CONSOLE,
+			"cannot install PID1 SIGCONT handler: %s",
+			strerror(signal_error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 
 	while (1) {
 		pid_t wpid;
@@ -1046,7 +1053,14 @@ static void stop_handler(int sig UNUSED_PARAM)
 		sleep(1);
 	}
 
-	signal(SIGCONT, SIG_DFL);
+	if (signal(SIGCONT, SIG_DFL) == SIG_ERR) {
+		int signal_error = errno > 0 ? errno : EIO;
+
+		message(L_LOG | L_CONSOLE,
+			"cannot restore PID1 SIGCONT default action: %s",
+			strerror(signal_error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 	errno = saved_errno;
 	bb_got_signal = saved_bb_got_signal;
 }
