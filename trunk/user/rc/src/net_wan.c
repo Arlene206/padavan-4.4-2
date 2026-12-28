@@ -8197,7 +8197,7 @@ update_hosts_router(const char *lan_ipaddr)
 	int saved_errno = 0;
 	int hosts_lock = -1;
 #if defined (USE_IPV6)
-	int ipv6_type, ipv6_type_status, lan_addr6_status;
+	int ipv6_type, ipv6_type_status;
 	char lan_addr6_host[INET6_ADDRSTRLEN] = {0};
 #endif
 
@@ -8228,24 +8228,14 @@ update_hosts_router(const char *lan_ipaddr)
 	}
 
 #if defined (USE_IPV6)
-	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
+	ipv6_type_status = get_lan_addr6_host_snapshot_status(
+		&ipv6_type, lan_addr6_host, sizeof(lan_addr6_host));
 	if (ipv6_type_status != 0) {
 		errno = ipv6_type_status;
 		logmessage(LOGNAME,
-			   "refusing to publish router hostname files without verified IPv6 service state (status=%d)",
+			   "refusing to publish router hostname files without a consistent IPv6 service/address snapshot (status=%d)",
 			   ipv6_type_status);
 		return ipv6_type_status;
-	}
-	if (ipv6_type != IPV6_DISABLED) {
-		lan_addr6_status = get_lan_addr6_host_status(
-			lan_addr6_host, sizeof(lan_addr6_host));
-		if (lan_addr6_status != 0) {
-			errno = lan_addr6_status;
-			logmessage(LOGNAME,
-				   "refusing to publish hostname files without a verified LAN IPv6 address snapshot (status=%d)",
-				   lan_addr6_status);
-			return lan_addr6_status;
-		}
 	}
 #endif
 

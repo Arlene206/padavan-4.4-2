@@ -55,6 +55,8 @@ fake_get(void *context, const char *key, char **value)
 		snprintf(f->cache, sizeof(f->cache), "1");
 	} else if (!strcmp(key, "ip6_lan_dhcp")) {
 		snprintf(f->cache, sizeof(f->cache), "3");
+	} else if (!strcmp(key, "lan_addr6")) {
+		snprintf(f->cache, sizeof(f->cache), "2001:db8::%d/64", f->generation);
 	} else {
 		errno = ENOENT;
 		return -1;
@@ -201,6 +203,20 @@ test_service_selector_and_dependent_options_share_one_generation(void)
 		sizeof(option_value)) == 0);
 	assert(type == 2 && strcmp(option_value, "3") == 0);
 	assert(f.begins == 1 && f.reads == 2 && f.ends == 1);
+
+	/* The selector and configured address must share one NVRAM generation. */
+	{
+		char address_value[64] = {0};
+
+		init_fake(&f, "dhcp6");
+		type = -1;
+		assert(read_service_option(
+			&f, "lan_addr6", &type, address_value,
+			sizeof(address_value)) == 0);
+		assert(type == 2 && strcmp(address_value, "2001:db8::1/64") == 0);
+		assert(f.begins == 1 && f.reads == 2 && f.ends == 1);
+		assert(f.generation == 1 && !f.active);
+	}
 }
 
 static void
@@ -216,6 +232,19 @@ test_disabled_service_skips_dependent_option_read(void)
 		sizeof(option_value)) == 0);
 	assert(type == 0 && option_value[0] == '\0');
 	assert(f.begins == 1 && f.reads == 1 && f.ends == 1);
+
+	/* Disabled IPv6 does not fetch a stale address from another generation. */
+	{
+		char address_value[64] = "stale";
+
+		init_fake(&f, NULL);
+		type = -1;
+		assert(read_service_option(
+			&f, "lan_addr6", &type, address_value,
+			sizeof(address_value)) == 0);
+		assert(type == 0 && address_value[0] == '\0');
+		assert(f.begins == 1 && f.reads == 1 && f.ends == 1);
+	}
 
 	init_fake(&f, "unknown");
 	option_value[0] = 'x';

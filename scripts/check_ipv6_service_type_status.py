@@ -516,9 +516,30 @@ assert "rc_wan_nvram_copy_snapshot(" in scalar_reader
 assert "lan6_snapshot_transaction_begin" in scalar_reader
 assert "lan6_snapshot_transaction_get" in scalar_reader
 assert "lan6_snapshot_transaction_end" in scalar_reader
-assert 'lan6_read_config_value_status(\n\t\t"lan_addr6"' in function_body(
-    net_lan6, "int reload_lan_addr6(void)"
+reload_lan_addr6 = function_body(net_lan6, "int reload_lan_addr6(void)")
+reload_snapshot_read = reload_lan_addr6.index(
+    'lan6_read_service_option_snapshot(\n\t\t"lan_addr6"'
 )
+reload_disabled = reload_lan_addr6.index(
+    "ipv6_type == IPV6_DISABLED", reload_snapshot_read
+)
+reload_apply = reload_lan_addr6.index(
+    "rc_lan_addr6_reload_from_snapshot_with_recovery(", reload_disabled
+)
+assert reload_snapshot_read < reload_disabled < reload_apply
+assert "lan6_read_config_value_status(" not in reload_lan_addr6
+
+lan_addr6_host_snapshot = function_body(
+    net_lan6, "int get_lan_addr6_host_snapshot_status("
+)
+host_snapshot_read = lan_addr6_host_snapshot.index(
+    'lan6_read_service_option_snapshot(\n\t\t"lan_addr6"'
+)
+host_type_publish = lan_addr6_host_snapshot.index("*ipv6_type = selected_type;")
+host_addr_parse = lan_addr6_host_snapshot.index("strchr(lan_addr6, '/')")
+assert host_snapshot_read < host_type_publish < host_addr_parse
+assert "lan6_read_config_value_status(" not in lan_addr6_host_snapshot
+
 radv_getter = function_body(net_lan6, "int is_lan_radv_on(void)")
 assert "rc_lan_addr6_radv_enabled_status(" in radv_getter
 assert "if (status != 0)" in radv_getter and "return -1;" in radv_getter
@@ -556,19 +577,14 @@ assert "get_ipv6_type()" not in nat_rules
 
 
 lan_hosts = function_body(net_lan, "create_hosts_lan_internal(")
-hosts_read = lan_hosts.index("get_ipv6_type_status(&ipv6_type)")
-hosts_error = lan_hosts.index("if (ipv6_type_status != 0)", hosts_read)
+hosts_snapshot = lan_hosts.index("get_lan_addr6_host_snapshot_status(")
+hosts_error = lan_hosts.index("if (ipv6_type_status != 0)", hosts_snapshot)
 hosts_return = lan_hosts.index("return ipv6_type_status;", hosts_error)
-hosts_addr_read = lan_hosts.index("get_lan_addr6_host_status(", hosts_return)
-hosts_addr_error = lan_hosts.index("if (lan_addr6_status != 0)", hosts_addr_read)
-hosts_addr_return = lan_hosts.index("return lan_addr6_status;", hosts_addr_error)
 hosts_open = lan_hosts.index("dnsmasq_file_open(hostname_temp)")
 hosts_ipv6 = lan_hosts.index("if (ipv6_type != IPV6_DISABLED)", hosts_open)
-assert (
-    hosts_read < hosts_error < hosts_return <
-    hosts_addr_read < hosts_addr_error < hosts_addr_return <
-    hosts_open < hosts_ipv6
-)
+assert hosts_snapshot < hosts_error < hosts_return < hosts_open < hosts_ipv6
+assert "get_ipv6_type_status(" not in lan_hosts
+assert "get_lan_addr6_host_status(" not in lan_hosts
 assert "get_lan_addr6_host(" not in lan_hosts
 assert "get_ipv6_type()" not in lan_hosts
 
@@ -641,21 +657,18 @@ assert "get_ipv6_type()" not in wan_wisp
 
 
 wan_router_hosts = function_body(net_wan, "update_hosts_router(const char *lan_ipaddr)")
-router_hosts_read = wan_router_hosts.index("get_ipv6_type_status(&ipv6_type)")
-router_hosts_error = wan_router_hosts.index("if (ipv6_type_status != 0)", router_hosts_read)
+router_hosts_snapshot = wan_router_hosts.index("get_lan_addr6_host_snapshot_status(")
+router_hosts_error = wan_router_hosts.index(
+    "if (ipv6_type_status != 0)", router_hosts_snapshot
+)
 router_hosts_return = wan_router_hosts.index("return ipv6_type_status;", router_hosts_error)
-router_hosts_addr_read = wan_router_hosts.index("get_lan_addr6_host_status(", router_hosts_return)
-router_hosts_addr_error = wan_router_hosts.index("if (lan_addr6_status != 0)", router_hosts_addr_read)
-router_hosts_addr_return = wan_router_hosts.index("return lan_addr6_status;", router_hosts_addr_error)
 router_hosts_stage = wan_router_hosts.index("dnsmasq_file_open(hostname_temp)")
 router_hosts_ipv6 = wan_router_hosts.index(
     "if (ipv6_type != IPV6_DISABLED)", router_hosts_stage
 )
-assert (
-    router_hosts_read < router_hosts_error < router_hosts_return <
-    router_hosts_addr_read < router_hosts_addr_error < router_hosts_addr_return <
-    router_hosts_stage < router_hosts_ipv6
-)
+assert router_hosts_snapshot < router_hosts_error < router_hosts_return < router_hosts_stage < router_hosts_ipv6
+assert "get_ipv6_type_status(" not in wan_router_hosts
+assert "get_lan_addr6_host_status(" not in wan_router_hosts
 assert "get_lan_addr6_host(" not in wan_router_hosts
 assert "get_ipv6_type()" not in wan_router_hosts
 

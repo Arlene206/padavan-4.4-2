@@ -115,6 +115,8 @@ on:
       - "scripts/check_firmware_update_notification.py"
       - "scripts/check_service_start_errno_header.py"
       - "trunk/user/rc/src/net_lan6.c"
+      - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/lan6_reset_snapshot_policy.h"
       - "trunk/user/rc/src/tests/lan6_reset_snapshot_policy.c"
       - "scripts/check_ipv6_service_type_status.py"
@@ -1294,6 +1296,8 @@ jobs:
           snapshot_policy = (rc / "lan6_reset_snapshot_policy.h").read_text()
           snapshot_test = (rc / "tests/lan6_reset_snapshot_policy.c").read_text()
           lan6 = (rc / "net_lan6.c").read_text()
+          net_lan = (rc / "net_lan.c").read_text()
+          net_wan = (rc / "net_wan.c").read_text()
           net6 = (rc / "net6.c").read_text()
           wan6 = (rc / "net_wan6.c").read_text()
           header = (rc / "rc.h").read_text()
@@ -1396,12 +1400,21 @@ jobs:
               assert case in lan6_test and case + "();" in lan6_test
 
           assert "int reset_lan6_vars(void);" in header
+          assert "int get_lan_addr6_host_snapshot_status(int *ipv6_type" in header
+          assert "get_lan_addr6_host_snapshot_status(" in net_lan
+          assert "get_lan_addr6_host_snapshot_status(" in net_wan
+          assert "lan6_read_service_option_snapshot(" in lan6
           assert "operation_status = reset_lan6_vars();" in net6
           assert "if (operation_status == 0)" in net6
           filters = workflow.split("jobs:", 1)[0]
           assert '"trunk/user/rc/src/net6.c"' in filters
           assert '"trunk/user/rc/src/net_lan6.c"' in filters
+          assert '"trunk/user/rc/src/net_lan.c"' in filters
+          assert '"trunk/user/rc/src/net_wan.c"' in filters
           reload_body = lan6.split("int reload_lan_addr6(void)", 1)[1].split("int clear_lan_addr6(void)", 1)[0]
+          assert 'lan6_read_service_option_snapshot(\n\t\t"lan_addr6"' in reload_body
+          assert "ipv6_type == IPV6_DISABLED" in reload_body
+          assert "lan6_read_config_value_status(" not in reload_body
           assert "rc_lan_addr6_reload_from_snapshot_with_recovery(" in reload_body
           assert "restore_lan_addr6_for_reload" in reload_body
           assert 'eval("ip", "-6", "addr", "replace", lan_addr6, "dev", IFNAME_BR)' in lan6
