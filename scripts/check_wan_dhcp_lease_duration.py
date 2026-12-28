@@ -80,7 +80,7 @@ viptv_lease_resolve = viptv_bound_compact.index(
     "snapshot_status=dhcp_lease_effective_duration_seconds("
 )
 viptv_lease_return = viptv_bound_compact.index(
-    "return snapshot_status;", viptv_lease_resolve
+    "returnsnapshot_status;", viptv_lease_resolve
 )
 viptv_lease_assign = viptv_bound_compact.index(
     "lease_dur=(int)parsed_value;", viptv_lease_return
