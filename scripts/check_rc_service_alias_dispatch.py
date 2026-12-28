@@ -8,6 +8,7 @@ RC = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 LAN = (ROOT / "trunk/user/rc/src/net_lan.c").read_text()
 STOR = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
 SERVICES_EX = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
+SERVICES = (ROOT / "trunk/user/rc/src/services.c").read_text()
 
 
 def block_body(source: str, opening_brace: int) -> tuple[str, int]:
@@ -167,5 +168,24 @@ for event_name, restart_call in (
     dispatch_compact = compact(dispatch)
     assert compact(restart_call) in dispatch_compact
     assert "rc_notify_merge_action_result" in dispatch_compact
+
+# networkmap restart also consults the PID 1-only br0 readiness snapshot.
+networkmap_restart, _ = body_after(SERVICES, "restart_networkmap_unlocked(void)")
+networkmap_gate, _ = body_after(
+    SERVICES, "services_lan_bound_service_start_status(const char *service_name)"
+)
+assert 'services_lan_bound_service_start_status("networkmap")' in networkmap_restart
+assert "lan_interface_readiness_status()" in networkmap_gate
+
+networkmap_alias, _ = body_after(
+    RC, 'else if (!strcmp(base, "restart_networkmap"))'
+)
+assert "notify_rc_status(RCN_RESTART_NETWORKMAP)" in compact(networkmap_alias)
+assert "restart_networkmap(" not in compact(networkmap_alias)
+networkmap_dispatch, _ = body_after(
+    RC, "else if (strcmp(entry->d_name, RCN_RESTART_NETWORKMAP) == 0)"
+)
+assert "restart_networkmap()" in compact(networkmap_dispatch)
+assert "rc_notify_merge_action_result" in networkmap_dispatch
 
 print("RC context-sensitive service alias PID 1 dispatch contracts: PASS")

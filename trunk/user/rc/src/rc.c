@@ -6960,7 +6960,8 @@ main(int argc, char **argv)
 		ret = notify_rc_status(RCN_RESTART_VPNCLI);
 	}
 	else if (!strcmp(base, "restart_networkmap")) {
-		ret = restart_networkmap();
+		/* PID 1 owns the confirmed br0 readiness state for networkmap. */
+		ret = notify_rc_status(RCN_RESTART_NETWORKMAP);
 	}
 	else if (!strcmp(base, "restart_firewall")) {
 		/* Run in PID 1 so runtime policy uses the established boot snapshot. */
