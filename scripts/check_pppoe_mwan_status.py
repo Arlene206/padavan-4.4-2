@@ -556,14 +556,19 @@ require(
     "WAN-down must not abandon IPv4 cleanup after an IPv6 teardown failure",
 )
 
-for signature, internal in (
-    ("wan_up(char *wan_ifname, int unit, int is_static)", "wan_up_internal"),
-    ("wan_down(char *wan_ifname, int unit, int is_static)", "wan_down_internal"),
+for signature, internal_call in (
+    (
+        "wan_up(char *wan_ifname, int unit, int is_static)",
+        "wan_up_internal(wan_ifname, unit, is_static)",
+    ),
+    (
+        "wan_down(char *wan_ifname, int unit, int is_static)",
+        "wan_down_internal(wan_ifname, unit, is_static, 0)",
+    ),
 ):
     wrapper = function_body(WAN, signature)
-    require(internal + "(wan_ifname, unit, is_static)" in wrapper
-            and "return status;" in wrapper,
-            internal + " result must be returned by its public wrapper")
+    require(internal_call in wrapper and "return status;" in wrapper,
+            internal_call + " result must be returned by its public wrapper")
 
 for marker in (
     "trunk/user/rc/src/net_wan.c",

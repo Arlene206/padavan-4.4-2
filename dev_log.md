@@ -1,3 +1,11 @@
+## 2026-12-27 — Fix WAN wrapper and firmware-auth checker contracts
+
+- Parent: `799089df32a8436f05059b4a870fbcbf8eda1e4e`. WAN route-status #52208476267 failed at the PPPoE-MWAN source contract after all preceding detector/control tests passed: the checker still expected the public `wan_down()` wrapper to call the now-four-argument `wan_down_internal()` with three arguments. The real wrapper correctly calls `wan_down_internal(wan_ifname, unit, is_static, 0)` and returns the saved status. Updated the checker to assert each public wrapper's exact internal call and status return.
+- Process lifecycle run #52208388017 on `d78593dcc69fc3e7ac193b7777b6f9744def8b09` reached the optional-app checker after ttyd, SCUT and optional-daemon tests passed, then failed with an `IndentationError` at line 194. The six-stop-count/authenticator-retention assertions added in `d78593dc` had lost their function indentation. Restored the indentation; assertions remain unchanged.
+- No product C changed. Both failures were stale/malformed source-checker contracts. Exact-head WAN route and Process fail-closed runs are pending; no firmware MIPS L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-28 — Update PPPoE-MWAN checker for deferred WAN-down signature
 
 - Parent: `d78593dcc69fc3e7ac193b7777b6f9744def8b09`. WAN route-status #52208208009 on `0f896c37a4b06c97bf7c3671be83ca9f3bde4095` passed PPPoE control framing/status and xl2tpd readiness regressions, then failed in `scripts/check_pppoe_mwan_status.py:108` because a caller-order check still searched for the former 3-argument `wan_down_internal()` definition.

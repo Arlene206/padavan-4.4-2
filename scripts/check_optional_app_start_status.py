@@ -186,11 +186,11 @@ def check_dns_forwarder_rc_shutdown_registration():
     stop_errno_capture = "saved_errno = firmware_update_stop_first_errno("
     assert stop_errno_capture in firmware_update_body
     # Only VPN client/server, lifecycle-lock release, UPnP, checked services and
-# PPPoE relay are explicitly stopped before flash. WAN/AP authenticators stay up.
-assert firmware_update_body.count(stop_errno_capture) == 6
-assert "stop_auth_eapol();" not in firmware_update_body
-assert "stop_auth_kabinet();" not in firmware_update_body
-assert "stop_8021x_all();" not in firmware_update_body
+    # PPPoE relay are explicitly stopped before flash. WAN/AP authenticators stay up.
+    assert firmware_update_body.count(stop_errno_capture) == 6
+    assert "stop_auth_eapol();" not in firmware_update_body
+    assert "stop_auth_kabinet();" not in firmware_update_body
+    assert "stop_8021x_all();" not in firmware_update_body
     service_stop_position = firmware_update_body.index(services_stop_call)
     service_errno_position = firmware_update_body.index(
         stop_errno_capture, service_stop_position

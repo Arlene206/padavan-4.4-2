@@ -56,24 +56,23 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve each band's authenticator until the VIF is confirmed down.
-- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until final checked whole-WAN ifdown. The public 3-argument `wan_up()`/`wan_down()` wrappers remain unchanged; internal down path has the 4-argument defer flag.
-- P1 firmware prep keeps EAPOL/Kabinet/802.1X alive while WAN/AP interfaces remain up; PPPoE relay still uses its checked stop gate. Firmware auth-preservation source `b5bb50ef`, Wireless boot rollback PASS.
-- WAN source contract checkers aligned to the deferred-auth API: DNS, VLAN, firewall, modem shutdown call/order, detect_wan; this commit updates the two remaining old `wan_down_internal` lookups in `check_pppoe_mwan_status.py`.
-- Process fail-closed #52207986029 reached optional-daemon integration checks, then found the old expected firmware capture count 9; fixed to 6 with explicit assertions that firmware prep does not stop authenticators in `d78593dc`.
+- P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve each band's authenticator until VIF teardown is confirmed.
+- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown. Internal `wan_down_internal()` has the defer flag; public `wan_down()` deliberately passes `0` so ordinary route-down callbacks retain immediate authenticator cleanup.
+- P1 firmware preparation preserves EAPOL/Kabinet/802.1X while WAN/AP interfaces remain up; PPPoE relay keeps its checked stop gate. Source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`.
+- WAN route-status #52208476267 exposed a stale public-wrapper assertion in `check_pppoe_mwan_status.py`: the checker expected a 3-arg internal call, while the actual public wrapper correctly passes defer=0 and returns status. This commit aligns the wrapper contract.
+- Process lifecycle #52208388017 reached the optional-app checker after preceding shell/C tests passed, then found a Python `IndentationError` in the newly added firmware auth-retention assertions; this commit restores the required function indentation.
 
 ## Verification boundary
 
-- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- WAN route-status #52208208009 on `0f896c37a4b06c97bf7c3671be83ca9f3bde4095` passed earlier PPPoE/l2tpd tests, then failed at `check_pppoe_mwan_status.py:108` on stale old 3-argument WAN-down signature; two occurrences fixed here.
-- Process fail-closed #52207986029 on `aab859c1` passed modem teardown call/order checks after earlier fixes, then failed at `check_optional_app_start_status.py:188` because it expected 9 firmware stop-error captures. Current source contains 6 expected capture points once three authenticator stops were removed; checker fixed in `d78593dc`.
-- On `0f896c37`, AI handoff #52208208066 PASS and 802.1x event-loop #52208208074 PASS. Exact WAN/Process reruns after this commit pending.
-- No full firmware build, MIPS L3 or physical-router L4 claim.
+- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no complete local checkout exists.
+- WAN route-status #52208476267 on `799089df32a8436f05059b4a870fbcbf8eda1e4e` passed prior detector/PPP/L2TP regressions, then failed at `check_pppoe_mwan_status.py` because its public wrapper contract did not allow `wan_down_internal(..., 0)`; verified source wrapper returns status. Checker corrected here.
+- Process lifecycle #52208388017 on `d78593dcc69fc3e7ac193b7777b6f9744def8b09` passed ttyd, SCUT credentials and optional-daemon C regressions, then failed at `check_optional_app_start_status.py:194` due malformed indentation introduced with the new six-count/auth-retention assertions; syntax corrected here.
+- Exact-head WAN route-status and Process fail-closed reruns after this checker commit are pending. No full firmware build, MIPS L3 or physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Confirm this PPPoE-MWAN checker update is current main and immutable backup unchanged.
-2. Check exact-head WAN route-status; verify the two `wan_down_internal` definition lookups pass and inspect any next failing assertion.
-3. Check exact-head Process fail-closed; confirm the optional-app stop-count/auth-retention assertions pass and inspect later optional-service checks.
-4. Check HTTPD, DBDC and XY-C1 exact-SHA outcomes and separate host tests from firmware Build/TRX/L3.
-5. Continue with concrete source-backed fixes. Physical-router L4 remains unverified.
+1. Confirm this paired checker repair is live main and the immutable backup is unchanged.
+2. Check exact-head WAN route-status; confirm `wan_down()` wrapper's 4-argument internal call with defer=0 and returned status now pass, then inspect the next WAN assertion if any.
+3. Check exact-head Process fail-closed; confirm optional-app checker parses and six stop-capture/auth-preservation contracts pass, then inspect later lifecycle steps.
+4. Check HTTPD, DBDC and XY-C1 exact-SHA statuses and build artifacts; distinguish host checks from production firmware Build/TRX and MIPS L3.
+5. Continue with caller-backed fixes. Physical-router L4 remains unverified.
