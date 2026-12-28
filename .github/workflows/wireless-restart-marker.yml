@@ -358,16 +358,25 @@ jobs:
                   "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)",
                   seed_pos,
               )
-              peer_radio_merge = restart.index(
-                  "wireless_restart_rollback_status(rollback_status," + peer_status + ")",
-                  auth_merge,
+              peer_band_stop = restart.index(
+                  "auth_band_cleanup_status=" + peer_status + ";", auth_merge
               )
-              primary_radio_stop = restart.index("rollback_peer_status=" + primary_status + ";", peer_radio_merge)
-              primary_radio_merge = restart.index(
-                  "wireless_restart_rollback_status(rollback_status,rollback_peer_status)",
-                  primary_radio_stop,
+              peer_band_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status,auth_band_cleanup_status);",
+                  peer_band_stop,
               )
-              assert peer_pos < primary_auth_pos < seed_pos < auth_merge < peer_radio_merge < primary_radio_stop < primary_radio_merge
+              primary_band_stop = restart.index(
+                  "peer_band_cleanup_status=" + primary_status + ";", peer_band_merge
+              )
+              primary_band_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status,peer_band_cleanup_status);",
+                  primary_band_stop,
+              )
+              assert (
+                  peer_pos < primary_auth_pos < seed_pos < auth_merge
+                  < peer_band_stop < peer_band_merge < primary_band_stop
+                  < primary_band_merge
+              )
               start_failure = restart.index(peer_start)
               peer_auth_start = "auth_start_status=start_8021x_" + (
                   "rt" if signature.startswith("restart_wifi_wl") else "wl"
