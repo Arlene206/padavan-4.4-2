@@ -93,7 +93,7 @@ for prefix, band, whole_band in (("wl", "5GHz", 1), ("rt", "2.4GHz", 0)):
             compact.index(skip_auth_branch),
             f"{band} authenticator cleanup must be gated by confirmed radio shutdown")
     require(
-        f'{prefix}_auth_stop_status=-ECANCELED;logmessage(LOGNAME,"{band} boot rollback keeps 802.1X active'
+        f'{prefix}_auth_stop_status=-ECANCELED;logmessage(LOGNAME,"{band}bootrollbackkeeps802.1Xactive'
         in compact,
         f"{band} skipped authenticator teardown must be explicitly logged",
     )

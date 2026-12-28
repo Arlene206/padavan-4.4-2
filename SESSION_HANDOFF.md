@@ -62,9 +62,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Current source SHA before this test-contract checkpoint: `a17cd09170f744dff875ab65577e95d336cbe1d7`; immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Parent exact Actions: 802.1X boot rollback #52202724820 FAILED only in its source checker after the GNU89/ASan/UBSan policy executable PASS; Wireless restart marker #52202724773 failed its host preflight with `Wireless restart preflight regression: FAIL`. Logs traced the causes to an outdated contiguous checker assertion and the outdated auth-first priority expectation in `test_boot_auth_rollback_uses_confirmed_radio_stop_retry()`.
-- This commit changes only the restart regression expectation, boot rollback source checker, dev log, handoff and roadmap. Exact-head reruns are pending. XY-C1 #52202724752 and Wireless DBDC cross-build #52202724457 were in progress on the parent at last poll and must be checked against the current production SHA; no local compile, MIPS L3 or physical-router L4 is claimed.
+- Current source SHA before checker normalization: `7f384e65dc5e142b229f3531831903254b32d29b`; immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact Actions on this parent: Wireless restart NVRAM marker #52203153023 PASS; 802.1X boot rollback #52203152972 failed only at the final log-text source assertion, after the GNU89/ASan/UBSan policy test and radio-before-auth ordering checks passed. The failure came from comparing a whitespace-containing literal against `"".join(boot.split())`; the expected fragment is normalized in this commit.
+- XY-C1 Firmware Validation #52203152991 and both Wireless DBDC build jobs #52203152999 were in progress at the last poll. This checker-only commit requires fresh exact-head CI and firmware checks; no local test, MIPS L3 or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 

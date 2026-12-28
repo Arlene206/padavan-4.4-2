@@ -1,3 +1,12 @@
+## 2026-12-28 — Normalize the 802.1X checker’s logged-message contract
+
+- Parent: `7f384e65dc5e142b229f3531831903254b32d29b`. Exact Wireless restart marker run #52203153023 now PASS, including the updated radio-first rollback-precedence regression.
+- Exact 802.1X run #52203152972 passed the GNU89/ASan/UBSan policy executable, and passed the gate/order assertions after the prior repair, but failed its final log assertion because the checker searched the whitespace-stripped C source for a message fragment that still contained spaces. The production log is present; this is another checker normalization defect, not missing logging.
+- Adjusted only the checker’s expected fragment to match its own whitespace-compacted source representation. Re-run the exact-head 802.1X workflow after this checkpoint. XY-C1 validation and both wireless DBDC build jobs remain in progress on parent `7f384e65dc5e142b229f3531831903254b32d29b`.
+- No local compiler/test or firmware result is claimed.
+
+---
+
 ## 2026-12-28 — Align boot rollback regression with radio-first failure precedence
 
 - Parent: `a17cd09170f744dff875ab65577e95d336cbe1d7`. Exact 802.1X boot rollback run #52202724820 compiled and passed its GNU89/ASan/UBSan policy executable, but the Python source checker rejected an over-specific contiguous branch string: production correctly logs an auth-stop error inside the allowed branch before its closing brace.
