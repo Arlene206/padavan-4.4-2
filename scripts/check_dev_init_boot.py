@@ -529,6 +529,7 @@ assert 'dev_init_wait_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status,")
+signal_init_compact = "".join(signal_init.split())
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -538,7 +539,7 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status || !sigusr2_handler_status)" in signal_init
+assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status||!sigusr2_handler_status)" in signal_init_compact
 assert "*sigchld_handler_status = EIO;" in signal_init
 assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr2_handler_status = EIO;" in signal_init
@@ -1361,6 +1362,7 @@ assert 'dev_init_wait_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status,")
+signal_init_compact = "".join(signal_init.split())
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -1370,7 +1372,7 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status || !sigusr2_handler_status)" in signal_init
+assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status||!sigusr2_handler_status)" in signal_init_compact
 assert "*sigchld_handler_status = EIO;" in signal_init
 assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr2_handler_status = EIO;" in signal_init
@@ -2307,6 +2309,7 @@ assert 'dev_init_wait_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status,")
+signal_init_compact = "".join(signal_init.split())
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -2316,7 +2319,7 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status || !sigusr2_handler_status)" in signal_init
+assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status||!sigusr2_handler_status)" in signal_init_compact
 assert "*sigchld_handler_status = EIO;" in signal_init
 assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr2_handler_status = EIO;" in signal_init

@@ -1,3 +1,12 @@
+## 2026-12-28 20:07 UTC+8 — Normalize wrapped PID 1 signal setup guard in boot checker
+
+- Parent main: `227c28471210d91e939d5280161624055af5a184`; result: THIS COMMIT.
+- Exact `0fa5af893aeaf31391aaa68773d5c0cdd1fa2262` process-lifecycle Actions completed the FRP/storage/dev_init regression shell tests and the new `shutils_log_errno` regression successfully, then failed only when `check_dev_init_boot.py` compared the fourth-output-pointer null guard as one line. The real C guard is correctly wrapped across two lines.
+- Compact the extracted `init_signals()` body for this guard assertion in all three duplicated contract sections. Keep runtime source unchanged; subsequent source contracts and shell regressions remain covered.
+- The updated PID 1 signal call-site checker is at `227c28471210d91e939d5280161624055af5a184`; its fresh emergency-wait and HTTPD runs were still in progress at last poll. This commit must trigger fresh process-lifecycle and mdev/boot checks.
+ 
+---
+
 ## 2026-12-28 20:35 UTC+8 — Normalize PID 1 signal call-site contract
 
 - Exact-head `0fa5af893aeaf31391aaa68773d5c0cdd1fa2262` completed most push checks successfully, but `PID 1 emergency shutdown grace wait regression` failed at `scripts/check_pid1_signal_contract.py:106`. The checker compared a spaced, one-line call token against `init_main_loop()`, while the valid four-argument `init_signals()` call is split across two source lines.
