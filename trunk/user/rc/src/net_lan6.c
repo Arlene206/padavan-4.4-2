@@ -391,8 +391,22 @@ int store_lan_addr6(char *lan_addr6_new)
 	char lan_addr6_old[LAN6_RESET_ADDRESS_SIZE] = {0};
 	int api_result, saved_errno, status;
 
-	if (!lan_addr6_new || !lan_addr6_new[0])
+	if (!lan_addr6_new) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!lan_addr6_new[0])
 		return 0;
+
+	status = lan6_host_address_text_status(lan_addr6_new);
+	if (status != 0) {
+		errno = status;
+		logmessage("LAN IPv6",
+			   "refusing invalid LAN address before NVRAM publication (status=%d)",
+			   status);
+		rc_service_lifecycle_restore_errno(status);
+		return -1;
+	}
 
 	status = lan6_read_config_value_status(
 		"lan_addr6", lan_addr6_old, sizeof(lan_addr6_old));

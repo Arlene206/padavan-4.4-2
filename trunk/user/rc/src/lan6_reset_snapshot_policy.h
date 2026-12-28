@@ -165,6 +165,56 @@ lan6_service_option_snapshot_read_with(
 }
 
 /*
+ * LAN host records consume this value as a single /etc/hosts field. Validate
+ * the literal and optional CIDR suffix before either persisting or publishing
+ * it, so malformed NVRAM/kernel state cannot inject additional hosts entries.
+ */
+static inline int
+lan6_host_address_text_status(const char *address)
+{
+	char address_text[INET6_ADDRSTRLEN];
+	const char *slash, *prefix;
+	struct in6_addr parsed_address;
+	size_t address_length;
+	unsigned int prefix_length = 0;
+	int parse_status;
+
+	if (!address)
+		return EINVAL;
+	if (!address[0])
+		return 0;
+
+	slash = strchr(address, '/');
+	address_length = slash ? (size_t)(slash - address) : strlen(address);
+	if (address_length == 0)
+		return EINVAL;
+	if (address_length >= sizeof(address_text))
+		return ENAMETOOLONG;
+	memcpy(address_text, address, address_length);
+	address_text[address_length] = '\\0';
+
+	if (slash) {
+		prefix = slash + 1;
+		if (!prefix[0])
+			return EINVAL;
+		for (; *prefix; ++prefix) {
+			if (*prefix < '0' || *prefix > '9')
+				return EINVAL;
+			prefix_length = prefix_length * 10U +
+				(unsigned int)(*prefix - '0');
+			if (prefix_length > 128U)
+				return ERANGE;
+		}
+	}
+
+	errno = 0;
+	parse_status = inet_pton(AF_INET6, address_text, &parsed_address);
+	if (parse_status != 1)
+		return parse_status < 0 && errno > 0 ? errno : EINVAL;
+	return 0;
+}
+
+/*
  * Publish the host address and service selector as one result. On any error,
  * leave the caller with the disabled/empty sentinel pair instead of exposing
  * an enabled service type whose address could not fit in the output buffer.
@@ -193,6 +243,9 @@ lan6_host_address_snapshot_publish_status(
 		return 0;
 	}
 
+	length = 0;
+	if (lan6_host_address_text_status(address) != 0)
+		return lan6_host_address_text_status(address);
 	slash = strchr(address, '/');
 	length = slash ? (size_t)(slash - address) : strlen(address);
 	if (length >= host_address_size)

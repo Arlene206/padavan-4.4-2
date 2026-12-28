@@ -314,6 +314,31 @@ test_option_snapshot_failures_clear_outputs_and_close_transaction(void)
 }
 
 static void
+test_host_address_text_validation_rejects_malformed_or_injectable_values(void)
+{
+	const char *invalid[] = {
+		"not-an-ipv6-address",
+		"/64",
+		"2001:db8::1/",
+		"2001:db8::1/129",
+		"2001:db8::1/64/extra",
+		"2001:db8::1/64\\n192.0.2.9 bad.example",
+		"2001:db8::1\\n192.0.2.9 bad.example",
+		"2001:db8::1 with-space"
+	};
+	size_t i;
+
+	assert(lan6_host_address_text_status("2001:db8::1/64") == 0);
+	assert(lan6_host_address_text_status("2001:db8::1") == 0);
+	assert(lan6_host_address_text_status("::ffff:192.0.2.1/128") == 0);
+	assert(lan6_host_address_text_status("") == 0);
+	assert(lan6_host_address_text_status(NULL) == EINVAL);
+
+	for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i)
+		assert(lan6_host_address_text_status(invalid[i]) != 0);
+}
+
+static void
 test_host_address_and_service_type_publish_atomically(void)
 {
 	char host_address[64] = "stale";
@@ -343,6 +368,14 @@ test_host_address_and_service_type_publish_atomically(void)
 	assert(ipv6_type == 0);
 	assert(host_address[0] == '\0');
 
+	/* Invalid stored values never publish an enabled host address. */
+	strcpy(host_address, "stale");
+	ipv6_type = 99;
+	assert(lan6_host_address_snapshot_publish_status(
+		       0, 2, 0, "2001:db8::1\\n192.0.2.9 bad.example",
+		       host_address, sizeof(host_address), &ipv6_type) == EINVAL);
+	assert(ipv6_type == 0 && host_address[0] == '\\0');
+
 	/* Enabled service without a derived address remains a valid empty result. */
 	ipv6_type = 99;
 	assert(lan6_host_address_snapshot_publish_status(
@@ -369,6 +402,7 @@ main(void)
 	test_static_tunnel_and_excluded_modes_keep_dependency_rules();
 	test_missing_and_unknown_service_fall_back_to_disabled();
 	test_transaction_failure_never_publishes_partial_values();
+	test_host_address_text_validation_rejects_malformed_or_injectable_values();
 	test_host_address_and_service_type_publish_atomically();
 	puts("LAN IPv6 service/config generation snapshot regression: PASS");
 	return 0;

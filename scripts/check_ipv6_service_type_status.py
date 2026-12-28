@@ -997,6 +997,13 @@ for signature, diagnostic in (
     assert log_at < restore_at < return_at
 
 lan_publish = "".join(function_body(net_lan6, "int store_lan_addr6(char *lan_addr6_new)").split())
+assert "lan6_host_address_text_status(lan_addr6_new)" in lan_publish
+lan_host_validator = function_body(
+    lan6_snapshot_policy, "static inline int" + chr(10) + "lan6_host_address_text_status("
+)
+assert "inet_pton(AF_INET6, address_text, &parsed_address)" in lan_host_validator
+assert "prefix_length > 128U" in lan_host_validator
+assert "test_host_address_text_validation_rejects_malformed_or_injectable_values" in lan6_snapshot_test
 publish_log = lan_publish.index("cannotpublishupdatedLANaddresstoNVRAM(status=%d)")
 publish_restore = lan_publish.index("rc_service_lifecycle_restore_errno(status);", publish_log)
 assert publish_log < publish_restore < lan_publish.index("return-1;", publish_restore)
