@@ -167,7 +167,27 @@ static inline uint32_t dhcp6c_ia_t2_from_duration(uint32_t duration)
 
 static inline uint32_t dhcp6c_ia_t1_from_t2(uint32_t t2)
 {
-	return (t2 / 8U) * 5U + ((t2 % 8U) * 5U) / 8U;
+	uint32_t t1;
+
+	t1 = (t2 / 8U) * 5U + ((t2 % 8U) * 5U) / 8U;
+	/* A locally selected T1 must not cause an immediate Renew. */
+	return t2 != 0U && t1 == 0U ? 1U : t1;
+}
+
+static inline uint32_t
+dhcp6c_ia_t2_after_t1(uint32_t t1, uint32_t derived_t2)
+{
+	if (derived_t2 > t1)
+		return derived_t2;
+	/* UINT32_MAX is the infinite-lifetime sentinel. */
+	return t1 == 0xffffffffU ? 0xffffffffU : t1 + 1U;
+}
+
+static inline uint32_t
+dhcp6c_ia_t2_minimum_if_local(uint32_t t2, int locally_derived,
+			      uint32_t minimum)
+{
+	return locally_derived && t2 < minimum ? minimum : t2;
 }
 
 /*

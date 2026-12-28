@@ -246,6 +246,10 @@ assert "dhcp6c_ia_t1_from_t2(ia->t2)" in ia
 assert "duration * 4 / 5" not in ia
 assert "ia->t2 * 5 / 8" not in ia
 assert "test_default_ia_timer_ratios_do_not_overflow" in test
+assert "test_server_timer_values_are_preserved_when_the_other_value_is_local" in test
+assert "test_server_timer_values_are_preserved_when_the_other_value_is_local();" in test
+assert "dhcp6c_ia_t2_after_t1" in policy
+assert "dhcp6c_ia_t2_minimum_if_local" in policy
 assert "0xfffffffeU" in test and "2000000000U" in test
 
 update_ia = function_body(ia, "int update_ia(struct dhcp6_list *iahead")
@@ -257,6 +261,10 @@ assert "dhcp6c_ia_reply_begin(&ia->reply, xid, monotonic_ms())" in update_ia
 assert "dhcp6c_ia_reply_should_skip(&ia->reply, xid)" in update_ia
 assert "ia->t1 = ia->reply.t1;" in update_ia
 assert "ia->t2 = ia->reply.t2;" in update_ia
+assert "if (ia->reply.t1_relative)" in update_ia
+assert "else if (ia->reply.t2_relative)" in update_ia
+assert "dhcp6c_ia_t2_after_t1(ia->t1, ia->t2)" in update_ia
+assert "dhcp6c_ia_t2_minimum_if_local(" in update_ia
 assert "dhcp6c_ia_reply_mark_applied(&ia->reply, ia->t1, ia->t2," in update_ia
 assert "ia->reply.t1_relative" in update_ia
 assert "dhcp6c_ia_lifetime_remaining(ia->t1, elapsed_ms" in update_ia

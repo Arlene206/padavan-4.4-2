@@ -400,10 +400,14 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 				ia->reply.t2_relative = 1;
 			}
 
-			/* make sure T1 <= T2 */
+			/* Preserve server-supplied timers; adjust only local values. */
 			if (ia->t1 > ia->t2) {
-				ia->t1 = dhcp6c_ia_t1_from_t2(ia->t2);
-				ia->reply.t1_relative = ia->reply.t2_relative;
+				if (ia->reply.t1_relative) {
+					ia->t1 = dhcp6c_ia_t1_from_t2(ia->t2);
+					ia->reply.t1_relative = ia->reply.t2_relative;
+				} else if (ia->reply.t2_relative) {
+					ia->t2 = dhcp6c_ia_t2_after_t1(ia->t1, ia->t2);
+				}
 			}
 
 			bb_info_msg("T1(%u) and/or T2(%u) is locally determined",
@@ -416,12 +420,17 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 		 * without renewal.
 		 */
 		if (ia->t2 < DHCP6_DURATION_MIN) {
-			bb_info_msg("T1 (%u) or T2 (%u) is too small", ia->t1, ia->t2);
-			ia->t2 = DHCP6_DURATION_MIN;
-			ia->t1 = dhcp6c_ia_t1_from_t2(ia->t2);
-			ia->reply.t1_relative = 1;
-			ia->reply.t2_relative = 1;
-			bb_info_msg(" adjusted to %u and %u", ia->t1, ia->t2);
+			uint32_t adjusted_t2;
+
+			adjusted_t2 = dhcp6c_ia_t2_minimum_if_local(
+				ia->t2, ia->reply.t2_relative, DHCP6_DURATION_MIN);
+			if (adjusted_t2 != ia->t2) {
+				bb_info_msg("locally selected T2 (%u) is too small", ia->t2);
+				ia->t2 = adjusted_t2;
+				if (ia->reply.t1_relative)
+					ia->t1 = dhcp6c_ia_t1_from_t2(ia->t2);
+				bb_info_msg(" adjusted to %u and %u", ia->t1, ia->t2);
+			}
 		}
 
 		/*

@@ -408,9 +408,30 @@ test_default_ia_timer_ratios_do_not_overflow(void)
 	assert(dhcp6c_ia_t2_from_duration(0xfffffffeU) == 3435973835U);
 
 	assert(dhcp6c_ia_t1_from_t2(0U) == 0U);
+	assert(dhcp6c_ia_t1_from_t2(1U) == 1U);
 	assert(dhcp6c_ia_t1_from_t2(8U) == 5U);
+	assert(dhcp6c_ia_t2_after_t1(1800U, 2880U) == 2880U);
+	assert(dhcp6c_ia_t2_after_t1(3500U, 2880U) == 3501U);
+	assert(dhcp6c_ia_t2_after_t1(0xffffffffU, 2880U) == 0xffffffffU);
+	assert(dhcp6c_ia_t2_minimum_if_local(15U, 1, 30U) == 30U);
+	assert(dhcp6c_ia_t2_minimum_if_local(15U, 0, 30U) == 15U);
 	assert(dhcp6c_ia_t1_from_t2(2000000000U) == 1250000000U);
 	assert(dhcp6c_ia_t1_from_t2(0xfffffffeU) == 2684354558U);
+}
+
+static void
+test_server_timer_values_are_preserved_when_the_other_value_is_local(void)
+{
+	/* A supplied T1 is never reduced to fit a locally selected T2. */
+	assert(dhcp6c_ia_t2_after_t1(3500U, 2880U) == 3501U);
+
+	/* A supplied T2 is not raised to the local minimum. */
+	assert(dhcp6c_ia_t2_minimum_if_local(15U, 0, 30U) == 15U);
+	assert(dhcp6c_ia_t2_minimum_if_local(15U, 1, 30U) == 30U);
+
+	/* Every nonzero local T2 schedules Renew after at least one second. */
+	assert(dhcp6c_ia_t1_from_t2(1U) == 1U);
+	assert(dhcp6c_ia_t1_from_t2(2U) == 1U);
 }
 
 static void
@@ -726,6 +747,7 @@ main(void)
 	test_nested_resource_status_requires_success_before_lease_update();
 	test_invalid_ia_timer_values_keep_reply_retryable();
 	test_default_ia_timer_ratios_do_not_overflow();
+	test_server_timer_values_are_preserved_when_the_other_value_is_local();
 	test_zero_preferred_lifetime_uses_valid_lifetime_for_local_timers();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();
 	test_prefix_expiry_is_required_for_finite_lifetimes();
