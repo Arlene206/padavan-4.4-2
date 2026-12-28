@@ -173,7 +173,9 @@ required_mounts = (
     "required_mount -t sysfs sysfs /sys || exit 1",
     "required_mount -t tmpfs tmpfs /dev -o size=8K,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /etc -o size=$size_etc,noatime,mode=0755 || exit 1",
+    "required_mount -t tmpfs tmpfs /home -o size=1M,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1",
+    "required_mount -t tmpfs tmpfs /mnt -o size=8K,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /tmp -o size=$size_tmp || exit 1",
     "required_mount -t tmpfs tmpfs /var -o size=$size_var,mode=0755 || exit 1",
     "required_mount -t devpts devpts /dev/pts || exit 1",
@@ -181,8 +183,8 @@ required_mounts = (
 for command in required_mounts:
     assert command in normalized, "missing required mount guard: " + command
 
-home_mount = normalized.index("mount -t tmpfs tmpfs /home -o size=1M,mode=0755")
-mnt_mount = normalized.index("mount -t tmpfs tmpfs /mnt -o size=8K,mode=0755")
+home_mount = normalized.index("required_mount -t tmpfs tmpfs /home -o size=1M,mode=0755 || exit 1")
+mnt_mount = normalized.index("required_mount -t tmpfs tmpfs /mnt -o size=8K,mode=0755 || exit 1")
 mdev_scan = normalized.index("mdev -s || exit 1")
 assert home_mount < mdev_scan, (
     "/home must be a root-managed namespace before mdev coldplug"

@@ -253,13 +253,15 @@ required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=0755 || exit 1
 # system configuration namespace private before publishing trusted CA files.
 required_mount -t tmpfs tmpfs /etc   -o size=$size_etc,noatime,mode=0755 || exit 1
 # Keep the shared home namespace root-managed; user write access belongs
-# in the individual home directories created below.
-mount -t tmpfs tmpfs /home  -o size=1M,mode=0755
+# in the individual home directories created below. A failed mount must not
+# silently fall back to an unverified root-filesystem directory.
+required_mount -t tmpfs tmpfs /home  -o size=1M,mode=0755 || exit 1
 required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1
 required_dir 755 /media || exit 1
 # /mnt is a root-managed mount point; mounted filesystems set their own
 # permissions below it, so the mount-point namespace need not be world-writable.
-mount -t tmpfs tmpfs /mnt   -o size=8K,mode=0755
+# Do not continue if its private mount-point namespace cannot be established.
+required_mount -t tmpfs tmpfs /mnt   -o size=8K,mode=0755 || exit 1
 required_mount -t tmpfs tmpfs /tmp   -o size=$size_tmp || exit 1
 required_dir 1777 /tmp || exit 1
 # Provision the DHCP route manifest namespace before any unprivileged workers

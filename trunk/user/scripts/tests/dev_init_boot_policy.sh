@@ -21,14 +21,14 @@ dev_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=
 	echo "/dev tmpfs must be private before mdev coldplug" >&2
 	exit 54
 }
-home_mount_line=$(grep -nF 'mount -t tmpfs tmpfs /home  -o size=1M,mode=0755' "$dev_init_source" | cut -d: -f1)
+home_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /home  -o size=1M,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 [ -n "$home_mount_line" ] && [ "$home_mount_line" -lt "$mdev_scan_line" ] || {
-	echo "/home namespace must be root-managed before mdev coldplug" >&2
+	echo "/home tmpfs must mount successfully and be root-managed before mdev coldplug" >&2
 	exit 57
 }
-mnt_mount_line=$(grep -nF 'mount -t tmpfs tmpfs /mnt   -o size=8K,mode=0755' "$dev_init_source" | cut -d: -f1)
+mnt_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /mnt   -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
 [ -n "$mnt_mount_line" ] && [ "$mnt_mount_line" -lt "$mdev_scan_line" ] || {
-	echo "/mnt mount point must be root-managed before mdev coldplug" >&2
+	echo "/mnt tmpfs must mount successfully and remain root-managed before mdev coldplug" >&2
 	exit 58
 }
 var_tmp_mode_line=$(grep -nF 'required_dir 1777 /var/tmp || exit 1' "$dev_init_source" | cut -d: -f1)
