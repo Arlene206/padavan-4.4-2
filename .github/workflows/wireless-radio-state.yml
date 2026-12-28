@@ -2051,7 +2051,7 @@ jobs:
               ) == 2, f"{name}: interface-start cleanup must fail closed"
               assert restart_body.count(
                   "wireless_restart_auth_start_failure_fail_closed("
-              ) == 3, f"{name}: every 802.1X startup-failure band must retry authenticator cleanup"
+              ) == 4, f"{name}: both primary and DBDC peer authenticator failures must retry cleanup"
               assert "wireless_restart_auth_start_cleanup_requires_fail_closed(" in restart_body
               restart_compact = "".join(restart_body.split())
               assert "if(stop_8021x_wl()!=0)" not in restart_compact
