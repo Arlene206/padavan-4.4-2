@@ -344,10 +344,13 @@ require(
 launch_wanx = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
 require("mtu_status = 0;" in launch_wanx,
         "MAN MTU status must default to success when no custom MTU ioctl is needed")
+require("int static_man_mtu_status = 0;" in launch_wanx,
+        "MAN MTU outcome must remain available to the later native IPv6 setup")
 man_static = launch_wanx.index("if (man_mtu >= 1300 && man_mtu < 1500)")
 man_set = launch_wanx.index("mtu_status = set_interface_mtu(man_ifname, man_mtu);", man_static)
 man_guard = launch_wanx.index("if (mtu_status != 0)", man_set)
 man_error = launch_wanx.index("man_err = 1;", man_guard)
+man_mtu_capture = launch_wanx.index("static_man_mtu_status = mtu_status;", man_set)
 man_merge = launch_wanx.index(
     "launch_status = route_status_accumulate(", man_guard
 )
@@ -368,12 +371,46 @@ man_route = launch_wanx.index(
 )
 require(
     man_static < man_set < man_guard < man_error < man_merge < man_merge_arg
-    < man_log < man_setup_gate < man_address < man_route,
+    < man_log < man_mtu_capture < man_setup_gate < man_address < man_route,
     "MAN custom MTU failure must be recorded before a fail-closed address/route gate",
 )
 man_policy = body(POLICY, "wan_static_man_address_setup_allowed(")
 require("return mtu_status == 0;" in man_policy,
         "static MAN activation must require a successful/unused MTU operation")
+# A failed MAN MTU must also suppress native IPv6 activation, but leave
+# the disabled-mode IPv6 teardown path available.
+native_ipv6_branch = launch_wanx.index("else if (ipv6_is_sit == 0)")
+native_ipv6_gate = launch_wanx.index(
+    "else if (!ipv6_is_ppp &&", native_ipv6_branch
+)
+native_ipv6_gate_helper = launch_wanx.index(
+    "wan_static_man_address_setup_allowed(static_man_mtu_status)",
+    native_ipv6_gate,
+)
+native_ipv6_up = launch_wanx.index(
+    "int ipv6_status = wan6_up(man_ifname, unit);", native_ipv6_gate
+)
+native_ipv6_fallback = launch_wanx.index(
+    "else if (!ipv6_is_ppp)", native_ipv6_up
+)
+disabled_ipv6_cleanup = launch_wanx.index(
+    "int ipv6_status = wan6_up(man_ifname, unit);"
+)
+require(
+    disabled_ipv6_cleanup < native_ipv6_branch < native_ipv6_gate
+    < native_ipv6_gate_helper < native_ipv6_up < native_ipv6_fallback,
+    "native IPv6 address/routes must be gated by static MAN MTU while disabled-mode cleanup remains reachable",
+)
+require(
+    "test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup();" in TEST,
+    "MAN MTU IPv4/IPv6 fail-closed regression must run from main()",
+)
+for token in (
+    "assert(ipv6_attempts == 0);",
+    "assert(ipv6_attempts == 1);",
+):
+    require(token in TEST, "MAN MTU native IPv6 regression missing " + token)
+
 require(
     "return launch_status;" in launch_wanx,
     "launch_wanx must return the accumulated MAN MTU setup result",

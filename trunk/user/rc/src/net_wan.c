@@ -3520,6 +3520,7 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 {
 	int launch_status = 0;
 	int man_mtu = 0;
+	int static_man_mtu_status = 0;
 	int snapshot_status, nvram_status, publish_status;
 #if defined (USE_IPV6)
 	int ipv6_type_status, ipv6_is_sit;
@@ -3612,6 +3613,7 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 						   man_ifname, mtu_status);
 				}
 			}
+			static_man_mtu_status = mtu_status;
 			/*
 			 * A configured MAN MTU is part of the static address transaction:
 			 * never expose an address or routes when that MTU was not applied.
@@ -3667,12 +3669,17 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 			logmessage(LOGNAME,
 				   "cannot determine WAN IPv6 PPP interface selection for %s (status=%d)",
 				   man_ifname, ipv6_if_status);
-		} else if (!ipv6_is_ppp) {
+		} else if (!ipv6_is_ppp &&
+			   wan_static_man_address_setup_allowed(static_man_mtu_status)) {
 			int ipv6_status = wan6_up(man_ifname, unit);
 			if (ipv6_status != 0)
 				logmessage(LOGNAME, "WAN physical IPv6 setup incomplete on %s (status=%d)",
 					   man_ifname, ipv6_status);
 			launch_status = route_status_accumulate(launch_status, ipv6_status);
+		} else if (!ipv6_is_ppp) {
+			logmessage(LOGNAME,
+				   "skipping WAN IPv6 activation on %s because static MAN MTU setup failed (status=%d)",
+				   man_ifname, static_man_mtu_status);
 		}
 	}
 #endif

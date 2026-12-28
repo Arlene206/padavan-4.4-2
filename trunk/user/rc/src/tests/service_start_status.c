@@ -496,15 +496,16 @@ test_wan_early_abort_recovery_publishes_error_and_preserves_cause(void)
 }
 
 static void
-test_man_custom_mtu_failure_blocks_address_and_route_setup(void)
+test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup(void)
 {
 	int status = 0;
-	int mtu_status = -1;
+	int mtu_status = EIO;
 	int man_error = 0;
 	int address_attempts = 0;
 	int route_attempts = 0;
+	int ipv6_attempts = 0;
 
-	/* Failed MTU setup publishes wanx_err and leaves the static MAN inactive. */
+	/* A failed MTU leaves static MAN IPv4 and native IPv6 inactive. */
 	if (mtu_status != 0) {
 		man_error = 1;
 		status = rc_first_service_start_status(status, mtu_status);
@@ -513,13 +514,16 @@ test_man_custom_mtu_failure_blocks_address_and_route_setup(void)
 		address_attempts++;
 		route_attempts++;
 	}
+	if (wan_static_man_address_setup_allowed(mtu_status))
+		ipv6_attempts++;
 	assert(man_error == 1);
 	assert(address_attempts == 0);
 	assert(route_attempts == 0);
-	assert(status == -1);
+	assert(ipv6_attempts == 0);
+	assert(status == EIO);
 	assert(!wan_static_man_address_setup_allowed(EIO));
 
-	/* The no-custom-MTU/default path and a successful custom MTU still activate. */
+	/* The no-custom-MTU/default path and successful custom MTU still activate. */
 	man_error = 0;
 	mtu_status = 0;
 	if (mtu_status != 0)
@@ -528,9 +532,12 @@ test_man_custom_mtu_failure_blocks_address_and_route_setup(void)
 		address_attempts++;
 		route_attempts++;
 	}
+	if (wan_static_man_address_setup_allowed(mtu_status))
+		ipv6_attempts++;
 	assert(man_error == 0);
 	assert(address_attempts == 1);
 	assert(route_attempts == 1);
+	assert(ipv6_attempts == 1);
 }
 
 static void
@@ -1138,7 +1145,7 @@ main(void)
 	test_wan_default_mtu_failure_is_reported_while_startup_continues();
 	test_wan_physical_ifup_failure_publishes_unit_error();
 	test_wan_early_abort_recovery_publishes_error_and_preserves_cause();
-	test_man_custom_mtu_failure_blocks_address_and_route_setup();
+	test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup();
 	test_first_error_survives_lan_restart_recovery();
 	test_router_lan_teardown_preserves_route_failure_and_continues();
 	test_router_lan_teardown_preserves_ipv6_clear_failure_and_continues();
