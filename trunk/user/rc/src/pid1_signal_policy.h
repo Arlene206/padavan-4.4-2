@@ -573,6 +573,21 @@ pid1_signal_take_console_shell_reaped(pid1_signal_state_t *state)
 }
 
 /*
+ * A failed queued-work SIG_UNBLOCK must not fall through to normal wait-mask
+ * setup: PID 1 could re-block the same signals before recovery succeeds.
+ * Keep the main loop in bounded retry/reap mode, except when shutdown is
+ * already pending and the terminal shutdown path must run.
+ */
+static inline int
+pid1_signal_mask_recovery_retry_required(int recovery_pending,
+					 int unblock_status,
+					 int shutdown_pending)
+{
+	return recovery_pending != 0 && unblock_status != 0 &&
+		shutdown_pending == 0;
+}
+
+/*
  * If SIGCHLD installation fails, signal delivery cannot wake PID 1. Keep a
  * permanent, bounded main-loop poll rather than leaving terminated children
  * as zombies.

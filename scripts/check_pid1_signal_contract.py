@@ -258,6 +258,28 @@ assert "init_main_loop_restore_work_mask(&original_mask_ready,&wait_mask_ready,&
 assert main_loop_compact.count("init_main_loop_restore_work_mask(") == 3
 assert "if(work_mask_recovery_pending)" in main_loop_compact
 assert "while(!work_mask_recovery_pending&&" in main_loop_compact
+mask_retry_policy = body(
+    policy, "pid1_signal_mask_recovery_retry_required(int recovery_pending,"
+)
+mask_retry_policy_compact = "".join(mask_retry_policy.split())
+assert "recovery_pending!=0&&unblock_status!=0&&shutdown_pending==0" in mask_retry_policy_compact
+mask_retry_gate = (
+    "if(pid1_signal_mask_recovery_retry_required(work_mask_recovery_pending,"
+    "mask_status,signal_state.shutdown_pending)){"
+)
+mask_retry_at = main_loop_compact.index(mask_retry_gate)
+mask_retry_reap_at = main_loop_compact.index(
+    "pid1_signal_reap_available_children(&signal_state,waitpid);", mask_retry_at
+)
+mask_retry_sleep_at = main_loop_compact.index("sleep(1U);", mask_retry_reap_at)
+mask_retry_continue_at = main_loop_compact.index("continue;", mask_retry_sleep_at)
+normal_wait_mask_at = main_loop_compact.index(
+    "if(!wait_mask_ready&&!signal_state.shutdown_pending)"
+)
+assert mask_retry_at < mask_retry_reap_at < mask_retry_sleep_at < mask_retry_continue_at < normal_wait_mask_at
+assert "test_pid1_mask_recovery_retries_before_normal_wait" in pid1_test
+assert "test_pid1_mask_recovery_retries_before_normal_wait();" in pid1_test
+assert "if(!wait_mask_ready&&!signal_state.shutdown_pending)" in main_loop_compact
 assert "SIG_UNBLOCK,&wait_mask,NULL," in main_loop_compact
 assert "init_signal_mask_update(SIG_BLOCK,&wait_mask,NULL," in main_loop_compact
 assert "init_signal_mask_update(SIG_BLOCK,&wait_mask,NULL," in main_loop_compact

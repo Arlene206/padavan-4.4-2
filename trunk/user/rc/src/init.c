@@ -1611,7 +1611,13 @@ init_main_loop(void)
 				logmessage(LOGNAME,
 					   "PID 1 queued-work signal unblock retry failed (status=%d); continuing bounded recovery polling",
 					   mask_status);
-				sleep(1U);
+				if (pid1_signal_mask_recovery_retry_required(
+					    work_mask_recovery_pending, mask_status,
+					    signal_state.shutdown_pending)) {
+					pid1_signal_reap_available_children(&signal_state, waitpid);
+					sleep(1U);
+					continue;
+				}
 			}
 		}
 
@@ -1740,7 +1746,7 @@ init_main_loop(void)
 					break;
 				continue;
 			}
-			if (!wait_mask_ready) {
+			if (!wait_mask_ready && !signal_state.shutdown_pending) {
 				if (wait_mask_build_status != 0) {
 					if (pid1_signal_console_shell_recovery_start_allowed(
 						    wait_mask_build_status, noconsole,

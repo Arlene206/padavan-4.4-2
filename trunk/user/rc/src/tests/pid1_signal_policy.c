@@ -258,6 +258,19 @@ test_pid1_signal_mask_update_reports_failures(void)
 	       pid1_signal_status_merge(EBUSY, EIO) != EBUSY;
 }
 
+static void
+test_pid1_mask_recovery_retries_before_normal_wait(void)
+{
+	assert(pid1_signal_mask_recovery_retry_required(1, EIO, 0) == 1);
+	assert(pid1_signal_mask_recovery_retry_required(1, EBUSY, 0) == 1);
+	assert(pid1_signal_mask_recovery_retry_required(1, 0, 0) == 0);
+	assert(pid1_signal_mask_recovery_retry_required(0, EIO, 0) == 0);
+	assert(pid1_signal_mask_recovery_retry_required(0, 0, 0) == 0);
+
+	/* Do not defer terminal shutdown processing for a queued-work mask retry. */
+	assert(pid1_signal_mask_recovery_retry_required(1, EIO, 1) == 0);
+}
+
 static int fake_signal_number;
 static int fake_signal_result;
 static int fake_signal_errno;
@@ -1244,6 +1257,7 @@ main(void)
 	assert(pid1_signal_usr1_unblock_allowed(0, EACCES) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(EIO, EACCES) == 0);
 	test_usr1_unblock_failure_is_a_router_startup_error();
+	test_pid1_mask_recovery_retries_before_normal_wait();
 	test_sigchld_failure_requires_persistent_reap_polling();
 	test_reap_polling_preserves_interactive_console_restart_path();
 	test_wait_mask_failure_keeps_interactive_console_recovery_available();
