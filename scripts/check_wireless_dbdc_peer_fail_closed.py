@@ -56,12 +56,14 @@ for signature, expected in callbacks:
     assert compact(expected) in callback, signature
     callback_bodies.append(callback)
 
-assert runner.index("*authenticator_status=operations->stop_authenticator(context);") < (
-    runner.index("*interface_status=operations->stop_interfaces(context);")
-)
-assert runner.index("*interface_status=operations->stop_interfaces(context);") < (
-    runner.index("*guest_isolation_status=operations->reconcile_guest_isolation(context);")
-)
+interface_stop = "*interface_status=operations->stop_interfaces(context);"
+authenticator_stop = "*authenticator_status=operations->stop_authenticator(context);"
+guest_reconcile = "*guest_isolation_status=operations->reconcile_guest_isolation(context);"
+assert runner.index(interface_stop) < runner.index(authenticator_stop)
+assert runner.index(authenticator_stop) < runner.index(guest_reconcile)
+assert "if(*interface_status==0)*authenticator_status=operations->stop_authenticator(context);" in runner
+assert "else*authenticator_status=-ECANCELED;" in runner
+assert "wireless_restart_rollback_status(*interface_status,*authenticator_status)" in runner
 assert "wireless_restart_rollback_status(" in runner
 assert "test_dbdc_peer_fail_closed_retries_every_cleanup_stage" in tests
 assert "test_dbdc_peer_fail_closed_retries_every_cleanup_stage()" in tests

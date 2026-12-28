@@ -3685,9 +3685,9 @@ wireless_restart_peer_fail_closed(void *opaque, int status)
 		&operations, context, &auth_retry_status,
 		&interface_retry_status, &guest_isolation_status);
 	logmessage(LOGNAME,
-		   "%s DBDC final fail-closed cleanup (trigger=%d auth_retry=%d interface_retry=%d guest_isolation=%d result=%d)",
+		   "%s DBDC final fail-closed cleanup (trigger=%d interface_retry=%d authenticator_stop=%d guest_isolation=%d result=%d; authenticator_stop=-ECANCELED means skipped because interface stop failed)",
 		   context->role ? context->role : "peer", status,
-		   auth_retry_status, interface_retry_status,
+		   interface_retry_status, auth_retry_status,
 		   guest_isolation_status, cleanup_status);
 }
 

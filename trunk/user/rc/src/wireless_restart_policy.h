@@ -307,12 +307,20 @@ wireless_restart_peer_fail_closed_run(
         !guest_isolation_status)
         return -EINVAL;
 
-    *authenticator_status = operations->stop_authenticator(context);
+    /*
+     * Keep the authenticator alive until the radio interfaces are confirmed
+     * down. Stopping it first could leave a partially restored AP running
+     * without its 802.1X authentication daemon.
+     */
     *interface_status = operations->stop_interfaces(context);
+    if (*interface_status == 0)
+        *authenticator_status = operations->stop_authenticator(context);
+    else
+        *authenticator_status = -ECANCELED;
     *guest_isolation_status = operations->reconcile_guest_isolation(context);
 
     status = wireless_restart_rollback_status(
-        *authenticator_status, *interface_status);
+        *interface_status, *authenticator_status);
     return wireless_restart_rollback_status(status, *guest_isolation_status);
 }
 
