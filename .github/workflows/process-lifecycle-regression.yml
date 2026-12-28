@@ -3418,10 +3418,18 @@ jobs:
           services_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
           skipdb_body = body(services, "start_skipdbv2(void)")
           skipdb_compact = "".join(skipdb_body.split())
-          assert 'launch_wait_status = doSystem("/usr/sbin/skipd -d /etc/storage/db");' in skipdb_body
+          assert "process_presence_start_probe_required(preflight_status)" in skipdb_compact
+          assert "started_here=process_presence_start_rollback_allowed(preflight_status)" in skipdb_compact
+          assert "if(preflight_status>0)return0;" not in skipdb_compact
+          assert skipdb_compact.index("if(started_here){") < skipdb_compact.index('launch_wait_status=doSystem("/usr/sbin/skipd-d/etc/storage/db");')
+          assert skipdb_compact.index("launch_status=service_start_probe_wait(") > skipdb_compact.index('launch_wait_status=doSystem("/usr/sbin/skipd-d/etc/storage/db");')
+          assert "process_presence_start_postcondition(launch_status,process_state)==0" in skipdb_compact
+          assert "if(started_here)returnoptional_daemon_rollback_failed_start(" in skipdb_compact
+          assert "SkipDBv2existingdaemonreadinesswaitfailed" in skipdb_compact
+          assert "SkipDBv2existingdaemondidnotremainrunningduringreadinessrecheck" in skipdb_compact
+          assert skipdb_compact.count('optional_daemon_rollback_failed_start("skipd"') >= 3
           assert "launch_status=rc_service_system_command_status(launch_wait_status,launch_errno);" in skipdb_compact
           assert "if(launch_errno<=0)launch_errno=launch_status;" in skipdb_compact
-          assert 'optional_daemon_rollback_failed_start("skipd",launch_status,launch_errno)' in skipdb_compact
           assert "rc_service_system_command_status" in service_status
           assert "test_system_command_wait_status_is_normalized_to_errno" in regression
           assert "test_service_stop_system_wait_status_is_normalized" in regression

@@ -101,6 +101,22 @@ test_only_pidfile_publication_eagain_is_retryable(void)
 		(enum process_presence)9, EAGAIN));
 }
 
+
+static void
+test_existing_process_is_reprobed_without_being_rolled_back(void)
+{
+	/* -1 means inventory UNKNOWN; 0 means confirmed ABSENT; positive means RUNNING. */
+	assert(!process_presence_start_probe_required(-1));
+	assert(process_presence_start_probe_required(0));
+	assert(process_presence_start_probe_required(1));
+	assert(process_presence_start_probe_required(2));
+
+	assert(!process_presence_start_rollback_allowed(-1));
+	assert(process_presence_start_rollback_allowed(0));
+	assert(!process_presence_start_rollback_allowed(1));
+	assert(!process_presence_start_rollback_allowed(2));
+}
+
 int
 main(void)
 {
@@ -119,6 +135,7 @@ main(void)
 	test_detached_daemon_start_requires_confirmed_presence();
 	test_pidfile_readiness_requires_a_verified_executable_identity();
 	test_only_pidfile_publication_eagain_is_retryable();
+	test_existing_process_is_reprobed_without_being_rolled_back();
 
 	test_start_status_preserves_launch_and_inventory_failures();
 

@@ -63,6 +63,20 @@ process_presence_start_status_for_action(
 #define PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS 1
 #define PROCESS_PRESENCE_START_PROBE_ATTEMPTS 4
 
+/* A pre-existing process must pass the same bounded startup probe as a new
+ * launch. Only a process absent before this call may be rolled back on failure. */
+static inline int
+process_presence_start_probe_required(int preflight_status)
+{
+	return preflight_status >= 0;
+}
+
+static inline int
+process_presence_start_rollback_allowed(int preflight_status)
+{
+	return preflight_status == 0;
+}
+
 static inline int
 process_presence_start_postcondition(int launcher_status,
 				     enum process_presence process_state)

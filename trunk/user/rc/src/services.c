@@ -5114,43 +5114,52 @@ restart_watchdog_cpu(void)
 
 #if defined(APP_SKIPDBV2)
 /*
- * skipd daemonizes before returning from doSystem(). Confirm the detached
- * database process survived the fork/session setup before reporting startup.
+ * skipd daemonizes before returning from doSystem(). Verify that both a newly
+ * launched process and an already-observed process survive the bounded
+ * fork/session probe. A pre-existing process is never rolled back.
  */
 int
 start_skipdbv2(void)
 {
 	int preflight_status, launch_status, launch_wait_status;
-	int attempt, scan_error, launch_errno;
+	int attempt, scan_error, launch_errno, started_here;
 	enum process_presence process_state;
 
 	preflight_status = optional_daemon_start_status("SkipDBv2", "skipd");
-	if (preflight_status > 0)
-		return 0;
-	if (preflight_status < 0)
+	if (!process_presence_start_probe_required(preflight_status))
 		return preflight_status;
+	started_here = process_presence_start_rollback_allowed(preflight_status);
+	launch_status = 0;
 
-	errno = 0;
-	launch_wait_status = doSystem("/usr/sbin/skipd -d /etc/storage/db");
-	launch_errno = errno;
-	launch_status = rc_service_system_command_status(
-		launch_wait_status, launch_errno);
-	if (launch_status != 0) {
-		if (launch_errno <= 0)
-			launch_errno = launch_status;
-		logmessage(LOGNAME,
-			   "SkipDBv2 launcher failed (status=%d, wait_status=%d, errno=%d)",
-			   launch_status, launch_wait_status, launch_errno);
-		return optional_daemon_rollback_failed_start(
-			"skipd", launch_status, launch_errno);
+	if (started_here) {
+		errno = 0;
+		launch_wait_status = doSystem("/usr/sbin/skipd -d /etc/storage/db");
+		launch_errno = errno;
+		launch_status = rc_service_system_command_status(
+			launch_wait_status, launch_errno);
+		if (launch_status != 0) {
+			if (launch_errno <= 0)
+				launch_errno = launch_status;
+			logmessage(LOGNAME,
+				   "SkipDBv2 launcher failed (status=%d, wait_status=%d, errno=%d)",
+				   launch_status, launch_wait_status, launch_errno);
+			return optional_daemon_rollback_failed_start(
+				"skipd", launch_status, launch_errno);
+		}
 	}
 
 	launch_status = service_start_probe_wait(
 		"SkipDBv2", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
 	if (launch_status != 0) {
 		launch_errno = errno > 0 ? errno : EIO;
-		return optional_daemon_rollback_failed_start(
-			"skipd", launch_status, launch_errno);
+		if (started_here)
+			return optional_daemon_rollback_failed_start(
+				"skipd", launch_status, launch_errno);
+		logmessage(LOGNAME,
+			   "SkipDBv2 existing daemon readiness wait failed (status=%d, errno=%d)",
+			   launch_status, launch_errno);
+		errno = launch_errno;
+		return launch_status;
 	}
 
 	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
@@ -5160,11 +5169,13 @@ start_skipdbv2(void)
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
 			launch_errno = scan_error > 0 ? scan_error : EIO;
 			if (!process_presence_start_retryable_unknown(process_state, launch_errno)) {
-				errno = launch_errno;
 				logmessage(LOGNAME,
 					   "SkipDBv2 startup inventory unknown (errno=%d)", launch_errno);
-				return optional_daemon_rollback_failed_start(
-					"skipd", -1, launch_errno);
+				if (started_here)
+					return optional_daemon_rollback_failed_start(
+						"skipd", -1, launch_errno);
+				errno = launch_errno;
+				return -1;
 			}
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
@@ -5172,15 +5183,24 @@ start_skipdbv2(void)
 				"SkipDBv2", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
 			if (launch_status != 0) {
 				launch_errno = errno > 0 ? errno : EIO;
-				return optional_daemon_rollback_failed_start(
-					"skipd", launch_status, launch_errno);
+				if (started_here)
+					return optional_daemon_rollback_failed_start(
+						"skipd", launch_status, launch_errno);
+				errno = launch_errno;
+				return launch_status;
 			}
 		}
 	}
 
+	if (started_here) {
+		errno = ETIMEDOUT;
+		logmessage(LOGNAME, "SkipDBv2 daemon did not remain running after launch");
+		return optional_daemon_rollback_failed_start("skipd", -1, ETIMEDOUT);
+	}
+	logmessage(LOGNAME,
+		   "SkipDBv2 existing daemon did not remain running during readiness recheck");
 	errno = ETIMEDOUT;
-	logmessage(LOGNAME, "SkipDBv2 daemon did not remain running after launch");
-	return optional_daemon_rollback_failed_start("skipd", -1, ETIMEDOUT);
+	return -1;
 }
 #endif
 
