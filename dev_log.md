@@ -1,9 +1,9 @@
 ## 2026-12-27 — Preserve errno from RWFS UBI mtd_num parsing
 
-- Parent main SHA: 87eed80fa1493a80277ae03662f7058842472922. The /sys/class/ubi/ubiN/mtd_num probe did not clear errno before fscanf(). Matching failures and EOF can leave errno unset, so stale errno from earlier sysfs/file operations could be returned as the cause of a malformed or unreadable UBI identity.
+- Parent main SHA: 87eed80fa1493a80277ae03662f7058842472922; implementation commit: d18377921801a87e898420b173c73b11ebc3cd57. The /sys/class/ubi/ubiN/mtd_num probe did not clear errno before fscanf(). Matching failures and EOF can leave errno unset, so stale errno from earlier sysfs/file operations could be returned as the cause of a malformed or unreadable UBI identity.
 - Clear errno immediately before the conversion, capture it immediately afterward, and normalize every non-single-conversion result to the captured positive errno or EIO. Keep the UBI presence result UNKNOWN on parse failure; no detach or storage-persistence authorization is added.
 - Added GNU89 regression cases for successful conversion with stale errno, malformed input, EOF with a real errno, EOF without errno, read error, and unexpected conversion count. The existing storage-hotplug workflow already compiles this policy test; its source contract now verifies production ordering and propagation.
-- Exact-head host and XY-C1 results for the new commit are pending. No local checkout/compiler or physical-router L4 test is claimed.
+- Exact-head USB storage run #52237010350 and process lifecycle #52237010277 were QUEUED; process inventory #52237010272 and XY-C1 #52237010339 were QUEUED; DBDC #52237010286 was IN_PROGRESS on d18377921801a87e898420b173c73b11ebc3cd57. No local checkout/compiler or physical-router L4 test is claimed.
 
 ---
 

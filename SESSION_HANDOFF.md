@@ -9,10 +9,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Latest integrated product-source baseline: `50f03d642ac421ab348404f9d74f0cb73de76d23` (PID 1 retains interactive recovery-console launch/respawn when wait-mask construction fails). It includes the earlier transactional LAN IPv6 selector snapshot (`04b1c31414b1b7df78d82a29cb6bd00ad9f40526`) and SoftEther per-daemon configuration staging (`d2fea017d689713f9add4ddfbd8f74692864a669`); later commits `1205168`, `9a6cf09`, `0110e7b` and `ecb0200` contain test, checker, workflow and handoff corrections, not additional product C changes. Current live `main` must still be fetched on every takeover.
+- Latest integrated product-source baseline: d18377921801a87e898420b173c73b11ebc3cd57 (RWFS UBI mtd_num scan now clears and captures errno around fscanf; non-conversion failure retains the scan errno or EIO). The parent product baseline was 87eed80fa1493a80277ae03662f7058842472922. Current live main must still be fetched on every takeover.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
-- No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
+- PR #1 remains closed/unmerged; valid prior work is on main. No feature branch or PR is used.
+- No complete local checkout/compiler run is claimed. Use GitHub Git-data APIs for atomic commits and exact-head Actions; do not infer local test/build results.
 
 ## Completed work and exact-SHA evidence
 
@@ -56,21 +56,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Product source at this checkpoint includes PID1 signal-mask recovery and service-lifecycle errno fixes. Exact process-inventory/lifecycle fail-closed regression #52233893732 on `46866eec9a638c21e95fc1600b7c4581227a3c02` is PASS, including all-target preflight, PID-file identity, RC boot status, start rollback, wireless rollback, and the wider GNU89/ASan/UBSan suite. Inventory #52233893680 is PASS with artifact #18024892312 (508,744 bytes).
-- Exact XY-C1 build #52233893684 and DBDC build #52233893683 on `46866eec9a638c21e95fc1600b7c4581227a3c02` were still IN_PROGRESS at last poll; no new L3 or DBDC PASS is claimed until TRX checks and artifacts complete. Prior confirmed XY-C1 L3 is exact tree `ecb020014a323b71db962815005e119f59a3d249`, run #52229915525, artifact #18024032260, not hardware L4.
-- This task fixes first-error loss in router NVRAM legacy migration. `nvram_legacy_get_copy()` documented a negative-errno return but mapped every `rc_nvram_policy_read()` failure to `-EIO`, discarding `nvram_get_checked()`'s actual errno. It now captures errno immediately, normalizes only missing causes to EIO, and preserves strdup allocation errno; regression covers EACCES, ENOENT, no-errno fallback, absent/present results, and invalid result normalization. The process-lifecycle source checker binds production ordering to the helper and test.
+- Product fix commit: d18377921801a87e898420b173c73b11ebc3cd57 (parent 87eed80fa1493a80277ae03662f7058842472922). In common_ex.c, rwfs_ubi_attachment_presence() previously called fscanf() without clearing errno, so malformed mtd_num content or EOF could return stale errno from an earlier sysfs/file operation. The call now clears errno, captures it immediately after conversion, and returns the actual scan error or EIO while leaving UBI presence UNKNOWN; no detach/persistence authorization is relaxed.
+- Regression: storage_rwfs_mount_policy.h adds the fscanf result normalizer; storage_rwfs_mount_policy.c covers successful conversion despite stale errno, malformed input, EOF with/without errno, read error, and unexpected conversion count. check_storage_safe_remove.py binds production ordering and test presence. Existing storage-hotplug workflow compiles the GNU89/Werror test.
+- Exact-head USB storage #52237010350 was QUEUED at last poll; process lifecycle #52237010277 QUEUED; XY-C1 #52237010339 QUEUED; DBDC #52237010286 IN_PROGRESS; inventory #52237010272 QUEUED. These target the exact product commit above. No PASS is claimed while queued/running.
+- On parent SHA 87eed80, XY-C1 #52235101863 and Wireless DBDC #52235101552 both completed SUCCESS; AdGuardHome config regression #52235102082 was still IN_PROGRESS. Prior XY-C1 evidence is not transferred to the new source commit.
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
 
 ## Verification boundary
 
-- Parent main SHA for this NVRAM errno fix: `46866eec9a638c21e95fc1600b7c4581227a3c02`.
-- Exact parent process-lifecycle run #52233893732: PASS; inventory #52233893680: PASS.
-- At last poll XY-C1 #52233893684 and DBDC #52233893683 were IN_PROGRESS; product Build/TRX/artifact results are not inferred.
-- No local checkout/compiler was available; no local test/build is claimed. Exact-head Actions for this fix are pending.
-- Physical router L4 remains NOT VERIFIED.
-
+- Exact source commit: d18377921801a87e898420b173c73b11ebc3cd57; parent main SHA: 87eed80fa1493a80277ae03662f7058842472922.
+- USB storage hotplug stability #52237010350: QUEUED on the exact source SHA at last poll; includes the new GNU89 policy test and updated storage source-contract checker.
+- Process lifecycle #52237010277: QUEUED; process inventory #52237010272: QUEUED; XY-C1 firmware validation #52237010339: QUEUED; Wire
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for this commit, especially process-lifecycle regression and XY-C1 Build/TRX/artifact. Fix only evidenced failures.
-2. Reconcile DBDC #52233893683 on the previous SHA and confirm whether a run on the current production-source SHA is required.
-3. Continue a distinct caller-backed RC startup/service defect review; preserve errno, tri-state process presence and PID/start-time identity, without reopening already passing PID1/ZeroTier slices absent new evidence.
+1. Inspect exact-head USB storage run #52237010350 for d18377921801a87e898420b173c73b11ebc3cd57. If it fails, inspect the failing job log and fix only a demonstrated source/test/checker issue.
+2. Check process lifecycle #52237010277, inventory #52237010272, DBDC #52237010286 and XY-C1 #52237010339 on the same SHA; do not claim L3 until Build, TRX verification and artifact upload pass on the exact product tree.
+3. While unrelated jobs are pending, continue with a distinct caller-backed RC/service-lifecycle defect review (next target: trace start/stop and rollback status propagation in net_wan.c). Do not reopen already completed PID1, ZeroTier or WAN fixes without new evidence.
