@@ -1152,11 +1152,22 @@ stop_usb_printer_spoolers(void)
 static int
 usb_printer_spoolers_start_transaction(int call_fw)
 {
-	int lock_fd, stop_status, stop_errno;
+	int lock_fd, authorization_status, stop_status, stop_errno;
 
 	lock_fd = usb_printer_lifecycle_lock_acquire();
 	if (lock_fd < 0)
 		return errno > 0 ? errno : EIO;
+
+	/*
+	 * p910nd uses AI_PASSIVE and, without an explicit -i address, binds
+	 * wildcard listener sockets. Recheck authorization under the lifecycle
+	 * lock so a concurrent firewall revocation cannot be bypassed by a
+	 * previously queued hotplug/restart notification.
+	 */
+	authorization_status = services_protected_listener_start_status(
+		"USB printer spoolers");
+	if (authorization_status != 0)
+		return usb_printer_lifecycle_finish(lock_fd, authorization_status);
 
 	errno = 0;
 	stop_status = stop_usb_printer_spoolers_unlocked();

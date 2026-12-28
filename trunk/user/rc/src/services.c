@@ -5619,6 +5619,9 @@ services_remote_listener_boot_stop_functions[] = {
 
 static const firewall_startup_policy_listener_stop_fn
 services_protected_listener_boot_stop_functions[] = {
+#if defined(USE_USB_SUPPORT)
+	stop_usb_printer_spoolers,
+#endif
 #if defined(USE_NAND_FLASH)
 	request_rwfs_optware_firewall_revoke,
 #endif
