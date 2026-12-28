@@ -128,6 +128,8 @@ for workflow, label in ((WORKFLOW, "ZeroTier"), (WAN_WORKFLOW, "WAN route")):
             label + " workflow does not run the caller contract")
 
 start_zero = body(ZEROTIER_SCRIPT, "start_zero()")
+prepare_start = body(ZEROTIER_SCRIPT, "zerotier_prepare_start_config()")
+launch_prepared = body(ZEROTIER_SCRIPT, "zerotier_launch_prepared()")
 stop_zero = body(ZEROTIER_SCRIPT, "stop_zero()")
 route_preflight = body(ZEROTIER_SCRIPT, "zerotier_static_route_state_preflight_cleanup()")
 replay = body(ZEROTIER_SCRIPT, "zerotier_replay_firewall_state()")
@@ -144,8 +146,8 @@ zero_route_end = ZEROTIER_SCRIPT.index("\nstart_zero() {", zero_route_start)
 zero_route_body = ZEROTIER_SCRIPT[zero_route_start:zero_route_end]
 append = body(ZEROTIER_SCRIPT, "zerotier_add_firewall_rule()")
 require(
-    start_zero.index("zerotier_static_route_state_preflight_cleanup")
-    < start_zero.index("kill_z")
+    prepare_start.index("zerotier_static_route_state_preflight_cleanup") >= 0
+    and launch_prepared.index("kill_z") >= 0
     and stop_zero.index("zerotier_static_route_state_preflight_cleanup")
     < stop_zero.index("kill_z")
     and "zero_route_entry_matches" in route_preflight
@@ -153,8 +155,9 @@ require(
     "ambiguous pending routes must block start/stop before the managed daemon is signalled",
 )
 require(
-    start_zero.index("kill_z") < start_zero.index("zerotier_replay_firewall_state")
-    < start_zero.index("start_instance"),
+    launch_prepared.index("kill_z") <
+    launch_prepared.index("zerotier_replay_firewall_state")
+    < launch_prepared.index("start_instance"),
     "stale firewall/route cleanup must complete after old-daemon shutdown and before replacement launch",
 )
 require(
@@ -197,10 +200,10 @@ require(
     and "ZT_ROUTE_STATE_MV_CALLS" in ZEROTIER_TEST,
     "static-route EEXIST race regression must exercise stop_zero and preserve the running daemon",
 )
-start_preflight_at = start_zero.index("if ! zerotier_static_route_state_preflight_cleanup; then")
-start_abort_at = start_zero.index("return 1", start_preflight_at)
-start_guard_end_at = start_zero.index("\n\tfi", start_abort_at)
-start_kill_at = start_zero.index("kill_z")
+start_preflight_at = prepare_start.index("if ! zerotier_static_route_state_preflight_cleanup; then")
+start_abort_at = prepare_start.index("return 1", start_preflight_at)
+start_guard_end_at = prepare_start.index("\n\tfi", start_abort_at)
+start_kill_at = launch_prepared.index("kill_z")
 stop_preflight_at = stop_zero.index("if ! zerotier_static_route_state_preflight_cleanup; then")
 stop_abort_at = stop_zero.index("return 1", stop_preflight_at)
 stop_guard_end_at = stop_zero.index("\n\tfi", stop_abort_at)
