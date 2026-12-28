@@ -180,7 +180,8 @@ assert "cannot initialize PID1 stop-handler signal mask" in stop_handler_setup
 assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in stop_handler_setup
 assert "if (sigaction_set(SIGTSTP, &sa) != 0)" in stop_handler_setup
 assert "cannot install PID1 SIGTSTP reaper handler" in stop_handler_setup
-assert "sigaction_set(SIGSTOP, &sa)" in stop_handler_setup
+# SIGSTOP remains in the broader setup block: PID 1 treats it specially.
+assert "sigaction_set(SIGSTOP, &sa)" in main_signal_setup
 
 signal_install = section(
     SOURCE,
