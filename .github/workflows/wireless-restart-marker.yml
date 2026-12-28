@@ -329,8 +329,9 @@ jobs:
           assert auth_failure < auth_interface_stop < auth_daemon_stop
           assert "if (*interface_cleanup_status == 0)" in peer_restore_policy
           assert "else *auth_cleanup_status = -ECANCELED;" in peer_restore_policy
-          assert "wireless_restart_rollback_status(status, *interface_cleanup_status)" in peer_restore_policy
-          assert "wireless_restart_rollback_status(status, *auth_cleanup_status)" in peer_restore_policy
+          peer_restore_compact = "".join(peer_restore_policy.split())
+          assert "wireless_restart_rollback_status(status,*interface_cleanup_status)" in peer_restore_compact
+          assert "wireless_restart_rollback_status(status,*auth_cleanup_status)" in peer_restore_compact
           assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in peer_tests
           assert "auth_cleanup_status != -ECANCELED" in peer_tests
           assert "incomplete_operations.fail_closed = NULL" in peer_tests
