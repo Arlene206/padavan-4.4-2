@@ -2937,6 +2937,7 @@ lan_restart_start_ready_bridge_services(int *first_status, const char *phase,
 int
 full_restart_lan(void)
 {
+	int listener_policy_status;
 	int is_wan_err = 0, is_lan_stp = 0;
 	int is_ap_mode, log_remote = 0, lan_status;
 	int ap_mode_status, wan_err_status, lan_stp_status;
@@ -2968,6 +2969,20 @@ full_restart_lan(void)
 			   "LAN restart aborted because AP/router mode cannot be verified (status=%d)",
 			   ap_mode_status);
 		return ap_mode_status;
+	}
+	/*
+	 * An RCN_RESTART_LAN notification can be the first event after an
+	 * AP-boot to router-mode transition. Revoke the AP boot listener
+	 * exception before stopping or restarting VPN and LAN services.
+	 */
+	listener_policy_status =
+		services_revoke_ap_boot_listener_exception_on_router_mode(
+			ap_mode_status, is_ap_mode);
+	if (listener_policy_status != 0) {
+		logmessage(LOGNAME,
+			   "LAN restart aborted because AP-boot listener containment failed (status=%d)",
+			   listener_policy_status);
+		return listener_policy_status;
 	}
 	errno = 0;
 	log_remote_api_result = nvram_get_checked("log_ipaddr", &log_remote_nvram_value);
