@@ -1,3 +1,10 @@
+## 2026-12-28 19:29 UTC+8 — Repair workflow Python syntax after helper-contract update
+
+- Exact-head Wireless radio run #52285290271 exposed a syntax error in the previous workflow-checker commit: the string replacement updated the iNIC helper signature but dropped the closing parenthesis of the multi-line `function_body()` call. The run passed earlier workflow checks and the C wireless-policy regression, then stopped at embedded Python line 468 with `SyntaxError: '(' was never closed`.
+- Restored the closing call syntax without changing the runtime policy. This commit only repairs the embedded workflow assertion syntax and records the failure. The next exact-head Wireless run must confirm the complete script and host test suite.
+
+---
+
 ## 2026-12-28 19:26 UTC+8 — Align wireless workflow contract with reported iNIC rollback API
 
 - Exact-head Wireless radio state run #52284946092 failed after the C regression binary passed (the run printed `Wireless radio and interface lifecycle policies: PASS`). Its following embedded Python source contract still required `mlme_radio_rt_apply()` and the policy implementation to call/define the legacy `wireless_inic_radio_transition()` directly.

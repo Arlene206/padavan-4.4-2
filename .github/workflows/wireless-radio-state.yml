@@ -842,6 +842,7 @@ jobs:
 
           inic_transition = function_body(notification_policy,
               "wireless_inic_radio_transition_report_cleanup("
+          )
           publication_call = "publish_status = ops->publish(context, !!is_on);"
           publication_failure = inic_transition.index("if (publish_status != 0)")
           assert publication_call in inic_transition
