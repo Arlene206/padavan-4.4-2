@@ -1428,7 +1428,11 @@ jobs:
               resolve = "wireless_apcli_bridge_attach_status(is_wisp,0,is_ap_mode,&bridge_attach_to_lan)"
               failure_log = "cannot verify AP/router mode for WISP bridge membership"
               ifup = "if(!wif_control_success(ifname_apcli,1))"
-              bridge_add = "wireless_bridge_membership_record(&all_started,ifname_apcli,bridge_attach_to_lan);"
+              bridge_add = "bridge_attach_status=wireless_bridge_membership_record(&all_started,ifname_apcli,bridge_attach_to_lan);"
+              bridge_add_failure = (
+                  "if(bridge_attach_status!=0)returnwireless_apcli_start_fail("
+                  "ifname_apcli," + bridge_mode + ",bridge_attach_status,cleanup_failure_status_out);"
+              )
               assert snapshot_call in compact, f"{signature}: AP-client routing inputs must share a snapshot"
               assert "get_ap_mode_status(&is_ap_mode)" not in body
               assert "get_ap_mode()" not in body, f"{signature}: legacy AP fallback is unsafe for WISP"
@@ -1440,7 +1444,8 @@ jobs:
               assert compact.index(resolve) < compact.index(failure_log_compact)
               assert compact.index(failure_log_compact) < compact.index(rollback_compact) < compact.index(ifup)
               assert bridge_add in compact
-              assert compact.index(ifup) < compact.index(bridge_add)
+              assert bridge_add_failure in compact
+              assert compact.index(ifup) < compact.index(bridge_add) < compact.index(bridge_add_failure)
           
 
           start_snapshot = function_body(
@@ -2188,14 +2193,22 @@ jobs:
               source,
               "wireless_bridge_membership_record(int *all_started, const char *ifname, int is_add)")
           bridge_record_compact = "".join(bridge_record.split())
-          assert "wireless_radio_bridge_membership_status(" in bridge_record
-          assert "wireless_radio_bridge_membership_status(is_add,br_add_del_if(IFNAME_BR,ifname,is_add))" in bridge_record_compact
+          assert "wireless_radio_bridge_membership_operation_status(" in bridge_record
+          assert "operation_status=br_add_del_if(IFNAME_BR,ifname,is_add);" in bridge_record_compact
+          assert "operation_errno=errno;" in bridge_record_compact
+          assert (
+              "wireless_radio_bridge_membership_operation_status("
+              "is_add,operation_status,operation_errno)"
+          ) in bridge_record_compact
+          assert "errno=-status;" in bridge_record_compact
           assert 'is_add ? "attach" : "detach"' in bridge_record
           assert "*all_started = wireless_radio_startup_status(" in bridge_record
           assert "wireless_radio_status_success(status)" in bridge_record
           assert "wireless_radio_bridge_membership_status" in notification_policy
+          assert "wireless_radio_bridge_membership_operation_status" in notification_policy
           assert "if (!is_add && operation_status == -ENODEV)" in notification_policy
           assert "test_optional_bridge_port_detach_is_idempotent" in notification_test
+          assert "test_bridge_membership_operation_status_preserves_errno" in notification_test
           assert "*all_started = wireless_radio_startup_status(" in bridge_record
           assert "wireless_radio_status_success(status)" in bridge_record
           for name in (
