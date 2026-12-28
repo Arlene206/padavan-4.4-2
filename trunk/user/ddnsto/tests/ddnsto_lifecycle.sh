@@ -841,7 +841,10 @@ done
 	flock -n 8
 ) || fail "background DDNSTO child retained the lifecycle lock descriptor"
 
-DDNSTO_LOCK_WAIT_SECONDS=30
+# The mock sleep compresses one lock-wait second to 50 ms. Give the
+# competing start enough bounded retries for slower CI runners to finish the
+# deliberately expensive procfs identity checks in the stop holder.
+DDNSTO_LOCK_WAIT_SECONDS=120
 TEST_MODE=slow run_action slow stop &
 stop_pid=$!
 ready_attempt=0
@@ -850,7 +853,13 @@ while ! grep -Fqx TERM-BEGIN "$TEST_OPS" 2>/dev/null && [ "$ready_attempt" -lt 1
 	ready_attempt=$((ready_attempt + 1))
 done
 grep -Fqx TERM-BEGIN "$TEST_OPS" || fail "slow stop did not enter its critical section"
-run_action normal start || fail "start did not proceed after the serialized stop released the lock"
+if run_action normal start; then
+	:
+else
+	start_status=$?
+	echo "DDNSTO serialized-start diagnostics: status=$start_status state=$(cat "$TEST_STATE") ops=$(tr '\n' ',' < "$TEST_OPS") lock_waits=$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" >&2
+	fail "start did not proceed after the serialized stop released the lock"
+fi
 wait "$stop_pid" || fail "serialized stop failed"
 DDNSTO_LOCK_WAIT_SECONDS=5
 # The launcher has already waited for validated process presence; observe the
