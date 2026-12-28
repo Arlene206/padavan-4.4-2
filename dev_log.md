@@ -1,3 +1,9 @@
+## 2026-12-28 — LAN/DNSMasq workflow contracts aligned with first-error restart policy
+
+- Mainline checker commit: `371ec647dbc31806818421206684bbb451e326e4` updated `scripts/check_lan_restart_dnsmasq_stop_gate.py` and `scripts/check_lan_restart_dhcp_stop_recovery.py` to match first-error status aggregation and avoid indentation-sensitive source extraction.
+- Follow-up mainline commit `42cb0255d7ddfad724917c3706c319c89c59a2bf` aligned the DNSMasq lifecycle workflow's inline assertions with `return restart_status` and preservation of the first errno. The HTTPD checker follow-up also adjusted the generated-lease trust boundary source assertion.
+- Prior failures were stale checker expectations against already-updated `net_lan.c` semantics; use the exact-head Actions above for final confirmation. No claim is made from ancestor SHA results.
+
 ## 2026-12-28 — Exact-source XY-C1 firmware validation completed
 
 - Product-source SHA: `d4ea6e67c55c2e106d472c894add826df1614407`; XY-C1 Firmware Validation #52346498354 completed SUCCESS.
