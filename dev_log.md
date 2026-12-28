@@ -1,3 +1,12 @@
+## 2026-12-28 20:16 UTC+8 — Serialize FRP archive download before extraction
+
+- Parent main: `1eae0a3dc1ae70234b2127cdae6be4cec1c6621e`; result: THIS COMMIT.
+- Found a parallel-build race in `trunk/user/frp/Makefile`: `all` listed `download_test` and `extra_test` as independent prerequisites. A normal `make -j` may start archive extraction before the verified download/cache publication has completed, causing intermittent missing/partial archive failures.
+- Make `all` depend on `extra_test`, and make `extra_test` explicitly depend on `download_test`; declare the command targets phony so stale same-named files cannot suppress either operation. Extend `check_frp_lifecycle.py` to enforce the dependency graph and phony declarations.
+- The FRP lifecycle workflow already covers both changed paths and runs its source checker plus archive download/extraction regressions; exact-head Actions are required. This is a build-order fix; release version, HTTPS and pinned SHA-256 remain unchanged.
+ 
+---
+
 ## 2026-12-28 20:13 UTC+8 — Normalize PID 1 main-loop call checks in boot checker
 
 - Parent main: `f17a9368f4116a2db97402a8cfc574d665470e3d`; result: THIS COMMIT.

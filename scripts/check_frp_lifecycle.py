@@ -52,6 +52,16 @@ require("FRP_VER := 0.60.0" in frp_makefile and
         "FRP_URL := $(FRP_URL_BASE)/v$(FRP_VER)/$(FRP_NAME).tar.gz" in frp_makefile and
         "FRP_SHA256 := ad7fc34df2e951a8de187ed7ae667dcb85bae68009f33a2a607da1b8a4caea1e" in frp_makefile,
         "FRP package source must remain pinned to its release version and HTTPS URL")
+require("FRP_VER := 0.60.0" in frp_makefile and
+        "FRP_URL_BASE := https://github.com/fatedier/frp/releases/download" in frp_makefile and
+        "FRP_URL := $(FRP_URL_BASE)/v$(FRP_VER)/$(FRP_NAME).tar.gz" in frp_makefile and
+        "FRP_SHA256 := ad7fc34df2e951a8de187ed7ae667dcb85bae68009f33a2a607da1b8a4caea1e" in frp_makefile,
+        "FRP package source must remain pinned to its release version and HTTPS URL")
+require("all: extra_test" in frp_makefile and
+        "extra_test: download_test" in frp_makefile and
+        "all: download_test extra_test" not in frp_makefile and
+        ".PHONY: all download_test extra_test clean romfs" in frp_makefile,
+        "FRP archive download must complete before extraction, including parallel make");
 require('FRP_NAME="$(FRP_NAME)" FRP_URL="$(FRP_URL)" FRP_SHA256="$(FRP_SHA256)" /bin/sh "$(THISDIR)/frp_download.sh"' in frp_makefile,
         "FRP Makefile must delegate download/cache handling to the checked helper")
 require("--no-check-certificate" not in frp_makefile + frp_download_helper,
