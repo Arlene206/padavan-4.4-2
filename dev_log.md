@@ -1,3 +1,10 @@
+## 2026-12-28 18:51 UTC+8 — Correct newline-independent storage checker lookup
+
+- Follow-up to `ab4b2c544c436b2c41ff2c48159d62827d6cdba7`: the Transmission/Aria wrapper contract now locates public C functions by their unique `run_* (void)` signature token, matching the checker’s other function-body lookups. This avoids a Python escaped-newline mismatch while keeping the lock/helper/unlock/errno assertions intact.
+- Exact-head Actions on `ab4b2c5` were queued when this correction was made; use the new commit’s own runs for final validation. No production source changed.
+
+---
+
 ## 2026-12-28 18:49 UTC+8 — Align storage safe-remove checker with locked FTP/download starts
 
 - Exact-head USB storage hotplug run #52278511383 on `041e202905da4ae79cf8609d4c2715531e54f02a` failed in `scripts/check_storage_safe_remove.py`, not product code: it still expected the public FTP wrapper to directly return from its enable-state helper. Production `run_ftp()`, `run_torrent()` and `run_aria()` serialize through `storage_operation_lock_acquire(file_lock)`, call their checked start-state helper, capture operation errno, unlock, and restore errno.

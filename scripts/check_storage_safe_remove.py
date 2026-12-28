@@ -1510,7 +1510,7 @@ for signature, daemon in (
 for daemon in ("torrent", "aria"):
     helper = body(storage, "run_{}_with_enable_state(int *started, int service_enabled)".format(daemon))
     enable_wrapper = body(storage, "run_{}_with_start_state(int *started)".format(daemon))
-    wrapper = body(storage, "int\\nrun_{}(void)".format(daemon))
+    wrapper = body(storage, "run_{}(void)".format(daemon))
     wrapper_compact = "".join(wrapper.split())
     helper_call = "status=run_{}_with_start_state(NULL);".format(daemon)
     lock_at = wrapper_compact.index("storage_operation_lock_acquire(file_lock)")
