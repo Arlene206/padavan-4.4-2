@@ -2656,6 +2656,7 @@ jobs:
           from pathlib import Path
 
           rc = Path("trunk/user/rc/src/rc.c").read_text()
+          net = Path("trunk/user/rc/src/net.c").read_text()
           snapshot = rc.split("firmware_update_snapshot_background_services(", 1)[1].split(
               "static void\nfirmware_update_restore_background_services", 1
           )[0]
@@ -2719,9 +2720,17 @@ jobs:
           iptv_snapshot = rc.split("firmware_update_snapshot_iptv_service(", 1)[1].split(
               "static int\\nfirmware_update_snapshot_eapol_service", 1
           )[0]
-          assert all('"' + name + '"' in iptv_snapshot for name in (
+          iptv_group_snapshot = net.split(
+              "int\\niptv_proxy_daemon_group_snapshot_status(", 1
+          )[1].split("\\n\\nstruct iptv_proxy_stop_request", 1)[0]
+          assert all('"' + name + '"' in iptv_group_snapshot for name in (
               "igmpproxy", "udpxy", "msd_lite", "xupnpd"
           ))
+          assert "iptv_proxy_daemon_group_snapshot_status(" in iptv_snapshot
+          assert "process_inventory_scan(" not in iptv_snapshot
+          assert "net_iptv_proxy_lifecycle_lock_acquire(" in iptv_group_snapshot
+          assert "process_inventory_scan(process_names[i], &process)" in iptv_group_snapshot
+          assert "net_iptv_proxy_lifecycle_lock_finish(" in iptv_group_snapshot
           assert "firmware_update_service_group_snapshot_presence" in iptv_snapshot
           assert "firmware_update_snapshot_usb_printer_service(snapshot)" in snapshot
           usb_source = Path("trunk/user/rc/src/services_usb.c").read_text()
@@ -2782,9 +2791,8 @@ jobs:
           iptv_restore = rc.split("firmware_update_restore_iptv_service(", 1)[1].split(
               "static void\\nfirmware_update_restore_usb_printer_service", 1
           )[0]
-          assert all('"' + name + '"' in iptv_restore for name in (
-              "igmpproxy", "udpxy", "msd_lite", "xupnpd"
-          ))
+          assert iptv_restore.count("iptv_proxy_daemon_group_snapshot_status(") == 2
+          assert "process_inventory_scan(" not in iptv_restore
           assert "firmware_update_iptv_restore_action" in iptv_restore
           assert "get_ap_mode_status(&is_ap_mode)" in iptv_restore
           assert "restart_iptv(is_ap_mode)" in iptv_restore
