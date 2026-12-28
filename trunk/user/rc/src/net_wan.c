@@ -3961,6 +3961,7 @@ start_wan_internal(int *remote_service_status_out)
 	int static_address_clear_status;
 	int wan_start_status = 0, wan_up_status, wan_route_status = 0, sysctl_status;
 	int remote_service_status = 0, remote_service_status_ready = 0;
+	int resolver_refresh_status;
 	int wan_interface_configured = 0;
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
@@ -4058,7 +4059,9 @@ start_wan_internal(int *remote_service_status_out)
 			   vlan_result);
 	}
 
-	refresh_resolvconf_nonfatal("WAN startup", 1);
+	resolver_refresh_status = refresh_resolvconf_nonfatal("WAN startup", 1);
+	wan_start_status = rc_first_service_start_status(
+		wan_start_status, resolver_refresh_status);
 
 	sysctl_status = set_nf_conntrack();
 	if (sysctl_status != 0)
@@ -5912,7 +5915,8 @@ man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,
 
 	if (!is_static) {
 		/* A resolver refresh error must not tear down this live link. */
-		refresh_resolvconf_nonfatal("MAN up", 0);
+		route_status = refresh_resolvconf_nonfatal("MAN up", 0);
+		status = route_status_accumulate(status, route_status);
 
 		/* re-start firewall */
 		route_status = queue_wan_firewall_restart("MAN up");
@@ -6114,7 +6118,8 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 		logmessage(LOGNAME, "MAN route teardown incomplete on %s (error=%d); preserving lease and route inventory", man_ifname, status);
 	}
 
-	refresh_resolvconf_nonfatal("MAN down", 0);
+	route_status = refresh_resolvconf_nonfatal("MAN down", 0);
+	status = route_status_accumulate(status, route_status);
 	route_status = queue_wan_firewall_restart("MAN down");
 	status = route_status_accumulate(status, route_status);
 	route_status = stop_igmpproxy(man_ifname);
@@ -6364,7 +6369,8 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 #endif
 
 	/* Resolver refresh failure is non-fatal to the established WAN link. */
-	refresh_resolvconf_nonfatal("WAN up", 0);
+	route_status = refresh_resolvconf_nonfatal("WAN up", 0);
+	status = route_status_accumulate(status, route_status);
 
 	if (!is_static) {
 		/* re-start firewall */
@@ -6817,7 +6823,8 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	}
 
 	/* Resolver refresh failure must not block WAN teardown/cleanup. */
-	refresh_resolvconf_nonfatal("WAN down", 0);
+	route_status = refresh_resolvconf_nonfatal("WAN down", 0);
+	status = route_status_accumulate(status, route_status);
 
 	if (modem_status == 0 && !modem_unit_id && proto_status == 0 &&
 	    wan_proto == IPV4_WAN_PROTO_IPOE_STATIC) {

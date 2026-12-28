@@ -217,6 +217,53 @@ require("del_dhcp_routes_by_prefix(prefix,wan_ifname,0)" in wan_down and
         wan_down.index("flush_conntrack_table(wan_addr)"),
         "WAN down route, resolver and conntrack cleanup must remain after protocol errors")
 
+# Resolver refresh failures must be returned to WAN/MAN callers without undoing
+# already-established links. DHCP lease acceptance remains based on the route
+# status snapshot taken before the independent resolver publication/reload.
+wan_start = function_body_at_column_zero_terminator(
+    source, "start_wan_internal(int *remote_service_status_out)"
+)
+wan_start_compact = "".join(wan_start.split())
+start_refresh = 'resolver_refresh_status=refresh_resolvconf_nonfatal("WAN startup",1);'
+start_merge = "wan_start_status=rc_first_service_start_status(wan_start_status,resolver_refresh_status);"
+start_remote_status = (
+    "if(remote_service_status_out)*remote_service_status_out=remote_service_status_ready?"
+    "remote_service_status:route_status_wan_remote_service_status(wan_start_status,wan_interface_configured);"
+)
+require(start_refresh in wan_start_compact and start_merge in wan_start_compact and
+        start_remote_status in wan_start_compact and
+        wan_start_compact.index(start_refresh) < wan_start_compact.index(start_merge) <
+        wan_start_compact.index(start_remote_status) <
+        wan_start_compact.index("returnwan_start_status;"),
+        "WAN startup must report resolver failures while retaining its checked remote-service readiness gate")
+
+for signature, reason in (
+    ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "WAN up"),
+    ("man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,", "MAN up"),
+):
+    event = "".join(body(source, signature).split())
+    lease_route_snapshot = "if(dhcp_route_status)*dhcp_route_status=status;"
+    refresh = 'route_status=refresh_resolvconf_nonfatal("' + reason + '",0);'
+    aggregate = "status=route_status_accumulate(status,route_status);"
+    require(lease_route_snapshot in event and refresh in event and aggregate in event and
+            event.index(lease_route_snapshot) < event.index(refresh) <
+            event.index(aggregate) < event.index("returnstatus;"),
+            reason + " must report resolver failure after preserving route-only DHCP lease acceptance")
+
+for signature, reason, later_cleanup in (
+    ("wan_down_internal(char *wan_ifname, int unit, int is_static,", "WAN down",
+     'ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL)'),
+    ("man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)", "MAN down",
+     'queue_wan_firewall_restart("MAN down")'),
+):
+    event = "".join(body(source, signature).split())
+    refresh = 'route_status=refresh_resolvconf_nonfatal("' + reason + '",0);'
+    aggregate = "status=route_status_accumulate(status,route_status);"
+    require(refresh in event and aggregate in event and later_cleanup in event and
+            event.index(refresh) < event.index(aggregate) <
+            event.index(later_cleanup) < event.index("returnstatus;"),
+            reason + " must report resolver failure and continue independent teardown work")
+
 resolver = body(source, "update_resolvconf(int is_first_run, int do_not_notify)")
 resolver_compact = "".join(resolver.split())
 resolver_identity = "modem_identity_status=get_usb_modem_wan_status(0,&is_modem_wan)"

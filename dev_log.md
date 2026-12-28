@@ -1,3 +1,11 @@
+## 2026-12-28 — Propagate resolver refresh failures through WAN/MAN status
+
+- Parent: `2fafac1d72c15eaa63d1db707acf275e27cdcf0c`. The nonfatal resolver helper already returned publication/DNSMasq reload failures, but WAN startup, WAN up/down and MAN up/down discarded the result even though those paths expose an operation status to their callers.
+- Captured the resolver result in the normal startup/status accumulator for WAN startup and in the route-status accumulator for WAN/MAN event paths. This reports incomplete resolver state without rolling back an established link or short-circuiting teardown. WAN-up and MAN-up keep their DHCP route-status snapshots ahead of resolver refresh, so lease acceptance remains governed by address/route setup only. The DHCP renewal callback remains nonfatal after its lease tuple is committed; a later renewal retries resolver reconciliation.
+- Added source-contract regressions to `scripts/check_wan_dns_read_status.py` for all five status-returning call paths, including cleanup continuation and route-only DHCP snapshot ordering. Exact-head Actions are pending on the resulting commit; no physical-router test was run in this session.
+
+---
+
 ## 2026-12-28 — Remove obsolete firmware authenticator stops from detect-internet contract
 
 - Parent: `c9a82f785029efd3d272726288a06838a5e599aa`. Exact detect-internet run #52212954883 passed the updated four-argument `wan_down_internal()` source extraction and reached later firmware shutdown-order assertions, then failed at inline Python line 492: `flash.index()` could not find the next expected `eapol_stop_status` call.
