@@ -186,6 +186,7 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 	TAILQ_FOREACH(iav, iahead, link) {
 		int ia_error = 0, update_status, timer_status;
 		int is_renew_or_rebind, is_request, no_binding_found = 0;
+		int no_resources_available = 0;
 		int new_reply;
 		unsigned long long elapsed_ms;
 		uint32_t t1_delay_seconds;
@@ -259,14 +260,14 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 		is_renew_or_rebind =
 			ia->state == IAS_RENEW || ia->state == IAS_REBIND;
 		is_request = (ia->state == IAS_REQUEST);
-		if (is_renew_or_rebind || is_request) {
-			TAILQ_FOREACH(siav, &iav->sublist, link) {
-				if (siav->lvtype == DHCP6_LISTVAL_NUM16 &&
-				    siav->val_num16 == D6_OPT_STCODE_NOBINDING) {
-					no_binding_found = 1;
-					break;
-				}
-			}
+		TAILQ_FOREACH(siav, &iav->sublist, link) {
+			if (siav->lvtype != DHCP6_LISTVAL_NUM16)
+				continue;
+			if (!dhcp6c_ia_status_allows_lease_update(siav->val_num16))
+				no_resources_available = 1;
+			if ((is_renew_or_rebind || is_request) &&
+			    siav->val_num16 == D6_OPT_STCODE_NOBINDING)
+				no_binding_found = 1;
 		}
 		/*
 		 * A failed multi-IA Reply can be replayed while a separate Request
@@ -302,6 +303,9 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 
 			switch (siav->lvtype) {
 			case DHCP6_LISTVAL_PREFIX6:
+				/* An unavailable IA is not an authoritative lease grant. */
+				if (no_resources_available)
+					break;
 				/* add or update the prefix */
 				update_status = update_prefix6(ia, siav, &iac->iapd_pif_list,
 						      ifp, &ia->ctl, new_reply);
@@ -315,6 +319,8 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 				}
 				break;
 			case DHCP6_LISTVAL_STATEFULADDR6:
+				if (no_resources_available)
+					break;
 				update_status = update_prefix6(ia, siav, NULL, ifp,
 							      &ia->ctl, new_reply);
 				if (update_status != 0) {

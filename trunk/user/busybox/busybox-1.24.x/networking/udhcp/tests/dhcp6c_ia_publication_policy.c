@@ -286,6 +286,19 @@ test_config_reload_waits_for_pending_ia_and_release_cleanup(void)
 }
 
 static void
+test_no_resource_status_rejects_IA_leases(void)
+{
+	assert(dhcp6c_ia_status_allows_lease_update(0U));
+	assert(dhcp6c_ia_status_allows_lease_update(1U));
+	assert(!dhcp6c_ia_status_allows_lease_update(2U));
+	assert(dhcp6c_ia_status_allows_lease_update(3U));
+	assert(dhcp6c_ia_status_allows_lease_update(4U));
+	assert(dhcp6c_ia_status_allows_lease_update(5U));
+	assert(!dhcp6c_ia_status_allows_lease_update(6U));
+	assert(dhcp6c_ia_status_allows_lease_update(7U));
+}
+
+static void
 test_invalid_ia_timer_values_keep_reply_retryable(void)
 {
 	int status;
@@ -590,6 +603,7 @@ main(void)
 	test_control_socket_open_failure_is_retryable();
 	test_nobinding_is_detected_before_ia_suboption_application();
 	test_first_error_and_retry_gate();
+	test_no_resource_status_rejects_IA_leases();
 	test_invalid_ia_timer_values_keep_reply_retryable();
 	test_default_ia_timer_ratios_do_not_overflow();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();

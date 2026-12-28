@@ -221,7 +221,18 @@ assert "dhcp6c_ia_reply_mark_applied(&ia->reply, ia->t1, ia->t2," in update_ia
 assert "ia->reply.t1_relative" in update_ia
 assert "dhcp6c_ia_lifetime_remaining(ia->t1, elapsed_ms" in update_ia
 assert "int ia_error = 0, update_status, timer_status;" in update_ia
-assert "dhcp6c_ia_timer_values_status" in policy
+assert "dhcp6c_ia_status_allows_lease_update" in policy
+assert "test_no_resource_status_rejects_IA_leases" in test
+assert "test_no_resource_status_rejects_IA_leases();" in test
+assert "int no_resources_available = 0;" in update_ia
+assert "dhcp6c_ia_status_allows_lease_update(siav->val_num16)" in update_ia
+preflight_status = update_ia.index("dhcp6c_ia_status_allows_lease_update(siav->val_num16)")
+lease_loop = update_ia.index("/* update IA configuration information */")
+assert preflight_status < lease_loop
+prefix_case = update_ia.index("case DHCP6_LISTVAL_PREFIX6:")
+address_case = update_ia.index("case DHCP6_LISTVAL_STATEFULADDR6:")
+assert "if (no_resources_available)" in update_ia[prefix_case:prefix_case + 260]
+assert "if (no_resources_available)" in update_ia[address_case:address_case + 200]
 assert "dhcp6c_ia_timer_values_status" in test
 assert "test_invalid_ia_timer_values_keep_reply_retryable" in test
 assert "test_invalid_ia_timer_values_keep_reply_retryable();" in test

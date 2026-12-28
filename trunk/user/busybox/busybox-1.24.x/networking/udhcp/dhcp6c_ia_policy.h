@@ -11,6 +11,16 @@
 #define DHCP6C_IA_EVENT_RETRY_DELAY_MS 5000ULL
 
 /*
+ * RFC 8415 Section 18.2.10.1 excludes an IA containing NoAddrsAvail or
+ * NoPrefixAvail from the set of leases/configuration the client may use.
+ */
+static inline int
+dhcp6c_ia_status_allows_lease_update(uint16_t status_code)
+{
+	return status_code != 2U && status_code != 6U;
+}
+
+/*
  * A REQUEST exchange has MRC=10 and MRT=30 seconds. Its ten jittered
  * retransmission intervals can span about 196 seconds; leave four minutes
  * before starting a replacement exchange so the original event has expired.
