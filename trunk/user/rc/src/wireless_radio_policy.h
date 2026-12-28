@@ -448,12 +448,16 @@ wireless_radio_bridge_membership_operation_status(int is_add,
 						  int operation_status,
 						  int operation_errno)
 {
-	int status = wireless_radio_bridge_membership_status(
-		is_add, operation_status);
+	int status = wireless_radio_normalize_error(operation_status);
 
-	if (status == -1)
-		return operation_errno > 0 ? -operation_errno : -EIO;
-	return wireless_radio_normalize_error(status);
+	/*
+	 * br_add_del_if() reports syscall failures as -1 plus errno. Normalize
+	 * that pair first, then apply the optional-port ENODEV policy so a port
+	 * removed between its down probe and detach remains an idempotent stop.
+	 */
+	if (operation_status == -1)
+		status = operation_errno > 0 ? -operation_errno : -EIO;
+	return wireless_radio_bridge_membership_status(is_add, status);
 }
 
 static inline int

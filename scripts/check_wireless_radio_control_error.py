@@ -381,6 +381,20 @@ def main() -> None:
         "wireless_radio_bridge_membership_operation_status(0,-1,EACCES)" in compact(tests),
         "missing wireless shutdown bridge-detach ENODEV/errno regression",
     )
+    bridge_operation = compact(function_body(
+        policy, "wireless_radio_bridge_membership_operation_status("
+    ))
+    bridge_operation_order = (
+        "intstatus=wireless_radio_normalize_error(operation_status);",
+        "if(operation_status==-1)status=operation_errno>0?-operation_errno:-EIO;",
+        "returnwireless_radio_bridge_membership_status(is_add,status);",
+    )
+    require(
+        all(marker in bridge_operation for marker in bridge_operation_order) and
+        [bridge_operation.index(marker) for marker in bridge_operation_order] ==
+        sorted(bridge_operation.index(marker) for marker in bridge_operation_order),
+        "bridge detach must apply optional-port ENODEV policy after -1/errno normalization",
+    )
 
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 

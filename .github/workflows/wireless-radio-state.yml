@@ -3731,7 +3731,18 @@ jobs:
               compact.index(marker) for marker in stop_order
           )
           compact_tests = "".join(tests.split())
-          assert "wireless_radio_bridge_membership_operation_status" in policy
+          bridge_operation = "".join(function_body(
+              policy, "wireless_radio_bridge_membership_operation_status("
+          ).split())
+          bridge_operation_order = (
+              "intstatus=wireless_radio_normalize_error(operation_status);",
+              "if(operation_status==-1)status=operation_errno>0?-operation_errno:-EIO;",
+              "returnwireless_radio_bridge_membership_status(is_add,status);",
+          )
+          assert all(marker in bridge_operation for marker in bridge_operation_order)
+          assert [bridge_operation.index(marker) for marker in bridge_operation_order] == sorted(
+              bridge_operation.index(marker) for marker in bridge_operation_order
+          )
           assert "test_bridge_membership_operation_status_preserves_errno" in tests
           assert "wireless_radio_bridge_membership_operation_status(0,-1,ENODEV)" in compact_tests
           assert "wireless_radio_bridge_membership_operation_status(0,-1,EACCES)" in compact_tests
