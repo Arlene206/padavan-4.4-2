@@ -56,24 +56,24 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 boot/shutdown 802.1X ordering remains: each band's VIF teardown must be confirmed before its authenticator is stopped; uncertain teardown preserves auth.
-- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown.
-- P1 firmware preparation preserves EAPOL/Kabinet/802.1X while WAN/AP interfaces remain up; PPPoE relay retains its checked stop/abort gate. Source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`, Wireless 802.1X boot rollback PASS.
-- WAN source checker migration fixes in `d4d08320`, `c77451c6`, `c7cbeeed`, `aab859c1` and `0f896c37` have progressively aligned DNS, VLAN, firewall, modem and detect_wan contracts with the 4-arg deferred-auth API.
-- Process lifecycle run #52207986029 reached optional-app lifecycle tests, then found a stale hard-coded count of nine firmware stop-error captures; current source has six because three authenticator stops are intentionally gone. This commit updates that test and explicitly asserts auth retention.
+- P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve each band's authenticator until the VIF is confirmed down.
+- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until final checked whole-WAN ifdown. The public 3-argument `wan_up()`/`wan_down()` wrappers remain unchanged; internal down path has the 4-argument defer flag.
+- P1 firmware prep keeps EAPOL/Kabinet/802.1X alive while WAN/AP interfaces remain up; PPPoE relay still uses its checked stop gate. Firmware auth-preservation source `b5bb50ef`, Wireless boot rollback PASS.
+- WAN source contract checkers aligned to the deferred-auth API: DNS, VLAN, firewall, modem shutdown call/order, detect_wan; this commit updates the two remaining old `wan_down_internal` lookups in `check_pppoe_mwan_status.py`.
+- Process fail-closed #52207986029 reached optional-daemon integration checks, then found the old expected firmware capture count 9; fixed to 6 with explicit assertions that firmware prep does not stop authenticators in `d78593dc`.
 
 ## Verification boundary
 
-- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no full local checkout exists.
-- Process lifecycle #52207986029 on `aab859c1` failed only at `check_optional_app_start_status.py:188` after the prior modem/WAN contracts passed; it expected 9 stop-error captures but current firmware update code has 6 and must not stop EAPOL/Kabinet/802.1X. This checker is updated here.
-- WAN route-status #52207986136 on `aab859c1` was failing at stale detect_wan signature lookup `check_wan_detect_wan_status.py:264`, corrected in `0f896c37`; exact rerun pending.
-- AI handoff #52208208066 PASS and 802.1x event-loop #52208208074 PASS on `0f896c37`. Exact Process/HTTPD and WAN reruns after this checker update pending.
-- No full firmware build, current MIPS L3 or physical-router L4 claim.
+- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- WAN route-status #52208208009 on `0f896c37a4b06c97bf7c3671be83ca9f3bde4095` passed earlier PPPoE/l2tpd tests, then failed at `check_pppoe_mwan_status.py:108` on stale old 3-argument WAN-down signature; two occurrences fixed here.
+- Process fail-closed #52207986029 on `aab859c1` passed modem teardown call/order checks after earlier fixes, then failed at `check_optional_app_start_status.py:188` because it expected 9 firmware stop-error captures. Current source contains 6 expected capture points once three authenticator stops were removed; checker fixed in `d78593dc`.
+- On `0f896c37`, AI handoff #52208208066 PASS and 802.1x event-loop #52208208074 PASS. Exact WAN/Process reruns after this commit pending.
+- No full firmware build, MIPS L3 or physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Verify this optional-app checker update is the live main tip and immutable backup unchanged.
-2. Check Process lifecycle fail-closed; confirm six stop-error capture points and the three authenticator-absence assertions pass. Fix any next exact failure.
-3. Check WAN route-status after the detect_wan signature repair; inspect any subsequent WAN check failure.
-4. Check HTTPD, DBDC and XY-C1 exact-SHA results. Record Build/TRX/artifact separately from host checks and MIPS L3.
-5. Continue caller-backed source work. Physical-router L4 remains unverified.
+1. Confirm this PPPoE-MWAN checker update is current main and immutable backup unchanged.
+2. Check exact-head WAN route-status; verify the two `wan_down_internal` definition lookups pass and inspect any next failing assertion.
+3. Check exact-head Process fail-closed; confirm the optional-app stop-count/auth-retention assertions pass and inspect later optional-service checks.
+4. Check HTTPD, DBDC and XY-C1 exact-SHA outcomes and separate host tests from firmware Build/TRX/L3.
+5. Continue with concrete source-backed fixes. Physical-router L4 remains unverified.

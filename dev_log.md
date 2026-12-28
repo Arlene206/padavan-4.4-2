@@ -1,3 +1,11 @@
+## 2026-12-28 — Update PPPoE-MWAN checker for deferred WAN-down signature
+
+- Parent: `d78593dcc69fc3e7ac193b7777b6f9744def8b09`. WAN route-status #52208208009 on `0f896c37a4b06c97bf7c3671be83ca9f3bde4095` passed PPPoE control framing/status and xl2tpd readiness regressions, then failed in `scripts/check_pppoe_mwan_status.py:108` because a caller-order check still searched for the former 3-argument `wan_down_internal()` definition.
+- The checker contained two stale occurrences (definition contract and a later WAN source-body lookup); both now use the 3-argument prefix plus comma to match the 4-argument deferred-auth implementation. Public `wan_up()`/`wan_down()` wrappers remain 3-argument and were not changed.
+- No product C source changed. Process fail-closed #52207986029 also exposed a stale firmware stop-capture count, fixed in `d78593dc`; its new exact-head rerun is pending. WAN route-status rerun after this signature repair is pending. No MIPS L3 / router L4 claim.
+
+---
+
 ## 2026-12-28 — Align optional-app checker with firmware auth retention
 
 - Parent: `0f896c37a4b06c97bf7c3671be83ca9f3bde4095`. Process lifecycle fail-closed #52207986029 on `aab859c14e470b197c000abd5c68746b848c4e89` passed the modem/WAN checks and multiple optional-daemon policy tests, then failed in `check_optional_app_start_status.py:188`: it still expected nine `firmware_update_stop_first_errno()` captures, counting the three EAPOL/Kabinet/802.1X stop paths removed by the firmware auth-preservation fix.

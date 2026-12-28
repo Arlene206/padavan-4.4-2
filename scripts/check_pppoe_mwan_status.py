@@ -106,7 +106,7 @@ check_caller(
     "WAN PPPoE-MWAN detection incomplete",
 )
 check_caller(
-    "wan_down_internal(char *wan_ifname, int unit, int is_static)",
+    "wan_down_internal(char *wan_ifname, int unit, int is_static,",
     "WAN-down",
     "WAN PPPoE-MWAN reconfiguration incomplete",
 )
@@ -526,7 +526,7 @@ require(
 
 # An IPv6 teardown error must not short-circuit independent IPv4 route/service cleanup.
 wan_down_lifecycle = function_body(
-    WAN, "wan_down_internal(char *wan_ifname, int unit, int is_static)"
+    WAN, "wan_down_internal(char *wan_ifname, int unit, int is_static,"
 )
 ipv6_call = "ipv6_status = wan6_down(wan_ifname, unit);"
 ipv6_merge = "status = route_status_accumulate(status, ipv6_status);"
