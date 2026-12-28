@@ -415,10 +415,6 @@ require(
     "return launch_status;" in launch_wanx,
     "launch_wanx must return the accumulated MAN MTU setup result",
 )
-require(
-    "test_man_custom_mtu_failure_blocks_address_and_route_setup();" in TEST,
-    "MAN custom MTU fail-closed regression must run from main()",
-)
 for token in (
     "assert(man_error == 1);",
     "assert(man_error == 0);",

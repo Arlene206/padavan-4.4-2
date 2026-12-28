@@ -1,3 +1,11 @@
+## 2026-12-28 — Remove stale static-MAN MTU test-name assertion
+
+- Parent main: `2731ea1ac8ecd9668c725dee03f84714e8431e9c`; result: THIS COMMIT.
+- Exact-f15 WAN route workflow #52192626824 failed at its last source-check step. The preceding GNU89/ASan/UBSan tests and the native IPv6 gate checks passed. The checker already required the renamed IPv4/IPv6 regression `test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup()`, but a duplicate legacy assertion still required the removed `...address_and_route_setup()` name.
+- Removed only the obsolete duplicate assertion; the current regression name plus address/route/IPv6 attempt-count assertions remain mandatory. No firmware source changed.
+- Exact-head WAN route Actions are required after this checker correction; no local run is claimed.
+---
+
 ## 2026-12-28 — Fail closed on unexpected BusyBox PID 1 waitpid errors
 
 - Parent main: `f15ffaa2802f4511316f57acb3bcc44a7d2980b0`; result: THIS COMMIT.
