@@ -150,6 +150,25 @@ process_pidfile_target_matches(pid_t expected_pid,
 }
 
 /*
+ * A no-match signal snapshot is not authoritative for a path-backed target:
+ * the PID file may now select another live process generation. Rechecking
+ * the path returns RUNNING as retryable EAGAIN; only a confirmed ABSENT result
+ * may retain the legacy ESRCH meaning. UNKNOWN must preserve its first error.
+ */
+static inline int
+process_pidfile_signal_missing_target_errno(enum process_presence presence,
+                                            int state_error)
+{
+	if (presence == PROCESS_PRESENCE_ABSENT)
+		return ESRCH;
+	if (presence == PROCESS_PRESENCE_RUNNING)
+		return EAGAIN;
+	if (presence == PROCESS_PRESENCE_UNKNOWN)
+		return state_error > 0 ? state_error : EIO;
+	return EIO;
+}
+
+/*
  * A complete no-match procfs scan is only a point-in-time observation. A new
  * daemon can publish its PID file after the directory cursor passed its PID.
  * Treat the process as ABSENT only if a second PID-file read still returns

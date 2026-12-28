@@ -960,7 +960,23 @@ process_pidfile_signal_identity_target(pid_t pid,
 		return result;
 	}
 	process_snapshot_release(&snapshot);
-	errno = ESRCH;
+	if (pidfile_path) {
+		struct process_identity current_identity;
+
+		/*
+		 * The original PID can disappear from the first inventory while a
+		 * replacement daemon publishes a new PID-file generation. Re-read
+		 * the complete authority and process identity before reporting
+		 * ESRCH; stop callers treat ESRCH as permission to skip RELEASE.
+		 */
+		state = process_pidfile_read_identity(
+			pidfile_path, process_name, &current_identity);
+		saved_errno = process_pidfile_signal_missing_target_errno(
+			state, errno);
+	} else {
+		saved_errno = ESRCH;
+	}
+	errno = saved_errno;
 	return -1;
 }
 

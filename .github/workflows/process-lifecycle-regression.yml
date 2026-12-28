@@ -1313,6 +1313,28 @@ jobs:
           assert "process_pidfile_batch_pid_is_authorized(" in pidfile
           assert "entries, path_count);" in pidfile
           assert "assert(fake.inventory_scans == 3)" in regression
+          signal_start = pidfile.index(
+              "static int\\nprocess_pidfile_signal_identity_target("
+          )
+          signal_end = pidfile.index(
+              "\\nstatic int\\nprocess_pidfile_signal_target(", signal_start
+          )
+          signal = pidfile[signal_start:signal_end]
+          missing_snapshot = signal.rindex("process_snapshot_release(&snapshot);")
+          missing_path_check = signal.index("if (pidfile_path)", missing_snapshot)
+          missing_identity_read = signal.index(
+              "process_pidfile_read_identity(", missing_path_check
+          )
+          missing_result = signal.index(
+              "process_pidfile_signal_missing_target_errno(", missing_identity_read
+          )
+          missing_return = signal.index("return -1;", missing_result)
+          assert missing_snapshot < missing_path_check < missing_identity_read
+          assert missing_identity_read < missing_result < missing_return
+          assert "state_error > 0 ? state_error : EIO" in pidfile_header
+          assert "presence == PROCESS_PRESENCE_RUNNING" in pidfile_header
+          assert "presence == PROCESS_PRESENCE_ABSENT" in pidfile_header
+          assert "test_process_pidfile_signal_missing_target_revalidation" in regression
 
           print("shared PID identity refreshes absent procfs snapshots before declaring a missing PID file stopped: PASS")
           PY
