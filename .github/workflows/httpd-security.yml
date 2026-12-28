@@ -1019,8 +1019,11 @@ jobs:
                   error_position,
               )
               first_start = compact.index("".join(start_call.split()))
-              assert prepare < first_stop, "configuration must be generated before stopping either radio"
-              assert "return-1;" in compact[prepare:first_stop], "generation failure must exit before radio stop"
+              preflight_failure = compact.index("if(preflight_status<0){", prepare)
+              preflight_return = compact.index("returnpreflight_status;", preflight_failure)
+              assert prepare < preflight_failure < preflight_return < first_stop, (
+                  "configuration generation failure must propagate before stopping either radio"
+              )
               assert last_stop < marker_position < error_position < merge_position < first_start, (
                   "checked reload marker failure must be recorded without suppressing radio startup"
               )
