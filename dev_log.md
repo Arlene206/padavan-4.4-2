@@ -1,3 +1,13 @@
+## 2026-12-28 — Preserve NVRAM read errno during legacy-setting migration
+
+- Parent main SHA: `46866eec9a638c21e95fc1600b7c4581227a3c02`. `nvram_legacy_get_copy()` claimed to return negative errno-style errors but collapsed every `rc_nvram_policy_read()` failure into `-EIO`, losing the actual backend error from `nvram_get_checked()`.
+- Added `rc_nvram_legacy_read_result_status()` to preserve captured read errno, use EIO only when no cause exists, and retain absent/present 0/1 results. Production clears errno before the checked read, captures it immediately, and preserves the actual `strdup()` allocation errno too.
+- Added regression cases for EACCES, ENOENT, missing errno, absent/present results, and invalid result normalization. Extended `check_process_lifecycle_integration.py` to assert production read/error ordering and test wiring; the existing workflow already compiles this GNU89 test.
+- Parent exact process-lifecycle run #52233893732 and inventory #52233893680 both PASS. XY-C1 #52233893684 and DBDC #52233893683 were still in progress on the parent when checked. Exact-head verification for this change is pending.
+- No local checkout/test/build is claimed; physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-28 — Preserve errno in service lifecycle early returns
 
 - Parent main SHA: fa6933664fc9919813b9bc7fabb321ecf36160dd. The documented deterministic errno contract in service_lifecycle_policy.h was not upheld by public stop/notify APIs: invalid arguments and target-size overflow returned result enums without setting errno; calloc failure returned UNKNOWN without ENOMEM; empty success could leak stale errno.

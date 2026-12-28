@@ -35,6 +35,16 @@ static const struct rc_nvram_legacy_migration_ops fake_ops = {
 	fake_set, fake_unset
 };
 
+static int test_legacy_read_error_preserves_backend_errno(void)
+{
+	CHECK(rc_nvram_legacy_read_result_status(-1, EACCES) == -EACCES);
+	CHECK(rc_nvram_legacy_read_result_status(-1, ENOENT) == -ENOENT);
+	CHECK(rc_nvram_legacy_read_result_status(-1, 0) == -EIO);
+	CHECK(rc_nvram_legacy_read_result_status(0, EACCES) == 0);
+	CHECK(rc_nvram_legacy_read_result_status(1, EACCES) == 1);
+	CHECK(rc_nvram_legacy_read_result_status(2, EACCES) == -EIO);
+	return 0;
+}
 static int test_success_publishes_every_target_before_unset(void)
 {
 	struct fake_nvram f;
@@ -213,6 +223,7 @@ static int test_zero_target_cleanup_and_invalid_inputs(void)
 }
 int main(void)
 {
+	CHECK(test_legacy_read_error_preserves_backend_errno() == 0);
 	CHECK(test_success_publishes_every_target_before_unset() == 0);
 	CHECK(test_first_write_failure_keeps_source() == 0);
 	CHECK(test_later_write_failure_keeps_source() == 0);

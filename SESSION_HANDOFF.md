@@ -56,23 +56,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Product-source baseline remains 50f03d642ac421ab348404f9d74f0cb73de76d23. XY-C1 full Build/TRX/artifact PASS exists on exact ecb020014a323b71db962815005e119f59a3d249 (#52229915525, artifact #18024032260, 13,053,403 bytes); XY-C1 #52232787667 and DBDC #52232787703 on 9427b6c were still running at last status check. Physical-router L4 remains NOT VERIFIED.
-- ZeroTier staged-restart storage integration passed on exact 0c5a433b3e98ff35d987c163cd57f52b08f4e7c7 (#52232296874).
-- PID1 queued-work mask recovery product commit 9427b6c635f7054f8d59e884d01554b51f8cd736: mdev/security #52232787665 PASS, process lifecycle regression #52232787664 PASS, process inventory #52232787661 PASS (artifact #18024657929), storage hotplug #52232787629 PASS, signal-policy tests under GNU89/Werror/ASan/UBSan PASS. Its emergency-shutdown companion passed all six steps on exact checker descendant fa6933664fc9919813b9bc7fabb321ecf36160dd (#52233276901), including both compiled C test suites and both source contracts.
-- Checker-only 6cd900388bb07a32e4ebd8598fd93d13b0622c58 other completed checks: HTTPD #52232979985, MiniUPnP NFQUEUE #52232980023, UDP #52232980013, network/lease #52232980014, AI docs #52232979965, select #52232980038, SSDP #52232979960, options #52232980019; 802.1x #52233276789 on fa693 passed.
-- THIS COMMIT corrects service lifecycle errno contracts: invalid arguments return EINVAL, target-size overflow EOVERFLOW, failed target-array allocation ENOMEM, and empty/successful public operations clear stale errno. Previously public stop/notify wrappers could map allocation failures to generic EIO and invalid/overflow inputs to generic EINVAL rather than the actual cause. Added GNU89 cases for both API entrypoints and target-level invalid/overflow inputs. Stop order, identity matching and TERM/KILL policy are unchanged.
-- Immutable backup remains backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807, untouched.
+- Product source at this checkpoint includes PID1 signal-mask recovery and service-lifecycle errno fixes. Exact process-inventory/lifecycle fail-closed regression #52233893732 on `46866eec9a638c21e95fc1600b7c4581227a3c02` is PASS, including all-target preflight, PID-file identity, RC boot status, start rollback, wireless rollback, and the wider GNU89/ASan/UBSan suite. Inventory #52233893680 is PASS with artifact #18024892312 (508,744 bytes).
+- Exact XY-C1 build #52233893684 and DBDC build #52233893683 on `46866eec9a638c21e95fc1600b7c4581227a3c02` were still IN_PROGRESS at last poll; no new L3 or DBDC PASS is claimed until TRX checks and artifacts complete. Prior confirmed XY-C1 L3 is exact tree `ecb020014a323b71db962815005e119f59a3d249`, run #52229915525, artifact #18024032260, not hardware L4.
+- This task fixes first-error loss in router NVRAM legacy migration. `nvram_legacy_get_copy()` documented a negative-errno return but mapped every `rc_nvram_policy_read()` failure to `-EIO`, discarding `nvram_get_checked()`'s actual errno. It now captures errno immediately, normalizes only missing causes to EIO, and preserves strdup allocation errno; regression covers EACCES, ENOENT, no-errno fallback, absent/present results, and invalid result normalization. The process-lifecycle source checker binds production ordering to the helper and test.
+- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
 
 ## Verification boundary
 
-- Parent main SHA for THIS COMMIT: fa6933664fc9919813b9bc7fabb321ecf36160dd.
-- Exact-head process-lifecycle regression for this policy/test change is pending. No local checkout or local compile was available.
-- PID1 emergency-shutdown #52233276901 on exact fa693 passed all six steps. PID1 mdev/security #52232787665, process lifecycle regression/inventory #52232787664/#52232787661 and USB storage #52232787629 passed on the production-source parent 9427b6c.
-- XY-C1 #52232787667 and DBDC #52232787703 on 9427b6c were in progress at last status check; no L3 claim on that tree. Earlier exact ecb0200 XY-C1 full Build/TRX/artifact PASS remains the verified MIPS L3 evidence. Physical-router L4 NOT VERIFIED.
+- Parent main SHA for this NVRAM errno fix: `46866eec9a638c21e95fc1600b7c4581227a3c02`.
+- Exact parent process-lifecycle run #52233893732: PASS; inventory #52233893680: PASS.
+- At last poll XY-C1 #52233893684 and DBDC #52233893683 were IN_PROGRESS; product Build/TRX/artifact results are not inferred.
+- No local checkout/compiler was available; no local test/build is claimed. Exact-head Actions for this fix are pending.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head process-lifecycle regression run for THIS commit; inspect any failing job log before changing source.
-2. Reconcile XY-C1 #52232787667 and DBDC #52232787703 on exact 9427b6c, and verify Build/TRX/artifact before making any L3 claim.
-3. Continue with a distinct caller-backed RC/service-lifecycle issue; avoid repeating completed PID1, ZeroTier or WAN/SoftEther fixes without new evidence.
-
+1. Inspect exact-head Actions for this commit, especially process-lifecycle regression and XY-C1 Build/TRX/artifact. Fix only evidenced failures.
+2. Reconcile DBDC #52233893683 on the previous SHA and confirm whether a run on the current production-source SHA is required.
+3. Continue a distinct caller-backed RC startup/service defect review; preserve errno, tri-state process presence and PID/start-time identity, without reopening already passing PID1/ZeroTier slices absent new evidence.

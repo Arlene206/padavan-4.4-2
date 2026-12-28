@@ -3,6 +3,21 @@
 #include <errno.h>
 #include <string.h>
 
+/*
+ * rc_nvram_policy_read() returns -1 for a backend read error. Preserve the
+ * errno captured from nvram_get_checked(); use EIO only when no cause exists.
+ * A successful checked read keeps its 0/1 absent/present result.
+ */
+static inline int
+rc_nvram_legacy_read_result_status(int read_result, int saved_errno)
+{
+	if (read_result < 0)
+		return -(saved_errno > 0 ? saved_errno : EIO);
+	if (read_result > 1)
+		return -EIO;
+	return read_result;
+}
+
 struct rc_nvram_legacy_migration_write {
 	const char *name;
 	const char *value;

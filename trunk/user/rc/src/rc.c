@@ -710,19 +710,29 @@ static int
 nvram_legacy_get_copy(const char *name, char **value)
 {
 	char *stored_value = NULL;
-	int result;
-	if (!value)
+	int result, saved_errno;
+
+	if (!name || !name[0] || !value)
 		return -EINVAL;
 	*value = NULL;
+	errno = 0;
 	result = rc_nvram_policy_read(&rc_nvram_ops, NULL, name, &stored_value);
+	saved_errno = errno;
+	result = rc_nvram_legacy_read_result_status(result, saved_errno);
 	if (result < 0)
-		return -EIO;
+		return result;
 	if (result == 0)
 		return 0;
 	if (!stored_value)
 		return -EIO;
+
+	errno = 0;
 	*value = strdup(stored_value);
-	return *value ? 1 : -ENOMEM;
+	if (!*value) {
+		saved_errno = errno;
+		return -(saved_errno > 0 ? saved_errno : ENOMEM);
+	}
+	return 1;
 }
 static int
 nvram_legacy_publish_and_unset(const char *source_key,

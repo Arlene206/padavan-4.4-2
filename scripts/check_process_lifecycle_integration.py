@@ -5103,6 +5103,24 @@ failure_gate = router_init.split("if (nvram_setup_status != 0)", 1)[1].split("in
 assert "return INIT_ROUTER_RESULT_FATAL;" in failure_gate
 assert router_init.index("nvram_setup_status = nvram_convert_misc_values();") < router_init.index("init_gpio_leds_buttons();")
 
+legacy_nvram_policy = (
+    root / "trunk/user/rc/src/rc_nvram_legacy_migration_policy.h"
+).read_text()
+legacy_nvram_test = (
+    root / "trunk/user/rc/src/tests/rc_nvram_legacy_migration_policy.c"
+).read_text()
+legacy_nvram_reader = c_function_body(rc_source, "nvram_legacy_get_copy(")
+assert legacy_nvram_reader.index("errno = 0;") < legacy_nvram_reader.index(
+    "rc_nvram_policy_read(&rc_nvram_ops, NULL, name, &stored_value)")
+assert legacy_nvram_reader.index("saved_errno = errno;") < legacy_nvram_reader.index(
+    "rc_nvram_legacy_read_result_status(result, saved_errno)")
+assert "return result;" in legacy_nvram_reader
+assert "return -(saved_errno > 0 ? saved_errno : ENOMEM);" in legacy_nvram_reader
+assert "return -(saved_errno > 0 ? saved_errno : EIO);" in legacy_nvram_policy
+assert "test_legacy_read_error_preserves_backend_errno" in legacy_nvram_test
+assert "CHECK(test_legacy_read_error_preserves_backend_errno() == 0);" in legacy_nvram_test
+
+
 wan_nvram_test = (root / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
 wan_nvram_policy_header = (root / "trunk/user/rc/src/wan_nvram_status_policy.h").read_text()
 assert "test_wan0_boot_values_stop_at_each_nvram_failure" in wan_nvram_test
