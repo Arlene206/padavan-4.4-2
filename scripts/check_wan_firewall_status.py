@@ -1080,7 +1080,7 @@ for gateway_case in ("192.0.2", "0300.0000.0002", "0xC0000201",
                      "255.255.255.255"):
     require(gateway_case in endpoint_test,
             "strict gateway snapshot regression missing case: " + gateway_case)
-wan_down_gateway = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+wan_down_gateway = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
 require("wan_ipv4_gateway_snapshot_status(wan_gate)" in wan_down_gateway and
         "refusing invalid WAN gateway snapshot" in wan_down_gateway and
         "gateway_valid = wan_gate[0]" in wan_down_gateway,
@@ -1216,7 +1216,7 @@ for case in (
             "PPP ip-up publication rollback regression missing: " + case)
 
 
-wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
 vpn_dns_clear = 'route_status = set_nvram_value_status("vpnc_dns_t", "");'
 vpn_dns_at = wan_down.index(vpn_dns_clear)
 vpn_dns_next = wan_down.index("if (!is_static)", vpn_dns_at)
@@ -1256,7 +1256,7 @@ require("test_wan_resolver_snapshot_clear_failures_are_reported_while_teardown_c
         "test_wan_resolver_snapshot_clear_failures_are_reported_while_teardown_continues();" in wan_route_test,
         "WAN resolver snapshot cleanup failure regression is missing")
 
-wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
 wan_down_stats = wan_down.index("statistics_clear_values[] = {")
 wan_down_stats_end = wan_down.index("};", wan_down_stats)
 for marker in ('{ "uptime", "0" }', '{ "dltime", "0" }',

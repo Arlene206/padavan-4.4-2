@@ -1,3 +1,12 @@
+## 2026-12-28 — Align WAN shutdown and firewall checkers with deferred-auth API
+
+- Parent: `c77451c6ba62f6f8c98548e6c1ceec67563b7e90`. Process fail-closed #52207582233 on `65cf5529e713df09594309944c5fb09162365e60` passed the modem definition lookup after its fix, then failed at `check_modem_wan_start_status.py:1313`: it still expected `stop_wan_locked()` to call the 3-argument public `wan_down()`, while the implementation now calls `wan_down_internal(man_ifname, unit, 1, 1)` to defer Kabinet stop until the later checked interface-down phase.
+- WAN route-status #52207660233 on `c77451c6ba62f6f8c98548e6c1ceec67563b7e90` passed `check_wan_vlan_setup.py` after its signature fix, then failed at `check_wan_firewall_status.py:1083` due three old 3-argument function lookups.
+- Updated the process stop-call contract and all three firewall WAN-down lookups to match the current implementation. No product C source changed. Exact-head Process and WAN route Actions pending.
+- AI handoff #52207659920 PASS and 802.1x event-loop #52207659946 PASS on parent `c77451c6ba62f6f8c98548e6c1ceec67563b7e90`; HTTPD #52207659989 was IN_PROGRESS before the previous check. No L3/L4 claim.
+
+---
+
 ## 2026-12-28 — Update WAN VLAN checker for deferred route teardown
 
 - Parent: `65cf5529e713df09594309944c5fb09162365e60`. WAN route-status #52207406680 on `d4d08320a4c37cdea5eaa0770608cb0c03a6c65d` passed the earlier DNS/read-status contracts after the syntax repair, then failed in `scripts/check_wan_vlan_setup.py:1086`: the checker still searched for the old three-argument `wan_down_internal()` definition.

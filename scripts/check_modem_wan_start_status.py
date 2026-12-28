@@ -1310,7 +1310,7 @@ for signature in (
     assert "return merge_l2tp_server_start_status(status, wan_remote_service_status);" in function
 
 wan_stop = compact(body(WAN_SOURCE, "stop_wan_locked(void)"))
-assert "stop_status = wan_down(man_ifname, unit, 1);" in wan_stop
+assert "stop_status = wan_down_internal(man_ifname, unit, 1, 1);" in wan_stop
 assert "static WAN route teardown incomplete" in wan_stop
 assert "int modem_stop_status;" in wan_stop
 assert "modem_stop_status = stop_wan_usbnet();" in wan_stop
