@@ -1756,8 +1756,9 @@ jobs:
           assert remove_all.index("file_unlock(storage_lock);") < remove_all.index("storage_queue_rollback_start_retry(")
           assert "storage_queue_rollback_start_retry(\"safe removal\", &saved_errno)" in safe_remove
           assert safe_remove.index("file_unlock(storage_lock);") < safe_remove.index("storage_queue_rollback_start_retry(")
-          assert "storage_queue_rollback_start_retry(\"physical hotplug eject\", &saved_errno)" in wrapper
-          assert wrapper.index("file_unlock(storage_lock);") < wrapper.index("storage_queue_rollback_start_retry(")
+          wrapper_compact = "".join(wrapper.split())
+          assert 'storage_queue_rollback_start_retry("physicalhotplugeject",&saved_errno)' in wrapper_compact
+          assert wrapper_compact.index("file_unlock(storage_lock);") < wrapper_compact.index("storage_queue_rollback_start_retry(")
 
           # Deferred removable-storage startup preserves a tri-state inventory,
           # separates integrated app work from Optware work, and observes the

@@ -1,3 +1,9 @@
+## 2026-12-28 — Make physical-eject rollback assertion formatting-independent
+
+- Exact-head USB storage hotplug run #52406829054 on `4ece7a9090cd77f2c34243ee1f68fed161e70c91` passed its first 62 checks and failed only at the inline caller-graph assertion for `umount_ejected()`: the source correctly calls `storage_queue_rollback_start_retry("physical hotplug eject", &saved_errno)` after releasing the lock, but wraps the second argument onto a continuation line.
+- Normalize whitespace in the wrapper before checking the exact operation/retry-argument pair and lock-release ordering. The reusable `scripts/check_storage_safe_remove.py` already validates this wrapper contract; this aligns the duplicated workflow assertion with the same formatting-tolerant behavior.
+- This is a CI regression-contract repair only; no production source changes. Exact-head rerun on the new commit is required. No physical-router test is claimed.
+
 ## 2026-12-28 — Storage rollback caller-graph signature matcher repair
 - The exact SHA storage run `#52406162878` on `8ad5b91f6af9c22f0bb3afab28063789b9e970b7` completed with 64 of 65 steps passing; only the final caller-graph checker failed because its function parser searched for a one-line signature while the actual three-argument `umount_ejected_locked` definition wraps the final parameter onto a continuation line.
 - Updated the reusable `scripts/check_storage_safe_remove.py` function lookups to locate `umount_ejected_locked(` independent of formatting, and aligned the public and targeted eject call assertions with the retry out-parameter.
