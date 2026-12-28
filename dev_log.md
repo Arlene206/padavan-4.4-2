@@ -1,3 +1,11 @@
+## 2026-12-28 18:55 UTC+8 — Align telnetd checker with the guarded firmware-restore entry point
+
+- Exact-main run #52279725727 (job #161676739790, step 4) failed only because `scripts/check_telnetd_lifecycle.py` explicitly asserted that `start_ss_for_firmware_restore()` did not call the protected-listener firewall gate. That assertion contradicted the new intentional security requirement from `dd700e5960bbaea36b5bf78272825f02932653fd`; the runtime telnetd C lock regression in the same job passed.
+- Replaced the obsolete negative assertion with a positive source-order contract requiring the Shadowsocks firewall authorization call, deny return, and special restore launcher in that order. The Telnetd workflow already path-filters this checker for push and pull requests.
+- Checker-only follow-up; rerun exact-head Actions on this new SHA. No telnetd or Shadowsocks product C behavior changed in this repair.
+
+---
+
 ## 2026-12-28 18:52 UTC+8 — Gate the firmware-rollback Shadowsocks listener
 
 - Found a security gap outside the normal boot path: `start_services_once()` already calls the special `start_ss_for_firmware_restore()` under `protected_listeners_boot_start_allowed`, but `firmware_update_restore_shadowsocks_service()` also calls it during rollback, when that boot guard is not necessarily active. The wrapper previously launched `shadowsocks.sh start-for-firmware-restore` without rechecking the firewall authorization.

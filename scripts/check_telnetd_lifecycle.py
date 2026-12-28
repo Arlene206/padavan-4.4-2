@@ -136,8 +136,16 @@ for signature, service_name in protected_listener_functions:
     assert gate_call in body, "protected listener start gate missing: " + signature
 
 restore_start = function_body(services, "start_ss_for_firmware_restore(void)")
+restore_start_compact = "".join(restore_start.split())
+restore_gate = restore_start_compact.index(
+    'services_protected_listener_start_status("Shadowsocks");'
+)
+restore_deny = restore_start_compact.index("if(status!=0)returnstatus;")
+restore_launch = restore_start_compact.index(
+    'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
+)
 assert "start-for-firmware-restore" in restore_start
-assert "services_protected_listener_start_status(" not in restore_start
+assert restore_gate < restore_deny < restore_launch
 
 gate_helper = function_body(
     services, "services_protected_listener_start_status(const char *service_name)"
