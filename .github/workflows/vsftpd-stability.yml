@@ -1553,9 +1553,10 @@ jobs:
           assert "int restart_ftpd(void);" in ftp_proto
           assert "action_result = rc_notify_merge_action_result(" in rc
           assert "action_result, restart_ftpd());" in rc
-          assert "ret = restart_ftpd();" in rc
+          assert "notify_rc_status(RCN_RESTART_FTPD)" in rc
           assert "ret = stop_ftp();" in rc
-          assert "int ftp_status = restart_ftpd();" in rc
+          assert "notify_rc_status(RCN_RESTART_SMBD)" in rc
+          assert "int ftp_status = notify_rc_status(RCN_RESTART_FTPD);" in rc
           assert "ret = ftp_status;" in rc
           assert "ret = stop_ftpsamba();" in rc
           assert "int stop_ftpsamba(void);" in header

@@ -405,7 +405,7 @@ jobs:
           assert "void run_nfsd(void);" not in rc_header
           assert "int reload_nfsd(void);" in rc_header
           assert "void reload_nfsd(void);" not in rc_header
-          assert 'ret = run_nfsd();' in rc_source
+          assert "notify_rc_status(RCN_RESTART_NFSD)" in rc_source
 
           # Safe-removal and hotplug callers already own storage.lock; they
           # must use the internal helpers rather than recursively locking.

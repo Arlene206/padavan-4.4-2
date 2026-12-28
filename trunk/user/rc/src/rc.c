@@ -6841,14 +6841,14 @@ main(int argc, char **argv)
 		ret = notify_rc_status(RCN_RESTART_TELNETD);
 	}
 	else if (!strcmp(base, "run_ftpsamba")) {
+		/* Queue both storage listeners to PID 1: FTP uses the boot-policy snapshot. */
+		ret = 0;
 #if defined(APP_SMBD)
-		ret = restart_smbd();
-#else
-		;
+		ret = notify_rc_status(RCN_RESTART_SMBD);
 #endif
 #if defined(APP_FTPD)
 		{
-			int ftp_status = restart_ftpd();
+			int ftp_status = notify_rc_status(RCN_RESTART_FTPD);
 			if (ret == 0)
 				ret = ftp_status;
 		}
@@ -6861,12 +6861,12 @@ main(int argc, char **argv)
 #endif
 #if defined(APP_FTPD)
 	else if (!strcmp(base, "run_ftp")) {
-		ret = restart_ftpd();
+		ret = notify_rc_status(RCN_RESTART_FTPD);
 	}
 #endif
 #if defined(APP_NFSD)
 	else if (!strcmp(base, "run_nfsd")) {
-		ret = run_nfsd();
+		ret = notify_rc_status(RCN_RESTART_NFSD);
 	}
 #endif
 #if defined(APP_MINIDLNA)
@@ -6876,17 +6876,17 @@ main(int argc, char **argv)
 #endif
 #if defined(APP_FIREFLY)
 	else if (!strcmp(base, "run_firefly")) {
-		ret = restart_itunes();
+		ret = notify_rc_status(RCN_RESTART_ITUNES);
 	}
 #endif
 #if defined(APP_TRMD)
 	else if (!strcmp(base, "run_transmission")) {
-		ret = restart_torrent();
+		ret = notify_rc_status(RCN_RESTART_TRMD);
 	}
 #endif
 #if defined(APP_ARIA)
 	else if (!strcmp(base, "run_aria")) {
-		ret = restart_aria();
+		ret = notify_rc_status(RCN_RESTART_ARIA);
 	}
 #endif
 #if defined(APP_FTPD)

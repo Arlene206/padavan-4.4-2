@@ -1799,11 +1799,11 @@ jobs:
               "restart_torrent()", "restart_aria()",
           ):
               assert "rc_notify_merge_action_result(action_result, " + call + ")" in rc
-          for call in (
-              "ret = restart_dms(0);", "ret = restart_itunes();",
-              "ret = restart_torrent();", "ret = restart_aria();",
+          assert "ret = restart_dms(0);" in rc
+          for event in (
+              "RCN_RESTART_ITUNES", "RCN_RESTART_TRMD", "RCN_RESTART_ARIA",
           ):
-              assert call in rc
+              assert "notify_rc_status(" + event + ")" in rc
           for signature in ("run_dms_with_enable_state(int force_rescan, int service_enabled)",
                             "run_itunes_with_enable_state(int service_enabled)",
                             "run_torrent_with_enable_state(int *started, int service_enabled)",
