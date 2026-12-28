@@ -7041,6 +7041,22 @@ full_restart_wan_with_start_status(int *remote_service_status_out)
 	}
 
 	/*
+	 * AP boot is allowed to run local wildcard listeners without a router
+	 * firewall. A WAN-only notification may be the sole signal for switching
+	 * into router mode, so revoke that exception before any WAN restart side
+	 * effects. Until netfilter is refreshed, remain fail-closed.
+	 */
+	listener_policy_status =
+		services_revoke_ap_boot_listener_exception_on_router_mode(
+			ap_mode_status, is_ap_mode);
+	if (listener_policy_status != 0) {
+		logmessage(LOGNAME,
+			   "aborting router-mode WAN restart because AP-boot listener containment failed (status=%d)",
+			   listener_policy_status);
+		return listener_policy_status;
+	}
+
+	/*
 	 * Read the route-flush interface before stopping WAN or changing router
 	 * state. get_man_ifname() is backed by nvram_safe_get(), which cannot
 	 * distinguish an empty setting from a transient NVRAM read failure.

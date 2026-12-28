@@ -646,6 +646,7 @@ int services_upnp_start_authorization_status(void);
 void services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start);
 void services_set_protected_listeners_boot_policy(int mode_read_status, int is_ap_mode, int firewall_startup_status);
 int services_refresh_protected_listeners_runtime_policy(int mode_read_status, int is_ap_mode, int firewall_status);
+int services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status, int is_ap_mode);
 int services_protected_listener_start_status(const char *service_name);
 int services_remote_listener_start_status(const char *service_name);
 int stop_services(int stopall);

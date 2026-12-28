@@ -243,6 +243,27 @@ remote_policy = compact(body(POLICY, "firewall_startup_policy_remote_service_run
 for token in ("boot_remote_services_allowed!=0","current_mode_read_status==0","current_is_ap_mode==0","current_firewall_status==0"):
     assert token in remote_policy
 
+router_transition_policy = compact(
+    body(POLICY, "firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(")
+)
+for token in (
+    "boot_mode_read_status==0", "boot_is_ap_mode!=0",
+    "current_mode_read_status==0", "current_is_ap_mode==0",
+):
+    assert token in router_transition_policy
+
+transition_revoke = body(
+    SERVICES,
+    "services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status,",
+)
+assert "firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(" in transition_revoke
+assert "services_refresh_protected_listeners_runtime_policy(" in transition_revoke
+assert "mode_read_status, is_ap_mode, EIO" in transition_revoke
+assert "services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status, int is_ap_mode);" in HEADER
+assert "test_wan_only_router_transition_revokes_ap_boot_listener_exception" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
 
 # Boot cleanup is a separate fatal pre-service phase.
 RC_SOURCE = (RC / "rc.c").read_text()
@@ -282,8 +303,8 @@ for late_stop in (
     assert late_stop not in start_services
 
 # A standalone WAN restart can be the only notification delivered for a
-# router/AP mode transition. Its early AP and unreadable-mode exits must run
-# the same listener revocation policy as a netfilter refresh.
+# router/AP mode transition. Unknown/AP exits and the AP-boot -> router-mode
+# path must revoke the appropriate listener authorization before continuing.
 wan_restart = body(
     WAN_SOURCE, "full_restart_wan_with_start_status(int *remote_service_status_out)"
 )
@@ -311,6 +332,18 @@ ap_mode_return = wan_restart_compact.index(
 )
 assert ap_mode_gate < ap_mode_refresh < ap_mode_return
 assert "services_refresh_protected_listeners_runtime_policy(0,is_ap_mode,EIO)" in wan_restart_compact
+router_transition_revoke = wan_restart_compact.index(
+    "services_revoke_ap_boot_listener_exception_on_router_mode(ap_mode_status,is_ap_mode);",
+    ap_mode_return,
+)
+router_transition_failure = wan_restart_compact.index(
+    "if(listener_policy_status!=0)", router_transition_revoke
+)
+route_interface_read = wan_restart_compact.index(
+    'get_wan_unit_value_copy_status(0,"ifname",man_ifname_nvram,sizeof(man_ifname_nvram));',
+    router_transition_failure,
+)
+assert ap_mode_return < router_transition_revoke < router_transition_failure < route_interface_read
 
 
 # Aria2 enables RPC on all interfaces. Require firewall authorization before

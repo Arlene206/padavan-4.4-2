@@ -177,6 +177,27 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 }
 
 /*
+ * AP boot allows local management listeners without a router INPUT firewall.
+ * A WAN-only AP-to-router transition does not rebuild netfilter, so revoke
+ * that boot exception and stop any already-running listeners before continuing.
+ */
+int
+services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status,
+							   int is_ap_mode)
+{
+	if (!firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(
+		protected_listeners_boot_mode_read_status,
+		protected_listeners_boot_is_ap_mode,
+		mode_read_status, is_ap_mode))
+		return 0;
+
+	logmessage(LOGNAME,
+		   "revoking AP-boot listener exception before router-mode WAN restart");
+	return services_refresh_protected_listeners_runtime_policy(
+		mode_read_status, is_ap_mode, EIO);
+}
+
+/*
  * start_services_once() protects these listeners during boot, but individual
  * RC notifications can start them again later. Enforce the same authorization
  * at each launch boundary, not only at the boot call site.

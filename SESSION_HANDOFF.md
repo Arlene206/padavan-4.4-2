@@ -1,25 +1,25 @@
 # Current authoritative handoff — 2026-12-28
 
-> Startup recovery and the main/backup audit were completed once for this continuation. Continue from live GitHub state; do not repeat broad restoration checks.
+> Startup recovery and the main/backup audit were completed once for this continuation. Do not repeat broad restoration checks.
 
 ## Verified repository state
 - Repository: `Arlene206/padavan-4.4-2`
-- Source/test baseline: `bd3c88101b717e76a0ef25bc3c935294b827806b`; FRP idempotence fixture repair: `615c21134f17b9dd68bafad463ff496111470bbd`.
+- Parent main for the current source fix: `60acc090c0a6f94948357593712b964265f44623`.
+- Previous FRP test isolation repair: `615c21134f17b9dd68bafad463ff496111470bbd`; checker anchor repair: `60acc090c0a6f94948357593712b964265f44623`.
 - Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
-- Exact-head FRP run `52293231376` on `615c211`: archive download/extraction, asynchronous startup, crontab, boot, config, process stop, lock and CA seed regressions all passed; only `scripts/check_frp_lifecycle.py` failed because its comment anchor was stale after the test comment changed. This is a checker-only mismatch.
-- Exact-head AI handoff run `52293231222` on `615c211`: SUCCESS. MiniUPnP SSDP M-SEARCH, options parser, network/lease, UDP framing, select descriptor, NFQUEUE framing and 802.1x safety runs on this SHA: SUCCESS. HTTPD security `52293231263` and Process lifecycle inventory `52293231352` were still running at last inspection; verify their latest states when useful.
-- The checker anchor is corrected to the new test comment in this commit. Inspect the next exact-head FRP workflow and confirm the full checker passes.
-- Local environment does not contain a complete repository checkout; only the exact helper syntax and isolated extractor idempotence behavior were run locally. No firmware L3/L4 validation is claimed or applicable to this test-only checker correction.
+- Exact-head Actions on `60acc090`: 10/10 push workflows SUCCESS, 0 pending, 0 failures (FRP lifecycle, HTTPD security, process inventory, MiniUPnP safety, 802.1x, and AI handoff included).
+- RC init_router/start_services_once/PID 1 readiness trace and LAN bridge/guest isolation review found no demonstrated unpropagated failure. No speculative source change was made there.
+- New confirmed defect in progress: on AP-boot -> router-mode transition, a standalone WAN restart did not revoke the AP-only protected-listener exception. Existing runtime policy intentionally denies this transition, but the router-mode branch did not invoke it. Current commit adds a fail-closed revocation before WAN side effects, with policy, host, and source-contract tests. Parent is `60acc090c0a6f94948357593712b964265f44623`; exact-head Actions are pending until this commit lands.
 
 ## First tasks for the next continuation
-1. Inspect the FRP lifecycle retry triggered by this commit and the pending HTTPD/process-inventory checks, matching each run's `head_sha` to live `main`. Fix any causal failure; do not promote parent results to this SHA.
-2. Resume the P1 RC boot-result propagation review at `trunk/user/rc/src/rc.c:init_router()` and `trunk/user/rc/src/services.c:start_services_once()`. Trace startup and rollback results affecting bridge/router readiness through PID 1's result gate. Earlier inspection did not prove a new defect; do not speculate. Add a narrow host regression and source fix only when a missed failure path is demonstrated.
+1. Verify this commit's firewall-startup-stability workflow, including the updated `firewall_startup_policy.c`, `check_firewall_remote_service_revocation.py`, and WAN transition source contract. Also inspect all other exact-head Actions and match every `head_sha` to live `main`.
+2. If PASS, continue the caller-backed runtime mode transition review around `full_restart_wan_with_start_status()` and `services_refresh_protected_listeners_runtime_policy()`, especially whether a current-router mode transition with previous firewall authorization revoked stays fail-closed. Do not reset a failed runtime firewall authorization using a guessed success status.
+3. No further new defect proven yet; continue from the above finding, not the earlier completed RC boot/bridge review.
 
 ## Avoid repeated work
-- Do not repeat the startup recovery or immutable-backup audit.
-- Do not re-audit iNIC compensation or PID 1 SIGUSR2 handler/block policy without new evidence.
-- Keep the strict cycle: source/test change -> relevant host test -> atomic complete tree/commit -> expected-SHA non-forced main update -> exact-commit Actions.
-- Distinguish host regression, L3 target build and L4 hardware validation; never infer one from another.
+- Do not repeat startup recovery, immutable-backup audit, iNIC compensation audit, or PID 1 SIGUSR2 handler/block review without new evidence.
+- Keep strict cycle: source + regression -> test -> complete atomic Git tree/commit -> non-forced `main` ref update with expected SHA -> exact-commit Actions.
+- Distinguish host regression, L3 target build and L4 hardware validation. The current task is a source/policy host regression, not L3/L4 validation.
 
 ---
 

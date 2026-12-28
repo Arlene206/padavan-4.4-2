@@ -258,6 +258,21 @@ firewall_startup_policy_stop_boot_listener_groups_if_denied(
 
 
 /*
+ * A WAN restart can be the only notification delivered for a mode change.
+ * When boot authorized local listeners only because the router was in AP
+ * mode, a later router-mode WAN restart must revoke that exception before
+ * WAN startup: this path does not rebuild the router firewall.
+ */
+static inline int
+firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(
+	int boot_mode_read_status, int boot_is_ap_mode,
+	int current_mode_read_status, int current_is_ap_mode)
+{
+	return boot_mode_read_status == 0 && boot_is_ap_mode != 0 &&
+		current_mode_read_status == 0 && current_is_ap_mode == 0;
+}
+
+/*
  * Do not inherit an AP boot exception after switching into router mode.
  * Router listeners remain eligible only if router-mode firewall prerequisites
  * were verified at boot and every subsequent mode/firewall refresh succeeds.

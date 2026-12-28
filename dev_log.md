@@ -1,3 +1,13 @@
+## 2026-12-28 20:37 UTC+8 — Revoke AP-boot listener exception on a WAN-only router-mode transition
+
+- Parent main: `60acc090c0a6f94948357593712b964265f44623`; result: THIS COMMIT.
+- Exact-head Actions for `60acc090c0a6f94948357593712b964265f44623`: 10/10 push workflows completed SUCCESS, 0 pending, 0 failures. This includes FRP asynchronous lifecycle, HTTPD authentication/security, process and MiniUPnP regressions, 802.1x, and the AI handoff contract.
+- Caller-backed review found a listener authorization gap. `full_restart_wan_with_start_status()` documents that a WAN restart can be the only notification for an AP/router mode transition. It revoked listeners on unreadable-mode and current-AP exits, but the current-router path proceeded without refreshing the listener runtime policy. When PID 1 had booted in AP mode, protected local listeners retained the AP boot exception and could later be restarted after entering router mode without a router INPUT firewall refresh. The existing policy already explicitly rejects AP-boot authorization in router mode; this path simply failed to invoke it.
+- Added a policy predicate for the verified AP-boot -> router-mode transition and a service helper that uses the existing runtime revocation machinery with firewall status `EIO` (fail closed). The WAN restart invokes it before interface/route reads and aborts if listener containment fails. Router boots are unaffected; unknown mode and AP-mode paths retain their existing handling. Added a host regression for transition predicates, source-contract checks, and included `services.c` / `net_wan.c` in push path filters so future fixes trigger this workflow.
+- Local validation: isolated C policy regression compiled with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined` and passed. Full repository firewall startup unit and static checker are delegated to exact-head Actions; no full firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-28 20:19 UTC+8 — Align FRP idempotence source-check anchor
 
 - Parent main: `615c21134f17b9dd68bafad463ff496111470bbd`; result: THIS COMMIT.
