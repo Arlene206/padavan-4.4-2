@@ -1,3 +1,12 @@
+## 2026-12-28 — Align WAN route DHCPv6 lifetime contract with transactional snapshot
+
+- Parent main SHA: `038706d3973ad63a9f34f21724ed833303c7e131`. Earlier parent SHA `04b1c31414b1b7df78d82a29cb6bd00ad9f40526` had WAN route status run #52228392778 fail at job 161510264131, embedded Python line 1532. All preceding native route, DHCPv6, callback lifecycle and source-order regressions reached PASS.
+- Root cause was a stale source assertion expecting `rc_lan_addr6_lifetime_status(status, is_static, irt)`. `net_lan6.c` now gets IPv6 service type and static/dynamic mode from `lan6_read_reset_snapshot(&snapshot)`; it checks read failure, checks disabled service, then calls `rc_lan_addr6_lifetime_status(0, snapshot.is_static, irt)`. Updated the contract to assert this exact order and reject the obsolete call.
+- This checker-only change is atomic with the handoff and log. Exact-head WAN route and WAN teardown runs are pending; no product C changed, no local compile, MIPS L3 or router L4 performed.
+- The earlier checker repair `038706d3973ad63a9f34f21724ed833303c7e131` also updates WAN teardown's stale snapshot-reader signature; exact WAN teardown run #52228576387 was still IN_PROGRESS at handoff preparation.
+- Prior SoftEther exact run #52228027639 on `d2fea017d689713f9add4ddfbd8f74692864a669` PASS.
+
+
 ## 2026-12-28 — Align WAN teardown LAN IPv6 source contract with transactional snapshot
 
 - Parent main SHA: `04b1c31414b1b7df78d82a29cb6bd00ad9f40526`. Exact WAN interface teardown run #52228392792 failed in job 161510263835 at the embedded Python source contract, line 34. Both PPPoE-MWAN managed-interface reconciliation and the preceding LAN IPv6 address reload regression passed.

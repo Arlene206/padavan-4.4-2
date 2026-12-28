@@ -2331,7 +2331,16 @@ jobs:
           assert "if (dhcp6_mode == 0)" in dnsmasq_start
           assert "int i_pref_lifetime = dhcp6_irt;" in dnsmasq_start
           assert "is_lan_addr6_static()" not in dnsmasq_start
-          assert "rc_lan_addr6_lifetime_status(status, is_static, irt)" in net_lan6
+          dhcp6_irt = body(net_lan6, "int get_lan_dhcp6s_irt_status(int *irt)")
+          irt_snapshot = dhcp6_irt.index("lan6_read_reset_snapshot(&snapshot)")
+          irt_snapshot_error = dhcp6_irt.index("if (status != 0)", irt_snapshot)
+          irt_disabled_gate = dhcp6_irt.index(
+              "if (snapshot.ipv6_type == IPV6_DISABLED)", irt_snapshot_error)
+          irt_policy = dhcp6_irt.index(
+              "rc_lan_addr6_lifetime_status(0, snapshot.is_static, irt)",
+              irt_disabled_gate)
+          assert irt_snapshot < irt_snapshot_error < irt_disabled_gate < irt_policy
+          assert "rc_lan_addr6_lifetime_status(status, is_static, irt)" not in net_lan6
           assert "test_lan_addr6_lifetime_requires_verified_static_mode" in lan6_reload_test
           print("WAN route result propagation, LAN rollback and cleanup ordering contracts: PASS")
 
