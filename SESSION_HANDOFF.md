@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Product-source baseline now includes WAN static/protocol-unknown route-down auth deferral (`73a92b2ee23aff69c1bec9f5b763ab62a98884ae`) and firmware-update authenticator preservation (`b5bb50efe1efc357913ab1e7d87e630bd5d3b700`). Earlier boot rollback and PID 1 auth-order fixes remain in the ancestry; this commit adjusts the route-status checker and removes an obsolete comment.
+- Product-source baseline includes WAN static/protocol-unknown route-down deferral (`73a92b2ee23aff69c1bec9f5b763ab62a98884ae`) and firmware-update authenticator preservation (`b5bb50efe1efc357913ab1e7d87e630bd5d3b700`); this commit aligns the Process lifecycle integration checker with that firmware behavior.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 - No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
@@ -57,21 +57,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Active task
 
 - P1 wireless 802.1X boot rollback and normal PID 1 shutdown stop each band's VIFs before its authenticator; uncertain teardown preserves the daemon.
-- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown; public route-down and DHCP callbacks retain immediate auth cleanup.
-- P1 firmware update now keeps EAPOL/Kabinet/802.1X alive while WAN/AP interfaces remain up; PPPoE relay is still stopped with an error gate. Exact Wireless 802.1X boot rollback #52206790330 PASS on source/checker commit `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`.
-- WAN teardown checker repair `4411d0d976bd6407a3ee5d159b7b9b9910a83d83` passed WAN teardown #52206691047. WAN route-status #52206690995 then exposed one more stale unconditional Kabinet-stop assertion; this commit changes the check to the new defer policy. No new product C behavior changes here.
+- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown. Public route-down/DHCP callbacks retain normal auth cleanup.
+- P1 firmware update now keeps EAPOL/Kabinet/802.1X alive while WAN/AP interfaces stay up; PPPoE relay still uses a checked stop/abort gate. Source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`, exact Wireless 802.1X rollback #52207026123 PASS.
+- The Process lifecycle integration checker still encoded the old firmware behavior; this commit updates it to assert authenticator retention and checked PPPoE teardown.
 
 ## Verification boundary
 
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no full local checkout exists.
-- Firmware auth-preservation parent `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`: Wireless 802.1X boot rollback #52206790330 PASS. HTTPD #52206790164 PENDING; Process fail-closed #52206790334 IN_PROGRESS; Process inventory #52206790357 and AI docs #52206789732 QUEUED; DBDC #52206789965 QUEUED; XY-C1 #52206790211 IN_PROGRESS.
-- WAN checker repair parent `4411d0d976bd6407a3ee5d159b7b9b9910a83d83`: WAN teardown #52206691047 PASS; WAN route-status #52206690995 FAIL only at the stale auth-stop condition in `check_wan_dns_read_status.py:459`, after the checked DNS and earlier policy contracts passed. This commit updates the stale assertion to the new defer gate.
-- Current checker correction and all new workflows require exact-head validation. No current firmware MIPS L3 or physical-router L4 claim.
+- Exact parent `22fbc0fbcd77a31aff673dd94821616c8eb67bfd`: Wireless 802.1X boot rollback #52207026123 PASS. WAN route-status #52207026433 QUEUED; Process inventory #52207025610 IN_PROGRESS; Process fail-closed #52207026466 QUEUED; HTTPD #52207026097 QUEUED; AI docs #52207026341 QUEUED; DBDC #52207025532 QUEUED; XY-C1 #52207025602 QUEUED.
+- The Process lifecycle checker update in this commit has not yet been run at this exact SHA. WAN route-status #52206690995 on ancestor `4411d0d9` previously failed on the obsolete unconditional auth-stop assertion; that assertion was corrected in parent `22fbc0fb`.
+- No local full compile, MIPS L3 firmware validation, or physical-router L4 is claimed.
 
 ## Exact first action for the next GPT
 
-1. Confirm this checker/comment follow-up is the current main tip and immutable backup is unchanged.
-2. Check exact-head WAN route-status and WAN teardown; confirm the deferred-auth gate assertion now passes. Inspect any later failing steps, not just the first fixed assertion.
-3. Recheck Wireless 802.1X boot rollback, HTTPD, Process inventory/fail-closed and AI docs on the current source SHA; note exact conclusions.
-4. Recheck DBDC and XY-C1 Build/TRX/artifact on current main; keep host regressions separate from firmware L3.
-5. Continue caller-backed lifecycle review after this slice. Physical-router L4 remains unverified.
+1. Confirm this Process lifecycle checker update is the live main tip and immutable backup is unchanged.
+2. Check exact-head Process lifecycle inventory and Process fail-closed regression; verify obsolete firmware auth-stop assertions are gone and all remaining firmware rollback/errno contracts pass.
+3. Check exact-head WAN route-status; it must pass the deferred Kabinet gate assertion corrected in `22fbc0fb`. Recheck HTTPD and AI docs.
+4. Recheck DBDC and XY-C1 firmware builds, keeping Build/TRX/artifact results separate from host regressions.
+5. Continue only with caller-backed defects; physical-router L4 remains unverified.

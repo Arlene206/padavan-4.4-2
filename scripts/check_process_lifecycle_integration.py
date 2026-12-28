@@ -1686,7 +1686,7 @@ firmware_restore = c_function_body(
 for failure_marker in (
     "firmware update aborted: VPN client/server endpoint stop incomplete",
     "firmware update aborted: UPnP or checked services did not stop",
-    "firmware update aborted: WAN/AP authentication or PPPoE relay daemons did not stop",
+    "firmware update aborted: PPPoE relay daemon did not stop",
 ):
     compact_failure_marker = "".join(failure_marker.split())
     failure_at = compact_flash.index(compact_failure_marker)
@@ -1843,7 +1843,9 @@ assert '"sqm_enable"' in sqm_start
 assert 'eval("/usr/lib/sqm/run.sh")' in sqm_start
 sqm_stop = c_function_body(services_source, "stop_sqm(void)")
 assert 'eval("/usr/lib/sqm/run.sh","stop")' in sqm_stop
-assert "auth_stop_status = stop_8021x_all();" in flash
+assert "stop_auth_eapol();" not in flash
+assert "stop_auth_kabinet();" not in flash
+assert "stop_8021x_all();" not in flash
 assert "int vpn_client_stop_status, vpn_server_stop_status;" in flash
 assert "stop_vpn_client_under_lifecycle_lock()" in flash
 assert "stop_vpn_server_under_lifecycle_lock()" in flash
@@ -1863,7 +1865,9 @@ upnp_errno = flash.index("upnp_stop_status, errno, saved_errno);", upnp_stop)
 services_stop = flash.index("service_stop_status = stop_services(0);", upnp_stop)
 stop_gate = flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)", services_stop)
 assert upnp_stop < upnp_errno < services_stop < stop_gate
-assert stop_gate < flash.index("eapol_stop_status = stop_auth_eapol();")
+pppoe_stop = flash.index("pppoe_stop_status = set_passthrough_pppoe(0);")
+pppoe_gate = flash.index("if (pppoe_stop_status != 0)", pppoe_stop)
+assert stop_gate < pppoe_stop < pppoe_gate
 assert stop_gate < flash.index("storage_save_time(60)")
 assert stop_gate < flash.index('eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME)')
 assert flash.index("vpn_server_lifecycle_lock_acquire()") < flash.index("stop_vpn_client_under_lifecycle_lock()")
@@ -1886,14 +1890,18 @@ assert (
 assert "custom shutdown script failed (status=%d, wait_status=%d, errno=%d)" in flash
 assert script_failure_gate < flash.index("stop_igmpproxy(NULL)")
 assert "int script_status = doSystem(" not in flash
-assert "eapol_stop_status = stop_auth_eapol();" in flash
-assert "kabinet_stop_status = stop_auth_kabinet();" in flash
+assert "int pppoe_stop_status;" in flash
 assert "pppoe_stop_status = set_passthrough_pppoe(0);" in flash
-assert "eapol_stop_status != 0 || kabinet_stop_status != 0" in flash
-assert "auth_stop_status != 0 || pppoe_stop_status != 0" in flash
+assert "if (pppoe_stop_status != 0)" in flash
+assert "firmware update aborted: PPPoE relay daemon did not stop" in flash
+assert "stop_auth_eapol();" not in flash
+assert "stop_auth_kabinet();" not in flash
+assert "stop_8021x_all();" not in flash
 assert "wpa_cli" not in flash and "wpa_supplicant" not in flash
-assert flash.index("set_passthrough_pppoe(0)") < flash.index(script_call)
-assert flash.index("auth_stop_status = stop_8021x_all();") < flash.index(script_call)
+pppoe_stop_at = flash.index("pppoe_stop_status = set_passthrough_pppoe(0);")
+pppoe_gate_at = flash.index("if (pppoe_stop_status != 0)", pppoe_stop_at)
+assert stop_gate < pppoe_stop_at < pppoe_gate_at < flash.index(script_call)
+assert flash.index(script_call) < flash.index("storage_save_time(60)") < flash.index('eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME)')
 assert flash.index("stop_igmpproxy(NULL)") < flash.index("misc_stop_status = stop_misc();")
 assert flash.index("misc_stop_status = stop_misc();") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
 misc_restore = c_function_body(rc_source, "firmware_update_restore_misc_services(int restore_detect_wan)")

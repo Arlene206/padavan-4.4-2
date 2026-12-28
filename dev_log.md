@@ -1,3 +1,11 @@
+## 2026-12-28 — Align Process lifecycle firmware contract with retained authenticators
+
+- Parent: `22fbc0fbcd77a31aff673dd94821616c8eb67bfd`. The new `flash_firmware()` source behavior is intentionally auth-preserving, but `check_process_lifecycle_integration.py` still required `stop_auth_eapol()`, `stop_auth_kabinet()` and `stop_8021x_all()` before custom-script/flash preparation, and expected their old aggregate failure message.
+- Updated the integration contract to require all three authenticator stop calls to be absent, keep checked PPPoE-relay stop as the only remaining relay teardown gate, and preserve its failure rollback before subsequent preparation. No production source changed in this checker-only follow-up.
+- Exact source parent `22fbc0fbcd77a31aff673dd94821616c8eb67bfd`: Wireless 802.1X boot rollback #52207026123 PASS. WAN route-status #52207026433 QUEUED; Process inventory #52207025610 IN_PROGRESS; Process fail-closed #52207026466 QUEUED; HTTPD #52207026097 QUEUED; AI docs #52207026341 QUEUED; DBDC #52207025532 QUEUED; XY-C1 #52207025602 QUEUED. No MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-28 — Align WAN DNS checker with deferred authenticator policy
 
 - Parent: `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`. The first WAN checker repair correctly made the deferred-auth function lookup pass: WAN teardown #52206691047 PASS on checker-fix SHA `4411d0d976bd6407a3ee5d159b7b9b9910a83d83`. WAN route-status #52206690995 then reached its next assertion and failed because `check_wan_dns_read_status.py:459` still required an unconditional `auth_status != 0 || auth_mode == 1` stop condition.
