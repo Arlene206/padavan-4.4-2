@@ -915,14 +915,94 @@ ald_kill_unlocked() {
 }
 
 
+ald_load_start_network_settings_unlocked() {
+  if host="$(ald_nvram_get ald_host)"; then :; else return 1; fi
+  if port="$(ald_nvram_get ald_port)"; then :; else return 1; fi
+}
+
+ald_load_start_credentials_unlocked() {
+  if refresh_token="$(ald_nvram_get ald_refresh_token)"; then :; else return 1; fi
+  if auth_user="$(ald_nvram_get ald_auth_user)"; then :; else return 1; fi
+  if auth_password="$(ald_nvram_get ald_auth_password)"; then :; else return 1; fi
+  if read_buf_size="$(ald_nvram_get ald_read_buffer_size)"; then :; else return 1; fi
+  if cache_size="$(ald_nvram_get ald_cache_size)"; then :; else return 1; fi
+  if cache_ttl="$(ald_nvram_get ald_cache_ttl)"; then :; else return 1; fi
+  if root="$(ald_nvram_get ald_root)"; then :; else return 1; fi
+  if domain_id="$(ald_nvram_get ald_domain_id)"; then :; else return 1; fi
+  if [ "$domain_id" != "99999" ]; then
+    if no_trash="$(ald_nvram_get ald_no_trash)"; then :; else return 1; fi
+    if read_only="$(ald_nvram_get ald_read_only)"; then :; else return 1; fi
+  fi
+
+  # Protect the upstream daemon workdir before it reads or writes persisted tokens.
+  ald_secure_workdir || return 1
+}
+
+ald_load_start_settings_unlocked() {
+  ald_load_start_network_settings_unlocked || return 1
+  ald_load_start_credentials_unlocked
+}
+
+ald_start_loaded_config_unlocked() {
+  NAME=aliyundrive-webdav
+
+  # Non-secret NVRAM values stay individually quoted in argv. The bundled
+  # v1.2.1 CLI advertises the credential env bindings verified under MIPSel QEMU.
+  set -- -I
+  if [ "$domain_id" = "99999" ]; then
+    set -- "$@" --domain-id "$domain_id"
+  else
+    case "$no_trash" in
+      1|on|true|yes|enabled)
+        set -- "$@" --no-trash
+        ;;
+      *) ;;
+    esac
+
+    case "$read_only" in
+      1|on|true|yes|enabled)
+        set -- "$@" --read-only
+        ;;
+      *) ;;
+    esac
+  fi
+
+  (
+    umask 077
+    exec 9>&-
+    RUST_LOG=aliyundrive_webdav=warn \
+    REFRESH_TOKEN="$refresh_token" \
+    WEBDAV_AUTH_USER="$auth_user" \
+    WEBDAV_AUTH_PASSWORD="$auth_password" \
+      "$ALD_BIN" "$@" --host "$host" --root "$root" -p "$port" \
+      -S "$read_buf_size" --cache-size "$cache_size" \
+      --cache-ttl "$cache_ttl" --workdir "$ALD_WORK_DIR" >/dev/null 2>&1 9>&-
+  ) &
+  if ald_wait_started; then
+    return 0
+  else
+    ald_start_status=$?
+    if [ "$ald_start_status" -eq 2 ]; then
+      logger -t "阿里云盘" "启动后进程状态未知，保留现场"
+    else
+      logger -t "阿里云盘" "启动后未能确认服务进程就绪"
+      # Only a confirmed live executable is eligible for bounded cleanup.
+      # UNKNOWN must never trigger TERM/KILL; an already-exited child is a no-op.
+      if ! ald_cleanup_failed_start; then
+        logger -t "阿里云盘" "未就绪进程未能安全清理"
+      fi
+    fi
+    return 1
+  fi
+}
+
 ald_start_with_enable_unlocked() {
   enable=$1
   logger -t "阿里云盘" "正在启动..."
   NAME=aliyundrive-webdav
   case "$enable" in
     1|on|true|yes|enabled)
-      if host="$(ald_nvram_get ald_host)"; then :; else return 1; fi
-      if port="$(ald_nvram_get ald_port)"; then :; else return 1; fi
+      ald_load_start_network_settings_unlocked || return 1
 
       # A live PID is not service readiness: require an HTTP response as well.
       if ald_process_state; then
@@ -941,70 +1021,8 @@ ald_start_with_enable_unlocked() {
         return 1
       fi
 
-      if refresh_token="$(ald_nvram_get ald_refresh_token)"; then :; else return 1; fi
-      if auth_user="$(ald_nvram_get ald_auth_user)"; then :; else return 1; fi
-      if auth_password="$(ald_nvram_get ald_auth_password)"; then :; else return 1; fi
-      if read_buf_size="$(ald_nvram_get ald_read_buffer_size)"; then :; else return 1; fi
-      if cache_size="$(ald_nvram_get ald_cache_size)"; then :; else return 1; fi
-      if cache_ttl="$(ald_nvram_get ald_cache_ttl)"; then :; else return 1; fi
-      if root="$(ald_nvram_get ald_root)"; then :; else return 1; fi
-      if domain_id="$(ald_nvram_get ald_domain_id)"; then :; else return 1; fi
-      if [ "$domain_id" != "99999" ]; then
-        if no_trash="$(ald_nvram_get ald_no_trash)"; then :; else return 1; fi
-        if read_only="$(ald_nvram_get ald_read_only)"; then :; else return 1; fi
-      fi
-
-      # Protect the upstream daemon workdir before it reads or writes persisted tokens.
-      ald_secure_workdir || return 1
-
-      # Non-secret NVRAM values stay individually quoted in argv. The bundled
-      # v1.2.1 CLI advertises the credential env bindings verified under MIPSel QEMU.
-      set -- -I
-      if [ "$domain_id" = "99999" ]; then
-        set -- "$@" --domain-id "$domain_id"
-      else
-        case "$no_trash" in
-          1|on|true|yes|enabled)
-            set -- "$@" --no-trash
-            ;;
-          *) ;;
-        esac
-
-        case "$read_only" in
-          1|on|true|yes|enabled)
-            set -- "$@" --read-only
-            ;;
-          *) ;;
-        esac
-      fi
-
-      (
-        umask 077
-        exec 9>&-
-        RUST_LOG=aliyundrive_webdav=warn \
-        REFRESH_TOKEN="$refresh_token" \
-        WEBDAV_AUTH_USER="$auth_user" \
-        WEBDAV_AUTH_PASSWORD="$auth_password" \
-          "$ALD_BIN" "$@" --host "$host" --root "$root" -p "$port" \
-          -S "$read_buf_size" --cache-size "$cache_size" \
-          --cache-ttl "$cache_ttl" --workdir "$ALD_WORK_DIR" >/dev/null 2>&1 9>&-
-      ) &
-      if ald_wait_started; then
-        :
-      else
-        ald_start_status=$?
-        if [ "$ald_start_status" -eq 2 ]; then
-          logger -t "阿里云盘" "启动后进程状态未知，保留现场"
-        else
-          logger -t "阿里云盘" "启动后未能确认服务进程就绪"
-          # Only a confirmed live executable is eligible for bounded cleanup.
-          # UNKNOWN must never trigger TERM/KILL; an already-exited child is a no-op.
-          if ! ald_cleanup_failed_start; then
-            logger -t "阿里云盘" "未就绪进程未能安全清理"
-          fi
-        fi
-        return 1
-      fi
+      ald_load_start_credentials_unlocked || return 1
+      ald_start_loaded_config_unlocked
       ;;
     ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)
       ald_kill_unlocked
@@ -1016,20 +1034,23 @@ ald_start_with_enable_unlocked() {
   esac
 }
 
-
 ald_start_unlocked() {
   if enable="$(ald_nvram_get aliyundrive_enable)"; then :; else return 1; fi
   ald_start_with_enable_unlocked "$enable"
 }
 
 ald_restart_unlocked() {
-  # Read the enable selector before stopping anything, then reuse this exact
-  # checked value for the replacement start while retaining one lifecycle lock.
+  # Validate the complete replacement configuration before disrupting a live service.
   if enable="$(ald_nvram_get aliyundrive_enable)"; then :; else return 1; fi
   case "$enable" in
     1|on|true|yes|enabled)
+      if ! ald_load_start_settings_unlocked; then
+        logger -t "阿里云盘" "重启前配置检查失败，保留现有服务"
+        return 1
+      fi
       ald_kill_unlocked || return 1
-      ald_start_with_enable_unlocked "$enable"
+      logger -t "阿里云盘" "正在启动..."
+      ald_start_loaded_config_unlocked
       ;;
     ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)
       ald_kill_unlocked

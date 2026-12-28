@@ -208,13 +208,20 @@ require('nvram get_checked "$1"' in nvram_get and
         'nvram get "' not in launcher,
         "AliyunDrive must route startup reads through one checked NVRAM adapter")
 
+network_settings = function_body(launcher, "ald_load_start_network_settings_unlocked() {")
+credential_settings = function_body(launcher, "ald_load_start_credentials_unlocked() {")
+complete_settings = function_body(launcher, "ald_load_start_settings_unlocked() {")
 nvram_keys = (
-    "aliyundrive_enable", "ald_host", "ald_port", "ald_refresh_token",
-    "ald_auth_user", "ald_auth_password", "ald_read_buffer_size",
-    "ald_cache_size", "ald_cache_ttl", "ald_root", "ald_domain_id",
-    "ald_no_trash", "ald_read_only",
+    "ald_host", "ald_port", "ald_refresh_token", "ald_auth_user",
+    "ald_auth_password", "ald_read_buffer_size", "ald_cache_size",
+    "ald_cache_ttl", "ald_root", "ald_domain_id", "ald_no_trash",
+    "ald_read_only",
 )
-require(all(f"ald_nvram_get {key}" in (start + start_wrapper) for key in nvram_keys),
+require(all(f"ald_nvram_get {key}" in (network_settings + credential_settings)
+            for key in nvram_keys) and
+        "ald_load_start_network_settings_unlocked" in complete_settings and
+        "ald_load_start_credentials_unlocked" in complete_settings and
+        'ald_nvram_get aliyundrive_enable' in (start_wrapper + restart),
         "every AliyunDrive startup setting must fail closed on NVRAM read errors")
 
 enable_cases = start.split('case "$enable" in', 1)[1].split("\n  esac", 1)[0]
@@ -614,9 +621,11 @@ require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver
         'eval("/usr/bin/aliyundrive-webdav.sh", "restart")' in restart_aldriver_body and
         'restart)\n    restart_ald' in launcher and
         'if enable="$(ald_nvram_get aliyundrive_enable)"; then :; else return 1; fi' in restart and
-        restart.index('ald_kill_unlocked') < restart.index('ald_start_with_enable_unlocked') and
+        restart.index('ald_load_start_settings_unlocked') < restart.index('ald_kill_unlocked') < restart.index('ald_start_loaded_config_unlocked') and
+        'ald_start_with_enable_unlocked' not in restart and
         'TEST_ENABLE=1' in test and
         'FAIL: restart stopped the existing daemon before validating its enable selector' in test and
+        'FAIL: restart stopped the healthy daemon or mutated its workdir after' in test and
         'FAIL: enabled restart did not stop once and launch the replacement daemon' in test and
         'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "AliyunDrive WebDAV", stop_aldriver());' in stop_all and
         "errno = stop_errno;" in stop_all and
@@ -715,7 +724,7 @@ for marker in (
     "FAIL: daemon did not inherit the private workdir umask",
     "FAIL: startup timeout was reported successful",
     "AliyunDrive WebDAV private token workdir and umask regression: PASS",
-    "AliyunDrive WebDAV serialized lifecycle lock and startup readiness regression: PASS",
+    "AliyunDrive WebDAV serialized lifecycle lock, restart preflight and startup readiness regression: PASS",
     "AliyunDrive WebDAV bounded stop and validated-PID signaling regression: PASS",
     "AliyunDrive procfs incomplete numeric-entry inventory fails closed: PASS",
     "AliyunDrive TERM-to-KILL process appearance reconciliation regression: PASS",

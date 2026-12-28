@@ -1563,6 +1563,31 @@ fi
   echo "FAIL: restart stopped the existing daemon before validating its enable selector" >&2; exit 1;
 }
 
+# Restart must preflight every replacement setting before stopping the healthy daemon.
+TEST_RUNNING=1
+TEST_ENABLE=1
+for TEST_NVRAM_FAIL_KEY in ald_host ald_port ald_refresh_token ald_auth_user \
+  ald_auth_password ald_read_buffer_size ald_cache_size ald_cache_ttl \
+  ald_root ald_domain_id ald_no_trash ald_read_only; do
+  TEST_TERM_COUNT=0
+  TEST_KILL_COUNT=0
+  TEST_SLEEP_COUNT=0
+  rm -f "$TEST_ARG_LOG" "$TEST_RUN_MARKER"
+  if restart_ald; then
+    echo "FAIL: restart accepted unreadable setting $TEST_NVRAM_FAIL_KEY" >&2
+    exit 1
+  fi
+  [ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] && \
+  [ "$TEST_KILL_COUNT" -eq 0 ] && [ ! -e "$TEST_ARG_LOG" ] && \
+  [ ! -e "$TEST_RUN_MARKER" ] && \
+  [ "$(stat -c %a "$ALD_WORK_DIR")" = 755 ] && \
+  [ "$(stat -c %a "$ALD_WORK_DIR/refresh_token")" = 644 ] || {
+    echo "FAIL: restart stopped the healthy daemon or mutated its workdir after $TEST_NVRAM_FAIL_KEY read failure" >&2
+    exit 1
+  }
+done
+TEST_NVRAM_FAIL_KEY=
+
 # Fail every enabled-start setting before workdir permissions or process launch change.
 TEST_RUNNING=0
 chmod 755 "$ALD_WORK_DIR"
@@ -1843,7 +1868,7 @@ restart_ald || { echo "FAIL: enabled restart did not complete a stop/start trans
 echo "AliyunDrive WebDAV private token workdir and umask regression: PASS"
 echo "AliyunDrive WebDAV bounded stop and validated-PID signaling regression: PASS"
 echo "AliyunDrive WebDAV duplicate-start guard and argv integrity regression: PASS"
-echo "AliyunDrive WebDAV serialized lifecycle lock and startup readiness regression: PASS"
+echo "AliyunDrive WebDAV serialized lifecycle lock, restart preflight and startup readiness regression: PASS"
 
 [ "$(command cat "$TEST_READLINK_CALLS_FILE")" -eq 0 ] || {
   echo "FAIL: lifecycle process identity invoked the unavailable readlink applet" >&2
