@@ -2366,7 +2366,8 @@ jobs:
 
 
           assert "return restart_status;" in lan_restart_body
-          assert "restart_status = dnsmasq_lock_errno;" in lan_restart_body
+          assert "rc_first_service_start_status(" in lan_restart_body
+          assert "restart_status = dnsmasq_lock_errno;" not in lan_restart_body
           assert 'lan_restart_record_status(&restart_status, "restore VPN after DNSMasq lock failure",' in lan_restart_body
           assert 'lan_restart_record_status(&restart_status, "stop DNSMasq", dnsmasq_status)' in lan_restart_body
 
