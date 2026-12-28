@@ -929,6 +929,7 @@ main(void)
         test_authenticator_stop_failure_never_restores_unconfirmed_band() ||
         test_dbdc_peer_restore_runs_auth_and_preserves_restore_error() ||
         test_dbdc_peer_fail_closed_retries_every_cleanup_stage() ||
+        test_auth_start_failure_cleanup_retries_orphaned_daemon() ||
         test_partial_stop_restore_failure_restarts_full_shutdown() ||
         test_startup_failure_stop_retry_requires_confirmed_shutdown() ||
         test_boot_auth_rollback_uses_confirmed_radio_stop_retry()) {

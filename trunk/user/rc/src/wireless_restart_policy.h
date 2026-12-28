@@ -177,6 +177,26 @@ wireless_restart_rollback_status(int first_status, int later_status)
     return first_status != 0 ? first_status : later_status;
 }
 
+
+/*
+ * A failed 802.1X launch can leave a partially spawned authenticator. Keep
+ * its initial stop error primary, but trigger the band-aware fail-closed
+ * retry even when the first full-band stop itself succeeded.
+ */
+static inline int
+wireless_restart_auth_start_cleanup_status(int authenticator_status,
+                                            int band_status)
+{
+    return wireless_restart_rollback_status(authenticator_status, band_status);
+}
+
+static inline int
+wireless_restart_auth_start_cleanup_requires_fail_closed(
+    int authenticator_status, int band_status)
+{
+    return authenticator_status != 0 || band_status != 0;
+}
+
 typedef int (*wireless_restart_restore_failure_step)(void *context);
 typedef void (*wireless_restart_restore_failure_cleanup_step)(
     void *context, int status);

@@ -3471,6 +3471,18 @@ wireless_restart_stop_failure_fail_closed(void *opaque, int status)
                    context->is_5g ? "5GHz" : "2.4GHz", guest_status);
 }
 
+static void
+wireless_restart_auth_start_failure_fail_closed(int is_5g, int radio_on,
+                                                  int status)
+{
+    wireless_restart_stop_failure_context_t context;
+
+    context.is_5g = !!is_5g;
+    context.radio_on = !!radio_on;
+    wireless_restart_stop_failure_fail_closed(&context, status);
+}
+
+
 static int
 wireless_restart_recover_after_stop_failure(int is_5g, int radio_on)
 {
@@ -3734,6 +3746,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int isolation_status = 0;
 	int restart_status = 0;
 	int stop_status, rollback_status;
+	int auth_band_cleanup_status = 0;
+	int peer_band_cleanup_status = 0;
 	int auth_daemon_cleanup_status = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rollback_peer_status = 0;
@@ -3871,16 +3885,14 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		if (auth_daemon_cleanup_status != 0)
 			logmessage(LOGNAME, "5GHz 802.1X startup rollback could not stop authenticator (status=%d)",
 				   auth_daemon_cleanup_status);
-		rollback_status = wireless_restart_stop_band_with_retry(1);
-		rollback_status = wireless_restart_rollback_status(
-			auth_daemon_cleanup_status, rollback_status);
-		if (wireless_restart_start_failure_requires_guest_fail_closed(
-			-EIO, rollback_status)) {
+		auth_band_cleanup_status = wireless_restart_stop_band_with_retry(1);
+		rollback_status = wireless_restart_auth_start_cleanup_status(
+			auth_daemon_cleanup_status, auth_band_cleanup_status);
+		if (wireless_restart_auth_start_cleanup_requires_fail_closed(
+			auth_daemon_cleanup_status, auth_band_cleanup_status)) {
 			logmessage(LOGNAME, "5GHz wireless restart rollback was incomplete");
-			(void)wireless_guest_restart_fail_closed_with_context(
-				"5GHz authenticator startup cleanup",
-				"5GHz wireless startup fail-closed recovery",
-				rollback_status);
+			wireless_restart_auth_start_failure_fail_closed(
+				1, radio_on, rollback_status);
 		}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 		rollback_peer_status = need_reload_conf ?
@@ -3938,21 +3950,26 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			rollback_status = auth_peer_cleanup_status;
 			rollback_status = wireless_restart_rollback_status(
 				rollback_status, auth_daemon_cleanup_status);
+			auth_band_cleanup_status = wireless_restart_stop_band_with_retry(0);
 			rollback_status = wireless_restart_rollback_status(
-				rollback_status, wireless_restart_stop_band_with_retry(0));
+				rollback_status, auth_band_cleanup_status);
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
-			rollback_peer_status = wireless_restart_stop_band_with_retry(1);
-			if (rollback_peer_status < 0)
+			peer_band_cleanup_status = wireless_restart_stop_band_with_retry(1);
+			if (peer_band_cleanup_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
 			rollback_status = wireless_restart_rollback_status(
-				rollback_status, rollback_peer_status);
-			if (wireless_restart_start_failure_requires_guest_fail_closed(
-				-EIO, rollback_status))
-				(void)wireless_guest_restart_fail_closed_with_context(
-					"DBDC startup interface cleanup",
-					"DBDC wireless startup fail-closed recovery",
-					rollback_status);
+				rollback_status, peer_band_cleanup_status);
+			if (auth_peer_cleanup_status != 0 || auth_band_cleanup_status != 0)
+				wireless_restart_auth_start_failure_fail_closed(
+					0, rt_radio_on,
+					wireless_restart_auth_start_cleanup_status(
+						auth_peer_cleanup_status, auth_band_cleanup_status));
+			if (auth_daemon_cleanup_status != 0 || peer_band_cleanup_status != 0)
+				wireless_restart_auth_start_failure_fail_closed(
+					1, radio_on,
+					wireless_restart_auth_start_cleanup_status(
+						auth_daemon_cleanup_status, peer_band_cleanup_status));
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0, 0);
 			return wireless_restart_rollback_status(restart_status, -1);
@@ -4012,6 +4029,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int isolation_status;
 	int restart_status = 0;
 	int stop_status, rollback_status;
+	int auth_band_cleanup_status = 0;
+	int peer_band_cleanup_status = 0;
 	int auth_daemon_cleanup_status = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	int rollback_peer_status = 0;
@@ -4146,16 +4165,14 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		if (auth_daemon_cleanup_status != 0)
 			logmessage(LOGNAME, "2.4GHz 802.1X startup rollback could not stop authenticator (status=%d)",
 				   auth_daemon_cleanup_status);
-		rollback_status = wireless_restart_stop_band_with_retry(0);
-		rollback_status = wireless_restart_rollback_status(
-			auth_daemon_cleanup_status, rollback_status);
-		if (wireless_restart_start_failure_requires_guest_fail_closed(
-			-EIO, rollback_status)) {
+		auth_band_cleanup_status = wireless_restart_stop_band_with_retry(0);
+		rollback_status = wireless_restart_auth_start_cleanup_status(
+			auth_daemon_cleanup_status, auth_band_cleanup_status);
+		if (wireless_restart_auth_start_cleanup_requires_fail_closed(
+			auth_daemon_cleanup_status, auth_band_cleanup_status)) {
 			logmessage(LOGNAME, "2.4GHz wireless restart rollback was incomplete");
-			(void)wireless_guest_restart_fail_closed_with_context(
-				"2.4GHz authenticator startup cleanup",
-				"2.4GHz wireless startup fail-closed recovery",
-				rollback_status);
+			wireless_restart_auth_start_failure_fail_closed(
+				0, radio_on, rollback_status);
 		}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 		rollback_peer_status = need_reload_conf ?
@@ -4213,21 +4230,26 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			rollback_status = auth_peer_cleanup_status;
 			rollback_status = wireless_restart_rollback_status(
 				rollback_status, auth_daemon_cleanup_status);
+			auth_band_cleanup_status = wireless_restart_stop_band_with_retry(1);
 			rollback_status = wireless_restart_rollback_status(
-				rollback_status, wireless_restart_stop_band_with_retry(1));
+				rollback_status, auth_band_cleanup_status);
 			if (rollback_status < 0)
 				logmessage(LOGNAME, "DBDC 5GHz startup rollback was incomplete");
-			rollback_peer_status = wireless_restart_stop_band_with_retry(0);
-			if (rollback_peer_status < 0)
+			peer_band_cleanup_status = wireless_restart_stop_band_with_retry(0);
+			if (peer_band_cleanup_status < 0)
 				logmessage(LOGNAME, "DBDC 2.4GHz startup rollback was incomplete");
 			rollback_status = wireless_restart_rollback_status(
-				rollback_status, rollback_peer_status);
-			if (wireless_restart_start_failure_requires_guest_fail_closed(
-				-EIO, rollback_status))
-				(void)wireless_guest_restart_fail_closed_with_context(
-					"DBDC startup interface cleanup",
-					"DBDC wireless startup fail-closed recovery",
-					rollback_status);
+				rollback_status, peer_band_cleanup_status);
+			if (auth_peer_cleanup_status != 0 || auth_band_cleanup_status != 0)
+				wireless_restart_auth_start_failure_fail_closed(
+					1, wl_radio_on,
+					wireless_restart_auth_start_cleanup_status(
+						auth_peer_cleanup_status, auth_band_cleanup_status));
+			if (auth_daemon_cleanup_status != 0 || peer_band_cleanup_status != 0)
+				wireless_restart_auth_start_failure_fail_closed(
+					0, radio_on,
+					wireless_restart_auth_start_cleanup_status(
+						auth_daemon_cleanup_status, peer_band_cleanup_status));
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0, 0);
 			return wireless_restart_rollback_status(restart_status, -1);

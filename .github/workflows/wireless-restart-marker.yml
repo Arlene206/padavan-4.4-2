@@ -14,6 +14,7 @@ on:
       - "scripts/check_wireless_wisp_identity.py"
       - "scripts/check_wireless_dbdc_peer_fail_closed.py"
       - "scripts/check_wireless_stop_failure_auth_cleanup.py"
+      - "scripts/check_wireless_auth_start_failure_cleanup.py"
   pull_request:
     paths:
       - ".github/workflows/wireless-restart-marker.yml"
@@ -25,6 +26,7 @@ on:
       - "scripts/check_wireless_wisp_identity.py"
       - "scripts/check_wireless_dbdc_peer_fail_closed.py"
       - "scripts/check_wireless_stop_failure_auth_cleanup.py"
+      - "scripts/check_wireless_auth_start_failure_cleanup.py"
 
 jobs:
   wireless-restart-marker:
@@ -51,6 +53,8 @@ jobs:
         run: python3 scripts/check_wireless_dbdc_peer_fail_closed.py
       - name: Check wireless stop-failure authenticator teardown ordering
         run: python3 scripts/check_wireless_stop_failure_auth_cleanup.py
+      - name: Check 802.1X startup-failure daemon retry
+        run: python3 scripts/check_wireless_auth_start_failure_cleanup.py
       - name: Check restart marker, DBDC recovery and rollback contracts
         run: |
           python3 - <<'PY'
