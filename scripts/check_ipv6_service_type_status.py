@@ -158,6 +158,34 @@ assert "return lltd_config_status;" in restart[lltd_config_error:lltd_lock]
 assert 'nvram_match("lltd_enable", "1")' not in restart
 assert "wan6_lltd_restart_after_stop(lltd_restart_enabled," in restart
 
+restart_policy = (ROOT / "trunk/user/rc/src/ipv6_restart_policy.h").read_text()
+restart_test = (ROOT / "trunk/user/rc/src/tests/ipv6_restart_policy.c").read_text()
+dhcp_stop = restart.index("operation_status = stop_dhcp6c();")
+dhcp_stop_gate = restart.index(
+    "if (!ipv6_restart_may_continue_after_dhcp6c_stop(operation_status))",
+    dhcp_stop,
+)
+dhcp_stop_lock_release = restart.index(
+    "dnsmasq_lifecycle_lock_release(dnsmasq_lock)", dhcp_stop_gate
+)
+dhcp_stop_return = restart.index("return restart_status;", dhcp_stop_lock_release)
+lltd_stop_after_dhcp = restart.index("stop_lltd()", dhcp_stop_return)
+httpd_stop_after_dhcp = restart.index("stop_httpd()", dhcp_stop_return)
+upnp_stop_after_dhcp = restart.index("stop_upnp()", dhcp_stop_return)
+dnsmasq_stop_after_dhcp = restart.index("stop_dns_dhcpd_locked()", dhcp_stop_return)
+ipv6_cleanup_after_dhcp = restart.index("rc_ipv6_disable_cleanup_apply(", dhcp_stop_return)
+dhcp_stop_policy = function_body(
+    restart_policy, "ipv6_restart_may_continue_after_dhcp6c_stop("
+)
+assert "return stop_status == 0;" in dhcp_stop_policy
+assert (
+    dhcp_stop < dhcp_stop_gate < dhcp_stop_lock_release < dhcp_stop_return
+    < lltd_stop_after_dhcp < httpd_stop_after_dhcp < upnp_stop_after_dhcp
+    < dnsmasq_stop_after_dhcp < ipv6_cleanup_after_dhcp
+)
+assert "test_dhcp6c_stop_gate(EBUSY, 0);" in restart_test
+assert "test_dhcp6c_stop_gate(EIO, 0);" in restart_test
+
 up = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
 snapshot_read = up.index("wan6_read_startup_snapshot(unit, &startup_snapshot)")
 snapshot_error = up.index("if (status != 0)", snapshot_read)

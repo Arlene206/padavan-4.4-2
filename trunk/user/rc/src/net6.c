@@ -42,6 +42,7 @@
 #include "wan6_teardown_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "ipv6_boot_policy.h"
+#include "ipv6_restart_policy.h"
 
 #if defined (USE_IPV6)
 
@@ -385,6 +386,31 @@ full_restart_ipv6(int ipv6_type_old)
 		return dnsmasq_lock_errno;
 	}
 
+	errno = 0;
+	operation_status = stop_dhcp6c();
+	if (!ipv6_restart_may_continue_after_dhcp6c_stop(operation_status)) {
+		if (restart_status == 0)
+			restart_errno = rc_service_start_status_with_errno(
+				0, operation_status, errno);
+		restart_status = rc_first_service_start_status(
+			restart_status, operation_status);
+		logmessage(LOGNAME,
+			   "IPv6 restart refused: cannot stop DHCPv6 client (status=%d); preserving existing IPv6/WAN services",
+			   operation_status);
+		lock_release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
+		if (lock_release_status != 0) {
+			dnsmasq_lock_errno = errno ? errno : EIO;
+			logmessage(LOGNAME,
+				   "cannot release DNSMasq lifecycle lock after DHCPv6 stop failure (errno=%d)",
+				   dnsmasq_lock_errno);
+			restart_status = rc_first_service_start_status(
+				restart_status, dnsmasq_lock_errno);
+		}
+		if (restart_errno != 0)
+			rc_service_lifecycle_restore_errno(restart_errno);
+		return restart_status;
+	}
+
 	if (ipv6_toggled) {
 		lltd_stop_status = stop_lltd();
 		if (lltd_stop_status != 0)
@@ -412,17 +438,6 @@ full_restart_ipv6(int ipv6_type_old)
 	if (operation_status != 0)
 		logmessage(LOGNAME, "IPv6 restart could not stop UPnP (status=%d)",
 			   operation_status);
-	restart_status = rc_first_service_start_status(restart_status,
-							operation_status);
-
-	operation_status = stop_dhcp6c();
-	if (operation_status != 0) {
-		if (restart_status == 0)
-			restart_errno = rc_service_start_status_with_errno(
-				0, operation_status, errno);
-		logmessage(LOGNAME, "IPv6 restart could not stop DHCPv6 client (status=%d)",
-			   operation_status);
-	}
 	restart_status = rc_first_service_start_status(restart_status,
 							operation_status);
 

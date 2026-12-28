@@ -16,6 +16,12 @@ check_runtime_type(int restart_status, int previous_type,
 	assert(runtime_type == expected_type);
 }
 
+static void
+check_dhcp6c_stop_gate(int stop_status, int expected)
+{
+	assert(ipv6_restart_may_continue_after_dhcp6c_stop(stop_status) == expected);
+}
+
 int
 main(void)
 {
@@ -25,6 +31,10 @@ main(void)
 	check_runtime_type(EIO, 1, 0, 1);
 	check_runtime_type(-1, 0, 1, 0);
 	check_runtime_type(-1, 1, 0, 1);
-	puts("IPv6 restart runtime-mode commit policy: PASS");
+	check_dhcp6c_stop_gate(0, 1);
+	check_dhcp6c_stop_gate(EBUSY, 0);
+	check_dhcp6c_stop_gate(EIO, 0);
+	check_dhcp6c_stop_gate(-1, 0);
+	puts("IPv6 restart runtime-mode and DHCPv6 stop-failure policy: PASS");
 	return 0;
 }
