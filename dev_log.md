@@ -1,3 +1,11 @@
+## 2026-12-28 — Refresh handoff for targeted-eject PID 1 ownership
+
+- Live source checkpoint: `a507e2415806e0e8ce651b4285b7622df127ca9b`. External RC applets now defer successful targeted-eject storage-app restarts to PID 1; the event is queued after the storage operation lock is released, and queue failure turns an otherwise successful safe removal into failure while preserving the first errno.
+- Exact-head workflow syntax `#52407976399` PASS. Storage hotplug `#52407976565`, XY-C1 `#52407976198`, wireless DBDC `#52407976212`, NVRAM boundary `#52407976233`, and process lifecycle `#52407976637` were IN_PROGRESS at the checkpoint; no exact-source PASS is inferred yet.
+- AI handoff docs `#52407976077` passed on the source checkpoint. The new handoff-only commit will trigger another exact-head docs check.
+- Prior L3 evidence remains scoped to source SHAs `82e3b7b`, `4f357395`, and `878a57ef`, each with Build XY-C1, TRX validation, and artifact upload PASS. Prior DBDC two-board runs passed on `4f357395` and `878a57ef`. No physical-router L4 validation.
+- This is a documentation-only checkpoint; no source or workflow behavior changes.
+
 ## 2026-12-28 — Defer successful targeted-eject restarts to PID 1
 - Follow-up source review found the same process-local LAN-readiness defect on the successful path: `ejata`/`ejmmc` call `safe_remove_stor_device()` from short-lived RC applets, and after unmounting one disk that function directly called `start_stor_apps()` for other remaining mounts. That could falsely fail Samba/bridge-bound daemon startup even when PID 1 owns valid LAN readiness.
 - Generalized the process-context policy to `storage_start_apps_defer_to_pid1()`; external applets now mark a PID 1 restart request instead of invoking storage-daemon startup locally. PID 1 may still start services synchronously. The retry queue remains after the operation-lock release, and a queue failure now changes an otherwise-successful safe-remove result to failure while preserving its errno.

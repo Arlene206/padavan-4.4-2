@@ -1,63 +1,83 @@
-# Current authoritative handoff — 2026-12-28 (PID 1 dispatch, DHCP retry, GPIO cache recovery)
+# Current authoritative handoff — 2026-12-28 (storage targeted-eject PID 1 ownership)
 
-The startup protocol, relay records, initial main/backup comparison, and PR #1 check were completed once in this work period. Do not repeat that recovery audit. Work from the live main ref; the handoff itself may advance it.
+The startup protocol, relay records, initial main/backup comparison, and PR #1 check were completed earlier in this work period. Do not repeat that recovery audit. Continue from live `main`; this refresh is documentation-only and its parent is source checkpoint `a507e2415806e0e8ce651b4285b7622df127ca9b`.
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; development is main-only.
-- Current main before this handoff repair: 93042ae1d1954239bbfc2975a0c2d91c79d2d79a.
-- Latest product-source slice: GPIO sysfs discovery retry fix 5397aed3974d338fe3aeea0b0d311af45ab99cdf; DHCP/networkmap retry flow and checker descendants include e26f8193ca235b1a415db79c6034050f0e6af1f1.
-- Latest XY-C1 workflow path-filter update: 82e3b7bff96c0fa39f4b20dbcd4d41a38917c368.
-- Immutable backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched and read-only.
+- Repository: `Arlene206/padavan-4.4-2`; development remains main-only.
+- Source checkpoint before this handoff refresh: `a507e2415806e0e8ce651b4285b7622df127ca9b` (`fix(storage): defer applet eject restarts to PID 1`).
+- Latest storage production source: `a507e2415806e0e8ce651b4285b7622df127ca9b`; failed-stop rollback deferral was introduced in `4f357395602805db7bd6507e34a4c16494846c57`.
+- Latest wireless production source: `878a57ef6cb0df5fed9565fe3a24e03bcdf86047`.
+- GPIO discovery firmware path coverage is complete in `56aa3f90c0807a0347f04c2ce4f4df8f24e935ad`: `gpioutils.c`, `gpioutils.h`, `gpio_scan_cache_policy.h`, and `scripts/check_gpio_scan_cache.py` are covered; the policy C test remains host-only.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched and read-only.
 - PR #1 remains closed/unmerged. Do not create branches or PRs and do not force-push.
-- Each multi-file logical task must be written as one complete Git tree and one commit, then update main using force:false and expected_sha.
+- Each multi-file logical task uses one complete Git tree and one commit, then a non-forced `main` update with `expected_sha`.
 
 ## Active task
 
-Close the remaining XY-C1 build-path coverage gap for GPIO discovery inputs. The existing workflow now filters gpioutils.c and gpio_scan_cache_policy.h, but omits the public gpioutils.h header and scripts/check_gpio_scan_cache.py. The latter is currently treated as a generic non-firmware checker by scripts/check_xy_c1_firmware_inputs.py; add it to FIRMWARE_VALIDATION_CHECKERS so a change to this production contract checker also forces a target build. Extend scripts/tests/test_xy_c1_firmware_inputs.py to assert that all four production inputs are listed exactly once and classified as firmware inputs, while trunk/user/shared/tests/gpio_scan_cache_policy.c remains host-only.
+Verify the successful targeted-eject PID 1 deferral and its exact-head CI.
 
-The previous candidate about the unchecked init_gpio_leds_buttons() call is resolved and is not a defect: its definition is static void, it only invokes void LED_CONTROL() for cosmetic WiFi/PWR LEDs, and rc.h declares LED_CONTROL(int, int) as void. Do not invent a boot-failure status for this optional LED initialization.
+- Caller review found that short-lived `ejata`/`ejmmc` applets could call `start_stor_apps()` directly after successful targeted safe removal when other storage mounts remained. Bridge-bound services require LAN readiness owned by PID 1, so process-local readiness in a short-lived applet was not authoritative.
+- `a507e2415806e0e8ce651b4285b7622df127ca9b` generalizes the process-context policy to `storage_start_apps_defer_to_pid1()`. External applets mark a PID 1 retry request instead of starting storage apps locally; PID 1 retains its synchronous path. The retry is queued after releasing the storage operation lock. Queue failure converts an otherwise-successful safe removal into failure and preserves the first errno.
+- The commit extends the policy test, reusable checker, and inline storage workflow contract for successful-path deferral, post-unlock queue ordering, and queue-failure propagation.
+- Exact-head Actions at last poll:
+  - USB storage hotplug `#52407976565`: IN_PROGRESS; currently at Transmission/Aria launcher syntax and startup-status checks.
+  - XY-C1 firmware `#52407976198`: IN_PROGRESS; setup/cache phase, build/TRX/artifact not yet confirmed.
+  - Wireless DBDC `#52407976212`: IN_PROGRESS for both JCG-Q10Pro / BOARD_MT7915_DBDC and JCG-836PRO / BOARD_MT7615_DBDC.
+  - NVRAM transaction boundary audit `#52407976233`: IN_PROGRESS.
+  - Process inventory/lifecycle fail-closed `#52407976637`: IN_PROGRESS.
+  - Storage workflow syntax `#52407976399`: PASS.
+  - AI handoff docs `#52407976077`: PASS on the source checkpoint; this docs refresh triggers a new exact-head run.
+- The superseded storage run `#52407601166` on `ddeb09fb9a1230fc57787b2ee13ff619db966544` was CANCELLED when `a507e2415806e0e8ce651b4285b7622df127ca9b` superseded it. Cancellation is not a failure and does not verify the new source.
+
+Do not change the targeted-eject path again unless exact-head tests expose a concrete defect. For a failure, inspect the exact failed step/log and fix only the demonstrated issue.
 
 ## Work completed in this continuation
 
-### PID 1 ownership of bridge-dependent service starts
+### GPIO discovery and firmware build-path coverage
 
-- 68b2032b1f7d0d67cb9e6de509a2d56956030583 routed Samba and MiniDLNA RC aliases through PID 1; f8d39f45c026808db24622ab09ae19b8675669f8 did the same for networkmap restart. The short-lived command applet does not own authoritative br0 readiness.
-- b262cf02e6f682debc7d8a9aa7c4dd2de100a01f, b725e1ad969db147616707153ae8fba9263da575, and 06bf873387b20599c87ad0ce3de5ee8f8814cdb8 aligned the source-contract checks.
+- `5397aed3974d338fe3aeea0b0d311af45ab99cdf` fixed `search_gpio_led()` and `search_gpio_btn()`: incomplete sysfs scans no longer publish a permanent empty cache; a successful empty scan remains cacheable.
+- `2383ea198fc27683ad624d1a3dc08b544073b323` fixed the missing `<stddef.h>` in the GNU89 host regression.
+- `82e3b7bff96c0fa39f4b20dbcd4d41a38917c368` and `56aa3f90c0807a0347f04c2ce4f4df8f24e935ad` completed XY-C1 path filtering and detector tests for the GPIO production source, public header, policy header, and production checker.
 
-### DHCP callback retry durability
+### PID 1 storage rollback ownership
 
-- e6bf87abb9b21b97a8b2c94bbd6dba307363bfa1 changed the short-lived udhcpc bound callback to queue networkmap refresh through PID 1 instead of calling a bridge-readiness-dependent restart in the child process.
-- b60ee8d7ebf729cb8057cb9847124d320069aa32, 59faeb46f2ddc18feab39ebe8c03e2784c869d43, 9501b680ba8052e61d9c17574f7f266aa1fbb09c, f16a8ad20e921dc5f5d476abf1f925db82ea64a8, 66439e8593a0317a97fddcb262e8dbc14713895b, and e26f8193ca235b1a415db79c6034050f0e6af1f1 established the private retry-marker flow and aligned caller/test contracts. The separate private marker avoids racing PID 1's completion cleanup of an older event marker; preserve the shared queue lock and marker lifecycle.
+- `4f357395602805db7bd6507e34a4c16494846c57` moved failed-stop rollback starts from external RC applets to PID 1 and queues the retry after releasing the storage operation lock.
+- `a507e2415806e0e8ce651b4285b7622df127ca9b` closed the successful targeted-eject path and makes retry-queue failure fail an otherwise-successful safe removal.
+- `ddeb09fb9a1230fc57787b2ee13ff619db966544` made the physical hotplug inline assertion whitespace-tolerant; it changed workflow/test contract and dev log only.
+- Follow-up source-contract fixes include `8ad5b91f6af9c22f0bb3afab28063789b9e970b7`, `4c277df185008a00857912f380468ca5b9e5b6dd`, `f794363f529624603f5a8568c77f7c9a34f53b4f`, and `4ece7a9090cd77f2c34243ee1f68fed161e70c91`.
 
-### GPIO discovery cache recovery
+### Wireless restart error propagation
 
-- 5397aed3974d338fe3aeea0b0d311af45ab99cdf fixed search_gpio_led() and search_gpio_btn(): transient opendir, readdir, or closedir errors no longer become a permanently cached empty mask. Cache publication occurs only after a complete successful scan; a successful empty scan is still cacheable.
-- That slice added gpio_scan_cache_policy.h, a GNU89 host regression, source-contract checker, and .github/workflows/gpio-scan-cache-regression.yml.
-- The initial GPIO run exposed a missing <stddef.h> in the regression test; 2383ea198fc27683ad624d1a3dc08b544073b323 fixed it.
-- 82e3b7bff96c0fa39f4b20dbcd4d41a38917c368 added the production GPIO implementation and policy header to the XY-C1 firmware path filter and a detector regression. The header/checker extension described above remains the next task.
+- `878a57ef6cb0df5fed9565fe3a24e03bcdf86047` preserves the original wireless configuration-generator failure status before authentication/radio teardown, rather than collapsing it to `-1`.
+- `1cef05fb604d8fa1c8af6e25a53e2b2effdc8602` and `728d979ef0d2e5ebca2905f1d469111e4da4bd47` aligned duplicate preflight assertions; later exact-head HTTPD and wireless regression runs passed on its descendants.
+
+### PID 1 bridge dispatch and DHCP retry durability
+
+- `68b2032b1f7d0d67cb9e6de509a2d56956030583`, `f8d39f45c026808db24622ab09ae19b8675669f8`, and follow-ups route Samba, MiniDLNA, and networkmap bridge-dependent operations through PID 1.
+- `e6bf87abb9b21b97a8b2c94bbd6dba307363bfa1` and descendants through `e26f8193ca235b1a415db79c6034050f0e6af1f1` make DHCP-bound networkmap refresh durable through PID 1 using a separate private retry marker. Preserve the shared queue lock and marker lifecycle.
 
 ## Verification boundary
 
-- Exact SHA 2383ea198fc27683ad624d1a3dc08b544073b323: GPIO sysfs/device-tree discovery retry regression #52402863262 PASS; process lifecycle inventory #52402863305 PASS; NVRAM transaction boundary audit #52402863276 PASS.
-- Exact SHA 82e3b7bff96c0fa39f4b20dbcd4d41a38917c368: process inventory/lifecycle fail-closed #52403534225 PASS; workflow size guard #52403534260 PASS.
-- XY-C1 Firmware Validation #52403534149 on exact SHA 82e3b7bff96c0fa39f4b20dbcd4d41a38917c368 remained IN_PROGRESS at last check, with Build XY-C1 active and TRX verification/artifact upload pending. Do not claim L3 until all build, TRX, and artifact steps pass on a source-containing SHA.
-- Wireless DBDC production cross-build #52402753653 on 5397aed3974d338fe3aeea0b0d311af45ab99cdf completed SUCCESS for both JCG-Q10Pro / BOARD_MT7915_DBDC and JCG-836PRO / BOARD_MT7615_DBDC. This is evidence for that ancestor only.
-- WAN DHCP callback #52402469659 on e26f8193ca235b1a415db79c6034050f0e6af1f1 completed PASS.
-- AI handoff documentation contract #52404403128 on 93042ae1d1954239bbfc2975a0c2d91c79d2d79a FAILED because the handoff lacked the required ## Current repository state heading. This commit restores all four required handoff headings and keeps the mandatory checkpoint rule; a new exact-head docs run is required.
-- No full local firmware build is claimed. Physical-router testing is NOT VERIFIED; L4 is not claimed.
+- GPIO source SHA `82e3b7bff96c0fa39f4b20dbcd4d41a38917c368`: XY-C1 Firmware Validation `#52403534149` PASS; Build XY-C1, TRX verification, and artifact upload succeeded. Artifact `18096920070`, 13,061,650 bytes.
+- Storage failed-stop rollback source SHA `4f357395602805db7bd6507e34a4c16494846c57`: XY-C1 `#52405355488` PASS including build/TRX/artifact; artifact `18097335940`, 13,061,450 bytes. DBDC `#52405355618` PASS for both JCG-Q10Pro and JCG-836PRO boards.
+- Wireless source SHA `878a57ef6cb0df5fed9565fe3a24e03bcdf86047`: XY-C1 `#52405607209` PASS including build/TRX/artifact; artifact `18097371672`, 13,061,856 bytes. DBDC `#52405607190` PASS for both boards.
+- Source checkpoint `a507e2415806e0e8ce651b4285b7622df127ca9b`: workflow syntax `#52407976399` PASS; storage `#52407976565`, XY-C1 `#52407976198`, DBDC `#52407976212`, NVRAM audit `#52407976233`, and process lifecycle `#52407976637` were IN_PROGRESS at last poll. Check their exact run records before claiming PASS/FAIL.
+- AI handoff docs `#52407976077` PASS on `a507e2415806e0e8ce651b4285b7622df127ca9b`; this handoff-only commit requires a new exact-head doc-contract run.
+- `#52406829059` on `4ece7a9090cd77f2c34243ee1f68fed161e70c91` was host-only: detector passed, Build XY-C1/TRX/artifact steps were skipped. Do not treat it as L3.
+- No local full-firmware build is claimed. Physical-router testing is NOT VERIFIED; L4 is not claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main, then atomically add trunk/user/shared/src/gpioutils.h and scripts/check_gpio_scan_cache.py to the XY-C1 path filter; add the checker to FIRMWARE_VALIDATION_CHECKERS; and extend the existing GPIO path-filter unit test. Run/trigger the exact host contract and XY-C1 Actions for the new SHA.
-2. Recheck XY-C1 #52403534149 on 82e3b7bff96c0fa39f4b20dbcd4d41a38917c368. If it fails, inspect the failed step/log. The DBDC two-board run #52402753653 is already PASS on its ancestor.
-3. Continue an independent caller-backed P1 defect only after a concrete failure is established; do not re-audit completed boot-start candidates or speculate about optional-service status.
+1. Fetch live `main` (this handoff is a documentation-only child of `a507e2415806e0e8ce651b4285b7622df127ca9b`) and poll exact runs `#52407976565`, `#52407976198`, `#52407976212`, `#52407976233`, and `#52407976637`. If any fails, inspect that run's failed step/log before changing code.
+2. Check the AI handoff docs run triggered by this docs-only commit. Record only outcomes confirmed on the exact SHA.
+3. After the current source verification closes, proceed to another caller-backed defect only when source or test evidence establishes one. Do not re-audit startup protocol, backup branch, or already-verified GPIO coverage.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before ending a session, inspect the live repository state and exact-head Actions relevant to changed source/test commits. Record any PASS/FAIL/PENDING transition that changes the verification boundary. If all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint with no file change and no commit. Never create a no-op commit just to refresh a SHA.
+Before ending a session, inspect live repository state and exact-head Actions relevant to changed source/test commits. Record PASS/FAIL/PENDING transitions that change the verification boundary. If checkpoint facts and the first action remain accurate, explicitly conclude with no file change and no commit. Never create a no-op commit just to refresh a SHA.
 
 # Cross-session execution mandate
 
@@ -66,6 +86,5 @@ Continue the same repository work across GPT conversations: recover once, then e
 ## Continuity constraints
 
 - Do not repeat the startup protocol/branch audit completed in this work period.
-- Keep backup branch 72f4f157a084f8184b9597ca5bf334b8080e5807 untouched.
+- Keep backup branch `72f4f157a084f8184b9597ca5bf334b8080e5807` untouched.
 - Preserve first-error semantics, tri-state UNKNOWN handling, bounded waits, process identity validation, fail-closed cleanup, and firmware/kernel compatibility.
-- Keep dev_log.md chronological; archive only when the repository protocol's entry threshold is reached.
