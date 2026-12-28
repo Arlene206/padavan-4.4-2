@@ -542,7 +542,7 @@ host_publish = lan_addr6_host_snapshot.index(
 assert host_snapshot_read < host_publish
 assert "lan6_read_config_value_status(" not in lan_addr6_host_snapshot
 host_publish_policy = function_body(
-    lan6_policy, "lan6_host_address_snapshot_publish_status("
+    lan6_snapshot_policy, "lan6_host_address_snapshot_publish_status("
 )
 host_default = host_publish_policy.index("*ipv6_type = disabled_type;")
 host_read_error = host_publish_policy.index("if (read_status != 0)")
