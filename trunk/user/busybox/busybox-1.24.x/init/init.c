@@ -530,7 +530,8 @@ static pid_t run(const struct init_action *a)
 #endif
 			"\nPlease press Enter to activate this console. ";
 		char c;
-		int input_flags;
+		ssize_t input_result;
+		int input_error;
 		/*
 		 * Save memory by not exec-ing anything large (like a shell)
 		 * before the user wants it. This is critical if swap is not
@@ -544,33 +545,34 @@ static pid_t run(const struct init_action *a)
 				a->command, getpid(), a->terminal);
 		full_write(STDOUT_FILENO, press_enter, sizeof(press_enter) - 1);
 		/*
-		 * console_init() opens CONSOLE with O_NONBLOCK so init's logging
-		 * cannot stall. The duplicated stdin shares those file-status flags.
-		 * Askfirst must restore blocking input before waiting for Enter,
-		 * otherwise safe_read() can return EAGAIN and launch the shell early.
+		 * The inherited console may be O_NONBLOCK for PID1 logging. Do not
+		 * change F_SETFL here: forked descriptors share an open-file
+		 * description, so that would also change PID1's console flags.
+		 * poll() waits for input without mutating the shared description.
 		 */
-		input_flags = fcntl(STDIN_FILENO, F_GETFL);
-		if (input_flags < 0) {
-			int input_error = errno > 0 ? errno : EIO;
-
-			message(L_LOG | L_CONSOLE,
-				"cannot inspect askfirst console input flags: %s",
-				strerror(input_error));
-			_exit(EXIT_FAILURE);
-		}
-		if (input_flags & O_NONBLOCK) {
-			input_flags = init_askfirst_input_flags(input_flags);
-			if (fcntl(STDIN_FILENO, F_SETFL, input_flags) < 0) {
-				int input_error = errno > 0 ? errno : EIO;
-
+		for (;;) {
+			if (init_askfirst_wait_for_input(STDIN_FILENO) != 0) {
+				input_error = errno > 0 ? errno : EIO;
 				message(L_LOG | L_CONSOLE,
-					"cannot enable blocking askfirst console input: %s",
+					"cannot wait for askfirst console input: %s",
 					strerror(input_error));
 				_exit(EXIT_FAILURE);
 			}
+			input_result = safe_read(STDIN_FILENO, &c, 1);
+			if (input_result == 1) {
+				if (c == '\n')
+					break;
+				continue;
+			}
+			if (input_result < 0 && (errno == EINTR || errno == EAGAIN))
+				continue;
+			input_error = input_result == 0 ? EIO
+				: (errno > 0 ? errno : EIO);
+			message(L_LOG | L_CONSOLE,
+				"cannot read askfirst console input: %s",
+				strerror(input_error));
+			_exit(EXIT_FAILURE);
 		}
-		while (safe_read(STDIN_FILENO, &c, 1) == 1 && c != '\n')
-			continue;
 	}
 
 	/*

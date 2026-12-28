@@ -1,15 +1,32 @@
 #ifndef PADAVAN_BUSYBOX_INIT_ASKFIRST_POLICY_H
 #define PADAVAN_BUSYBOX_INIT_ASKFIRST_POLICY_H
 
-#include <fcntl.h>
+#include <errno.h>
+#include <poll.h>
 
-/* Keep all other file-status flags intact while making console input block. */
+/*
+ * Wait for console readability without changing O_NONBLOCK. After fork(),
+ * F_SETFL would modify the parent's shared open-file description as well.
+ */
 static inline int
-init_askfirst_input_flags(int flags)
+init_askfirst_wait_for_input(int fd)
 {
-	if (flags < 0)
-		return flags;
-	return flags & ~O_NONBLOCK;
+	struct pollfd pfd;
+	int result;
+
+	pfd.fd = fd;
+	pfd.events = POLLIN;
+	pfd.revents = 0;
+	do {
+		result = poll(&pfd, 1, -1);
+	} while (result < 0 && errno == EINTR);
+	if (result < 0)
+		return -1;
+	if (pfd.revents & POLLNVAL) {
+		errno = EBADF;
+		return -1;
+	}
+	return 0;
 }
 
 #endif /* PADAVAN_BUSYBOX_INIT_ASKFIRST_POLICY_H */

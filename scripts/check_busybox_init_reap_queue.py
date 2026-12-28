@@ -513,28 +513,28 @@ assert "reset_sighandlers_and_unblock_sigs();" not in [
 ]
 
 # console_init() opens the shared console with O_NONBLOCK for logging.
-# The askfirst child must clear it on its forked descriptor before reading.
+# Clearing it with F_SETFL after fork would also change PID1's descriptors.
 askfirst = section(
     SOURCE,
     "if (BB_MMU && (a->action_type & ASKFIRST)) {",
     "/*\n\t * When a file named /.init_enable_core",
 )
 assert "open(s, O_RDWR | O_NONBLOCK | O_NOCTTY)" in SOURCE
-assert "fcntl(STDIN_FILENO, F_GETFL)" in askfirst
-assert "init_askfirst_input_flags(input_flags)" in askfirst
-assert "fcntl(STDIN_FILENO, F_SETFL, input_flags)" in askfirst
-assert askfirst.index("fcntl(STDIN_FILENO, F_GETFL)") < askfirst.index(
-    "fcntl(STDIN_FILENO, F_SETFL, input_flags)"
-) < askfirst.index("safe_read(STDIN_FILENO, &c, 1)")
-assert "cannot inspect askfirst console input flags" in askfirst
-assert "cannot enable blocking askfirst console input" in askfirst
+assert "init_askfirst_wait_for_input(STDIN_FILENO)" in askfirst
+assert "fcntl(STDIN_FILENO, F_SETFL" not in askfirst
+assert askfirst.index("init_askfirst_wait_for_input(STDIN_FILENO)") < askfirst.index(
+    "safe_read(STDIN_FILENO, &c, 1)"
+)
+assert "errno == EINTR || errno == EAGAIN" in askfirst
+assert "cannot wait for askfirst console input" in askfirst
+assert "cannot read askfirst console input" in askfirst
 assert "_exit(EXIT_FAILURE)" in askfirst
-assert "return flags & ~O_NONBLOCK;" in ASKFIRST_POLICY
+assert "poll(&pfd, 1, -1)" in ASKFIRST_POLICY
+assert "F_SETFL" in ASKFIRST_POLICY
+assert "init_askfirst_wait_for_input" in ASKFIRST_TEST
 for test_name in (
-    "test_clears_nonblocking_without_changing_other_flags",
-    "test_preserves_already_blocking_flags",
-    "test_preserves_invalid_flag_result",
-    "test_clears_flags_across_duplicated_console_descriptors",
+    "test_wait_for_input_does_not_change_shared_nonblocking_flags",
+    "test_wait_for_input_returns_when_data_is_already_ready",
 ):
     assert f"{test_name}(void)" in ASKFIRST_TEST, test_name
     assert f"{test_name}();" in ASKFIRST_TEST, test_name
