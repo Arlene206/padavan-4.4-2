@@ -462,6 +462,14 @@ get_our_hostname(void)
 			errno = status;
 			return NULL;
 		}
+		/*
+		 * computer_name was validated before this fallback, but productid is
+		 * independent NVRAM data. Validate it before publishing to /etc/hosts.
+		 */
+		if (!host_name[0] || !is_valid_hostname(host_name)) {
+			errno = EINVAL;
+			return NULL;
+		}
 	}
 	return sanity_hostname(host_name);
 }

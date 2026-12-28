@@ -4,6 +4,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 lan = (root / "trunk/user/rc/src/net_lan.c").read_text()
+net_source = (root / "trunk/user/rc/src/net.c").read_text()
 bridge_policy = (root / "trunk/user/rc/src/bridge_init_policy.h").read_text()
 bridge_test = (root / "trunk/user/rc/src/tests/bridge_init_policy.c").read_text()
 assert '#include "route_status_policy.h"' in lan
@@ -756,6 +757,42 @@ for marker in (
     "LAN kernel hostname/domain status regression: PASS",
 ):
     assert marker in kernel_test, marker
+
+hostname_getter = c_function_body(net_source, "get_our_hostname(void)")
+hostname_getter_compact = compact(hostname_getter)
+productid_read = hostname_getter_compact.index('"productid"')
+productid_read_error = hostname_getter_compact.index(
+    "if (status != 0)", productid_read
+)
+productid_error_errno = hostname_getter_compact.index(
+    "errno = status;", productid_read_error
+)
+productid_error_return = hostname_getter_compact.index(
+    "return NULL;", productid_error_errno
+)
+productid_validate = hostname_getter_compact.index(
+    "if (!host_name[0] || !is_valid_hostname(host_name))",
+    productid_error_return,
+)
+productid_reject_errno = hostname_getter_compact.index(
+    "errno = EINVAL;", productid_validate
+)
+productid_reject_return = hostname_getter_compact.index(
+    "return NULL;", productid_reject_errno
+)
+hostname_publish = hostname_getter_compact.index(
+    "return sanity_hostname(host_name);"
+)
+assert (
+    productid_read
+    < productid_read_error
+    < productid_error_errno
+    < productid_error_return
+    < productid_validate
+    < productid_reject_errno
+    < productid_reject_return
+    < hostname_publish
+)
 
 host_body = c_function_body(
     lan, "create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,")
