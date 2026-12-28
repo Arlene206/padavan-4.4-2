@@ -1296,7 +1296,7 @@ jobs:
           ) in rt_guest_control_compact
           assert "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);" in rt_guest_control_compact
           detach_compact = "".join(detach.split())
-          assert "br_add_del_if(IFNAME_BR,rollback->alternate_bridge_ifname,0)" in detach_compact
+          assert "wireless_guest_rollback_detach_bridge_port(rollback->alternate_bridge_ifname)" in detach_compact
           rt_rollback = function_body(source, "wireless_guest_rt_ap_rollback(")
           assert "get_ap_mode_status(&is_ap_mode)" in rt_rollback
           assert "wireless_guest_rt_bridge_cleanup_mask(" in rt_rollback
