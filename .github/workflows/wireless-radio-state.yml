@@ -2348,10 +2348,22 @@ jobs:
               source, "wireless_apcli_cleanup_bridge_detach(void *opaque)"
           ).split())
           assert "wireless_apcli_cleanup_interface_status(wif_control(context->ifname,0))" in apcli_down
-          assert "wireless_apcli_cleanup_bridge_status(1,br_add_del_if(IFNAME_BR,context->ifname,0))" in apcli_detach
-          assert "test_apcli_cleanup_normalizes_absent_interface_and_bridge" in (
-              (rc / "tests/wireless_radio_policy.c").read_text()
+          detach_markers = (
+              "errno=0;",
+              "operation_status=br_add_del_if(IFNAME_BR,context->ifname,0);",
+              "operation_errno=errno;",
+              "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
+              "returnwireless_apcli_cleanup_bridge_status(1,status);",
           )
+          assert all(marker in apcli_detach for marker in detach_markers)
+          assert [apcli_detach.index(marker) for marker in detach_markers] == sorted(
+              apcli_detach.index(marker) for marker in detach_markers
+          )
+          apcli_cleanup_test = (rc / "tests/wireless_radio_policy.c").read_text()
+          apcli_cleanup_test_compact = "".join(apcli_cleanup_test.split())
+          assert "test_apcli_cleanup_normalizes_absent_interface_and_bridge" in apcli_cleanup_test
+          assert "wireless_apcli_cleanup_bridge_status(1,wireless_radio_bridge_membership_operation_status(0,-1,ENODEV))" in apcli_cleanup_test_compact
+          assert "wireless_apcli_cleanup_bridge_status(1,wireless_radio_bridge_membership_operation_status(0,-1,EACCES))" in apcli_cleanup_test_compact
           apcli_policy = (rc / "wireless_radio_policy.h").read_text()
           apcli_fail = function_body(source, "wireless_apcli_start_fail(")
           apcli_cleanup_failure = function_body(
