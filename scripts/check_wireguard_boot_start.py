@@ -100,23 +100,23 @@ def main() -> None:
             "WireGuard restart must abort startup when teardown fails")
     runtime_publisher = region(
         source,
-        "static int\\nservices_publish_vpn_server_runtime_authorization(int allow)",
-        "\\nvoid\\nservices_set_vpn_server_boot_start_allowed",
+        "static int\nservices_publish_vpn_server_runtime_authorization(int allow)",
+        "\nvoid\nservices_set_vpn_server_boot_start_allowed",
     )
     runtime_setter = region(
         source,
-        "void\\nservices_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)",
-        "\\nstatic int optional_daemon_start_status",
+        "void\nservices_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)",
+        "\nstatic int optional_daemon_start_status",
     )
     runtime_auth = region(
         launcher,
         "wg_runtime_authorization_check()",
-        "\\nwg_lifecycle_locked_action()",
+        "\nwg_lifecycle_locked_action()",
     )
     locked_action = region(
         launcher,
         "wg_lifecycle_locked_action()",
-        "\\n# RC boot and delayed autostart can both request WireGuard transitions.",
+        "\n# RC boot and delayed autostart can both request WireGuard transitions.",
     )
     require(
         '"/tmp/.wireguard.runtime-authorized"' in runtime_publisher and
