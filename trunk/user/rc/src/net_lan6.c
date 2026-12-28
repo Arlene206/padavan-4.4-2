@@ -38,21 +38,6 @@
 
 #if defined (USE_IPV6)
 
-static int
-get_lan6_service_type(int *ipv6_type)
-{
-	int status = get_ipv6_type_status(ipv6_type);
-
-	if (status != 0) {
-		errno = status;
-		logmessage("LAN IPv6",
-			   "cannot read IPv6 service configuration (status=%d)",
-			   status);
-	}
-
-	return status;
-}
-
 #define LAN6_RESET_ADDRESS_SIZE (INET6_ADDRSTRLEN + 5)
 #define LAN6_RESET_INTEGER_SIZE 32
 #define LAN6_RESET_AUTO_SIZE 16
@@ -165,6 +150,27 @@ lan6_read_reset_snapshot(struct lan6_reset_snapshot *snapshot)
 		address, snapshot->address, sizeof(snapshot->address));
 }
 
+
+static int
+lan6_read_service_option_snapshot(const char *option_key, char *value,
+				  size_t value_size, int *ipv6_type)
+{
+	static const char *const service_names[5] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+	struct nvram_transaction transaction;
+
+	return lan6_service_option_snapshot_read_with(
+		service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		IPV6_DISABLED, IPV6_NATIVE_STATIC,
+		"ip6_service", option_key,
+		lan6_snapshot_transaction_begin,
+		lan6_snapshot_transaction_get,
+		lan6_snapshot_transaction_end, &transaction,
+		ipv6_type, value, value_size);
+}
+
 int reset_lan6_vars(void)
 {
 	int api_result, saved_errno, status;
@@ -231,19 +237,16 @@ int get_lan_radv_enabled_status(int *enabled)
 	if (!enabled)
 		return EINVAL;
 	*enabled = 0;
-	status = get_lan6_service_type(&ipv6_type);
+	status = lan6_read_service_option_snapshot(
+		"ip6_lan_radv", radv_value, sizeof(radv_value), &ipv6_type);
 	if (status != 0)
 		return status;
+
 	/* IPv6 disabled is a valid "no RA" state, not an NVRAM read error. */
 	if (ipv6_type == IPV6_DISABLED)
 		return 0;
 
-	status = lan6_read_config_value_status(
-		"ip6_lan_radv", radv_value, sizeof(radv_value));
-	if (status == 0)
-		status = rc_lan_addr6_radv_enabled_status(
-			0, radv_value, enabled);
-	return status;
+	return rc_lan_addr6_radv_enabled_status(0, radv_value, enabled);
 }
 
 int is_lan_radv_on(void)
@@ -251,9 +254,14 @@ int is_lan_radv_on(void)
 	char radv_value[16] = {0};
 	int ipv6_type, status, enabled;
 
-	status = get_lan6_service_type(&ipv6_type);
+	status = lan6_read_service_option_snapshot(
+		"ip6_lan_radv", radv_value, sizeof(radv_value), &ipv6_type);
 	if (status != 0) {
 		errno = status;
+		logmessage("LAN IPv6",
+			   "cannot read router advertisement configuration (status=%d)",
+			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return -1;
 	}
 	if (ipv6_type == IPV6_DISABLED) {
@@ -261,11 +269,7 @@ int is_lan_radv_on(void)
 		return -1;
 	}
 
-	status = lan6_read_config_value_status(
-		"ip6_lan_radv", radv_value, sizeof(radv_value));
-	if (status == 0)
-		status = rc_lan_addr6_radv_enabled_status(
-			0, radv_value, &enabled);
+	status = rc_lan_addr6_radv_enabled_status(0, radv_value, &enabled);
 	if (status != 0) {
 		errno = status;
 		logmessage("LAN IPv6",
@@ -302,17 +306,15 @@ int get_lan_dhcp6s_mode_status(int *mode)
 	if (!mode)
 		return EINVAL;
 	*mode = 0;
-	status = get_lan6_service_type(&ipv6_type);
+	status = lan6_read_service_option_snapshot(
+		"ip6_lan_dhcp", mode_value, sizeof(mode_value), &ipv6_type);
 	if (status != 0)
 		return status;
 	if (ipv6_type == IPV6_DISABLED)
 		return EHOSTDOWN;
 
-	status = lan6_read_config_value_status(
-		"ip6_lan_dhcp", mode_value, sizeof(mode_value));
-	if (status == 0)
-		status = rc_lan_addr6_legacy_integer_status(
-			0, mode_value, &parsed_mode);
+	status = rc_lan_addr6_legacy_integer_status(
+		0, mode_value, &parsed_mode);
 	if (status != 0)
 		return status;
 	/* 0=RA only, 1=stateless, 2=stateful, 3=stateful + SLAAC. */

@@ -51,6 +51,10 @@ fake_get(void *context, const char *key, char **value)
 		snprintf(f->cache, sizeof(f->cache), "2001:db8::%d", f->generation);
 	} else if (!strcmp(key, "ip6_lan_size")) {
 		snprintf(f->cache, sizeof(f->cache), "6%d", f->generation);
+	} else if (!strcmp(key, "ip6_lan_radv")) {
+		snprintf(f->cache, sizeof(f->cache), "1");
+	} else if (!strcmp(key, "ip6_lan_dhcp")) {
+		snprintf(f->cache, sizeof(f->cache), "3");
 	} else {
 		errno = ENOENT;
 		return -1;
@@ -89,6 +93,17 @@ read_snapshot(struct fake_nvram *f, int *type,
 		"ip6_service", "ip6_lan_auto", "ip6_lan_addr", "ip6_lan_size",
 		fake_begin, fake_get, fake_end, f, type,
 		auto_value, 16, address, 64, size, 16);
+}
+
+
+static int
+read_service_option(struct fake_nvram *f, const char *option_key,
+		    int *type, char *option_value, size_t option_size)
+{
+	return lan6_service_option_snapshot_read_with(
+		services, 5, 0, 1, "ip6_service", option_key,
+		fake_begin, fake_get, fake_end, f,
+		type, option_value, option_size);
 }
 
 static void
@@ -162,10 +177,99 @@ test_transaction_failure_never_publishes_partial_values(void)
 	assert(f.begins == 1 && f.reads == 0 && f.ends == 0 && type == 0);
 }
 
+
+static void
+test_service_selector_and_dependent_options_share_one_generation(void)
+{
+	struct fake_nvram f;
+	char option_value[16] = "stale";
+	int type = -1;
+
+	init_fake(&f, "dhcp6");
+	assert(read_service_option(
+		&f, "ip6_lan_radv", &type, option_value,
+		sizeof(option_value)) == 0);
+	assert(type == 2 && strcmp(option_value, "1") == 0);
+	assert(f.begins == 1 && f.reads == 2 && f.ends == 1);
+	assert(f.generation == 1 && !f.active);
+
+	init_fake(&f, "dhcp6");
+	option_value[0] = '\0';
+	type = -1;
+	assert(read_service_option(
+		&f, "ip6_lan_dhcp", &type, option_value,
+		sizeof(option_value)) == 0);
+	assert(type == 2 && strcmp(option_value, "3") == 0);
+	assert(f.begins == 1 && f.reads == 2 && f.ends == 1);
+}
+
+static void
+test_disabled_service_skips_dependent_option_read(void)
+{
+	struct fake_nvram f;
+	char option_value[16] = "stale";
+	int type = -1;
+
+	init_fake(&f, NULL);
+	assert(read_service_option(
+		&f, "ip6_lan_radv", &type, option_value,
+		sizeof(option_value)) == 0);
+	assert(type == 0 && option_value[0] == '\0');
+	assert(f.begins == 1 && f.reads == 1 && f.ends == 1);
+
+	init_fake(&f, "unknown");
+	option_value[0] = 'x';
+	type = -1;
+	assert(read_service_option(
+		&f, "ip6_lan_dhcp", &type, option_value,
+		sizeof(option_value)) == 0);
+	assert(type == 0 && option_value[0] == '\0');
+	assert(f.begins == 1 && f.reads == 1 && f.ends == 1);
+}
+
+static void
+test_option_snapshot_failures_clear_outputs_and_close_transaction(void)
+{
+	struct fake_nvram f;
+	char option_value[16] = "stale";
+	int type = 99;
+
+	init_fake(&f, "dhcp6");
+	f.fail_key = "ip6_lan_radv";
+	assert(read_service_option(
+		&f, "ip6_lan_radv", &type, option_value,
+		sizeof(option_value)) == EIO);
+	assert(type == 0 && option_value[0] == '\0');
+	assert(f.begins == 1 && f.reads == 2 && f.ends == 1 && !f.active);
+
+	init_fake(&f, "dhcp6");
+	f.end_errno = EBUSY;
+	option_value[0] = 'x';
+	type = 99;
+	assert(read_service_option(
+		&f, "ip6_lan_dhcp", &type, option_value,
+		sizeof(option_value)) == EBUSY);
+	assert(type == 0 && option_value[0] == '\0');
+	assert(f.begins == 1 && f.reads == 2 && f.ends == 1 && !f.active);
+
+	init_fake(&f, "dhcp6");
+	f.begin_errno = EACCES;
+	option_value[0] = 'x';
+	type = 99;
+	assert(read_service_option(
+		&f, "ip6_lan_radv", &type, option_value,
+		sizeof(option_value)) == EACCES);
+	assert(type == 0 && option_value[0] == '\0');
+	assert(f.begins == 1 && f.reads == 0 && f.ends == 0 && !f.active);
+}
+
 int
 main(void)
 {
 	test_service_and_dynamic_config_share_generation();
+	test_service_selector_and_dependent_options_share_one_generation();
+	test_disabled_service_skips_dependent_option_read();
+	test_option_snapshot_failures_clear_outputs_and_close_transaction();
 	test_static_tunnel_and_excluded_modes_keep_dependency_rules();
 	test_missing_and_unknown_service_fall_back_to_disabled();
 	test_transaction_failure_never_publishes_partial_values();

@@ -98,4 +98,69 @@ lan6_reset_snapshot_read_with(
 	*ipv6_type = selected_type;
 	return 0;
 }
+
+/*
+ * Read a service selector and one dependent option from the same NVRAM
+ * generation. Disabled IPv6 intentionally skips the option read.
+ */
+static inline int
+lan6_service_option_snapshot_read_with(
+	const char *const *service_names, unsigned int service_count,
+	int disabled_type, int first_enabled_type,
+	const char *service_key, const char *option_key,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context,
+	int *ipv6_type, char *option_value, size_t option_size)
+{
+	char service_value[LAN6_RESET_SERVICE_VALUE_SIZE] = {0};
+	int selected_type = disabled_type;
+	int api_result, saved_errno, status, end_status;
+
+	if (!ipv6_type || !option_value || option_size == 0)
+		return EINVAL;
+
+	*ipv6_type = disabled_type;
+	option_value[0] = '\0';
+
+	if (!service_names || service_count == 0 ||
+	    !service_key || !service_key[0] ||
+	    !option_key || !option_key[0] ||
+	    !begin_transaction || !get_value || !end_transaction)
+		return EINVAL;
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	status = rc_wan_nvram_copy_value(
+		get_value, context, service_key,
+		service_value, sizeof(service_value));
+	if (status == 0)
+		status = ipv6_service_type_parse_status(
+			1, 0, service_value, service_names, service_count,
+			disabled_type, first_enabled_type, &selected_type);
+
+	if (status == 0 && selected_type != disabled_type)
+		status = rc_wan_nvram_copy_value(
+			get_value, context, option_key, option_value, option_size);
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+	if (status != 0) {
+		option_value[0] = '\0';
+		return status;
+	}
+
+	*ipv6_type = selected_type;
+	return 0;
+}
+
 #endif /* LAN6_RESET_SNAPSHOT_POLICY_H */

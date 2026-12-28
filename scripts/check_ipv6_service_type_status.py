@@ -388,12 +388,22 @@ assert "type_read_status = get_ipv6_type_status(&updated_ipv6_type);" in rc
 assert 'nvram_safe_get("ip6_service")' not in netutils
 
 
-lan6_reader = function_body(net_lan6, "get_lan6_service_type(")
-assert "get_ipv6_type_status(ipv6_type)" in lan6_reader
-assert "if (status != 0)" in lan6_reader
-assert "errno = status;" in lan6_reader
-assert "return status;" in lan6_reader
+assert "get_lan6_service_type(" not in net_lan6
 assert "get_ipv6_type()" not in net_lan6
+service_option_reader = function_body(
+    net_lan6, "lan6_read_service_option_snapshot("
+)
+assert "lan6_service_option_snapshot_read_with(" in service_option_reader
+assert '"ip6_service"' in service_option_reader
+assert "option_key" in service_option_reader
+service_option_policy = function_body(
+    lan6_snapshot_policy, "lan6_service_option_snapshot_read_with("
+)
+service_read = service_option_policy.index("get_value, context, service_key")
+option_read = service_option_policy.index("get_value, context, option_key")
+transaction_close = service_option_policy.index("end_transaction(context)")
+assert service_read < option_read < transaction_close
+assert "selected_type != disabled_type" in service_option_policy
 
 reset_lan6 = function_body(net_lan6, "int reset_lan6_vars(void)")
 lan_config_read = reset_lan6.index("lan6_read_reset_snapshot(&snapshot)")
@@ -417,15 +427,28 @@ assert "ipv6_service_type_parse_status(" in snapshot_reader
 assert "native_static_type" in snapshot_reader and "sixin4_type" in snapshot_reader
 for marker in (
     "test_service_and_dynamic_config_share_generation",
+    "test_service_selector_and_dependent_options_share_one_generation",
+    "test_disabled_service_skips_dependent_option_read",
+    "test_option_snapshot_failures_clear_outputs_and_close_transaction",
     "test_static_tunnel_and_excluded_modes_keep_dependency_rules",
     "test_missing_and_unknown_service_fall_back_to_disabled",
     "test_transaction_failure_never_publishes_partial_values",
 ):
     assert marker in lan6_snapshot_test
-getter = function_body(net_lan6, "int is_lan_radv_on(void)")
-read = getter.index("get_lan6_service_type(&ipv6_type)")
-error = getter.index("if (status != 0", read)
-assert read < error and "return -1;" in getter[error:]
+radv_status_getter = function_body(
+    net_lan6, "int get_lan_radv_enabled_status(int *enabled)"
+)
+assert 'lan6_read_service_option_snapshot(\n\t\t"ip6_lan_radv"' in radv_status_getter
+assert "get_lan6_service_type(" not in radv_status_getter
+assert "lan6_read_config_value_status(" not in radv_status_getter
+assert radv_status_getter.index("lan6_read_service_option_snapshot(") < radv_status_getter.index("ipv6_type == IPV6_DISABLED")
+radv_getter = function_body(net_lan6, "int is_lan_radv_on(void)")
+radv_read = radv_getter.index("lan6_read_service_option_snapshot(")
+radv_disabled = radv_getter.index("ipv6_type == IPV6_DISABLED", radv_read)
+radv_parse = radv_getter.index("rc_lan_addr6_radv_enabled_status(", radv_disabled)
+assert radv_read < radv_disabled < radv_parse
+assert "get_lan6_service_type(" not in radv_getter
+assert "lan6_read_config_value_status(" not in radv_getter
 
 static_getter = function_body(net_lan6, "int is_lan_addr6_static(void)")
 assert "lan6_read_reset_snapshot(&snapshot)" in static_getter
@@ -439,14 +462,17 @@ assert "if (status != 0)" in dhcp_mode_wrapper and "return -1;" in dhcp_mode_wra
 dhcp_mode_getter = function_body(
     net_lan6, "int get_lan_dhcp6s_mode_status(int *mode)"
 )
-mode_service_read = dhcp_mode_getter.index("get_lan6_service_type(&ipv6_type)")
-mode_service_error = dhcp_mode_getter.index("if (status != 0)", mode_service_read)
-mode_nvram_read = dhcp_mode_getter.index('lan6_read_config_value_status(\n\t\t"ip6_lan_dhcp"', mode_service_error)
-mode_parse = dhcp_mode_getter.index("rc_lan_addr6_legacy_integer_status(", mode_nvram_read)
+mode_snapshot_read = dhcp_mode_getter.index(
+    'lan6_read_service_option_snapshot(\n\t\t"ip6_lan_dhcp"'
+)
+mode_disabled = dhcp_mode_getter.index("ipv6_type == IPV6_DISABLED", mode_snapshot_read)
+mode_parse = dhcp_mode_getter.index("rc_lan_addr6_legacy_integer_status(", mode_disabled)
 mode_error = dhcp_mode_getter.index("if (status != 0)", mode_parse)
 mode_bounds = dhcp_mode_getter.index("parsed_mode < 0 || parsed_mode > 3", mode_error)
 mode_publish = dhcp_mode_getter.index("*mode = parsed_mode;", mode_bounds)
-assert mode_service_read < mode_service_error < mode_nvram_read < mode_parse < mode_error < mode_bounds < mode_publish
+assert mode_snapshot_read < mode_disabled < mode_parse < mode_error < mode_bounds < mode_publish
+assert "get_lan6_service_type(" not in dhcp_mode_getter
+assert "lan6_read_config_value_status(" not in dhcp_mode_getter
 assert 'nvram_get_int("ip6_lan_dhcp")' not in dhcp_mode_getter
 
 dhcp_irt = function_body(
@@ -468,27 +494,32 @@ assert "if (status != 0)" in irt_wrapper and "return -1;" in irt_wrapper
 radv_status = function_body(
     net_lan6, "int get_lan_radv_enabled_status(int *enabled)"
 )
-radv_service_read = radv_status.index("get_lan6_service_type(&ipv6_type)")
-radv_service_error = radv_status.index("if (status != 0)", radv_service_read)
-radv_disabled = radv_status.index("if (ipv6_type == IPV6_DISABLED)", radv_service_error)
-radv_config_read = radv_status.index('lan6_read_config_value_status(\n\t\t"ip6_lan_radv"', radv_disabled)
-assert radv_service_read < radv_service_error < radv_disabled < radv_config_read
-assert "return 0;" in radv_status[radv_disabled:radv_config_read]
+radv_snapshot_read = radv_status.index(
+    'lan6_read_service_option_snapshot(\n\t\t"ip6_lan_radv"'
+)
+radv_disabled = radv_status.index("ipv6_type == IPV6_DISABLED", radv_snapshot_read)
+radv_parse = radv_status.index("rc_lan_addr6_radv_enabled_status(", radv_disabled)
+assert radv_snapshot_read < radv_disabled < radv_parse
+assert "return 0;" in radv_status[radv_disabled:radv_parse]
+assert "get_lan6_service_type(" not in radv_status
+assert "lan6_read_config_value_status(" not in radv_status
 assert "return status;" in radv_status
 integer_policy = function_body(
     lan6_policy, "rc_lan_addr6_legacy_integer_status("
 )
 assert "if (read_status != 0)" in integer_policy
 
-radv_reader = function_body(
+scalar_reader = function_body(
     net_lan6, "lan6_read_config_value_status(const char *param_name,"
 )
-assert "rc_wan_nvram_copy_snapshot(" in radv_reader
-assert "lan6_snapshot_transaction_begin" in radv_reader
-assert "lan6_snapshot_transaction_get" in radv_reader
-assert "lan6_snapshot_transaction_end" in radv_reader
+assert "rc_wan_nvram_copy_snapshot(" in scalar_reader
+assert "lan6_snapshot_transaction_begin" in scalar_reader
+assert "lan6_snapshot_transaction_get" in scalar_reader
+assert "lan6_snapshot_transaction_end" in scalar_reader
+assert 'lan6_read_config_value_status(\n\t\t"lan_addr6"' in function_body(
+    net_lan6, "int reload_lan_addr6(void)"
+)
 radv_getter = function_body(net_lan6, "int is_lan_radv_on(void)")
-assert 'lan6_read_config_value_status(\n\t\t"ip6_lan_radv"' in radv_getter
 assert "rc_lan_addr6_radv_enabled_status(" in radv_getter
 assert "if (status != 0)" in radv_getter and "return -1;" in radv_getter
 assert 'nvram_invmatch("ip6_lan_radv", "0")' not in radv_getter
@@ -864,8 +895,10 @@ radv_errno = radv_compact.index("errno=status;")
 assert radv_errno < radv_log < radv_restore
 assert radv_compact.index("return-1;", radv_restore) > radv_restore
 
-radv_mode_error = radv_compact.index("status=get_lan6_service_type(&ipv6_type);")
-assert "if(status!=0){errno=status;return-1;}" in radv_compact[radv_mode_error:]
+radv_mode_error = radv_compact.index(
+    'status=lan6_read_service_option_snapshot("ip6_lan_radv"'
+)
+assert "if(status!=0){" in radv_compact[radv_mode_error:]
 assert "if(ipv6_type==IPV6_DISABLED){errno=EHOSTDOWN;return-1;}" in radv_compact[radv_mode_error:]
 
 static_wrapper = "".join(
