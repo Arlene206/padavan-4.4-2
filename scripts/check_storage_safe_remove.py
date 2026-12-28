@@ -1941,6 +1941,10 @@ for name, script in (
                 "return 0;" in stop_body and
                 'return eval("/usr/bin/ss-tunnel.sh", "stop");' in stop_body,
                 "legacy optional tunnel stop must ignore only a missing helper and preserve installed-helper status")
+    elif name == "adbyby":
+        normalized = "".join(stop_body.split())
+        require(('returneval("' + script + '","stop");') in normalized,
+                "Adbyby stop must propagate its launcher status")
     else:
         require('return eval("' + script + '","stop");' in stop_body,
                 "optional service stop must propagate its shell status: " + name)
