@@ -439,6 +439,9 @@ assert "return -1;" in reply[retry_gate:apply_begin]
 assert status_scan < retry_gate < apply_begin
 send_body = function_body(client, "void client6_send(struct dhcp6_event *ev)")
 assert "dst = G.sa6_allagent->u.sin6;" in send_body
+assert "int max_rt_option;" in send_body
+remove_evdata = function_body(client, "static void dhcp6_remove_evdata(struct dhcp6_event *ev)")
+assert "int max_rt_option;" not in remove_evdata
 apply_begin = reply.index("ia_status = update_ia(")
 script_begin = reply.index("if (ifp->scriptpath != NULL")
 apply_block = reply[apply_begin:script_begin]

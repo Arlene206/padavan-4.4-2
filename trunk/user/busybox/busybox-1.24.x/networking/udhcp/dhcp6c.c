@@ -276,7 +276,6 @@ void dhcp6_remove_event(struct dhcp6_event *ev)
 static void dhcp6_remove_evdata(struct dhcp6_event *ev)
 {
 	struct dhcp6_eventdata *evd;
-	int max_rt_option;
 
 	while ((evd = TAILQ_FIRST(&ev->data_list)) != NULL) {
 		TAILQ_REMOVE(&ev->data_list, evd, link);
@@ -836,6 +835,7 @@ void client6_send(struct dhcp6_event *ev)
 	struct dhcp6_optinfo optinfo;
 	ssize_t optlen, len;
 	struct dhcp6_eventdata *evd;
+	int max_rt_option;
 
 	len = sizeof(struct dhcp6);
 	memset(dh6, 0, len);
