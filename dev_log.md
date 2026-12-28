@@ -1,3 +1,17 @@
+## 2026-12-28 — Filter nested DHCPv6 resource Status Codes by option type
+
+- Parent: `888e40d9e3e47dfee21d3751103ac3338c28e67d`; result: `d4ea6e67c55c2e106d472c894add826df1614407`.
+- Follow-up review caught an overbroad resource suboption scan: testing only `DHCP6_LISTVAL_NUM16` could mistake an unrelated numeric suboption for a Status Code. The source now requires both `D6_OPT_STATUS_CODE` and NUM16 before evaluating the nested status.
+- Added the policy helper applicability matrix test and extended `scripts/check_dhcp6c_ia_publication.py` to enforce the option-type guard before lease updates. One complete 4-file tree/commit was published with a non-forced expected-SHA main update.
+- Exact d4ea Actions: DHCPv6 IA publication #52346498385 PASS; WAN callback #52346498286 PASS; process lifecycle inventory #52346498424 PASS; HTTPD #52346498343 PASS; USB storage #52346498382 PASS; NVRAM audit #52346498342 PASS. XY-C1 firmware validation #52346498354 was still building when this handoff was written; TRX and artifact steps were pending. L3 for d4ea is not yet verified.
+
+## 2026-12-28 — Honor Status Codes scoped to DHCPv6 IA resources
+
+- Parent: `ea379f887f82721624210254bdcfd10c83829fb9`; result: `888e40d9e3e47dfee21d3751103ac3338c28e67d`.
+- Added resource-level status evaluation for IAADDR/IAPREFIX in `update_prefix6()`: no nested status means implicit Success; an explicit non-Success skips that individual resource without applying or refreshing its lease. Other resources in the IA remain eligible for processing.
+- Added policy/test/source-checker coverage. Exact-SHA DHCPv6 workflow #52345102245 PASS; the exact d4ea follow-up workflow #52346498385 also PASS after type-guard refinement.
+- The accompanying XY-C1 firmware run for 888e40 was superseded by the d4ea run; only the exact d4ea run determines current L3 status.
+
 ## 2026-12-28 — Treat an empty Aria2 process inventory as absent before storage publication
 
 - Parent main: `1f11bb6bac0cea04d90b2e6a32313852501a72a0`; result: `3ad19ffa76757d1673965fe13fa88b5ef338c2a6`.
