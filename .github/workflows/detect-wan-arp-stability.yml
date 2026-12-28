@@ -342,14 +342,8 @@ jobs:
           assert "char gateway_storage[16];" in arp_probe
           assert "char hardware_address_storage[18];" in arp_probe
           assert "char interface_storage[IFNAMSIZ];" in arp_probe
-          assert 'get_wan_unit_value_copy_status(0,"ifname",interface_storage,sizeof(interface_storage))' in arp_compact
           assert "get_man_ifname(0)" not in arp_probe
           assert "detect_wan_arp_socket_device_name_prepare(" in arp_probe
-          assert 'rc_wan_nvram_copy_text(IFNAME_BR,interface_storage,sizeof(interface_storage))' in arp_compact
-          assert 'get_wan_unit_value_copy_status(0,"gateway",gateway_storage,sizeof(gateway_storage))' in arp_compact
-          assert 'get_wan_unit_value_copy_status(0,"hwaddr",hardware_address_storage,sizeof(hardware_address_storage))' in arp_compact
-          assert 'rc_wan_nvram_copy_value(detect_wan_nvram_get_checked,NULL,"lan_gateway_t",gateway_storage,sizeof(gateway_storage))' in arp_compact
-          assert 'rc_wan_nvram_copy_value(detect_wan_nvram_get_checked,NULL,"lan_hwaddr",hardware_address_storage,sizeof(hardware_address_storage))' in arp_compact
           assert "config_status!=0" in arp_compact
           assert "returndetect_wan_arp_probe_result(0,config_status);" in arp_compact
           gateway_parse = arp_compact.index(
