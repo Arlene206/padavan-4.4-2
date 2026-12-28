@@ -123,6 +123,7 @@
 #include "init_signal_pending.h"
 #include "init_spawn_policy.h"
 #include "init_session_policy.h"
+#include "init_askfirst_policy.h"
 #include "init_delayed_kill_policy.h"
 
 #if DEBUG_SEGV_HANDLER
@@ -529,6 +530,7 @@ static pid_t run(const struct init_action *a)
 #endif
 			"\nPlease press Enter to activate this console. ";
 		char c;
+		int input_flags;
 		/*
 		 * Save memory by not exec-ing anything large (like a shell)
 		 * before the user wants it. This is critical if swap is not
@@ -541,6 +543,32 @@ static pid_t run(const struct init_action *a)
 					"(pid %d, tty '%s')\n",
 				a->command, getpid(), a->terminal);
 		full_write(STDOUT_FILENO, press_enter, sizeof(press_enter) - 1);
+		/*
+		 * console_init() opens CONSOLE with O_NONBLOCK so init's logging
+		 * cannot stall. The duplicated stdin shares those file-status flags.
+		 * Askfirst must restore blocking input before waiting for Enter,
+		 * otherwise safe_read() can return EAGAIN and launch the shell early.
+		 */
+		input_flags = fcntl(STDIN_FILENO, F_GETFL);
+		if (input_flags < 0) {
+			int input_error = errno > 0 ? errno : EIO;
+
+			message(L_LOG | L_CONSOLE,
+				"cannot inspect askfirst console input flags: %s",
+				strerror(input_error));
+			_exit(EXIT_FAILURE);
+		}
+		if (input_flags & O_NONBLOCK) {
+			input_flags = init_askfirst_input_flags(input_flags);
+			if (fcntl(STDIN_FILENO, F_SETFL, input_flags) < 0) {
+				int input_error = errno > 0 ? errno : EIO;
+
+				message(L_LOG | L_CONSOLE,
+					"cannot enable blocking askfirst console input: %s",
+					strerror(input_error));
+				_exit(EXIT_FAILURE);
+			}
+		}
 		while (safe_read(STDIN_FILENO, &c, 1) == 1 && c != '\n')
 			continue;
 	}

@@ -12,6 +12,8 @@ QUEUE = (INIT_DIR / "init_reap_queue.h").read_text()
 TEST = (INIT_DIR / "tests/init_reap_queue.c").read_text()
 SIGNAL_PENDING = (INIT_DIR / "init_signal_pending.h").read_text()
 SIGNAL_TEST = (INIT_DIR / "tests/init_signal_pending.c").read_text()
+ASKFIRST_POLICY = (INIT_DIR / "init_askfirst_policy.h").read_text()
+ASKFIRST_TEST = (INIT_DIR / "tests/init_askfirst_policy.c").read_text()
 SPAWN_POLICY = (INIT_DIR / "init_spawn_policy.h").read_text()
 SPAWN_TEST = (INIT_DIR / "tests/init_spawn_policy.c").read_text()
 DELAYED_KILL_POLICY = (INIT_DIR / "init_delayed_kill_policy.h").read_text()
@@ -509,6 +511,33 @@ assert spawn.count("sigprocmask_allsigs(") == 2
 assert "reset_sighandlers_and_unblock_sigs();" not in [
     line.strip() for line in SOURCE.splitlines()
 ]
+
+# console_init() opens the shared console with O_NONBLOCK for logging.
+# The askfirst child must clear it on its forked descriptor before reading.
+askfirst = section(
+    SOURCE,
+    "if (BB_MMU && (a->action_type & ASKFIRST)) {",
+    "/*\n\t * When a file named /.init_enable_core",
+)
+assert "open(s, O_RDWR | O_NONBLOCK | O_NOCTTY)" in SOURCE
+assert "fcntl(STDIN_FILENO, F_GETFL)" in askfirst
+assert "init_askfirst_input_flags(input_flags)" in askfirst
+assert "fcntl(STDIN_FILENO, F_SETFL, input_flags)" in askfirst
+assert askfirst.index("fcntl(STDIN_FILENO, F_GETFL)") < askfirst.index(
+    "fcntl(STDIN_FILENO, F_SETFL, input_flags)"
+) < askfirst.index("safe_read(STDIN_FILENO, &c, 1)")
+assert "cannot inspect askfirst console input flags" in askfirst
+assert "cannot enable blocking askfirst console input" in askfirst
+assert "_exit(EXIT_FAILURE)" in askfirst
+assert "return flags & ~O_NONBLOCK;" in ASKFIRST_POLICY
+for test_name in (
+    "test_clears_nonblocking_without_changing_other_flags",
+    "test_preserves_already_blocking_flags",
+    "test_preserves_invalid_flag_result",
+    "test_clears_flags_across_duplicated_console_descriptors",
+):
+    assert f"static void {test_name}(void)" in ASKFIRST_TEST, test_name
+    assert f"{test_name}();" in ASKFIRST_TEST, test_name
 
 # A queued PID is no longer safe to match after PID1 can fork again. Drain
 # deferred stop-handler reaps while all signals are blocked before fork(), and
