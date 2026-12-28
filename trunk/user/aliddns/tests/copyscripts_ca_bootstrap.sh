@@ -21,6 +21,9 @@ MOCK_TAR_MODE=success
 TAR_CALLS=0
 MV_FAIL_DESTINATION=
 MV_FAIL_ONCE=0
+MV_FAIL_RESTORE_DESTINATION=
+MV_FAIL_RESTORE_MATCH=0
+MV_RESTORE_MATCH_COUNT=0
 LOG="$TEST_DIR/log"
 
 logger() {
@@ -39,6 +42,15 @@ mv() {
 	   [ "$3" = "$MV_FAIL_DESTINATION" ]; then
 		MV_FAIL_ONCE=0
 		return 1
+	fi
+	if [ "$#" -eq 3 ] &&
+	   [ "$3" = "$MV_FAIL_RESTORE_DESTINATION" ]; then
+		MV_RESTORE_MATCH_COUNT=$((MV_RESTORE_MATCH_COUNT + 1))
+		if [ "$MV_FAIL_RESTORE_MATCH" -gt 0 ] &&
+		   [ "$MV_RESTORE_MATCH_COUNT" -eq "$MV_FAIL_RESTORE_MATCH" ]; then
+			MV_FAIL_RESTORE_MATCH=0
+			return 1
+		fi
 	fi
 	command mv "$@"
 }
@@ -113,6 +125,9 @@ reset_case() {
 	MOCK_TAR_MODE=success
 	MV_FAIL_DESTINATION=
 	MV_FAIL_ONCE=0
+	MV_FAIL_RESTORE_DESTINATION=
+	MV_FAIL_RESTORE_MATCH=0
+	MV_RESTORE_MATCH_COUNT=0
 }
 
 # A successful extraction is accepted only after the expected bundle is readable.
@@ -254,6 +269,34 @@ if install_ca_trust_store; then fail "partial CA publication failure was accepte
 	fail "failed CA publication did not restore the replaced hash link"
 [ "$(find "$COPYSCRIPTS_CERT_DIR" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ] ||
 	fail "successful CA publication rollback left its private stage directory behind"
+
+# If rollback itself cannot restore an original leaf, preserve the private
+# backup instead of deleting the only recoverable copy during stage cleanup.
+reset_case
+command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
+printf '%s' "old CA bundle" > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+printf '%s' "old trust anchor" > "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem"
+command ln -s old-anchor.pem "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash"
+MOCK_TAR_MODE=transaction-output
+MV_FAIL_DESTINATION="$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash"
+MV_FAIL_ONCE=1
+MV_FAIL_RESTORE_DESTINATION="$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+MV_FAIL_RESTORE_MATCH=2
+if install_ca_trust_store; then fail "incomplete CA rollback was reported as success"; fi
+[ "$MV_FAIL_ONCE" -eq 0 ] || fail "publication failure injection did not reach the late hash-link"
+[ "$MV_FAIL_RESTORE_MATCH" -eq 0 ] || fail "rollback restore failure injection was not exercised"
+[ -d "$copyscripts_ca_stage_dir" ] ||
+	fail "incomplete rollback deleted the recovery stage directory"
+[ -f "$copyscripts_ca_stage_dir/backup/ca-certificates.crt" ] &&
+[ "$(cat "$copyscripts_ca_stage_dir/backup/ca-certificates.crt")" = "old CA bundle" ] ||
+	fail "incomplete rollback deleted the only recoverable copy of the old CA bundle"
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
+	fail "failed restore left an unverified replacement bundle live"
+[ -L "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash" ] &&
+[ "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash" -ef "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem" ] ||
+	fail "rollback did not continue restoring independent old CA links"
+grep -q "CA 发布回滚不完整" "$LOG" ||
+	fail "incomplete rollback did not emit a recovery warning"
 
 echo "CA trust-store bootstrap success regression: PASS"
 echo "CA trust-store bootstrap failure propagation regression: PASS"
