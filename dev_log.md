@@ -1,3 +1,11 @@
+## 2026-12-28 19:26 UTC+8 — Align wireless workflow contract with reported iNIC rollback API
+
+- Exact-head Wireless radio state run #52284946092 failed after the C regression binary passed (the run printed `Wireless radio and interface lifecycle policies: PASS`). Its following embedded Python source contract still required `mlme_radio_rt_apply()` and the policy implementation to call/define the legacy `wireless_inic_radio_transition()` directly.
+- The new report-cleanup API intentionally keeps that legacy function as a compatibility wrapper, while production RT3352 radio control now calls `wireless_inic_radio_transition_report_cleanup()`. Updated the workflow's inline contract to inspect the production reporting entry point and implementation rather than the wrapper. This is a test-contract correction, not a weakening of runtime assertions.
+- Failing exact SHA: `8d0e754e6108c2be912930ea5dd3b1db308842da`, run #52284946092, job #161694010572, step 6. The failure is an obsolete string assertion at embedded Python line 400; later embedded assertions also targeted the wrapper body and are updated consistently. A fresh exact-head Wireless radio run is required.
+
+---
+
 ## 2026-12-28 19:11 UTC+8 — Preserve iNIC fail-closed rollback errors
 
 - Audited the RT3352 iNIC radio transition path: a failed switch-isolation, radio power, TxPower preparation, or MLME publication starts compensating isolation/power-off operations, but the helper discarded secondary compensation errors. A failed unisolation/publication could therefore leave the security-boundary state unconfirmed while the caller logged only the initiating error.
