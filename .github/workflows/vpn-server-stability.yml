@@ -28,6 +28,9 @@ on:
       - 'trunk/user/rc/src/service_wait_policy.h'
       - 'trunk/user/rc/src/tests/service_wait_policy.c'
       - 'trunk/user/rc/src/vpn_openvpn.c'
+      - 'trunk/user/shared/src/netutils.c'
+      - 'trunk/user/shared/src/netutils.h'
+      - 'scripts/check_openvpn_tap_bridge_status.py'
       - 'trunk/user/rc/src/openvpn_ccd_name_policy.h'
       - 'trunk/user/rc/src/openvpn_interface_presence_policy.h'
       - 'trunk/user/rc/src/tests/openvpn_interface_presence_policy.c'
@@ -142,6 +145,9 @@ on:
       - 'trunk/user/rc/src/tests/service_wait_policy.c'
       - 'trunk/user/rc/src/service_wait_policy.h'
       - 'trunk/user/rc/src/vpn_openvpn.c'
+      - 'trunk/user/shared/src/netutils.c'
+      - 'trunk/user/shared/src/netutils.h'
+      - 'scripts/check_openvpn_tap_bridge_status.py'
       - 'trunk/user/rc/src/openvpn_ccd_name_policy.h'
       - 'trunk/user/rc/src/openvpn_interface_presence_policy.h'
       - 'trunk/user/rc/src/tests/openvpn_interface_presence_policy.c'
@@ -483,6 +489,8 @@ jobs:
             -o /tmp/openvpn-interface-presence-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/openvpn-interface-presence-policy
+      - name: Verify OpenVPN TAP bridge attach and detach error propagation
+        run: python3 scripts/check_openvpn_tap_bridge_status.py
       - name: Compile and run bounded shared service-wait EINTR regression
         run: |
           set -eu
