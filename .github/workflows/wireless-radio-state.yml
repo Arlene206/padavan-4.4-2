@@ -1803,28 +1803,43 @@ jobs:
                   peer_pos,
               )
               # The primary authenticator is already running when peer
-              # interface startup begins. Its stop result must be merged with
-              # the peer-interface cleanup before any fail-closed decision.
+              # interface startup begins. Stop the peer and primary bands
+              # before stopping the primary authenticator.
               own_band = "wl" if name == "restart_wifi_wl" else "rt"
               peer_band = "rt" if name == "restart_wifi_wl" else "wl"
               own_auth_cleanup = f"auth_daemon_cleanup_status = stop_8021x_{own_band}();"
-              own_auth_pos = body.index(own_auth_cleanup, peer_pos)
-              assert peer_pos < own_auth_pos < peer_failure
-              peer_cleanup_assignment = "rollback_status = " + peer_stop + ";"
-              peer_cleanup_pos = body.index(peer_cleanup_assignment, own_auth_pos)
-              peer_cleanup_guard = body.index(
+              peer_rollback = "".join(body[peer_pos:peer_failure].split())
+              peer_band_assignment = "auth_band_cleanup_status=" + peer_stop + ";"
+              peer_band_pos = peer_rollback.index(peer_band_assignment)
+              own_band_assignment = "peer_band_cleanup_status=" + own_stop + ";"
+              own_band_pos = peer_rollback.index(own_band_assignment, peer_band_pos)
+              own_auth_gate = (
+                  "if(wireless_restart_auth_start_cleanup_authenticator_allowed("
+                  "peer_band_cleanup_status))"
+              )
+              own_auth_gate_pos = peer_rollback.index(own_auth_gate, own_band_pos)
+              own_auth_pos = peer_rollback.index(
+                  "".join(own_auth_cleanup.split()), own_auth_gate_pos
+              )
+              peer_cleanup_guard = peer_rollback.index(
                   "wireless_restart_start_failure_requires_guest_fail_closed(",
-                  peer_cleanup_pos,
+                  own_auth_pos,
               )
-              assert peer_cleanup_pos < peer_cleanup_guard < peer_failure
-              # Preserve the first failure by recording the authenticator stop
-              # before the peer-interface cleanup that follows it.
-              own_auth_merge = (
-                  "wireless_restart_rollback_status(auth_daemon_cleanup_status,"
-                  "rollback_status)"
+              rollback_seed = peer_rollback.index(
+                  "rollback_status=auth_band_cleanup_status;", peer_band_pos
               )
-              assert own_auth_merge in "".join(
-                  body[peer_cleanup_pos:peer_cleanup_guard].split()
+              own_band_merge = peer_rollback.index(
+                  "wireless_restart_rollback_status(rollback_status,peer_band_cleanup_status);",
+                  rollback_seed,
+              )
+              own_auth_merge = peer_rollback.index(
+                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status);",
+                  own_band_merge,
+              )
+              assert (
+                  peer_pos < peer_band_pos < own_band_pos < own_auth_gate_pos
+                  < own_auth_pos < rollback_seed < own_band_merge < own_auth_merge
+                  < peer_cleanup_guard < peer_failure
               )
 
               # The peer authenticator is started only after peer interfaces.

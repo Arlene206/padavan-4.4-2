@@ -350,7 +350,7 @@ jobs:
                "if(start_wifi_ap_wl(wl_radio_on)<0||"),
           ):
               restart = "".join(body(signature).split())
-              assert "wireless_restart_rollback_status(auth_daemon_cleanup_status,rollback_status)" in restart
+              assert "wireless_restart_auth_start_cleanup_status(auth_band_cleanup_status,auth_daemon_cleanup_status)" in restart
               peer_band_stop = restart.index(
                   "auth_band_cleanup_status=" + peer_status + ";"
               )
