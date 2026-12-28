@@ -300,6 +300,280 @@ test_invalid_policy_arguments_fail_closed(void)
 	assert(fake.calls == 0);
 }
 
+
+struct fake_probe_transaction {
+	int active;
+	int begin_calls;
+	int end_calls;
+	int get_calls;
+	int generation;
+	int fail_get_call;
+	int begin_errno;
+	int end_errno;
+	int malformed_port_index;
+	int poll_mode_value;
+	char cache[128];
+};
+
+static int
+fake_probe_begin(void *context)
+{
+	struct fake_probe_transaction *fake =
+		(struct fake_probe_transaction *)context;
+
+	assert(fake != NULL);
+	fake->begin_calls++;
+	if (fake->begin_errno != 0) {
+		errno = fake->begin_errno;
+		return -1;
+	}
+	fake->active = 1;
+	fake->generation++;
+	return 0;
+}
+
+static int
+fake_probe_get(void *context, const char *param_name, char **value)
+{
+	struct fake_probe_transaction *fake =
+		(struct fake_probe_transaction *)context;
+	int index, call;
+
+	assert(fake != NULL);
+	assert(param_name != NULL);
+	assert(value != NULL);
+	assert(fake->active);
+	call = fake->get_calls++;
+	if (call == fake->fail_get_call) {
+		errno = EIO;
+		*value = NULL;
+		return -1;
+	}
+
+	if (sscanf(param_name, "di_addr%d", &index) == 1 &&
+	    index >= 0 && index < 6) {
+		snprintf(fake->cache, sizeof(fake->cache), "192.0.2.%d",
+			 fake->generation * 10 + index);
+	} else if (sscanf(param_name, "di_port%d", &index) == 1 &&
+		   index >= 0 && index < 6) {
+		if (index == fake->malformed_port_index)
+			snprintf(fake->cache, sizeof(fake->cache), "not-a-port");
+		else
+			snprintf(fake->cache, sizeof(fake->cache), "%d",
+				 5000 + fake->generation * 10 + index);
+	} else if (strcmp(param_name, "di_poll_mode") == 0) {
+		snprintf(fake->cache, sizeof(fake->cache), "%d",
+			 fake->poll_mode_value);
+	} else {
+		errno = ENOENT;
+		*value = NULL;
+		return 0;
+	}
+
+	*value = fake->cache;
+	return 1;
+}
+
+static int
+fake_probe_end(void *context)
+{
+	struct fake_probe_transaction *fake =
+		(struct fake_probe_transaction *)context;
+
+	assert(fake != NULL);
+	fake->end_calls++;
+	fake->active = 0;
+	if (fake->end_errno != 0) {
+		errno = fake->end_errno;
+		return -1;
+	}
+	return 0;
+}
+
+static void
+fake_probe_reset(struct fake_probe_transaction *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	fake->fail_get_call = -1;
+	fake->malformed_port_index = -1;
+	fake->poll_mode_value = 1;
+}
+
+static void
+build_probe_keys(char address_keys[6][16], char port_keys[6][16],
+		 const char *address_ptrs[6], const char *port_ptrs[6])
+{
+	unsigned int i;
+
+	for (i = 0; i < 6U; ++i) {
+		snprintf(address_keys[i], 16, "di_addr%u", i);
+		snprintf(port_keys[i], 16, "di_port%u", i);
+		address_ptrs[i] = address_keys[i];
+		port_ptrs[i] = port_keys[i];
+	}
+}
+
+static void
+test_probe_settings_share_one_generation_across_all_hosts_and_poll_mode(void)
+{
+	struct fake_probe_transaction fake;
+	char address_keys[6][16], port_keys[6][16];
+	const char *address_ptrs[6], *port_ptrs[6];
+	char addresses[6][16];
+	int ports[6], poll_mode;
+	unsigned int i;
+
+	fake_probe_reset(&fake);
+	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
+	assert(detect_internet_read_probe_settings(
+		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
+		address_ptrs, port_ptrs, 6U, "di_poll_mode",
+		addresses, ports, &poll_mode) == 0);
+	assert(fake.begin_calls == 1);
+	assert(fake.end_calls == 1);
+	assert(fake.get_calls == 13);
+	assert(!fake.active);
+	assert(poll_mode == 1);
+	for (i = 0; i < 6U; ++i) {
+		char expected_address[16];
+		snprintf(expected_address, sizeof(expected_address),
+			 "192.0.2.%u", 10U + i);
+		assert(strcmp(addresses[i], expected_address) == 0);
+		assert(ports[i] == 5010 + (int)i);
+	}
+}
+
+static void
+test_probe_settings_keep_legacy_port_and_poll_fallbacks(void)
+{
+	struct fake_probe_transaction fake;
+	char address_keys[6][16], port_keys[6][16];
+	const char *address_ptrs[6], *port_ptrs[6];
+	char addresses[6][16];
+	int ports[6], poll_mode;
+
+	fake_probe_reset(&fake);
+	fake.malformed_port_index = 2;
+	fake.poll_mode_value = 9;
+	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
+	assert(detect_internet_read_probe_settings(
+		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
+		address_ptrs, port_ptrs, 6U, "di_poll_mode",
+		addresses, ports, &poll_mode) == 0);
+	assert(ports[2] == 53);
+	assert(poll_mode == 0);
+}
+
+static void
+test_probe_snapshot_read_failure_closes_and_invalidates_all_hosts(void)
+{
+	struct fake_probe_transaction fake;
+	char address_keys[6][16], port_keys[6][16];
+	const char *address_ptrs[6], *port_ptrs[6];
+	char addresses[6][16];
+	int ports[6], poll_mode;
+	unsigned int i;
+
+	fake_probe_reset(&fake);
+	fake.fail_get_call = 3;
+	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
+	memset(addresses, 'x', sizeof(addresses));
+	memset(ports, 0x7f, sizeof(ports));
+	poll_mode = 1;
+	assert(detect_internet_read_probe_settings(
+		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
+		address_ptrs, port_ptrs, 6U, "di_poll_mode",
+		addresses, ports, &poll_mode) == EIO);
+	assert(fake.begin_calls == 1);
+	assert(fake.end_calls == 1);
+	assert(fake.get_calls == 4);
+	assert(!fake.active);
+	assert(poll_mode == 0);
+	for (i = 0; i < 6U; ++i) {
+		assert(addresses[i][0] == '\0');
+		assert(ports[i] == 0);
+	}
+}
+
+static void
+test_probe_snapshot_close_failure_invalidates_complete_candidate(void)
+{
+	struct fake_probe_transaction fake;
+	char address_keys[6][16], port_keys[6][16];
+	const char *address_ptrs[6], *port_ptrs[6];
+	char addresses[6][16];
+	int ports[6], poll_mode;
+	unsigned int i;
+
+	fake_probe_reset(&fake);
+	fake.end_errno = EBUSY;
+	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
+	assert(detect_internet_read_probe_settings(
+		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
+		address_ptrs, port_ptrs, 6U, "di_poll_mode",
+		addresses, ports, &poll_mode) == EBUSY);
+	assert(fake.begin_calls == 1);
+	assert(fake.end_calls == 1);
+	assert(fake.get_calls == 13);
+	assert(poll_mode == 0);
+	for (i = 0; i < 6U; ++i) {
+		assert(addresses[i][0] == '\0');
+		assert(ports[i] == 0);
+	}
+}
+
+static void
+test_probe_snapshot_begin_failure_performs_no_reads(void)
+{
+	struct fake_probe_transaction fake;
+	char address_keys[6][16], port_keys[6][16];
+	const char *address_ptrs[6], *port_ptrs[6];
+	char addresses[6][16];
+	int ports[6], poll_mode;
+
+	fake_probe_reset(&fake);
+	fake.begin_errno = EACCES;
+	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
+	assert(detect_internet_read_probe_settings(
+		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
+		address_ptrs, port_ptrs, 6U, "di_poll_mode",
+		addresses, ports, &poll_mode) == EACCES);
+	assert(fake.begin_calls == 1);
+	assert(fake.end_calls == 0);
+	assert(fake.get_calls == 0);
+	assert(poll_mode == 0);
+}
+
+static void
+test_probe_snapshot_invalid_key_clears_every_output(void)
+{
+	struct fake_probe_transaction fake;
+	char address_keys[6][16], port_keys[6][16];
+	const char *address_ptrs[6], *port_ptrs[6];
+	char addresses[6][16];
+	int ports[6], poll_mode;
+	unsigned int i;
+
+	fake_probe_reset(&fake);
+	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
+	address_ptrs[2] = NULL;
+	memset(addresses, 'x', sizeof(addresses));
+	memset(ports, 0x7f, sizeof(ports));
+	poll_mode = 1;
+	assert(detect_internet_read_probe_settings(
+		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
+		address_ptrs, port_ptrs, 6U, "di_poll_mode",
+		addresses, ports, &poll_mode) == EINVAL);
+	assert(fake.begin_calls == 0);
+	assert(fake.end_calls == 0);
+	assert(fake.get_calls == 0);
+	assert(poll_mode == 0);
+	for (i = 0; i < 6U; ++i) {
+		assert(addresses[i][0] == '\0');
+		assert(ports[i] == 0);
+	}
+}
+
 int
 main(void)
 {
@@ -317,6 +591,12 @@ main(void)
 	test_connect_failure_errno_survives_socket_close();
 	test_ap_mode_backend_failure_defers_snapshot_commit();
 	test_invalid_policy_arguments_fail_closed();
-	puts("detect_internet checked endpoint settings policy: PASS");
+	test_probe_settings_share_one_generation_across_all_hosts_and_poll_mode();
+	test_probe_settings_keep_legacy_port_and_poll_fallbacks();
+	test_probe_snapshot_read_failure_closes_and_invalidates_all_hosts();
+	test_probe_snapshot_close_failure_invalidates_complete_candidate();
+	test_probe_snapshot_begin_failure_performs_no_reads();
+	test_probe_snapshot_invalid_key_clears_every_output();
+	puts("detect_internet checked endpoint and transactional snapshot policy: PASS");
 	return 0;
 }

@@ -125,6 +125,7 @@ jobs:
           host_test = (rc / "tests/detect_internet_host_policy.c").read_text()
           assert "detect_internet_publish_status(" in nvram_policy
           assert "detect_internet_read_endpoint(" in host_policy
+          assert "detect_internet_read_probe_settings(" in host_policy
           assert "rc_wan_nvram_copy_value(" in host_policy
           assert "rc_wan_nvram_read_status(" in host_policy
           assert "rc_wan_nvram_int_range_status(" in host_policy
@@ -167,7 +168,14 @@ jobs:
                          "test_port_backend_error_invalidates_entire_endpoint",
                          "test_oversized_address_fails_without_truncation"):
               assert marker in host_test and marker + "();" in host_test
-          assert "detect_internet checked endpoint settings policy: PASS" in host_test
+          for marker in ("test_probe_settings_share_one_generation_across_all_hosts_and_poll_mode",
+                         "test_probe_settings_keep_legacy_port_and_poll_fallbacks",
+                         "test_probe_snapshot_read_failure_closes_and_invalidates_all_hosts",
+                         "test_probe_snapshot_close_failure_invalidates_complete_candidate",
+                         "test_probe_snapshot_begin_failure_performs_no_reads",
+                         "test_probe_snapshot_invalid_key_clears_every_output"):
+              assert marker in host_test and marker + "();" in host_test
+          assert "detect_internet checked endpoint and transactional snapshot policy: PASS" in host_test
           assert "di_status_nvram_old" in detect
           assert "di_status_nvram_target" in detect
           publisher = body(detect, "di_publish_nvram_status(int status)")
@@ -181,14 +189,25 @@ jobs:
           assert "return status;" in reset_state
           assert "di_alarmtimer(" not in reset_state
           assert '#include "detect_internet_host_policy.h"' in detect
+          assert '#include <nvram_linux.h>' in detect
           assert "di_settings_error;" in detect
           load_settings = body(detect, "di_load_settings(void)")
           load_settings_compact = "".join(load_settings.split())
           assert "struct sockaddr_in host_snapshot[DI_MAX_HOSTS];" in load_settings
-          assert "detect_internet_read_endpoint(" in load_settings
-          assert 'detect_internet_read_int_setting(detect_internet_nvram_get_checked,NULL,"di_poll_mode",0,1,0,&poll_mode)' in load_settings_compact
+          assert "detect_internet_nvram_transaction_begin" in load_settings
+          assert "detect_internet_nvram_transaction_get" in load_settings
+          snapshot_policy = body(host_policy, "detect_internet_read_probe_settings(")
+          assert "begin_transaction(context)" in snapshot_policy
+          assert "end_transaction(context)" in snapshot_policy
+          assert "detect_internet_read_endpoint(" in snapshot_policy
+          assert "detect_internet_read_probe_settings(" in load_settings
+          assert "detect_internet_read_probe_settings(" in load_settings_compact
           assert "detect_internet_ap_mode_status" in host_policy
           assert "test_ap_mode_backend_failure_defers_snapshot_commit" in host_test
+          snapshot_read = load_settings_compact.index("detect_internet_read_probe_settings(")
+          snapshot_failure = load_settings_compact.index(
+              "if(status!=0)gotoread_failed;", snapshot_read
+          )
           ap_mode_read = load_settings_compact.index("status=get_ap_mode_status(&ap_mode_value);")
           ap_mode_policy = load_settings_compact.index(
               "status=detect_internet_ap_mode_status(status,ap_mode_value,&ap_mode);",
@@ -198,7 +217,7 @@ jobs:
               "if(status!=0)gotoread_failed;", ap_mode_policy
           )
           snapshot_commit = load_settings_compact.index("memcpy(di_host_sa,host_snapshot,sizeof(di_host_sa));")
-          assert ap_mode_read < ap_mode_policy < ap_mode_failure < snapshot_commit
+          assert snapshot_read < snapshot_failure < ap_mode_read < ap_mode_policy < ap_mode_failure < snapshot_commit
           assert "di_is_ap_mode=ap_mode;" in load_settings_compact
           assert "get_ap_mode()" not in load_settings
           assert "nvram_safe_get(" not in load_settings

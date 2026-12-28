@@ -28,6 +28,7 @@
 #include <sys/select.h>
 
 #include "rc.h"
+#include <nvram_linux.h>
 #include "rc_integer_parse_policy.h"
 #include "detect_internet_instance_lock_policy.h"
 #include "detect_internet_signal_policy.h"
@@ -281,37 +282,87 @@ detect_internet_nvram_get_checked(void *context, const char *param_name,
 }
 
 static int
+detect_internet_nvram_transaction_begin(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+
+
+static int
+detect_internet_nvram_transaction_get(void *context, const char *param_name,
+				      char **value)
+{
+	if (!context || !param_name || !param_name[0] || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get(
+		(struct nvram_transaction *)context, param_name, value);
+}
+
+
+static int
+detect_internet_nvram_transaction_end(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+static int
 di_load_settings(void)
 {
 	struct sockaddr_in host_snapshot[DI_MAX_HOSTS];
 	int host_ok_snapshot[DI_MAX_HOSTS];
-	int i, i_items, port, poll_mode, ap_mode_value, ap_mode;
+	struct nvram_transaction transaction;
+	char nvram_addr[DI_MAX_HOSTS][16], nvram_port[DI_MAX_HOSTS][16];
+	const char *address_keys[DI_MAX_HOSTS], *port_keys[DI_MAX_HOSTS];
+	char address_snapshot[DI_MAX_HOSTS][16];
+	int port_snapshot[DI_MAX_HOSTS];
+	int i, i_items, poll_mode, ap_mode_value, ap_mode;
 	int status, previous_error;
-	char nvram_addr[16], nvram_port[16], address[16];
 	in_addr_t address_value;
 
 	memset(host_snapshot, 0, sizeof(host_snapshot));
 	for (i = 0; i < DI_MAX_HOSTS; ++i)
 		host_ok_snapshot[i] = DI_STATUS_INIT;
 
+	for (i = 0; i < DI_MAX_HOSTS; ++i) {
+		snprintf(nvram_addr[i], sizeof(nvram_addr[i]), "di_addr%d", i);
+		snprintf(nvram_port[i], sizeof(nvram_port[i]), "di_port%d", i);
+		address_keys[i] = nvram_addr[i];
+		port_keys[i] = nvram_port[i];
+	}
+
+	/*
+	 * Snapshot every host and poll mode under one NVRAM transaction so a
+	 * concurrent UI update cannot combine settings from different generations.
+	 */
+	status = detect_internet_read_probe_settings(
+		detect_internet_nvram_transaction_get,
+		detect_internet_nvram_transaction_begin,
+		detect_internet_nvram_transaction_end, &transaction,
+		address_keys, port_keys, DI_MAX_HOSTS, "di_poll_mode",
+		address_snapshot, port_snapshot, &poll_mode);
+	if (status != 0)
+		goto read_failed;
+
 	i_items = 0;
 	for (i = 0; i < DI_MAX_HOSTS; ++i) {
-		snprintf(nvram_addr, sizeof(nvram_addr), "di_addr%d", i);
-		snprintf(nvram_port, sizeof(nvram_port), "di_port%d", i);
-
-		status = detect_internet_read_endpoint(
-			detect_internet_nvram_get_checked, NULL,
-			nvram_addr, nvram_port, address, sizeof(address), &port);
-		if (status != 0)
-			goto read_failed;
-
-		address_value = inet_addr_safe(address);
+		address_value = inet_addr_safe(address_snapshot[i]);
 		if (address_value == INADDR_ANY || address_value == INADDR_NONE)
 			continue;
 
 		host_snapshot[i_items].sin_family = AF_INET;
 		host_snapshot[i_items].sin_addr.s_addr = address_value;
-		host_snapshot[i_items].sin_port = htons((unsigned short)port);
+		host_snapshot[i_items].sin_port =
+			htons((unsigned short)port_snapshot[i]);
 		++i_items;
 	}
 
@@ -321,12 +372,6 @@ di_load_settings(void)
 		host_snapshot[0].sin_port = htons(53);
 		i_items = 1;
 	}
-
-	status = detect_internet_read_int_setting(
-		detect_internet_nvram_get_checked, NULL,
-		"di_poll_mode", 0, 1, 0, &poll_mode);
-	if (status != 0)
-		goto read_failed;
 
 	/* AP/router mode is part of this same all-or-nothing probe snapshot. */
 	ap_mode_value = 0;

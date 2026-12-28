@@ -49,9 +49,80 @@ detect_internet_read_int_setting(detect_internet_nvram_get_fn get_value,
 
 /*
  * Read a probe address and port as one caller-owned endpoint. The address is
- * copied before the port lookup can recycle the shared NVRAM cache. If either
- * read fails, invalidate both outputs so callers cannot consume half a pair.
+ * copied before the port lookup can recycle the shared NVRAM cache. Callers
+ * needing generation consistency must hold a transaction around the group.
  */
+
+/*
+ * Read all probe endpoints and the poll selector under one NVRAM transaction.
+ * Per-endpoint copies alone do not prevent a concurrent update from combining
+ * an address from one configuration generation with a port from another.
+ */
+static inline int
+detect_internet_read_probe_settings(
+	detect_internet_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_transaction_fn end_transaction, void *context,
+	const char *const *address_keys, const char *const *port_keys,
+	unsigned int host_count, const char *poll_mode_key,
+	char addresses[][16], int ports[], int *poll_mode)
+{
+	unsigned int i;
+	int api_result, saved_errno, status, end_status;
+
+	if (!addresses || !ports || !poll_mode)
+		return EINVAL;
+	*poll_mode = 0;
+	if (host_count == 0 || host_count > 6U)
+		return EINVAL;
+	for (i = 0; i < host_count; ++i) {
+		addresses[i][0] = '\0';
+		ports[i] = 0;
+	}
+	if (!get_value || !begin_transaction || !end_transaction ||
+	    !address_keys || !port_keys || !poll_mode_key || !poll_mode_key[0])
+		return EINVAL;
+	for (i = 0; i < host_count; ++i) {
+		if (!address_keys[i] || !address_keys[i][0] ||
+		    !port_keys[i] || !port_keys[i][0])
+			return EINVAL;
+	}
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	status = 0;
+	for (i = 0; i < host_count; ++i) {
+		status = detect_internet_read_endpoint(
+			get_value, context, address_keys[i], port_keys[i],
+			addresses[i], 16U, &ports[i]);
+		if (status != 0)
+			break;
+	}
+	if (status == 0)
+		status = detect_internet_read_int_setting(
+			get_value, context, poll_mode_key, 0, 1, 0, poll_mode);
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+	if (status != 0) {
+		for (i = 0; i < host_count; ++i) {
+			addresses[i][0] = '\0';
+			ports[i] = 0;
+		}
+		*poll_mode = 0;
+	}
+	return status;
+}
+
 static inline int
 detect_internet_read_endpoint(detect_internet_nvram_get_fn get_value,
 			      void *context, const char *address_key,
