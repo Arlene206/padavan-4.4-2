@@ -1615,7 +1615,7 @@ jobs:
           success_bridge = inic.index(
               "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,")
           assert initial_isolate < rgmii_enable
-          assert radio_off_transition < rai0_up < rai0_config
+          assert rgmii_enable < radio_off_transition < rai0_up < rai0_config
           assert rai0_config < radio_on_transition < success_bridge
           assert "operation_status = phy_isolate_inic(0);" not in inic
           assert "wireless_inic_radio_disable_hardware(" not in inic
@@ -1659,8 +1659,8 @@ jobs:
           for effect in (
               "operation_status = phy_isolate_inic(1);",
               "update_inic_mii();",
-              "wireless_inic_radio_transition_report_cleanup(",",
-              "wireless_inic_radio_transition_report_cleanup(",",
+    
+    
               "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,",
           ):
               assert fail_start > inic.index(effect), (
@@ -2442,7 +2442,7 @@ jobs:
           disabled_gate = "if (!radio_enabled)"
           radio_context_decl = "wireless_inic_radio_context_t radio_context;"
           radio_context_set = "radio_context.ifname = IFNAME_INIC_MAIN;"
-          disable_call = "status = wireless_inic_radio_transition_report_cleanup(0, &wireless_inic_radio_ops, &radio_context, &radio_cleanup_status);"
+          disable_call = "status = wireless_inic_radio_transition_report_cleanup( 0, &wireless_inic_radio_ops, &radio_context, &radio_cleanup_status);"
           assert radio_read_call in inic_check_compact
           assert radio_parse_call in inic_check_compact
           assert radio_error_gate in inic_check_compact

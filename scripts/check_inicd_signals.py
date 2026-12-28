@@ -243,7 +243,7 @@ radio_error_gate = "if (radio_read_status != 0)"
 disabled_gate = "if (!radio_enabled)"
 radio_context_decl = "wireless_inic_radio_context_t radio_context;"
 radio_context_set = "radio_context.ifname = IFNAME_INIC_MAIN;"
-disable_call = "status = wireless_inic_radio_transition(0, &wireless_inic_radio_ops,"
+disable_call = "status = wireless_inic_radio_transition_report_cleanup( 0, &wireless_inic_radio_ops, &radio_context, &radio_cleanup_status);"
 disable_error = "if (status != 0)"
 disable_return = "return wireless_radio_restart_status(0, status);"
 mode_read_call = 'api_result = nvram_get_checked("rt_mode_x", &mode_value);'
@@ -271,6 +271,8 @@ disable_pos = inic_compact.index(disable_call)
 assert radio_read_pos < radio_parse_pos < radio_error_pos < disabled_pos < context_set_pos < disable_pos
 assert inic_compact.index("saved_errno = errno;", radio_read_pos) < radio_parse_pos
 assert "iNIC radio fail-closed disable incomplete" in inic_check
+assert "fail-closed cleanup=%d" in inic_check
+assert "&radio_cleanup_status" in inic_compact
 assert disable_return in inic_check[disable_pos:]
 assert inic_check.index(disable_error, disable_pos) < inic_check.index(disable_return, disable_pos)
 radio_policy_test = read("trunk/user/rc/src/tests/wireless_radio_policy.c")

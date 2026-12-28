@@ -1,3 +1,13 @@
+## 2026-12-28 19:34 UTC+8 — Align iNIC signal and wireless checks with cleanup-reporting callers
+
+- Exact-head `6ff681f8af04cc8b36d1714df811037284b43076` produced two expected stale-contract failures after moving the startup and periodic health callers to the reporting API:
+  - Wireless radio state run #52286058086 stopped in embedded Python at line 1230 because its workflow revision still expected the compatibility wrapper in `start_inic_mii()`.
+  - iNIC signal lifecycle run #52286058013 failed in `scripts/check_inicd_signals.py:261` because that checker still searched for the old watchdog call.
+- The workflow source contract had been updated on the following commit but retained two malformed duplicate string entries in its setup-effects tuple; removed those stale entries, strengthened the RGMII-before-radio-off ordering assertion, and corrected the compact health-call token. Updated the iNIC signal checker to require the new report API and secondary cleanup log.
+- These are test-contract updates only. Exact-head Wireless and iNIC signal runs are required to verify the updated checks.
+
+---
+
 ## 2026-12-28 19:32 UTC+8 — Update iNIC startup and health workflow contracts
 
 - The production-call-site follow-up moved both `start_inic_mii()` transitions and the periodic `check_inic_mii_rebooted()` fail-closed shutdown to the status-reporting API. Updated the wireless regression workflow's embedded source contracts to require those report-bearing callers, the two startup calls, aggregation into the existing bridge cleanup result, and health cleanup logging.
