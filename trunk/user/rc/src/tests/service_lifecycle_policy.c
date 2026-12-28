@@ -1293,6 +1293,59 @@ test_notification_api_rejects_stop_and_unsupported_signals(void)
 }
 
 static void
+test_entrypoint_errno_contracts(void)
+{
+	struct fake_context context;
+	struct service_lifecycle_target target;
+	char *empty[] = { NULL };
+	size_t overflow_count = (size_t)-1 / sizeof(target) + 1;
+
+	memset(&context, 0, sizeof(context));
+	memset(&target, 0, sizeof(target));
+
+	errno = 0;
+	assert(service_lifecycle_notify(NULL, SIGUSR1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_FAILED);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(service_lifecycle_stop(NULL, 1, 0, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_FAILED);
+	assert(errno == EINVAL);
+
+	errno = EINTR;
+	assert(service_lifecycle_notify(empty, SIGUSR1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_STOPPED);
+	assert(errno == 0);
+	errno = EINTR;
+	assert(service_lifecycle_stop(empty, 1, 0, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_STOPPED);
+	assert(errno == 0);
+
+	errno = 0;
+	assert(service_lifecycle_notify_targets(NULL, 1, &fake_ops, &context,
+						SIGUSR1) ==
+	       SERVICE_LIFECYCLE_FAILED);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(service_lifecycle_stop_targets(NULL, 1, &fake_ops, &context,
+					      1, 0) ==
+	       SERVICE_LIFECYCLE_FAILED);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(service_lifecycle_notify_targets(&target, overflow_count,
+						&fake_ops, &context, SIGUSR1) ==
+	       SERVICE_LIFECYCLE_FAILED);
+	assert(errno == EOVERFLOW);
+	errno = 0;
+	assert(service_lifecycle_stop_targets(&target, overflow_count,
+					      &fake_ops, &context, 1, 0) ==
+	       SERVICE_LIFECYCLE_FAILED);
+	assert(errno == EOVERFLOW);
+}
+
+
+static void
 test_result_errno_mapping(void)
 {
 	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_STOPPED, EIO) == 0);
@@ -1479,6 +1532,7 @@ main(void)
 	test_pidfile_replacement_after_identity_absence_recheck_blocks_stop_success();
 	test_removed_pidfile_while_process_runs_blocks_stop_success();
 	test_absent_pidfile_does_not_block_service_stop();
+	test_entrypoint_errno_contracts();
 	test_result_errno_mapping();
 	return 0;
 }

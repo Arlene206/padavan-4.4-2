@@ -473,12 +473,18 @@ service_lifecycle_notify_targets(struct service_lifecycle_target *targets,
 
 	if ((!targets && count != 0) ||
 	    !service_lifecycle_notification_allowed(signal_number) ||
-	    !ops || !ops->scan || !ops->validate || !ops->send_signal)
+	    !ops || !ops->scan || !ops->validate || !ops->send_signal) {
+		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
-	if (count == 0)
+	}
+	if (count == 0) {
+		errno = 0;
 		return SERVICE_LIFECYCLE_STOPPED;
-	if (count > (size_t)-1 / sizeof(*targets))
+	}
+	if (count > (size_t)-1 / sizeof(*targets)) {
+		errno = EOVERFLOW;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 
 	result = service_lifecycle_preflight(targets, count, ops, context, 1);
 	if (result == SERVICE_LIFECYCLE_STOPPED)
@@ -497,19 +503,27 @@ service_lifecycle_notify(char *service_names[], int signal_number,
 	int saved_errno;
 
 	if (!service_names || !service_lifecycle_notification_allowed(signal_number) ||
-	    !ops || !ops->scan || !ops->validate || !ops->send_signal)
+	    !ops || !ops->scan || !ops->validate || !ops->send_signal) {
+		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 
 	while (service_names[count] && *service_names[count])
 		count++;
-	if (count == 0)
+	if (count == 0) {
+		errno = 0;
 		return SERVICE_LIFECYCLE_STOPPED;
-	if (count > (size_t)-1 / sizeof(*targets))
+	}
+	if (count > (size_t)-1 / sizeof(*targets)) {
+		errno = EOVERFLOW;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 
 	targets = (struct service_lifecycle_target *)calloc(count, sizeof(*targets));
-	if (!targets)
+	if (!targets) {
+		errno = ENOMEM;
 		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
 	for (i = 0; i < count; i++)
 		targets[i].name = service_names[i];
 
@@ -520,6 +534,8 @@ service_lifecycle_notify(char *service_names[], int signal_number,
 	service_lifecycle_release_targets(targets, count);
 	if (result != SERVICE_LIFECYCLE_STOPPED)
 		errno = saved_errno;
+	else
+		errno = 0;
 	return result;
 }
 
@@ -641,12 +657,18 @@ service_lifecycle_stop_targets(struct service_lifecycle_target *targets,
 	enum service_lifecycle_result result;
 
 	if ((!targets && count != 0) || !ops || !ops->scan || !ops->validate ||
-	    !ops->send_signal || !ops->sleep_seconds)
+	    !ops->send_signal || !ops->sleep_seconds) {
+		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
-	if (count == 0)
+	}
+	if (count == 0) {
+		errno = 0;
 		return SERVICE_LIFECYCLE_STOPPED;
-	if (count > (size_t)-1 / sizeof(*targets))
+	}
+	if (count > (size_t)-1 / sizeof(*targets)) {
+		errno = EOVERFLOW;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 
 	/* No TERM may occur until every process and PID-file target passed the
 	 * complete preflight, including strict PID/start-time identity matching. */
@@ -689,18 +711,26 @@ service_lifecycle_stop(char *service_names[], int wait_timeout, int forcekill,
 	int saved_errno;
 
 	if (!service_names || !ops || !ops->scan || !ops->validate ||
-	    !ops->send_signal || !ops->sleep_seconds)
+	    !ops->send_signal || !ops->sleep_seconds) {
+		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 	while (service_names[count] && *service_names[count])
 		count++;
-	if (count == 0)
+	if (count == 0) {
+		errno = 0;
 		return SERVICE_LIFECYCLE_STOPPED;
-	if (count > (size_t)-1 / sizeof(*targets))
+	}
+	if (count > (size_t)-1 / sizeof(*targets)) {
+		errno = EOVERFLOW;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 
 	targets = (struct service_lifecycle_target *)calloc(count, sizeof(*targets));
-	if (!targets)
+	if (!targets) {
+		errno = ENOMEM;
 		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
 	for (i = 0; i < count; i++)
 		targets[i].name = service_names[i];
 	result = service_lifecycle_stop_targets(targets, count, ops, context,
@@ -709,6 +739,8 @@ service_lifecycle_stop(char *service_names[], int wait_timeout, int forcekill,
 	service_lifecycle_release_targets(targets, count);
 	if (result != SERVICE_LIFECYCLE_STOPPED)
 		errno = saved_errno;
+	else
+		errno = 0;
 	return result;
 }
 #endif

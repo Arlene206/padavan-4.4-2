@@ -1,3 +1,12 @@
+## 2026-12-28 — Preserve errno in service lifecycle early returns
+
+- Parent main SHA: fa6933664fc9919813b9bc7fabb321ecf36160dd. The documented deterministic errno contract in service_lifecycle_policy.h was not upheld by public stop/notify APIs: invalid arguments and target-size overflow returned result enums without setting errno; calloc failure returned UNKNOWN without ENOMEM; empty success could leak stale errno.
+- Updated target-level and public stop/notify APIs to set EINVAL for invalid input, EOVERFLOW for target allocation-size overflow, ENOMEM on target-array allocation failure, and zero for empty/successful completion. Operation failures still preserve their original errno across snapshot release.
+- Added regression coverage for null entrypoint arguments, empty-name success with preloaded EINTR, and overflow in both target-level operations. Existing result-to-errno tests verify ENOMEM is retained for UNKNOWN results. Stop order, PID identity checks and TERM/KILL policy are unchanged.
+- PID1 emergency-shutdown check repair passed exact run #52233276901 on fa693; all six steps succeeded, including signal-policy and synchronous-wait tests. Exact process-lifecycle verification for THIS commit is pending. No local checkout or compile was available.
+
+---
+
 ## 2026-12-28 — Update emergency-shutdown checker for shared mask recovery helper
 
 - Parent main SHA: `6cd900388bb07a32e4ebd8598fd93d13b0622c58`. Emergency-shutdown run #52232980032 passed synchronous recovery-shell wait test, PID1 signal-policy GNU89/Werror/ASan/UBSan compile/run and the signal-contract checker, then failed in `check_pid1_emergency_shutdown_wait.py:118` with `ValueError: substring not found`.
