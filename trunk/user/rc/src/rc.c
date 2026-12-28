@@ -5347,6 +5347,27 @@ handle_notifications(void)
 		if (dequeue_skip)
 			continue;
 
+		/*
+		 * A per-service notification can be the first event after AP boot
+		 * transitions to router mode. Reconcile before taking any service
+		 * lifecycle lock; service start gates below remain pure checks.
+		 */
+		{
+			int listener_policy_status =
+				services_reconcile_protected_listener_boot_mode();
+			if (listener_policy_status != 0) {
+				int listener_policy_errno = errno > 0 ? errno : EIO;
+
+				logmessage(LOGNAME,
+					   "protected listener mode reconciliation failed before %s (status=%d, errno=%d)",
+					   entry->d_name, listener_policy_status,
+					   listener_policy_errno);
+				action_result = rc_notify_merge_action_result(
+					action_result, listener_policy_status);
+				errno = listener_policy_errno;
+			}
+		}
+
 		printf("rc notification: %s\n", entry->d_name);
 
 		/* Take the appropriate action. */
@@ -6775,6 +6796,23 @@ main(int argc, char **argv)
 
 	/* Set TZ for all rc programs; report setup failure after the command. */
 	timezone_status = setenv_tz();
+
+	/*
+	 * Direct rc commands bypass PID 1's notification queue. Run the global
+	 * containment transition before service wrappers acquire lifecycle locks.
+	 */
+	{
+		int listener_policy_status =
+			services_reconcile_protected_listener_boot_mode();
+		if (listener_policy_status != 0) {
+			int listener_policy_errno = errno > 0 ? errno : EIO;
+
+			logmessage(LOGNAME,
+				   "protected listener mode reconciliation failed before %s (status=%d, errno=%d)",
+				   base, listener_policy_status, listener_policy_errno);
+			errno = listener_policy_errno;
+		}
+	}
 
 #if defined(APP_FRP)
 	/* Queue PID1's checked FRP restart path from watchdog and boot launchers. */

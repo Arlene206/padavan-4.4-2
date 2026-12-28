@@ -230,35 +230,46 @@ services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status,
  * RC notifications can start them again later. Enforce the same authorization
  * at each launch boundary, not only at the boot call site.
  */
+/*
+ * Reconcile the temporary AP-boot listener exception before dispatching a
+ * service operation. This may stop multiple listeners, so invoke it before
+ * acquiring any service-specific lifecycle lock.
+ */
+int
+services_reconcile_protected_listener_boot_mode(void)
+{
+	int is_ap_mode = 0;
+	int mode_read_status;
+	int status;
+
+	if (protected_listeners_boot_mode_read_status != 0 ||
+	    !protected_listeners_boot_is_ap_mode)
+		return 0;
+
+	errno = 0;
+	mode_read_status = get_ap_mode_status(&is_ap_mode);
+	if (!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		    protected_listeners_boot_mode_read_status,
+		    protected_listeners_boot_is_ap_mode,
+		    mode_read_status, is_ap_mode,
+		    protected_listeners_ap_boot_runtime_state))
+		return 0;
+
+	status = services_refresh_protected_listeners_runtime_policy(
+		mode_read_status, is_ap_mode, EIO);
+	if (status != 0)
+		return status;
+	if (mode_read_status != 0) {
+		errno = mode_read_status;
+		return mode_read_status;
+	}
+	return 0;
+}
+
 int
 services_protected_listener_start_status(const char *service_name)
 {
-	int status;
-
-	/*
-	 * A direct service restart can be the first event after AP-to-router
-	 * mode change. Reconcile live mode at this shared launch gate so HTTPD,
-	 * telnetd, SSH and optional listeners cannot reuse the AP boot exception.
-	 */
-	if (protected_listeners_boot_mode_read_status == 0 &&
-	    protected_listeners_boot_is_ap_mode) {
-		int is_ap_mode = 0;
-		int mode_read_status;
-
-		errno = 0;
-		mode_read_status = get_ap_mode_status(&is_ap_mode);
-		if (firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
-			    protected_listeners_boot_mode_read_status,
-			    protected_listeners_boot_is_ap_mode,
-			    mode_read_status, is_ap_mode,
-			    protected_listeners_ap_boot_runtime_state)) {
-			status = services_refresh_protected_listeners_runtime_policy(
-				mode_read_status, is_ap_mode, EIO);
-			if (status != 0)
-				return status;
-		}
-	}
-	status = firewall_startup_policy_protected_listener_start_status(
+	int status = firewall_startup_policy_protected_listener_start_status(
 		protected_listeners_boot_start_allowed);
 
 	if (status != 0) {
