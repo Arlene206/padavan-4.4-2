@@ -13,6 +13,7 @@ on:
       - "trunk/user/vsftpd/src/oneprocess.c"
       - "trunk/user/vsftpd/src/oneprocess.h"
       - "trunk/user/vsftpd/src/twoprocess.c"
+      - "trunk/user/vsftpd/src/standalone.c"
       - "trunk/user/vsftpd/src/twoprocess.h"
       - "trunk/user/vsftpd/src/session.h"
       - "trunk/user/vsftpd/src/main.c"
@@ -54,6 +55,7 @@ on:
       - "trunk/user/vsftpd/src/sysstr.c"
       - "trunk/user/vsftpd/src/sysstr.h"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/service_connection_limit_policy.h"
       - "trunk/user/rc/src/ftp_passive_port_policy.h"
       - "trunk/user/rc/src/ftp_transfer_rate_policy.h"
@@ -85,6 +87,7 @@ on:
       - "trunk/user/vsftpd/src/oneprocess.c"
       - "trunk/user/vsftpd/src/oneprocess.h"
       - "trunk/user/vsftpd/src/twoprocess.c"
+      - "trunk/user/vsftpd/src/standalone.c"
       - "trunk/user/vsftpd/src/twoprocess.h"
       - "trunk/user/vsftpd/src/session.h"
       - "trunk/user/vsftpd/src/main.c"
@@ -126,6 +129,7 @@ on:
       - "trunk/user/vsftpd/src/sysstr.c"
       - "trunk/user/vsftpd/src/sysstr.h"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/service_connection_limit_policy.h"
       - "trunk/user/rc/src/ftp_passive_port_policy.h"
       - "trunk/user/rc/src/ftp_transfer_rate_policy.h"
@@ -267,6 +271,8 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
+          services = Path("trunk/user/rc/src/services.c").read_text()
+          vsftpd_standalone = Path("trunk/user/vsftpd/src/standalone.c").read_text()
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           header = Path("trunk/user/rc/src/rc.h").read_text()
           helper = Path("trunk/user/rc/src/ftp_config_file.h").read_text()
@@ -479,11 +485,35 @@ jobs:
           assert "rc_wan_nvram_read_int_status(api_result, saved_errno" in enable_reader
           assert "ftp_enable_value_status(read_status, parsed, enabled)" in enable_reader
 
+          # The configured standalone listener defaults to wildcard bind for both
+          # address families; its start must therefore use the shared firewall gate.
+          standalone = function_body(vsftpd_standalone, "vsf_standalone_main(void)")
+          assert "if (!tunable_listen_address)" in standalone
+          assert "if (!tunable_listen_address6)" in standalone
+          assert standalone.count("vsf_sysutil_sockaddr_set_any(p_sockaddr);") == 2
+          assert 'fprintf(fp, "listen_address=' not in config
+          assert 'fprintf(fp, "listen_address6=' not in config
+
+          protected_registry_start = services.index("services_protected_listener_boot_stop_functions[] = {")
+          protected_registry_end = services.index("\n};", protected_registry_start)
+          protected_registry = services[protected_registry_start:protected_registry_end]
+          assert "#if defined(USE_STORAGE) && defined(APP_FTPD)" in protected_registry
+          assert "stop_ftp_for_firewall_revoke," in protected_registry
+          assert "int stop_ftp_for_firewall_revoke(void);" in header
+
+          revoke_stop = function_body(source, "stop_ftp_for_firewall_revoke(void)")
+          revoke_lock = revoke_stop.index("storage_operation_lock_acquire(file_lock)")
+          revoke_call = revoke_stop.index("stop_ftp_locked(NULL)")
+          revoke_unlock = revoke_stop.index("file_unlock(storage_lock)")
+          assert revoke_lock < revoke_call < revoke_unlock
+          assert "control_ftp_fw()" not in revoke_stop
+
           run = function_body(source, "run_ftp_with_enable_state(int *started, int ftp_enabled)")
           assert "if (started)" in run and "*started = 0;" in run
           assert "ftp_read_enabled_status(&ftp_enabled)" not in run
           assert "if (!ftp_enabled)" in run
-          assert run.index("if (!ftp_enabled)") < run.index("is_ftp_run()")
+          assert run.index("if (!ftp_enabled)") < run.index(
+              'services_protected_listener_start_status("FTP server")') < run.index("is_ftp_run()")
           assert 'nvram_match("enable_ftp", "0")' not in run
           failure_gate = run.index("if (write_vsftpd_conf() != 0)")
           failure_return = run.index("return -1;", failure_gate)
@@ -500,7 +530,10 @@ jobs:
           assert "return run_ftp_with_enable_state(started, ftp_enabled);" in run_wrapper
           assert run_wrapper.index("ftp_read_enabled_status(&ftp_enabled)") < run_wrapper.index("return run_ftp_with_enable_state(started, ftp_enabled);")
           public_wrapper = function_body(source, "run_ftp(void)")
-          assert "return run_ftp_with_start_state(NULL);" in public_wrapper
+          assert "storage_operation_lock_acquire(file_lock)" in public_wrapper
+          assert public_wrapper.index("storage_operation_lock_acquire(file_lock)") < public_wrapper.index(
+              "run_ftp_with_start_state(NULL)") < public_wrapper.index("file_unlock(storage_lock)")
+          assert "return run_ftp_with_start_state(NULL);" not in public_wrapper
 
           restart = function_body(source, "restart_ftpd(void)")
           assert "ftp_read_enabled_status(&ftp_enabled)" in restart

@@ -5619,6 +5619,9 @@ services_remote_listener_boot_stop_functions[] = {
 
 static const firewall_startup_policy_listener_stop_fn
 services_protected_listener_boot_stop_functions[] = {
+#if defined(USE_STORAGE) && defined(APP_FTPD)
+	stop_ftp_for_firewall_revoke,
+#endif
 #if defined(USE_USB_SUPPORT)
 	stop_usb_printer_spoolers,
 #endif

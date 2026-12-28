@@ -797,6 +797,7 @@ void spindown_hdd(char *sd_dev);
 #if defined (APP_FTPD)
 int is_ftp_run(void);
 int stop_ftp(void);
+int stop_ftp_for_firewall_revoke(void);
 int run_ftp(void);
 int control_ftp_fw(void);
 int restart_ftpd(void);

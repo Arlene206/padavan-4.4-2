@@ -976,6 +976,35 @@ stop_ftp(void)
 	return status;
 }
 
+/*
+ * Runtime listener revocation already follows a firewall refresh. Stop FTP
+ * under the same storage/eject lock, but do not recursively rebuild firewall
+ * state from this containment callback.
+ */
+int
+stop_ftp_for_firewall_revoke(void)
+{
+	int storage_lock, status, status_errno = 0;
+
+	storage_lock = storage_operation_lock_acquire(file_lock);
+	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
+		logmessage("FTP server",
+			   "cannot acquire storage operation lock; refusing firewall-revoked FTP stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return -1;
+	}
+
+	status = stop_ftp_locked(NULL);
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
+	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
+	return status;
+}
+
 static int
 storage_read_integer_status(const char *name, int missing_value, int *value)
 {
@@ -1331,6 +1360,15 @@ run_ftp_with_enable_state(int *started, int ftp_enabled)
 	if (!ftp_enabled)
 		return 0;
 
+	/*
+	 * vsftpd standalone mode binds INADDR_ANY/IPv6-any unless a listen
+	 * address is configured. Serialize the authorization check with storage
+	 * removal and firewall-revocation teardown before inspecting or launching
+	 * the daemon.
+	 */
+	if (services_protected_listener_start_status("FTP server") != 0)
+		return -1;
+
 	process_state = is_ftp_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)
 		return 0;
@@ -1393,7 +1431,25 @@ run_ftp_with_start_state(int *started)
 int
 run_ftp(void)
 {
-	return run_ftp_with_start_state(NULL);
+	int storage_lock, status, status_errno = 0;
+
+	storage_lock = storage_operation_lock_acquire(file_lock);
+	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
+		logmessage("FTP server",
+			   "cannot acquire storage operation lock; refusing standalone FTP start");
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return -1;
+	}
+
+	status = run_ftp_with_start_state(NULL);
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
+	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
+	return status;
 }
 
 int
