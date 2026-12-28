@@ -1099,47 +1099,48 @@ jobs:
           assert "ret = ifconfig(wifname, is_up ? IFUP : 0, NULL, NULL);" in interface_control
           assert 'doSystem("ifconfig %s %s 2>/dev/null", wifname' not in interface_control
           assert "return ret;" in interface_control
-          hw_nat_activation_gate = "if (ret == 0 && is_up) {"
+          interface_control_compact = "".join(interface_control.split())
+          hw_nat_activation_gate = "if(ret==0&&is_up){"
           hw_nat_module_probe = (
-              "module_status = wireless_radio_module_presence_resolve("
-              'is_module_loaded_status("hw_nat"), &module_loaded)'
+              'module_status=wireless_radio_module_presence_resolve('
+              'is_module_loaded_status("hw_nat"),&module_loaded);'
           )
-          hw_nat_present_gate = "if (module_status == 0 && module_loaded) {"
-          hw_nat_errno_clear = "errno = 0;"
-          hw_nat_command = 'hw_nat_wait_status = doSystem("iwpriv %s set hw_nat_register=%d",'
-          hw_nat_errno_capture = "hw_nat_errno = errno;"
-          hw_nat_normalize = "hw_nat_status = wireless_radio_command_error_status("
-          hw_nat_failure_gate = "if (hw_nat_status != 0) {"
-          hw_nat_rollback = "ret = wireless_radio_registration_failure_rollback("
-          assert hw_nat_activation_gate in interface_control
-          assert hw_nat_module_probe in interface_control
-          assert hw_nat_present_gate in interface_control
+          hw_nat_present_gate = "if(module_status==0&&module_loaded){"
+          hw_nat_errno_clear = "errno=0;"
+          hw_nat_command = 'hw_nat_wait_status=doSystem("iwpriv% ssethw_nat_register=%d",'.replace("% s", "%")
+          hw_nat_errno_capture = "hw_nat_errno=errno;"
+          hw_nat_normalize = "hw_nat_status=wireless_radio_command_error_status("
+          hw_nat_failure_gate = "if(hw_nat_status!=0){"
+          hw_nat_rollback = "ret=wireless_radio_registration_failure_rollback("
+          assert hw_nat_activation_gate in interface_control_compact
+          assert hw_nat_module_probe in interface_control_compact
+          assert hw_nat_present_gate in interface_control_compact
           assert 'is_module_loaded("hw_nat")' not in interface_control
-          assert "hw_nat_status = module_status;" in interface_control
+          assert "hw_nat_status=module_status;" in interface_control_compact
           assert "is_module_loaded_status" in interface_control
           assert "wireless_radio_module_presence_resolve" in notification_policy
           module_resolve = function_body(
               notification_policy, "wireless_radio_module_presence_resolve("
           )
-          assert "if (probe_status < 0)" in module_resolve
-          assert "return probe_status;" in module_resolve
-          assert hw_nat_errno_clear in interface_control
-          assert hw_nat_command in interface_control
-          assert hw_nat_errno_capture in interface_control
-          assert hw_nat_normalize in interface_control
-          assert hw_nat_failure_gate in interface_control
-          assert hw_nat_rollback in interface_control
+          assert "if(probe_status<0)" in "".join(module_resolve.split())
+          assert "returnprobe_status;" in "".join(module_resolve.split())
+          assert hw_nat_errno_clear in interface_control_compact
+          assert hw_nat_command in interface_control_compact
+          assert hw_nat_errno_capture in interface_control_compact
+          assert hw_nat_normalize in interface_control_compact
+          assert hw_nat_failure_gate in interface_control_compact
+          assert hw_nat_rollback in interface_control_compact
           assert "wireless_radio_force_interface_down" in interface_control
-          assert "rollback_status != 0" in interface_control
-          hw_nat_activation_at = interface_control.index(hw_nat_activation_gate)
-          hw_nat_probe_at = interface_control.index(hw_nat_module_probe, hw_nat_activation_at)
-          hw_nat_present_at = interface_control.index(hw_nat_present_gate, hw_nat_probe_at)
-          hw_nat_clear_at = interface_control.index(hw_nat_errno_clear, hw_nat_present_at)
-          hw_nat_command_at = interface_control.index(hw_nat_command, hw_nat_clear_at)
-          hw_nat_capture_at = interface_control.index(hw_nat_errno_capture, hw_nat_command_at)
-          hw_nat_normalize_at = interface_control.index(hw_nat_normalize, hw_nat_capture_at)
-          hw_nat_failure_at = interface_control.index(hw_nat_failure_gate, hw_nat_probe_at)
-          hw_nat_rollback_at = interface_control.index(hw_nat_rollback, hw_nat_failure_at)
+          assert "rollback_status!=0" in interface_control_compact
+          hw_nat_activation_at = interface_control_compact.index(hw_nat_activation_gate)
+          hw_nat_probe_at = interface_control_compact.index(hw_nat_module_probe, hw_nat_activation_at)
+          hw_nat_present_at = interface_control_compact.index(hw_nat_present_gate, hw_nat_probe_at)
+          hw_nat_clear_at = interface_control_compact.index(hw_nat_errno_clear, hw_nat_present_at)
+          hw_nat_command_at = interface_control_compact.index(hw_nat_command, hw_nat_clear_at)
+          hw_nat_capture_at = interface_control_compact.index(hw_nat_errno_capture, hw_nat_command_at)
+          hw_nat_normalize_at = interface_control_compact.index(hw_nat_normalize, hw_nat_capture_at)
+          hw_nat_failure_at = interface_control_compact.index(hw_nat_failure_gate, hw_nat_probe_at)
+          hw_nat_rollback_at = interface_control_compact.index(hw_nat_rollback, hw_nat_failure_at)
           assert (
               hw_nat_activation_at < hw_nat_probe_at < hw_nat_present_at
               < hw_nat_clear_at < hw_nat_command_at < hw_nat_capture_at
