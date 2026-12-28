@@ -636,7 +636,14 @@ stop_services = function_body(services, "stop_services(int stopall)")
 assert 'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "networkmap", stop_networkmap());' in stop_services
 assert "errno = stop_errno;" in stop_services
 assert "return stop_status;" in stop_services
-assert "ret = restart_networkmap();" in rc
+# The restart applet runs in a short-lived process whose br0 readiness
+# snapshot is uninitialized; route it through PID 1's serialized handler.
+networkmap_alias = function_body(
+    rc, 'else if (!strcmp(base, "restart_networkmap"))'
+)
+networkmap_alias_compact = re.sub(r"\\s+", "", networkmap_alias)
+assert "notify_rc_status(RCN_RESTART_NETWORKMAP)" in networkmap_alias_compact
+assert "restart_networkmap()" not in networkmap_alias_compact
 assert "int start_networkmap(int first_call);" in rc_header
 assert "int stop_networkmap(void);" in rc_header
 assert "int restart_networkmap(void);" in rc_header
