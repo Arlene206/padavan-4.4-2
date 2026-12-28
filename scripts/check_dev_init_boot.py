@@ -696,7 +696,7 @@ assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)" in loop_minified
 assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop_minified.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
+assert loop_minified.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_minified.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
@@ -1434,7 +1434,7 @@ assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)" in loop_minified
 assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop_minified.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
+assert loop_minified.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_minified.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
@@ -2382,7 +2382,7 @@ assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)" in loop_minified
 assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop_minified.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
+assert loop_minified.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK)") < loop_minified.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
