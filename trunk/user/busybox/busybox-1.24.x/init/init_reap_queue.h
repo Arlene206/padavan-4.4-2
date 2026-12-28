@@ -28,6 +28,19 @@ struct init_reap_queue {
  */
 typedef pid_t (*init_waitpid_fn)(pid_t, int *, int);
 
+/*
+ * A nonblocking reaper may stop normally when there are no waitable children
+ * or when a signal interrupted the probe. Any other waitpid failure leaves
+ * PID/action ownership uncertain and must be handled fail-closed by PID 1.
+ */
+static inline int
+init_waitpid_unexpected_error(pid_t wait_result, int wait_error)
+{
+	if (wait_result >= 0 || wait_error == EINTR || wait_error == ECHILD)
+		return 0;
+	return wait_error > 0 ? wait_error : EIO;
+}
+
 static inline int
 init_wait_for_child(pid_t target_pid, init_waitpid_fn wait_child,
 		    int *child_reaped)

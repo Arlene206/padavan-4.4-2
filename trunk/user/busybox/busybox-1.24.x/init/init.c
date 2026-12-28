@@ -635,7 +635,7 @@ static void check_delayed_wait_signals(void);
 
 static void waitfor(pid_t pid)
 {
-	int child_reaped, wait_status;
+	int child_reaped, wait_status, wait_error;
 	pid_t wpid;
 
 	/* waitfor(run(x)): protect against failed fork inside run() */
@@ -670,19 +670,29 @@ static void waitfor(pid_t pid)
 	 * run_actions() advances to another action.
 	 */
 	check_delayed_wait_signals();
-	if (wait_status != 0)
-		message(L_LOG, "waitpid(%d) failed: %s", pid, strerror(wait_status));
-	else if (child_reaped)
+	if (wait_status != 0) {
+		message(L_LOG | L_CONSOLE,
+			"cannot wait for init child %d: %s", pid, strerror(wait_status));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
+	if (child_reaped)
 		mark_terminated(pid);
 
 	/* Preserve init's opportunistic global reaping without blocking on peers. */
 	for (;;) {
+		errno = 0;
 		wpid = waitpid(-1, NULL, WNOHANG);
+		wait_error = init_waitpid_unexpected_error(wpid, errno);
 		if (wpid > 0) {
 			mark_terminated(wpid);
 		} else if (wpid < 0 && errno == EINTR) {
 			continue;
 		} else {
+			if (wait_error != 0) {
+				message(L_LOG | L_CONSOLE,
+					"cannot reap init child: %s", strerror(wait_error));
+				pause_and_low_level_reboot(RB_HALT_SYSTEM);
+			}
 			break;
 		}
 	}
@@ -1645,13 +1655,22 @@ int init_main(int argc UNUSED_PARAM, char **argv)
 		while (1) {
 			pid_t wpid;
 			struct init_action *a;
+			int wait_error;
 
 			/* If signals happen _in_ the wait, they interrupt it,
 			 * bb_signals_recursive_norestart set them up that way
 			 */
+			errno = 0;
 			wpid = waitpid(-1, NULL, maybe_WNOHANG);
-			if (wpid <= 0)
+			wait_error = init_waitpid_unexpected_error(wpid, errno);
+			if (wpid <= 0) {
+				if (wait_error != 0) {
+					message(L_LOG | L_CONSOLE,
+						"cannot reap init child: %s", strerror(wait_error));
+					pause_and_low_level_reboot(RB_HALT_SYSTEM);
+				}
 				break;
+			}
 
 			a = mark_terminated(wpid);
 			if (a) {

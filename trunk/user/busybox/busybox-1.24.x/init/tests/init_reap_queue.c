@@ -127,6 +127,17 @@ fake_init_waitpid(pid_t pid, int *status, int options)
 	return step.result;
 }
 
+static void test_waitpid_unexpected_error_classification(void)
+{
+	assert(init_waitpid_unexpected_error((pid_t)1234, EIO) == 0);
+	assert(init_waitpid_unexpected_error((pid_t)0, EIO) == 0);
+	assert(init_waitpid_unexpected_error((pid_t)-1, EINTR) == 0);
+	assert(init_waitpid_unexpected_error((pid_t)-1, ECHILD) == 0);
+	assert(init_waitpid_unexpected_error((pid_t)-1, EACCES) == EACCES);
+	assert(init_waitpid_unexpected_error((pid_t)-1, 0) == EIO);
+}
+
+
 static void test_wait_for_exact_child_only(void)
 {
 	int child_reaped = 0;
@@ -299,6 +310,7 @@ static void test_drain_reaped_pid_before_reuse_by_next_action(void)
 
 int main(void)
 {
+	test_waitpid_unexpected_error_classification();
 	test_wait_for_exact_child_only();
 	test_wait_for_exact_child_reports_eintr_to_main_loop();
 	test_wait_for_exact_child_accepts_signal_handler_reap();

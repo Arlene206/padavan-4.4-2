@@ -1,3 +1,12 @@
+## 2026-12-28 — Fail closed on unexpected BusyBox PID 1 waitpid errors
+
+- Parent main: `f15ffaa2802f4511316f57acb3bcc44a7d2980b0`; result: THIS COMMIT.
+- The BusyBox PID 1 exact-child `waitfor()` path only logged unexpected `waitpid()` errors and continued, while both opportunistic/global child-reap loops treated every nonpositive result as an empty queue. Errors other than `EINTR`/`ECHILD` could therefore silently leave child/action ownership uncertain.
+- Added `init_waitpid_unexpected_error()` to classify successful results and normal `EINTR`/`ECHILD` separately from real failures. Exact-child wait failures and unexpected failures from either WNOHANG reaper now log and halt PID 1 rather than continuing with an untrusted reap state.
+- Added GNU89 policy regression cases for stale errno after success, no-child, EINTR, ECHILD, EACCES and missing errno; expanded the BusyBox init source-contract checker. The existing `busybox-init-reap-queue` workflow compiles this test with `-Wall -Wextra -Werror` and ASan/UBSan.
+- No complete checkout is available, so no local compile/test is claimed; exact-head GitHub Actions are required. Hardware L4 is not claimed.
+---
+
 ## 2026-12-27 — Revoke MiniUPnP when live router-mode authorization is lost
 
 - Parent main: 485424e1aafe7bd30df7f6f7c56ca7e9d6ef4dd9; result: bc432e5f74ebdae1c7947f570d9cfe91260be0db.

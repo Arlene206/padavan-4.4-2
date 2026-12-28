@@ -57,6 +57,11 @@ assert "wait(NULL)" not in waitfor
 assert "mark_terminated(pid)" in waitfor
 assert "waitpid(-1, NULL, WNOHANG)" in waitfor
 assert "wpid < 0 && errno == EINTR" in waitfor
+assert "init_waitpid_unexpected_error(wpid, errno)" in waitfor
+assert "cannot reap init child" in waitfor
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in waitfor
+wait_failure = waitfor[waitfor.index("if (wait_status != 0)"):waitfor.index("if (child_reaped)")]
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in wait_failure
 assert "flush_pending_reaped_children();" in waitfor
 wait_loop = waitfor.index("for (;;)")
 wait_eintr = waitfor.index("if (wait_status != EINTR)", wait_loop)
@@ -69,6 +74,10 @@ assert wait_loop < wait_eintr < wait_service < wait_flush < wait_close
 assert wait_close < wait_final_service < wait_status_check
 assert waitfor.count("init_wait_for_child(pid, waitpid, &child_reaped)") == 1
 assert "return EINTR;" in QUEUE
+assert "init_waitpid_unexpected_error(pid_t wait_result, int wait_error)" in QUEUE
+assert "wait_error == EINTR || wait_error == ECHILD" in QUEUE
+assert "wait_result >= 0" in QUEUE
+assert "return wait_error > 0 ? wait_error : EIO;" in QUEUE
 assert "continue;" not in section(
     QUEUE, "init_wait_for_child(pid_t target_pid", "static inline int\ninit_reap_queue_has_capacity"
 )
@@ -77,6 +86,7 @@ for test_name in (
     "test_wait_for_exact_child_reports_eintr_to_main_loop",
     "test_wait_for_exact_child_accepts_signal_handler_reap",
     "test_wait_for_exact_child_propagates_errors",
+    "test_waitpid_unexpected_error_classification",
     "test_wait_for_exact_child_rejects_invalid_inputs",
     "test_wait_for_exact_child_does_not_reap_peer",
 ):
@@ -93,6 +103,9 @@ assert main.index("run_actions(SYSINIT);") < main.index("flush_pending_reaped_ch
 wait_actions = main.index("run_actions(WAIT);")
 assert wait_actions < main.index("flush_pending_reaped_children();", wait_actions)
 assert "run_actions(RESPAWN | ASKFIRST);" in main
+assert "init_waitpid_unexpected_error(wpid, errno)" in main
+assert "cannot reap init child" in main
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in main
 assert main.count("flush_pending_reaped_children();") >= 6
 
 assert "#define INIT_REAP_QUEUE_CAPACITY 64" in QUEUE
