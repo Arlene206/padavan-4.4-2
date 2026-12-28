@@ -2988,8 +2988,22 @@ jobs:
           hostname_saved = hosts_body_compact.index("saved_errno = errno ? errno : EIO;", hostname_missing)
           hostname_return = hosts_body_compact.index("return saved_errno;", hostname_saved)
           assert hostname_read < hostname_missing < hostname_saved < hostname_return
-          assert hostname_return < hosts_body_compact.index("get_ipv6_type_status(")
-          assert hostname_return < hosts_body_compact.index("dnsmasq_file_open(hostname_temp)")
+          lan_ipv6_snapshot = hosts_body_compact.index(
+              "ipv6_type_status = get_lan_addr6_host_snapshot_status("
+          )
+          lan_ipv6_error = hosts_body_compact.index(
+              "if (ipv6_type_status != 0)", lan_ipv6_snapshot
+          )
+          lan_ipv6_return = hosts_body_compact.index(
+              "return ipv6_type_status;", lan_ipv6_error
+          )
+          lan_hostname_stage = hosts_body_compact.index(
+              "dnsmasq_file_open(hostname_temp)"
+          )
+          assert (
+              hostname_return < lan_ipv6_snapshot < lan_ipv6_error
+              < lan_ipv6_return < lan_hostname_stage
+          )
           assert "return first_status;" in kernel_name_policy
           assert "test_hostname_failure_does_not_skip_domain_update" in kernel_name_test
           assert "test_domain_failure_is_reported_after_hostname_update" in kernel_name_test
