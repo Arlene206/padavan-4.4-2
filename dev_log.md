@@ -1,3 +1,9 @@
+## 2026-12-28 08:19 UTC+8 — Fix compact IPv6 service-type identifier
+
+- Parent main: `292d7eb2cf99b72f140128d396f9316abe10f16d`; result: `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e`.
+- Exact-292 IPv6 workflow #52193917276 passed all GNU89/ASan/UBSan policy tests and then failed at the compact disabled-branch selector because the checker had used `ipv6_issit` instead of the source variable `ipv6_is_sit`. Corrected both compact selector identifiers. No product source changed; exact-f5 rerun is pending.
+---
+
 ## 2026-12-28 08:18 UTC+8 — Normalize all compact IPv6 branch tokens
 
 - Parent main: `cecbe1d7ba83b841702e3352022202dda8d557d3`; result: THIS COMMIT.
@@ -29,7 +35,62 @@
 - No complete checkout is available, so no local compile/test is claimed; exact-head GitHub Actions are required. Hardware L4 is not claimed.
 ---
 
-## 2026-12-27 — Revoke MiniUPnP when live router-mode authorization is lost
+## 2026-12-28 08:16 UTC+8 — Compact IPv6 source-body searches
+
+- Parent main: `655da5367bd85f285d42984b92cb689af51f80ce`; result: `5f77627c08ad20e173883793455cbfe3e3305ef2`.
+- Exact-655 IPv6 workflow exposed a whitespace-sensitive source lookup for the new IPoE MTU gate. The checker now searches a whitespace-compacted extracted function body; the exact-5f run exposed another unnormalized token fixed in cec, with remaining selector typos fixed in 292/f5.
+---
+
+## 2026-12-28 08:15 UTC+8 — Assert static IPoE native IPv6 MTU gating
+
+- Parent main: `c853434e9ed7621c2745702454be809620b9fb15`; result: `655da5367bd85f285d42984b92cb689af51f80ce`.
+- Added source-contract ordering checks for service-type read, disabled cleanup, native branch, PPP selector and physical MTU gate. Exact-655 IPv6 #52193541545 failed only at a fragile source-checker substring lookup after C policy tests passed.
+---
+
+## 2026-12-28 08:14 UTC+8 — Gate static IPoE native IPv6 on physical MTU readiness
+
+- Parent main: `1649c1466eb0c3a9427d528fc0912b347577fa44`; result: `c853434e9ed7621c2745702454be809620b9fb15`.
+- Static IPoE previously attempted native IPv6 after a failed physical custom-MTU operation. Save the MTU result and gate native physical IPv6; PPP IPv6 remains independent and disabled cleanup remains reachable. Added policy helper and GNU89 regression.
+- Exact-c853 IPv6 #52193377188 failed only because the checker still expected the former combined service-type branch; preceding checked-read and IPv6 policy tests passed.
+---
+
+## 2026-12-28 08:07 UTC+8 — Gate static MAN native IPv6 on custom MTU success
+
+- Parent main: `4afe26c7eb5179ebfc1e0f74c78df4b6abf8ff5b`; result: `f15ffaa2802f4511316f57acb3bcc44a7d2980b0`.
+- Failed MAN custom MTU now suppresses physical native IPv6 while disabled cleanup and PPP remain independent. Exact-f15 WAN route #52192626824 failed only on the obsolete duplicate regression-name assertion removed in 1649.
+---
+
+## 2026-12-28 08:02 UTC+8 — Parse launch_wanx across conditional compilation branches
+
+- Parent main: `40bb4a9d3580769e5cf581578924de8c2b99f3ca`; result: `4afe26c7eb5179ebfc1e0f74c78df4b6abf8ff5b`.
+- Replaced the fragile brace-balancer call with the existing preprocessor-tolerant function extractor; exact WAN #52192011069 and HTTPD #52192011084 PASS.
+---
+
+## 2026-12-28 08:00 UTC+8 — Match WAN preflight checker to accumulated error publication
+
+- Parent main: `227db51244426b66dc3c001dcac1d495b3fcfee4`; result: `40bb4a9d3580769e5cf581578924de8c2b99f3ca`.
+- The source checker expected direct `return nvram_status`; production preserves the cause, republishes `wanx_err=1`, accumulates marker-write status and returns `launch_status`. Updated the source contract.
+---
+
+## 2026-12-28 07:59 UTC+8 — Republish MAN error marker on preflight abort
+
+- Parent main: `db75cb37ce88c783b8d944d8f898469d8a2614c2`; result: `227db51244426b66dc3c001dcac1d495b3fcfee4`.
+- Checked MAN MTU/snapshot failures previously returned after the reset cleared `wanx_err`; they now republish the marker and merge marker-write errors with the originating failure.
+---
+
+## 2026-12-28 07:58 UTC+8 — Align RWFS workflow to checked MTD errno
+
+- Parent main: `ae0aed9a38deb01076ee54cea60024a5ebd41cfe`; result: `db75cb37ce88c783b8d944d8f898469d8a2614c2`.
+- Updated duplicate storage-workflow expectations from literal ENODEV to `mtd_lookup_status`; exact USB #52191527093, workflow syntax #52191527022 and AI docs #52191527024 PASS.
+---
+
+## 2026-12-28 07:56 UTC+8 — Block static MAN IPv4 activation when custom MTU fails
+
+- Parent main: `bc432e5f74ebdae1c7947f570d9cfe91260be0db`; result: `ae0aed9a38deb01076ee54cea60024a5ebd41cfe`.
+- A failed configured MAN MTU now prevents static IPv4 address/default-route publication. Exact WAN DHCP callback #52191269587, WAN IPv4 connectivity #52191269229 and WAN sysfs #52191269114 PASS.
+---
+
+
 
 - Parent main: 485424e1aafe7bd30df7f6f7c56ca7e9d6ef4dd9; result: bc432e5f74ebdae1c7947f570d9cfe91260be0db.
 - Runtime mode/NVRAM refresh failure could bypass the locked firewall+UPnP restart path while the generic protected-listener revocation left miniupnpd running. The boot-only UPnP allow flag also did not prevent a later AP-mode or unreadable-mode restart.

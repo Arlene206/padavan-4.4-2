@@ -9,10 +9,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Current main source baseline: bc432e5f74ebdae1c7947f570d9cfe91260be0db (MiniUPnP now fails closed on runtime AP/router mode denial and revalidates mode before start/update).
-- Immutable backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
-- PR #1 remains closed/unmerged; valid prior work was ported directly to main at 74b66ff960457379518d13c723c44a3515e6a228. No complete local checkout exists; use GitHub blobs/tree/commit/ref APIs.
-
+- Current main source baseline: `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e` (the IPv6 checker now matches the MTU-gated native-IPoE branches after compacting the extracted C body and preserving the `ipv6_is_sit` identifier).
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
+- No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions for verification; no local build/test execution is claimed.
 
 ## Completed work and exact-SHA evidence
 
@@ -38,32 +38,49 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - MiniUPnP runtime-mode revocation fix: bc432e5f74ebdae1c7947f570d9cfe91260be0db closes an authorization gap where RCN_RESTART_NETFILTER/IPTV runtime mode-read failures skipped the firewall restart wrapper and left an already-running UPnP daemon alive; the boot-only allow flag could also permit a later restart after switching to AP mode or losing the live mode read. services_refresh_protected_listeners_runtime_policy() now lifecycle-lock-stops UPnP whenever live router mode is denied/unknown, and services_upnp_start_authorization_status() re-reads and requires verified router mode before every start/update. Added a GNU89 policy regression and source-contract checks. Exact Firewall Startup #52190652864 PASS; 41/44 exact-head push Actions PASS, 3 still IN_PROGRESS (XY-C1 #52190652873, DBDC #52190652877, USB storage #52190652824), none failed/cancelled at checkpoint. Firmware L3 is pending for bc432; physical L4 unverified.
 
 
+- Static MAN IPv4 MTU activation gate: `ae0aed9a38deb01076ee54cea60024a5ebd41cfe` prevents static MAN address/default routes from publishing when a configured custom MTU fails; exact WAN DHCP callback #52191269587, WAN IPv4 connectivity #52191269229 and WAN sysfs #52191269114 PASS.
+- MAN preflight marker/error preservation: `227db51244426b66dc3c001dcac1d495b3fcfee4` republishes `wanx_err=1` after checked MTU-read or IPv4-snapshot failure, preserving original and marker-write errors. The checker return contract was updated in `40bb4a9d3580769e5cf581578924de8c2b99f3ca`.
+- WAN conditional-compilation parser: `4afe26c7eb5179ebfc1e0f74c78df4b6abf8ff5b` uses the preprocessor-tolerant function-body extractor for `launch_wanx()`; exact WAN #52192011069 and HTTPD #52192011084 PASS.
+- Static MAN native IPv6 MTU gate: `f15ffaa2802f4511316f57acb3bcc44a7d2980b0` blocks physical native IPv6 after failed custom MAN MTU while preserving disabled-mode cleanup and PPP path. The obsolete duplicate test-name assertion was removed in `1649c1466eb0c3a9427d528fc0912b347577fa44`; exact WAN #52193285602 PASS.
+- BusyBox PID 1 waitpid fail-closed fix: `2731ea1ac8ecd9668c725dee03f84714e8431e9c` distinguishes successful wait/no-child/EINTR/ECHILD from unexpected waitpid failures and halts PID 1 when ownership is uncertain. Added GNU89 regression coverage; exact PID1 reap #52192803183 PASS, Process inventory #52192803245 PASS, USB storage #52192803173 PASS, NVRAM audit #52192803199 PASS.
+- Static IPoE native IPv6 MTU gate: `c853434e9ed7621c2745702454be809620b9fb15` records physical custom-MTU result and gates physical native IPv6; PPP IPv6 remains independent and disabled-mode cleanup remains reachable. Added `wan_static_ipv6_setup_allowed()` and the failure/PPP/success regression.
+- IPv6 checker follow-ups: `655da5367bd85f285d42984b92cb689af51f80ce` added the separate disabled/native branch-order checks; `5f77627c08ad20e173883793455cbfe3e3305ef2` compacted the extracted function body; `cecbe1d7ba83b841702e3352022202dda8d557d3` fixed the compacted error-branch token; `292d7eb2cf99b72f140128d396f9316abe10f16d` corrected the selector tokens; `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e` corrected `ipv6_issit` to the actual `ipv6_is_sit` identifier in both selector tokens.
+- WAN route-add idempotence: `485424e1aafe7bd30df7f6f7c56ca7e9d6ef4dd9` treats only EEXIST as success at seven MAN/WAN/IPTV gateway route-add call sites; genuine errors remain visible. Exact WAN #52190510939 PASS.
+- MiniUPnP runtime-mode revocation: `bc432e5f74ebdae1c7947f570d9cfe91260be0db` lifecycle-lock-stops UPnP when live router mode is AP/unknown and revalidates mode before every start/update. Exact Firewall Startup #52190652864 PASS.
+
+
 
 ## Active task
 
-- Current source baseline: bc432e5f74ebdae1c7947f570d9cfe91260be0db.
-- Closed the MiniUPnP runtime-mode authorization gap. Runtime authorization revocation now calls the lifecycle-locked stop_upnp() whenever current router/AP mode cannot be positively verified or reports AP mode; the common UPnP start/update gate re-reads get_ap_mode_status() and permits operation only for a known router-mode value.
-- Root cause: selected runtime firewall/mode-refresh paths could skip restart_firewall_with_upnp_lifecycle_lock_status() when a live mode read failed, but still called protected-listener refresh. That refresh had been stopping protected listener groups and remote VPN listeners, not UPnP. Also, upnp_boot_start_allowed represented boot-time permission only and did not prevent a later AP-mode or unreadable-mode restart.
-- Files changed in bc432e5: services.c, miniupnpd_firewall_restart_policy.h, tests/upnp_restart_policy.c, scripts/check_upnp_firewall_restart.py. Regression covers known router, AP mode, malformed mode flag, EACCES and negative read sentinel; source checker binds both runtime stop and start authorization integration.
-- Exact Firewall Startup #52190652864 PASS, including all compile/test/source-contract steps. No complete local checkout, so no local build/test is claimed.
-- Route-add EEXIST handling in concurrent parent 485424e is separately complete and validated by WAN route workflow #52190510939.
-- Do not reopen completed LAN bridge, wireless schedule, DHCPv6, RWFS UBI/MTD or detect_link slices without new evidence. Continue with a distinct caller-backed P1 network/service lifecycle defect.
-- No physical-router L4 is claimed. XY-C1/DBDC for current bc432 source are still pending; do not infer firmware L3 from earlier SHA.
-
+- Current main: `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e`.
+- Current CI follow-through: validate the IPv6 service-type source checker after several stale source-contract mismatches. Product source gates static MAN/physical IPoE native IPv6 on successful physical custom MTU; PPP IPv6 remains independent and disabled-mode cleanup remains reachable.
+- The checker compacts the `start_wan_internal()` function body before searching; all compacted branch tokens now use the actual `ipv6_is_sit` identifier. Exact-`f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e` IPv6 service-type #52194035710 and HTTPD #52194035714 were IN_PROGRESS at last poll.
+- The exact-292 IPv6 Action #52193917276 failed only because the new compacted selector token typo used `ipv6_issit`; `f5fb9ad` corrects it. The preceding 655/5f failures were similarly checker-only mismatches; all GNU89/ASan/UBSan policy tests passed before the checker step.
+- BusyBox PID 1 unexpected waitpid errors fail closed; exact GNU89/ASan/UBSan regression #52192803183 PASS.
+- No complete local checkout; no local compile/test claim. Physical-router L4 is not verified.
+- Continue with a distinct caller-backed P1 lifecycle defect only when concrete evidence is available. Do not reopen completed WAN route-add, static-MTU, DHCPv6, LAN bridge, wireless schedule, RWFS or MiniUPnP fixes without new evidence.
 
 ## Verification boundary and outstanding Actions
 
-- Exact source SHA bc432e5f74ebdae1c7947f570d9cfe91260be0db: Firewall Startup #52190652864 PASS; NVRAM transaction audit #52190652874 PASS; Process inventory #52190652515 PASS; MiniUPnP atomic config publication #52190652721 PASS; DDNSTO lifecycle #52190652796 PASS; wireless restart NVRAM marker #52190652880 PASS; rstats lifecycle #52190652837 PASS; detect_link lifecycle #52190652916 PASS. Exact-head push summary: 44 runs total, 41 success, 3 in progress, 0 failure, 0 cancelled.
-- Still IN_PROGRESS on exact bc432: Wireless DBDC production cross-build #52190652877, XY-C1 Firmware Validation #52190652873, USB storage hotplug #52190652824. Recheck by exact head_sha; diagnose any failure from job logs. Do not wait on these before independent work.
-- Exact parent SHA 485424e1aafe7bd30df7f6f7c56ca7e9d6ef4dd9: WAN route status #52190510939 PASS and many focused regressions PASS; XY-C1 #52190511220 and DBDC #52190510904 were still IN_PROGRESS at last poll. NVRAM audit #52190511031, Process inventory #52190511152 and Process inventory job #52190510954 were CANCELLED. Do not transfer parent results to bc432.
-- Exact SHA 82dcc03a79a292c81a1bb5b7178edef9b32a3a20: watchdog #52188363981 PASS, AI docs #52188363902 PASS, Process inventory #52188363851 PASS, workflow-size #52188363863 PASS, AP/router #52188363858 PASS, HTTPD security #52188364094 PASS, NVRAM audit #52188363993 PASS, XY-C1 #52188363998 PASS (Build + TRX + artifact), DBDC #52188363944 PASS (two production cross-builds + TRX/artifact). This proves L3 only for 82dcc, not bc432.
-- The bc432 Firewall Startup job completed all steps successfully, including runtime VPN/listener authorization checks, firewall startup policy, NVRAM/error regressions, sysctl/route/module/restore fault-injection tests, and UPnP/firewall restart result regression.
-- Current bc432 firmware L3 is NOT VERIFIED until exact-HEAD XY-C1 Build + TRX verification + artifact upload and DBDC production cross-builds complete. Physical-router L4 remains NOT VERIFIED.
-- Immutable backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
-
+- Exact current main `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e`: 2 push Actions were `0 in_progress` at last poll: IPv6 service-type #52194035710 and HTTPD #52194035714. Recheck by exact `head_sha`; this is the current verification boundary.
+- Exact `292d7eb2cf99b72f140128d396f9316abe10f16d`: IPv6 service-type #52193917276 failed only in the checker after all GNU89/ASan/UBSan C policy regressions passed. The searched compact string misspelled `ipv6_is_sit` as `ipv6_issit`; corrected in f5.
+- Exact `5f77627c08ad20e173883793455cbfe3e3305ef2`: IPv6 service-type #52193701754 failed only because a compacted body was searched with a spaced error-branch token; corrected in cec. Exact cec then exposed the two selector identifier typos corrected in 292/f5.
+- Exact `655da5367bd85f285d42984b92cb689af51f80ce`: IPv6 service-type #52193541545 failed only at a source-checker lookup for the new MTU gate after C regressions passed. The compact-body checker follow-ups began in 5f.
+- Exact `c853434e9ed7621c2745702454be809620b9fb15`: 33 push runs; 29 success, two IN_PROGRESS (DBDC #52193377546, XY-C1 #52193377294), one failure (IPv6 checker #52193377188; stale old combined branch expectation), one cancelled (HTTPD #52193377287). The checker failure is corrected in descendants; do not transfer statuses to f5.
+- Exact `1649c1466eb0c3a9427d528fc0912b347577fa44`: ten runs, nine success and one cancelled (HTTPD #52193285575). WAN route #52193285602 PASS; AI docs #52193285583, 802.1x #52193285595 and MiniUPnP checks PASS.
+- Exact `2731ea1ac8ecd9668c725dee03f84714e8431e9c`: 15 runs, 14 success and one IN_PROGRESS (XY-C1 #52192803270). BusyBox PID1 #52192803183, USB #52192803173, NVRAM audit #52192803199 and Process inventory #52192803245 PASS.
+- Exact `f15ffaa2802f4511316f57acb3bcc44a7d2980b0`: 33 runs, 28 success, two IN_PROGRESS (XY-C1 #52192626670 and DBDC #52192626757), two cancelled (NVRAM #52192626840 and USB #52192626851), one WAN route failure #52192626824 due only to the stale duplicate test-name assertion removed in 1649.
+- Exact `4afe26c7eb5179ebfc1e0f74c78df4b6abf8ff5b`: WAN route #52192011069 PASS and HTTPD #52192011084 PASS. Earlier 40bb WAN route #52191771002 exposed the conditional-compilation brace-parser issue fixed in 4afe; exact 227 WAN route #52191621777 exposed the stale checker return contract fixed in 40bb.
+- Exact `db75cb37ce88c783b8d944d8f898469d8a2614c2`: USB storage #52191527093 PASS, workflow syntax #52191527022 PASS, AI docs #52191527024 PASS, workflow-size #52191526979 PASS; HTTPD #52191527045 cancelled.
+- Exact `ae0aed9a38deb01076ee54cea60024a5ebd41cfe`: WAN DHCP callback #52191269587 PASS, WAN IPv4 connectivity #52191269229 PASS and WAN sysfs #52191269114 PASS.
+- Historical exact `82dcc03a79a292c81a1bb5b7178edef9b32a3a20`: XY-C1 #52188363998 PASS (Build + TRX + artifact) and DBDC #52188363944 PASS (both production cross-builds + TRX/artifact). L3 is verified only for this exact historical SHA.
+- Current-main firmware L3 is NOT VERIFIED: f5 is a checker-only commit and did not trigger XY-C1/DBDC; c853 firmware results remain pending on a different SHA. Physical-router L4 remains NOT VERIFIED.
+- Immutable backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
 
 ## Exact first action for the next GPT
 
-1. Poll exact-bc432e5f74ebdae1c7947f570d9cfe91260be0db XY-C1 #52190652873, DBDC #52190652877 and USB storage #52190652824. Confirm their head_sha; inspect failing job logs if any result turns red. Do not re-poll completed successful jobs or wait idly on pending jobs.
-2. While firmware runs remain pending, inspect a distinct P1 caller-backed network/service lifecycle path (not the completed MiniUPnP runtime gate, route-add EEXIST, bridge, DHCPv6 or wireless scheduler slices); implement one bounded defect with GNU89 regression and exact push Action if reproduced.
-3. Keep backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807 read-only. Do not revisit completed audits without new evidence.
+1. Poll exact-`f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e` IPv6 service-type #52194035710 and HTTPD #52194035714; verify their `head_sha`. Inspect the job log if either fails. The compacted selector typo was fixed in f5.
+2. Recheck c853 XY-C1 #52193377294 and DBDC #52193377546 separately; their results are on c853 and must not be described as exact-f5 firmware validation.
+3. Refresh live main and backup before any new write. Continue another concrete P1 source task only when a caller-backed defect is confirmed; do not repeat completed audits.
+4. Keep `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only, and update this handoff again before context exhaustion.
+
