@@ -764,19 +764,24 @@ wireless_restore_failure_test_fail_closed(void *opaque, int status)
 static int
 test_auth_start_failure_cleanup_retries_orphaned_daemon(void)
 {
-    /* Failed authenticator cleanup must request a second fail-closed pass. */
-    if (wireless_restart_auth_start_cleanup_status(-EBUSY, 0) != -EBUSY ||
-        !wireless_restart_auth_start_cleanup_requires_fail_closed(-EBUSY, 0))
+    /* Never stop the authenticator before its radio interfaces are down. */
+    if (wireless_restart_auth_start_cleanup_authenticator_allowed(-ENODEV) ||
+        !wireless_restart_auth_start_cleanup_authenticator_allowed(0))
         return 1;
 
-    /* Radio teardown failure also needs recovery even when auth was stopped. */
-    if (wireless_restart_auth_start_cleanup_status(0, -ENODEV) != -ENODEV ||
-        !wireless_restart_auth_start_cleanup_requires_fail_closed(0, -ENODEV))
+    /* A band teardown error is the first error and triggers another recovery. */
+    if (wireless_restart_auth_start_cleanup_status(-ENODEV, 0) != -ENODEV ||
+        !wireless_restart_auth_start_cleanup_requires_fail_closed(-ENODEV, 0))
         return 1;
 
-    /* Preserve the first status when both teardown stages fail. */
-    if (wireless_restart_auth_start_cleanup_status(-EBUSY, -ENODEV) != -EBUSY ||
-        !wireless_restart_auth_start_cleanup_requires_fail_closed(-EBUSY, -ENODEV))
+    /* If band teardown succeeds, an authenticator stop error still retries. */
+    if (wireless_restart_auth_start_cleanup_status(0, -EBUSY) != -EBUSY ||
+        !wireless_restart_auth_start_cleanup_requires_fail_closed(0, -EBUSY))
+        return 1;
+
+    /* Preserve band-stop error precedence if both teardown stages fail. */
+    if (wireless_restart_auth_start_cleanup_status(-ENODEV, -EBUSY) != -ENODEV ||
+        !wireless_restart_auth_start_cleanup_requires_fail_closed(-ENODEV, -EBUSY))
         return 1;
 
     if (wireless_restart_auth_start_cleanup_status(0, 0) != 0 ||

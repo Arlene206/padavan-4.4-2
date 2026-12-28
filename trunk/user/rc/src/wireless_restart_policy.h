@@ -184,17 +184,23 @@ wireless_restart_rollback_status(int first_status, int later_status)
  * retry even when the first full-band stop itself succeeded.
  */
 static inline int
-wireless_restart_auth_start_cleanup_status(int authenticator_status,
-                                            int band_status)
+wireless_restart_auth_start_cleanup_authenticator_allowed(int band_status)
 {
-    return wireless_restart_rollback_status(authenticator_status, band_status);
+    return band_status == 0;
+}
+
+static inline int
+wireless_restart_auth_start_cleanup_status(int band_status,
+                                            int authenticator_status)
+{
+    return wireless_restart_rollback_status(band_status, authenticator_status);
 }
 
 static inline int
 wireless_restart_auth_start_cleanup_requires_fail_closed(
-    int authenticator_status, int band_status)
+    int band_status, int authenticator_status)
 {
-    return authenticator_status != 0 || band_status != 0;
+    return band_status != 0 || authenticator_status != 0;
 }
 
 typedef int (*wireless_restart_restore_failure_step)(void *context);

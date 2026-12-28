@@ -351,65 +351,67 @@ jobs:
           ):
               restart = "".join(body(signature).split())
               assert "wireless_restart_rollback_status(auth_daemon_cleanup_status,rollback_status)" in restart
-              peer_pos = restart.index(peer_auth)
-              primary_auth_pos = restart.index(primary_auth, peer_pos)
-              seed_pos = restart.index("rollback_status=auth_peer_cleanup_status;", primary_auth_pos)
-              auth_merge = restart.index(
-                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)",
-                  seed_pos,
-              )
               peer_band_stop = restart.index(
-                  "auth_band_cleanup_status=" + peer_status + ";", auth_merge
+                  "auth_band_cleanup_status=" + peer_status + ";"
               )
-              peer_band_merge = restart.index(
-                  "wireless_restart_rollback_status(rollback_status,auth_band_cleanup_status);",
-                  peer_band_stop,
-              )
+              peer_auth_cleanup = restart.index(peer_auth, peer_band_stop)
               primary_band_stop = restart.index(
-                  "peer_band_cleanup_status=" + primary_status + ";", peer_band_merge
+                  "peer_band_cleanup_status=" + primary_status + ";", peer_auth_cleanup
+              )
+              primary_auth_cleanup = restart.index(primary_auth, primary_band_stop)
+              cleanup_seed = restart.index(
+                  "rollback_status=auth_band_cleanup_status;", primary_auth_cleanup
+              )
+              peer_auth_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status,auth_peer_cleanup_status);",
+                  cleanup_seed,
               )
               primary_band_merge = restart.index(
                   "wireless_restart_rollback_status(rollback_status,peer_band_cleanup_status);",
-                  primary_band_stop,
+                  peer_auth_merge,
+              )
+              primary_auth_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status);",
+                  primary_band_merge,
               )
               assert (
-                  peer_pos < primary_auth_pos < seed_pos < auth_merge
-                  < peer_band_stop < peer_band_merge < primary_band_stop
-                  < primary_band_merge
+                  peer_band_stop < peer_auth_cleanup < primary_band_stop
+                  < primary_auth_cleanup < cleanup_seed < peer_auth_merge
+                  < primary_band_merge < primary_auth_merge
               )
               start_failure = restart.index(peer_start)
               peer_auth_start = "auth_start_status=start_8021x_" + (
                   "rt" if signature.startswith("restart_wifi_wl") else "wl"
               ) + "();"
               peer_auth_start_pos = restart.index(peer_auth_start, start_failure)
-              peer_auth_cleanup = restart.index(peer_auth, peer_auth_start_pos)
-              primary_auth_cleanup = restart.index(primary_auth, peer_auth_cleanup)
-              cleanup_seed = restart.index(
-                  "rollback_status=auth_peer_cleanup_status;", primary_auth_cleanup
-              )
-              auth_cleanup_merge = restart.index(
-                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status);",
-                  cleanup_seed,
-              )
               peer_band_stop = restart.index(
-                  "auth_band_cleanup_status=" + peer_status + ";", auth_cleanup_merge
+                  "auth_band_cleanup_status=" + peer_status + ";", peer_auth_start_pos
               )
-              peer_band_merge = restart.index(
-                  "wireless_restart_rollback_status(rollback_status,auth_band_cleanup_status);",
-                  peer_band_stop,
-              )
+              peer_auth_cleanup = restart.index(peer_auth, peer_band_stop)
               primary_band_stop = restart.index(
-                  "peer_band_cleanup_status=" + primary_status + ";", peer_band_merge
+                  "peer_band_cleanup_status=" + primary_status + ";", peer_auth_cleanup
+              )
+              primary_auth_cleanup = restart.index(primary_auth, primary_band_stop)
+              cleanup_seed = restart.index(
+                  "rollback_status=auth_band_cleanup_status;", primary_auth_cleanup
+              )
+              peer_auth_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status,auth_peer_cleanup_status);",
+                  cleanup_seed,
               )
               primary_band_merge = restart.index(
                   "wireless_restart_rollback_status(rollback_status,peer_band_cleanup_status);",
-                  primary_band_stop,
+                  peer_auth_merge,
+              )
+              primary_auth_merge = restart.index(
+                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status);",
+                  primary_band_merge,
               )
               assert (
-                  start_failure < peer_auth_start_pos < peer_auth_cleanup
-                  < primary_auth_cleanup < cleanup_seed < auth_cleanup_merge
-                  < peer_band_stop < peer_band_merge < primary_band_stop
-                  < primary_band_merge
+                  start_failure < peer_auth_start_pos < peer_band_stop
+                  < peer_auth_cleanup < primary_band_stop < primary_auth_cleanup
+                  < cleanup_seed < peer_auth_merge < primary_band_merge
+                  < primary_auth_merge
               )
           assert "test_rollback_status_preserves_chronological_first_error" in peer_tests
           assert "rollback_status != -EACCES" in peer_tests

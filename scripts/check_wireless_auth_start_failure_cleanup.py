@@ -39,8 +39,12 @@ policy_status = compact(body(
 policy_gate = compact(body(
     policy, "wireless_restart_auth_start_cleanup_requires_fail_closed("
 ))
-assert "wireless_restart_rollback_status(authenticator_status,band_status)" in policy_status
-assert "authenticator_status!=0||band_status!=0" in policy_gate
+auth_allowed = compact(body(
+    policy, "wireless_restart_auth_start_cleanup_authenticator_allowed("
+))
+assert "returnband_status==0;" in auth_allowed
+assert "wireless_restart_rollback_status(band_status,authenticator_status)" in policy_status
+assert "band_status!=0||authenticator_status!=0" in policy_gate
 assert "test_auth_start_failure_cleanup_retries_orphaned_daemon" in tests
 assert "test_auth_start_failure_cleanup_retries_orphaned_daemon()" in tests
 
@@ -52,6 +56,12 @@ for name, primary_band, cleanup_var in (
     assert function.count("wireless_restart_auth_start_failure_fail_closed(") >= 1, name
     assert "wireless_restart_auth_start_cleanup_requires_fail_closed(" in function, name
     assert cleanup_var in function, name
+    band_stop = "auth_band_cleanup_status=wireless_restart_stop_band_with_retry("
+    auth_gate = "if(wireless_restart_auth_start_cleanup_authenticator_allowed(auth_band_cleanup_status))"
+    assert function.index(band_stop) < function.index(auth_gate), name
+    assert function.index(auth_gate) < function.index(
+        "auth_daemon_cleanup_status=stop_8021x_" + ("wl" if name.endswith("_wl(int radio_on, int need_reload_conf)") else "rt") + "();"
+    ), name
 
 assert "auth_peer_cleanup_status!=0||auth_band_cleanup_status!=0" in compact(
     body(source, "restart_wifi_wl(int radio_on, int need_reload_conf)")
@@ -65,5 +75,36 @@ assert "auth_peer_cleanup_status!=0||auth_band_cleanup_status!=0" in compact(
 assert "auth_daemon_cleanup_status!=0||peer_band_cleanup_status!=0" in compact(
     body(source, "restart_wifi_rt(int radio_on, int need_reload_conf)")
 )
+
+for signature, peer_auth, own_auth, peer_band, own_band in (
+    (
+        "restart_wifi_wl(int radio_on, int need_reload_conf)",
+        "auth_peer_cleanup_status=stop_8021x_rt();",
+        "auth_daemon_cleanup_status=stop_8021x_wl();",
+        "wireless_restart_stop_band_with_retry(0)",
+        "wireless_restart_stop_band_with_retry(1)",
+    ),
+    (
+        "restart_wifi_rt(int radio_on, int need_reload_conf)",
+        "auth_peer_cleanup_status=stop_8021x_wl();",
+        "auth_daemon_cleanup_status=stop_8021x_rt();",
+        "wireless_restart_stop_band_with_retry(1)",
+        "wireless_restart_stop_band_with_retry(0)",
+    ),
+):
+    function = compact(body(source, signature))
+    peer_band_pos = function.index("auth_band_cleanup_status=" + peer_band + ";")
+    peer_auth_gate = function.index(
+        "if(wireless_restart_auth_start_cleanup_authenticator_allowed(auth_band_cleanup_status))",
+        peer_band_pos,
+    )
+    peer_auth_pos = function.index(peer_auth, peer_auth_gate)
+    own_band_pos = function.index("peer_band_cleanup_status=" + own_band + ";", peer_auth_pos)
+    own_auth_gate = function.index(
+        "if(wireless_restart_auth_start_cleanup_authenticator_allowed(peer_band_cleanup_status))",
+        own_band_pos,
+    )
+    own_auth_pos = function.index(own_auth, own_auth_gate)
+    assert peer_band_pos < peer_auth_gate < peer_auth_pos < own_band_pos < own_auth_gate < own_auth_pos
 
 print("Wireless 802.1X startup-failure daemon retry contract: PASS")
