@@ -1,3 +1,13 @@
+## 2026-12-28 — Align DNSMasq source contract with PID 1 DHCP restart dispatch
+
+- Parent main: `dcad132e84d8c49726e7091d09d179078877027c`; result: THIS COMMIT.
+- Exact-head Actions for `dcad132e84d8c49726e7091d09d179078877027c`: 60 runs observed (28 success, 11 in progress, 20 queued, 1 failure). DNSMasq lifecycle run #52313562900 was the only completed failure at this poll.
+- Its daemon-start/status regression had passed the earlier C compile and runtime policy regressions, then failed at inline Python `<stdin>:284` on the stale assertion `ret = restart_dhcpd();`. The child alias now correctly queues `RCN_RESTART_DHCPD`; PID 1 owns the AP/router mode check and AP-mode host refresh. Replaced the stale assertion with a required `notify_rc_status(RCN_RESTART_DHCPD)` check and a prohibition on the old direct return path. The dedicated `check_rc_service_alias_dispatch.py` independently validates the PID 1 handler's fail-closed mode handling and host-refresh ordering.
+- Caller-backed review of the remaining direct `restart_dns` and `restart_networkmap` aliases found their lifecycle-locked helpers use process inventory/identity validation and live bridge-readiness checks, not PID 1-only boot snapshots. No speculative routing change was made.
+- The new commit needs a fresh exact-head Actions run. No complete local checkout, local compile, MIPS L3 or router L4 is claimed.
+
+---
+
 ## 2026-12-28 — Route DHCP daemon restart alias through PID 1
 
 - Parent main: `8a56bf821f4e914bac3611f523427413de60f2f9`; result: THIS COMMIT.

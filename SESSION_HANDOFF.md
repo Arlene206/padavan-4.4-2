@@ -5,31 +5,35 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Parent main for this slice: `8a56bf821f4e914bac3611f523427413de60f2f9`. This parent routes protected FTP, NFS, Firefly, Transmission, Aria, and Samba startup aliases through PID 1. NFS retains its distinct `RCN_RUN_NFSD` event rather than conflating start with restart.
-- On parent `8a56bf8`, AI handoff #52312945081 and Process inventory #52312945141 passed. Firewall Startup #52312946489, Workflow File Size Guard #52312946195, XY-C1 #52312946329, DBDC #52312946279, and several other push runs were still IN_PROGRESS/queued at inspection. They do not validate this slice.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. PR #1 remains closed/unmerged; its superseded AliDDNS bootstrap/HMAC changes are already ported or superseded on main.
+- Current source baseline before this validation repair: `dcad132e84d8c49726e7091d09d179078877027c`. It routes the `restart_dhcpd` applet through PID 1's `RCN_RESTART_DHCPD` branch, adds the dedicated `scripts/check_rc_service_alias_dispatch.py` AP-mode fail-closed checker, and wires it into Firewall Startup push/PR validation.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only. PR #1 remains closed/unmerged; the old AliDDNS CA-bootstrap/HMAC work is superseded/ported.
 
 ## Active task
 
-- A short-lived RC child invoking `restart_dhcpd` called `restart_dhcpd()` directly. This skipped PID 1's `RCN_RESTART_DHCPD` branch, which checks AP/router mode, refreshes AP-mode hosts, and gates DNSMasq restart on successful host refresh.
-- This slice changes the alias dispatch, adds `scripts/check_rc_service_alias_dispatch.py`, and adds exact push/PR path-filtered Firewall Startup execution.
-- Already-routed context-sensitive aliases include `run_telnetd`, `restart_vpn_server`, `restart_vpn_client`, `restart_firewall`, and protected optional-service start aliases. Do not repeat those fixes. `restart_dns` and `restart_networkmap` remain direct candidates for caller-backed review.
+- Exact-head Actions for `dcad132e84d8c49726e7091d09d179078877027c` returned 60 runs at the last poll: 28 SUCCESS, 11 IN_PROGRESS, 20 QUEUED, and 1 FAIL.
+- The sole completed failure was DNSMasq lifecycle #52313562900. Its C regression steps and earlier source assertions passed; the final daemon-start/RC-status source assertion failed because it still expected the child `restart_dhcpd` alias to call `restart_dhcpd()` directly. That is obsolete after the correct PID 1 handoff.
+- This slice changes the DNSMasq workflow contract to require `notify_rc_status(RCN_RESTART_DHCPD)` and reject the direct child call. The dedicated RC alias checker continues to validate that PID 1 performs the checked AP/router mode read, fails closed on mode-read error, refreshes AP hosts before the AP-mode DNSMasq restart, and retains router-mode restart.
+- The remaining `restart_dns` and `restart_networkmap` direct aliases were traced. Both use cross-process lifecycle locks and live process/bridge checks without reading PID 1-owned boot snapshots; they remain direct and were not changed.
 
 ## Verification boundary
 
-- Pre-publication structural check against the fetched production source confirmed the child alias queues `RCN_RESTART_DHCPD`; PID 1 fails closed on unreadable mode, requires AP host refresh before AP-mode restart, and retains the router-mode restart branch. The Python checker itself is validated by the new exact-head workflow run.
-- No complete local firmware checkout/build is available; no MIPS compile or router behavior is claimed.
-- Query push-triggered Actions for the exact new main SHA. Parent SHA results are historical only. XY-C1 Build/TRX/artifact status must be checked on the exact product-source SHA; physical-router L4 remains NOT VERIFIED.
+- Source review: PASS for the DHCP alias and the dedicated PID 1 checker; PASS for the decision not to reroute `restart_dns` or `restart_networkmap`.
+- Exact parent-SHA Actions: 28 SUCCESS, 11 IN_PROGRESS, 20 QUEUED, 1 FAIL (DNSMasq workflow source contract only). Those results do not validate this workflow correction.
+- Local compile/host suite: NOT RUN (no complete local checkout available).
+- MIPS Build/TRX/artifact validation: PENDING on the current product-source SHA; check exact-head XY-C1 and DBDC runs before claiming L3.
+- Physical-router L4: NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and query every push Action on that exact SHA. Confirm Firewall Startup, Workflow File Size Guard, and AI handoff documentation; inspect first causal logs for any FAIL. Check whether XY-C1 production Build/TRX/artifact validation ran for the product-source SHA; do not infer L3 from host-only or skipped jobs.
-2. Continue caller-backed alias review with `restart_dns` and `restart_networkmap`: establish all shipped launchers/callers and whether either path requires PID 1-owned boot authorization or notification sequencing. Do not modify aliases that already have the required lifecycle locking and no extra PID 1 state.
-3. Continue main-only small atomic engineering slices. Never create development branches/PRs or modify the immutable backup.
+1. Fetch live `main` and query push Actions for its exact SHA. Confirm DNSMasq lifecycle, Firewall Startup, AI handoff and Workflow File Size Guard. Triage any FAIL from the first causal log; do not count results from older SHAs.
+2. Confirm whether XY-C1 and Wireless DBDC production Build/TRX/artifact steps ran on this exact product-source SHA. Do not infer L3 from host-only jobs or skipped build steps.
+3. Continue caller-backed review of remaining RC applet paths for dependencies on PID 1-only state. The DHCP alias is fixed; `restart_dns` and `restart_networkmap` were reviewed and left unchanged for the reasons above. Do not repeat the completed listener/storage alias audits.
+4. Keep changes on `main` as small atomic commits; never create development branches/PRs or alter the immutable backup.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect the live repository state and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If it remains accurate, leave it untouched and do not create a no-op commit.
+Every session MUST inspect live `main`, this handoff and exact-head Actions before ending. A document edit is conditional; if checkpoint facts and first action remain accurate, do not create a no-op commit.
+
 
 ---
 
@@ -41,7 +45,7 @@ Recover once, then execute. Before context exhaustion, finish the current safe s
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live main and backup, compare this handoff with the current main SHA and exact-head Actions, and record material changes before ending. If all checkpoint facts and the first action are already accurate, conclude the checkpoint with no file change and no no-op commit.
 
-## Current repository state
+## Historical checkpoint (superseded by the current header)
 
 - Repository: Arlene206/padavan-4.4-2.
 - Main immediately before this documentation handoff: `5a29eb6cc07d4f5312bbaf2d5b765d5b38bcdaf7`; this update is documentation-only.
