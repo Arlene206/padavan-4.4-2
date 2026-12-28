@@ -192,7 +192,7 @@ services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status,
 		return 0;
 
 	logmessage(LOGNAME,
-		   "revoking AP-boot listener exception before router-mode WAN restart");
+		   "revoking AP-boot listener exception before router-mode service restart");
 	return services_refresh_protected_listeners_runtime_policy(
 		mode_read_status, is_ap_mode, EIO);
 }
