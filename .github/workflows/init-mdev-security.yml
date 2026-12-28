@@ -420,7 +420,7 @@ jobs:
           assert "pid1_signal_update_mask(sigprocmask,how,set,old_set)" in "".join(signal_mask_setup.split())
           assert "test_pid1_signal_mask_update_reports_failures" in pid1_test
           assert "wait_mask_build_status" in main_loop
-          assert "if (!wait_mask_ready)" in main_loop
+          assert "if (!wait_mask_ready && !signal_state.shutdown_pending)" in main_loop
           assert "original_mask_ready ? NULL : &original_mask" in main_loop
           assert "if (sigsuspend(&original_mask) < 0 && errno != EINTR)" in main_loop
           wait_mask_compact = "".join(main_loop.split())
