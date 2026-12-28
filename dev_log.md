@@ -1,3 +1,10 @@
+## 2026-12-28 — Update WAN DHCP callback checks for the four-argument WAN teardown API
+
+- Parent: 56996e08eca51194b503ea1a2833e519b4817392. The WAN callback workflow on earlier production SHAs (runs #52206256558 and #52206790306) failed at the ordinary DHCP deconfig source contract, which still expected `wan_down_internal(wan_ifname, unit, 0)` while current code calls `wan_down_internal(wan_ifname, unit, 0, 0)`. Two later source-body extractions in the same workflow also used the obsolete three-argument signature and would fail after the first assertion.
+- Updated all three stale workflow references: ordinary DHCP deconfig expects the explicit non-deferred flag; the IPv4 teardown function body is extracted using the stable 3-argument prefix plus comma, allowing the fourth argument to wrap to a second line. Production WAN source is unchanged.
+- Process lifecycle #52210926405 on dff3 failed at a stale old `wan_down()` assertion; checker updated in 56996e0. Exact run #52211535715 on 56996e0 was still in progress at last poll. Aria2 identity #52210926272, USB hotplug #52210926338, process inventory #52210926418 and Aria2 path build #52210926356 passed on dff3. XY-C1 #52210926375 skipped Build/TRX/artifact (host-only).
+
+---
 ## 2026-12-28 — Align Process WAN shutdown contract with deferred authenticator cleanup
 
 - Parent: dff3c5057063e7e8591678fc3e123aa415f45d18. Exact Process fail-closed run #52210926405 reached the final shared-library/RC integration checker and failed at scripts/check_process_lifecycle_integration.py:2296: it still searched for the old 3-argument public wan_down(man_ifname, unit, 1), while current production code correctly calls wan_down_internal(man_ifname, unit, 1, 1) to defer Kabinet cleanup until whole-interface ifdown. The adjacent checker conditions also expected the former combined EAPOL/Kabinet failure branch and pre-relay auth-stop ordering; current code checks the two auth stops independently inside wan_teardown_authenticator_stop_allowed(ifdown_status), after the confirmed ifdown.

@@ -56,21 +56,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- WAN teardown production fix (73a92b2e) defers Kabinet/EAPOL cleanup until the complete managed-interface ifdown succeeds; firmware preparation (b5bb50ef) keeps both WAN/AP authenticators alive until the irreversible reboot write and retains abort rollback.
-- Exact Process fail-closed run #52210926405 on dff3c5057063e7e8591678fc3e123aa415f45d18 passed all preceding integration checks, then failed at scripts/check_process_lifecycle_integration.py:2296 because the checker still expected the old 3-argument wan_down() call. The production implementation now uses wan_down_internal(man_ifname, unit, 1, 1) for preliminary static-route cleanup and stops EAPOL/Kabinet separately only after confirmed ifdown. Nearby assertions also expected the obsolete combined auth-failure condition and old ordering; the updated contract checks relay-failure abort, deferred 4-argument route-down, checked ifdown, auth stop gate/order and callback cleanup.
-- Aria2 executable identity #52210926272 PASS on exact dff3; USB storage hotplug #52210926338 PASS; process inventory #52210926418 PASS; 802.1x #52210926404 PASS; MiniUPnP options/NFQUEUE/UDP/SSDP/text/select and AI handoff checks PASS. The full Process run #52210926405 needs rerun after this checker repair.
-- XY-C1 run #52210926375 reports workflow SUCCESS but Build XY-C1, TRX verification and artifact upload were SKIPPED because this checker/test-only commit changed no firmware production inputs. Treat it as host-only validation, not firmware L3. Aria2 path-confinement build #52210926356 is still IN_PROGRESS at Configure/compile Aria2; check its exact SHA result.
+- WAN teardown source now performs the preliminary static route cleanup via `wan_down_internal(man_ifname, unit, 1, 1)` and defers EAPOL/Kabinet cleanup until all managed interfaces are confirmed down. Ordinary DHCP deconfig uses `wan_down_internal(wan_ifname, unit, 0, 0)` and retains immediate authenticator cleanup.
+- Process full regression was rerun on 56996e08eca51194b503ea1a2833e519b4817392 after fixing its stale WAN teardown assertions; run #52211535715 was still in progress at last poll. Exact previous dff3 Process #52210926405 had failed at old 3-argument API expectations; commit 56996e0 updates the contract to reflect the actual deferred-auth ordering.
+- A separate WAN DHCP callback workflow still carried three stale references to the old 3-argument WAN teardown API: one deconfig call assertion and two `wan_down_internal` function-body extractors. Those assertions are updated to the fourth `defer_authenticator_stop` argument and the stable function-definition prefix. Exact older WAN callback runs #52206256558/#52206790306 failed at the old 3-argument deconfig assertion; the rerun is triggered by this workflow correction.
+- Aria2 executable identity #52210926272 PASS; USB storage hotplug #52210926338 PASS; process inventory #52210926418 PASS; Aria2 path-confinement build #52210926356 PASS. XY-C1 #52210926375 only passed host validation: firmware Build, TRX and artifact steps were skipped because no firmware inputs changed.
 
 ## Verification boundary
 
-- Current main parent: dff3c5057063e7e8591678fc3e123aa415f45d18. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807. No local checkout; do not claim local tests/builds.
-- Exact dff3 PASS: Aria2 executable identity #52210926272, USB storage hotplug #52210926338, process inventory #52210926418, 802.1x #52210926404, MiniUPnP options #52210926348, NFQUEUE #52210926394, UDP #52210926342, SSDP #52210926390, text #52210926304, select #52210926334 and AI handoff #52210926324.
-- Exact dff3 Process lifecycle #52210926405 FAILED only at the stale WAN source contract described above after the earlier WAN, firmware snapshot/rollback, detached-exec, process/service and Aria2-integration checks passed. Exact dff3 Aria2 path-confinement #52210926356 was IN_PROGRESS at last poll.
-- XY-C1 #52210926375: host validations PASS; Build XY-C1 / TRX / artifact steps SKIPPED. No current MIPS L3 or physical-router L4 claim.
+- Current main parent: 56996e08eca51194b503ea1a2833e519b4817392. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807. No local checkout; do not claim local builds/tests.
+- Exact dff3 Aria2 identity #52210926272, USB hotplug #52210926338, process inventory #52210926418, Aria2 path build #52210926356 and the listed MiniUPnP/802.1x/AI checks passed. Process #52210926405 failed at a stale Process checker contract; fixed in 56996e0, whose exact Process run #52211535715 was in progress at last poll.
+- XY-C1 #52210926375: Build XY-C1/TRX/artifact steps SKIPPED. There is no current MIPS firmware L3 or physical-router L4 verification.
 
 ## Exact first action for the next GPT
 
-1. Confirm this checker-fix commit and SESSION_HANDOFF.md are live on main; keep the backup immutable.
-2. Inspect exact-head Process lifecycle rerun; fix any further stale assertion using the actual source and strengthen the contract, rather than weakening production code.
-3. Check Aria2 path-confinement run #52210926356 on exact dff3 SHA.
-4. Continue with a concrete caller-backed production issue; the next firmware-input source change should trigger the genuine XY-C1 Build/TRX/artifact gate.
+1. Confirm the next commit is on main and the immutable backup is unchanged.
+2. Check exact-head WAN DHCP callback and Process lifecycle runs. Repair further stale source contracts against the current four-argument WAN teardown API; preserve the production defer-until-ifdown behavior.
+3. Continue with the next independently reproducible production defect. Make the next actual firmware-input source change trigger the XY-C1 Build/TRX/artifact gate.
