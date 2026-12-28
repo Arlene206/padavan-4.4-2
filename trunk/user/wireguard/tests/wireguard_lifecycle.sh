@@ -13,7 +13,7 @@ mkdir -p "$bin"
 tested_script="$tmp/wireguard.no-command-builtin.sh"
 {
 	IFS= read -r wireguard_shebang
-	printf '%s\\n' "$wireguard_shebang" 'command() { return 127; }'
+	printf '%s\n' "$wireguard_shebang" 'command() { return 127; }'
 	sed '1d' "$script"
 } < "$script" > "$tested_script"
 # Isolate the absolute firmware lock path in this host fixture; use zero wait
@@ -23,7 +23,7 @@ WG_TEST_RUNTIME_AUTH_FILE="$tmp/wireguard.runtime-authorized"
 WG_TEST_RUNTIME_AUTH_UID=$(id -u)
 WG_TEST_SRC_VALID_MARK_FILE="$tmp/src-valid-mark"
 sed -i "s|/tmp/.wireguard.lifecycle.lock|$WG_TEST_LOCK_FILE|; s|^WG_RUNTIME_AUTH_FILE=.*$|WG_RUNTIME_AUTH_FILE=$WG_TEST_RUNTIME_AUTH_FILE|; s|^WG_RUNTIME_AUTH_UID=0$|WG_RUNTIME_AUTH_UID=$WG_TEST_RUNTIME_AUTH_UID|; s|WG_LIFECYCLE_LOCK_WAIT_SECONDS=10|WG_LIFECYCLE_LOCK_WAIT_SECONDS=0|; s|^WG_SRC_VALID_MARK_PATH=.*$|WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE|" "$tested_script"
-printf '1\\n' > "$WG_TEST_RUNTIME_AUTH_FILE"
+printf '1\n' > "$WG_TEST_RUNTIME_AUTH_FILE"
 chmod 600 "$WG_TEST_RUNTIME_AUTH_FILE"
 grep -Fqx "WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE" "$tested_script" || fail "test fixture did not redirect src_valid_mark to its temporary file"
 chmod 755 "$tested_script"
@@ -34,6 +34,10 @@ fail()
 	echo "WireGuard lifecycle regression: FAIL: $*" >&2
 	exit 1
 }
+
+# The runtime authorization fixture must be a two-byte newline-terminated value.
+[ "$(stat -c %s "$WG_TEST_RUNTIME_AUTH_FILE")" = 2 ] || fail "runtime authorization fixture has an invalid payload size"
+[ "$(sed -n '2p' "$tested_script")" = 'command() { return 127; }' ] || fail "command builtin override was not installed on its own line"
 
 assert_status()
 {
@@ -1058,7 +1062,7 @@ echo "WireGuard stop ignores connmark rules outside the reserved mark range: PAS
 # Unrelated policy rules inside the candidate-priority range do not belong to
 # WireGuard unless they match its exact fwmark or suppress-rule contract.
 rm -f "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_FIREWALL"
-printf '12000: from all lookup 1234\\n' > "$WG_TEST_FOREIGN_RULE"
+printf '12000: from all lookup 1234\n' > "$WG_TEST_FOREIGN_RULE"
 : > "$WG_TEST_EVENTS"
 if /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 0 "$status"
@@ -1168,7 +1172,7 @@ echo "WireGuard teardown fails closed on default-route inspection errors: PASS"
 
 # The shell must revalidate authorization after obtaining the lifecycle lock.
 # Rejected starts must not run any network, WireGuard or firewall mutation.
-printf '0\\n' > "$WG_TEST_RUNTIME_AUTH_FILE"
+printf '0\n' > "$WG_TEST_RUNTIME_AUTH_FILE"
 chmod 600 "$WG_TEST_RUNTIME_AUTH_FILE"
 : > "$WG_TEST_EVENTS"
 if /bin/sh "$script" start; then status=0; else status=$?; fi
@@ -1185,7 +1189,7 @@ assert_status 77 "$status"
 [ ! -s "$WG_TEST_EVENTS" ] || fail "missing runtime authorization marker ran mutating commands"
 
 WG_TEST_AUTH_VICTIM="$tmp/runtime-authorization-victim"
-printf '1\\n' > "$WG_TEST_AUTH_VICTIM"
+printf '1\n' > "$WG_TEST_AUTH_VICTIM"
 chmod 600 "$WG_TEST_AUTH_VICTIM"
 ln -s "$WG_TEST_AUTH_VICTIM" "$WG_TEST_RUNTIME_AUTH_FILE"
 if /bin/sh "$script" start; then status=0; else status=$?; fi
@@ -1193,7 +1197,7 @@ assert_status 77 "$status"
 [ "$(cat "$WG_TEST_AUTH_VICTIM")" = "1" ] || fail "symlinked runtime authorization target was modified"
 rm -f "$WG_TEST_RUNTIME_AUTH_FILE"
 
-printf '1\\n' > "$WG_TEST_RUNTIME_AUTH_FILE"
+printf '1\n' > "$WG_TEST_RUNTIME_AUTH_FILE"
 chmod 644 "$WG_TEST_RUNTIME_AUTH_FILE"
 if /bin/sh "$script" start; then status=0; else status=$?; fi
 assert_status 77 "$status"
