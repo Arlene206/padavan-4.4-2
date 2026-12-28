@@ -46,6 +46,6 @@ main(void)
 	check_dnsmasq_start_gate(EIO, 0);
 	check_dnsmasq_start_gate(-1, 0);
 	puts("IPv6 restart runtime-mode and DHCPv6 stop-failure policy: PASS");
-	puts("IPv6 restart DNSMasq stop gate policy: PASS");
+	puts("IPv6 restart runtime-mode, DHCPv6 stop-failure and DNSMasq stop gate policy: PASS");
 	return 0;
 }
