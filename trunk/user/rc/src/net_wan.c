@@ -11460,7 +11460,7 @@ udhcpc_viptv_renew(char *man_ifname)
 	struct wan_dhcp_renew_nvram_state previous_state;
 
 	strcpy(prefix, "manv_");
-	nvram_status = wan_dhcp_renew_state_snapshot(prefix, 0, &previous_state);
+	nvram_status = wan_dhcp_renew_state_snapshot(prefix, 1, &previous_state);
 	if (nvram_status != 0) {
 		logmessage(LOGNAME,
 			   "cannot snapshot previous IPTV DHCP lease state on %s (status=%d)",
