@@ -28,11 +28,13 @@
 #include <net/if_arp.h>
 
 #include "rc.h"
+#include <nvram_linux.h>
 #include "process_pidfile.h"
 #include "detect_wan_instance_lock_policy.h"
 #include "detect_wan_arp_socket_policy.h"
 #include "detect_wan_signal_policy.h"
 #include "detect_wan_arp_result_policy.h"
+#include "detect_wan_arp_config_policy.h"
 #include "detect_wan_udhcpc_policy.h"
 #include "wan_nvram_status_policy.h"
 
@@ -52,6 +54,41 @@ detect_wan_nvram_get_checked(void *context, const char *param_name,
 {
 	(void)context;
 	return nvram_get_checked(param_name, value);
+}
+
+
+static int
+detect_wan_nvram_transaction_begin(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+
+
+static int
+detect_wan_nvram_transaction_get(void *context, const char *param_name,
+				 char **value)
+{
+	if (!context || !param_name || !param_name[0] || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get(
+		(struct nvram_transaction *)context, param_name, value);
+}
+
+
+static int
+detect_wan_nvram_transaction_end(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_end((struct nvram_transaction *)context);
 }
 
 
@@ -198,6 +235,7 @@ arpping_gateway(int ap_mode)
     struct sockaddr addr;
     struct ifreq ifr;
     struct arpMsg arp;
+    struct nvram_transaction config_transaction;
     struct detect_wan_arp_reply arp_reply;
     struct timeval arp_timeout;
     long timeStart;
@@ -211,31 +249,27 @@ arpping_gateway(int ap_mode)
     {
         ip = get_wan_ip4(1);
         ip_lookup_errno = errno;
-        config_status = get_wan_unit_value_copy_status(
-            0, "ifname", interface_storage, sizeof(interface_storage));
-        if (config_status == 0)
-            config_status = get_wan_unit_value_copy_status(
-                0, "gateway", gateway_storage, sizeof(gateway_storage));
-        if (config_status == 0)
-            config_status = get_wan_unit_value_copy_status(
-                0, "hwaddr", hardware_address_storage,
-                sizeof(hardware_address_storage));
     }
     else
     {
         ip = get_lan_ip4();
         ip_lookup_errno = errno;
-        config_status = rc_wan_nvram_copy_text(
-            IFNAME_BR, interface_storage, sizeof(interface_storage));
-        if (config_status == 0)
-            config_status = rc_wan_nvram_copy_value(
-                detect_wan_nvram_get_checked, NULL, "lan_gateway_t",
-            gateway_storage, sizeof(gateway_storage));
-        if (config_status == 0)
-            config_status = rc_wan_nvram_copy_value(
-                detect_wan_nvram_get_checked, NULL, "lan_hwaddr",
-                hardware_address_storage, sizeof(hardware_address_storage));
     }
+
+    /*
+     * The egress interface, gateway and source MAC form one ARP identity.
+     * Read every NVRAM-backed member under one transaction so a concurrent
+     * WAN/AP configuration update cannot mix values from different commits.
+     */
+    config_status = detect_wan_arp_config_snapshot(
+        ap_mode, IFNAME_BR,
+        interface_storage, sizeof(interface_storage),
+        gateway_storage, sizeof(gateway_storage),
+        hardware_address_storage, sizeof(hardware_address_storage),
+        detect_wan_nvram_transaction_begin,
+        detect_wan_nvram_transaction_get,
+        detect_wan_nvram_transaction_end,
+        &config_transaction);
     if (config_status != 0) {
         errno = config_status;
         logmessage("detect_wan",
