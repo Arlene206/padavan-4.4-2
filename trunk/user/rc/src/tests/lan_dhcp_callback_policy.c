@@ -182,10 +182,13 @@ struct lan_dhcp_networkmap_retry_fixture {
 	int lock_errno;
 	int marker_status;
 	int marker_errno;
+	int clear_status;
+	int clear_errno;
 	int unlock_status;
 	int unlock_errno;
 	int lock_calls;
 	int marker_calls;
+	int clear_calls;
 	int unlock_calls;
 };
 
@@ -214,6 +217,18 @@ lan_dhcp_networkmap_retry_test_marker(void *opaque)
 }
 
 static int
+lan_dhcp_networkmap_retry_test_clear(void *opaque)
+{
+	struct lan_dhcp_networkmap_retry_fixture *fixture =
+		(struct lan_dhcp_networkmap_retry_fixture *)opaque;
+
+	++fixture->clear_calls;
+	if (fixture->clear_status != 0)
+		errno = fixture->clear_errno;
+	return fixture->clear_status;
+}
+
+static int
 lan_dhcp_networkmap_retry_test_unlock(void *opaque)
 {
 	struct lan_dhcp_networkmap_retry_fixture *fixture =
@@ -230,57 +245,74 @@ test_failed_networkmap_queue_persists_retry_marker(void)
 {
 	struct lan_dhcp_networkmap_retry_fixture fixture = {0};
 
-	/* A successful queue already owns a completion marker; do no extra work. */
-	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+	/* A successful queue clears only the private retry marker. */
+	assert(lan_dhcp_networkmap_retry_marker_update_with_ops(
 		0, lan_dhcp_networkmap_retry_test_lock,
 		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_clear,
 		lan_dhcp_networkmap_retry_test_unlock, &fixture) == 0);
-	assert(fixture.lock_calls == 0 && fixture.marker_calls == 0);
-	assert(fixture.unlock_calls == 0);
+	assert(fixture.lock_calls == 1 && fixture.marker_calls == 0);
+	assert(fixture.clear_calls == 1 && fixture.unlock_calls == 1);
 
-	/* A failed queue must durably mark the action for the next DHCP event. */
-	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+	/* A failed queue creates a separate marker under the shared lock. */
+	assert(lan_dhcp_networkmap_retry_marker_update_with_ops(
 		-1, lan_dhcp_networkmap_retry_test_lock,
 		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_clear,
 		lan_dhcp_networkmap_retry_test_unlock, &fixture) == 0);
-	assert(fixture.lock_calls == 1 && fixture.marker_calls == 1);
-	assert(fixture.unlock_calls == 1);
+	assert(fixture.lock_calls == 2 && fixture.marker_calls == 1);
+	assert(fixture.clear_calls == 1 && fixture.unlock_calls == 2);
 
-	/* Lock failure must not try to publish an unlocked marker. */
+	/* Lock failure must not try to publish or clear an unlocked marker. */
 	fixture.lock_status = -1;
 	fixture.lock_errno = EACCES;
-	fixture.marker_status = 0;
-	fixture.unlock_status = 0;
-	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+	assert(lan_dhcp_networkmap_retry_marker_update_with_ops(
 		-1, lan_dhcp_networkmap_retry_test_lock,
 		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_clear,
 		lan_dhcp_networkmap_retry_test_unlock, &fixture) == EACCES);
-	assert(fixture.marker_calls == 1 && fixture.unlock_calls == 1);
+	assert(fixture.marker_calls == 1 && fixture.clear_calls == 1);
+	assert(fixture.unlock_calls == 2);
 	assert(errno == EACCES);
 
-	/* Marker failure still releases the shared lock and preserves its errno. */
+	/* Marker creation failure still releases the shared lock. */
 	fixture.lock_status = 0;
 	fixture.marker_status = -1;
 	fixture.marker_errno = ENOSPC;
-	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+	assert(lan_dhcp_networkmap_retry_marker_update_with_ops(
 		-1, lan_dhcp_networkmap_retry_test_lock,
 		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_clear,
 		lan_dhcp_networkmap_retry_test_unlock, &fixture) == ENOSPC);
-	assert(fixture.unlock_calls == 2);
+	assert(fixture.unlock_calls == 3);
 	assert(errno == ENOSPC);
 
-	/* A failed unlock is reported even if the pending marker was created. */
+	/* Stale-marker cleanup failure is reported, without skipping unlock. */
 	fixture.marker_status = 0;
+	fixture.clear_status = -1;
+	fixture.clear_errno = EBUSY;
+	assert(lan_dhcp_networkmap_retry_marker_update_with_ops(
+		0, lan_dhcp_networkmap_retry_test_lock,
+		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_clear,
+		lan_dhcp_networkmap_retry_test_unlock, &fixture) == EBUSY);
+	assert(fixture.clear_calls == 2 && fixture.unlock_calls == 4);
+	assert(errno == EBUSY);
+
+	/* A failed unlock is reported even after the marker operation succeeds. */
+	fixture.clear_status = 0;
 	fixture.unlock_status = -1;
 	fixture.unlock_errno = EIO;
-	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+	assert(lan_dhcp_networkmap_retry_marker_update_with_ops(
 		-1, lan_dhcp_networkmap_retry_test_lock,
 		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_clear,
 		lan_dhcp_networkmap_retry_test_unlock, &fixture) == EIO);
 	assert(errno == EIO);
 
-	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+	assert(lan_dhcp_networkmap_retry_marker_update_with_ops(
 		-1, NULL, lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_clear,
 		lan_dhcp_networkmap_retry_test_unlock, &fixture) == EINVAL);
 }
 

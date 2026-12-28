@@ -151,25 +151,28 @@ lan_dhcp_networkmap_request_required(int address_changed, int is_renew,
 }
 
 /*
- * If the notification queue rejected a request, retain its incomplete marker
- * so the next DHCP callback can retry even when the address is unchanged.
- * The caller supplies the same lock used by PID 1's marker cleanup.
+ * Use a separate retry marker rather than the event's incomplete marker:
+ * PID 1 removes the latter when an in-flight event completes, so reusing it
+ * can lose a later failed enqueue. The dedicated marker is cleared only after
+ * a subsequent notification is accepted.
  */
+#define LAN_DHCP_NETWORKMAP_RETRY_MARKER "lan_dhcp_networkmap_retry"
+
 typedef int (*lan_dhcp_networkmap_retry_operation_fn)(void *context);
 
 static inline int
-lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+lan_dhcp_networkmap_retry_marker_update_with_ops(
 	int queue_status,
 	lan_dhcp_networkmap_retry_operation_fn lock_operation,
-	lan_dhcp_networkmap_retry_operation_fn marker_operation,
+	lan_dhcp_networkmap_retry_operation_fn marker_create_operation,
+	lan_dhcp_networkmap_retry_operation_fn marker_clear_operation,
 	lan_dhcp_networkmap_retry_operation_fn unlock_operation,
 	void *context)
 {
 	int status, marker_errno, saved_errno, unlock_status;
 
-	if (queue_status == 0)
-		return 0;
-	if (!lock_operation || !marker_operation || !unlock_operation) {
+	if (!lock_operation || !marker_create_operation ||
+	    !marker_clear_operation || !unlock_operation) {
 		errno = EINVAL;
 		return EINVAL;
 	}
@@ -183,7 +186,9 @@ lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
 	}
 
 	errno = 0;
-	status = marker_operation(context);
+	status = queue_status == 0 ?
+		marker_clear_operation(context) :
+		marker_create_operation(context);
 	marker_errno = errno;
 	errno = 0;
 	unlock_status = unlock_operation(context);
