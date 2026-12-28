@@ -1,3 +1,11 @@
+## 2026-12-28 19:14 UTC+8 — Align optional-start checker with Adbyby's status-returning API
+
+- Exact-main process-inventory run #52282839225, job #161687069346, passed preceding lifecycle and shell/host regressions, then failed step 90 in `scripts/check_optional_app_start_status.py`: the checker still classified both DDNS.to and Adbyby as legacy `void` wrappers and demanded a bare `return;`. Adbyby was deliberately converted to `int start_adbyby(void)` with checked status propagation in `aa6f441`; its header and firmware-restore callers were updated accordingly.
+- Narrowed the legacy-void exception to DDNS.to only. Adbyby now follows the int-wrapper contract (`return config_status;`, disabled `return 0;`) without weakening any assertions.
+- Checker-only follow-up; rerun exact-head process-inventory Actions. No firmware source behavior changed in this correction.
+
+---
+
 ## 2026-12-28 19:12 UTC+8 — Also suppress Adbyby cron refresh when the service selector is disabled
 
 - Tightened the cron-only `G` guard: even if a stale process is still visible during the interval before a queued stop notification is handled, a disabled `adbyby_enable` selector now makes the scheduled refresh a no-op. The process snapshot checks from the previous commit still require `RUNNING`; `ABSENT` remains a no-op and `UNKNOWN` fails closed.
