@@ -101,7 +101,7 @@ def main() -> None:
     runtime_publisher = region(
         source,
         "static int\nservices_publish_vpn_server_runtime_authorization(int allow)",
-        "\nvoid\nservices_set_vpn_server_boot_start_allowed",
+        "\nvoid\nservices_set_vpn_server_runtime_start_allowed",
     )
     runtime_setter = region(
         source,
