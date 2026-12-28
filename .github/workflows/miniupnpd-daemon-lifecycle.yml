@@ -184,6 +184,8 @@ jobs:
           services_ex = Path("trunk/user/rc/src/services_ex.c").read_text()
           header = Path("trunk/user/rc/src/rc.h").read_text()
           policy_test = Path("trunk/user/rc/src/tests/firewall_startup_policy.c").read_text()
+          upnp_test = Path("trunk/user/rc/src/tests/upnp_restart_policy.c").read_text()
+          upnp_policy = Path("trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").read_text()
 
           def function_body(source, marker):
               start = source.index(marker)
@@ -203,8 +205,9 @@ jobs:
           authorization = function_body(
               services, "services_upnp_start_authorization_status(void)"
           )
-          assert "firewall_startup_policy_protected_listener_start_status(" in authorization
+          assert "miniupnpd_runtime_start_authorization_status(" in authorization
           assert "upnp_boot_start_allowed" in authorization
+          assert "upnp_runtime_start_allowed" in authorization
           assert "errno = status;" in authorization
 
           start = function_body(services_ex, "start_upnp_locked(void)")
@@ -227,7 +230,10 @@ jobs:
           assert "int services_upnp_start_authorization_status(void);" in header
           assert "firewall_startup_policy_upnp_boot_allowed(0, EIO, 0)" in policy_test
           assert "firewall_startup_policy_protected_listener_start_status(" in policy_test
-          print("MiniUPnP immutable boot authorization gates launch and runtime update: PASS")
+          assert "miniupnpd_runtime_firewall_authorization_status" in upnp_policy
+          assert "test_runtime_firewall_authorization_revokes_and_restores" in upnp_test
+          assert "test_runtime_start_requires_latest_firewall_grant" in upnp_test
+          print("MiniUPnP boot and runtime firewall authorization gate launch/update: PASS")
           PY
       - name: Verify PID 1 preserves MiniUPnP boot launcher errno
         run: python3 scripts/check_miniupnpd_boot_errno.py
