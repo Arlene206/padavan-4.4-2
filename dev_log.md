@@ -1,3 +1,14 @@
+## 2026-12-28 — Restore handoff status sections after exact docs failure
+
+- Exact AI handoff documentation run #52404403128 on 93042ae1d1954239bbfc2975a0c2d91c79d2d79a failed because SESSION_HANDOFF.md did not contain the required ## Current repository state heading. The checkpoint wording was present; the validator independently requires four stable section headings.
+- This repair restores the required current-state, active-task, verification-boundary, and exact-first-action sections while retaining the mandatory checkpoint and cross-session execution mandate.
+- The optional init_gpio_leds_buttons() candidate was resolved by tracing its static void definition and the void LED_CONTROL declaration; no boot-status propagation defect exists.
+- The next implementation slice closes the remaining XY-C1 filter gap for gpioutils.h and scripts/check_gpio_scan_cache.py, adds the checker to FIRMWARE_VALIDATION_CHECKERS, and extends the detector unit test.
+- XY-C1 #52403534149 on SHA 82e3b7bff96c0fa39f4b20dbcd4d41a38917c368 remained IN_PROGRESS at last poll; Build XY-C1 was active and TRX/artifact steps pending. Wireless DBDC #52402753653 on 5397aed3974d338fe3aeea0b0d311af45ab99cdf completed both board builds, TRX verification, and artifact upload successfully.
+- No full local firmware build or physical-router test is claimed.
+
+---
+
 ## 2026-12-28 — Repair handoff contract and close GPIO verification gap
 
 - The refreshed `SESSION_HANDOFF.md` at `11efccd83b6d2fb4531e4eddf74db06993a9677f` failed exact AI handoff documentation run #52404137296. The failing assertion required the handoff itself to include the mandatory end-of-session checkpoint rule and cross-session execution mandate; this was a documentation-contract failure, not a source or runtime test failure.
