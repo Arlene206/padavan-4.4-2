@@ -414,6 +414,43 @@ test_default_ia_timer_ratios_do_not_overflow(void)
 }
 
 static void
+test_zero_preferred_lifetime_uses_valid_lifetime_for_local_timers(void)
+{
+	uint32_t duration, t1, t2;
+
+	duration = dhcp6c_ia_local_timer_duration(0U, 3600U, 30U);
+	assert(duration == 3600U);
+	t1 = duration / 2U;
+	t2 = dhcp6c_ia_t2_from_duration(duration);
+	assert(t1 == 1800U && t2 == 2880U);
+
+	/* A server-supplied T2 shorter than the preferred-lifetime fallback
+	 * still constrains locally derived T1 without making it immediate. */
+	t1 = dhcp6c_ia_t1_from_t2(80U);
+	assert(t1 == 50U && t1 != 0U);
+
+	/* A finite T2 can be derived from the valid lifetime when T1 is set. */
+	duration = dhcp6c_ia_local_timer_duration(0U, 3600U, 30U);
+	t2 = dhcp6c_ia_t2_from_duration(duration);
+	assert(t2 == 2880U);
+
+	/* Infinite valid lifetimes remain infinite; exhausted lifetimes still
+	 * receive a bounded non-zero schedule rather than an immediate send. */
+	assert(dhcp6c_ia_local_timer_duration(
+		0U, 0xffffffffU, 30U) == 0xffffffffU);
+	assert(dhcp6c_ia_local_timer_duration(0U, 0U, 30U) == 30U);
+	assert(dhcp6c_ia_local_timer_duration(
+		1800U, 3600U, 30U) == 1800U);
+
+	assert(dhcp6c_ia_valid_lifetime_remaining(
+		3600U, 1000ULL, 0xffffffffU) == 3599U);
+	assert(dhcp6c_ia_valid_lifetime_remaining(
+		3600U, 3600000ULL, 0xffffffffU) == 0U);
+	assert(dhcp6c_ia_valid_lifetime_remaining(
+		0xffffffffU, ~0ULL, 0xffffffffU) == 0xffffffffU);
+}
+
+static void
 test_preferred_lifetime_uses_monotonic_elapsed_time(void)
 {
 	/* Fractional seconds retain the existing whole-second rounding. */
@@ -689,6 +726,7 @@ main(void)
 	test_nested_resource_status_requires_success_before_lease_update();
 	test_invalid_ia_timer_values_keep_reply_retryable();
 	test_default_ia_timer_ratios_do_not_overflow();
+	test_zero_preferred_lifetime_uses_valid_lifetime_for_local_timers();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();
 	test_prefix_expiry_is_required_for_finite_lifetimes();
 	test_preferred_lifetime_greater_than_valid_is_discarded();

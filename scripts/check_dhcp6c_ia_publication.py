@@ -103,6 +103,10 @@ assert "dhcp6c_ia_reply_begin" in policy
 assert "dhcp6c_ia_reply_should_skip" in policy
 assert "dhcp6c_ia_reply_elapsed_since_apply_ms" in policy
 assert "dhcp6c_ia_lifetime_remaining" in policy
+assert "test_zero_preferred_lifetime_uses_valid_lifetime_for_local_timers" in test
+assert "test_zero_preferred_lifetime_uses_valid_lifetime_for_local_timers();" in test
+assert "dhcp6c_ia_local_timer_duration" in policy
+assert "dhcp6c_ia_valid_lifetime_remaining" in policy
 assert "test_preferred_lifetime_uses_monotonic_elapsed_time" in test
 assert "test_same_reply_retry_preserves_first_monotonic_receipt_time" in test
 assert "test_fully_applied_reply_is_skipped_until_a_new_xid" in test
@@ -115,6 +119,12 @@ assert "monotonic_ms()" in pref_duration
 assert "sp->updatetime_ms" in pref_duration
 assert "dhcp6c_ia_preferred_lifetime_remaining(" in pref_duration
 assert "time(NULL)" not in pref_duration
+valid_duration = function_body(ia, "static uint32_t valid_duration(struct iactl *iac)")
+assert "monotonic_ms()" in valid_duration
+assert "sp->updatetime_ms" in valid_duration
+assert "sp->pa.vltime" in valid_duration
+assert "dhcp6c_ia_valid_lifetime_remaining(" in valid_duration
+assert "time(NULL)" not in valid_duration
 assert "sp->updatetime_ms = ia->reply.received_ms;" in ia
 
 assert '#include "dhcp6c_iaid_policy.h"' in config
@@ -239,6 +249,9 @@ assert "test_default_ia_timer_ratios_do_not_overflow" in test
 assert "0xfffffffeU" in test and "2000000000U" in test
 
 update_ia = function_body(ia, "int update_ia(struct dhcp6_list *iahead")
+assert "preferred_duration = pref_duration(ia->ctl)" in update_ia
+assert "valid_duration(ia->ctl)" in update_ia
+assert "dhcp6c_ia_local_timer_duration(" in update_ia
 get_ia = function_body(ia, "static struct ia *get_ia(struct dhcp6_if *ifp,")
 assert "dhcp6c_ia_reply_begin(&ia->reply, xid, monotonic_ms())" in update_ia
 assert "dhcp6c_ia_reply_should_skip(&ia->reply, xid)" in update_ia

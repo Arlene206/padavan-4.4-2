@@ -190,6 +190,33 @@ dhcp6c_ia_preferred_lifetime_remaining(uint32_t lifetime,
 		return 0U;
 	return lifetime - (uint32_t)elapsed_seconds;
 }
+
+/*
+ * A zero preferred lifetime does not make an IA invalid while its valid
+ * lifetime remains. In that case use the shortest remaining valid lifetime
+ * to derive missing T1/T2 values, and retain a non-zero floor if both have
+ * expired by the time the reply is applied.
+ */
+static inline uint32_t
+dhcp6c_ia_local_timer_duration(uint32_t preferred_duration,
+			       uint32_t valid_duration,
+			       uint32_t minimum_duration)
+{
+	if (preferred_duration != 0U)
+		return preferred_duration;
+	if (valid_duration != 0U)
+		return valid_duration;
+	return minimum_duration;
+}
+
+static inline uint32_t
+dhcp6c_ia_valid_lifetime_remaining(uint32_t lifetime,
+				   unsigned long long elapsed_ms,
+				   uint32_t infinite_lifetime)
+{
+	return dhcp6c_ia_preferred_lifetime_remaining(
+		lifetime, elapsed_ms, infinite_lifetime);
+}
 static inline int
 dhcp6c_ia_pd_target_needs_apply(int is_dhcp_interface, int already_installed)
 {

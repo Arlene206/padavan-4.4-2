@@ -370,12 +370,19 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 
 		/* if T1 or T2 is 0, determine appropriate values locally. */
 		if (ia->t1 == 0 || ia->t2 == 0) {
-			uint32_t duration;
+			uint32_t duration, preferred_duration, valid_lifetime;
 
-			if (ia->ctl)
-				duration = pref_duration(ia->ctl);
-			else
+			if (ia->ctl) {
+				preferred_duration = pref_duration(ia->ctl);
+				valid_lifetime = 0U;
+				if (preferred_duration == 0U)
+					valid_lifetime = valid_duration(ia->ctl);
+				duration = dhcp6c_ia_local_timer_duration(
+					preferred_duration, valid_lifetime,
+					DHCP6_DURATION_MIN);
+			} else {
 				duration = 1800; /* 30min. XXX: no rationale */
+			}
 
 			if (ia->t1 == 0) {
 				if (duration == DHCP6_DURATION_INFINITE)
@@ -1154,6 +1161,27 @@ static uint32_t pref_duration(struct iactl *iac)
 
 		if (base == DHCP6_DURATION_INFINITE || pltime < base)
 			base = pltime;
+	}
+
+	return base;
+}
+
+static uint32_t valid_duration(struct iactl *iac)
+{
+	struct iaprefix *sp;
+	uint32_t base = DHCP6_DURATION_INFINITE, vltime;
+	unsigned long long now_ms, elapsed_ms;
+
+	/* Determine the smallest period until any lease becomes invalid. */
+	now_ms = monotonic_ms();
+	TAILQ_FOREACH(sp, &iac->iaprefix_head, link) {
+		elapsed_ms = now_ms > sp->updatetime_ms ?
+			now_ms - sp->updatetime_ms : 0ULL;
+		vltime = dhcp6c_ia_valid_lifetime_remaining(
+			sp->pa.vltime, elapsed_ms, DHCP6_DURATION_INFINITE);
+
+		if (base == DHCP6_DURATION_INFINITE || vltime < base)
+			base = vltime;
 	}
 
 	return base;
