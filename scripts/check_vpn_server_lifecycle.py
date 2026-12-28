@@ -2306,6 +2306,12 @@ ordered(presence_reader,[
 ], "OpenVPN checked interface-index reader")
 tap_start=body(openvpn,"static int\nopenvpn_tapif_start")
 tun_start=body(openvpn,"static int\nopenvpn_tunif_start")
+tap_detach=body(openvpn,"static int\nopenvpn_tapif_detach_from_bridge")
+ordered(tap_detach,[
+    "openvpn_interface_presence_read(ifname, &present)",
+    "if (probe_status != 0)", "return probe_status;", "if (!present)", "return 0;",
+    "br_add_del_if(IFNAME_BR, ifname, 0)"
+], "OpenVPN failed-start rollback detaches only owned membership")
 tap_stop=body(openvpn,"static int\nopenvpn_tapif_stop")
 tun_stop=body(openvpn,"static int\nopenvpn_tunif_stop")
 ordered(tap_start,[
@@ -2370,6 +2376,7 @@ for signature,label in (("int\nstart_openvpn_server(void)","server"),
     require("interface_status = openvpn_tunif_start(" in start_fn and
             "interface_status = openvpn_tapif_start(" in start_fn and
             "&interface_created" in start_fn and
+            "&bridge_membership_created" in start_fn and
             "if (interface_status != 0)" in start_fn and
             start_fn.index("openvpn_script_link_ensure(") <
             start_fn.index("openvpn_tunif_start(") <
@@ -2391,6 +2398,8 @@ ordered(rollback_fn, [
     "openvpn_start_rollback_cleanup_owned(process_state,",
     "openvpn_tunif_stop(ifname)",
     "openvpn_tapif_stop(ifname)",
+    "openvpn_start_rollback_cleanup_bridge_membership(",
+    "openvpn_tapif_detach_from_bridge(ifname)",
     "openvpn_script_link_remove_created(script_path,",
     "if (process_state != PROCESS_PRESENCE_ABSENT)",
     "retaining interface and callback link",
@@ -2889,7 +2898,7 @@ ordered(openvpn_server_start,[
     "openvpn_create_server_conf(vpns_cfg, &network, &options)",
     "if (network.is_tun)",
     "openvpn_tunif_start(IFNAME_SERVER_TUN, 1, &interface_created)",
-    "openvpn_tapif_start(IFNAME_SERVER_TAP, 1, 1, &interface_created)"
+    "openvpn_tapif_start(IFNAME_SERVER_TAP, 1, 1, &interface_created,"
 ],"OpenVPN must validate topology and service options before filesystem/config/interface side effects")
 openvpn_server_writer=body(vpn_openvpn,"openvpn_create_server_conf(const char *conf_file,")
 require("network->lan_ip" in openvpn_server_writer and
@@ -3050,7 +3059,8 @@ for token in ("test_started_daemon_rollback_stops_late_child",
               "test_unknown_inventory_propagates_error",
               "test_invalid_inventory_state_fails_closed",
               "test_interrupted_wait_fails_closed",
-              "test_cleanup_requires_absence_and_ownership"):
+              "test_cleanup_requires_absence_and_ownership",
+              "test_bridge_membership_cleanup_requires_ownership_and_absence"):
     require(token in openvpn_rollback_test,
             f"OpenVPN rollback regression missing {token}")
 pidfile_scan = body(vpn_openvpn,
@@ -3087,12 +3097,15 @@ ordered(rollback_fn, [
     "openvpn_start_rollback_cleanup_owned(process_state,",
     "openvpn_tunif_stop(ifname)",
     "openvpn_tapif_stop(ifname)",
+    "openvpn_start_rollback_cleanup_bridge_membership(",
+    "openvpn_tapif_detach_from_bridge(ifname)",
     "openvpn_script_link_remove_created(script_path,",
     "if (process_state != PROCESS_PRESENCE_ABSENT)",
     "retaining interface and callback link"
 ], "OpenVPN startup rollback cleanup ownership/order")
 require("resource_created == 1" in openvpn_rollback_policy and
-        "process_state == PROCESS_PRESENCE_ABSENT" in openvpn_rollback_policy,
+        "process_state == PROCESS_PRESENCE_ABSENT" in openvpn_rollback_policy and
+        "bridge_membership_created == 1 && interface_created == 0" in openvpn_rollback_policy,
         "OpenVPN cleanup requires this attempt's ownership and confirmed absence")
 for helper_signature, label in (
     ("static int\nopenvpn_tapif_start", "TAP"),
@@ -3109,6 +3122,10 @@ for helper_signature, label in (
             "*interface_created = created;" in helper_body,
             f"OpenVPN {label} helper must report only resources created by this attempt")
     if label == "TAP":
+        require("int *bridge_membership_created" in helper_declaration and
+                "*bridge_membership_created = 0;" in helper_body and
+                helper_body.count("br_add_del_if_tracked(") == 1,
+                "TAP helper must report bridge-membership ownership")
         require(helper_body.index("*interface_created = created;") <
                 helper_body.index('status = doSystem("ifconfig %s %s %s"') and
                 '"--rmtun"' not in helper_body and
