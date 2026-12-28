@@ -218,51 +218,80 @@ require("del_dhcp_routes_by_prefix(prefix,wan_ifname,0)" in wan_down and
         "WAN down route, resolver and conntrack cleanup must remain after protocol errors")
 
 # Resolver refresh failures must be returned to WAN/MAN callers without undoing
-# already-established links. DHCP lease acceptance remains based on the route
-# status snapshot taken before the independent resolver publication/reload.
+# already-established links. Match the C source without stripping spaces inside
+# string literals such as "WAN startup" or "MAN down".
 wan_start = function_body_at_column_zero_terminator(
     source, "start_wan_internal(int *remote_service_status_out)"
 )
-wan_start_compact = "".join(wan_start.split())
-start_refresh = 'resolver_refresh_status=refresh_resolvconf_nonfatal("WAN startup",1);'
-start_merge = "wan_start_status=rc_first_service_start_status(wan_start_status,resolver_refresh_status);"
-start_remote_status = (
-    "if(remote_service_status_out)*remote_service_status_out=remote_service_status_ready?"
-    "remote_service_status:route_status_wan_remote_service_status(wan_start_status,wan_interface_configured);"
+start_refresh = re.search(
+    r'resolver_refresh_status\\s*=\\s*refresh_resolvconf_nonfatal\\(\\s*"WAN startup"\\s*,\\s*1\\s*\\)\\s*;',
+    wan_start,
 )
-require(start_refresh in wan_start_compact and start_merge in wan_start_compact and
-        start_remote_status in wan_start_compact and
-        wan_start_compact.index(start_refresh) < wan_start_compact.index(start_merge) <
-        wan_start_compact.index(start_remote_status) <
-        wan_start_compact.index("returnwan_start_status;"),
+start_merge = re.search(
+    r'wan_start_status\\s*=\\s*rc_first_service_start_status\\(\\s*wan_start_status\\s*,\\s*resolver_refresh_status\\s*\\)\\s*;',
+    wan_start,
+)
+start_remote_status = re.search(
+    r'if\\s*\\(\\s*remote_service_status_out\\s*\\)\\s*'
+    r'\\*remote_service_status_out\\s*=\\s*remote_service_status_ready\\s*\\?\\s*'
+    r'remote_service_status\\s*:\\s*route_status_wan_remote_service_status\\s*'
+    r'\\(\\s*wan_start_status\\s*,\\s*wan_interface_configured\\s*\\)\\s*;',
+    wan_start,
+)
+start_return = wan_start.find("return wan_start_status;")
+require(start_refresh is not None and start_merge is not None and
+        start_remote_status is not None and start_return >= 0 and
+        start_refresh.start() < start_merge.start() <
+        start_remote_status.start() < start_return,
         "WAN startup must report resolver failures while retaining its checked remote-service readiness gate")
 
 for signature, reason in (
     ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "WAN up"),
     ("man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,", "MAN up"),
 ):
-    event = "".join(body(source, signature).split())
-    lease_route_snapshot = "if(dhcp_route_status)*dhcp_route_status=status;"
-    refresh = 'route_status=refresh_resolvconf_nonfatal("' + reason + '",0);'
-    aggregate = "status=route_status_accumulate(status,route_status);"
-    require(lease_route_snapshot in event and refresh in event and aggregate in event and
-            event.index(lease_route_snapshot) < event.index(refresh) <
-            event.index(aggregate) < event.index("returnstatus;"),
+    event = body(source, signature)
+    lease_route_snapshot = re.search(
+        r'if\\s*\\(\\s*dhcp_route_status\\s*\\)\\s*'
+        r'\\*dhcp_route_status\\s*=\\s*status\\s*;', event
+    )
+    refresh = re.search(
+        r'route_status\\s*=\\s*refresh_resolvconf_nonfatal\\(\\s*"'
+        + re.escape(reason) + r'"\\s*,\\s*0\\s*\\)\\s*;', event
+    )
+    aggregate = re.search(
+        r'status\\s*=\\s*route_status_accumulate\\(\\s*status\\s*,\\s*route_status\\s*\\)\\s*;',
+        event
+    )
+    result_return = event.find("return status;")
+    require(lease_route_snapshot is not None and refresh is not None and
+            aggregate is not None and result_return >= 0 and
+            lease_route_snapshot.start() < refresh.start() <
+            aggregate.start() < result_return,
             reason + " must report resolver failure after preserving route-only DHCP lease acceptance")
 
-for signature, reason, later_cleanup in (
+for signature, reason, cleanup_pattern in (
     ("wan_down_internal(char *wan_ifname, int unit, int is_static,", "WAN down",
-     'ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL)'),
+     r'ifconfig\\s*\\(\\s*wan_ifname\\s*,\\s*IFUP\\s*,\\s*"0\\.0\\.0\\.0"\\s*,\\s*NULL\\s*\\)'),
     ("man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)", "MAN down",
-     'queue_wan_firewall_restart("MAN down")'),
+     r'queue_wan_firewall_restart\\s*\\(\\s*"MAN down"\\s*\\)'),
 ):
-    event = "".join(body(source, signature).split())
-    refresh = 'route_status=refresh_resolvconf_nonfatal("' + reason + '",0);'
-    aggregate = "status=route_status_accumulate(status,route_status);"
-    require(refresh in event and aggregate in event and later_cleanup in event and
-            event.index(refresh) < event.index(aggregate) <
-            event.index(later_cleanup) < event.index("returnstatus;"),
+    event = body(source, signature)
+    refresh = re.search(
+        r'route_status\\s*=\\s*refresh_resolvconf_nonfatal\\(\\s*"'
+        + re.escape(reason) + r'"\\s*,\\s*0\\s*\\)\\s*;', event
+    )
+    aggregate = re.search(
+        r'status\\s*=\\s*route_status_accumulate\\(\\s*status\\s*,\\s*route_status\\s*\\)\\s*;',
+        event
+    )
+    later_cleanup = re.search(cleanup_pattern, event)
+    result_return = event.find("return status;")
+    require(refresh is not None and aggregate is not None and
+            later_cleanup is not None and result_return >= 0 and
+            refresh.start() < aggregate.start() < later_cleanup.start() <
+            result_return,
             reason + " must report resolver failure and continue independent teardown work")
+
 
 resolver = body(source, "update_resolvconf(int is_first_run, int do_not_notify)")
 resolver_compact = "".join(resolver.split())

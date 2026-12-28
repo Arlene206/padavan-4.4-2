@@ -56,20 +56,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- WAN whole-interface teardown defers EAPOL/Kabinet until every managed interface is confirmed down; ordinary WAN/DHCP deconfig remains immediate. Firmware update preparation keeps EAPOL/Kabinet/802.1x alive until irreversible reboot write.
-- Process lifecycle #52211535715 PASS on `56996e08eca51194b503ea1a2833e519b4817392`; WAN DHCP callback #52211805324 PASS on `655260606407e4f47b6f75dd13c2961d94bcbf8d`; USB modem identity #52212107545 and DNSMasq lifecycle #52212107578 PASS on `06bce7d05f6374fab6c90851b1625702c07e84ad`.
-- Detect-internet run #52212954883 on `c9a82f785029efd3d272726288a06838a5e599aa` passed the corrected `wan_down_internal()` signature extraction, then failed later at inline Python line 492. The duplicate `flash_firmware()` contract still ordered three authenticator stop calls removed by the firmware auth-preservation fix. Replaced that stale nine-operation tuple with the six actual checked stop operations and added explicit assertions that EAPOL/Kabinet/802.1x stops stay absent.
-- Combined firmware production tree XY-C1 #52209380106 PASS on `bfa0ed5a61e6a638180e7b985bb1cff960024dec`: Build XY-C1, TRX verification and artifact upload all PASS; artifact #18016406775 (13,053,038 bytes). Descendants in this slice changed checkers/tests/workflows/docs only; router L4 remains NOT VERIFIED.
+- Production change `26786e52d536eb1d60ea2f02a1a633081d6a995a` propagates `refresh_resolvconf_nonfatal()` failures into WAN startup and WAN/MAN up/down result accumulators. Up-path DHCP route-only status is snapshotted before resolver refresh, so an already accepted lease is not rolled back; down-path cleanup remains non-short-circuiting.
+- Exact WAN route Actions #52214032349 on `26786e5` failed only at step 24, the newly added source-contract checker. Root cause: test normalization removed the space from C string literals (`"WAN startup"` became `"WANstartup"`), producing a false negative. Steps 1–23 passed; later steps were skipped.
+- This follow-up replaces the over-broad whitespace compaction with regex assertions over raw source, preserving event labels and checking result/error ordering. Production C is unchanged in this checker repair. Exact-head rerun is pending.
 
 ## Verification boundary
 
-- Parent for this detect-internet workflow correction: `c9a82f785029efd3d272726288a06838a5e599aa`. Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Exact `06bce7d` Actions PASS: USB modem identity #52212107545, DNSMasq lifecycle #52212107578, HTTPD #52212107529, 802.1x #52212107556, MiniUPnP SSDP #52212107636, NFQUEUE #52212107482, options #52212107546, UDP #52212107602, AI handoff #52212107542, network/lease text #52212107547, select #52212107581 and workflow-size guard #52212107614.
-- Detect-internet #52212954883 failed at the duplicate firmware stop-order contract after the old WAN function signature matcher was fixed; this commit removes only stale EAPOL/Kabinet/802.1x tuple entries and strengthens explicit absence assertions. New exact-head run remains pending.
-- Process #52211535715 PASS on `56996e0`; WAN DHCP #52211805324 PASS on `6552606`. XY-C1 #52209380106 PASS on `bfa0ed5` with Build/TRX/artifact (artifact #18016406775). No local build performed; no physical-router L4 claim.
+- Current main at handoff preparation: `26786e52d536eb1d60ea2f02a1a633081d6a995a`; current backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable; no writes).
+- Exact `26786e5` WAN route workflow #52214032349: FAILED at step 24 due to the checker matcher defect described above; steps 1–23 PASS, remaining conditional steps SKIPPED. The new regex-based checker fix is being committed separately and must be verified on its exact SHA.
+- No local firmware build or physical-router test was run in this slice. The older XY-C1 result #52209380106 on `bfa0ed5` validates that earlier production tree only; do not transfer that evidence to the current WAN source change. Physical L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Confirm this workflow-contract fix and handoff are on `main`; keep the backup unchanged.
-2. Inspect exact-head detect-internet run. If another stale matcher appears, update the source contract rather than weakening behavior checks.
-3. Continue with an independently reproducible production defect; firmware-input changes must receive same-source XY-C1 Build/TRX/artifact validation.
+1. Check the exact new commit SHA's `WAN route operation status regression` run. Fix any checker/source failure from its log; do not infer PASS from the previous SHA.
+2. Verify the remaining exact-head Actions, especially WAN/DHCP callback, WAN teardown, DNSMasq, XY-C1 firmware Build/TRX/artifact. Treat queued/running as PENDING and continue independent review.
+3. After CI confirms this slice, inspect the next concrete WAN/DNS status-returning caller or another independently reproducible production defect; add a regression, test, atomic-commit, and exact-SHA CI loop.
+

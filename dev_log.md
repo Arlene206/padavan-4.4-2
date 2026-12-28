@@ -1,3 +1,11 @@
+## 2026-12-28 — Correct resolver source matcher without stripping C string-literal spaces
+
+- Parent: `26786e52d536eb1d60ea2f02a1a633081d6a995a`. Exact WAN route run #52214032349 failed at step 24, `scripts/check_wan_dns_read_status.py`; the production C change was present, but the new checker compacted all whitespace with `split()`, also deleting meaningful spaces inside C string literals. The expected token `"WAN startup"` therefore could never match the source's `"WAN startup"`. The earlier 23 steps passed; subsequent steps were skipped by the workflow's fail-fast shell.
+- Replaced the new five-path assertions with whitespace-tolerant regular expressions over the original source text. The patterns retain exact event labels, verify result capture and aggregation order, preserve the DHCP route-only snapshot before resolver refresh, and require WAN/MAN teardown to continue into later cleanup.
+- No production source changed in this correction. Exact-head WAN route Actions must be rerun and pass before treating resolver-status propagation as verified. No local build or physical-router test was performed.
+
+---
+
 ## 2026-12-28 — Propagate resolver refresh failures through WAN/MAN status
 
 - Parent: `2fafac1d72c15eaa63d1db707acf275e27cdcf0c`. The nonfatal resolver helper already returned publication/DNSMasq reload failures, but WAN startup, WAN up/down and MAN up/down discarded the result even though those paths expose an operation status to their callers.
