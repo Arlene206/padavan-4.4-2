@@ -1,3 +1,12 @@
+## 2026-12-28 21:43 UTC+8 — Route context-sensitive service aliases through PID 1
+
+- Parent main: `6a5fd6b486711ba153fa5f409f5c6cf7c37ecde2`; result: THIS COMMIT.
+- Caller-backed review found `/sbin/run_telnetd` and `/sbin/restart_firewall` are links to the shared RC binary and execute in short-lived processes. Those processes do not own PID 1's `services_set_protected_listeners_boot_policy()` snapshot: the runtime gate therefore sees default-denied state, while direct firewall refresh can run containment stops against live daemons using an uninitialized boot context. The direct firewall branch also omitted the PID 1 handler's NAT-module reload.
+- Changed both aliases to enqueue `RCN_RESTART_TELNETD` / `RCN_RESTART_FIREWALL`; PID 1 now performs the existing locked service/firewall path with its persistent boot context. Extended the Firewall Startup workflow's source contract to require forwarding from the child aliases and verify that PID 1 retains the actual telnetd, NAT, firewall and listener-refresh dispatch.
+- Local checkout/host suite unavailable; no local compile or host regression is claimed. Exact-head push Actions must validate this commit. MIPS firmware L3 and hardware L4 are not claimed.
+
+---
+
 ## 2026-12-28 — Preserve unknown MiniUPnP interface-index errors
 
 - Parent main: `41b97a6aa2a6e765f27620169fde082578ea3874`; result: `272b455fd8fb2884885e82ab9c59a22d620f1a91`.

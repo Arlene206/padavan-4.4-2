@@ -6838,7 +6838,7 @@ main(int argc, char **argv)
 		ret = -1;
 	}
 	else if (!strcmp(base, "run_telnetd")) {
-		ret = run_telnetd();
+		ret = notify_rc_status(RCN_RESTART_TELNETD);
 	}
 	else if (!strcmp(base, "run_ftpsamba")) {
 #if defined(APP_SMBD)
@@ -6954,16 +6954,8 @@ main(int argc, char **argv)
 		ret = restart_networkmap();
 	}
 	else if (!strcmp(base, "restart_firewall")) {
-		int current_is_ap_mode = 0;
-		int firewall_rules_status = 0;
-		int firewall_status = restart_firewall_with_upnp_lifecycle_lock_status(
-			&firewall_rules_status);
-		int mode_status = get_ap_mode_status(&current_is_ap_mode);
-
-		ret = rc_first_service_start_status(
-			firewall_status,
-			services_refresh_protected_listeners_runtime_policy(
-				mode_status, current_is_ap_mode, firewall_rules_status));
+		/* Run in PID 1 so runtime policy uses the established boot snapshot. */
+		ret = notify_rc_status(RCN_RESTART_FIREWALL);
 	}
 	else if (!strcmp(base, "radio2_toggle")) {
 		ret = rc_manual_toggle_radio_status(0, -1);
