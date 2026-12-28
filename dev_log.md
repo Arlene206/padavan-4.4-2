@@ -1,3 +1,10 @@
+## 2026-12-28 — Align Process WAN shutdown contract with deferred authenticator cleanup
+
+- Parent: dff3c5057063e7e8591678fc3e123aa415f45d18. Exact Process fail-closed run #52210926405 reached the final shared-library/RC integration checker and failed at scripts/check_process_lifecycle_integration.py:2296: it still searched for the old 3-argument public wan_down(man_ifname, unit, 1), while current production code correctly calls wan_down_internal(man_ifname, unit, 1, 1) to defer Kabinet cleanup until whole-interface ifdown. The adjacent checker conditions also expected the former combined EAPOL/Kabinet failure branch and pre-relay auth-stop ordering; current code checks the two auth stops independently inside wan_teardown_authenticator_stop_allowed(ifdown_status), after the confirmed ifdown.
+- Replaced those stale source expectations with explicit ordering/fail-closed contracts: PPPoE relay stop failure must abort, static-route down uses the deferred 4-argument API, all-interface ifdown precedes the authenticator gate, both independent stop attempts remain inside that gate, and callback cleanup follows the auth phase. No production source was changed.
+- Exact dff3 PASS: Aria2 executable identity #52210926272, USB storage hotplug #52210926338, process inventory #52210926418, 802.1x #52210926404, MiniUPnP options #52210926348/NFQUEUE #52210926394/UDP #52210926342/SSDP #52210926390/text #52210926304/select #52210926334 and AI handoff #52210926324. Process #52210926405 failed only at the stale checker assertion. XY-C1 #52210926375 was host-only (Build/TRX/artifact skipped); Aria2 path-confinement #52210926356 was still building. No MIPS L3 or hardware L4 claim.
+
+---
 ## 2026-12-28 — Export Aria2 fd9 race target into the stat interposer
 
 - Parent: 6c2d5d9b91721dedb65060306f978853997ee1e1. The corrected Process checker syntax is now on main. Exact Aria2 run #52210746599 reached the shell identity suite, passed the source contract and lifecycle-lock checks, then failed at the new status-case fd9 link-target assertion.
