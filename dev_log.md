@@ -1,3 +1,10 @@
+## 2026-12-28 08:18 UTC+8 — Normalize all compact IPv6 branch tokens
+
+- Parent main: `cecbe1d7ba83b841702e3352022202dda8d557d3`; result: THIS COMMIT.
+- Exact-5f IPv6 service-type #52193701754 passed every GNU89/ASan/UBSan policy regression, then failed in the checker because its normalized function body was searched with an unnormalized conditional-branch token. The same whitespace mismatch remained in the new disabled/native branch selectors.
+- Normalize both selector tokens to the whitespace-free form used by `ipoe_start_compact`. Together with the immediately preceding error-branch correction, all compact-body lookups now use compact tokens. No firmware source changed; exact-head IPv6 rerun is required.
+---
+
 ## 2026-12-28 08:17 UTC+8 — Normalize the compact IPv6 error-branch token
 
 - Parent main: `5f77627c08ad20e173883793455cbfe3e3305ef2`; result: THIS COMMIT.
