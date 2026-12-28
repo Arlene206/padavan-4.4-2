@@ -231,6 +231,12 @@ assert '#include "dhcp6c_reply_status_policy.h"' in test
 assert "dhcp6c_reply_status_requires_retry" in reply_status_policy
 assert "dhcp6c_reply_status_is_unspecfail" in reply_status_policy
 assert "dhcp6c_reply_status_retry_limit" in reply_status_policy
+assert "#define DHCP6C_REPLY_STATUS_EXTRA_RETRANSMISSIONS 10L" in reply_status_policy
+timer = function_body(client, "static struct dhcp6_timer *client6_timo(void *arg)")
+timer_increment = timer.index("ev->timeouts++;")
+timer_mrc_check = timer.index("ev->timeouts >= ev->max_retrans_cnt")
+timer_first_send = timer.index("client6_send(ev);", timer_mrc_check)
+assert timer_increment < timer_mrc_check < timer_first_send
 
 assert "D6_OPT_SOL_MAX_RT" in dhcp_header
 assert "D6_OPT_INF_MAX_RT" in dhcp_header

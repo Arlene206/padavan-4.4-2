@@ -304,10 +304,45 @@ test_retryable_top_level_reply_status_keeps_transaction(void)
 
 	/* Existing REQUEST MRC is retained; only unbounded exchanges are capped. */
 	assert(dhcp6c_reply_status_retry_limit(10L, 3L) == 10L);
-	assert(dhcp6c_reply_status_retry_limit(0L, 0L) == 10L);
-	assert(dhcp6c_reply_status_retry_limit(0L, 4L) == 14L);
-	assert(dhcp6c_reply_status_retry_limit(0L, -1L) == 10L);
+	assert(dhcp6c_reply_status_retry_limit(0L, 0L) == 11L);
+	assert(dhcp6c_reply_status_retry_limit(0L, 4L) == 15L);
+	assert(dhcp6c_reply_status_retry_limit(0L, -1L) == 11L);
+	assert(dhcp6c_reply_status_retry_limit(0L, LONG_MAX - 11L) == LONG_MAX);
 	assert(dhcp6c_reply_status_retry_limit(0L, LONG_MAX) == LONG_MAX);
+
+	/*
+	 * client6_timo() increments timeouts and checks the MRC before sending.
+	 * Verify the resulting cap permits exactly ten new transmissions,
+	 * both before and after earlier retransmissions in the same exchange.
+	 */
+	{
+		long timeouts = 0L;
+		long retry_limit = dhcp6c_reply_status_retry_limit(0L, timeouts);
+		long retransmissions = 0L;
+
+		for (;;) {
+			++timeouts;
+			if (timeouts >= retry_limit)
+				break;
+			++retransmissions;
+		}
+		assert(retransmissions ==
+		       DHCP6C_REPLY_STATUS_EXTRA_RETRANSMISSIONS);
+	}
+	{
+		long timeouts = 4L;
+		long retry_limit = dhcp6c_reply_status_retry_limit(0L, timeouts);
+		long retransmissions = 0L;
+
+		for (;;) {
+			++timeouts;
+			if (timeouts >= retry_limit)
+				break;
+			++retransmissions;
+		}
+		assert(retransmissions ==
+		       DHCP6C_REPLY_STATUS_EXTRA_RETRANSMISSIONS);
+	}
 }
 
 static void

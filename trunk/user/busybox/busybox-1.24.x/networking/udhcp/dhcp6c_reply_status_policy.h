@@ -20,9 +20,13 @@ dhcp6c_reply_status_is_unspecfail(uint16_t status_code)
 
 /*
  * UnspecFail requires rate- and duration-limited retries. Preserve an
- * existing protocol MRC; otherwise cap a previously unbounded exchange at
- * ten additional timeout/retransmission attempts.
+ * existing protocol MRC; otherwise allow ten retransmissions after the
+ * original transmission and any retransmissions already sent. client6_timo()
+ * increments timeouts, checks MRC, then sends, so the initial transmission
+ * accounts for one count in addition to the existing timeout count.
  */
+#define DHCP6C_REPLY_STATUS_EXTRA_RETRANSMISSIONS 10L
+
 static inline long
 dhcp6c_reply_status_retry_limit(long current_limit, long timeouts)
 {
@@ -30,9 +34,11 @@ dhcp6c_reply_status_retry_limit(long current_limit, long timeouts)
 		return current_limit;
 	if (timeouts < 0)
 		timeouts = 0;
-	if (timeouts > LONG_MAX - 10L)
+	if (timeouts > LONG_MAX - 1L -
+	    DHCP6C_REPLY_STATUS_EXTRA_RETRANSMISSIONS)
 		return LONG_MAX;
-	return timeouts + 10L;
+	return timeouts + 1L +
+		DHCP6C_REPLY_STATUS_EXTRA_RETRANSMISSIONS;
 }
 
 #endif /* DHCP6C_REPLY_STATUS_POLICY_H */
