@@ -1,3 +1,12 @@
+## 2026-12-28 — Align PID 1 shutdown contract checker with shared mask recovery
+
+- Parent main SHA: `9427b6c635f7054f8d59e884d01554b51f8cd736`. PID1 mdev/security run #52232787665 passed, including the policy test compiled with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. The PID1 emergency-shutdown run #52232787638 also passed its synchronous child-wait and compiled signal-policy tests, then failed in `scripts/check_pid1_signal_contract.py`.
+- The only failure was a source assertion requiring a direct `init_signal_mask_update(SIG_SETMASK,&original_mask,NULL,...)` call in `init_main_loop`. The production call was intentionally routed through `init_main_loop_restore_work_mask()` so all restore paths share the SIG_UNBLOCK fallback and bounded retry behavior. Replaced that stale assertion with contracts for the wrapper, three call sites, full-mask recovery gate and normal SIG_BLOCK re-entry.
+- No production source or runtime test changed in this checker-only correction. Exact-head emergency-shutdown validation is pending. Process lifecycle/inventory, XY-C1 firmware and USB storage checks on `9427b6c` were still in progress at last observation.
+- XY-C1 Build/TRX/artifact PASS remains available on exact earlier product tree `ecb0200` (#52229915525, artifact #18024032260); physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-28 — Recover PID 1 queued-work signals after failed mask restoration
 
 - Parent main SHA: `0c5a433b3e98ff35d987c163cd57f52b08f4e7c7`. A saved `SIG_SETMASK` restore failure in PID 1's alarm fallback, console launch or sigsuspend error path could leave SIGUSR1, SIGALRM, SIGCHLD and shutdown notifications inside the queued-work mask. The old code only activated polling for some SIGCHLD-handler failure cases; successful handler installation did not protect against the complete work set remaining blocked.

@@ -249,7 +249,17 @@ assert "reset_status = reset_signals();" in fatal
 assert "wait_mask_build_status" in main_loop
 assert "if(!wait_mask_ready)" in main_loop_compact
 assert "original_mask_ready?NULL:&original_mask" in main_loop_compact
-assert "init_signal_mask_update(SIG_SETMASK,&original_mask,NULL," in main_loop_compact
+mask_recovery = body(init, "init_main_loop_restore_work_mask(")
+mask_recovery_compact = "".join(mask_recovery.split())
+assert "pid1_signal_alarm_fallback_wait_restore_mask(" in mask_recovery
+assert "*original_mask_ready=0;" in mask_recovery_compact
+assert "*work_mask_recovery_pending=1;" in mask_recovery_compact
+assert "init_main_loop_restore_work_mask(&original_mask_ready,&wait_mask_ready,&work_mask_recovery_pending,&original_mask,&wait_mask," in main_loop_compact
+assert main_loop_compact.count("init_main_loop_restore_work_mask(") == 3
+assert "if(work_mask_recovery_pending)" in main_loop_compact
+assert "while(!work_mask_recovery_pending&&" in main_loop_compact
+assert "SIG_UNBLOCK,&wait_mask,NULL," in main_loop_compact
+assert "init_signal_mask_update(SIG_BLOCK,&wait_mask,NULL," in main_loop_compact
 assert "init_signal_mask_update(SIG_BLOCK,&wait_mask,NULL," in main_loop_compact
 assert "if(sigsuspend(&original_mask)<0&&errno!=EINTR)" in main_loop_compact
 assert "test_pid1_signal_mask_update_reports_failures" in pid1_test

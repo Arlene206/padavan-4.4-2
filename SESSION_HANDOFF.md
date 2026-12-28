@@ -56,21 +56,22 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Product-source baseline remains `50f03d642ac421ab348404f9d74f0cb73de76d23`. XY-C1 full Build/TRX/artifact validation passed on exact `ecb020014a323b71db962815005e119f59a3d249` in run #52229915525 (artifact #18024032260, 13,053,403 bytes). Checker-only #52231681109 on `4a1d81e` skipped firmware steps; physical-router L4 remains NOT VERIFIED.
-- Storage ZeroTier checker marker correction commit `0c5a433b3e98ff35d987c163cd57f52b08f4e7c7` now expects the fixture's `TEST_ZT_LAUNCH_STATUS=23`. Exact storage run for `4a1d81e` failed only at the obsolete marker after earlier checks passed; exact-head validation for `0c5a433` still requires confirmation.
-- THIS COMMIT repairs PID 1 normal-context signal-mask recovery: every failed original-mask restore attempts to unblock the complete queued-work signal set. A successful fallback invalidates the saved mask and forces a child drain. If both syscalls fail, the loop enables bounded polling, skips signal waits and retries full unblocking once per second. Alarm polling, console startup and sigsuspend error paths share this wrapper.
-- Added policy regression cases for restore-failure/fallback-success and dual-failure status preservation, plus source-contract checks for all three callsites and persistent retry gating. No local checkout is available; exact CI is required for compile/runtime confirmation.
+- Product-source baseline remains `50f03d642ac421ab348404f9d74f0cb73de76d23`. XY-C1 full Build/TRX/artifact validation passed on exact `ecb020014a323b71db962815005e119f59a3d249` in #52229915525 (artifact #18024032260, 13,053,403 bytes); exact current-source build #52232787667 on `9427b6c` was still in progress at last poll. Physical-router L4 remains NOT VERIFIED.
+- Storage ZeroTier marker correction `0c5a433b3e98ff35d987c163cd57f52b08f4e7c7` expects actual `TEST_ZT_LAUNCH_STATUS=23`; latest storage run #52232787629 on `9427b6c` was in progress, so storage slice not yet marked complete.
+- PID 1 signal-mask recovery source commit `9427b6c635f7054f8d59e884d01554b51f8cd736` adds a full-work-mask unblock fallback after failed `SIG_SETMASK`, and bounded retry/polling if both mask operations fail. The GNU89/Werror/ASan/UBSan policy test and broad PID1 boot source checker passed in mdev job #52232787665. A distinct emergency-shutdown signal-contract job #52232787638 failed only because `scripts/check_pid1_signal_contract.py` still demanded the removed direct `init_signal_mask_update(SIG_SETMASK,...)` call; that is a stale checker contract, not a runtime test failure.
+- THIS COMMIT changes the emergency-shutdown source contract to assert the shared recovery wrapper, all three call sites, full-mask retry gate and saved-mask reblocking. No production source/test changes are made here.
+- On `9427b6c`, process lifecycle regression #52232787664, process inventory #52232787661, XY-C1 #52232787667, USB storage #52232787629 and several other independent jobs were still running at last poll. Check their exact SHA results before claiming PASS/FAIL.
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
 
 ## Verification boundary
 
-- Parent main SHA for THIS COMMIT: `0c5a433b3e98ff35d987c163cd57f52b08f4e7c7`.
-- Exact-head PID 1 mdev/security, process-lifecycle regression and process inventory Actions must be inspected for changed `init.c`, policy, test and checker paths.
-- USB storage exact-head run for `0c5a433` has not been confirmed; the prior `4a1d81e` failure was the obsolete ZeroTier launch-marker assertion corrected in `0c5a433`. XY-C1 Build/TRX/artifact PASS remains evidenced on exact product tree `ecb0200`; no hardware L4 result exists.
+- Parent main SHA for THIS COMMIT: `9427b6c635f7054f8d59e884d01554b51f8cd736`.
+- Exact-head mdev security regression #52232787665 PASSED, including PID1 boot contract and required boot shell regression. The emergency-shutdown job's synchronous recovery-shell test and compiled PID1 signal policy tests PASSED; its later static signal-contract step failed at the obsolete direct-mask assertion. The emergency-shutdown ordering step was skipped.
+- Process lifecycle, inventory, XY-C1 firmware and USB storage runs were still in progress at last observation. No local checkout or physical-router L4 test was available.
 
 ## Exact first action for the next GPT
 
-1. Inspect all Actions triggered by THIS COMMIT, especially init-mdev-security, process-lifecycle regression/inventory and USB storage. Fetch failed logs and fix only concrete regressions.
-2. Verify PID 1 mask-fallback GNU89/Werror/ASan/UBSan tests and source checks PASS, and confirm the storage checker accepts the ZeroTier launch-marker fixture.
-3. Continue with another distinct caller-backed RC/PID 1 startup or service-lifecycle defect; do not reopen completed WAN/SoftEther work without new evidence.
+1. Inspect the exact-head emergency-shutdown run triggered by THIS checker correction. If it fails, read logs and repair only the remaining stale source assertion.
+2. Reconcile all `9427b6c` runs: process lifecycle/inventory, XY-C1 Build/TRX/artifact and USB storage (including the ZeroTier marker). Record exact job/step outcomes.
+3. Continue a distinct P1 service-start/rollback or RC startup propagation defect; do not reopen completed WAN/SoftEther slices without new evidence.
 
