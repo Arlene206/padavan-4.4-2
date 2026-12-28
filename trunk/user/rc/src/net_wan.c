@@ -3520,11 +3520,11 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 {
 	int launch_status = 0;
 	int man_mtu = 0;
-	int static_man_mtu_status = 0;
 	int snapshot_status, nvram_status, publish_status;
 #if defined (USE_IPV6)
 	int ipv6_type_status, ipv6_is_sit;
 	int ipv6_if_status, ipv6_is_ppp;
+	int static_man_mtu_status = 0;
 #endif
 	char man_addr_storage[16], man_mask_storage[16], lan_addr[16], lan_mask[16];
 	char *man_addr = man_addr_storage, *man_mask = man_mask_storage;
@@ -3613,7 +3613,9 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 						   man_ifname, mtu_status);
 				}
 			}
+	#if defined (USE_IPV6)
 			static_man_mtu_status = mtu_status;
+	#endif
 			/*
 			 * A configured MAN MTU is part of the static address transaction:
 			 * never expose an address or routes when that MTU was not applied.
@@ -3963,6 +3965,8 @@ start_wan_internal(int *remote_service_status_out)
 	int nvram_status, modem_type, ifname_status;
 #if defined (USE_IPV6)
 	int ipv6_type_status, ipv6_is_sit;
+	int ipv6_if_status, ipv6_is_ppp;
+	int static_ipoe_mtu_status = 0;
 #endif
 	char wan_ifname[16], wan_ifname_nvram[16];
 
@@ -4077,6 +4081,9 @@ start_wan_internal(int *remote_service_status_out)
 	for (unit = 0; unit < 1; unit++)
 	{
 		int static_address_cleanup_failed = 0;
+#if defined (USE_IPV6)
+		static_ipoe_mtu_status = 0;
+#endif
 #if defined (USE_USB_SUPPORT)
 		int is_usb_modem = 0;
 #endif
@@ -4633,6 +4640,9 @@ start_wan_internal(int *remote_service_status_out)
 				} else {
 					if (wan_mtu >= 1300 && wan_mtu < 1500) {
 						mtu_status = set_interface_mtu(wan_ifname, wan_mtu);
+#if defined (USE_IPV6)
+						static_ipoe_mtu_status = mtu_status;
+#endif
 						if (mtu_status != 0) {
 							wan_err = 1;
 							wan_start_status = rc_first_service_start_status(
@@ -4813,13 +4823,35 @@ start_wan_internal(int *remote_service_status_out)
 				logmessage(LOGNAME,
 					   "cannot determine WAN IPv6 transport for %s (status=%d)",
 					   wan_ifname, ipv6_type_status);
-			} else if (ipv6_is_sit != 1) {
+			} else if (ipv6_is_sit < 0) {
+				/* Preserve disabled-mode teardown even when MTU setup failed. */
 				int ipv6_status = wan6_up(wan_ifname, unit);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, ipv6_status);
 				if (ipv6_status != 0)
-					logmessage(LOGNAME, "WAN IPv6 setup incomplete on %s (status=%d)",
+					logmessage(LOGNAME, "WAN IPv6 disabled-state cleanup incomplete on %s (status=%d)",
 						   wan_ifname, ipv6_status);
+			} else if (ipv6_is_sit == 0) {
+				ipv6_if_status = is_wan_ipv6_if_ppp_status(&ipv6_is_ppp);
+				if (ipv6_if_status != 0) {
+					wan_start_status = rc_first_service_start_status(
+						wan_start_status, ipv6_if_status);
+					logmessage(LOGNAME,
+						   "cannot determine WAN IPv6 PPP interface selection for %s (status=%d)",
+						   wan_ifname, ipv6_if_status);
+				} else if (wan_static_ipv6_setup_allowed(
+						static_ipoe_mtu_status, ipv6_is_ppp)) {
+					int ipv6_status = wan6_up(wan_ifname, unit);
+					wan_start_status = rc_first_service_start_status(
+						wan_start_status, ipv6_status);
+					if (ipv6_status != 0)
+						logmessage(LOGNAME, "WAN IPv6 setup incomplete on %s (status=%d)",
+							   wan_ifname, ipv6_status);
+				} else {
+					logmessage(LOGNAME,
+						   "skipping native WAN IPv6 activation on %s because static MTU setup failed (status=%d)",
+						   wan_ifname, static_ipoe_mtu_status);
+				}
 			}
 #endif
 		}

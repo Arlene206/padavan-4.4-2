@@ -405,11 +405,37 @@ require(
     "test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup();" in TEST,
     "MAN MTU IPv4/IPv6 fail-closed regression must run from main()",
 )
+require("test_static_ipoe_mtu_failure_blocks_native_ipv6();" in TEST,
+        "static IPoE MTU failure must have a native IPv6 regression")
 for token in (
     "assert(ipv6_attempts == 0);",
     "assert(ipv6_attempts == 1);",
 ):
     require(token in TEST, "MAN MTU native IPv6 regression missing " + token)
+ipoe_start = body(WAN, "start_wan_internal(int *remote_service_status_out)")
+ipoe_mtu_set = ipoe_start.index("mtu_status = set_interface_mtu(wan_ifname, wan_mtu);")
+ipoe_mtu_capture = ipoe_start.index("static_ipoe_mtu_status = mtu_status;", ipoe_mtu_set)
+ipoe_ipv6_disabled = ipoe_start.index("else if (ipv6_is_sit < 0)")
+ipoe_ipv6_native = ipoe_start.index("else if (ipv6_is_sit == 0)", ipoe_ipv6_disabled)
+ipoe_ipv6_selector = ipoe_start.index(
+    "ipv6_if_status = is_wan_ipv6_if_ppp_status(&ipv6_is_ppp);", ipoe_ipv6_native
+)
+ipoe_ipv6_gate = ipoe_start.index(
+    "wan_static_ipv6_setup_allowed(", ipoe_ipv6_selector
+)
+ipoe_ipv6_up = ipoe_start.index(
+    "int ipv6_status = wan6_up(wan_ifname, unit);", ipoe_ipv6_gate
+)
+require(
+    ipoe_mtu_set < ipoe_mtu_capture < ipoe_ipv6_disabled < ipoe_ipv6_native
+    < ipoe_ipv6_selector < ipoe_ipv6_gate < ipoe_ipv6_up,
+    "static IPoE custom-MTU failure must block physical native IPv6 but preserve PPP/disabled-mode handling",
+)
+static_ipv6_policy = body(POLICY, "wan_static_ipv6_setup_allowed(")
+require(
+    "return ipv6_is_ppp || physical_mtu_status == 0;" in static_ipv6_policy,
+    "only physical native IPv6 depends on physical MTU readiness; PPP IPv6 remains independent",
+)
 
 require(
     "return launch_status;" in launch_wanx,

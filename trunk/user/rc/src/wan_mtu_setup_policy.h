@@ -23,6 +23,16 @@ wan_static_man_address_setup_allowed(int mtu_status)
 }
 
 /*
+ * A physical MTU failure blocks native IPv6 on that interface. PPP IPv6
+ * is independent because it uses the PPP link MTU.
+ */
+static inline int
+wan_static_ipv6_setup_allowed(int physical_mtu_status, int ipv6_is_ppp)
+{
+	return ipv6_is_ppp || physical_mtu_status == 0;
+}
+
+/*
  * DHCP option 26 specifies the interface MTU. The DHCP parser in this
  * firmware accepts 576..1500; explicit 1500 restores Ethernet default after
  * a smaller lease MTU. This is separate from the narrower static/UI policy.

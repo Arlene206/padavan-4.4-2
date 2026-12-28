@@ -514,7 +514,7 @@ test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup(void)
 		address_attempts++;
 		route_attempts++;
 	}
-	if (wan_static_man_address_setup_allowed(mtu_status))
+	if (wan_static_ipv6_setup_allowed(mtu_status, 0))
 		ipv6_attempts++;
 	assert(man_error == 1);
 	assert(address_attempts == 0);
@@ -522,6 +522,8 @@ test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup(void)
 	assert(ipv6_attempts == 0);
 	assert(status == EIO);
 	assert(!wan_static_man_address_setup_allowed(EIO));
+	assert(!wan_static_ipv6_setup_allowed(EIO, 0));
+	assert(wan_static_ipv6_setup_allowed(EIO, 1));
 
 	/* The no-custom-MTU/default path and successful custom MTU still activate. */
 	man_error = 0;
@@ -532,12 +534,33 @@ test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup(void)
 		address_attempts++;
 		route_attempts++;
 	}
-	if (wan_static_man_address_setup_allowed(mtu_status))
+	if (wan_static_ipv6_setup_allowed(mtu_status, 0))
 		ipv6_attempts++;
 	assert(man_error == 0);
 	assert(address_attempts == 1);
 	assert(route_attempts == 1);
 	assert(ipv6_attempts == 1);
+}
+
+static void
+test_static_ipoe_mtu_failure_blocks_native_ipv6(void)
+{
+	int mtu_status = EIO;
+	int ipv6_is_ppp = 0;
+	int ipv6_attempts = 0;
+
+	if (wan_static_ipv6_setup_allowed(mtu_status, ipv6_is_ppp))
+		ipv6_attempts++;
+	assert(ipv6_attempts == 0);
+	ipv6_is_ppp = 1;
+	if (wan_static_ipv6_setup_allowed(mtu_status, ipv6_is_ppp))
+		ipv6_attempts++;
+	assert(ipv6_attempts == 1);
+	mtu_status = 0;
+	ipv6_is_ppp = 0;
+	if (wan_static_ipv6_setup_allowed(mtu_status, ipv6_is_ppp))
+		ipv6_attempts++;
+	assert(ipv6_attempts == 2);
 }
 
 static void
@@ -1146,6 +1169,7 @@ main(void)
 	test_wan_physical_ifup_failure_publishes_unit_error();
 	test_wan_early_abort_recovery_publishes_error_and_preserves_cause();
 	test_man_custom_mtu_failure_blocks_address_route_and_ipv6_setup();
+	test_static_ipoe_mtu_failure_blocks_native_ipv6();
 	test_first_error_survives_lan_restart_recovery();
 	test_router_lan_teardown_preserves_route_failure_and_continues();
 	test_router_lan_teardown_preserves_ipv6_clear_failure_and_continues();
