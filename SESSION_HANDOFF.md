@@ -57,19 +57,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Active task
 
 - P1 wireless 802.1X fail-closed teardown covers boot failure rollback and normal PID 1 shutdown: per-band VIFs are stopped before their authenticator, and uncertain shutdown keeps the daemon alive.
-- A further WAN teardown defect is now fixed in `net_wan.c::stop_wan_locked()`: EAPOL and Kabinet authentication are no longer stopped before all managed WAN interfaces are checked down. If any interface ifdown fails, authentication daemons remain active while `abort_resume_detect` resumes monitoring. Once all ifdowns succeed, both independent authenticator stops are attempted and their failures remain part of the teardown result.
-- Regression added to `wan_teardown_policy.h` / `tests/wan_teardown_policy.c`, with exact source-order checks in `.github/workflows/wan-teardown-stability.yml`.
+- P1 WAN teardown fix is in production source commit `a45cbc8e5a6b1618603db7001b21baac61fdc6bb`: `stop_wan_locked()` now keeps EAPOL and Kabinet authentication daemons alive until `wan_teardown_ifdown_interfaces()` confirms all managed WAN interfaces down. When any ifdown fails, it aborts with authentication preserved and resumes monitoring. Once all ifdowns succeed, both auth stops run and failures are returned.
+- Added a GNU89 policy regression and inline exact source-order assertions. First exact-head run #52204804755 is queued and uses an older workflow assertion for the previous local-variable declaration; this checker mismatch is corrected in the current checkpoint.
 
 ## Verification boundary
 
-- Existing production source milestone: `87313a18e50129d6cc39074190478f366b335cc1` (802.1X boot and shutdown radio-before-auth fixes). The main branch also has the Process integration checker correction `e7bc20c1c7362d7f4352a39e66ef6f7dea95c14b`.
+- WAN production source commit: `a45cbc8e5a6b1618603db7001b21baac61fdc6bb`; checker/handoff correction parent is that source SHA.
 - Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Previous exact-SHA evidence: dedicated 802.1X boot rollback and Wireless restart marker passed on production SHA `87313a18...`; the Process inventory rerun on later main was still pending at the last poll. XY-C1 firmware Build/TRX/artifact and DBDC production build also need completion confirmation.
-- This WAN change adds `net_wan.c`, the WAN teardown policy/test, and inline WAN workflow source-order assertions. Exact-head WAN, Process, and XY-C1 Actions are pending. No local compile or physical router validation is claimed.
+- Earlier exact-SHA evidence: boot 802.1X fail-closed #52203997658 PASS and Wireless restart marker #52203997592 PASS on `87313a18...`; Process lifecycle correction run #52204233208 PASS on its pre-WAN parent.
+- WAN teardown #52204804755 on `a45cbc8e...` was QUEUED at the last poll. Inspection of its workflow revealed a stale checker assertion expecting the old function-scope `eapol_stop_status/kabinet_stop_status` declarations; source now declares them inside the confirmed-ifdown block. The assertion is updated here, and a new exact-head run is required.
+- Also pending on `a45cbc8e...`: Process inventory #52204804757, XY-C1 Firmware Validation #52204804692, Wireless DBDC cross-build #52204804740 and 802.1x event-loop safety #52204804732. No local compile, MIPS L3 or physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and immutable backup, then check exact-head `WAN interface teardown stability regression` for the new ifdown-before-auth assertions and GNU89 policy test.
-2. Check exact-head Process lifecycle, XY-C1 firmware Build/TRX/artifact, Wireless DBDC and dedicated 802.1X workflows. Triage any failure from the specific job log; a PENDING run is not a reason to stop independent development.
-3. Continue the P1 startup/shutdown review only for concrete status/rollback defects. The known WAN defect was specifically that auth daemons stopped before a later ifdown could fail; this change retains them on that path.
-4. Keep backup immutable. Physical-router L4 remains unverified.
+1. Refresh live `main` and backup. Check the new exact-head WAN teardown stability run after this checker-only correction; confirm policy C test, source-order assertions, and shell/build steps pass.
+2. Inspect the previous `a45cbc8e...` WAN run #52204804755 as historical evidence; it may fail at the stale declaration assertion. Then check exact-head Process inventory, XY-C1 Build/TRX/artifact, Wireless DBDC and 802.1x event-loop runs.
+3. Continue P1 startup/shutdown review for concrete status/rollback defects only. The WAN auth teardown path is fixed; ifdown errors now leave EAPOL/Kabinet alive.
+4. Keep backup immutable. Hardware L4 remains unverified.
