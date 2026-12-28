@@ -1,3 +1,11 @@
+## 2026-12-28 — Preserve 802.1X through uncertain shutdown radio teardown
+
+- Parent/source SHA: `87313a18e50129d6cc39074190478f366b335cc1`. A second concrete fail-open ordering defect was found in `shutdown_router()`: PID 1 previously called `stop_8021x_all()` before `stop_wifi_all_wl()` / `stop_wifi_all_rt()`. If any VIF teardown failed, a still-active AP could lose its 802.1X authenticator.
+- Commit `87313a18e50129d6cc39074190478f366b335cc1` now stops each band's VIFs first, then stops only that band's authenticator after confirmed radio-down. On uncertain radio teardown it preserves the daemon, records `-ECANCELED`, logs the reason, and keeps the existing MTD persistence gate closed. Boot rollback and shutdown share the renamed confirmed-radio-down predicate.
+- Added process-lifecycle source assertions for both shutdown bands and kept the GNU89 regression tied to the shared helper. Exact-head Process inventory, 802.1X regression and XY-C1 Actions are pending; no local firmware build or hardware shutdown test is claimed.
+
+---
+
 ## 2026-12-28 — Align process-lifecycle gate with radio-first 802.1X rollback
 
 - Parent: `f493ff63057788bf91f50f9e33cbea847efa8316`. The source fix in `a17cd09170f744dff875ab65577e95d336cbe1d7` passed the dedicated 802.1X policy executable, but the broad process-lifecycle workflow #52202724788 stopped at its older source checker.

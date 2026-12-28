@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Current main source baseline: this checkpoint commit, parent `6225621bbff71ffaa5d3180dbb34655589a9cff8`; the boot 802.1X rollback correction now requires confirmed band-interface shutdown before authenticator teardown. PID 1 continues to gate the rest of router startup on incomplete rollback.
+- Current main source baseline: production source commit `87313a18e50129d6cc39074190478f366b335cc1` (parent `1f215ed54ca24e1e0d12dbd3365a66d8dac5aa3a`); boot rollback and normal shutdown now require confirmed band-interface teardown before 802.1X authenticator stop. The handoff/roadmap checkpoint is a docs-only child commit.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 - No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
