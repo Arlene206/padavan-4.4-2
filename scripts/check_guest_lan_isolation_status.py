@@ -786,12 +786,31 @@ for signature, band, bridge_mode in (
     assert compact.index(snapshot_call) < compact.index("wif_control_success(ifname_apcli,1)")
     assert "cleanup_failure_status_out" in body
 
-assert "if (!all_started)" in function_body(
-    wifi, "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)"
-)
-assert "if (!all_started)" in function_body(
-    wifi, "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)"
-)
+for signature, bridge_managed in (
+    (
+        "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+        "1",
+    ),
+    (
+        "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+        "bridge_managed",
+    ),
+):
+    apcli_body = function_body(wifi, signature)
+    apcli_compact = "".join(apcli_body.split())
+    bridge_record = (
+        "bridge_attach_status=wireless_bridge_membership_record("
+        "&all_started,ifname_apcli,bridge_attach_to_lan);"
+    )
+    bridge_failure = (
+        "if(bridge_attach_status!=0)returnwireless_apcli_start_fail("
+        f"ifname_apcli,{bridge_managed},bridge_attach_status,cleanup_failure_status_out);"
+    )
+    record_at = apcli_compact.index(bridge_record)
+    failure_at = apcli_compact.index(bridge_failure, record_at)
+    assert record_at < failure_at
+    assert "if (!all_started)" not in apcli_body
+    assert "wireless_apcli_start_fail(ifname_apcli," + bridge_managed + ",-EIO," not in apcli_compact
 
 # Inactive APCLI teardown must report rollback completeness separately from
 # an already-failed startup aggregate, so init_bridge can still block br0.
