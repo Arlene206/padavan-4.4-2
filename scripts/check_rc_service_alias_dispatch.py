@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the DHCP restart applet on PID 1's checked AP/router dispatch path."""
+"""Keep context-sensitive restart applets on PID 1's serialized dispatch path."""
 from pathlib import Path
 import re
 
@@ -101,4 +101,30 @@ router_open = ap_close + 1 + router_match.end() - 1
 router_body, _ = block_body(dispatch, router_open)
 assert router_body.count("restart_dhcpd()") == 1
 
-print("RC DHCP restart alias PID 1 mode gate and AP host refresh contract: PASS")
+# Full radio restarts stop and reload substantial shared driver state. Keep
+# these operations in PID 1's notification loop so concurrent band restarts
+# are processed in one serialized dispatcher rather than independent applets.
+for alias_name, event_name, direct_call in (
+    ("radio2_restart", "RCN_RESTART_WIFI2", "restart_wifi_rt("),
+    ("radio5_restart", "RCN_RESTART_WIFI5", "restart_wifi_wl("),
+):
+    alias, _ = body_after(RC, f'else if (!strcmp(base, "{alias_name}"))')
+    alias_compact = compact(alias)
+    assert f"notify_rc_status({event_name})" in alias_compact
+    assert direct_call not in alias_compact
+
+# PID 1 retains the checked scheduled target and performs each complete
+# restart from its serialized notification-dispatch path.
+for event_name, band, restart_call in (
+    ("RCN_RESTART_WIFI2", 0, "restart_wifi_rt(radio_on, 1)"),
+    ("RCN_RESTART_WIFI5", 1, "restart_wifi_wl(radio_on, 1)"),
+):
+    dispatch, _ = body_after(
+        RC, f"else if (!strcmp(entry->d_name, {event_name}))"
+    )
+    dispatch_compact = compact(dispatch)
+    assert f"wireless_radio_restart_target_status({band},&radio_on)" in dispatch_compact
+    assert compact(restart_call) in dispatch_compact
+    assert "rc_notify_merge_action_result" in dispatch_compact
+
+print("RC DHCP and Wi-Fi restart alias PID 1 dispatch contracts: PASS")

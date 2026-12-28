@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "scripts/check_wireless_radio_control_error.py"
+      - "scripts/check_rc_service_alias_dispatch.py"
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/btn_action.c"
@@ -45,6 +46,7 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "scripts/check_wireless_radio_control_error.py"
+      - "scripts/check_rc_service_alias_dispatch.py"
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/btn_action.c"
@@ -87,6 +89,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Wi-Fi restart applets use PID 1 serialized dispatch
+        run: python3 scripts/check_rc_service_alias_dispatch.py
       - name: Verify wireless mode selectors reject values outside 0 through 4
         run: |
           python3 - <<'PY'

@@ -1,3 +1,12 @@
+## 2026-12-28 — Serialize full radio restarts through PID 1
+
+- Parent main: `16c08715ba3ee7ac38f05145a473805d05325258`; result: THIS COMMIT.
+- Caller review found `radio2_restart` and `radio5_restart` ran `restart_wifi_rt/wl(..., 1)` directly in short-lived RC applets. Those full config/driver transitions have no enclosing cross-process lifecycle lock; parallel band restart applets could interleave stop/start and DBDC peer recovery. PID 1 already has `RCN_RESTART_WIFI2/5` handlers with checked scheduled-target resolution and the same restart functions, processed through its serialized notification loop.
+- Routed both aliases through `notify_rc_status(RCN_RESTART_WIFI2/5)`. Extended `check_rc_service_alias_dispatch.py` to assert both child-to-PID1 handoffs and the retained checked target/restart dispatch; wired it into Wireless Radio State push/PR validation. DHCP AP-host preflight checks remain intact.
+- Exact parent `16c0871` Actions: 10/10 completed PASS, including DNSMasq lifecycle, AI handoff and related MiniUPnP/HTTPD/802.1x checks. XY-C1 #52313562881 and DBDC #52313562880 remain in progress on product-source SHA `dcad132e`; no MIPS L3 or physical-router L4 is claimed.
+
+---
+
 ## 2026-12-28 — Align Wing lifecycle contract with PID 1 DHCP dispatch
 
 - Parent main: `fb28d1bb28ce691763b0260a79fd67e2a17b3197`; result: THIS COMMIT.

@@ -6999,18 +6999,8 @@ main(int argc, char **argv)
 		}
 	}
 	else if (!strcmp(base, "radio2_restart")) {
-		int radio_on = 0;
-		int radio_status = wireless_radio_restart_target_status(0, &radio_on);
-
-		if (radio_status != 0) {
-			errno = radio_status;
-			logmessage(LOGNAME,
-				   "2.4GHz radio restart skipped: cannot resolve scheduled target (status=%d)",
-				   radio_status);
-			ret = -radio_status;
-		} else {
-			ret = restart_wifi_rt(radio_on, 1);
-		}
+		/* Serialize the full radio/config transition with PID 1 notifications. */
+		ret = notify_rc_status(RCN_RESTART_WIFI2);
 	}
 #if BOARD_HAS_5G_RADIO
 	else if (!strcmp(base, "radio5_toggle")) {
@@ -7048,18 +7038,8 @@ main(int argc, char **argv)
 		}
 	}
 	else if (!strcmp(base, "radio5_restart")) {
-		int radio_on = 0;
-		int radio_status = wireless_radio_restart_target_status(1, &radio_on);
-
-		if (radio_status != 0) {
-			errno = radio_status;
-			logmessage(LOGNAME,
-				   "5GHz radio restart skipped: cannot resolve scheduled target (status=%d)",
-				   radio_status);
-			ret = -radio_status;
-		} else {
-			ret = restart_wifi_wl(radio_on, 1);
-		}
+		/* Serialize the full radio/config transition with PID 1 notifications. */
+		ret = notify_rc_status(RCN_RESTART_WIFI5);
 	}
 #endif
 	else if (!strcmp(base, "lan_eeprom_mac")) {

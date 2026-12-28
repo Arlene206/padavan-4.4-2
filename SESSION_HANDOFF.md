@@ -5,29 +5,29 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Current source baseline before this validation-contract repair: `fb28d1bb28ce691763b0260a79fd67e2a17b3197`. The preceding product-source slice `dcad132e` routes the short-lived `restart_dhcpd` applet through PID 1's `RCN_RESTART_DHCPD` branch; its dedicated source-contract checker verifies fail-closed mode handling and AP-host-refresh ordering.
-- `fb28d1bb` already corrected one stale DNSMasq workflow assertion. A second checker still expected the old child call and is corrected by this commit.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only. PR #1 remains closed/unmerged; old AliDDNS CA-bootstrap/HMAC work is superseded/ported.
+- Parent for the current atomic slice: `16c08715ba3ee7ac38f05145a473805d05325258`. Its DHCP applet forwards through PID 1 so the AP-host refresh and fail-closed AP/router check are preserved.
+- Exact push Actions on parent `16c0871`: 10/10 completed PASS, including DNSMasq lifecycle #52314648238, AI handoff #52314648127, and related MiniUPnP/HTTPD/802.1x checks. These do not validate the current slice.
+- Product-source SHA `dcad132e84d8c49726e7091d09d179078877027c`: XY-C1 #52313562881 and Wireless DBDC #52313562880 were still IN_PROGRESS at the most recent poll; USB hotplug #52313563725 passed. These are the outstanding L3 builds known here; re-poll before ending, but do not wait instead of doing other work.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only. PR #1 remains closed/unmerged; old AliDDNS bootstrap/HMAC work is superseded/ported.
 
 ## Active task
 
-- Push run `#52314257630` for `fb28d1b` failed at the final step, `Verify Wing DNSMasq updates use the managed RC lifecycle`. Log pinpointed `scripts/check_wing_dnsmasq_lifecycle.py:68`, whose assertion still required `ret = restart_dhcpd();`.
-- All earlier DNSMasq C/policy regressions and all Wing shell regressions in that run passed. This validation repair changes only the stale assertion: require `ret = notify_rc_status(RCN_RESTART_DHCPD);` and reject the direct child call. The existing assertion that the underlying `restart_dhcpd(void)` function owns its DNSMasq lifecycle lock remains.
-- Product-source commit `dcad132e` had one earlier checker failure `#52313562900`; `fb28d1bb` corrected that inline contract. This commit addresses the additional Wing checker found by the next push run.
-- Caller-backed alias review: `restart_dns` and `restart_networkmap` remain direct because their helpers use cross-process lifecycle locks, process identity/inventory and bridge readiness without PID 1-owned boot snapshots. `run_minidlna` remains direct because its daemon configuration binds to `br0` and startup verifies LAN-interface readiness. `run_samba` is not in the protected-listener boot-stop set and its restart uses the storage-operation barrier; no PID 1-only dependency was established, so it remains unchanged.
+- `radio2_restart` and `radio5_restart` CLI applets previously invoked full `restart_wifi_rt/wl(..., 1)` transitions directly in short-lived child processes. Those paths have no enclosing cross-process lifecycle lock. Concurrent 2.4GHz and 5GHz restarts can both stop/start shared driver state and DBDC peer recovery.
+- PID 1 already implements `RCN_RESTART_WIFI2/5`: it resolves a checked scheduled target and invokes the same restart functions from its serialized notification dispatcher. This slice forwards both CLI aliases through those existing events, without changing manual radio toggles or guest controls.
+- `scripts/check_rc_service_alias_dispatch.py` now checks DHCP mode/host-refresh safety plus both radio alias-to-PID1 handoffs and retained dispatcher behavior; Wireless Radio State push/PR validation runs this checker.
 
 ## Verification boundary
 
-- Exact failure evidence: `#52314257630`, `dnsmasq-lifecycle` job; all policy/C tests and Wing shell regressions passed before the Python source assertion failed. Failure is a stale test expectation, not a runtime or firmware regression.
-- The replacement checker expectation is structurally unambiguous. New exact-SHA DNSMasq/Firewall/AI-handoff/size-guard Actions are required before marking the repair PASS.
-- No complete local repository checkout or firmware compile is available here. Recheck XY-C1/DBDC on the product-source SHA `dcad132e`; this checker-only validation commit does not itself establish MIPS L3. Physical-router L4 remains NOT VERIFIED.
+- Pre-publication source-contract checks verify the two aliases queue `RCN_RESTART_WIFI2/5`, do not call the restart helpers in children, and PID 1 still resolves scheduled targets and calls the band-specific restart function.
+- Parent SHA's 10 Actions all passed; exact-head Actions for the current slice must still run and be checked. No complete local firmware checkout/build is available; MIPS L3 and hardware/router L4 are not claimed.
+- Product-source SHA `dcad132e` still needs XY-C1 Build/TRX/artifact and Wireless DBDC Build/upload results; do not infer them from this later dispatch SHA.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and query all push Actions for its exact SHA. Inspect DNSMasq lifecycle first; confirm the Wing checker now passes and that the rest of the workflow remains green. Inspect the first causal log for any new FAIL.
-2. Recheck XY-C1 Build/TRX/artifact and Wireless DBDC Build/upload status for product-source SHA `dcad132e84d8c49726e7091d09d179078877027c`; do not infer L3 from script-only commits or skipped product-build jobs.
-3. Continue caller-backed review of remaining RC applet paths for genuine PID 1-only dependencies. Do not repeat the already-reviewed DHCP, DNS, networkmap, MiniDLNA, or protected storage/listener paths unless new evidence changes their call graph.
-4. Continue main-only atomic implementation and exact-SHA verification. Never create development branches/PRs or modify the immutable backup.
+1. Fetch live `main` and query all push Actions for that exact SHA. Confirm Wireless Radio State, Firewall Startup, Workflow File Size Guard, AI handoff, and DNSMasq lifecycle; inspect the first causal log for any FAIL.
+2. Re-poll XY-C1 #52313562881 and Wireless DBDC #52313562880 for product-source SHA `dcad132e84d8c49726e7091d09d179078877027c`. Inspect jobs/artifacts and report L3 only if both production Build/TRX/artifact paths are verified.
+3. Continue caller-backed review of remaining RC applets for real PID 1-only or serialization dependencies. Already reviewed and left direct: `restart_dns`, `restart_networkmap`, `run_minidlna`, and `run_samba`; do not repeat absent new evidence. DHCP and full radio restarts now queue through PID 1.
+4. Keep main-only small atomic commits. Never create development branches/PRs or modify the immutable backup.
 
 ## Mandatory handoff checkpoint
 
