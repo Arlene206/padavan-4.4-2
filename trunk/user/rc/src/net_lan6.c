@@ -535,38 +535,17 @@ int get_lan_addr6_host_snapshot_status(int *ipv6_type,
 				      size_t p_addr6s_size)
 {
 	char lan_addr6[LAN6_RESET_ADDRESS_SIZE] = {0};
-	char *slash;
-	size_t length;
 	int selected_type = IPV6_DISABLED;
 	int status;
 
-	if (!p_addr6s || p_addr6s_size == 0)
+	if (!p_addr6s || p_addr6s_size == 0 || !ipv6_type)
 		return EINVAL;
-	p_addr6s[0] = '\0';
-	if (!ipv6_type)
-		return EINVAL;
-	*ipv6_type = IPV6_DISABLED;
 
 	status = lan6_read_service_option_snapshot(
 		"lan_addr6", lan_addr6, sizeof(lan_addr6), &selected_type);
-	if (status != 0)
-		return status;
-
-	*ipv6_type = selected_type;
-	if (selected_type == IPV6_DISABLED || !lan_addr6[0])
-		return 0;
-
-	slash = strchr(lan_addr6, '/');
-	if (slash)
-		*slash = '\0';
-	if (!lan_addr6[0])
-		return 0;
-
-	length = strlen(lan_addr6);
-	if (length >= p_addr6s_size)
-		return ENAMETOOLONG;
-	memcpy(p_addr6s, lan_addr6, length + 1);
-	return 0;
+	return lan6_host_address_snapshot_publish_status(
+		status, selected_type, IPV6_DISABLED, lan_addr6,
+		p_addr6s, p_addr6s_size, ipv6_type);
 }
 
 char *get_lan_addr6_host(char *p_addr6s)

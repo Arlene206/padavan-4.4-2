@@ -313,6 +313,52 @@ test_option_snapshot_failures_clear_outputs_and_close_transaction(void)
 	assert(f.begins == 1 && f.reads == 0 && f.ends == 0 && !f.active);
 }
 
+static void
+test_host_address_and_service_type_publish_atomically(void)
+{
+	char host_address[64] = "stale";
+	int ipv6_type = 99;
+
+	assert(lan6_host_address_snapshot_publish_status(
+		       0, 2, 0, "2001:db8::1/64", host_address,
+		       sizeof(host_address), &ipv6_type) == 0);
+	assert(ipv6_type == 2);
+	assert(strcmp(host_address, "2001:db8::1") == 0);
+
+	/* A short output buffer must not publish only the enabled selector. */
+	strcpy(host_address, "stale");
+	ipv6_type = 99;
+	assert(lan6_host_address_snapshot_publish_status(
+		       0, 2, 0, "2001:db8::1/64", host_address,
+		       4, &ipv6_type) == ENAMETOOLONG);
+	assert(ipv6_type == 0);
+	assert(host_address[0] == '\0');
+
+	/* A failed NVRAM snapshot likewise leaves the pair disabled and empty. */
+	strcpy(host_address, "stale");
+	ipv6_type = 99;
+	assert(lan6_host_address_snapshot_publish_status(
+		       EACCES, 2, 0, "2001:db8::1/64", host_address,
+		       sizeof(host_address), &ipv6_type) == EACCES);
+	assert(ipv6_type == 0);
+	assert(host_address[0] == '\0');
+
+	/* Enabled service without a derived address remains a valid empty result. */
+	ipv6_type = 99;
+	assert(lan6_host_address_snapshot_publish_status(
+		       0, 2, 0, "", host_address,
+		       sizeof(host_address), &ipv6_type) == 0);
+	assert(ipv6_type == 2 && host_address[0] == '\0');
+
+	/* Disabled IPv6 never exposes a stale address. */
+	strcpy(host_address, "stale");
+	ipv6_type = 99;
+	assert(lan6_host_address_snapshot_publish_status(
+		       0, 0, 0, "2001:db8::1/64", host_address,
+		       sizeof(host_address), &ipv6_type) == 0);
+	assert(ipv6_type == 0 && host_address[0] == '\0');
+}
+
 int
 main(void)
 {
@@ -323,6 +369,7 @@ main(void)
 	test_static_tunnel_and_excluded_modes_keep_dependency_rules();
 	test_missing_and_unknown_service_fall_back_to_disabled();
 	test_transaction_failure_never_publishes_partial_values();
+	test_host_address_and_service_type_publish_atomically();
 	puts("LAN IPv6 service/config generation snapshot regression: PASS");
 	return 0;
 }

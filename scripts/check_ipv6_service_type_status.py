@@ -433,6 +433,7 @@ for marker in (
     "test_static_tunnel_and_excluded_modes_keep_dependency_rules",
     "test_missing_and_unknown_service_fall_back_to_disabled",
     "test_transaction_failure_never_publishes_partial_values",
+    "test_host_address_and_service_type_publish_atomically",
 ):
     assert marker in lan6_snapshot_test
 radv_status_getter = function_body(
@@ -535,10 +536,20 @@ lan_addr6_host_snapshot = function_body(
 host_snapshot_read = lan_addr6_host_snapshot.index(
     'lan6_read_service_option_snapshot(\n\t\t"lan_addr6"'
 )
-host_type_publish = lan_addr6_host_snapshot.index("*ipv6_type = selected_type;")
-host_addr_parse = lan_addr6_host_snapshot.index("strchr(lan_addr6, '/')")
-assert host_snapshot_read < host_type_publish < host_addr_parse
+host_publish = lan_addr6_host_snapshot.index(
+    "return lan6_host_address_snapshot_publish_status("
+)
+assert host_snapshot_read < host_publish
 assert "lan6_read_config_value_status(" not in lan_addr6_host_snapshot
+host_publish_policy = function_body(
+    lan6_policy, "lan6_host_address_snapshot_publish_status("
+)
+host_default = host_publish_policy.index("*ipv6_type = disabled_type;")
+host_read_error = host_publish_policy.index("if (read_status != 0)")
+host_length_check = host_publish_policy.index("if (length >= host_address_size)")
+host_copy = host_publish_policy.index("memcpy(host_address, address, length)")
+host_type_commit = host_publish_policy.index("*ipv6_type = selected_type;", host_copy)
+assert host_default < host_read_error < host_length_check < host_copy < host_type_commit
 
 radv_getter = function_body(net_lan6, "int is_lan_radv_on(void)")
 assert "rc_lan_addr6_radv_enabled_status(" in radv_getter

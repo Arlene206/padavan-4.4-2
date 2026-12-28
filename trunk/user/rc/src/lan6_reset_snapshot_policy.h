@@ -6,6 +6,7 @@
 #define LAN6_RESET_SNAPSHOT_POLICY_H
 #include <errno.h>
 #include <stddef.h>
+#include <string.h>
 #include "ipv6_service_type_policy.h"
 #include "wan_nvram_status_policy.h"
 #define LAN6_RESET_SERVICE_VALUE_SIZE 32
@@ -159,6 +160,47 @@ lan6_service_option_snapshot_read_with(
 		return status;
 	}
 
+	*ipv6_type = selected_type;
+	return 0;
+}
+
+/*
+ * Publish the host address and service selector as one result. On any error,
+ * leave the caller with the disabled/empty sentinel pair instead of exposing
+ * an enabled service type whose address could not fit in the output buffer.
+ */
+static inline int
+lan6_host_address_snapshot_publish_status(
+	int read_status, int selected_type, int disabled_type,
+	const char *address, char *host_address, size_t host_address_size,
+	int *ipv6_type)
+{
+	const char *slash;
+	size_t length;
+
+	if (!host_address || host_address_size == 0 || !ipv6_type)
+		return EINVAL;
+
+	host_address[0] = '\0';
+	*ipv6_type = disabled_type;
+	if (read_status != 0)
+		return read_status;
+	if (!address)
+		return EINVAL;
+
+	if (selected_type == disabled_type || !address[0]) {
+		*ipv6_type = selected_type;
+		return 0;
+	}
+
+	slash = strchr(address, '/');
+	length = slash ? (size_t)(slash - address) : strlen(address);
+	if (length >= host_address_size)
+		return ENAMETOOLONG;
+
+	if (length > 0)
+		memcpy(host_address, address, length);
+	host_address[length] = '\0';
 	*ipv6_type = selected_type;
 	return 0;
 }
