@@ -1,3 +1,10 @@
+## 2026-12-28 — Exact-source XY-C1 firmware validation completed
+
+- Product-source SHA: `d4ea6e67c55c2e106d472c894add826df1614407`; XY-C1 Firmware Validation #52346498354 completed SUCCESS.
+- Build XY-C1, TRX verification and artifact upload all passed. Artifact #18071887038 (`XY-C1-firmware-d4ea6e67c55c2e106d472c894add826df1614407`) is present, not expired, and 13,056,706 bytes. Firmware L3 is verified for `d4ea6e67` only.
+- Exact d4ea host Actions PASS: DHCPv6 IA #52346498385, WAN DHCP callback #52346498286, Process inventory #52346498424, HTTPD #52346498343, USB hotplug #52346498382 and NVRAM audit #52346498342.
+- Documentation SHA `bd49d1e526112a998360b93ecbb3100dc5d05956`: AI handoff #52348156152, six MiniUPnP checks (#52348156399, #52348156128, #52348156321, #52348156145, #52348156227, #52348156157) and 802.1x #52348156218 all PASS.
+- Physical-router L4 remains NOT VERIFIED. Next work should target a new reproducible RC/PID 1 or network/router-state defect, not repeat closed reviews.
 ## 2026-12-28 — Filter nested DHCPv6 resource Status Codes by option type
 
 - Parent: `888e40d9e3e47dfee21d3751103ac3338c28e67d`; result: `d4ea6e67c55c2e106d472c894add826df1614407`.

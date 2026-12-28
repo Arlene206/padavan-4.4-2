@@ -5,51 +5,35 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Current source main: `d4ea6e67c55c2e106d472c894add826df1614407` (parent `888e40d9e3e47dfee21d3751103ac3338c28e67d`).
+- Current docs/main: `bd49d1e526112a998360b93ecbb3100dc5d05956` (documentation-only); current product-source baseline: `d4ea6e67c55c2e106d472c894add826df1614407`.
 - Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged. PR #1 remains closed/unmerged.
-- Main commits made in this session:
-  - `c9ff7d1901f96c9dead6c5883c94e4ab25bb1ba8` — accepted Advertise clears deferred Solicit retransmission.
-  - `22a194c5f8656104cb25ef94804ea2339ca458cc` — preserve expired Solicit deadline when deriving Advertise collection window.
-  - `933bc1d94435ac158d30c67ec5ba6b062944039c` — valid Reply cancels stale deferred retransmission before bounded IA/script retries.
-  - `fbb9b7957af431861578c1ed2d4295eba8518611` — discard fractional idle refill credit while DHCPv6 rate bucket is full.
-  - `1f11bb6bac0cea04d90b2e6a32313852501a72a0` — documentation checkpoint whose required heading was accidentally renamed; its docs check failed.
-  - `3ad19ffa76757d1673965fe13fa88b5ef338c2a6` — Aria2 empty, stable process inventory correctly reports ABSENT before storage publication.
-  - `ea379f887f82721624210254bdcfd10c83829fb9` — restore exact handoff headings and record the Aria2 change; AI handoff check #52342358091 PASS.
-  - `888e40d9e3e47dfee21d3751103ac3338c28e67d` — honor non-Success Status Code options nested inside IAADDR/IAPREFIX.
-  - `d4ea6e67c55c2e106d472c894add826df1614407` — restrict nested resource-status handling to actual D6_OPT_STATUS_CODE/NUM16 entries, not unrelated numeric suboptions.
-- Each logical code task used one complete Git tree and one commit, then a non-forced expected-SHA update to main. The backup was not touched.
+- Source commits in this session: `c9ff7d1` accepted Advertise clears deferred Solicit; `22a194c` preserves expired Solicit deadline for Advertise collection; `933bc1d` cancels stale deferred retransmission on valid Reply; `fbb9b79` discards partial idle refill while DHCPv6 bucket full; `3ad19ff` fixes Aria2 empty inventory before storage publication; `888e40d` honors resource-level DHCPv6 Status Code; `d4ea6e6` restricts nested status handling to actual D6_OPT_STATUS_CODE/NUM16 options.
+- Documentation commits: `ea379f8` restored required handoff headings (AI docs PASS); `bd49d1e` recorded source/CI evidence (AI docs and all triggered MiniUPnP/802.1x workflows PASS).
+- Every logical change used one complete Git tree and one atomic commit followed by a non-forced expected-SHA update. The immutable backup was not modified.
 
 ## Active task
 
-- DHCPv6 IA resource-status handling is implemented in `dhcp6c_ia.c`. A nested Status Code describes the IAADDR/IAPREFIX resource, so a failed resource is not installed or used to refresh the prior lease; the remaining IA resources can still be processed.
-- Follow-up review found the parser represents nested Status Code as NUM16 but also retains its option code. The initial implementation filtered only on NUM16, which could misclassify future/other numeric suboptions. `d4ea6e67` now requires both `dh6optype == D6_OPT_STATUS_CODE` and `lvtype == DHCP6_LISTVAL_NUM16`, with unit cases for the full applicability truth table and a source checker for ordering/type guards.
-- The previous Aria2 pre-storage regression and WAN/IPTV DHCP retry-marker/rollback review are complete. Do not repeat these audits without new failure evidence.
+- DHCPv6 IA resource-status handling is complete in `dhcp6c_ia.c`: explicit non-Success nested Status Code skips only that IAADDR/IAPREFIX resource without refreshing its old lease; remaining resources continue.
+- The source now requires both `dh6optype == D6_OPT_STATUS_CODE` and `lvtype == DHCP6_LISTVAL_NUM16`, preventing unrelated numeric suboptions from being misclassified. Policy tests cover applicability and status values; the source checker pins the guard before lease mutation.
+- Aria2 pre-storage inventory and WAN/IPTV retry-marker/rollback reviews are closed. Do not repeat without new failure evidence.
 
 ## Verification boundary
 
-- Exact source SHA `d4ea6e67c55c2e106d472c894add826df1614407`:
-  - DHCPv6 IA publication/delegated-prefix regression #52346498385 — PASS.
-  - WAN DHCP callback state stability #52346498286 — PASS.
-  - Process lifecycle inventory #52346498424 — PASS.
-  - HTTPD authentication/security #52346498343 — PASS.
-  - USB storage hotplug #52346498382 — PASS, including BusyBox ash Optware lifecycle tests.
-  - NVRAM transaction boundary audit #52346498342 — PASS.
-  - XY-C1 Firmware Validation #52346498354 — PENDING at last poll: RWFS/Optware pre-build validation passed; `Build XY-C1` was running; TRX verification and artifact upload were pending. L3 is therefore NOT VERIFIED on `d4ea6e67` yet.
-- Exact source SHA `3ad19ffa76757d1673965fe13fa88b5ef338c2a6`: XY-C1 Firmware Validation #52341500965 — PASS (Build XY-C1, TRX verification and artifact upload); artifact #18070386163 exists (13,056,627 bytes). L3 is verified for that earlier SHA only.
-- Exact source SHA `fbb9b7957af431861578c1ed2d4295eba8518611`: DHCPv6 IA publication/rate-limit workflow #52340678706 — PASS, including GNU89/`-Werror`/ASan/UBSan rate-limit regression and source integration checks.
-- Documentation repair `ea379f887f82721624210254bdcfd10c83829fb9`: AI handoff documentation contract #52342358091 — PASS. The earlier `1f11bb6` failure (#52340996569) was caused by omission of the exact required heading `## Current repository state`; the repair restored the required heading and all required sections.
-- No full local firmware build or physical-router L4 test is claimed. L4 remains NOT VERIFIED.
+- Exact product-source SHA `d4ea6e67c55c2e106d472c894add826df1614407`: DHCPv6 IA #52346498385 PASS; WAN DHCP callback #52346498286 PASS; Process lifecycle inventory #52346498424 PASS; HTTPD security #52346498343 PASS; USB hotplug #52346498382 PASS; NVRAM audit #52346498342 PASS.
+- XY-C1 Firmware Validation #52346498354 on the same exact SHA completed SUCCESS. Build XY-C1, TRX verification and artifact upload all passed. Artifact #18071887038 (`XY-C1-firmware-d4ea6e67c55c2e106d472c894add826df1614407`), 13,056,706 bytes, not expired. Firmware L3 is VERIFIED for this exact source SHA.
+- Exact docs SHA `bd49d1e526112a998360b93ecbb3100dc5d05956`: AI handoff #52348156152 PASS; MiniUPnP NFQUEUE #52348156399, UDP #52348156128, select bounds #52348156321, options parser #52348156145, SSDP header #52348156227 and network/lease text #52348156157 all PASS; 802.1x #52348156218 PASS.
+- Earlier exact-source evidence: Aria2 `3ad19ffa` XY-C1 #52341500965 PASS (artifact #18070386163, 13,056,627 bytes); DHCPv6 rate limit `fbb9b795` #52340678706 PASS; handoff repair `ea379f8` AI docs #52342358091 PASS.
+- L3 is verified at `d4ea6e67` only; later `bd49d1e` is documentation-only. Physical-router L4 remains NOT VERIFIED. No physical-router test or local full-firmware build is claimed.
 
 ## Exact first action for the next GPT
 
-1. Poll exact-head XY-C1 run #52346498354 for `d4ea6e67c55c2e106d472c894add826df1614407`. Verify Build XY-C1, TRX output and artifact upload; if FAIL, inspect the failing step/log and fix it, otherwise record L3 PASS for this exact SHA.
-2. Continue another independent source task only when a concrete defect or reproducible regression is identified. Do not repeat startup recovery, Aria2 pre-publication review, WAN retry-marker audit, or the nested DHCPv6 status-code review.
-3. Keep the source → test → atomic commit → exact-SHA Actions loop. Update main only with a non-forced expected-SHA lease. Never modify the immutable backup.
+1. Continue with a new, independently reproducible network/router-state or RC/PID 1 service-lifecycle defect. The DHCPv6 resource status, Aria2 pre-publication, WAN retry-marker and WDS/APCLI/DBDC reviews are closed; do not repeat them.
+2. Trace the failing caller and side-effect sequence, then add a focused regression and source-order contract before changing production code.
+3. Keep the source → test → atomic commit → exact-SHA Actions loop. Update main only with a non-forced expected-SHA lease; never modify the immutable backup.
 
 ## Mandatory handoff checkpoint
 
 Every session MUST inspect live main, this handoff and exact-head Actions before ending. Record material changes and one concrete next task. The checkpoint is mandatory; a document edit is conditional. If all facts and the first action remain accurate, do not create a no-op commit.
-
 ---
 
 # Cross-session execution mandate
