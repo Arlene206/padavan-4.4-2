@@ -141,10 +141,25 @@ def main() -> None:
         '[ "$wg_runtime_metadata" = "$WG_RUNTIME_AUTH_UID 600 1 2" ]' in runtime_auth,
         "WireGuard shell authorization marker must reject unsafe ownership, links, mode or contents",
     )
+    start_locked_action = region(
+        locked_action, "\t\tstart)\n", "\n\t\t\t;;"
+    )
+    restart_locked_action = region(
+        locked_action, "\t\trestart)\n", "\n\t\t\t;;"
+    )
     require(
-        "wg_runtime_authorization_check || return $?" in locked_action and
-        locked_action.index("stop_wg || return $?") < locked_action.index("wg_runtime_authorization_check || return $?"),
-        "WireGuard start/restart must revalidate authorization under the lifecycle lock",
+        "wg_runtime_authorization_check || return $?" in start_locked_action and
+        start_locked_action.index("wg_runtime_authorization_check || return $?") <
+        start_locked_action.index("start_wg"),
+        "WireGuard start must revalidate authorization before launch under the lifecycle lock",
+    )
+    require(
+        "stop_wg || return $?" in restart_locked_action and
+        "wg_runtime_authorization_check || return $?" in restart_locked_action and
+        restart_locked_action.index("stop_wg || return $?") <
+        restart_locked_action.index("wg_runtime_authorization_check || return $?") <
+        restart_locked_action.index("start_wg"),
+        "WireGuard restart must complete teardown before revalidating authorization and launching",
     )
     require(
         "WG_TEST_RUNTIME_AUTH_FILE" in wireguard_test and
