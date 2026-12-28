@@ -1,3 +1,11 @@
+## 2026-12-28 — Update modem/WAN source checker for deferred route teardown
+
+- Parent: `d4d08320a4c37cdea5eaa0770608cb0c03a6c65d`. Process lifecycle fail-closed run #52207222971 on ancestor `77cd0d8e165f3a0332c20e913f525b77ff812239` reached “Compile and run RC boot service status aggregation regression” and failed in `scripts/check_modem_wan_start_status.py:1143`: the WAN-down function lookup still used the old three-argument signature. Earlier GNU89/Werror/ASan/UBSan policy compiles and preceding boot/WAN regressions passed.
+- Updated the one stale lookup to the stable prefix including the comma before the deferred-auth parameter. No product C change in this follow-up.
+- WAN route-status #52207406680 on parent `d4d08320a4c37cdea5eaa0770608cb0c03a6c65d` was IN_PROGRESS at last poll after checkout/PPP callback regressions; the exact route checker syntax repair is pending result. HTTPD #52207406574, AI docs #52207406802 and 802.1x event-loop #52207406653 were also IN_PROGRESS. No L3/L4 claim.
+
+---
+
 ## 2026-12-28 — Remove orphaned WAN DNS checker assertion from auth deferral repair
 
 - Parent: `77cd0d8e165f3a0332c20e913f525b77ff812239`. WAN route-status #52207026433 (source commit `22fbc0fbcd77a31aff673dd94821616c8eb67bfd`) reached the corrected deferred-auth check but failed parsing `scripts/check_wan_dns_read_status.py:463`: the previous assertion's message line remained orphaned after its condition was replaced, causing an `IndentationError`.

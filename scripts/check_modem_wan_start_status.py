@@ -1140,7 +1140,7 @@ assert "char script_postw[] = SCRIPT_POST_WAN;" in wan_up_internal
 assert "const char *script_postw" not in wan_up_internal
 assert 'eval(script_postw, "up", wan_ifname, wan_addr);' in wan_up_internal
 assert 'doSystem("%s %s %s %s", script_postw, "up"' not in wan_up_internal
-wan_down_internal = body(WAN_SOURCE, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+wan_down_internal = body(WAN_SOURCE, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
 assert "char script_postw[] = SCRIPT_POST_WAN;" in wan_down_internal
 assert "const char *script_postw" not in wan_down_internal
 assert 'eval(script_postw, "down", wan_ifname, wan_addr);' in wan_down_internal
