@@ -1,0 +1,38 @@
+name: GPIO sysfs and device-tree discovery retry regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/gpio-scan-cache-regression.yml"
+      - "trunk/user/shared/src/gpioutils.c"
+      - "trunk/user/shared/src/gpio_scan_cache_policy.h"
+      - "trunk/user/shared/tests/gpio_scan_cache_policy.c"
+      - "scripts/check_gpio_scan_cache.py"
+  pull_request:
+    paths:
+      - ".github/workflows/gpio-scan-cache-regression.yml"
+      - "trunk/user/shared/src/gpioutils.c"
+      - "trunk/user/shared/src/gpio_scan_cache_policy.h"
+      - "trunk/user/shared/tests/gpio_scan_cache_policy.c"
+      - "scripts/check_gpio_scan_cache.py"
+
+permissions:
+  contents: read
+
+jobs:
+  gpio-scan-cache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 GPIO scan-cache policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/tests/gpio_scan_cache_policy.c \
+            -o "$RUNNER_TEMP/gpio-scan-cache-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/gpio-scan-cache-policy"
+      - name: Verify LED and button scanners only cache complete directory reads
+        run: python3 scripts/check_gpio_scan_cache.py

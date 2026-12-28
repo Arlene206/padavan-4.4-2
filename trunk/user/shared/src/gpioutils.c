@@ -1,6 +1,7 @@
 #include <string.h>
 #include <dirent.h>
 #include "gpioutils.h"
+#include "gpio_scan_cache_policy.h"
 
 const char* led_to_name(int led)
 {
@@ -37,39 +38,51 @@ search_gpio_led(void)
 	const char* leds_dir = "/sys/devices/platform/leds/leds";
 	DIR *dp;
 	struct dirent *dirp;
+	int found_leds = 0;
+	int scan_status;
 
-	if (leds < 0)
-	{
-		leds = 0;
-		if ((dp = opendir(leds_dir)) == NULL)
-			return leds;
+	if (gpio_scan_cache_needs_refresh(leds)) {
+		if ((dp = opendir(leds_dir)) == NULL) {
+			scan_status = errno > 0 ? errno : EIO;
+			(void)gpio_scan_cache_publish(scan_status, 0, &leds);
+			errno = scan_status;
+			return 0;
+		}
 
+		errno = 0;
 		while ((dirp = readdir(dp)) != NULL)
 		{
 			if (dirp->d_type == DT_DIR) {
 				if (!strcmp(dirp->d_name, "power")) {
-					leds |= LED_PWR;
+					found_leds |= LED_PWR;
 				} else if (!strcmp(dirp->d_name, "wifi")) {
-					leds |= LED_WIFI;
+					found_leds |= LED_WIFI;
 				} else if (!strcmp(dirp->d_name, "sw2g")) {
-					leds |= LED_SW2G;
+					found_leds |= LED_SW2G;
 				} else if (!strcmp(dirp->d_name, "sw5g")) {
-					leds |= LED_SW5G;
+					found_leds |= LED_SW5G;
 				} else if (!strcmp(dirp->d_name, "wan")) {
-					leds |= LED_WAN;
+					found_leds |= LED_WAN;
 				} else if (!strcmp(dirp->d_name, "lan")) {
-					leds |= LED_LAN;
+					found_leds |= LED_LAN;
 				} else if (!strcmp(dirp->d_name, "usb")) {
-					leds |= LED_USB;
+					found_leds |= LED_USB;
 				} else if (!strcmp(dirp->d_name, "usb2")) {
-					leds |= LED_USB2;
+					found_leds |= LED_USB2;
 				} else if (!strcmp(dirp->d_name, "router")) {
-					leds |= LED_ROUTER;
+					found_leds |= LED_ROUTER;
 				}
 			}
 		}
 
-		closedir(dp);
+		scan_status = errno;
+		errno = 0;
+		if (closedir(dp) != 0 && scan_status == 0)
+			scan_status = errno > 0 ? errno : EIO;
+		if (gpio_scan_cache_publish(scan_status, found_leds, &leds) != 0) {
+			errno = scan_status;
+			return 0;
+		}
 	}
 
 	return leds;
@@ -82,29 +95,41 @@ search_gpio_btn(void)
 	const char* dts_dir = "/sys/firmware/devicetree/base/gpio-keys-polled";
 	DIR *dp;
 	struct dirent *dirp;
+	int found_btns = 0;
+	int scan_status;
 
-	if (btns < 0)
-	{
-		btns = 0;
-		if ((dp = opendir(dts_dir)) == NULL)
-			return btns;
-		
+	if (gpio_scan_cache_needs_refresh(btns)) {
+		if ((dp = opendir(dts_dir)) == NULL) {
+			scan_status = errno > 0 ? errno : EIO;
+			(void)gpio_scan_cache_publish(scan_status, 0, &btns);
+			errno = scan_status;
+			return 0;
+		}
+
+		errno = 0;
 		while ((dirp = readdir(dp)) != NULL)
 		{
 			if (dirp->d_type == DT_DIR) {
 				if (!strcmp(dirp->d_name, "reset")) {
-					btns |= BTN_RESET;
+					found_btns |= BTN_RESET;
 				} else if (!strcmp(dirp->d_name, "wps")) {
-					btns |= BTN_WPS;
+					found_btns |= BTN_WPS;
 				} else if (!strcmp(dirp->d_name, "fn1")) {
-					btns |= BTN_FN1;
+					found_btns |= BTN_FN1;
 				} else if (!strcmp(dirp->d_name, "fn2")) {
-					btns |= BTN_FN2;
+					found_btns |= BTN_FN2;
 				}
 			}
 		}
 
-		closedir(dp);
+		scan_status = errno;
+		errno = 0;
+		if (closedir(dp) != 0 && scan_status == 0)
+			scan_status = errno > 0 ? errno : EIO;
+		if (gpio_scan_cache_publish(scan_status, found_btns, &btns) != 0) {
+			errno = scan_status;
+			return 0;
+		}
 	}
 
 	return btns;
