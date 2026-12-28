@@ -771,8 +771,14 @@ require("updateadb" in lock_run and "restart" in lock_run,
         "restart and update use lifecycle lock")
 require("G|updateadb) adbyby_uprules" in locked_action,
         "RC updateadb notification reaches the rule updater")
-require('return eval("/usr/bin/adbyby.sh","restart");' in restart_adbyby,
-        "RC restart uses one atomic lifecycle invocation")
+restart_authorization = restart_adbyby.index(
+    "adbyby_start_authorization_status();"
+)
+restart_dispatch = restart_adbyby.index(
+    'return eval("/usr/bin/adbyby.sh", "restart");'
+)
+require(restart_authorization < restart_dispatch,
+        "RC restart must authorize the protected listener before the script's atomic lifecycle invocation")
 require('"$PROG_PATH/adbyby" 9>&- >/dev/null 2>&1 &' in source and "restart_dhcpd 9>&-" in source,
         "detached daemon and DHCP children close FD 9")
 for marker in ("lifecycle transitions interleaved", "updateadb did not dispatch updater",
