@@ -705,14 +705,16 @@ test_dbdc_peer_fail_closed_retries_every_cleanup_stage(void)
 enum wireless_restart_restore_failure_event {
     WIRELESS_RESTORE_FAILURE_RESTORE = 1,
     WIRELESS_RESTORE_FAILURE_STOP,
+    WIRELESS_RESTORE_FAILURE_STOP_AUTHENTICATOR,
     WIRELESS_RESTORE_FAILURE_FAIL_CLOSED
 };
 
 typedef struct wireless_restart_restore_failure_test_context {
     int event_count;
-    int events[3];
+    int events[4];
     int restore_status;
     int stop_status;
+    int auth_status;
     int fail_closed_calls;
     int fail_closed_status;
 } wireless_restart_restore_failure_test_context_t;
@@ -737,6 +739,16 @@ wireless_restore_failure_test_stop(void *opaque)
     return context->stop_status;
 }
 
+static int
+wireless_restore_failure_test_stop_authenticator(void *opaque)
+{
+    wireless_restart_restore_failure_test_context_t *context =
+        (wireless_restart_restore_failure_test_context_t *)opaque;
+    context->events[context->event_count++] =
+        WIRELESS_RESTORE_FAILURE_STOP_AUTHENTICATOR;
+    return context->auth_status;
+}
+
 static void
 wireless_restore_failure_test_fail_closed(void *opaque, int status)
 {
@@ -754,6 +766,7 @@ test_partial_stop_restore_failure_restarts_full_shutdown(void)
     static const wireless_restart_restore_failure_ops_t operations = {
         wireless_restore_failure_test_restore,
         wireless_restore_failure_test_stop,
+        wireless_restore_failure_test_stop_authenticator,
         wireless_restore_failure_test_fail_closed
     };
     wireless_restart_restore_failure_test_context_t context;
@@ -761,9 +774,10 @@ test_partial_stop_restore_failure_restarts_full_shutdown(void)
     int cleanup_status;
     int status;
 
-    /* A complete restore needs no compensating stop. */
+    /* A complete restore keeps the running authenticator and needs no cleanup. */
     memset(&context, 0, sizeof(context));
     context.stop_status = -EIO;
+    context.auth_status = -EBUSY;
     cleanup_status = -1;
     status = wireless_restart_restore_after_stop_failure(
         &operations, &context, &cleanup_status);
@@ -772,19 +786,37 @@ test_partial_stop_restore_failure_restarts_full_shutdown(void)
         context.fail_closed_calls != 0)
         return 1;
 
-    /* A failed restore must shut the band down, preserving the restore error. */
+    /* Once all interfaces are confirmed down, stop the authenticator too. */
     memset(&context, 0, sizeof(context));
     context.restore_status = -EACCES;
     context.stop_status = 0;
     status = wireless_restart_restore_after_stop_failure(
         &operations, &context, &cleanup_status);
-    if (status != -EACCES || cleanup_status != 0 || context.event_count != 2 ||
+    if (status != -EACCES || cleanup_status != 0 || context.event_count != 3 ||
         context.events[0] != WIRELESS_RESTORE_FAILURE_RESTORE ||
         context.events[1] != WIRELESS_RESTORE_FAILURE_STOP ||
+        context.events[2] != WIRELESS_RESTORE_FAILURE_STOP_AUTHENTICATOR ||
         context.fail_closed_calls != 0)
         return 1;
 
-    /* If the full shutdown is also uncertain, run fail-closed recovery once. */
+    /* An authenticator stop failure is retried through the fail-closed path. */
+    memset(&context, 0, sizeof(context));
+    context.restore_status = -EACCES;
+    context.stop_status = 0;
+    context.auth_status = -EBUSY;
+    status = wireless_restart_restore_after_stop_failure(
+        &operations, &context, &cleanup_status);
+    if (status != -EACCES || cleanup_status != -EBUSY ||
+        context.event_count != 4 ||
+        context.events[0] != WIRELESS_RESTORE_FAILURE_RESTORE ||
+        context.events[1] != WIRELESS_RESTORE_FAILURE_STOP ||
+        context.events[2] != WIRELESS_RESTORE_FAILURE_STOP_AUTHENTICATOR ||
+        context.events[3] != WIRELESS_RESTORE_FAILURE_FAIL_CLOSED ||
+        context.fail_closed_calls != 1 ||
+        context.fail_closed_status != -EBUSY)
+        return 1;
+
+    /* If the full shutdown is uncertain, do not stop auth before retry. */
     memset(&context, 0, sizeof(context));
     context.restore_status = -EACCES;
     context.stop_status = -ENODEV;
@@ -801,6 +833,13 @@ test_partial_stop_restore_failure_restarts_full_shutdown(void)
 
     /* Never begin recovery unless every mandatory callback is supplied. */
     memset(&context, 0, sizeof(context));
+    incomplete_operations = operations;
+    incomplete_operations.stop_authenticator = NULL;
+    if (wireless_restart_restore_after_stop_failure(
+            &incomplete_operations, &context, &cleanup_status) != -EINVAL ||
+        context.event_count != 0)
+        return 1;
+
     incomplete_operations = operations;
     incomplete_operations.fail_closed = NULL;
     if (wireless_restart_restore_after_stop_failure(

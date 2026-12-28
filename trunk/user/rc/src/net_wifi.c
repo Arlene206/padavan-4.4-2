@@ -3417,28 +3417,58 @@ wireless_restart_stop_failure_stop_band(void *opaque)
     return context->is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
 }
 
+static int
+wireless_restart_stop_failure_stop_authenticator(void *opaque)
+{
+    wireless_restart_stop_failure_context_t *context =
+        (wireless_restart_stop_failure_context_t *)opaque;
+
+    if (!context)
+        return -EINVAL;
+    return context->is_5g ? stop_8021x_wl() : stop_8021x_rt();
+}
+
 static void
 wireless_restart_stop_failure_fail_closed(void *opaque, int status)
 {
     wireless_restart_stop_failure_context_t *context =
         (wireless_restart_stop_failure_context_t *)opaque;
     int retry_status;
+    int auth_status = 0;
+    int guest_status;
 
     /*
-     * The first complete shutdown was not confirmed. Retry all VIFs once,
-     * then reapply the shared guest-isolation fail-closed policy regardless
-     * of the retry result.
+     * Keep the authenticator alive while radio shutdown is uncertain: stopping
+     * it first could expose a still-running AP without authentication. Only
+     * stop the daemon after a retry confirms that every band interface is down.
      */
-    retry_status = context->is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
-    if (retry_status != 0)
+    if (!context) {
         logmessage(LOGNAME,
-                   "%s wireless stop rollback fail-closed retry remains incomplete (restore_status=%d, retry_status=%d)",
+                   "wireless stop rollback fail-closed recovery has no context (status=%d)",
+                   status);
+        return;
+    }
+    retry_status = context->is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
+    if (retry_status == 0) {
+        auth_status = context->is_5g ? stop_8021x_wl() : stop_8021x_rt();
+        if (auth_status != 0)
+            logmessage(LOGNAME,
+                       "%s wireless stop rollback fail-closed authenticator retry failed (status=%d)",
+                       context->is_5g ? "5GHz" : "2.4GHz", auth_status);
+    } else {
+        logmessage(LOGNAME,
+                   "%s wireless stop rollback fail-closed radio retry remains incomplete (restore_status=%d, retry_status=%d); authenticator remains active until radio shutdown is confirmed",
                    context->is_5g ? "5GHz" : "2.4GHz", status, retry_status);
+    }
 
-    (void)wireless_guest_restart_fail_closed_with_context(
+    guest_status = wireless_guest_restart_fail_closed_with_context(
         "wireless stop rollback cleanup",
         "wireless stop rollback fail-closed recovery",
         status);
+    if (guest_status != 0)
+        logmessage(LOGNAME,
+                   "%s wireless stop rollback guest-isolation cleanup failed (status=%d)",
+                   context->is_5g ? "5GHz" : "2.4GHz", guest_status);
 }
 
 static int
@@ -3447,6 +3477,7 @@ wireless_restart_recover_after_stop_failure(int is_5g, int radio_on)
     static const wireless_restart_restore_failure_ops_t operations = {
         wireless_restart_stop_failure_restore_band,
         wireless_restart_stop_failure_stop_band,
+        wireless_restart_stop_failure_stop_authenticator,
         wireless_restart_stop_failure_fail_closed
     };
     wireless_restart_stop_failure_context_t context;

@@ -184,14 +184,16 @@ typedef void (*wireless_restart_restore_failure_cleanup_step)(
 typedef struct wireless_restart_restore_failure_ops {
     wireless_restart_restore_failure_step restore_band;
     wireless_restart_restore_failure_step stop_band;
+    wireless_restart_restore_failure_step stop_authenticator;
     wireless_restart_restore_failure_cleanup_step fail_closed;
 } wireless_restart_restore_failure_ops_t;
 
 /*
  * A stop failure can leave a radio partially shut down. If restoring every
- * interface and its shared isolation policy is not successful, stop the
- * entire band again instead of returning a partially reactivated radio.
- * Keep the restore error primary; escalate only an unconfirmed cleanup.
+ * interface and its shared isolation policy is unsuccessful, stop the whole
+ * band before stopping its authenticator. Never stop the authenticator while
+ * an interface may still be active, which could leave an open AP. Retry the
+ * ordered cleanup through fail_closed when either stage is uncertain.
  */
 static inline int
 wireless_restart_restore_after_stop_failure(
@@ -201,7 +203,8 @@ wireless_restart_restore_after_stop_failure(
     int restore_status;
 
     if (!operations || !operations->restore_band || !operations->stop_band ||
-        !operations->fail_closed || !cleanup_status)
+        !operations->stop_authenticator || !operations->fail_closed ||
+        !cleanup_status)
         return -EINVAL;
 
     *cleanup_status = 0;
@@ -210,6 +213,13 @@ wireless_restart_restore_after_stop_failure(
         return 0;
 
     *cleanup_status = operations->stop_band(context);
+    if (*cleanup_status != 0) {
+        operations->fail_closed(context, *cleanup_status);
+        return wireless_restart_rollback_status(restore_status,
+                                                *cleanup_status);
+    }
+
+    *cleanup_status = operations->stop_authenticator(context);
     if (*cleanup_status != 0)
         operations->fail_closed(context, *cleanup_status);
 
