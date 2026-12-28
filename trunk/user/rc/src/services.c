@@ -134,7 +134,7 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	int incoming_errno = errno;
 
 	protected_listeners_boot_start_allowed = allow_listeners;
-	vpn_server_runtime_start_allowed = allow_remote_listeners;
+	services_set_vpn_server_runtime_start_allowed(allow_remote_listeners);
 	services_set_upnp_runtime_start_allowed(allow_upnp);
 	errno = 0;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
@@ -384,7 +384,7 @@ services_remote_listener_start_status(const char *service_name)
 	 * is the only path that can grant remote listeners again.
 	 */
 	if (mode_read_status != 0 || is_ap_mode)
-		vpn_server_runtime_start_allowed = 0;
+		services_set_vpn_server_runtime_start_allowed(0);
 
 	if (status != 0) {
 		errno = status;
@@ -438,7 +438,20 @@ void
 services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)
 {
 	vpn_server_boot_start_allowed = allow_vpn_server_start != 0;
-	vpn_server_runtime_start_allowed = vpn_server_boot_start_allowed;
+	services_set_vpn_server_runtime_start_allowed(
+		vpn_server_boot_start_allowed);
+}
+
+/*
+ * Keep remote listeners closed while netfilter is rebuilt. The gate reopens
+ * only after a successful router-mode restore, and only when immutable boot
+ * policy originally granted remote service startup.
+ */
+void
+services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)
+{
+	vpn_server_runtime_start_allowed =
+		allow_vpn_server_start == 1 && vpn_server_boot_start_allowed == 1;
 }
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);

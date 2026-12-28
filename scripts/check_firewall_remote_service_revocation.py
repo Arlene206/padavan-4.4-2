@@ -10,6 +10,7 @@ POLICY = (RC / "firewall_startup_policy.h").read_text()
 HEADER = (RC / "rc.h").read_text()
 WAN_SOURCE = (RC / "net_wan.c").read_text()
 STORAGE_SOURCE = (RC / "services_stor.c").read_text()
+SERVICES_EX = (RC / "services_ex.c").read_text()
 
 
 def body(source: str, signature: str) -> str:
@@ -59,7 +60,7 @@ def compact(source: str) -> str:
 
 refresh = body(SERVICES, "services_refresh_protected_listeners_runtime_policy(")
 assert "firewall_startup_policy_remote_service_runtime_refresh_allowed(" in refresh
-assert "vpn_server_runtime_start_allowed = allow_remote_listeners;" in refresh
+assert "services_set_vpn_server_runtime_start_allowed(allow_remote_listeners);" in refresh
 assert "services_stop_remote_listeners_on_revoke(allow_remote_listeners)" in refresh
 
 refresh_compact = compact(refresh)
@@ -180,16 +181,48 @@ for token in (
     assert token in boot_preflight
 
 boot_setter = body(SERVICES, "services_set_vpn_server_boot_start_allowed(")
-assert "vpn_server_runtime_start_allowed = vpn_server_boot_start_allowed;" in boot_setter
+assert "services_set_vpn_server_runtime_start_allowed(" in boot_setter
+runtime_setter = body(
+    SERVICES, "services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)"
+)
+assert "allow_vpn_server_start == 1" in runtime_setter
+assert "vpn_server_boot_start_allowed == 1" in runtime_setter
 remote_gate = body(SERVICES, "services_remote_listener_start_status(")
 assert "vpn_server_runtime_start_allowed" in remote_gate
 assert "get_ap_mode_status(&is_ap_mode)" in remote_gate
 assert "firewall_startup_policy_remote_listener_start_status(" in remote_gate
 assert "if (mode_read_status != 0 || is_ap_mode)" in remote_gate
-assert "vpn_server_runtime_start_allowed = 0;" in remote_gate
+assert "services_set_vpn_server_runtime_start_allowed(0);" in remote_gate
 assert "test_remote_listener_start_requires_live_router_mode" in (
     (RC / "tests/firewall_startup_policy.c").read_text()
 )
+
+# A firewall restore must temporarily revoke remote listener starts and
+# re-grant only after a successful router-mode restore.
+firewall_restart = body(
+    SERVICES_EX,
+    "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)"
+)
+firewall_restart_compact = compact(firewall_restart)
+firewall_close = firewall_restart_compact.index(
+    "services_set_vpn_server_runtime_start_allowed(0);"
+)
+firewall_restore = firewall_restart_compact.index("restart_firewall_rules(&router_mode)")
+firewall_grant = firewall_restart_compact.index(
+    "services_set_vpn_server_runtime_start_allowed(router_mode==1&&firewall_status==0);"
+)
+assert firewall_close < firewall_restore < firewall_grant
+
+locked_restart = body(SERVICES_EX, "restart_firewall_locked(void)")
+locked_restart_compact = compact(locked_restart)
+locked_close = locked_restart_compact.index(
+    "services_set_vpn_server_runtime_start_allowed(0);"
+)
+locked_restore = locked_restart_compact.index("restart_firewall_rules(&router_mode)")
+locked_grant = locked_restart_compact.index(
+    "services_set_vpn_server_runtime_start_allowed(router_mode==1&&firewall_status==0);"
+)
+assert locked_close < locked_restore < locked_grant
 
 protected_gate = body(SERVICES, "services_protected_listener_start_status(const char *service_name)")
 assert "get_ap_mode_status(&is_ap_mode)" in protected_gate
