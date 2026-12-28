@@ -56,19 +56,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Production change `26786e52d536eb1d60ea2f02a1a633081d6a995a` propagates `refresh_resolvconf_nonfatal()` failures into WAN startup and WAN/MAN up/down result accumulators. Up-path DHCP route-only status is snapshotted before resolver refresh, so an already accepted lease is not rolled back; down-path cleanup remains non-short-circuiting.
-- Exact WAN route Actions #52214032349 on `26786e5` failed only at step 24, the newly added source-contract checker. Root cause: test normalization removed the space from C string literals (`"WAN startup"` became `"WANstartup"`), producing a false negative. Steps 1–23 passed; later steps were skipped.
-- This follow-up replaces the over-broad whitespace compaction with regex assertions over raw source, preserving event labels and checking result/error ordering. Production C is unchanged in this checker repair. Exact-head rerun is pending.
+- Production fix `26786e52d536eb1d60ea2f02a1a633081d6a995a` captures nonfatal resolver refresh errors into WAN startup and WAN/MAN up/down operation results. WAN/MAN up preserve pre-refresh DHCP route-only status, and down cleanup continues after resolver failure.
+- WAN route #52214032349 on `26786e5` failed at step 24 because its source checker compacted quoted labels; steps 1–23 passed, later conditional checks were skipped.
+- First matcher repair `ea1a2b60a6120e6f7bcf3ac0ac112e999de2a9b7` used over-escaped raw-regex strings. Its WAN route run #52214484062 was queued when this was caught; record its actual conclusion, never infer PASS.
+- This follow-up fixes regex escaping only; production source is unchanged. The new exact-head WAN route run must pass before accepting this task.
 
 ## Verification boundary
 
-- Current main at handoff preparation: `26786e52d536eb1d60ea2f02a1a633081d6a995a`; current backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable; no writes).
-- Exact `26786e5` WAN route workflow #52214032349: FAILED at step 24 due to the checker matcher defect described above; steps 1–23 PASS, remaining conditional steps SKIPPED. The new regex-based checker fix is being committed separately and must be verified on its exact SHA.
-- No local firmware build or physical-router test was run in this slice. The older XY-C1 result #52209380106 on `bfa0ed5` validates that earlier production tree only; do not transfer that evidence to the current WAN source change. Physical L4 remains NOT VERIFIED.
+- Main baseline for this follow-up: `ea1a2b60a6120e6f7bcf3ac0ac112e999de2a9b7`. Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup writes.
+- `26786e5` WAN route #52214032349 FAILED at the added checker after all preceding steps passed; the failure was a matcher false negative caused by whitespace deletion inside `"WAN startup"`.
+- `ea1a2b6` included the initial regex matcher correction but doubled its regex backslashes; exact WAN route run #52214484062 was QUEUED at discovery, so its eventual result is still to be checked.
+- Current corrective commit changes only checker and handoff/dev log. No local C build or physical-router test was run. Previous XY-C1 #52209380106 on `bfa0ed5` is historical evidence for that earlier source tree only; physical L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Check the exact new commit SHA's `WAN route operation status regression` run. Fix any checker/source failure from its log; do not infer PASS from the previous SHA.
-2. Verify the remaining exact-head Actions, especially WAN/DHCP callback, WAN teardown, DNSMasq, XY-C1 firmware Build/TRX/artifact. Treat queued/running as PENDING and continue independent review.
-3. After CI confirms this slice, inspect the next concrete WAN/DNS status-returning caller or another independently reproducible production defect; add a regression, test, atomic-commit, and exact-SHA CI loop.
+1. Inspect WAN route run #52214484062 on `ea1a2b6` and the exact-head rerun on the latest main commit; diagnose any remaining failure from the logs.
+2. Verify WAN DHCP callback, WAN teardown, DNSMasq, other exact-head regressions, and XY-C1 Build/TRX/artifact status. Queued/running means PENDING; continue independent work.
+3. Once this resolver-status task is green, continue with an independently reproducible production defect, regression coverage, one atomic commit, and exact-SHA Actions.
 

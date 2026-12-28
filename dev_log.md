@@ -1,3 +1,11 @@
+## 2026-12-28 — Correct resolver source matcher regex escaping
+
+- Parent: `ea1a2b60a6120e6f7bcf3ac0ac112e999de2a9b7`. The first regex-based repair in `ea1a2b6` retained two literal backslashes in Python raw regex strings because the source was generated through an escaped template. The exact WAN route run #52214484062 was queued when this was found; its final result must be recorded independently and is not treated as PASS.
+- Reduced each doubled escape in the new resolver-contract block to the intended single regex escape. The assertions still match raw C source including spaces in quoted event names, verify aggregation order, keep the DHCP route snapshot before refresh, and require later teardown work.
+- No production C changed. Exact-head WAN route validation on this corrective commit is required.
+
+---
+
 ## 2026-12-28 — Correct resolver source matcher without stripping C string-literal spaces
 
 - Parent: `26786e52d536eb1d60ea2f02a1a633081d6a995a`. Exact WAN route run #52214032349 failed at step 24, `scripts/check_wan_dns_read_status.py`; the production C change was present, but the new checker compacted all whitespace with `split()`, also deleting meaningful spaces inside C string literals. The expected token `"WAN startup"` therefore could never match the source's `"WAN startup"`. The earlier 23 steps passed; subsequent steps were skipped by the workflow's fail-fast shell.

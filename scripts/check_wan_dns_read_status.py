@@ -224,18 +224,18 @@ wan_start = function_body_at_column_zero_terminator(
     source, "start_wan_internal(int *remote_service_status_out)"
 )
 start_refresh = re.search(
-    r'resolver_refresh_status\\s*=\\s*refresh_resolvconf_nonfatal\\(\\s*"WAN startup"\\s*,\\s*1\\s*\\)\\s*;',
+    r'resolver_refresh_status\s*=\s*refresh_resolvconf_nonfatal\(\s*"WAN startup"\s*,\s*1\s*\)\s*;',
     wan_start,
 )
 start_merge = re.search(
-    r'wan_start_status\\s*=\\s*rc_first_service_start_status\\(\\s*wan_start_status\\s*,\\s*resolver_refresh_status\\s*\\)\\s*;',
+    r'wan_start_status\s*=\s*rc_first_service_start_status\(\s*wan_start_status\s*,\s*resolver_refresh_status\s*\)\s*;',
     wan_start,
 )
 start_remote_status = re.search(
-    r'if\\s*\\(\\s*remote_service_status_out\\s*\\)\\s*'
-    r'\\*remote_service_status_out\\s*=\\s*remote_service_status_ready\\s*\\?\\s*'
-    r'remote_service_status\\s*:\\s*route_status_wan_remote_service_status\\s*'
-    r'\\(\\s*wan_start_status\\s*,\\s*wan_interface_configured\\s*\\)\\s*;',
+    r'if\s*\(\s*remote_service_status_out\s*\)\s*'
+    r'\*remote_service_status_out\s*=\s*remote_service_status_ready\s*\?\s*'
+    r'remote_service_status\s*:\s*route_status_wan_remote_service_status\s*'
+    r'\(\s*wan_start_status\s*,\s*wan_interface_configured\s*\)\s*;',
     wan_start,
 )
 start_return = wan_start.find("return wan_start_status;")
@@ -251,15 +251,15 @@ for signature, reason in (
 ):
     event = body(source, signature)
     lease_route_snapshot = re.search(
-        r'if\\s*\\(\\s*dhcp_route_status\\s*\\)\\s*'
-        r'\\*dhcp_route_status\\s*=\\s*status\\s*;', event
+        r'if\s*\(\s*dhcp_route_status\s*\)\s*'
+        r'\*dhcp_route_status\s*=\s*status\s*;', event
     )
     refresh = re.search(
-        r'route_status\\s*=\\s*refresh_resolvconf_nonfatal\\(\\s*"'
-        + re.escape(reason) + r'"\\s*,\\s*0\\s*\\)\\s*;', event
+        r'route_status\s*=\s*refresh_resolvconf_nonfatal\(\s*"'
+        + re.escape(reason) + r'"\s*,\s*0\s*\)\s*;', event
     )
     aggregate = re.search(
-        r'status\\s*=\\s*route_status_accumulate\\(\\s*status\\s*,\\s*route_status\\s*\\)\\s*;',
+        r'status\s*=\s*route_status_accumulate\(\s*status\s*,\s*route_status\s*\)\s*;',
         event
     )
     result_return = event.find("return status;")
@@ -271,17 +271,17 @@ for signature, reason in (
 
 for signature, reason, cleanup_pattern in (
     ("wan_down_internal(char *wan_ifname, int unit, int is_static,", "WAN down",
-     r'ifconfig\\s*\\(\\s*wan_ifname\\s*,\\s*IFUP\\s*,\\s*"0\\.0\\.0\\.0"\\s*,\\s*NULL\\s*\\)'),
+     r'ifconfig\s*\(\s*wan_ifname\s*,\s*IFUP\s*,\s*"0\.0\.0\.0"\s*,\s*NULL\s*\)'),
     ("man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)", "MAN down",
-     r'queue_wan_firewall_restart\\s*\\(\\s*"MAN down"\\s*\\)'),
+     r'queue_wan_firewall_restart\s*\(\s*"MAN down"\s*\)'),
 ):
     event = body(source, signature)
     refresh = re.search(
-        r'route_status\\s*=\\s*refresh_resolvconf_nonfatal\\(\\s*"'
-        + re.escape(reason) + r'"\\s*,\\s*0\\s*\\)\\s*;', event
+        r'route_status\s*=\s*refresh_resolvconf_nonfatal\(\s*"'
+        + re.escape(reason) + r'"\s*,\s*0\s*\)\s*;', event
     )
     aggregate = re.search(
-        r'status\\s*=\\s*route_status_accumulate\\(\\s*status\\s*,\\s*route_status\\s*\\)\\s*;',
+        r'status\s*=\s*route_status_accumulate\(\s*status\s*,\s*route_status\s*\)\s*;',
         event
     )
     later_cleanup = re.search(cleanup_pattern, event)
