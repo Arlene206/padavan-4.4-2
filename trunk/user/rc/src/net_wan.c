@@ -5037,6 +5037,7 @@ stop_wan_locked(void)
 	int manual_ifname_is_current_wan = 0;
 	int pause_status, pause_errno, resume_status;
 	int operation_status, iptv_stop_status;
+	int iptv_lock_fd = -1;
 	int operation_errno = 0, resume_errno, abort_errno;
 	int stop_errno = 0, proto_errno = 0, ifdown_errno = 0;
 	int callback_errno = 0;
@@ -5268,11 +5269,25 @@ stop_wan_locked(void)
 		goto abort_resume_detect;
 	}
 	/*
-	 * The caller holds the shared IPTV lifecycle lock from before the VPN
-	 * teardown snapshot through this transition. Use the identity-checked
-	 * proxy stop path rather than name-wide kills that race proxy startup.
-	 * Still attempt the unrelated WAN daemons if a proxy stop fails.
+	 * All WAN/VIPTV udhcpc callbacks have exited before this point. Their
+	 * deconfig handlers synchronously acquire the same IPTV lifecycle lock
+	 * to stop multicast proxies, so acquiring it before the DHCP release/wait
+	 * above would deadlock teardown against the callback it is waiting for.
+	 * Hold the lock from here through confirmed interface shutdown so no
+	 * competing proxy start can race the identity-checked stop or ifdown.
 	 */
+	iptv_lock_fd = iptv_proxy_lifecycle_lock_acquire();
+	if (iptv_lock_fd < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, -1, lock_errno);
+		logmessage(LOGNAME,
+			   "refusing WAN interface teardown: cannot acquire IPTV proxy lifecycle lock (status=%d)",
+			   lock_errno);
+		stop_status = -1;
+		goto abort_resume_detect;
+	}
 	errno = 0;
 	iptv_stop_status = stop_iptv_proxies_locked_for_wan_teardown();
 	if (iptv_stop_status != 0) {
@@ -5413,10 +5428,42 @@ stop_wan_locked(void)
 			   stop_status);
 		goto abort_resume_detect;
 	}
+	/*
+	 * Keep proxy starts fenced until WAN state publication is complete. The
+	 * release helper closes the descriptor even when explicit unlock fails.
+	 */
+	if (iptv_lock_fd >= 0) {
+		if (iptv_proxy_lifecycle_lock_release(iptv_lock_fd) != 0) {
+			int release_errno = errno > 0 ? errno : EIO;
+
+			iptv_lock_fd = -1;
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, -1, release_errno);
+			logmessage(LOGNAME,
+				   "WAN teardown could not release IPTV proxy lifecycle lock (status=%d)",
+				   release_errno);
+			stop_status = -1;
+			goto abort_resume_detect;
+		}
+		iptv_lock_fd = -1;
+	}
 	control_wan_led_isp_state(0, 0);
 	return 0;
 
 abort_resume_detect:
+	/* Release the proxy barrier before asking the monitor to recover. */
+	if (iptv_lock_fd >= 0) {
+		if (iptv_proxy_lifecycle_lock_release(iptv_lock_fd) != 0) {
+			int release_errno = errno > 0 ? errno : EIO;
+
+			if (stop_errno <= 0)
+				stop_errno = release_errno;
+			logmessage(LOGNAME,
+				   "aborted WAN teardown could not release IPTV proxy lifecycle lock (status=%d)",
+				   release_errno);
+		}
+		iptv_lock_fd = -1;
+	}
 	/* Every failure exits before a confirmed complete teardown; restore the
 	 * monitor so it can observe or recover the still-live/partial WAN. */
 	if (operation_errno <= 0)
@@ -5481,32 +5528,13 @@ stop_wan(void)
 	int lock_fd, result, saved_errno, release_errno;
 
 	/*
-	 * Lock order is IPTV then VPN. Holding the proxy lock across the whole
-	 * WAN stop prevents another entry point from starting a proxy after
-	 * the checked stop and before WAN interfaces are taken down.
+	 * The VPN lifecycle barrier must cover PPP/VPN teardown. The IPTV proxy
+	 * barrier is acquired later inside stop_wan_locked(), after all DHCP
+	 * callbacks have exited; those callbacks need that same lock to finish
+	 * their synchronous multicast deconfig work.
 	 */
-	lock_fd = iptv_proxy_lifecycle_lock_acquire();
-	if (lock_fd < 0) {
-		saved_errno = errno > 0 ? errno : EIO;
-		logmessage(LOGNAME,
-			   "refusing WAN teardown: cannot acquire IPTV proxy lifecycle lock (status=%d)",
-			   saved_errno);
-		errno = saved_errno;
-		return saved_errno;
-	}
-
 	result = run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked, "WAN stop");
 	saved_errno = errno;
-	if (iptv_proxy_lifecycle_lock_release(lock_fd) != 0) {
-		release_errno = errno > 0 ? errno : EIO;
-		logmessage(LOGNAME,
-			   "WAN teardown also failed to release IPTV proxy lifecycle lock (status=%d)",
-			   release_errno);
-		if (result == 0) {
-			result = -1;
-			saved_errno = release_errno;
-		}
-	}
 	if (result != 0) {
 		if (saved_errno <= 0)
 			saved_errno = result > 0 ? result : EIO;

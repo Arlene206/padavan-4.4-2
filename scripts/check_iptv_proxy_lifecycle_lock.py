@@ -272,40 +272,66 @@ ordered(restart_compact,
         "start_udpxy_locked(IFNAME_BR)")
 
 
-# WAN teardown must participate in the same proxy lifecycle lock as starts.
-# The lock remains held across the VPN teardown and identity-checked proxy
-# stop, preventing a concurrent start from racing interface shutdown.
+# WAN teardown must let callback processes use the proxy lock before
+# acquiring that lock itself. udhcpc deconfig handlers synchronously call
+# stop_igmpproxy(), so holding the barrier while waiting for udhcpc deadlocks.
 assert '#include "iptv_proxy_lifecycle_lock.h"' in NET_WAN
 assert "int stop_iptv_proxies_locked_for_wan_teardown(void);" in RC_H
 wan_stop_wrapper = body(NET_WAN, "stop_wan(void)")
 wan_stop_wrapper_compact = "".join(wan_stop_wrapper.split())
-ordered(wan_stop_wrapper_compact,
-        "iptv_proxy_lifecycle_lock_acquire()",
-        'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")',
-        "iptv_proxy_lifecycle_lock_release(lock_fd)")
-assert "if(lock_fd<0)" in wan_stop_wrapper_compact
-assert "if(result==0)" in wan_stop_wrapper_compact
+assert "iptv_proxy_lifecycle_lock_acquire(" not in wan_stop_wrapper_compact
+assert "iptv_proxy_lifecycle_lock_release(" not in wan_stop_wrapper_compact
+assert 'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")' in wan_stop_wrapper_compact
 
 wan_stop = body(NET_WAN, "stop_wan_locked(void)")
 wan_stop_compact = "".join(wan_stop.split())
+dhcp_signal = wan_stop_compact.index("signal_services_with_pidfiles(")
+dhcp_grace = wan_stop_compact.index("service_wait_microseconds(300000U)", dhcp_signal)
+dhcp_stop = wan_stop_compact.index(
+    'kill_services_with_pidfiles(NULL,udhcpc_pidfiles,"udhcpc",0,30,0)',
+    dhcp_grace,
+)
+iptv_acquire = wan_stop_compact.index("iptv_proxy_lifecycle_lock_acquire()", dhcp_stop)
 iptv_stop_position = wan_stop_compact.index(
-    "stop_iptv_proxies_locked_for_wan_teardown()"
+    "stop_iptv_proxies_locked_for_wan_teardown()", iptv_acquire
 )
-wan_daemon_stop_position = wan_stop_compact.index("kill_services(svcs_wan,3,1)")
-wan_result_gate_position = wan_stop_compact.index(
-    "if(stop_status!=0)", wan_daemon_stop_position
+wan_daemon_stop_position = wan_stop_compact.index(
+    "kill_services(svcs_wan,3,1)", iptv_stop_position
 )
-assert iptv_stop_position < wan_daemon_stop_position < wan_result_gate_position
+ifdown = wan_stop_compact.index(
+    "wan_teardown_ifdown_interfaces(", wan_daemon_stop_position
+)
+clear_state = wan_stop_compact.index("clear_wan_state_status()", ifdown)
+success_release = wan_stop_compact.index(
+    "iptv_proxy_lifecycle_lock_release(iptv_lock_fd)", clear_state
+)
+success_return = wan_stop_compact.index("return0;", success_release)
+abort_label = wan_stop_compact.index("abort_resume_detect:")
+abort_release = wan_stop_compact.index(
+    "iptv_proxy_lifecycle_lock_release(iptv_lock_fd)", abort_label
+)
+resume_monitor = wan_stop_compact.index(
+    "notify_run_detect_internet(2)", abort_release
+)
+assert dhcp_signal < dhcp_grace < dhcp_stop < iptv_acquire < iptv_stop_position
+assert iptv_stop_position < wan_daemon_stop_position < ifdown < clear_state < success_release < success_return
+assert abort_label < abort_release < resume_monitor
+assert "intiptv_lock_fd=-1;" in wan_stop_compact
+assert "if(iptv_lock_fd>=0)" in wan_stop_compact
 assert "iptv_stop_status!=0" in wan_stop_compact
 assert "rc_first_service_start_status(iptv_stop_status,operation_status)" in wan_stop_compact
 wan_daemon_group = wan_stop.split("char* svcs_wan[] =", 1)[1].split("};", 1)[0]
 for proxy_name in ('"igmpproxy"', '"xupnpd"', '"udpxy"', '"msd_lite"'):
     assert proxy_name not in wan_daemon_group, (
-        "WAN proxy daemons must use their identity-checked lifecycle stop: " + proxy_name
+        "WAN daemon group must use identity-checked proxy stop for " + proxy_name
     )
 
 wan_proxy_adapter = body(NET, "stop_iptv_proxies_locked_for_wan_teardown(void)")
 assert "return stop_igmpproxy_locked(NULL);" in wan_proxy_adapter
 assert "net_iptv_proxy_lifecycle_lock_acquire(" not in wan_proxy_adapter
+viptv_deconfig = body(NET_WAN, "udhcpc_viptv_deconfig(char *man_ifname)")
+assert "multicast_status = stop_igmpproxy(man_ifname);" in viptv_deconfig
+wan_down = body(NET_WAN, "static int\nwan_down_internal(")
+assert "route_status = stop_igmpproxy(wan_ifname);" in wan_down
 
-print("IPTV proxy lifecycle serialization and checked bridge-preflight contract: PASS")
+print("IPTV callback-before-WAN-stop lock ordering and checked proxy shutdown contract: PASS")

@@ -21,6 +21,7 @@ on:
       - "trunk/user/rc/src/udhcpc_stop_policy.h"
       - "trunk/user/rc/src/tests/udhcpc_stop_policy.c"
       - "scripts/check_wan_manual_gateway.py"
+      - "scripts/check_iptv_proxy_lifecycle_lock.py"
   pull_request:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
@@ -41,6 +42,7 @@ on:
       - "trunk/user/rc/src/udhcpc_stop_policy.h"
       - "trunk/user/rc/src/tests/udhcpc_stop_policy.c"
       - "scripts/check_wan_manual_gateway.py"
+      - "scripts/check_iptv_proxy_lifecycle_lock.py"
 
 jobs:
   wan-interface-teardown:
@@ -150,14 +152,41 @@ jobs:
           )
           assert "return stop_igmpproxy_locked(NULL);" in proxy_adapter
           assert "net_iptv_proxy_lifecycle_lock_acquire(" not in proxy_adapter
+          # DHCP deconfig callbacks call stop_igmpproxy() synchronously.
+          # They must finish before WAN stop takes the same lifecycle lock.
           wan_entry = function_body(source, "stop_wan(void)")
           wan_entry_compact = "".join(wan_entry.split())
-          assert wan_entry_compact.index("iptv_proxy_lifecycle_lock_acquire()") < wan_entry_compact.index(
-              'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")'
+          assert "iptv_proxy_lifecycle_lock_acquire(" not in wan_entry_compact
+          assert "iptv_proxy_lifecycle_lock_release(" not in wan_entry_compact
+          assert 'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")' in wan_entry_compact
+          dhcp_signal = stop_compact.index("signal_services_with_pidfiles(")
+          dhcp_grace = stop_compact.index("service_wait_microseconds(300000U)", dhcp_signal)
+          dhcp_stop = stop_compact.index(
+              'kill_services_with_pidfiles(NULL,udhcpc_pidfiles,"udhcpc",0,30,0)',
+              dhcp_grace,
           )
-          assert wan_entry_compact.index(
-              'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")'
-          ) < wan_entry_compact.index("iptv_proxy_lifecycle_lock_release(lock_fd)")
+          iptv_acquire = stop_compact.index("iptv_proxy_lifecycle_lock_acquire()", dhcp_stop)
+          iptv_stop = stop_compact.index(
+              "stop_iptv_proxies_locked_for_wan_teardown()", iptv_acquire
+          )
+          wan_daemon_stop = stop_compact.index("kill_services(svcs_wan,3,1)", iptv_stop)
+          ifdown = stop_compact.index("wan_teardown_ifdown_interfaces(", wan_daemon_stop)
+          clear_state = stop_compact.index("clear_wan_state_status()", ifdown)
+          success_release = stop_compact.index(
+              "iptv_proxy_lifecycle_lock_release(iptv_lock_fd)", clear_state
+          )
+          abort_label = stop_compact.index("abort_resume_detect:")
+          abort_release = stop_compact.index(
+              "iptv_proxy_lifecycle_lock_release(iptv_lock_fd)", abort_label
+          )
+          resume_monitor = stop_compact.index(
+              "notify_run_detect_internet(2)", abort_release
+          )
+          assert dhcp_signal < dhcp_grace < dhcp_stop < iptv_acquire < iptv_stop
+          assert iptv_stop < wan_daemon_stop < ifdown < clear_state < success_release
+          assert abort_label < abort_release < resume_monitor
+          viptv_deconfig = function_body(source, "udhcpc_viptv_deconfig(char *man_ifname)")
+          assert "multicast_status = stop_igmpproxy(man_ifname);" in viptv_deconfig
           usb_modem = (rc / "usb_modem.c").read_text()
           usbnet_stop = function_body(usb_modem, "int\nstop_wan_usbnet(void)")
           dhcp_client_gate = 'operation_status = kill_services_with_pidfiles(\n\t\tNULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0);'
@@ -559,3 +588,4 @@ jobs:
           print("WAN interface teardown status propagation contracts: PASS")
           PY
           python3 scripts/check_wan_manual_gateway.py
+          python3 scripts/check_iptv_proxy_lifecycle_lock.py
