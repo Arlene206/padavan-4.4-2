@@ -183,7 +183,13 @@ boot_setter = body(SERVICES, "services_set_vpn_server_boot_start_allowed(")
 assert "vpn_server_runtime_start_allowed = vpn_server_boot_start_allowed;" in boot_setter
 remote_gate = body(SERVICES, "services_remote_listener_start_status(")
 assert "vpn_server_runtime_start_allowed" in remote_gate
-assert "firewall_startup_policy_protected_listener_start_status(" in remote_gate
+assert "get_ap_mode_status(&is_ap_mode)" in remote_gate
+assert "firewall_startup_policy_remote_listener_start_status(" in remote_gate
+assert "if (mode_read_status != 0 || is_ap_mode)" in remote_gate
+assert "vpn_server_runtime_start_allowed = 0;" in remote_gate
+assert "test_remote_listener_start_requires_live_router_mode" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
 
 wireguard_gate = body(SERVICES, "wireguard_start_authorization_status(void)")
 assert 'services_remote_listener_start_status("WireGuard")' in wireguard_gate

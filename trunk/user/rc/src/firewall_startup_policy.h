@@ -334,6 +334,24 @@ firewall_startup_policy_remote_service_runtime_refresh_allowed(
 	       current_firewall_status == 0;
 }
 
+/*
+ * Recheck live mode at each remote-listener launch. A queued firewall refresh
+ * may not yet have revoked cached boot authorization after router-to-AP
+ * transition; unknown mode is also a denial. The caller latches a denial
+ * until a successful runtime firewall refresh explicitly grants access again.
+ */
+static inline int
+firewall_startup_policy_remote_listener_start_status(
+	int runtime_start_allowed, int current_mode_read_status,
+	int current_is_ap_mode)
+{
+	if (current_mode_read_status != 0)
+		return current_mode_read_status > 0 ? current_mode_read_status : EIO;
+	if (current_is_ap_mode)
+		return EACCES;
+	return runtime_start_allowed == 1 ? 0 : EACCES;
+}
+
 /* UPnP installs externally reachable mappings. */
 static int
 firewall_startup_policy_upnp_boot_allowed(int is_ap_mode,

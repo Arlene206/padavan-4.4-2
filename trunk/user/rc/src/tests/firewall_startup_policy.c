@@ -240,6 +240,17 @@ test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall(void)
 	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, -1));
 }
 
+static void
+test_remote_listener_start_requires_live_router_mode(void)
+{
+	assert(firewall_startup_policy_remote_listener_start_status(1, 0, 0) == 0);
+	assert(firewall_startup_policy_remote_listener_start_status(1, 0, 1) == EACCES);
+	assert(firewall_startup_policy_remote_listener_start_status(1, EIO, 0) == EIO);
+	assert(firewall_startup_policy_remote_listener_start_status(1, -1, 0) == EIO);
+	assert(firewall_startup_policy_remote_listener_start_status(0, 0, 0) == EACCES);
+	assert(firewall_startup_policy_remote_listener_start_status(2, 0, 0) == EACCES);
+}
+
 static int runtime_listener_stop_calls;
 
 static int
@@ -530,6 +541,7 @@ main(void)
 	test_runtime_listener_revocation_restores_errno_on_success();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
+	test_remote_listener_start_requires_live_router_mode();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();
 	test_firewall_restore_errno_is_captured_independently();

@@ -284,14 +284,30 @@ services_protected_listener_start_status(const char *service_name)
 int
 services_remote_listener_start_status(const char *service_name)
 {
-	int status = firewall_startup_policy_protected_listener_start_status(
-		vpn_server_runtime_start_allowed);
+	int is_ap_mode = 0;
+	int mode_read_status, runtime_start_allowed;
+	int status;
+
+	runtime_start_allowed = vpn_server_runtime_start_allowed;
+	errno = 0;
+	mode_read_status = get_ap_mode_status(&is_ap_mode);
+	status = firewall_startup_policy_remote_listener_start_status(
+		runtime_start_allowed, mode_read_status, is_ap_mode);
+
+	/*
+	 * Latch AP/unknown mode revocation. Returning to router mode must not
+	 * reuse stale boot authorization; a successful firewall/WAN refresh
+	 * is the only path that can grant remote listeners again.
+	 */
+	if (mode_read_status != 0 || is_ap_mode)
+		vpn_server_runtime_start_allowed = 0;
 
 	if (status != 0) {
 		errno = status;
 		logmessage(LOGNAME,
-			   "refusing %s startup because remote VPN firewall/WAN readiness is unverified (status=%d)",
-			   service_name ? service_name : "remote VPN listener", status);
+			   "refusing %s startup because live router mode or remote firewall/WAN authorization is unverified (mode_status=%d AP=%d authorization=%d status=%d)",
+			   service_name ? service_name : "remote VPN listener",
+			   mode_read_status, is_ap_mode, runtime_start_allowed, status);
 	}
 	return status;
 }
