@@ -63,11 +63,28 @@ rmdir "$FRP_SCRIPT_PATH"
 echo "FRP script runner rejects symlink and non-regular targets: PASS"
 
 FRP_RUN_CALLS=0
-FRP_RUN_STATUS=0
+FRP_RUN_PREPARE_CALLS=0
+FRP_RUN_LAUNCH_CALLS=0
+FRP_RUN_PREPARE_STATUS=0
+FRP_RUN_LAUNCH_STATUS=0
 frp_run_script()
 {
 	FRP_RUN_CALLS=$((FRP_RUN_CALLS + 1))
-	return "$FRP_RUN_STATUS"
+	case "${1:-}" in
+		prepare)
+			[ "$#" -eq 3 ] && [ "$2" = "$frpc_enable" ] &&
+				[ "$3" = "$frps_enable" ] || fail "prepare script arguments changed"
+			FRP_RUN_PREPARE_CALLS=$((FRP_RUN_PREPARE_CALLS + 1))
+			return "$FRP_RUN_PREPARE_STATUS"
+			;;
+		launch)
+			[ "$#" -eq 3 ] && [ "$2" = "$frpc_enable" ] &&
+				[ "$3" = "$frps_enable" ] || fail "launch script arguments changed"
+			FRP_RUN_LAUNCH_CALLS=$((FRP_RUN_LAUNCH_CALLS + 1))
+			return "$FRP_RUN_LAUNCH_STATUS"
+			;;
+		*) fail "unexpected FRP script mode: ${1:-<empty>}" ;;
+	esac
 }
 # This fixture targets cron transactions; exact daemon readiness is covered by frp_lifecycle.sh.
 frp_wait_started() { return 0; }
@@ -98,7 +115,10 @@ SHELL=/bin/sh
 */1 * * * * /bin/sh /usr/bin/frp.sh C >/dev/null 2>&1
 EOF
 frp_start || fail "start rejected a valid crontab"
-[ "$FRP_RUN_CALLS" -eq 1 ] || fail "start script was not called exactly once"
+[ "$FRP_RUN_CALLS" -eq 2 ] &&
+	[ "$FRP_RUN_PREPARE_CALLS" -eq 1 ] &&
+	[ "$FRP_RUN_LAUNCH_CALLS" -eq 1 ] ||
+	fail "start did not execute exactly one prepare and launch phase"
 [ "$(grep -Fxc "$watchdog_line" "$crontab")" -eq 1 ] ||
 	fail "exact watchdog entry was not de-duplicated"
 expect_has_line "$crontab" 'SHELL=/bin/sh'
@@ -200,11 +220,17 @@ echo "FRP crontab ownership, directory and hard-link checks fail closed: PASS"
 
 # Failed script startup never changes the user's scheduled jobs.
 frpc_enable=1
-FRP_RUN_STATUS=7
+FRP_RUN_PREPARE_CALLS=0
+FRP_RUN_LAUNCH_CALLS=0
+FRP_RUN_CALLS=0
+FRP_RUN_LAUNCH_STATUS=7
 before=$(cat "$crontab")
-if frp_start; then fail "failed start script was reported as successful"; fi
+if frp_start; then fail "failed launch script was reported as successful"; fi
+[ "$FRP_RUN_PREPARE_CALLS" -eq 1 ] &&
+	[ "$FRP_RUN_LAUNCH_CALLS" -eq 1 ] ||
+	fail "failed launch did not follow exactly one successful prepare phase"
 [ "$(cat "$crontab")" = "$before" ] || fail "failed startup changed the crontab"
-FRP_RUN_STATUS=0
+FRP_RUN_LAUNCH_STATUS=0
 
 # An unsafe NVRAM username cannot escape the crontab directory.
 http_username='../../frp-cron-escape'
@@ -280,7 +306,10 @@ expect_no_stage
 frps_enable=1
 FRP_RUN_CALLS=0
 frp_start || fail "server-only start was rejected"
-[ "$FRP_RUN_CALLS" -eq 1 ] || fail "server-only start did not invoke the custom script once"
+[ "$FRP_RUN_CALLS" -eq 2 ] &&
+	[ "$FRP_RUN_PREPARE_CALLS" -eq 2 ] &&
+	[ "$FRP_RUN_LAUNCH_CALLS" -eq 2 ] ||
+	fail "server-only start did not execute exactly one prepare and launch phase"
 [ "$(grep -Fxc "$watchdog_line" "$crontab")" -eq 1 ] ||
 	fail "server-only start did not publish exactly one watchdog"
 
