@@ -3532,6 +3532,7 @@ typedef struct wireless_restart_peer_restore_context {
 	int is_5g;
 	int radio_on;
 	const char *role;
+	int failure_status;
 } wireless_restart_peer_restore_context_t;
 
 static int
@@ -3579,18 +3580,73 @@ wireless_restart_peer_stop_interfaces(void *opaque)
 }
 
 static void
-wireless_restart_peer_fail_closed(void *opaque, int status)
+static int
+wireless_restart_peer_fail_closed_stop_authenticator(void *opaque)
 {
 	wireless_restart_peer_restore_context_t *context =
 		(wireless_restart_peer_restore_context_t *)opaque;
 
-	logmessage(LOGNAME,
-		   "%s interface cleanup after authenticator failure was incomplete (status=%d)",
-		   context && context->role ? context->role : "DBDC", status);
-	(void)wireless_guest_restart_fail_closed_with_context(
+	if (!context)
+		return -EINVAL;
+	return context->is_5g ? stop_8021x_wl() : stop_8021x_rt();
+}
+
+static int
+wireless_restart_peer_fail_closed_stop_interfaces(void *opaque)
+{
+	wireless_restart_peer_restore_context_t *context =
+		(wireless_restart_peer_restore_context_t *)opaque;
+
+	if (!context)
+		return -EINVAL;
+	return wireless_restart_stop_band_with_retry(context->is_5g);
+}
+
+static int
+wireless_restart_peer_fail_closed_guest_isolation(void *opaque)
+{
+	wireless_restart_peer_restore_context_t *context =
+		(wireless_restart_peer_restore_context_t *)opaque;
+
+	if (!context)
+		return -EINVAL;
+	return wireless_guest_restart_fail_closed_with_context(
 		"DBDC authenticator cleanup",
 		"DBDC wireless restore fail-closed recovery",
-		status);
+		context->failure_status);
+}
+
+static void
+wireless_restart_peer_fail_closed(void *opaque, int status)
+{
+	static const wireless_restart_peer_fail_closed_ops_t operations = {
+		wireless_restart_peer_fail_closed_stop_authenticator,
+		wireless_restart_peer_fail_closed_stop_interfaces,
+		wireless_restart_peer_fail_closed_guest_isolation
+	};
+	wireless_restart_peer_restore_context_t *context =
+		(wireless_restart_peer_restore_context_t *)opaque;
+	int auth_retry_status = 0;
+	int interface_retry_status = 0;
+	int guest_isolation_status = 0;
+	int cleanup_status;
+
+	if (!context) {
+		logmessage(LOGNAME,
+			   "DBDC wireless restore fail-closed recovery has no context (status=%d)",
+			   status);
+		return;
+	}
+
+	context->failure_status = status;
+	cleanup_status = wireless_restart_peer_fail_closed_run(
+		&operations, context, &auth_retry_status,
+		&interface_retry_status, &guest_isolation_status);
+	logmessage(LOGNAME,
+		   "%s DBDC final fail-closed cleanup (trigger=%d auth_retry=%d interface_retry=%d guest_isolation=%d result=%d)",
+		   context->role ? context->role : "peer", status,
+		   auth_retry_status, interface_retry_status,
+		   guest_isolation_status, cleanup_status);
 }
 
 static int
@@ -3613,6 +3669,7 @@ wireless_restart_restore_band_with_authenticator(int is_5g, int radio_on,
 	context.is_5g = !!is_5g;
 	context.radio_on = !!radio_on;
 	context.role = role ? role : "peer";
+	context.failure_status = 0;
 	status = wireless_restart_peer_restore_run(
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);

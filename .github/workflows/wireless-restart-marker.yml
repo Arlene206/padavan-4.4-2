@@ -12,6 +12,7 @@ on:
       - "trunk/user/rc/src/tests/wireless_restart_policy.c"
       - "trunk/user/rc/src/tests/wireless_radio_policy.c"
       - "scripts/check_wireless_wisp_identity.py"
+      - "scripts/check_wireless_dbdc_peer_fail_closed.py"
   pull_request:
     paths:
       - ".github/workflows/wireless-restart-marker.yml"
@@ -43,6 +44,8 @@ jobs:
             -o /tmp/wireless-radio-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/wireless-radio-policy
           python3 scripts/check_wireless_wisp_identity.py
+      - name: Check DBDC peer final fail-closed teardown
+        run: python3 scripts/check_wireless_dbdc_peer_fail_closed.py
       - name: Check restart marker, DBDC recovery and rollback contracts
         run: |
           python3 - <<'PY'

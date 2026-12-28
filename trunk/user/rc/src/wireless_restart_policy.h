@@ -242,6 +242,44 @@ typedef struct wireless_restart_peer_restore_ops {
     wireless_restart_peer_fail_closed_step fail_closed;
 } wireless_restart_peer_restore_ops_t;
 
+typedef int (*wireless_restart_peer_cleanup_step)(void *context);
+
+typedef struct wireless_restart_peer_fail_closed_ops {
+    wireless_restart_peer_cleanup_step stop_authenticator;
+    wireless_restart_peer_cleanup_step stop_interfaces;
+    wireless_restart_peer_cleanup_step reconcile_guest_isolation;
+} wireless_restart_peer_fail_closed_ops_t;
+
+/*
+ * A failed DBDC peer rollback may leave the main AP or authenticator active.
+ * Fail-closed recovery therefore retries both teardown stages before removing
+ * guest interfaces and reapplying their isolation policy. Always run every
+ * independent cleanup and preserve the first recovery error.
+ */
+static inline int
+wireless_restart_peer_fail_closed_run(
+    const wireless_restart_peer_fail_closed_ops_t *operations,
+    void *context, int *authenticator_status, int *interface_status,
+    int *guest_isolation_status)
+{
+    int status;
+
+    if (!operations || !operations->stop_authenticator ||
+        !operations->stop_interfaces ||
+        !operations->reconcile_guest_isolation ||
+        !authenticator_status || !interface_status ||
+        !guest_isolation_status)
+        return -EINVAL;
+
+    *authenticator_status = operations->stop_authenticator(context);
+    *interface_status = operations->stop_interfaces(context);
+    *guest_isolation_status = operations->reconcile_guest_isolation(context);
+
+    status = wireless_restart_rollback_status(
+        *authenticator_status, *interface_status);
+    return wireless_restart_rollback_status(status, *guest_isolation_status);
+}
+
 /*
  * Restore the independently stopped DBDC peer without masking the first
  * recovery error. If its authenticator cannot start, stop the partial daemon
