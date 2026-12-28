@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/detect-wan-arp-stability.yml"
       - "trunk/user/rc/src/detect_wan.c"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/detect_wan_arp_config_policy.h"
       - "trunk/user/rc/src/tests/detect_wan_arp_config_policy.c"
       - "trunk/user/rc/src/detect_wan_instance_lock_policy.h"
@@ -28,6 +30,8 @@ on:
     paths:
       - ".github/workflows/detect-wan-arp-stability.yml"
       - "trunk/user/rc/src/detect_wan.c"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/detect_wan_arp_config_policy.h"
       - "trunk/user/rc/src/tests/detect_wan_arp_config_policy.c"
       - "trunk/user/rc/src/detect_wan_instance_lock_policy.h"
@@ -104,6 +108,15 @@ jobs:
             trunk/user/rc/src/tests/detect_wan_instance_lock_policy.c \
             -o /tmp/detect-wan-instance-lock-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detect-wan-instance-lock-policy
+      - name: Compile and run GNU89 detached-daemon readiness regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/detached_daemon_start_policy.c \
+            -o /tmp/detect-wan-daemon-readiness
+          ASAN_OPTIONS=detect_leaks=1 /tmp/detect-wan-daemon-readiness
+
       - name: Compile and run GNU89 signal deferral policy regression
         run: |
           set -eu
@@ -442,6 +455,25 @@ jobs:
           assert '"gw_arp_ping", "1", &gateway_arp_enabled' in wan
           assert 'nvram_match("gw_arp_ping", "1")' not in wan
           assert 'eval("detect_wan");' in wan
+          # A process-name RUNNING sample can precede the daemon's
+          # validated PID-file publication. Re-check readiness for both
+          # a new launch and an already-visible monitor.
+          wan_ready = body(wan, "detect_wan_wait_for_ready(void)")
+          wan_launch = body(wan, "start_detect_wan_with_readiness(void)")
+          wan_if_absent = body(wan, "start_detect_wan_if_absent(void)")
+          wan_ready_compact = "".join(wan_ready.split())
+          wan_launch_compact = "".join(wan_launch.split())
+          wan_if_absent_compact = "".join(wan_if_absent.split())
+          assert "detect_wan_startup_presence(NULL,&scan_error)" in wan_ready_compact
+          assert "presence==PROCESS_PRESENCE_RUNNING" in wan_ready_compact
+          assert "presence==PROCESS_PRESENCE_UNKNOWN&&scan_error!=EAGAIN" in wan_ready_compact
+          assert "detached_daemon_start_postcondition_with_ops(0," in wan_ready_compact
+          launch_failure = wan_launch_compact.index("if(launch_status!=0)")
+          readiness_call = wan_launch_compact.index("startup_status=detect_wan_wait_for_ready();")
+          success_check = wan_launch_compact.index("if(startup_status==0)")
+          assert launch_failure < readiness_call < success_check
+          assert "else if(action==PROCESS_PRESENCE_START_NOTIFY)status=detect_wan_wait_for_ready();" in wan_if_absent_compact
+          assert "process_presence_start_status_for_action(action,scan_error,0)" in wan_if_absent_compact
           assert '"detect_wan"' in body(services, "stop_misc(void)")
           assert any('"detect_wan"' in line and 'detect_wan_main' in line for line in dispatcher.splitlines())
           assert "detect_wan.o" in makefile
@@ -449,6 +481,8 @@ jobs:
           paths = (
               ".github/workflows/detect-wan-arp-stability.yml",
               "trunk/user/rc/src/detect_wan.c",
+              "trunk/user/rc/src/detached_daemon_start_policy.h",
+              "trunk/user/rc/src/tests/detached_daemon_start_policy.c",
               "trunk/user/rc/src/detect_wan_arp_config_policy.h",
               "trunk/user/rc/src/tests/detect_wan_arp_config_policy.c",
               "trunk/user/rc/src/detect_wan_instance_lock_policy.h",

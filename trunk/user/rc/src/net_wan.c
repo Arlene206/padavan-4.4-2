@@ -130,6 +130,34 @@ detect_wan_startup_wait(void *context, unsigned int seconds)
 	return service_wait_seconds(seconds);
 }
 
+/*
+ * Process-name inventory can observe the daemon in the small interval after
+ * daemonization but before its PID-file identity is published. Do not treat
+ * that transient RUNNING snapshot as ready: every caller must confirm the
+ * PID-file generation before reporting WAN-up success.
+ */
+static int
+detect_wan_wait_for_ready(void)
+{
+	int scan_error = 0;
+	enum process_presence presence;
+
+	presence = detect_wan_startup_presence(NULL, &scan_error);
+	if (presence == PROCESS_PRESENCE_RUNNING) {
+		errno = 0;
+		return 0;
+	}
+	if (presence == PROCESS_PRESENCE_UNKNOWN && scan_error != EAGAIN) {
+		errno = scan_error > 0 ? scan_error : EIO;
+		return errno;
+	}
+	return detached_daemon_start_postcondition_with_ops(
+		0, detect_wan_startup_presence, detect_wan_startup_wait, NULL,
+		PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS,
+		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		PROCESS_PRESENCE_START_PROBE_ATTEMPTS);
+}
+
 static int
 start_detect_wan_with_readiness(void)
 {
@@ -138,20 +166,19 @@ start_detect_wan_with_readiness(void)
 	errno = 0;
 	launch_status = eval("detect_wan");
 	launch_errno = errno;
-	startup_status = detached_daemon_start_postcondition_with_ops(
-		launch_status, detect_wan_startup_presence,
-		detect_wan_startup_wait, NULL,
-		PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS,
-		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
-		PROCESS_PRESENCE_START_PROBE_ATTEMPTS);
+	if (launch_status != 0) {
+		/* A failed launcher cannot be converted into success by a racing PID. */
+		startup_status = launch_status;
+		startup_errno = launch_errno > 0 ? launch_errno : EIO;
+	} else {
+		startup_status = detect_wan_wait_for_ready();
+		startup_errno = errno > 0 ? errno : EIO;
+	}
 	if (startup_status == 0) {
 		errno = 0;
 		return 0;
 	}
 
-	startup_errno = launch_status != 0 ?
-		(launch_errno > 0 ? launch_errno : EIO) :
-		(errno > 0 ? errno : EIO);
 	logmessage(LOGNAME,
 		   "WAN gateway ARP checker failed startup postcondition (launch=%d, status=%d)",
 		   launch_status, startup_status);
@@ -161,7 +188,8 @@ start_detect_wan_with_readiness(void)
 
 /*
  * Idempotently restore the gateway ARP checker after firmware preparation.
- * RUNNING is a no-op; UNKNOWN procfs state must never cause a duplicate.
+ * A process-name RUNNING snapshot is not sufficient until its PID-file
+ * identity is published and validated; UNKNOWN inventory must fail closed.
  */
 int
 start_detect_wan_if_absent(void)
@@ -177,8 +205,11 @@ start_detect_wan_if_absent(void)
 	action = process_presence_start_action_for_state(presence);
 	if (action == PROCESS_PRESENCE_START_NEW)
 		status = start_detect_wan_with_readiness();
-	status = process_presence_start_status_for_action(
-		action, scan_error, status);
+	else if (action == PROCESS_PRESENCE_START_NOTIFY)
+		status = detect_wan_wait_for_ready();
+	else
+		status = process_presence_start_status_for_action(
+			action, scan_error, 0);
 	if (status != 0) {
 		if (action == PROCESS_PRESENCE_START_ABORT)
 			logmessage(LOGNAME,
