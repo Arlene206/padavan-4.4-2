@@ -31,7 +31,7 @@ mnt_mount_line=$(grep -nF 'mount -t tmpfs tmpfs /mnt   -o size=8K,mode=0755' "$d
 	echo "/mnt mount point must be root-managed before mdev coldplug" >&2
 	exit 58
 }
-var_tmp_mode_line=$(grep -nF 'mkdir -p -m 1777 /var/tmp' "$dev_init_source" | cut -d: -f1)
+var_tmp_mode_line=$(grep -nF 'required_dir 1777 /var/tmp || exit 1' "$dev_init_source" | cut -d: -f1)
 [ -n "$var_tmp_mode_line" ] || {
 	echo "/var/tmp must be sticky to protect cross-user temporary files" >&2
 	exit 55

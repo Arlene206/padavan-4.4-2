@@ -191,8 +191,8 @@ assert mnt_mount < mdev_scan, (
     "/mnt must remain a root-managed mount-point namespace"
 )
 
-assert "mkdir -p -m 1777 /var/tmp" in normalized, (
-    "/var/tmp must retain sticky world-writable temporary-file semantics"
+assert "required_dir 1777 /var/tmp || exit 1" in normalized, (
+    "/var/tmp must be created and chmodded sticky, with failure propagated"
 )
 assert "mkdir -p -m 777 /var/tmp" not in normalized, (
     "non-sticky world-writable /var/tmp permits users to remove each other's temporary files"
