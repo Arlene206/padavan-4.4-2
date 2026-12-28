@@ -1,3 +1,18 @@
+## 2026-12-28 — Make AliDDNS CA trust-store publication recoverable after partial rename failure
+
+- Product commit `66762b9165ccade63feb59e17cc60cd1d974ddcf` adds a private journal and per-leaf backups while publishing the validated CA bundle, certificate files and hash links. If any later rename fails, the rollback restores old leaves and removes newly-added leaves. If rollback itself is incomplete, it preserves the stage and any remaining original backups instead of deleting the only recovery copy. Shell-comment correction: `82127bec70a7dfae34ae7e291171637533e734d0`.
+- Regression commit `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1` injects both a late publication failure and a separate restore failure, then verifies retained recovery material, restoration of independent old links, and the recovery warning.
+- Exact-head AliDDNS run #52373693856 on `6aad3d8`: PASS, including the expanded CA trust-store bootstrap regression and shell syntax. Process inventory #52373693788 and HTTPD security #52373693756 on the same SHA: PASS.
+- XY-C1 firmware #52372769268 on production-source SHA `82127bec70a7dfae34ae7e291171637533e734d0` was still building at this checkpoint; TRX validation and artifact upload were pending. No current-source L3 or physical-router L4 is claimed.
+
+## 2026-12-28 — Normalize guest bridge membership errors through the wireless RC status path
+
+- Product commit `0c7890ba8988e837e1a64551b59131af805fb371` captures `errno` from guest bridge membership operations, normalizes it to a negative RC status, and preserves the normalized failure through logging/status aggregation.
+- The first Wireless radio-state and Process fail-closed runs failed on stale source-contract assertions for the new helper, not on the new production regression. Checker commits `37eb372cd17495dbfd12dcfddf1308fb0cb4206b` and `1061aa4f4b8b5a33473e87495dcb0200ffed5253` aligned the static and inline workflow contracts; Wireless radio-state #52372057427 then passed on `1061aa4`.
+- XY-C1 #52371543721 and two-board DBDC cross-build #52371543693 passed on source `0c7890b`. The initial stale-checker failures remain recorded; use the later exact-head PASS as the completed verification, not as evidence that the earlier failing runs passed.
+
+---
+
 ## 2026-12-28 — detect_wan existing-process startup now requires PID-file readiness
 
 - Product/workflow commit `fae77d6e22cd13ddfb9bedd9519faadd2fcea997` fixes the idempotent-start race where generic process inventory returned RUNNING and `PROCESS_PRESENCE_START_NOTIFY` caused success before the daemon published its validated `/var/run/detect_wan.pid` identity.

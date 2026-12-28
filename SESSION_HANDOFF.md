@@ -1,4 +1,45 @@
-# Current authoritative handoff — 2026-12-28 (WAN monitor readiness checkpoint)
+# Current authoritative handoff — 2026-12-28 (CA trust-store transaction rollback + wireless bridge errno)
+
+This section supersedes the older checkpoints below. Startup recovery, protocol review, the main/backup comparison, and the immutable-backup check have already been completed in this development continuation. Do not repeat that recovery audit. The current main head before this handoff-only update is `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1`; fetch the live `main` ref before the next code write.
+
+## Current repository state
+
+- Repository: `Arlene206/padavan-4.4-2`; development remains main-only.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it has not been modified.
+- PR #1 remains closed/unmerged. Do not create branches or PRs, and do not force-push.
+- Latest production-source change in this continuation is `82127bec70a7dfae34ae7e291171637533e734d0`; `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1` adds regression coverage only.
+- No local full checkout, firmware build, or physical router was available. All test claims below are from exact-SHA GitHub Actions.
+
+## Work completed in this continuation
+
+- Wireless guest-bridge error normalization: product commit `0c7890ba8988e837e1a64551b59131af805fb371` captures the raw `br_add_del_if()` errno, normalizes it to the RC negative-errno convention, and preserves the normalized failure through status aggregation. The first exact-source Wireless and Process fail-closed runs failed only on stale guest-bridge source-contract assertions; checker commits `37eb372cd17495dbfd12dcfddf1308fb0cb4206b` and `1061aa4f4b8b5a33473e87495dcb0200ffed5253` aligned the standalone and inline workflow contracts. Wireless radio state run #52372057427 passed on `1061aa4`; XY-C1 #52371543721 and both-board DBDC cross-build #52371543693 passed on source `0c7890b`.
+- CA trust-store partial-publication rollback: product commit `66762b9165ccade63feb59e17cc60cd1d974ddcf` added a private backup/journal and rolls back already-published certificate files and hash links when a later rename fails. Follow-up `82127bec70a7dfae34ae7e291171637533e734d0` corrected a shell comment in the new rollback helper. Regression commit `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1` adds a second injected failure: when rollback itself cannot restore an old leaf, the test confirms that the private stage and the only recoverable backup are retained, independent old links are still restored, and a recovery warning is emitted.
+- The OpenVPN TAP membership ownership change remains in `5d8d6626b45f1c4e27da074a7b025582ff9a6eac`; stale checker assertions were repaired by follow-up commits, and VPN server lifecycle run #52359177409 passed on checker descendant `e58a716bc972faeb1f1710ca78549559e5ecee34`. Do not reopen this closed item without new failing evidence.
+
+## Active task
+
+The CA rollback logic and its two failure-injection paths are covered by the current exact-head AliDDNS run. The remaining verification gap is the XY-C1 firmware build for the CA production-source SHA `82127bec70a7dfae34ae7e291171637533e734d0`. Continue other independent source work while that build is pending; do not claim L3 until TRX verification and artifact upload also pass.
+
+## Verification boundary
+
+- Current main before this documentation update: `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1`.
+- AliDDNS run #52373693856 on `6aad3d8`: PASS. This includes shell syntax, all AliDDNS lifecycle regressions, the CA trust-store bootstrap regression (including partial-publication rollback and rollback-failure backup retention), and the RC/transport/CA contract step.
+- Process lifecycle inventory #52373693788 on `6aad3d`: PASS.
+- HTTPD Authentication/Security #52373693756 on `6aad3d`: PASS.
+- On production source `82127bec70a7dfae34ae7e291171637533e734d0`: AliDDNS #52372769149, Process inventory/lifecycle fail-closed #52372769139, Process lifecycle inventory #52372769319, HTTPD #52372769266, FRP #52372769199, and Adbyby #52372769080: PASS.
+- XY-C1 Firmware Validation #52372769268 on `82127bec`: IN_PROGRESS at this checkpoint. Build XY-C1 is running; TRX verification and artifact upload are still pending. Do not mark L3 verified yet.
+- XY-C1 #52371543721 and DBDC #52371543693 both passed on wireless source `0c7890b`; these are earlier source-bound results and do not replace the pending CA-source build on `82127bec`.
+- Physical-router L4 remains NOT VERIFIED.
+
+## Exact first action for the next GPT
+
+1. Poll XY-C1 run #52372769268 for exact source SHA `82127bec70a7dfae34ae7e291171637533e734d0`. Inspect the build log if it fails; if it passes, verify that TRX validation and artifact upload also completed successfully before recording L3.
+2. Then resume caller-backed source work on the next unresolved P1 path. Do not repeat the already completed wireless bridge, OpenVPN TAP ownership, or CA rollback reviews unless a new exact-head failure supplies new evidence.
+3. Any new logical change must follow source/test → one complete Git tree and atomic commit → `main` update with `force:false` and `expected_sha` → exact-SHA Actions. PENDING does not block independent work; never claim a test/build/CI result that was not observed.
+
+---
+
+# Historical checkpoint — 2026-12-28 (WAN monitor readiness checkpoint)
 
 Startup recovery, protocol review, and the initial main/backup comparison were completed once in this work period. Do not repeat that audit. Continue from the live `main` ref and use the exact commit/run identifiers below.
 
