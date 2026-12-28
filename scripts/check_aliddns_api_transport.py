@@ -34,6 +34,8 @@ CERT_ARCHIVE_PATH = ROOT / "trunk/user/scripts/files/etc_ro/certs.tgz"
 COPY_SCRIPTS_PATH = ROOT / "trunk/user/scripts/files/usr/bin/copyscripts.sh"
 AUTOSTART_PATH = ROOT / "trunk/user/scripts/files/usr/bin/autostart.sh"
 CA_STATUS_TEST_PATH = ROOT / "trunk/user/scripts/tests/copyscripts_ca_status.sh"
+AUTOSTART_STATUS_TEST_PATH = ROOT / "trunk/user/scripts/tests/autostart_optional_start_status.sh"
+PROCESS_LIFECYCLE_WORKFLOW_PATH = ROOT / ".github/workflows/process-lifecycle-regression.yml"
 RC_PATH = ROOT / "trunk/user/rc/src/rc.c"
 SERVICES_PATH = ROOT / "trunk/user/rc/src/services.c"
 VARIABLES_PATH = ROOT / "trunk/user/httpd/src/variables.c"
@@ -50,6 +52,8 @@ flock_source = FLOCK_SOURCE_PATH.read_text()
 busybox_mv_source = BUSYBOX_MV_SOURCE_PATH.read_text()
 ca_bootstrap_test = CA_BOOTSTRAP_TEST_PATH.read_text()
 ca_status_test = CA_STATUS_TEST_PATH.read_text()
+autostart_status_test = AUTOSTART_STATUS_TEST_PATH.read_text()
+process_lifecycle_workflow = PROCESS_LIFECYCLE_WORKFLOW_PATH.read_text()
 hmac_test = HMAC_TEST_PATH.read_text()
 hmac_source = HMAC_SOURCE_PATH.read_text()
 session_source = SESSION_SOURCE_PATH.read_text()
@@ -342,19 +346,48 @@ require('install_ca_trust_store() {' in copy_scripts and
         "firmware startup must install the CA trust store synchronously before autostart")
 autostart_nvram_read = function_body(autostart, "autostart_nvram_read()")
 autostart_nvram_enabled = function_body(autostart, "autostart_nvram_enabled()")
+autostart_ca_directory = function_body(autostart, "autostart_ca_directory_is_trusted()")
+autostart_ca_bundle = function_body(autostart, "autostart_ca_bundle_trusted()")
+autostart_ca_rejection_test = function_body(autostart_status_test, "expect_ca_path_rejected()")
 require('if _autostart_nvram_value=$(nvram get_checked "$_autostart_nvram_key"); then' in autostart_nvram_read and
         'return "$_autostart_nvram_status"' in autostart_nvram_read and
         'autostart_nvram_read "$1" || return $?' in autostart_nvram_enabled and
         'if autostart_nvram_enabled aliddns_enable; then' in autostart and
-        'if [ ! -L /etc/ssl/certs/ca-certificates.crt ] && [ -f /etc/ssl/certs/ca-certificates.crt ] && [ -s /etc/ssl/certs/ca-certificates.crt ] && [ -r /etc/ssl/certs/ca-certificates.crt ]; then' in autostart and
+        '[ ! -L "$_autostart_ca_check_path" ] && [ -d "$_autostart_ca_check_path" ]' in autostart_ca_directory and
+        "stat -c '%u %a' \"$_autostart_ca_check_path\"" in autostart_ca_directory and
+        '[ "$1" = "$_autostart_ca_uid" ]' in autostart_ca_directory and
+        '0022' in autostart_ca_directory and
+        'autostart_ca_directory_is_trusted "$_autostart_ca_parent" || return 1' in autostart_ca_bundle and
+        'autostart_ca_directory_is_trusted "$_autostart_ca_cert_dir" || return 1' in autostart_ca_bundle and
+        'autostart_ca_directory_is_trusted "$_autostart_ca_certs_dir" || return 1' in autostart_ca_bundle and
+        '[ ! -L "$_autostart_ca_bundle" ]' in autostart_ca_bundle and
+        '[ -f "$_autostart_ca_bundle" ]' in autostart_ca_bundle and
+        '[ -s "$_autostart_ca_bundle" ]' in autostart_ca_bundle and
+        '[ -r "$_autostart_ca_bundle" ]' in autostart_ca_bundle and
+        "stat -c '%u %a %h' \"$_autostart_ca_bundle\"" in autostart_ca_bundle and
+        '[ "$1" = "$_autostart_ca_uid" ] && [ "$3" = 1 ]' in autostart_ca_bundle and
+        '0022' in autostart_ca_bundle and
+        'if autostart_ca_bundle_trusted; then' in autostart and
         'run_optional_start "AliDDNS" /usr/bin/aliddns.sh start' in autostart and
-        'AliDDNS autostart skipped: CA trust bundle is not readable (missing, empty or not a regular file)' in autostart and
+        'AliDDNS autostart skipped: CA trust bundle is not readable or not trusted (missing, empty, linked or unsafe path)' in autostart and
+        'if [ ! -L /etc/ssl/certs/ca-certificates.crt ] && [ -f /etc/ssl/certs/ca-certificates.crt ]' not in autostart and
         autostart.index('if autostart_nvram_enabled aliddns_enable; then') <
-        autostart.index('if [ ! -L /etc/ssl/certs/ca-certificates.crt ] && [ -f /etc/ssl/certs/ca-certificates.crt ] && [ -s /etc/ssl/certs/ca-certificates.crt ] && [ -r /etc/ssl/certs/ca-certificates.crt ]; then') <
+        autostart.index('if autostart_ca_bundle_trusted; then') <
         autostart.index('run_optional_start "AliDDNS" /usr/bin/aliddns.sh start') <
         autostart.index('if autostart_nvram_enabled ddnsto_enable; then'),
-        "enabled AliDDNS must retain a status-checked, CA-gated optional startup path")
-
+        "enabled AliDDNS must retain a status-checked startup gated by trusted CA parent directories and bundle metadata")
+require('if grep -Fxq \'aliddns:start\' "$AUTOSTART_CALLS"; then' in autostart_ca_rejection_test and
+        'AliDDNS autostart skipped: CA trust bundle is not readable or not trusted' in autostart_ca_rejection_test and
+        'expect_ca_path_rejected "a symlinked CA root directory"' in autostart_status_test and
+        'expect_ca_path_rejected "a symlinked CA certs directory"' in autostart_status_test and
+        'expect_ca_path_rejected "a group/world-writable CA parent directory"' in autostart_status_test and
+        'expect_ca_path_rejected "a group/world-writable CA root directory"' in autostart_status_test and
+        'expect_ca_path_rejected "a group/world-writable CA certs directory"' in autostart_status_test and
+        'expect_ca_path_rejected "a group/world-writable CA bundle"' in autostart_status_test and
+        'expect_ca_path_rejected "a hard-linked CA bundle"' in autostart_status_test and
+        'autostart_optional_start_status.sh' in process_lifecycle_workflow and
+        'sh trunk/user/scripts/tests/autostart_optional_start_status.sh' in process_lifecycle_workflow,
+        "AliDDNS autostart regression must reject unsafe CA path components, permissions and hard links in CI")
 require('EVM_RESTART_ALIDDNS' in variables and
         'RCN_RESTART_ALIDDNS' in rc and
         'rc_notify_merge_action_result(action_result, restart_aliddns())' in rc and
