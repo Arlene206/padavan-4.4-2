@@ -175,7 +175,7 @@ required_mounts = (
     "required_mount -t tmpfs tmpfs /etc -o size=$size_etc,noatime,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /tmp -o size=$size_tmp || exit 1",
-    "required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1",
+    "required_mount -t tmpfs tmpfs /var -o size=$size_var,mode=0755 || exit 1",
     "required_mount -t devpts devpts /dev/pts || exit 1",
 )
 for command in required_mounts:
@@ -192,7 +192,9 @@ var_run_guard = normalized.index("required_dir 777 /var/run || exit 1")
 var_lock_guard = normalized.index("required_dir 1777 /var/lock || exit 1")
 storage_lock_provision = normalized.index(
     "required_lock_file /var/lock/storage.lock || exit 1")
-var_mount = normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1")
+var_mount = normalized.index(
+    "required_mount -t tmpfs tmpfs /var -o size=$size_var,mode=0755 || exit 1"
+)
 tmp_guard = normalized.index("required_dir 1777 /tmp || exit 1")
 dhcp_route_state_provision = normalized.index(
     "required_dir 700 /tmp/.dhcp-route-ownership || exit 1"

@@ -276,7 +276,9 @@ required_lock_file /tmp/samba-config.lock || exit 1
 required_dir 700 /tmp/rc_notification || exit 1
 required_dir 700 /tmp/rc_action_incomplete || exit 1
 
-required_mount -t tmpfs tmpfs /var   -o size=$size_var || exit 1
+# Keep the /var namespace root-owned while mdev can launch hotplug workers.
+# Child directories below it grant only the write access their consumers need.
+required_mount -t tmpfs tmpfs /var   -o size=$size_var,mode=0755 || exit 1
 required_dir 777 /var/run || exit 1
 # file_lock() stores privileged storage-operation locks under /var/lock.
 # Reserve the global storage lock before mdev can start an unprivileged worker;

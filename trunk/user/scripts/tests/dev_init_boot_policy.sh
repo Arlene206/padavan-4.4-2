@@ -26,6 +26,12 @@ var_tmp_mode_line=$(grep -nF 'mkdir -p -m 1777 /var/tmp' "$dev_init_source" | cu
 	echo "/var/tmp must be sticky to protect cross-user temporary files" >&2
 	exit 55
 }
+var_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /var   -o size=$size_var,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
+var_run_line=$(grep -nF 'required_dir 777 /var/run || exit 1' "$dev_init_source" | cut -d: -f1)
+[ -n "$var_mount_line" ] && [ "$var_mount_line" -lt "$var_run_line" ] && [ "$var_run_line" -lt "$mdev_scan_line" ] || {
+	echo "/var namespace must be private before creating shared children and mdev coldplug" >&2
+	exit 56
+}
 [ "$storage_dir_line" -lt "$storage_lock_line" ] || {
 	echo "storage lock must be provisioned after /var/lock exists" >&2
 	exit 48
