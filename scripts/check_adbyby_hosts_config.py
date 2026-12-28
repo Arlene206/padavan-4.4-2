@@ -769,8 +769,11 @@ for marker in ("start ignored a failed transient NVRAM reset",
             f"lifecycle regression misses NVRAM error handling: {marker}")
 require("updateadb" in lock_run and "restart" in lock_run,
         "restart and update use lifecycle lock")
-require("G|updateadb) adbyby_uprules" in locked_action,
-        "RC updateadb notification reaches the rule updater")
+require('G)' in locked_action and
+        'RUNNING) adbyby_uprules' in locked_action and
+        'ABSENT)' in locked_action and
+        'updateadb) adbyby_uprules' in locked_action,
+        "scheduled G refresh must not relaunch an absent or unknown daemon; RC updateadb remains gated")
 restart_authorization = restart_adbyby.index(
     "adbyby_start_authorization_status();"
 )

@@ -1,3 +1,12 @@
+## 2026-12-28 19:08 UTC+8 — Keep Adbyby scheduled refresh from reviving a revoked proxy
+
+- Follow-up caller-graph audit found a shell-only start bypass left after the C entry-point gate: cron schedules `/usr/bin/adbyby.sh G`, and `G` shared the same updater as the firewall-gated `updateadb` notification. The updater closes and relaunches the daemon. If firewall-revoke cleanup cannot remove a stale cron entry, the scheduled action could restart Adbyby after authorization was revoked.
+- Split the cron-only `G` action from `updateadb`: under the existing lifecycle lock, `G` updates only when the process snapshot is `RUNNING`; `ABSENT` is a no-op and `UNKNOWN` fails closed. Manual `updateadb` remains routed through the C authorization gate.
+- Extended `tests/lifecycle_lock.sh` for RUNNING / ABSENT / UNKNOWN and aligned the competing-session `check_adbyby_hosts_config.py` assertion with the new dispatch. The Adbyby workflow already covers all changed paths; exact-head Actions will validate the fix.
+- Base: `59fbf32f36130796f03a4538c111bcfe8cc39e4d`. This is shell/host-test scope only; no firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-28 19:03 UTC+8 — Gate Adbyby's transparent proxy on firewall readiness
 
 - Caller-graph review found Adbyby was absent from the protected wildcard-listener group: `start_adbyby()`, firmware-update restore and the `restart`/`updateadb` paths could relaunch its transparent TCP/8118 proxy without `services_protected_listener_start_status()`. Runtime firewall revocation therefore also omitted an already-running Adbyby process.

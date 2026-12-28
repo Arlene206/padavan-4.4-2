@@ -60,6 +60,8 @@ adbyby_close() {
     [ "$fail_close" != 1 ]
 }
 adbyby_uprules() { printf 'update\n' >> "$events"; }
+test_process_state=ABSENT
+adbyby_process_state() { printf '%s\n' "$test_process_state"; }
 adbyby_refresh_blockip_set() { printf 'blockip\n' >> "$events"; }
 add_rules() { printf 'rules\n' >> "$events"; }
 add_rule() { printf 'firewall\n' >> "$events"; }
@@ -102,7 +104,26 @@ adbyby_lifecycle_lock_run B 2 || fail "B action failed"
 [ "$(stat -c '%h' "$lock_file")" = 1 ] || fail "lock has extra hard links"
 lock_inode=$(stat -c '%i' "$lock_file")
 if ( : >&9 ) 2>/dev/null; then fail "FD 9 leaked after success"; fi
+# A scheduled G refresh may only recycle an already-running daemon.
+# This closes the race where a stale cron entry survives firewall-revoke cleanup.
 : > "$events"
+test_process_state=ABSENT
+adbyby_lifecycle_lock_run G 2 || fail "G action failed for absent daemon"
+[ ! -s "$events" ] || fail "G resurrected an absent daemon after stop/revocation"
+test_process_state=UNKNOWN
+if adbyby_lifecycle_lock_run G 2; then
+    fail "G accepted an unknown daemon state"
+else
+    status=$?
+    [ "$status" -eq 1 ] || fail "G changed unknown process state into status $status"
+fi
+[ ! -s "$events" ] || fail "G updated rules with an unknown daemon state"
+test_process_state=RUNNING
+adbyby_lifecycle_lock_run G 2 || fail "G failed for running daemon"
+[ "$(cat "$events")" = "update" ] || fail "G did not refresh a running daemon"
+: > "$events"
+test_process_state=ABSENT
+
 : > "$nvram_log"
 adbyby_lifecycle_lock_run updateadb 2 || fail "updateadb action failed"
 [ "$(cat "$events")" = "update" ] || fail "updateadb did not dispatch updater"

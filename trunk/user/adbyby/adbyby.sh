@@ -3066,7 +3066,23 @@ adbyby_lifecycle_locked_action() {
 		D) add_dns ;;
 		E) addscripts ;;
 		F) hosts_ads ;;
-		G|updateadb) adbyby_uprules ;;
+		G)
+			# Scheduled refresh is not an authorization to resurrect a stopped proxy.
+			adbyby_cron_process_state=$(adbyby_process_state) ||
+				adbyby_cron_process_state=UNKNOWN
+			case "$adbyby_cron_process_state" in
+				RUNNING) adbyby_uprules ;;
+				ABSENT)
+					logger -t "adbyby" "Skipping scheduled rules refresh because Adbyby is not running."
+					return 0
+					;;
+				*)
+					logger -t "adbyby" "Cannot verify Adbyby process state; refusing scheduled rules refresh."
+					return 1
+					;;
+			esac
+			;;
+		updateadb) adbyby_uprules ;;
 		*) return 2 ;;
 	esac
 }
