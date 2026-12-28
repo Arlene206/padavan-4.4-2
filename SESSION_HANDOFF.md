@@ -1,45 +1,44 @@
-# Current authoritative handoff — 2026-12-28 (live checkpoint)
+# Current authoritative handoff — 2026-12-28 (continuous development checkpoint)
 
-> Startup recovery and the main/backup state check were completed earlier in this continuous work period. Do not repeat them.
+Startup recovery, protocol review, and the initial main/backup comparison were completed once in this work period. Do not repeat the startup audit. The next GPT must read the current live main ref because this checkpoint commit itself advances main.
 
-## Repository state
+## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Live main at this checkpoint: `ee3b2b7b478a8688e1f983bf968fdfb176f0f576`.
-- Latest commit message: ``; changed paths: (no file list returned).
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep read-only.
-- PR #1 remains closed/unmerged. No force push is used.
+- Repository: `Arlene206/padavan-4.4-2`; development is on `main` only.
+- Source/checker parent immediately before this documentation checkpoint: `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`. This commit is the parent of the present docs-only checkpoint; after it lands, read live main rather than treating this parent SHA as the current ref.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it.
+- PR #1 remains closed/unmerged. No development branch, force push, or PR is part of this workflow.
 
 ## Work completed in this continuation
 
-- PID 1: delayed-signal accumulator validation, corrupt-snapshot fail-closed handling, SIGCONT race closure, checked stop-handler setup/reap, and async-signal-safe diagnostics. Exact PID 1/Askfirst host run #52356653940 passed on ancestor source SHA `0c4fea17e7c23214f822f2ba0e2e7214edec1075`.
-- Askfirst: replaced post-fork `F_SETFL` on a fork-shared console open-file description with `poll()`; invalid/error poll events fail closed. Parent `O_NONBLOCK` preservation is regression-tested.
-- USB printer startup: exact-child termination/reap and SIGCHLD mask restoration gate rollback; USB storage/hotplug #52357259563 and process fail-closed #52357259672 passed on product-source SHA `095d9a6137810e24310b1d9bc77d4f4a6ac7766f`.
-- OpenVPN TAP bridge: tracked bridge membership ownership and rollback; lifecycle workflow checker was aligned with `br_add_del_if_tracked`.
-- LAN/DNSMasq restart first-error propagation: `371ec647dbc31806818421206684bbb451e326e4` updated the LAN/DNSMasq standalone source checkers to match `rc_first_service_start_status()` and the retained first errno. The subsequent mainline workflow follow-up corrected the DNSMasq lifecycle inline checker to expect `return restart_status` and first-error errno semantics. HTTPD and DNSMasq runs on the prior failing head were failing on stale source assertions, not a reported C runtime test failure; check the new exact-head runs below.
+- OpenVPN TAP rollback: product commit `5d8d6626b45f1c4e27da074a7b025582ff9a6eac` tracks bridge-membership ownership separately from interface ownership. Failed startup detaches only membership created by that attempt, only when the TAP device pre-existed and the daemon is confirmed absent. It does not bring down or destroy a pre-existing TAP device. Regression policy/test and lifecycle source contracts were added; VPN server lifecycle run #52359177409 PASS on checker descendant `e58a716bc972faeb1f1710ca78549559e5ecee34`.
+- LAN restart first-error handling: product commit `a7758743f9763ea43ede93abf597ca0f32fc69da` preserves the earliest failure through VPN/DNSMasq preflight abort and rollback. Follow-up checker commits `371ec647dbc31806818421206684bbb451e326e4`, `fdb715e93c57bf5bd2eff7193669fa03b1ab1bab`, `48ec32496baa7a4442c64c1bf979fa6787669805`, `42cb0255d7ddfad724917c3706c319c89c59a2bf`, and `ee3b2b7b478a8688e1f983bf968fdfb176f0f576` align source contracts with first-error status and errno semantics. DNSMasq run #52359951601 PASS; HTTPD security run #52359744691 PASS.
+- Watchdog debounce: product commit `2154671329d0f44ac26fedf60fb8e60f71fb224a` fixes a real UNKNOWN-scan bug: a failed/unknown process inventory previously left the “missing” counter intact, allowing ABSENT → UNKNOWN → ABSENT to satisfy a two-observation restart threshold. The shared policy now counts only consecutive confirmed ABSENT scans and resets on RUNNING, UNKNOWN, or invalid states. A GNU89/ASan/UBSan C regression covers streak reset, saturation, and invalid states. The initial workflow compile omitted the shared-header include directory; workflow commit `572ab56c0403b4779416b0da36941c4a0d02639e` adds `-I trunk/user/shared/src`. Watchdog regression run #52360912131 PASS on that workflow-integrated SHA.
+- Process-lifecycle checker follow-up: run #52360712395 exposed the old `PROCESS_PRESENCE_START_NEW` literal assertion, which no longer represented the new debounce helper. Commit `cd93d012ab47b55501078dbeb1d4e265bbf70ecd` rewrites the source contract to validate helper ordering and the regression test; commit `0ff1a9ff88d8b4f75028aa87e106b8028c80c909` corrects the checker to use its defined `root` path. The exact-head process-lifecycle rerun #52361641693 was still IN_PROGRESS at this checkpoint. Earlier run #52360712395 failed only at that stale checker assertion after the other integration checks passed.
+- On exact main parent `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`, LLTD lifecycle #52361641736 PASS, service ESRCH race #52361641744 PASS, and HTTPD security #52361641759 PASS.
 
-## Current exact-head Actions
+## Active task
 
-- Process inventory and lifecycle fail-closed regression #52360283271: in_progress/PENDING
-- LLTD daemon lifecycle stability regression #52360283277: completed/success
-- Service lifecycle ESRCH race regression #52360283255: completed/success
-- HTTPD Authentication and Security Regression #52360283650: completed/success
+The watchdog product fix and focused policy regression are implemented; its exact workflow passed after correcting the compiler include path. The remaining closeout is the exact-head Process inventory/lifecycle run #52361641693, which exercises the updated umbrella integration checker. Do not revert the new source behavior to satisfy the obsolete literal assertion; update source contracts to test the current policy semantics.
 
-## Validation boundaries
+## Verification boundary
 
-- Firmware L3 is not claimed unless the current product-source SHA has a completed XY-C1 build, TRX verification and artifact checks.
-- Physical-router L4 remains not verified unless hardware validation is explicitly completed.
-- Do not reopen completed DHCPv6 resource-status, Aria2 pre-publication, WAN retry-marker, WDS/APCLI/DBDC, Askfirst shared-descriptor, or USB printer exact-child reviews without a new failing test.
+- Exact host CI evidence: watchdog signal lifecycle #52360912131 PASS on `572ab56c0403b4779416b0da36941c4a0d02639e`; OpenVPN server lifecycle #52359177409 PASS on `e58a716bc972faeb1f1710ca78549559e5ecee34`; DNSMasq #52359951601 PASS on `42cb0255d7ddfad724917c3706c319c89c59a2bf`; HTTPD #52359744691 PASS on `48ec32496baa7a4442c64c1bf979fa6787669805`; current-parent LLTD #52361641736, service ESRCH #52361641744, and HTTPD #52361641759 all PASS on `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`.
+- Process inventory/lifecycle #52361641693 was IN_PROGRESS on the same parent when this checkpoint was prepared. The earlier run #52360712395 failed at a now-corrected source-check assertion; do not present it as a C runtime failure.
+- Exact-source XY-C1 firmware validation #52360712630 and Wireless DBDC production cross-build #52360712389 were still IN_PROGRESS on product SHA `2154671329d0f44ac26fedf60fb8e60f71fb224a`. L3 is NOT VERIFIED until that exact product-source run completes all required Build, TRX verification, and artifact steps. No local full firmware build is claimed.
+- No physical router validation was performed. L4 remains NOT VERIFIED.
+- AI handoff documentation run #52360912079 failed because the handoff lacked the validator's required `## Current repository state` section heading. This update supplies that heading and the other required current-task/verification/next-action headings; confirm the new documentation commit's exact-head AI handoff run before marking it closed.
 
-## First action for the next GPT
+## Exact first action for the next GPT
 
-1. Poll the exact-head runs for `ee3b2b7b478a8688e1f983bf968fdfb176f0f576`; repair any failed job from its logs. PENDING runs are not a reason to stop independent work.
-2. Continue a distinct P1 caller-backed RC/service-lifecycle or network/router-state task. Trace caller and rollback ordering, then add a focused regression and source-order coverage before production edits.
-3. Use source → test → one atomic tree/commit → exact-SHA Actions. Every main update must be non-forced with `expected_sha`; keep the backup read-only.
+1. Poll Process inventory/lifecycle #52361641693 for source/checker parent `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`. If it fails, inspect the failed step and logs, make the smallest checker or source correction, then rerun the exact new SHA.
+2. Poll XY-C1 #52360712630 and Wireless DBDC #52360712389 on product SHA `2154671329d0f44ac26fedf60fb8e60f71fb224a`; verify Build, TRX and artifact results before any L3 claim.
+3. Check the AI handoff documentation contract triggered by this docs checkpoint. The prior failure was the missing required heading described above.
+4. Continue a separate caller-backed P1 RC/service-lifecycle or network/router-state defect while other runs are PENDING. Do not re-open completed DHCPv6 IA, Aria2 FD9, WDS/APCLI/DBDC radio rollback, Askfirst descriptor, or USB printer child-reap work without new failing evidence.
 
 ## Mandatory handoff checkpoint
 
-Before ending a session, compare live main, this handoff and exact-head Actions. Record a concrete first task for the next GPT. The checkpoint is mandatory; a no-op documentation commit is not.
+Before ending the next session, compare live main, this handoff, and exact-head Actions. The checkpoint is mandatory; a document edit is conditional. Keep the backup read-only, use one complete Git tree/commit per logical slice, and advance main only through non-forced compare-and-swap with the expected SHA. A PENDING run is not a reason to stop independent work.
 
 ---
 

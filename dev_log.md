@@ -1,3 +1,18 @@
+## 2026-12-28 — Watchdog missing-service debounce now breaks on UNKNOWN inventory
+
+- Product commit `2154671329d0f44ac26fedf60fb8e60f71fb224a` adds a shared saturating streak helper and applies it to HTTPD and DNSMasq recovery. Only consecutive confirmed ABSENT scans count; RUNNING, UNKNOWN, and invalid states reset the streak. Regression coverage includes ABSENT → UNKNOWN → ABSENT, threshold saturation, and invalid enum values.
+- The first watchdog CI attempt #52360718488 failed because the standalone test compile could not find the staged shared `process_inventory.h`; it was a test include-path problem. Workflow commit `572ab56c0403b4779416b0da36941c4a0d02639e` added `-I trunk/user/shared/src`; exact watchdog regression #52360912131 then PASS. Current Process inventory/lifecycle source-check rerun #52361641693 is IN_PROGRESS after updating its obsolete literal assertion.
+
+## 2026-12-28 — OpenVPN TAP startup rollback now tracks bridge membership ownership
+
+- Product commit `5d8d6626b45f1c4e27da074a7b025582ff9a6eac` separates bridge-membership ownership from TAP-device ownership. Rollback detaches only the bridge membership added by the failing attempt and leaves a pre-existing TAP device up; cleanup remains gated on confirmed daemon absence.
+- Policy/runtime regression and source-contract checks cover owned versus unowned membership, newly-created interface, and RUNNING/UNKNOWN process states. Exact VPN server lifecycle #52359177409 PASS on checker descendant `e58a716bc972faeb1f1710ca78549559e5ecee34`.
+
+## 2026-12-28 — LAN restart preserves the first preflight/rollback error
+
+- Product commit `a7758743f9763ea43ede93abf597ca0f32fc69da` keeps the earliest restart failure when VPN stop or DNSMasq lock acquisition aborts the transaction; cleanup/rollback failures do not overwrite the primary status or errno.
+- Static checker follow-ups aligned with the final source order and first-error fallback. DNSMasq run #52359951601 PASS on `42cb0255d7ddfad724917c3706c319c89c59a2bf`; HTTPD security #52359744691 PASS on `48ec32496baa7a4442c64c1bf979fa6787669805`. The broad Process checker exposed a stale expected literal; its semantic correction is in `cd93d012ab47b55501078dbeb1d4e265bbf70ecd` and a path-name correction in `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`; exact rerun #52361641693 was still in progress at checkpoint.
+
 ## 2026-12-28 — LAN/DNSMasq workflow contracts aligned with first-error restart policy
 
 - Mainline checker commit: `371ec647dbc31806818421206684bbb451e326e4` updated `scripts/check_lan_restart_dnsmasq_stop_gate.py` and `scripts/check_lan_restart_dhcp_stop_recovery.py` to match first-error status aggregation and avoid indentation-sensitive source extraction.
