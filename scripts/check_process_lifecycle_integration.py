@@ -370,6 +370,11 @@ for signature, launcher, service_name, presence_call in storage_launch_contracts
         # are meaningful only after their daemon executable is confirmed to
         # exist. Generic media services can scan /proc before launch preflight.
         assert enabled_gate < support_check < process_scan < running_gate < unknown_gate < launcher_at
+        if service_name == "Transmission":
+            authorization_gate = normalized_start.index(
+                'services_protected_listener_start_status("Transmission")', support_check
+            )
+            assert support_check < authorization_gate < process_scan
     else:
         assert enabled_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
     assert "storage_service_enabled_status(" not in start_body
@@ -396,9 +401,11 @@ for public_signature, key, delegation in (
     assert delegation.replace(" ", "") in wrapper_compact
 
 for public_signature, delegation in (
-    ("int run_torrent(void)", "return run_torrent_with_start_state(NULL);"),
     ("int run_aria(void)", "return run_aria_with_start_state(NULL);"),
 ):
+    public_wrapper = c_function_body(storage_services, public_signature)
+    assert delegation in public_wrapper
+
 firefly_public_wrapper = c_function_body(storage_services, "run_itunes(void)")
 firefly_public_compact = "".join(firefly_public_wrapper.split())
 assert "storage_operation_lock_acquire(file_lock)" in firefly_public_compact
@@ -406,8 +413,17 @@ assert firefly_public_compact.index("storage_operation_lock_acquire(file_lock)")
     "run_itunes_with_start_state()") < firefly_public_compact.index("file_unlock(storage_lock)")
 assert "rc_service_lifecycle_restore_errno(status_errno);" in firefly_public_wrapper
 
-    public_wrapper = c_function_body(storage_services, public_signature)
-    assert delegation in public_wrapper
+transmission_public_wrapper = c_function_body(storage_services, "run_torrent(void)")
+transmission_public_compact = "".join(transmission_public_wrapper.split())
+assert "storage_operation_lock_acquire(file_lock)" in transmission_public_compact
+assert transmission_public_compact.index("storage_operation_lock_acquire(file_lock)") < transmission_public_compact.index(
+    "run_torrent_with_start_state(NULL)") < transmission_public_compact.index("file_unlock(storage_lock)")
+assert "rc_service_lifecycle_restore_errno(status_errno);" in transmission_public_wrapper
+
+transmission_stop_wrapper = c_function_body(storage_services, "stop_torrent(void)")
+transmission_stop_compact = "".join(transmission_stop_wrapper.split())
+assert transmission_stop_compact.index("storage_operation_lock_acquire(file_lock)") < transmission_stop_compact.index(
+    "stop_torrent_locked()") < transmission_stop_compact.index("file_unlock(storage_lock)")
 
 start_result = storage_services.split("storage_log_daemon_start_result(", 1)[1].split(
     chr(10) + "#if defined (APP_FTPD)", 1
@@ -6275,6 +6291,8 @@ assert "getaddrinfo(bindaddr, service, &hints, &res)" in p910nd_source
 assert '"-i"' not in p910nd_start
 assert "stop_usb_printer_spoolers," in protected_stop_registry
 assert "#if defined(USE_USB_SUPPORT)" in protected_stop_registry
+assert "stop_torrent," in protected_stop_registry
+assert "#if defined(USE_STORAGE) && defined(APP_TRMD)" in protected_stop_registry
 authorization_gate = (
     'authorization_status=services_protected_listener_start_status('
     '"USBprinterspoolers");'

@@ -5800,6 +5800,21 @@ run_torrent_with_enable_state(int *started, int service_enabled)
 			return 0;
 	}
 
+	/*
+	 * Transmission's RPC bind address defaults to 0.0.0.0 and its peer
+	 * sockets are wildcard-bound. Existing settings.json is user-persistent,
+	 * so its RPC authentication setting can differ from the secure defaults
+	 * generated with -t. Treat the daemon as a protected listener and
+	 * serialize this gate with storage removal and firewall-revocation stop.
+	 */
+	{
+		int authorization_status =
+			services_protected_listener_start_status("Transmission");
+
+		if (authorization_status != 0)
+			return authorization_status;
+	}
+
 	process_state = is_torrent_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)
 		return 0;
@@ -5851,9 +5866,28 @@ run_torrent_with_start_state(int *started)
 	return run_torrent_with_enable_state(started, service_enabled);
 }
 
-int run_torrent(void)
+int
+run_torrent(void)
 {
-	return run_torrent_with_start_state(NULL);
+	int storage_lock, status, status_errno = 0;
+
+	storage_lock = storage_operation_lock_acquire(file_lock);
+	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
+		logmessage("Transmission",
+			   "cannot acquire storage operation lock; refusing standalone start");
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return -1;
+	}
+
+	status = run_torrent_with_start_state(NULL);
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
+	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
+	return status;
 }
 
 int restart_torrent(void)
