@@ -1,3 +1,11 @@
+## 2026-12-28 20:35 UTC+8 — Normalize PID 1 signal call-site contract
+
+- Exact-head `0fa5af893aeaf31391aaa68773d5c0cdd1fa2262` completed most push checks successfully, but `PID 1 emergency shutdown grace wait regression` failed at `scripts/check_pid1_signal_contract.py:106`. The checker compared a spaced, one-line call token against `init_main_loop()`, while the valid four-argument `init_signals()` call is split across two source lines.
+- Normalize the extracted main-loop body before checking that call, matching the formatting-insensitive contract already used for the inline HTTPD and boot checkers. This is test-only; the SIGUSR2 runtime policy and C regression are unchanged. The HTTPD security job failed at its delegated PID 1 signal check for the same assertion.
+- Exact SHA `0fa5af893aeaf31391aaa68773d5c0cdd1fa2262`: shared POSIX file-lock, RC timezone/NVRAM failure, MiniUPnP network/lease and multiple shared-I/O regressions PASS; process lifecycle inventory and process fail-closed checks were still running at last poll; DBDC production cross-build, NVRAM transaction audit and XY-C1 firmware validation were still in progress. This checker fix requires fresh exact-head runs.
+
+---
+
 ## 2026-12-28 20:03 UTC+8 — Prevent syslog format-string interpretation of rendered messages
 
 - Parent main: `4b9feb5b18b0632428cd8355e417fbc3344d1961`; result: THIS COMMIT.
