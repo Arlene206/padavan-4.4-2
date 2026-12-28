@@ -998,14 +998,16 @@ jobs:
               assert "rc_notify_apply_radio_control(" in control_branch
               assert control_branch.index("if (radio_status != 0)") < control_branch.index("rc_notify_apply_radio_control(")
           rc_main = rc_source[rc_source.index("main(int argc, char **argv)"):]
-          for radio_name, band in (("radio2_restart", 0), ("radio5_restart", 1)):
+          for radio_name, event_name in (
+              ("radio2_restart", "RCN_RESTART_WIFI2"),
+              ("radio5_restart", "RCN_RESTART_WIFI5"),
+          ):
               direct_pos = rc_main.index('"'+radio_name+'"')
               direct_end = rc_main.find("else if", direct_pos + 1)
               direct_branch = rc_main[direct_pos:direct_end]
-              assert "wireless_radio_restart_target_status(" in direct_branch
-              assert "if (radio_status != 0)" in direct_branch
-              assert "restart_wifi_" in direct_branch
-              assert direct_branch.index("if (radio_status != 0)") < direct_branch.index("restart_wifi_")
+              assert f"ret = notify_rc_status({event_name});" in direct_branch
+              assert "wireless_radio_restart_target_status(" not in direct_branch
+              assert "restart_wifi_" not in direct_branch
           assert "intwireless_radio_restart_target_status(intis_5g,int*radio_on);" in header_compact
           assert "control_radio_wl(" not in notification_handler
           assert "control_radio_rt(" not in notification_handler

@@ -1,3 +1,11 @@
+## 2026-12-28 rolling-window rotation — part-090
+
+- [part-090.md](2026/12/part-090.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-28 08:15 UTC+8 — Assert static IPoE native IPv6 MTU gating** through **2026-12-28 20:13 UTC+8 — Normalize PID 1 main-loop call checks in boot checker**; 119465 UTF-8 bytes; Git blob `6cd6f933e6ee1a22be5ed93a4113f5ef397e72ae`.
+- The pre-rotation root `dev_log.md` contained 119 dated records (source blob `ce1594045c3eb2a7a1af78b29e38c361e6135d1d`). The oldest 100 complete records are preserved without rewriting; the newest 19 remain in root `dev_log.md`.
+- Original pre-rotation root `dev_log.md` blob: `ce1594045c3eb2a7a1af78b29e38c361e6135d1d`.
+
+| `docs/dev-log/2026/12/part-090.md` | 100 | 2026-12-28 08:15 UTC+8 — Assert static IPoE native IPv6 MTU gating → 2026-12-28 20:13 UTC+8 — Normalize PID 1 main-loop call checks in boot checker | 119465 | `6cd6f933e6ee1a22be5ed93a4113f5ef397e72ae` |
+
 ## 2026-12-28 rolling-window rotation — part-089
 
 - [part-089.md](2026/12/part-089.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-27 — Repair Samba source-checker Python syntax** through **2026-12-28 08:14 UTC+8 — Gate static IPoE native IPv6 on physical MTU readiness**; 116356 UTF-8 bytes; Git blob `6f4498b6adeee40f4bfb51a358a42bceafbf7d23`.

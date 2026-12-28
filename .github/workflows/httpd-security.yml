@@ -886,8 +886,10 @@ jobs:
           failure_branch = handler[failure_start:failure_end]
           assert "completion marker retained" in failure_branch
           assert "unlinkat(incomplete_dir_fd" not in failure_branch
-          assert "ret = restart_wifi_rt(radio_on, 1);" in rc
-          assert "ret = restart_wifi_wl(radio_on, 1);" in rc
+          assert "ret = restart_wifi_rt(radio_on, 1);" not in rc
+          assert "ret = restart_wifi_wl(radio_on, 1);" not in rc
+          assert "ret = notify_rc_status(RCN_RESTART_WIFI2);" in rc
+          assert "ret = notify_rc_status(RCN_RESTART_WIFI5);" in rc
           push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pull_request = workflow.split("  pull_request:", 1)[1].split("\njobs:", 1)[0]
           changed_paths = [
