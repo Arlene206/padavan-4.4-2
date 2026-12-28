@@ -501,8 +501,21 @@ echo "AdGuardHome lifecycle lock excludes concurrent transitions and releases af
   TEST_ADG_LOCK="$TEST_TMP/.adguardhome.lifecycle.lock"
   TEST_ADG_RESTART_LOG="$TEST_TMP/adguardhome-restart.log"
   : > "$TEST_ADG_RESTART_LOG"
-  stop_adg() { echo stop >> "$TEST_ADG_RESTART_LOG"; }
-  start_adg() { echo start >> "$TEST_ADG_RESTART_LOG"; }
+  adg_prepare_restart_start_config() {
+    adg_restart_preflight_ready=1
+    adg_restart_redirect_mode=0
+    echo preflight >> "$TEST_ADG_RESTART_LOG"
+    return 0
+  }
+  stop_adg() {
+    [ "${adg_restart_preflight_ready:-0}" = 1 ] || exit 1
+    echo stop >> "$TEST_ADG_RESTART_LOG"
+  }
+  start_adg() {
+    [ "${adg_restart_preflight_ready:-0}" = 1 ] || exit 1
+    adg_restart_preflight_ready=0
+    echo start >> "$TEST_ADG_RESTART_LOG"
+  }
   TEST_ADG_ENABLE_VALUE=1
   TEST_ADG_ENABLE_READ_STATUS=0
   nvram() {
@@ -512,7 +525,8 @@ echo "AdGuardHome lifecycle lock excludes concurrent transitions and releases af
   }
   adg_lifecycle_lock_prepare "$TEST_ADG_LOCK" || exit 1
   adg_lifecycle_lock_execute "$TEST_ADG_LOCK" 0 adg_lifecycle_locked_action restart || exit 1
-  [ "$(cat "$TEST_ADG_RESTART_LOG")" = "$(printf 'stop\nstart')" ] || exit 1
+  [ "$(cat "$TEST_ADG_RESTART_LOG")" = "$(printf 'preflight\nstop\nstart')" ] || exit 1
+  [ "$adg_restart_preflight_ready" -eq 0 ] || exit 1
 
   # A failed checked NVRAM read must leave the running daemon untouched.
   : > "$TEST_ADG_RESTART_LOG"

@@ -64,6 +64,7 @@ del_dns = function_body(script, "del_dns() {")
 redirect_mode_reader = function_body(script, "adg_read_redirect_mode() {")
 redirect_mode_effective = function_body(script, "adg_effective_redirect_mode() {")
 start = function_body(script, "start_adg(){")
+restart_preflight = function_body(script, "adg_prepare_restart_start_config() {")
 remove_redirect = function_body(script, "adg_remove_redirect_rule()" + chr(10) + "{")
 set_redirect = function_body(script, "set_iptable()" + chr(10) + "{")
 clear_redirect = function_body(script, "clear_iptable()" + chr(10) + "{")
@@ -392,10 +393,18 @@ require('nvram get_checked adg_enable' in enable_reader and
         "AdGuardHome restart must validate a checked binary enable selector before changing process state")
 restart_body=locked_action.split("restart)", 1)[1].split(";;", 1)[0]
 require('adg_read_enable_state || return $?' in restart_body and
+        'adg_prepare_restart_start_config' in restart_body and
         restart_body.index('adg_read_enable_state || return $?') <
+        restart_body.index('adg_prepare_restart_start_config') <
         restart_body.index('if ! stop_adg; then') <
-        restart_body.index('start_adg'),
-        "restart must preflight enable state before stopping and conditionally starting")
+        restart_body.index('start_adg') and
+        'getconfig' in restart_preflight and
+        'adg_read_redirect_mode' in restart_preflight and
+        'adg_prepare_workdir' in restart_preflight and
+        'adg_restart_preflight_ready=1' in restart_preflight and
+        'adg_start_uses_restart_preflight' in start and
+        'adg_restart_redirect_mode' in start,
+        "restart must preflight config, redirect policy and workdir before stop and reuse the validated snapshot")
 require('nvram get adg_enable' not in restart_body,
         "restart must not use an unchecked enable-state read")
 require("AdGuardHome stop signals only validated PID snapshots: PASS" in test and
@@ -606,7 +615,8 @@ for marker in (
     "AdGuardHome lifecycle lock excludes concurrent transitions and releases after failed actions: PASS",
     "AdGuardHome pre-signal PID owner revalidation fails closed: PASS",
     "restart did not keep stop and conditional start in a single locked action",
-    "AdGuardHome restart is a single locked stop/start transaction: PASS",
+    "AdGuardHome restart preflight preserves the healthy daemon on config/redirect/workdir errors: PASS" in identity_test and
+        "AdGuardHome restart is a single locked stop/start transaction: PASS",
 ):
     require(marker in test, f"host regression missing case: {marker}")
 
