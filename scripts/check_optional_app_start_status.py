@@ -293,7 +293,7 @@ def check_vlmcsd():
     assert '. "$PROCESS_LIFECYCLE_LIB" || exit 127' in source
     assert "pl_lifecycle_lock_acquire vlmcsd" in source
     assert "pl_lifecycle_lock_release" in source
-    assert "vlmcsd_run_locked start" in source
+    assert 'vlmcsd_run_locked "$1"' in source
     assert 'vlmcsd 8>&- -A 30d -R 30d' in source
     assert "pl_process_state vlmcsd" in source
     assert "pl_wait_started vlmcsd 1 4 1" in source
