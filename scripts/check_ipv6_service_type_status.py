@@ -797,7 +797,7 @@ assert man_type < man_error < man_disabled < man_cleanup < man_native < man_ppp_
 ipoe_start = function_body(net_wan, "start_wan_internal(int *remote_service_status_out)")
 ipoe_start_compact = "".join(ipoe_start.split())
 ipoe_type = ipoe_start_compact.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
-ipoe_error = ipoe_start_compact.index("if (ipv6_type_status != 0)", ipoe_type)
+ipoe_error = ipoe_start_compact.index("if(ipv6_type_status!=0)", ipoe_type)
 ipoe_disabled_gate = ipoe_start_compact.index("else if (ipv6_is_sit < 0)", ipoe_error)
 ipoe_disabled_cleanup = ipoe_start_compact.index(
     "wan6_up(wan_ifname,unit)", ipoe_disabled_gate

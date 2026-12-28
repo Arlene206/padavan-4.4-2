@@ -1,3 +1,10 @@
+## 2026-12-28 08:17 UTC+8 — Normalize the compact IPv6 error-branch token
+
+- Parent main: `5f77627c08ad20e173883793455cbfe3e3305ef2`; result: THIS COMMIT.
+- Exact-655 IPv6 service-type #52193541545 failed only after all GNU89/ASan/UBSan policy tests passed. The new source checker stripped whitespace from the function body but retained spaces in its `if (ipv6_type_status != 0)` search token, so the compact body could never contain that token.
+- Exact-5f follow-up #52193701754 exposed the same remaining token. Normalize it to `if(ipv6_type_status!=0)`, consistent with the other compact source checks. No product source changed; exact-head IPv6 rerun is required.
+---
+
 ## 2026-12-28 — Remove stale static-MAN MTU test-name assertion
 
 - Parent main: `2731ea1ac8ecd9668c725dee03f84714e8431e9c`; result: THIS COMMIT.
