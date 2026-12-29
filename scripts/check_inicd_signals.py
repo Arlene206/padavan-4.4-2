@@ -258,7 +258,7 @@ record_helper = function_body(wifi, "wireless_radio_shutdown_record_status(")
 record_compact = "".join(record_helper.split())
 assert "*all_stopped=wireless_radio_shutdown_status(*all_stopped,status==0);" in record_compact
 assert "*first_error=wireless_radio_shutdown_error_status(*first_error,operation_status,operation_errno);" in record_compact
-assert "test_shutdown_first_error_is_lossless" in test
+assert "test_shutdown_first_error_is_lossless" in radio_policy_test
 assert "wireless_guest_isolation_status_reset(&guest_cleanup);" in stop_wifi
 assert "wireless_guest_isolation_status_result(&guest_cleanup)" in stop_wifi
 assert "wireless_stop_interface(IFNAME_INIC_GUEST, IFNAME_INIC_GUEST_VLAN)" not in stop_wifi
