@@ -603,7 +603,7 @@ require('$(ROMFSINST) -p +x $(THISDIR)/aliyundrive-webdav.sh /usr/bin/aliyundriv
 
 stop_aldriver_body = function_body(services, "int stop_aldriver(void)")
 restart_aldriver_body = function_body(services, "int restart_aldriver(void)")
-stop_all = function_body(services, "stop_services(int stopall)")
+stop_all = function_body(services, "stop_services_internal(int stopall, int stop_usb_printer)")
 start_aldriver_body = function_body(services, "int start_aldriver(void)")
 require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver_body and
         'return eval("/usr/bin/aliyundrive-webdav.sh","start");' in start_aldriver_body and
@@ -626,7 +626,7 @@ require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver
         "RC service wrapper must propagate checked stop status through restart, public declaration and shutdown aggregate")
 
 boot_start = services.index("start_services_once(int is_ap_mode, int *fatal_rollback_status)")
-boot_end = services.index("\nint\nstop_services(int stopall)", boot_start)
+boot_end = services.index("\nstatic int\nstop_services_internal(int stopall, int stop_usb_printer)", boot_start)
 boot_services = services[boot_start:boot_end]
 # AliyunDrive shares the fatal pre-service containment phase with every
 # other wildcard-bound listener. Do not defer its stop into start_services_once:

@@ -1,3 +1,9 @@
+## 2026-12-28 — Update ZeroTier and AliyunDrive service-stop contracts
+
+- The shared stop implementation refactor also left two more host contracts bound to the old public wrapper body. Repointed ZeroTier's stop aggregation assertion and AliyunDrive's shutdown aggregate extraction at `stop_services_internal(stopall, stop_usb_printer)`.
+- Updated AliyunDrive's boot-service source-range boundary to terminate at the renamed internal function, preserving the same boot preflight range.
+- These are source-contract-only changes; production service behavior is unchanged.
+
 ## 2026-12-28 — Update service-stop source contracts for firmware printer transaction
 
 - Refactoring the service group into `stop_services_internal(stopall, stop_usb_printer)` left the public `stop_services()` ABI as a thin wrapper. Two independent regression contracts still extracted the wrapper as if it contained every stop hook, causing unrelated NetworkMap and Detect Internet CI failures.
