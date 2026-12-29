@@ -705,9 +705,13 @@ wireless_apcli_cleanup_interface_down(void *opaque)
 {
 	wireless_apcli_cleanup_context_t *context =
 		(wireless_apcli_cleanup_context_t *)opaque;
+	int operation_status, operation_errno;
 
-	return wireless_apcli_cleanup_interface_status(
-		wif_control(context->ifname, 0));
+	errno = 0;
+	operation_status = wif_control(context->ifname, 0);
+	operation_errno = errno;
+	return wireless_apcli_cleanup_interface_operation_status(
+		operation_status, operation_errno);
 }
 
 static int

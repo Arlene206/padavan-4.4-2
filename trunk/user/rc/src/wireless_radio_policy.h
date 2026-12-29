@@ -752,6 +752,24 @@ wireless_apcli_cleanup_interface_status(int operation_status)
 		0 : operation_status;
 }
 
+/*
+ * Normalize the interface-down operation before applying the optional-VIF
+ * policy. ifconfig may report a syscall failure as -1 plus errno; both that
+ * form and a direct ENODEV result mean the optional interface is already gone.
+ */
+static inline int
+wireless_apcli_cleanup_interface_operation_status(int operation_status,
+						  int operation_errno)
+{
+	int status;
+
+	if (wireless_radio_interface_stop_succeeded(operation_status))
+		return 0;
+	status = wireless_radio_shutdown_operation_status(
+		operation_status, operation_errno);
+	return status == -ENODEV ? 0 : status;
+}
+
 static inline int
 wireless_apcli_cleanup_bridge_status(int bridge_managed, int operation_status)
 {

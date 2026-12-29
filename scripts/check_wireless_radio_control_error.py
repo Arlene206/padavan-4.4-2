@@ -361,6 +361,30 @@ def main() -> None:
         require(record_at < failure_at,
                 f"{signature}: AP-client bridge membership error must reach rollback unchanged")
 
+    # AP-client interface cleanup must normalize the ifconfig -1/errno
+    # convention before deciding whether ENODEV is an already-down VIF.
+    apcli_down = compact(function_body(
+        source, "wireless_apcli_cleanup_interface_down(void *opaque)"
+    ))
+    down_order = (
+        "errno=0;",
+        "operation_status=wif_control(context->ifname,0);",
+        "operation_errno=errno;",
+        "returnwireless_apcli_cleanup_interface_operation_status(operation_status,operation_errno);",
+    )
+    require(
+        all(marker in apcli_down for marker in down_order) and
+        [apcli_down.index(marker) for marker in down_order] ==
+        sorted(apcli_down.index(marker) for marker in down_order),
+        "AP-client interface rollback must normalize ifconfig errno before treating a missing VIF as already down",
+    )
+    require(
+        "wireless_apcli_cleanup_interface_operation_status(-1,EACCES)==-EACCES" in compact(tests) and
+        "wireless_apcli_cleanup_interface_operation_status(-1,ENODEV)==0" in compact(tests) and
+        "wireless_apcli_cleanup_interface_operation_status(-1,0)==-EIO" in compact(tests),
+        "missing AP-client interface-down raw errno regression",
+    )
+
     # AP-client rollback uses the same -1/errno bridge contract as normal
     # membership changes. An absent optional bridge port is already detached;
     # other errno values must remain visible to the caller.

@@ -183,6 +183,17 @@ test_apcli_cleanup_normalizes_absent_interface_and_bridge(void)
 	    wireless_apcli_cleanup_interface_status(EBUSY) != EBUSY)
 		return 1;
 
+	/* The real ifconfig wrapper can return either ENODEV or -1 plus errno. */
+	if (wireless_apcli_cleanup_interface_operation_status(0, 0) != 0 ||
+	    wireless_apcli_cleanup_interface_operation_status(ENODEV, 0) != 0 ||
+	    wireless_apcli_cleanup_interface_operation_status(-1, ENODEV) != 0 ||
+	    wireless_apcli_cleanup_interface_operation_status(-ENODEV, 0) != 0)
+		return 1;
+	if (wireless_apcli_cleanup_interface_operation_status(-1, EACCES) != -EACCES ||
+	    wireless_apcli_cleanup_interface_operation_status(-1, 0) != -EIO ||
+	    wireless_apcli_cleanup_interface_operation_status(EBUSY, 0) != -EBUSY)
+		return 1;
+
 	if (wireless_apcli_cleanup_bridge_status(1, 0) != 0 ||
 	    wireless_apcli_cleanup_bridge_status(1, -ENODEV) != 0 ||
 	    wireless_apcli_cleanup_bridge_status(1, -EIO) != -EIO ||
