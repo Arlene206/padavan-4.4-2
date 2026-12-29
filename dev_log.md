@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve static MAN errno across IPTV lifecycle-lock cleanup
+
+- `start_igmpproxy()` can return `-1` when releasing the IPTV proxy lifecycle lock fails, with `errno` set to the release error. `man_up_internal_with_route_status()` previously aggregated and logged this negative status without capturing the raw errno; `launch_wanx()` then logged/updated `wanx_err` and continued IPv6 probing, so the caller could receive `-1` paired with stale errno. Preserve the first negative errno across MAN route, resolver, firewall and multicast operations, restore it after MAN diagnostics, and snapshot it again in `launch_wanx()` before its follow-up work.
+- Add GNU89 regression coverage for both MAN and WANX diagnostic boundaries. Extend `check_modem_wan_start_status.py` to verify the lock-release negative-return contract, errno capture/restore ordering, and regression registration. Add the missing `net.c` trigger to USB modem identity workflow push/pull_request paths because its shared checker reads and asserts `net.c`.
+- `nvram_finish_ioctl()` already preserves ioctl/close errno across `perror()`; no source change was required there.
+- Local checkout is unavailable because GitHub DNS resolution failed; no local host test was run. Exact-head Actions on this commit are the validation boundary. Target firmware build and hardware tests were not run.
+
 ## 2026-12-29 — Preserve the first raw errno across all WAN-down cleanup stages
 
 - The previous IPv6-only accumulator missed an earlier raw failure from `notify_rc_status("stop_vpn_client")`: the notification queue API returns `-1` with its saved errno. Later WAN6 and cleanup operations could become the aggregate status while overwriting that original errno. The static-IP address clear and its forced-interface-down fallback also call `ifconfig()`, which can return raw `-1` when socket creation or interface-name validation fails; ioctl failures are normalized to positive errno values.

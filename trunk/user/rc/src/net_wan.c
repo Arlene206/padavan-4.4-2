@@ -3675,7 +3675,10 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 					logmessage(LOGNAME, "failed to configure static WAN address on %s (status=%d)",
 						   man_ifname, address_status);
 				} else {
+					errno = 0;
 					route_status = man_up_internal(man_ifname, unit, 1, &gateway_route_status);
+					launch_failure_errno = rc_service_start_first_negative_errno(
+						launch_status, launch_failure_errno, route_status, errno);
 					if (route_status != 0) {
 						man_err = 1;
 						logmessage(LOGNAME, "MAN route setup incomplete on %s (error=%d)",
@@ -6048,7 +6051,7 @@ man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,
 				  int *gateway_route_status,
 				  int *dhcp_route_status)
 {
-	int status = 0, route_status;
+	int status = 0, route_status, negative_failure_errno = 0;
 
 	if (dhcp_route_status)
 		*dhcp_route_status = 0;
@@ -6058,7 +6061,10 @@ man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,
 	logmessage(LOGNAME, "%s %s (%s)", "MAN", "up", man_ifname);
 
 	/* setup static wan routes via physical device */
+	errno = 0;
 	route_status = add_static_man_routes(man_ifname);
+	negative_failure_errno = rc_service_start_first_negative_errno(
+		status, negative_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
 		logmessage(LOGNAME, "failed to add static MAN routes on %s (error=%d)",
@@ -6066,7 +6072,10 @@ man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,
 
 	if (!is_static) {
 		/* and routes supplied via DHCP */
+		errno = 0;
 		route_status = add_dhcp_routes_by_prefix("wanx_", man_ifname, 0);
+		negative_failure_errno = rc_service_start_first_negative_errno(
+			status, negative_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
 			logmessage(LOGNAME, "failed to add DHCP MAN routes on %s (error=%d)",
@@ -6074,7 +6083,10 @@ man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,
 	}
 
 	/* and default route (metric 2) */
+	errno = 0;
 	route_status = add_man_gateway_routes(man_ifname, unit, 2, gateway_route_status);
+	negative_failure_errno = rc_service_start_first_negative_errno(
+		status, negative_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 
 	/* Only route application determines whether udhcpc accepts this lease. */
@@ -6083,20 +6095,33 @@ man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,
 
 	if (!is_static) {
 		/* A resolver refresh error must not tear down this live link. */
+		errno = 0;
 		route_status = refresh_resolvconf_nonfatal("MAN up", 0);
+		negative_failure_errno = rc_service_start_first_negative_errno(
+			status, negative_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 
 		/* re-start firewall */
+		errno = 0;
 		route_status = queue_wan_firewall_restart("MAN up");
+		negative_failure_errno = rc_service_start_first_negative_errno(
+			status, negative_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 	}
 
 	/* Start multicast services and preserve their status for DHCP callers. */
+	errno = 0;
 	route_status = start_igmpproxy(man_ifname);
+	negative_failure_errno = rc_service_start_first_negative_errno(
+		status, negative_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
 		logmessage(LOGNAME, "MAN multicast startup incomplete on %s (error=%d)",
 			   man_ifname, route_status);
+
+	/* Logging above must not erase the first negative operation's errno. */
+	if (status < 0 && negative_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(negative_failure_errno);
 
 	return status;
 }

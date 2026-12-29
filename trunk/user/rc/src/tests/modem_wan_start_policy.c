@@ -1462,6 +1462,38 @@ test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup(void)
 	}
 }
 
+static void
+test_wanx_static_man_multicast_lock_errno_survives_nested_diagnostics(void)
+{
+	int man_status = 0, man_failure_errno = 0;
+	int wan_status = 0, wan_failure_errno = 0;
+
+	/* A proxy lifecycle unlock failure returns -1 with its errno. */
+	errno = EDEADLK;
+	man_failure_errno = rc_service_start_first_negative_errno(
+		man_status, man_failure_errno, -1, errno);
+	man_status = rc_first_service_start_status(man_status, -1);
+	assert(man_status == -1);
+	assert(man_failure_errno == EDEADLK);
+
+	/* The MAN multicast diagnostic must not replace the primary failure. */
+	errno = EBUSY;
+	if (man_status < 0 && man_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(man_failure_errno);
+	assert(errno == EDEADLK);
+
+	/* launch_wanx snapshots the restored errno before its own diagnostics. */
+	wan_failure_errno = rc_service_start_first_negative_errno(
+		wan_status, wan_failure_errno, man_status, errno);
+	wan_status = rc_first_service_start_status(wan_status, man_status);
+	assert(wan_status == -1);
+	assert(wan_failure_errno == EDEADLK);
+
+	errno = EPERM; /* wanx_err publication and subsequent IPv6 probes */
+	rc_service_lifecycle_restore_errno(wan_failure_errno);
+	assert(errno == EDEADLK);
+}
+
 int
 main(void)
 {
@@ -1546,6 +1578,7 @@ main(void)
 	test_wan_up_ipv6_errno_survives_followup_and_public_diagnostic();
 	test_wanx_dhcp_errno_survives_ipv6_followup();
 	test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup();
+	test_wanx_static_man_multicast_lock_errno_survives_nested_diagnostics();
 
 	puts("USB modem WAN startup status policy: PASS");
 	return 0;

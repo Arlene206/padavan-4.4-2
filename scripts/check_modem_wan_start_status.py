@@ -1144,6 +1144,41 @@ assert (
 assert "test_wanx_dhcp_errno_survives_ipv6_followup" in WAN_TEST
 assert "test_wanx_dhcp_errno_survives_ipv6_followup();" in WAN_TEST
 
+man_up = "".join(body(WAN_SOURCE, "man_up_internal_with_route_status(").split())
+man_up_igmp_sequence = (
+    "errno=0;route_status=start_igmpproxy(man_ifname);"
+    "negative_failure_errno=rc_service_start_first_negative_errno("
+    "status,negative_failure_errno,route_status,errno);"
+)
+assert man_up_igmp_sequence in man_up, (
+    "MAN startup must snapshot a negative IGMP-proxy lifecycle errno immediately"
+)
+assert (
+    "if(status<0&&negative_failure_errno>0)"
+    "rc_service_lifecycle_restore_errno(negative_failure_errno);" in man_up
+), "MAN route diagnostics must restore the first negative errno before returning"
+
+# start_igmpproxy() can return -1 when releasing its lifecycle lock fails;
+# its finish helper deliberately leaves that release errno for the caller.
+iptv_lock_finish = "".join(
+    body(NET_SOURCE, "net_iptv_proxy_lifecycle_lock_finish(").split()
+)
+assert "if(status==0)" in iptv_lock_finish
+assert "errno=release_errno;return-1;" in iptv_lock_finish
+igmp_start = "".join(body(NET_SOURCE, "start_igmpproxy(char *wan_ifname)").split())
+assert "returnnet_iptv_proxy_lifecycle_lock_finish(" in igmp_start
+
+wanx_man_sequence = (
+    "errno=0;route_status=man_up_internal(man_ifname,unit,1,&gateway_route_status);"
+    "launch_failure_errno=rc_service_start_first_negative_errno("
+    "launch_status,launch_failure_errno,route_status,errno);"
+)
+assert wanx_man_sequence in launch_wanx, (
+    "launch_wanx must capture MAN startup errno before its error log and NVRAM/IPv6 follow-up"
+)
+assert "test_wanx_static_man_multicast_lock_errno_survives_nested_diagnostics" in WAN_TEST
+assert "test_wanx_static_man_multicast_lock_errno_survives_nested_diagnostics();" in WAN_TEST
+
 man_snapshot_call = 'snapshot_status=wan_static_ipv4_snapshot(unit,"man_ipaddr","man_netmask",'
 assert man_snapshot_call in launch_wanx
 assert "charman_addr_storage[16],man_mask_storage[16],lan_addr[16],lan_mask[16];" in launch_wanx
