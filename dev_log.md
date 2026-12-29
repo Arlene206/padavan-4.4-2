@@ -1,3 +1,9 @@
+## 2026-12-29 — Align sysctl and static IPTV errno source contracts
+
+- Exact SHA `ccf2b741ee6a8aaf57bea4732389599461d1463e`: USB modem #52568833321 and Firewall #52568833534 reached the sysctl errno source contract, then raised `ValueError` because `compact_tokens()` removes the space in `return restart_status;`. The assertion now uses the normalized token `returnrestart_status;`.
+- WAN route #52568833640 reached the static IPTV policy contract after the earlier VLAN rollback and startup checks passed. It failed because the checker still expected a direct `route_status_accumulate` return; the implementation deliberately attempts multicast after route failure, merges route/proxy statuses, then restores the first errno. The checker now asserts this exact ordered sequence.
+- These are checker-only corrections; no production source was modified. GNU89/policy tests before the checker failures passed. Exact-head host/firmware results must be checked on the new commit.
+
 ## 2026-12-29 — Normalize multiline WAN errno source contracts
 
 - On exact SHA `b1a36e047e16b12f61104733c2cb19d69feac4d4`, USB modem #52568315018 and Firewall #52568314791 failed at the final PPPoE diagnostic-order assertion: `compact_tokens()` removes whitespace inside C string literals, so the checker searched for a spaced diagnostic token that cannot exist in its normalized stream. It now orders the actual diagnostic against call/capture/status offsets in the raw extracted C function.

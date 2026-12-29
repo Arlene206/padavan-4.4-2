@@ -974,7 +974,7 @@ assert "if(restart_status<0&&restart_failure_errno>0)" in sysctl_refresh
 sysctl_errno_restore_pos = sysctl_refresh.index(
     "rc_service_lifecycle_restore_errno(restart_failure_errno);"
 )
-assert sysctl_errno_restore_pos < sysctl_refresh.rindex("return restart_status;")
+assert sysctl_errno_restore_pos < sysctl_refresh.rindex("returnrestart_status;")
 assert "test_system_control_passthrough_errno_survives_fastpath_refresh();" in WAN_TEST
 
 wait_ppp = compact(body(WAN_SOURCE, "wait_ppp_up(char *ppp_ifname, int unit)"))

@@ -1149,9 +1149,20 @@ for key in ("manv_ipaddr", "manv_netmask", "manv_gateway"):
 require("wan_dhcp_nvram_publish_values(names, values, 3)" in static_publish and
         'ifconfig(context->ifname, IFUP, "0.0.0.0", NULL)' in static_clear,
         "static IPTV address/mask/gateway publication must be compensatable and have address cleanup")
-require("multicast_status = ops->start_multicast(context);" in static_start and
-        "return route_status_accumulate(status, multicast_status);" in static_start,
-        "static IPTV policy must aggregate proxy status and still run multicast after route failure")
+static_start_compact = "".join(static_start.split())
+route_start_pos = static_start_compact.index("status=ops->add_default_route(context);")
+multicast_start_pos = static_start_compact.index(
+    "multicast_status=ops->start_multicast(context);", route_start_pos
+)
+status_merge_pos = static_start_compact.index(
+    "result=route_status_accumulate(status,multicast_status);", multicast_start_pos
+)
+errno_restore_pos = static_start_compact.index(
+    "returnwan_viptv_start_restore_failure_errno(result,first_failure_errno);",
+    status_merge_pos
+)
+require(route_start_pos < multicast_start_pos < status_merge_pos < errno_restore_pos,
+        "static IPTV must attempt multicast after route failure, aggregate both statuses, and restore the first errno")
 for test_name in ("test_snapshot_failure_clears_address_and_skips_routes_and_multicast",
                   "test_snapshot_failure_preserves_primary_error_when_address_clear_fails",
                   "test_multicast_failure_is_returned_without_gateway",
