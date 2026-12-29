@@ -1,3 +1,10 @@
+## 2026-12-29 — Exercise VPN lifecycle lock release error paths
+
+- The VPN lifecycle lock implementation already boundedly retries `fcntl(F_SETLK, F_UNLCK)` on EINTR, always attempts descriptor close after an unlock failure, preserves the first unlock errno, and reports close-only errors. Existing coverage exercised open/acquire EINTR but had no deterministic coverage for release.
+- Added injectable defaults for the release `fcntl` and `close` syscalls and a focused C regression covering successful unlock after transient EINTR, retry exhaustion returning EINTR while still closing, unlock EIO taking precedence over a later close EBADF, and a close-only EIO after successful unlock.
+- Extended the VPN lifecycle checker to enforce release/close/error ordering and require the new cases. The workflow now compiles this GNU89 lock regression with ASAN/UBSAN.
+- No test has yet run on this follow-up SHA; inspect exact-head VPN Actions before calling the release paths host-verified.
+
 ## 2026-12-29 — Run OpenSSH persistence test through the shell interpreter
 
 - Exact SHA `e10d22a90c2ab6a1211322fe860a365ff8845fc9` SSH detached-daemon run #52599412518 passed the SSH daemon policy, shared rollback-grace, lifecycle-lock and PID executable-identity regressions, then failed in the host-key persistence script before executing its assertions.

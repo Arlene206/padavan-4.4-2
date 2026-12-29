@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: e10d22a90c2ab6a1211322fe860a365ff8845fc9 (`fix(openssh): generate host keys in persistent storage`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: b065e1c270c3ce4e882cf6eb5dbf1967a94e2b02 (`fix(tests): run sshd persistence test through sh`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -78,6 +78,10 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 - Exact SHA `e10d22a90c2ab6a1211322fe860a365ff8845fc9` SSH detached-daemon run #52599412518 passed GNU89/ASAN/UBSAN daemon policy, detached rollback grace, SSH lifecycle lock and PID executable-identity checks. It failed only when the host-key persistence test directly executed the non-executable `sshd.sh` (exit 126, `Permission denied`); the test is corrected to run `sh "$sshd_script" start`. The production persistent-prefix fix itself was not reached by this first run, so its behavior remains unverified until the follow-up exact-SHA run passes.
 
+- Exact SHA `b065e1c270c3ce4e882cf6eb5dbf1967a94e2b02`: SSH detached-daemon startup/rollback #52599782253 completed SUCCESS after the host-key persistence test was changed to invoke the non-executable shell script through `sh`. Process lifecycle inventory #52599782301 also completed SUCCESS. The XY-C1 run #52599412583 is still tied to production SHA `e10d22a90c2ab6a1211322fe860a365ff8845fc9` and was IN_PROGRESS at last inspection (Build XY-C1 active; TRX verification and artifact upload pending).
+
+- VPN server lifecycle lock release currently retries injected/real `fcntl(F_UNLCK)` EINTR with a bounded retry policy and always attempts descriptor close; it preserves unlock errno over a later close error and returns a close-only error. Existing tests covered acquisition retries but not release unlock/close failure paths. The current follow-up adds injected EINTR, retry-exhaustion, unlock-error precedence and close-only error cases, and runs this GNU89 test under ASAN/UBSAN.
+
 ## Verification boundary
 
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: WAN route #52595970290, WAN DHCP #52595970161, Firewall Startup #52595970260, Process inventory/lifecycle #52595970153 and AI handoff #52595970191 completed SUCCESS.
@@ -94,9 +98,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect the SSH detached-daemon startup/rollback workflow for this checkpoint's main SHA. Confirm the host-key persistence shell test runs through `sh`, verifies `ssh-keygen -A -f "$dir_storage/ssh_host"`, and confirms RSA/Ed25519 files land under persistent storage rather than the default prefix. Diagnose any new failure from the exact job logs.
-2. Inspect Process inventory/lifecycle #52599412500 and the queued exact-SHA runs, including XY-C1 #52599412583; continue independent work while builds are pending.
-3. Continue P1 PID 1 startup-result/service-lifecycle review with a concrete caller-backed defect and regression. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect the exact-SHA VPN server lifecycle workflow for this release-lock regression; require transient EINTR retry, bounded exhaustion, close-on-unlock-failure and first-errno precedence cases to pass under GNU89/ASAN/UBSAN.
+2. Verify the same-SHA VPN source checker and workflow path trigger. Inspect exact SHA `b065e1c270c3ce4e882cf6eb5dbf1967a94e2b02` Actions for the VPN lock regression and any dependent lifecycle suites.
+3. Recheck the pending XY-C1 run #52599412583 on production SHA `e10d22a90c2ab6a1211322fe860a365ff8845fc9`; do not claim Build/TRX/artifact before it completes. Continue another independent lifecycle defect while it is pending. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

@@ -29,7 +29,48 @@ test_lifecycle_lock_open(const char *path, int flags, mode_t mode,
 	return open(path, flags, mode);
 }
 
+static int test_lifecycle_release_fd = -1;
+static unsigned int test_lifecycle_unlock_eintr_remaining;
+static unsigned int test_lifecycle_unlock_calls;
+static unsigned int test_lifecycle_close_calls;
+static int test_lifecycle_unlock_failure_errno;
+static int test_lifecycle_close_failure_errno;
+
+static int
+test_lifecycle_lock_fcntl(int fd, int command, struct flock *lock)
+{
+	if (fd == test_lifecycle_release_fd && command == F_SETLK &&
+	    lock != NULL && lock->l_type == F_UNLCK) {
+		++test_lifecycle_unlock_calls;
+		if (test_lifecycle_unlock_eintr_remaining > 0U) {
+			--test_lifecycle_unlock_eintr_remaining;
+			errno = EINTR;
+			return -1;
+		}
+		if (test_lifecycle_unlock_failure_errno != 0) {
+			errno = test_lifecycle_unlock_failure_errno;
+			return -1;
+		}
+	}
+	return fcntl(fd, command, lock);
+}
+
+static int
+test_lifecycle_lock_close(int fd)
+{
+	if (fd == test_lifecycle_release_fd) {
+		++test_lifecycle_close_calls;
+		if (test_lifecycle_close_failure_errno != 0) {
+			errno = test_lifecycle_close_failure_errno;
+			return -1;
+		}
+	}
+	return close(fd);
+}
+
 #define VPN_SERVER_LIFECYCLE_LOCK_OPEN test_lifecycle_lock_open
+#define VPN_SERVER_LIFECYCLE_LOCK_FCNTL test_lifecycle_lock_fcntl
+#define VPN_SERVER_LIFECYCLE_LOCK_CLOSE test_lifecycle_lock_close
 #include "vpn_server_lifecycle_lock.h"
 
 static void write_byte(int fd, char byte)
@@ -46,6 +87,77 @@ static char read_byte(int fd)
 	assert(n == 1);
 	return byte;
 }
+static void
+test_lifecycle_lock_release_error_paths(const char *path)
+{
+	int fd, probe;
+
+	/* A transient unlock EINTR must be retried before the descriptor closes. */
+	fd = vpn_server_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	test_lifecycle_release_fd = fd;
+	test_lifecycle_unlock_eintr_remaining = 2U;
+	test_lifecycle_unlock_calls = 0U;
+	test_lifecycle_close_calls = 0U;
+	test_lifecycle_unlock_failure_errno = 0;
+	test_lifecycle_close_failure_errno = 0;
+	assert(vpn_server_lifecycle_lock_release(fd) == 0);
+	assert(test_lifecycle_unlock_calls == 3U);
+	assert(test_lifecycle_close_calls == 1U);
+	test_lifecycle_release_fd = -1;
+
+	/* Retry exhaustion must still close the descriptor and return EINTR. */
+	fd = vpn_server_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	test_lifecycle_release_fd = fd;
+	test_lifecycle_unlock_eintr_remaining =
+		RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U;
+	test_lifecycle_unlock_calls = 0U;
+	test_lifecycle_close_calls = 0U;
+	errno = 0;
+	assert(vpn_server_lifecycle_lock_release(fd) == -1 && errno == EINTR);
+	assert(test_lifecycle_unlock_calls ==
+	       RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U);
+	assert(test_lifecycle_close_calls == 1U);
+	test_lifecycle_release_fd = -1;
+	probe = vpn_server_lifecycle_lock_acquire_path(path, 0);
+	assert(probe >= 0 && vpn_server_lifecycle_lock_release(probe) == 0);
+
+	/* The first unlock error remains primary if descriptor close also fails. */
+	fd = vpn_server_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	test_lifecycle_release_fd = fd;
+	test_lifecycle_unlock_eintr_remaining = 0U;
+	test_lifecycle_unlock_calls = 0U;
+	test_lifecycle_close_calls = 0U;
+	test_lifecycle_unlock_failure_errno = EIO;
+	test_lifecycle_close_failure_errno = EBADF;
+	errno = 0;
+	assert(vpn_server_lifecycle_lock_release(fd) == -1 && errno == EIO);
+	assert(test_lifecycle_unlock_calls == 1U);
+	assert(test_lifecycle_close_calls == 1U);
+	test_lifecycle_release_fd = -1;
+	assert(close(fd) == 0);
+
+	/* A close-only failure is reported even after the unlock succeeded. */
+	fd = vpn_server_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	test_lifecycle_release_fd = fd;
+	test_lifecycle_unlock_calls = 0U;
+	test_lifecycle_close_calls = 0U;
+	test_lifecycle_unlock_failure_errno = 0;
+	test_lifecycle_close_failure_errno = EIO;
+	errno = 0;
+	assert(vpn_server_lifecycle_lock_release(fd) == -1 && errno == EIO);
+	assert(test_lifecycle_unlock_calls == 1U);
+	assert(test_lifecycle_close_calls == 1U);
+	test_lifecycle_release_fd = -1;
+	assert(close(fd) == 0);
+	test_lifecycle_close_failure_errno = 0;
+	probe = vpn_server_lifecycle_lock_acquire_path(path, 0);
+	assert(probe >= 0 && vpn_server_lifecycle_lock_release(probe) == 0);
+}
+
 static void
 test_lifecycle_tmp_directory_policy(void)
 {
@@ -113,6 +225,7 @@ int main(void)
 	assert(before.st_nlink==1 && (before.st_mode&0777)==0600);
 	assert(vpn_server_lifecycle_lock_release(lockfd)==0);
 	assert(stat(path,&after)==0 && before.st_dev==after.st_dev && before.st_ino==after.st_ino);
+	test_lifecycle_lock_release_error_paths(path);
 
 	assert(pipe(p2c)==0 && pipe(c2p)==0);
 	child=fork();

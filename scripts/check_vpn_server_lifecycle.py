@@ -905,6 +905,23 @@ require("test_lifecycle_open_eintr_remaining = 3" in lifecycle_lock_test and
         "VPN_SERVER_LIFECYCLE_LOCK_OPEN test_lifecycle_lock_open" in lifecycle_lock_test,
         "VPN lifecycle lock open EINTR regression missing")
 
+lifecycle_lock_release=body(lock,"vpn_server_lifecycle_lock_release(int fd)")
+ordered(lifecycle_lock_release,[
+    "while (VPN_SERVER_LIFECYCLE_LOCK_FCNTL(fd, F_SETLK, &lock) != 0)",
+    "rc_lifecycle_lock_retry_interrupted(&interruptions)",
+    "VPN_SERVER_LIFECYCLE_LOCK_CLOSE(fd)",
+    "if (saved_errno != 0)",
+    "errno = saved_errno"
+],"VPN lifecycle lock release retries bounded EINTR and preserves the first failure")
+require("VPN_SERVER_LIFECYCLE_LOCK_FCNTL test_lifecycle_lock_fcntl" in lifecycle_lock_test and
+        "VPN_SERVER_LIFECYCLE_LOCK_CLOSE test_lifecycle_lock_close" in lifecycle_lock_test and
+        "test_lifecycle_lock_release_error_paths(path);" in lifecycle_lock_test and
+        "RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U" in lifecycle_lock_test and
+        "test_lifecycle_unlock_failure_errno = EIO;" in lifecycle_lock_test and
+        "test_lifecycle_close_failure_errno = EBADF;" in lifecycle_lock_test and
+        "test_lifecycle_close_failure_errno = EIO;" in lifecycle_lock_test,
+        "VPN lifecycle lock release EINTR/close-error regressions missing")
+
 s=body(vpn,"start_vpn_server(void)")
 sp=body(vpn,"start_vpn_server_locked(void)")
 t=body(vpn,"stop_vpn_server(void)")

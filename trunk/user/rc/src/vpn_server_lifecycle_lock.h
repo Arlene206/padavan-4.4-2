@@ -12,6 +12,12 @@
 #ifndef VPN_SERVER_LIFECYCLE_LOCK_OPEN
 #define VPN_SERVER_LIFECYCLE_LOCK_OPEN rc_io_system_open_with_mode
 #endif
+#ifndef VPN_SERVER_LIFECYCLE_LOCK_FCNTL
+#define VPN_SERVER_LIFECYCLE_LOCK_FCNTL fcntl
+#endif
+#ifndef VPN_SERVER_LIFECYCLE_LOCK_CLOSE
+#define VPN_SERVER_LIFECYCLE_LOCK_CLOSE close
+#endif
 #include "lifecycle_lock_retry_policy.h"
 
 #define VPN_SERVER_LIFECYCLE_LOCK_FILE "/tmp/.vpns.lifecycle.lock"
@@ -54,7 +60,7 @@ vpn_server_lifecycle_lock_acquire_path(const char *path, unsigned int wait_secon
 	lock.l_start = 0;
 	lock.l_len = 0;
 	for (;;) {
-		if (fcntl(fd, F_SETLK, &lock) == 0)
+		if (VPN_SERVER_LIFECYCLE_LOCK_FCNTL(fd, F_SETLK, &lock) == 0)
 			return fd;
 		if (errno != EINTR && errno != EACCES && errno != EAGAIN)
 			goto failed;
@@ -69,7 +75,7 @@ vpn_server_lifecycle_lock_acquire_path(const char *path, unsigned int wait_secon
 	}
 failed:
 	saved_errno = errno ? errno : EIO;
-	(void)close(fd);
+	(void)VPN_SERVER_LIFECYCLE_LOCK_CLOSE(fd);
 	errno = saved_errno;
 	return -1;
 }
@@ -119,14 +125,14 @@ vpn_server_lifecycle_lock_release(int fd)
 	lock.l_whence = SEEK_SET;
 	lock.l_start = 0;
 	lock.l_len = 0;
-	while (fcntl(fd, F_SETLK, &lock) != 0) {
+	while (VPN_SERVER_LIFECYCLE_LOCK_FCNTL(fd, F_SETLK, &lock) != 0) {
 		if (errno == EINTR &&
 		    rc_lifecycle_lock_retry_interrupted(&interruptions) == 0)
 			continue;
 		saved_errno = errno ? errno : EIO;
 		break;
 	}
-	if (close(fd) != 0 && saved_errno == 0)
+	if (VPN_SERVER_LIFECYCLE_LOCK_CLOSE(fd) != 0 && saved_errno == 0)
 		saved_errno = errno ? errno : EIO;
 	if (saved_errno != 0) {
 		errno = saved_errno;
