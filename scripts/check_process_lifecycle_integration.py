@@ -4208,6 +4208,48 @@ assert "if (start_status > 0)" not in lltd_start_impl
 assert "if (already_running)" in lltd_start_impl
 assert 'cannot verify LLTD readiness (errno=%d)' in lltd_start_impl
 assert "start_errno);" in lltd_start_impl[lltd_start_impl.index("cannot verify LLTD readiness"): ]
+lltd_unknown_log = lltd_start_impl.index(
+    'logmessage(LOGNAME, "cannot verify LLTD readiness (errno=%d)"'
+)
+lltd_unknown_restore = lltd_start_impl.index(
+    "rc_service_lifecycle_restore_errno(start_errno);", lltd_unknown_log
+)
+lltd_unknown_gate = lltd_start_impl.index(
+    "if (already_running)", lltd_unknown_restore
+)
+assert lltd_unknown_log < lltd_unknown_restore < lltd_unknown_gate
+
+lltd_existing_timeout_log = lltd_start_impl.index(
+    '"existing LLTD daemon did not publish a valid PID identity"'
+)
+lltd_existing_timeout_restore = lltd_start_impl.index(
+    "rc_service_lifecycle_restore_errno(ETIMEDOUT);",
+    lltd_existing_timeout_log,
+)
+lltd_existing_timeout_return = lltd_start_impl.index(
+    "return ETIMEDOUT;", lltd_existing_timeout_restore
+)
+assert (
+    lltd_existing_timeout_log
+    < lltd_existing_timeout_restore
+    < lltd_existing_timeout_return
+)
+lltd_launch_timeout_log = lltd_start_impl.index(
+    '"LLTD daemon did not remain ready after launch"'
+)
+lltd_launch_timeout_restore = lltd_start_impl.index(
+    "rc_service_lifecycle_restore_errno(ETIMEDOUT);",
+    lltd_launch_timeout_log,
+)
+lltd_launch_timeout_rollback = lltd_start_impl.index(
+    'optional_daemon_rollback_failed_start("lld2d", -1, ETIMEDOUT)',
+    lltd_launch_timeout_restore,
+)
+assert (
+    lltd_launch_timeout_log
+    < lltd_launch_timeout_restore
+    < lltd_launch_timeout_rollback
+)
 assert "existing LLTD daemon did not publish a valid PID identity" in lltd_start_impl
 assert "process_presence_start_postcondition(start_status, process_state)" in lltd_start_impl
 assert "process_presence_start_retryable_unknown(process_state,start_errno)" in compact_lltd_start_impl
@@ -4245,6 +4287,13 @@ for public_name, unlocked_name in (
     assert "lltd_lifecycle_lock_acquire()" in wrapper
     assert "status = " + unlocked_name + "();" in wrapper
     assert "lltd_lifecycle_lock_finish(" in wrapper
+    lock_errno = wrapper.index("errno = lock_status;")
+    lock_log = wrapper.index("logmessage(", lock_errno)
+    lock_restore = wrapper.index(
+        "rc_service_lifecycle_restore_errno(lock_status);", lock_log
+    )
+    lock_return = wrapper.index("return lock_status;", lock_restore)
+    assert lock_errno < lock_log < lock_restore < lock_return
 
 # rstats is checked separately below using its published PID/start-time identity.
 

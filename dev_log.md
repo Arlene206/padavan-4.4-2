@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve LLTD readiness and lifecycle-lock errno
+
+- LLTD still had the same syslog errno-clobbering gap in three failure paths inside `start_lltd_enabled_unlocked()`: a non-retryable PID identity error for an already-running daemon, the existing-daemon PID publication timeout, and the post-launch readiness timeout before rollback. The three public wrappers `start_lltd()`, `stop_lltd()` and `restart_lltd()` also logged lock-acquisition errors and returned without restoring the captured lock errno.
+- Restore `start_errno`, `ETIMEDOUT` or `lock_status` immediately after each diagnostic with `rc_service_lifecycle_restore_errno()`. Extend the process-integration source contract to verify the three PID-readiness paths and all three public lock-failure paths. Stop postcondition/rollback decisions and retry budgets are unchanged.
+- On parent SHA `39ea6bf8db3ffe66c5814fb43a080ac823907467`, Crond lifecycle #52467100396, Logger #52467100624, XY-C1 #52467100712, AI handoff #52467100734 and LLTD #52467100811 were queued; Process inventory/lifecycle #52467100894 was pending; Infosvr #52467100390 was queued. New exact-head checks are required for this fix. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Preserve crond timezone failure errno after logging
 
 - `crond_prepare_timezone_unlocked()` correctly rejected a failed timezone setup and set `errno = status`, but returned after `logmessage()` without restoring the error. Syslog can clobber errno, and the crond public/boot callers use that errno when aggregating startup failure status.

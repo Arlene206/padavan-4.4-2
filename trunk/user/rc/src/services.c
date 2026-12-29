@@ -4713,6 +4713,7 @@ start_lltd_enabled_unlocked(void)
 				errno = start_errno;
 				logmessage(LOGNAME, "cannot verify LLTD readiness (errno=%d)",
 					   start_errno);
+				rc_service_lifecycle_restore_errno(start_errno);
 				if (already_running)
 					return start_errno;
 				return optional_daemon_rollback_failed_start(
@@ -4737,9 +4738,11 @@ start_lltd_enabled_unlocked(void)
 	if (already_running) {
 		logmessage(LOGNAME,
 			   "existing LLTD daemon did not publish a valid PID identity");
+		rc_service_lifecycle_restore_errno(ETIMEDOUT);
 		return ETIMEDOUT;
 	}
 	logmessage(LOGNAME, "LLTD daemon did not remain ready after launch");
+	rc_service_lifecycle_restore_errno(ETIMEDOUT);
 	return optional_daemon_rollback_failed_start("lld2d", -1, ETIMEDOUT);
 }
 
@@ -4896,6 +4899,7 @@ start_lltd(void)
 		int lock_status = errno > 0 ? errno : EIO;
 		errno = lock_status;
 		logmessage(LOGNAME, "LLTD startup refused: cannot acquire lifecycle lock (errno=%d)", lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 	status = start_lltd_unlocked();
@@ -4912,6 +4916,7 @@ stop_lltd(void)
 		int lock_status = errno > 0 ? errno : EIO;
 		errno = lock_status;
 		logmessage(LOGNAME, "LLTD stop refused: cannot acquire lifecycle lock (errno=%d)", lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 	status = stop_lltd_unlocked();
@@ -4928,6 +4933,7 @@ restart_lltd(void)
 		int lock_status = errno > 0 ? errno : EIO;
 		errno = lock_status;
 		logmessage(LOGNAME, "LLTD restart refused: cannot acquire lifecycle lock (errno=%d)", lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 	status = restart_lltd_unlocked();
