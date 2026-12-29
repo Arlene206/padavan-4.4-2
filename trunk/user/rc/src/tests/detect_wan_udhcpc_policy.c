@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "detect_wan_udhcpc_policy.h"
+#include "service_start_status.h"
 
 static void
 test_udhcpc_failure_errno_survives_diagnostics(void)
@@ -18,7 +19,7 @@ test_udhcpc_failure_errno_survives_diagnostics(void)
 	/* Model logmessage() changing errno after the operation was captured. */
 	failure_errno = detect_wan_udhcpc_failure_errno(-1, ENOSPC);
 	errno = EACCES;
-	errno = failure_errno;
+	rc_service_lifecycle_restore_errno(failure_errno);
 	assert(errno == ENOSPC);
 }
 

@@ -36,6 +36,7 @@
 #include "detect_wan_arp_result_policy.h"
 #include "detect_wan_arp_config_policy.h"
 #include "detect_wan_udhcpc_policy.h"
+#include "service_start_status.h"
 #include "wan_nvram_status_policy.h"
 
 //#define DEBUG		1

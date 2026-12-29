@@ -303,6 +303,7 @@ jobs:
 
           udhcpc_policy = (rc / "detect_wan_udhcpc_policy.h").read_text()
           udhcpc_test = (rc / "tests/detect_wan_udhcpc_policy.c").read_text()
+          assert '#include "service_start_status.h"' in detect
           failure_errno_policy = body(udhcpc_policy, "detect_wan_udhcpc_failure_errno(")
           failure_errno_compact = "".join(failure_errno_policy.split())
           assert "if(status==-1&&operation_errno>0)returnoperation_errno;" in failure_errno_compact
@@ -313,7 +314,7 @@ jobs:
           inventory_diagnostic = chk_compact.index("Unabletoverifyudhcpcstate;refusinggatewayDHCPrenew(error%d)", inventory_failure)
           inventory_restore = chk_compact.index("rc_service_lifecycle_restore_errno(failure_errno);", inventory_diagnostic)
           signal_failure = chk_compact.index("failure_errno=detect_wan_udhcpc_failure_errno(renew_status,errno);", inventory_restore)
-          signal_diagnostic = chk_compact.index("Failedtorequestudhc prenewal(status%d,error%d)", signal_failure)
+          signal_diagnostic = chk_compact.index("Failedtorequestudhcprenewal(status%d,error%d)", signal_failure)
           signal_restore = chk_compact.index("rc_service_lifecycle_restore_errno(failure_errno);", signal_diagnostic)
           assert inventory_failure < inventory_diagnostic < inventory_restore < signal_failure < signal_diagnostic < signal_restore
           assert "test_udhcpc_failure_errno_survives_diagnostics" in udhcpc_test
