@@ -274,7 +274,7 @@ for signature, required in (
     ("wireless_guest_isolation_snapshot_parse_mode(", "rc_ap_mode_read_status("),
     ("wireless_guest_isolation_snapshot_parse_flag(", "rc_wan_nvram_read_int_status("),
 ):
-    adapter_body = function_body(wifi, "static int\\n" + signature)
+    adapter_body = function_body(wifi, "static int\n" + signature)
     assert required in adapter_body, (signature, required)
 for test_name in (
     "test_guest_isolation_snapshot_reads_one_generation",
