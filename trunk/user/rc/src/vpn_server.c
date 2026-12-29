@@ -2814,11 +2814,11 @@ ipdown_vpns_main(int argc, char **argv)
 	peer_name = safe_getenv("PEERNAME");
 	umask(0000);
 	if (!vpn_server_lease_peer_name_valid(peer_name)) {
+		route_status = EINVAL;
+		saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);
 		logmessage(VPNS_LOG_NAME,
 			   "VPN down callback has no valid peer name; preserving route lease for %s",
 			   argv[1]);
-		route_status = EINVAL;
-		saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);
 		cleanup_failed = 1;
 	} else {
 		logmessage(VPNS_LOG_NAME, "peer %s (%s) disconnected", argv[6], peer_name);
