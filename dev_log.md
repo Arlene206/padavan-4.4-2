@@ -1,3 +1,9 @@
+## 2026-12-29 — Align DHCP renewal integration checker with errno policy helper
+
+- Exact-head Process inventory and lifecycle run `52497695503` on `d811071cf9513d376cb09120d0490852b2f17757` failed at `scripts/check_process_lifecycle_integration.py:2886`. The checker still expected inline `errno = scan_error ? scan_error : EIO;`, but `chk_udhcpc()` now delegates normalization to `detect_wan_udhcpc_failure_errno(-1, scan_error)`, restores the captured value after logging, and returns `-1`.
+- Replace the obsolete inline-errno assertion with an ordered contract for helper capture → diagnostic → errno restore → negative return, and retain references to the helper and its unit regression.
+- Checker-only commit; independently verified the current source, policy and test. The XY-C1 build at this same SHA was still in progress when polled.
+
 ## 2026-12-29 — Repair USB removal errno checker whitespace
 
 - Exact-head Firewall Startup and USB modem Actions for `3dba270e70913b0d055fb1274a7813d663df7ff8` failed in the shared WAN/modem source checker at line 2836. The production helper has normal C spacing (`saved_errno = scan_error ? scan_error : EIO;`, `errno = saved_errno;`, `return -1;`), but the checker had searched its whitespace-collapsed `compact()` view using whitespace-free tokens. This was a checker-only `ValueError`, after the earlier modem/QMI checks had passed.

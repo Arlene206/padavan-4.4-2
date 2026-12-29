@@ -2883,7 +2883,24 @@ assert "scan_error = snapshot.error;" in wan_renew
 assert wan_renew.index("scan_error = snapshot.error;") < wan_renew.index("process_snapshot_release(&snapshot);")
 assert wan_renew.index("process_snapshot_release(&snapshot);") < wan_renew.index('process_pidfile_signal(detect_wan_udhcpc_pidfile(ap_mode),')
 assert "if (renew_decision < 0)" in wan_renew
-assert "errno = scan_error ? scan_error : EIO;" in wan_renew
+renew_failure_errno = wan_renew.index(
+    "failure_errno = detect_wan_udhcpc_failure_errno(-1, scan_error);"
+)
+renew_failure_log = wan_renew.index(
+    '"Unable to verify udhcpc state; refusing gateway DHCP renew',
+    renew_failure_errno,
+)
+renew_failure_restore = wan_renew.index(
+    "rc_service_lifecycle_restore_errno(failure_errno);",
+    renew_failure_log,
+)
+renew_failure_return = wan_renew.index("return -1;", renew_failure_restore)
+assert (
+    renew_failure_errno < renew_failure_log
+    < renew_failure_restore < renew_failure_return
+)
+assert "detect_wan_udhcpc_failure_errno" in wan_policy
+assert "test_udhcpc_failure_errno_survives_diagnostics" in wan_test
 assert "if (renew_decision == 0)" in wan_renew
 assert 'process_pidfile_signal(detect_wan_udhcpc_pidfile(ap_mode), "udhcpc", SIGUSR1)' in " ".join(wan_renew.split())
 assert 'doSystem("killall %s %s", "-SIGUSR1", "udhcpc")' not in wan_renew
