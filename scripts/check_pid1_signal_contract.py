@@ -185,15 +185,35 @@ default_parent = shell_compact.index("default:")
 parent_mask_recovery = shell_compact.index(
     "pid1_signal_restore_child_mask_with_ops(", default_parent
 )
-parent_sync_wait = shell_compact.index(
-    "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)",
-    parent_mask_recovery
+parent_restore_failure_at = shell_compact.index(
+    "if(mask_status!=0){", parent_mask_recovery
 )
-parent_sync_wait_return = shell_compact.index(
+parent_restore_return_at = shell_compact.index(
+    "returnpid;", parent_restore_failure_at
+)
+parent_restore_failure = shell_compact[
+    parent_restore_failure_at:parent_restore_return_at
+]
+assert (
+    default_parent < parent_mask_recovery
+    < parent_restore_failure_at < parent_restore_return_at
+)
+assert "pid1_sigchld_reap_polling=1;" in parent_restore_failure
+assert "signal_state.reap_pending=1;" in parent_restore_failure
+assert "pid1_sync_child_wait_with(" not in parent_restore_failure
+assert "errno=mask_status;" in parent_restore_failure
+parent_sync_fallback = shell_compact.index(
     "returnpid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL);",
-    parent_sync_wait
+    parent_restore_return_at
 )
-assert default_parent < parent_mask_recovery < parent_sync_wait < parent_sync_wait_return
+assert parent_restore_return_at < parent_sync_fallback
+parent_mask_gate = shell_compact.index(
+    "if(nowait&&pid1_signal_console_shell_sigchld_mask_required(sigchld_handler_status))"
+)
+parent_mask_failure_at = shell_compact.index("if(mask_error!=0){", parent_mask_gate)
+parent_fork_at = shell_compact.index("switch((pid=fork()))", parent_mask_failure_at)
+parent_mask_failure = shell_compact[parent_mask_failure_at:parent_fork_at]
+assert "nowait=0;" in parent_mask_failure
 assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in main_loop
 assert "pid1_sigchld_reap_polling=1;" in main_loop_compact
 assert "if(pid1_signal_reap_polling_should_yield(pid1_sigchld_reap_polling,noconsole,signal_state.console_shell_pid))break;" in main_loop_compact

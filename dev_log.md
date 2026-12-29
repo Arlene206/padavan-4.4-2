@@ -1,3 +1,9 @@
+## 2026-12-29 — Correct PID 1 mask-restore source contract
+
+- PID 1 emergency-shutdown run #52462557186 on `a3273d4db9032801fe7e53d4041bc9584923cf6d` passed both compiled GNU89/Werror/ASan/UBSan host tests, then failed in `scripts/check_pid1_signal_contract.py`: the checker searched for a full `return pid1_sync_child_wait_with(...)` expression starting at the callee token, which is inside rather than before the return expression. The predecessor run #52462272714 had exposed an earlier stale expectation that mask-restore failure must synchronously wait and return -1.
+- The checker now validates the actual split: after restore failure the exact console PID remains tracked, global polling/reap-pending flags are set, and no exact-child blocking wait occurs in that branch; the explicit synchronous wait result is retained only after the async parent branch, for the nowait-disabled fallback. It also verifies mask-preparation failure disables async mode before fork.
+- Exact-new-head PID1 emergency-shutdown and documentation Actions are pending. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 14:28 BJT — Correct PID 1 parent-wait and HTTPD recovery-shell contracts
 
 - PID 1 emergency shutdown run #52462272714 on the preceding SHA `f5df2bf4cfc3b0f9db237ce464d5f8c592fa07cb` failed in the static checker at `parent_error_return`: it searched for `return -1` after the successful parent's synchronous `pid1_sync_child_wait_with()`. Production correctly returns the sync-wait result when `nowait == 0`; the `return -1` belongs to the earlier `fork()` error case. The checker now verifies the actual parent return expression and ordering.
