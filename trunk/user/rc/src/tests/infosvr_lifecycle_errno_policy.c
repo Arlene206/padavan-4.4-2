@@ -53,12 +53,25 @@ test_stop_failure_errno_capture_and_fallback(void)
 	assert(errno == EIO);
 }
 
+static void
+test_restart_stop_capture_ignores_prior_errno(void)
+{
+	int stop_errno;
+
+	/* restart_infosvr_unlocked clears errno before invoking the stop. */
+	errno = EACCES;
+	errno = 0;
+	stop_errno = infosvr_lifecycle_stop_errno(-1, errno);
+	assert(stop_errno == EIO);
+}
+
 int
 main(void)
 {
 	test_original_errno_survives_logging();
 	test_missing_errno_is_normalized();
 	test_stop_failure_errno_capture_and_fallback();
+	test_restart_stop_capture_ignores_prior_errno();
 	puts("infosvr lifecycle errno preservation policy: PASS");
 	return 0;
 }

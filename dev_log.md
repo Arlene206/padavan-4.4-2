@@ -1,3 +1,9 @@
+## 2026-12-29 — Clear stale errno before the infosvr restart stop operation
+
+- Found an errno-attribution gap in `restart_infosvr_unlocked()`: unlike `stop_infosvr()` and the neighboring crond/rstats/networkmap lifecycle paths, it invoked `stop_infosvr_unlocked()` without first clearing errno, then captured errno as though it belonged to that stop. A successful configuration/readiness probe could therefore leave an unrelated errno to be reported as the stop failure when the stop operation did not set errno.
+- Clear errno immediately before the stop, then keep the existing full process inventory authoritative for whether a replacement daemon may start. Extend the infosvr source contract to require the reset/capture ordering and the lifecycle errno regression to prove a pre-existing EACCES is not reused (the missing operation errno normalizes to EIO).
+- The existing exact-head Process inventory/lifecycle run #52464822282 PASSed on predecessor main SHA `5096111874d29ae23125e455494d30cbe7e29875`. XY-C1 #52464822190 on that predecessor was still building; its host tests, including RWFS/Optware, had passed, while Build XY-C1 was in progress. New exact-head Infosvr, Process and XY-C1 checks are required for this change. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Re-arm PID 1 Optware result polling across normal retry paths
 
 - Found a concrete deferred-event liveness bug in `retry_rwfs_optware()`: the normal startup path consumed its one-shot five-second alarm and returned without rearming it when the child result was RUNNING/UNKNOWN, when exponential backoff had not expired, when process-group retirement failed, when protected-listener authorization was unavailable, or after attempting a relaunch. The revoke-worker path already rearmed on these outcomes, but normal startup did not.

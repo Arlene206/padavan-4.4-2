@@ -1228,6 +1228,8 @@ restart_infosvr_unlocked(void)
 			return readiness_status;
 	}
 
+	/* Do not attribute a stale configuration/readiness errno to this stop. */
+	errno = 0;
 	stop_status = stop_infosvr_unlocked();
 	stop_errno = errno;
 	process_state = process_inventory_scan("infosvr", &snapshot);
