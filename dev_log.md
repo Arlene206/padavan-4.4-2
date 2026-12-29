@@ -1,3 +1,8 @@
+## 2026-12-29 — Make PPPoE rollback source contract whitespace-tolerant
+
+- Process inventory/lifecycle push run #52425411677 on exact SHA `afdef3b3354fa27c8d67944d019a439a086cfa99` failed only in `scripts/check_process_lifecycle_integration.py`: the PPPoE rollback argument assertion expected a single-line spacing pattern, while the production call correctly wraps `&rollback_status` and `&stop_errno` across lines. All preceding regression steps passed; the failure is a formatting-sensitive source matcher, not a production/test failure.
+- Normalize whitespace only for the argument-tuple assertion. Product source is unchanged; the process lifecycle workflow must pass on the resulting exact main SHA. The repair is based on live parent `cc31b1150cdf8df0a8062611e685c99c8acb64f4`, retaining the intervening procfs fallback and fixture corrections.
+
 ## 2026-12-29 — Correct MiniUPnP regression-suite lookup and exact-head checkpoint
 
 - Exact main baseline: `528401226ce7946dd80eb54b3ba51e08a6c5fe09`.
