@@ -1,3 +1,7 @@
+## 2026-12-29 — Keep PID-file-only source assertion after its file load
+
+- Moved the new service lifecycle regression-name assertion to the point after `policy_errno_test` is read by the integration checker. The prior insertion referenced the variable before assignment; no test result is claimed until exact-head CI completes.
+
 ## 2026-12-29 — Require only callbacks used by service lifecycle targets
 
 - The public target APIs unconditionally required `ops->scan`, although `service_lifecycle_scan_target()` deliberately bypasses that callback for PID-file-authoritative targets and reads them through `ops->read_pidfile`. A valid all-PID-file target set was therefore rejected with EINVAL before any authorized work.

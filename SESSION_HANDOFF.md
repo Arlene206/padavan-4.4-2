@@ -5,12 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: c76ab15335774600ac536203ec82867a5bbffd26 (`test(process): validate argv before current pid checks`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 19f772a3d92a6b3c1eff23ccbb9b43462c1e1ca7 (`fix(rc): allow pidfile-only lifecycle targets`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- Immediate checker follow-up: the new PID-file-only regression name check was inserted before `policy_errno_test` was loaded in the Python integration checker. Moved that assertion directly after the file read so the checker uses the initialized source text.
 
 - P1 service-lifecycle API correction in this checkpoint: `service_lifecycle_stop_targets()` and `service_lifecycle_notify_targets()` rejected a NULL `ops->scan` unconditionally, even when every supplied target had a PID-file authority and `service_lifecycle_scan_target()` therefore only used `read_pidfile`. The callback contract now requires process-name scanning only when at least one target needs it, and requires `read_pidfile` when any PID-file target is present. Added stop and notification regressions with `scan == NULL`; both assert zero scan calls and exactly one authorized signal.
 
@@ -132,8 +134,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Service lifecycle ESRCH and Process lifecycle Actions for the PID-file-only target callback change. Require GNU89/ASAN/UBSAN tests and the integration source checker to pass; investigate any failing job from its logs.
-2. Recheck Process lifecycle regression #52603137670 and AI handoff #52603137627 / NVRAM audit #52603137674 for the preceding `c76ab15335774600ac536203ec82867a5bbffd26` SHA; the current commit supersedes it for the new callback contract.
+1. Inspect exact-SHA Service lifecycle ESRCH and Process lifecycle Actions for the PID-file-only callback contract and its checker-order correction. Require GNU89/ASAN/UBSAN tests plus the integration checker to pass; diagnose any failure from exact job logs.
+2. Recheck Process lifecycle regression #52603137670, AI handoff #52603137627 and NVRAM audit #52603137674 on the prior `c76ab15335774600ac536203ec82867a5bbffd26` SHA; the current follow-up commits supersede it.
 3. Continue P1 caller-backed service/PID 1 lifecycle work while independent firmware builds run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 

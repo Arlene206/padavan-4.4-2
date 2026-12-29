@@ -6631,7 +6631,6 @@ assert "service_lifecycle_targets_require_scan(targets, count) && !ops->scan" in
 assert "service_lifecycle_targets_require_pidfile_reader(targets, count)" in notify_targets_body
 assert "service_lifecycle_targets_require_scan(targets, count) && !ops->scan" in stop_targets_body
 assert "service_lifecycle_targets_require_pidfile_reader(targets, count)" in stop_targets_body
-assert "test_pidfile_only_targets_do_not_require_process_scan" in policy_errno_test
 assert notify_wrapper_compact.index("result=service_lifecycle_notify_targets(") < notify_wrapper_compact.index("saved_errno=errno;")
 assert notify_wrapper_compact.index("saved_errno=errno;") < notify_wrapper_compact.index("service_lifecycle_release_targets(targets,count);")
 assert notify_wrapper_compact.index("service_lifecycle_release_targets(targets,count);") < notify_wrapper_compact.index("errno=saved_errno;")
@@ -6642,6 +6641,7 @@ assert "errno = ETIMEDOUT;" in wait_func
 assert stop_wrapper.index("saved_errno = errno;") < stop_wrapper.index("service_lifecycle_release_targets(targets, count);")
 assert stop_wrapper.index("service_lifecycle_release_targets(targets, count);") < stop_wrapper.index("errno = saved_errno;")
 policy_errno_test = (root / "trunk/user/rc/src/tests/service_lifecycle_policy.c").read_text()
+assert "test_pidfile_only_targets_do_not_require_process_scan" in policy_errno_test
 assert "test_new_pid_during_preflight_is_eagain" in policy_errno_test
 assert "test_changed_notification_preserves_eagain_after_snapshot_release" in policy_errno_test
 assert "snapshot->release_items = fake_release;" in policy_errno_test
