@@ -10,6 +10,7 @@ static int module_probe_result;
 static int load_result;
 static int make_module_visible;
 static int load_calls;
+static int load_post_probe_override = -1;
 static int probe_calls;
 static const char *expected_module;
 static const char *expected_param;
@@ -25,7 +26,8 @@ mock_module_load(const char *module_name, const char *module_param)
 	load_calls++;
 	if (make_module_visible) {
 		module_loaded = 1;
-		module_probe_result = 1;
+		module_probe_result = load_post_probe_override >= 0 ?
+			load_post_probe_override : 1;
 	}
 	return load_result;
 }
@@ -51,6 +53,7 @@ reset_case(int loaded, int result, int visible)
 	module_probe_result = loaded;
 	load_result = result;
 	make_module_visible = visible;
+	load_post_probe_override = -1;
 	load_calls = 0;
 	probe_calls = 0;
 	expected_module = "mt_7615e";
@@ -139,6 +142,18 @@ test_unexpected_initial_module_state_fails_closed(void)
 	assert(load_calls == 0);
 	assert(probe_calls == 1);
 	assert(module_loaded == 0);
+}
+
+static void
+test_unexpected_post_load_probe_state_is_rejected(void)
+{
+	reset_case(0, 0, 1);
+	load_post_probe_override = 2;
+	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == EIO);
+	assert(load_calls == 1);
+	assert(probe_calls == 2);
+	assert(module_loaded == 1);
+	assert(module_probe_result == 2);
 }
 
 static void
@@ -516,6 +531,7 @@ main(void)
 	test_visible_module_state_wins_over_loader_status();
 	test_load_probe_error_is_reported();
 	test_unexpected_initial_module_state_fails_closed();
+	test_unexpected_post_load_probe_state_is_rejected();
 	test_module_parameter_is_forwarded();
 	test_invalid_inputs_fail_before_side_effects();
 	test_required_module_set_attempts_all_and_keeps_first_failure();
