@@ -1,3 +1,9 @@
+## 2026-12-29 — Align HTTPD's duplicated IPTV DHCP deconfig contract
+
+- The HTTPD security job's DHCP lease checker retained a copied assertion requiring `udhcpc_viptv_deconfig()` to return a direct `route_status_accumulate(...)` expression. The IPTV errno fix now assigns the aggregate into `status`, captures and restores the first raw errno, then returns `status`. Updated the embedded source contract to test the real error-propagation behavior.
+- The independent WAN DHCP workflow's publisher selector was corrected in `0bae5222a4415166c8ffe1e792b51ced07386fe2` to select the function definition rather than its forward declaration.
+- Checker-only change; no production source changed here. Exact-head HTTPD regression must verify the fix.
+
 ## 2026-12-29 — Select the DHCP NVRAM publisher definition, not its prototype
 
 - The WAN DHCP callback checker extracted `wan_dhcp_nvram_state_publish()` by searching forward from the restore helper. That selected the earlier forward declaration, so its brace matcher captured the next unrelated function body and the `publish_attempted` assertions failed even though the implementation contains the expected guarded rollback logic.

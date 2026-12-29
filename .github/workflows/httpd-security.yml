@@ -3291,7 +3291,10 @@ jobs:
           assert "retaining lease metadata for retry" in viptv_deconfig
           assert viptv_deconfig.index("dhcp_lease_viptv_deconfig_apply(") < viptv_deconfig.index("stop_igmpproxy(man_ifname)")
           assert viptv_deconfig.index("if (status != 0)") < viptv_deconfig.index("stop_igmpproxy(man_ifname)")
-          assert "return route_status_accumulate(status, multicast_status);" in viptv_deconfig
+          assert "status = route_status_accumulate(status, multicast_status);" in viptv_deconfig
+          assert "first_failure_errno = rc_service_start_first_negative_errno(" in viptv_deconfig
+          assert "rc_service_lifecycle_restore_errno(first_failure_errno);" in viptv_deconfig
+          assert "return status;" in viptv_deconfig
           assert "udhcpc_viptv_deconfig_restore_address" not in wan
           man_start = wan.index("static int\nman_down_internal(")
           man_end = wan.index("void\nman_down(", man_start)
