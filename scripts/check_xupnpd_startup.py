@@ -234,7 +234,9 @@ for marker in (
 assert "launch_status = xupnpd_confirm_started(launch_status);" in startup
 
 rollback = function_body(source, "iptv_proxy_rollback_failed_start(")
-assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in rollback
+assert "&stop_status, &stop_errno, &final_state, &scan_error" in rollback
+assert "stop_errno=%d" in rollback
 assert "iptv_proxy_process_wait" in rollback
 assert "detached_daemon_start_rollback_with_grace_ops(" in detached_policy
 detached_policy_test = (RC / "tests/detached_daemon_start_policy.c").read_text()
@@ -245,6 +247,7 @@ for marker in (
     "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
     "test_rollback_grace_unknown_then_absent_remains_unknown",
     "test_rollback_initial_unknown_then_absent_remains_unknown",
+    "test_initial_stop_errno_survives_grace_inventory_scans",
 ):
     assert marker in detached_policy_test, marker
 
