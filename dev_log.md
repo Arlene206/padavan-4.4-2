@@ -1,3 +1,8 @@
+## 2026-12-29 — Correct WDS errno checker condition syntax
+
+- Wireless radio-state run #52481064638 on exact `c8a5eed85b661480ef5eb07558dc45ecc80b190e` reached the final Python source checker after the WDS policy compile/run and all preceding radio gates passed. It failed at the WDS errno helper assertion because the checker searched for `ifsnapshot_status>0` rather than compacted C form `if(snapshot_status>0)`.
+- Correct the missing parentheses in all three WDS helper condition matchers. This is checker-only; WDS production code and C policy fixture were not implicated. Exact-head rerun pending.
+
 ## 2026-12-29 — Fix Optware checker regression-fixture scope
 
 - Storage run #52480664459 on exact `9c34e9f27cdf0418f646d95417c7d71f053b9e2a` passed both GNU89 compile/run policy steps and passed the Optware helper-header assertions, then failed at line 534 because the command errno cases were asserted against `test`, which loads `storage_service_stop_policy.c`. The cases live in `storage_optware_start_policy.c`.
