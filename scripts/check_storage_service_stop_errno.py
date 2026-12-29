@@ -407,7 +407,7 @@ firewall_merge = start_apps.index(
 assert firewall_reset < firewall_start < firewall_capture < firewall_merge
 assert "if(start_status!=0)rc_service_lifecycle_restore_errno(first_error_errno);" in start_apps
 assert start_apps.index("rc_service_lifecycle_restore_errno(first_error_errno);") < start_apps.index("returnstart_status;")
-assert "static inline intrc_first_service_start_errno(intfirst_errno,intnext_status,intnext_errno)" in "".join(status_policy.split())
+assert "staticinlineintrc_first_service_start_errno(intfirst_errno,intnext_status,intnext_errno)" in "".join(status_policy.split())
 for marker in (
     "Capture the first storage start errno",
     "later service failure must not replace",
