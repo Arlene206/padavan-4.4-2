@@ -1,3 +1,10 @@
+## 2026-12-29 — Confirm reload-marker clearing before manual wireless cache publication
+
+- The scheduler timer path now handles an NVRAM setter that reports a late close/lock-release error after its SET ioctl committed: exact SHA `5ad6880c3991e114db2de9b285e3d911fe874c27` passed watchdog-signal-stability run #52593462967, including the GNU89/ASAN/UBSAN wireless-state regression and both startup-probe errno checks.
+- A second caller, `watchdog_update_wireless_cache()`, still returned immediately on every setter error. A committed clear could therefore leave the manual radio/guest signal path's in-memory cache stale after the persistent reload marker had already become zero.
+- Reused the checked marker-readback policy before publishing the manually sampled radio/guest cache. Failed/unknown readback preserves both prior cache values; a confirmed zero permits the refresh. Added a state-publication regression and an exact source-order contract for this caller.
+- Exact-head watchdog-signal-stability and XY-C1 Actions for this follow-up commit are required; no local toolchain or router L4 is claimed.
+
 ## 2026-12-29 — Confirm ambiguous watchdog scheduler reload-marker writes
 
 - The wireless manual-control path explicitly documents that an NVRAM setter can fail after its SET ioctl committed (for example, close or transaction-lock release failure), and performs checked readback before deciding whether runtime reconciliation is safe.

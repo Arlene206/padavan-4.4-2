@@ -77,6 +77,31 @@ static void test_reload_marker_write_failure_requires_confirmed_clear(void)
 	assert(!watchdog_wireless_reload_marker_write_allows_cache_reset(EIO, 0, 2));
 }
 
+static void test_reload_marker_write_failure_gates_manual_cache_refresh(void)
+{
+	int radio_cache = 0;
+	int guest_cache = 1;
+
+	/* A retained marker or unreadable readback must preserve the old cache. */
+	if (watchdog_wireless_reload_marker_write_allows_cache_reset(EIO, EACCES, 0)) {
+		radio_cache = 1;
+		guest_cache = 0;
+	}
+	assert(radio_cache == 0 && guest_cache == 1);
+	if (watchdog_wireless_reload_marker_write_allows_cache_reset(EIO, 0, 1)) {
+		radio_cache = 1;
+		guest_cache = 0;
+	}
+	assert(radio_cache == 0 && guest_cache == 1);
+
+	/* Only a checked zero readback makes the manual snapshot publishable. */
+	if (watchdog_wireless_reload_marker_write_allows_cache_reset(EIO, 0, 0)) {
+		radio_cache = 1;
+		guest_cache = 0;
+	}
+	assert(radio_cache == 1 && guest_cache == 0);
+}
+
 static void test_reload_marker_rejects_non_boolean_values(void)
 {
 	int reload = 1;
@@ -146,6 +171,7 @@ int main(void)
 	test_unknown_guest_value_preserves_cache();
 	test_reload_marker_read_errors_are_not_treated_as_clear();
 	test_reload_marker_write_failure_requires_confirmed_clear();
+	test_reload_marker_write_failure_gates_manual_cache_refresh();
 	test_reload_marker_rejects_non_boolean_values();
 	test_invalid_schedule_config_requests_fail_closed_off();
 	puts("watchdog wireless tri-state cache policy: PASS");

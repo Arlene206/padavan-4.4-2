@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: b6828d75389b9f7147cc32f2d013598f0ac83776 (`test(process): finish WAN callback integration contract`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 5ad6880c3991e114db2de9b285e3d911fe874c27 (`fix(watchdog): confirm ambiguous scheduler marker clears`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -56,19 +56,21 @@ Continue development on `main`, using one atomic main commit per logical source/
 - The first process-integration checker adjustment left one second assertion in the same WAN teardown section requiring the old exact `callback_cleanup_status = remove_cb_links();` text. The exact-b098 Process lifecycle failure was at this line (2684); the final assertion now checks the status-aware call prefix while the earlier policy-helper assertion guards selective WPACLI retention.
 
 - Watchdog wireless scheduler reload-marker reset now checks back the marker when `nvram_set_int_temp(reload_key, 0)` reports failure. The NVRAM setter can report a late close/transaction-lock release error after its SET ioctl committed (the manual radio/guest path already uses checked readback for this ambiguity). If a checked read confirms the marker is zero, the watchdog invalidates radio/guest notification caches and proceeds; otherwise it preserves caches and retries on the next tick. Added GNU89 policy tests and exact source-order assertions.
+
+- The scheduled-path readback fix above is now verified by exact watchdog run #52593462967 on `5ad6880c3991e114db2de9b285e3d911fe874c27`. A second failure mode was then traced in the signal-driven `watchdog_update_wireless_cache()` caller: it did not confirm whether a failed temporary NVRAM clear had nevertheless committed before publishing the fresh radio/guest cache. The current follow-up reuses the same checked-zero gate for this caller and adds explicit no-cache-mutation cases for unreadable/nonzero readback. Its exact-head watchdog/XY-C1 results remain pending.
 ## Verification boundary
 
 - Exact SHA `b6828d75389b9f7147cc32f2d013598f0ac83776`: Process inventory/lifecycle #52592556771 completed SUCCESS. The full job passed GNU89/ASAN/UBSAN scanner and fault-injection tests, PID identity revalidation, service lifecycle and all integration assertions including the WAN callback cleanup API. AI handoff documentation #52592556884 completed SUCCESS. All 12 push workflows attached to this SHA completed SUCCESS.
 - WAN route status #52592349412 completed SUCCESS on exact SHA `3fc33ec6ef37d3150da7dbbbe039543b0be3d62a`. Its full checked-interface, route ownership, WAN teardown policy and PPP callback ownership regression steps passed. This validates the corrected workflow/source contracts for the existing WAN source; no new WAN production source was changed afterward.
 - XY-C1 firmware validation #52590843453 completed SUCCESS on exact SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`. Its complete job passed `Build XY-C1`, `Verify TRX output`, and artifact upload; artifact `XY-C1-firmware-b0997cf8f87ab53bfa4122cfb964fd976081c10d` (13,070,026 bytes) exists and is not expired. This validates the product-source snapshot on b099; descendants through `b6828d75389b9f7147cc32f2d013598f0ac83776` changed only checkers and documentation, not production C.
-- The current watchdog reload-marker readback fix has not yet been committed or tested at this checkpoint. Exact-head watchdog workflow is required after commit.
+- Exact SHA `5ad6880c3991e114db2de9b285e3d911fe874c27`: watchdog signal lifecycle #52593462967 completed SUCCESS, including the scheduled radio/guest reload-marker readback policy regression, its source-order contract, and watchdog startup-probe wait errno preservation. The corresponding scheduler fix is committed and host/ACTIONS verified on this SHA.
 - No physical-router L4 test was run. Do not claim hardware verification.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head watchdog-signal-stability Actions for the reload-marker readback fix. Confirm the new GNU89/ASAN/UBSAN policy cases and source-order contract pass.
-2. Continue the next distinct P1 service-lifecycle/network-state defect after that gate; do not reopen completed WAN callback or process inventory slices without new evidence.
-3. Keep the frozen backup unchanged and retain exact-SHA/build/artifact distinctions. Physical-router L4 remains NOT VERIFIED.
+1. Inspect the exact-head watchdog-signal-stability run for the manual radio/guest cache-refresh readback gate. Confirm its GNU89/ASAN/UBSAN regression and source-order contract pass.
+2. Check the exact-head XY-C1 Build/TRX/artifact and Process/NVRAM Actions independently; do not wait idly on any PENDING workflow.
+3. Continue one distinct P1 lifecycle or network-state defect after the caller-specific marker fix. Preserve the frozen backup; physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

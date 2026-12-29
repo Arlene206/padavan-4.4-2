@@ -1072,10 +1072,23 @@ watchdog_update_wireless_cache(int is_5g, int radio_item, int guest_item)
 	status = nvram_set_int_temp(reload_key, 0);
 	reset_errno = errno;
 	if (status != 0) {
+		int readback_status, persisted_marker = -1;
+
+		readback_status = watchdog_nvram_read_int_status(
+			reload_key, 0, &persisted_marker);
+		if (!watchdog_wireless_reload_marker_write_allows_cache_reset(
+			    status, readback_status, persisted_marker)) {
+			logmessage("watchdog",
+				   "%s scheduler reload marker could not be cleared; preserving previous state (write=%d errno=%d readback=%d marker=%d)",
+				   band, status, reset_errno,
+				   readback_status, persisted_marker);
+			errno = reset_errno;
+			return status;
+		}
 		logmessage("watchdog",
-			   "%s scheduler reload marker could not be cleared; preserving previous state (status=%d errno=%d)",
+			   "%s scheduler reload marker clear confirmed after setter error; refreshing cached state (status=%d errno=%d)",
 			   band, status, reset_errno);
-		return status;
+		errno = 0;
 	}
 	svcStatus[radio_item] = radio_state;
 	svcStatus[guest_item] = radio_on ? guest_state : -1;
