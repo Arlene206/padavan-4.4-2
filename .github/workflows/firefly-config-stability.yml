@@ -30,6 +30,8 @@ on:
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/firefly_process_identity_policy.h"
+      - "trunk/user/rc/src/tests/firefly_process_identity_policy.c"
       - "trunk/user/rc/src/firefly_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/firefly_config_file.c"
