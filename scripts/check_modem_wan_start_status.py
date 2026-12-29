@@ -3004,16 +3004,20 @@ assert "errno=ENOENT;" in legacy_node_finder
 assert "if(fetch_pref&&!node_pref)continue;" in legacy_node_finder
 assert "if(devnum_out)*devnum_out=node_devnum;" in legacy_node_finder
 
+metadata_parser = tight(body(MODEM_NODE_FILE_SOURCE, "modem_node_file_parse_identity_ex("))
+assert "if(!have_pref||!have_devnum||!have_port_id||" in metadata_parser
 node_info_reader = tight(body(MODEM_NODE_FILE_SOURCE, "modem_node_file_read_identity_ex("))
 assert "openat(directory_fd,leaf,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC)" in node_info_reader
 assert "fstat(fd,&file_stat)" in node_info_reader
 assert "modem_node_file_parse_identity_ex(buffer,used,devnum,port_id,port_id_size,preferred_out)" in node_info_reader
 assert "if(preferred_out)*preferred_out=0;" in node_info_reader
+assert "test_modem_node_parser_requires_complete_identity_fields" in MODEM_NODE_TEST_SOURCE
 for marker in (
     "modem_node_file_read_node_info(directory, \"ttyUSB0\"",
     "read_devnum == 7 && read_preferred == 1",
     "read_devnum == 0 && read_preferred == 0",
     "read_devnum == 7 && read_preferred == 0",
+    "test_modem_node_parser_requires_complete_identity_fields(directory);",
 ):
     assert marker in MODEM_NODE_TEST_SOURCE
 

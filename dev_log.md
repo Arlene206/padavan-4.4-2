@@ -1,3 +1,10 @@
+## 2026-12-29 — Test fail-closed USB modem node identity metadata
+
+- The metadata parser requires all three fields (`pref`, `devnum`, `portid`), but existing C coverage exercised valid preferences, malformed values and duplicate keys without independently testing each missing-field case.
+- Added a regression which removes each required field in turn and checks both public readers return `EINVAL`, reset device/preferred outputs and clear the caller's port-id buffer; the valid shared fixture is restored afterwards.
+- Extended `check_modem_wan_start_status.py` to assert the parser's `!have_pref || !have_devnum || !have_port_id` gate and require the C regression definition/invocation. This also exercises the corrected inline WDM workflow source assertions on the new checker/test SHA.
+- The prior SHA's USB modem workflow failed only at an outdated source assertion; this follow-up needs exact-SHA USB modem Actions.
+
 ## 2026-12-29 — Correct USB modem identity source-contract predicates
 
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a` USB modem WDM/NDIS run #52595970169 reached the final source-contract step and failed at line 650: the production metadata parser correctly rejects any missing `preferred`, `devnum` or `port_id` field, but the checker accidentally omitted `!` before `have_pref`.

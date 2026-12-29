@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 725939e76d4c9a3b05830e59b3367a8aea516281 (`fix(storage): use precise PID 1 alarm for Optware polling`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 0f12bcb74704b2d772f647438aa196321dc45bea (`test(modem): align identity checks with fail-closed parser`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -68,6 +68,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 - Optware's asynchronous result-channel poll in `common_ex.c::rwfs_optware_schedule_result_poll()` also used a lossy `alarm(5)` / remaining-whole-seconds / restore sequence. This runs from PID 1's boot and retry paths and can briefly replace an already armed fractional deadline. Replaced it with `init_schedule_alarm_earliest(5U)`, which uses the existing precise `getitimer()/setitimer()` shared timer policy and bounded fallback. Removed the now-unused integer-second policy helper/test, extended the RWFS integration checker, and aligned the storage workflow plus safe-remove checker with the PID 1 helper in all changed storage retry paths.
 - The USB modem WDM/NDIS source contract also had two stale assertions: it omitted the leading `!` in the metadata parser's fail-closed missing-field predicate, then expected raw `alarm(5);` in PID 1 deferred hotplug. The new exact-SHA checker-only fix now requires `!have_pref || !have_devnum || !have_port_id` and exactly ten `init_schedule_alarm_earliest(5U)` calls with no raw alarm.
 
+- Added a focused C regression that writes each incomplete metadata form (missing `pref`, `devnum` or `portid`) and verifies both `modem_node_file_read_identity()` and `modem_node_file_read_node_info()` return `EINVAL` while clearing all output fields. The independent modem/WAN checker now asserts the parser's three-field fail-closed condition and requires this test to be present and invoked. Touching the checker/test paths also causes the corrected USB modem workflow to run on the new source SHA.
+
 ## Verification boundary
 
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: WAN route #52595970290, WAN DHCP #52595970161, Firewall Startup #52595970260, Process inventory/lifecycle #52595970153 and AI handoff #52595970191 completed SUCCESS.
@@ -84,9 +86,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA USB modem identity #52597384568 successor and storage workflow #52597384819; confirm the preferred-field predicate and all ten earliest-alarm call sites.
-2. Inspect exact SHA `725939e76d4c9a3b05830e59b3367a8aea516281` storage, XY-C1, Process, NVRAM and DBDC Actions; confirm Optware uses the precise PID 1 scheduler and diagnose any failed assertion.
-3. Continue the next independent P1 lifecycle/network issue while builds run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect USB modem WDM/NDIS identity Actions on the new parser-test SHA; require the missing-field GNU89/ASAN/UBSAN regression, corrected workflow predicate and deferred-storage alarm assertion to pass.
+2. Inspect exact SHA `725939e76d4c9a3b05830e59b3367a8aea516281` storage #52597384649, Process #52597384570, NVRAM #52597384578, DBDC #52597384557 and XY-C1 #52597384699; resolve only failures tied to this SHA.
+3. Verify the Optware precise-alarm and storage earliest-deadline slice on the same-SHA Actions; frozen backup remains immutable and physical-router L4 is NOT VERIFIED.
 
 
 
