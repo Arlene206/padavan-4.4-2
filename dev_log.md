@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve primary AP and iNIC interface startup errors
+
+- The primary 5GHz and 2.4GHz AP bring-up and RT3352 iNIC main-interface bring-up still converted every `wif_control()` failure to generic `-EIO`, discarding the driver errno even though rollback already accepts a normalized concrete status.
+- These paths now clear errno, call the raw interface control API, capture errno immediately, normalize through `wireless_radio_shutdown_operation_status()`, and pass the concrete negative errno to rollback and the caller. iNIC cleanup continues to preserve the primary error across interface/isolation/RGMII teardown.
+- Updated the wireless workflow source contract to check raw status capture, normalization, fail-before-bridge/MLME sequencing, and retained error propagation. Existing host policy tests cover the normalizer. This session did not run a local target build or hardware test.
+
 ## 2026-12-29 — Correct guest isolation recorder name in inline workflow contract
 
 - Exact-head Wireless radio state run `52553840862` on `ad2323e00e91c8206d0f104ad133af5129907d2e` passed the compiled policy executables and guest-isolation checker, then failed at the duplicated `control_guest_wl/rt` source-order contract with `ValueError: substring not found`.

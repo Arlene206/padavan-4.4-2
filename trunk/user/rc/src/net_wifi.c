@@ -2039,7 +2039,7 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_
 		IFNAME_INIC_MAIN
 	};
 	wireless_inic_radio_context_t radio_context;
-	int operation_status, failure_status, all_started = 1;
+	int operation_status, operation_errno, failure_status, all_started = 1;
 	int cleanup_all_stopped = 1;
 	int interface_cleanup_status, isolation_cleanup_status;
 	int rgmii_cleanup_status, cleanup_status;
@@ -2096,9 +2096,15 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_
 		}
 
 		/* start iNIC boot only after the radio-off isolation boundary is secured. */
-		if (!wif_control_success(ifname_inic, 1)) {
-			operation_status = -EIO;
-			logmessage(LOGNAME, "iNIC startup aborted: failed to bring %s up", ifname_inic);
+		errno = 0;
+		operation_status = wif_control(ifname_inic, 1);
+		operation_errno = errno;
+		operation_status = wireless_radio_shutdown_operation_status(
+			operation_status, operation_errno);
+		if (operation_status != 0) {
+			errno = -operation_status;
+			logmessage(LOGNAME, "iNIC startup aborted: failed to bring %s up (status=%d)",
+				   ifname_inic, operation_status);
 			goto fail_start;
 		}
 
@@ -2633,6 +2639,7 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int guest_allowed = 0, guest_status, mlme_status;
 	int isolation_status, bridge_status, cleanup_status, m2u_status;
 	int guest_control_status, guest_control_errno;
+	int operation_status, operation_errno;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -2681,10 +2688,17 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	// check Radio enabled and not WDS only, not ApCli only
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3)
 	{
-		if (!wif_control_success(IFNAME_5G_MAIN, 1)) {
+		errno = 0;
+		operation_status = wif_control(IFNAME_5G_MAIN, 1);
+		operation_errno = errno;
+		operation_status = wireless_radio_shutdown_operation_status(
+			operation_status, operation_errno);
+		if (operation_status != 0) {
+			errno = -operation_status;
 			(void)wireless_interface_start_failure_rollback(
-				IFNAME_5G_MAIN, -EIO, cleanup_failure_status_out);
-			return -EIO;
+				IFNAME_5G_MAIN, operation_status, cleanup_failure_status_out);
+			errno = -operation_status;
+			return operation_status;
 		}
 		bridge_status = wireless_bridge_membership_record(
 			&all_started, IFNAME_5G_MAIN, 1);
@@ -2761,11 +2775,11 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int isolation_status;
 	int cleanup_status = 0;
 	int guest_control_status, guest_control_errno;
+	int operation_status, operation_errno;
 #if !defined(USE_RT3352_MII)
 	int guest_status, mlme_status, bridge_status, m2u_status;
 #endif
 #if defined(USE_RT3352_MII)
-	int operation_status;
 	int auth_mode_status, requires_8021x = 0;
 	const char *auth_mode = "";
 	char *inic_disable_value = NULL;
@@ -2967,10 +2981,17 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	// check Radio enabled and check not WDS only, not ApCli only
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3)
 	{
-		if (!wif_control_success(IFNAME_2G_MAIN, 1)) {
+		errno = 0;
+		operation_status = wif_control(IFNAME_2G_MAIN, 1);
+		operation_errno = errno;
+		operation_status = wireless_radio_shutdown_operation_status(
+			operation_status, operation_errno);
+		if (operation_status != 0) {
+			errno = -operation_status;
 			(void)wireless_interface_start_failure_rollback(
-				IFNAME_2G_MAIN, -EIO, cleanup_failure_status_out);
-			return -EIO;
+				IFNAME_2G_MAIN, operation_status, cleanup_failure_status_out);
+			errno = -operation_status;
+			return operation_status;
 		}
 		bridge_status = wireless_bridge_membership_record(
 			&all_started, IFNAME_2G_MAIN, 1);

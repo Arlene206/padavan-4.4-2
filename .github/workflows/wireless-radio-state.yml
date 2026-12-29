@@ -1473,11 +1473,11 @@ jobs:
 
           for name, gates in (
               ("start_wifi_ap_wl_internal", (
-                  ("if (!wif_control_success(IFNAME_5G_MAIN, 1))",
+                  ("operation_status = wif_control(IFNAME_5G_MAIN, 1);",
                    ("wireless_bridge_membership_record(&all_started, IFNAME_5G_MAIN, 1)", "wif_control_m2u(1, IFNAME_5G_MAIN)")),
               )),
               ("start_wifi_ap_rt_internal", (
-                  ("if (!wif_control_success(IFNAME_2G_MAIN, 1))",
+                  ("operation_status = wif_control(IFNAME_2G_MAIN, 1);",
                    ("wireless_bridge_membership_record(&all_started, IFNAME_2G_MAIN, 1)", "wif_control_m2u(0, IFNAME_2G_MAIN)")),
               )),
               ("start_wifi_apcli_wl_internal", (
@@ -1497,7 +1497,7 @@ jobs:
                   gate_pos = compact_body.index("".join(gate.split()))
                   failure_marker = (
                       "return wireless_apcli_start_fail(ifname_apcli,"
-                      if name.startswith("start_wifi_apcli") else "return -EIO;"
+                      if name.startswith("start_wifi_apcli") else "return operation_status;"
                   )
                   failure_return = compact_body.index(
                       "".join(failure_marker.split()), gate_pos
@@ -1509,6 +1509,28 @@ jobs:
                       assert gate_pos < failure_return < effect_pos, (
                           f"{name}: failed interface-up may still reach {effect}"
                       )
+
+          for name, ifname in (
+              ("start_wifi_ap_wl_internal", "IFNAME_5G_MAIN"),
+              ("start_wifi_ap_rt_internal", "IFNAME_2G_MAIN"),
+          ):
+              body = function_body(
+                  source, name + "(int radio_on, int *cleanup_failure_status_out)"
+              )
+              compact = "".join(body.split())
+              status_order = (
+                  "errno=0;",
+                  f"operation_status=wif_control({ifname},1);",
+                  "operation_errno=errno;",
+                  "operation_status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
+                  "if(operation_status!=0){",
+                  f"wireless_interface_start_failure_rollback({ifname},operation_status,cleanup_failure_status_out);",
+                  "errno=-operation_status;returnoperation_status;",
+              )
+              assert all(marker in compact for marker in status_order), name
+              assert [compact.index(marker) for marker in status_order] == sorted(
+                  compact.index(marker) for marker in status_order
+              ), name
 
           # Guest VIFs intentionally use the opposite order from main APs:
           # keep each guest DOWN, attach its bridge port, publish isolation,
@@ -1767,7 +1789,9 @@ jobs:
           assert "usleep(50000);" not in inic
           assert "operation_status = phy_disable_inic(0);" in inic
           assert "if (operation_status != 0)" in inic
-          assert "if (!wif_control_success(ifname_inic, 1))" in inic
+          assert "operation_status = wif_control(ifname_inic, 1);" in inic
+          assert "operation_errno = errno;" in inic
+          assert "wireless_radio_shutdown_operation_status(" in inic
           assert "operation_status = phy_isolate_inic(1);" in inic
           assert "wireless_inic_radio_transition_report_cleanup(" in inic
           assert inic.count("wireless_inic_radio_transition_report_cleanup(") == 2
@@ -1776,13 +1800,20 @@ jobs:
           initial_isolate = inic.index("operation_status = phy_isolate_inic(1);")
           rgmii_enable = inic.index("operation_status = phy_disable_inic(0);")
           radio_off_transition = inic.index("wireless_inic_radio_transition_report_cleanup(")
-          rai0_up = inic.index("if (!wif_control_success(ifname_inic, 1))")
+          rai0_errno_reset = inic.rindex("errno = 0;", 0, inic.index("operation_status = wif_control(ifname_inic, 1);"))
+          rai0_up = inic.index("operation_status = wif_control(ifname_inic, 1);")
+          rai0_errno = inic.index("operation_errno = errno;", rai0_up)
+          rai0_normalize = inic.index("operation_status = wireless_radio_shutdown_operation_status(", rai0_errno)
+          rai0_gate = inic.index("if (operation_status != 0)", rai0_normalize)
           rai0_config = inic.index("update_inic_mii();")
           radio_on_transition = inic.index("wireless_inic_radio_transition_report_cleanup(", radio_off_transition + 1)
           success_bridge = inic.index(
               "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,")
           assert initial_isolate < rgmii_enable
-          assert rgmii_enable < radio_off_transition < rai0_up < rai0_config
+          assert (
+              rgmii_enable < radio_off_transition < rai0_errno_reset < rai0_up
+              < rai0_errno < rai0_normalize < rai0_gate < rai0_config
+          )
           assert rai0_config < radio_on_transition < success_bridge
           assert "operation_status = phy_isolate_inic(0);" not in inic
           assert "wireless_inic_radio_disable_hardware(" not in inic
@@ -3156,7 +3187,7 @@ jobs:
           assert wl_publish_result in wl_compact
           assert "5GHz AP startup could not publish MLME radio state" in wl
           assert wl_compact.index(wl_publish) < wl_compact.index(wl_publish_result)
-          assert wl_compact.index(wl_publish_result) < wl_compact.index("wif_control_success(IFNAME_5G_MAIN,1)")
+          assert wl_compact.index(wl_publish_result) < wl_compact.index("operation_status=wif_control(IFNAME_5G_MAIN,1)")
           assert "return-guest_status;" in wl_compact
 
           rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
