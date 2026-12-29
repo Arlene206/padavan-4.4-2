@@ -2,14 +2,14 @@
 
 ## Current repository state
 
-- Main at this checkpoint: `201d2c3a38e497414e16d64c5f474ed021b50697`.
+- Latest source/test checkpoint: `201d2c3a38e497414e16d64c5f474ed021b50697`. The current `main` tip is a documentation-only checkpoint on top of that source tree; do not create SHA-only documentation churn.
 - Read-only backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify or force-push it.
 - Startup recovery, relay-record reading and the initial main/backup comparison were already completed once. Do not repeat those startup audits.
 - The latest LAN source slice is committed and has an exact-head LAN regression result (see CI section). Keep subsequent commits small and atomic.
 
 # Cross-session execution mandate
 
-Continue as the same autonomous repository developer across conversations. Spend work time on source changes, focused regression tests, atomic commits and exact-SHA Actions verification rather than repeated planning or summaries. If a concrete safe defect is found, fix it in source and add a regression before committing. Do not ask the user what to do next.
+Continue as the same autonomous repository developer across conversations. Use one atomic main commit per logical source/test slice. Spend work time on source changes, focused regression tests, atomic commits and exact-SHA Actions verification rather than repeated planning or summaries. If a concrete safe defect is found, fix it in source and add a regression before committing. Do not ask the user what to do next.
 
 ## Completed work relevant to this checkpoint
 

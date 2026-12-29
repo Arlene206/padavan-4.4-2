@@ -1,3 +1,8 @@
+## 2026-12-28 — Repair required atomic-main-commit handoff wording
+
+- AI handoff documentation workflow #52432461250 on docs checkpoint `9e12aa47aa1647f3eae1a2ec5dc7f4e81c74140d` failed only because the handoff said “one atomic commit per logical slice” but the validator requires the exact governance phrase “one atomic main commit”. This was a documentation contract failure, not a source or regression failure.
+- Add the required wording without creating a SHA-only handoff update. The latest source/test checkpoint remains `201d2c3a38e497414e16d64c5f474ed021b50697`; the next handoff task remains the DNSMasq lifecycle-lock path audit in `full_restart_lan()`.
+
 ## 2026-12-28 — Checkpoint LAN errno fixes and exact-head verification state
 
 - Main checkpoint: `201d2c3a38e497414e16d64c5f474ed021b50697`. Read-only backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
