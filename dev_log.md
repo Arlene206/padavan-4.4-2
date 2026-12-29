@@ -1,3 +1,8 @@
+## 2026-12-28 — Align verification-boundary heading with handoff contract
+
+- AI handoff documentation run #52433385681 on `5839d0a062285fea2641a49121e087e973d63d4f` failed only because the handoff used the heading `## Exact-SHA CI and verification boundary`, while the repository validator requires the exact section prefix `## Verification boundary`.
+- Rename that existing section to `## Verification boundary and exact-SHA CI`. The recorded verification content is retained; no product source or tests change. Re-run the docs workflow on this exact resulting SHA.
+
 ## 2026-12-28 — Complete exact handoff checkpoint wording required by CI
 
 - AI handoff contract run #52432811194 on `3efc8c6ea0de04f4f00638472cd473508a266fe0` failed only because `SESSION_HANDOFF.md` lacked the validator's exact cross-session rule phrase `Before context exhaustion`. The prior wording described the handoff checkpoint but did not satisfy this literal contract.

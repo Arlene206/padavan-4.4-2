@@ -30,7 +30,7 @@ Continue as the same autonomous repository developer across conversations. Befor
 - `201d2c3a38e497414e16d64c5f474ed021b50697` — diagnostics now print the normalized errno actually stored by the accumulator, rather than a potentially stale raw errno; the policy test verifies that a positive errno-style status overrides a different stale errno.
 - The active LAN teardown review covered AP rollback after DHCP/detect-WAN/route/bridge failure, router-mode interface restoration gating, conntrack/route/IPv6/bridge cleanup, DNSMasq absence/UNKNOWN checks, first-error accumulation and VPN/DNSMasq lock ordering. Continue the remaining lock-release edge-case audit below rather than repeating completed paths.
 
-## Exact-SHA CI and verification boundary
+## Verification boundary and exact-SHA CI
 
 - On `201d2c3a38e497414e16d64c5f474ed021b50697`, the LAN bridge/wireless settle workflow #52431611437 completed `success`. This exercises the current LAN source checker and policy regression path.
 - At the latest exact-head Actions poll, this SHA had 30 workflow runs: 27 completed successfully, zero completed failures, and three still active. The active runs observed were Process inventory/lifecycle fail-closed #52431611377, XY-C1 Firmware Validation #52431611260, and AI handoff documentation #52431611337. Recheck their terminal states before claiming a clean full matrix.
