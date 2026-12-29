@@ -1,3 +1,9 @@
+## 2026-12-29 — Align deferred reconnect checker with L2TP errno handoff
+
+- The WAN route workflow on `5b9dfaa7c4318a9e0332efd875a008b6fd31c176` passed its ARP, MTU and earlier source checks, then `check_wan_deferred_watchdog_status.py` failed because it still required the old two-argument `merge_l2tp_server_start_status()` call.
+- Updated the deferred-reconnect contract to require the new `wan_start_errno` declaration, immediate capture after `start_wan_with_remote_service_status()`, and its propagation into the three-argument L2TP merge helper. No production code change was required for this failure.
+- The exact-head DHCPv6 IA regression on `973a5868e9446053a7aadda9df664a0ca1db20cf` passed the source checker and all GNU89 sanitizer-backed DHCPv6 policy tests. Recheck the WAN route workflow on this checker correction.
+
 ## 2026-12-29 — Fix DHCPv6 source checker declaration order
 
 - The exact-head DHCPv6 IA workflow on `411591c30ae09fac641f94c3234c51eb1adba0ac` compiled and passed its first sanitizer-backed rate-limit policy test, then failed in `scripts/check_dhcp6c_ia_publication.py` with `NameError: update_ia is not defined`. The new T1 helper assertion had been inserted before the checker extracted the `update_ia()` function body.

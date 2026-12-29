@@ -211,10 +211,17 @@ clear_return = deferred_compact.index("returnstatus;", clear_gate)
 wan_start = deferred_compact.index("status=start_wan_with_remote_service_status(&wan_remote_service_status);")
 require("int wan_remote_service_status = 0;" in deferred_connect,
         "deferred L2TP gate must use the separately captured WAN route readiness")
-l2tp_merge = deferred_compact.index(
-    "returnmerge_l2tp_server_start_status(status,wan_remote_service_status);",
-    wan_start,
+l2tp_errno_capture = deferred_compact.index(
+    "wan_start_errno=errno;", wan_start
 )
+l2tp_merge = deferred_compact.index(
+    "returnmerge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno);",
+    l2tp_errno_capture,
+)
+require("int wan_start_errno;" in deferred_connect,
+        "deferred reconnect must declare the WAN startup errno handoff")
+require(wan_start < l2tp_errno_capture < l2tp_merge,
+        "deferred reconnect must capture WAN errno before L2TP status merging")
 deferred_positions = (
     deadline_read, deadline_policy, due_guard, mode_read, mode_action,
     mode_gate, mode_error, mode_return, cancel_gate, cancel_call,
