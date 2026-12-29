@@ -2,26 +2,45 @@
 
 ## Current repository state
 
-- The frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never touch it. Main-only startup recovery was already completed and must not be repeated.
-- Production/source baseline: THIS COMMIT adds rollback for partial/unknown firmware-preparation storage ejects and prevents replaying ADD on targets that remain mounted/swapped. Parent main SHA: `4b415dadf5d20dfa02695fbe625cc262d71b435e`. The parent changed only process-lifecycle workflow coverage and dev-log text, not storage source.
-- Parent `4b415dadf5d20dfa02695fbe625cc262d71b435e` Actions included queued process-lifecycle/workflow checks; those older-SHA runs do not validate THIS COMMIT.
+- Live `main`: `de90212dc7548738a4ebeef850900b724a8acd66`. The partial-firmware-eject rollback source slice is `36056def7c492b9078d09584ef236ad66d891cff`; VPN checker alignment `df6310b2b8adc82acc4a4daf87a23a77f3d85e4e); storage checker alignment `fcc37d61a001324a4a86e2077d98e439382830e6); and the follow-up storage-app restart notification fix is `de90212dc7548738a4ebeef850900b724a8acd66`.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not touch it. Startup recovery and archive audit were completed earlier and must not be repeated.
+- Keep main-only atomic commits: create all changed blobs, one complete tree and one commit; update refs non-forced with `expected_sha`. Re-fetch main before each commit because other GPT sessions may advance it.
 
-## Completed storage rollback slice
+## Active task
 
-- `services_stor.c::safe_remove_all_stor_devices_with_snapshot()` retains and transfers the checked pre-eject inventory once storage applications have stopped and the eject attempt begins, including when per-device unmount, fallback unmount, or final mount-inventory verification fails. Stop failures before eject still use the existing app rollback path and do not transfer the inventory.
-- `rc.c::flash_firmware()` attempts snapshot-based restoration on any safe-remove failure when a snapshot is available, not just when the complete eject postcondition was met.
-- `hotplug_stor.c::storage_hotplug_restore_one_device()` checks fresh mount/swap state before ADD. It skips previously active targets that survived the partial eject and targets proved absent by a complete inventory; this avoids automount's force-unmount/remount behavior on retained mounts.
-- Added GNU89 policy tests in `storage_service_stop_policy.h` / test and `storage_hotplug_restore_policy.h` / test, documented the snapshot API in `rc.h`, and extended `scripts/check_storage_safe_remove.py`. Existing workflow filters already cover the modified production and test files.
+Verify the firmware-abort storage rollback and its new app-restart notification fix on exact head `de90212dc7548738a4ebeef850900b724a8acd66`.
+
+- `36056...` retained the pre-eject disk snapshot after storage apps stop and eject starts, even for partial teardown; firmware abort restores that snapshot; restore ADD skips mounts/swaps that survived.
+- `fcc37...` repaired an old source-check assertion that still expected the removed `if (snapshot_out && eject_status)` condition. Its storage run #52451732997 ended CANCELLED when main moved, so it is not a PASS.
+- The subsequent commit `de902...` found and fixed a real follow-up: if all pre-eject targets survived, restore correctly skipped all ADD operations but did not emit `on_hotplug_mass_storage`, so PID 1 never got the deferred start event and storage apps stayed stopped. It now queues the normal retry-capable event only after a successful complete restore; added GNU89/Werror/ASan/UBSan policy coverage and source contract. Exact-head storage workflow #52451899383 was IN_PROGRESS at last poll.
+- Exact-head Actions on `de902...` at last poll: PASS — MiniUPnP options parser (#52451899346), UDP receive framing (#52451899380), SSDP M-SEARCH bounds (#52451899377), NFQUEUE framing (#52451899520), AP/router checked consumer (#52451899474), and MiniUPnP select bounds (#52451899369). PENDING — XY-C1 firmware (#52451899440), HTTPD auth (#52451899373), MiniUPnP network/lease (#52451899356), USB storage hotplug (#52451899383), Wireless DBDC build (#52451899414), 802.1x (#52451899473), Process inventory (#52451899455), and NVRAM transaction audit (#52451899353). FAIL — handoff documentation contract (#52451899385).
+- The handoff failure on both `fcc37...` (#52451733027) and `de902...` (#52451899385) was specifically `SESSION_HANDOFF.md` missing the required `## Active task` heading. This update adds it and records the exact run state; the contract requires a new head's workflow PASS.
+
+## Completed partial-eject rollback slice
+
+- `services_stor.c::safe_remove_all_stor_devices_with_snapshot()` transfers the checked pre-eject disk inventory after storage applications have stopped and the eject attempt has begun. This covers partial per-disk unmount, fallback unmount, and final mount-inventory failures. If service stop fails before eject, the existing rollback path remains in control.
+- `rc.c::flash_firmware()` attempts snapshot-based restoration on any safe-remove failure when a snapshot was returned, not just after the entire eject postcondition succeeds.
+- `hotplug_stor.c::storage_hotplug_restore_one_device()` checks fresh mount/swap state before replaying ADD. It skips targets that were previously active and remain active, and a target proven absent by a complete inventory.
+- `restore_storage_devices_after_firmware_update_abort()` now queues `on_hotplug_mass_storage` after the whole inventory restores successfully, even if no ADD was required. Failed restore must not queue a service start against uncertain mounts.
+- Added policy tests for snapshot-transfer gating, already-active-target avoidance and post-restore app-start notification success/failure gating. The storage checker now verifies production caller wiring and ordering.
 
 ## Verification boundary
 
-- Exact-head push Actions for THIS COMMIT must be checked by its own `head_sha`; record run IDs/states. A pending run is not a reason to idle; inspect independent work. Diagnose any failed job from its logs.
-- No target MIPS build/TRX/artifact or physical-router validation is claimed unless the same-source XY-C1 workflow completes Build, TRX verification, and artifact upload. L3/L4 otherwise remain NOT VERIFIED.
+- Do not call the storage source-contract / hotplug slice PASS until exact-head storage run #52451899383 completes successfully on `de90212dc7548738a4ebeef850900b724a8acd66`. Diagnose any red step from its job log.
+- Do not claim target MIPS build/TRX/artifact or hardware/router validation unless the same-source XY-C1 workflow finishes build, TRX verification and artifact upload. L3/L4 remain NOT VERIFIED until then.
+- Earlier SHA successes are not validation of the current tip.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the exact-head Actions once. If this slice's storage hotplug workflow is red, inspect the first causal job/log and fix it on main. If host checks pass, continue the roadmap's P1 RC/PID 1 startup-result propagation queue: find a concrete boot/service caller that still drops a failed startup or cleanup result/errno, then implement one bounded source fix and regression. Do not repeat the completed partial-eject investigation.
+Poll exact-head Actions for `de90212dc7548738a4ebeef850900b724a8acd66`, especially storage #52451899383, XY-C1 #52451899440, and handoff #52451899385. Repair any failed step based on its log. When current host checks close, continue P1 RC/PID 1 startup-result propagation from a concrete caller: previous inspections of `init_router()`, `start_services_once()`, `stop_services_internal()`, `stop_services_lan_wan()`, and `stop_misc()` did not establish a dropped result, so do not fabricate a source issue. Implement one evidence-backed source fix with regression, atomic commit and exact-SHA verification.
 
+## Mandatory handoff checkpoint
+
+Every session MUST inspect live repository state before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and the first action remain accurate, leave this file untouched and do not create a no-op commit.
+
+# Cross-session execution mandate
+
+Continue implementation across GPT conversations, recover once then execute, and treat audits as a means rather than the endpoint. Use one atomic main commit per logical source/test slice. Before context exhaustion, finish the current safe slice and leave an accurate first action. Do not ask the user what to do next.
 
 
 # Historical context — superseded by the current checkpoint above

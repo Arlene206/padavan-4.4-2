@@ -1,3 +1,8 @@
+## 2026-12-28 — Restore mandatory Active task section in current handoff
+
+- The exact-head handoff validator failed on both `fcc37d61a001324a4a86e2077d98e439382830e6` (#52451733027) and `de90212dc7548738a4ebeef850900b724a8acd66` (#52451899385) because the current `SESSION_HANDOFF.md` checkpoint lacked its required `## Active task` section.
+- Restored the required section and refreshed the checkpoint with the current commit chain, exact-head PASS/PENDING/FAIL states, and the first verification action. This is a CI contract repair; a fresh exact-head handoff PASS is still required.
+
 ## 2026-12-28 — Queue storage application startup after successful firmware rollback
 
 - A successful partial-eject rollback can legitimately skip every mdev ADD when all pre-eject mounts/swaps survived. The restore helper therefore returned success without emitting on_hotplug_mass_storage; PID 1 never set usb_hotplug_ms, so on_deferred_hotplug_dev()/try_start_stor_apps() was not awakened and storage daemons that safe-remove had stopped remained offline.
