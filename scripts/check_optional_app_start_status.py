@@ -551,7 +551,12 @@ def check_rc_optional_daemon_enable_reads():
     rollback_wait = extract_c_function_body(
         services, "optional_daemon_rollback_wait(void *context, unsigned int seconds)"
     )
-    assert "detached_daemon_start_rollback_with_grace_ops(" in rollback_helper
+    rollback_compact = "".join(rollback_helper.split())
+    assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in rollback_compact
+    assert "intstop_status=0;" in rollback_compact
+    assert "intstop_errno=0;" in rollback_compact
+    assert "&stop_status,&stop_errno,&final_state,&scan_error" in rollback_compact
+    assert "stop_errno=%d" in rollback_helper
     assert "optional_daemon_rollback_stop" in rollback_helper
     assert "optional_daemon_rollback_scan" in rollback_helper
     assert "optional_daemon_rollback_wait" in rollback_helper
@@ -563,7 +568,15 @@ def check_rc_optional_daemon_enable_reads():
     assert "return kill_services(service_names, 3, 1);" in rollback_stop
     assert "optional_daemon_presence((const char *)context, scan_error)" in rollback_scan
     assert "return service_wait_seconds(seconds);" in rollback_wait
-    assert rollback_helper.index("detached_daemon_start_rollback_with_grace_ops(") < rollback_helper.index("saved_errno = errno;") < rollback_helper.index("errno = saved_errno;") < rollback_helper.index("return result;")
+    rollback_call = rollback_compact.index(
+        "detached_daemon_start_rollback_with_grace_ops_and_errno("
+    )
+    assert (
+        rollback_call
+        < rollback_compact.index("saved_errno=errno;", rollback_call)
+        < rollback_compact.index("errno=saved_errno;", rollback_call)
+        < rollback_compact.index("returnresult;", rollback_call)
+    )
 
     # Public lifecycle entry points own their cross-process locks; the
     # lock-held implementation retains the checked NVRAM preflight.
