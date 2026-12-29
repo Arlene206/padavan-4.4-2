@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix VPN callback regression test invocation spelling
+
+- Exact SHA `6bdaa3dadeb6d0baf9d5c9b90da3c6564230d13d`: AI handoff, HTTPD, 802.1x, MiniUPnP, workflow-size guard and other attached regressions passed; VPN lifecycle run `52522883635` failed while compiling the callback regression.
+- The source test definition was `test_down_route_and_inventory_errno_survive_teardown()`, but its call in `main()` had the misspelled `...survives_teardown()`. GNU89/Werror correctly reported an implicit declaration and the defined static function as unused.
+- Corrected the call to the exact function name. Production VPN code is unchanged in this correction. Exact-head VPN/AI runs must be checked on the new commit.
+
 ## 2026-12-29 — Add shared include path to VPN callback regression build
 
 - Exact SHA `952e602a5729a327405abdb870ae26e30fd69c73` AI handoff contract passed, but VPN lifecycle run `52522597522` failed at the callback-policy compile step: the new test includes `process_inventory.h`, while that command only supplied `-I trunk/user/rc/src`.

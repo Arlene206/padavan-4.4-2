@@ -129,7 +129,7 @@ main(void)
 	test_callback_lock_release_errno_survives_cleanup();
 	test_callback_gate_release_errno_precedence();
 	test_down_lease_inventory_errno_survives_teardown();
-	test_down_route_and_inventory_errno_survives_teardown();
+	test_down_route_and_inventory_errno_survive_teardown();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);
 	expect_invalid(NULL);

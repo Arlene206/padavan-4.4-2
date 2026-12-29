@@ -42,7 +42,7 @@ The disconnect errno work now covers the server route and relay failure paths as
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head VPN lifecycle and AI handoff Actions for this workflow include-path correction. Confirm the callback policy test compiles with both rc and shared include directories, then inspect the source checker result.
+1. Verify exact-head VPN lifecycle and AI handoff Actions for this test-invocation correction. The shared include path is now present; confirm the callback policy binary compiles and its new regression executes before checking the source contract.
 2. After validation, continue with a separate service lifecycle boundary; the VPN client down callback audit found no additional raw-errno loss after checking route, journal, DNS/NVRAM and hook contracts.
 3. Do not reinterpret positive `_eval()` exit codes as errno or revisit fixed VPN callback paths absent new evidence.
 
