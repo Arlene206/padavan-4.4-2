@@ -2712,6 +2712,8 @@ jobs:
           apcli_down = "".join(function_body(
               source, "wireless_apcli_cleanup_interface_down(void *opaque)"
           ).split())
+          apcli_cleanup_test = (rc / "tests/wireless_radio_policy.c").read_text()
+          apcli_cleanup_test_compact = "".join(apcli_cleanup_test.split())
           apcli_detach = "".join(function_body(
               source, "wireless_apcli_cleanup_bridge_detach(void *opaque)"
           ).split())
@@ -2738,8 +2740,6 @@ jobs:
           assert [apcli_detach.index(marker) for marker in detach_markers] == sorted(
               apcli_detach.index(marker) for marker in detach_markers
           )
-          apcli_cleanup_test = (rc / "tests/wireless_radio_policy.c").read_text()
-          apcli_cleanup_test_compact = "".join(apcli_cleanup_test.split())
           assert "test_apcli_cleanup_normalizes_absent_interface_and_bridge" in apcli_cleanup_test
           assert "wireless_apcli_cleanup_bridge_status(1,wireless_radio_bridge_membership_operation_status(0,-1,ENODEV))" in apcli_cleanup_test_compact
           assert "wireless_apcli_cleanup_bridge_status(1,wireless_radio_bridge_membership_operation_status(0,-1,EACCES))" in apcli_cleanup_test_compact

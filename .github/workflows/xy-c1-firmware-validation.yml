@@ -1399,8 +1399,8 @@ jobs:
           assert "return wan6_publish_dhcp_lan_addr6_snapshot(address);" in lan_publish
           assert "store_lan_addr6(" not in lan_publish
           guarded_lan_publish = wan6.split(
-              "static int\\nwan6_publish_dhcp_lan_addr6_snapshot(", 1
-          )[1].split("\\nstatic int\\nwan6_publish_lan_addr6_status(", 1)[0]
+              "static int\nwan6_publish_dhcp_lan_addr6_snapshot(", 1
+          )[1].split("\nstatic int\nwan6_publish_lan_addr6_status(", 1)[0]
           guarded_lan_publish = "".join(guarded_lan_publish.split())
           for fragment in (
               "nvram_transaction_begin(&transaction)",
