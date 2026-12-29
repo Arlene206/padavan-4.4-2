@@ -673,8 +673,8 @@ ndis_launch_call = "vlan_result = launch_wan_usbnet(unit);"
 assert ndis_launch_call in wan_start
 ndis_launch_pos = wan_start.index(ndis_launch_call)
 ndis_errno_capture = (
-    "ndis_start_errno = modem_wan_start_first_failure_errno("
-    "wan_start_status, vlan_result, errno);"
+    "modem_start_errno = modem_wan_start_first_failure_errno("
+    " wan_start_status, vlan_result, errno);"
 )
 ndis_errno_clear = wan_start.rfind("errno = 0;", 0, ndis_launch_pos)
 ndis_capture_pos = wan_start.index(ndis_errno_capture, ndis_launch_pos)
@@ -683,12 +683,12 @@ ndis_status_merge = wan_start.index(
     ndis_launch_pos,
 )
 assert ndis_errno_clear < ndis_launch_pos < ndis_capture_pos < ndis_status_merge
-assert "int ndis_start_errno = 0;" in wan_start
+assert "int modem_start_errno = 0;" in wan_start
 assert "modem_wan_start_first_failure_errno" in POLICY_SOURCE
 assert "test_first_negative_modem_start_preserves_errno_at_wan_boundary" in WAN_TEST
 ndis_errno_restore = (
-    "if (wan_start_status < 0 && ndis_start_errno > 0) "
-    "rc_service_lifecycle_restore_errno(ndis_start_errno);"
+    "if (wan_start_status < 0 && modem_start_errno > 0) "
+    "rc_service_lifecycle_restore_errno(modem_start_errno);"
 )
 assert ndis_errno_restore in wan_start
 ndis_remote_status = wan_start.index("*remote_service_status_out =")
@@ -702,7 +702,7 @@ assert ras_launch_call in wan_start
 ras_launch_pos = wan_start.index(ras_launch_call)
 ras_errno_capture = (
     "modem_start_errno = modem_wan_start_first_failure_errno("
-    "wan_start_status, vlan_result, errno);"
+    " wan_start_status, vlan_result, errno);"
 )
 ras_errno_clear = wan_start.rfind("errno = 0;", 0, ras_launch_pos)
 ras_capture_pos = wan_start.index(ras_errno_capture, ras_launch_pos)
