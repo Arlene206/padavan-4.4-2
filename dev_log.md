@@ -1,3 +1,9 @@
+## 2026-12-29 — Extend process-scan errno preservation to VPN connect callbacks
+
+- Review of the shared bcrelay inventory paths showed that `ipup_vpns_main()` had the same UNKNOWN/invalid snapshot error loss as the disconnect callback. The first commit's broad text replacement landed only in the first (connect) occurrence, so the exact-source checker and an immediate diff review exposed that disconnect still needed the same guard.
+- Applied the same `process_inventory_presence_errno()` capture to `ipdown_vpns_main()`; kept the connect-side correction because it independently fixes the equivalent defect. The checker now requires capture-before-snapshot-release in both callbacks.
+- This correction is based on the committed route/process scan slice; the exact-head VPN/AI workflows for that parent had not yet appeared in the Actions API at last poll. Verify the new SHA rather than relying on the parent result.
+ 
 ## 2026-12-29 — Preserve VPN server disconnect route and process-scan errno
 
 - The down callback received positive errno-style remote-LAN route failures (including an invalid peer route intent), logged them and continued teardown without adding the first cause to its final `-1`/errno result.

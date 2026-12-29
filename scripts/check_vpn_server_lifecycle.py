@@ -2318,6 +2318,9 @@ for callback, label in ((up, "VPN up bcrelay gate"), (down, "VPN down bcrelay ga
             "process_presence_start_action_for_state(presence)" in callback,
             f"{label}: snapshot error/release/action order incomplete")
     ordered(callback, ["scan_error = snapshot.error;",
+                       "if (presence != PROCESS_PRESENCE_RUNNING &&",
+                       "scan_error = process_inventory_presence_errno(",
+                       "saved_errno = vpn_server_callback_first_errno(",
                        "process_snapshot_release(&snapshot);",
                        "process_presence_start_action_for_state(presence)"],
             label)

@@ -5,7 +5,7 @@ Continue development in one atomic main commit per logical source/test/checker s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. This route/process-scan errno slice is based on parent `bc4f024da677ef9963a330db07704e9eff568bb7`; fetch live main before the next write and use the exact SHA.
+- Development branch: `main` only. This route/process-scan errno slice is based on parent `952e602a5729a327405abdb870ae26e30fd69c73`; fetch live main before the next write and use the exact SHA.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never write, rename, reset, merge, prune or delete it.
 - No development branches or PRs. Use complete blobs, one Git tree, one commit, then non-forced `update_ref` with exact `expected_sha`.
 - Closed PR #1 valid CA trust-store work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; no PR action remains.
@@ -23,7 +23,7 @@ Committed source fixes:
 
 The disconnect errno work now covers the server route and relay failure paths as well as the lease inventory:
 - `ipdown_vpns_main()` captures positive errno-style remote-LAN route statuses (including invalid peer rejection) before diagnostics and later teardown.
-- Unknown/invalid bcrelay process inventory captures `process_inventory_presence_errno()` before releasing the snapshot, then participates in the callback's first-error aggregate.
+- Both `ipup_vpns_main()` and `ipdown_vpns_main()` now capture UNKNOWN/invalid bcrelay process inventory through `process_inventory_presence_errno()` before releasing the snapshot, then retain it in the callback's first-error aggregate.
 - The earlier lease-lock acquisition, safe lease-file pruning, lease-lock release and final lifecycle-lock release failures retain their first raw errno.
 - `ipdown_vpnc_main()` was audited separately: route operations return positive errno values, route journal read/remove normalize raw `-1`/errno at the call boundary, DNS/NVRAM and hook helpers return positive statuses, and the sole raw lifecycle-lock release failure is captured when no prior status exists. No distinct raw-errno loss was found there.
 - Positive `_eval()` command exit statuses remain command statuses and are not cast to errno.
@@ -41,7 +41,7 @@ The disconnect errno work now covers the server route and relay failure paths as
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head VPN lifecycle and AI handoff Actions for this route/process-scan errno commit. Inspect the first failing job step/log if either fails.
+1. Verify exact-head VPN lifecycle and AI handoff Actions for this expanded route/process-scan errno commit. Inspect the first failing job step/log if either fails.
 2. When this slice passes, continue with a separate service lifecycle boundary; the current VPN client down callback audit found no additional raw-errno loss after checking route, journal, DNS/NVRAM and hook contracts.
 3. Do not reinterpret positive `_eval()` exit codes as errno or revisit fixed VPN callback paths absent new evidence.
 

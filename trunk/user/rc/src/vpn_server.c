@@ -2876,6 +2876,13 @@ ipdown_vpns_main(int argc, char **argv)
 	    (mode_status == 0 && i_cast == 0)) {
 		presence = process_inventory_scan("bcrelay", &snapshot);
 		scan_error = snapshot.error;
+		if (presence != PROCESS_PRESENCE_RUNNING &&
+		    presence != PROCESS_PRESENCE_ABSENT) {
+			scan_error = process_inventory_presence_errno(
+				presence, scan_error, errno);
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, scan_error);
+		}
 		process_snapshot_release(&snapshot);
 		relay_action = process_presence_start_action_for_state(presence);
 		if (relay_action == PROCESS_PRESENCE_START_ABORT) {
