@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve errno through wireless interface shutdown diagnostics
+
+- `wireless_stop_interface_status()` returns negative errno-style status from either the interface-down probe or bridge-detach operation. It set `errno = -status`, emitted `logmessage()`, and returned without restoring errno; syslog/diagnostic work could therefore leave callers with stale errno even though the negative result retained the original cause.
+- Restore `-status` after both the down-failure and bridge-detach diagnostics. The helper's idempotent ENODEV handling and status aggregation are unchanged.
+- Extend `check_wireless_radio_control_error.py` to require post-log errno restoration before both negative returns. Exact-head Wireless Actions pending; no target-build claim.
+
 ## 2026-12-29 — Repair stale wireless checker contracts after WDS/802.1X errno changes
 
 - Wireless radio-state run #52481678487 on exact `215b37b287fba74e755a40aba2dd29a862d42586` passed all preceding compilation and regression gates, then `check_wireless_radio_control_error.py` failed because its expected 802.1X log prefix retained spaces inside the C string literal, while the checker compacts the entire function with `"".join(body.split())`. Normalize the expected text to `802.1Xauthenticator%sstopincomplete`.

@@ -498,6 +498,7 @@ wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)
 		errno = -status;
 		logmessage(LOGNAME, "%s: failed to bring %s down before bridge detach (status=%d, backend_status=%d)",
 			   __func__, ifname, status, ret);
+		rc_service_lifecycle_restore_errno(-status);
 		return status;
 	}
 
@@ -522,6 +523,7 @@ wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)
 		errno = -status;
 		logmessage(LOGNAME, "%s: failed to detach %s from %s after shutdown (status=%d)",
 			   __func__, bridge_ifname, IFNAME_BR, status);
+		rc_service_lifecycle_restore_errno(-status);
 		return status;
 	}
 

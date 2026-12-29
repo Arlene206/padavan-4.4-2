@@ -656,6 +656,28 @@ def main() -> None:
             f"{signature}: all per-radio startup commands must finish before errno restore",
         )
 
+    # The errno-style interface shutdown helper logs after setting errno.
+    # Restore the negative status' positive errno after each diagnostic.
+    stop_interface = compact(function_body(
+        source,
+        "wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)",
+    ))
+    for diagnostic in (
+        "failed to bring %s down before bridge detach",
+        "failed to detach %s from %s after shutdown",
+    ):
+        diagnostic_compact = "".join(diagnostic.split())
+        diagnostic_at = stop_interface.index(diagnostic_compact)
+        log_at = stop_interface.rfind("logmessage(", 0, diagnostic_at)
+        restore_at = stop_interface.index(
+            "rc_service_lifecycle_restore_errno(-status);", diagnostic_at
+        )
+        return_at = stop_interface.index("returnstatus;", restore_at)
+        require(
+            log_at < diagnostic_at < restore_at < return_at,
+            "wireless interface-stop status must restore errno after down/detach diagnostics",
+        )
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 
