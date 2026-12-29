@@ -2124,6 +2124,7 @@ static int
 vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)
 {
 	int lease_fd = -1, temp_fd = -1, line_status, saved_errno, temp_created = 0;
+	int cleanup_status, cleanup_errno;
 	FILE *input = NULL, *output = NULL;
 	struct stat lease_stat;
 	char temp_path[] = "/tmp/.vpns.leases.XXXXXX";
@@ -2225,22 +2226,65 @@ vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)
 	return 0;
 
 failed:
-	saved_errno = errno ? errno : EIO;
-	if (input)
-		(void)fclose(input);
-	if (output)
-		(void)fclose(output);
-	if (lease_fd >= 0)
-		(void)close(lease_fd);
-	if (temp_fd >= 0)
-		(void)close(temp_fd);
+	saved_errno = errno > 0 ? errno : EIO;
+	if (input) {
+		cleanup_status = fclose(input);
+		input = NULL;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot close VPN lease source after prune failure (errno=%d)",
+				   cleanup_errno);
+		}
+	}
+	if (output) {
+		cleanup_status = fclose(output);
+		output = NULL;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot close VPN lease temporary stream after prune failure (errno=%d)",
+				   cleanup_errno);
+		}
+	}
+	if (lease_fd >= 0) {
+		cleanup_status = close(lease_fd);
+		lease_fd = -1;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot close VPN lease source descriptor after prune failure (errno=%d)",
+				   cleanup_errno);
+		}
+	}
+	if (temp_fd >= 0) {
+		cleanup_status = close(temp_fd);
+		temp_fd = -1;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot close VPN lease temporary descriptor after prune failure (errno=%d)",
+				   cleanup_errno);
+		}
+	}
 	if (temp_created && temp_path[0] &&
-	    config_file_unlink_staged(temp_path) != 0)
+	    config_file_unlink_staged(temp_path) != 0) {
+		cleanup_errno = errno > 0 ? errno : EIO;
+		saved_errno = vpn_server_callback_first_errno(saved_errno, cleanup_errno);
 		logmessage(VPNS_LOG_NAME,
 			   "cannot remove temporary VPN lease inventory %s (errno=%d)",
-			   temp_path, errno);
+			   temp_path, cleanup_errno);
+	}
 	*remaining_clients = 0;
-	errno = saved_errno;
+	rc_service_lifecycle_restore_errno(saved_errno);
 	return -1;
 }
 

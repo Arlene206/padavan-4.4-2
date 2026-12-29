@@ -247,6 +247,25 @@ test_lease_clear_cleanup_failures_preserve_primary_errno(void)
 }
 
 
+static void
+test_lease_prune_cleanup_preserves_primary_errno(void)
+{
+	int saved_errno = 0;
+
+	/* Invalid input remains primary over stream, descriptor and unlink cleanup. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EINVAL);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EIO);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBADF);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, ENOSPC);
+	assert(saved_errno == EINVAL);
+
+	errno = EBUSY;
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EINVAL);
+	assert(vpn_server_callback_first_errno(0, 0) == EIO);
+}
+
+
 int
 main(void)
 {
@@ -259,6 +278,7 @@ main(void)
 	test_primary_callback_errno_survives_lifecycle_release_failure();
 	test_lease_clear_cleanup_failures_preserve_primary_errno();
 	test_lease_append_cleanup_preserves_primary_errno();
+	test_lease_prune_cleanup_preserves_primary_errno();
 	test_callback_gate_release_errno_precedence();
 	test_firewall_command_failure_errno_is_not_stale();
 	test_down_lease_inventory_errno_survives_teardown();

@@ -677,6 +677,28 @@ require(
     in lease_prune_compact,
     "VPN lease pruning must retain O_NOFOLLOW while retrying bounded EINTR opens",
 )
+
+prune_failed_cleanup = lease_prune[lease_prune.rindex("\\nfailed:"):]
+ordered(prune_failed_cleanup, [
+    "saved_errno = errno > 0 ? errno : EIO;",
+    "cleanup_status = fclose(input);",
+    "cannot close VPN lease source after prune failure",
+    "cleanup_status = fclose(output);",
+    "cannot close VPN lease temporary stream after prune failure",
+    "cleanup_status = close(lease_fd);",
+    "cannot close VPN lease source descriptor after prune failure",
+    "cleanup_status = close(temp_fd);",
+    "cannot close VPN lease temporary descriptor after prune failure",
+    "config_file_unlink_staged(temp_path)",
+    "cannot remove temporary VPN lease inventory",
+    "rc_service_lifecycle_restore_errno(saved_errno);",
+    "return -1;"
+], "VPN lease prune must report each cleanup failure and restore its primary errno")
+require("test_lease_prune_cleanup_preserves_primary_errno" in callback_test and
+        "test_lease_prune_cleanup_preserves_primary_errno();" in callback_test,
+        "VPN lease prune cleanup errno regression missing")
+
+
 require(
     "test_open_retries_eintr_without_dropping_security_flags" in retry_policy_test,
     "VPN lease O_NOFOLLOW retry regression missing",

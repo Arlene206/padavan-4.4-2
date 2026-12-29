@@ -1,3 +1,9 @@
+## 2026-12-29 — Report VPN lease-prune cleanup failures
+
+- Follow-up review found `vpns_prune_lease_file()` silently discarded failed `fclose()` operations on its source/temporary streams and failed `close()` operations on the source/temp descriptors after a prune error. A failed staged-temp unlink was logged but its errno was not normalized or merged.
+- The failure path now checks and logs each outstanding stream/descriptor close and staged unlink. Cleanup errors are merged behind the primary parse/read/write/rename error, which is restored after diagnostics.
+- Added a regression for primary `EINVAL` surviving `EIO`, `EBADF`, `ENOSPC` cleanup errors plus source-order checks for all resources. No local checkout/toolchain is available; exact-SHA VPN Actions must validate the change.
+
 ## 2026-12-29 — Report VPN lease append and rollback cleanup failures
 
 - Follow-up source audit found that `append_vpns_lease_record()` ignored `fclose(reader)`, duplicate-descriptor `close()` and final append-descriptor `close()` failures on its error path. `rollback_vpns_lease_append()` also discarded its descriptor-close result after an earlier rollback error.
