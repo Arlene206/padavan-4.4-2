@@ -1,9 +1,3 @@
-## 2026-12-29 — Update inline WISP/APCLI startup status contract
-
-- Exact-head Wireless run `52556353328` on `eca5c321c05a1e91b28613676d9c34a634e2c828` passed compiled wireless policies, APCLI guest isolation checker, and preceding static checks, then failed in the remaining embedded WISP/APCLI source contract at its old `wif_control_success(ifname_apcli,1)` ordering assertion.
-- The production APCLI startup path now preserves raw `wif_control()` errno, normalizes it and routes failure through `wireless_apcli_start_fail()` before bridge attach. Updated this last duplicated inline WISP check to validate snapshot/mode rejection → rollback → errno clear/capture/normalize → failure cleanup → bridge attach.
-- Workflow-only checker correction; exact-head Wireless and XY-C1 checks must revalidate. No local target build or hardware test is claimed.
-
 ## 2026-12-29 — Fix APCLI workflow checker variable shadowing
 
 - Exact-head Wireless run `52555677823` on `fa857c8851474c6b85d240f37f0569153cd9ff1b` passed the compiled wireless/guest policies and source scripts, then failed in the embedded APCLI contract with `TypeError: argument of type 'int' is not a container or iterable`.

@@ -21,28 +21,37 @@ Continue development on `main`, one atomic main commit per logical source/test/c
 
 ## Active task
 
-The AP-client WAN reconcile source slice is complete at `4ad25190d640f202e0deb885d461334b83f1d1a4`.
+- 当前 main 基线：`1251a0432f7ce100a3190374b705b33628975f38`；该提交标题：`test(wifi): fix APCLI workflow checker inputs`。在提交本接力记录前，以上是读取到的 main HEAD。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`。该分支保持冻结，禁止写入。
+- 本轮已落地的主要源码修复：guest ebtables errno / unload 结果正规化（`a972f019`）；guest AP rollback DOWN 状态及首错保留（`9b398528`、`04d6e10e`）；guest AP scheduler/manual DOWN、UP 状态保留（`764ec9a4`、`35986fef`）；guest AP startup 状态保留（`8fceb5c5`）；5GHz/2.4GHz/APCLI 主接口启动错误保留（`1c8805ff`、`6c0826de`、`eeac0512`）。
+- 最近 APCLI 修复使用 raw `wif_control()`，清除并捕获 errno，调用 `wireless_radio_shutdown_operation_status()`，并把负 errno 交给 `wireless_apcli_start_fail()`；回归覆盖 raw -1 + errno、正 errno、缺失 errno和 cleanup 不覆盖 primary error。其 production checker 对应修正提交为 `fa857c88`，之后 main 由并行会话继续推进；请以当前 HEAD 为准，不要重放。
+- 这轮检查还发现 WDS 启动链路以 `wif_control_success()` 压缩接口错误，并把多个 WDS 接口失败聚合为泛化状态。该 WDS 修复尚未提交（此前编辑尝试未通过精确源码锚点，未产生 Git 写入）；它是下一项独立的候选源码任务。实施前重新读取两个 WDS internal 函数及 inline contract，逐个接口保留第一条 raw 状态和 bridge attach 错误。
 
-- Confirmed race: `check_apcli_wan_reconcile()` used to read `wan_route_x` separately from the AP-client WISP selector and `wan0_ifname`; a concurrent WebUI apply could combine different NVRAM generations and make the wrong router-only WAN decision.
-- Production now captures AP/router mode, WISP band and MAN interface inside one NVRAM transaction via `wireless_restart_apcli_wan_snapshot_read()`. The legacy snapshot API remains compatible. Six callback-driven tests cover ordering, AP-mode short-circuit, begin/read/end failures, first-error preservation, invalid mode and output invalidation.
-- Checker/workflow follow-ups: `3cee3018c8c9f7d16a31e5652f3c3c2f18c6f35a`, `7e43bd5a362248777a5be078db3f0c6c95a80ad3`, `5eaf6110ae8d4be9a52b89b9e1f26014fdee517d`, `cc796f15708098179e7ac1bec2453d144a0940c0`, `f348352a68648a35b06adbe56c87fdbffc91e6ab`.
-- The requested status/errno and transaction-boundary audit found no additional demonstrated production defect. Transaction begin/end, positive errno normalization, first-error dominance, output clearing, AP-mode short-circuit and caller-side primary restart error preservation were inspected; do not invent a speculative fix.
-- Next work: continue at the next concrete WAN/APCLI restart transition or caller contract defect supported by source/CI evidence. Keep each source/test/checker slice atomic.
+## Exact-SHA Actions at handoff
 
-## Verification boundary
+- MiniUPnP options parser whitespace and pointer safety: completed / success (run 52556353171)
+- MiniUPnP NFQUEUE SSDP packet framing regression: completed / success (run 52556352974)
+- MiniUPnP network and lease text input safety: completed / success (run 52556353231)
+- MiniUPnP SSDP M-SEARCH header bounds regression: completed / success (run 52556353338)
+- HTTPD Authentication and Security Regression: completed / success (run 52556353030)
+- 802.1x event-loop, descriptor and RADIUS safety: completed / success (run 52556353185)
+- XY-C1 Firmware Validation: completed / success (run 52556352961)
+- MiniUPnP UDP datagram receive framing regression: completed / success (run 52556353163)
+- MiniUPnP select descriptor bounds regression: completed / success (run 52556353092)
+- GitHub Actions Workflow File Size Guard: completed / success (run 52556353209)
+- Wireless radio state regression: completed / failure (run 52556353328)
+- AI handoff documentation contract: completed / success (run 52556353133)
 
-- AP-client coherent snapshot source/test change: `4ad25190d640f202e0deb885d461334b83f1d1a4`; follow-up descendants listed above changed workflow/checker contracts, not runtime C behavior.
-- Exact-head marker gate: run `52548797771`, Wireless restart NVRAM marker regression, completed/success on `f348352a68648a35b06adbe56c87fdbffc91e6ab`.
-- Wireless radio state regression `52548190918` and XY-C1 Firmware Validation `52548190932` completed/success on `7e43bd5a362248777a5be078db3f0c6c95a80ad3`. Those checks validate the same APCLI production snapshot implementation; later descendants corrected source-contract assertions. The marker run is the exact `f348...` check.
-- Earlier failures were stale checker contracts: radio workflow looked in the wrong test source; modem/WISP scripts still expected split mode/MAN/WISP reads; WISP checker expected negative EINVAL although the API returns positive EINVAL. Follow-up checker changes and the exact `f348...` marker gate pass resolved the reported failures.
-- No local checkout/host test, session-local MIPS cross-build, or physical-router test is claimed. XY-C1 is GitHub Actions firmware-validation evidence only, not hardware validation.
+- APCLI 修复前的精确 SHA `eeac0512089d89d979d9f4726c7105c49e689dec` 的 Wireless radio state run `52555308797` 曾在 `scripts/check_guest_lan_isolation_status.py` 旧断言处失败；随后提交 `fa857c88` 更新该 checker。不要把前一个 SHA 的失败当作当前 SHA 结果。
+- DBDC / XY-C1 应按当前 SHA 重新读取；父 SHA 的 PENDING/旧结果不能替代当前提交的构建结果。
+- 本轮没有本地 checkout/build，也没有实体路由器或射频硬件验证；不得声称完成固件产物或物理设备 L4 验证。
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect Actions for the latest handoff checkpoint SHA; investigate only a concrete failing job.
-2. Continue the WAN/APCLI audit at the next transition-action/caller boundary; first prove a reproducible status or errno mismatch and add a focused regression before changing production code.
-3. A PENDING workflow does not block another independent safe task.
-4. Before context exhaustion, finish the active source slice, commit its complete tree atomically, and update this handoff plus `dev_log.md` with exact SHA/test/CI evidence.
+1. 先读取当时最新的 `main` ref，并对该 SHA 检查 Wireless radio state、DBDC production cross-build、XY-C1 build 和其他受影响 Actions；失败时读取对应 job log 并只修复已证实的错误。
+2. 继续 WDS 启动错误传播切片：保存每个 WDS interface-up 的 raw status + errno，normalize 后用 first-error merge 保留首错；bridge membership 失败也纳入 status；清理未选中 WDS VIF 时保留 cleanup failure。更新 WDS policy regression 与 workflow inline checker，再 exact-SHA 验证。
+3. 若 Actions PENDING，继续其他独立任务，不要等待；每个逻辑任务单独 tree/commit，CAS 更新 main，禁止 force push。
+4. 完成后更新此文件与 `dev_log.md`，记录新 HEAD、对应 SHA 的 Actions 结论及未完成事项。
 
 ## Mandatory handoff checkpoint
 
