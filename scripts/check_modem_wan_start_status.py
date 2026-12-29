@@ -717,7 +717,7 @@ assert ras_errno_clear < ras_launch_pos < ras_capture_pos < ras_status_merge
 assert "int wan_start_failure_errno = 0;" in wan_start
 assert "if (wan_start_status < 0 && wan_start_failure_errno > 0)" in wan_start
 assert "rc_service_lifecycle_restore_errno(wan_start_failure_errno);" in wan_start
-assert "test_first_negative_modem_start_preserves_errno_at_wan_boundary" in WAN_TEST
+assert "test_first_negative_start_errno_is_captured_only_for_first_failure" in SERVICE_START_STATUS_TEST
 
 # Physical underlay, EAPOL and IPoE DHCP wrappers also expose -1/errno.
 for signature in (
