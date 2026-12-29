@@ -240,7 +240,7 @@ NR == 1 {
 		invalid = 1
 	next
 }
-NF == 0 { next }
+NF == 0 { invalid = 1; next }
 {
 	if (NF != 5 || ($2 != "partition" && $2 != "file") ||
 	    $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9]+$/ || $5 !~ /^-?[0-9]+$/) {

@@ -1,3 +1,10 @@
+## 2026-12-29 — Treat blank /proc/swaps rows as an incomplete disk-use inventory
+
+- `spindown_swap_status()` validated the required header and each nonempty five-column row, but skipped blank rows. A malformed or interrupted swap snapshot containing a blank record could therefore still be accepted as a complete inventory and authorize disk spindown.
+- Blank rows now set the parser's UNKNOWN flag. Added a regression for an otherwise valid header followed by a blank row and a static assertion in the storage checker. A normal header-only `/proc/swaps` inventory remains valid when there are no active swap devices.
+
+---
+
 ## 2026-12-29 — Reject malformed records in the disk spindown mount inventory
 
 - `spindown_mount_status()` used a six-field count to reject truncated/extra-column rows, but did not validate the four text fields or numeric dump/pass fields. A malformed six-column record on an unrelated mount could be accepted as part of a complete snapshot and allow `hdparm` to stop a disk.

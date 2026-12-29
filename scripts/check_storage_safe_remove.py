@@ -3439,6 +3439,11 @@ require("NF == 0 { invalid = 1; next }" in spindown_mount_reader and
         "invalid 0" in spindown_test and "0 invalid" in spindown_test and
         "blank row also makes the complete mount inventory UNKNOWN" in spindown_test,
         "spindown must reject malformed six-column and blank mount records before allowing hdparm")
+
+spindown_swap_reader = body(spindown_source, "spindown_swap_status()")
+require("NF == 0 { invalid = 1; next }" in spindown_swap_reader and
+        "blank row after the required header" in spindown_test,
+        "spindown must reject blank /proc/swaps records rather than treating them as an inactive-swap inventory")
 require('trunk/user/scripts/tests/storage_mountpoint_inventory.sh' in workflow and
         workflow.count('"trunk/user/scripts/tests/storage_mountpoint_inventory.sh"') >= 2,
         "storage push/PR filters must run the mount-owner inventory regression")

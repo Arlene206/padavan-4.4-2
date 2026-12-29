@@ -189,6 +189,12 @@ printf '/dev/sdb1 /mnt/other ext4 rw 0 0\n\n' > "$tmp/mounts"
 spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
 [ "$status" -eq 2 ]
 
+# A blank row after the required header is not a complete /proc/swaps
+# inventory; it must not be interpreted as proof that the disk has no swap.
+printf 'Filename Type Size Used Priority\n\n' > "$tmp/swaps"
+spindown_swap_status sda "$tmp/swaps" && status=0 || status=$?
+[ "$status" -eq 2 ]
+
 # A successfully read but empty mount inventory is incomplete, not proof
 # that no filesystems are mounted.
 : > "$tmp/empty"
