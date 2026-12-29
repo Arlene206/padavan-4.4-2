@@ -640,8 +640,17 @@ for setup_call, next_call, diagnostic in (
     setup_failure = wan_start[setup_start:setup_end]
     aggregate = "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);"
     assert aggregate in setup_failure, diagnostic + " must be merged before abort"
-    assert setup_failure.index(aggregate) < setup_failure.index("cleanup_status = remove_cb_links();")
-    assert "return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);" in setup_failure
+    cleanup_pos = setup_failure.index("cleanup_status = remove_cb_links();")
+    abort_pos = setup_failure.index(
+        "abort_status = wan_start_abort_with_remote_service_status("
+        "wan_start_status, remote_service_status_out);"
+    )
+    restore_pos = setup_failure.index(
+        "rc_service_lifecycle_restore_errno(config_failure_errno);", abort_pos
+    )
+    return_pos = setup_failure.index("return abort_status;", restore_pos)
+    assert setup_failure.index(aggregate) < cleanup_pos < abort_pos < restore_pos < return_pos
+    assert "return wan_start_abort_with_remote_service_status(" not in setup_failure
     assert "return vlan_result;" not in setup_failure
 
 assert "test_early_wan_abort_preserves_first_error();" in WAN_TEST
