@@ -165,13 +165,18 @@ nvram_api_lock_acquire(int exclusive)
 static int
 nvram_api_lock_finish(int lock_fd, int operation_result)
 {
-	int saved_errno = errno;
+	int operation_errno = errno;
+	int release_result, release_errno = 0, result_errno;
+	int result;
 
-	if (nvram_transaction_lock_release(lock_fd) != 0 &&
-	    operation_result >= 0)
-		return -1;
-	errno = saved_errno;
-	return operation_result;
+	release_result = nvram_transaction_lock_release(lock_fd);
+	if (release_result < 0)
+		release_errno = errno;
+	result = nvram_transaction_lock_finish_status(
+		operation_result, operation_errno, release_result, release_errno,
+		&result_errno);
+	errno = result_errno;
+	return result;
 }
 
 int

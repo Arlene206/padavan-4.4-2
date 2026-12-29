@@ -248,3 +248,20 @@ Continue the same repository work across conversations. Use one atomic main comm
 2. If green, continue the raw-negative return audit of `wan_down_internal()`: verify that every status-returning helper not captured in `first_failure_errno` normalizes errors to non-negative status values. Focus on `del_dhcp_routes_by_prefix()`, route/static-route deletion and conntrack flush; add capture only where the callee can genuinely return raw `-1` with meaningful errno.
 3. Keep the established atomic workflow: full Git tree → one commit → non-force CAS update of main → exact-SHA Actions check. Backup branch is immutable.
 
+
+
+## 2026-12-29 — NVRAM transaction lock-release errno contract
+
+- Repository: `Arlene206/padavan-4.4-2`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
+- Parent `main` SHA for this atomic source/test/checker commit: `fe459a8c42f20bdad35545986a0771d065da2413`. This commit is intended to become the new `main` HEAD; verify the live ref before the next write.
+- Confirmed defect: `nvram_api_lock_finish()` saved the business operation's errno and, when the operation returned `-1` with errno still zero, restored errno zero to its caller. This violates the fail-closed errno contract. A successful NVRAM operation followed by a lock-unlock/close failure already returns failure, but the contract lacked direct regression coverage.
+- The low-level release path already gave unlock errors precedence over a later close error; refactored that precedence into a pure tested policy. Added EIO fallback for missing unlock/close errno, and a completion policy ensuring successful operations fail when lock release fails while preserving a primary operation errno.
+- Added GNU89 regression coverage for unlock-versus-close precedence, error normalization, invalid descriptors, positive success results followed by unlock failure, primary error precedence, and errno-less failed operations. The NVRAM workflow already compiles/runs this test and its source-contract checker.
+- No local checkout/compiler run, firmware build, MIPS cross-build, or device validation is claimed. Exact-head GitHub Actions is the required execution evidence.
+- Previous bounded WAN-down audit: route deletion, static-route cleanup, DHCP ownership cleanup, conntrack flush and diagnostics inspected in their call chains return non-negative errno-style statuses; no additional raw-negative errno loss was evidenced, so no unrelated capture logic was added.
+
+### First task for the next GPT
+
+1. Query push-triggered Actions for the new `main` SHA and identify the exact `NVRAM transaction boundary audit` run. Inspect its job steps/logs; fix any failure against that SHA only.
+2. If that regression passes, continue an independent audit of status/errno propagation at another user-facing service lifecycle boundary; do not repeat `nvram_api_lock_finish()`, `nvram_transaction_lock_release()`, or the WAN-down route/conntrack review completed above.
+3. Keep the backup branch immutable and use complete-tree, one-commit, non-force expected-SHA updates.

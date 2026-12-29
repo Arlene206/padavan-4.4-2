@@ -160,22 +160,78 @@ nvram_transaction_lock_acquire(int exclusive, unsigned int wait_seconds)
 		NVRAM_TRANSACTION_LOCK_FILE, exclusive, wait_seconds);
 }
 
+/*
+ * Keep unlock failure precedence over close failure and normalize missing
+ * syscall errno values so callers never receive an unexplained -1.
+ */
+static inline int
+nvram_transaction_lock_release_status(int unlock_result, int unlock_errno,
+                                      int close_result, int close_errno,
+                                      int *result_errno)
+{
+	if (!result_errno) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (unlock_result < 0) {
+		*result_errno = unlock_errno > 0 ? unlock_errno : EIO;
+		return -1;
+	}
+	if (close_result < 0) {
+		*result_errno = close_errno > 0 ? close_errno : EIO;
+		return -1;
+	}
+	*result_errno = 0;
+	return 0;
+}
+
+/*
+ * A completed NVRAM operation is not successful unless its transaction lock
+ * is also released. The operation's own error remains primary; successful
+ * operations fail closed when release fails.
+ */
+static inline int
+nvram_transaction_lock_finish_status(int operation_result, int operation_errno,
+                                     int release_result, int release_errno,
+                                     int *result_errno)
+{
+	if (!result_errno) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (operation_result < 0) {
+		*result_errno = operation_errno > 0 ? operation_errno : EIO;
+		return operation_result;
+	}
+	if (release_result < 0) {
+		*result_errno = release_errno > 0 ? release_errno : EIO;
+		return -1;
+	}
+	*result_errno = operation_errno > 0 ? operation_errno : 0;
+	return operation_result;
+}
+
 static inline int
 nvram_transaction_lock_release(int fd)
 {
-	int saved_errno = 0;
+	int unlock_result, unlock_errno = 0;
+	int close_result, close_errno = 0, result_errno;
 
 	if (fd < 0) {
 		errno = EBADF;
 		return -1;
 	}
-	if (nvram_transaction_lock_flock_with(
-		    fd, LOCK_UN, nvram_transaction_lock_flock_real, NULL) != 0)
-		saved_errno = errno ? errno : EIO;
-	if (close(fd) != 0 && saved_errno == 0)
-		saved_errno = errno ? errno : EIO;
-	if (saved_errno != 0) {
-		errno = saved_errno;
+	unlock_result = nvram_transaction_lock_flock_with(
+		fd, LOCK_UN, nvram_transaction_lock_flock_real, NULL);
+	if (unlock_result < 0)
+		unlock_errno = errno;
+	close_result = close(fd);
+	if (close_result < 0)
+		close_errno = errno;
+	if (nvram_transaction_lock_release_status(
+		    unlock_result, unlock_errno, close_result, close_errno,
+		    &result_errno) != 0) {
+		errno = result_errno;
 		return -1;
 	}
 	return 0;

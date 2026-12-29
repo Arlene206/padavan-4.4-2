@@ -1,3 +1,10 @@
+## 2026-12-29 — Fail closed on NVRAM transaction lock-release errors
+
+- `nvram_api_lock_finish()` could return `-1` with errno reset to zero when the underlying NVRAM operation failed without setting errno. It now routes operation and lock-release outcomes through a shared completion policy: the operation error remains primary, a successful operation is failed if its transaction lock cannot be released, and missing negative-result errno becomes EIO.
+- Made unlock-versus-close errno precedence a separately testable policy; unlock failure wins over a later close failure, with EIO fallback for missing syscall errno.
+- Added lock-policy regressions for unlock/close precedence, error normalization, invalid descriptors, positive business-success results followed by unlock failure, primary-error retention and errno-less operation failure. Extended the NVRAM boundary checker to enforce the production adapter and regression contracts.
+- No local checkout/compiler, firmware cross-build, MIPS build or hardware test was available or claimed. Validate the resulting commit with exact-head NVRAM transaction boundary Actions.
+
 ## 2026-12-29 — Correct bridge teardown checker newline escaping
 
 - Corrected the embedded Python source assertion so its string literal represents the actual newline and tab characters in `disassembly_bridges_wan()`; the previous checker-only revision contained a doubled backslash and would compare literal `\\n` text instead.

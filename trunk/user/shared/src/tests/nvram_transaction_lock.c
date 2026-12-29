@@ -306,6 +306,88 @@ process_exit_release_test(const char *path)
 	return nvram_transaction_lock_release(lock_fd) == 0;
 }
 
+
+static int
+lock_release_status_test(void)
+{
+	int result_errno = 0;
+
+	/* Unlock is the primary release operation; close must not mask it. */
+	if (nvram_transaction_lock_release_status(-1, EIO, -1, EBADF,
+						  &result_errno) != -1 ||
+	    result_errno != EIO)
+		return 0;
+	if (nvram_transaction_lock_release_status(0, 0, -1, ENOSPC,
+						  &result_errno) != -1 ||
+	    result_errno != ENOSPC)
+		return 0;
+	if (nvram_transaction_lock_release_status(-1, 0, 0, 0,
+						  &result_errno) != -1 ||
+	    result_errno != EIO)
+		return 0;
+	if (nvram_transaction_lock_release_status(0, 0, 0, 0,
+						  &result_errno) != 0 ||
+	    result_errno != 0)
+		return 0;
+	errno = 0;
+	if (nvram_transaction_lock_release_status(0, 0, 0, 0, NULL) != -1 ||
+	    errno != EINVAL)
+		return 0;
+	return 1;
+}
+
+static int
+lock_finish_status_test(void)
+{
+	int result_errno = 0;
+	int result;
+
+	/* Successful read/write status cannot hide a failed unlock. */
+	result = nvram_transaction_lock_finish_status(1, 0, -1, EBUSY,
+						      &result_errno);
+	if (result != -1 || result_errno != EBUSY)
+		return 0;
+	/* Positive API results (including GETALL byte counts) are successes too. */
+	result = nvram_transaction_lock_finish_status(64, 0, -1, 0,
+						      &result_errno);
+	if (result != -1 || result_errno != EIO)
+		return 0;
+	/* A primary operation error remains authoritative over release failure. */
+	result = nvram_transaction_lock_finish_status(-1, EFAULT, -1, EBUSY,
+						      &result_errno);
+	if (result != -1 || result_errno != EFAULT)
+		return 0;
+	/* Never return a negative operation result with errno == 0. */
+	result = nvram_transaction_lock_finish_status(-1, 0, 0, 0,
+						      &result_errno);
+	if (result != -1 || result_errno != EIO)
+		return 0;
+	result = nvram_transaction_lock_finish_status(7, ENOSPC, 0, 0,
+						      &result_errno);
+	if (result != 7 || result_errno != ENOSPC)
+		return 0;
+	errno = 0;
+	if (nvram_transaction_lock_finish_status(0, 0, 0, 0, NULL) != -1 ||
+	    errno != EINVAL)
+		return 0;
+	return 1;
+}
+
+static int
+invalid_descriptor_release_errno_test(void)
+{
+	int fd, result;
+
+	fd = open("/dev/null", O_RDONLY);
+	if (fd < 0)
+		return 0;
+	if (close(fd) != 0)
+		return 0;
+	errno = 0;
+	result = nvram_transaction_lock_release(fd);
+	return result < 0 && errno == EBADF;
+}
+
 int
 main(void)
 {
@@ -339,6 +421,16 @@ main(void)
 		fprintf(stderr, "FAIL: lock release\n");
 		return 1;
 	}
+	if (!lock_release_status_test() || !invalid_descriptor_release_errno_test()) {
+		fprintf(stderr, "FAIL: unlock/close errno precedence\n");
+		return 1;
+	}
+	puts("NVRAM unlock/close errno precedence regression: PASS");
+	if (!lock_finish_status_test()) {
+		fprintf(stderr, "FAIL: successful operation with lock-release failure\n");
+		return 1;
+	}
+	puts("NVRAM business-success lock-release failure propagation regression: PASS");
 
 	if (symlink(path, symlink_path) != 0) {
 		perror("symlink");

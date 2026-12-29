@@ -714,9 +714,27 @@ def run() -> int:
             "nvram_transaction_lock_flock_real" not in acquire_path or
             "if (errno == EINTR)\n\t\t\tgoto failed;" not in acquire_path):
             failures.append("NVRAM acquisition must use the bounded flock retry helper")
+        release_status = extract_function(lock_header, "nvram_transaction_lock_release_status")
+        finish_status = extract_function(lock_header, "nvram_transaction_lock_finish_status")
+        finish_adapter = extract_function(adapter, "nvram_api_lock_finish")
         if ("nvram_transaction_lock_flock_with(" not in release_path or
-            "LOCK_UN" not in release_path):
-            failures.append("NVRAM unlock must use the bounded flock retry helper")
+            "LOCK_UN" not in release_path or
+            "unlock_errno = errno;" not in release_path or
+            "close_errno = errno;" not in release_path or
+            "nvram_transaction_lock_release_status(" not in release_path or
+            "errno = result_errno;" not in release_path):
+            failures.append("NVRAM unlock/close failures must preserve the first real errno")
+        if ("unlock_errno > 0 ? unlock_errno : EIO" not in release_status or
+            "close_errno > 0 ? close_errno : EIO" not in release_status):
+            failures.append("NVRAM unlock/close policy must fail closed on missing errno")
+        if ("nvram_transaction_lock_finish_status(" not in finish_adapter or
+            "operation_errno = errno;" not in finish_adapter or
+            "release_errno = errno;" not in finish_adapter or
+            "errno = result_errno;" not in finish_adapter):
+            failures.append("NVRAM public APIs must propagate lock-release failure after operation")
+        if ("operation_errno > 0 ? operation_errno : EIO" not in finish_status or
+            "release_errno > 0 ? release_errno : EIO" not in finish_status):
+            failures.append("NVRAM API completion must retain primary errno and reject false success")
     except ValueError as error:
         failures.append("NVRAM lock wait source contract: " + str(error))
     for marker in (
@@ -728,6 +746,11 @@ def run() -> int:
         "ITIMER_REAL",
         "lock_wait_signal_count >= 3",
         "NVRAM shared-userland lock wait preserves its interval across EINTR: PASS",
+        "lock_release_status_test",
+        "NVRAM unlock/close errno precedence regression: PASS",
+        "invalid_descriptor_release_errno_test",
+        "lock_finish_status_test",
+        "NVRAM business-success lock-release failure propagation regression: PASS",
     ):
         if marker not in lock_test:
             failures.append("NVRAM interrupted-lock-wait regression is missing " + marker)
