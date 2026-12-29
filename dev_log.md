@@ -1,3 +1,10 @@
+## 2026-12-29 14:55 BJT — Align process-lifecycle workflow with recovery-shell signature
+
+- Exact run #52462359505 on `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b` failed in the process inventory/lifecycle Python source contract after its compiled host tests: the embedded `c_function_body()` extractor still searched for `run_shell(int timeout, int nowait)`. Production `init.c` had already added the third `sigchld_handler_status` argument, so extraction stopped with `ValueError: substring not found`; production PID 1 code was not implicated.
+- Updated the one remaining workflow selector to the stable prefix `run_shell(int timeout, int nowait,`, matching the updated standalone PID 1/timezone checkers. No production source changed.
+- On prior exact main SHA `b69f8322623c0ecb47d934504c5253205d761abc`, PID 1 emergency shutdown #52463019059, AI handoff documentation #52463019098, HTTPD security #52463019085, MiniUPnP safety #52463019094/#52463019095/#52463019050, and 802.1x #52463019071 all completed PASS.
+- XY-C1 firmware run #52462359324 is still IN_PROGRESS on older production SHA `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`; this is not yet current-main L3 evidence.
+
 ## 2026-12-29 14:42 BJT — Sync emergency shutdown checker and handoff checkpoint contract
 
 - Exact-head PID 1 emergency shutdown run #52462738463 on `7bf916f2e12eec6aadb4064e205780ec0298b1d7` passed the compiled policy tests, then failed because `scripts/check_pid1_emergency_shutdown_wait.py` still extracted `run_shell(int timeout, int nowait)`. Production has the additional `sigchld_handler_status` argument; updated the selector to the signature prefix.

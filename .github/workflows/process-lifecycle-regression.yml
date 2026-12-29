@@ -2560,7 +2560,7 @@ jobs:
           assert console_compact.count("setsid()") == 1
           assert console_guard < console_errno_reset < console_setsid < console_errno < console_return
 
-          recovery_shell = c_function_body(init, "run_shell(int timeout, int nowait)")
+          recovery_shell = c_function_body(init, "run_shell(int timeout, int nowait,")
           recovery_compact = " ".join(recovery_shell.split())
           recovery_console = recovery_compact.index("console_status = init_console(1);")
           recovery_failure = recovery_compact.index("if (console_status != 0)", recovery_console)

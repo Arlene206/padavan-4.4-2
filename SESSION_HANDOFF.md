@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Current `main` baseline before this slice: `7bf916f2e12eec6aadb4064e205780ec0298b1d7`.
+- Current `main` baseline before this slice: `b69f8322623c0ecb47d934504c5253205d761abc`.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup recovery and backup audit were completed earlier; do not repeat.
 - PID 1 recovery-console global child-polling fix is in `0cbb62be40bd0002f5a5fc4305ef6b4ed6fe9d57`. GNU89/Werror/ASan/UBSan PID 1 policy tests passed; the mdev source-contract follow-up `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b` has exact run #52462359431 PASS.
 - PID 1 emergency-shutdown source-checker follow-ups are active. The compiled synchronous-wait and PID1 signal policy tests passed on runs #52462272714 and #52462557186, but both source-contract runs exposed stale assertions; the latest a327 repair still failed because it searched for a return expression beginning before its search offset. This slice replaces that assertion with a direct check of the tracked-PID restore-failure branch and the separate synchronous fallback path.
@@ -27,7 +27,7 @@ Align PID 1 emergency-shutdown source checks with actual child-supervision contr
 
 ## Exact first action for the next GPT
 
-Poll all Actions attached to the new main SHA, especially PID 1 emergency shutdown, AI handoff docs and HTTPD security; inspect the XY-C1 Build/TRX/artifact result on its exact production SHA. Diagnose any failed step from the job log. While unrelated workflows remain pending, continue a distinct caller-backed reliability defect; do not repeat startup recovery or completed USB-storage/wireless/firewall/IPv6/PPP reviews.
+Inspect the exact-head `Process inventory and lifecycle fail-closed regression` run for this workflow-selector fix, along with every other newly triggered Action. The prior failure on `21809c1` was only the stale `run_shell()` function-body selector; verify the new exact-head run passes all its compiled tests and source contracts. Poll XY-C1 run #52462359324 on its older production SHA `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`; even a PASS there is L3 evidence for that SHA only, not current main. After verification, continue with another independent caller-backed reliability defect. Do not repeat startup recovery or closed storage, wireless, firewall, IPv6 and PPP reviews.
 
 ## Mandatory handoff checkpoint
 
