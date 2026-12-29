@@ -596,4 +596,67 @@ assert (
     < mount_unlock < mount_restore < mount_return
 )
 
+# The integrated hotplug starter can fail with status -1 and a useful errno.
+# Its diagnostic and later storage unlock must not replace that primary cause.
+integrated_start = "".join(body("try_start_stor_apps(void)").split())
+integrated_call = integrated_start.index(
+    "errno=0;integrated_start_status=start_stor_apps();"
+)
+integrated_failure_errno = integrated_start.index(
+    "integrated_start_errno=rc_service_start_failure_errno(integrated_start_status,errno);",
+    integrated_call,
+)
+integrated_failure_log = integrated_start.index(
+    'logmessage("Storage","integratedstorageapplicationstartupfailed;',
+    integrated_failure_errno,
+)
+integrated_unlock = integrated_start.index("file_unlock(storage_lock);", integrated_failure_log)
+integrated_unlock_restore = integrated_start.index(
+    "rc_service_lifecycle_restore_errno(integrated_start_errno);", integrated_unlock
+)
+ack_result = integrated_start.index(
+    "result_status=rc_first_service_start_status(integrated_start_status,ack_status);",
+    integrated_unlock_restore,
+)
+ack_restore = integrated_start.index(
+    "rc_service_lifecycle_restore_errno(integrated_start_errno);", ack_result
+)
+ack_return = integrated_start.index("returnresult_status;", ack_restore)
+child_result = integrated_start.index(
+    "result_status=rc_first_service_start_status(integrated_start_status,need_optware?-1:0);",
+    ack_return,
+)
+child_restore = integrated_start.index(
+    "rc_service_lifecycle_restore_errno(integrated_start_errno);", child_result
+)
+child_return = integrated_start.index("returnresult_status;", child_restore)
+no_optware = integrated_start.index("if(!need_optware){", child_return)
+no_optware_restore = integrated_start.index(
+    "rc_service_lifecycle_restore_errno(integrated_start_errno);", no_optware
+)
+no_optware_return = integrated_start.index(
+    "returnintegrated_start_status;", no_optware_restore
+)
+async_failure = integrated_start.index(
+    "if(storage_optware_start_async()!=0){", no_optware_return
+)
+async_restore = integrated_start.index(
+    "rc_service_lifecycle_restore_errno(integrated_start_errno);", async_failure
+)
+async_return = integrated_start.index("returnresult_status;", async_restore)
+final_result = integrated_start.rindex(
+    "result_status=rc_first_service_start_status(integrated_start_status,1);"
+)
+final_restore = integrated_start.index(
+    "rc_service_lifecycle_restore_errno(integrated_start_errno);", final_result
+)
+final_return = integrated_start.index("returnresult_status;", final_restore)
+assert (
+    integrated_call < integrated_failure_errno < integrated_failure_log
+    < integrated_unlock < integrated_unlock_restore < ack_result
+    < ack_restore < ack_return < child_result < child_restore < child_return
+    < no_optware < no_optware_restore < no_optware_return < async_failure
+    < async_restore < async_return < final_result < final_restore < final_return
+)
+
 print("Storage daemon start/stop errno provenance and final-state regression: PASS")

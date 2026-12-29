@@ -7991,6 +7991,8 @@ try_start_stor_apps(void)
 	int marker_status, ack_status;
 	int child_result;
 	int integrated_start_status = 0;
+	int integrated_start_errno = 0;
+	int result_status;
 
 	/*
 	 * Serialize integrated storage-service startup with safe removal, but do
@@ -8100,24 +8102,31 @@ try_start_stor_apps(void)
 	 * acknowledges the event. Optware runs after the storage lock is released.
 	 */
 	if (hotplug_enabled) {
+		errno = 0;
 		integrated_start_status = start_stor_apps();
 		if (rc_service_start_event_is_complete(integrated_start_status)) {
 			marker_status = storage_ack_event_marker_status("usb_hotplug_ms");
 			if (marker_status != 0) {
+				integrated_start_errno = rc_service_start_failure_errno(
+					marker_status, errno);
 				logmessage("Storage",
-					   "cannot acknowledge USB storage startup event; preserving it for retry (status=%d)",
-					   marker_status);
+					   "cannot acknowledge USB storage startup event; preserving it for retry (status=%d, errno=%d)",
+					   marker_status, integrated_start_errno);
 				integrated_start_status = rc_first_service_start_status(
 					integrated_start_status, marker_status);
 			}
 		} else {
-			logmessage("Storage", "integrated storage application startup failed; preserving USB storage startup event for retry (status=%d)",
-				   integrated_start_status);
+			integrated_start_errno = rc_service_start_failure_errno(
+				integrated_start_status, errno);
+			logmessage("Storage", "integrated storage application startup failed; preserving USB storage startup event for retry (status=%d, errno=%d)",
+				   integrated_start_status, integrated_start_errno);
 		}
 	}
 
 	/* External init scripts must never inherit storage.lock. */
 	file_unlock(storage_lock);
+	if (integrated_start_errno > 0)
+		rc_service_lifecycle_restore_errno(integrated_start_errno);
 
 	if (storage_optware_start_ack_pending) {
 		marker_status = need_optware ?
@@ -8129,22 +8138,39 @@ try_start_stor_apps(void)
 			logmessage("Storage",
 				   "Optware completed but its request marker could not be acknowledged; suppressing duplicate startup and retrying (status=%d)",
 				   ack_status);
-		return rc_first_service_start_status(integrated_start_status,
-					     ack_status);
+		result_status = rc_first_service_start_status(
+			integrated_start_status, ack_status);
+		if (integrated_start_errno > 0)
+			rc_service_lifecycle_restore_errno(integrated_start_errno);
+		return result_status;
 	}
 	if (child_result == STORAGE_OPTWARE_START_CHILD_FAILURE) {
 		if (need_optware)
 			logmessage("Storage", "deferred Optware startup failed; preserving pending state for retry");
-		return rc_first_service_start_status(integrated_start_status,
-						     need_optware ? -1 : 0);
+		result_status = rc_first_service_start_status(
+			integrated_start_status, need_optware ? -1 : 0);
+		if (integrated_start_errno > 0)
+			rc_service_lifecycle_restore_errno(integrated_start_errno);
+		return result_status;
 	}
 
-	if (!need_optware)
+	if (!need_optware) {
+		if (integrated_start_errno > 0)
+			rc_service_lifecycle_restore_errno(integrated_start_errno);
 		return integrated_start_status;
-	if (storage_optware_start_async() != 0)
-		return rc_first_service_start_status(integrated_start_status, -1);
+	}
+	if (storage_optware_start_async() != 0) {
+		result_status = rc_first_service_start_status(
+			integrated_start_status, -1);
+		if (integrated_start_errno > 0)
+			rc_service_lifecycle_restore_errno(integrated_start_errno);
+		return result_status;
+	}
 
-	return rc_first_service_start_status(integrated_start_status, 1);
+	result_status = rc_first_service_start_status(integrated_start_status, 1);
+	if (integrated_start_errno > 0)
+		rc_service_lifecycle_restore_errno(integrated_start_errno);
+	return result_status;
 }
 
 void
