@@ -72,6 +72,13 @@ jobs:
           assert "cannot close PPP options stream after rejecting %s" in invalid_options
           assert "errno = saved_errno;" in invalid_options
           assert "ppp_options_file_abort_close" in test
+          invalid_credential = modem[modem.index("invalid_credential:"):]
+          invalid_credential_compact = "".join(invalid_credential.split())
+          assert "ppp_options_file_abort_close(&fp,saved_errno,&abort_close_errno)" in invalid_credential_compact
+          assert "cannot close rejected USB modem PPP credential stream" in invalid_credential
+          assert "ppp_options_file_remove(call_path)" in invalid_credential
+          assert "errno = saved_errno;" in invalid_credential
+          assert "(void)fclose(fp)" not in modem
           assert net_ppp.count("ppp_options_file_remove(options)") == 2
           assert net_ppp.count("PPP options cleanup remains pending at '%s'") == 2
           assert "(void)unlink(options)" not in net_ppp

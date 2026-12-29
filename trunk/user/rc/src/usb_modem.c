@@ -275,6 +275,7 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 	struct rc_wan_nvram_snapshot_field fields[7];
 	int modem_type, modem_debug_value = 0, vid = 0, pid = 0, saved_errno;
 	int snapshot_status, modem_type_status, modem_dbg_status, mtu_status, modem_mtu;
+	int abort_close_status, abort_close_errno;
 	char modem_type_value[32], user[256], pass[256], isp[256];
 	char modem_mtu_value[32], modem_dnsa_value[32], modem_dbg_value[32];
 	const char *failed_credential = NULL;
@@ -429,7 +430,12 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 
 invalid_credential:
 	saved_errno = errno ? errno : EINVAL;
-	(void)fclose(fp);
+	abort_close_status = ppp_options_file_abort_close(
+		&fp, saved_errno, &abort_close_errno);
+	if (abort_close_status != 0)
+		logmessage(LOGNAME,
+			   "cannot close rejected USB modem PPP credential stream (errno=%d)",
+			   abort_close_errno);
 	if (ppp_options_file_remove(call_path) != 0)
 		logmessage(LOGNAME,
 			   "cannot remove rejected USB modem PPP peer file '%s' (errno=%d)",

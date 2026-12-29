@@ -1,3 +1,9 @@
+## 2026-12-29 — Check USB modem credential-stream close failures
+
+- `write_pppd_ras_conf()` had the same unchecked `(void)fclose(fp)` error path when rejecting unsafe/oversized modem username or password text.
+- Reused `ppp_options_file_abort_close()` to capture/log the secondary close errno while preserving the original credential-validation errno, then continued removal of the rejected peer file.
+- Extended the PPP options workflow's existing production-caller contract to cover both WAN PPP and USB modem credential rejection. The header's compiled EBADF/success regression covers this shared helper; the exact-head PPP and USB-modem workflows must be inspected before claiming PASS.
+
 ## 2026-12-29 — Fix PPP abort-close source-contract whitespace
 
 - Exact-head PPP options run #52575812021 compiled and ran the new C regression successfully, then failed only in the Python source contract. The checker normalized whitespace with `" ".join(...split())` but compared against a call token without the space immediately after the opening parenthesis, so a valid multiline call was rejected.
