@@ -128,7 +128,7 @@ vpn_abort_end = restart_body.find("return restart_status;", vpn_gate)
 require(vpn_abort_end >= 0, "VPN stop abort path does not return the accumulated status")
 vpn_abort = restart_body[vpn_gate:vpn_abort_end]
 require(
-    restart.rfind("errno = 0;", 0, vpn_stop) >= 0
+    restart_body.rfind("errno = 0;", 0, vpn_stop) >= 0
     and vpn_stop < vpn_capture < vpn_gate
     and "errno = restart_status > 0 ? restart_status : vpn_stop_errno;" in vpn_abort,
     "VPN stop errno must be isolated and restored on preflight abort",

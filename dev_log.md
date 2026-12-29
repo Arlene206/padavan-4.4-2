@@ -1,3 +1,8 @@
+## 2026-12-29 — Complete LAN VPN errno checker variable rename
+
+- Final static review of the LAN source checker found one remaining stale reference after rebinding the VPN source assertions: the errno-clear search used `restart.rfind()` instead of the extracted `restart_body`. This would still produce a checker `NameError`.
+- Correct the last reference to `restart_body`. No product code or C regression test changed. The exact latest LAN workflow remains the validation gate.
+
 ## 2026-12-29 — Bind VPN rollback assertions to the extracted LAN restart body
 
 - The LAN bridge/wireless workflow #52430831938 on parent `6f26c5c109902f4507b54f2e97ec147572eb31f0` exposed a checker-only `NameError`: the newly added VPN errno assertions referred to `restart`, while this checker names the extracted `full_restart_lan()` body `restart_body`. The LAN policy C regression itself compiled and passed under ASan/UBSan.
