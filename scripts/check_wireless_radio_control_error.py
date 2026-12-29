@@ -39,6 +39,8 @@ def main() -> None:
     policy = (ROOT / "wireless_radio_policy.h").read_text()
     restart_policy = (ROOT / "wireless_restart_policy.h").read_text()
     tests = (ROOT / "tests/wireless_radio_policy.c").read_text()
+    restart_tests = (ROOT / "tests/wireless_restart_policy.c").read_text()
+    compact_restart_tests = compact(restart_tests)
 
     common = compact(function_body(
         source, "wireless_mlme_radio_apply(wireless_mlme_radio_context_t *context,"
@@ -779,7 +781,7 @@ def main() -> None:
         "wireless_restart_system_failure_errno(-1,0)!=EIO",
         "wireless_restart_system_failure_errno(256,EACCES)!=EIO",
     ):
-        require(marker in compact_tests,
+        require(marker in compact_restart_tests,
                 "missing first-errno regression: " + marker)
 
     failure_status_policy = compact(function_body(
