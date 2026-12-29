@@ -1062,7 +1062,10 @@ jobs:
           assert deconfig.index("conntrack_status = flush_conntrack_table(man_addr);") < deconfig.index("cleanup_status = man_down_internal")
           assert deconfig.index("conntrack_status = flush_conntrack_table(man_addr);") < deconfig.index("cleanup_status = wan_down_internal")
           compact_deconfig = "".join(deconfig.split())
-          assert "returnroute_status_accumulate(route_status_accumulate(route_status_accumulate(proto_status,interface_status),conntrack_status),cleanup_status);" in compact_deconfig
+          assert "callback_status=route_status_accumulate(route_status_accumulate(route_status_accumulate(proto_status,interface_status),conntrack_status),cleanup_status);" in compact_deconfig
+          assert "first_failure_errno=rc_service_start_first_negative_errno(" in compact_deconfig
+          assert "if(callback_status<0&&first_failure_errno>0)rc_service_lifecycle_restore_errno(first_failure_errno);" in compact_deconfig
+          assert "returncallback_status;" in compact_deconfig
           assert 'nvram_set_temp("wanx_ipaddr", "0.0.0.0")' not in deconfig
 
           man_down = body(source, "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)")

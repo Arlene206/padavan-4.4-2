@@ -1036,10 +1036,13 @@ require("test_all_value_sequence_attempts_every_write_and_preserves_first_error"
         "test_all_value_sequence_validates_before_writing" in nvram_policy_test,
         "MAN teardown attempt-all helper must have injected host regressions")
 udhcpc_deconfig = body(wan, "udhcpc_deconfig(char *wan_ifname, int is_zcip)")
-require("cleanup_status = man_down_internal(wan_ifname, unit, reset_man_address);" in udhcpc_deconfig and
-        "return route_status_accumulate(" in udhcpc_deconfig and
-        "cleanup_status);" in udhcpc_deconfig,
-        "MAN deconfig must return the snapshot-clear failure to its caller")
+udhcpc_deconfig_compact = "".join(udhcpc_deconfig.split())
+require("cleanup_status=man_down_internal(wan_ifname,unit,reset_man_address);" in udhcpc_deconfig_compact and
+        "callback_status=route_status_accumulate(route_status_accumulate(route_status_accumulate(proto_status,interface_status),conntrack_status),cleanup_status);" in udhcpc_deconfig_compact and
+        "first_failure_errno=rc_service_start_first_negative_errno(" in udhcpc_deconfig_compact and
+        "if(callback_status<0&&first_failure_errno>0)rc_service_lifecycle_restore_errno(first_failure_errno);" in udhcpc_deconfig_compact and
+        "returncallback_status;" in udhcpc_deconfig_compact,
+        "MAN deconfig must propagate teardown status and preserve its first raw errno")
 
 
 

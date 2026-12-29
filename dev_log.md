@@ -1,3 +1,10 @@
+## 2026-12-29 — Align WAN teardown and L2TP source contracts
+
+- The Process inventory checker searched for the full `merge_l2tp_server_start_status()` signature as one line, but the third `wan_start_errno` parameter is on a continuation line. Updated the selector to the stable two-parameter prefix and explicitly assert the third parameter exists in the parsed function body.
+- The WAN DHCP callback workflow still expected the pre-fix direct nested return. It now verifies the `callback_status` aggregate, first-negative errno capture/restoration and return path added by `49568e467b2ec75dee99eeb6c5083dc93f3cd0cf`.
+- The WAN firewall checker had the same stale direct-return assumption for MAN teardown. It now verifies cleanup status propagation and errno restoration in `udhcpc_deconfig()`.
+- Checker-only maintenance; no firmware source changed. Validate Process inventory, WAN DHCP callback, WAN route and XY-C1 jobs against the resulting exact SHA. Earlier SHA failures remain failures, not retroactively PASS.
+
 ## 2026-12-29 — Align HTTPD's duplicated IPTV DHCP deconfig contract
 
 - The HTTPD security job's DHCP lease checker retained a copied assertion requiring `udhcpc_viptv_deconfig()` to return a direct `route_status_accumulate(...)` expression. The IPTV errno fix now assigns the aggregate into `status`, captures and restores the first raw errno, then returns `status`. Updated the embedded source contract to test the real error-propagation behavior.
