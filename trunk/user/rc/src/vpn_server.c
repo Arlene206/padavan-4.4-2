@@ -2823,7 +2823,8 @@ ipdown_vpns_main(int argc, char **argv)
 	}
 	lock_fd = vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE);
 	if (lock_fd < 0) {
-		logmessage(VPNS_LOG_NAME, "cannot lock VPN lease inventory for disconnect (errno=%d)", errno);
+		saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
+		logmessage(VPNS_LOG_NAME, "cannot lock VPN lease inventory for disconnect (errno=%d)", saved_errno);
 		cleanup_failed = 1;
 	} else {
 		firewall_status = vpns_firewall_permission(argv[1], 0, NULL);
@@ -2832,9 +2833,10 @@ ipdown_vpns_main(int argc, char **argv)
 		if (route_status == 0 && firewall_status == 0) {
 			lease_status = vpns_prune_lease_file(argv[1], &i_clients);
 			if (lease_status != 0) {
+				saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
 				logmessage(VPNS_LOG_NAME,
 					   "cannot safely prune VPN lease inventory (errno=%d); preserving existing file",
-					   errno);
+					   saved_errno);
 				cleanup_failed = 1;
 			}
 		} else {
@@ -2844,7 +2846,8 @@ ipdown_vpns_main(int argc, char **argv)
 				   argv[1]);
 		}
 		if (vpn_server_lease_lock_release(lock_fd) != 0) {
-			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after disconnect (errno=%d)", errno);
+			saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
+			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after disconnect (errno=%d)", saved_errno);
 			cleanup_failed = 1;
 		}
 	}
@@ -2882,7 +2885,8 @@ ipdown_vpns_main(int argc, char **argv)
 		}
 	}
 	if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0) {
-		logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after disconnect callback (errno=%d)", errno);
+		saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
+		logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after disconnect callback (errno=%d)", saved_errno);
 		cleanup_failed = 1;
 	}
 	if (cleanup_failed) {

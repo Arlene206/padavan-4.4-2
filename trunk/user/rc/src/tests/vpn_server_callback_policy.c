@@ -57,6 +57,22 @@ test_callback_gate_release_errno_precedence(void)
 }
 
 static void
+test_down_lease_inventory_errno_survives_teardown(void)
+{
+	int saved_errno = 0;
+
+	/* Lease lock acquisition is the first failure in this simulated callback. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EACCES);
+	/* Prune and both unlock failures must not replace the primary error. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EIO);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBADF);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBUSY);
+	errno = EIO; /* A later hook/relay diagnostic must not replace the first. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EACCES);
+}
+
+static void
 test_callback_lock_release_errno_survives_cleanup(void)
 {
 	int saved_errno = 0;
@@ -82,6 +98,7 @@ main(void)
 	test_first_callback_errno_survives_followup_cleanup();
 	test_callback_lock_release_errno_survives_cleanup();
 	test_callback_gate_release_errno_precedence();
+	test_down_lease_inventory_errno_survives_teardown();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);
 	expect_invalid(NULL);

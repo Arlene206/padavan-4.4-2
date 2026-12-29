@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve VPN disconnect lease-inventory errno through teardown
+
+- The disconnect callback could fail lease-lock acquisition, safe lease-file pruning, lease-lock release or final lifecycle-lock release, then continue teardown and return `-1` without retaining the first raw errno.
+- Capture the first errno immediately at each of these failure boundaries and use the saved value in diagnostics. The existing best-effort teardown sequence and lease-retention conditions are unchanged.
+- Added a focused first-error regression and source-order assertions. No positive command-status helper was reinterpreted in this slice.
+- The prior exact-head VPN lifecycle run `52521638530` and AI handoff contract run `52521638539` passed for parent `504c0799fcd45c605c6ca12e50ddfed142133c03`; validate this expanded server slice against its own exact SHA.
+
 ## 2026-12-29 — Preserve VPN client callback authentication errno after logging
 
 - Both VPN client PPP callbacks logged an identity-gate failure and immediately returned -1, allowing the diagnostic to overwrite errno even though the lifecycle gate had preserved the original identity/release error.

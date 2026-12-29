@@ -2151,6 +2151,57 @@ require(
     < final_failure_return < final_success_return,
     "VPN down callback must restore mode-snapshot errno after independent teardown",
 )
+lock_acquire_down = down.index(
+    "lock_fd = vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE);"
+)
+lock_acquire_failure_down = down.index("if (lock_fd < 0) {", lock_acquire_down)
+lock_acquire_errno_down = down.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    lock_acquire_failure_down,
+)
+lock_acquire_log_down = down.index(
+    "cannot lock VPN lease inventory for disconnect", lock_acquire_errno_down
+)
+lease_prune_down = down.index(
+    "lease_status = vpns_prune_lease_file(argv[1], &i_clients);",
+    lock_acquire_log_down,
+)
+lease_prune_failure_down = down.index("if (lease_status != 0) {", lease_prune_down)
+lease_prune_errno_down = down.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    lease_prune_failure_down,
+)
+lease_release_down = down.index(
+    "if (vpn_server_lease_lock_release(lock_fd) != 0) {",
+    lease_prune_errno_down,
+)
+lease_release_errno_down = down.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    lease_release_down,
+)
+lifecycle_release_down = down.index(
+    "if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0) {",
+    lease_release_errno_down,
+)
+lifecycle_release_errno_down = down.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    lifecycle_release_down,
+)
+final_down_failure = down.index("if (cleanup_failed) {", lifecycle_release_errno_down)
+final_down_restore = down.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", final_down_failure
+)
+final_down_return = down.index("return -1;", final_down_restore)
+require(
+    lock_acquire_down < lock_acquire_failure_down < lock_acquire_errno_down
+    < lock_acquire_log_down < lease_prune_down < lease_prune_failure_down
+    < lease_prune_errno_down < lease_release_down < lease_release_errno_down
+    < lifecycle_release_down < lifecycle_release_errno_down
+    < final_down_failure < final_down_restore < final_down_return
+    and "test_down_lease_inventory_errno_survives_teardown" in callback_test
+    and "test_down_lease_inventory_errno_survives_teardown();" in callback_test,
+    "VPN down callback must preserve first errno from lease inventory and lock operations",
+)
 append_failure_up = up.index("if (lease_status < 0)")
 append_failure_return_up = up.index("return -1;", append_failure_up)
 lease_release_up = up.index(
