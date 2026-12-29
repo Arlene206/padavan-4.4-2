@@ -125,7 +125,7 @@ xy_push = xy_workflow.split("  workflow_dispatch:", 1)[0]
 assert xy_push.count('"trunk/user/shared/src/shutils.c"') == 1
 assert xy_push.count('"trunk/user/shared/src/time_zone_mapping_policy.h"') == 1
 
-recovery_shell = body(init, "run_shell(int timeout, int nowait)")
+recovery_shell = body(init, "run_shell(int timeout, int nowait,")
 recovery_compact = "".join(recovery_shell.split())
 assert '#include "timezone_env_policy.h"' in init
 assert 'nvram_get_checked("time_zone_x",&time_zone)' in recovery_compact

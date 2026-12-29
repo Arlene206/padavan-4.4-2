@@ -1,3 +1,8 @@
+## 2026-12-29 14:12 BJT — Sync PID 1 and timezone source contracts with recovery-shell signature
+
+- Exact-head PID 1 emergency shutdown run #52461993649 and timezone environment run #52461993671 on `0cbb62be40bd0002f5a5fc4305ef6b4ed6fe9d57` both failed before reaching their substantive assertions: each checker searched for `run_shell(int timeout, int nowait)`, while the production function now accepts the third `sigchld_handler_status` argument. The failure was a stale source-extraction signature, not a compiler/runtime regression.
+- Updated both source checkers to locate `run_shell(int timeout, int nowait,` so extraction remains valid if the status argument's exact name changes. Existing caller contracts and checks inside the extracted function are unchanged. Exact-new-head Actions are PENDING.
+
 ## 2026-12-28 — Keep PID 1 recovery console under global child polling
 
 - When SIGCHLD handler installation failed and queued-work mask construction also failed, PID 1's interactive recovery fallback called `run_shell(0, 0)`. That exact-child synchronous wait did not drain unrelated daemon exits while the recovery shell remained open, so those children could stay zombies for the entire session.

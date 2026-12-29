@@ -172,7 +172,7 @@ assert "pid1_signal_install_action(sigaction,signals_fatal[i],&sa)" in reset_com
 assert "pid1_signal_update_mask(sigprocmask,SIG_UNBLOCK,&set,NULL)" in reset_compact
 assert "if(sigemptyset(&sa.sa_mask)<0)" in reset_compact
 assert "if(sigfillset(&set)<0)" in reset_compact
-shell = body(init, "run_shell(int timeout, int nowait)")
+shell = body(init, "run_shell(int timeout, int nowait,")
 shell_compact = "".join(shell.split())
 assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in shell_compact
 assert "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)" in shell_compact
