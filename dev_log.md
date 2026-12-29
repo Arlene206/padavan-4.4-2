@@ -1,3 +1,10 @@
+## 2026-12-29 — Align modem/WAN source checker with PID 1 earliest-alarm policy
+
+- Exact d604 SHA XY-C1 run #52595063698 reached the WAN source-contract step after the preceding 33 checks passed, then failed because `scripts/check_modem_wan_start_status.py` still required the removed raw `alarm(5);` text inside `on_deferred_hotplug_dev()`.
+- This was a stale test expectation, not a compiler failure: all ten direct deferred branches and both transitive eject retry helpers now call `init_schedule_alarm_earliest(5U)` to preserve PID 1's shared earliest retry deadline.
+- Updated the independent modem/WAN checker to require the ten direct calls and verify the two transitive eject helpers contain no raw alarms and each uses the shared earliest-deadline API. Exact new-SHA XY-C1 validation is required.
+- The d604 storage workflow was cancelled when its transitive eject follow-up was pushed; its YAML syntax check and Process lifecycle inventory passed, and the NVRAM transaction audit passed. The successor storage workflow must run the full GNU89/ASAN/UBSAN and call-graph checks.
+
 ## 2026-12-29 — Preserve retry deadlines through ejected-storage rollback
 
 - Followed the deferred storage call graph beyond `on_deferred_hotplug_dev()`: PID 1 also invokes `umount_ejected()` during SIGUSR1 notification handling and SIGALRM hotplug dispatch.

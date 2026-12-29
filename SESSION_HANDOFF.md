@@ -71,13 +71,15 @@ Continue development on `main`, using one atomic main commit per logical source/
 - Exact earlier SHA `b6828d75389b9f7147cc32f2d013598f0ac83776`: Process inventory/lifecycle #52592556771 and AI handoff #52592556884 completed SUCCESS; all 12 push Actions on that SHA completed SUCCESS.
 - WAN route status #52592349412 completed SUCCESS on `3fc33ec6ef37d3150da7dbbbe039543b0be3d62a`. XY-C1 Build/TRX/artifact #52590843453 completed SUCCESS on `b0997cf8f87ab53bfa4122cfb964fd976081c10d`, with a non-expired 13,070,026-byte artifact. Those production snapshots predate the current watchdog source changes.
 - Exact SHA `c3167265e5332f29249b0862d6a2e807fc6cd5f4`: watchdog signal lifecycle #52594542153 completed SUCCESS, including the per-band pending reload latch, GNU89/ASAN/UBSAN policy tests, scheduler ordering assertions and manual cache-refresh contract. Process inventory/lifecycle #52594541906 completed SUCCESS; the umbrella Process inventory #52594541920, XY-C1 #52594542100, NVRAM #52594541928 and Wireless DBDC #52594542065 were still in progress at last inspection.
+
+- Exact SHA `d604a7786cee02d817e910340aefeafb386699be`: storage workflow YAML validation #52595063629 and Process lifecycle inventory #52595063620 completed SUCCESS; NVRAM audit #52595063621 completed SUCCESS. XY-C1 #52595063698 failed at the stale `scripts/check_modem_wan_start_status.py:2088` assertion requiring `alarm(5);` in `on_deferred_hotplug_dev()`; its prior ten paths intentionally use the earliest-deadline helper. The compile/build/TRX steps were skipped after this checker failure; this was not a firmware compile failure. USB storage #52595064009 was cancelled when its follow-up source commit superseded that run. The checker is being aligned on the next SHA.
 - No physical-router L4 test was run.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head `storage-hotplug-stability` Actions for the deferred-hotplug earliest-alarm fix; require the PID 1 precise-deadline test and all ten source-order/call-site checks to pass.
-2. Inspect exact-head XY-C1 Build/TRX/artifact and Process/NVRAM/DBDC Actions independently; diagnose any failing step and do not wait idly on pending work.
-3. Continue the next distinct P1 lifecycle or network-state defect; keep the frozen backup unchanged and physical-router L4 NOT VERIFIED.
+1. Inspect exact-head storage-hotplug Actions for the three-function earliest-alarm contract and PID 1 timer test; the first d604 storage run was cancelled by its follow-up commit.
+2. Inspect the new XY-C1 run: its d604 predecessor failed only because the independent modem/WAN checker still demanded raw `alarm(5);`. Verify the updated checker and continue through Build/TRX/artifact.
+3. Inspect exact-head Process, NVRAM and DBDC workflows independently; continue another concrete P1 defect after resolving any failures. Frozen backup remains unchanged; physical-router L4 is NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

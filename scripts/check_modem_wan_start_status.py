@@ -2085,7 +2085,16 @@ assert "MODEM_WAN_HOTPLUG_RETRY_PLUG" in POLICY_SOURCE
 assert 'nvram_set_int_temp("usb_unplug_md",1)' not in deferred_code
 assert 'nvram_set_int_temp("usb_hotplug_md",1)' not in deferred_code
 assert "modem_wan_hotplug_retry_mask(" in deferred_code
-assert "alarm(5);" in deferred_hotplug
+ejected_retry = compact(body(STORAGE_SOURCE, "storage_schedule_ejected_cleanup_retry(void)"))
+ejected_locked = compact(body(STORAGE_SOURCE, "umount_ejected_locked("))
+assert "alarm(" not in deferred_hotplug
+assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 10
+# Both notification delivery and SIGALRM storage dispatch can reach these
+# eject helpers inside PID 1; they must preserve the same earliest deadline.
+assert "alarm(" not in ejected_retry
+assert ejected_retry.count("init_schedule_alarm_earliest(5U);") == 1
+assert "alarm(" not in ejected_locked
+assert ejected_locked.count("init_schedule_alarm_earliest(5U);") == 1
 
 usb_event_policy = (RC / "usb_hotplug_event_policy.h").read_text()
 usb_event_test = (RC / "tests/usb_hotplug_event_policy.c").read_text()
@@ -2108,7 +2117,7 @@ assert "modem_wan_hotplug_retry_mask(" in deferred_hotplug
 assert 'nvram_set_int_temp("usb_unplug_md", 1)' not in deferred_hotplug
 assert 'nvram_set_int_temp("usb_hotplug_md", 1)' not in deferred_hotplug
 assert "if (modem_retry_mask != 0)" in deferred_hotplug
-assert "alarm(5);" in deferred_hotplug
+
 assert "test_modem_hotplug_retry_mask_preserves_failed_and_coalesced_events" in (
     RC / "tests/modem_wan_start_policy.c"
 ).read_text()
