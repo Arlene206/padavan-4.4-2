@@ -50,6 +50,43 @@ stop_test = STOP_TEST.read_text()
 start_caller = START_CALLER.read_text()
 mount_caller = MOUNT_CALLER.read_text()
 stop_caller = STOP_CALLER.read_text()
+start_mount_state_probe = start_caller.index(
+    'if optware_mount_state=$(optware_lifecycle_mount_state "/opt" "/proc/mounts"); then'
+)
+start_mount_state_case = start_caller.index('case "$optware_mount_state" in')
+start_mounted_gate = start_caller.index("mounted)", start_mount_state_case)
+start_absent_gate = start_caller.index("absent)", start_mount_state_case)
+start_unknown_gate = start_caller.index("*)", start_mount_state_case)
+start_mount_state_error = start_caller.index(
+    'cannot read a complete /proc/mounts inventory (status=$mount_state_status); refusing startup'
+)
+require("mountpoint -q /opt" not in start_caller and
+        start_mount_state_probe < start_mount_state_case < start_mounted_gate <
+        start_absent_gate < start_unknown_gate and
+        start_mount_state_error < start_caller.index('logger -t "${self_name}" "call /opt/etc/init.d"') and
+        'mount_state_status=$?' in start_caller and
+        'exit 1' in start_caller[start_mount_state_error:start_caller.index('logger -t "${self_name}" "call /opt/etc/init.d"')],
+        "Optware startup must run hooks only for a verified mounted /opt and reject UNKNOWN inventory")
+
+bind_mount_state_probe = mount_caller.index(
+    'if optware_mount_state=$(optware_lifecycle_mount_state "/opt" "/proc/mounts"); then'
+)
+bind_mount_state_case = mount_caller.index('case "$optware_mount_state" in')
+bind_mounted_gate = mount_caller.index("mounted)", bind_mount_state_case)
+bind_absent_gate = mount_caller.index("absent)", bind_mount_state_case)
+bind_unknown_gate = mount_caller.index("*)", bind_mount_state_case)
+bind_mount_state_error = mount_caller.index(
+    'cannot read a complete /proc/mounts inventory (status=$mount_state_status); refusing bind mount'
+)
+bind_mount_call = mount_caller.index('mount -o bind "$2/opt" /opt')
+require("mountpoint -q /opt" not in mount_caller and
+        bind_mount_state_probe < bind_mount_state_case < bind_mounted_gate <
+        bind_absent_gate < bind_unknown_gate < bind_mount_call and
+        bind_mount_state_error < bind_mount_call and
+        'mount_state_status=$?' in mount_caller and
+        'exit 1' in mount_caller[bind_mount_state_error:bind_mount_call],
+        "Optware bind startup must treat UNKNOWN mount inventory as fatal and bind only after explicit absence")
+
 mount_state_probe = stop_caller.index(
     'if optware_mount_state=$(optware_lifecycle_mount_state /opt /proc/mounts); then'
 )

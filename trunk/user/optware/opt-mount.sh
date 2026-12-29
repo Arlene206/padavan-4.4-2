@@ -89,10 +89,27 @@ else
 	optware_lifecycle_locked=1
 fi
 
-# check /opt already mounted
-if mountpoint -q /opt; then
+# Check /opt from a complete procfs snapshot. UNKNOWN must never be
+# interpreted as an absent mount before creating another bind mount.
+if optware_mount_state=$(optware_lifecycle_mount_state "/opt" "/proc/mounts"); then
+	case "$optware_mount_state" in
+		mounted)
+			optware_release_lifecycle_lock
+			exit 0
+			;;
+		absent)
+			;;
+		*)
+			logger -t "$self_name" "unexpected /opt mount state [$optware_mount_state]; refusing bind mount"
+			optware_release_lifecycle_lock
+			exit 1
+			;;
+	esac
+else
+	mount_state_status=$?
+	logger -t "$self_name" "cannot read a complete /proc/mounts inventory (status=$mount_state_status); refusing bind mount"
 	optware_release_lifecycle_lock
-	exit 0
+	exit 1
 fi
 
 # check dir "opt" exist on the drive root. Never follow a symlink

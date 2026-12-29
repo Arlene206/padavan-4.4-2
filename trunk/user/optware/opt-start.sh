@@ -24,9 +24,25 @@ if [ "$optw_enable" != "1" -a "$optw_enable" != "2" ]; then
 	optware_lifecycle_lock_release
 	exit 0
 fi
-if ! mountpoint -q /opt ; then
+if optware_mount_state=$(optware_lifecycle_mount_state "/opt" "/proc/mounts"); then
+	case "$optware_mount_state" in
+		mounted)
+			;;
+		absent)
+			optware_lifecycle_lock_release
+			exit 0
+			;;
+		*)
+			logger -t "$self_name" "unexpected /opt mount state [$optware_mount_state]; refusing startup"
+			optware_lifecycle_lock_release
+			exit 1
+			;;
+	esac
+else
+	mount_state_status=$?
+	logger -t "$self_name" "cannot read a complete /proc/mounts inventory (status=$mount_state_status); refusing startup"
 	optware_lifecycle_lock_release
-	exit 0
+	exit 1
 fi
 
 logger -t "${self_name}" "call /opt/etc/init.d"

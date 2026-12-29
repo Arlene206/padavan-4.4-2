@@ -1,3 +1,11 @@
+## 2026-12-29 — Require verified /opt mount state before startup and bind setup
+
+- The same lossy `mountpoint -q /opt` check remained in `opt-start.sh` and `opt-mount.sh`. The former silently treated inventory errors as “not mounted” and returned success without starting services; the latter could attempt another bind mount when it could not prove that `/opt` was absent.
+- Both callers now use the existing tri-state `optware_lifecycle_mount_state()`: `opt-start.sh` starts hooks only for an explicit `mounted` result; `opt-mount.sh` skips an already-mounted target and creates a bind mount only for explicit `absent`. Unreadable, malformed, duplicate, or unexpected results fail closed, preserving the lifecycle lock cleanup path.
+- Extended `scripts/check_optware_lifecycle_lock.py` to enforce both caller gates. The existing shell regression covers mounted, absent, empty, malformed, duplicate, and unreadable mount inventories.
+
+---
+
 ## 2026-12-29 — Keep UNKNOWN /opt mount inventory from authorizing teardown
 
 - The Optware teardown dispatcher used `if ! mountpoint -q /opt` to select its already-unmounted recovery path. That collapses every nonzero result—including a missing/failing applet or an unreadable mount inventory—into “not mounted”, even though the same lifecycle library already provides a tested tri-state `optware_lifecycle_mount_state()`.
