@@ -1,8 +1,13 @@
+## 2026-12-28 — Restore Firefly PR path-filter coverage
+
+- Found the Firefly configuration/identity workflow's `push.paths` covered `firefly_process_identity_policy.h` and its regression, but `pull_request.paths` did not. A PR changing either file alone could therefore skip the Firefly executable-identity tests.
+- Added both paths to the PR filter. Exact main SHA `f59c204f2f2ab84c6426b1f19a66f02476b90548` passed all four triggered Actions: Firefly #52437710356, HTTPD #52437710351, AI handoff #52437710238 and workflow-size guard #52437710261.
+- This is a workflow-only coverage repair; no product C source changed.
 ## 2026-12-28 — Release filtered Inadyn snapshots when all same-name entries are decoys
 
 - Found a cross-layer lifecycle defect in `inadyn_process_inventory_scan()`: executable validation correctly filtered every same-name but non-`/bin/inadyn` process and published `PROCESS_PRESENCE_ABSENT`, but retained the original allocated identity array with `count == 0`. The generic lifecycle contract requires an ABSENT snapshot to have both zero count and `items == NULL`; its preflight therefore converted this valid no-Inadyn case to UNKNOWN and refused `stop_ddns_locked()`.
 - Added `inadyn_process_snapshot_filter_result()` to release the now-empty snapshot before returning ABSENT, while retaining and compacting non-empty live identities. Added GNU89/ASan/UBSan regressions for all-decoy release, retained identities, invalid retained counts, and the generic lifecycle snapshot invariant. Extended the Inadyn production source checker to require the new integration.
-- The prior DNSMasq lifecycle and HTTPD test integration is closed on exact SHA `78355a1c8a7f1d770ceadb211d204b49e7752c95`: all 14/14 push Actions passed. This Inadyn fix is a new product-source slice and requires its own exact-head workflow result.
+- The prior DNSMasq lifecycle and HTTPD test integration is closed on exact SHA `78355a1c8a7f1d770ceadb211d204b49e7752c95`: all 14/14 push Actions passed. Exact-head Inadyn fail-closed lifecycle workflow #52436858308 passed on `fe69f3ee7f46b727352a0c017ef0feb4eda326f4`; 27/30 workflows on that SHA completed successfully, with three still pending and no failures at the last poll.
 
 ## 2026-12-28 — Reconstruct lock regression after patch boundary error
 
@@ -26,7 +31,7 @@
 
 - Completed the remaining `full_restart_lan()` lock-path audit: one acquisition and five mutually exclusive post-acquisition exits, each with exactly one release. All DNSMasq `*_locked()` calls remain before the release on their path; VPN and other lock-order-sensitive restoration occurs afterward. No production lock-order defect was found.
 - Extended the DNSMasq lock regression with injected `F_UNLCK` and `close()` failures, verifying that the unlock errno outranks a later close error and that a close-only error is returned. Expanded the LAN source contract across every early-abort and normal release path.
-- The isolated GNU89 linker-wrapper smoke test passed. The DNSMasq lifecycle workflow compiles the full regression with syscall wrappers; its exact-head Actions run is the validation gate. Product behavior is unchanged.
+- Exact-head DNSMasq lifecycle workflow #52435763391 on `78355a1c8a7f1d770ceadb211d204b49e7752c95` passed the GNU89/Werror linker-wrapped lock regression and the extended five-branch LAN source checker. No separate local compile was run; product behavior is unchanged.
 
 ## 2026-12-28 — Align verification-boundary heading with handoff contract
 

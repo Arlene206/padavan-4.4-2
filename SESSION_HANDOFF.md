@@ -2,7 +2,8 @@
 
 ## Current repository state
 
-- Current live `main` before this commit: `78355a1c8a7f1d770ceadb211d204b49e7752c95`. Latest production-source checkpoint: `201d2c3a38e497414e16d64c5f474ed021b50697`; the intervening commits added DNSMasq lifecycle release-failure regression coverage and repaired its test integration. The `305cd6d` draft is superseded and invalid; the reconstructed test at `78355a1c8a7f1d770ceadb211d204b49e7752c95` is the validated version.
+- Live `main` parent of this handoff checkpoint: `f59c204f2f2ab84c6426b1f19a66f02476b90548`. Latest production-source checkpoint: `fe69f3ee7f46b727352a0c017ef0feb4eda326f4` (Inadyn filtered-snapshot invariant fix). Current main also contains `f59c204f2f2ab84c6426b1f19a66f02476b90548`, a CI path-filter correction for Firefly's executable-identity regression; no product C behavior changed in that commit.
+- Superseded test-integration draft `305cd6dd7b4227eafea4331fddd090946ebb82bd` is historical and invalid; the reconstructed DNSMasq lock regression at `78355a1c8a7f1d770ceadb211d204b49e7752c95` passed exact-head checks.
 - Read-only backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify or force-push it.
 - Startup recovery, relay-record reading and the initial main/backup comparison were already completed once. Do not repeat those startup audits.
 - The latest LAN source slice is committed and has an exact-head LAN regression result (see CI section). Keep subsequent commits small and atomic.
@@ -22,6 +23,16 @@ Continue as the same autonomous repository developer across conversations. Befor
 - Related follow-up commits repaired source-contract checks for PPPoE, Optware and IPTV rollback. These were checker-only mismatches; the old failing runs must not be reported as current product failures.
 - `693413f140e0e9c8abcd5dc56fe15f71870a79d4` passed the Process inventory/lifecycle fail-closed regression and the other recorded exact-SHA checks.
 
+### Inadyn executable-filtered process inventory
+
+- `fe69f3ee7f46b727352a0c017ef0feb4eda326f4` fixes the all-decoy filter case in `inadyn_process_inventory_scan()`: after rejecting same-name candidates that are not the installed `/bin/inadyn`, the empty snapshot's identity array is released before publishing ABSENT. This restores the generic lifecycle invariant (`count == 0`, `items == NULL`) so `stop_ddns_locked()` does not misclassify a valid no-Inadyn state as UNKNOWN.
+- Added retained-identity, all-decoy release-callback, invalid-count and generic lifecycle snapshot-invariant regressions; extended `scripts/check_inadyn_lifecycle.py`.
+- Exact Inadyn workflow #52436858308 passed on this SHA. The broader source SHA matrix had 27 successful runs and three still active at the last poll (see below).
+
+### Firefly pull-request CI coverage
+
+- `f59c204f2f2ab84c6426b1f19a66f02476b90548` adds `firefly_process_identity_policy.h` and `tests/firefly_process_identity_policy.c` to the `pull_request.paths` filter in `.github/workflows/firefly-config-stability.yml`. The push filter already covered these paths, but PR changes to either file alone could skip the Firefly executable-identity regression.
+- Exact-head Firefly configuration/identity workflow #52437710356 passed; all four push-triggered checks on this SHA passed. This commit changes CI path coverage only, not router C source behavior.
 ### LAN restart teardown and errno preservation
 
 - `ab23b7c1f2b78ff7745475ba3cc8e99377b12779` — `full_restart_lan()` now clears errno before the VPN-server preflight stop, captures its negative-status errno, and preserves that cause on abort rather than replacing it with generic EIO.
@@ -46,16 +57,17 @@ Continue as the same autonomous repository developer across conversations. Befor
 - Parent SHA `a3c39f980458bf23412d6def9b451a95b7ddab46` had 8/8 push workflows pass. Source SHA `201d2c3a38e497414e16d64c5f474ed021b50697` had 30 terminal push runs (29 success, 1 cancelled, no failures). Those parent results do not replace exact validation of the regression commits.
 - Commit `305cd6dd7b4227eafea4331fddd090946ebb82bd` is superseded and must not be treated as validated: a pre-CI source review found duplicated unconditional wrapper definitions and a truncated child-lock statement in that transient draft. The new follow-up reconstructs the test from the intact `0fb956e` version and guards the optional fault-injection code. Validate only the new exact SHA.
 - Exact main SHA `78355a1c8a7f1d770ceadb211d204b49e7752c95`: all 14 push-triggered Actions runs completed successfully (14 success, 0 failure, 0 cancelled, 0 active). This includes DNSMasq lifecycle #52435763391, HTTPD security #52435763473, Process lifecycle inventory #52435763479, XY-C1 Firmware Validation #52435763388, 802.1x #52435763374, AI handoff #52435763410 and NVRAM audit #52435763424.
-- The new Inadyn filtered-snapshot invariant regression requires its own exact-head Actions result. The exact workflow is `.github/workflows/inadyn-lifecycle-stability.yml`; its run must compile/run `inadyn_daemon_policy.c` under ASan/UBSan and complete `scripts/check_inadyn_lifecycle.py`.
+- Exact source SHA `fe69f3ee7f46b727352a0c017ef0feb4eda326f4`: 30 push runs total; 27 completed successfully, 0 failed, 0 cancelled, and 3 remained `in_progress` at the last poll: Process inventory/lifecycle regression #52436858392, Wireless DBDC production cross-build #52436858118, and XY-C1 Firmware Validation #52436858435. Inadyn fail-closed lifecycle #52436858308 passed, as did NVRAM transaction boundary audit #52436858458 and AI handoff #52436858328. Recheck the three active runs; their PENDING state is not a failure.
+- Exact main SHA `f59c204f2f2ab84c6426b1f19a66f02476b90548`: all four push-triggered Actions passed (4 success, 0 failure/cancelled/active): Firefly configuration/identity #52437710356, HTTPD security #52437710351, AI handoff #52437710238, workflow file-size guard #52437710261. This validates the Firefly pull-request path-filter edit on push; actual PR path-filter matching is addressed by the workflow configuration itself.
 - No local firmware build, router boot, network interoperability test or physical-device verification is claimed.
 
 ## Active task
 
-Fix the Inadyn filtered-snapshot invariant: `inadyn_process_inventory_scan()` currently changes a non-empty snapshot to `PROCESS_PRESENCE_ABSENT` after every same-name candidate fails `/bin/inadyn` executable validation, but leaves the allocated `snapshot->items` pointer attached. `service_lifecycle_snapshot_matches_presence()` requires ABSENT snapshots to have `items == NULL`, so `stop_ddns_locked()` sees this valid no-Inadyn case as malformed/UNKNOWN and refuses to proceed. Free the empty candidate snapshot before publishing ABSENT, test the release callback and service-lifecycle invariant, then verify the Inadyn workflow on the exact source SHA.
+Continue the storage-service lifecycle review in `trunk/user/rc/src/services_stor.c`, beginning with `stop_stor_apps()` / `start_stor_apps()` and the Transmission/Aria stop, restart and rollback paths. Compare their process-presence postconditions, first-error/errno capture, storage-operation serialization and firewall-refresh gating against `storage_service_stop_policy.h` and existing storage lifecycle regressions. Change production code only if a concrete transaction-order, cleanup or error-propagation defect is demonstrated; add a focused regression and verify its exact SHA. The Firefly process-identity and USB-printer filtered-snapshot paths were inspected and no defect was established.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; verify the exact SHA for `.github/workflows/inadyn-lifecycle-stability.yml`, especially the GNU89 ASan/UBSan `inadyn_daemon_policy.c` regression and `scripts/check_inadyn_lifecycle.py`. Confirm the all-decoy filter case returns a structurally valid ABSENT snapshot with the release callback run exactly once, and retained live identities remain RUNNING. The prior DNSMasq test integration is closed: `78355a1` had 14/14 push workflows PASS. If Inadyn Actions are pending, continue a separate lifecycle source review rather than waiting.
+Fetch live `main` and recheck the three still-active push Actions for source SHA `fe69f3ee7f46b727352a0c017ef0feb4eda326f4`: #52436858392 Process inventory/lifecycle, #52436858118 Wireless DBDC build and #52436858435 XY-C1 firmware. Record exact terminal outcomes; Inadyn #52436858308 already passed on that SHA. Then inspect Transmission/Aria lifecycle in `services_stor.c`, focusing on start/stop/restart/eject sequencing, first-error preservation and global firewall refresh decisions; compare callers and existing tests before making any change. Do not repeat the completed Inadyn filtered-snapshot, Firefly PR-filter or LAN DNSMasq lock work.
 
 ## Mandatory handoff checkpoint
 
