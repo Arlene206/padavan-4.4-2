@@ -3396,10 +3396,18 @@ account_snapshot_done:
 		goto out;
 	}
 
-	if (samba_ensure_daemon("nmbd", &nmbd_snapshot) != 0)
+	errno = 0;
+	if (samba_ensure_daemon("nmbd", &nmbd_snapshot) != 0) {
 		daemon_failed = 1;
-	if (samba_ensure_daemon("smbd", &smbd_snapshot) != 0)
+		operation_errno = rc_first_service_start_errno(
+			operation_errno, -1, errno);
+	}
+	errno = 0;
+	if (samba_ensure_daemon("smbd", &smbd_snapshot) != 0) {
 		daemon_failed = 1;
+		operation_errno = rc_first_service_start_errno(
+			operation_errno, -1, errno);
+	}
 
 #if defined (APP_SMBD36)
 	if (samba_ensure_daemon("wsdd2", &wsdd2_snapshot) != 0)
@@ -3409,8 +3417,11 @@ account_snapshot_done:
 #endif
 
 	/* Recheck actual smbd presence after start/reload before enabling offload. */
+	errno = 0;
 	fastpath_status = config_smb_fastpath_status(1);
 	if (fastpath_status != 0) {
+		operation_errno = rc_first_service_start_errno(
+			operation_errno, fastpath_status, errno);
 		logmessage("Samba Server",
 			   "daemon transition completed but SMB fastpath publication failed (status=%d)",
 			   fastpath_status);
@@ -3425,7 +3436,8 @@ account_snapshot_done:
 	result = 0;
 
 out:
-	operation_errno = result != 0 ? (errno > 0 ? errno : EIO) : 0;
+	if (result != 0 && operation_errno == 0)
+		operation_errno = errno > 0 ? errno : EIO;
 	/* Remove credential material from the stack on every locked exit path. */
 	memset(account_passwords, 0, sizeof(account_passwords));
 	memset(account_usernames, 0, sizeof(account_usernames));

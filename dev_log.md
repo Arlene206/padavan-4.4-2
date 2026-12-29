@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve the first Samba daemon/fastpath transition error
+
+- `run_samba()` previously reduced required `nmbd` and `smbd` start/reload failures to `daemon_failed = 1`, performed further daemon and fastpath operations, and only read global `errno` at the shared `out:` label. A later operation or `logmessage()` could overwrite the initiating failure. The second `config_smb_fastpath_status(1)` call similarly set failure state without capturing its positive errno-style result before diagnostics.
+- Clear errno before each required daemon transition; capture its `-1/errno` result immediately through `rc_first_service_start_errno()`. Capture the post-transition fastpath positive status through the same first-error helper before logging. The shared exit path now falls back to global errno only when no operation-specific failure has already been captured.
+- Added a GNU89/Werror regression for first required-daemon failure surviving a later daemon and fastpath failure, and for fastpath failure remaining primary when both daemon transitions succeed. The Samba fastpath checker now verifies exact source ordering/capture in addition to the existing status-returning API contracts.
+- No local checkout/toolchain was available. Exact-head Samba share stability and other path-filtered Actions must validate this slice; no firmware L3/TRX or physical-router L4 result is claimed.
+
 ## 2026-12-29 — Correct stale USB hotplug caller-graph checker contract
 
 - Exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` USB storage hotplug workflow run `52527717928` failed in its final Python caller-graph checker at stdin line 1133. All earlier USB hotplug job steps passed.

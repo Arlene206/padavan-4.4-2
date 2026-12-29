@@ -26,36 +26,16 @@ Commit `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` replaces the legacy void `conf
 
 ## Active task
 
-Repair and re-run the USB storage hotplug stability workflow's final source-contract assertion. Exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` run `52527717928` reached the last caller-graph checker and failed at Python line 1133 because the contract expected `return rc_first_service_start_status(integrated_start_status, 1);`. Production `try_start_stor_apps()` intentionally stores that merged result in `result_status` and then returns `result_status`; the checker expectation was stale, not a lock leak. The actual unlock after `start_stor_apps()` occurs before `storage_optware_start_async()`. The checker now asserts the assigned result and returned variable, and scopes the lock-boundary assertion to the unlock after integrated startup.
+Fix first-error loss in `run_samba()` after required daemon transitions. The function accumulated only a `daemon_failed` boolean for `nmbd` and `smbd`, then performed the second daemon transition and a post-transition `config_smb_fastpath_status(1)` call before reading global `errno` at `out:`. A first `samba_ensure_daemon()` failure could therefore be replaced by the next operation or logging; the post-fastpath failure was also not captured before diagnostics. The current change clears errno before each required operation, captures each failure immediately via `rc_first_service_start_errno()`, and preserves that earliest cause at the shared `out:` path. A GNU89 policy regression and exact-source checks cover both order and precedence.
 
-## Verification boundary
+## Verificatio## Verification boundary
 
-Parent SHA `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565` passed Firewall Startup Stability (run `52526373202`, 33/33), AI handoff (`52526373224`), Process lifecycle (`52526373419`), Process inventory/lifecycle (`52526373170`) and NVRAM (`52526373220`). Its XY-C1 run `52526373251` completed host-only checks successfully, but firmware Build, TRX verification and artifact upload were skipped; this is not an L3 firmware-build pass.
+- Exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`: WAN DHCP callback stability `52527717847`, Firewall Startup Stability `52527717904`, AI handoff `52527717919`, Process lifecycle `52527717898`, and Process inventory fail-closed `52527717698` all PASS.
+- XY-C1 Firmware Validation `52527718146` was still IN_PROGRESS at last poll. Its host RC service-start status regression and nested storage mount/unmount tests passed; full firmware/TRX/artifact steps were not yet confirmed.
+- Exact SHA `f1ce049db1f31c3a556c59d36f13ef229206e810`: AI handoff contract `52528866545` PASS. USB storage hotplug stability `52528866381` was IN_PROGRESS at last poll after the corrected deferred-start result and lock-order assertions. The previous SHA `3aa7455...` run `52527717928` failed only at the stale direct-return assertion; production unlock-before-Optware order was verified in source.
+- No local checkout/toolchain is available here. No L3 full firmware or TRX pass and no physical-router L4 test is claimed without completed exact-head steps.
 
-For exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`:
-- WAN DHCP callback state stability `52527717847`: PASS.
-- Firewall Startup Stability `52527717904`: PASS.
-- AI handoff documentation contract `52527717919`: PASS on that exact product SHA.
-- Process lifecycle inventory `52527717898`: PASS.
-- XY-C1 `52527718146` and Process inventory fail-closed regression `52527717698` were IN_PROGRESS at the last poll.
-- The doc-only checkpoint `b8cbe5b9e9ab5385439fb1128fdea693d7635469` AI handoff run `52527901573` FAILED because the rewritten handoff omitted the exact required headings `## Active task` and `## Verification boundary`; this commit restores both. Its successor exact-head AI handoff run must pass.
-
-Other independent Actions were queued or in progress at that poll; inspect the exact current run list rather than assuming results. No local checkout/toolchain is available in this connector session. No physical-router L4 result is claimed.
-
-## Verification boundary
-
-Parent/product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`:
-- WAN DHCP callback stability `52527717847`: PASS.
-- Firewall Startup Stability `52527717904`: PASS.
-- AI handoff documentation contract `52527717919`: PASS.
-- Process lifecycle inventory `52527717898`: PASS.
-- Process inventory fail-closed regression `52527717698`: PASS.
-- USB storage hotplug `52527717928`: FAIL at the final source checker, Python line 1133; it expected a direct `return rc_first_service_start_status(..., 1)` instead of the implemented `result_status = ...; return result_status;`. All preceding hotplug steps were successful. This commit corrects the stale checker and does not change production lock behavior.
-- XY-C1 firmware validation `52527718146`: IN_PROGRESS at last poll; host-side RC service-start status and nested storage mount/unmount tests passed, firmware build/TRX/artifact steps were pending.
-
-Documentation checkpoint SHA `506b47b2769af72ba127d5dbf722434bd7e35650`: AI handoff contract `52528254572` PASS. This confirms required handoff headings are restored. No target firmware L3 or physical-router L4 result is claimed.
-
-## Exact first action for the next GPT
+ action for the next GPT
 
 1. Verify exact-head USB storage hotplug stability and AI handoff Actions for the checker-correction commit. Inspect the next first failing assertion, if any; do not change production code unless a source defect is demonstrated.
 2. Poll XY-C1 run `52527718146` for product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; its host RC startup-status regression passed, but the firmware build/TRX outcome was pending.
@@ -72,4 +52,10 @@ At each session end inspect live `main`, exact-head Actions, blockers and the fi
 - One logical source/test/checker slice, one atomic main commit: blobs → one tree → one commit → non-forced compare-and-swap.
 - Modify source, test, commit and inspect Actions for the exact SHA. PENDING does not block independent work.
 - Never force-push or write the frozen backup branch. Fetch the latest main SHA before every write.
-- Do not claim tests, commits, Actions, firmware builds or hardware checks that were not performed.
+- Do not claim tests, commits, Actions, firmware builds or hardware checks th## Exact first action for the next GPT
+
+1. Verify exact-head Samba share stability and USB storage hotplug stability Actions for this first-error patch. Inspect any first failure and correct the demonstrated contract/test issue.
+2. Poll XY-C1 `52527718146` on product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; do not equate host-only checks with a firmware/TRX build.
+3. If the new Samba and USB gates pass, continue to an independent checked service-start caller; avoid repeating completed branch/startup and service-stop audits.
+
+

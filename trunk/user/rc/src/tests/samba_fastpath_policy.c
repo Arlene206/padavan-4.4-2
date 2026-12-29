@@ -3,10 +3,39 @@
 #include <stdio.h>
 
 #include "samba_fastpath_policy.h"
+#include "service_start_status.h"
+
+static void
+test_run_samba_daemon_and_fastpath_first_error_survives_logging(void)
+{
+	int operation_errno = 0;
+
+	/* A failed nmbd transition is captured before the smbd transition. */
+	operation_errno = rc_first_service_start_errno(operation_errno, -1, ENOSPC);
+	assert(operation_errno == ENOSPC);
+
+	/* A later smbd failure or positive fastpath status cannot replace it. */
+	operation_errno = rc_first_service_start_errno(operation_errno, -1, EACCES);
+	operation_errno = rc_first_service_start_errno(operation_errno, EIO, EIO);
+	assert(operation_errno == ENOSPC);
+
+	/* The final errno must survive diagnostics, rollback and lock cleanup. */
+	errno = EBUSY;
+	rc_service_lifecycle_restore_errno(operation_errno);
+	assert(errno == ENOSPC);
+
+	/* A fastpath failure is primary when both daemons completed successfully. */
+	operation_errno = 0;
+	operation_errno = rc_first_service_start_errno(operation_errno, EACCES, EACCES);
+	operation_errno = rc_first_service_start_errno(operation_errno, -1, EBUSY);
+	assert(operation_errno == EACCES);
+}
 
 int
 main(void)
 {
+	test_run_samba_daemon_and_fastpath_first_error_survives_logging();
+
 	assert(samba_fastpath_should_enable(1, PROCESS_PRESENCE_RUNNING));
 	assert(!samba_fastpath_should_enable(1, PROCESS_PRESENCE_ABSENT));
 	assert(!samba_fastpath_should_enable(1, PROCESS_PRESENCE_UNKNOWN));

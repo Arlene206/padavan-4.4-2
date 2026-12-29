@@ -111,6 +111,25 @@ require(pre < pre_abort < daemon_start < post < post_result,
 require("daemon_failed = 1;" in run[post:post_result],
         "failed post-transition fastpath publication must fail the service result")
 
+nmbd_call = run.index('if (samba_ensure_daemon("nmbd", &nmbd_snapshot) != 0)')
+nmbd_capture = run.index(
+    "operation_errno = rc_first_service_start_errno(", nmbd_call)
+smbd_call = run.index('if (samba_ensure_daemon("smbd", &smbd_snapshot) != 0)')
+smbd_capture = run.index(
+    "operation_errno = rc_first_service_start_errno(", smbd_call)
+post_errno_clear = run.rindex("errno = 0;", 0, post)
+post_capture = run.index(
+    "operation_errno = rc_first_service_start_errno(", post)
+out = run.index("\nout:")
+out_fallback = run.index(
+    "if (result != 0 && operation_errno == 0)", out)
+require(run.rindex("errno = 0;", 0, nmbd_call) < nmbd_call < nmbd_capture <
+        run.rindex("errno = 0;", 0, smbd_call) < smbd_call < smbd_capture <
+        post_errno_clear < post < post_capture < post_result < out_fallback,
+        "required daemon and post-fastpath failures must be captured before later work")
+require("test_run_samba_daemon_and_fastpath_first_error_survives_logging" in test,
+        "Samba required-daemon first-error regression is missing")
+
 restart = body(lan_source, "full_restart_lan(void)")
 require('lan_restart_record_status(&restart_status, "update SMB fastpath owner address",' in restart and
         "config_smb_fastpath_status(1)" in restart,
