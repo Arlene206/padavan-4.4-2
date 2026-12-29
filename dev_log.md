@@ -1,3 +1,10 @@
+## 2026-12-29 — Fix boot-module checker errno assertion escaping
+
+- Corrected the Python source-contract literal so it compares against the actual newline/tab sequence inside the verified-loader wrapper instead of a literal backslash sequence.
+- No production code changed. Exact-head XY-C1 validation will exercise the corrected checker.
+
+---
+
 ## 2026-12-29 — Align XY-C1 boot-module checker with shared verified loader
 
 - The exact-head XY-C1 run for 43ae1c6c failed at `scripts/check_rc_boot_module_loads.py`, before firmware compilation. Its first assertion still expected the old inline `rc_module_load_verified(...)` in `rc.c`; the implementation had already moved that adapter to `common_ex.c` and routes both boot and wireless callers through `module_smart_load_verified()`.

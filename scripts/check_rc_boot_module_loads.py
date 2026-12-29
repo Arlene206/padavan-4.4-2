@@ -48,7 +48,7 @@ shared_loader = body(
 assert "rc_module_load_verified(module_name, module_param, &ops)" in shared_loader
 assert "module_smart_load," in shared_loader
 assert "is_module_loaded_status" in shared_loader
-assert "if (status != 0)\\n\\t\\terrno = status;" in shared_loader
+assert "if (status != 0)\n\t\terrno = status;" in shared_loader
 assert "module_smart_load_verified(const char *module_name, const char *module_param);" in rc_header
 
 assert "loaded = ops->is_loaded(module_name);" in policy
