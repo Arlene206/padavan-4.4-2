@@ -1,3 +1,10 @@
+## 2026-12-29 14:28 BJT — Correct PID 1 parent-wait and HTTPD recovery-shell contracts
+
+- PID 1 emergency shutdown run #52462272714 on the preceding SHA `f5df2bf4cfc3b0f9db237ce464d5f8c592fa07cb` failed in the static checker at `parent_error_return`: it searched for `return -1` after the successful parent's synchronous `pid1_sync_child_wait_with()`. Production correctly returns the sync-wait result when `nowait == 0`; the `return -1` belongs to the earlier `fork()` error case. The checker now verifies the actual parent return expression and ordering.
+- HTTPD's embedded PID 1 contract still expected a two-argument `run_shell()` call although production supplies `sigchld_handler_status` as argument three. Updated that assertion to the exact three-argument call.
+- Handoff workflow on SHA `f5df2bf` also failed because the record lacked the required literal `Before context exhaustion`; restored it.
+- New exact-head Actions are pending and will be inspected after this atomic commit.
+
 ## 2026-12-28 — Align PID 1 boot source checker with tracked console supervision
 
 - Exact-head PID 1 mdev run #52461997338 on `0cbb62be40bd0002f5a5fc4305ef6b4ed6fe9d57` passed all compiled host regressions, including the new PID 1 policy test under GNU89/Werror/ASan/UBSan, then failed in `scripts/check_dev_init_boot.py` because its duplicated source-contract blocks still expected the old two-argument `run_shell()` signature and required the removed synchronous wait-mask fallback. This was a stale checker, not a compiler or runtime regression.

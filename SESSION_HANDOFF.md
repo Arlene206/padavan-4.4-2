@@ -34,4 +34,4 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 # Cross-session execution mandate
 
-Use one atomic main commit per logical task. Build a complete Git tree and one commit for all files, then update `main` non-forced with `expected_sha`; never expose partial multi-file state or force push. Finish and verify a safe slice before context exhaustion, leave a factual first task for the next GPT, and keep working without asking the user what to do next.
+Use one atomic main commit per logical task. Build a complete Git tree and one commit for all files, then update `main` non-forced with `expected_sha`; never expose partial multi-file state or force push. Before context exhaustion, finish and verify a safe slice, leave a factual first task for the next GPT, and keep working without asking the user what to do next.

@@ -189,8 +189,11 @@ parent_sync_wait = shell_compact.index(
     "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)",
     parent_mask_recovery
 )
-parent_error_return = shell_compact.index("return-1;", parent_sync_wait)
-assert default_parent < parent_mask_recovery < parent_sync_wait < parent_error_return
+parent_sync_wait_return = shell_compact.index(
+    "returnpid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL);",
+    parent_sync_wait
+)
+assert default_parent < parent_mask_recovery < parent_sync_wait < parent_sync_wait_return
 assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in main_loop
 assert "pid1_sigchld_reap_polling=1;" in main_loop_compact
 assert "if(pid1_signal_reap_polling_should_yield(pid1_sigchld_reap_polling,noconsole,signal_state.console_shell_pid))break;" in main_loop_compact
