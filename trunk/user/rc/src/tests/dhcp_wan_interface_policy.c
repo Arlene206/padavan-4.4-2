@@ -98,6 +98,90 @@ test_restore_previous_propagates_ioctl_failure(void)
 	assert(strcmp(fake.events, "O") == 0);
 }
 
+
+struct fake_errno_interface {
+	int clear_status;
+	int clear_errno;
+	int new_status;
+	int new_errno;
+	int old_status;
+	int old_errno;
+	char events[16];
+	size_t event_count;
+};
+
+static int
+fake_errno_clear(void *opaque)
+{
+	struct fake_errno_interface *fake = (struct fake_errno_interface *)opaque;
+	assert(fake->event_count + 1 < sizeof(fake->events));
+	fake->events[fake->event_count++] = 'C';
+	fake->events[fake->event_count] = '\0';
+	errno = fake->clear_errno;
+	return fake->clear_status;
+}
+
+static int
+fake_errno_set(void *opaque, const char *ipaddr, const char *netmask)
+{
+	struct fake_errno_interface *fake = (struct fake_errno_interface *)opaque;
+	int status, saved_errno;
+	(void)netmask;
+	if (strcmp(ipaddr, "192.0.2.10") == 0) {
+		fake->events[fake->event_count++] = 'O';
+		status = fake->old_status;
+		saved_errno = fake->old_errno;
+	} else {
+		fake->events[fake->event_count++] = 'N';
+		status = fake->new_status;
+		saved_errno = fake->new_errno;
+	}
+	assert(fake->event_count < sizeof(fake->events));
+	fake->events[fake->event_count] = '\0';
+	errno = saved_errno;
+	return status;
+}
+
+static const struct dhcp_wan_interface_ops fake_errno_ops = {
+	fake_errno_clear,
+	fake_errno_set
+};
+
+static void
+test_failed_clear_preserves_primary_raw_errno(void)
+{
+	struct fake_errno_interface fake = {
+		-1, ENODEV, 0, 0, -1, EACCES, "", 0
+	};
+	int rollback_status = 0;
+
+	assert(dhcp_wan_interface_apply(
+		"192.0.2.10", "255.255.255.0",
+		"198.51.100.20", "255.255.255.128", 1,
+		&fake_errno_ops, &fake, &rollback_status) == -1);
+	assert(rollback_status == -1);
+	assert(errno == ENODEV);
+	assert(strcmp(fake.events, "CO") == 0);
+}
+
+static void
+test_failed_set_preserves_primary_raw_errno_after_rollback(void)
+{
+	struct fake_errno_interface fake = {
+		0, 0, -1, EHOSTUNREACH, -1, EACCES, "", 0
+	};
+	int rollback_status = 0;
+
+	assert(dhcp_wan_interface_apply(
+		"192.0.2.10", "255.255.255.0",
+		"198.51.100.20", "255.255.255.128", 1,
+		&fake_errno_ops, &fake, &rollback_status) == -1);
+	assert(rollback_status == -1);
+	assert(errno == EHOSTUNREACH);
+	assert(strcmp(fake.events, "CNO") == 0);
+}
+
+
 static void
 test_successful_change(void)
 {
@@ -409,6 +493,8 @@ main(void)
 	test_restore_previous_first_lease_clears_interface();
 	test_restore_previous_invalid_mask_clears_interface();
 	test_restore_previous_propagates_ioctl_failure();
+	test_failed_clear_preserves_primary_raw_errno();
+	test_failed_set_preserves_primary_raw_errno_after_rollback();
 	test_successful_change();
 	test_successful_renew_without_clear();
 	test_failed_clear_restores_old_address();

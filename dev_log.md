@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve the first raw errno during DHCP address rollback
+
+- `dhcp_wan_interface_apply()` calls the injected clear/set operation and then performs a best-effort rollback after failure. The production callbacks call `ifconfig()`, which can fail with raw `-1` and errno during socket creation or interface-name setup; a later rollback call can overwrite that errno before the helper returns.
+- Clear errno before each forward operation, capture errno immediately when that operation returns raw `-1`, clear errno before rollback, and restore the primary errno after rollback while retaining the separate rollback status.
+- Added GNU89 regression cases for a failed clear followed by a failed restore, and a failed new-address set followed by a failed old-address restore. Both assert that the primary errno survives.
+- The existing WAN DHCP callback workflow compiles and runs `tests/dhcp_wan_interface_policy.c`; no local build, hardware test or new Actions PASS is claimed yet.
+
 ## 2026-12-29 — Align WAN teardown and L2TP source contracts
 
 - The Process inventory checker searched for the full `merge_l2tp_server_start_status()` signature as one line, but the third `wan_start_errno` parameter is on a continuation line. Updated the selector to the stable two-parameter prefix and explicitly assert the third parameter exists in the parsed function body.

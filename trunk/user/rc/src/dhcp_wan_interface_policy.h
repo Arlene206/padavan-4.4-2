@@ -1,6 +1,8 @@
 #ifndef DHCP_WAN_INTERFACE_POLICY_H
 #define DHCP_WAN_INTERFACE_POLICY_H
 
+#include <errno.h>
+
 #include "dhcp_lease_policy.h"
 
 /* safe_getenv() may return NULL; never pass it to strlen() unguarded. */
@@ -48,7 +50,7 @@ dhcp_wan_interface_apply(const char *old_ipaddr, const char *old_netmask,
 			 int *rollback_status)
 {
 	int status, rollback = 0;
-	int old_address_valid;
+	int old_address_valid, first_failure_errno = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
@@ -63,16 +65,27 @@ dhcp_wan_interface_apply(const char *old_ipaddr, const char *old_netmask,
 		dhcp_lease_netmask_is_valid(old_netmask);
 
 	if (clear_before_set) {
+		/* ifconfig() may return raw -1 before reaching an ioctl. */
+		errno = 0;
 		status = ops->clear_address(context);
-		if (status != 0)
+		if (status != 0) {
+			if (status < 0 && errno > 0)
+				first_failure_errno = errno;
 			goto rollback;
+		}
 	}
 
+	/* Do not mistake a stale errno for the cause of a raw -1 return. */
+	errno = 0;
 	status = ops->set_address(context, new_ipaddr, new_netmask);
 	if (status == 0)
 		return 0;
+	if (status < 0 && errno > 0)
+		first_failure_errno = errno;
 
 rollback:
+	/* Rollback is best-effort and must not replace the primary failure. */
+	errno = 0;
 	if (old_address_valid)
 		rollback = ops->set_address(context, old_ipaddr, old_netmask);
 	else
@@ -80,6 +93,8 @@ rollback:
 
 	if (rollback_status)
 		*rollback_status = rollback;
+	if (status < 0 && first_failure_errno > 0)
+		errno = first_failure_errno;
 	return status;
 }
 
