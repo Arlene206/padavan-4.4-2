@@ -125,6 +125,30 @@ wif_control_success(const char *wifname, int is_up)
 	return 1;
 }
 
+/*
+ * Guest AP transitions must retain the driver's concrete status/errno.
+ * Stopping an optional VIF is idempotent when its device has disappeared;
+ * bringing it up must succeed explicitly before publishing the transition.
+ */
+static int
+wireless_guest_interface_control_status(const char *ifname, int is_up)
+{
+	int operation_status, operation_errno, status;
+
+	errno = 0;
+	operation_status = wif_control(ifname, is_up);
+	operation_errno = errno;
+	if (is_up)
+		status = wireless_radio_shutdown_operation_status(
+			operation_status, operation_errno);
+	else
+		status = wireless_radio_interface_rollback_down_status(
+			0, operation_status, operation_errno);
+	if (status != 0)
+		errno = -status;
+	return status;
+}
+
 
 typedef struct {
 	const char *ifname_ap;
@@ -2608,6 +2632,7 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0, guest_status, mlme_status;
 	int isolation_status, bridge_status, cleanup_status, m2u_status;
+	int guest_control_status, guest_control_errno;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -2678,9 +2703,13 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 
 		if (guest_allowed)
 		{
-			if (!wif_control_success(IFNAME_5G_GUEST, 0)) {
+			guest_control_status = wireless_guest_interface_control_status(
+				IFNAME_5G_GUEST, 0);
+			if (guest_control_status != 0) {
+				guest_control_errno = errno;
 				(void)restart_guest_lan_isolation();
-				return -EIO;
+				errno = guest_control_errno;
+				return guest_control_status;
 			}
 			wireless_bridge_membership_record(&all_started, IFNAME_5G_GUEST, 1);
 			if (!all_started)
@@ -2690,8 +2719,10 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 				all_started, wireless_radio_status_success(isolation_status));
 			if (!all_started)
 				return wireless_radio_startup_result(all_started);
-			if (!wif_control_success(IFNAME_5G_GUEST, 1))
-				return -EIO;
+			guest_control_status = wireless_guest_interface_control_status(
+				IFNAME_5G_GUEST, 1);
+			if (guest_control_status != 0)
+				return guest_control_status;
 			all_started = wireless_radio_startup_status(all_started,
 				wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_GUEST)));
 		}
@@ -2729,6 +2760,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int guest_allowed = 0;
 	int isolation_status;
 	int cleanup_status = 0;
+	int guest_control_status, guest_control_errno;
 #if !defined(USE_RT3352_MII)
 	int guest_status, mlme_status, bridge_status, m2u_status;
 #endif
@@ -2897,9 +2929,13 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3 &&
 	    inic_enabled && guest_allowed)
 	{
-		if (!wif_control_success(IFNAME_INIC_GUEST, 0)) {
+		guest_control_status = wireless_guest_interface_control_status(
+			IFNAME_INIC_GUEST, 0);
+		if (guest_control_status != 0) {
+			guest_control_errno = errno;
 			(void)restart_guest_lan_isolation();
-			return -EIO;
+			errno = guest_control_errno;
+			return guest_control_status;
 		}
 		if (!is_ap_mode) {
 			wireless_bridge_membership_record(&all_started, IFNAME_INIC_GUEST_VLAN, 1);
@@ -2911,8 +2947,10 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 			all_started, wireless_radio_status_success(isolation_status));
 		if (!all_started)
 			return wireless_radio_startup_result(all_started);
-		if (!wif_control_success(IFNAME_INIC_GUEST, 1))
-			return -EIO;
+		guest_control_status = wireless_guest_interface_control_status(
+			IFNAME_INIC_GUEST, 1);
+		if (guest_control_status != 0)
+			return guest_control_status;
 	}
 
 	// The radio restart is incomplete if its enabled health monitor cannot start.
@@ -2951,9 +2989,13 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 
 		if (guest_allowed)
 		{
-			if (!wif_control_success(IFNAME_2G_GUEST, 0)) {
+			guest_control_status = wireless_guest_interface_control_status(
+				IFNAME_2G_GUEST, 0);
+			if (guest_control_status != 0) {
+				guest_control_errno = errno;
 				(void)restart_guest_lan_isolation();
-				return -EIO;
+				errno = guest_control_errno;
+				return guest_control_status;
 			}
 			wireless_bridge_membership_record(&all_started, IFNAME_2G_GUEST, 1);
 			if (!all_started)
@@ -2963,8 +3005,10 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 				all_started, wireless_radio_status_success(isolation_status));
 			if (!all_started)
 				return wireless_radio_startup_result(all_started);
-			if (!wif_control_success(IFNAME_2G_GUEST, 1))
-				return -EIO;
+			guest_control_status = wireless_guest_interface_control_status(
+				IFNAME_2G_GUEST, 1);
+			if (guest_control_status != 0)
+				return guest_control_status;
 			all_started = wireless_radio_startup_status(all_started,
 				wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_GUEST)));
 		}

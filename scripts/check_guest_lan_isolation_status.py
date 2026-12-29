@@ -1125,25 +1125,37 @@ assert router_isolation_body.count("wireless_guest_isolation_bridge_port_status(
 assert "rt_guest_ap_state_status = state_status;" in router_isolation_body
 
 # 5GHz and 2.4GHz AP startup must complete isolation before guest UP.
+
+guest_control = function_body(wifi, "wireless_guest_interface_control_status(")
+guest_control_compact = "".join(guest_control.split())
+guest_control_order = (
+    "errno=0;",
+    "operation_status=wif_control(ifname,is_up);",
+    "operation_errno=errno;",
+    "wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
+    "wireless_radio_interface_rollback_down_status(0,operation_status,operation_errno);",
+    "if(status!=0)errno=-status;",
+)
+assert all(marker in guest_control_compact for marker in guest_control_order)
 start_5g = function_body(wifi, "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)")
 start_5g_compact = "".join(start_5g.split())
-start5_down = start_5g_compact.index("wif_control_success(IFNAME_5G_GUEST,0)")
+start5_down = start_5g_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_5G_GUEST,0)")
 start5_attach = start_5g_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_5G_GUEST,1)")
 start5_stage = start_5g_compact.index("restart_guest_lan_isolation()", start5_attach)
-start5_up = start_5g_compact.index("wif_control_success(IFNAME_5G_GUEST,1)")
+start5_up = start_5g_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_5G_GUEST,1)")
 assert start5_down < start5_attach < start5_stage < start5_up
 
 start_2g = function_body(wifi, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
 start_2g_compact = "".join(start_2g.split())
-start2_down = start_2g_compact.index("wif_control_success(IFNAME_2G_GUEST,0)")
+start2_down = start_2g_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_2G_GUEST,0)")
 start2_attach = start_2g_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_2G_GUEST,1)")
 start2_stage = start_2g_compact.index("restart_guest_lan_isolation()", start2_attach)
-start2_up = start_2g_compact.index("wif_control_success(IFNAME_2G_GUEST,1)")
+start2_up = start_2g_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_2G_GUEST,1)")
 assert start2_down < start2_attach < start2_stage < start2_up
-inic_down = start_2g_compact.index("wif_control_success(IFNAME_INIC_GUEST,0)")
+inic_down = start_2g_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_INIC_GUEST,0)")
 inic_vlan_attach = start_2g_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_INIC_GUEST_VLAN,1)")
 inic_stage = start_2g_compact.index("restart_guest_lan_isolation()", inic_vlan_attach)
-inic_up = start_2g_compact.index("wif_control_success(IFNAME_INIC_GUEST,1)")
+inic_up = start_2g_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_INIC_GUEST,1)")
 assert inic_down < inic_vlan_attach < inic_stage < inic_up
 
 # Scheduler/manual activation must preflight UP VIFs and stage DOWN VIFs.

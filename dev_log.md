@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve guest AP startup transition errors
+
+- The AP-start paths still used Boolean `wif_control_success()` wrappers for guest-VIF DOWN/UP, converting concrete driver errno (including optional-VIF disappearance during DOWN) into generic `-EIO`.
+- Added a shared guest-interface status helper: it captures backend errno immediately, normalizes UP to the radio's negative-errno convention, and treats ENODEV during DOWN as an idempotent already-stopped VIF. On failure, errno is restored from the normalized status.
+- Applied it to 5GHz guest AP and 2.4GHz guest AP/iNIC guest AP startup. When DOWN fails, the existing isolation reconciliation still runs, then the original errno is restored before returning. Updated ordering checks for the new helper calls; existing host policy tests exercise both status normalizers.
+- No local compile or router test is claimed. Exact-SHA Wireless radio state and DBDC build workflows are the next validation gate.
+
 ## 2026-12-29 — Align guest activation ordering checker with raw status calls
 
 - Exact-SHA Wireless radio state run `52551696384` passed radio policy, guest isolation policy, and the early source checks, then exposed two remaining legacy assertions in the checker: it still searched for `wif_control_success(ifname_ap,1)` inside the guest activation functions.
