@@ -2119,6 +2119,7 @@ failed:
 	logmessage(LOGNAME,
 		   "cannot initialize required LAN address/runtime NVRAM state (status=%d)",
 		   status);
+	errno = status;
 	return status;
 }
 
@@ -2138,6 +2139,7 @@ reset_lan_vars_status(void)
 		logmessage(LOGNAME,
 			   "cannot read required LAN hardware address (status=%d)",
 			   status);
+		errno = status;
 		return status;
 	}
 
@@ -2151,6 +2153,7 @@ reset_lan_vars_status(void)
 		logmessage(LOGNAME,
 			   "cannot publish required LAN hardware address (status=%d)",
 			   status);
+		errno = status;
 	}
 	return status;
 }

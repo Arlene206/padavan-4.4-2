@@ -4336,9 +4336,11 @@ init_router(void)
 
 	nvram_setup_status = nvram_convert_misc_values();
 	if (nvram_setup_status != 0) {
+		errno = nvram_setup_status;
 		logmessage(LOGNAME,
 			   "Router initialization stopped: WAN0 NVRAM setup failed (status=%d)",
 			   nvram_setup_status);
+		errno = nvram_setup_status;
 		return INIT_ROUTER_RESULT_FATAL;
 	}
 

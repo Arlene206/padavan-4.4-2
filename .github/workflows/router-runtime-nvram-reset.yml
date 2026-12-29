@@ -6,6 +6,7 @@ on:
       - ".github/workflows/router-runtime-nvram-reset.yml"
       - "scripts/check_router_runtime_nvram_reset.py"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/router_runtime_nvram_reset_policy.h"
       - "trunk/user/rc/src/tests/router_runtime_nvram_reset_policy.c"
   pull_request:
@@ -13,6 +14,7 @@ on:
       - ".github/workflows/router-runtime-nvram-reset.yml"
       - "scripts/check_router_runtime_nvram_reset.py"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/router_runtime_nvram_reset_policy.h"
       - "trunk/user/rc/src/tests/router_runtime_nvram_reset_policy.c"
 

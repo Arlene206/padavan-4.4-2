@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve LAN NVRAM reset errno through PID 1 fatal startup gate
+
+- `reset_lan_vars_status()` and `reset_lan_temp_status()` are called by `nvram_convert_misc_values()` during required early boot initialization. Their error branches logged and returned without restoring the checked status, and `init_router()` then logged the fatal WAN0 NVRAM setup failure once more before returning.
+- Restore errno after the hardware-address read/publish and runtime address/mask diagnostics. The outer PID 1 gate now restores `nvram_setup_status` after its fatal log, preserving the primary cause end-to-end.
+- Extend `scripts/check_router_runtime_nvram_reset.py` with source-order assertions for both LAN helper functions and the PID 1 fatal caller. Extend the workflow path filters to include `net_lan.c`; existing GNU89 policy regression remains the runtime test. Parent SHA `e659ab19ed381799f8a4645aca17cf58fceb7b24` LAN bridge #52472516310, Process #52472516076/#52472516244, watchdog #52472515964, XY-C1 #52472516128, WAN route #52472516301 and AI handoff #52472515951 were queued at last poll.
+
 ## 2026-12-29 — Preserve PID 1 loopback setup errno after diagnostics
 
 - `init_router()` records `init_loopback()` failure in PID 1's boot-service status. The loopback ifconfig branch normalized the error and assigned errno before logging but returned without restoring it afterward. The route-add branch neither reset potentially stale errno nor restored the returned errno-style status after its diagnostic.

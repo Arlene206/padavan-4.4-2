@@ -33,6 +33,7 @@ def main() -> None:
     workflow_path = ROOT / ".github/workflows/router-runtime-nvram-reset.yml"
 
     rc = rc_path.read_text()
+    lan = (ROOT / "trunk/user/rc/src/net_lan.c").read_text()
     policy = policy_path.read_text()
     test = test_path.read_text()
     workflow = workflow_path.read_text()
@@ -77,6 +78,42 @@ def main() -> None:
         "test_invalid_batch_has_no_side_effects",
     ):
         require(marker in test, "missing regression case " + marker)
+
+    # LAN identity and temporary-address resets are part of the same early
+    # boot NVRAM conversion gate. Preserve their first error across syslog.
+    reset_lan_vars = function_body(lan, "reset_lan_vars_status(void)")
+    for diagnostic in (
+        "cannot read required LAN hardware address",
+        "cannot publish required LAN hardware address",
+    ):
+        diagnostic_at = reset_lan_vars.index(diagnostic)
+        log_at = reset_lan_vars.rfind("logmessage(", 0, diagnostic_at)
+        errno_before = reset_lan_vars.rfind("errno = status;", 0, log_at)
+        errno_after = reset_lan_vars.index("errno = status;", diagnostic_at)
+        return_at = reset_lan_vars.index("return status;", errno_after)
+        require(errno_before >= 0 and log_at < diagnostic_at < errno_after < return_at,
+                "LAN identity reset must restore errno after " + diagnostic)
+
+    reset_lan_temp = function_body(lan, "reset_lan_temp_status(void)")
+    temp_diag = reset_lan_temp.index(
+        "cannot initialize required LAN address/runtime NVRAM state")
+    temp_log = reset_lan_temp.rfind("logmessage(", 0, temp_diag)
+    temp_before = reset_lan_temp.rfind("errno = status;", 0, temp_log)
+    temp_after = reset_lan_temp.index("errno = status;", temp_diag)
+    temp_return = reset_lan_temp.index("return status;", temp_after)
+    require(temp_before >= 0 and temp_log < temp_diag < temp_after < temp_return,
+            "LAN runtime NVRAM reset must restore errno after diagnostics")
+
+    init_router = function_body(rc, "init_router(void)")
+    nvram_gate = init_router.index("if (nvram_setup_status != 0)")
+    nvram_diag = init_router.index("WAN0 NVRAM setup failed", nvram_gate)
+    nvram_log = init_router.rfind("logmessage(", 0, nvram_diag)
+    nvram_before = init_router.rfind("errno = nvram_setup_status;", 0, nvram_log)
+    nvram_after = init_router.index("errno = nvram_setup_status;", nvram_diag)
+    nvram_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", nvram_after)
+    require(nvram_before >= 0 and nvram_log < nvram_diag < nvram_after < nvram_return,
+            "PID 1 must preserve the LAN NVRAM startup failure across its fatal diagnostic")
+
     require("python3 scripts/check_router_runtime_nvram_reset.py" in workflow,
             "workflow must execute production source contract")
     for path in (
