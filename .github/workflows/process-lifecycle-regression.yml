@@ -3572,7 +3572,7 @@ jobs:
           switch_storm = body(lan, "switch_config_storm(void)")
           switch_link = body(lan, "switch_config_link(void)")
           full_wan_restart = body(net_wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
-          l2tp_start_merge = body(net_wan, "merge_l2tp_server_start_status(int wan_status, int remote_service_status)")
+          l2tp_start_merge = body(net_wan, "merge_l2tp_server_start_status(int wan_status, int remote_service_status, int wan_start_errno)")
           try_wan_reconnect = body(net_wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
           deferred_wan_connect = body(net_wan, "deferred_wan_connect(void)")
           bridge_create = body(lan, "init_bridge_add_bridge(const char *bridge_ifname)")

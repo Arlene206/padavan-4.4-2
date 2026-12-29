@@ -1,3 +1,8 @@
+## 2026-12-29 — Align embedded L2TP workflow with the errno-aware helper
+
+- Exact-head Process inventory and lifecycle run `52508511932` on `473205baf3b1441be4ad683ec246a2ebb1ff64de` passed the first 130 checks, then failed in its embedded LAN/PID 1 source-contract block because `body()` still searched for the old two-argument `merge_l2tp_server_start_status()` definition. The production helper and all three updated callers use the third `wan_start_errno` argument.
+- Updated the embedded workflow's function-body signature to match the live three-argument definition. This is a checker-only correction; no firmware source behavior changed. Validate the correction commit's exact-head Actions.
+
 ## 2026-12-29 — Preserve IPTV DHCP/ZeroConf proxy-stop errno
 
 - Both `udhcpc_viptv_deconfig()` and `zcip_viptv_deconfig()` called `stop_igmpproxy()`, then emitted diagnostics and returned the aggregated status without preserving a raw `-1`/errno from proxy lifecycle-lock release. This differed from the corrected MAN and WAN teardown callers.
