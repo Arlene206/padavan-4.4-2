@@ -1297,7 +1297,7 @@ start_xupnpd_locked(char *wan_ifname)
 	int launch_errno, binary_status, binary_supported = 0;
 	unsigned int sync_interruptions = 0;
 	enum process_presence process_state;
-	int copy_storage, directory_status, copy_status;
+	int copy_storage, directory_status, copy_status, publish_cleanup_status;
 	FILE *fp1 = NULL, *fp2 = NULL, *fp3 = NULL, *fp4 = NULL;
 	char tmp1[128], tmp2[128], line[256], lan_addr[16], xport_text[16];
 	char common_path[128] = "", runtime_path[128] = "";
@@ -1722,14 +1722,18 @@ start_xupnpd_locked(char *wan_ifname)
 		goto xupnpd_config_prepare_failed;
 	}
 
-	sync_status = dnsmasq_file_publish_pair(
+	sync_status = dnsmasq_file_publish_pair_with_cleanup_status(
 		fp1, common_stage, common_path, common_backup,
 		fp3, runtime_stage, runtime_path, runtime_backup,
-		DNSMASQ_FILE_PRESERVE_MODE);
+		DNSMASQ_FILE_PRESERVE_MODE, &publish_cleanup_status);
 	fp1 = NULL;
 	fp3 = NULL;
 	if (sync_status != 0) {
 		saved_errno = errno ? errno : EIO;
+		if (publish_cleanup_status != 0)
+			logmessage(LOGNAME,
+				   "xupnpd could not close unprocessed staged config stream after pair publication failure (errno=%d)",
+				   publish_cleanup_status);
 		if (common_backup[0])
 			logmessage(LOGNAME,
 				   "xupnpd common.lua recovery copy retained at %s",

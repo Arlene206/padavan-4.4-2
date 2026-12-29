@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `5eac236c2191ca5f99629a6b012f1f5ea2b2515f` (`test(dnsmasq): follow cleanup-status publisher in XUPnP checker`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `cd94b8283e69892fc33f01c9b7f8340ead3456e3` (`test(dnsmasq): correct XUPnP checker slice escapes`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -21,13 +21,15 @@ Continue development on `main`, using one atomic main commit per logical source/
 - `launch_wan_pppd_locked()` now checks the stream-close result when rejecting unsafe/oversized PPP options, reports a secondary close error, continues deleting the invalid credential-bearing options file and restores the original parser errno. `ppp_options_file_abort_close()` has an injected-EBADF unit regression and an Actions source contract.
 - `write_pppd_ras_conf()` also checks the stream close when rejecting unsafe USB-modem credentials; it logs secondary close failure and preserves the validation errno before retrying peer-file removal. Its call site is checked by the PPP options source-contract workflow.
 - `launch_wan_modem_ras()` now uses the bounded EINTR-retrying peer-file removal helper for failed pppd launch, node-metadata error and stale-peer cleanup. The PPP source contract requires the shared helper at all three call sites.
-- `fill_static_ethers()` now reports failed closes of staged DHCP-host, ethers and static-host streams on preparation failure while preserving the original staging/publish error. Its cleanup errno policy has focused C regression coverage and the DNSMasq lifecycle source checker enforces the checked close and diagnostic. It now also receives and logs close failures for any still-unprocessed staged stream that the set publisher must close after a different member fails publication; the original publication errno remains primary.
+- `fill_static_ethers()` now reports failed closes of staged DHCP-host, ethers and static-host streams on preparation failure while preserving the original staging/publish error. Its cleanup errno policy has focused C regression coverage and the DNSMasq lifecycle source checker enforces the checked close and diagnostic. It now also receives and logs close failures for any still-unprocessed staged stream that the set publisher must close after a different member fails publication; the original publication errno remains primary. `start_xupnpd_locked()` now uses the pair cleanup-status companion for its two-file Lua publication and logs the secondary close errno without replacing the primary publication errno.
 - `storage_save_time()` now checks temporary stream/descriptor close and staged unlink after write/sync/rename failure, logs secondary cleanup errors and restores the original persistence errno. Its first-error policy regression is extended and the timezone workflow compiles/runs the GNU89/ASAN/UBSAN storage-time test.
 - `miniupnpd_lan_interface_check_live()` now checks the probe socket close after both ioctl failures, non-IPv4 validation and a normal readiness read. It logs secondary close failures, preserves primary ioctl/family errno, and downgrades an otherwise READY interface to UNAVAILABLE if close fails; daemon policy tests and the MiniUPnP source checker cover it.
 - The first exact-head DNSMasq lifecycle run #52577014143 failed only at the new Python source checker because its function/failure-label delimiters were over-escaped. The checker fix is now anchored on the unique function signature and uses the proper newline literal; rerun required.
 - PPP options file stability #52577394107 completed SUCCESS on `a456c3c19ebc91ca01d5fc685893eb750f476dfc`; USB modem WDM/NDIS identity #52578603471 completed SUCCESS on `1aa9ef0fc880c9d9fbd61f950422052cc7f507e8`. XY-C1 #52578603630 remained in progress on `1aa9ef...` at last inspection; successor XY-C1 run #52579716220 is queued on `0906ce43be48faea84d1b8e3e6c2f80233413ea2`. The earlier USB/XY contract failures on `e239d26...` and `3c53717...` were stale raw-unlink assertions fixed by the checker update.
 
 - The timezone workflow's push path filter included `storage_time_file_policy.h` and `tests/storage_time_file_policy.c`, but its pull-request filter omitted both. The current checker/workflow slice closes this PR-only test-trigger gap.
+
+- DNSMasq lifecycle #52580664329 on `cd94b828...` passed the staged-file C regression under ASAN/UBSAN and the XUPnP config-pair checker, then failed at the stale inline static-host publisher assertion. This was the next checker updated in the current commit; exact-head rerun is required.
 
 ## Verification boundary
 
@@ -42,7 +44,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 1. MiniUPnP daemon lifecycle run #52580178170 completed SUCCESS on exact SHA `f97ab6d...`, including the LAN probe socket-close checker and daemon-policy test.
 2. Timezone environment regression #52579010531 completed SUCCESS on exact SHA `92e5a42...`, including storage-time GNU89 sanitizer test and checker.
-3. Rerun DNSMasq lifecycle after normalizing the XUPnP checker newline delimiters; #52580178248 passed the ASAN/UBSAN C regression then stopped on the stale publisher-body assertion, and the first checker update had double-escaped delimiters.
+3. Rerun DNSMasq lifecycle after pair cleanup-status support, its C regression, XUPnP source-contract update, and corrected static-host workflow assertion; #52580664329 passed the ASAN/UBSAN C regression and XUPnP checker, then failed only on the old `dnsmasq_file_publish_set()` inline assertion.
 4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA; latest same-head queue IDs on `f97ab6d...` are #52580178533 and #52580178021.
 5. Continue independent WAN/PPP/process-lifecycle fixes while other Actions remain pending.
 

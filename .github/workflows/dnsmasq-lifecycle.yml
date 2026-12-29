@@ -1451,7 +1451,7 @@ jobs:
           assert "LAN DHCP resolver committed but rollback snapshot cleanup failed" in net_lan
           assert "cannot remove failed LAN resolver stage" in net_lan
           assert "cannot remove LAN resolver stage" in net_lan
-          assert static_hosts_writer.index("dnsmasq_file_publish_set(") < static_hosts_writer.index("dnsmasq_file_backup_discard(backup_paths[i])")
+          assert static_hosts_writer.index("dnsmasq_file_publish_set_with_cleanup_status(") < static_hosts_writer.index("dnsmasq_file_backup_discard(backup_paths[i])")
           wan_stop = function_body(net_wan, "stop_wan_locked(void)")
           wan_ppp_stop = function_body(net_wan, "stop_wan_ppp_locked(void)")
           vpn_client_stop_under_lock = function_body(vpn_client, "stop_vpn_client_under_lifecycle_lock(void)")

@@ -771,11 +771,11 @@ dnsmasq_file_publish_set_with_cleanup_status_ops(
     dnsmasq_file_publish_status_fn publish_fn, int *cleanup_status);
 
 static inline int
-dnsmasq_file_publish_pair_with_ops(
+dnsmasq_file_publish_pair_with_cleanup_status_ops(
     FILE *first_fp, char *first_stage_path, const char *first_destination,
     char *first_backup_path, FILE *second_fp, char *second_stage_path,
     const char *second_destination, char *second_backup_path, mode_t mode,
-    dnsmasq_file_publish_status_fn publish_fn)
+    dnsmasq_file_publish_status_fn publish_fn, int *cleanup_status)
 {
     FILE *staged_files[2];
     char *staged_paths[2];
@@ -791,9 +791,22 @@ dnsmasq_file_publish_pair_with_ops(
     backup_paths[0] = first_backup_path;
     backup_paths[1] = second_backup_path;
 
-    return dnsmasq_file_publish_set_with_ops(
+    return dnsmasq_file_publish_set_with_cleanup_status_ops(
         staged_files, staged_paths, destinations, backup_paths, 2, mode,
-        publish_fn);
+        publish_fn, cleanup_status);
+}
+
+static inline int
+dnsmasq_file_publish_pair_with_ops(
+    FILE *first_fp, char *first_stage_path, const char *first_destination,
+    char *first_backup_path, FILE *second_fp, char *second_stage_path,
+    const char *second_destination, char *second_backup_path, mode_t mode,
+    dnsmasq_file_publish_status_fn publish_fn)
+{
+    return dnsmasq_file_publish_pair_with_cleanup_status_ops(
+        first_fp, first_stage_path, first_destination, first_backup_path,
+        second_fp, second_stage_path, second_destination, second_backup_path,
+        mode, publish_fn, NULL);
 }
 
 static inline int
@@ -807,6 +820,19 @@ dnsmasq_file_publish_pair(FILE *first_fp, char *first_stage_path,
         first_fp, first_stage_path, first_destination, first_backup_path,
         second_fp, second_stage_path, second_destination, second_backup_path,
         mode, dnsmasq_file_publish_internal);
+}
+
+static inline int
+dnsmasq_file_publish_pair_with_cleanup_status(
+    FILE *first_fp, char *first_stage_path, const char *first_destination,
+    char *first_backup_path, FILE *second_fp, char *second_stage_path,
+    const char *second_destination, char *second_backup_path, mode_t mode,
+    int *cleanup_status)
+{
+    return dnsmasq_file_publish_pair_with_cleanup_status_ops(
+        first_fp, first_stage_path, first_destination, first_backup_path,
+        second_fp, second_stage_path, second_destination, second_backup_path,
+        mode, dnsmasq_file_publish_internal, cleanup_status);
 }
 
 /* Publish up to three related outputs as one rollback-capable transaction.

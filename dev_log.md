@@ -1,3 +1,9 @@
+## 2026-12-29 — Report rollback stream close failures through XUPnP pair publication
+
+- `start_xupnpd_locked()` also uses the shared multi-file publisher through `dnsmasq_file_publish_pair()`. If the first member fails publication, the helper closes the unprocessed second Lua stream but previously discarded its `fclose()` result.
+- Added a pair cleanup-status companion while preserving the existing pair APIs. XUPnP now logs the secondary close errno and keeps the original publication errno authoritative.
+- Added an injected EACCES close-failure regression through the pair path, updated the XUPnP source checker to verify the companion and legacy wrapper, and corrected the DNSMasq workflow's stale assertion for `fill_static_ethers()`.
+
 ## 2026-12-29 — Correct XUPnP checker function-boundary escape
 
 - Static review found the first checker-only repair encoded two literal backslashes before `n`; Python would search for the characters `\\n` rather than the source's actual line break.

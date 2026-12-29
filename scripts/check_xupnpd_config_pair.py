@@ -59,7 +59,7 @@ common_open = compact.index(
 runtime_open = compact.index(
     "xupnpd_config_tempfile_open(runtime_path, runtime_stage, sizeof(runtime_stage))"
 )
-publish = compact.index("dnsmasq_file_publish_pair(")
+publish = compact.index("dnsmasq_file_publish_pair_with_cleanup_status(")
 assert common_open < runtime_open < publish
 assert not re.search(r"\brename\s*\(", body)
 assert "xupnpd_config_source_open(common_path)" in compact
@@ -78,7 +78,12 @@ assert "#define DNSMASQ_FILE_PRESERVE_MODE ((mode_t)-1)" in helper
 publisher = function_body(helper, "dnsmasq_file_publish_internal(FILE *fp,")
 assert "mode != DNSMASQ_FILE_PRESERVE_MODE" in publisher
 pair_publisher = function_body(helper, "dnsmasq_file_publish_pair(FILE *first_fp,")
-pair_transaction = function_body(helper, "dnsmasq_file_publish_pair_with_ops(")
+pair_transaction = function_body(
+    helper, "dnsmasq_file_publish_pair_with_cleanup_status_ops("
+)
+legacy_pair_wrapper = function_body(
+    helper, "dnsmasq_file_publish_pair_with_ops("
+)
 set_section = helper[helper.index(
     "/* Publish up to three related outputs as one rollback-capable transaction."):]
 set_implementation_start = set_section.rindex(
@@ -104,6 +109,14 @@ assert "destinations[1] = second_destination" in pair_transaction
 assert "backup_paths[0] = first_backup_path" in pair_transaction
 assert "backup_paths[1] = second_backup_path" in pair_transaction
 assert "staged_files, staged_paths, destinations, backup_paths, 2, mode" in pair_transaction_compact
+assert "dnsmasq_file_publish_set_with_cleanup_status_ops(" in pair_transaction_compact
+assert "publish_fn, cleanup_status" in pair_transaction_compact
+assert "dnsmasq_file_publish_pair_with_cleanup_status_ops(" in legacy_pair_wrapper
+assert "publish_fn, NULL" in " ".join(legacy_pair_wrapper.split())
+assert "publish_cleanup_status" in compact
+assert "xupnpd could not close unprocessed staged config stream after pair publication failure" in body
+assert "test_publish_pair_reports_unprocessed_stream_close_failure" in test
+
 assert "dnsmasq_file_backup_create(destinations[i], backup_paths[i])" in set_publisher
 assert "publish_fn(staged_fp, staged_paths[i], destinations[i], mode," in set_publisher
 state_init = set_compact.index("restore_states[i] = backup_paths[i][0] ?")
