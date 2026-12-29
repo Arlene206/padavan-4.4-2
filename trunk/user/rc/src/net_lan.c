@@ -107,6 +107,7 @@ static int lan_nvram_get_checked(void *context, const char *param_name, char **v
 static int lan_dhcp_snapshot_begin(void *opaque);
 static int lan_dhcp_snapshot_get(void *opaque, const char *name, char **value);
 static int lan_dhcp_snapshot_end(void *opaque);
+static int lan_dhcp_hosts_retry_marker_update(int hosts_status);
 
 /*
  * Keep NVRAM read failures distinct from absent keys before applying bridge
