@@ -5993,6 +5993,7 @@ static void
 ebtables_filter_guest_ap(const char *wifname, int is_aband, int i_need_dhcp,
 			 wireless_guest_isolation_status_t *status)
 {
+	int operation_status;
 #if defined (USE_IPV6)
 	static const int guest_ipv6_control_icmp_types[] = {
 		WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION,
@@ -6006,12 +6007,16 @@ ebtables_filter_guest_ap(const char *wifname, int is_aband, int i_need_dhcp,
 	(void)is_aband;
 #endif
 	if (i_need_dhcp) {
+		errno = 0;
+		operation_status = doSystem("ebtables -A %s -i %s -p IPv4 --ip-protocol ! %s -j %s",
+					     "INPUT", wifname, "udp", "DROP");
 		wireless_guest_isolation_record(status, "add guest INPUT non-DHCP IPv4 drop",
-			doSystem("ebtables -A %s -i %s -p IPv4 --ip-protocol ! %s -j %s",
-				 "INPUT", wifname, "udp", "DROP"));
+					operation_status);
+		errno = 0;
+		operation_status = doSystem("ebtables -A %s -i %s -p IPv4 --ip-protocol %s --ip-destination-port ! %d -j %s",
+					     "INPUT", wifname, "udp", 67, "DROP");
 		wireless_guest_isolation_record(status, "add guest INPUT non-DHCP UDP drop",
-			doSystem("ebtables -A %s -i %s -p IPv4 --ip-protocol %s --ip-destination-port ! %d -j %s",
-				 "INPUT", wifname, "udp", 67, "DROP"));
+					operation_status);
 	}
 #if defined (USE_IPV6)
 	/*
@@ -6027,46 +6032,62 @@ ebtables_filter_guest_ap(const char *wifname, int is_aband, int i_need_dhcp,
 	     ++type_index) {
 		icmp_type = guest_ipv6_control_icmp_types[type_index];
 		if (wireless_guest_isolation_ipv6_control_type_allowed(icmp_type)) {
+			errno = 0;
+			operation_status = doSystem("ebtables -A %s -i %s -p IPv6 --ip6-proto %d --ip6-icmp-type %d -j %s",
+						     "INPUT", wifname, 58, icmp_type, "ACCEPT");
 			wireless_guest_isolation_record(
 				status, "allow guest IPv6 neighbor/router discovery",
-				doSystem("ebtables -A %s -i %s -p IPv6 --ip6-proto %d --ip6-icmp-type %d -j %s",
-					 "INPUT", wifname, 58, icmp_type, "ACCEPT"));
+				operation_status);
 		}
 	}
+	errno = 0;
+	operation_status = doSystem("ebtables -A %s -i %s -p IPv6 -j %s",
+				     "INPUT", wifname, "DROP");
 	wireless_guest_isolation_record(
-		status, "drop other guest IPv6 INPUT traffic",
-		doSystem("ebtables -A %s -i %s -p IPv6 -j %s",
-			 "INPUT", wifname, "DROP"));
+		status, "drop other guest IPv6 INPUT traffic", operation_status);
 #endif
 	if (!i_need_dhcp) {
+		errno = 0;
+		operation_status = doSystem("ebtables -A %s -i %s -j %s",
+					     "INPUT", wifname, "DROP");
 		wireless_guest_isolation_record(status, "add guest INPUT drop",
-			doSystem("ebtables -A %s -i %s -j %s",
-				 "INPUT", wifname, "DROP"));
+					operation_status);
 	}
 #if BOARD_HAS_5G_RADIO
 	if (is_aband) {
 #if defined(USE_RT3352_MII)
+		errno = 0;
+		operation_status = doSystem("ebtables -A %s -i %s -o %s -j %s",
+					     "FORWARD", wifname, IFNAME_INIC_GUEST_VLAN, "DROP");
 		wireless_guest_isolation_record(status, "add 5GHz-to-iNIC guest FORWARD drop",
-			doSystem("ebtables -A %s -i %s -o %s -j %s",
-				 "FORWARD", wifname, IFNAME_INIC_GUEST_VLAN, "DROP"));
+					operation_status);
 #else
+		errno = 0;
+		operation_status = doSystem("ebtables -A %s -i %s -o %s -j %s",
+					     "FORWARD", wifname, IFNAME_2G_MAIN, "DROP");
 		wireless_guest_isolation_record(status, "add 5GHz-to-2.4GHz primary FORWARD drop",
-			doSystem("ebtables -A %s -i %s -o %s -j %s",
-				 "FORWARD", wifname, IFNAME_2G_MAIN, "DROP"));
+					operation_status);
+		errno = 0;
+		operation_status = doSystem("ebtables -A %s -i %s -o %s -j %s",
+					     "FORWARD", wifname, IFNAME_2G_GUEST, "DROP");
 		wireless_guest_isolation_record(status, "add 5GHz-to-2.4GHz guest FORWARD drop",
-			doSystem("ebtables -A %s -i %s -o %s -j %s",
-				 "FORWARD", wifname, IFNAME_2G_GUEST, "DROP"));
+					operation_status);
 #endif
 	} else {
+		errno = 0;
+		operation_status = doSystem("ebtables -A %s -i %s -o %s -j %s",
+					     "FORWARD", wifname, IFNAME_5G_MAIN, "DROP");
 		wireless_guest_isolation_record(status, "add 2.4GHz-to-5GHz primary FORWARD drop",
-			doSystem("ebtables -A %s -i %s -o %s -j %s",
-				 "FORWARD", wifname, IFNAME_5G_MAIN, "DROP"));
+					operation_status);
+		errno = 0;
+		operation_status = doSystem("ebtables -A %s -i %s -o %s -j %s",
+					     "FORWARD", wifname, IFNAME_5G_GUEST, "DROP");
 		wireless_guest_isolation_record(status, "add 2.4GHz-to-5GHz guest FORWARD drop",
-			doSystem("ebtables -A %s -i %s -o %s -j %s",
-				 "FORWARD", wifname, IFNAME_5G_GUEST, "DROP"));
+				operation_status);
 	}
 #endif
 }
+
 
 int
 restart_guest_lan_isolation(void)
@@ -6210,7 +6231,9 @@ restart_guest_lan_isolation(void)
 			 * present and when loading fails. Verify the postcondition before
 			 * flushing or publishing guest-isolation rules.
 			 */
+			errno = 0;
 			(void)module_smart_load("ebtable_filter", NULL);
+			errno = 0;
 			ebtables_module_status = is_module_loaded_status("ebtable_filter");
 			ebtables_module_error =
 				wireless_guest_isolation_module_presence_error(ebtables_module_status);
@@ -6221,8 +6244,10 @@ restart_guest_lan_isolation(void)
 					   "guest isolation rule setup aborted: ebtables filter module is not confirmed loaded (status=%d)",
 					   ebtables_module_error);
 			} else {
+				errno = 0;
 				operation_status = doSystem("ebtables %s", "-F");
 				wireless_guest_isolation_record(&status, "flush ebtables rules before guest isolation", operation_status);
+				errno = 0;
 				operation_status = doSystem("ebtables %s", "-X");
 				wireless_guest_isolation_record(&status, "delete ebtables user chains before guest isolation", operation_status);
 #if BOARD_HAS_5G_RADIO
@@ -6233,6 +6258,7 @@ restart_guest_lan_isolation(void)
 					ebtables_filter_guest_ap(rt_ifname_guest, 0, i_need_dhcp, &status);
 			}
 		} else {
+			errno = 0;
 			ebtables_module_status = is_module_loaded_status("ebtables");
 			ebtables_disable_action =
 				wireless_guest_isolation_ebtables_disable_action(ebtables_module_status);
@@ -6246,21 +6272,31 @@ restart_guest_lan_isolation(void)
 						   "ebtables module state is unknown (status=%d); attempting rule cleanup without unloading modules",
 						   ebtables_module_error);
 				}
+				errno = 0;
 				operation_status = doSystem("ebtables %s", "-F");
 				wireless_guest_isolation_record(&status, "flush ebtables rules while disabling guest isolation", operation_status);
 				cleanup_status = operation_status;
+				errno = 0;
 				operation_status = doSystem("ebtables %s", "-X");
 				wireless_guest_isolation_record(&status, "delete ebtables user chains while disabling guest isolation", operation_status);
 				cleanup_status = cleanup_status != 0 ? cleanup_status : operation_status;
 				if (cleanup_status == 0) {
 					if (ebtables_disable_action == WIRELESS_GUEST_EBTABLES_DISABLE_CLEANUP_AND_UNLOAD) {
-						operation_status = module_smart_unload("ebt_ip6", 0);
+						errno = 0;
+						operation_status = wireless_guest_isolation_module_unload_status(
+							module_smart_unload("ebt_ip6", 0));
 						wireless_guest_isolation_record(&status, "unload ebt_ip6 after clearing guest isolation", operation_status);
-						operation_status = module_smart_unload("ebt_ip", 0);
+						errno = 0;
+						operation_status = wireless_guest_isolation_module_unload_status(
+							module_smart_unload("ebt_ip", 0));
 						wireless_guest_isolation_record(&status, "unload ebt_ip after clearing guest isolation", operation_status);
-						operation_status = module_smart_unload("ebtable_filter", 0);
+						errno = 0;
+						operation_status = wireless_guest_isolation_module_unload_status(
+							module_smart_unload("ebtable_filter", 0));
 						wireless_guest_isolation_record(&status, "unload ebtables filter after clearing guest isolation", operation_status);
-						operation_status = module_smart_unload("ebtables", 0);
+						errno = 0;
+						operation_status = wireless_guest_isolation_module_unload_status(
+							module_smart_unload("ebtables", 0));
 						wireless_guest_isolation_record(&status, "unload ebtables after clearing guest isolation", operation_status);
 					} else {
 						logmessage(LOGNAME,

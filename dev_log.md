@@ -1,3 +1,9 @@
+## 2026-12-29 — Correct guest ebtables command errno and module-unload status handling
+
+- Every guest-isolation ebtables command now clears errno immediately before `doSystem()`, then records that command's own result; module-presence probes also start with a clean errno so an earlier failure cannot leak into a later diagnostic.
+- `module_smart_unload()` returns boolean success (1 for success/already-in-use, 0 for failure), not the zero-success status convention used by the guest isolation aggregator. Normalize the boolean before recording, preventing successful module cleanup from being reported as a failure.
+- Added a policy regression for both boolean outcomes and extended the production source checker to enforce each command/probe/unload boundary. No local checkout/build or physical-router test was available; exact-main Actions are the validation gate.
+
 
 
 ## 2026-12-29 — Guest-isolation errno provenance and current checkpoint

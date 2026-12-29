@@ -126,6 +126,17 @@ wireless_guest_isolation_module_presence_error(int module_status)
 	return -module_status;
 }
 
+/*
+ * module_smart_unload() has a boolean ABI: 1 means the request succeeded or
+ * the module was already in use; 0 means the unload could not be completed.
+ * Convert it before feeding the result to the zero-success status recorder.
+ */
+static inline int
+wireless_guest_isolation_module_unload_status(int unload_result)
+{
+	return unload_result == 1 ? 0 : -EIO;
+}
+
 enum {
 	WIRELESS_GUEST_EBTABLES_DISABLE_NONE = 0,
 	WIRELESS_GUEST_EBTABLES_DISABLE_CLEANUP_ONLY = 1,

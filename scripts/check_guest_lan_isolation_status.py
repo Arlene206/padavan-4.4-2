@@ -81,7 +81,10 @@ for token in ("first_errno == EACCES", "errno == EACCES",
               "status.first_errno == EIO", "errno == EIO"):
     assert token in regression
 filter_body = function_body(wifi, "static void\nebtables_filter_guest_ap(")
-assert filter_body.count("doSystem(") == filter_body.count("wireless_guest_isolation_record(")
+filter_compact = "".join(filter_body.split())
+filter_commands = filter_compact.count("doSystem(")
+assert filter_commands == filter_compact.count("errno=0;operation_status=doSystem(")
+assert filter_commands == filter_compact.count("wireless_guest_isolation_record(")
 assert "WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION" in filter_body
 assert "WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_SOLICITATION" in filter_body
 assert "WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT" in filter_body
@@ -215,6 +218,23 @@ assert 'is_need_ebtables |= 0x10;' in isolation_body
 assert 'is_need_ebtables |= 0x01;' in isolation_body
 assert 'is_module_loaded("ebtables")' not in isolation_body
 assert '(void)module_smart_load("ebtable_filter", NULL);' in isolation_body
+isolation_compact = "".join(isolation_body.split())
+isolation_commands = isolation_compact.count("doSystem(")
+assert isolation_commands == isolation_compact.count("errno=0;operation_status=doSystem(")
+assert (
+    'errno=0;(void)module_smart_load("ebtable_filter",NULL);'
+    'errno=0;ebtables_module_status=is_module_loaded_status("ebtable_filter");'
+) in isolation_compact
+assert 'errno=0;ebtables_module_status=is_module_loaded_status("ebtables");' in isolation_compact
+for module in ("ebt_ip6", "ebt_ip", "ebtable_filter", "ebtables"):
+    call = (
+        "operation_status=wireless_guest_isolation_module_unload_status("
+        f'module_smart_unload("{module}",0));'
+    )
+    assert call in isolation_compact, module
+    call_pos = isolation_compact.index(call)
+    errno_pos = isolation_compact.rfind("errno=0;", 0, call_pos)
+    assert errno_pos >= 0 and call_pos - errno_pos < 32, module
 enable_load_pos = isolation_body.index('(void)module_smart_load("ebtable_filter", NULL);')
 enable_probe_pos = isolation_body.index('ebtables_module_status = is_module_loaded_status("ebtable_filter");')
 enable_error_pos = isolation_body.index("wireless_guest_isolation_module_presence_error(ebtables_module_status)", enable_probe_pos)
@@ -239,6 +259,8 @@ assert "retaining ebtables modules because their loaded state is unknown" in iso
 assert "test_ebtables_enable_requires_confirmed_module_presence" in regression
 assert "test_ebtables_disable_preserves_unknown_module_state" in regression
 assert "wireless_guest_isolation_module_presence_error" in policy
+assert "wireless_guest_isolation_module_unload_status" in policy
+assert "test_module_unload_boolean_result_is_normalized" in regression
 assert "wireless_guest_isolation_ebtables_disable_action" in policy
 assert "wireless_guest_isolation_nvram_flag_status" in policy
 assert "test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness" in regression

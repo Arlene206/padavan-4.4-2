@@ -755,6 +755,25 @@ test_ebtables_disable_preserves_unknown_module_state(void)
 	       WIRELESS_GUEST_EBTABLES_DISABLE_CLEANUP_ONLY);
 }
 
+static void
+test_module_unload_boolean_result_is_normalized(void)
+{
+	wireless_guest_isolation_status_t status;
+
+	wireless_guest_isolation_status_reset(&status);
+	assert(wireless_guest_isolation_module_unload_status(1) == 0);
+	assert(wireless_guest_isolation_module_unload_status(0) == -EIO);
+
+	errno = 0;
+	wireless_guest_isolation_status_record(&status, "module unload",
+		wireless_guest_isolation_module_unload_status(0));
+	assert(status.first_status == -EIO);
+	assert(status.first_errno == EIO);
+	assert(status.failure_count == 1);
+	assert(wireless_guest_isolation_status_result(&status) == -EIO);
+	assert(errno == EIO);
+}
+
 int
 main(void)
 {
@@ -766,6 +785,7 @@ main(void)
 	test_guest_bridge_isolation_stages_while_down();
 	test_ebtables_enable_requires_confirmed_module_presence();
 	test_ebtables_disable_preserves_unknown_module_state();
+	test_module_unload_boolean_result_is_normalized();
 	test_first_failure_and_independent_later_operations();
 	test_positive_system_wait_status_is_a_failure();
 	test_later_failures_do_not_replace_first_error();
