@@ -1244,9 +1244,9 @@ require(re.search(r'RCN_REAPPLY_VPNSVR[\s\S]{0,220}reapply_vpn_server\s*\(\)',rc
 require(re.search(r'RCN_RESTART_WINS[\s\S]{0,260}reapply_vpn_server\s*\(\)',rc),"WINS reapply entry missing")
 require(re.search(r'!strcmp\(base,\s*"restart_vpn_server"\)[\s\S]{0,220}notify_rc_status\(RCN_RESTART_VPNSVR\)',rc),"direct RC applet must queue the PID1 restart entry")
 require("start_vpn_server();" in body(services,"start_services_once(int is_ap_mode, int *fatal_rollback_status)"),"service start entry missing")
-require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "VPN server", stop_vpn_server());' in body(services,"stop_services(int stopall)"),"service stop result must be aggregated")
-require("errno = stop_errno;" in body(services,"stop_services(int stopall)"),"service stop must restore the first errno")
-require("return stop_status;" in body(services,"stop_services(int stopall)"),"service stop failure must reach caller")
+require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "VPN server", stop_vpn_server());' in body(services,"stop_services_internal(int stopall, int stop_usb_printer)"),"service stop result must be aggregated")
+require("errno = stop_errno;" in body(services,"stop_services_internal(int stopall, int stop_usb_printer)"),"service stop must restore the first errno")
+require("return stop_status;" in body(services,"stop_services_internal(int stopall, int stop_usb_printer)"),"service stop failure must reach caller")
 for p in ("trunk/user/rc/src/vpn_server.c","trunk/user/rc/src/vpn_openvpn.c",
            "trunk/user/rc/src/vpn_server_route_acl_policy.h",
            "trunk/user/rc/src/tests/vpn_server_route_acl_policy.c",

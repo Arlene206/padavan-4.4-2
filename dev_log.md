@@ -1,3 +1,8 @@
+## 2026-12-28 — Retarget VPN server stop contract to shared service implementation
+
+- Exact SHA 36056def7c492b9078d09584ef236ad66d891cff VPN server lifecycle Actions completed all 39 VPN policy/runtime checks, then failed the source contract because it still extracted service-stop behavior from the public stop_services() wrapper.
+- The implementation is now in stop_services_internal(int stopall, int stop_usb_printer), which preserves VPN stop status, first errno and return status. Retargeted all three checker assertions to that implementation. No product-source change; rerun pending.
+
 ## 2026-12-28 — Preserve and safely restore partial firmware storage ejects
 
 - Confirmed a rollback gap: firmware preparation retained the pre-eject disk snapshot only when every per-device unmount, fallback unmount and final mount-inventory check succeeded. Any partial/unknown eject freed that snapshot and left storage-backed services stopped even though earlier targets might already have been detached.
