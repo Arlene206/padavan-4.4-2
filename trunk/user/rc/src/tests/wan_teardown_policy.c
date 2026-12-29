@@ -230,6 +230,32 @@ test_full_wan_pause_failure_preserves_errno_across_logging(void)
 }
 
 static void
+test_man_down_igmp_lock_errno_survives_diagnostic(void)
+{
+	int status = 0, failure_errno = 0;
+
+	/* stop_igmpproxy() can return raw -1 when its lifecycle lock won't release. */
+	errno = 0;
+	errno = EDEADLK;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	assert(status == -1);
+	assert(failure_errno == EDEADLK);
+
+	/* The MAN multicast diagnostic must not replace the lock-release errno. */
+	errno = EBUSY;
+	if (status < 0 && failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+	assert(errno == EDEADLK);
+
+	/* An earlier positive route error remains primary over a later raw -1. */
+	assert(rc_service_start_first_negative_errno(
+		EACCES, 0, -1, EDEADLK) == 0);
+}
+
+
+static void
 test_wan_down_igmp_lock_errno_survives_auth_and_later_cleanup(void)
 {
 	int status = 0, failure_errno = 0, saved_errno;
@@ -579,6 +605,7 @@ main(void)
 	test_gateway_host_route_rejects_invalid_address_and_netmask();
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
 	test_full_wan_pause_failure_preserves_errno_across_logging();
+	test_man_down_igmp_lock_errno_survives_diagnostic();
 	test_wan_down_igmp_lock_errno_survives_auth_and_later_cleanup();
 	test_wan_down_notification_errno_survives_ipv6_and_interface_cleanup();
 	test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic();

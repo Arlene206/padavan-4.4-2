@@ -6149,6 +6149,7 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 	int wan_proto = 0, proto_status, is_modem_active, is_man_dns_auto, dns_enabled;
 	int dns_mode_status, modem_status;
 	int status = 0, route_status, snapshot_status;
+	int first_failure_errno = 0;
 	char man_gate_storage[16], man_addr_storage[16], man_mask_storage[16];
 	char man_dns_storage[WAN_MAN_DNS_SNAPSHOT_MAX];
 	char *next, *man_gate = man_gate_storage, *man_addr = man_addr_storage;
@@ -6315,11 +6316,16 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 	status = route_status_accumulate(status, route_status);
 	route_status = queue_wan_firewall_restart("MAN down");
 	status = route_status_accumulate(status, route_status);
+	errno = 0;
 	route_status = stop_igmpproxy(man_ifname);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
 		logmessage(LOGNAME, "MAN multicast teardown incomplete on %s (error=%d)",
 			   man_ifname, route_status);
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
 	return status;
 }
 

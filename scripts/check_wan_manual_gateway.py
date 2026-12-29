@@ -190,7 +190,35 @@ def main() -> None:
     assert snapshot_failure < gateway_fallback < protocol_read < host_route_gate < dns_loop
     assert "cannot read MAN gateway fallback during teardown" in man_down
 
-    print("WAN/MAN/IPTV gateway adds accept existing routes and preserve real failures: PASS")
+    multicast_stop = compact_down.index(
+        "errno=0;route_status=stop_igmpproxy(man_ifname);"
+    )
+    multicast_errno_capture = compact_down.index(
+        "first_failure_errno=rc_service_start_first_negative_errno("
+        "status,first_failure_errno,route_status,errno);",
+        multicast_stop,
+    )
+    multicast_status = compact_down.index(
+        "status=route_status_accumulate(status,route_status);",
+        multicast_stop,
+    )
+    multicast_diagnostic = compact_down.index(
+        "MANmulticastteardownincomplete",
+        multicast_status,
+    )
+    errno_restore = compact_down.index(
+        "if(status<0&&first_failure_errno>0)"
+        "rc_service_lifecycle_restore_errno(first_failure_errno);",
+        multicast_diagnostic,
+    )
+    return_status = compact_down.index("returnstatus;", errno_restore)
+    assert (
+        multicast_stop < multicast_errno_capture < multicast_status
+        < multicast_diagnostic < errno_restore < return_status
+    )
+    assert "test_man_down_igmp_lock_errno_survives_diagnostic" in teardown_test
+
+    print("WAN/MAN/IPTV gateway and teardown errno contracts: PASS")
 
 
 if __name__ == "__main__":

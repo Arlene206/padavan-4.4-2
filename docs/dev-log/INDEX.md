@@ -1,3 +1,11 @@
+## 2026-12-29 rolling-window rotation — part-092
+
+- [part-092.md](2026/12/part-092.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-29 — WAN startup errno boundary** through **2026-12-29 — Distinguish WANX disabled and native IPv6 call positions**; 90707 UTF-8 bytes; Git blob `60e68bb1939079dedcd5bcbf050368d6a7fa84f2`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `0454eaca560d710d07a7c71a058a6c0b9a303ed1`). The oldest 100 complete records are preserved without rewriting; the newest 20 remain in root `dev_log.md`.
+- Original pre-rotation root `dev_log.md` blob: `0454eaca560d710d07a7c71a058a6c0b9a303ed1`.
+
+| `docs/dev-log/2026/12/part-092.md` | 100 | 2026-12-29 — WAN startup errno boundary → 2026-12-29 — Distinguish WANX disabled and native IPv6 call positions | 90707 | `60e68bb1939079dedcd5bcbf050368d6a7fa84f2` |
+
 ## 2026-12-28 rolling-window rotation — part-091
 
 - [part-091.md](2026/12/part-091.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-28 20:16 UTC+8 — Serialize FRP archive download before extraction** through **2026-12-28 — Align firmware preparation order contract and restore roadmap headroom**; 99834 UTF-8 bytes; Git blob `67384bc74c489e91796d1a34cbd2d43615bdfb32`.
