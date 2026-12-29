@@ -2465,10 +2465,14 @@ jobs:
           assert "lan_dhcp_hosts_publish_operation" in lan_publish
           assert "lan_dhcp_hosts_queue_marker_operation" in lan_publish
           assert "lan_dhcp_hosts_fallback_marker_operation" in lan_publish
-          assert "return update_hosts_ap();" in lan_publish
-          assert "return lan_dhcp_hosts_retry_marker_update(retry_pending);" in lan_publish
-          assert "return lan_dhcp_hosts_retry_fallback_update(retry_pending);" in lan_publish
-          assert "nvram_set_int_temp(LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in lan_publish
+          hosts_publish_operation = body(lan_source, "lan_dhcp_hosts_publish_operation(void *opaque)")
+          hosts_queue_marker_operation = body(lan_source, "lan_dhcp_hosts_queue_marker_operation(void *opaque, int retry_pending)")
+          hosts_fallback_marker_operation = body(lan_source, "lan_dhcp_hosts_fallback_marker_operation(void *opaque, int retry_pending)")
+          hosts_fallback_update = body(lan_source, "lan_dhcp_hosts_retry_fallback_update(int retry_pending)")
+          assert "return update_hosts_ap();" in hosts_publish_operation
+          assert "return lan_dhcp_hosts_retry_marker_update(retry_pending);" in hosts_queue_marker_operation
+          assert "return lan_dhcp_hosts_retry_fallback_update(retry_pending);" in hosts_fallback_marker_operation
+          assert "nvram_set_int_temp(LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in hosts_fallback_update
           assert "LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in lan_callback_policy
           assert "create_hosts_lan(" not in lan_publish
           assert "LAN lease applied but hostname files could not be published" in lan_publish
