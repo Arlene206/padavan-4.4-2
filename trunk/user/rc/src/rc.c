@@ -941,9 +941,11 @@ rc_nvram_wlan_read_checked(int is_aband, const char *param,
 	api_result = nvram_wlan_get_checked(is_aband, param, value);
 	if (api_result < 0) {
 		status = errno ? errno : EIO;
+		errno = status;
 		logmessage(LOGNAME,
 			   "Router initialization stopped: cannot read %s_%s (status=%d)",
 			   is_aband ? "wl" : "rt", param, status);
+		errno = status;
 		return status;
 	}
 	*present = api_result;
@@ -967,9 +969,11 @@ rc_nvram_wlan_read_int_checked(int is_aband, const char *param, int *value)
 	}
 	if (rc_atoi_checked(text, value) != 0) {
 		status = errno ? errno : EIO;
+		errno = status;
 		logmessage(LOGNAME,
 			   "Router initialization stopped: invalid integer value for %s_%s (status=%d)",
 			   is_aband ? "wl" : "rt", param, status);
+		errno = status;
 		return status;
 	}
 	return 0;

@@ -151,4 +151,24 @@ for path in paths:
     assert push.count('"' + path + '"') == 1, path
     assert pr.count('"' + path + '"') == 1, path
 
+
+# WLAN checked-read helpers preserve the primary failure over diagnostics.
+wlan_read = body(rc, "rc_nvram_wlan_read_checked(int is_aband, const char *param,")
+wlan_read_diag = wlan_read.index("cannot read %s_%s")
+wlan_read_log = wlan_read.rfind("logmessage(", 0, wlan_read_diag)
+wlan_read_errno_before = wlan_read.rfind("errno = status;", 0, wlan_read_log)
+wlan_read_errno_after = wlan_read.index("errno = status;", wlan_read_diag)
+wlan_read_return = wlan_read.index("return status;", wlan_read_errno_after)
+assert wlan_read_errno_before >= 0
+assert wlan_read_log < wlan_read_diag < wlan_read_errno_after < wlan_read_return
+
+wlan_read_int = body(rc, "rc_nvram_wlan_read_int_checked(int is_aband, const char *param,")
+wlan_int_diag = wlan_read_int.index("invalid integer value for %s_%s")
+wlan_int_log = wlan_read_int.rfind("logmessage(", 0, wlan_int_diag)
+wlan_int_errno_before = wlan_read_int.rfind("errno = status;", 0, wlan_int_log)
+wlan_int_errno_after = wlan_read_int.index("errno = status;", wlan_int_diag)
+wlan_int_return = wlan_read_int.index("return status;", wlan_int_errno_after)
+assert wlan_int_errno_before >= 0
+assert wlan_int_log < wlan_int_diag < wlan_int_errno_after < wlan_int_return
+
 print("Router-mode NVRAM update failure gate: PASS")

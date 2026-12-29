@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve errno in checked WLAN NVRAM read helpers
+
+- `rc_nvram_wlan_read_checked()` and `rc_nvram_wlan_read_int_checked()` normalized backend/read-parse failures to a status, logged the failure, and returned without restoring the primary errno. Syslog could replace the cause seen by the RC boot caller.
+- Both helpers now set errno to the normalized status before logging and restore it immediately after the diagnostic. `scripts/check_router_mode_update.py` verifies assignment → log → restore → return for both paths; the existing router-mode workflow runs this checker for `rc.c`.
+- Parent `3f9ea1187734f40ddab6c3ac8d83df4470e51f99` exact-head corrective RC errno Actions remained queued at last poll: timezone #52470941770, RC LED #52470941898, MTD #52470942177, XY-C1 #52470941831, Process inventory #52470941857, Process fail-closed #52470940684, watchdog #52470940666, AI handoff #52470941889 and router runtime NVRAM #52470940652. New exact-head runs must validate this follow-up.
+
 ## 2026-12-29 — Repair malformed RC errno follow-up and add executable source contracts
 
 - Parent `0920c832c247662964ebd270b3a3847be1cd4206` contained accidental source edits that placed `errno = status` before its declaration, removed the semicolon from `rc_io_retry_progress()`, and changed the LED input guard to an invalid unbraced statement using an uninitialized status. The attempted `rc_errno_log_cases` checker also used declaration text as a diagnostic marker, so its ordering logic could not be valid.
