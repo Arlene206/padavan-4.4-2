@@ -242,8 +242,6 @@ reconcile_start = update_prefix.index("/* Reconcile all configured downstream in
 assert zero_lifetime < zero_cleanup < zero_return < reconcile_start
 
 assert "dhcp6c_ia_t2_from_duration(duration)" in ia
-assert "dhcp6c_ia_t1_from_duration(duration)" in update_ia
-assert "ia->t1 = duration / 2;" not in update_ia
 assert "dhcp6c_ia_t1_from_t2(ia->t2)" in ia
 assert "duration * 4 / 5" not in ia
 assert "ia->t2 * 5 / 8" not in ia
@@ -256,6 +254,8 @@ assert "dhcp6c_ia_t2_minimum_if_local" in policy
 assert "0xfffffffeU" in test and "2000000000U" in test
 
 update_ia = function_body(ia, "int update_ia(struct dhcp6_list *iahead")
+assert "dhcp6c_ia_t1_from_duration(duration)" in update_ia
+assert "ia->t1 = duration / 2;" not in update_ia
 assert "preferred_duration = pref_duration(ia->ctl)" in update_ia
 assert "valid_duration(ia->ctl)" in update_ia
 assert "dhcp6c_ia_local_timer_duration(" in update_ia

@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix DHCPv6 source checker declaration order
+
+- The exact-head DHCPv6 IA workflow on `411591c30ae09fac641f94c3234c51eb1adba0ac` compiled and passed its first sanitizer-backed rate-limit policy test, then failed in `scripts/check_dhcp6c_ia_publication.py` with `NameError: update_ia is not defined`. The new T1 helper assertion had been inserted before the checker extracted the `update_ia()` function body.
+- Move both helper-use and removed-division assertions directly after the function-body extraction. This is a checker-order defect, not a production or C regression failure; the IA C policy test had not yet run in that attempt.
+- Current parent SHA was `5b9dfaa7c4318a9e0332efd875a008b6fd31c176`; re-trigger the DHCPv6 IA workflow on the correction and verify the complete GNU89 ASan/UBSan policy suite. The independent WAN L2TP checker correction was committed on the intervening parent.
+
 ## 2026-12-29 — Align WAN VLAN checker with L2TP errno handoff
 
 - The exact-SHA WAN route workflow reached its static source checks and failed because `check_wan_vlan_setup.py` still searched for the former two-argument `merge_l2tp_server_start_status()` call. The production helper now receives `wan_start_errno`; updated the checker to assert capture-before-publish and the three-argument merge call.
