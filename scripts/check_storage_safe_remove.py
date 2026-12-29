@@ -4087,7 +4087,7 @@ require(
 
 
 
-require("storage_safe_remove_snapshot_transfer_allowed(" in storage_stop_policy and
+require("storage_safe_remove_snapshot_transfer_allowed(" in policy and
         "storage_safe_remove_snapshot_transfer_allowed(1, 1)" in storage_start_test,
         "partial storage eject snapshot-transfer phase must have a policy regression")
 

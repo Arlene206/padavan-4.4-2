@@ -1,3 +1,7 @@
+## 2026-12-28 — Fix final storage checker policy binding
+
+- Exact-head USB storage run #52455181633 on `5cfa7814679449e60f078114d4056801956964f3` passed all 65 preceding compiled and source-order regression steps, including the normalized snapshot-transfer contract. Its final Python check failed with `NameError: storage_stop_policy is not defined` at line 4090. The checker already loads the exact `storage_service_stop_policy.h` into `policy` and its regression fixture into `storage_start_test`; changed the assertion to use that existing binding. No firmware/runtime source changed. Exact-new-head USB storage and documentation Actions are pending.
+
 ## 2026-12-28 — Normalize storage snapshot-transfer source assertion
 
 - Exact-head USB storage run #52454556599 on `07f05c5f66faa65317ea9657f7545442bb3b8e13` passed the production regressions and caller-graph checks, then failed in the final `check_storage_safe_remove.py` contract. The only failing condition required the snapshot-transfer call to appear on one physical source line, but `services_stor.c` correctly wraps the function arguments across lines. Replaced that whitespace-sensitive literal with a regex that accepts formatting while still pinning both phase arguments. No product source or runtime regression failed; exact-head rerun is pending.
