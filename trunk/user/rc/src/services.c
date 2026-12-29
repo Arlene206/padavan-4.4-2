@@ -999,6 +999,7 @@ start_klogd_unlocked(void)
 				errno = start_errno;
 				logmessage(LOGNAME, "cannot verify klogd startup (errno=%d)",
 					   start_errno);
+				rc_service_lifecycle_restore_errno(start_errno);
 				if (already_running)
 					return start_errno;
 				return optional_daemon_rollback_failed_start(
@@ -1022,9 +1023,11 @@ start_klogd_unlocked(void)
 	errno = ETIMEDOUT;
 	if (already_running) {
 		logmessage(LOGNAME, "existing klogd did not remain running during readiness probe");
+		rc_service_lifecycle_restore_errno(ETIMEDOUT);
 		return ETIMEDOUT;
 	}
 	logmessage(LOGNAME, "klogd did not remain running after launch");
+	rc_service_lifecycle_restore_errno(ETIMEDOUT);
 	return optional_daemon_rollback_failed_start("klogd", -1, ETIMEDOUT);
 }
 

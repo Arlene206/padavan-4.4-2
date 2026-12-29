@@ -2123,6 +2123,39 @@ assert 'logmessage(LOGNAME, "cannot verify syslogd startup (errno=%d)",' in sysl
 assert "start_errno);" in syslogd_start[syslogd_start.index("cannot verify syslogd startup"): ]
 assert 'logmessage(LOGNAME, "cannot verify klogd startup (errno=%d)",' in klogd_start
 assert "start_errno);" in klogd_start[klogd_start.index("cannot verify klogd startup"): ]
+klogd_unknown_log = klogd_start.index(
+    'logmessage(LOGNAME, "cannot verify klogd startup (errno=%d)"'
+)
+klogd_unknown_restore = klogd_start.index(
+    "rc_service_lifecycle_restore_errno(start_errno);", klogd_unknown_log
+)
+klogd_unknown_return = klogd_start.index(
+    "if (already_running)", klogd_unknown_restore
+)
+assert klogd_unknown_log < klogd_unknown_restore < klogd_unknown_return
+
+klogd_timeout_log = klogd_start.index(
+    '"existing klogd did not remain running during readiness probe"'
+)
+klogd_timeout_restore = klogd_start.index(
+    "rc_service_lifecycle_restore_errno(ETIMEDOUT);", klogd_timeout_log
+)
+klogd_timeout_return = klogd_start.index(
+    "return ETIMEDOUT;", klogd_timeout_restore
+)
+assert klogd_timeout_log < klogd_timeout_restore < klogd_timeout_return
+klogd_launch_timeout_log = klogd_start.index(
+    '"klogd did not remain running after launch"'
+)
+klogd_launch_timeout_restore = klogd_start.index(
+    "rc_service_lifecycle_restore_errno(ETIMEDOUT);",
+    klogd_launch_timeout_log,
+)
+klogd_launch_timeout_rollback = klogd_start.index(
+    'optional_daemon_rollback_failed_start("klogd", -1, ETIMEDOUT)',
+    klogd_launch_timeout_restore,
+)
+assert klogd_launch_timeout_log < klogd_launch_timeout_restore < klogd_launch_timeout_rollback
 syslogd_launch_call = "start_status = _eval(syslogd_argv, NULL, 0, NULL);"
 syslogd_launch_at = syslogd_start.index(syslogd_launch_call)
 syslogd_errno_at = syslogd_start.index(

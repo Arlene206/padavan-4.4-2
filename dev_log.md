@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve klogd readiness errno across diagnostics
+
+- The klogd start postcondition path can attach to an already-running daemon while its PID is being published. When a non-retryable identity probe or readiness timeout occurs, the helper logged the captured `start_errno`/`ETIMEDOUT` and returned that error without restoring errno; syslog can replace the actual readiness cause.
+- Restore the captured value after each diagnostic, including the post-launch timeout before rollback. The Process integration checker now asserts log → restore → existing-daemon return / rollback ordering for all three branches. No readiness thresholds or rollback decisions changed.
+- Parent SHA `f0be6159bd31aed78128bce0459f4374b8dd0d9a` had Process #52466877968, klogd/Logger #52466878111, XY-C1 #52466878059, AI handoff #52466878255 and Infosvr #52466878201 queued; RStats #52466878006 was queued. New exact-head Actions are required. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Preserve RStats lifecycle errno across syslog
 
 - A caller-backed audit found RStats error paths that intentionally set `errno` before logging but returned without restoring it: non-retryable PID-identity verification failure for an already-running daemon, timeout while waiting for its published PID identity, and all four public lifecycle lock-acquisition failures (time notification, stop, start and restart).
