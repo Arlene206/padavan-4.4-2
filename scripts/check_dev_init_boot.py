@@ -1204,6 +1204,13 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
+# The required script lives at /sbin and runs before PID 1 publishes its own PATH.
+# Never let system() resolve this boot-critical command through inherited PATH.
+dev_init_commands = re.findall(
+    r'dev_init_wait_status\s*=\s*system\("([^"]+)"\);', loop)
+assert dev_init_commands == ["/sbin/dev_init.sh", "/sbin/dev_init.sh -l"], (
+    "PID 1 device initialization must use the absolute /sbin script path"
+)
 assert loop_compact.index("dev_init_wait_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
@@ -1688,6 +1695,13 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
+# The required script lives at /sbin and runs before PID 1 publishes its own PATH.
+# Never let system() resolve this boot-critical command through inherited PATH.
+dev_init_commands = re.findall(
+    r'dev_init_wait_status\s*=\s*system\("([^"]+)"\);', loop)
+assert dev_init_commands == ["/sbin/dev_init.sh", "/sbin/dev_init.sh -l"], (
+    "PID 1 device initialization must use the absolute /sbin script path"
+)
 assert loop_compact.index("dev_init_wait_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
@@ -2171,6 +2185,13 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
+# The required script lives at /sbin and runs before PID 1 publishes its own PATH.
+# Never let system() resolve this boot-critical command through inherited PATH.
+dev_init_commands = re.findall(
+    r'dev_init_wait_status\s*=\s*system\("([^"]+)"\);', loop)
+assert dev_init_commands == ["/sbin/dev_init.sh", "/sbin/dev_init.sh -l"], (
+    "PID 1 device initialization must use the absolute /sbin script path"
+)
 assert loop_compact.index("dev_init_wait_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
@@ -2655,6 +2676,13 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
+# The required script lives at /sbin and runs before PID 1 publishes its own PATH.
+# Never let system() resolve this boot-critical command through inherited PATH.
+dev_init_commands = re.findall(
+    r'dev_init_wait_status\s*=\s*system\("([^"]+)"\);', loop)
+assert dev_init_commands == ["/sbin/dev_init.sh", "/sbin/dev_init.sh -l"], (
+    "PID 1 device initialization must use the absolute /sbin script path"
+)
 assert loop_compact.index("dev_init_wait_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy

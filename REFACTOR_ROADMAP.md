@@ -1,3 +1,8 @@
+## 2026-12-29 — PID 1 invokes device initialization by absolute path
+
+- `init_main_loop()` previously used the bare command `dev_init.sh` through `system()` before publishing PID 1's controlled `PATH`. The shipped executable is `/sbin/dev_init.sh`; both RAM-size branches now use absolute paths so boot does not depend on inherited command-search state.
+- `scripts/check_dev_init_boot.py` now checks the exact normal/low-RAM command pair as well as the required ordering before `init_router()`. Process lifecycle and XY-C1 exact-head Actions are required; no firmware L3 or physical-router L4 claim until their respective checks complete.
+
 ## 2026-12-28 — Firmware-abort storage restore includes independently active whole-disk nodes
 
 - Product SHA 829844baef69806bf786dd87caf06c915cb2f96c fixes the restore policy to replay an active whole-device node as well as every active child partition; the regression covers success and first-error aggregation. Storage hotplug and XY-C1 exact-head runs were pending at last poll; no L3/L4 claim.

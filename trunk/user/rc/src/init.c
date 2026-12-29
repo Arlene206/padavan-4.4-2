@@ -1338,9 +1338,9 @@ init_main_loop(void)
 	early_boot_status = init_time();
 	errno = 0;
 #if BOARD_RAM_SIZE > 32
-	dev_init_wait_status = system("dev_init.sh");
+	dev_init_wait_status = system("/sbin/dev_init.sh");
 #else
-	dev_init_wait_status = system("dev_init.sh -l");
+	dev_init_wait_status = system("/sbin/dev_init.sh -l");
 #endif
 	dev_init_errno = errno;
 	dev_init_status = rc_service_system_command_status(

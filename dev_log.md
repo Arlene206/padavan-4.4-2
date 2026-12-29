@@ -1,3 +1,9 @@
+## 2026-12-29 — Invoke PID 1 device initialization by absolute path
+
+- `init_main_loop()` ran `system("dev_init.sh")` before installing PID 1's controlled `PATH`. The shipped script is installed as executable `/sbin/dev_init.sh`; resolving its bare name through inherited `PATH` could fail on a minimal environment or select a different same-name script.
+- Both normal-RAM and low-RAM startup branches now invoke `/sbin/dev_init.sh` explicitly. This keeps the required mount/device/security bootstrap independent of inherited command-search state.
+- Extended `check_dev_init_boot.py` to require the exact pair of absolute commands, preserving the ordering check that device initialization precedes `init_router()`. Existing Process lifecycle regression runs this checker; XY-C1 watches `init.c` for firmware validation. Exact-head Actions must be inspected before claiming verification.
+
 ## 2026-12-29 — Exercise VPN lifecycle lock release error paths
 
 - The VPN lifecycle lock implementation already boundedly retries `fcntl(F_SETLK, F_UNLCK)` on EINTR, always attempts descriptor close after an unlock failure, preserves the first unlock errno, and reports close-only errors. Existing coverage exercised open/acquire EINTR but had no deterministic coverage for release.
