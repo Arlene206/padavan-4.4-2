@@ -371,7 +371,7 @@ assert "lan_dhcp_hosts_queue_marker_operation" in hosts_retry
 assert "lan_dhcp_hosts_fallback_marker_operation" in hosts_retry
 assert "create_hosts_lan(" not in hosts_retry
 hosts_publish_op = c_function_body(
-    lan, "lan_dhcp_hosts_publish_operation(void)")
+    lan, "lan_dhcp_hosts_publish_operation(void *opaque)")
 hosts_queue_op = c_function_body(
     lan, "lan_dhcp_hosts_queue_marker_operation(")
 hosts_fallback_op = c_function_body(
