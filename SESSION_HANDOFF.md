@@ -5,25 +5,24 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` at this checkpoint: `427451dd978f811feeb4530c4e04b98cf59d290a`; always fetch its live ref before every write.
-- Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the freshly fetched SHA as `expected_sha`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Re-confirmed unchanged; keep immutable.
-- PR #1 is closed and unmerged; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
+- Live `main` before this checker correction: `d0d4b8be0228ff4512a77ab4f497724240b86b83`; fetch the live ref before every write.
+- Main is the only development branch. Each write is one full Git tree/commit followed by `force:false` expected-SHA ref update.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep immutable.
+- PR #1 remains closed/unmerged; CA trust-store update is on main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- Latest live `main` before this checker correction: `427451dd978f811feeb4530c4e04b98cf59d290a`.
-- Immediate P1 CI repair: Wireless run #52620157556 on exact SHA `456782910b7c7f25a1bab59c0d0bbcdd67ed0e93` passed the guest schedule compile/run, the guest-isolation assertions, and the M2U test fixture path read; it then failed at inline Python line 238 because the M2U regression invocation assertion still expected `test_m2u_operation_errno_is_preserved_by_startup_result();`. The C test is invoked in the short-circuit test-suite chain as `test_m2u_operation_errno_is_preserved_by_startup_result() ||`; correct only this workflow marker. The root-vs-rc fixture path was already corrected on 4567829.
-- Exact SHA 4567829 other Actions: AI handoff #52620157524, workflow-size #52620157715, HTTPD #52620157619, 802.1x #52620157585 and MiniUPnP UDP #52620157546, NFQUEUE #52620157597, options #52620157549, select #52620157600, SSDP #52620157591 and network/lease #52620157624 PASS. Wireless #52620157556 failed only at the stale M2U invocation-text marker. XY-C1 #52620157481 remained IN_PROGRESS when last checked.
-- Caller-level IPv6 P1 is now implemented on exact main `427451dd978f811feeb4530c4e04b98cf59d290a` (`fix(ipv6): snapshot LAN address before global flush`). The new orchestration helper snapshots/publishes LAN configuration before global address flush; snapshot failure prevents destructive flush, and successful snapshot still attempts LAN reload after a flush error. Regression callbacks cover failure/order/error separation, and the source checker pins production order. Exact SHA 427 IPv6 service-type run #52620359396 was QUEUED at last inspection; other dependent Actions were IN_PROGRESS/QUEUED. Inspect all exact-head Actions before claiming validation.
-- Existing IPv6 trigger parity remains enforced (36 required workflow paths, no duplicates, push/pull_request parity); this change adds no new workflow path.
-- Prior reviewed scopes remain closed: WAN start/stop, DHCPv6 callback generation fencing, SIT rollback, and LAN6 helper/snapshot/reset internals. The newly repaired issue is their previously unreviewed destructive caller order.
-- Firmware L3 is verified only for product SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; this newer product-source SHA does not inherit that result. Physical-router L4 is NOT VERIFIED.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`. PR #1 remains closed/unmerged; its CA trust-store fix is on main.
+- Latest live `main` before this checker ## Active task
 
-## Verification boundary
+- Latest live `main` before this checker correction: `d0d4b8be0228ff4512a77ab4f497724240b86b83`.
+- Wireless checker repair is on main at `d0d4b8be0228ff4512a77ab4f497724240b86b83`: the M2U regression invocation assertion now matches its actual `() ||` test-suite chain; its exact Wireless run #52620494513 was queued at last query, along with dependent checks. Earlier exact failure #52620157556 is documented in `dev_log.md`; finish all exact-d0d4 runs and inspect any new failure.
+- IPv6 caller-order fix is on main at `427451dd978f811feeb4530c4e04b98cf59d290a`. New helper ensures `reset_lan6_vars()` snapshot/publication succeeds before the destructive global IPv6 flush; snapshot failure preserves live addresses; flush status is reported separately and LAN reload is still attempted after successful snapshot. The three added callback policy cases compiled and executed PASS under GNU89/Werror/ASan/UBSan on exact SHA 427451d.
+- Exact IPv6 run #52620359396 failed only in the final checker at line 180 because the just-added checker used literal backslash-n in `int\\nmain(void)`; the branch delimiter also had an over-escaped newline/tab. Corrected both in this follow-up; require exact-head IPv6 service-type rerun. All prior ten compile/run steps passed on SHA 427451d, including the new regression. On that SHA AI #52620359348, DNSMasq #52620359277, 802.1x #52620359359, MiniUPnP options #52620359247, select #52620359300, UDP #52620359321, SSDP #52620359302, NFQUEUE #52620359382, network/lease #52620359402, AP/router #52620359281, Firewall Startup #52620359449, WAN DHCP callback #52620359368 and Process inventory #52620359270 passed. WAN route #52620359353 failed independently; XY-C1 #52620359278, DBDC #52620359367, Process lifecycle #52620359442 and NVRAM #52620359316 were in progress at last poll.
+- Firmware L3 evidence remains only product SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; the IPv6 fix requires its own same-source XY-C1 Build/TRX/artifact before L3 can be claimed. Physical-router L4 NOT VERIFIED.
+- Prior reviewed IPv6 scopes: WAN start/stop, DHCPv6 callback generation fencing, SIT rollback, LAN6 helper/snapshot/reset internals. New repair is at the destructive caller-level ordering boundary.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`. PR #1 stays closed/unmerged.
 
-- Exact SHA `d1c964b33067945276113782f555a11eeeb75ed0`: Process lifecycle #52605478179 PASS; Service lifecycle ESRCH #52605477910 PASS; AI handoff docs #52605478064 PASS; MiniUPnP UDP #52605477810 PASS, NFQUEUE #52605477818, 802.1x #52605477667, HTTPD security #52605478476, MiniUPnP select bounds #52605477982, SSDP header bounds #52605477983, parser whitespace/pointer safety #52605478136, network/lease text safety #52605477688, LLTD lifecycle #52605477850 PASS. All reported runs were completed successfully on this exact SHA.
+113782f555a11eeeb75ed0`: Process lifecycle #52605478179 PASS; Service lifecycle ESRCH #52605477910 PASS; AI handoff docs #52605478064 PASS; MiniUPnP UDP #52605477810 PASS, NFQUEUE #52605477818, 802.1x #52605477667, HTTPD security #52605478476, MiniUPnP select bounds #52605477982, SSDP header bounds #52605477983, parser whitespace/pointer safety #52605478136, network/lease text safety #52605477688, LLTD lifecycle #52605477850 PASS. All reported runs were completed successfully on this exact SHA.
 - Firmware L3 on exact product-source SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`: XY-C1 run #52604381696 passed Build, TRX verification and artifact upload (artifact `18180182751`, `firmware-XY-C1-20261229.1`); DBDC run #52604381789 passed both production cross-build jobs. Router hardware L4 has not been performed.
 
 - Exact SHA `7bb2ee397edac3554db862dfe7c6e0232d008a42`: Service lifecycle ESRCH #52605111539 PASS; AI handoff docs #52605111336 PASS; Process lifecycle regression #52605111569 IN_PROGRESS at checkpoint. This SHA contains the first trigger-parity checker iteration, which is corrected in the next commit.
@@ -71,9 +70,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect every exact-head push Action for the M2U-marker correction. Require Wireless radio state and workflow-size/AI handoff checks to PASS; then inspect the already-triggered SHA `427451dd978f811feeb4530c4e04b98cf59d290a` IPv6 service-type run #52620359396 and its dependent Actions.
-2. If the IPv6 workflow fails, fix the first causal test/checker issue without weakening the ordering contract. If it passes, continue with a different concrete network/wireless/router-state caller and add a focused regression for any demonstrated defect.
-3. L3 evidence remains only `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; the new IPv6 source commit needs its own XY-C1 Build/TRX/artifact before any L3 claim. Physical-router L4 remains NOT VERIFIED. Preserve the frozen backup.
+1. Query exact-head Actions for this checker correction; the IPv6 service-type job must pass its final integration source checker. Check the Wireless M2U matcher fix `d0d4b8b` and all its pending runs through terminal status.
+2. Diagnose the independent WAN route failure `#52620359353` on exact source SHA `427451d` from its job log, then fix only if a concrete regression is found.
+3. Continue bounded network/wireless/router-state review after CI is green. L3 is verified only for `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; this source SHA needs its own XY-C1 Build/TRX/artifact. Physical-router L4 remains NOT VERIFIED. Preserve the frozen backup.
 
 ## Mandatory handoff checkpoint
 

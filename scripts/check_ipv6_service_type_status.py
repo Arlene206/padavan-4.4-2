@@ -177,7 +177,7 @@ for marker in (
     "test_lan_snapshot_flush_gate_rejects_missing_callbacks",
 ):
     assert marker in restart_test
-restart_test_main = function_body(restart_test, "int\\nmain(void)")
+restart_test_main = function_body(restart_test, "int" + chr(10) + "main(void)")
 for marker in (
     "test_lan_snapshot_failure_prevents_global_address_flush()",
     "test_lan_snapshot_precedes_flush_and_flush_error_is_separate()",
@@ -186,7 +186,7 @@ for marker in (
     assert marker in restart_test_main
 
 enable_branch_marker = restart.index("if (ipv6_type == IPV6_DISABLED)")
-enable_branch = restart[restart.index("\\n\\t} else {", enable_branch_marker):]
+enable_branch = restart[restart.index("\n\t} else {", enable_branch_marker):]
 enable_compact = "".join(enable_branch.split())
 lan_flush_call = (
     "ipv6_restart_prepare_lan_address_flush("
