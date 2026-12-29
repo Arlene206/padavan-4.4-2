@@ -2564,6 +2564,7 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 		logmessage(LOGNAME,
 			   "5GHz AP startup aborted: cannot read mode_x (status=%d)",
 			   mode_status);
+		rc_service_lifecycle_restore_errno(mode_status);
 		return -mode_status;
 	}
 
@@ -2575,6 +2576,7 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 			logmessage(LOGNAME,
 				   "5GHz AP startup aborted: cannot verify guest schedule (status=%d)",
 				   guest_status);
+			rc_service_lifecycle_restore_errno(guest_status);
 			return -guest_status;
 		}
 	}
@@ -2700,6 +2702,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 		logmessage(LOGNAME,
 			   "2.4GHz radio startup aborted: cannot read mode_x (status=%d)",
 			   mode_status);
+		rc_service_lifecycle_restore_errno(mode_status);
 		return -mode_status;
 	}
 #if defined(USE_RT3352_MII)
@@ -2709,6 +2712,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 		logmessage(LOGNAME,
 			   "2.4GHz iNIC startup aborted: cannot verify AP/router mode (status=%d)",
 			   ap_mode_status);
+		rc_service_lifecycle_restore_errno(ap_mode_status);
 		return -ap_mode_status;
 	}
 
@@ -2727,6 +2731,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 		logmessage(LOGNAME,
 			   "iNIC startup aborted: cannot read inic_disable (status=%d)",
 			   policy_status);
+		rc_service_lifecycle_restore_errno(policy_status);
 		return -policy_status;
 	}
 
@@ -2742,6 +2747,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 			logmessage(LOGNAME,
 				   "iNIC startup aborted: cannot verify guest AP schedule (status=%d)",
 				   operation_status);
+			rc_service_lifecycle_restore_errno(operation_status);
 			return -operation_status;
 		}
 	}
@@ -2759,6 +2765,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 		logmessage(LOGNAME,
 			   "iNIC startup aborted: cannot read authentication mode (status=%d)",
 			   auth_mode_status);
+		rc_service_lifecycle_restore_errno(auth_mode_status);
 		return -auth_mode_status;
 	}
 #endif
@@ -2772,6 +2779,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 			logmessage(LOGNAME,
 				   "2.4GHz AP startup aborted: cannot verify guest schedule (status=%d)",
 				   guest_status);
+			rc_service_lifecycle_restore_errno(guest_status);
 			return -guest_status;
 		}
 	}

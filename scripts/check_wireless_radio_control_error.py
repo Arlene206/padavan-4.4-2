@@ -470,6 +470,41 @@ def main() -> None:
         "bridge detach must apply optional-port ENODEV policy after -1/errno normalization",
     )
 
+    # AP startup preflight returns negative errno-style statuses. Diagnostics
+    # may overwrite errno; each abort must restore the checked cause afterward.
+    for signature, failures in (
+        (
+            "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+            (
+                ("mode_status", "5GHz AP startup aborted: cannot read mode_x"),
+                ("guest_status", "5GHz AP startup aborted: cannot verify guest schedule"),
+            ),
+        ),
+        (
+            "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+            (
+                ("mode_status", "2.4GHz radio startup aborted: cannot read mode_x"),
+                ("ap_mode_status", "2.4GHz iNIC startup aborted: cannot verify AP/router mode"),
+                ("policy_status", "iNIC startup aborted: cannot read inic_disable"),
+                ("operation_status", "iNIC startup aborted: cannot verify guest AP schedule"),
+                ("auth_mode_status", "iNIC startup aborted: cannot read authentication mode"),
+                ("guest_status", "2.4GHz AP startup aborted: cannot verify guest schedule"),
+            ),
+        ),
+    ):
+        startup = compact(function_body(source, signature))
+        for status, diagnostic in failures:
+            diagnostic_at = startup.index(diagnostic)
+            log_at = startup.rfind("logmessage(", 0, diagnostic_at)
+            log_end = startup.index(");", diagnostic_at)
+            restore = f"rc_service_lifecycle_restore_errno({status});"
+            restore_at = startup.index(restore, log_end)
+            return_at = startup.index(f"return-{status};", restore_at)
+            require(
+                log_at >= 0 and log_at < diagnostic_at < log_end < restore_at < return_at,
+                f"{signature}: {status} must restore its errno after the startup diagnostic",
+            )
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 
