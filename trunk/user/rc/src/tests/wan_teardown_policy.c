@@ -195,6 +195,41 @@ test_status_update_handles_errno_and_ioctl_failures(void)
 	assert(wan_teardown_status_update(-1, EIO) == -1);
 }
 
+
+static void
+test_bridge_cleanup_preserves_first_errno_across_operations(void)
+{
+	int status = 0, first_errno = 0;
+
+	/* A raw ifconfig() failure remains primary after later bridge work fails. */
+	errno = ENODEV;
+	first_errno = wan_teardown_first_error_errno(first_errno, -1, errno);
+	status = wan_teardown_status_update(status, -1);
+	errno = EBUSY;
+	first_errno = wan_teardown_first_error_errno(first_errno, EIO, errno);
+	status = wan_teardown_status_update(status, EIO);
+	errno = EBADF;
+	if (status != 0 && first_errno > 0)
+		rc_service_lifecycle_restore_errno(first_errno);
+	assert(status == -1);
+	assert(errno == ENODEV);
+
+	/* A failed bridge lookup has no later interface operation to preserve. */
+	status = 0;
+	first_errno = 0;
+	first_errno = wan_teardown_first_error_errno(first_errno, -1, EACCES);
+	status = wan_teardown_status_update(status, -1);
+	errno = EIO;
+	if (status != 0 && first_errno > 0)
+		rc_service_lifecycle_restore_errno(first_errno);
+	assert(status == -1);
+	assert(errno == EACCES);
+
+	/* Normalize a negative callback that did not supply errno. */
+	assert(wan_teardown_first_error_errno(0, -1, 0) == EIO);
+}
+
+
 static void
 test_man_dns_route_policy_fails_closed_on_unknown_protocol(void)
 {
@@ -650,6 +685,7 @@ main(void)
 	test_invalid_required_inputs_fail_without_side_effects();
 	test_wan_bridge_lookup_distinguishes_absence_from_errors();
 	test_status_update_handles_errno_and_ioctl_failures();
+	test_bridge_cleanup_preserves_first_errno_across_operations();
 	test_transport_interface_snapshot_fails_closed_and_selects_targets();
 	test_gateway_host_route_requires_a_complete_checked_snapshot();
 	test_gateway_host_route_rejects_invalid_address_and_netmask();

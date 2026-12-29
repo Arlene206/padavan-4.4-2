@@ -1937,13 +1937,14 @@ rollback:
 static int
 disassembly_bridges_wan(void)
 {
-	int i, ret, status = 0;
+	int i, ret, status = 0, first_errno = 0;
 	int bridge_ifindex, lookup_errno, lookup_status;
 	char br_ifname[16];
 
 	/* disassembly all wan bridges brwan5..brwan0 */
 	for (i = 5; i >= 0; i--) {
 		snprintf(br_ifname, sizeof(br_ifname), "%s%d", BRPREFIX_WAN, i);
+		errno = 0;
 		bridge_ifindex = get_interface_index(br_ifname);
 		lookup_errno = errno;
 		lookup_status = wan_teardown_bridge_lookup_status(bridge_ifindex,
@@ -1951,19 +1952,29 @@ disassembly_bridges_wan(void)
 		if (lookup_status == 0)
 			continue;
 		if (lookup_status < 0) {
+			first_errno = wan_teardown_first_error_errno(
+				first_errno, -1, lookup_errno);
 			status = wan_teardown_status_update(status, -1);
 			logmessage(LOGNAME, "WAN bridge %s interface-index lookup failed (errno=%d)",
 				   br_ifname, lookup_errno);
 			continue;
 		}
 
+		errno = 0;
 		ret = ifconfig(br_ifname, 0, NULL, NULL);
+		if (ret != 0)
+			first_errno = wan_teardown_first_error_errno(
+				first_errno, ret, errno);
 		status = wan_teardown_status_update(status, ret);
 		if (ret != 0)
 			logmessage(LOGNAME, "WAN bridge %s shutdown failed (status=%d)",
 				   br_ifname, ret);
 
+		errno = 0;
 		ret = br_del_all_ifs(br_ifname, 1, 1);
+		if (ret != 0)
+			first_errno = wan_teardown_first_error_errno(
+				first_errno, ret, errno);
 		status = wan_teardown_status_update(status, ret);
 		if (ret != 0) {
 			logmessage(LOGNAME, "WAN bridge %s port teardown incomplete (status=%d)",
@@ -1971,13 +1982,19 @@ disassembly_bridges_wan(void)
 			continue;
 		}
 
+		errno = 0;
 		ret = br_add_del_bridge(br_ifname, 0);
+		if (ret != 0)
+			first_errno = wan_teardown_first_error_errno(
+				first_errno, ret, errno);
 		status = wan_teardown_status_update(status, ret);
 		if (ret != 0)
 			logmessage(LOGNAME, "WAN bridge %s removal failed (status=%d)",
 				   br_ifname, ret);
 	}
 
+	if (status != 0 && first_errno > 0)
+		rc_service_lifecycle_restore_errno(first_errno);
 	return status;
 }
 

@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve WAN bridge teardown errno across independent cleanup
+
+- `disassembly_bridges_wan()` normalizes every failed bridge operation to status `-1` and continues: bridge-index lookup, `ifconfig()`, port detachment and bridge removal. A raw `-1` from `ifconfig()` could therefore be followed by port cleanup and diagnostics that changed errno; the full WAN restart then entered another NVRAM error-state update, obscuring the initiating cause.
+- Clear errno before each independent operation, capture the first meaningful errno with `wan_teardown_first_error_errno()`, and restore it immediately before returning the aggregate failure. Preserve absent-bridge handling (ENODEV remains a skip) and the existing continue/skip bridge-removal policy.
+- Added a GNU89 teardown policy regression for primary errno surviving later port cleanup and for lookup failure normalization. Strengthened the workflow's source contract to require the operation captures and final errno restoration.
+- No local firmware cross-build or physical-router test was run. Exact-head WAN teardown Actions must compile and run the regression.
+
 ## 2026-12-29 — Avoid stale errno when a raw DHCP deconfig error has no errno
 
 - Tightened the same IPTV deconfig errno fix: when the operation selected for the returned negative status has no errno, explicitly restore zero rather than falling back to an earlier operation's errno or leaving a later successful callback's stale errno.
