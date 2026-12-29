@@ -1,3 +1,9 @@
+## 2026-12-29 — Align VPN lifecycle and handoff contracts with the errno fix
+
+- Exact-head VPN workflow for `8608915607b753e5cd08a26169f22ae566e8d87f` compiled and ran all preceding VPN policy tests successfully, then its lifecycle source checker failed because the custom-hook assertion still required the old `return cleanup_failed ? -1 : 0;` form for the down callback. The errno fix intentionally uses an explicit final failure block; updated the checker to assert the new down form while leaving the up form unchanged.
+- The exact-head AI handoff validator rejected the replacement handoff because it lacked the canonical repository/task/verification/next-action headings and mandatory accuracy-checkpoint section. Restored the validator contract in the active checkpoint.
+- This is a checker/document-contract correction only; no additional production behavior changed. Revalidate both workflows on the new exact main SHA.
+
 ## 2026-12-29 — Preserve VPN disconnect callback snapshot errno through cleanup
 
 - `ipdown_vpns_main()` recorded the errno from a failed checked NVRAM callback-mode snapshot, but then continued route, firewall, lease, hook, relay and lifecycle-lock cleanup and returned `-1` without restoring that saved errno. Diagnostics or later syscalls could replace the primary read failure.

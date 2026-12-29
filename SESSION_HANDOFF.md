@@ -1,43 +1,54 @@
-# Padavan 4.4 — Session handoff
+# Cross-session execution mandate
 
-## Repository state and branch rules
+Continue development in one atomic main commit per logical source/test/checker slice. Before context exhaustion, leave an accurate handoff checkpoint in Git. The backup branch is archival and immutable.
 
-- Repository: `Arlene206/padavan-4.4-2`
-- Development branch: `main` only. This atomic source/test/checker/handoff changeset is based directly on parent `4e31ba09992c3e681a13ac1834a2e34e4a4d2c72`. At the next takeover, fetch live `main` and use that exact HEAD for all expected-SHA writes; do not infer the resulting commit SHA from this text.
-- Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never switch to, write, rename, reset, merge, prune or delete it.
-- No development branches or pull requests. Never force-push. Multi-file work must use all blobs → one complete tree → one commit → non-force `update_ref` with the exact expected parent SHA.
-- PR #1 is already closed after its valid CA trust-store/bootstrap work was ported to main in the earlier `74b66ff960457379518d13c723c44a3515e6a228` change. No further PR #1 action is required.
+## Current repository state
 
-## Current engineering checkpoint
+- Repository: `Arlene206/padavan-4.4-2`.
+- Development branch: `main` only. This checkpoint repair is based on current parent `8608915607b753e5cd08a26169f22ae566e8d87f`; fetch the live HEAD before the next write and use it as the expected SHA. The commit that updates this handoff is the new baseline; do not invent its SHA from this text.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never write, rename, reset, merge, prune or delete it.
+- Do not create development branches or PRs. Build complete Git tree and one commit, then update `main` non-forcibly with exact `expected_sha`.
+- Closed PR #1's valid CA trust-store work was already ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; no PR inventory work remains.
 
-The active source area is VPN server PPP callback lifecycle handling.
+## Active task
 
-This checkpoint fixes a concrete errno-loss bug in `trunk/user/rc/src/vpn_server.c`:
+VPN server PPP callbacks.
 
-- `ipdown_vpns_main()` calls `vpn_server_read_callback_mode_snapshot()`. On a checked NVRAM read failure, that helper returns `-1` with a meaningful errno (or EIO fallback).
-- The down callback intentionally continues best-effort route, firewall, lease, optional hook, relay and lifecycle-lock cleanup. It marked the overall callback failed but did not restore the mode-snapshot errno before returning `-1`; a later operation or diagnostic could overwrite the original cause.
-- The callback now clears stale errno before the snapshot, captures its first meaningful errno through `vpn_server_callback_first_errno()`, and restores the saved errno only on the aggregate failure return after all independent cleanup. The helper uses EIO when a failed operation supplies no errno.
-- Regression coverage was added to `trunk/user/rc/src/tests/vpn_server_callback_policy.c`; the exact-source ordering contract was extended in `scripts/check_vpn_server_lifecycle.py`. The existing `.github/workflows/vpn-server-stability.yml` already includes these source, policy, test and checker paths and compiles/runs the callback test before running the lifecycle checker.
-- The local focused callback-policy test passed with GNU89, `-Wall -Wextra -Werror`, AddressSanitizer and UndefinedBehaviorSanitizer. The local harness used the production policy/test sources plus the matching `rc_service_lifecycle_restore_errno()` helper contract; the full repository checker was not run locally because no complete checkout is available.
+The previous atomic source slice (`8608915607b753e5cd08a26169f22ae566e8d87f`) corrected errno loss in `ipdown_vpns_main()`:
+- A checked NVRAM callback-mode snapshot can fail with `-1` and a real errno. The disconnect callback deliberately continued route, firewall, lease, optional hook, relay and lifecycle-lock cleanup, but the original code never restored that snapshot errno on its eventual failure return.
+- It now clears stale errno before the snapshot, retains the first error via `vpn_server_callback_first_errno()` with EIO fallback, and restores it after independent cleanup.
+- Added policy regression coverage in `trunk/user/rc/src/tests/vpn_server_callback_policy.c` and source-order assertions in `scripts/check_vpn_server_lifecycle.py`.
 
-## Exact validation boundary
+Exact-head validation of `8608915607b753e5cd08a26169f22ae566e8d87f` exposed two integration-checker mismatches, not C compilation/test failures:
+- The VPN lifecycle job compiled and ran all preceding policy tests successfully, then failed in `scripts/check_vpn_server_lifecycle.py` because its old down-hook contract required the previous ternary final return. The production down callback now uses an explicit final failure block so it can restore errno; this correction updates the checker to assert that form while retaining the original up-hook contract.
+- The AI handoff job failed because `SESSION_HANDOFF.md` lacked the required mandatory end-of-session checkpoint section and canonical headings. This checkpoint restores those required fields.
+- The callback-policy unit test passed locally under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan using the production policy/test sources and the matching lifecycle errno helper contract.
+- A new correction commit is being created directly atop `860891...`; exact-head Actions for it must be checked before calling the integration green.
 
-- Parent main SHA `4e31ba09992c3e681a13ac1834a2e34e4a4d2c72`: all 15 push-triggered Actions runs completed successfully, including Process inventory, WAN route/DHCP, Firewall Startup, HTTPD security and XY-C1 Firmware Validation. The XY-C1 job on that parent completed cross-build, TRX verification and artifact upload successfully (L3 evidence for that SHA only).
-- The NVRAM lock-release implementation is in ancestor commit `1f2cd86979b0c9419fe306f9746da8241145e863`. Its NVRAM workflow was cancelled during the later broad raw-ioctl audit, but every preceding targeted NVRAM test step—including the transaction lock regression—completed successfully. Do not describe that overall workflow as PASS.
-- For the new source/checker commit written with this handoff, inspect push-triggered Actions by its exact `head_sha`. The VPN server lifecycle workflow must complete successfully before this slice is called CI-validated. A PENDING workflow does not block other independent work. If it fails, inspect the first failing job step/log and repair on current main.
-- No physical-router flash/boot test (L4) is claimed.
+## Verification boundary
 
-## First implementation task for the next session
+- Parent main `4e31ba09992c3e681a13ac1834a2e34e4a4d2c72` had 15/15 push-triggered workflows complete successfully, including XY-C1 cross-build, TRX verification and artifact upload (L3 evidence for that parent SHA only).
+- NVRAM lock-release code is in ancestor `1f2cd86979b0c9419fe306f9746da8241145e863`. Its targeted NVRAM test steps completed successfully, but the overall NVRAM workflow was cancelled in its later broad raw-ioctl audit; do not call that workflow a pass.
+- No physical-router flash/boot validation (L4) is claimed.
+- The exact-head run `52519573441` for `860891...` failed only at the stale VPN source-checker expectation after all earlier unit-test steps passed. The exact-head AI handoff run `52519573268` failed the missing handoff contract section. Inspect the new SHA's corresponding runs for resolution; inspect logs if either still fails.
 
-After verifying the exact-head `VPN server lifecycle stability regression` run for this checkpoint, continue the adjacent callback audit in `ipup_vpns_main()` in `trunk/user/rc/src/vpn_server.c`:
+## Exact first action for the next GPT
 
-1. Trace the negative status paths from route installation, lease-lock release, multicast configuration, bcrelay stop/start, optional up-hook and final lifecycle-lock release.
-2. Determine which helpers can return raw `-1` with meaningful errno versus positive errno-style or wait-status results. Do not add errno capture to helpers that already normalize their result.
-3. If a concrete first-errno loss remains, add a focused policy regression and a source-order checker assertion, preserving all existing cleanup and relay/lease semantics. If no reproducible path exists, move to a different service lifecycle boundary rather than repeating this callback-mode snapshot fix.
+After confirming the new correction SHA's `VPN server lifecycle stability regression` and `AI handoff documentation contract` Actions, continue the adjacent concrete errno audit in `ipup_vpns_main()` in `trunk/user/rc/src/vpn_server.c`:
 
-## Required validation and handoff loop
+1. The PPP lease-lock release and final VPN lifecycle-lock release both return `-1` with a saved errno on unlock/close failure. The current up callback logs those errors, sets `cleanup_failed`, continues post-connect work after lease-lock release, and ultimately returns failure without restoring the original errno. This is a confirmed remaining first-errno-loss path.
+2. Reuse the callback first-errno policy where appropriate: capture each failed release immediately, preserve the earliest raw errno across later cleanup and diagnostics, and restore it at the final failure return. Keep early append/acquire failure rollback semantics unchanged.
+3. Add a focused regression and source checker assertion for lease-lock release followed by later callback cleanup and for final lifecycle-lock release followed by logging. Verify positive status-returning helpers separately; do not misinterpret their command exit codes as errno.
 
-- Run the focused GNU89/Werror policy regression; run `python3 scripts/check_vpn_server_lifecycle.py` when a checkout is available.
-- Commit each bounded source/test/checker slice atomically to `main`, using the exact live parent SHA and `force=false`; verify Actions for the resulting commit SHA.
-- Do not repeat the completed startup recovery, backup audit, NVRAM transaction lock-release fix, WAN-up notification fix, or WAN-down route/conntrack audit absent new evidence.
-- At the next handoff, update this file only if the active source baseline, exact Actions state, blocker or first next action materially changes. Keep `dev_log.md` newest-first for each coherent milestone; do not refresh the roadmap unless module priority/status changes.
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+
+At each session end, inspect the live branch SHA, exact-head Actions state, uncommitted work (if a local checkout exists), current blockers and the first actionable next step. Update this handoff only when one of those facts materially changes. Do not create a no-op commit merely to repeat an unchanged checkpoint.
+
+## Required execution rules
+
+- One logical source/test/checker slice, one atomic main commit; use complete blobs → one tree → one commit → non-forced compare-and-swap.
+- Modify source, run focused tests, commit, and inspect Actions for the exact commit SHA. PENDING does not block independent work.
+- Run `python3 scripts/check_vpn_server_lifecycle.py` and the relevant GNU89/Werror tests in CI; run locally when a complete checkout is available.
+- Do not repeat startup recovery, backup audit, NVRAM lock-release fix, WAN-up notification fix or WAN-down route/conntrack audit absent new evidence.

@@ -579,12 +579,22 @@ for signature,label in (
     ("ipdown_vpns_main(int argc, char **argv)", "down"),
 ):
     callback=body(vpn,signature)
-    ordered(callback,[
-        "hook_status = _eval(hook_argv, NULL, 0, NULL);",
-        "if (hook_status != 0)",
-        "cleanup_failed = 1;",
-        "return cleanup_failed ? -1 : 0;"
-    ], "VPN "+label+" custom hook result")
+    if label == "up":
+        ordered(callback,[
+            "hook_status = _eval(hook_argv, NULL, 0, NULL);",
+            "if (hook_status != 0)",
+            "cleanup_failed = 1;",
+            "return cleanup_failed ? -1 : 0;"
+        ], "VPN up custom hook result")
+    else:
+        ordered(callback,[
+            "hook_status = _eval(hook_argv, NULL, 0, NULL);",
+            "if (hook_status != 0)",
+            "cleanup_failed = 1;",
+            "if (cleanup_failed) {",
+            "return -1;",
+            "return 0;"
+        ], "VPN down custom hook result")
 require("test_vpn_server_custom_hook_failure_is_not_hidden" in route_status_test,
         "VPN server custom-hook failure regression missing")
 require('#include "route_status_policy.h"' in vpn,
