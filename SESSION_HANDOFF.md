@@ -1,38 +1,42 @@
-# Current authoritative handoff — 2026-12-28 (safe-remove PID 1 retry checker alignment)
+# Current authoritative handoff — 2026-12-28 (OpenVPN TAP rollback and PID 1 wait verification)
 
-Startup protocol, relay records, initial main/backup comparison, and PR #1 check were completed earlier in this work period. Do not repeat that recovery audit. Continue from live `main`; the current checker repair is based on `fb87c658d6d1f9428874d7bc7ca35f2debc0f670`.
+Startup protocol, relay records, initial main/backup comparison, and PR #1 check were completed earlier in this work period. Do not repeat that recovery audit. Continue from the live main and the engineering checkpoints below.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development remains main-only.
-- Current production source checkpoint: `a507e2415806e0e8ce651b4285b7622df127ca9b` (`fix(storage): defer applet eject restarts to PID 1`). The commits since it are regression-workflow/checker/documentation only.
-- Latest storage source behavior: external RC applets defer failed-stop rollback and successful targeted-eject restarts to PID 1. The checked retry queue is invoked after releasing the storage operation lock; queue failure fails an otherwise-successful safe removal while preserving first errno.
-- Wireless source checkpoint: `878a57ef6cb0df5fed9565fe3a24e03bcdf86047`.
-- GPIO discovery firmware path coverage is complete in `56aa3f90c0807a0347f04c2ce4f4df8f24e935ad`.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched/read-only.
-- PR #1 remains closed/unmerged. Keep work on main; no new branch/PR and no force-push.
-- Build multi-file logical changes with one complete Git tree + one commit, and advance main with `force:false` + `expected_sha`.
+- Repository: `Arlene206/padavan-4.4-2`; development remains main-only. At this checkpoint, live main before the documentation commit is `802b9e5dfec422afdf646cf799b37cada5545b4b`. Treat this as the current engineering baseline; a documentation-only descendant does not require another SHA-refresh commit.
+- OpenVPN production fix: `45e6aef1ba2dc6cb4b5eec3eba19b36ff3cd30ea` captures and restores an existing TAP interface's IPv4 address, UP and PROMISC flags on failed startup rollback. Checker-format follow-up: `7c73e58db49e4fddc002b956af62ccd8880fc719`.
+- PID 1 recovery-wait follow-up: `802b9e5dfec422afdf646cf799b37cada5545b4b` removes an inaccurate "switching to blocking wait" diagnostic and adds positive backoff-status/errno regression coverage. This is the latest source/test checkpoint.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched/read-only. PR #1 remains closed/unmerged.
+- Atomic writes remain mandatory: all files for a logical slice are committed through one complete Git tree and one commit; advance main with `force:false` and `expected_sha`. Never force-push.
 
-## Active task: close the storage hotplug regression
+## Active task: finish exact-source firmware validation and continue P1 lifecycle work
 
-Production fix source SHA is `a507e2415806e0e8ce651b4285b7622df127ca9b`.
+### OpenVPN TAP rollback fix
 
-1. The first exact-source storage run `#52407976565` on `a507` failed at final inline caller-graph assertion because it expected the obsolete direct `ret = restart_dms(0);` alias. Current RC applet dispatch correctly uses `ret = notify_rc_status(RCN_RESTART_DMS);`; PID 1 notification handling invokes `restart_dms(0)`.
-2. Commit `fb87c658d6d1f9428874d7bc7ca35f2debc0f670` changed the inline workflow assertion to match the actual PID 1 notification branch and updated `dev_log.md`.
-3. Exact storage rerun `#52408700079` on `fb87` passed that corrected DMS assertion and preceding checks, then failed in `scripts/check_storage_safe_remove.py:3565`: another duplicate checker block still required direct `notify_rc_status("on_hotplug_mass_storage")` from the applet.
-4. This current checker repair changes that block to assert `storage_queue_rollback_start_retry("safe removal", &saved_errno)` after lock release, no applet-local alarm/NVRAM retry, and the helper's actual failure log. The earlier reusable checker section already verifies the helper delegates to `rc_notify_schedule_deferred_hotplug_retry("on_hotplug_mass_storage")` and preserves the first errno.
-5. Exact checker-repair run #52409385642 on ccdbecadb63862f5ff91f546cc5721fb9704d0d5 is IN_PROGRESS at the Transmission/Aria launcher syntax step (last poll). Do not mark storage PASS until all steps complete.
-6. AI handoff docs #52409385679 on ccdbecadb63862f5ff91f546cc5721fb9704d0d5 FAILED because this handoff omitted the exact mandatory-checkpoint declaration sentence. Restore that sentence in this handoff; the docs-only correction triggers an exact-head rerun.
+The defect was that TAP startup deliberately overwrote interface address/up/promiscuous state even when the device pre-existed, while rollback only detached the bridge membership. The fix snapshots state before mutation and restores it only when the daemon is confirmed ABSENT, the interface was not created by this startup attempt, and the snapshot is valid. RUNNING/UNKNOWN process states do not authorize cleanup; newly-created TAP and TUN paths retain their ownership handling.
+
+Relevant files:
+- `trunk/user/rc/src/vpn_openvpn.c`
+- `trunk/user/rc/src/openvpn_start_rollback_policy.h`
+- `trunk/user/rc/src/tests/openvpn_start_rollback_policy.c`
+- `scripts/check_openvpn_tap_bridge_status.py`
+
+### PID 1 recovery child-wait follow-up
+
+Commit `802b9e5dfec422afdf646cf799b37cada5545b4b` extends the positive errno-style backoff failure regression and removes a log suffix that incorrectly claimed the code was switching to a blocking wait. Keep the child-reap path bounded and preserve the first failure; do not regress console-shell ownership or signal-mask fail-closed behavior.
 
 ## Verification boundary
 
-- Production source SHA `a507e2415806e0e8ce651b4285b7622df127ca9b`: XY-C1 Firmware Validation `#52407976198` completed SUCCESS, including Build XY-C1, TRX verification, and artifact upload. Non-expired artifact `18097472398`, 13,061,474 bytes.
-- The same production source SHA `a507e2415806e0e8ce651b4285b7622df127ca9b`: Wireless DBDC `#52407976212` completed SUCCESS for both JCG-Q10Pro / BOARD_MT7915_DBDC and JCG-836PRO / BOARD_MT7615_DBDC. Non-expired artifacts: `18098410427` (18,521,102 bytes) and `18098146815` (21,650,088 bytes). Build/TRX/artifact steps completed for both boards.
-- Exact storage checker run `#52409731619` on `b8b834e7f467f42692832cb38a430459439d5c73` reached the final inline caller-graph check (64 of 66 steps successful) and failed at stdin line 901 on the stale `ret = restart_dms(0);` assertion. Commit `fb87c658d6d1f9428874d7bc7ca35f2debc0f670` had already corrected this contract to verify the PID 1 `RCN_RESTART_DMS` handler; a later documentation tree reconstruction inadvertently restored the old `.github` subtree. This commit restores the exact corrected workflow blob from fb87. This was a checker regression, not a product-source failure.
-- Storage retry-helper checker repair `ccdbecadb63862f5ff91f546cc5721fb9704d0d5` remains in place: it verifies `storage_queue_rollback_start_retry("safe removal", &saved_errno)` after releasing the lock and the helper's real PID 1 failure diagnostic. Exact corrected storage rerun after restoring the DMS contract is pending.
-- AI handoff docs `#52410106586` on `109d9bfc043e380c61b34dd05d596c68102469bd` failed because the handoff lacked this exact required heading `## Verification boundary`; this update restores it. The mandatory checkpoint sentence and exact `one atomic main commit` rule are also present.
-- Prior L3 source evidence remains: GPIO SHA `82e3b7b` / run `#52403534149`, storage rollback SHA `4f357395` / run `#52405355488`, and wireless SHA `878a57ef` / run `#52405607209`; each completed Build XY-C1, TRX validation and artifact upload. Prior DBDC two-board runs `#52405355618` and `#52405607190` passed on the latter two source SHAs.
-- No local full-firmware build is claimed. Physical-router L4 remains NOT VERIFIED.
+- OpenVPN VPN server lifecycle run `#52415384078` PASS on exact checker commit `7c73e58db49e4fddc002b956af62ccd8880fc719`. The startup rollback policy binary (including the existing-TAP restore gate), TUN/TAP presence policy binary, and TAP source-integration checker all passed.
+- OpenVPN PID-file authority run `#52415384018` PASS on exact `7c73e58db49e4fddc002b956af62ccd8880fc719`; its missing-authority/procfs checks and TAP source checker passed.
+- HTTPD authentication/security run `#52415384155` PASS on exact `7c73e58db49e4fddc002b956af62ccd8880fc719`.
+- The initial OpenVPN runs on source SHA `45e6aef1ba2dc6cb4b5eec3eba19b36ff3cd30ea` (#52415210084 and #52415210031) failed only because a source-contract assertion expected a wrapped C call on one line. The checker was corrected in `7c73e58db49e4fddc002b956af62ccd8880fc719`; both exact-head reruns above passed. The C policy and TUN/TAP tests had passed in the original runs as well.
+- On latest checkpoint `802b9e5dfec422afdf646cf799b37cada5545b4b`, PID 1 emergency shutdown wait #52415866586, AP/router mode #52415866552, DNSMasq lifecycle #52415866536, RC timezone #52415866576, PID 1 mdev #52415866558, DNS forwarder #52415866640, PID 1 notification queue #52415866593, Process lifecycle inventory #52415866565, HTTPD #52415866585, and NVRAM #52415866587 completed PASS.
+- Still PENDING on exact `802b9e5dfec422afdf646cf799b37cada5545b4b`: XY-C1 firmware #52415866621 (Build active; TRX and artifact pending); Wireless DBDC #52415866663 (JCG-836PRO/MT7615 and JCG-Q10Pro/MT7915 builds active; each TRX and artifact pending); USB storage hotplug #52415866584; Process inventory/lifecycle #52415866563. Do not infer a result from an older SHA.
+- Older XY-C1 #52415210098 and DBDC #52415210124 are still associated with source SHA `45e6aef1ba2dc6cb4b5eec3eba19b36ff3cd30ea`; the newer exact-source runs above supersede them for current firmware L3 evidence.
+- Storage hotplug #52410643743 passed on older SHA `593a39150212efd8e291d2c56ceab204f0cc0646`; the current exact-head storage run is the pending #52415866584.
+- No local full-firmware build is claimed. Firmware L3 requires Build, TRX verification, and artifact upload on the same exact production SHA. Physical-router hardware L4 remains NOT VERIFIED.
 
 ## Work completed and continuity
 
@@ -54,9 +58,9 @@ Production fix source SHA is `a507e2415806e0e8ce651b4285b7622df127ca9b`.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the new exact-head USB storage hotplug run triggered by this checker commit. If it fails, read the failed assertion/log and repair only the demonstrated stale contract or real code defect.
-2. Check XY-C1 `#52407976198` and DBDC `#52407976212` on unchanged product source SHA `a507e2415806e0e8ce651b4285b7622df127ca9b`. Claim L3 only if build, TRX and artifact stages pass.
-3. Check the AI handoff docs run for this commit and update this handoff only when a verification transition changes the boundary.
+1. Poll exact-head XY-C1 #52415866621 and both jobs in Wireless DBDC #52415866663 on `802b9e5dfec422afdf646cf799b37cada5545b4b`. If a build fails, inspect that job's logs; if Build succeeds, confirm the TRX and artifact steps before recording L3. Also reconcile pending USB storage #52415866584 and Process inventory/lifecycle #52415866563 without blocking independent work.
+2. Continue the roadmap's P1 RC/PID 1 startup-result and service-lifecycle/rollback queue with a new, caller-backed defect; do not repeat the already completed focused trace of `init_router()`, DNSMasq LAN-readiness preflight, or the OpenVPN TAP rollback path.
+3. Keep first-error semantics, UNKNOWN-preserving process identity checks, bounded child waits, and firmware/kernel compatibility. Implement a complete safe slice with regression coverage before committing.
 
 ## Mandatory handoff checkpoint
 

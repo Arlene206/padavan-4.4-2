@@ -1,3 +1,13 @@
+## 2026-12-28 — Keep PID 1 recovery backoff failure reporting accurate
+
+- `802b9e5dfec422afdf646cf799b37cada5545b4b` removes the misleading "switching to blocking wait" suffix from the recovery-shell backoff diagnostic and adds a regression for a positive errno-style backoff status when errno was not set.
+- Exact-head PID 1 emergency shutdown wait #52415866586 PASS; AP/router #52415866552, DNSMasq lifecycle #52415866536, RC timezone #52415866576, PID 1 mdev #52415866558, DNS forwarder #52415866640, PID 1 notification queue #52415866593, Process lifecycle inventory #52415866565, HTTPD #52415866585, and NVRAM #52415866587 also PASS. XY-C1 #52415866621, DBDC #52415866663, storage #52415866584, and Process inventory/lifecycle #52415866563 remain pending on this exact SHA.
+
+## 2026-12-28 — Restore existing OpenVPN TAP state after failed startup
+
+- `45e6aef1ba2dc6cb4b5eec3eba19b36ff3cd30ea` snapshots the IPv4 address and UP/PROMISC flags of a pre-existing TAP interface before OpenVPN preparation mutates them. Rollback restores that state only after the OpenVPN process is confirmed absent and only when the startup attempt did not create the device; TUN and newly-created TAP ownership cleanup remain unchanged.
+- Added GNU89 policy coverage for ABSENT/RUNNING/UNKNOWN, created-interface, and invalid-snapshot cases, plus source-order/integration assertions. The first exact-head VPN/PID-authority runs exposed a line-wrap-sensitive checker assertion (not a production or unit-test failure); `7c73e58db49e4fddc002b956af62ccd8880fc719` fixed the matcher. VPN lifecycle #52415384078, PID-file authority #52415384018, and HTTPD #52415384155 then PASS on the exact checker SHA. XY-C1 #52415210098 and DBDC #52415210124 on the production SHA were still pending; no firmware L3 or physical-router L4 claim is made.
+
 ## 2026-12-28 — Restore PID 1 DMS checker and handoff verification boundary
 
 - Exact storage run `#52409731619` on `b8b834e7f467f42692832cb38a430459439d5c73` reached 64/66 checks then failed at inline caller-graph line 901 because a prior docs-only tree reconstruction restored an older `.github` subtree containing `assert "ret = restart_dms(0);" in rc`. The correct PID 1 DMS notification assertion from `fb87c658d6d1f9428874d7bc7ca35f2debc0f670` is restored byte-for-byte. Product source was not implicated.
