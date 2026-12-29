@@ -1,3 +1,9 @@
+## 2026-12-30 06:33 UTC+8 — Align wireless errno checker with M2U test invocation
+
+- Exact SHA `d0d4b8be0228ff4512a77ab4f497724240b86b83` Wireless run #52620494513 passed the updated wireless-radio-state inline checker, then failed at workflow step 25 (`scripts/check_wireless_radio_control_error.py:304`). A second, independent source checker still required `test_m2u_operation_errno_is_preserved_by_startup_result();`, while the test suite actually invokes it as `() ||` in `main()`.
+- Updated that duplicate source contract to match the real short-circuit invocation. No firmware C source or C test behavior changed. Exact-head rerun is required for both Wireless radio state and the radio-control checker workflow.
+- On exact SHA d0d4b8b, AI handoff #52620494393, workflow-size #52620494362, HTTPD #52620494522, 802.1x #52620494353, MiniUPnP network/lease #52620494482, UDP #52620494694, NFQUEUE #52620494328, select #52620494405, SSDP #52620494391 and options #52620494413 passed. Wireless #52620494513 failed only in the duplicate checker. XY-C1 #52620494538 was IN_PROGRESS at last poll.
+
 ## 2026-12-30 06:22 UTC+8 — Correct IPv6 source-checker newline markers
 
 - Exact product/checker SHA `427451dd978f811feeb4530c4e04b98cf59d290a` IPv6 service-type run #52620359396 passed all ten GNU89/Werror/ASan/UBSan compile-and-run steps, including the new LAN snapshot-before-global-flush regression (`IPv6 LAN snapshot-before-global-flush policy: PASS`). The final integration source checker then failed at line 180 because the test-main signature was encoded as the literal characters `\\n` instead of a newline.

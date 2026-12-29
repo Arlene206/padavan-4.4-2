@@ -303,7 +303,7 @@ def main() -> None:
         )
         require(
             "test_m2u_operation_errno_is_preserved_by_startup_result" in tests and
-            "test_m2u_operation_errno_is_preserved_by_startup_result();" in tests,
+            "test_m2u_operation_errno_is_preserved_by_startup_result() ||" in tests,
             "missing M2U errno normalization regression test",
         )
 
