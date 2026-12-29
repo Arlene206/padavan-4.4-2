@@ -194,6 +194,7 @@ int get_module_refcount(const char *module_name);
 int module_smart_load(const char *module_name, const char *module_param);
 int module_smart_load_verified(const char *module_name, const char *module_param);
 int module_smart_unload(const char *module_name, int recurse_unload);
+int module_smart_unload_verified(const char *module_name, int recurse_unload);
 int module_param_get(const char *module_name, const char *module_param, char *param_value, size_t param_value_size);
 int module_param_set_int(const char *module_name, const char *module_param, int param_value);
 void oom_score_adjust(pid_t pid, int oom_score_adj);

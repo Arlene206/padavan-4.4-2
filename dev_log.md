@@ -1,3 +1,11 @@
+## 2026-12-29 — Verify halt-time hardware NAT module unload postconditions
+
+- The halt-only hardware NAT teardown previously called the legacy boolean unload helper and discarded its result. That helper treated unreadable module refcounts like absence, so PID 1 could not distinguish an already-absent module from an unverified unload or a still-loaded module.
+- Routed the halt call through the shared tri-state rc_module_unload_verified() policy and the sysfs loaded-state probe. The wrapper preserves the first precise status in errno; shutdown logs an unverified result but continues the halt path. The legacy helper remains available for compatibility.
+- Extended the module-load workflow source contract to require wrapper wiring, errno propagation and the actual halt callsite, and to assert the existing busy/pre/post-probe-error regression cases. Exact-head module Actions are the validation gate; no firmware build or hardware test is claimed.
+
+---
+
 ## 2026-12-29 — Gate WAN side effects and LED refreshes on current PHY samples
 
 - Confirmed that `detect_link` could reuse a previously known WAN link value after a later PHY read failed. Product commits `3bb0fd4a4b46877d06f03e62180bcea23ba2750e`, `caf9f0c2e302ea8bcae814592942ce123b6e65ed`, `a0a45a6ed4367548714816d348bd6307cdf28a8e` and `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` now gate WAN callbacks, AP aggregation, WAN-dependent LAN LEDs, and SIGHUP LED refreshes; AP/router mode changes force a new sample. Regressions cover stale-cache failures and LED mode gating.

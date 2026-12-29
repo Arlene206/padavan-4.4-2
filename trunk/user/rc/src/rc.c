@@ -5117,7 +5117,15 @@ shutdown_router(int level)
 
 
 	if (use_halt) {
-		module_smart_unload("hw_nat", 0);
+		int hw_nat_unload_status, hw_nat_unload_errno;
+
+		errno = 0;
+		hw_nat_unload_status = module_smart_unload_verified("hw_nat", 0);
+		hw_nat_unload_errno = errno;
+		if (hw_nat_unload_status != 0)
+			logmessage(LOGNAME,
+				   "hardware NAT module unload could not be verified (status=%d, errno=%d)",
+				   hw_nat_unload_status, hw_nat_unload_errno);
 	}
 
 	LED_CONTROL(LED_LAN, LED_OFF);

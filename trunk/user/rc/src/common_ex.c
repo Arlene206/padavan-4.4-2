@@ -1038,6 +1038,21 @@ module_smart_unload(const char *module_name, int recurse_unload)
 }
 
 int
+module_smart_unload_verified(const char *module_name, int recurse_unload)
+{
+	static const rc_module_unload_ops_t ops = {
+		module_smart_unload,
+		is_module_loaded_status
+	};
+	int status;
+
+	status = rc_module_unload_verified(module_name, recurse_unload, &ops);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
+int
 module_param_get(const char *module_name, const char *module_param, char *param_value, size_t param_value_size)
 {
 	FILE *fp;
