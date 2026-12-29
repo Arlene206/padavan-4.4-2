@@ -3644,13 +3644,18 @@ for band, block in (("5GHz", restart_wifi_wl), ("2.4GHz", restart_wifi_rt)):
     merge_at = block_compact.index(
         "isolation_status=wireless_radio_restart_status(", failure_at
     )
-    return_status = block_compact.index("returnresult_status;", merge_at)
-    errno_restore = block_compact.index(
-        "rc_service_lifecycle_restore_errno(restart_errno);", return_status
+    system_failure_errno = block_compact.index(
+        "restart_errno=wireless_restart_system_failure_errno(iappd_restart_status,iappd_restart_errno);",
+        capture_at,
     )
+    errno_restore = block_compact.index(
+        "rc_service_lifecycle_restore_errno(restart_errno>0?restart_errno:EIO);",
+        merge_at,
+    )
+    return_status = block_compact.index("returnresult_status;", errno_restore)
     assert (
-        clear_at < system_at < capture_at < normalize_at < failure_at
-        < merge_at < return_status < errno_restore
+        clear_at < system_at < capture_at < system_failure_errno
+        < normalize_at < failure_at < merge_at < errno_restore < return_status
     )
 assert "wireless_restart_system_status(int system_status, int saved_errno)" in (
     root / "trunk/user/rc/src/wireless_restart_policy.h"
@@ -3658,6 +3663,8 @@ assert "wireless_restart_system_status(int system_status, int saved_errno)" in (
 restart_policy_test = (root / "trunk/user/rc/src/tests/wireless_restart_policy.c").read_text()
 assert "test_system_status_preserves_wait_status_and_errno" in restart_policy_test
 assert "test_system_status_preserves_wait_status_and_errno()" in restart_policy_test
+assert "test_first_failure_errno_is_not_replaced_by_later_cleanup" in restart_policy_test
+assert "wireless_restart_system_failure_errno" in restart_policy_test
 radio_policy_test = (root / "trunk/user/rc/src/tests/wireless_radio_policy.c").read_text()
 radio_policy_header = (root / "trunk/user/rc/src/wireless_radio_policy.h").read_text()
 assert "wireless_radio_restart_status(int previous_status, int operation_status)" in radio_policy_header

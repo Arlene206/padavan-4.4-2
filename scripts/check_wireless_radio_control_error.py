@@ -745,9 +745,42 @@ def main() -> None:
         require(marker_capture < restart.index("if(start_status<0){"),
                 f"{signature}: capture marker errno before subsequent startup work")
         final_status=restart.index("result_status=wireless_radio_restart_status(restart_status,isolation_status);")
-        marker_restore=restart.index("rc_service_lifecycle_restore_errno(restart_errno);",final_status)
-        require(marker_restore < restart.index("returnresult_status;",marker_restore),
-                f"{signature}: restore marker errno after later diagnostics")
+        final_restore=restart.index(
+            "if(result_status!=0)rc_service_lifecycle_restore_errno(restart_errno>0?restart_errno:EIO);",
+            final_status,
+        )
+        require(final_restore < restart.index("returnresult_status;",final_restore),
+                f"{signature}: restore first errno after later diagnostics")
+        require(
+            "errno=0;isolation_status=restart_guest_lan_isolation();" in restart and
+            "restart_errno=wireless_restart_first_failure_errno(restart_errno,isolation_status,errno);" in restart and
+            "restart_errno=wireless_restart_first_failure_errno(restart_errno,wan_status,wan_errno);" in restart and
+            "wireless_restart_system_failure_errno(iappd_restart_status,iappd_restart_errno)" in restart,
+            f"{signature}: guest/WAN/IAPP failures must preserve first errno",
+        )
+
+    first_errno_policy = compact(function_body(
+        restart_policy, "wireless_restart_first_failure_errno(int first_errno, int operation_status,"
+    ))
+    system_errno_policy = compact(function_body(
+        restart_policy, "wireless_restart_system_failure_errno(int system_status, int saved_errno)"
+    ))
+    require(
+        "if(first_errno>0)returnfirst_errno;" in first_errno_policy and
+        "returnwireless_restart_failure_errno(operation_status,operation_errno);" in first_errno_policy and
+        "if(system_status<0&&saved_errno>0)returnsaved_errno;" in system_errno_policy and
+        "returnEIO;" in system_errno_policy,
+        "first-stage/system errno mapping must preserve the first failure",
+    )
+    for marker in (
+        "wireless_restart_first_failure_errno(0,-ENOSPC,0)!=ENOSPC",
+        "wireless_restart_first_failure_errno(ENOSPC,-EACCES,EACCES)!=ENOSPC",
+        "wireless_restart_system_failure_errno(-1,EACCES)!=EACCES",
+        "wireless_restart_system_failure_errno(-1,0)!=EIO",
+        "wireless_restart_system_failure_errno(256,EACCES)!=EIO",
+    ):
+        require(marker in compact_tests,
+                "missing first-errno regression: " + marker)
 
     failure_status_policy = compact(function_body(
         restart_policy, "wireless_restart_failure_status(int operation_status, int operation_errno)"

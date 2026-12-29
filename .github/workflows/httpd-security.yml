@@ -884,7 +884,10 @@ jobs:
               # Preserve the reload-marker result and its errno after later cleanup.
               assert "result_status=wireless_radio_restart_status(restart_status,isolation_status);" in compact
               assert "returnresult_status;" in compact
-              assert "rc_service_lifecycle_restore_errno(restart_errno);" in compact
+              assert "if(result_status!=0)rc_service_lifecycle_restore_errno(restart_errno>0?restart_errno:EIO);" in compact
+              assert "restart_errno=wireless_restart_first_failure_errno(restart_errno,isolation_status,errno);" in compact
+              assert "restart_errno=wireless_restart_first_failure_errno(restart_errno,wan_status,wan_errno);" in compact
+              assert "wireless_restart_system_failure_errno(iappd_restart_status,iappd_restart_errno)" in compact
               assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
           handler_start = rc.index("handle_notifications(void)")
           handler_end = rc.index("\ntypedef struct {", handler_start)

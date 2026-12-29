@@ -1715,15 +1715,20 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
 {
 	int man_id, wisp_id, wan_action;
 	int status = 0, ap_mode_status, is_ap_mode, ifname_status;
+	int operation_errno;
 	char man_ifname[16], man_ifname_nvram[16];
 	const char *wisp_ifname;
 
+	errno = 0;
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
+	operation_errno = errno;
 	if (ap_mode_status != 0) {
-		errno = ap_mode_status;
+		operation_errno = wireless_restart_failure_errno(
+			ap_mode_status, operation_errno);
 		logmessage(LOGNAME,
 			   "cannot decide AP-client WAN recovery without verified router mode (status=%d)",
 			   ap_mode_status);
+		rc_service_lifecycle_restore_errno(operation_errno);
 		return ap_mode_status;
 	}
 	if (is_ap_mode)
@@ -1737,23 +1742,31 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
 	 * nvram_safe_get() can otherwise turn an I/O failure into an empty name
 	 * and spuriously request a full WAN restart.
 	 */
+	errno = 0;
 	ifname_status = get_apcli_wan_snapshot_status(
 		1, man_ifname_nvram, sizeof(man_ifname_nvram), &wisp_ifname);
+	operation_errno = errno;
 	if (ifname_status != 0) {
-		errno = ifname_status;
+		operation_errno = wireless_restart_failure_errno(
+			ifname_status, operation_errno);
 		logmessage(LOGNAME,
 			   "cannot decide AP-client WAN recovery without one consistent MAN/WISP snapshot (status=%d)",
 			   ifname_status);
+		rc_service_lifecycle_restore_errno(operation_errno);
 		return ifname_status;
 	}
 	if (man_ifname_nvram[0]) {
+		errno = 0;
 		ifname_status = wan_ifname_copy(
 			man_ifname, sizeof(man_ifname), man_ifname_nvram);
+		operation_errno = errno;
 		if (ifname_status != 0) {
-			errno = ifname_status;
+			operation_errno = wireless_restart_failure_errno(
+				ifname_status, operation_errno);
 			logmessage(LOGNAME,
 				   "cannot decide AP-client WAN recovery from an invalid interface name (status=%d)",
 				   ifname_status);
+			rc_service_lifecycle_restore_errno(operation_errno);
 			return ifname_status;
 		}
 	} else {
@@ -1781,6 +1794,7 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
 	wan_action = wireless_restart_apcli_wan_transition_action(
 		is_5g, radio_on, wisp_id, peer_restarted, peer_radio_on,
 		primary_startup_succeeded, peer_startup_succeeded);
+	errno = 0;
 	if (man_id == wisp_id &&
 	    wan_action == WIRELESS_RESTART_APCLI_WAN_STOP) {
 		/*
@@ -1798,11 +1812,15 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
 		 */
 		status = try_wan_reconnect(1, 0);
 	}
+	operation_errno = errno;
 
-	if (status != 0)
+	if (status != 0) {
+		operation_errno = wireless_restart_failure_errno(status, operation_errno);
 		logmessage(LOGNAME,
 			   "WAN recovery after %s AP-client radio restart failed (status=%d)",
 			   is_5g ? "5GHz" : "2.4GHz", status);
+		rc_service_lifecycle_restore_errno(operation_errno);
+	}
 	return status;
 }
 
@@ -4235,8 +4253,11 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		}
 	}
 #endif
+	errno = 0;
 	isolation_status = restart_guest_lan_isolation();
 	if (isolation_status != 0) {
+		restart_errno = wireless_restart_first_failure_errno(
+			restart_errno, isolation_status, errno);
 		logmessage(LOGNAME, "5GHz wireless restart: guest LAN isolation failed (status=%d); rolling back all guest APs",
 			   isolation_status);
 #if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
@@ -4247,12 +4268,19 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	}
 
 	{
+		int wan_status, wan_errno;
+
+		errno = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-		int wan_status = check_apcli_wan(
+		wan_status = check_apcli_wan(
 			1, radio_on, need_reload_conf, rt_radio_on);
 #else
-		int wan_status = check_apcli_wan(1, radio_on, 0, 0);
+		wan_status = check_apcli_wan(1, radio_on, 0, 0);
 #endif
+		wan_errno = errno;
+		if (wan_status != 0)
+			restart_errno = wireless_restart_first_failure_errno(
+				restart_errno, wan_status, wan_errno);
 		isolation_status = wireless_radio_restart_status(isolation_status, wan_status);
 	}
 
@@ -4266,6 +4294,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		errno = 0;
 		iappd_restart_status = system("/usr/bin/iappd.sh restart");
 		iappd_restart_errno = errno;
+		if (iappd_restart_status != 0 && restart_errno == 0)
+			restart_errno = wireless_restart_system_failure_errno(
+				iappd_restart_status, iappd_restart_errno);
 		iappd_restart_status = wireless_restart_system_status(
 			iappd_restart_status, iappd_restart_errno);
 
@@ -4278,8 +4309,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	}
 #endif
 	result_status = wireless_radio_restart_status(restart_status, isolation_status);
-	if (restart_status != 0)
-		rc_service_lifecycle_restore_errno(restart_errno);
+	if (result_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno > 0 ? restart_errno : EIO);
 	return result_status;
 }
 
@@ -4597,8 +4628,11 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		}
 	}
 #endif
+	errno = 0;
 	isolation_status = restart_guest_lan_isolation();
 	if (isolation_status != 0) {
+		restart_errno = wireless_restart_first_failure_errno(
+			restart_errno, isolation_status, errno);
 		logmessage(LOGNAME, "2.4GHz wireless restart: guest LAN isolation failed (status=%d); rolling back all guest APs",
 			   isolation_status);
 #if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
@@ -4609,12 +4643,19 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	}
 
 	{
+		int wan_status, wan_errno;
+
+		errno = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
-		int wan_status = check_apcli_wan(
+		wan_status = check_apcli_wan(
 			0, radio_on, need_reload_conf, wl_radio_on);
 #else
-		int wan_status = check_apcli_wan(0, radio_on, 0, 0);
+		wan_status = check_apcli_wan(0, radio_on, 0, 0);
 #endif
+		wan_errno = errno;
+		if (wan_status != 0)
+			restart_errno = wireless_restart_first_failure_errno(
+				restart_errno, wan_status, wan_errno);
 		isolation_status = wireless_radio_restart_status(isolation_status, wan_status);
 	}
 
@@ -4628,6 +4669,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		errno = 0;
 		iappd_restart_status = system("/usr/bin/iappd.sh restart");
 		iappd_restart_errno = errno;
+		if (iappd_restart_status != 0 && restart_errno == 0)
+			restart_errno = wireless_restart_system_failure_errno(
+				iappd_restart_status, iappd_restart_errno);
 		iappd_restart_status = wireless_restart_system_status(
 			iappd_restart_status, iappd_restart_errno);
 
@@ -4639,8 +4683,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			isolation_status, iappd_restart_status);
 	}
 	result_status = wireless_radio_restart_status(restart_status, isolation_status);
-	if (restart_status != 0)
-		rc_service_lifecycle_restore_errno(restart_errno);
+	if (result_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno > 0 ? restart_errno : EIO);
 	return result_status;
 }
 

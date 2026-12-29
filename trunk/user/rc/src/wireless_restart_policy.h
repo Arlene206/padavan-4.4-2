@@ -484,4 +484,28 @@ wireless_restart_failure_errno(int operation_status, int operation_errno)
     return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/* Preserve the earliest failed stage when later recovery work also fails. */
+static inline int
+wireless_restart_first_failure_errno(int first_errno, int operation_status,
+                                     int operation_errno)
+{
+    if (first_errno > 0)
+        return first_errno;
+    return wireless_restart_failure_errno(operation_status, operation_errno);
+}
+
+/*
+ * system() wait statuses describe child failure, not errno. Only a -1
+ * launcher/wait failure carries errno; a nonzero child status maps to EIO.
+ */
+static inline int
+wireless_restart_system_failure_errno(int system_status, int saved_errno)
+{
+    if (system_status == 0)
+        return 0;
+    if (system_status < 0 && saved_errno > 0)
+        return saved_errno;
+    return EIO;
+}
+
 #endif /* WIRELESS_RESTART_POLICY_H */
