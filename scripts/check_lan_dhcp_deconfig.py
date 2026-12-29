@@ -365,9 +365,26 @@ assert "udhcpc_lan_deconfig(" not in nak_callback
 # DHCP renewal, not only on AP-mode's periodic renewal fallback.
 hosts_retry = c_function_body(
     lan, "lan_dhcp_publish_hosts_and_schedule_retry(void)")
-assert "hosts_status = update_hosts_ap();" in hosts_retry
-assert "lan_dhcp_hosts_retry_marker_update(hosts_status)" in hosts_retry
+assert "lan_dhcp_hosts_publish_with_retry_markers(" in hosts_retry
+assert "lan_dhcp_hosts_publish_operation" in hosts_retry
+assert "lan_dhcp_hosts_queue_marker_operation" in hosts_retry
+assert "lan_dhcp_hosts_fallback_marker_operation" in hosts_retry
 assert "create_hosts_lan(" not in hosts_retry
+hosts_publish_op = c_function_body(
+    lan, "lan_dhcp_hosts_publish_operation(void)")
+hosts_queue_op = c_function_body(
+    lan, "lan_dhcp_hosts_queue_marker_operation(")
+hosts_fallback_op = c_function_body(
+    lan, "lan_dhcp_hosts_fallback_marker_operation(")
+hosts_fallback_update = c_function_body(
+    lan, "lan_dhcp_hosts_retry_fallback_update(int retry_pending)")
+assert "return update_hosts_ap();" in hosts_publish_op
+assert "return lan_dhcp_hosts_retry_marker_update(retry_pending);" in hosts_queue_op
+assert "return lan_dhcp_hosts_retry_fallback_update(retry_pending);" in hosts_fallback_op
+assert "nvram_set_int_temp(LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in hosts_fallback_update
+assert "lan_dhcp_hosts_retry_fallback_update_status" in hosts_fallback_update
+assert "LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in callback_policy
+assert "test_hosts_retry_marker_failure_keeps_fallback" in callback_test
 assert "hosts_status = lan_dhcp_publish_hosts_and_schedule_retry();" in lan
 bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
 publish = c_function_body(lan, "lan_dhcp_publish_hosts_and_schedule_retry(")
@@ -415,7 +432,8 @@ assert "if (refresh_mode_status != 0)" in bound_compact
 assert "treating as AP (status=%d)" in bound
 assert "get_ap_mode()" not in bound
 assert "hosts_retry_status = lan_dhcp_hosts_retry_pending()" in bound_compact
-assert "hosts_retry_pending = lan_dhcp_hosts_retry_required( hosts_retry_status)" in bound_compact
+assert "hosts_fallback_status = nvram_get_checked( LAN_DHCP_HOSTS_RETRY_NVRAM_KEY, &hosts_retry_fallback_value)" in bound_compact
+assert "hosts_retry_pending = lan_dhcp_hosts_retry_required( hosts_retry_status, hosts_fallback_status, hosts_retry_fallback_value)" in bound_compact
 assert "refresh_hosts = lan_dhcp_hosts_refresh_required( is_changed, is_renew, refresh_as_ap, hosts_retry_pending)" in bound_compact
 assert bound_compact.index("lan_dhcp_hosts_retry_pending()") < bound_compact.index("refresh_hosts = lan_dhcp_hosts_refresh_required(")
 assert bound_compact.index("get_ap_mode_status(&is_ap_mode)") < bound_compact.index("lan_dhcp_hosts_refresh_ap_mode_resolve(")
@@ -683,13 +701,19 @@ assert "notification_status = notify_rc_status(RCN_RESTART_DHCPD);" in publish
 assert "next AP DHCP renewal will retry hostname-file publication" in publish
 assert "lan_dhcp_hosts_refresh_required(int lease_changed, int is_renew," in callback_policy
 assert "int is_ap_mode, int retry_pending)" in callback_policy
-assert "lan_dhcp_hosts_retry_required(int probe_status)" in callback_policy
+assert "lan_dhcp_hosts_retry_required(int probe_status, int fallback_read_status," in callback_policy
+assert "LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in callback_policy
+assert "lan_dhcp_hosts_publish_with_retry_markers(" in callback_policy
+assert "queue_marker_operation(context, 1)" in callback_policy
+assert "fallback_marker_operation(context, 1)" in callback_policy
+assert "publish_status = publish_operation(context);" in callback_policy
+assert "test_hosts_retry_marker_failure_keeps_fallback" in callback_test
 assert "LAN_DHCP_HOSTS_RETRY_MARKER" in callback_policy
 assert "test_ap_same_value_renew_always_refreshes_hosts" in callback_test
 assert "test_router_same_value_renew_retries_failed_hosts_publication" in callback_test
 assert "lan_dhcp_hosts_refresh_required(0, 1, 0, 0) == 0" in callback_test
 assert "lan_dhcp_hosts_refresh_required(0, 1, 1, 0) == 1" in callback_test
-assert "lan_dhcp_hosts_retry_required(-EIO) == 1" in callback_test
+assert "lan_dhcp_hosts_retry_required(0, -EIO, NULL) == 1" in callback_test
 
 # The DHCPACK callback's exit status controls BusyBox's lease commit:
 # initial BOUND failures are deconfigured, while RENEW failures retain the

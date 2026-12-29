@@ -107,7 +107,8 @@ static int lan_nvram_get_checked(void *context, const char *param_name, char **v
 static int lan_dhcp_snapshot_begin(void *opaque);
 static int lan_dhcp_snapshot_get(void *opaque, const char *name, char **value);
 static int lan_dhcp_snapshot_end(void *opaque);
-static int lan_dhcp_hosts_retry_marker_update(int hosts_status);
+static int lan_dhcp_hosts_retry_marker_update(int retry_pending);
+static int lan_dhcp_hosts_retry_fallback_update(int retry_pending);
 
 /*
  * Keep NVRAM read failures distinct from absent keys before applying bridge
@@ -4335,21 +4336,58 @@ udhcpc_lan_deconfig(char *lan_ifname)
 
 
 static int
+lan_dhcp_hosts_publish_operation(void *opaque)
+{
+	(void)opaque;
+	errno = 0;
+	return update_hosts_ap();
+}
+
+static int
+lan_dhcp_hosts_queue_marker_operation(void *opaque, int retry_pending)
+{
+	(void)opaque;
+	return lan_dhcp_hosts_retry_marker_update(retry_pending);
+}
+
+static int
+lan_dhcp_hosts_retry_fallback_update(int retry_pending)
+{
+	int api_status, saved_errno;
+
+	errno = 0;
+	api_status = nvram_set_int_temp(LAN_DHCP_HOSTS_RETRY_NVRAM_KEY,
+					retry_pending ? 1 : 0);
+	saved_errno = errno;
+	return lan_dhcp_hosts_retry_fallback_update_status(api_status,
+							   saved_errno);
+}
+
+static int
+lan_dhcp_hosts_fallback_marker_operation(void *opaque, int retry_pending)
+{
+	(void)opaque;
+	return lan_dhcp_hosts_retry_fallback_update(retry_pending);
+}
+
+static int
 lan_dhcp_publish_hosts_and_schedule_retry(void)
 {
 	int hosts_status, saved_errno, retry_errno, marker_status;
 	int notification_status, is_ap_mode, ap_mode_status;
 
-	errno = 0;
-	hosts_status = update_hosts_ap();
+	hosts_status = lan_dhcp_hosts_publish_with_retry_markers(
+		lan_dhcp_hosts_publish_operation,
+		lan_dhcp_hosts_queue_marker_operation,
+		lan_dhcp_hosts_fallback_marker_operation,
+		NULL, &marker_status);
 	saved_errno = hosts_status != 0 ? (errno ? errno : EIO) : 0;
-	marker_status = lan_dhcp_hosts_retry_marker_update(hosts_status);
 	if (marker_status != 0)
 		logmessage("DHCP LAN Client",
-			   "cannot update hostname-file publication retry marker (status=%d; publish_status=%d)",
+			   "hostname publication retry marker update incomplete (status=%d; publish_status=%d)",
 			   marker_status, hosts_status);
 	if (hosts_status == 0)
-		return marker_status;
+		return 0;
 
 	logmessage("DHCP LAN Client",
 		   "LAN lease applied but hostname files could not be published (status=%d)",
@@ -4752,7 +4790,7 @@ lan_dhcp_networkmap_retry_marker_update(int notification_status)
 
 
 static int
-lan_dhcp_hosts_retry_marker_update(int hosts_status)
+lan_dhcp_hosts_retry_marker_update(int retry_pending)
 {
 	struct lan_dhcp_networkmap_retry_marker_context context;
 	int status, dir_fd;
@@ -4765,7 +4803,7 @@ lan_dhcp_hosts_retry_marker_update(int hosts_status)
 	context.lock_fd = -1;
 	context.marker_name = LAN_DHCP_HOSTS_RETRY_MARKER;
 	status = lan_dhcp_networkmap_retry_marker_update_with_ops(
-		hosts_status,
+		retry_pending,
 		lan_dhcp_networkmap_retry_marker_lock,
 		lan_dhcp_networkmap_retry_marker_create,
 		lan_dhcp_networkmap_retry_marker_clear,
@@ -4805,7 +4843,8 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int nvram_rollback_status = 0, network_rollback_status = 0;
 	int network_rollback_cleanup_status = 0, network_transaction_applied = 0;
 	int refresh_hosts, networkmap_retry_pending;
-	int hosts_retry_status, hosts_retry_pending;
+	int hosts_retry_status, hosts_fallback_status, hosts_retry_pending;
+	char *hosts_retry_fallback_value;
 	int networkmap_retry_status;
 	int is_ap_mode = 1, refresh_as_ap = 1;
 	int ap_mode_status, refresh_mode_status;
@@ -5021,12 +5060,19 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	 * lease and its failure is handled by the existing retry path.
 	 */
 	hosts_retry_status = lan_dhcp_hosts_retry_pending();
+	hosts_retry_fallback_value = NULL;
+	errno = 0;
+	hosts_fallback_status = nvram_get_checked(
+		LAN_DHCP_HOSTS_RETRY_NVRAM_KEY, &hosts_retry_fallback_value);
+	if (hosts_fallback_status < 0)
+		hosts_fallback_status = -(errno > 0 ? errno : EIO);
 	hosts_retry_pending = lan_dhcp_hosts_retry_required(
-		hosts_retry_status);
-	if (hosts_retry_status < 0)
+		hosts_retry_status, hosts_fallback_status,
+		hosts_retry_fallback_value);
+	if (hosts_retry_status < 0 || hosts_fallback_status < 0)
 		logmessage("DHCP LAN Client",
-			   "cannot inspect pending hostname-file publication retry (status=%d)",
-			   -hosts_retry_status);
+			   "cannot inspect all hostname-file retry records (queue_status=%d; nvram_status=%d); conservatively retrying",
+			   hosts_retry_status, hosts_fallback_status);
 
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
 	refresh_mode_status = lan_dhcp_hosts_refresh_ap_mode_resolve(

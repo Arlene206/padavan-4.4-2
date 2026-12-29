@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "lan_dhcp_callback_policy.h"
 
@@ -135,15 +136,156 @@ test_router_same_value_renew_retries_failed_hosts_publication(void)
 {
 	int retry_pending;
 
-	assert(lan_dhcp_hosts_retry_required(0) == 0);
-	assert(lan_dhcp_hosts_retry_required(1) == 1);
-	assert(lan_dhcp_hosts_retry_required(-EIO) == 1);
-	retry_pending = lan_dhcp_hosts_retry_required(1);
+	assert(lan_dhcp_hosts_retry_required(0, 0, NULL) == 0);
+	assert(lan_dhcp_hosts_retry_required(1, 0, NULL) == 1);
+	assert(lan_dhcp_hosts_retry_required(-EIO, 0, NULL) == 1);
+	retry_pending = lan_dhcp_hosts_retry_required(0, 1, "1");
 	assert(lan_dhcp_hosts_refresh_required(0, 1, 0, retry_pending) == 1);
 	/* A verified absent marker keeps an unchanged router renewal inexpensive. */
 	assert(lan_dhcp_hosts_refresh_required(0, 1, 0, 0) == 0);
 	/* AP mode still refreshes every renewal even without a retry marker. */
 	assert(lan_dhcp_hosts_refresh_required(0, 1, 1, 0) == 1);
+}
+
+struct lan_dhcp_hosts_retry_fixture {
+	int publish_status;
+	int publish_errno;
+	int queue_status[2];
+	int queue_errno[2];
+	int fallback_status[2];
+	int fallback_errno[2];
+	int queue_calls;
+	int fallback_calls;
+	int publish_calls;
+	int queue_pending;
+	int fallback_pending;
+	char events[16];
+	unsigned int event_count;
+};
+
+static int
+lan_dhcp_hosts_retry_test_publish(void *opaque)
+{
+	struct lan_dhcp_hosts_retry_fixture *fixture =
+		(struct lan_dhcp_hosts_retry_fixture *)opaque;
+
+	++fixture->publish_calls;
+	fixture->events[fixture->event_count++] = 'P';
+	fixture->events[fixture->event_count] = '\0';
+	if (fixture->publish_errno)
+		errno = fixture->publish_errno;
+	return fixture->publish_status;
+}
+
+static int
+lan_dhcp_hosts_retry_test_queue_marker(void *opaque, int retry_pending)
+{
+	struct lan_dhcp_hosts_retry_fixture *fixture =
+		(struct lan_dhcp_hosts_retry_fixture *)opaque;
+	int index = fixture->queue_calls++;
+
+	fixture->events[fixture->event_count++] =
+		retry_pending ? 'Q' : 'q';
+	fixture->events[fixture->event_count] = '\0';
+	if (index < 2 && fixture->queue_status[index] != 0) {
+		errno = fixture->queue_errno[index];
+		return fixture->queue_status[index];
+	}
+	fixture->queue_pending = retry_pending;
+	return 0;
+}
+
+static int
+lan_dhcp_hosts_retry_test_fallback_marker(void *opaque, int retry_pending)
+{
+	struct lan_dhcp_hosts_retry_fixture *fixture =
+		(struct lan_dhcp_hosts_retry_fixture *)opaque;
+	int index = fixture->fallback_calls++;
+
+	fixture->events[fixture->event_count++] =
+		retry_pending ? 'F' : 'f';
+	fixture->events[fixture->event_count] = '\0';
+	if (index < 2 && fixture->fallback_status[index] != 0) {
+		errno = fixture->fallback_errno[index];
+		return fixture->fallback_status[index];
+	}
+	fixture->fallback_pending = retry_pending;
+	return 0;
+}
+
+static void
+test_hosts_retry_marker_failure_keeps_fallback(void)
+{
+	int marker_status;
+	struct lan_dhcp_hosts_retry_fixture fixture;
+
+	assert(lan_dhcp_hosts_retry_required(0, 0, NULL) == 0);
+	assert(lan_dhcp_hosts_retry_required(1, 0, NULL) == 1);
+	assert(lan_dhcp_hosts_retry_required(-EIO, 0, NULL) == 1);
+	assert(lan_dhcp_hosts_retry_required(0, -EIO, NULL) == 1);
+	assert(lan_dhcp_hosts_retry_required(0, 2, "0") == 1);
+	assert(lan_dhcp_hosts_retry_required(0, 1, NULL) == 1);
+	assert(lan_dhcp_hosts_retry_required(0, 1, "0") == 0);
+	assert(lan_dhcp_hosts_retry_required(0, 1, "1") == 1);
+	assert(lan_dhcp_hosts_retry_required(0, 1, "invalid") == 1);
+	assert(lan_dhcp_hosts_retry_fallback_update_status(0, 0) == 0);
+	assert(lan_dhcp_hosts_retry_fallback_update_status(-1, ENOSPC) == ENOSPC);
+	assert(lan_dhcp_hosts_retry_fallback_update_status(EIO, 0) == EIO);
+	assert(lan_dhcp_hosts_retry_fallback_update_status(-1, 0) == EIO);
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.publish_status = EIO;
+	fixture.publish_errno = EIO;
+	assert(lan_dhcp_hosts_publish_with_retry_markers(
+		lan_dhcp_hosts_retry_test_publish,
+		lan_dhcp_hosts_retry_test_queue_marker,
+		lan_dhcp_hosts_retry_test_fallback_marker,
+		&fixture, &marker_status) == EIO);
+	assert(strcmp(fixture.events, "QFPQF") == 0);
+	assert(fixture.queue_pending == 1 && fixture.fallback_pending == 1);
+	assert(fixture.publish_calls == 1 && marker_status == 0);
+	assert(errno == EIO);
+
+	/* Failed queue marker update must leave the independent fallback latched. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.publish_status = EIO;
+	fixture.publish_errno = EIO;
+	fixture.queue_status[1] = -1;
+	fixture.queue_errno[1] = EBUSY;
+	assert(lan_dhcp_hosts_publish_with_retry_markers(
+		lan_dhcp_hosts_retry_test_publish,
+		lan_dhcp_hosts_retry_test_queue_marker,
+		lan_dhcp_hosts_retry_test_fallback_marker,
+		&fixture, &marker_status) == EIO);
+	assert(strcmp(fixture.events, "QFPQF") == 0);
+	assert(fixture.fallback_pending == 1 && marker_status == EBUSY);
+	assert(errno == EIO);
+
+	/* If queue marker clearing fails after publish, it remains retryable. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.queue_status[1] = -1;
+	fixture.queue_errno[1] = EBUSY;
+	assert(lan_dhcp_hosts_publish_with_retry_markers(
+		lan_dhcp_hosts_retry_test_publish,
+		lan_dhcp_hosts_retry_test_queue_marker,
+		lan_dhcp_hosts_retry_test_fallback_marker,
+		&fixture, &marker_status) == 0);
+	assert(strcmp(fixture.events, "QFPQF") == 0);
+	assert(fixture.queue_pending == 1 && !fixture.fallback_pending);
+	assert(marker_status == EBUSY && errno == EBUSY);
+
+	/* If NVRAM fallback clearing fails, the queue marker is still cleared. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fallback_status[1] = -1;
+	fixture.fallback_errno[1] = ENOSPC;
+	assert(lan_dhcp_hosts_publish_with_retry_markers(
+		lan_dhcp_hosts_retry_test_publish,
+		lan_dhcp_hosts_retry_test_queue_marker,
+		lan_dhcp_hosts_retry_test_fallback_marker,
+		&fixture, &marker_status) == 0);
+	assert(strcmp(fixture.events, "QFPQF") == 0);
+	assert(!fixture.queue_pending && fixture.fallback_pending == 1);
+	assert(marker_status == ENOSPC && errno == ENOSPC);
 }
 
 static void
@@ -476,6 +618,7 @@ main(void)
 	test_watchdog_and_monitor_notification_failures_are_ancillary();
 	test_ap_same_value_renew_always_refreshes_hosts();
 	test_router_same_value_renew_retries_failed_hosts_publication();
+	test_hosts_retry_marker_failure_keeps_fallback();
 	test_networkmap_refreshes_changed_address_renewals();
 	test_networkmap_pending_refresh_retries_unchanged_renew();
 	test_networkmap_probe_failure_conservatively_requeues();

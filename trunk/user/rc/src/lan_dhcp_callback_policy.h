@@ -2,6 +2,7 @@
 #define PADAVAN_LAN_DHCP_CALLBACK_POLICY_H
 
 #include <errno.h>
+#include <string.h>
 
 #include "dhcp_lease_policy.h"
 
@@ -129,11 +130,102 @@ lan_dhcp_hosts_refresh_required(int lease_changed, int is_renew,
 	return lease_changed || !is_renew || is_ap_mode || retry_pending;
 }
 
-/* Retry when the marker exists or its state cannot be safely inspected. */
+/*
+ * The queue marker is authoritative when readable. A volatile NVRAM fallback
+ * protects retries when the notification directory cannot be updated; any
+ * unreadable or malformed state is conservatively treated as pending.
+ */
+#define LAN_DHCP_HOSTS_RETRY_NVRAM_KEY "lan_hosts_publish_retry"
+
 static inline int
-lan_dhcp_hosts_retry_required(int probe_status)
+lan_dhcp_hosts_retry_required(int probe_status, int fallback_read_status,
+			      const char *fallback_value)
 {
-	return probe_status != 0;
+	if (probe_status != 0 || fallback_read_status < 0 ||
+	    fallback_read_status > 1)
+		return 1;
+	if (fallback_read_status == 0)
+		return 0;
+	return !fallback_value || strcmp(fallback_value, "0") != 0;
+}
+
+static inline int
+lan_dhcp_hosts_retry_fallback_update_status(int api_status, int saved_errno)
+{
+	if (api_status == 0)
+		return 0;
+	return api_status > 0 ? api_status :
+		(saved_errno > 0 ? saved_errno : EIO);
+}
+
+typedef int (*lan_dhcp_hosts_publish_operation_fn)(void *context);
+typedef int (*lan_dhcp_hosts_retry_marker_operation_fn)(void *context,
+							int retry_pending);
+
+/*
+ * Latch both retry records before replacing host files. This closes the
+ * callback-exit window and makes either record sufficient for a later
+ * unchanged router renewal. Clear both only after a successful publication;
+ * on failure, reassert both and preserve the publication error.
+ */
+static inline int
+lan_dhcp_hosts_publish_with_retry_markers(
+	lan_dhcp_hosts_publish_operation_fn publish_operation,
+	lan_dhcp_hosts_retry_marker_operation_fn queue_marker_operation,
+	lan_dhcp_hosts_retry_marker_operation_fn fallback_marker_operation,
+	void *context, int *marker_status)
+{
+	int publish_status, publish_errno, operation_status;
+	int operation_errno, operation_code, first_marker_status = 0;
+
+	if (marker_status)
+		*marker_status = 0;
+	if (!publish_operation || !queue_marker_operation ||
+	    !fallback_marker_operation) {
+		if (marker_status)
+			*marker_status = EINVAL;
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	/* Pre-latch both records before any filesystem publication side effect. */
+	errno = 0;
+	(void)queue_marker_operation(context, 1);
+	errno = 0;
+	(void)fallback_marker_operation(context, 1);
+
+	errno = 0;
+	publish_status = publish_operation(context);
+	publish_errno = errno;
+
+	/* A successful publication clears; a failed one leaves both latched. */
+	errno = 0;
+	operation_status = queue_marker_operation(context, publish_status != 0);
+	operation_errno = errno;
+	if (operation_status != 0) {
+		operation_code = operation_status > 0 ? operation_status :
+			(operation_errno > 0 ? operation_errno : EIO);
+		first_marker_status = operation_code;
+	}
+
+	errno = 0;
+	operation_status = fallback_marker_operation(context, publish_status != 0);
+	operation_errno = errno;
+	if (operation_status != 0 && first_marker_status == 0) {
+		operation_code = operation_status > 0 ? operation_status :
+			(operation_errno > 0 ? operation_errno : EIO);
+		first_marker_status = operation_code;
+	}
+
+	if (marker_status)
+		*marker_status = first_marker_status;
+	if (publish_status != 0) {
+		errno = publish_errno > 0 ? publish_errno :
+			(publish_status > 0 ? publish_status : EIO);
+		return publish_status;
+	}
+	errno = first_marker_status;
+	return 0;
 }
 
 /* Re-scan on initial BOUND and whenever RENEW changes the LAN subnet. */
