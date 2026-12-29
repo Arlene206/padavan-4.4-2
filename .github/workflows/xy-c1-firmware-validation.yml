@@ -1441,8 +1441,16 @@ jobs:
           assert "get_lan_addr6_host_snapshot_status(" in net_lan
           assert "get_lan_addr6_host_snapshot_status(" in net_wan
           assert "lan6_read_service_option_snapshot(" in lan6
-          assert "operation_status = reset_lan6_vars();" in net6
-          assert "if (operation_status == 0)" in net6
+          ipv6_restart_region = net6.split("ipv6_restart_prepare_lan_address_flush(", 1)[1].split(
+              "lock_release_status = dnsmasq_lifecycle_lock_release", 1
+          )[0]
+          assert "reset_lan6_vars, clear_all_addr6, &address_clear_status" in ipv6_restart_region
+          assert "if (operation_status != 0)" in ipv6_restart_region
+          assert "operation_status = reload_lan_addr6();" in ipv6_restart_region
+          assert ipv6_restart_region.index("if (operation_status != 0)") < ipv6_restart_region.index(
+              "operation_status = reload_lan_addr6();"
+          )
+          assert "if (address_clear_status == 0)" not in ipv6_restart_region
           filters = workflow.split("jobs:", 1)[0]
           assert '"trunk/user/rc/src/net6.c"' in filters
           assert '"trunk/user/rc/src/net_lan6.c"' in filters

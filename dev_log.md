@@ -1,3 +1,10 @@
+## 2026-12-30 07:02 UTC+8 — Update downstream IPv6 integration contracts for ordered flush
+
+- The IPv6 runtime fix on `427451dd978f811feeb4530c4e04b98cf59d290a` intentionally replaced a direct `clear_all_addr6()` call followed by `reset_lan6_vars()` with `ipv6_restart_prepare_lan_address_flush(reset_lan6_vars, clear_all_addr6, &address_clear_status)`.
+- Exact XY-C1 run #52620359278 failed in its “Verify LAN IPv6 NVRAM publication failures propagate” source checker because it still asserted the old direct reset call and `if (operation_status == 0)` pattern. Exact WAN route run #52620359353 failed because its checker still required `operation_status = clear_all_addr6();` inside `full_restart_ipv6()`. Both failures are stale integration contracts against the new helper, not failures in the sanitizer policy executable.
+- Updated both workflows to check the helper callback arguments and production sequencing: the snapshot result gate precedes LAN reload, and reload is not conditioned on a successful global flush. Both existing path filters already include `ipv6_restart_policy.h` and its regression test; no new paths were required.
+- Exact SHA `debc7b940bda81ab3761264a52476971739e4d48` IPv6 service-type #52620670124 PASS; AI handoff #52620670385 failed only because the verification-boundary heading was missing, which has since been restored. Exact-head downstream checker validation is pending; no firmware L3 claim.
+
 ## 2026-12-30 — Align guest-isolation invocation checker and restore verification boundary
 
 - Exact SHA `7b125f9492bdfd158e2d91b6583a25b40aba0a51` Wireless #52620838539 passed the inline guest/M2U checker and AP/802.1X source checks, then failed in `scripts/check_wireless_radio_control_error.py` at line 340. The C regression is invoked as `test_guest_isolation_failure_preserves_errno() ||` in the short-circuit test suite, not as a standalone semicolon-terminated statement. Updated the assertion to match the actual invocation; product C and test behavior are unchanged.

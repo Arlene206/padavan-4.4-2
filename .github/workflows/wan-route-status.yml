@@ -2154,7 +2154,16 @@ jobs:
           ipv6_restart_compact = " ".join(ipv6_restart.split())
           ipv6_restart_tokens = "".join(ipv6_restart.split())
           assert "rc_ipv6_disable_cleanup_apply(clear_all_route6,clear_all_addr6,clear_if_neigh6,IFNAME_BR)" in ipv6_restart_tokens
-          assert "operation_status = clear_all_addr6();" in ipv6_restart
+          lan_snapshot_flush = ipv6_restart.split(
+              "ipv6_restart_prepare_lan_address_flush(", 1
+          )[1].split("lock_release_status = dnsmasq_lifecycle_lock_release", 1)[0]
+          assert "reset_lan6_vars, clear_all_addr6, &address_clear_status" in lan_snapshot_flush
+          assert "if (operation_status != 0)" in lan_snapshot_flush
+          assert "operation_status = reload_lan_addr6();" in lan_snapshot_flush
+          assert lan_snapshot_flush.index("if (operation_status != 0)") < lan_snapshot_flush.index(
+              "operation_status = reload_lan_addr6();"
+          )
+          assert "if (address_clear_status == 0)" not in lan_snapshot_flush
           assert ipv6_restart.count("operation_status = reload_nat_modules();") == 2
           assert "restart_status = rc_first_service_start_status(restart_status, operation_status);" in ipv6_restart_compact
           notification = body(rc_source, "handle_notifications(void)")
