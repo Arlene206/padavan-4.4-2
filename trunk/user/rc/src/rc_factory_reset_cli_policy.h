@@ -19,9 +19,10 @@ rc_factory_reset_failure_errno(int operation_status, int operation_errno)
 {
 	if (operation_status == 0)
 		return 0;
-	if (operation_errno > 0)
-		return operation_errno;
-	return operation_status > 0 ? operation_status : EIO;
+	/* A positive status is authoritative; errno only explains -1 failures. */
+	if (operation_status > 0)
+		return operation_status;
+	return operation_errno > 0 ? operation_errno : EIO;
 }
 
 #endif /* PADAVAN_RC_FACTORY_RESET_CLI_POLICY_H */

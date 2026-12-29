@@ -11,6 +11,7 @@ test_factory_reset_failure_errno_preserves_nvram_cause(void)
 	assert(rc_factory_reset_failure_errno(-1, ENOSPC) == ENOSPC);
 	assert(rc_factory_reset_failure_errno(-1, 0) == EIO);
 	assert(rc_factory_reset_failure_errno(EACCES, 0) == EACCES);
+	assert(rc_factory_reset_failure_errno(EACCES, ENOSPC) == EACCES);
 }
 
 int
