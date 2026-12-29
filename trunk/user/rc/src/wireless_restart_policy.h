@@ -413,6 +413,24 @@ wireless_restart_authenticator_stop_status(int command_status,
         return -EBUSY;
     return -(scan_error > 0 ? scan_error : EIO);
 }
+
+/*
+ * Match errno to the failed stop postcondition. The caller restores this
+ * value after diagnostics so logging cannot hide a command/scan failure.
+ */
+static inline int
+wireless_restart_authenticator_stop_errno(int command_status,
+                                          int command_errno,
+                                          int process_running,
+                                          int scan_error)
+{
+    if (command_status != 0)
+        return command_errno > 0 ? command_errno :
+            (command_status > 0 ? command_status : EIO);
+    if (process_running)
+        return EBUSY;
+    return scan_error > 0 ? scan_error : EIO;
+}
 enum {
 	WIRELESS_RESTART_AUTH_RESTORE_PRIMARY = 1U,
 	WIRELESS_RESTART_AUTH_RESTORE_PEER = 2U

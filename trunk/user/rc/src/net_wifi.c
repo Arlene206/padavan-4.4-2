@@ -4920,7 +4920,7 @@ wireless_stop_8021x_service(const char *process_name)
 	struct process_snapshot snapshot;
 	enum process_presence presence;
 	int command_status, command_errno, scan_error;
-	int status;
+	int status, stop_errno;
 
 	if (!process_name || !process_name[0]) {
 		errno = EINVAL;
@@ -4941,15 +4941,13 @@ wireless_stop_8021x_service(const char *process_name)
 		command_status, presence == PROCESS_PRESENCE_ABSENT,
 		presence == PROCESS_PRESENCE_RUNNING, scan_error);
 	if (status != 0) {
-		if (command_status != 0)
-			errno = command_errno;
-		else if (presence == PROCESS_PRESENCE_RUNNING)
-			errno = EBUSY;
-		else
-			errno = scan_error > 0 ? scan_error : EIO;
+		stop_errno = wireless_restart_authenticator_stop_errno(
+			command_status, command_errno,
+			presence == PROCESS_PRESENCE_RUNNING, scan_error);
 		logmessage(LOGNAME,
 			   "802.1X authenticator %s stop incomplete (command_status=%d, process_state=%d, scan_error=%d)",
 			   process_name, command_status, presence, scan_error);
+		rc_service_lifecycle_restore_errno(stop_errno);
 	}
 	return status;
 }

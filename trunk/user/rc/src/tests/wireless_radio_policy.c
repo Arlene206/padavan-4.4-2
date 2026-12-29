@@ -2788,6 +2788,13 @@ test_dbdc_authenticator_restore_mask_requires_confirmed_stops(void)
 	    wireless_restart_authenticator_stop_status(0, 0, 0, EACCES) != -EACCES)
 		return 1;
 
+	if (wireless_restart_authenticator_stop_errno(-EIO, EACCES, 1, ENOENT) != EACCES ||
+	    wireless_restart_authenticator_stop_errno(0, 0, 1, 0) != EBUSY ||
+	    wireless_restart_authenticator_stop_errno(0, 0, 0, ENOENT) != ENOENT ||
+	    wireless_restart_authenticator_stop_errno(0, 0, 0, 0) != EIO ||
+	    wireless_restart_authenticator_stop_errno(1, 0, 1, 0) != 1)
+		return 1;
+
 	if (wireless_restart_auth_restore_mask(0, 0, 0) !=
 		    WIRELESS_RESTART_AUTH_RESTORE_PRIMARY ||
 	    wireless_restart_auth_restore_mask(0, 1, 0) !=

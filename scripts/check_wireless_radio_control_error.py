@@ -37,6 +37,7 @@ def require(condition: bool, message: str) -> None:
 def main() -> None:
     source = (ROOT / "net_wifi.c").read_text()
     policy = (ROOT / "wireless_radio_policy.h").read_text()
+    restart_policy = (ROOT / "wireless_restart_policy.h").read_text()
     tests = (ROOT / "tests/wireless_radio_policy.c").read_text()
 
     common = compact(function_body(
@@ -595,6 +596,45 @@ def main() -> None:
     ):
         require(marker in compact_tests,
                 "missing WDS result/errno regression: " + marker)
+
+    # 802.1X stop must retain the process/command scan errno after logging.
+    stop_auth = compact(function_body(
+        source, "wireless_stop_8021x_service(const char *process_name)",
+    ))
+    stop_errno = stop_auth.index(
+        "stop_errno=wireless_restart_authenticator_stop_errno("
+    )
+    stop_log = stop_auth.index(
+        "logmessage(LOGNAME,\"802.1X authenticator %s stop incomplete",
+        stop_errno,
+    )
+    stop_restore = stop_auth.index(
+        "rc_service_lifecycle_restore_errno(stop_errno);", stop_log
+    )
+    stop_return = stop_auth.index("returnstatus;", stop_restore)
+    require(
+        stop_errno < stop_log < stop_restore < stop_return,
+        "802.1X stop must restore its errno after failure diagnostics",
+    )
+    stop_errno_policy = compact(function_body(
+        restart_policy,
+        "wireless_restart_authenticator_stop_errno(int command_status,",
+    ))
+    require(
+        "if(command_status!=0)returncommand_errno>0?command_errno:(command_status>0?command_status:EIO);" in stop_errno_policy and
+        "if(process_running)returnEBUSY;" in stop_errno_policy and
+        "returnscan_error>0?scan_error:EIO;" in stop_errno_policy,
+        "802.1X stop errno policy must map command, lingering process and scan failures",
+    )
+    compact_tests = compact(tests)
+    for marker in (
+        "wireless_restart_authenticator_stop_errno(-EIO,EACCES,1,ENOENT)!=EACCES",
+        "wireless_restart_authenticator_stop_errno(0,0,1,0)!=EBUSY",
+        "wireless_restart_authenticator_stop_errno(0,0,0,ENOENT)!=ENOENT",
+        "wireless_restart_authenticator_stop_errno(0,0,0,0)!=EIO",
+    ):
+        require(marker in compact_tests,
+                "missing 802.1X stop errno policy regression: " + marker)
 
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 

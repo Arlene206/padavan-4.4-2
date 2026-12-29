@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve errno through 802.1X authenticator stop diagnostics
+
+- `wireless_stop_8021x_service()` determines a meaningful failure from `kill_services()`, a process-inventory scan, or the still-running authenticator. It set `errno` to the command errno, `EBUSY`, or scan error, then emitted `logmessage()` and returned without restoring the selected errno. `stop_8021x_wl()`, `stop_8021x_rt()`, and `stop_8021x_all()` depend on that errno.
+- Add `wireless_restart_authenticator_stop_errno()` to centralize command/process/scan precedence, call it before diagnostics, then restore its result after logging. Existing stop postcondition mapping and absent-process idempotency are unchanged.
+- Add GNU89 policy coverage for command-error precedence, still-running process, scan error, scan fallback EIO and positive command-status fallback. Extend the Wireless source checker to assert post-diagnostic errno restoration. Exact-head Wireless Actions pending; no target-build claim.
+
 ## 2026-12-29 — Correct WDS errno checker condition syntax
 
 - Wireless radio-state run #52481064638 on exact `c8a5eed85b661480ef5eb07558dc45ecc80b190e` reached the final Python source checker after the WDS policy compile/run and all preceding radio gates passed. It failed at the WDS errno helper assertion because the checker searched for `ifsnapshot_status>0` rather than compacted C form `if(snapshot_status>0)`.

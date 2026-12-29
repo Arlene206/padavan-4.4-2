@@ -1,4 +1,4 @@
-## 2026-12-29 continuation checkpoint — WDS checker syntax
+## 2026-12-29 continuation checkpoint — 802.1X stop errno
 
 ## Current repository state
 
@@ -17,7 +17,7 @@
 
 ## Active task
 
-Verify the WDS source-checker syntax correction on its new exact-head Wireless radio-state run, and verify the Optware regression-fixture correction on Storage run #52481186321. WDS C policy compile/run and all preceding gates passed on `c8a5eed`; the final Python source checker failed only because its compact helper match omitted `if(...)` parentheses. Re-run after this checker-only correction.
+Verify WDS checker syntax correction on exact-head Wireless run and Optware fixture correction on Storage #52481186321. The new WDS code and C policy test passed preceding workflow steps. This commit fixes another confirmed errno leak: `wireless_stop_8021x_service()` set command/process-scan errno, logged, and returned without restoring it; status callers could receive stale errno. It now uses a tested policy helper and restores errno after logging. Verify exact-head Wireless run.
 
 ## Verification boundary
 
@@ -26,7 +26,7 @@ Verify the WDS source-checker syntax correction on its new exact-head Wireless r
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; inspect exact-head Wireless run after adding missing `if(...)` parentheses to WDS helper matchers, and Storage run #52481186321 after separating `optware_test`. Inspect logs and repair any demonstrated failure. Then continue a distinct source defect while cross-build/firmware Actions run. Startup recovery is complete; never touch the frozen backup.
+Fetch live `main`; inspect exact-head Wireless radio-state run for this 802.1X stop errno change. Confirm WDS run #52481352737 and Storage run #52481186321 PASS, and poll WDS DBDC #52481065090 and XY-C1 #52481065201. Inspect exact failed-step logs, then continue another caller-backed errno defect while builds remain pending. Startup recovery is complete; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
