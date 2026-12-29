@@ -1114,6 +1114,11 @@ test_ap_bridge_startup_result_preserves_errno(void)
 	if (wireless_radio_startup_result_with_status(0, -ENODEV) != -ENODEV)
 		return 1;
 
+	/* Optional APCLI cleanup must retain its exact cause through the result API. */
+	if (wireless_radio_startup_result_with_status(0, -ENODEV) != -ENODEV ||
+	    wireless_radio_startup_failure_errno(0, -ENODEV) != ENODEV)
+		return 1;
+
 	return wireless_radio_startup_result_with_status(1, 0) != 0 ||
 	       wireless_radio_startup_result_with_status(0, 0) != -EIO;
 }
