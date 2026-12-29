@@ -1,3 +1,8 @@
+## 2026-12-29 — Update WAN route workflow for PID 1 errno handoff
+
+- `wan-route-status.yml` still asserted the removed `rc_first_service_start_status(boot_services_status, wan_start_status)` call. Commit `54041d01580cca09c55b0d37d92c354c272605f0` changed that boundary to capture `wan_start_errno` and use `rc_service_start_status_with_errno()`. Updated the workflow contract to require immediate capture/normalization and reject the stale path.
+- The previous exact-SHA WAN route run failed at the older source assertion; this correction lets the workflow validate the current call contract.
+
 ## 2026-12-29 — Align modem WAN checker with PID 1 errno normalization
 
 - The XY-C1 source checker still required the old `rc_first_service_start_status()` aggregation at the `init_router()` WAN call site. That was stale after commit `54041d01580cca09c55b0d37d92c354c272605f0`, which correctly captures `wan_start_errno` and normalizes through `rc_service_start_status_with_errno()`. Updated the checker to assert the immediate capture, errno-aware aggregation, and absence of the old path.

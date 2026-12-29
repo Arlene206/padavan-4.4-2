@@ -1954,7 +1954,9 @@ jobs:
           assert "wan_start_status=start_wan_with_remote_service_status(&wan_remote_service_status);" in init_router_compact
           assert "firewall_startup_policy_vpn_boot_allowed(is_ap_mode,firewall_startup_status,wan_remote_service_status)" in init_router_compact
           assert "firewall_startup_policy_upnp_boot_allowed(is_ap_mode,firewall_startup_status,wan_remote_service_status)" in init_router_compact
-          assert "rc_first_service_start_status(boot_services_status,wan_start_status)" in init_router_compact
+          assert "errno=0;wan_start_status=start_wan_with_remote_service_status(&wan_remote_service_status);wan_start_errno=errno;" in init_router_compact
+          assert "rc_service_start_status_with_errno(boot_services_status,wan_start_status,wan_start_errno)" in init_router_compact
+          assert "rc_first_service_start_status(boot_services_status,wan_start_status)" not in init_router_compact
           assert "test_static_wan_remote_service_gate_ignores_optional_startup_failures" in route_status_test
 
           bound = body(wan, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
