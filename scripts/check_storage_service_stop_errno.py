@@ -486,6 +486,52 @@ final_restore = optware_stop.index(
 final_return = optware_stop.index("returnresult;", final_restore)
 assert final_result < result_errno < final_log < final_restore < final_return
 assert "storage_optware_stop_result_errno(intresult)" in "".join(policy.split())
+# Worker launch preflight errors must be explicit errno-style failures too.
+start_worker = "".join(
+    common_body("rwfs_optware_start_worker(int revoke_mode)").split()
+)
+busy_guard = start_worker.index(
+    "if(rwfs_optware_result_fd>=0||rwfs_optware_control_fd>=0||rwfs_optware_worker_pid>0){"
+)
+busy_errno = start_worker.index("errno=EBUSY;", busy_guard)
+busy_return = start_worker.index("return-1;", busy_errno)
+assert busy_guard < busy_errno < busy_return
+
+command_errno_reset = start_worker.index("errno=0;")
+command_format = start_worker.index("command_len=snprintf(", command_errno_reset)
+command_errno_map = start_worker.index(
+    "saved_errno=storage_optware_start_command_errno(command_len,(int)sizeof(command),errno);",
+    command_format,
+)
+command_failure = start_worker.index("if(saved_errno!=0){", command_errno_map)
+format_diagnostic = start_worker.index(
+    "logmessage(LOGNAME,\"cannot format MTD Optware startup command (errno %d)\"",
+    command_failure,
+)
+length_diagnostic = start_worker.index(
+    "logmessage(LOGNAME,\"MTD Optware startup command is too long (errno %d)\"",
+    format_diagnostic,
+)
+command_errno_restore = start_worker.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", length_diagnostic
+)
+command_failure_return = start_worker.index("return-1;", command_errno_restore)
+assert (
+    command_errno_reset < command_format < command_errno_map < command_failure
+    < format_diagnostic < length_diagnostic < command_errno_restore
+    < command_failure_return
+)
+assert "storage_optware_start_command_errno(intcommand_len,intcommand_capacity,intformat_errno)" in "".join(policy.split())
+for marker in (
+    "storage_optware_start_command_errno(0, 128, 0) == 0",
+    "storage_optware_start_command_errno(127, 128, 0) == 0",
+    "storage_optware_start_command_errno(128, 128, 0) == E2BIG",
+    "storage_optware_start_command_errno(-1, 128, EILSEQ) == EILSEQ",
+    "storage_optware_start_command_errno(-1, 128, 0) == EIO",
+    "storage_optware_start_command_errno(0, 0, 0) == EINVAL",
+):
+    assert marker in test
+
 for marker in (
     "storage_optware_stop_result_errno(0) == 0",
     "storage_optware_stop_result_errno(EBUSY) == EBUSY",

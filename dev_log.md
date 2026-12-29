@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve errno on Optware worker launch preflight failures
+
+- `rwfs_optware_start_worker()` had two early `return -1` paths that did not establish errno: a still-open/unretired worker identity and failed/overlong command formatting. The command error path logged before returning, so both errno could be stale and the diagnostic could overwrite the actual formatting failure.
+- Set `EBUSY` for an already-owned worker/pipe state. Add `storage_optware_start_command_errno()` to map snprintf errors to their captured positive errno or `EIO`, overlong commands to `E2BIG`, invalid capacity to `EINVAL`, and valid lengths to zero. Clear errno before `snprintf`, restore the mapped cause after the diagnostic, and return the existing `-1` API result. Extend the Optware GNU89 policy tests and storage source checker for all mappings and ordering.
+- On `9d4a070624681b39b714f3a869b86729d9f195b5`, the second compacted-diagnostic matcher fix was committed; exact Storage daemon start/stop errno run #52479413889 was still in progress at the last poll. USB storage hotplug #52478968157 and Process fail-closed #52478968037 on `2c3ee` completed PASS; XY-C1 #52478967914 and Wireless DBDC #52478967895 remained in progress at that poll.
+
 ## 2026-12-29 — Normalize final MTD Optware diagnostic matcher
 
 - The first repair (`5ce03b8`) normalized the early SIG_BLOCK diagnostic literal in `check_storage_service_stop_errno.py`, but the exact source-contract normalization removes all whitespace, including spaces inside C string literals. Static inspection found the subsequent final worker/group diagnostic prefix had the same mismatch and would fail next.

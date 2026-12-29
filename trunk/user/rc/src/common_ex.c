@@ -1501,9 +1501,12 @@ rwfs_optware_start_worker(int revoke_mode)
 
 	/* Do not overwrite either pipe or an unretired process-group identity. */
 	if (rwfs_optware_result_fd >= 0 || rwfs_optware_control_fd >= 0 ||
-	    rwfs_optware_worker_pid > 0)
+	    rwfs_optware_worker_pid > 0) {
+		errno = EBUSY;
 		return -1;
+	}
 
+	errno = 0;
 	if (revoke_mode)
 		command_len = snprintf(command, sizeof(command), "%s",
 				       "/usr/bin/opt-revoke.sh");
@@ -1511,10 +1514,21 @@ rwfs_optware_start_worker(int revoke_mode)
 		command_len = snprintf(command, sizeof(command),
 				       "/usr/bin/opt-mount.sh %s %s",
 				       rwfs_optware_device, MP_MTD_RWFS);
-	if (command_len < 0 || command_len >= (int)sizeof(command)) {
-		logmessage(LOGNAME, "MTD Optware startup command is too long");
+	saved_errno = storage_optware_start_command_errno(
+		command_len, (int)sizeof(command), errno);
+	if (saved_errno != 0) {
+		if (command_len < 0)
+			logmessage(LOGNAME,
+				   "cannot format MTD Optware startup command (errno %d)",
+				   saved_errno);
+		else
+			logmessage(LOGNAME,
+				   "MTD Optware startup command is too long (errno %d)",
+				   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
+
 
 	if (pipe(pipe_fd) != 0)
 		goto failed;

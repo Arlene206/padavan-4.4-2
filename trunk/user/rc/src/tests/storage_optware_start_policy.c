@@ -618,6 +618,12 @@ main(void)
 	assert(storage_optware_stop_result_errno(EBUSY) == EBUSY);
 	assert(storage_optware_stop_result_errno(ETIMEDOUT) == ETIMEDOUT);
 	assert(storage_optware_stop_result_errno(-1) == EIO);
+	assert(storage_optware_start_command_errno(0, 128, 0) == 0);
+	assert(storage_optware_start_command_errno(127, 128, 0) == 0);
+	assert(storage_optware_start_command_errno(128, 128, 0) == E2BIG);
+	assert(storage_optware_start_command_errno(-1, 128, EILSEQ) == EILSEQ);
+	assert(storage_optware_start_command_errno(-1, 128, 0) == EIO);
+	assert(storage_optware_start_command_errno(0, 0, 0) == EINVAL);
 
 	assert(storage_optware_mtd_revoke_resume_allowed(1, 0) == 1);
 	assert(storage_optware_mtd_revoke_resume_allowed(0, 0) == 0);

@@ -194,6 +194,20 @@ storage_optware_stop_result_errno(int result)
 	return result < 0 ? EIO : 0;
 }
 
+/* Map worker command construction failures to a stable errno contract. */
+static inline int
+storage_optware_start_command_errno(int command_len, int command_capacity,
+					   int format_errno)
+{
+	if (command_capacity <= 0)
+		return EINVAL;
+	if (command_len < 0)
+		return format_errno > 0 ? format_errno : EIO;
+	if (command_len >= command_capacity)
+		return E2BIG;
+	return 0;
+}
+
 /*
  * A revoked Optware worker may resume only after its private process group
  * has been confirmed absent. Unknown/error stop results stay fail closed.
