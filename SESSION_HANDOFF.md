@@ -37,7 +37,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Mandatory handoff checkpoint
 
-At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. A documentation edit is conditional on a material state change.
+The checkpoint is mandatory; a document edit is conditional. At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. A documentation edit is conditional on a material state change.
 
 ## Required execution rules
 

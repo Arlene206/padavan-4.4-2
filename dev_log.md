@@ -1,3 +1,9 @@
+## 2026-12-30 00:36 Beijing — Restore required handoff checkpoint wording
+
+- Exact main SHA `7899f53dff40ba8e5629f74434f72c637a50e69c`: AI handoff documentation run `52565059989` failed because the live checkpoint used equivalent wording but omitted the exact required statement enforced by `scripts/check_ai_handoff_docs.py`.
+- Restored the mandatory end-of-session accuracy-check sentence while retaining the rule that a document edit is conditional on material state change. This documentation-only governance repair changes no product source.
+- Local validator was not run because no repository checkout is available in this session. Exact-head Actions must validate this correction; no L3/L4 claim.
+
 ## 2026-12-29 — Make IPTV startup errno source contract formatting-independent
 
 - Exact main SHA `fa57fb93cd1ec59b41d234c484d0798248638391`: Firewall Startup #52564396051 and USB modem identity #52564395761 both passed their preceding policy and source checks, then failed at line 885 of `check_modem_wan_start_status.py`. Both failures had the same cause: the new IPTV error-capture call is formatted across lines after its opening parenthesis, but the checker matched a whitespace-sensitive fragment.
