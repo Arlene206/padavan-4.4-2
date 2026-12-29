@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix remaining iNIC guest startup workflow assertion
+
+- The exact-head Wireless radio state run `52552970465` on `f5e21b1656f2aea842776bcb8a836a30c10737aa` passed the radio/guest policy executables and shared source checkers, then failed in the workflow's RT3352-specific inline source contract. One remaining assertion still searched for the removed `wif_control_success(IFNAME_INIC_GUEST, 1)` call.
+- Updated that iNIC guest startup contract to require the status-preserving helper and its failure gate before MLME radio publication. This is a workflow-only correction; exact-head Actions must rerun the complete wireless regression.
+- No local target build or physical-router test is claimed.
+
 ## 2026-12-29 — Align wireless restart workflow with guest VIF errno helper
 
 - Exact-SHA Wireless radio state run `52552514449` on `8fceb5c5e0755a3341a21f4ca94811724ccbfae9` passed the GNU89 wireless policy and guest-isolation tests plus prior source contracts, then failed in the workflow's duplicated guest-startup assertion: it still searched for the removed Boolean `wif_control_success()` calls.
