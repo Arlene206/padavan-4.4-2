@@ -2,38 +2,30 @@
 
 ## Current repository state
 
-- Live `main`: `a4d17435c817149b3cd89da58d38dd54aacda336`. Partial-firmware-eject rollback source fix: `36056def7c492b9078d09584ef236ad66d891cff`; VPN checker alignment: `df6310b2b8adc82acc4a4daf87a23a77f3d85e4e`; storage checker alignment: `fcc37d61a001324a4a86e2077d98e439382830e6`; post-restore service-start notification fix: `de90212dc7548738a4ebeef850900b724a8acd66`; active-task handoff correction: `a4d17435c817149b3cd89da58d38dd54aacda336`.
-- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not touch it. Startup recovery and archive audit were already completed; do not repeat.
-- Continue main-only atomic writes: all blobs → complete tree → single commit → non-forced ref update with `expected_sha`. Re-fetch live main before every commit because other sessions may advance it.
+- Current main before this handoff-only commit: `6928ad6e30ce9226bc993299105f130b2ae83b37`. It contains the partial-eject recovery source from `36056def7c492b9078d09584ef236ad66d891cff`, the post-restore storage-app notification fix from `de90212dc7548738a4ebeef850900b724a8acd66`, and the latest storage checker corrections from `dc3c05d67bf898fecc3522f8f51cc2641b0c24b0` and `6928ad6e30ce9226bc993299105f130b2ae83b37`.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never write to it. Startup recovery and archive audit were completed once; do not repeat.
+- Main-only writes: all blobs → complete tree → one commit → non-forced ref update with `expected_sha`. Re-fetch live main before every write because parallel sessions may advance it.
 
 ## Active task
 
-Repair one remaining false-negative assertion in the storage hotplug workflow and validate the partial-eject recovery slice.
+Validate the P1 firmware-abort storage rollback slice on the exact current head, then continue only from a concrete caller-backed defect.
 
-- `36056...` returns the pre-eject disk snapshot after storage apps stop and eject begins, even when an unmount stage fails; firmware abort restores that snapshot. ADD replay checks current mount/swap state to avoid tearing down targets that survived partial eject.
-- `de902...` fixed a real follow-up: if all pre-eject targets survived, restore skipped all ADD operations but failed to emit `on_hotplug_mass_storage`, leaving storage apps stopped. It now queues the retry-capable service-start event after a complete successful restore; GNU89/Werror/ASan/UBSan policy tests cover notification success/failure gating.
-- Exact-head storage workflow #52451899383 on `de902...` passed steps 1–65, including the new restore notification policy test and source caller graph, then failed only at source-check line 1160. The checker looked for the literal `storage_apps_stopped = 0;`, but production correctly declares both flags together as `int storage_apps_stopped = 0, storage_eject_attempted = 0;`. This commit changes the checker to validate the combined declaration using a whitespace-tolerant regex. No production-code defect was indicated by this failure.
-- Exact-head handoff check on `a4d...` passed (#52452026967); all eight workflows triggered by the handoff/doc update passed on that SHA. These were docs-only validations and do not validate storage source.
-- On `de902...`, PASS included process lifecycle (#52451899455), HTTPD auth (#52451899373), MiniUPnP parser/network/UDP/SSDP/select/NFQUEUE (#52451899346, #52451899356, #52451899380, #52451899377, #52451899369, #52451899520), AP/router checked consumer (#52451899474), NVRAM audit (#52451899353), and 802.1x (#52451899473). PENDING at last poll: XY-C1 (#52451899440) and Wireless DBDC build (#52451899414). FAIL: storage hotplug (#52451899383, the checker assertion above) and handoff (#52451899385, subsequently fixed and passing on `a4d...`).
-- Previous `fcc37...` storage run was cancelled after main moved; it is not a PASS. Earlier `36056...` storage failure was a different stale assertion and is superseded by the updated checker.
-
-## Completed partial-eject rollback slice
-
-- `services_stor.c::safe_remove_all_stor_devices_with_snapshot()` transfers the checked pre-eject disk inventory after storage applications have stopped and eject begins, covering partial per-disk unmount, fallback unmount, and final mount-inventory failures. A stop failure before eject does not transfer the snapshot.
-- `rc.c::flash_firmware()` restores from the snapshot on any safe-remove failure when one was returned, not only after full eject completion.
-- `hotplug_stor.c::storage_hotplug_restore_one_device()` checks fresh mount/swap state before replaying ADD; already-active and completely absent targets are skipped.
-- `restore_storage_devices_after_firmware_update_abort()` queues `on_hotplug_mass_storage` only after the entire restore succeeded, including the all-targets-survived case. Failed/uncertain restore must not trigger storage service startup.
-- Added GNU89 policy tests for snapshot-transfer gating, retained-target avoidance, and post-restore service-start notification. The source checker verifies the caller and state-transition ordering.
+- `36056def...` transfers the pre-eject disk snapshot after storage apps stopped and eject began, even if per-device/fallback/remaining-mount verification later fails. `flash_firmware()` restores that snapshot on safe-remove failure.
+- Restore skips ADD for targets whose mount/swap survived; if ADD is needed, fresh inventory must confirm the exact target became active. Whole-device targets and active child partitions are handled independently, with first-error preservation.
+- `eabb02de...` fixed duplicate Optware `/opt` teardown: the hook may already unmount it. C now verifies a complete fresh mount inventory, skips duplicate unmount when already detached, and fails closed on foreign/incomplete ownership.
+- `de90212...` fixed another concrete rollback gap: if all targets survived, no mdev ADD occurs, so no normal hotplug event would wake PID 1 to restart storage applications. After the entire inventory is restored successfully, rollback now queues `on_hotplug_mass_storage` through the retry-capable notifier. Failed/uncertain restores do not start services.
+- `dc3c05d...` corrected the source checker to recognize the production combined declaration of `storage_apps_stopped` and `storage_eject_attempted`.
+- `6928ad6...` corrected another stale checker predicate: snapshot ownership now depends on `storage_safe_remove_snapshot_transfer_allowed(storage_apps_stopped, storage_eject_attempted)`, not the obsolete `snapshot_out && eject_status` condition. No production source changed in these two latest checker commits.
 
 ## Verification boundary
 
-- Do not mark storage hotplug PASS until the new checker commit's exact-head storage workflow completes successfully. Inspect job logs for any subsequent failure.
-- Do not claim target MIPS build/TRX/artifact or physical-router validation unless the same-source XY-C1 workflow completes Build, TRX verification and artifact upload. L3/L4 remain NOT VERIFIED.
-- A pass on a previous SHA does not validate current main.
+- Exact push SHA `6928ad6e30ce9226bc993299105f130b2ae83b37`: storage hotplug #52452615364 and XY-C1 #52452615348 were still running at last poll. HTTPD #52452615435 and MiniUPnP select #52452615400 were also running. PASS: MiniUPnP options #52452615312, NFQUEUE #52452615385, M-SEARCH #52452615417, network/lease #52452615387, UDP framing #52452615338, and 802.1x #52452615363. AI handoff docs #52452615391 FAILED because this handoff omitted the exact required phrase `one atomic main commit`; this handoff-only commit restores the protocol phrase and refreshes the checkpoint. Verify the new exact-head AI run.
+- The prior exact-head AI check on `a4d174...` passed (#52452026967), but a subsequent handoff edit removed a validator-required phrase; that historical PASS does not validate the current handoff.
+- Do not mark storage hotplug PASS until #52452615364 (or a newer exact-head run) finishes successfully. Do not claim target L3 unless Build XY-C1, TRX verification, and artifact upload all PASS on one production-source SHA. No physical-router L4 test has been performed.
 
 ## Exact first action for the next GPT
 
-Poll exact-head Actions for the newly committed checker fix. If storage host validation passes, check the current XY-C1 and Wireless DBDC results on their own head SHA. Then continue P1 RC/PID 1 startup-result propagation only from a concrete caller-backed issue; earlier inspections of `init_router()`, `start_services_once()`, `stop_services_internal()`, `stop_services_lan_wan()`, and `stop_misc()` did not establish a dropped result, so do not invent one. Implement one bounded source fix with regression and exact-SHA verification.
+Poll the exact-head Actions started by this handoff commit, especially storage hotplug, XY-C1, and AI handoff docs. If storage host tests pass, continue by checking the raw whole-disk restore edge: current automount intentionally skips mounting a whole disk when a partition table exists, so a snapshot containing both an active raw-disk target and active partitions must either be proven representable or explicitly remain fail-closed with a regression. Do not repeat startup recovery or the already-fixed duplicate Optware unmount / app-start notification work.
 
 ## Mandatory handoff checkpoint
 
@@ -41,4 +33,5 @@ Every session MUST inspect live repository state before ending. The checkpoint i
 
 # Cross-session execution mandate
 
-Continue implementation across conversations; recover once, then execute. Use small atomic commits for real source/test slices. Before context exhaustion, finish the current safe slice and leave a factual first action. Do not ask the user what to do next.
+Continue implementation across conversations; recover once, then execute. Use small atomic commits for real source/test slices. Each logical task must land as one atomic main commit, with all blobs and one complete tree, then a non-forced expected-SHA update. Before context exhaustion, finish the active safe slice and leave a factual first action. Do not ask the user what to do next.
+

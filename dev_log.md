@@ -1,3 +1,8 @@
+## 2026-12-28 — Restore required atomic-main-commit phrase in handoff checkpoint
+
+- Exact-head AI handoff docs run #52452615391 on `6928ad6e30ce9226bc993299105f130b2ae83b37` failed because the current handoff no longer contained the validator-required phrase `one atomic main commit`, even though it described blobs, a complete tree, and an expected-SHA update.
+- Restored the exact protocol phrase and refreshed the handoff with the actual 6928 head, current exact-head workflow states, the two completed checker corrections, and a concrete raw whole-disk restore follow-up. No product source changed.
+
 ## 2026-12-28 — Align snapshot transfer source contract with phase-gated ownership
 
 - The production eject path transfers the pre-eject inventory only when both phase flags confirm that storage apps stopped and an eject attempt began: `storage_safe_remove_snapshot_transfer_allowed(storage_apps_stopped, storage_eject_attempted)`. The previous source checker rejected an obsolete `snapshot_out && eject_status` condition even though the implementation correctly no longer gates ownership transfer on complete eject success.
