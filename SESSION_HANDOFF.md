@@ -5,38 +5,38 @@ Continue autonomous development on `main`. Use one atomic main commit per logica
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent/main SHA for this checkpoint: `e7f48830f7fba7719a38a0a834015688176f772b`. Fetch live `main` before every write and use non-forced expected-SHA compare-and-swap.
+- Parent/main SHA for this checkpoint: `a603c05b572e943270e50931c6b203f5a75820f6`. Latest product-source SHA: `fb7e875bb4496f1ce25a3c05655c0d304ba4784b`; all commits after fb are workflow-only. Fetch live `main` before every write and use non-forced expected-SHA compare-and-swap.
 - Main is the only development branch. Do not force-push, create a development branch/PR, or alter the backup.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - PR #1 is closed/unmerged; its CA trust-store fix is present on main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- The f16 docs correction compacted `REFACTOR_ROADMAP.md` below its 131,072-byte hard limit. Exact e7 push AI handoff run #52625113051 then failed on a second independent governance assertion: the current handoff lacked the literal `Before context exhaustion` execution rule. This commit restores that requirement in the handoff opening paragraph; no product source or test behavior changes.
-- Exact e7 Actions: six MiniUPnP workflows and 802.1x all PASS (#52625113136, #52625113155, #52625113145, #52625113146, #52625113069, #52625113049, #52625113133). AI handoff #52625113051 FAILED only on the missing handoff phrase; exact-head rerun on this commit is required.
-- Exact f16 Actions: AI handoff #52624523005 FAIL only at the roadmap size guard; MiniUPnP SSDP #52624522978, select #52624522909, UDP #52624522941, NFQUEUE #52624522967, options #52624523093, 802.1x #52624523078 and network/lease #52624523036 PASS.
-- Latest product source tree is `f136062044c0036fb9c47c73511f474293c11923`. It includes the IPv6 LAN snapshot-before-global-flush fix (`427451dd978f811feeb4530c4e04b98cf59d290a`) and whole-disk storage restore fix (`829844baef69806bf786dd87caf06c915cb2f96c`). The IPv6 service-type GNU89/Werror/ASan/UBSan suite passed on descendant `debc7b940bda81ab3761264a52476971739e4d48` (#52620670124).
-- XY-C1 run #52621553025 on f136 SUCCESS: Build XY-C1, TRX verification and artifact upload passed. Artifact #18187921158, `XY-C1-firmware-f136062044c0036fb9c47c73511f474293c11923`, 13,070,264 bytes, not expired, digest `sha256:eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b`.
-- Current main before this docs repair (`870824e58fc564b4aa91f738094b1a521f78154f`) is three commits ahead of f136. The compare showed only `SESSION_HANDOFF.md`, `dev_log.md`, `REFACTOR_ROADMAP.md` and `scripts/check_wireless_radio_control_error.py`; no product source changed after the successful firmware build.
+- Confirmed stale-WAN-state defect in `trunk/user/rc/src/detect_link.c`: after a previously successful PHY read, a later failed WAN sample could still drive WAN callbacks, WAN NVRAM/LED publication, AP-mode LAN aggregation, and mode-3 composite LAN LED refresh from the old cached value.
+- Product fix chain: `3bb0fd4a4b46877d06f03e62180bcea23ba2750e` gates WAN-side effects on a valid current sample; `caf9f0c2e302ea8bcae814592942ce123b6e65ed` prevents stale WAN aggregation in AP mode; `a0a45a6ed4367548714816d348bd6307cdf28a8e` defers composite LAN LED changes until the WAN sample is valid; `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` persists the latest sample-validity state across SIGHUP LED refreshes and forces a fresh sample after AP/router mode changes.
+- Regression coverage adds failed-refresh stale-cache cases and mode-1/mode-3 LAN LED gating. The detect-link Actions job on exact product SHA fb passed (#52628349328). Standalone GNU89/Werror/ASan/UBSan scratch harnesses for both pure policy helpers also passed; they are not a substitute for firmware build evidence.
+- The RC LED workflow originally failed on fb (#52628349201) because its source checker still expected `dl_handle_link_lan(void)` and looked for the detect-link regression in the wrong test file. The workflow now reads the owning helper/test files and the exact a603 regression run passes (#52628951769).
+- Other exact-fb checks PASS: HTTPD #52628349146, USB storage #52628349236, NVRAM transaction #52628349230, process inventory #52628349148, WAN IPv4 #52628349225 and AP/router mode #52628349235. Later workflow-only main SHA a603 passes RC LED #52628951769, workflow-size guard #52628951729, AI handoff #52628951876 and HTTPD #52628951813.
+- Exact product SHA fb XY-C1 firmware validation #52628349185 and Wireless DBDC cross-build #52628349283 were still in progress at the last check. Until XY-C1 Build, TRX verification and artifact upload all complete on that same product SHA, L3 is PENDING/NOT VERIFIED. Physical-router L4 is NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact product tree f136: XY-C1 #52621553025 SUCCESS (Build, TRX verification, artifact upload). L3 firmware build/package evidence is VERIFIED for this source tree. Physical-router boot/runtime L4 is NOT VERIFIED.
-- Exact main SHA 870: 10/10 push workflows completed SUCCESS: Wireless radio state #52622285280; AI handoff #52622285358; HTTPD #52622285331; 802.1x #52622285371; MiniUPnP network/lease #52622285334, UDP #52622285336, select #52622285270, SSDP #52622285379, NFQUEUE #52622285475 and options #52622285496.
-- Exact f16 documentation commit: AI handoff #52624523005 failed on the roadmap byte limit; the next commit compacted old milestone notes to 127,967 bytes.
-- Exact e7 docs commit: seven regression workflows PASS; AI handoff #52625113051 failed because the handoff omitted the literal `Before context exhaustion` rule. This commit restores the literal; rerun the AI handoff workflow on its exact main SHA.
-- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it has not been modified.
+- Latest product-source tree: `fb7e875bb4496f1ce25a3c05655c0d304ba4784b`. Exact-head detect-link host regression passed (#52628349328); the exact-head XY-C1 run #52628349185 and wireless DBDC cross-build #52628349283 remained in progress at last observation.
+- Current main `a603c05b572e943270e50931c6b203f5a75820f6` differs from fb only in `.github/workflows/rc-led-nvram.yml` checker fixes; no production C source changed after fb. Exact a603 workflow-size guard #52628951729, RC LED #52628951769, AI handoff #52628951876 and HTTPD #52628951813 all PASS.
+- L3 firmware validation: PENDING for product SHA fb until same-SHA XY-C1 Build, TRX verification and artifact upload all pass. Prior f136 L3 evidence does not validate these later product changes. Physical-router L4 remains NOT VERIFIED.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at the previously recorded SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 
 ## Audit note
 
-- Read the remaining `detect_internet_main()` signal-dispatch path and policy regressions. Managed signals are blocked during dispatch, handlers only record `sig_atomic_t` state, termination takes priority, and probe-time unblocking is bounded. No concrete defect was established; no speculative code change was made.
-- The WAN teardown pause-notification concern is not a defect: `detect_internet_operation_result()` returns normalized positive errno and restores `errno`, so the first-error accumulator receives a meaningful status.
+- Confirmed `switch_status_link_refresh_required()` forces a new sample on switch-notification errors and keeps failed samples pending. The PID 1 synchronous recovery-shell wait helper retains bounded WNOHANG polling, and the signal-policy regression explicitly covers the interactive-console reap/restart path. No new defect established in those reviewed paths; do not reopen them without new evidence.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for this roadmap-size repair. Require AI handoff documentation to PASS and confirm any concurrent workflow-size/802.1x runs reach terminal state.
-2. Continue a bounded source slice in network/service lifecycle code and implement only a demonstrated defect with a regression test. Do not reopen closed IPv6 snapshot ordering, storage restore, or wireless M2U/APCLI checker work without new evidence.
-3. Preserve f136 L3 evidence while product sources remain unchanged. Any later product C/config/build-input change requires a new exact-source XY-C1 Build/TRX/artifact. Physical-router L4 remains NOT VERIFIED.
+1. Inspect exact-head Actions for this roadmap-size repair. Require AI handoff documentatio## Exact first action for the next GPT
+
+1. Recheck exact product SHA `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` runs #52628349185 (XY-C1) and #52628349283 (Wireless DBDC). Diagnose any failure from job logs; do not claim L3 until XY-C1 Build, TRX verification and artifact upload all pass on fb.
+2. Continue the P1 RC/PID 1 startup-result propagation queue with one caller-backed slice in `trunk/user/rc/src/init.c` / service startup. Preserve session identity, first-error semantics, fail-closed signal-mask/reaper behavior, and the interactive recovery-shell path. Add a regression before committing.
+3. Keep using one complete tree/commit per logical task and a non-forced expected-SHA update to `main`. Do not repeat startup recovery or backup audit.
 
 ## Mandatory handoff checkpoint
 

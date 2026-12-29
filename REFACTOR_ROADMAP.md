@@ -1,3 +1,8 @@
+## 2026-12-29 — Prevent WAN side effects from stale PHY samples, including SIGHUP LED refresh
+
+- Product commits `3bb0fd4`, `caf9f0c`, `a0a45a6` and `fb7e875` gate WAN callbacks/LEDs, AP aggregation and mode-1/mode-3 LAN LEDs on a valid current PHY sample. The latest validity state survives SIGHUP refresh; AP/router mode changes force a fresh sample. GNU89/Werror/ASan/UBSan helper harnesses pass.
+- Exact fb detect-link #52628349328 and HTTPD #52628349146, USB storage #52628349236, NVRAM #52628349230, process inventory #52628349148, WAN IPv4 #52628349225 and AP/router #52628349235 PASS. Exact a603 RC LED #52628951769, workflow-size #52628951729, AI handoff #52628951876 and HTTPD #52628951813 PASS. XY-C1 #52628349185 and Wireless DBDC #52628349283 remain PENDING; firmware L3 not yet verified. Physical L4 NOT VERIFIED.
+
 ## 2026-12-29 — XY-C1 L3 firmware validation closed
 
 - Product tree `f136062044c0036fb9c47c73511f474293c11923` includes IPv6 LAN snapshot-before-flush (`427451dd978f811feeb4530c4e04b98cf59d290a`) and whole-disk storage restore (`829844baef69806bf786dd87caf06c915cb2f96c`).

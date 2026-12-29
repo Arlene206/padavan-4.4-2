@@ -1,3 +1,10 @@
+## 2026-12-29 — Gate WAN side effects and LED refreshes on current PHY samples
+
+- Confirmed that `detect_link` could reuse a previously known WAN link value after a later PHY read failed. Product commits `3bb0fd4a4b46877d06f03e62180bcea23ba2750e`, `caf9f0c2e302ea8bcae814592942ce123b6e65ed`, `a0a45a6ed4367548714816d348bd6307cdf28a8e` and `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` now gate WAN callbacks, AP aggregation, WAN-dependent LAN LEDs, and SIGHUP LED refreshes; AP/router mode changes force a new sample. Regressions cover stale-cache failures and LED mode gating.
+- Exact fb detect-link #52628349328 PASS. HTTPD #52628349146, USB storage #52628349236, NVRAM #52628349230, process inventory #52628349148, WAN IPv4 #52628349225 and AP/router #52628349235 PASS. RC LED checker had a stale signature/test-file reference on fb (#52628349201); updated the workflow and verified RC LED #52628951769 PASS on a603. Exact a603 workflow-size #52628951729, AI handoff #52628951876 and HTTPD #52628951813 PASS.
+- Product SHA fb XY-C1 #52628349185 and Wireless DBDC #52628349283 were still running at checkpoint. L3 remains PENDING until same-SHA XY-C1 build, TRX verification and artifact upload pass; hardware L4 NOT VERIFIED.
+
+---
 ## 2026-12-29 — Restore the required handoff exhaustion checkpoint phrase
 
 - Exact main push SHA `e7f48830f7fba7719a38a0a834015688176f772b` AI handoff run #52625113051 failed after passing the roadmap-size limit: `SESSION_HANDOFF.md` lacked the exact required `Before context exhaustion` phrase checked by `scripts/check_ai_handoff_docs.py`. This was a documentation-contract assertion, not a product-code/test failure.
