@@ -4416,6 +4416,7 @@ start_rstats_enabled_unlocked(void)
 				errno = start_errno;
 				logmessage(LOGNAME, "cannot verify rstats readiness (errno=%d)",
 					   start_errno);
+				rc_service_lifecycle_restore_errno(start_errno);
 				if (already_running)
 					return start_errno;
 				return optional_daemon_rollback_failed_start(
@@ -4440,6 +4441,7 @@ start_rstats_enabled_unlocked(void)
 	if (already_running) {
 		logmessage(LOGNAME,
 			   "existing rstats daemon did not publish a valid PID identity");
+		rc_service_lifecycle_restore_errno(ETIMEDOUT);
 		return ETIMEDOUT;
 	}
 	logmessage(LOGNAME, "rstats daemon did not remain running after launch");
@@ -4498,6 +4500,7 @@ notify_rstats_time(void)
 		logmessage("rstats",
 			   "time notification refused: cannot acquire lifecycle lock (errno=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 
@@ -4543,6 +4546,7 @@ stop_rstats(void)
 		logmessage(LOGNAME,
 			   "rstats stop refused: cannot acquire lifecycle lock (errno=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 	status = stop_rstats_unlocked();
@@ -4562,6 +4566,7 @@ start_rstats(void)
 		logmessage(LOGNAME,
 			   "rstats startup refused: cannot acquire lifecycle lock (errno=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 	status = start_rstats_unlocked();
@@ -4625,6 +4630,7 @@ restart_rstats(void)
 		logmessage(LOGNAME,
 			   "rstats restart refused: cannot acquire lifecycle lock (errno=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 	status = restart_rstats_unlocked();

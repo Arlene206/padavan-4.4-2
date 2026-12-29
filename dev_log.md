@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve RStats lifecycle errno across syslog
+
+- A caller-backed audit found RStats error paths that intentionally set `errno` before logging but returned without restoring it: non-retryable PID-identity verification failure for an already-running daemon, timeout while waiting for its published PID identity, and all four public lifecycle lock-acquisition failures (time notification, stop, start and restart).
+- Restore the captured error with `rc_service_lifecycle_restore_errno()` after each diagnostic. Extend the process-integration checker to verify the failure-return ordering for all six paths. Existing RStats PID-file readiness policy and stop/restart inventory behavior remain unchanged.
+- On parent SHA `000ade6212ae6abcc5f796f4ab28a7a6c0693978`, Process inventory/lifecycle #52466733061, XY-C1 #52466733231, AI handoff #52466733109 and RStats-specific regression #52466732909 were queued; Infosvr #52466732611 was pending. New exact-head Actions are required for this source change. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Preserve checked service-selector errno after diagnostics
 
 - The shared `service_enabled_mode_status()` helper translated checked NVRAM errors to a concrete status and assigned `errno = status`, but its rejection log could overwrite errno before return. This helper gates multiple optional-daemon starts/restarts, and downstream firmware-recovery/boot wrappers capture errno to preserve the primary configuration failure.

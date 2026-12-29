@@ -4310,6 +4310,43 @@ rstats_rollback_at = compact_rstats_start_impl.index(rstats_rollback_compact, rs
 assert rstats_launch_at < rstats_errno_at < rstats_log_at < rstats_rollback_at
 
 
+rstats_unknown_log = rstats_start_impl.index(
+    'logmessage(LOGNAME, "cannot verify rstats readiness (errno=%d)"'
+)
+rstats_unknown_restore = rstats_start_impl.index(
+    "rc_service_lifecycle_restore_errno(start_errno);", rstats_unknown_log
+)
+rstats_unknown_already = rstats_start_impl.index(
+    "if (already_running)", rstats_unknown_restore
+)
+assert rstats_unknown_log < rstats_unknown_restore < rstats_unknown_already
+
+rstats_timeout_log = rstats_start_impl.index(
+    '"existing rstats daemon did not publish a valid PID identity"'
+)
+rstats_timeout_restore = rstats_start_impl.index(
+    "rc_service_lifecycle_restore_errno(ETIMEDOUT);", rstats_timeout_log
+)
+rstats_timeout_return = rstats_start_impl.index(
+    "return ETIMEDOUT;", rstats_timeout_restore
+)
+assert rstats_timeout_log < rstats_timeout_restore < rstats_timeout_return
+
+for signature in (
+    "notify_rstats_time(void)",
+    "stop_rstats(void)",
+    "start_rstats(void)",
+    "restart_rstats(void)",
+):
+    wrapper = c_function_body(services_source, signature)
+    lock_errno = wrapper.index("errno = lock_status;")
+    lock_log = wrapper.index("logmessage(", lock_errno)
+    lock_restore = wrapper.index(
+        "rc_service_lifecycle_restore_errno(lock_status);", lock_log
+    )
+    lock_return = wrapper.index("return lock_status;", lock_restore)
+    assert lock_errno < lock_log < lock_restore < lock_return, signature
+
 rstats_main = c_function_body(rstats_source, "int rstats_main(int argc, char *argv[])")
 assert rstats_main.index("if (daemon(0, 0) < 0)") < rstats_main.index("if (alloc_rstats() < 0)")
 assert rstats_main.index("if (alloc_rstats() < 0)") < rstats_main.index('process_pidfile_write(RSTATS_PID_FILE, "rstats")')
