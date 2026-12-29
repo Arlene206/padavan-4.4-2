@@ -611,6 +611,12 @@ jobs:
           assert timer.index("wan_link_sample_actions_allowed = detect_link_wan_sample_actions_allowed(") < timer.index("dl_handle_link_wan();")
           assert "else\n\t\t\tdl_dispatch_post_wan_script_if_pending();" in timer
           assert "front_led_wan == 2 && wan_link_sample_actions_allowed" in timer
+          lan_handler = body(source, "dl_handle_link_lan(int wan_sample_valid)")
+          assert "detect_link_lan_led_refresh_allowed(front_led_lan," in lan_handler
+          assert lan_handler.index("detect_link_lan_led_refresh_allowed(") < lan_handler.index("dl_status_lan_old = dl_status_lan")
+          assert "test_composite_lan_led_waits_for_valid_wan_sample" in test
+          assert "test_composite_lan_led_waits_for_valid_wan_sample();" in test
+          assert "dl_handle_link_lan(wan_link_sample_actions_allowed);" in timer
           print("WAN failed-refresh stale-cache side-effect gate contract: PASS")
           print("WAN first-sample unknown-state publication guard: PASS")
           PY

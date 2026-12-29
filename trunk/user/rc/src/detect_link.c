@@ -476,21 +476,30 @@ dl_handle_link_wan(void)
 }
 
 static void
-dl_handle_link_lan(void)
+dl_handle_link_lan(int wan_sample_valid)
 {
 	int front_led_lan;
 
 	if (dl_status_lan_old != dl_status_lan ||
 	    dl_led_nvram_lan_error != 0) {
-		dl_status_lan_old = dl_status_lan;
-
 		if (dl_read_led_mode("front_led_lan", &front_led_lan,
-				     &dl_led_nvram_lan_error) == 0) {
-			if (front_led_lan == 2)
-				LED_CONTROL(LED_LAN, (dl_status_lan) ? LED_ON : LED_OFF);
-			else if (front_led_lan == 3)
-				LED_CONTROL(LED_LAN, (dl_status_lan || dl_status_wan) ? LED_ON : LED_OFF);
+				     &dl_led_nvram_lan_error) != 0) {
+			dl_status_lan_old = dl_status_lan;
+			return;
 		}
+		/*
+		 * Mode 3 combines LAN and WAN. Keep the old handled LAN snapshot
+		 * while WAN is unknown so the composite LED is retried on recovery.
+		 */
+		if (!detect_link_lan_led_refresh_allowed(front_led_lan,
+							wan_sample_valid))
+			return;
+
+		dl_status_lan_old = dl_status_lan;
+		if (front_led_lan == 2)
+			LED_CONTROL(LED_LAN, (dl_status_lan) ? LED_ON : LED_OFF);
+		else if (front_led_lan == 3)
+			LED_CONTROL(LED_LAN, (dl_status_lan || dl_status_wan) ? LED_ON : LED_OFF);
 	}
 }
 
@@ -623,7 +632,7 @@ dl_on_timer(void)
 		}
 	}
 
-	dl_handle_link_lan();
+	dl_handle_link_lan(wan_link_sample_actions_allowed);
 #if defined (USE_USB_SUPPORT)
 	dl_handle_link_usb(0);
 #endif

@@ -30,6 +30,13 @@ detect_link_wan_sample_actions_allowed(int sample_known,
 		(sample_attempted == 0 || sample_result >= 0);
 }
 
+/* Composite LAN LED mode 3 also consumes the WAN sample. */
+static inline int
+detect_link_lan_led_refresh_allowed(int led_mode, int wan_sample_valid)
+{
+	return led_mode != 3 || wan_sample_valid != 0;
+}
+
 
 static inline int
 detect_link_wan_notification_required(int previous_link_status,

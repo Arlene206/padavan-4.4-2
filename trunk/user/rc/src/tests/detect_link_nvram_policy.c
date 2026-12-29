@@ -132,6 +132,15 @@ test_failed_refresh_blocks_stale_wan_side_effects(void)
 }
 
 static void
+test_composite_lan_led_waits_for_valid_wan_sample(void)
+{
+	assert(detect_link_lan_led_refresh_allowed(2, 0) == 1);
+	assert(detect_link_lan_led_refresh_allowed(3, 0) == 0);
+	assert(detect_link_lan_led_refresh_allowed(3, 1) == 1);
+	assert(detect_link_lan_led_refresh_allowed(1, 0) == 1);
+}
+
+static void
 test_ap_mode_cache_changes_only_after_successful_read(void)
 {
 	int cached_ap_mode = 1;
@@ -233,6 +242,7 @@ main(void)
 	test_wan_notification_is_gated_by_link_transition();
 	test_wan_link_sample_stays_unknown_until_success();
 	test_failed_refresh_blocks_stale_wan_side_effects();
+	test_composite_lan_led_waits_for_valid_wan_sample();
 	test_ap_mode_cache_changes_only_after_successful_read();
 	test_post_wan_hook_retries_failed_snapshot();
 	test_post_wan_hook_retries_dispatch_failure();
