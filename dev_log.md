@@ -1,3 +1,9 @@
+## 2026-12-28 — Preserve first storage daemon startup errno
+
+- Found `start_stor_apps()` retained the first nonzero service status but not its errno. It continues launching independent services, and later start/probe/log/firewall steps can overwrite `errno`; `safe_remove_stor_device()` and ejected-device rollback then captured an unrelated or zero errno for the failed restart.
+- Clear errno before each individual service/firewall start, record the first failure immediately with `rc_first_service_start_errno()`, keep attempting independent starts, and restore the first normalized errno before returning a nonzero aggregate status. Positive status-returning services remain authoritative; errno-less negative launch failures become EIO.
+- Added policy regression cases for first-error retention, later-error suppression, positive status and errno-less failures, plus source-contract checks covering every `start_stor_apps()` stage and final errno restoration. The storage start/stop errno workflow now identifies both sides of the contract.
+- This is a targeted product error-propagation fix; Transmission/Aria process-state and firewall-refresh logic remains unchanged. Exact-head Actions validation is required.
 ## 2026-12-28 — Restore Firefly PR path-filter coverage
 
 - Found the Firefly configuration/identity workflow's `push.paths` covered `firefly_process_identity_policy.h` and its regression, but `pull_request.paths` did not. A PR changing either file alone could therefore skip the Firefly executable-identity tests.

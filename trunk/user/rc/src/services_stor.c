@@ -7544,6 +7544,7 @@ start_stor_apps(void)
 {
 	int need_restart_fw = 0;
 	int start_status = 0;
+	int first_error_errno = 0;
 	int firewall_status;
 #if defined (APP_FTPD) || defined (APP_SMBD) || defined (APP_NFSD) || \
     defined (APP_MINIDLNA) || defined (APP_FIREFLY) || \
@@ -7556,7 +7557,10 @@ start_stor_apps(void)
 		int ftp_run_before, ftp_run_after, ftp_run_started = 0;
 
 		ftp_run_before = is_ftp_run();
+		errno = 0;
 		service_status = run_ftp_with_start_state(&ftp_run_started);
+		first_error_errno = rc_first_service_start_errno(
+			first_error_errno, service_status, errno);
 		if (service_status != 0)
 			logmessage("Storage", "FTP startup did not reach its daemon postconditions");
 		start_status = rc_first_service_start_status(start_status, service_status);
@@ -7574,23 +7578,35 @@ start_stor_apps(void)
 	}
 #endif
 #if defined (APP_SMBD)
+	errno = 0;
 	service_status = run_samba();
+	first_error_errno = rc_first_service_start_errno(
+		first_error_errno, service_status, errno);
 	if (service_status != 0)
 		logmessage("Storage", "Samba startup did not reach its daemon postconditions");
 	start_status = rc_first_service_start_status(start_status, service_status);
 #endif
 #if defined (APP_NFSD)
+	errno = 0;
 	service_status = run_nfsd_locked();
+	first_error_errno = rc_first_service_start_errno(
+		first_error_errno, service_status, errno);
 	if (service_status != 0)
 		logmessage("Storage", "NFS startup did not complete successfully");
 	start_status = rc_first_service_start_status(start_status, service_status);
 #endif
 #if defined (APP_MINIDLNA)
+	errno = 0;
 	service_status = run_dms(0);
+	first_error_errno = rc_first_service_start_errno(
+		first_error_errno, service_status, errno);
 	start_status = rc_first_service_start_status(start_status, service_status);
 #endif
 #if defined (APP_FIREFLY)
+	errno = 0;
 	service_status = run_itunes_with_start_state();
+	first_error_errno = rc_first_service_start_errno(
+		first_error_errno, service_status, errno);
 	if (service_status != 0)
 		logmessage("Storage", "Firefly startup did not reach its daemon postconditions");
 	start_status = rc_first_service_start_status(start_status, service_status);
@@ -7601,7 +7617,10 @@ start_stor_apps(void)
 		int torrent_run_started = 0;
 
 		torrent_run_before = is_torrent_run();
+		errno = 0;
 		service_status = run_torrent_with_start_state(&torrent_run_started);
+		first_error_errno = rc_first_service_start_errno(
+			first_error_errno, service_status, errno);
 		if (service_status != 0)
 			logmessage("Storage", "Transmission startup did not reach its daemon postconditions");
 		start_status = rc_first_service_start_status(start_status, service_status);
@@ -7617,7 +7636,10 @@ start_stor_apps(void)
 		int aria_run_started = 0;
 
 		aria_run_before = is_aria_run();
+		errno = 0;
 		service_status = run_aria_with_start_state(&aria_run_started);
+		first_error_errno = rc_first_service_start_errno(
+			first_error_errno, service_status, errno);
 		if (service_status != 0)
 			logmessage("Storage", "Aria startup did not reach its daemon postconditions");
 		start_status = rc_first_service_start_status(start_status, service_status);
@@ -7629,12 +7651,18 @@ start_stor_apps(void)
 #endif
 
 	if (need_restart_fw) {
+		errno = 0;
 		firewall_status = restart_firewall();
+		first_error_errno = rc_first_service_start_errno(
+			first_error_errno, firewall_status, errno);
 		if (firewall_status != 0)
 			logmessage("Storage", "firewall/UPnP refresh failed after storage start (status=%d)",
 				   firewall_status);
 		start_status = rc_first_service_start_status(start_status, firewall_status);
 	}
+
+	if (start_status != 0)
+		rc_service_lifecycle_restore_errno(first_error_errno);
 
 	return start_status;
 }

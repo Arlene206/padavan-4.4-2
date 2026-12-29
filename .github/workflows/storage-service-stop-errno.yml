@@ -1,4 +1,4 @@
-name: Storage daemon stop errno regression
+name: Storage daemon start/stop errno regression
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compile and run storage stop errno policy regression
+      - name: Compile and run storage start/stop errno policy regression
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror \
@@ -32,5 +32,5 @@ jobs:
             trunk/user/rc/src/tests/storage_service_stop_policy.c \
             -o "$RUNNER_TEMP/storage-service-stop-policy"
           "$RUNNER_TEMP/storage-service-stop-policy"
-      - name: Verify storage service stop errno provenance
+      - name: Verify storage service start/stop errno provenance
         run: python3 scripts/check_storage_service_stop_errno.py

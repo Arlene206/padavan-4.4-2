@@ -69,6 +69,16 @@ rc_service_start_status_with_errno(int first_status, int operation_status,
 	return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/* Keep the first failed storage start's errno across later starts. */
+static inline int
+rc_first_service_start_errno(int first_errno, int next_status,
+			     int next_errno)
+{
+	if (first_errno > 0 || next_status == 0)
+		return first_errno;
+	return rc_service_start_status_with_errno(0, next_status, next_errno);
+}
+
 /* A failed enable-setting read must not be interpreted as a disabled service. */
 static inline int
 rc_service_enabled_mode_decide(int read_status, int configured_mode, int *enabled)

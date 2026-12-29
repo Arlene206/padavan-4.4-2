@@ -60,6 +60,34 @@ check_merged_status(const char *name, int current_status, int next_status, int e
 }
 
 static int
+check_first_start_errno(void)
+{
+	int saved_errno = 0;
+
+	/* Capture the first storage start errno before later work can overwrite it. */
+	saved_errno = rc_first_service_start_errno(saved_errno, -1, ENOSPC);
+	if (saved_errno != ENOSPC)
+		return 1;
+
+	/* A later service failure must not replace the first operation's errno. */
+	saved_errno = rc_first_service_start_errno(saved_errno, -1, EPERM);
+	if (saved_errno != ENOSPC)
+		return 1;
+
+	/* Positive status-returning services own their status, not stale errno. */
+	saved_errno = rc_first_service_start_errno(0, EACCES, EPERM);
+	if (saved_errno != EACCES)
+		return 1;
+
+	/* An errno-less negative launch status is normalized to EIO. */
+	if (rc_first_service_start_errno(0, -1, 0) != EIO)
+		return 1;
+
+	/* Successful later operations leave an earlier error unchanged. */
+	return rc_first_service_start_errno(ENOSPC, 0, EBUSY) != ENOSPC;
+}
+
+static int
 check_lifecycle_errno_restore(void)
 {
 	int lock_errno;
@@ -84,6 +112,8 @@ int
 main(void)
 {
 	if (check_lifecycle_errno_restore())
+		return 1;
+	if (check_first_start_errno())
 		return 1;
 
 	if (storage_service_failed_start_may_leave_daemon(0) ||

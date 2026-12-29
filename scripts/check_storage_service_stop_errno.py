@@ -363,4 +363,57 @@ for marker in (
 ):
     assert marker in test
 
-print("Storage daemon stop errno provenance and final-state regression: PASS")
+
+# start_stor_apps() continues attempting later independent daemons after a
+# failure, so it must retain the first failure's errno across logging/probes.
+start_apps = "".join(body("start_stor_apps(void)").split())
+assert "intfirst_error_errno=0;" in start_apps
+start_operations = (
+    "service_status=run_ftp_with_start_state(&ftp_run_started);",
+    "service_status=run_samba();",
+    "service_status=run_nfsd_locked();",
+    "service_status=run_dms(0);",
+    "service_status=run_itunes_with_start_state();",
+    "service_status=run_torrent_with_start_state(&torrent_run_started);",
+    "service_status=run_aria_with_start_state(&aria_run_started);",
+)
+for operation in start_operations:
+    operation_pos = start_apps.index(operation)
+    reset_pos = start_apps.rfind("errno=0;", 0, operation_pos)
+    capture_pos = start_apps.index(
+        "first_error_errno=rc_first_service_start_errno(first_error_errno,service_status,errno);",
+        operation_pos,
+    )
+    assert reset_pos < operation_pos < capture_pos
+    next_merge = start_apps.index(
+        "start_status=rc_first_service_start_status(start_status,service_status);",
+        capture_pos,
+    )
+    assert capture_pos < next_merge
+    diagnostic = start_apps.find("logmessage(", operation_pos, next_merge)
+    if diagnostic >= 0:
+        assert capture_pos < diagnostic
+
+firewall_start = start_apps.index("firewall_status=restart_firewall();")
+firewall_reset = start_apps.rfind("errno=0;", 0, firewall_start)
+firewall_capture = start_apps.index(
+    "first_error_errno=rc_first_service_start_errno(first_error_errno,firewall_status,errno);",
+    firewall_start,
+)
+firewall_merge = start_apps.index(
+    "start_status=rc_first_service_start_status(start_status,firewall_status);",
+    firewall_capture,
+)
+assert firewall_reset < firewall_start < firewall_capture < firewall_merge
+assert "if(start_status!=0)rc_service_lifecycle_restore_errno(first_error_errno);" in start_apps
+assert start_apps.index("rc_service_lifecycle_restore_errno(first_error_errno);") < start_apps.index("returnstart_status;")
+assert "static inline intrc_first_service_start_errno(intfirst_errno,intnext_status,intnext_errno)" in "".join(status_policy.split())
+for marker in (
+    "Capture the first storage start errno",
+    "later service failure must not replace",
+    "Positive status-returning services own their status",
+    "errno-less negative launch status is normalized",
+):
+    assert marker in test
+
+print("Storage daemon start/stop errno provenance and final-state regression: PASS")
