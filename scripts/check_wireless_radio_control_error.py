@@ -697,7 +697,7 @@ def main() -> None:
         log_at = guest_rollback.rfind("logmessage(", 0, diagnostic_at)
         errno_restore = (
             "rc_service_lifecycle_restore_errno("
-            "wireless_radio_startup_failure_errno(0,result));"
+            "status.first_errno>0?status.first_errno:EIO);"
         )
         restore_at = guest_rollback.index(errno_restore, diagnostic_at)
         final_return = guest_rollback.index("returnresult;", restore_at)
