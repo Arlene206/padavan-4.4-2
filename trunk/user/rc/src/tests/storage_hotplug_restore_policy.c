@@ -195,18 +195,33 @@ test_partitioned_disk_restores_each_partition_only(void)
 }
 
 static void
-test_all_partitions_are_attempted_and_first_error_is_preserved(void)
+test_whole_device_and_partitions_are_restored_when_all_were_active(void)
 {
-	const char *partitions[] = { "sda1", "sda2", "sda3" };
+	const char *partitions[] = { "sda1", "sda2" };
 	struct restore_fixture fixture = {
-		{ "sda1", "sda2", "sda3", NULL },
-		{ -1, 1, 0, 0 }, { EBUSY, EACCES, 0, 0 }, 0
+		{ "sda", "sda1", "sda2", NULL },
+		{ 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0
 	};
 
 	assert(storage_hotplug_restore_disk_devices(
-		"sda", partitions, 3, 0, restore_device, &fixture) == -1);
+		"sda", partitions, 2, 1, restore_device, &fixture) == 0);
 	assert(fixture.calls == 3);
-	assert(errno == EBUSY);
+	assert(errno == 0);
+}
+
+static void
+test_all_restore_targets_are_attempted_and_first_error_is_preserved(void)
+{
+	const char *partitions[] = { "sda1", "sda2", "sda3" };
+	struct restore_fixture fixture = {
+		{ "sda", "sda1", "sda2", "sda3" },
+		{ -1, -1, 1, 0 }, { EACCES, EBUSY, 0, 0 }, 0
+	};
+
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", partitions, 3, 1, restore_device, &fixture) == -1);
+	assert(fixture.calls == 4);
+	assert(errno == EACCES);
 }
 
 static void
@@ -256,7 +271,8 @@ main(void)
 	test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active();
 	test_swap_add_status_rejects_non_boolean_inventory();
 	test_partitioned_disk_restores_each_partition_only();
-	test_all_partitions_are_attempted_and_first_error_is_preserved();
+	test_whole_device_and_partitions_are_restored_when_all_were_active();
+	test_all_restore_targets_are_attempted_and_first_error_is_preserved();
 	test_invalid_partition_is_rejected_without_skipping_later_devices();
 	test_invalid_arguments_fail_closed();
 	puts("storage hotplug firmware-abort restore policy: PASS");

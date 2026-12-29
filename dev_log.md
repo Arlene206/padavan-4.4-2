@@ -1,3 +1,9 @@
+## 2026-12-28 — Restore active whole-disk mounts alongside active partitions after firmware abort
+
+- The firmware-abort storage caller snapshots whole-device activity independently from child partitions, but the shared restore policy used that flag only when no active partition was selected. A disk with both a mounted/swapped whole-device node and active child partitions therefore restored only the partitions and silently left the whole-device target offline.
+- Restore the whole-device ADD first when its pre-eject snapshot was active, then attempt every previously-active partition. Continue independent restoration attempts and preserve the first errno across all targets.
+- Added GNU89/Werror/ASan/UBSan regression for combined whole-device/partition recovery and first-error aggregation. The storage hotplug workflow already compiles/runs this policy test; XY-C1 path filters now include the production policy header and test. Exact-head Actions pending; firmware L3/L4 not yet verified.
+
 ## 2026-12-28 — Update ZeroTier and AliyunDrive service-stop contracts
 
 - The shared stop implementation refactor also left two more host contracts bound to the old public wrapper body. Repointed ZeroTier's stop aggregation assertion and AliyunDrive's shutdown aggregate extraction at `stop_services_internal(stopall, stop_usb_printer)`.

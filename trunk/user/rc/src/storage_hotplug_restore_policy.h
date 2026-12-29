@@ -116,19 +116,16 @@ storage_hotplug_restore_disk_devices(
 		return -1;
 	}
 
-	if (partition_count == 0) {
-		if (!whole_device_was_active) {
-			errno = 0;
-			return 0;
-		}
+	/*
+	 * The whole-disk node and its partitions are independent mount/swap
+	 * targets. Restore the whole node when it was active, even when one or
+	 * more child partitions also need restoration.
+	 */
+	if (whole_device_was_active) {
 		errno = 0;
 		status = restore_device(whole_device, context);
-		if (status != 0) {
-			errno = errno > 0 ? errno : EIO;
-			return -1;
-		}
-		errno = 0;
-		return 0;
+		if (status != 0)
+			first_error = errno > 0 ? errno : EIO;
 	}
 
 	/* Attempt every valid partition while preserving the first failure. */
