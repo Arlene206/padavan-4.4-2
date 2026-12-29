@@ -1,3 +1,8 @@
+## 2026-12-29 — Bind VPN rollback assertions to the extracted LAN restart body
+
+- The LAN bridge/wireless workflow #52430831938 on parent `6f26c5c109902f4507b54f2e97ec147572eb31f0` exposed a checker-only `NameError`: the newly added VPN errno assertions referred to `restart`, while this checker names the extracted `full_restart_lan()` body `restart_body`. The LAN policy C regression itself compiled and passed under ASan/UBSan.
+- Rebind the VPN stop/capture/abort source assertions to `restart_body`. The prior repair also replaces the nonexistent `extract_block()` helper with a bounded source slice. Production C and C regression tests are unchanged; require the exact next LAN workflow SHA to pass.
+
 ## 2026-12-29 — Remove undefined helper from LAN VPN errno checker
 
 - Static review of the checker added with `6f26c5c109902f4507b54f2e97ec147572eb31f0` found a test-only defect: the VPN abort assertion called `extract_block()`, which is not defined in `check_lan_restart_dhcp_stop_recovery.py`. The checker would fail with `NameError` before validating the updated production path.
