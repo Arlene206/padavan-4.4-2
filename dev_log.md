@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair wireless diagnostic matcher and PID 1 LAN lifecycle contract
+
+- Wireless radio state run #52477381204 on `65364afbb103b91cbb57d007c3def9a24bbf76c7` passed every C policy/sanitizer test and earlier source check, then failed because the new Python checker compacted the C function by removing whitespace but searched for its diagnostic using the original spaced text. Normalize the expected diagnostic before lookup; this was a checker defect, not a production failure.
+- Process lifecycle run #52476802299 on `d09260ecb80a51c4eb5d9b75eff45f7626c14a3b` failed at an inline assertion expecting the old `int lan_start_status = start_lan(...)` call and errno-unaware aggregator. Replace the stale assertions with ordering checks matching the current PID 1 caller: clear/capture errno, normalize the negative status, log, restore errno, then aggregate with the errno-aware helper.
+- Both repaired source-checker paths require new exact-SHA Actions PASS. The d092 XY-C1 and Wireless DBDC production cross-build were still in progress at last poll; their results do not validate the newer wireless source change.
+
 ## 2026-12-29 — Preserve wireless AP startup preflight errno after logging
 
 - The 5GHz and 2.4GHz AP startup preflight routines already returned negative errno-style status values and assigned `errno` before logging, but their `logmessage()` calls could replace the thread-local errno before the caller received the failure. This affected mode selector, guest schedule, AP/router mode, iNIC enable gate and authentication-mode read aborts.

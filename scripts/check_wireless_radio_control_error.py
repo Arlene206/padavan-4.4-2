@@ -494,7 +494,7 @@ def main() -> None:
     ):
         startup = compact(function_body(source, signature))
         for status, diagnostic in failures:
-            diagnostic_at = startup.index(diagnostic)
+            diagnostic_at = startup.index("".join(diagnostic.split()))
             log_at = startup.rfind("logmessage(", 0, diagnostic_at)
             log_end = startup.index(");", diagnostic_at)
             restore = f"rc_service_lifecycle_restore_errno({status});"

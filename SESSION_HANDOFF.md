@@ -1,26 +1,27 @@
-## 2026-12-29 continuation checkpoint — wireless AP startup errno
+## 2026-12-29 continuation checkpoint — wireless and PID 1 regression repairs
 
 ## Current repository state
 
-- Production fixes: `a5a1481b923a222265fd33bd75d41432bfb7491e` restores errno around PID 1 `start_lan()` logging and feeds the failure into first-error boot aggregation; `d09260ecb80a51c4eb5d9b75eff45f7626c14a3b` preserves NTP refresh errno across all logged abort paths and the final `ntpd` diagnostic.
-- Test/doc repairs: `8272ca206995dc591e3319eb2b550a023accbb43` fixes the LAN bridge checker to use native `assert`; `e7faa7ff5c30d560a4215e27bf3577a1690a14b1` reduces the roadmap below the unchanged 128 KiB limit; `f3907fe806ced60a2698852c76495f4d95e685b9` restores the mandatory checkpoint contract.
-- Exact d092 Actions watchdog signal/lifecycle #52476802407 PASS (includes NTP stop/start and GNU89 sanitizer/source checks); AI handoff docs #52476802343 PASS; DNSMasq lifecycle #52476802256 PASS; AP/router mode #52476802282 PASS; HTTPD Auth/Security #52476802308 and daemon lifecycle #52476802340 PASS; MiniUPnP M-SEARCH #52476802490, UDP #52476802353, NFQUEUE #52476802326, options parser #52476802297, network/lease #52476802378, select bounds #52476802462 PASS; 802.1x #52476802385 and timezone NVRAM #52476802355 PASS. At last poll XY-C1 #52476802331, Process inventory #52476802397 and lifecycle #52476802299, Wireless DBDC build #52476802301, and NVRAM audit #52476802336 were still running. Poll them without waiting.
-- New production slice: 5GHz/2.4GHz AP startup preflight in `start_wifi_ap_wl_internal()`/`start_wifi_ap_rt_internal()` assigned `errno` before `logmessage()` then returned negative errno-style values. Logging could clobber that cause before the caller observed the return. The current commit restores each of eight checked preflight causes after the diagnostic. `scripts/check_wireless_radio_control_error.py` asserts every log/restore/negative-return sequence.
-- `.github/workflows/wireless-radio-state.yml` already path-filters `net_wifi.c` and runs the extended source checker plus radio policy regressions; no workflow edit needed. The common `rc_service_lifecycle_restore_errno()` diagnostic behavior is already exercised by `tests/service_start_status.c`.
+- Production fixes: `a5a1481b923a222265fd33bd75d41432bfb7491e` restores errno around PID 1 `start_lan()` logging and feeds the failure into first-error boot aggregation; `d09260ecb80a51c4eb5d9b75eff45f7626c14a3b` preserves watchdog NTP refresh errno across logged aborts and the final `ntpd` diagnostic; `65364afbb103b91cbb57d007c3def9a24bbf76c7` restores errno after eight logged wireless AP startup preflight failures.
+- Test/doc repairs: `8272ca206995dc591e3319eb2b550a023accbb43` fixes LAN checker assert style; `e7faa7ff5c30d560a4215e27bf3577a1690a14b1` brings Roadmap under the unchanged 128 KiB cap; `f3907fe806ced60a2698852c76495f4d95e685b9` restores mandatory handoff-checkpoint text.
+- Exact d092 watchdog signal/lifecycle #52476802407 PASS and the d092 AI handoff, DNSMasq, AP/router mode, HTTPD Auth/daemon, MiniUPnP, UDP, NFQUEUE, network/lease, select bounds, 802.1x and timezone NVRAM checks PASS. Process inventory #52476802397 and NVRAM audit #52476802336 also completed PASS. XY-C1 #52476802331 and Wireless DBDC build #52476802301 were still in progress at last poll; do not claim L3.
+- Wireless radio state #52477381204 on `65364af` FAILED only in the new Python checker: source was whitespace-compacted but diagnostic lookup was not. Its C policy/sanitizer tests and preceding source assertions passed. This commit normalizes the expected text.
+- Process lifecycle #52476802299 on `d09260e` FAILED at a stale inline assertion expecting the old LAN caller signature and errno-unaware aggregator. This commit updates the source contract to validate the current errno-aware PID 1 implementation; the old test did not reflect the production change.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify/delete it. Do not develop on auxiliary `work/*` refs.
 
 ## Active task
 
-Verify the eight wireless AP startup errno-restoration gates on exact-SHA Actions. Inspect the wireless radio state source checker and C policy suite; fix any test or workflow failure. Continue an independent P1 source defect while unrelated checks are pending.
+Verify the corrected Wireless radio state checker and Process lifecycle source contract on their exact new SHAs. Inspect and repair any remaining source-checker or C regression failures. Poll the d092 XY-C1 and Wireless DBDC builds; continue a separate P1 production task while pending checks execute.
 
 ## Verification boundary
 
-- The NTP refresh fix on d092 is verified by exact-SHA watchdog signal/lifecycle run #52476802407 PASS. That PASS does not validate this newer `net_wifi.c` change.
-- The wireless source/test slice must pass its own exact-head workflow. The firmware L3 threshold still requires same-SHA Build, TRX verification and artifact upload PASS. Physical-router L4 remains NOT VERIFIED.
+- NTP refresh fix on d092 is verified by exact-SHA watchdog run #52476802407 PASS. Wireless production fix on 65364 requires its corrected exact-head Wireless radio state workflow to PASS.
+- LAN caller production fix is at a5a1481; d092 process regression failed on its outdated expected source shape and is being corrected. The updated process workflow must pass on its own exact SHA.
+- L3 requires same-SHA firmware Build, TRX verification and artifact upload PASS. Historical L3 evidence does not transfer. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, inspect the exact-SHA Wireless radio state run for the AP startup errno change, and repair any failing source assertion or GNU89 policy regression. Poll the d092 XY-C1, Process inventory/lifecycle, Wireless DBDC and NVRAM audit runs. Continue a different caller-backed P1 source task without waiting. Startup recovery has already been completed once; do not repeat it or touch the frozen backup branch.
+Fetch live `main`, inspect exact-head Wireless radio state and Process lifecycle runs for this checker repair, and fix any remaining failure from its log. Poll d092 XY-C1 and Wireless DBDC cross-build. Continue another separately confirmed P1 source slice if checks are pending; do not wait. Startup recovery has already been completed once; do not repeat it or touch the frozen backup branch.
 
 ## Mandatory handoff checkpoint
 

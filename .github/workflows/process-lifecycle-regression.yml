@@ -3485,8 +3485,46 @@ jobs:
           assert "copyscripts_status = rc_service_system_command_status(" in init_body
           assert 'system("/sbin/hddtune.sh")' in init
           assert "hddtune_status = rc_service_system_command_status(" in init
-          assert "int lan_start_status = start_lan(is_ap_mode, 0);" in init_body
-          assert "boot_services_status = rc_first_service_start_status(" in init_body
+          assert "int lan_start_status, lan_start_errno;" in init_body
+          init_body_compact = " ".join(init_body.split())
+          lan_start_call = init_body_compact.index(
+              "lan_start_status = start_lan(is_ap_mode, 0);"
+          )
+          lan_errno_capture = init_body_compact.index(
+              "lan_start_errno = errno;", lan_start_call
+          )
+          lan_failure_gate = init_body_compact.index(
+              "if (lan_start_status != 0)", lan_errno_capture
+          )
+          lan_errno_normalize = init_body_compact.index(
+              "lan_start_errno = rc_service_start_status_with_errno( 0, lan_start_status, lan_start_errno);",
+              lan_failure_gate,
+          )
+          lan_diagnostic = init_body_compact.index(
+              '"LAN boot startup incomplete (status=%d errno=%d)"',
+              lan_errno_normalize,
+          )
+          lan_errno_restore = init_body_compact.index(
+              "rc_service_lifecycle_restore_errno(lan_start_errno);",
+              lan_diagnostic,
+          )
+          lan_boot_aggregate = init_body_compact.index(
+              "boot_services_status = rc_service_start_status_with_errno(",
+              lan_errno_restore,
+          )
+          lan_boot_aggregate_args = init_body_compact.index(
+              "boot_services_status, lan_start_status, lan_start_errno);",
+              lan_boot_aggregate,
+          )
+          lan_errno_reset = init_body_compact.rfind("errno = 0;", 0, lan_start_call)
+          assert (
+              lan_errno_reset >= 0
+              and lan_start_call < lan_errno_capture < lan_failure_gate
+              < lan_errno_normalize < lan_diagnostic < lan_errno_restore
+              < lan_boot_aggregate < lan_boot_aggregate_args
+          )
+          assert init_body_compact[lan_errno_reset + len("errno = 0;"):lan_start_call] == ""
+          assert "rc_first_service_start_status( boot_services_status, lan_start_status)" not in init_body_compact
           assert "int loopback_start_status = init_loopback();" in init_body
           assert "boot_services_status, loopback_start_status);" in init_body
           assert "int start_lan(int is_ap_mode, int do_wait);" in header
