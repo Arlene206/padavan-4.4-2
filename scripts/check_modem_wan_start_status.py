@@ -676,7 +676,7 @@ assert ndis_launch_call in wan_start
 ndis_launch_pos = wan_start.index(ndis_launch_call)
 ndis_errno_capture = (
     "wan_start_failure_errno = rc_service_start_first_negative_errno("
-    " wan_start_status, vlan_result, errno);"
+    " wan_start_status, wan_start_failure_errno, vlan_result, errno);"
 )
 ndis_errno_clear = wan_start.rfind("errno = 0;", 0, ndis_launch_pos)
 ndis_capture_pos = wan_start.index(ndis_errno_capture, ndis_launch_pos)
@@ -705,7 +705,7 @@ assert ras_launch_call in wan_start
 ras_launch_pos = wan_start.index(ras_launch_call)
 ras_errno_capture = (
     "wan_start_failure_errno = rc_service_start_first_negative_errno("
-    " wan_start_status, vlan_result, errno);"
+    " wan_start_status, wan_start_failure_errno, vlan_result, errno);"
 )
 ras_errno_clear = wan_start.rfind("errno = 0;", 0, ras_launch_pos)
 ras_capture_pos = wan_start.index(ras_errno_capture, ras_launch_pos)
@@ -719,6 +719,25 @@ assert "if (wan_start_status < 0 && wan_start_failure_errno > 0)" in wan_start
 assert "rc_service_lifecycle_restore_errno(wan_start_failure_errno);" in wan_start
 assert "test_first_negative_modem_start_preserves_errno_at_wan_boundary" in WAN_TEST
 
+# Physical underlay, EAPOL and IPoE DHCP wrappers also expose -1/errno.
+for signature in (
+    "wanx_status = launch_wanx(wan_ifname, unit, 0, 0);",
+    "wanx_status = launch_wanx(wan_ifname, unit, 0, 1);",
+    "wanx_status = launch_wanx(wan_ifname, unit, !i_pppoe, 0);",
+    "dhcp_status = start_udhcpc_wan(wan_ifname, unit, 0);",
+    "auth_status = start_auth_eapol(",
+):
+    call_pos = wan_start.index(signature)
+    clear_pos = wan_start.rfind("errno = 0;", 0, call_pos)
+    capture_pos = wan_start.index(
+        "wan_start_failure_errno = rc_service_start_first_negative_errno(",
+        call_pos,
+    )
+    assert clear_pos < call_pos < capture_pos
+
+assert "rc_service_start_first_negative_errno(0, ENOENT, -1, EACCES) == ENOENT" in SERVICE_START_STATUS_TEST
+assert "wan_start_failure_errno, vlan_result, errno);" in wan_start
+
 # Ordinary PPP launchers use the same -1/errno contract as modem launchers.
 ppp_launch_call = "vlan_result = launch_wan_pppd(unit, wan_proto);"
 assert ppp_launch_call in wan_start
@@ -726,7 +745,7 @@ ppp_launch_pos = wan_start.index(ppp_launch_call)
 ppp_errno_clear = wan_start.rfind("errno = 0;", 0, ppp_launch_pos)
 ppp_errno_capture = (
     "wan_start_failure_errno = rc_service_start_first_negative_errno("
-    " wan_start_status, vlan_result, errno);"
+    " wan_start_status, wan_start_failure_errno, vlan_result, errno);"
 )
 ppp_capture_pos = wan_start.index(ppp_errno_capture, ppp_launch_pos)
 ppp_status_merge = wan_start.index(

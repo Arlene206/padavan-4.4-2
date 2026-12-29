@@ -52,17 +52,21 @@ test_service_start_failure_errno_is_captured_before_diagnostics(void)
 static void
 test_first_negative_start_errno_is_captured_only_for_first_failure(void)
 {
-	assert(rc_service_start_first_negative_errno(0, -1, ENOENT) == ENOENT);
-	assert(rc_service_start_first_negative_errno(0, -1, EACCES) == EACCES);
-	assert(rc_service_start_first_negative_errno(0, -1, 0) == EIO);
+	assert(rc_service_start_first_negative_errno(0, 0, -1, ENOENT) == ENOENT);
+	assert(rc_service_start_first_negative_errno(0, 0, -1, EACCES) == EACCES);
+	assert(rc_service_start_first_negative_errno(0, 0, -1, 0) == EIO);
 
-	/* A prior failure stays authoritative and does not adopt a later errno. */
-	assert(rc_service_start_first_negative_errno(EBUSY, -1, ENOENT) == 0);
-	assert(rc_service_start_first_negative_errno(-1, -1, EACCES) == 0);
+	/* Keep a captured first errno when later work also fails or succeeds. */
+	assert(rc_service_start_first_negative_errno(0, ENOENT, -1, EACCES) == ENOENT);
+	assert(rc_service_start_first_negative_errno(0, ENOENT, 0, 0) == ENOENT);
+
+	/* An earlier status without an errno snapshot remains authoritative. */
+	assert(rc_service_start_first_negative_errno(EBUSY, 0, -1, ENOENT) == 0);
+	assert(rc_service_start_first_negative_errno(-1, 0, -1, EACCES) == 0);
 
 	/* Positive statuses and successful operations carry no negative errno. */
-	assert(rc_service_start_first_negative_errno(0, EIO, EACCES) == 0);
-	assert(rc_service_start_first_negative_errno(0, 0, ENOENT) == 0);
+	assert(rc_service_start_first_negative_errno(0, 0, EIO, EACCES) == 0);
+	assert(rc_service_start_first_negative_errno(0, 0, 0, ENOENT) == 0);
 }
 
 static void

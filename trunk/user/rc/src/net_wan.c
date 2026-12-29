@@ -4277,7 +4277,7 @@ int wan_start_failure_errno = 0;
 				errno = 0;
 				vlan_result = launch_wan_usbnet(unit);
 				wan_start_failure_errno = rc_service_start_first_negative_errno(
-					wan_start_status, vlan_result, errno);
+				wan_start_status, wan_start_failure_errno, vlan_result, errno);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
 				if (vlan_result != 0)
@@ -4355,10 +4355,19 @@ int wan_start_failure_errno = 0;
 						continue;
 					}
 					wanx_status = 0;
-					if (!i_pppoe || i_pppoe_man == 1)
+					if (!i_pppoe || i_pppoe_man == 1) {
+						errno = 0;
 						wanx_status = launch_wanx(wan_ifname, unit, 0, 0);
-					else if (i_pppoe && i_pppoe_man == 2)
+						wan_start_failure_errno = rc_service_start_first_negative_errno(
+							wan_start_status, wan_start_failure_errno,
+							wanx_status, errno);
+					} else if (i_pppoe && i_pppoe_man == 2) {
+						errno = 0;
 						wanx_status = launch_wanx(wan_ifname, unit, 0, 1);
+						wan_start_failure_errno = rc_service_start_first_negative_errno(
+							wan_start_status, wan_start_failure_errno,
+							wanx_status, errno);
+					}
 										if (wanx_status != 0) {
 						wan_start_status = rc_first_service_start_status(
 							wan_start_status, wanx_status);
@@ -4396,7 +4405,7 @@ int wan_start_failure_errno = 0;
 				errno = 0;
 				vlan_result = launch_wan_modem_ras(unit);
 				wan_start_failure_errno = rc_service_start_first_negative_errno(
-					wan_start_status, vlan_result, errno);
+				wan_start_status, wan_start_failure_errno, vlan_result, errno);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
 				if (vlan_result != 0) {
@@ -4495,10 +4504,19 @@ int wan_start_failure_errno = 0;
 				continue;
 			}
 			wanx_status = 0;
-			if (!i_pppoe || i_pppoe_man == 1)
+			if (!i_pppoe || i_pppoe_man == 1) {
+				errno = 0;
 				wanx_status = launch_wanx(wan_ifname, unit, !i_pppoe, 0);
-			else if (i_pppoe && i_pppoe_man == 2)
+				wan_start_failure_errno = rc_service_start_first_negative_errno(
+					wan_start_status, wan_start_failure_errno,
+					wanx_status, errno);
+			} else if (i_pppoe && i_pppoe_man == 2) {
+				errno = 0;
 				wanx_status = launch_wanx(wan_ifname, unit, 0, 1);
+				wan_start_failure_errno = rc_service_start_first_negative_errno(
+					wan_start_status, wan_start_failure_errno,
+					wanx_status, errno);
+			}
 			if (wanx_status != 0) {
 				/* PPPoE can start without a physical IPv4 lease. Keep pppd best-effort,
 				 * but report failure of the explicitly configured physical WAN path. */
@@ -4573,7 +4591,7 @@ int wan_start_failure_errno = 0;
 			errno = 0;
 			vlan_result = launch_wan_pppd(unit, wan_proto);
 			wan_start_failure_errno = rc_service_start_first_negative_errno(
-				wan_start_status, vlan_result, errno);
+				wan_start_status, wan_start_failure_errno, vlan_result, errno);
 			if (vlan_result != 0) {
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
@@ -4776,9 +4794,14 @@ int wan_start_failure_errno = 0;
 			if (nvram_status == 0)
 				auth_status = rc_wan_nvram_auth_mode_status(
 					nvram_status, wan_auth_mode, &wan_auth_mode);
-			if (auth_status == 0 && wan_auth_mode > 1)
+			if (auth_status == 0 && wan_auth_mode > 1) {
+				errno = 0;
 				auth_status = start_auth_eapol(
 					wan_ifname, unit, wan_auth_mode - 2);
+				wan_start_failure_errno = rc_service_start_first_negative_errno(
+					wan_start_status, wan_start_failure_errno,
+					auth_status, errno);
+			}
 			if (auth_status != 0) {
 					wan_start_status = rc_first_service_start_status(
 						wan_start_status, auth_status);
@@ -4849,7 +4872,11 @@ int wan_start_failure_errno = 0;
 					static_wan_pre_route_status, wan_err, wan_route_status);
 				remote_service_status_ready = 1;
 			} else {
+				errno = 0;
 				dhcp_status = start_udhcpc_wan(wan_ifname, unit, 0);
+				wan_start_failure_errno = rc_service_start_first_negative_errno(
+					wan_start_status, wan_start_failure_errno,
+					dhcp_status, errno);
 				if (dhcp_status != 0) {
 					wan_err = 1;
 					wan_start_status = rc_first_service_start_status(
