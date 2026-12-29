@@ -164,10 +164,17 @@ openvpn_start_rollback_cleanup_owned(enum process_presence process_state,
 static inline int
 openvpn_start_rollback_restore_existing_tap_state(
 		enum process_presence process_state, int interface_created,
-		int snapshot_valid)
+		int snapshot_valid, int bridge_membership_created,
+		int bridge_detach_status)
 {
+	/*
+	 * If this startup attached the TAP device to the bridge, restoration
+	 * must wait until that membership has been removed successfully.
+	 */
 	return process_state == PROCESS_PRESENCE_ABSENT &&
-		interface_created == 0 && snapshot_valid == 1;
+		interface_created == 0 && snapshot_valid == 1 &&
+		(bridge_membership_created == 0 ||
+		 (bridge_membership_created == 1 && bridge_detach_status == 0));
 }
 
 static inline int

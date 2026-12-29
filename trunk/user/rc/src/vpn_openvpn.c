@@ -1690,8 +1690,6 @@ openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 	return 0;
 }
 
-/* Undo only bridge membership created by this startup attempt. Keep a
- * pre-existing TAP device up and preserve its prior interface state. */
 /*
  * Restore the kernel-visible settings overwritten by TAP preparation when
  * a pre-existing interface survives a failed daemon start.
@@ -1723,6 +1721,7 @@ openvpn_tapif_restore_existing_state(
 	return openvpn_command_wait_status(status, command_errno);
 }
 
+/* Undo only bridge membership created by this startup attempt. */
 static int
 openvpn_tapif_detach_from_bridge(const char *ifname)
 {
@@ -2137,6 +2136,7 @@ openvpn_start_rollback_failed(const char *service_name, const char *ifname,
 	enum process_presence process_state;
 	int stop_status = 0, scan_error = 0;
 	int cleanup_status;
+	int bridge_detach_status = 0;
 	int saved_errno = start_errno > 0 ? start_errno :
 		(start_status > 0 ? start_status : EIO);
 
@@ -2149,16 +2149,6 @@ openvpn_start_rollback_failed(const char *service_name, const char *ifname,
 		logmessage(service_name,
 			   "OpenVPN startup rollback stop reported status=%d (process state=%d scan_error=%d)",
 			   stop_status, process_state, scan_error);
-	if (openvpn_start_rollback_restore_existing_tap_state(
-		    process_state, interface_created,
-		    existing_tap_state ? existing_tap_state->valid : 0)) {
-		cleanup_status = openvpn_tapif_restore_existing_state(
-			ifname, existing_tap_state);
-		if (cleanup_status != 0)
-			logmessage(service_name,
-				   "cannot restore pre-existing OpenVPN TAP state on %s during startup rollback (status=%d, errno=%d)",
-				   ifname, cleanup_status, errno ? errno : EIO);
-	}
 	if (openvpn_start_rollback_cleanup_owned(process_state,
 						 interface_created)) {
 		cleanup_status = is_tun ? openvpn_tunif_stop(ifname) :
@@ -2171,10 +2161,29 @@ openvpn_start_rollback_failed(const char *service_name, const char *ifname,
 			   process_state, bridge_membership_created,
 			   interface_created)) {
 		cleanup_status = openvpn_tapif_detach_from_bridge(ifname);
+		bridge_detach_status = cleanup_status;
 		if (cleanup_status != 0)
 			logmessage(service_name,
 				   "cannot detach OpenVPN TAP interface %s during startup rollback (status=%d, errno=%d)",
 				   ifname, cleanup_status, errno ? errno : EIO);
+	}
+	if (openvpn_start_rollback_restore_existing_tap_state(
+		    process_state, interface_created,
+		    existing_tap_state ? existing_tap_state->valid : 0,
+		    bridge_membership_created, bridge_detach_status)) {
+		cleanup_status = openvpn_tapif_restore_existing_state(
+			ifname, existing_tap_state);
+		if (cleanup_status != 0)
+			logmessage(service_name,
+				   "cannot restore pre-existing OpenVPN TAP state on %s during startup rollback (status=%d, errno=%d)",
+				   ifname, cleanup_status, errno ? errno : EIO);
+	} else if (process_state == PROCESS_PRESENCE_ABSENT &&
+		   !interface_created && existing_tap_state &&
+		   existing_tap_state->valid && bridge_membership_created &&
+		   bridge_detach_status != 0) {
+		logmessage(service_name,
+			   "not restoring pre-existing OpenVPN TAP state on %s because bridge detach was not confirmed (status=%d)",
+			   ifname, bridge_detach_status);
 	}
 	if (openvpn_start_rollback_cleanup_owned(process_state,
 						 script_link_created)) {

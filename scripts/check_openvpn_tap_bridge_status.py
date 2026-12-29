@@ -88,16 +88,23 @@ def main() -> None:
     assert "bridge_membership_created" in rollback
     assert "openvpn_start_rollback_cleanup_bridge_membership(" in rollback
     assert "openvpn_tapif_detach_from_bridge(ifname)" in rollback
-    restore_gate = rollback.index("openvpn_start_rollback_restore_existing_tap_state(")
-    restore_call = rollback.index(
-        "openvpn_tapif_restore_existing_state("
-    )
     owned_cleanup = rollback.index(
         "if (openvpn_start_rollback_cleanup_owned(process_state,"
     )
-    assert restore_gate < restore_call < owned_cleanup
+    detach_call = rollback.index(
+        "cleanup_status = openvpn_tapif_detach_from_bridge(ifname);"
+    )
+    restore_gate = rollback.index(
+        "if (openvpn_start_rollback_restore_existing_tap_state("
+    )
+    restore_call = rollback.index(
+        "openvpn_tapif_restore_existing_state("
+    )
+    assert owned_cleanup < detach_call < restore_gate < restore_call
+    assert "bridge_detach_status = cleanup_status;" in rollback
+    assert "bridge_detach_status != 0" in rollback
     assert "openvpn_start_rollback_restore_existing_tap_state" in rollback_policy
-    assert "test_existing_tap_state_restore_requires_absence_and_nonownership" in rollback_test
+    assert "test_existing_tap_state_restore_requires_absence_and_detached_bridge" in rollback_test
     assert "openvpn_start_rollback_cleanup_bridge_membership" in rollback_policy
     assert "bridge_membership_created == 1 && interface_created == 0" in rollback_policy
     assert "test_bridge_membership_cleanup_requires_ownership_and_absence" in rollback_test
@@ -137,7 +144,7 @@ def main() -> None:
     bridge_ioctl = helper.index("ret = ioctl(sockfd, (is_add) ? SIOCBRADDIF : SIOCBRDELIF", satisfied)
     assert satisfied < idempotent_return < bridge_ioctl
 
-    print("OpenVPN TAP bridge errors and existing-device rollback state: PASS")
+    print("OpenVPN TAP bridge errors and detached existing-device rollback state: PASS")
 
 
 if __name__ == "__main__":

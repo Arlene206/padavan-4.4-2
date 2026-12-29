@@ -355,18 +355,27 @@ test_cleanup_requires_absence_and_ownership(void)
 }
 
 static void
-test_existing_tap_state_restore_requires_absence_and_nonownership(void)
+test_existing_tap_state_restore_requires_absence_and_detached_bridge(void)
 {
+	/* A pre-existing device can be restored when no new membership exists. */
 	assert(openvpn_start_rollback_restore_existing_tap_state(
-		PROCESS_PRESENCE_ABSENT, 0, 1));
+		PROCESS_PRESENCE_ABSENT, 0, 1, 0, 0));
+	/* A bridge membership created by this attempt must be removed first. */
+	assert(openvpn_start_rollback_restore_existing_tap_state(
+		PROCESS_PRESENCE_ABSENT, 0, 1, 1, 0));
 	assert(!openvpn_start_rollback_restore_existing_tap_state(
-		PROCESS_PRESENCE_RUNNING, 0, 1));
+		PROCESS_PRESENCE_ABSENT, 0, 1, 1, EBUSY));
 	assert(!openvpn_start_rollback_restore_existing_tap_state(
-		PROCESS_PRESENCE_UNKNOWN, 0, 1));
+		PROCESS_PRESENCE_ABSENT, 0, 1, 1, -1));
+	/* Never restore state while the daemon may still be running. */
 	assert(!openvpn_start_rollback_restore_existing_tap_state(
-		PROCESS_PRESENCE_ABSENT, 1, 1));
+		PROCESS_PRESENCE_RUNNING, 0, 1, 0, 0));
 	assert(!openvpn_start_rollback_restore_existing_tap_state(
-		PROCESS_PRESENCE_ABSENT, 0, 0));
+		PROCESS_PRESENCE_UNKNOWN, 0, 1, 0, 0));
+	assert(!openvpn_start_rollback_restore_existing_tap_state(
+		PROCESS_PRESENCE_ABSENT, 1, 1, 0, 0));
+	assert(!openvpn_start_rollback_restore_existing_tap_state(
+		PROCESS_PRESENCE_ABSENT, 0, 0, 0, 0));
 }
 
 static void
@@ -420,7 +429,7 @@ main(void)
 	test_missing_operations_fail_closed();
 	test_existing_role_preflight_never_restarts_or_stops_it();
 	test_cleanup_requires_absence_and_ownership();
-	test_existing_tap_state_restore_requires_absence_and_nonownership();
+	test_existing_tap_state_restore_requires_absence_and_detached_bridge();
 	test_bridge_membership_cleanup_requires_ownership_and_absence();
 	test_openvpn_command_wait_status_uses_errno_domain();
 	puts("OpenVPN startup rollback inventory and ownership regression: PASS");
