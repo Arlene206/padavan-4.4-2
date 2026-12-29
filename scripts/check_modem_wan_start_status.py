@@ -685,7 +685,7 @@ assert re.search(r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*w
 # fails with -1; capture both results before diagnostics and later WAN work.
 # WAN-up's deferred IPv6 stage continues through resolver, firewall and
 # adjunct startup after an error. Capture the first -1/errno before this work.
-wan_up = tight(body(WAN_SOURCE, "wan_up_internal_with_route_status(char *wan_ifname, int unit,"))
+wan_up = compact_tokens(body(WAN_SOURCE, "wan_up_internal_with_route_status(char *wan_ifname, int unit,"))
 wan_up_type_call = "errno=0;ipv6_type_status=is_wan_ipv6_type_sit_status(&ipv6_is_sit);"
 wan_up_type_capture = (
     "ipv6_failure_errno=rc_service_start_first_negative_errno("
@@ -705,7 +705,7 @@ assert wan_up.index(wan_up_tunnel_capture) < wan_up.index(
 )
 assert "if(status<0&&ipv6_failure_errno>0)rc_service_lifecycle_restore_errno(ipv6_failure_errno);" in wan_up
 
-wan_up_wrapper = tight(body(WAN_SOURCE, "wan_up(char *wan_ifname, int unit, int is_static)"))
+wan_up_wrapper = compact_tokens(body(WAN_SOURCE, "wan_up(char *wan_ifname, int unit, int is_static)"))
 assert "saved_errno=(status==-1)?(errno>0?errno:EIO):0;" in wan_up_wrapper
 assert wan_up_wrapper.index("logmessage(LOGNAME,") < wan_up_wrapper.index(
     "rc_service_lifecycle_restore_errno(saved_errno);"
