@@ -1,61 +1,68 @@
 # Cross-session execution mandate
 
-Continue development in one atomic `main` commit per logical source/test/checker slice. Before context exhaustion, leave an accurate handoff checkpoint in Git. The backup branch is archival and immutable.
+Continue development in one atomic `main` commit per logical source/test/checker slice. Recover once, then execute; before context exhaustion, leave an accurate handoff checkpoint in Git. The backup branch is archival and immutable.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. Latest committed source/test baseline: `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; latest documentation checkpoint: `506b47b2769af72ba127d5dbf722434bd7e35650`. Fetch live HEAD before every write and use exact `expected_sha`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never write, rename, reset, merge, prune or delete it.
-- No development branches or PRs. Create all blobs, one complete tree, one commit and update `main` non-forcibly with compare-and-swap.
-- Closed PR #1 valid CA trust-store work was ported to `main` in `74b66ff960457379518d13c723c44a3515e6a228`; no PR action remains.
+- Development branch: `main` only. Current source/test baseline: `35e4a2530985ed3eb6d5271563999855a7544afc`; fetch live HEAD before every write and use exact `expected_sha`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never write, rename, reset, merge, prune or delete it.
+- No development branches or PRs. Create all blobs, one complete tree, one commit, then update `main` non-forcibly with compare-and-swap.
+- Closed PR #1 CA trust-store work was ported into `main` at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Completed this session
 
 ### Runtime protected-listener revocation errno
 
-Runtime listener stop failures now preserve positive errno-style callback statuses. Exact-head Firewall Startup Stability passed 33/33 on `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565` (run `52526373202`); AI handoff `52526373224`, Process lifecycle `52526373419`, Process inventory/lifecycle `52526373170`, and NVRAM audit `52526373220` passed on that same SHA.
+The runtime listener stop helper now preserves positive errno-style callback statuses. Exact-head Firewall Startup Stability passed 33/33 on `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565` (run `52526373202`); AI handoff `52526373224`, Process lifecycle `52526373419`, Process inventory/lifecycle `52526373170`, and NVRAM `52526373220` passed on that SHA.
 
 ### Bounded service-stop return-contract audit
 
-Verified the shared stop errno normalizer and known `kill_services()` callers in DNSMasq, MiniUPnP, Samba, FTP/DMS and grouped PID 1 teardown. The Samba fastpath write helper returns positive errno and explicitly treats ENOENT as optional-hook success; existing callers capture errors before later probes/locks. No additional service-stop defect was evidenced, so this audit is closed.
+Verified the shared stop errno normalizer and known `kill_services()` callers in DNSMasq, MiniUPnP, Samba, FTP/DMS and grouped PID 1 teardown. No additional distinct stop-status loss was evidenced; do not repeat this audit without new evidence.
 
 ### SMB fastpath status propagation
 
-Commit `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` replaces the legacy void `config_smb_fastpath(1)` call in `restart_all_sysctl()` with `config_smb_fastpath_status(1)`, merges a failure with `rc_first_service_start_status()`, and preserves the first sysctl error. This matters because PID 1 uses the returned status to decide whether to acknowledge the restart notification; the checked helper still writes a safe disabled state but previously its selector/process/address/sysfs failure was discarded. The change includes a notification-pending policy regression and a WAN DHCP workflow source contract.
+Commit `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` replaces the legacy void `config_smb_fastpath(1)` in `restart_all_sysctl()` with `config_smb_fastpath_status(1)`, merges its failure with `rc_first_service_start_status()`, and keeps PID 1 from acknowledging an incomplete sysctl refresh. The change includes a notification-pending regression and a WAN DHCP workflow source contract.
+
+### USB deferred-start checker correction in progress
+
+Commit `f1ce049db1f31c3a556c59d36f13ef229206e810` corrected one stale direct-return assertion, but exact-head run `52528866381` subsequently exposed another obsolete `return rc_first_service_start_status(..., -1)` expectation and a global-last-unlock comparison. The current workflow correction now requires the actual `result_status = rc_first_service_start_status(integrated_start_status, need_optware ? -1 : 0);` and `return result_status;`, and checks the first unlock after the integrated start call occurs before Optware launch.
+
+### Samba daemon first-error preservation
+
+Commit `35e4a2530985ed3eb6d5271563999855a7544afc` updates `run_samba()` to snapshot `nmbd` and `smbd` operation errno immediately, capture the post-transition checked fastpath failure, and preserve the first error at the shared `out:` path. It adds a GNU89 policy regression and source-order checks. Its Samba share stability run found a stale separate transaction-durability checker assertion; that checker is the next repair after the USB correction.
 
 ## Active task
 
-Fix first-error loss in `run_samba()` after required daemon transitions. The function accumulated only a `daemon_failed` boolean for `nmbd` and `smbd`, then performed the second daemon transition and a post-transition `config_smb_fastpath_status(1)` call before reading global `errno` at `out:`. A first `samba_ensure_daemon()` failure could therefore be replaced by the next operation or logging; the post-fastpath failure was also not captured before diagnostics. The current change clears errno before each required operation, captures each failure immediately via `rc_first_service_start_errno()`, and preserves that earliest cause at the shared `out:` path. A GNU89 policy regression and exact-source checks cover both order and precedence.
+Finish the two independent checker corrections:
+1. USB hotplug: align the final deferred-start return and lock-order assertions with the actual `result_status` return and unlock-after-integrated-start code.
+2. Samba share: adapt `scripts/check_samba_transaction_durability.py` so `start_wins()` retains the existing unconditional operation-errno snapshot contract, while `run_samba()` is checked for immediate operation-specific first-error captures and the new fallback only when no operation error was saved. Retain the lock-release-before-cleanup-merge and final-errno restoration assertions.
 
-## Verificatio## Verification boundary
+Do not change production code to satisfy stale source-string assertions unless the source itself demonstrates a defect.
 
-- Exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`: WAN DHCP callback stability `52527717847`, Firewall Startup Stability `52527717904`, AI handoff `52527717919`, Process lifecycle `52527717898`, and Process inventory fail-closed `52527717698` all PASS.
-- XY-C1 Firmware Validation `52527718146` was still IN_PROGRESS at last poll. Its host RC service-start status regression and nested storage mount/unmount tests passed; full firmware/TRX/artifact steps were not yet confirmed.
-- Exact SHA `f1ce049db1f31c3a556c59d36f13ef229206e810`: AI handoff contract `52528866545` PASS. USB storage hotplug stability `52528866381` was IN_PROGRESS at last poll after the corrected deferred-start result and lock-order assertions. The previous SHA `3aa7455...` run `52527717928` failed only at the stale direct-return assertion; production unlock-before-Optware order was verified in source.
-- No local checkout/toolchain is available here. No L3 full firmware or TRX pass and no physical-router L4 test is claimed without completed exact-head steps.
+## Verification boundary
 
- action for the next GPT
+- Product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`: WAN DHCP callback stability `52527717847`, Firewall Startup Stability `52527717904`, AI handoff `52527717919`, Process lifecycle `52527717898`, and Process inventory fail-closed `52527717698` passed.
+- On `3aa7455...`, XY-C1 `52527718146` passed host RC service-start and nested storage mount/unmount tests; full firmware build/TRX/artifact outcome was not confirmed and must not be claimed.
+- USB hotplug on `35e4a2530985ed3eb6d5271563999855a7544afc`: run `52529607140` was still in progress at last poll. Prior run `52528866381` failed at stale stdin line 1136; this commit addresses the remaining stale return and unlock assertions.
+- Samba share stability on exact SHA `35e4a2530985ed3eb6d5271563999855a7544afc`: run `52529606956` failed in `scripts/check_samba_transaction_durability.py:379`. It expected the old unconditional operation errno snapshot in `run_samba()`; the production change now captures operation errors immediately and only falls back at `out:` if no earlier error was saved. The next commit must adapt this checker without weakening lock ordering.
+- No local checkout/toolchain is available. No full firmware L3/TRX or physical-router L4 result is claimed.
 
-1. Verify exact-head USB storage hotplug stability and AI handoff Actions for the checker-correction commit. Inspect the next first failing assertion, if any; do not change production code unless a source defect is demonstrated.
-2. Poll XY-C1 run `52527718146` for product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; its host RC startup-status regression passed, but the firmware build/TRX outcome was pending.
-3. Once the USB and XY-C1 gates are resolved, continue to the next independent checked service-start caller. Avoid repeating completed startup recovery and bounded service-stop audits. No firmware/TRX or hardware validation is claimed until the corresponding steps pass.
+## Exact first action for the next GPT
+
+1. Verify exact-head USB hotplug and AI handoff Actions for this checker correction.
+2. Repair the Samba transaction-durability source contract described above, preserving the separate `start_wins()` assertion and all lock-release/cleanup merge checks; then inspect the exact-head Samba workflow.
+3. Poll XY-C1 for product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` if its prior run remains unresolved. Continue to another independent checked service-start caller only after current gates; do not claim firmware/TRX or hardware validation unless those steps completed.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-At each session end inspect live `main`, exact-head Actions, blockers and the first actionable next step. Update this file only when one of those facts materially changes. Do not create a no-op documentation commit for an unchanged checkpoint.
+At each session end inspect live `main`, relevant exact-head Actions, blockers and the first actionable next step. Update this file only when one of those facts materially changes. Do not create a no-op documentation commit for an unchanged checkpoint.
 
 ## Required execution rules
 
-- One logical source/test/checker slice, one atomic main commit: blobs → one tree → one commit → non-forced compare-and-swap.
-- Modify source, test, commit and inspect Actions for the exact SHA. PENDING does not block independent work.
-- Never force-push or write the frozen backup branch. Fetch the latest main SHA before every write.
-- Do not claim tests, commits, Actions, firmware builds or hardware checks th## Exact first action for the next GPT
-
-1. Verify exact-head Samba share stability and USB storage hotplug stability Actions for this first-error patch. Inspect any first failure and correct the demonstrated contract/test issue.
-2. Poll XY-C1 `52527718146` on product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; do not equate host-only checks with a firmware/TRX build.
-3. If the new Samba and USB gates pass, continue to an independent checked service-start caller; avoid repeating completed branch/startup and service-stop audits.
-
-
+- One logical source/test/checker slice, one atomic commit: blobs → one tree → one commit → non-forced compare-and-swap.
+- Modify source, test, commit and inspect Actions for the exact SHA. A PENDING run does not block independent work.
+- Never force-push or write the frozen backup branch. Fetch live `main` before every write.
+- Do not claim tests, commits, builds, firmware artifacts or hardware checks that were not actually performed.

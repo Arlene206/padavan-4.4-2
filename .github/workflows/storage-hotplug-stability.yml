@@ -2085,8 +2085,12 @@ jobs:
           assert "result_status = rc_first_service_start_status(integrated_start_status, 1);" in deferred_start
           assert "return result_status;" in deferred_start
           assert "need_optware ? -1 : 0" in deferred_start
-          assert "return rc_first_service_start_status(integrated_start_status, -1);" in deferred_start
-          assert deferred_start.rindex("file_unlock(storage_lock);") < deferred_start.index("storage_optware_start_async()")
+          assert "result_status = rc_first_service_start_status(integrated_start_status, need_optware ? -1 : 0);" in deferred_start
+          assert "return result_status;" in deferred_start
+          integrated_start_call = deferred_start.index("integrated_start_status = start_stor_apps();")
+          storage_unlock = deferred_start.index("file_unlock(storage_lock);", integrated_start_call)
+          optware_launch = deferred_start.index("storage_optware_start_async()")
+          assert integrated_start_call < storage_unlock < optware_launch
 
           safe_remove = function_body(storage, "safe_remove_stor_device(")
           targeted_restart_gate = safe_remove.index("if (storage_ejected_may_restart_apps(")

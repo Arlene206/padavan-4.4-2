@@ -1,3 +1,10 @@
+## 2026-12-29 — Correct final USB deferred-start checker assertions
+
+- The first USB hotplug checker correction `f1ce049db1f31c3a556c59d36f13ef229206e810` fixed the direct `... , 1` status assertion but left a stale direct return for the Optware `-1` case and compared the final unlock in the whole function. The exact-head run `52528866381` reached this next assertion and failed; the subsequent current-main run `52529607140` was still running when inspected.
+- Production `try_start_stor_apps()` assigns `rc_first_service_start_status(integrated_start_status, need_optware ? -1 : 0)` to `result_status` and returns that variable. Its `storage.lock` release after `start_stor_apps()` precedes `storage_optware_start_async()`. The checker now asserts these exact semantics.
+- This commit changes only the workflow source contract and handoff/log. A separate Samba share workflow on parent SHA `35e4a2530985ed3eb6d5271563999855a7544afc` run `52529606956` failed at `check_samba_transaction_durability.py:379`, because its unconditional operation errno snapshot assertion no longer matches `run_samba()`'s immediate first-error capture and fallback. That is the next focused checker fix.
+- No local compile, firmware L3/TRX or physical-router L4 validation is claimed.
+
 ## 2026-12-29 — Preserve the first Samba daemon/fastpath transition error
 
 - `run_samba()` previously reduced required `nmbd` and `smbd` start/reload failures to `daemon_failed = 1`, performed further daemon and fastpath operations, and only read global `errno` at the shared `out:` label. A later operation or `logmessage()` could overwrite the initiating failure. The second `config_smb_fastpath_status(1)` call similarly set failure state without capturing its positive errno-style result before diagnostics.
