@@ -74,13 +74,16 @@ generic_stop = function_body(usb, "stop_usb_printer_spoolers(void)")
 firmware = function_body(rc, "flash_firmware(void)")
 
 assert '#include "usb_printer_stop_rollback_policy.h"' in usb
-assert "usb_printer_daemon_presence_status(process_name, &is_running)" in usb
+record_snapshot = function_body(
+    usb, "usb_printer_stop_rollback_record_daemon(unsigned int *running_mask,"
+)
+assert "usb_printer_daemon_presence_status(process_name, &is_running)" in record_snapshot
+assert "usb_printer_stop_rollback_snapshot_record(" in record_snapshot
 assert 'running_mask, "u2ec", USB_PRINTER_STOP_ROLLBACK_U2EC_BIT' in snapshot
 assert 'running_mask, "lpd", USB_PRINTER_STOP_ROLLBACK_LPD_BIT' in snapshot
 assert 'char process_name[] = "p9100d";' in snapshot
 assert "process_name[4] = (char)('0' + port);" in snapshot
 assert "port < 10" in snapshot
-assert "usb_printer_stop_rollback_snapshot_record(" in snapshot
 
 # Snapshot every enabled daemon while holding the common lock, before any stop.
 lock_at = transaction.index("usb_printer_lifecycle_lock_acquire()")

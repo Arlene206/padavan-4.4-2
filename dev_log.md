@@ -1,3 +1,7 @@
+## 2026-12-28 — Fix printer rollback checker helper ownership
+
+- The exact-head USB storage hotplug run for `3adcc1b3881a512a08a46a0474b8e4125a008d76` passed the new C policy regression, then failed one source assertion: presence recording lives in the dedicated `usb_printer_stop_rollback_record_daemon()` helper, not directly in the inventory loop. Updated the checker to inspect the helper that actually performs the scan and policy call. No product source changed.
+
 ## 2026-12-28 — Deduplicate printer workflow path filters
 
 - Removed duplicate push and pull-request path entries for the printer rollback policy header/test. Both remain covered alongside the source-contract checker.
