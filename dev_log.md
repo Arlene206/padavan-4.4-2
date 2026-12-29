@@ -1,3 +1,8 @@
+## 2026-12-29 — Align WAN VLAN checker with L2TP errno handoff
+
+- The exact-SHA WAN route workflow reached its static source checks and failed because `check_wan_vlan_setup.py` still searched for the former two-argument `merge_l2tp_server_start_status()` call. The production helper now receives `wan_start_errno`; updated the checker to assert capture-before-publish and the three-argument merge call.
+- The sanitizer-backed `route_status_policy.c` compilation and execution had already passed earlier in this same workflow run. The failing step was the stale Python source assertion, not the C policy regression.
+
 ## 2026-12-29 — Prevent zero-delay DHCPv6 Renew from a short local T1
 
 - `update_ia()` derived an omitted T1 with integer division (`duration / 2`). When only T2 was supplied by the server and the remaining preferred/valid lifetime was one second, the local T1 rounded down to zero. The IA timer was then armed with a zero delay, causing an immediate Renew despite the policy that a locally selected T1 must not be zero for a positive duration.

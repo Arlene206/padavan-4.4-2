@@ -255,8 +255,10 @@ full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *remote_ser
 full_wan_start = full_wan_restart.index("wan_start_status = start_wan_with_remote_service_status(")
 full_wan_remote_status_initial = full_wan_restart.index("*remote_service_status_out = EIO;")
 full_wan_remote_status_publish = full_wan_restart.index("*remote_service_status_out = wan_remote_service_status;")
-full_wan_l2tp_merge = full_wan_restart.index("return merge_l2tp_server_start_status(status, wan_remote_service_status);")
-require(full_wan_remote_status_initial < full_wan_start < full_wan_remote_status_publish < full_wan_l2tp_merge and
+full_wan_errno_capture = full_wan_restart.index("wan_start_errno = errno;", full_wan_start)
+full_wan_l2tp_merge = full_wan_restart.index("return merge_l2tp_server_start_status(", full_wan_start)
+require(full_wan_remote_status_initial < full_wan_start < full_wan_errno_capture < full_wan_remote_status_publish < full_wan_l2tp_merge and
+        "status, wan_remote_service_status, wan_start_errno);" in full_wan_restart and
         "*remote_service_status_out = wan_start_status;" not in full_wan_restart and
         "full_restart_wan_with_start_status(&wan_remote_service_status)" in lan and
         "vpn_server_restart_wan_allows_start(wan_remote_service_status)" in lan and
