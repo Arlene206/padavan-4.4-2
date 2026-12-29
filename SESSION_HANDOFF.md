@@ -5,7 +5,7 @@ Continue development in one atomic main commit per logical source/test/checker s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. This workflow include-path correction is based on parent `c0fd91769182df1edb3fe224691277f92847a73f`; fetch live main before the next write and use the exact SHA.
+- Development branch: `main` only. The invalid-peer EINVAL capture-before-diagnostic source change is in `6a072423cc37be1dd6218ff59c748259761d62eb`; this policy-regression/handoff slice is based directly on that parent. Fetch live main before the next write and use its exact SHA.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never write, rename, reset, merge, prune or delete it.
 - No development branches or PRs. Use complete blobs, one Git tree, one commit, then non-forced `update_ref` with exact `expected_sha`.
 - Closed PR #1 valid CA trust-store work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; no PR action remains.
@@ -29,6 +29,7 @@ The disconnect errno work now covers the server route and relay failure paths as
 - Positive `_eval()` command exit statuses remain command statuses and are not cast to errno.
 
 ## Verification boundary
+- Exact SHA `f40458a0b54c062acc3231295558e0eddab756a8`: AI handoff run `52523440747` SUCCESS. VPN lifecycle run `52523440832` passed every C policy regression but failed in the Python source checker because invalid-peer EINVAL capture followed the diagnostic. Source-only correction `6a072423cc37be1dd6218ff59c748259761d62eb` moved the positive status capture before logging; its VPN run `52523908825` and related workflows were still in progress at last poll.
 
 - Baseline `4e31ba09992c3e681a13ac1834a2e34e4a4d2c72` had 15/15 push workflows pass, including XY-C1 cross-build, TRX verification and artifact upload (L3 only for that SHA).
 - Exact SHA `a4caba61fac86e5468335589744b2a1256e58397`: VPN server lifecycle run `52520635095` SUCCESS and AI handoff run `52520635250` SUCCESS.
@@ -42,7 +43,7 @@ The disconnect errno work now covers the server route and relay failure paths as
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head VPN lifecycle and AI handoff Actions for this test-invocation correction. The shared include path is now present; confirm the callback policy binary compiles and its new regression executes before checking the source contract.
+1. Verify exact-head VPN lifecycle, AI handoff and process-lifecycle Actions for the invalid-peer route errno ordering plus EINVAL policy regression. The current source-only head `6a072423cc37be1dd6218ff59c748259761d62eb` has VPN lifecycle run `52523908825` in progress; confirm the new exact SHA's full VPN/source checker result.
 2. After validation, continue with a separate service lifecycle boundary; the VPN client down callback audit found no additional raw-errno loss after checking route, journal, DNS/NVRAM and hook contracts.
 3. Do not reinterpret positive `_eval()` exit codes as errno or revisit fixed VPN callback paths absent new evidence.
 

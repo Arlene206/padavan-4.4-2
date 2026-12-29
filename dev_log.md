@@ -1,3 +1,9 @@
+## 2026-12-29 — Add invalid-peer EINVAL callback regression
+
+- Parent `6a072423cc37be1dd6218ff59c748259761d62eb` moved the invalid-peer route status and first-error capture before its log call, correcting the ordering flagged by the previous VPN source checker.
+- Added policy assertions that an invalid peer's EINVAL is preserved when it is the first failure and does not replace an earlier EACCES. This test-only slice makes the intended first-error precedence explicit.
+- Parent exact-head VPN lifecycle run `52523908825` was still in progress at last poll. Verify this complete test/handoff SHA independently; no firmware or device result is claimed.
+
 ## 2026-12-29 — Fix VPN callback regression test invocation spelling
 
 - Exact SHA `6bdaa3dadeb6d0baf9d5c9b90da3c6564230d13d`: AI handoff, HTTPD, 802.1x, MiniUPnP, workflow-size guard and other attached regressions passed; VPN lifecycle run `52522883635` failed while compiling the callback regression.

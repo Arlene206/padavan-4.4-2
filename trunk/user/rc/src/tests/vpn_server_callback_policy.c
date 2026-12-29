@@ -79,6 +79,10 @@ test_down_route_and_inventory_errno_survive_teardown(void)
 	int saved_errno = 0;
 	int scan_error;
 
+	/* Invalid peer route intent is a positive errno-style failure. */
+	assert(vpn_server_callback_first_errno(EACCES, EINVAL) == EACCES);
+	assert(vpn_server_callback_first_errno(0, EINVAL) == EINVAL);
+
 	/* Route helpers return positive errno-style statuses, not _eval statuses. */
 	saved_errno = vpn_server_callback_first_errno(saved_errno, ENETUNREACH);
 	/* A later procfs inventory failure must not replace the route failure. */
