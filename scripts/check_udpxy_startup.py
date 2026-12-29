@@ -126,7 +126,13 @@ assert "test_unknown_rollback_inventory_preserves_primary_status" in test
 rollback_stop = function_body(net, "iptv_proxy_process_stop(void *context)")
 rollback = function_body(net, "iptv_proxy_rollback_failed_start(")
 assert "kill_services(service_names, 3, 1)" in rollback_stop
-assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+rollback_compact = "".join(rollback.split())
+assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in rollback_compact
+assert "intstop_status=0,stop_errno=0;" in rollback_compact
+assert "&stop_status,&stop_errno,&final_state,&scan_error" in rollback_compact
+assert "stop_errno=%d" in rollback_compact
+assert "saved_errno=errno;" in rollback_compact
+assert "errno=saved_errno;" in rollback_compact
 assert "iptv_proxy_process_wait" in rollback
 assert "PROCESS_PRESENCE_ABSENT" in rollback
 for marker in (
