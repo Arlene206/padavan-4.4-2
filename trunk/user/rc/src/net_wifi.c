@@ -3949,7 +3949,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int result_status;
 	int isolation_status = 0;
 	int restart_status = 0;
-	int stop_status, rollback_status;
+	int stop_status, rollback_status, stop_failure_errno;
 	int auth_band_cleanup_status = 0;
 	int auth_daemon_cleanup_status = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
@@ -4015,6 +4015,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #endif
 	stop_status = stop_8021x_wl();
 	if (stop_status != 0) {
+		stop_failure_errno = wireless_restart_failure_errno(stop_status, errno);
 		/*
 		 * An unsuccessful lifecycle stop is UNKNOWN/FAILED, not proof that
 		 * the authenticator is gone. Keep every interface already stopped.
@@ -4030,12 +4031,14 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #else
 		wireless_restart_reconcile_apcli_wan(1, radio_on, 0, 0, rollback_status, 0);
 #endif
+		rc_service_lifecycle_restore_errno(stop_failure_errno);
 		return stop_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
 		stop_status = stop_8021x_rt();
 		if (stop_status != 0) {
+		stop_failure_errno = wireless_restart_failure_errno(stop_status, errno);
 			/*
 			 * The 2.4GHz authenticator did not reach STOPPED. Restore only
 			 * 5GHz, whose authenticator stop was confirmed above.
@@ -4050,7 +4053,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			wireless_restart_reconcile_apcli_wan(
 				1, radio_on, need_reload_conf, rt_radio_on,
 				rollback_status, rollback_peer_status);
-			return stop_status;
+			rc_service_lifecycle_restore_errno(stop_failure_errno);
+		return stop_status;
 		}
 	}
 #endif
@@ -4328,7 +4332,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int preflight_status;
 	int isolation_status;
 	int restart_status = 0;
-	int stop_status, rollback_status;
+	int stop_status, rollback_status, stop_failure_errno;
 	int auth_band_cleanup_status = 0;
 	int auth_daemon_cleanup_status = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
@@ -4390,6 +4394,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #endif
 	stop_status = stop_8021x_rt();
 	if (stop_status != 0) {
+		stop_failure_errno = wireless_restart_failure_errno(stop_status, errno);
 		/*
 		 * An unsuccessful lifecycle stop is UNKNOWN/FAILED, not proof that
 		 * the authenticator is gone. Keep every interface already stopped.
@@ -4405,12 +4410,14 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #else
 		wireless_restart_reconcile_apcli_wan(0, radio_on, 0, 0, rollback_status, 0);
 #endif
+		rc_service_lifecycle_restore_errno(stop_failure_errno);
 		return stop_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
 		stop_status = stop_8021x_wl();
 		if (stop_status != 0) {
+		stop_failure_errno = wireless_restart_failure_errno(stop_status, errno);
 			/*
 			 * The 5GHz authenticator did not reach STOPPED. Restore only
 			 * 2.4GHz, whose authenticator stop was confirmed above.
@@ -4425,7 +4432,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 			wireless_restart_reconcile_apcli_wan(
 				0, radio_on, need_reload_conf, wl_radio_on,
 				rollback_status, rollback_peer_status);
-			return stop_status;
+			rc_service_lifecycle_restore_errno(stop_failure_errno);
+		return stop_status;
 		}
 	}
 #endif

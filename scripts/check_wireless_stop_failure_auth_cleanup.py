@@ -28,6 +28,20 @@ def compact(text: str) -> str:
     return "".join(text.split())
 
 
+def compound_body(text: str, token: str) -> str:
+    start = text.index(token)
+    opening = text.index("{", start)
+    depth = 0
+    for pos in range(opening, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[opening + 1:pos]
+    raise AssertionError("unterminated compound body: " + token)
+
+
 runner = compact(body(policy, "wireless_restart_restore_after_stop_failure("))
 stop_band = "*cleanup_status=operations->stop_band(context);"
 stop_auth = "*cleanup_status=operations->stop_authenticator(context);"
@@ -56,5 +70,40 @@ assert fail_closed.index("wireless_guest_restart_fail_closed_with_context(") > (
 assert "test_partial_stop_restore_failure_restarts_full_shutdown" in tests
 assert "WIRELESS_RESTORE_FAILURE_STOP_AUTHENTICATOR" in tests
 assert "test_partial_stop_restore_failure_restarts_full_shutdown()" in tests
+
+
+# WAN reconciliation may change errno. Preserve the original authenticator-stop
+# error across logging, band recovery and AP-client WAN follow-up.
+for signature, stop_calls in (
+    (
+        "restart_wifi_wl(int radio_on, int need_reload_conf)",
+        ("stop_status = stop_8021x_wl();", "stop_status = stop_8021x_rt();"),
+    ),
+    (
+        "restart_wifi_rt(int radio_on, int need_reload_conf)",
+        ("stop_status = stop_8021x_rt();", "stop_status = stop_8021x_wl();"),
+    ),
+):
+    restart = body(source, signature)
+    assert "int stop_status, rollback_status, stop_failure_errno;" in restart
+    for stop_call in stop_calls:
+        call_pos = restart.index(stop_call)
+        failure_at = restart.index("if (stop_status != 0)", call_pos)
+        failure = compact(compound_body(
+            restart[failure_at:], "if (stop_status != 0)"
+        ))
+        capture = (
+            "stop_failure_errno=wireless_restart_failure_errno(stop_status,errno);"
+        )
+        restore = "rc_service_lifecycle_restore_errno(stop_failure_errno);"
+        assert failure.startswith(capture), (signature, stop_call)
+        assert (
+            failure.index("wireless_restart_reconcile_apcli_wan(")
+            < failure.index(restore)
+            < failure.index("returnstop_status;")
+        ), (signature, stop_call)
+
+assert "test_stop_failure_errno_is_normalized_before_recovery" in tests
+assert "test_stop_failure_errno_is_normalized_before_recovery()" in tests
 
 print("Wireless stop-failure authenticator teardown ordering: PASS")

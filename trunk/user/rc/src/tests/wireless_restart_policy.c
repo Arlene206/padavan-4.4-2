@@ -969,6 +969,23 @@ test_system_status_preserves_wait_status_and_errno(void)
 }
 
 static int
+test_stop_failure_errno_is_normalized_before_recovery(void)
+{
+    if (wireless_restart_failure_errno(-ENOSPC, EACCES) != ENOSPC)
+        return 1;
+    if (wireless_restart_failure_errno(EACCES, ENOSPC) != EACCES)
+        return 1;
+    if (wireless_restart_failure_errno(-1, ENOTTY) != ENOTTY)
+        return 1;
+    if (wireless_restart_failure_errno(-1, 0) != EIO)
+        return 1;
+    if (wireless_restart_failure_errno(0, EACCES) != 0)
+        return 1;
+
+    return 0;
+}
+
+static int
 test_first_failure_errno_is_not_replaced_by_later_cleanup(void)
 {
     if (wireless_restart_first_failure_errno(0, -ENOSPC, 0) != ENOSPC)
@@ -987,6 +1004,7 @@ int
 main(void)
 {
     if (test_system_status_preserves_wait_status_and_errno() ||
+        test_stop_failure_errno_is_normalized_before_recovery() ||
         test_first_failure_errno_is_not_replaced_by_later_cleanup() ||
         test_no_reload_skips_generator() ||
         test_reload_generates_once_before_caller_continues() ||
