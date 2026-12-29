@@ -60,16 +60,35 @@ optware_recover_unmounted_host_links()
 	return 0
 }
 
-# Recheck /opt while holding the same lock as opt-start.sh.
-if ! mountpoint -q /opt ; then
-	if ! optware_recover_unmounted_host_links; then
-		logger -t "$self_name" "cannot finish Optware host-link recovery after /opt unmount; refusing storage detach"
+# Recheck /opt while holding the same lock as opt-start.sh. Use the
+# complete procfs inventory so UNKNOWN is never confused with an absent mount.
+if optware_mount_state=$(optware_lifecycle_mount_state /opt /proc/mounts); then
+	:
+else
+	mount_state_status=$?
+	logger -t "$self_name" "cannot read a complete /proc/mounts inventory (status=$mount_state_status); refusing teardown"
+	optware_lifecycle_lock_release
+	exit 1
+fi
+
+case "$optware_mount_state" in
+	absent)
+		if ! optware_recover_unmounted_host_links; then
+			logger -t "$self_name" "cannot finish Optware host-link recovery after /opt unmount; refusing storage detach"
+			optware_lifecycle_lock_release
+			exit 1
+		fi
+		optware_lifecycle_lock_release
+		exit 0
+		;;
+	mounted)
+		;;
+	*)
+		logger -t "$self_name" "unexpected /opt mount state [$optware_mount_state]; refusing teardown"
 		optware_lifecycle_lock_release
 		exit 1
-	fi
-	optware_lifecycle_lock_release
-	exit 0
-fi
+		;;
+esac
 
 # Only the exact device+mountpoint row owns the Optware teardown. A
 # substring match could mistake /dev/sda10 for /dev/sda1 and stop services

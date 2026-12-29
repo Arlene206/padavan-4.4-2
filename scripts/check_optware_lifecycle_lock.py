@@ -50,6 +50,23 @@ stop_test = STOP_TEST.read_text()
 start_caller = START_CALLER.read_text()
 mount_caller = MOUNT_CALLER.read_text()
 stop_caller = STOP_CALLER.read_text()
+mount_state_probe = stop_caller.index(
+    'if optware_mount_state=$(optware_lifecycle_mount_state /opt /proc/mounts); then'
+)
+mount_state_error = stop_caller.index(
+    'cannot read a complete /proc/mounts inventory (status=$mount_state_status); refusing teardown'
+)
+mount_state_case = stop_caller.index('case "$optware_mount_state" in')
+mount_state_absent = stop_caller.index("absent)", mount_state_case)
+mount_state_mounted = stop_caller.index("mounted)", mount_state_case)
+mount_state_unexpected = stop_caller.index("*)", mount_state_case)
+require("mountpoint -q /opt" not in stop_caller and
+        mount_state_probe < mount_state_error < mount_state_case <
+        mount_state_absent < mount_state_mounted < mount_state_unexpected and
+        'mount_state_status=$?' in stop_caller and
+        "optware_lifecycle_lock_release" in stop_caller[mount_state_error:mount_state_case] and
+        'exit 1' in stop_caller[mount_state_error:mount_state_case],
+        "Optware teardown must reject UNKNOWN mount inventories instead of treating mountpoint command errors as an absent /opt")
 checked_runner_start = helper.index("optware_lifecycle_run_services_checked()")
 checked_runner_end = helper.index(chr(10) + "}", checked_runner_start)
 checked_runner = helper[checked_runner_start:checked_runner_end]

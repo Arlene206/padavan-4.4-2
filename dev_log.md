@@ -1,3 +1,11 @@
+## 2026-12-29 — Keep UNKNOWN /opt mount inventory from authorizing teardown
+
+- The Optware teardown dispatcher used `if ! mountpoint -q /opt` to select its already-unmounted recovery path. That collapses every nonzero result—including a missing/failing applet or an unreadable mount inventory—into “not mounted”, even though the same lifecycle library already provides a tested tri-state `optware_lifecycle_mount_state()`.
+- Changed `trunk/user/optware/opt-umount.sh` to use the complete `/proc/mounts` inventory. Only an explicit `absent` state may run interrupted host-link recovery; `mounted` proceeds to exact device/mountpoint ownership verification; unreadable, malformed, duplicate, or unexpected states now abort teardown and preserve storage.
+- Extended `scripts/check_optware_lifecycle_lock.py` to lock this tri-state integration in place. Existing `optware_lifecycle_lock.sh` regression already covers mounted, absent, empty, malformed, duplicate, and unreadable inventories.
+
+---
+
 ## 2026-12-29 — Repair Process lifecycle checker drift and verify the exact validation matrix
 
 - Fixed the TPROXY source-order checker normalization mismatch in `scripts/check_process_lifecycle_integration.py` (`a077b8ad77e25c1d400b69e934ae400259cdc71f`): the compact prefix and full body now both remove whitespace, so the compared offsets describe the same string.
