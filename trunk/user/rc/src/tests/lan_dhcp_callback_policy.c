@@ -270,7 +270,7 @@ test_hosts_retry_marker_failure_keeps_fallback(void)
 		lan_dhcp_hosts_retry_test_queue_marker,
 		lan_dhcp_hosts_retry_test_fallback_marker,
 		&fixture, &marker_status) == 0);
-	assert(strcmp(fixture.events, "QFPQF") == 0);
+	assert(strcmp(fixture.events, "QFPqf") == 0);
 	assert(fixture.queue_pending == 1 && !fixture.fallback_pending);
 	assert(marker_status == EBUSY && errno == EBUSY);
 
@@ -283,7 +283,7 @@ test_hosts_retry_marker_failure_keeps_fallback(void)
 		lan_dhcp_hosts_retry_test_queue_marker,
 		lan_dhcp_hosts_retry_test_fallback_marker,
 		&fixture, &marker_status) == 0);
-	assert(strcmp(fixture.events, "QFPQF") == 0);
+	assert(strcmp(fixture.events, "QFPqf") == 0);
 	assert(!fixture.queue_pending && fixture.fallback_pending == 1);
 	assert(marker_status == ENOSPC && errno == ENOSPC);
 }
