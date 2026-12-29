@@ -1411,9 +1411,7 @@ sixrd_parse_end = duid_source.index(
     "\nint\nwan6_sixrd_dhcp_option_changed_status(", sixrd_parse_start
 )
 sixrd_parse_body = duid_source[sixrd_parse_start:sixrd_parse_end]
-assert sixrd_parse_body.index("wan6_sixrd_relay_list_first_valid(") < sixrd_parse_body.index(
-    "if (inet_pton(AF_INET6")
-)
+assert sixrd_parse_body.index("wan6_sixrd_relay_list_first_valid(") < sixrd_parse_body.index("if (inet_pton(AF_INET6")
 
 publish_start = duid_source.index("static int\nwan6_publish_6rd_snapshot(")
 publish_end = duid_source.index(
