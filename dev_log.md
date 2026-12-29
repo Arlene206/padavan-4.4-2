@@ -1,3 +1,8 @@
+## 2026-12-28 — Normalize multiline rollback source assertion
+
+- Exact USB storage hotplug Actions for `7ed7391418d919d8b4e7f2d24cd7a034f8698b07` passed 63 preceding storage/eject checks but failed the new source assertion because the retry-policy assignment is intentionally wrapped across two C lines. The product C policy test itself passed. Normalized the extracted rollback function's whitespace before checking statement order; no production source changed.
+- Re-run the exact storage hotplug workflow after this checker correction.
+
 ## 2026-12-28 — Correct escaped source signature literals in errno checker
 
 - Exact Actions for `7ed7391418d919d8b4e7f2d24cd7a034f8698b07`: the storage errno policy C test passed, but its Python checker stopped before assertions because the two new `body()` signatures contained a literal backslash-plus-`n` rather than a newline escape. Corrected both checker literals; no production source changed in this follow-up.
