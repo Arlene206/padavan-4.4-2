@@ -329,7 +329,11 @@ jobs:
       - name: Compile and run DNSMasq cross-process lock regression
         run: |
           set -eu
-          cc -std=gnu89 -Wall -Wextra -Werror             -I trunk/user/rc/src             trunk/user/rc/src/tests/dnsmasq_lifecycle_lock.c             -o "$RUNNER_TEMP/dnsmasq-lifecycle-lock"
+          cc -std=gnu89 -Wall -Wextra -Werror \
+  -Wl,--wrap=fcntl -Wl,--wrap=close \
+  -I trunk/user/rc/src \
+  trunk/user/rc/src/tests/dnsmasq_lifecycle_lock.c \
+  -o "$RUNNER_TEMP/dnsmasq-lifecycle-lock"
           "$RUNNER_TEMP/dnsmasq-lifecycle-lock"
       - name: Compile and run private atomic Inadyn configuration regression
         run: |

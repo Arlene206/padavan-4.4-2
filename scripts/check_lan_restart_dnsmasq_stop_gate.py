@@ -214,6 +214,108 @@ for required in (
 ):
     assert required in policy_test, required
 
+
+def occurrences(source, needle):
+    result = []
+    offset = 0
+    while True:
+        offset = source.find(needle, offset)
+        if offset < 0:
+            return result
+        result.append(offset)
+        offset += len(needle)
+
+
+def assert_release_error_capture(block, label):
+    release = block.index(
+        "release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);"
+    )
+    error_gate = block.index("if (release_status != 0)", release)
+    errno_capture = block.index(
+        "dnsmasq_lock_errno = errno ? errno : EIO;", error_gate
+    )
+    diagnostic = block.index("logmessage(", error_gate)
+    normalized_status = block.index(
+        "release_status = dnsmasq_lock_errno;", errno_capture
+    )
+    recorded_status = block.index(
+        "lan_restart_record_status(&restart_status", normalized_status
+    )
+    assert (
+        release < error_gate < errno_capture < diagnostic
+        < normalized_status < recorded_status
+    ), f"{label}: release errno must be captured before diagnostics and recorded"
+
+
+# One successful acquisition leads to exactly one release on each of the five
+# mutually exclusive exits. A failed acquisition owns no descriptor to release.
+acquire = "dnsmasq_lock = dnsmasq_lifecycle_lock_acquire();"
+release_call = "dnsmasq_lifecycle_lock_release(dnsmasq_lock)"
+acquire_positions = occurrences(restart, acquire)
+release_positions = occurrences(restart, release_call)
+assert len(acquire_positions) == 1
+assert len(release_positions) == 5
+assert restart.count(
+    "release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);"
+) == 5
+assert restart.index("vpn_status = stop_vpn_server();") < acquire_positions[0]
+assert acquire_positions[0] < restart.index("logger_stop_status = stop_logger()")
+assert acquire_positions[0] < restart.index(
+    "dnsmasq_status = stop_dns_dhcpd_locked();"
+)
+assert restart.index(
+    "dnsmasq_status = stop_dns_dhcpd_locked();"
+) < restart.index(
+    "dnsmasq_presence_status = dnsmasq_process_status(&dnsmasq_scan_error);"
+) < release_positions[2]
+
+lock_failure_gate = restart.index("if (dnsmasq_lock < 0)")
+lock_failure = extract_block(
+    restart, restart.index("{", lock_failure_gate)
+)
+assert "dnsmasq_lifecycle_lock_release(" not in lock_failure
+assert "restart_vpn_server()" in lock_failure
+assert "return restart_status;" in lock_failure
+
+lan_abort_gate = restart.index("if (lan_status != 0)")
+lan_abort = extract_block(restart, restart.index("{", lan_abort_gate))
+release_blocks = (
+    ("ancillary stop abort", ancillary_abort),
+    ("MiniUPnP stop abort", upnp_abort),
+    ("DNSMasq stop postcondition abort", gate),
+    ("LAN teardown abort", lan_abort),
+)
+for label, block in release_blocks:
+    assert block.count(release_call) == 1, label
+    release_pos = block.index(release_call)
+    assert block.index("restart_vpn_server()") > release_pos, label
+    for helper in ("stop_dns_dhcpd_locked(", "start_dns_dhcpd_locked("):
+        for helper_pos in occurrences(block, helper):
+            assert helper_pos < release_pos, (
+                f"{label}: {helper} called after lifecycle lock release"
+            )
+    assert_release_error_capture(block, label)
+
+normal_release = release_positions[-1]
+normal_tail = restart[normal_release:]
+for helper in ("stop_dns_dhcpd_locked(", "start_dns_dhcpd_locked("):
+    assert helper not in normal_tail, (
+        f"normal LAN restart calls {helper} after releasing the lifecycle lock"
+    )
+assert_release_error_capture(normal_tail, "normal LAN restart")
+
+# The unlock errno is copied before logging and passed as a positive status
+# into the common first-error accumulator on every release path.
+for index, release_pos in enumerate(release_positions):
+    record_pos = restart.index(
+        "lan_restart_record_status(&restart_status", release_pos
+    )
+    release_block = restart[release_pos:record_pos]
+    assert "if (release_status != 0)" in release_block, index
+    assert "dnsmasq_lock_errno = errno ? errno : EIO;" in release_block, index
+    assert "release_status = dnsmasq_lock_errno;" in release_block, index
+
+
 # Keep the checker in both push and pull_request path filters.
 filters = workflow.split("jobs:", 1)[0]
 push_filters, pr_filters = filters.split("  pull_request:", 1)

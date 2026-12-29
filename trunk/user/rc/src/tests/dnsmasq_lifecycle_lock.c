@@ -7,7 +7,56 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <stdarg.h>
 #include "dnsmasq_lifecycle_lock.h"
+
+/*
+ * Linker-wrapped syscalls let this test force unlock/close failures without
+ * changing the production lock implementation.
+ */
+static int fail_next_unlock;
+static int fail_next_close;
+
+int __real_fcntl(int fd, int command, ...);
+int __real_close(int fd);
+
+int
+__wrap_fcntl(int fd, int command, ...)
+{
+	va_list arguments;
+	struct flock *lock;
+
+	if (command != F_SETLK) {
+		errno = EINVAL;
+		return -1;
+	}
+	va_start(arguments, command);
+	lock = va_arg(arguments, struct flock *);
+	va_end(arguments);
+	if (!lock) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (lock->l_type == F_UNLCK && fail_next_unlock) {
+		fail_next_unlock = 0;
+		errno = EIO;
+		return -1;
+	}
+	return __real_fcntl(fd, command, lock);
+}
+
+int
+__wrap_close(int fd)
+{
+	int status = __real_close(fd);
+
+	if (status == 0 && fail_next_close) {
+		fail_next_close = 0;
+		errno = ENOSPC;
+		return -1;
+	}
+	return status;
+}
 
 static void
 write_all(int fd, const void *buffer, size_t length)
@@ -66,6 +115,28 @@ main(void)
 	assert(dnsmasq_lifecycle_lock_release(lock_fd) == 0);
 	assert(stat(lock_path, &after) == 0);
 	assert(before.st_dev == after.st_dev && before.st_ino == after.st_ino);
+
+	/*
+	 * A failed unlock remains the primary error even if closing the lock fd
+	 * also reports an error. Closing must still release the process lock.
+	 */
+	lock_fd = dnsmasq_lifecycle_lock_acquire_path(lock_path, 0);
+	assert(lock_fd >= 0);
+	fail_next_unlock = 1;
+	fail_next_close = 1;
+	assert(dnsmasq_lifecycle_lock_release(lock_fd) == -1 && errno == EIO);
+	assert(!fail_next_unlock && !fail_next_close);
+	lock_fd = dnsmasq_lifecycle_lock_acquire_path(lock_path, 0);
+	assert(lock_fd >= 0 && dnsmasq_lifecycle_lock_release(lock_fd) == 0);
+
+	/* A close-only failure is returned when unlocking itself succeeded. */
+	lock_fd = dnsmasq_lifecycle_lock_acquire_path(lock_path, 0);
+	assert(lock_fd >= 0);
+	fail_next_close = 1;
+	assert(dnsmasq_lifecycle_lock_release(lock_fd) == -1 && errno == ENOSPC);
+	assert(!fail_next_close);
+	lock_fd = dnsmasq_lifecycle_lock_acquire_path(lock_path, 0);
+	assert(lock_fd >= 0 && dnsmasq_lifecycle_lock_release(lock_fd) == 0);
 
 	/* A child owns the lock while the parent must fail closed immediately. */
 	assert(pipe(parent_to_child) == 0);

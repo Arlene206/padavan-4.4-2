@@ -1,3 +1,9 @@
+## 2026-12-28 — Exercise LAN restart DNSMasq lifecycle-lock release failures
+
+- Completed the remaining `full_restart_lan()` lock-path audit: one acquisition and five mutually exclusive post-acquisition exits, each with exactly one release. All DNSMasq `*_locked()` calls remain before the release on their path; VPN and other lock-order-sensitive restoration occurs afterward. No production lock-order defect was found.
+- Extend the DNSMasq lock regression with injected `F_UNLCK` and `close()` failures, verifying that the unlock errno outranks a later close error and that a close-only error is returned. Expand the LAN source contract across every early-abort and normal release path.
+- The isolated GNU89 linker-wrapper smoke test passed. The DNSMasq lifecycle workflow compiles the full regression with syscall wrappers; its exact-head Actions run is the validation gate. Product behavior is unchanged.
+
 ## 2026-12-28 — Align verification-boundary heading with handoff contract
 
 - AI handoff documentation run #52433385681 on `5839d0a062285fea2641a49121e087e973d63d4f` failed only because the handoff used the heading `## Exact-SHA CI and verification boundary`, while the repository validator requires the exact section prefix `## Verification boundary`.
