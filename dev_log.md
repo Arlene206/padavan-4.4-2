@@ -1,3 +1,8 @@
+## 2026-12-28 — Include transactional printer stop in XY-C1 firmware contract
+
+- The XY-C1 firmware notification checker had the remaining pre-flash stop list but did not include usb_stop_status = stop_usb_printer_spoolers_with_rollback(). The actual code captures its errno independently between MiniUPnPd and printer-excluded generic services; exact 4b00c4b XY-C1 failed the old count/list contract after the previous API migration.
+- Added the transactional printer stop to the ordered stop-call expectations. No product-source change.
+
 ## 2026-12-28 — Include transactional USB printer stop in firmware errno contract
 
 - The process-lifecycle source contract still expected six explicit firmware stop-result captures. The firmware path now has seven: VPN client/server, VPN lifecycle lock release, MiniUPnPd, transactional USB printer group, printer-excluded generic service group and PPPoE relay. The previous count caused check_optional_app_start_status.py to fail after its earlier stale service-body fixes.

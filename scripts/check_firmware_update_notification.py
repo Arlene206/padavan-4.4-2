@@ -546,6 +546,7 @@ stop_calls = (
     "vpn_server_stop_status = stop_vpn_server_under_lifecycle_lock();",
     "release_status = vpn_server_lifecycle_lock_release(lock_fd);",
     "upnp_stop_status = stop_upnp();",
+    "usb_stop_status = stop_usb_printer_spoolers_with_rollback();",
     "service_stop_status = stop_services_without_usb_printer(0);",
     "pppoe_stop_status = set_passthrough_pppoe(0);",
 )
