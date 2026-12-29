@@ -2574,6 +2574,7 @@ ipup_vpns_main(int argc, char **argv)
 {
 	int i_cast, i_vuse, lock_fd, firewall_status, lifecycle_fd, callback_state;
 	int cleanup_failed = 0, saved_errno = 0, record_length;
+	int release_status, release_errno;
 	int bridge_readiness_status, bridge_start_error, command_errno;
 	int firewall_added = 0, lease_status;
 	int scan_error, stop_status, relay_status, route_status, hook_status, ifconfig_status;
@@ -2610,8 +2611,16 @@ ipup_vpns_main(int argc, char **argv)
 	peer_name = safe_getenv("PEERNAME");
 	if (!vpn_server_lease_peer_name_valid(peer_name)) {
 		logmessage(VPNS_LOG_NAME, "rejecting VPN up event without a peer name");
-		(void)vpn_server_lifecycle_lock_release(lifecycle_fd);
-		rc_service_lifecycle_restore_errno(EINVAL);
+		saved_errno = EINVAL;
+		release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);
+		if (release_status != 0) {
+			release_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot release VPN lifecycle lock after peer-name validation failure (errno=%d)",
+				   release_errno);
+		}
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	record_length = snprintf(lease_record, sizeof(lease_record), "%s %s %s %s\n",
@@ -2624,17 +2633,32 @@ ipup_vpns_main(int argc, char **argv)
 		logmessage(VPNS_LOG_NAME,
 			   "rejecting malformed or non-roundtrippable VPN lease identity for %s",
 			   argv[1]);
-		(void)vpn_server_lifecycle_lock_release(lifecycle_fd);
-		rc_service_lifecycle_restore_errno(EINVAL);
+		saved_errno = EINVAL;
+		release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);
+		if (release_status != 0) {
+			release_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot release VPN lifecycle lock after malformed lease identity (errno=%d)",
+				   release_errno);
+		}
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	if (vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast) != 0) {
-		saved_errno = errno ? errno : EIO;
+		saved_errno = errno > 0 ? errno : EIO;
 		logmessage(VPNS_LOG_NAME,
 			   "cannot read VPN callback mode; refusing connection setup (errno=%d)",
 			   saved_errno);
-		(void)vpn_server_lifecycle_lock_release(lifecycle_fd);
-		errno = saved_errno;
+		release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);
+		if (release_status != 0) {
+			release_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot release VPN lifecycle lock after callback-mode snapshot failure (errno=%d)",
+				   release_errno);
+		}
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	logmessage(VPNS_LOG_NAME, "peer %s (%s) connected - ifname: %s, local IP: %s",
@@ -2643,20 +2667,35 @@ ipup_vpns_main(int argc, char **argv)
 
 	lock_fd = vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE);
 	if (lock_fd < 0) {
-		saved_errno = errno ? errno : EIO;
+		saved_errno = errno > 0 ? errno : EIO;
 		logmessage(VPNS_LOG_NAME, "cannot lock VPN lease inventory for connection (errno=%d)", saved_errno);
-		(void)vpn_server_lifecycle_lock_release(lifecycle_fd);
-		errno = saved_errno;
+		release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);
+		if (release_status != 0) {
+			release_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot release VPN lifecycle lock after lease-lock acquisition failure (errno=%d)",
+				   release_errno);
+		}
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	firewall_status = vpns_firewall_permission(argv[1], 1, &firewall_added);
 	if (firewall_status != 0) {
-		saved_errno = errno ? errno : EIO;
-		if (vpn_server_lease_lock_release(lock_fd) != 0)
-			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after firewall-add failure (errno=%d)", errno);
-		if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0)
-			logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after firewall-add failure (errno=%d)", errno);
-		errno = saved_errno;
+		saved_errno = errno > 0 ? errno : EIO;
+		release_status = vpn_server_lease_lock_release(lock_fd);
+		if (release_status != 0) {
+			release_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after firewall-add failure (errno=%d)", release_errno);
+		}
+		release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);
+		if (release_status != 0) {
+			release_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+			logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after firewall-add failure (errno=%d)", release_errno);
+		}
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	lease_status = append_vpns_lease_record(lease_record, (size_t)record_length);
@@ -2666,10 +2705,18 @@ ipup_vpns_main(int argc, char **argv)
 		if (firewall_added &&
 		    vpns_firewall_permission(argv[1], 0, NULL) != 0)
 			logmessage(VPNS_LOG_NAME, "cannot roll back newly added VPN firewall permission for %s", argv[1]);
-		if (vpn_server_lease_lock_release(lock_fd) != 0)
-			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after append failure (errno=%d)", errno);
-		if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0)
-			logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after append failure (errno=%d)", errno);
+		release_status = vpn_server_lease_lock_release(lock_fd);
+		if (release_status != 0) {
+			release_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after append failure (errno=%d)", release_errno);
+		}
+		release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);
+		if (release_status != 0) {
+			release_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+			logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after append failure (errno=%d)", release_errno);
+		}
 		logmessage(VPNS_LOG_NAME, "cannot persist VPN lease record for %s (errno=%d)", argv[1], saved_errno);
 		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;

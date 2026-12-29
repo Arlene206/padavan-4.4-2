@@ -2287,24 +2287,84 @@ require(
     and "test_callback_lock_release_errno_survives_cleanup();" in callback_test,
     "VPN up callback must preserve the first errno from lease/lifecycle lock release",
 )
+require("(void)vpn_server_lifecycle_lock_release" not in up,
+        "VPN up callback must not discard lifecycle lock release results")
+require("int release_status, release_errno;" in up,
+        "VPN up callback must track lock release status and normalized errno")
+
 peer_invalid = up.index("if (!vpn_server_lease_peer_name_valid(peer_name))")
 peer_log = up.index("rejecting VPN up event without a peer name", peer_invalid)
-peer_unlock = up.index("vpn_server_lifecycle_lock_release(lifecycle_fd);", peer_log)
-peer_restore = up.index("rc_service_lifecycle_restore_errno(EINVAL);", peer_unlock)
+peer_primary = up.index("saved_errno = EINVAL;", peer_log)
+peer_unlock = up.index("release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);", peer_primary)
+peer_release_check = up.index("if (release_status != 0)", peer_unlock)
+peer_release_errno = up.index("release_errno = errno > 0 ? errno : EIO;", peer_release_check)
+peer_first_errno = up.index("saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);", peer_release_errno)
+peer_release_log = up.index("cannot release VPN lifecycle lock after peer-name validation failure", peer_first_errno)
+peer_restore = up.index("rc_service_lifecycle_restore_errno(saved_errno);", peer_release_log)
 peer_return = up.index("return -1;", peer_restore)
+
 malformed_log = up.index("rejecting malformed or non-roundtrippable VPN lease identity")
-malformed_unlock = up.index("vpn_server_lifecycle_lock_release(lifecycle_fd);", malformed_log)
-malformed_restore = up.index("rc_service_lifecycle_restore_errno(EINVAL);", malformed_unlock)
+malformed_primary = up.index("saved_errno = EINVAL;", malformed_log)
+malformed_unlock = up.index("release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);", malformed_primary)
+malformed_release_check = up.index("if (release_status != 0)", malformed_unlock)
+malformed_release_errno = up.index("release_errno = errno > 0 ? errno : EIO;", malformed_release_check)
+malformed_first_errno = up.index("saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);", malformed_release_errno)
+malformed_release_log = up.index("cannot release VPN lifecycle lock after malformed lease identity", malformed_first_errno)
+malformed_restore = up.index("rc_service_lifecycle_restore_errno(saved_errno);", malformed_release_log)
 malformed_return = up.index("return -1;", malformed_restore)
+
+snapshot_failure = up.index("if (vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast) != 0)")
+snapshot_log = up.index("cannot read VPN callback mode", snapshot_failure)
+snapshot_unlock = up.index("release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);", snapshot_log)
+snapshot_release_check = up.index("if (release_status != 0)", snapshot_unlock)
+snapshot_release_errno = up.index("release_errno = errno > 0 ? errno : EIO;", snapshot_release_check)
+snapshot_first_errno = up.index("saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);", snapshot_release_errno)
+snapshot_release_log = up.index("cannot release VPN lifecycle lock after callback-mode snapshot failure", snapshot_first_errno)
+snapshot_restore = up.index("rc_service_lifecycle_restore_errno(saved_errno);", snapshot_release_log)
+
+lease_lock_failure = up.index("if (lock_fd < 0)")
+lease_lock_log = up.index("cannot lock VPN lease inventory for connection", lease_lock_failure)
+lease_unlock = up.index("release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);", lease_lock_log)
+lease_release_check = up.index("if (release_status != 0)", lease_unlock)
+lease_release_errno = up.index("release_errno = errno > 0 ? errno : EIO;", lease_release_check)
+lease_first_errno = up.index("saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);", lease_release_errno)
+lease_release_log = up.index("cannot release VPN lifecycle lock after lease-lock acquisition failure", lease_first_errno)
+lease_restore = up.index("rc_service_lifecycle_restore_errno(saved_errno);", lease_release_log)
+
+firewall_failure = up.index("if (firewall_status != 0)")
+firewall_lease_unlock = up.index("release_status = vpn_server_lease_lock_release(lock_fd);", firewall_failure)
+firewall_lease_capture = up.index("saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);", firewall_lease_unlock)
+firewall_lifecycle_unlock = up.index("release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);", firewall_lease_capture)
+firewall_lifecycle_capture = up.index("saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);", firewall_lifecycle_unlock)
+firewall_restore = up.index("rc_service_lifecycle_restore_errno(saved_errno);", firewall_lifecycle_capture)
+
 append_failure = up.index("if (lease_status < 0)")
-append_final_log = up.index("cannot persist VPN lease record", append_failure)
+append_lease_unlock = up.index("release_status = vpn_server_lease_lock_release(lock_fd);", append_failure)
+append_lease_capture = up.index("saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);", append_lease_unlock)
+append_lifecycle_unlock = up.index("release_status = vpn_server_lifecycle_lock_release(lifecycle_fd);", append_lease_capture)
+append_lifecycle_capture = up.index("saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);", append_lifecycle_unlock)
+append_final_log = up.index("cannot persist VPN lease record", append_lifecycle_capture)
 append_restore = up.index("rc_service_lifecycle_restore_errno(saved_errno);", append_final_log)
 append_return = up.index("return -1;", append_restore)
+
 require(
-    peer_log < peer_unlock < peer_restore < peer_return
-    and malformed_log < malformed_unlock < malformed_restore < malformed_return
-    and append_failure < append_final_log < append_restore < append_return,
-    "VPN server up callback must restore missing/malformed peer and lease-append errno after cleanup diagnostics",
+    peer_log < peer_primary < peer_unlock < peer_release_check < peer_release_errno
+    < peer_first_errno < peer_release_log < peer_restore < peer_return
+    and malformed_log < malformed_primary < malformed_unlock < malformed_release_check
+    < malformed_release_errno < malformed_first_errno < malformed_release_log
+    < malformed_restore < malformed_return
+    and snapshot_failure < snapshot_log < snapshot_unlock < snapshot_release_check
+    < snapshot_release_errno < snapshot_first_errno < snapshot_release_log < snapshot_restore
+    and lease_lock_failure < lease_lock_log < lease_unlock < lease_release_check
+    < lease_release_errno < lease_first_errno < lease_release_log < lease_restore
+    and firewall_failure < firewall_lease_unlock < firewall_lease_capture
+    < firewall_lifecycle_unlock < firewall_lifecycle_capture < firewall_restore
+    and append_failure < append_lease_unlock < append_lease_capture
+    < append_lifecycle_unlock < append_lifecycle_capture
+    < append_final_log < append_restore < append_return
+    and "test_primary_callback_errno_survives_lifecycle_release_failure" in callback_test
+    and "test_primary_callback_errno_survives_lifecycle_release_failure();" in callback_test,
+    "VPN up callback must check every early/error-path lock release, log failures, and preserve the primary errno",
 )
 
 require('#include <process_inventory.h>' in vpn and

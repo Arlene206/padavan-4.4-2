@@ -189,6 +189,24 @@ test_callback_lock_release_errno_survives_cleanup(void)
 	assert(errno == EBADF);
 }
 
+static void
+test_primary_callback_errno_survives_lifecycle_release_failure(void)
+{
+	int saved_errno = 0;
+	int primary_errno = EINVAL;
+	int release_errno = EBADF;
+
+	saved_errno = vpn_server_callback_first_errno(saved_errno, primary_errno);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, release_errno);
+	assert(saved_errno == EINVAL);
+
+	errno = EBUSY; /* A diagnostic after lock release must not replace EINVAL. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EINVAL);
+	assert(vpn_server_callback_first_errno(0, 0) == EIO);
+}
+
+
 int
 main(void)
 {
@@ -198,6 +216,7 @@ main(void)
 	test_callback_errno_survives_diagnostic_and_unlock();
 	test_first_callback_errno_survives_followup_cleanup();
 	test_callback_lock_release_errno_survives_cleanup();
+	test_primary_callback_errno_survives_lifecycle_release_failure();
 	test_callback_gate_release_errno_precedence();
 	test_firewall_command_failure_errno_is_not_stale();
 	test_down_lease_inventory_errno_survives_teardown();

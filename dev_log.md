@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve VPN callback errors across lock-release failures
+
+- Audited `ipup_vpns_main()`: missing/malformed peer identity, callback-mode snapshot failure and lease-lock acquisition failure all discarded lifecycle lock release results. Firewall-add and lease-append cleanup checked releases but logged an unnormalized zero errno.
+- All early lifecycle releases are now checked. Unlock/close errors are normalized to `EIO` when errno is unset, logged explicitly, and merged through `vpn_server_callback_first_errno()` so the original validation or operation error remains authoritative. Firewall/append cleanup applies the same checked-release handling to both lease and lifecycle locks.
+- Added a regression proving a primary `EINVAL` survives a later `EBADF` release failure and diagnostic errno clobber; expanded the source checker to require status checks and errno capture/restore ordering for each early/error branch. No local checkout/toolchain is available; GNU89/ASAN tests are not claimed. The prior macro-scope commit `fe50ecc...` has 38 exact-SHA Actions queued at last poll; this VPN commit's own exact-SHA Actions must be polled independently.
+
 ## 2026-12-29 — Fix non-GMAC2 IPTV callback logging link
 
 - XY-C1 firmware validation on SHA `47af77071b7f88ddb63e1d2f1faf67d5a45116e5` failed during link with unresolved `RC_WAN_LOGMESSAGE` references in `wan_viptv_old_vlan_clear_identity()`, `wan_viptv_old_vlan_remove()` and `wan_viptv_old_vlan_restore_identity()`. Root cause: the errno-preserving macro was defined inside the `USE_GMAC2_TO_GPHY/USE_GMAC2_TO_GSW` preprocessor guard, while those IPTV callbacks compile for non-GMAC2 targets.
