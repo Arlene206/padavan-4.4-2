@@ -161,6 +161,43 @@ assert "wan6_lltd_restart_after_stop(lltd_restart_enabled," in restart
 
 restart_policy = (ROOT / "trunk/user/rc/src/ipv6_restart_policy.h").read_text()
 restart_test = (ROOT / "trunk/user/rc/src/tests/ipv6_restart_policy.c").read_text()
+
+lan_flush_helper = function_body(
+    restart_policy, "ipv6_restart_prepare_lan_address_flush("
+)
+lan_flush_compact = "".join(lan_flush_helper.split())
+assert "if(!prepare_lan_snapshot||!clear_global_addresses||!clear_status_out)returnEINVAL;" in lan_flush_compact
+assert "status=prepare_lan_snapshot();" in lan_flush_compact
+assert "if(status!=0)returnstatus;" in lan_flush_compact
+assert "*clear_status_out=clear_global_addresses();" in lan_flush_compact
+assert lan_flush_compact.index("status=prepare_lan_snapshot();") < lan_flush_compact.index("*clear_status_out=clear_global_addresses();")
+for marker in (
+    "test_lan_snapshot_failure_prevents_global_address_flush",
+    "test_lan_snapshot_precedes_flush_and_flush_error_is_separate",
+    "test_lan_snapshot_flush_gate_rejects_missing_callbacks",
+):
+    assert marker in restart_test
+restart_test_main = function_body(restart_test, "int\\nmain(void)")
+for marker in (
+    "test_lan_snapshot_failure_prevents_global_address_flush()",
+    "test_lan_snapshot_precedes_flush_and_flush_error_is_separate()",
+    "test_lan_snapshot_flush_gate_rejects_missing_callbacks()",
+):
+    assert marker in restart_test_main
+
+enable_branch_marker = restart.index("if (ipv6_type == IPV6_DISABLED)")
+enable_branch = restart[restart.index("\\n\\t} else {", enable_branch_marker):]
+enable_compact = "".join(enable_branch.split())
+lan_flush_call = (
+    "ipv6_restart_prepare_lan_address_flush("
+    "reset_lan6_vars,clear_all_addr6,&address_clear_status)"
+)
+assert lan_flush_call in enable_compact
+lan_flush_gate = enable_compact.index("if(operation_status!=0){", enable_compact.index(lan_flush_call))
+lan_reload = enable_compact.index("operation_status=reload_lan_addr6();", lan_flush_gate)
+assert lan_flush_gate < lan_reload
+assert "if(address_clear_status==0)" not in enable_compact
+assert enable_compact.index("if(address_clear_status!=0)") < lan_reload
 dhcp_stop = restart.index("operation_status = stop_dhcp6c();")
 dhcp_stop_gate = restart.index(
     "if (!ipv6_restart_may_continue_after_dhcp6c_stop(operation_status))",

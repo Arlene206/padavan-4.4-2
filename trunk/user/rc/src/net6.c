@@ -338,6 +338,7 @@ full_restart_ipv6(int ipv6_type_old)
 	int dnsmasq_status, dnsmasq_start_status, dnsmasq_stop_status, scan_error = 0;
 	int dnsmasq_lock, dnsmasq_lock_errno;
 	int restart_status = 0, restart_errno = 0, operation_status, lock_release_status;
+	int address_clear_status = 0;
 	int httpd_stop_status = 0, lltd_stop_status = 0;
 	int lltd_config_status, lltd_configured_enabled = 0;
 	int lltd_restart_enabled = 0;
@@ -532,20 +533,27 @@ full_restart_ipv6(int ipv6_type_old)
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 enable could not apply global sysctls (status=%d)", operation_status);
 		restart_status = rc_first_service_start_status(restart_status, operation_status);
-		operation_status = clear_all_addr6();
-		if (operation_status != 0)
-			logmessage(LOGNAME, "IPv6 enable could not clear stale global addresses (status=%d)",
-				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
-		operation_status = reset_lan6_vars();
-		if (operation_status != 0)
+		/*
+		 * Publish the configured LAN address before clearing global IPv6
+		 * addresses. If the NVRAM snapshot cannot be read, keep the live
+		 * bridge address instead of flushing it without a recoverable value.
+		 */
+		operation_status = ipv6_restart_prepare_lan_address_flush(
+			reset_lan6_vars, clear_all_addr6, &address_clear_status);
+		if (operation_status != 0) {
 			logmessage(LOGNAME,
-				   "IPv6 enable could not publish configured LAN address (status=%d)",
+				   "IPv6 enable could not publish configured LAN address; preserving live IPv6 addresses (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
-		if (operation_status == 0) {
+			restart_status = rc_first_service_start_status(
+				restart_status, operation_status);
+		} else {
+			if (address_clear_status != 0)
+				logmessage(LOGNAME,
+					   "IPv6 enable could not clear stale global addresses (status=%d)",
+					   address_clear_status);
+			restart_status = rc_first_service_start_status(
+				restart_status, address_clear_status);
+			/* Reload even after a partial global flush so br0 is restored. */
 			operation_status = reload_lan_addr6();
 			if (operation_status != 0)
 				logmessage(LOGNAME,

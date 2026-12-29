@@ -1,3 +1,9 @@
+## 2026-12-30 06:02 UTC+8 — Preserve LAN IPv6 across restart snapshot failures
+
+- A caller-level ordering defect was found in `full_restart_ipv6()`: the IPv6-enable branch globally flushed `ip -6 addr flush scope global` before `reset_lan6_vars()` read/published the configured LAN address. If the coherent NVRAM snapshot failed, `reload_lan_addr6()` was skipped after the already-destructive flush, leaving the live bridge LAN IPv6 address removed.
+- Added `ipv6_restart_prepare_lan_address_flush()`: it must complete the LAN snapshot/publication first and invokes the global flush only on success, keeping flush status separate. The production enable branch now uses it, preserves live addresses on snapshot failure, and still attempts LAN reload after a successful snapshot even when global flush reports failure.
+- Added deterministic callback-order/error regressions for snapshot failure, successful snapshot with failed flush, and invalid callbacks; extended the IPv6 service-type source contract to pin helper semantics, main-call order, and unconditional reload after the gate passes. Exact GNU89/ASan/UBSan Actions validation is pending for the commit; no firmware L3 or physical-router L4 claim.
+
 ## 2026-12-30 05:47 UTC+8 — Fix wireless guest checker root variable scope
 
 - Exact main SHA `dae66f413ed6cf434cbea507d7ecd56263d4d485` Wireless radio-state run #52619808068 failed in step 9 at Python line 235 with `NameError: name 'rc' is not defined`. This heredoc declares `root = Path("trunk/user/rc/src")`, not `rc`; the later M2U test-file read incorrectly referenced `rc`.

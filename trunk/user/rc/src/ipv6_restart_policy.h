@@ -1,6 +1,37 @@
 #ifndef IPV6_RESTART_POLICY_H
 #define IPV6_RESTART_POLICY_H
 
+#include <errno.h>
+
+/*
+ * Do not perform a destructive global address flush until the replacement
+ * LAN address has been derived from a complete, published NVRAM snapshot.
+ * Keep the flush result separate: callers can still reload the bridge address
+ * after a partial flush failure without losing the original flush status.
+ */
+typedef int (*ipv6_restart_action_fn)(void);
+
+static inline int
+ipv6_restart_prepare_lan_address_flush(
+	ipv6_restart_action_fn prepare_lan_snapshot,
+	ipv6_restart_action_fn clear_global_addresses,
+	int *clear_status_out)
+{
+	int status;
+
+	if (!prepare_lan_snapshot || !clear_global_addresses ||
+	    !clear_status_out)
+		return EINVAL;
+
+	*clear_status_out = 0;
+	status = prepare_lan_snapshot();
+	if (status != 0)
+		return status;
+
+	*clear_status_out = clear_global_addresses();
+	return 0;
+}
+
 /* Keep the last applied IPv6 mode until the whole restart succeeds. */
 static inline int
 ipv6_restart_should_publish_type(int restart_status)
