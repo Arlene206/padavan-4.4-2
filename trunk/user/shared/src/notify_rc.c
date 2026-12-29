@@ -53,8 +53,8 @@ notify_rc_internal(const char *event_name, int wait_sec)
 	uid_t owner = RC_NOTIFY_OWNER;
 
 	if (!rc_notify_event_name_is_safe(event_name)) {
-		errno = EINVAL;
 		fprintf(stderr, "notify_rc: invalid event name\n");
+		errno = EINVAL;
 		return -1;
 	}
 	notify_dir_fd = rc_notify_queue_open_dir(DIR_RC_NOTIFY, owner);

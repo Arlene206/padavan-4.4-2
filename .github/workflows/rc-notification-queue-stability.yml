@@ -943,6 +943,14 @@ jobs:
           assert "int notify_rc_status(const char *event_name)" in notify
           assert "return notify_rc_internal(event_name, 0);" in notify
           assert "static int" in notify and "notify_rc_internal(" in notify
+          invalid_event = function_body(notify, "notify_rc_internal(const char *event_name, int wait_sec)")
+          invalid_gate = invalid_event.index("if (!rc_notify_event_name_is_safe(event_name))")
+          invalid_log = invalid_event.index('fprintf(stderr, "notify_rc: invalid event name\\n");', invalid_gate)
+          invalid_errno = invalid_event.index("errno = EINVAL;", invalid_log)
+          invalid_return = invalid_event.index("return -1;", invalid_errno)
+          assert invalid_gate < invalid_log < invalid_errno < invalid_return
+          assert "test_fprintf_clobber_errno = 1;" in notify_status_test
+          assert "#define fprintf notify_rc_status_test_fprintf" in notify_status_test
           assert "RC_NOTIFY_OWNER ((uid_t)0)" in notify
           assert "rc_notify_queue_touch_at(notify_dir_fd, event_name, owner)" in notify
           assert "extern int notify_rc_status(const char *event_name);" in notify_header

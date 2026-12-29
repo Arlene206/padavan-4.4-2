@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <errno.h>
+#include <stdio.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -16,7 +17,9 @@ static int test_fstat_eintr_start_call;
 static int test_fstat_eintr_remaining;
 static int test_sleep_calls;
 static int test_sleep_eintr_remaining;
+static int test_fprintf_clobber_errno;
 
+static int notify_rc_status_test_fprintf(FILE *stream, const char *format, ...);
 static int notify_rc_status_test_openat(int dir_fd, const char *name,
 					int flags, mode_t mode);
 static int notify_rc_status_test_unlinkat(int dir_fd, const char *name,
@@ -32,7 +35,9 @@ static unsigned int notify_rc_status_test_sleep(unsigned int seconds);
 #define RC_NOTIFY_QUEUE_FSTAT notify_rc_status_test_fstat
 #define RC_NOTIFY_SLEEP notify_rc_status_test_sleep
 #define kill notify_rc_status_test_kill
+#define fprintf notify_rc_status_test_fprintf
 #include "../notify_rc.c"
+#undef fprintf
 #undef kill
 #undef RC_NOTIFY_QUEUE_OPENAT
 #undef RC_NOTIFY_QUEUE_UNLINKAT
@@ -97,6 +102,16 @@ notify_rc_status_test_sleep(unsigned int seconds)
 		--test_sleep_eintr_remaining;
 		return seconds;
 	}
+	return 0;
+}
+
+static int
+notify_rc_status_test_fprintf(FILE *stream, const char *format, ...)
+{
+	(void)stream;
+	(void)format;
+	if (test_fprintf_clobber_errno)
+		errno = EIO;
 	return 0;
 }
 
@@ -262,7 +277,9 @@ static void
 test_invalid_or_unsafe_queue_is_rejected(void)
 {
 	errno = 0;
+	test_fprintf_clobber_errno = 1;
 	assert(notify_rc_status("../restart_firewall") == -1);
+	test_fprintf_clobber_errno = 0;
 	assert(errno == EINVAL);
 
 	remove_marker(DIR_RC_INCOMPLETE, "restart_firewall");
