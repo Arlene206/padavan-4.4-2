@@ -6573,7 +6573,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 	errno = 0;
 	ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
 	first_failure_errno = rc_service_start_first_negative_errno(
-		status, ipv6_failure_errno, ipv6_type_status, errno);
+		status, first_failure_errno, ipv6_type_status, errno);
 	if (ipv6_type_status != 0) {
 		status = route_status_accumulate(status, ipv6_type_status);
 		logmessage(LOGNAME,
@@ -6583,7 +6583,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 		errno = 0;
 		ipv6_status = wan6_up(wan_ifname, unit);
 		first_failure_errno = rc_service_start_first_negative_errno(
-			status, ipv6_failure_errno, ipv6_status, errno);
+			status, first_failure_errno, ipv6_status, errno);
 		status = route_status_accumulate(status, ipv6_status);
 		if (ipv6_status != 0)
 			logmessage(LOGNAME, "WAN IPv6 tunnel setup incomplete on %s (status=%d)",

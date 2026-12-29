@@ -1,3 +1,8 @@
+## 2026-12-29 — Finish migrating IPv6 capture arguments to WAN-wide errno state
+
+- Immediate post-commit source inspection found two IPv6 helper arguments still named `ipv6_failure_errno` after moving the declaration and final restore to `first_failure_errno`. Replaced both remaining references so IPv6 and IPv4/notification failures share the same declared first-failure slot; the checker already asserts the old identifier is absent.
+- This follow-up corrects the source before relying on the queued workflow result. The prior SHA's WAN route job must not be treated as a valid pass for the corrected tree.
+
 ## 2026-12-29 — Preserve raw errno across WAN-up notifications and follow-up actions
 
 - `wan_up_internal_with_route_status()` aggregated failures from `queue_wan_firewall_restart("WAN up")` and `notify_rc_status("start_vpn_client")`, but did not snapshot their raw `-1` errno. Later independent notifications, monitor startup, post-up hooks, or logging could overwrite errno while the function still returned the earlier negative status. Only the IPv6 path previously captured errno, and that restoration was compiled only with IPv6 support.
