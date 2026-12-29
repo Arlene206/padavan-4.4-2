@@ -1,3 +1,9 @@
+## 2026-12-29 — Align inline WDS snapshot contract with first-error result
+
+- Exact-head Wireless run `52560068040` on `722edf694c34b7af28f232c0923a3ffe37c58e18` passed the compiled wireless radio/interface lifecycle policies and earlier source checks, then failed at the inline WDS source checker. It still required `wireless_radio_status_merge(-snapshot_status, result)`, the old generic-result merge removed by the first-error WDS implementation.
+- Replaced that stale assertion with checks for the WDS snapshot failure becoming `first_status`, the first interface-UP and bridge-attach causes joining the same error accumulator, and the final status-bearing shutdown result. Verified both 5GHz and 2.4GHz production function bodies contain these markers before committing.
+- Exact-head Wireless and DBDC/XY builds must rerun against this checker change. No local target build or router test is claimed.
+
 ## 2026-12-29 — Keep WDS bridge status local out of RT3352 MII builds
 
 - The 2.4GHz WDS path omits bridge membership operations for RT3352 MII, so its bridge result local is now declared only for non-MII builds. This avoids an unused-variable warning in toolchains that promote warnings to errors; the WDS status/error flow is unchanged.

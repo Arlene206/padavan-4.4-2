@@ -494,7 +494,16 @@ jobs:
               assert "if(snapshot_status!=0)" in compact
               assert "wireless_nvram_get_int_status(" not in body
               assert "get_mode_radio_" not in body
-              assert "wireless_radio_status_merge(-snapshot_status," in compact
+              assert "first_status=-snapshot_status;" in compact
+              assert (
+                  "result=wireless_radio_shutdown_result_with_status(all_started,first_status);"
+              ) in compact
+              assert (
+                  "first_status=wireless_radio_shutdown_error_status(first_status,operation_status,0);"
+              ) in compact
+              assert (
+                  "first_status=wireless_radio_shutdown_error_status(first_status,bridge_status,0);"
+              ) in compact
               assert "cleanup_wds:" in compact
               assert compact.index(snapshot_call) < compact.index("if(radio_on&&(i_mode_x==1||i_mode_x==2))")
               assert compact.index("if(snapshot_status!=0)") < compact.index("operation_status=wif_control(")
