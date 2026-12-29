@@ -1,3 +1,15 @@
+## 2026-12-29 — Restore timezone workflow and policy files to their intended paths
+
+- Recovered a path-to-content indexing error from the preceding system-time cleanup tree. The `rc.c` production cleanup patch remained intact; the policy header, test, Python checker, workflow, handoff and dev log had been assigned to the wrong target paths.
+- Restored the original `storage_time_file_policy.h`, moved the existing C regression back to `tests/storage_time_file_policy.c`, and restored the checker/workflow/handoff/dev-log files to their proper paths.
+- Corrected the storage-time checker delimiter to a single Python newline escape. The previous displaced-tree SHA is not considered validated; the exact-head timezone workflow on this recovery SHA is the required verification.
+
+## 2026-12-29 — Check persisted system-time failure cleanup
+
+- `storage_save_time()` ignored the close result for the temporary stream or descriptor after a failed write/sync/metadata setup, and did not retain a cleanup errno from the failed temporary-file unlink. That hid resource-cleanup failures while the primary system-time persistence error was returned.
+- The failure path now checks stream/descriptor close and staged unlink, normalizes each secondary error, logs it, merges it with `rc_storage_time_restore_first_error()`, and restores the original write/sync/rename errno.
+- Extended the first-error policy regression to include EBADF/EACCES close/unlink-style secondary failures; updated `check_timezone_env.py`; and added a GNU89 + ASAN/UBSAN storage-time policy test step and path triggers to the timezone workflow.
+
 ## 2026-12-29 — Fix DNSMasq static-host checker source delimiters
 
 - Exact-head DNSMasq lifecycle run #52577014143 compiled the existing C policy steps, then the new Python contract failed before reaching its assertions: the checker source contained double-escaped newline tokens in both the `fill_static_ethers` signature and failed-label slicer, so it searched for literal backslash-n.

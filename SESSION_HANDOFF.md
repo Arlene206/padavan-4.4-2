@@ -1,215 +1,55 @@
-## 2026-12-29 — Check persisted system-time failure cleanup
+# Cross-session execution mandate
 
-- `storage_save_time()` ignored the close result for the temporary stream or descriptor after a failed write/sync/metadata setup, and did not retain a cleanup errno from the failed temporary-file unlink. That hid resource-cleanup failures while the primary system-time persistence error was returned.
-- The failure path now checks stream/descriptor close and staged unlink, normalizes each secondary error, logs it, merges it with `rc_storage_time_restore_first_error()`, and restores the original write/sync/rename errno.
-- Extended the first-error policy regression to include EBADF/EACCES close/unlink-style secondary failures; updated `check_timezone_env.py`; and added a GNU89 + ASAN/UBSAN storage-time policy test step and path triggers to the timezone workflow.
+Continue development on `main`, using one atomic main commit per logical source/test/checker slice. Recover once, then execute. Before context exhaustion, finish the current safe slice and leave an accurate handoff checkpoint. The frozen backup branch is archival and immutable.
 
-## 2026-12-29 — Fix DNSMasq static-host checker source delimiters
+## Current repository state
 
-- Exact-head DNSMasq lifecycle run #52577014143 compiled the existing C policy steps, then the new Python contract failed before reaching its assertions: the checker source contained double-escaped newline tokens in both the `fill_static_ethers` signature and failed-label slicer, so it searched for literal backslash-n.
-- Replaced the declaration anchor with the unique function signature fragment `fill_static_ethers(const char *` and corrected the failure-label literal to a single escaped newline. No production C or policy change.
-- The DNSMasq lifecycle workflow must be rerun on this exact checker-fix SHA; the prior failed run is not counted as a pass.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Parent of this checkpoint: `e239d26fa87f19aa958392c0e95950252645790f` (`fix(rc): report system-time failure cleanup errors`). Always fetch live `main`; never assume this parent is still HEAD.
+- Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
+- PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
-## 2026-12-29 — Anchor USB PPP caller source contract without escaped newlines
+## Active task
 
-- Static inspection found the newly added PPP workflow assertion used a double-escaped newline in Python string delimiters; it would search for literal backslash-n rather than the C source's line break.
-- Changed the checker to slice from the stable `launch_wan_modem_ras(int unit)` definition through the next `usb_modem_wan_identity_set_value` symbol, avoiding newline escaping entirely. No production code changed in this checker correction.
+- VPN server callback error paths have been hardened: `ipup_vpns_main()` checks lifecycle-lock release after peer validation, malformed lease identity, callback-mode snapshot and lease-lock acquisition errors; release errors are normalized/logged while preserving the primary errno. Firewall-add and lease-append cleanup also check lease/lifecycle lock releases.
+- VPN lease inventory cleanup now checks close/unlock failures in `clear_vpns_lease_file()` and append/rollback cleanup in `append_vpns_lease_record()`/`rollback_vpns_lease_append()`. The current commit extends the same rule to `vpns_prune_lease_file()`, including source/output stream closes, source/temp descriptor closes and staged temporary-file unlink. Cleanup-only failure is returned; a prior parse/I/O failure remains authoritative.
+- Added regressions for first-error precedence through callback lock release, lease clear, append/rollback and prune cleanup. `scripts/check_vpn_server_lifecycle.py` enforces cleanup status, diagnostic and restore ordering.
+- AP bridge startup was also fixed on SHA `0b40663a79dc7a9135ffa850110e8ef97a653436`: five 5GHz/2.4GHz main/guest/iNIC guest-VLAN paths now preserve concrete bridge-membership negative status through startup rollback rather than returning aggregate `-EIO` or discarding the result.
+- WAN macro link fix on SHA `fe50eccfbd578ce81cc625a5f50e1a46731ebc3c`: moved `RC_WAN_LOGMESSAGE` to unconditional file scope before the GMAC2-only guard, addressing XY-C1's earlier undefined-symbol failure.
+- Pre-unit WAN startup aborts now save the first errno before `wan0_err` NVRAM publication and restore it after marker write/logging; the source checker and `service_start_status.c` regression cover this ordering.
+- `launch_wan_pppd_locked()` now checks the stream-close result when rejecting unsafe/oversized PPP options, reports a secondary close error, continues deleting the invalid credential-bearing options file and restores the original parser errno. `ppp_options_file_abort_close()` has an injected-EBADF unit regression and an Actions source contract.
+- `write_pppd_ras_conf()` also checks the stream close when rejecting unsafe USB-modem credentials; it logs secondary close failure and preserves the validation errno before retrying peer-file removal. Its call site is checked by the PPP options source-contract workflow.
+- `launch_wan_modem_ras()` now uses the bounded EINTR-retrying peer-file removal helper for failed pppd launch, node-metadata error and stale-peer cleanup. The PPP source contract requires the shared helper at all three call sites.
+- `fill_static_ethers()` now reports failed closes of staged DHCP-host, ethers and static-host streams on preparation failure while preserving the original staging/publish error. Its cleanup errno policy has focused C regression coverage and the DNSMasq lifecycle source checker enforces the checked close and diagnostic.
+- `storage_save_time()` now checks temporary stream/descriptor close and staged unlink after write/sync/rename failure, logs secondary cleanup errors and restores the original persistence errno. Its first-error policy regression is extended and the timezone workflow compiles/runs the GNU89/ASAN/UBSAN storage-time test.
+- The first exact-head DNSMasq lifecycle run #52577014143 failed only at the new Python source checker because its function/failure-label delimiters were over-escaped. The checker fix is now anchored on the unique function signature and uses the proper newline literal; rerun required.
+- The PPP/USB exact-head runs on `3c53717db3f27d262863866079fcec5a85f435dd` were queued at handoff. Static review caught that the new checker range delimiter was double-escaped and therefore searched for a literal backslash-n; this checkpoint changes the range to stable function-name anchors before the exact-head rerun.
 
-## 2026-12-29 — Retry interrupted USB modem PPP peer cleanup
+## Verification boundary
 
-- `launch_wan_modem_ras()` used raw `unlink(call_path)` in all three cleanup branches: failed pppd launch, invalid modem-node metadata, and stale-peer removal. A single `EINTR` could leave a credential-bearing peer file behind even though the shared PPP cleanup helper already has bounded interruption retries.
-- Replaced all three direct removals with `ppp_options_file_remove()`, preserving the original launch/metadata errno and retaining diagnostics for persistent cleanup failure.
-- Extended the PPP options source contract to require the bounded helper at all three call sites and forbid raw `unlink(call_path)`. Its existing GNU99 regression exercises transient EINTR retries and the retry limit; exact-head Actions are the execution boundary because no local checkout/toolchain is available.
+- The previous system-time cleanup commit had a file-path mapping error in its Git tree: its `rc.c` production fix is intact, but the policy header, C test, checker, workflow, handoff and dev log were displaced one path each. This recovery commit restores each file to its correct path and corrects the checker newline literal. No test result is inferred from the displaced tree.
 
-## 2026-12-29 — Report static DHCP staging stream-close failures
+- Prune commit `035a64291377dd7db19af981971991903ea2ac55` had its VPN checker fail with a literal-newline delimiter `ValueError`; commit `0273ff06753904f886ee64b545ebb17752dd1211` corrected all three newline slicers. Exact-head VPN lifecycle #52573987518 then completed SUCCESS (including all C policy and Python integration checks).
+- Parent `b10b58f32f761c044009cbd23b8b2a7bfdebf009`: 15 Actions passed; XY-C1 #52573066202 and DBDC #52573066117 were still building; NVRAM #52573066156 and Process fail-closed #52573066165 were cancelled after child commits superseded the run. This firmware result predates AP bridge and later VPN source updates, so it is not a current same-SHA firmware PASS.
+- On `c6b0497d7b35d8d91851a4a8d47cdf0b33b1338b`, VPN lifecycle #52572337153 and Process inventory #52572337149 passed. The AP bridge follow-up exact run #52573386311 was still running at last poll; subsequent child commits queued fresh workflows.
+- No local checkout or cross-toolchain is available. Do not claim local GNU89/ASAN, firmware Build/TRX/artifact, physical-router L3 or hardware L4 results until exact-SHA jobs/artifacts prove them. Earlier WDS L3 evidence applies only to `722edf694c34b7af28f232c0923a3ffe37c58e18`.
 
-- `fill_static_ethers()` silently ignored `fclose()` failures for staged DHCP-hosts, `/etc/ethers` and hosts-static files on the failed preparation path. That hid secondary I/O/close failures while the caller was refusing to publish the incomplete generation.
-- The error path now checks each close, normalizes and logs its errno, and merges it with the already captured preparation error through `dnsmasq_static_host_cleanup_errno()`. A close failure cannot overwrite the original NVRAM/validation/write/publish failure; the final function still restores the primary result errno.
-- Added a pure cleanup-error policy regression for primary precedence, cleanup-only errno and EIO fallback; extended `check_dnsmasq_start_rollback.py` to require the checked close and diagnostic. The DNSMasq lifecycle workflow already compiles this test and runs this checker.
+## Exact first action for the next GPT
 
-## 2026-12-29 — Check USB modem credential-stream close failures
+1. Verify the file-path recovery commit and inspect the exact-head timezone environment workflow; it must compile/run both timezone and storage-time GNU89 ASAN/UBSAN tests and pass the updated source contract.
+2. Verify DNSMasq lifecycle after the checker delimiter fix in `0555567ab790aa3cf89beb9c2a74f409fb6c0911`; repair any remaining assertion issue.
+3. Poll PPP options and USB modem workflows after their caller-range and bounded peer-cleanup corrections; distinguish completed PASS from queued runs.
+4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA.
+5. Continue independent source fixes while other Actions are pending.
 
-- `write_pppd_ras_conf()` had the same unchecked `(void)fclose(fp)` error path when rejecting unsafe/oversized modem username or password text.
-- Reused `ppp_options_file_abort_close()` to capture/log the secondary close errno while preserving the original credential-validation errno, then continued removal of the rejected peer file.
-- Extended the PPP options workflow's existing production-caller contract to cover both WAN PPP and USB modem credential rejection. The header's compiled EBADF/success regression covers this shared helper; the exact-head PPP and USB-modem workflows must be inspected before claiming PASS.
+## Mandatory handoff checkpoint
 
-## 2026-12-29 — Fix PPP abort-close source-contract whitespace
+The checkpoint is mandatory; a document edit is conditional. At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. A documentation edit is conditional on a material state change.
 
-- Exact-head PPP options run #52575812021 compiled and ran the new C regression successfully, then failed only in the Python source contract. The checker normalized whitespace with `" ".join(...split())` but compared against a call token without the space immediately after the opening parenthesis, so a valid multiline call was rejected.
-- The assertion now removes all whitespace from both sides before checking the complete call signature. No production C change was needed for this false-negative; rerun the exact-head PPP workflow after this checker fix.
-- On parent SHA `fdcd4eabd9c8bd6f5bf7fea35d259bb1ee4606e8`, WAN route #52575811142, WAN DHCP #52575810932 and VPN lifecycle #52575811071 passed. XY-C1 #52575811581 and DBDC #52575811502 remained in progress; Process inventory #52575811298 remained in progress.
+## Required execution rules
 
-## 2026-12-29 — Check PPP options stream close after rejected input
-
-- `launch_wan_pppd_locked()` discarded `fclose(fp)` in its `invalid_options` path. An I/O/close failure was invisible even though the primary option validation error was correctly returned.
-- Added `ppp_options_file_abort_close()`: it relinquishes the stream exactly once, returns any secondary close failure and its errno separately, and restores the primary validation errno. The rejected-options cleanup logs the close failure and still attempts to remove the temporary credential-bearing options file.
-- Extended the PPP options file regression to inject `EBADF` on close, verify the secondary errno is reported while the primary `EINVAL` remains, and verify successful close also preserves the primary error. The workflow source contract checks the production caller uses the helper.
-
-## 2026-12-29 — Preserve errno across pre-unit WAN abort publication
-
-- `wan_start_abort_with_error_state()` published the WAN error marker after an early failure but returned without restoring the cause's errno. In particular, `create_cb_links()` captured the PPP callback-storage errno, logged it, and then entered an NVRAM write path that could overwrite errno before returning to PID 1.
-- The abort helper now normalizes/captures the original failure errno before publishing `wan0_err`, keeps the original status ahead of marker-publication failure, then restores the saved errno after the NVRAM update.
-- Added a GNU89 service-start regression for `-1/errno`, positive status and fallback EIO precedence, plus a WAN source-order assertion covering capture → marker write → first-status selection → errno restore. Exact-head WAN route workflow is the validation boundary; no local toolchain is available.
-
-## 2026-12-29 — Fix VPN prune checker failure-label delimiter
-
-- Static review of the newly added VPN prune source contract found an over-escaped newline in the Python checker: it searched for the two-character text `\\nfailed:` instead of the actual newline-prefixed C `failed:` label. The assertion would fail before testing cleanup ordering.
-- Corrected the source slicer to use the actual newline delimiter. No production source changed; the exact-head VPN run for the parent commit was still queued when this was caught.
-
-## 2026-12-29 — Report VPN lease-prune cleanup failures
-
-- Follow-up review found `vpns_prune_lease_file()` silently discarded failed `fclose()` operations on its source/temporary streams and failed `close()` operations on the source/temp descriptors after a prune error. A failed staged-temp unlink was logged but its errno was not normalized or merged.
-- The failure path now checks and logs each outstanding stream/descriptor close and staged unlink. Cleanup errors are merged behind the primary parse/read/write/rename error, which is restored after diagnostics.
-- Added a regression for primary `EINVAL` surviving `EIO`, `EBADF`, `ENOSPC` cleanup errors plus source-order checks for all resources. No local checkout/toolchain is available; exact-SHA VPN Actions must validate the change.
-
-## 2026-12-29 — Report VPN lease append and rollback cleanup failures
-
-- Follow-up source audit found that `append_vpns_lease_record()` ignored `fclose(reader)`, duplicate-descriptor `close()` and final append-descriptor `close()` failures on its error path. `rollback_vpns_lease_append()` also discarded its descriptor-close result after an earlier rollback error.
-- Every cleanup operation is now checked, normalized to a useful errno, and logged. Rollback truncate/fsync failures remain visible; the original parse/write/rollback cause is restored after cleanup diagnostics and is not replaced by later close failures.
-- Added a GNU89 policy regression for primary-error precedence across reader/dup/rollback/final-close cleanup and source-contract ordering for both failure paths. The existing VPN lifecycle workflow already watches these source/test/checker files. No local checkout/toolchain is available; exact-head VPN Actions are required.
-
-## 2026-12-29 — Preserve AP bridge attach errors across startup rollback
-
-- Five AP startup sites lost the concrete negative status from `wireless_bridge_membership_record()`: 5GHz main/guest, 2.4GHz main/guest and iNIC guest VLAN. Main VIF paths rolled back then returned aggregate `-EIO`; guest paths ignored the helper return or consulted only the aggregate flag. All five now gate on returned status and restore errno. Main-VIF rollback continues to report cleanup separately.
-- Added `wireless_radio_startup_result_with_status()`, a GNU89 regression for bridge `EACCES` retention and aggregate EIO fallback, plus caller-side source-order contracts for all five paths.
-- Parent `b10b58f...` MiniUPnP select/network/UDP/M-SEARCH/options checks passed; VPN lifecycle, Firewall, Process, HTTPD, AP/router, NVRAM and NFQUEUE were running, while XY-C1 and DBDC were queued. This fix awaits exact-SHA Actions; no local compile or firmware artifact is claimed.
-
-## 2026-12-29 — Surface VPN lease-clear cleanup failures
-
-- Follow-up audit found `clear_vpns_lease_file()` used `(void)fclose(input)` and `(void)close(lease_fd)` on its error path. It also discarded lease-lock release failure whenever an earlier parse/firewall/route error had already set `result = -1`.
-- The cleanup now checks and logs stream close, raw descriptor close and lease-lock release failures. Cleanup errno is merged as a secondary failure, while the original lease/peer cleanup failure remains the returned errno; a cleanup-only failure converts a previously successful clear into failure.
-- Added a regression for a primary `EOVERFLOW` surviving later stream-close `EIO`, lock-release `EBADF` and diagnostic errno clobber, plus source-order assertions for all cleanup operations. No local checkout/toolchain is available; exact-SHA VPN Actions must run the GNU89/policy tests.
-
-## 2026-12-29 — Preserve VPN callback errors across lock-release failures
-
-- Audited `ipup_vpns_main()`: missing/malformed peer identity, callback-mode snapshot failure and lease-lock acquisition failure all discarded lifecycle lock release results. Firewall-add and lease-append cleanup checked releases but logged an unnormalized zero errno.
-- All early lifecycle releases are now checked. Unlock/close errors are normalized to `EIO` when errno is unset, logged explicitly, and merged through `vpn_server_callback_first_errno()` so the original validation or operation error remains authoritative. Firewall/append cleanup applies the same checked-release handling to both lease and lifecycle locks.
-- Added a regression proving a primary `EINVAL` survives a later `EBADF` release failure and diagnostic errno clobber; expanded the source checker to require status checks and errno capture/restore ordering for each early/error branch. No local checkout/toolchain is available; GNU89/ASAN tests are not claimed. The prior macro-scope commit `fe50ecc...` has 38 exact-SHA Actions queued at last poll; this VPN commit's own exact-SHA Actions must be polled independently.
-
-## 2026-12-29 — Fix non-GMAC2 IPTV callback logging link
-
-- XY-C1 firmware validation on SHA `47af77071b7f88ddb63e1d2f1faf67d5a45116e5` failed during link with unresolved `RC_WAN_LOGMESSAGE` references in `wan_viptv_old_vlan_clear_identity()`, `wan_viptv_old_vlan_remove()` and `wan_viptv_old_vlan_restore_identity()`. Root cause: the errno-preserving macro was defined inside the `USE_GMAC2_TO_GPHY/USE_GMAC2_TO_GSW` preprocessor guard, while those IPTV callbacks compile for non-GMAC2 targets.
-- Moved the macro to unconditional file scope after headers and before the GMAC2 guard. Extended `check_modem_wan_start_status.py` to require this placement while retaining the errno-preserving logger checks on all rollback/callback sites.
-- No local checkout or cross-toolchain is available, so no local compile/test is claimed. Exact-SHA XY-C1 #52569203896 on `47af770...` failed at link before TRX/artifact upload. XY-C1 #52571037604 on `9fa0389...` was still running at last poll; that SHA's separate Wireless radio-state assertion failure was corrected by workflow-only commits `fbdf0ccc...` and now passes on current parent #52571530084. Current-parent XY-C1 #52571530163 is still in progress. This commit's exact-SHA Actions remain pending; no firmware artifact or hardware validation is claimed.
-
-## 2026-12-29 — Preserve iNIC bridge attach errno and align WAN contracts
-- On exact SHA `9fa0389a584dd8876f2c0fda5710e4a8cff9eff8`, Wireless radio-state #52571037720 passed the first stale call-shape contract and then failed at embedded Python line 1539: an old `if (!all_started)` assertion remained even though startup now uses the helper's concrete negative `operation_status`. Updated the YAML contract to require the explicit status gate and reject the obsolete boolean gate.
-- Exact-SHA Wireless radio-state #52570563641 failed at embedded workflow Python line 1536 after the earlier wireless/interface policy, bridge-membership and AP-client snapshot regressions passed. Embedded YAML source checks still expected the direct iNIC bridge-helper call; after the production caller began assigning its negative return to `operation_status`, those checks became stale. Updated the workflow's source, ordering and status-gate assertions; this follow-up changes only test contracts.
-- Wireless review found `wireless_bridge_membership_record()` left errno uncleared before the raw bridge ioctl, allowing stale errno to be used on a raw `-1` result. It now clears errno before the call. More importantly, `start_inic_mii()` ignored the helper's concrete negative status and overwrote it with generic `-EIO`; the caller now propagates the actual bridge error through rollback. The GNU89 policy regression models bridge `EACCES`, and the source checker guards both changes.
-
-- Exact SHA `ccf2b741ee6a8aaf57bea4732389599461d1463e`: USB modem #52568833321 and Firewall #52568833534 reached the sysctl errno source contract, then raised `ValueError` because `compact_tokens()` removes the space in `return restart_status;`. The assertion now uses the normalized token `returnrestart_status;`.
-- WAN route #52568833640 reached the static IPTV policy contract after the earlier VLAN rollback and startup checks passed. It failed because the checker still expected a direct `route_status_accumulate` return; the implementation deliberately attempts multicast after route failure, merges route/proxy statuses, then restores the first errno. The checker now asserts this exact ordered sequence.
-- These are checker-only corrections; no production source was modified. GNU89/policy tests before the checker failures passed. Exact-head host/firmware results must be checked on the new commit.
-
-## 2026-12-29 — Normalize multiline WAN errno source contracts
-
-- On exact SHA `b1a36e047e16b12f61104733c2cb19d69feac4d4`, USB modem #52568315018 and Firewall #52568314791 failed at the final PPPoE diagnostic-order assertion: `compact_tokens()` removes whitespace inside C string literals, so the checker searched for a spaced diagnostic token that cannot exist in its normalized stream. It now orders the actual diagnostic against call/capture/status offsets in the raw extracted C function.
-- WAN route #52568314852 passed preceding WAN and IPTV policy tests, then its publication-rollback assertion failed because the helper's errno-restoring return spans multiple lines. Its contract now checks the whitespace-free function body and requires the full publish → errno capture → rollback → status merge → errno restore path.
-- The changes are source-checker-only. Exact-head host and firmware Actions must validate them; no product source behavior is changed.
-
-## 2026-12-29 — Align WAN first-errno and IPTV publication rollback checks
-
-- On exact SHA `49397ba5c941fa67460cf40c522add02b48d2886`, USB modem #52567954332 and Firewall #52567954278 advanced beyond the macro-boundary check but failed at a later assertion: `compact()` folds whitespace to spaces, while the source contract expected a whitespace-free C token stream. The first-errno expression is now checked with `compact_tokens()`.
-- WAN route #52567954371 reached the IPTV publication policy check and exposed another stale assertion: the old check required a direct `route_status_accumulate` return. The actual policy captures the publication errno, performs VLAN rollback, aggregates status, then restores the first errno. The checker now requires those steps in the new order.
-- These were source-checker mismatches, not production-source changes. The GNU89/policy regression steps before the failing assertions passed. Exact-head reruns are required; no firmware L3 or hardware L4 result is claimed.
-
-## 2026-12-29 — Repair WAN errno and VLAN rollback checker contracts
-
-- Exact SHA `bf97f750737f3ceed9690de4149fa16d5dd35815`: USB modem #52567465663 failed in `check_modem_wan_start_status.py` with `ValueError`; the macro slicer searched for literal backslash-n text rather than the actual blank-line delimiter in `net_wan.c`. The WAN route workflow #52567465742 failed a stale `check_wan_vlan_setup.py` assertion expecting a direct `return status;`, while the rollback now restores first errno through `wan_viptv_start_restore_failure_errno()`.
-- Corrected both source contracts: slice the real macro boundary before removing C line continuations, and require the bridge rollback's first-errno merge/restore path. No production source changed.
-- The preceding GNU89/policy regressions passed in both failing workflows before the final source assertion. Exact-head reruns are required. No same-SHA firmware artifact or physical hardware validation is claimed.
-
-## 2026-12-29 — Fix checker normalization for errno-preserving WAN macro
-
-- Exact-head Firewall #52567147465 on `5ff68f1...` reached the updated WAN regression and failed at the macro check. The implementation uses C preprocessor line continuations, whereas the checker passed the whole source through whitespace-folding `compact()`; its no-space token expectation could never match.
-- The checker now isolates `RC_WAN_LOGMESSAGE`, removes backslash-newline continuations and compares normalized tokens. This is a test-contract correction only; no production source is changed.
-- Re-run all exact-head host and firmware workflows after this correction. Same-SHA Build/TRX/artifact and hardware evidence remain unclaimed.
-
-## 2026-12-29 — Preserve the first negative errno in system-control refresh
-
-- The second `set_passthrough_pppoe(1)` caller is in `restart_all_sysctl()`. It previously logged relay errors and continued independent SMB fastpath work without preserving a raw `-1/errno` result. The same function also aggregates other operations that can use the negative errno convention.
-- Added immediate first-negative errno capture for AP-mode lookup, conntrack, SYN-cookie configuration, IGMP/MLD, WAN stop, PPPoE relay and SMB fastpath. The first negative cause is restored before return after later logging/follow-up; positive status results retain existing first-status semantics.
-- Added a regression for relay `ECONNREFUSED` surviving later fastpath `EIO` and diagnostic errno clobbering. The WAN checker now enforces immediate capture and final restore for every raw negative-capable status call in this function.
-- No local checkout/toolchain is available. Validate via exact-head WAN/Firewall Actions and same-SHA XY-C1/DBDC build artifacts; no L3/L4 result is claimed.
-
-## 2026-12-29 — Correct PPPoE WAN checker string-literal expectation
-
-- Exact SHA `ca3ecc97188980dde31dc97e929213e3364e7523` Actions exposed a checker-only failure shared by Firewall Startup, USB modem identity, Process lifecycle regression and XY-C1: the normalized token stream preserves whitespace inside C string literals, while the new checker expected the diagnostic string with all spaces removed.
-- The actual source diagnostic is `"PPPoE passthrough startup incomplete (status=%d)"`; corrected the checker expectation without changing production code. The GNU89 modem WAN policy test and preceding source checks passed before this final assertion failed.
-- Re-run exact-head host/firmware Actions after the correction. DBDC was still in progress at the last poll; do not claim L3 without Build/TRX/artifact PASS on one identical SHA. No L4 test is available.
-
-## 2026-12-29 — Preserve IPTV errno across rollback, multicast and diagnostics
-
-- Follow-up review found the earlier `start_wan_internal()` capture was too late for some IPTV errors: `launch_viptv_wan()` logs before returning, and static startup continues into multicast after route failure. Both paths could replace the original raw `-1/errno` before the caller captured it.
-- Added shared first-error/restore helpers to the IPTV startup policy. Static route, multicast and snapshot rollback now retain the first concrete errno; VLAN publish/rollback and old-VLAN remove/identity restore do the same. Bridge/VLAN rollback paths capture first errno before subsequent cleanup. IPTV diagnostics now use an errno-preserving log wrapper.
-- Added regressions for route errno surviving multicast failure, multicast-only errno, snapshot failure surviving address clear, VLAN publication errno surviving rollback, and old VLAN removal errno surviving identity restoration, plus EIO fallback. The WAN checker now validates source/callback contracts and the compiled policy test registration. Exact-head Actions required; no local compiler, firmware or hardware validation claimed.
-
-
-## 2026-12-29 — Preserve PPPoE passthrough startup errno before WAN return
-
-- A second caller-backed gap remained at the tail of `start_wan_internal()`: `set_passthrough_pppoe(1)` returned a status that was aggregated, but its errno was not captured. The helper's launch/configuration paths can set errno, and a later remote-service result calculation or diagnostic could replace the raw `-1` cause before the WAN result reached PID 1.
-- Clear errno and feed the immediate result into the existing WAN first-negative errno accumulator. Added a GNU89 policy regression for `ECONNREFUSED` surviving a later `EBUSY` clobber and the errno-less `EIO` fallback; the standalone checker now requires call/capture/status/log order. The Firewall workflow also watches this regression file directly.
-- No local checkout/toolchain was available. Validate the policy test and checker with exact-head Firewall/USB/WAN Actions; verify XY-C1 Build/TRX/artifact on the same source SHA. No L3/L4 result is claimed.
-
-## 2026-12-30 00:36 Beijing — Restore required handoff checkpoint wording
-
-- Exact main SHA `7899f53dff40ba8e5629f74434f72c637a50e69c`: AI handoff documentation run `52565059989` failed because the live checkpoint used equivalent wording but omitted the exact required statement enforced by `scripts/check_ai_handoff_docs.py`.
-- Restored the mandatory end-of-session accuracy-check sentence while retaining the rule that a document edit is conditional on material state change. This documentation-only governance repair changes no product source.
-- Local validator was not run because no repository checkout is available in this session. Exact-head Actions must validate this correction; no L3/L4 claim.
-
-## 2026-12-29 — Make IPTV startup errno source contract formatting-independent
-
-- Exact main SHA `fa57fb93cd1ec59b41d234c484d0798248638391`: Firewall Startup #52564396051 and USB modem identity #52564395761 both passed their preceding policy and source checks, then failed at line 885 of `check_modem_wan_start_status.py`. Both failures had the same cause: the new IPTV error-capture call is formatted across lines after its opening parenthesis, but the checker matched a whitespace-sensitive fragment.
-- Changed only the source checker to compare the IPTV call, first-errno capture, status aggregation and diagnostic order as normalized C tokens. The existing production errno fix and runtime regression are unchanged.
-- Exact-head Firewall, USB modem and WAN regressions must pass on the correction SHA. XY-C1 Build/TRX/artifact are still required for L3; no physical-router L4 validation is claimed.
-
-
-## 2026-12-29 — Preserve IPTV startup errno in WAN boot result
-
-- Found a concrete gap in `start_wan_internal()`: `launch_viptv_wan()` is intentionally best-effort and its status is aggregated, but the call did not clear/capture errno. It can return raw `-1`; later WAN setup and logging can overwrite the original IPTV VLAN/client failure cause before PID 1 receives the final status.
-- The caller now clears errno before IPTV startup and records the first negative `-1/errno` result immediately, without aborting core WAN startup. Added a regression for preserving `ENETDOWN` across later failures/diagnostics and the errno-less `EIO` fallback; the standalone source checker now enforces call/capture ordering.
-- Exact-head WAN Actions are required for this change. No local GNU89 run, firmware build, or router test is claimed.
-
-
-## 2026-12-29 — Align standalone WDS errno checker with first-error cleanup
-
-- Exact-head Wireless run `52561014581` on `9d06ae4fe12f499460533d82c2bfff284d9cb130` passed compiled radio/guest policy tests and the earlier AP-client/DBDC contracts, then failed in `scripts/check_wireless_radio_control_error.py`. The standalone checker still searched for the removed generic startup-result merge and rejected the new `wireless_radio_shutdown_result_with_status(all_started, first_status)` flow.
-- Reworked the WDS check to require snapshot failure capture, per-VIF and bridge first-error merges, final cleanup merge, status-bearing result, and errno restoration immediately before return for both bands. Production behavior and ABI are unchanged.
-- Exact-head Wireless rerun is required. DBDC production cross-build and XY-C1 firmware validation from the product-source SHA `722edf694c34b7af28f232c0923a3ffe37c58e18` were still in progress at the last exact poll; no target build or router validation is claimed here.
-
-
-## 2026-12-29 — Match WDS cleanup output checker to first-error merge
-
-- The next exact-head Wireless run `52560473369` on `0cfc4e5a0ec1e6fa8c6f7e59f62f0ab0ca9eee4f` passed the policy executables and source checks through APCLI/DBDC peer restore, then failed at the WDS public cleanup-status contract. The workflow still expected direct assignment `*cleanup_failure_status_out=cleanup_status`, while the WDS implementation correctly merges the cleanup cause into the caller's existing status with `wireless_radio_status_merge()`.
-- Updated that one stale assertion to require the first-status-preserving merge. Both 5GHz and 2.4GHz WDS functions were checked to confirm the merge is present; no production source changed in this commit.
-- Exact-head Actions must rerun before this checker slice is considered green. No local target build or hardware test is claimed.
-
-## 2026-12-29 — Align inline WDS snapshot contract with first-error result
-
-- Exact-head Wireless run `52560068040` on `722edf694c34b7af28f232c0923a3ffe37c58e18` passed the compiled wireless radio/interface lifecycle policies and earlier source checks, then failed at the inline WDS source checker. It still required `wireless_radio_status_merge(-snapshot_status, result)`, the old generic-result merge removed by the first-error WDS implementation.
-- Replaced that stale assertion with checks for the WDS snapshot failure becoming `first_status`, the first interface-UP and bridge-attach causes joining the same error accumulator, and the final status-bearing shutdown result. Verified both 5GHz and 2.4GHz production function bodies contain these markers before committing.
-- Exact-head Wireless and DBDC/XY builds must rerun against this checker change. No local target build or router test is claimed.
-
-## 2026-12-29 — Keep WDS bridge status local out of RT3352 MII builds
-
-- The 2.4GHz WDS path omits bridge membership operations for RT3352 MII, so its bridge result local is now declared only for non-MII builds. This avoids an unused-variable warning in toolchains that promote warnings to errors; the WDS status/error flow is unchanged.
-- Exact-head DBDC and XY-C1 builds remain the compile verification gate. No local target build or hardware test is claimed.
-
-## 2026-12-29 — Repair WDS consumer checks and bound the session handoff
-
-- Exact-head Wireless run `52559340266` on `0d8e06fb8dfb9e3af9821c72340cedeefdde6d96` ran the compiled wireless radio/interface lifecycle policy regression successfully, then failed in the guest teardown checker because it expected the former generic cleanup result. Updated that contract to require the cleanup context's first precise status.
-- Exact-head Wireless restart marker run `52559340081` on the same SHA failed because the WISP identity checker still expected WDS' former generic startup-result merge and Boolean interface control. Updated it to validate the first-error status path.
-- Replaced the stale, over-limit handoff with a bounded checkpoint containing the required Verification boundary, exact prior-SHA Actions, frozen backup and next tasks. The new main SHA requires fresh exact-head Actions; no local target build or hardware test is claimed.
-
-## 2026-12-29 — Preserve WDS interface and bridge startup causes
-
-- Implemented raw WDS VIF startup status/errno capture for all four indices on both radio bands. The first normalized interface-UP or bridge-attach failure is retained while the remaining configured WDS interfaces are still attempted, then returned after group rollback.
-- Extended the shared startup-disable context to retain its first precise DOWN/detach error. Bridge-managed cleanup uses the status-returning stop helper; non-bridge-managed cleanup captures errno and treats an absent optional VIF as already down. Cleanup completeness remains independent from the primary WDS failure.
-- Added a wireless-radio policy regression for first interface-UP errno, bridge-attach errno and first-error dominance. Updated the wireless workflow source contracts to validate raw WDS calls, ordering and exact cleanup status. Exact-head Actions are the verification gate; no local target build or hardware test is claimed.
-
-## 2026-12-29 — Align main AP source checker with raw errno path
-
-- Wireless exact-head run `52557755872` on `91dc065ea17bdb9388820510b24520a03b8f1a8b` passed earlier radio, bridge, guest and HW-NAT source contracts, then failed at `scripts/check_wireless_radio_control_error.py:248` because that checker still required `wif_control_success(main_ifname,1)` and synthetic `-EIO`.
-- Updated the check to require errno clear, raw `wif_control()`, immediate errno capture, normalization, rollback with the original status, errno restoration and return before M2U. The MLME-before-VIF gate remains checked.
-- Checker-only correction. The exact-head workflow must rerun; no local firmware build or hardware test is claimed.
-
+- Every logical fix is one atomic main commit assembled from a complete Git tree and advanced with a non-forced expected-SHA update.
+- Modify source, add a meaningful regression, test, commit atomically, and inspect Actions attached to that exact SHA. PENDING does not block independent work.
+- Never force-push, create a development branch/PR, or write the frozen backup branch.
+- Do not claim tests, commits, builds, firmware artifacts, or hardware checks that were not actually completed.

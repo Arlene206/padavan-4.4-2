@@ -1,52 +1,71 @@
-# Cross-session execution mandate
+name: RC timezone environment NVRAM failure regression
 
-Continue development on `main`, using one atomic main commit per logical source/test/checker slice. Recover once, then execute. Before context exhaustion, finish the current safe slice and leave an accurate handoff checkpoint. The frozen backup branch is archival and immutable.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/timezone-env-stability.yml"
+      - "scripts/check_timezone_env.py"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/storage_time_file_policy.h"
+      - "trunk/user/rc/src/tests/storage_time_file_policy.c"
+      - "trunk/user/rc/src/watchdog.c"
+      - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/timezone_env_policy.h"
+      - "trunk/user/rc/src/tests/timezone_env_policy.c"
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/shared/src/shutils.h"
+      - "trunk/user/shared/src/time_zone_mapping_policy.h"
+      - "trunk/user/shared/src/tests/time_zone_mapping_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/timezone-env-stability.yml"
+      - "scripts/check_timezone_env.py"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/watchdog.c"
+      - "trunk/user/rc/src/timezone_env_policy.h"
+      - "trunk/user/rc/src/tests/timezone_env_policy.c"
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/shared/src/shutils.h"
+      - "trunk/user/shared/src/time_zone_mapping_policy.h"
+      - "trunk/user/shared/src/tests/time_zone_mapping_policy.c"
+  workflow_dispatch:
 
-## Current repository state
+permissions:
+  contents: read
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `0555567ab790aa3cf89beb9c2a74f409fb6c0911` (`test(dnsmasq): fix static host checker delimiters`). Always fetch live `main`; never assume this parent is still HEAD.
-- Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
-- PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
+concurrency:
+  group: timezone-env-stability-${{ github.ref }}
+  cancel-in-progress: true
 
-## Active task
-
-- VPN server callback error paths have been hardened: `ipup_vpns_main()` checks lifecycle-lock release after peer validation, malformed lease identity, callback-mode snapshot and lease-lock acquisition errors; release errors are normalized/logged while preserving the primary errno. Firewall-add and lease-append cleanup also check lease/lifecycle lock releases.
-- VPN lease inventory cleanup now checks close/unlock failures in `clear_vpns_lease_file()` and append/rollback cleanup in `append_vpns_lease_record()`/`rollback_vpns_lease_append()`. The current commit extends the same rule to `vpns_prune_lease_file()`, including source/output stream closes, source/temp descriptor closes and staged temporary-file unlink. Cleanup-only failure is returned; a prior parse/I/O failure remains authoritative.
-- Added regressions for first-error precedence through callback lock release, lease clear, append/rollback and prune cleanup. `scripts/check_vpn_server_lifecycle.py` enforces cleanup status, diagnostic and restore ordering.
-- AP bridge startup was also fixed on SHA `0b40663a79dc7a9135ffa850110e8ef97a653436`: five 5GHz/2.4GHz main/guest/iNIC guest-VLAN paths now preserve concrete bridge-membership negative status through startup rollback rather than returning aggregate `-EIO` or discarding the result.
-- WAN macro link fix on SHA `fe50eccfbd578ce81cc625a5f50e1a46731ebc3c`: moved `RC_WAN_LOGMESSAGE` to unconditional file scope before the GMAC2-only guard, addressing XY-C1's earlier undefined-symbol failure.
-- Pre-unit WAN startup aborts now save the first errno before `wan0_err` NVRAM publication and restore it after marker write/logging; the source checker and `service_start_status.c` regression cover this ordering.
-- `launch_wan_pppd_locked()` now checks the stream-close result when rejecting unsafe/oversized PPP options, reports a secondary close error, continues deleting the invalid credential-bearing options file and restores the original parser errno. `ppp_options_file_abort_close()` has an injected-EBADF unit regression and an Actions source contract.
-- `write_pppd_ras_conf()` also checks the stream close when rejecting unsafe USB-modem credentials; it logs secondary close failure and preserves the validation errno before retrying peer-file removal. Its call site is checked by the PPP options source-contract workflow.
-- `launch_wan_modem_ras()` now uses the bounded EINTR-retrying peer-file removal helper for failed pppd launch, node-metadata error and stale-peer cleanup. The PPP source contract requires the shared helper at all three call sites.
-- `fill_static_ethers()` now reports failed closes of staged DHCP-host, ethers and static-host streams on preparation failure while preserving the original staging/publish error. Its cleanup errno policy has focused C regression coverage and the DNSMasq lifecycle source checker enforces the checked close and diagnostic.
-- `storage_save_time()` now checks temporary stream/descriptor close and staged unlink after write/sync/rename failure, logs secondary cleanup errors and restores the original persistence errno. Its first-error policy regression is extended and the timezone workflow compiles/runs the GNU89/ASAN/UBSAN storage-time test.
-- The first exact-head DNSMasq lifecycle run #52577014143 failed only at the new Python source checker because its function/failure-label delimiters were over-escaped. The checker fix is now anchored on the unique function signature and uses the proper newline literal; rerun required.
-- The PPP/USB exact-head runs on `3c53717db3f27d262863866079fcec5a85f435dd` were queued at handoff. Static review caught that the new checker range delimiter was double-escaped and therefore searched for a literal backslash-n; this checkpoint changes the range to stable function-name anchors before the exact-head rerun.
-
-## Verification boundary
-
-- Prune commit `035a64291377dd7db19af981971991903ea2ac55` had its VPN checker fail with a literal-newline delimiter `ValueError`; commit `0273ff06753904f886ee64b545ebb17752dd1211` corrected all three newline slicers. Exact-head VPN lifecycle #52573987518 then completed SUCCESS (including all C policy and Python integration checks).
-- Parent `b10b58f32f761c044009cbd23b8b2a7bfdebf009`: 15 Actions passed; XY-C1 #52573066202 and DBDC #52573066117 were still building; NVRAM #52573066156 and Process fail-closed #52573066165 were cancelled after child commits superseded the run. This firmware result predates AP bridge and later VPN source updates, so it is not a current same-SHA firmware PASS.
-- On `c6b0497d7b35d8d91851a4a8d47cdf0b33b1338b`, VPN lifecycle #52572337153 and Process inventory #52572337149 passed. The AP bridge follow-up exact run #52573386311 was still running at last poll; subsequent child commits queued fresh workflows.
-- No local checkout or cross-toolchain is available. Do not claim local GNU89/ASAN, firmware Build/TRX/artifact, physical-router L3 or hardware L4 results until exact-SHA jobs/artifacts prove them. Earlier WDS L3 evidence applies only to `722edf694c34b7af28f232c0923a3ffe37c58e18`.
-
-## Exact first action for the next GPT
-
-1. Inspect exact-head DNSMasq lifecycle run for the checker delimiter correction; repair any remaining source-contract issue.
-2. Poll exact-head timezone environment workflow for the new persisted system-time cleanup C regression and source contract.
-3. Check PPP options #52577394107 and other exact-head actions after the recent USB peer-cleanup and caller-range corrections; keep in-progress jobs pending.
-4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC production board results on a single exact source SHA.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. A documentation edit is conditional on a material state change.
-
-## Required execution rules
-
-- Every logical fix is one atomic main commit assembled from a complete Git tree and advanced with a non-forced expected-SHA update.
-- Modify source, add a meaningful regression, test, commit atomically, and inspect Actions attached to that exact SHA. PENDING does not block independent work.
-- Never force-push, create a development branch/PR, or write the frozen backup branch.
-- Do not claim tests, commits, builds, firmware artifacts, or hardware checks that were not actually completed.
+jobs:
+  timezone-env:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 checked-timezone policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/timezone_env_policy.c \
+            -o "$RUNNER_TEMP/timezone_env_policy"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/timezone_env_policy"
+      - name: Compile and run GNU89 persisted system-time file policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/storage_time_file_policy.c -o "$RUNNER_TEMP/storage_time_file_policy"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/storage_time_file_policy"
+      - name: Compile and run GNU89 shared timezone mapping policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/time_zone_mapping_policy.c \
+            -o "$RUNNER_TEMP/time_zone_mapping_policy"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/time_zone_mapping_policy"
+      - name: Verify RC process and PID1 recovery shell timezone publication use checked NVRAM
+        run: python3 scripts/check_timezone_env.py
