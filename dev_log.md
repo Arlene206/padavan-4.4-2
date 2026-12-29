@@ -1,3 +1,9 @@
+## 2026-12-29 — Restore errno in all shared startup authorization gates
+
+- Follow-up review found the same syslog errno-clobbering defect in three common fail-closed authorization gates: protected-listener, remote VPN-listener and UPnP startup checks. Each deliberately set `errno = status`, logged a rejection, then returned without restoring the status, unlike the corrected LAN bridge readiness gate.
+- Restore the captured status after each diagnostic. Generalized the Process workflow source regression to require exactly two `errno = status;` assignments and log → restore → return ordering in all four shared gates (LAN, protected listener, remote listener and UPnP).
+- Previous exact SHA `f8bdac52be4c810354d6869a6ebcbf206a051f65` had Infosvr packet/lifecycle #52466369419 IN_PROGRESS; Process #52466369788, XY-C1 #52466369874 and AI handoff #52466369833 were queued at last poll. New exact-head regressions are required for this follow-up. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Preserve LAN readiness errno across syslog diagnostics
 
 - Found that `services_lan_bound_service_start_status()` assigned the bridge-readiness failure to `errno`, called `logmessage()`, and returned without restoring it. This helper is shared by LAN-bound service launchers whose callers capture errno as the specific readiness failure; syslog diagnostics must not overwrite that primary cause.

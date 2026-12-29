@@ -3152,14 +3152,21 @@ jobs:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
 
-          lan_bound_start = body(
-              services, "services_lan_bound_service_start_status("
-          )
-          lan_bound_log = lan_bound_start.index("logmessage(")
-          lan_bound_errno_restore = lan_bound_start.index("errno = status;", lan_bound_log)
-          lan_bound_return = lan_bound_start.index("return status;", lan_bound_errno_restore)
-          assert lan_bound_start.count("errno = status;") == 2
-          assert lan_bound_log < lan_bound_errno_restore < lan_bound_return
+          def assert_errno_survives_log(signature):
+              implementation = body(services, signature)
+              log_at = implementation.index("logmessage(")
+              restore_at = implementation.index("errno = status;", log_at)
+              return_at = implementation.index("return status;", restore_at)
+              assert implementation.count("errno = status;") == 2, signature
+              assert log_at < restore_at < return_at, signature
+
+          for signature in (
+              "services_lan_bound_service_start_status(",
+              "services_protected_listener_start_status(",
+              "services_remote_listener_start_status(",
+              "services_upnp_start_authorization_status(",
+          ):
+              assert_errno_survives_log(signature)
 
           assert "\nint\nstart_lan(int is_ap_mode, int do_wait)" in lan
           assert "\nint\nlan_up_manual(char *lan_ifname, char *lan_dname)" in lan

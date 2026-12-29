@@ -362,6 +362,7 @@ services_protected_listener_start_status(const char *service_name)
 			   protected_listeners_runtime_mode_state,
 			   protected_listeners_boot_start_allowed, status);
 	}
+		errno = status;
 	return status;
 }
 
@@ -393,6 +394,7 @@ services_remote_listener_start_status(const char *service_name)
 			   service_name ? service_name : "remote VPN listener",
 			   mode_read_status, is_ap_mode, runtime_start_allowed, status);
 	}
+		errno = status;
 	return status;
 }
 
@@ -431,6 +433,7 @@ services_upnp_start_authorization_status(void)
 			   mode_status, is_ap_mode, upnp_boot_start_allowed,
 			   upnp_runtime_start_allowed, status);
 	}
+		errno = status;
 	return status;
 }
 
