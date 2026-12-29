@@ -45,8 +45,8 @@ Follow-up caller audit found that `ipup_vpns_main()` could return failure with n
 
 ## Exact first action for the next GPT
 
-1. Verify the exact-head Firewall Startup stability workflow for the positive-status errno fix. Inspect and repair the first failing step if needed; do not infer success from earlier SHAs.
-2. Continue the adjacent service-stop status audit only where a callback return contract is known. Preserve positive errno-style statuses as errno when the callback leaves errno unset; do not convert raw child exit codes into errno without checking their helper contract.
+1. Verify exact-head Firewall Startup stability Actions for this checker correction; confirm the source checker, C policy regression, and py_compile pass.
+2. If the firewall suite passes, continue a separate service-stop boundary only where the callback return contract is known. Keep positive errno statuses distinct from raw child exit codes.
 3. When no concrete listener lifecycle defect remains, move to a separate service startup/stop boundary with focused regression coverage.
 
 ## Mandatory handoff checkpoint

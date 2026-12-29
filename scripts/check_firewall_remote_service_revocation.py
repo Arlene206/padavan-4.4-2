@@ -85,7 +85,7 @@ stop_policy = compact(
 )
 assert "errno=0;status=stop_functions[i]();operation_errno=errno;" in stop_policy
 assert "first_status=status;first_errno=operation_errno;" in stop_policy
-assert "if(first_status<0&&first_errno==0)first_errno=EIO;" in stop_policy
+assert "if(first_errno==0)first_errno=first_status>0?first_status:EIO;" in stop_policy
 assert "if(first_status!=0)errno=first_errno;elseerrno=incoming_errno;" in stop_policy
 
 snapshot_remove = compact(

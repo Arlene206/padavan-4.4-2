@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair stale runtime listener revocation checker after positive errno fix
+
+- Exact main SHA `4c00cad8f623a00a88d99787f03cdbf1286552e5` Firewall Startup Stability run `52525970910` failed at `scripts/check_firewall_remote_service_revocation.py`: line 88 still expected the superseded negative-status-only EIO fallback, while production now preserves a positive errno-style status with `first_errno = first_status > 0 ? first_status : EIO`. The policy source change and regression are intact; this was a stale checker assertion.
+- Updated the checker to match the exact compact production condition. Also fixed one accidental indentation omission in the regression test without changing its assertions.
+- No production policy change in this checker correction. Exact-head Firewall Startup Actions must pass independently; no target firmware image or physical-router validation is claimed.
+
 ## 2026-12-29 — Preserve positive errno-style stop status in runtime listener revocation
 
 - `firewall_startup_policy_stop_protected_listeners_if_denied()` cleared errno before each callback and recorded the first nonzero status, but only synthesized EIO for a negative status. Existing runtime stop callbacks return positive errno-style statuses (for example EIO) without setting errno, so the helper returned a failure while leaving errno zero.
