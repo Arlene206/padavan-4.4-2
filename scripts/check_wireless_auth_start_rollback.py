@@ -188,4 +188,30 @@ for case in cases:
     require(f"{case}(void)" in policy_tests, "missing regression case: " + case)
     require(f"{case}()" in policy_tests, "regression case is not called by main: " + case)
 
+
+# Every fail-closed 802.1X readiness/read failure must preserve its primary
+# errno after the diagnostic, before returning the same status to PID 1.
+for signature, prefix, band in (
+    ("start_8021x_wl(void)", "5GHz", "wl"),
+    ("start_8021x_rt(void)", "2.4GHz", "rt"),
+):
+    startup = function_body(wireless, signature)
+    for variable, diagnostic in (
+        ("read_status", f"{prefix} 802.1X startup deferred: cannot resolve effective radio schedule"),
+        ("interface_status", f"{prefix} 802.1X startup deferred: cannot inspect main AP interface"),
+        ("read_status", f"{prefix} 802.1X startup deferred: cannot read RSSI driver settings"),
+        ("interface_status", f"{prefix} 802.1X startup deferred: cannot confirm main AP interface"),
+        ("interface_status", f"{prefix} 802.1X startup aborted: main AP went down during VIF discovery"),
+        ("auth_mode_status", f"{prefix} 802.1X startup deferred: cannot read authentication mode"),
+        ("bridge_start_error", f"{prefix} 802.1X authenticator startup refused: br0 readiness is not confirmed"),
+    ):
+        diagnostic_at = startup.index(diagnostic)
+        log_at = startup.rfind("logmessage(", 0, diagnostic_at)
+        errno_before = startup.rfind("errno = " + variable + ";", 0, log_at)
+        errno_after = startup.index("errno = " + variable + ";", diagnostic_at)
+        return_at = startup.index("return " + variable + ";", errno_after)
+        require(errno_before >= 0, f"{band} {variable} status must be captured before diagnostics")
+        require(log_at < diagnostic_at < errno_after < return_at,
+                f"{band} {diagnostic} must restore errno before returning")
+
 print("Wireless 802.1X boot rollback source and caller contract: PASS")

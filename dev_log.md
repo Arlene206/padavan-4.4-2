@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve errno across fail-closed wireless 802.1X gates
+
+- Both `start_8021x_wl()` and `start_8021x_rt()` explicitly assigned the primary readiness/read error to errno, logged it, then returned without restoring it. Syslog could overwrite the errno for PID 1's fail-closed startup caller.
+- Restore the same status after diagnostics for seven exits per band: restart schedule, initial main-AP readiness, RSSI NVRAM reads, second interface readiness, main-AP race recheck, authentication mode read and bridge readiness. Existing rollback behavior and returned status remain unchanged.
+- Extend `scripts/check_wireless_auth_start_rollback.py` to assert assignment → diagnostic → restore → return on all fourteen gates; the existing workflow already triggers on `net_wifi.c`. Parent SHA `78e7c18317fc13243aa21e9004f200f4d855e3d3` EEPROM #52471568178, router-mode #52471568529, AP-mode #52471568196, Process #52471568537, XY-C1 #52471568435, AI handoff #52471568199 and watchdog #52471568265 were queued at last poll.
+
 ## 2026-12-29 — Preserve factory EEPROM failure errno after diagnostics
 
 - Five error exits in `get_eeprom_params()` assigned a captured status to errno, logged the failure and returned without restoring errno afterward: country-code NVRAM, regulatory/WPS NVRAM, iNIC EEPROM publication, firmware identity NVRAM and TXBF NVRAM. Syslog may overwrite errno, hiding the failure cause from startup diagnostics.

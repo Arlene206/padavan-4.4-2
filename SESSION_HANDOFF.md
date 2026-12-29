@@ -2,29 +2,29 @@
 
 ## Current repository state
 
-- Current main before this slice: `98599439ec58b4d2a9b4ec365ceeb7cb79c645d9` (`fix(rc): preserve WLAN NVRAM read errno`). WLAN checked string/integer readers now restore normalized errno after diagnostics; `scripts/check_router_mode_update.py` covers both functions.
-- This slice fixes five factory EEPROM initialization exits in `get_eeprom_params()`: country-code NVRAM publication, regulatory/WPS publication, iNIC EEPROM file publication, firmware-identity NVRAM publication and TXBF NVRAM publication. Each already captured/assigned its failure status before logging but returned without restoring errno after syslog. All five now restore the same status between the diagnostic and return.
-- `scripts/check_eeprom_mtd_read_policy.py` asserts assignment-before-log and restoration-before-return for all five exits. The existing EEPROM MTD workflow runs the checker and already filters `common_ex.c` in both push and pull_request triggers.
+- Current main before this slice: `78e7c18317fc13243aa21e9004f200f4d855e3d3` (`fix(rc): preserve factory EEPROM failure errno`). Five `get_eeprom_params()` factory data publication failures now restore their captured status after logging; `scripts/check_eeprom_mtd_read_policy.py` covers all five.
+- This slice fixes the fail-closed 802.1X readiness/error gates for both radios. `start_8021x_wl()` and `start_8021x_rt()` each had seven branches that assigned an error to errno, logged it, and returned without restoring errno. They now restore the exact status after every diagnostic (radio schedule, main AP probe, RSSI settings, main AP recheck/race, authentication selector and bridge readiness).
+- `scripts/check_wireless_auth_start_rollback.py` now checks assignment → log → restore → return for all fourteen early-failure gates. The existing wireless-auth workflow filters `net_wifi.c` and executes the checker.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup recovery and backup preservation are complete; do not repeat.
-- Parent `98599439ec58b4d2a9b4ec365ceeb7cb79c645d9` exact-head Actions were queued at last poll, including AP/router mode #52471329769, RC LED #52471329792, EEPROM MTD #52471329701, MTD storage #52471329275, XY-C1 #52471329324, Process inventory #52471329762, Process fail-closed #52471329627, watchdog #52471329642, timezone #52471329184, AI handoff #52471329805 and router runtime NVRAM #52471329784. These do not validate this new EEPROM errno fix.
-- Last historical same-SHA XY-C1 Build/TRX/artifact PASS is #52462359324 on older SHA `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`. Current L3/L4 remain unverified; physical-router L4 is NOT VERIFIED.
+- Parent `78e7c18317fc13243aa21e9004f200f4d855e3d3` exact-head runs were queued at last poll: EEPROM MTD #52471568178, router-mode update #52471568529, AP/router mode #52471568196, Process inventory #52471568537, XY-C1 #52471568435, AI handoff #52471568199 and watchdog #52471568265. These do not validate this new 802.1X source change.
+- Last historical same-SHA XY-C1 Build/TRX/artifact PASS remains #52462359324 on older SHA `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`. Current L3/L4 are unverified; physical-router L4 is NOT VERIFIED.
 
 ## Active task
 
-Validate the factory EEPROM errno repair on its exact main SHA and poll the queued RC errno fixes.
+Validate the 802.1X errno preservation change on its exact main SHA, while polling factory EEPROM and the other RC errno slices.
 
-- Production: `get_eeprom_params()` in `trunk/user/rc/src/common_ex.c`.
-- Regression: `scripts/check_eeprom_mtd_read_policy.py`, executed by `.github/workflows/eeprom-mtd-read-policy.yml`.
-- The five source assertions cover country, regulatory/WPS, iNIC, firmware identity and TXBF failure exits.
+- Production: `start_8021x_wl()` and `start_8021x_rt()` in `trunk/user/rc/src/net_wifi.c`.
+- Regression: `scripts/check_wireless_auth_start_rollback.py`, executed by `.github/workflows/wireless-auth-start-rollback.yml`.
+- Both functions contain seven checked early-return branches; all fourteen are asserted by the source contract.
 
 ## Verification boundary
 
-- Parent `98599439ec58b4d2a9b4ec365ceeb7cb79c645d9` Actions above were queued; they do not establish PASS for this slice.
-- L3 requires same-SHA XY-C1 firmware build, TRX verification and artifact upload PASS. Physical-router L4 remains NOT VERIFIED.
+- Parent `78e7c18317fc13243aa21e9004f200f4d855e3d3` exact-head checks listed above were queued, not PASS for this new change.
+- L3 requires same-SHA XY-C1 Build, TRX verification and artifact upload to PASS. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect exact-head EEPROM MTD, router-mode update, timezone, RC LED, MTD storage, Process, watchdog, AI handoff and XY-C1 jobs. Confirm the five new EEPROM errno assertions execute and review job logs. Continue an independent caller-backed P1 lifecycle/status defect while checks are pending. Never repeat startup recovery or modify the frozen backup branch; do not claim L3/L4 without their respective verification.
+Fetch live `main`, then inspect exact-head wireless-auth start/rollback, EEPROM MTD, router-mode update, timezone, RC LED, MTD storage, Process, watchdog, AI handoff and XY-C1 runs. Confirm all fourteen source assertions execute. Diagnose failed jobs from logs; continue a caller-backed RC/PID 1 or service-lifecycle task while checks are pending. Never repeat startup recovery or modify the frozen backup branch. Do not claim L3/L4 without the required evidence.
 
 ## Mandatory handoff checkpoint
 

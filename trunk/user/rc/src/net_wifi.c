@@ -4576,6 +4576,7 @@ start_8021x_wl(void)
 		logmessage(LOGNAME,
 			   "5GHz 802.1X startup deferred: cannot resolve effective radio schedule (status=%d)",
 			   read_status);
+		errno = read_status;
 		return read_status;
 	}
 	if (!radio_on)
@@ -4596,6 +4597,7 @@ start_8021x_wl(void)
 		logmessage(LOGNAME,
 			   "5GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
 			   interface_status);
+		errno = interface_status;
 		return interface_status;
 	}
 	main_ap_was_ready = main_ap_ready;
@@ -4627,6 +4629,7 @@ start_8021x_wl(void)
 			logmessage(LOGNAME,
 				   "5GHz 802.1X startup deferred: cannot read RSSI driver settings (status=%d)",
 				   read_status);
+			errno = read_status;
 			return read_status;
 		}
 	}
@@ -4648,6 +4651,7 @@ start_8021x_wl(void)
 		logmessage(LOGNAME,
 			   "5GHz 802.1X startup deferred: cannot confirm main AP interface (status=%d)",
 			   interface_status);
+		errno = interface_status;
 		return interface_status;
 	}
 	interface_status = wireless_radio_main_ap_recheck_status(
@@ -4658,6 +4662,7 @@ start_8021x_wl(void)
 		logmessage(LOGNAME,
 			   "5GHz 802.1X startup aborted: main AP went down during VIF discovery (status=%d)",
 			   interface_status);
+		errno = interface_status;
 		return interface_status;
 	}
 	if (main_ap_ready) {
@@ -4670,6 +4675,7 @@ start_8021x_wl(void)
 			logmessage(LOGNAME,
 				   "5GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
 				   auth_mode_status);
+			errno = auth_mode_status;
 			return auth_mode_status;
 		}
 		if (requires_8021x) {
@@ -4683,6 +4689,7 @@ start_8021x_wl(void)
 				logmessage(LOGNAME,
 					   "5GHz 802.1X authenticator startup refused: br0 readiness is not confirmed (status=%d)",
 					   bridge_start_error);
+				errno = bridge_start_error;
 				return bridge_start_error;
 			}
 			errno = 0;
@@ -4741,6 +4748,7 @@ start_8021x_rt(void)
 		logmessage(LOGNAME,
 			   "2.4GHz 802.1X startup deferred: cannot resolve effective radio schedule (status=%d)",
 			   read_status);
+		errno = read_status;
 		return read_status;
 	}
 	if (!radio_on)
@@ -4762,6 +4770,7 @@ start_8021x_rt(void)
 		logmessage(LOGNAME,
 			   "2.4GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
 			   interface_status);
+		errno = interface_status;
 		return interface_status;
 	}
 	main_ap_was_ready = main_ap_ready;
@@ -4790,6 +4799,7 @@ start_8021x_rt(void)
 			logmessage(LOGNAME,
 				   "2.4GHz 802.1X startup deferred: cannot read RSSI driver settings (status=%d)",
 				   read_status);
+			errno = read_status;
 			return read_status;
 		}
 	}
@@ -4810,6 +4820,7 @@ start_8021x_rt(void)
 		logmessage(LOGNAME,
 			   "2.4GHz 802.1X startup deferred: cannot confirm main AP interface (status=%d)",
 			   interface_status);
+		errno = interface_status;
 		return interface_status;
 	}
 	interface_status = wireless_radio_main_ap_recheck_status(
@@ -4820,6 +4831,7 @@ start_8021x_rt(void)
 		logmessage(LOGNAME,
 			   "2.4GHz 802.1X startup aborted: main AP went down during VIF discovery (status=%d)",
 			   interface_status);
+		errno = interface_status;
 		return interface_status;
 	}
 	if (main_ap_ready) {
@@ -4832,6 +4844,7 @@ start_8021x_rt(void)
 			logmessage(LOGNAME,
 				   "2.4GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
 				   auth_mode_status);
+			errno = auth_mode_status;
 			return auth_mode_status;
 		}
 		if (requires_8021x) {
@@ -4845,6 +4858,7 @@ start_8021x_rt(void)
 				logmessage(LOGNAME,
 					   "2.4GHz 802.1X authenticator startup refused: br0 readiness is not confirmed (status=%d)",
 					   bridge_start_error);
+				errno = bridge_start_error;
 				return bridge_start_error;
 			}
 			errno = 0;
