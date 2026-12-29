@@ -1013,7 +1013,7 @@ assert "mkfifo(fifo_path" in xupnpd_config_test
 
 assert "ferror(fp2)" in xupnpd_start and "fflush(fp1)" in xupnpd_start
 assert "fsync(fileno(fp1))" in xupnpd_start and "fsync(fileno(fp3))" in xupnpd_start
-assert "dnsmasq_file_publish_pair(" in xupnpd_start
+assert "dnsmasq_file_publish_pair_with_cleanup_status(" in xupnpd_start
 assert "rename(tmp1, tmp2)" not in xupnpd_start
 assert "dnsmasq_file_discard(common_stage)" in xupnpd_start
 assert "dnsmasq_file_discard(runtime_stage)" in xupnpd_start

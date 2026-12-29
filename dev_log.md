@@ -1,3 +1,9 @@
+## 2026-12-29 — Align process lifecycle checker with XUPnP cleanup-status publication
+
+- Exact-head Process lifecycle fail-closed run #52584781035 on `ceb3f5584b0ca68e3a7ad46b461e317989289532` stopped in `scripts/check_process_lifecycle_integration.py` because its XUPnP contract still required `dnsmasq_file_publish_pair()`. Production now intentionally uses `dnsmasq_file_publish_pair_with_cleanup_status()` so secondary close failures are observable.
+- Updated the checker to require the cleanup-status API. The separate PID 1 emergency shutdown workflow #52584780632 completed SUCCESS on the same source SHA.
+- Next source defect confirmed: process inventory negative identity branches can report ABSENT without rechecking the PID generation. A PID recycled to the target daemon between initial stat and cmdline can be missed; implement final stat validation and add deterministic race tests.
+
 ## 2026-12-29 — Yield PID1 wait-mask fallback to the child reaper after fork failure
 
 - Confirmed a liveness defect in `init_main_loop()`: when queued-work mask construction fails and SIGCHLD installation is unavailable, the recovery-shell path relies on normal-context WNOHANG polling. If `run_shell()` then fails to fork, the branch slept and unconditionally continued its inner wait loop. With no published console child and no SIGCHLD handler, unrelated exited children could remain zombies while repeated shell starts failed.

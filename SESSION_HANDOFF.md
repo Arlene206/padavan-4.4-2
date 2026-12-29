@@ -5,14 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `22eb819298009718e4d689ac3b43ccae4bee6aad` (`test(dnsmasq): align status-aware publisher contracts`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `ceb3f5584b0ca68e3a7ad46b461e317989289532` (`fix(pid1): reap children after recovery shell fork failure`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- PID1 recovery-shell fallback defect: when queued-work signal-mask construction fails, SIGCHLD handler installation has also failed (so normal-context WNOHANG polling is active), and recovery-shell `fork()` fails, the fallback branch previously slept and unconditionally continued its inner wait loop. That skipped the outer loop's child reaper indefinitely while fork continued failing. The current source slice adds a policy gate that breaks to the bounded WNOHANG reaper only when polling is active and no console child was published, plus a GNU89 policy regression and source-order contract.
+- PID1 recovery-shell fallback defect: when queued-work signal-mask construction fails, SIGCHLD handler installation has also failed (so normal-context WNOHANG polling is active), and recovery-shell `fork()` fails, the fallback branch previously slept and unconditionally continued its inner wait loop. That skipped the outer loop's child reaper indefinitely while fork continued failing. The current source slice adds a policy gate that breaks to the bounded WNOHANG reaper only when polling is active and no console child was published, plus a GNU89 policy regression and source-order contract. Exact-head PID 1 emergency shutdown grace-wait run #52584780632 completed SUCCESS on `ceb3f558...`.
 
 - VPN server callback error paths have been hardened: `ipup_vpns_main()` checks lifecycle-lock release after peer validation, malformed lease identity, callback-mode snapshot and lease-lock acquisition errors; release errors are normalized/logged while preserving the primary errno. Firewall-add and lease-append cleanup also check lease/lifecycle lock releases.
 - VPN lease inventory cleanup now checks close/unlock failures in `clear_vpns_lease_file()` and append/rollback cleanup in `append_vpns_lease_record()`/`rollback_vpns_lease_append()`. The current commit extends the same rule to `vpns_prune_lease_file()`, including source/output stream closes, source/temp descriptor closes and staged temporary-file unlink. Cleanup-only failure is returned; a prior parse/I/O failure remains authoritative.
@@ -27,6 +27,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 - `storage_save_time()` now checks temporary stream/descriptor close and staged unlink after write/sync/rename failure, logs secondary cleanup errors and restores the original persistence errno. Its first-error policy regression is extended and the timezone workflow compiles/runs the GNU89/ASAN/UBSAN storage-time test.
 - `miniupnpd_lan_interface_check_live()` now checks the probe socket close after both ioctl failures, non-IPv4 validation and a normal readiness read. It logs secondary close failures, preserves primary ioctl/family errno, and downgrades an otherwise READY interface to UNAVAILABLE if close fails; daemon policy tests and the MiniUPnP source checker cover it.
 - The first exact-head DNSMasq lifecycle run #52577014143 failed only at the new Python source checker because its function/failure-label delimiters were over-escaped. The checker fix is now anchored on the unique function signature and uses the proper newline literal; rerun required.
+- Process lifecycle fail-closed #52584781035 on `ceb3f5584b0ca68e3a7ad46b461e317989289532` failed only in `scripts/check_process_lifecycle_integration.py`: its XUPnP assertion still required the legacy `dnsmasq_file_publish_pair()` call after `start_xupnpd_locked()` correctly moved to the cleanup-status companion. This checker-only correction is the current slice; exact-head rerun is pending.
+- A P1 process inventory race remains to be fixed: negative identity results (`cmdline_length == 0`, `argv0_length == 0`, or `!matched`) can return ABSENT without confirming that `/proc/PID/stat` still names the same process generation. PID reuse between the first stat read and cmdline read can therefore hide a newly started target. Add final stat identity confirmation, and cmdline stability confirmation for ambiguous truncated comm, with deterministic fake-proc regressions.
 - PPP options file stability #52577394107 completed SUCCESS on `a456c3c19ebc91ca01d5fc685893eb750f476dfc`; USB modem WDM/NDIS identity #52578603471 completed SUCCESS on `1aa9ef0fc880c9d9fbd61f950422052cc7f507e8`. XY-C1 #52578603630 remained in progress on `1aa9ef...` at last inspection; successor XY-C1 run #52579716220 is queued on `0906ce43be48faea84d1b8e3e6c2f80233413ea2`. The earlier USB/XY contract failures on `e239d26...` and `3c53717...` were stale raw-unlink assertions fixed by the checker update.
 
 - The timezone workflow's push path filter included `storage_time_file_policy.h` and `tests/storage_time_file_policy.c`, but its pull-request filter omitted both. The current checker/workflow slice closes this PR-only test-trigger gap.
@@ -47,9 +49,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect the PID 1 emergency shutdown grace-wait workflow triggered by this checkpoint's exact commit. Verify the GNU89/ASAN/UBSAN signal-policy regression and `scripts/check_pid1_signal_contract.py`; use the exact job log to correct any failure. Do not treat queued or pending checks as PASS.
+1. Rerun the Process lifecycle fail-closed workflow after this XUPnP checker correction; then implement the negative-identity PID-reuse fix in `process_inventory.c` with fake-proc regression coverage and inspect the exact-SHA GNU89/ASAN/UBSAN Actions.
 2. Confirm the source-build evidence on production SHA `01dc717ced77ef65b647f67593d04caaac979add`: XY-C1 #52581674841 completed Build/TRX/artifact successfully; both DBDC board jobs in #52581674856 completed Build/TRX/artifact successfully.
-3. Continue independent P1 process-inventory, WAN and PPP review. No additional caller-backed defect was confirmed in the current inspection; do not manufacture a change without a reproducible failure.
+3. Inspect the USB storage hotplug failure #52584780636 on `ceb3f558...`; identify whether it is a stale source contract or a production defect, and repair it independently.
 4. Always fetch live `main` before another atomic commit. Keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
 
 ## Mandatory handoff checkpoint
