@@ -106,13 +106,13 @@ assert 'wan6_dhcp_nvram_transaction_get_value(&transaction,"ip6_dns_auto",&dns_a
 assert 'rc_wan_nvram_parse_int_value(' in dns_publish_compact
 assert 'wan6_dhcp_flags_validate(&dns_auto_enabled,1U)' in dns_publish_compact
 assert 'wan6_dns_dhcp_update_allowed(ipv6_type,IPV6_NATIVE_DHCP6,dns_auto_enabled)' in dns_publish_compact
-assert 'wan6_dhcp_nvram_transaction_get_value(&transaction,"dns6",&current_dns_value)' in dns_publish_compact
-assert 'wan6_dhcp_nvram_transaction_set(&transaction,"dns6",dns_value)' in dns_publish_compact
+assert 'wan6_dhcp_nvram_transaction_get_value(&transaction,"wan0_dns6",&current_dns_value)' in dns_publish_compact
+assert 'wan6_dhcp_nvram_transaction_set(&transaction,"wan0_dns6",dns_value)' in dns_publish_compact
 assert dns_publish_compact.index('nvram_transaction_begin(&transaction)') < dns_publish_compact.index('"ip6_service"')
 assert dns_publish_compact.index('"ip6_service"') < dns_publish_compact.index('"ip6_dns_auto"')
 assert dns_publish_compact.index('"ip6_dns_auto"') < dns_publish_compact.index('wan6_dns_dhcp_update_allowed(')
-assert dns_publish_compact.index('wan6_dns_dhcp_update_allowed(') < dns_publish_compact.index('"dns6"')
-assert dns_publish_compact.index('"dns6"') < dns_publish_compact.index('nvram_transaction_set(')
+assert dns_publish_compact.index('wan6_dns_dhcp_update_allowed(') < dns_publish_compact.index('"wan0_dns6"')
+assert dns_publish_compact.index('"wan0_dns6"') < dns_publish_compact.index('nvram_transaction_set(')
 assert 'set_wan_unit_value_status(0,"dns6"' not in dns_publish_compact
 assert "wan6_dns_dhcp_update_allowed" in POLICY
 assert "test_dhcp_dns_publication_requires_active_automatic_mode" in TEST

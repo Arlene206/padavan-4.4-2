@@ -1139,12 +1139,13 @@ wan6_publish_dhcp_dns_snapshot(const char *dns_value)
 	if (status == 0 &&
 	    wan6_dns_dhcp_update_allowed(
 		    ipv6_type, IPV6_NATIVE_DHCP6, dns_auto_enabled)) {
+		/* set_wan_unit_value_status(0, "dns6", ...) targets wan0_dns6. */
 		status = wan6_dhcp_nvram_transaction_get_value(
-			&transaction, "dns6", &current_dns_value);
+			&transaction, "wan0_dns6", &current_dns_value);
 		if (status == 0 &&
 		    wan6_dns_update_required(current_dns_value, dns_value)) {
 			status = wan6_dhcp_nvram_transaction_set(
-				&transaction, "dns6", dns_value);
+				&transaction, "wan0_dns6", dns_value);
 			if (status == 0)
 				updated = 1;
 		}
