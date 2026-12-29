@@ -869,6 +869,42 @@ assert "launch_status = EINVAL;" in man_invalid_path
 assert "invalid static WAN IPv4 address or netmask" in man_invalid_path
 assert 'logmessage(LOGNAME, "MAN interface %s MTU setup incomplete (status=%d)"' in wanx
 assert "if (mtu_status != 0)" in wanx
+
+# Static MAN setup uses raw -1/errno helpers. Capture each cause before its
+# diagnostic, NVRAM publication, and the later IPv6 status probes.
+man_mtu_call = "errno=0;mtu_status=set_interface_mtu(man_ifname,man_mtu);"
+man_mtu_capture = (
+    "launch_failure_errno=rc_service_start_first_negative_errno("
+    "launch_status,launch_failure_errno,mtu_status,errno);"
+)
+man_mtu_call_pos = wanx.index(man_mtu_call)
+man_mtu_capture_pos = wanx.index(man_mtu_capture, man_mtu_call_pos)
+man_mtu_diagnostic_pos = wanx.index(
+    'logmessage(LOGNAME,"MAN interface %s MTU setup incomplete',
+    man_mtu_capture_pos,
+)
+man_address_call = "errno=0;address_status=ifconfig(man_ifname,IFUP,man_addr,man_mask);"
+man_address_capture = (
+    "launch_failure_errno=rc_service_start_first_negative_errno("
+    "launch_status,launch_failure_errno,address_status,errno);"
+)
+man_address_call_pos = wanx.index(man_address_call, man_mtu_diagnostic_pos)
+man_address_capture_pos = wanx.index(man_address_capture, man_address_call_pos)
+man_address_diagnostic_pos = wanx.index(
+    'logmessage(LOGNAME,"failed to configure static WAN address',
+    man_address_capture_pos,
+)
+man_ipv6_followup_pos = wanx.index(
+    "errno=0;ipv6_type_status=is_wan_ipv6_type_sit_status(&ipv6_is_sit);",
+    man_address_capture_pos,
+)
+assert (
+    man_mtu_call_pos < man_mtu_capture_pos < man_mtu_diagnostic_pos
+    < man_address_call_pos < man_address_capture_pos < man_address_diagnostic_pos
+    < man_ipv6_followup_pos < wanx_restore < wanx_return
+), "static MAN MTU/address errno must be captured before diagnostics and IPv6 follow-up"
+assert "test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup" in WAN_TEST
+assert "test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup();" in WAN_TEST
 wanx_error_pos = ppp_branch.index("if (wanx_status != 0)")
 wanx_abort_pos = ppp_branch.index("if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status))")
 wanx_capture = re.search(

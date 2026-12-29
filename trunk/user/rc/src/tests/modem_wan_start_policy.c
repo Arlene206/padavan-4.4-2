@@ -1367,6 +1367,38 @@ test_wanx_dhcp_errno_survives_ipv6_followup(void)
 	assert(failure_errno == ENETDOWN);
 }
 
+static void
+test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup(void)
+{
+	int scenario;
+	int status, failure_errno, operation_status;
+
+	/* MTU socket failure and static-address socket failure share -1/errno. */
+	for (scenario = 0; scenario < 2; ++scenario) {
+		status = 0;
+		failure_errno = 0;
+		operation_status = -1;
+		errno = (scenario == 0) ? ENOSPC : EACCES;
+
+		failure_errno = rc_service_start_first_negative_errno(
+			status, failure_errno, operation_status, errno);
+		status = rc_first_service_start_status(status, operation_status);
+		assert(status == -1);
+		assert(failure_errno == ((scenario == 0) ? ENOSPC : EACCES));
+
+		/* MAN diagnostics, NVRAM publication and IPv6 probes run afterwards. */
+		errno = EBUSY;
+		failure_errno = rc_service_start_first_negative_errno(
+			status, failure_errno, EIO, errno);
+		status = rc_first_service_start_status(status, EIO);
+		errno = EPERM;
+		rc_service_lifecycle_restore_errno(failure_errno);
+
+		assert(status == -1);
+		assert(errno == ((scenario == 0) ? ENOSPC : EACCES));
+	}
+}
+
 int
 main(void)
 {
@@ -1448,6 +1480,7 @@ main(void)
 	test_unplug_ifdown_failure_is_distinguished_from_removed_interface();
 	test_static_wan_address_and_netmask_validation();
 	test_wanx_dhcp_errno_survives_ipv6_followup();
+	test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup();
 
 	puts("USB modem WAN startup status policy: PASS");
 	return 0;

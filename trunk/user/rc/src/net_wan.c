@@ -3644,7 +3644,10 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 				"MAN", man_ifname, man_addr, man_mask, lan_addr, lan_mask);
 		} else {
 			if (man_mtu >= 1300 && man_mtu < 1500) {
+				errno = 0;
 				mtu_status = set_interface_mtu(man_ifname, man_mtu);
+				launch_failure_errno = rc_service_start_first_negative_errno(
+					launch_status, launch_failure_errno, mtu_status, errno);
 				if (mtu_status != 0) {
 					/* The MAN error flag also drives the visible wanx_err state. */
 					man_err = 1;
@@ -3662,7 +3665,10 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 			 * never expose an address or routes when that MTU was not applied.
 			 */
 			if (wan_static_man_address_setup_allowed(mtu_status)) {
+				errno = 0;
 				address_status = ifconfig(man_ifname, IFUP, man_addr, man_mask);
+				launch_failure_errno = rc_service_start_first_negative_errno(
+					launch_status, launch_failure_errno, address_status, errno);
 				if (address_status != 0) {
 					man_err = 1;
 					launch_status = route_status_accumulate(launch_status, address_status);
