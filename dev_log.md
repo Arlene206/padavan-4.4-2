@@ -1,3 +1,9 @@
+## 2026-12-29 — Make compact guest operation assertions position-specific
+
+- The checker correction for the guest-disable paths revealed that a generic compact recorder prefix could match an earlier state-read record, making the order assertion ambiguous.
+- The down/up assertions now match the unique whitespace-free C call labels for the target operations; the readable labels are still checked against unmodified source. This preserves exact operation-order verification without false matches.
+- No production source change in this slice. Exact-SHA Wireless radio state regression is the validation gate.
+
 ## 2026-12-29 — Fix compact-source checker string-literal matching
 
 - The follow-up run for `766be28788f933492c8a6c20d591a0f813411d9a` exposed a checker-only false negative: the checker removes all whitespace from C source, including spaces inside quoted diagnostic strings, but the newly added expected markers retained those spaces.

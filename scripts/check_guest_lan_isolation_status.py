@@ -450,7 +450,7 @@ for signature, band in (
         "down_status=wif_control(ifname_ap,0);",
         "down_errno=errno;",
         "down_status=wireless_radio_interface_rollback_down_status(state_status,down_status,down_errno);",
-        "wireless_guest_isolation_record(&control_status,",
+        f'wireless_guest_isolation_record(&control_status,"bringdown{band}guestAP",down_status);',
     )
     assert all(marker in control_compact for marker in down_status_order), band
     assert f'"bring down {band} guest AP"' in control
@@ -463,7 +463,7 @@ for signature, band in (
         "operation_status=wif_control(ifname_ap,1);",
         "operation_errno=errno;",
         "operation_status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
-        "wireless_guest_isolation_record(&control_status,",
+        f'wireless_guest_isolation_record(&control_status,"bringup{band}guestAP",operation_status);',
     )
     assert all(marker in control_compact for marker in activation_status_order), band
     assert f'"bring up {band} guest AP"' in control
