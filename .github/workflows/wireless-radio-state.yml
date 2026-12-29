@@ -1250,7 +1250,7 @@ jobs:
                   up_errno_pos
               )
               up_record_pos = body.index(
-                  "wireless_guest_isolation_status_record(&control_status,",
+                  "wireless_guest_isolation_record(&control_status,",
                   up_normalize_pos
               )
               up_gate_pos = body.index("if (operation_status != 0)", up_record_pos)
@@ -1276,7 +1276,7 @@ jobs:
                   down_errno_pos
               )
               down_record_pos = body.index(
-                  "wireless_guest_isolation_status_record(&control_status,",
+                  "wireless_guest_isolation_record(&control_status,",
                   down_normalize_pos
               )
               detach_pos = body.index(

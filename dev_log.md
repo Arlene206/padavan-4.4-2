@@ -1,3 +1,9 @@
+## 2026-12-29 — Correct guest isolation recorder name in inline workflow contract
+
+- Exact-head Wireless radio state run `52553840862` on `ad2323e00e91c8206d0f104ad133af5129907d2e` passed the compiled policy executables and guest-isolation checker, then failed at the duplicated `control_guest_wl/rt` source-order contract with `ValueError: substring not found`.
+- The production callers use `wireless_guest_isolation_record()`; the inline checker mistakenly searched for the nonexistent `wireless_guest_isolation_status_record()` at both activation and deactivation checkpoints. Corrected those two checker literals; no production source was changed.
+- Exact-head Wireless Actions must continue through remaining source contracts before this workflow slice can be marked PASS. No local firmware build or physical-router test is claimed.
+
 ## 2026-12-29 — Separate RT3352 guest activation and disabled-radio publication checks
 
 - Exact-SHA Wireless radio state run `52553573019` on `3a77770d92886187e7e55ce6f9a8b2f6fc0b9ae4` passed the compiled policy and prior inline checks, then raised an assertion in the RT3352-specific workflow contract.
