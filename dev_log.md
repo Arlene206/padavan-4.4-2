@@ -1,3 +1,19 @@
+## 2026-12-29 — Wireless shutdown errno propagation and exact-head CI checkpoint
+
+- Current exact main head: `9f8398f2cfe6d35433eeffc49f508684f351d9af`.
+- Wireless radio shutdown now preserves the first concrete negative errno across interface-stop, bridge-detach, RT3352 iNIC isolation/monitor, guest rollback, and RGMII-disable operations while continuing independent teardown. Legacy boolean stop consumers remain behind the compatibility wrapper. The restart caller follow-up stores stop status before evaluating failure, so the source contracts must match that saved-status pattern.
+- Exact-head push workflows observed at this checkpoint:
+- Process inventory and lifecycle fail-closed regression #52420251172: in_progress/pending
+- Wireless restart NVRAM marker failure regression #52420251085: completed/success
+- AI handoff documentation contract #52420251210: in_progress/pending
+- GitHub Actions Workflow File Size Guard #52420251286: in_progress/pending
+- iNIC signal lifecycle stability regression #52420251080: in_progress/pending
+- LLTD daemon lifecycle stability regression #52420251136: in_progress/pending
+- Service lifecycle ESRCH race regression #52420251159: in_progress/pending
+- HTTPD Authentication and Security Regression #52420251082: in_progress/pending
+- Historical workflow failures #52418343561, #52418750105 and #52418750231 belong to earlier SHAs, not this checkpoint. Their underlying checker/log issues require exact-head revalidation before marking them resolved.
+- Next: repair only reproducible exact-head checker failures, then run the source-policy and firmware workflows on the resulting SHA. Do not claim firmware L3 without build, TRX verification, and artifact upload on that same SHA.
+
 ## 2026-12-28 — Keep PID 1 recovery backoff failure reporting accurate
 
 - `802b9e5dfec422afdf646cf799b37cada5545b4b` removes the misleading "switching to blocking wait" suffix from the recovery-shell backoff diagnostic and adds a regression for a positive errno-style backoff status when errno was not set.

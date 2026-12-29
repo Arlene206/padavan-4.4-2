@@ -1,5 +1,42 @@
 # Current authoritative handoff — 2026-12-28 (OpenVPN TAP rollback and PID 1 wait verification)
 
+## Newest authoritative override — 2026-12-29
+
+This section supersedes older branch-head, wireless shutdown, and next-action notes elsewhere in this handoff. Do not redo the startup audit.
+
+### Live main and recent commits
+
+- Exact main head at checkpoint: `9f8398f2cfe6d35433eeffc49f508684f351d9af`.
+- The last several main commits are:
+- `9f8398f2cfe6d35433eeffc49f508684f351d9af` — test(wifi): refresh restart and iNIC lifecycle contracts (2026-12-29T00:51:05Z)
+- `24b31c64d0d5817a06e01b381c6a5bba8edb258c` — fix(miniupnpd): snapshot LAN identity in one NVRAM transaction (2026-12-29T00:49:24Z)
+- `88b126b20ce121cda2702d4b892ac176bd7d9b02` — test(wifi): ignore formatting in shutdown result checks (2026-12-29T00:47:03Z)
+- `489496f8945cf022ad3199942b85a133c78f9c91` — test(wifi): align shutdown checks with status propagation (2026-12-29T00:46:29Z)
+- `26475b71e82494fe1c913671ad59ca432d86b2e7` — test(wifi): normalize multiline shutdown calls (2026-12-29T00:45:34Z)
+- `03e591a01c5a5eaeb7e4a0c4c527590ac3f4b5d7` — test(wifi): sequence duplicate stop helper markers (2026-12-29T00:43:52Z)
+- The wireless shutdown implementation was committed in `6c6e7fc8dcd8bf411b2dbd8c65685586c8684754`; the restart caller propagation follow-up is `6ac52f13c0b423d1ed58dc817fd1f6c5d08da80e`. Subsequent commits have primarily corrected source-contract checks to follow the new saved-status flow. Preserve these changes.
+- Backup remains read-only; do not update it or force-push.
+
+### Exact-head Actions
+
+- Process inventory and lifecycle fail-closed regression #52420251172: in_progress/pending
+- Wireless restart NVRAM marker failure regression #52420251085: completed/success
+- AI handoff documentation contract #52420251210: in_progress/pending
+- GitHub Actions Workflow File Size Guard #52420251286: in_progress/pending
+- iNIC signal lifecycle stability regression #52420251080: in_progress/pending
+- LLTD daemon lifecycle stability regression #52420251136: in_progress/pending
+- Service lifecycle ESRCH race regression #52420251159: in_progress/pending
+- HTTPD Authentication and Security Regression #52420251082: in_progress/pending
+
+The older wireless radio run `#52418343561` failed on commit `6c6e7fc8dcd8bf411b2dbd8c65685586c8684754` while source-contract checking duplicate markers with repeated `.index()` searches. The follow-up moved those checks to cursor-relative searches. The old NVRAM/iNIC runs `#52418750105` and `#52418750231` failed on `6ac52f13c0b423d1ed58dc817fd1f6c5d08da80e`; they must be rechecked on a current exact SHA and must not be recorded as current-head failures or passes without a matching run.
+
+### First task for the next GPT
+
+1. Inspect any exact-head Actions above that are failed or still pending. For failures, fetch the failed job logs and fix the concrete source-contract or production issue. In particular, re-run or otherwise verify the NVRAM restart-marker and iNIC signal-lifecycle checks that previously failed after the saved-stop-status caller change.
+2. Verify the wireless radio shutdown checker and its three embedded workflow assertions against the current saved-status restart callers. Do not restore assumptions requiring inline `stop_wifi_all_*() < 0` expressions when the code now stores the result first.
+3. Once current-head CI is green, move to a fresh caller-backed service-lifecycle defect from the roadmap; preserve first-error semantics, fail-closed process identity, and bounded teardown.
+
+
 Startup protocol, relay records, initial main/backup comparison, and PR #1 check were completed earlier in this work period. Do not repeat that recovery audit. Continue from the live main and the engineering checkpoints below.
 
 ## Current repository state
