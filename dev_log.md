@@ -1,3 +1,9 @@
+## 2026-12-29 — Report MiniUPnP LAN probe socket close failures
+
+- `miniupnpd_lan_interface_check_live()` silently discarded `close(socket_fd)` failures after either ioctl failure and an unsupported address family, and ignored the close result on the successful readiness path.
+- Added a close helper that normalizes/logs the secondary close errno and preserves a primary ioctl/family error. A close failure after an otherwise successful probe now downgrades READY to UNAVAILABLE.
+- Added pure policy regressions to the existing MiniUPnP daemon-policy test and a focused Python source-contract checker; wired the checker and policy header into both workflow path filters.
+
 ## 2026-12-29 — Cover system-time policy files in timezone PR triggers
 
 - The timezone workflow's push path filter included `storage_time_file_policy.h` and `tests/storage_time_file_policy.c`, but its pull-request filter omitted both. A PR that changed only the new parser/durability policy or its regression would silently skip this workflow.

@@ -25,6 +25,8 @@ on:
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_procfs_port_policy_test.c"
       - "scripts/check_miniupnpd_procfs_port.py"
       - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
+      - "scripts/check_miniupnpd_lan_interface_close.py"
       - "trunk/user/rc/src/miniupnpd_wanif_change_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_wanif_change_policy.c"
       - "trunk/user/rc/src/ipv4_netmask_policy.h"
@@ -351,6 +353,8 @@ jobs:
             trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c \
             -o /tmp/miniupnpd_daemon_policy
           /tmp/miniupnpd_daemon_policy
+      - name: Verify MiniUPnP LAN probe socket close failures
+        run: python3 scripts/check_miniupnpd_lan_interface_close.py
       - name: Compile and run atomic MiniUPnP PID-file publication regression
         run: |
           set -eu

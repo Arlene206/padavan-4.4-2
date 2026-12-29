@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `1aa9ef0fc880c9d9fbd61f950422052cc7f507e8` (`test(modem): align bounded peer cleanup source contract`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `92e5a42ce7962b35889c20207d62437b3f5a2a82` (`test(timezone): cover storage policy PR triggers`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -23,6 +23,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 - `launch_wan_modem_ras()` now uses the bounded EINTR-retrying peer-file removal helper for failed pppd launch, node-metadata error and stale-peer cleanup. The PPP source contract requires the shared helper at all three call sites.
 - `fill_static_ethers()` now reports failed closes of staged DHCP-host, ethers and static-host streams on preparation failure while preserving the original staging/publish error. Its cleanup errno policy has focused C regression coverage and the DNSMasq lifecycle source checker enforces the checked close and diagnostic.
 - `storage_save_time()` now checks temporary stream/descriptor close and staged unlink after write/sync/rename failure, logs secondary cleanup errors and restores the original persistence errno. Its first-error policy regression is extended and the timezone workflow compiles/runs the GNU89/ASAN/UBSAN storage-time test.
+- `miniupnpd_lan_interface_check_live()` now checks the probe socket close after both ioctl failures, non-IPv4 validation and a normal readiness read. It logs secondary close failures, preserves primary ioctl/family errno, and downgrades an otherwise READY interface to UNAVAILABLE if close fails; daemon policy tests and the MiniUPnP source checker cover it.
 - The first exact-head DNSMasq lifecycle run #52577014143 failed only at the new Python source checker because its function/failure-label delimiters were over-escaped. The checker fix is now anchored on the unique function signature and uses the proper newline literal; rerun required.
 - PPP options file stability #52577394107 completed SUCCESS on `a456c3c19ebc91ca01d5fc685893eb750f476dfc`. USB modem identity #52577884644 on `e239d26fa87f19aa958392c0e95950252645790f` and XY-C1 #52577252609 on `3c53717db3f27d262863866079fcec5a85f435dd` failed before the final checks because `scripts/check_modem_wan_start_status.py` still required raw `unlink(call_path)` after the production caller was changed to three bounded `ppp_options_file_remove(call_path)` calls. This checkpoint aligns the shared checker; reruns are pending.
 
@@ -39,11 +40,11 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect timezone workflow after adding the storage-time header/test to its PR path contract; the prior exact run #52578357052 on `eb31c6f` completed SUCCESS for both C tests and the source checker.
-2. Inspect DNSMasq #52577884322: exact SHA `e239d26...` completed SUCCESS; confirm no newer run is needed after recovery.
-3. Rerun USB modem identity and XY-C1 after the shared modem checker update; PPP options #52577394107 is already PASS on `a456c3c...`.
+1. Inspect exact-head MiniUPnP configuration stability for the LAN probe socket-close regression and source checker.
+2. Verify timezone environment workflow on the path-recovery SHA; it must run both timezone and storage-time GNU89 sanitizer tests.
+3. Verify DNSMasq lifecycle after the static-host checker delimiter correction; inspect its prior failing run and exact-head corrected run.
 4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA.
-5. Continue independent source fixes while other Actions are pending.
+5. Continue independent WAN/PPP/process-lifecycle fixes while other Actions remain pending.
 
 ## Mandatory handoff checkpoint
 

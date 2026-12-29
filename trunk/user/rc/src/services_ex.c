@@ -3544,6 +3544,24 @@ miniupnpd_read_nvram_integer(const char *name, int default_value,
 }
 
 
+static int
+miniupnpd_lan_interface_close_probe_socket(int socket_fd, int primary_errno,
+                                           const char *operation)
+{
+	int close_status, close_errno, result_errno;
+
+	close_status = close(socket_fd);
+	close_errno = close_status != 0 ? (errno > 0 ? errno : EIO) : 0;
+	if (close_status != 0)
+		logmessage(LOGNAME,
+			   "cannot close MiniUPnP LAN probe socket after %s (errno=%d)",
+			   operation, close_errno);
+	result_errno = miniupnpd_lan_interface_cleanup_errno(
+		primary_errno, close_status, close_errno);
+	errno = result_errno;
+	return close_status;
+}
+
 static enum miniupnpd_lan_interface_status
 miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 {
@@ -3554,7 +3572,7 @@ miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 	unsigned int interface_index;
 	unsigned int interface_flags;
 	uint32_t actual_address;
-	int socket_fd;
+	int socket_fd, close_status;
 	enum miniupnpd_lan_interface_status status;
 
 	if (!miniupnpd_lan_ifname_is_valid(ifname) || !expected_ip ||
@@ -3580,8 +3598,8 @@ miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 	strncpy(request.ifr_name, ifname, sizeof(request.ifr_name) - 1);
 	if (ioctl(socket_fd, SIOCGIFFLAGS, &request) < 0) {
 		int saved_errno = errno > 0 ? errno : EIO;
-		(void)close(socket_fd);
-		errno = saved_errno;
+		(void)miniupnpd_lan_interface_close_probe_socket(
+			socket_fd, saved_errno, "SIOCGIFFLAGS ioctl failure");
 		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
 	}
 	interface_flags = (unsigned int)(unsigned short)request.ifr_flags;
@@ -3590,21 +3608,24 @@ miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 	strncpy(request.ifr_name, ifname, sizeof(request.ifr_name) - 1);
 	if (ioctl(socket_fd, SIOCGIFADDR, &request) < 0) {
 		int saved_errno = errno > 0 ? errno : EIO;
-		(void)close(socket_fd);
-		errno = saved_errno;
+		(void)miniupnpd_lan_interface_close_probe_socket(
+			socket_fd, saved_errno, "SIOCGIFADDR ioctl failure");
 		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
 	}
 	interface_address = (struct sockaddr_in *)&request.ifr_addr;
 	if (interface_address->sin_family != AF_INET) {
-		(void)close(socket_fd);
-		errno = EAFNOSUPPORT;
+		(void)miniupnpd_lan_interface_close_probe_socket(
+			socket_fd, EAFNOSUPPORT, "non-IPv4 interface address");
 		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
 	}
 	actual_address = interface_address->sin_addr.s_addr;
 	status = miniupnpd_lan_interface_readiness_status(
 		ifname, 1, interface_flags, 1, actual_address,
 		configured_address.s_addr);
-	close(socket_fd);
+	close_status = miniupnpd_lan_interface_close_probe_socket(
+		socket_fd, 0, "LAN interface readiness check");
+	status = miniupnpd_lan_interface_close_readiness_status(
+		status, close_status);
 	return status;
 }
 

@@ -17,6 +17,27 @@ enum miniupnpd_lan_interface_status {
 	MINIUPNPD_LAN_INTERFACE_READY
 };
 
+/* Keep primary ioctl/family errors ahead of secondary socket-close errors. */
+static inline int
+miniupnpd_lan_interface_cleanup_errno(int primary_errno, int close_status,
+                                      int close_errno)
+{
+	if (primary_errno > 0)
+		return primary_errno;
+	if (close_status == 0)
+		return 0;
+	return close_errno > 0 ? close_errno : EIO;
+}
+
+static inline enum miniupnpd_lan_interface_status
+miniupnpd_lan_interface_close_readiness_status(
+	enum miniupnpd_lan_interface_status readiness, int close_status)
+{
+	if (readiness == MINIUPNPD_LAN_INTERFACE_READY && close_status != 0)
+		return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
+	return readiness;
+}
+
 static inline int
 miniupnpd_lan_ifname_is_valid(const char *ifname)
 {

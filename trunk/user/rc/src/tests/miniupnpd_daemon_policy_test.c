@@ -386,6 +386,25 @@ test_miniupnpd_lan_interface_readiness_policy(void)
 		MINIUPNPD_LAN_INTERFACE_INVALID);
 }
 
+static void
+test_miniupnpd_lan_interface_close_policy(void)
+{
+	assert(miniupnpd_lan_interface_cleanup_errno(EBUSY, -1, EBADF) == EBUSY);
+	assert(miniupnpd_lan_interface_cleanup_errno(EFAULT, -1, EIO) == EFAULT);
+	assert(miniupnpd_lan_interface_cleanup_errno(0, -1, EBADF) == EBADF);
+	assert(miniupnpd_lan_interface_cleanup_errno(0, -1, 0) == EIO);
+	assert(miniupnpd_lan_interface_cleanup_errno(0, 0, EBADF) == 0);
+	assert(miniupnpd_lan_interface_close_readiness_status(
+		MINIUPNPD_LAN_INTERFACE_READY, -1) == MINIUPNPD_LAN_INTERFACE_UNAVAILABLE);
+	assert(miniupnpd_lan_interface_close_readiness_status(
+		MINIUPNPD_LAN_INTERFACE_READY, 0) == MINIUPNPD_LAN_INTERFACE_READY);
+	assert(miniupnpd_lan_interface_close_readiness_status(
+		MINIUPNPD_LAN_INTERFACE_DOWN, -1) == MINIUPNPD_LAN_INTERFACE_DOWN);
+	assert(miniupnpd_lan_interface_close_readiness_status(
+		MINIUPNPD_LAN_INTERFACE_ADDRESS_MISMATCH, -1) ==
+		MINIUPNPD_LAN_INTERFACE_ADDRESS_MISMATCH);
+}
+
 struct miniupnpd_fake_lan_snapshot {
 	int begin_status;
 	int begin_error;
@@ -551,6 +570,7 @@ int
 main(void)
 {
 	test_miniupnpd_lan_interface_readiness_policy();
+	test_miniupnpd_lan_interface_close_policy();
 	test_miniupnpd_lan_hwaddr_status();
 	test_miniupnpd_lan_identity_snapshot_transaction();
 
