@@ -1,3 +1,8 @@
+## 2026-12-29 — Fix remaining static-host publisher token in DNSMasq workflow
+
+- Exact-head DNSMasq run #52581674890 on `01dc717ced77ef65b647f67593d04caaac979add` passed the staged-file C regression and the XUPnP pair source checker, then failed later in the daemon-start contract. The workflow had two separate old API assertions: its final call-order assertion was updated, but an earlier token tuple still required `dnsmasq_file_publish_set(fp, ...)`.
+- Updated the remaining token to `dnsmasq_file_publish_set_with_cleanup_status(fp, ...)`. The focused test call in `dnsmasq_file.c` remains on the legacy API intentionally as a compatibility regression.
+
 ## 2026-12-29 — Report rollback stream close failures through XUPnP pair publication
 
 - `start_xupnpd_locked()` also uses the shared multi-file publisher through `dnsmasq_file_publish_pair()`. If the first member fails publication, the helper closes the unprocessed second Lua stream but previously discarded its `fclose()` result.

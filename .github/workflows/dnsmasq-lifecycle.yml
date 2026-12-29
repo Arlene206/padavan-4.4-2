@@ -1135,7 +1135,7 @@ jobs:
               "dnsmasq_file_open(dhcp_hosts_stage)",
               "dnsmasq_file_open(ethers_stage)",
               "dnsmasq_file_open(hosts_static_stage)",
-              "dnsmasq_file_publish_set(fp, staged_paths, destinations, backup_paths,",
+              "dnsmasq_file_publish_set_with_cleanup_status(fp, staged_paths, destinations, backup_paths,",
               "ARRAY_SIZE(fp), 0644)",
               "dnsmasq_file_discard(staged_paths[i])",
               "errno = ENOMEM;",
