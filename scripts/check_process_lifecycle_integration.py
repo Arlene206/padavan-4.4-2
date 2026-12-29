@@ -757,7 +757,9 @@ assert "goto rollback;" in pppoe_confirm
 assert "return pppoe_relay_rollback_failed_start(failure_status, failure_errno);" in pppoe_confirm
 assert "sleep(1);" not in pppoe_confirm
 assert "pppoe_relay_start_status(launch_status, presence)" in pppoe_confirm
-assert "detached_daemon_start_rollback_with_grace_ops(" in pppoe_rollback
+assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in pppoe_rollback
+assert "&rollback_status, &stop_errno, &final_presence, &scan_error" in pppoe_rollback
+assert "stop_errno=%d" in pppoe_rollback
 assert "pppoe_relay_rollback_wait" in pppoe_rollback
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in pppoe_rollback
 assert "3U" in pppoe_rollback

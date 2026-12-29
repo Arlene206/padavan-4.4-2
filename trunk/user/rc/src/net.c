@@ -3025,24 +3025,25 @@ static int
 pppoe_relay_rollback_failed_start(int failure_status, int failure_errno)
 {
 	int rollback_status = 0;
+	int stop_errno = 0;
 	int scan_error = 0;
 	int saved_errno;
 	enum process_presence final_presence = PROCESS_PRESENCE_UNKNOWN;
 
-	failure_status = detached_daemon_start_rollback_with_grace_ops(
+	failure_status = detached_daemon_start_rollback_with_grace_ops_and_errno(
 		failure_status, failure_errno, pppoe_relay_rollback_stop,
 		pppoe_relay_rollback_scan, pppoe_relay_rollback_wait, NULL,
 		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U, &rollback_status,
-		&final_presence, &scan_error);
+		&stop_errno, &final_presence, &scan_error);
 	saved_errno = errno;
 	if (final_presence == PROCESS_PRESENCE_ABSENT) {
 		logmessage(LOGNAME,
-			   "pppoe-relay startup rollback confirmed process absent (stop_status=%d)",
-			   rollback_status);
+			   "pppoe-relay startup rollback confirmed process absent (stop_status=%d, stop_errno=%d)",
+			   rollback_status, stop_errno);
 	} else {
 		logmessage(LOGNAME,
-			   "pppoe-relay startup rollback incomplete (primary_status=%d, rollback_status=%d, process_state=%d, scan_error=%d)",
-			   failure_status, rollback_status, final_presence, scan_error);
+			   "pppoe-relay startup rollback incomplete (primary_status=%d, rollback_status=%d, stop_errno=%d, process_state=%d, scan_error=%d)",
+			   failure_status, rollback_status, stop_errno, final_presence, scan_error);
 	}
 	errno = saved_errno;
 	return failure_status;
