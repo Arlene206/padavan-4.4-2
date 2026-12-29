@@ -3351,20 +3351,39 @@ for restart, band, own_auth_stop, peer_auth_stop in (
 ):
     if band == "wl":
         radio_stop_calls = (
-            "if(stop_wifi_all_wl()<0)",
-            "if(stop_wifi_all_rt()<0)",
+            "stop_status=stop_wifi_all_wl();",
+            "stop_status=stop_wifi_all_rt();",
         )
         marker_name = "reload_svc_wl"
         start_call = "if(start_wifi_ap_wl(radio_on)<0||"
     else:
         radio_stop_calls = (
-            "if(stop_wifi_all_rt()<0)",
-            "if(stop_wifi_all_wl()<0)",
+            "stop_status=stop_wifi_all_rt();",
+            "stop_status=stop_wifi_all_wl();",
         )
         marker_name = "reload_svc_rt"
         start_call = "if(start_wifi_ap_rt(radio_on)<0||"
 
     radio_stop_positions = [restart.index(call) for call in radio_stop_calls]
+    radio_stop_guards = [
+        restart.index("if(stop_status<0){", position + len(call))
+        for call, position in zip(radio_stop_calls, radio_stop_positions)
+    ]
+    radio_stop_recoveries = [
+        restart.index("wireless_restart_recover_after_stop_failure(", guard)
+        for guard in radio_stop_guards
+    ]
+    radio_stop_returns = [
+        restart.index("errno=-stop_status;returnstop_status;", recovery)
+        for recovery in radio_stop_recoveries
+    ]
+    assert all(
+        position < guard < recovery < result
+        for position, guard, recovery, result in zip(
+            radio_stop_positions, radio_stop_guards,
+            radio_stop_recoveries, radio_stop_returns,
+        )
+    )
     own_auth_stop_position = restart.index(own_auth_stop)
     own_auth_guard_position = restart.index("if(stop_status!=0)", own_auth_stop_position)
     peer_auth_stop_position = restart.index(peer_auth_stop, own_auth_guard_position)
@@ -3386,7 +3405,7 @@ for restart, band, own_auth_stop, peer_auth_stop in (
     )
     start_position = restart.index(start_call)
 
-    assert max(radio_stop_positions) < own_auth_stop_position < own_auth_guard_position
+    assert max(radio_stop_returns) < own_auth_stop_position < own_auth_guard_position
     assert own_auth_guard_position < peer_reload_gate_position < peer_auth_stop_position
     assert peer_auth_stop_position < peer_auth_guard_position < marker_position
     assert marker_position < error_position < merge_position < start_position

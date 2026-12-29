@@ -217,18 +217,48 @@ assert "OBJS += inicd.o" in src_makefile
 assert "$(LN) rc $(ROMFSDIR)/sbin/inicd" in package_makefile
 assert "start_inicd()" in function_body(wifi, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
 stop_wifi = function_body(wifi, "stop_wifi_all_rt(void)")
-isolate_hardware = stop_wifi.index("phy_isolate_inic(1)")
-isolate_failure = stop_wifi.index("all_stopped = 0;", isolate_hardware)
-stop_daemon = stop_wifi.index("inicd_status = stop_inicd();", isolate_failure)
-monitor_failure = stop_wifi.index("all_stopped = 0;", stop_daemon)
-stop_guest = stop_wifi.index(
-    "wireless_guest_rt_ap_rollback(&guest_cleanup)", monitor_failure
+stop_wifi_compact = "".join(stop_wifi.split())
+isolate_hardware = stop_wifi_compact.index("operation_status=phy_isolate_inic(1);")
+isolate_errno = stop_wifi_compact.index("operation_errno=errno;", isolate_hardware)
+isolate_record = stop_wifi_compact.index(
+    "wireless_radio_shutdown_record_status(&all_stopped,&first_error,operation_status,operation_errno);",
+    isolate_errno,
 )
-stop_main = stop_wifi.index(
-    "wireless_stop_interface(IFNAME_INIC_MAIN", stop_guest
+stop_daemon = stop_wifi_compact.index("inicd_status=stop_inicd();", isolate_record)
+monitor_errno = stop_wifi_compact.index("operation_errno=errno;", stop_daemon)
+monitor_failure = stop_wifi_compact.index("if(inicd_status!=0)", monitor_errno)
+monitor_record = stop_wifi_compact.index(
+    "wireless_radio_shutdown_record_status(&all_stopped,&first_error,inicd_status,operation_errno);",
+    monitor_failure,
 )
-disable_hardware = stop_wifi.index("phy_disable_inic(1)", stop_main)
-assert isolate_hardware < isolate_failure < stop_daemon < monitor_failure < stop_guest < stop_main < disable_hardware
+stop_guest = stop_wifi_compact.index("wireless_guest_rt_ap_rollback(&guest_cleanup)", monitor_record)
+guest_status = stop_wifi_compact.index(
+    "operation_status=wireless_guest_isolation_status_result(&guest_cleanup);", stop_guest
+)
+guest_record = stop_wifi_compact.index(
+    "wireless_radio_shutdown_record_status(&all_stopped,&first_error,operation_status,0);",
+    guest_status,
+)
+stop_main = stop_wifi_compact.index(
+    "wireless_radio_shutdown_interface_record(&all_stopped,&first_error,IFNAME_INIC_MAIN,IFNAME_INIC_MAIN);",
+    guest_record,
+)
+disable_hardware = stop_wifi_compact.index("operation_status=phy_disable_inic(1);", stop_main)
+disable_errno = stop_wifi_compact.index("operation_errno=errno;", disable_hardware)
+disable_record = stop_wifi_compact.index(
+    "wireless_radio_shutdown_record_status(&all_stopped,&first_error,operation_status,operation_errno);",
+    disable_errno,
+)
+assert isolate_hardware < isolate_errno < isolate_record < stop_daemon < monitor_errno
+assert monitor_errno < monitor_failure < monitor_record < stop_guest < guest_status < guest_record
+assert guest_record < stop_main < disable_hardware < disable_errno < disable_record
+assert "wireless_stop_interface(IFNAME_INIC_MAIN" not in stop_wifi
+
+record_helper = function_body(wifi, "wireless_radio_shutdown_record_status(")
+record_compact = "".join(record_helper.split())
+assert "*all_stopped=wireless_radio_shutdown_status(*all_stopped,status==0);" in record_compact
+assert "*first_error=wireless_radio_shutdown_error_status(*first_error,operation_status,operation_errno);" in record_compact
+assert "test_shutdown_first_error_is_lossless" in test
 assert "wireless_guest_isolation_status_reset(&guest_cleanup);" in stop_wifi
 assert "wireless_guest_isolation_status_result(&guest_cleanup)" in stop_wifi
 assert "wireless_stop_interface(IFNAME_INIC_GUEST, IFNAME_INIC_GUEST_VLAN)" not in stop_wifi
