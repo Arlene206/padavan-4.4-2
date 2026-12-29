@@ -1,3 +1,9 @@
+## 2026-12-29 — Normalize multiline WAN errno source contracts
+
+- On exact SHA `b1a36e047e16b12f61104733c2cb19d69feac4d4`, USB modem #52568315018 and Firewall #52568314791 failed at the final PPPoE diagnostic-order assertion: `compact_tokens()` removes whitespace inside C string literals, so the checker searched for a spaced diagnostic token that cannot exist in its normalized stream. It now orders the actual diagnostic against call/capture/status offsets in the raw extracted C function.
+- WAN route #52568314852 passed preceding WAN and IPTV policy tests, then its publication-rollback assertion failed because the helper's errno-restoring return spans multiple lines. Its contract now checks the whitespace-free function body and requires the full publish → errno capture → rollback → status merge → errno restore path.
+- The changes are source-checker-only. Exact-head host and firmware Actions must validate them; no product source behavior is changed.
+
 ## 2026-12-29 — Align WAN first-errno and IPTV publication rollback checks
 
 - On exact SHA `49397ba5c941fa67460cf40c522add02b48d2886`, USB modem #52567954332 and Firewall #52567954278 advanced beyond the macro-boundary check but failed at a later assertion: `compact()` folds whitespace to spaces, while the source contract expected a whitespace-free C token stream. The first-errno expression is now checked with `compact_tokens()`.

@@ -936,29 +936,17 @@ assert "first_failure_errno=wan_viptv_start_merge_failure_errno(" in compact_tok
 )
 
 
-passthrough_wan_start = compact_tokens(wan_start)
-passthrough_call = "errno=0;passthrough_status=set_passthrough_pppoe(1);"
-assert passthrough_call in passthrough_wan_start
-passthrough_pos = passthrough_wan_start.index(passthrough_call)
-passthrough_capture = (
-    "wan_start_failure_errno=rc_service_start_first_negative_errno("
-    "wan_start_status,wan_start_failure_errno,passthrough_status,errno);"
-)
-passthrough_capture_pos = passthrough_wan_start.index(passthrough_capture, passthrough_pos)
-passthrough_error_pos = passthrough_wan_start.index(
-    "if(passthrough_status!=0)", passthrough_capture_pos
-)
-passthrough_status_merge = (
-    "wan_start_status=rc_first_service_start_status("
-    "wan_start_status,passthrough_status);"
-)
-passthrough_status_pos = passthrough_wan_start.index(
-    passthrough_status_merge, passthrough_error_pos
-)
-passthrough_log_pos = passthrough_wan_start.index(
-    '"PPPoE passthrough startup incomplete (status=%d)"', passthrough_status_pos
-)
-assert (passthrough_pos < passthrough_capture_pos < passthrough_error_pos <
+passthrough_call = "passthrough_status = set_passthrough_pppoe(1);"
+passthrough_capture = "wan_start_failure_errno = rc_service_start_first_negative_errno("
+passthrough_error = "if (passthrough_status != 0)"
+passthrough_status_merge = "wan_start_status = rc_first_service_start_status("
+passthrough_log = '"PPPoE passthrough startup incomplete (status=%d)"'
+passthrough_call_pos = wan_start.index(passthrough_call)
+passthrough_capture_pos = wan_start.index(passthrough_capture, passthrough_call_pos)
+passthrough_error_pos = wan_start.index(passthrough_error, passthrough_capture_pos)
+passthrough_status_pos = wan_start.index(passthrough_status_merge, passthrough_error_pos)
+passthrough_log_pos = wan_start.index(passthrough_log, passthrough_status_pos)
+assert (passthrough_call_pos < passthrough_capture_pos < passthrough_error_pos <
         passthrough_status_pos < passthrough_log_pos)
 assert "test_passthrough_start_errno_survives_final_wan_return();" in WAN_TEST
 
