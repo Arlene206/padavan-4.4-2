@@ -58,6 +58,49 @@ def c_function_body(source, signature):
 
 
 root = Path(__file__).resolve().parents[1]
+
+# The service lifecycle job reads the production caller files below in its
+# inline source-contract step. Keep its push and pull_request dependency sets
+# identical so caller-only changes cannot bypass the lifecycle regression.
+service_lifecycle_workflow = (
+    root / ".github/workflows/service-lifecycle-esrch-race.yml"
+).read_text()
+
+
+def workflow_trigger_paths(source, event):
+    match = re.search(
+        r"(?m)^  " + re.escape(event) +
+        r":\\n    paths:\\n((?:      - [^\\n]+\\n)+)",
+        source,
+    )
+    assert match, "missing " + event + " paths in service lifecycle workflow"
+    paths = [line[8:].strip().strip('"') for line in match.group(1).splitlines()]
+    assert len(paths) == len(set(paths)), event + " path filter contains duplicates"
+    return paths
+
+
+service_lifecycle_push_paths = workflow_trigger_paths(
+    service_lifecycle_workflow, "push"
+)
+service_lifecycle_pr_paths = workflow_trigger_paths(
+    service_lifecycle_workflow, "pull_request"
+)
+required_service_lifecycle_paths = {
+    ".github/workflows/service-lifecycle-esrch-race.yml",
+    "trunk/user/rc/src/service_lifecycle_policy.h",
+    "trunk/user/rc/src/tests/service_lifecycle_policy.c",
+    "trunk/user/shared/src/process_inventory.c",
+    "trunk/user/rc/src/common_ex.c",
+    "trunk/user/rc/src/services_ex.c",
+    "trunk/user/rc/src/services_usb.c",
+    "scripts/check_process_lifecycle_integration.py",
+}
+assert set(service_lifecycle_push_paths) == required_service_lifecycle_paths, (
+    "service lifecycle push filter omits or adds a tested dependency"
+)
+assert service_lifecycle_push_paths == service_lifecycle_pr_paths, (
+    "service lifecycle push/pull_request path filters diverge"
+)
 service_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
 init_source = (root / "trunk/user/rc/src/init.c").read_text()
 # PID 1 system() helpers must capture errno before diagnostics and expose

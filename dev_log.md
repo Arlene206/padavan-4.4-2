@@ -1,3 +1,8 @@
+## 2026-12-29 — Align service lifecycle push and pull_request dependency filters
+
+- The service lifecycle ESRCH workflow's push trigger watched `common_ex.c`, `services_ex.c`, `services_usb.c` and `check_process_lifecycle_integration.py`, but the pull_request trigger omitted all four. The workflow's source-contract step reads the three caller files, so pull requests changing them could skip the lifecycle regression.
+- Mirrored the complete eight-path allowlist across both events and added a source-level check that requires the exact tested dependency set, rejects duplicate paths and keeps push/pull_request filters identical.
+
 ## 2026-12-29 — Check target-count overflow before PID-file callback inspection
 
 - ASan on exact SHA `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f` found the new callback-selection helpers iterating the target array before the existing `count > SIZE_MAX / sizeof(*targets)` guard. The overflow regression intentionally passes a one-element stack address with a huge count to verify deterministic `EOVERFLOW`; the new helper read beyond it.

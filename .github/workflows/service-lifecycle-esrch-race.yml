@@ -17,6 +17,10 @@ on:
       - "trunk/user/rc/src/service_lifecycle_policy.h"
       - "trunk/user/rc/src/tests/service_lifecycle_policy.c"
       - "trunk/user/shared/src/process_inventory.c"
+      - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/services_usb.c"
+      - "scripts/check_process_lifecycle_integration.py"
 
 concurrency:
   group: service-lifecycle-esrch-race-${{ github.ref }}

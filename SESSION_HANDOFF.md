@@ -5,12 +5,15 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: d5cb01891eeb72921882a9dbcd07aeb3861411de (`test(process): align pid1 integration path assertions`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: c86ccbbe267760d2a9b9b84407f810a07dcacc8c (`fix(rc): check target count before callback selection`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- Service lifecycle overflow-order fix is verified on exact SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`: Service lifecycle ESRCH #52604381778 PASS (GNU89/ASan/UBSan), Process lifecycle source inventory #52604381740 PASS, AI handoff #52604381730 PASS, watchdog signal lifecycle #52604381610 PASS, NVRAM audit #52604381702 PASS and HTTPD security #52604381855 PASS. The full Process lifecycle regression #52604381870, XY-C1 firmware #52604381696 and wireless DBDC production cross-build #52604381789 were still running at the last check; inspect their final exact-SHA outcomes before claiming broader verification.
+- CI trigger defect found on that same SHA: `.github/workflows/service-lifecycle-esrch-race.yml` watched `common_ex.c`, `services_ex.c`, `services_usb.c` and `check_process_lifecycle_integration.py` on push, but omitted them from pull_request despite the workflow's caller-source checks. This commit mirrors the full eight-path allowlist and adds a source-level parity/completeness assertion to the Process lifecycle integration checker.
 
 - Two exact-head failures identified and fixed in this checkpoint:
   - The Process lifecycle run #52603700284 on SHA `19f772a3d92a6b3c1eff23ccbb9b43462c1e1ca7` got `ValueError: substring not found` at the final integration checker because it still expected bare PID 1 `dev_init.sh` calls. `d5cb01891eeb72921882a9dbcd07aeb3861411de` aligns the checker to `/sbin/dev_init.sh` and `/sbin/dev_init.sh -l`.
@@ -110,6 +113,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- Exact SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`: Service lifecycle ESRCH #52604381778 PASS; Process lifecycle source inventory #52604381740 PASS; AI handoff docs #52604381730 PASS; watchdog signal lifecycle #52604381610 PASS; NVRAM transaction audit #52604381702 PASS; HTTPD security #52604381855 PASS. Full Process lifecycle #52604381870, XY-C1 firmware #52604381696 and wireless DBDC #52604381789 were IN_PROGRESS at checkpoint. These statuses apply only to this SHA.
+
 - Exact SHA `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f`: Process lifecycle inventory #52603986392 PASS; AI handoff #52603986469 PASS; MiniUPnP options #52603986468, UDP #52603986293, select descriptor #52603986246, NFQUEUE #52603986067, network input #52603986135, SSDP header #52603986128, 802.1x #52603986138 and AP/router #52603986163 PASS. Service lifecycle ESRCH #52603986276 failed under ASan in the new PID-file-only callback precondition (see fix above); Watchdog #52603986222 failed in a separate workflow and remains independently diagnosed if still present. XY-C1 #52603986154 and NVRAM audit #52603986332 were IN_PROGRESS.
 - Exact SHA `d5cb01891eeb72921882a9dbcd07aeb3861411de`: Process lifecycle #52604164190 was PENDING, Service lifecycle #52604164351 QUEUED, AI handoff #52604164149 QUEUED. The PID1 absolute-path checker correction is in this SHA; the overflow-order fix is the next source change and must be validated on its own SHA.
 
@@ -150,9 +155,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Service lifecycle ESRCH and Process lifecycle Actions after the oversized-count guard ordering fix. Require the PID-file-only target stop/notify tests, overflow errno contracts, and integration source checker to pass under GNU89/ASAN/UBSAN.
-2. Inspect the PID1 path checker in the same Process workflow; it must accept both `/sbin/dev_init.sh` command strings. Diagnose any failing step from exact job logs.
-3. Recheck XY-C1 #52603986154 and NVRAM #52603986332 from source SHA `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f`; firmware L3 only after same-SHA build, TRX verification and artifact upload. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect exact-head Actions for this trigger-parity commit. Require Service lifecycle ESRCH, Process lifecycle, and AI handoff documentation checks to pass; confirm the new source-level assertion accepts identical eight-entry push and pull_request path filters.
+2. Finish checking the still-running Process lifecycle regression, XY-C1 firmware validation and Wireless DBDC cross-build from exact SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`. Firmware L3 requires Build, TRX verification and artifact upload on one source SHA.
+3. Continue P1 caller-backed service/PID 1 lifecycle review from live `main`; do not repeat completed startup audits. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
