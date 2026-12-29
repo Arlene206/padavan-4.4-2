@@ -92,6 +92,42 @@ def main() -> None:
 
     # LAN identity and temporary-address resets are part of the same early
     # boot NVRAM conversion gate. Preserve their first error across syslog.
+    ntp_reset = function_body(rc, "nvram_convert_misc_values(void)")
+    ntpc_call = ntp_reset.index(
+        'errno = 0;\\n\\tntpc_counter_reset_status = nvram_set_temp("ntpc_counter", "0000000000");'
+    )
+    ntpc_errno = ntp_reset.index("ntpc_counter_reset_errno = errno;", ntpc_call)
+    ntp_ready_call = ntp_reset.index(
+        'errno = 0;\\n\\tntp_ready_reset_status = nvram_set_int("ntp_ready", 0);',
+        ntpc_errno,
+    )
+    ntp_ready_errno = ntp_reset.index("ntp_ready_reset_errno = errno;", ntp_ready_call)
+    ntp_failure = ntp_reset.index(
+        "if (!init_router_ntp_state_reset_succeeded(", ntp_ready_errno
+    )
+    ntp_status = ntp_reset.index(
+        "ntp_reset_status = rc_first_service_start_status(", ntp_failure
+    )
+    ntp_first_errno = ntp_reset.index(
+        "ntp_reset_errno = rc_first_service_start_errno(", ntp_status
+    )
+    ntp_second_errno = ntp_reset.index(
+        "ntp_reset_errno = rc_first_service_start_errno(", ntp_first_errno + 1
+    )
+    ntp_log = ntp_reset.index(
+        "cannot reset per-boot NTP readiness state", ntp_second_errno
+    )
+    ntp_restore = ntp_reset.index(
+        "rc_service_lifecycle_restore_errno(ntp_reset_errno);", ntp_log
+    )
+    ntp_return = ntp_reset.index("return ntp_reset_status;", ntp_restore)
+    require(
+        ntpc_call < ntpc_errno < ntp_ready_call < ntp_ready_errno < ntp_failure
+        < ntp_status < ntp_first_errno < ntp_second_errno < ntp_log
+        < ntp_restore < ntp_return,
+        "NTP readiness reset must preserve the first write errno across both attempts and fatal logging",
+    )
+
     reset_lan_vars = function_body(lan, "reset_lan_vars_status(void)")
     for diagnostic in (
         "cannot read required LAN hardware address",

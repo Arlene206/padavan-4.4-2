@@ -126,6 +126,15 @@ test_first_error_with_zero_errno_does_not_leak_later_errno(void)
 }
 
 static void
+test_ntp_reset_errno_aggregation_preserves_first_failure(void)
+{
+	assert(rc_first_service_start_errno(0, -1, ENOSPC) == ENOSPC);
+	assert(rc_first_service_start_errno(ENOSPC, EIO, EPERM) == ENOSPC);
+	assert(rc_first_service_start_errno(0, EACCES, 0) == EACCES);
+	assert(rc_first_service_start_errno(0, 0, EPERM) == 0);
+}
+
+static void
 test_invalid_batch_has_no_side_effects(void)
 {
 	const struct router_runtime_nvram_entry invalid_entries[] = {
@@ -170,6 +179,7 @@ main(void)
 	test_all_resets_are_attempted_and_first_error_wins();
 	test_first_error_with_zero_errno_does_not_leak_later_errno();
 	test_runtime_reset_failure_errno_survives_startup_status_mapping();
+	test_ntp_reset_errno_aggregation_preserves_first_failure();
 	test_invalid_batch_has_no_side_effects();
 	puts("Router runtime NVRAM reset policy regression: PASS");
 	return 0;

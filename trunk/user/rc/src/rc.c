@@ -988,6 +988,8 @@ nvram_convert_misc_values(void)
 	int wlan_present, wlan_int_value;
 	int sw_mode, status, api_result, saved_errno, runtime_reset_errno;
 	int ntpc_counter_reset_status, ntp_ready_reset_status;
+	int ntpc_counter_reset_errno, ntp_ready_reset_errno;
+	int ntp_reset_status, ntp_reset_errno;
 
 	/* A failed read must not be mistaken for an absent/invalid mode. */
 	errno = 0;
@@ -1164,14 +1166,26 @@ nvram_convert_misc_values(void)
 	 * during this boot. A stale persistent ntp_ready=1 must never survive a
 	 * failed counter/readiness reset and authorize time-based watchdog work.
 	 */
+	errno = 0;
 	ntpc_counter_reset_status = nvram_set_temp("ntpc_counter", "0000000000");
+	ntpc_counter_reset_errno = errno;
+	errno = 0;
 	ntp_ready_reset_status = nvram_set_int("ntp_ready", 0);
+	ntp_ready_reset_errno = errno;
 	if (!init_router_ntp_state_reset_succeeded(ntpc_counter_reset_status,
 						   ntp_ready_reset_status)) {
+		ntp_reset_status = rc_first_service_start_status(
+			ntpc_counter_reset_status, ntp_ready_reset_status);
+		ntp_reset_errno = rc_first_service_start_errno(
+			0, ntpc_counter_reset_status, ntpc_counter_reset_errno);
+		ntp_reset_errno = rc_first_service_start_errno(
+			ntp_reset_errno, ntp_ready_reset_status, ntp_ready_reset_errno);
 		logmessage(LOGNAME,
-			   "Router initialization stopped: cannot reset per-boot NTP readiness state (ntpc_counter=%d, ntp_ready=%d)",
-			   ntpc_counter_reset_status, ntp_ready_reset_status);
-		return INIT_ROUTER_RESULT_FATAL;
+			   "Router initialization stopped: cannot reset per-boot NTP readiness state (ntpc_counter=%d, ntp_ready=%d, errno=%d)",
+			   ntpc_counter_reset_status, ntp_ready_reset_status,
+			   ntp_reset_errno);
+		rc_service_lifecycle_restore_errno(ntp_reset_errno);
+		return ntp_reset_status;
 	}
 	/*
 	 * These per-boot event and runtime markers must not retain a previous
