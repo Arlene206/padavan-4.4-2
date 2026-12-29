@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
 policy = (ROOT / "trunk/user/rc/src/storage_service_stop_policy.h").read_text()
+optware_policy = (ROOT / "trunk/user/rc/src/storage_optware_start_policy.h").read_text()
 test = (ROOT / "trunk/user/rc/src/tests/storage_service_stop_policy.c").read_text()
 status_policy = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
 common_source = (ROOT / "trunk/user/rc/src/common_ex.c").read_text()
@@ -485,7 +486,7 @@ final_restore = optware_stop.index(
 )
 final_return = optware_stop.index("returnresult;", final_restore)
 assert final_result < result_errno < final_log < final_restore < final_return
-assert "storage_optware_stop_result_errno(intresult)" in "".join(policy.split())
+assert "storage_optware_stop_result_errno(intresult)" in "".join(optware_policy.split())
 # Worker launch preflight errors must be explicit errno-style failures too.
 start_worker = "".join(
     common_body("rwfs_optware_start_worker(int revoke_mode)").split()

@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix Optware checker policy-header scope
+
+- The exact Storage daemon start/stop errno runs #52479766548 (`f0cf8f0`) and #52479910603 (`2acdcd6`) both compiled and ran the storage and Optware C policy binaries successfully, then failed at `assert "storage_optware_stop_result_errno(intresult)" in "".join(policy.split())`.
+- Root cause: `policy` in `check_storage_service_stop_errno.py` is `storage_service_stop_policy.h`; `storage_optware_stop_result_errno()` is correctly declared in `storage_optware_start_policy.h`. The checker now loads `optware_policy` separately and asserts against that content. This is a test-only correction; production source and policy files are unchanged.
+- Exact-head rerun pending after the checker scope correction. No local target firmware or physical-router verification claim.
+
 ## 2026-12-29 — Preserve AP-client startup errno through rollback diagnostics
 
 - `start_wifi_apcli_wl_internal()` and `start_wifi_apcli_rt_internal()` set a normalized negative RC status for failed NVRAM snapshot/WISP bridge decisions, log the failure, then call `wireless_apcli_start_fail()`. That helper sampled ambient errno only on entry, after the caller's log could already overwrite it; rollback logs could also change it before return. The returned status and errno could therefore disagree.
