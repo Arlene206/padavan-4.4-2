@@ -1,3 +1,9 @@
+## 2026-12-29 — Add shared include path to VPN callback regression build
+
+- Exact SHA `952e602a5729a327405abdb870ae26e30fd69c73` AI handoff contract passed, but VPN lifecycle run `52522597522` failed at the callback-policy compile step: the new test includes `process_inventory.h`, while that command only supplied `-I trunk/user/rc/src`.
+- Added `-I trunk/user/shared/src` to the focused GNU89/Werror callback-policy compile command. The production firmware include graph already includes this shared directory; this aligns the isolated host test compile with the header dependency it now exercises.
+- Verify the exact SHA after this workflow-only correction. The source and checker updates are in parent `c0fd91769182df1edb3fe224691277f92847a73f`; no additional production source behavior changed.
+
 ## 2026-12-29 — Extend process-scan errno preservation to VPN connect callbacks
 
 - Review of the shared bcrelay inventory paths showed that `ipup_vpns_main()` had the same UNKNOWN/invalid snapshot error loss as the disconnect callback. The first commit's broad text replacement landed only in the first (connect) occurrence, so the exact-source checker and an immediate diff review exposed that disconnect still needed the same guard.

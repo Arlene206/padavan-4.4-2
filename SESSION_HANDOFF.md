@@ -5,7 +5,7 @@ Continue development in one atomic main commit per logical source/test/checker s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. This route/process-scan errno slice is based on parent `952e602a5729a327405abdb870ae26e30fd69c73`; fetch live main before the next write and use the exact SHA.
+- Development branch: `main` only. This workflow include-path correction is based on parent `c0fd91769182df1edb3fe224691277f92847a73f`; fetch live main before the next write and use the exact SHA.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never write, rename, reset, merge, prune or delete it.
 - No development branches or PRs. Use complete blobs, one Git tree, one commit, then non-forced `update_ref` with exact `expected_sha`.
 - Closed PR #1 valid CA trust-store work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; no PR action remains.
@@ -36,13 +36,14 @@ The disconnect errno work now covers the server route and relay failure paths as
 - Exact SHA `a64e731523b40984371f7239b58cafc3236f830f`: VPN server lifecycle run `52521337685` SUCCESS; HTTPD run `52521337735` SUCCESS.
 - Exact SHA `504c0799fcd45c605c6ca12e50ddfed142133c03`: VPN server lifecycle run `52521638530` SUCCESS; AI handoff contract run `52521638539` SUCCESS.
 - Exact SHA `bc4f024da677ef9963a330db07704e9eff568bb7`: VPN server lifecycle run `52521999754` SUCCESS and AI handoff contract run `52521999689` SUCCESS. This validates the preceding lease-inventory errno slice.
+- Exact SHA `952e602a5729a327405abdb870ae26e30fd69c73`: AI handoff run `52522597457` SUCCESS. VPN lifecycle run `52522597522` FAILED at callback-policy test compilation because the newly included `process_inventory.h` is in `trunk/user/shared/src`, which the test compile command had not added to its include path. The C0fd source/checker correction was pushed before a complete exact-SHA run appeared; this workflow correction adds that include directory and triggers fresh exact-head CI.
 - Focused callback-policy tests previously passed GNU89, `-Wall -Wextra -Werror`, ASan and UBSan using production sources and the matching errno helper contract. This expanded disconnect lease-inventory slice requires exact-head CI confirmation.
 - No full firmware image or physical-router flash/boot test (L4) is claimed.
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head VPN lifecycle and AI handoff Actions for this expanded route/process-scan errno commit. Inspect the first failing job step/log if either fails.
-2. When this slice passes, continue with a separate service lifecycle boundary; the current VPN client down callback audit found no additional raw-errno loss after checking route, journal, DNS/NVRAM and hook contracts.
+1. Verify exact-head VPN lifecycle and AI handoff Actions for this workflow include-path correction. Confirm the callback policy test compiles with both rc and shared include directories, then inspect the source checker result.
+2. After validation, continue with a separate service lifecycle boundary; the VPN client down callback audit found no additional raw-errno loss after checking route, journal, DNS/NVRAM and hook contracts.
 3. Do not reinterpret positive `_eval()` exit codes as errno or revisit fixed VPN callback paths absent new evidence.
 
 ## Mandatory handoff checkpoint
