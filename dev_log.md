@@ -1,3 +1,9 @@
+## 2026-12-30 — Align WAN DHCP and VLAN startup-cleanup checks
+
+- WAN DHCP callback #52590843480 and WAN route status #52590843576 on exact checker SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d` failed at stale source contracts that still expected `remove_cb_links()` in startup rollback.
+- Updated the two inline DHCP workflow assertions and `scripts/check_wan_vlan_setup.py` to require `remove_cb_links(1)`, which matches the current remove-all startup rollback semantics. No C source changed.
+- Re-run both checks on this exact commit. Process lifecycle and XY-C1 validation on b099 were still in progress at the last inspection.
+
 ## 2026-12-30 — Restore mandatory handoff checkpoint section
 
 - The checker-only handoff update on `1b76d6f5f4707d3ad2d1467e7f391c9e0a092838` inadvertently dropped the mandatory checkpoint and execution-rule sections while replacing the verification block.

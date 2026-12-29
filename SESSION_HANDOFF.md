@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 1b76d6f5f4707d3ad2d1467e7f391c9e0a092838 (`test(miniupnpd): align compact close helper contract`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 80a16f63dcdb644b27fa80174903cd016f278219 (`docs(ai): restore mandatory handoff rules`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -44,21 +44,25 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 
 - MiniUPnP LAN probe close checker had a whitespace-normalization defect: it compared a compacted C helper body against an expected token that still contained argument spaces. The production close-error helper and policy regression are already correct; this checker-only slice normalizes the expected token to the same compact form. Exact-head MiniUPnP/HTTPD Actions on the current SHA must confirm the correction.
+
+- WAN DHCP callback and WAN VLAN setup checks still had stale startup-cleanup assumptions after the WAN callback API change: both inline DHCP workflow assertions and `scripts/check_wan_vlan_setup.py` expected `remove_cb_links()`, while startup rollback now calls `remove_cb_links(1)` to remove all callback links. Both source contracts now require the explicit remove-all argument.
 ## Verification boundary
 
-- Exact WAN source SHA `44abbd0bd864418255310cb25947d364d825b57a`: callback-lifetime implementation was followed by checker-only SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`, which corrects stale startup/teardown callback signatures and handoff contracts. The exact b099 Actions currently include WAN teardown #52590843560, WAN DHCP #52590843480, WAN route #52590843576, Firewall startup #52590843633, USB modem identity #52590843491, HTTPD security #52590843527, Process lifecycle #52590843628 and XY-C1 validation #52590843453; these were queued or in progress at the latest inspection. No PASS is claimed for them yet.
-- Exact source SHA `44abbd0...`: Process lifecycle inventory #52589773163 completed SUCCESS, but Process inventory and lifecycle #52589773150 failed at the RC boot service status aggregation C regression after earlier process scanning/fault-injection checks passed. This unresolved test failure is separate from the WAN checker-contract repairs and should be inspected on logs.
-- Exact source SHA `44abbd0...`: XY-C1 firmware validation #52589772890 failed in its cross-build job; inspect first compiler error before attributing cause. Wireless DBDC #52589773953 was in progress at the previous inspection; its successor on b099 was not returned in the latest push-run list.
-- Exact source SHA `44abbd0...`: WAN teardown #52589773859, Firewall #52589773751, WAN DNS #52589773152, WAN DHCP #52589773204, USB modem #52589772823 and HTTPD #52589773088 failures were caused by stale source-contract expectations; commit `b0997cf8f87ab53bfa4122cfb964fd976081c10d` corrected those checks. MiniUPnP atomic config publication #52589773060 also failed because its checker compared a compacted source body to a spaced expected token; the current slice fixes that expectation.
-- Older source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: Process inventory host L2, XY-C1 and DBDC checks eventually completed SUCCESS. These results do not validate later WAN changes.
-- No local checkout/cross-toolchain is available. Do not claim local GNU89/ASAN, MIPS firmware Build/TRX/artifact, or physical-router L4 until corresponding exact-SHA CI/artifacts or hardware evidence exists.
+- WAN source SHA `44abbd0bd864418255310cb25947d364d825b57a` and checker follow-up `b0997cf8f87ab53bfa4122cfb964fd976081c10d`: WAN teardown #52590843560, Firewall startup #52590843633, HTTPD security #52590843527, USB modem identity #52590843491 and several MiniUPnP regressions completed SUCCESS. These are host checks, not physical-router validation.
+- Exact b099 SHA: WAN DHCP callback #52590843480 FAILED in the large inline source contract at two obsolete `remove_cb_links()` assertions; WAN route status #52590843576 FAILED because `scripts/check_wan_vlan_setup.py` expected the same no-argument startup cleanup. The current commit corrects both expectations to `remove_cb_links(1)`.
+- Exact b099 SHA: Process lifecycle #52590843628 and XY-C1 firmware validation #52590843453 were IN_PROGRESS at the last inspection.
+- Exact SHA `1b76d6f5f4707d3ad2d1467e7f391c9e0a092838`: MiniUPnP atomic configuration publication #52591025923 was IN_PROGRESS in its regression and target daemon build jobs. Its whitespace-compacted close helper expectation is corrected in that SHA; exact-head completion is still required.
+- Exact SHA `80a16f63dcdb644b27fa80174903cd016f278219`: AI handoff documentation #52591119852 and several MiniUPnP/802.1x workflows were queued at the last inspection.
+- Earlier exact `44abbd0...`: Process inventory #52589773150 failed at RC boot service status aggregation after earlier scanner/fault-injection checks passed; XY-C1 #52589772890 failed during cross-build. Their successor runs on b099 were still in progress at last inspection. Diagnose exact logs; do not attribute those failures to checker-only changes without evidence.
+- Older source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: Process host L2, XY-C1 and DBDC checks eventually completed SUCCESS. This does not validate later WAN source changes.
+- No local checkout/cross-toolchain or physical hardware is available. Do not claim local GNU89/ASAN, MIPS firmware Build/TRX/artifacts, or router L4 without corresponding evidence.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head MiniUPnP/HTTPD validation on the checker correction commit; confirm the compact helper-token assertion passes and the LAN probe close regression still compiles/runs under the workflow's GNU89/ASAN settings.
-2. Reconcile all in-progress/queued Actions on the WAN source and checker correction SHAs, including WAN teardown, WAN DHCP, WAN route, Firewall, USB modem, HTTPD, Process lifecycle and XY-C1.
-3. Diagnose Process inventory/lifecycle #52589773150 on SHA `44abbd0...`: the C test step `Compile and run RC boot service status aggregation regression` failed after preceding process scanner/fault-injection checks passed. Read the exact job log and repair the underlying regression or test defect.
-4. Inspect XY-C1 cross-build failure #52589772890 on `44abbd0...` from the first compiler error; inspect a successor exact-SHA DBDC result if one is created. Continue the next P1 source defect once these gates are reconciled.
+1. Inspect exact-head WAN DHCP callback and WAN route status Actions after this commit. Confirm both inline and Python startup-cleanup assertions pass; investigate any subsequent failure by its first actual assertion.
+2. Reconcile Process lifecycle #52590843628 and XY-C1 #52590843453 on `b0997cf...`; if either fails, read its exact job log and isolate the first compiler/test error.
+3. Inspect MiniUPnP atomic publication #52591025923 on `1b76d6f...`; ensure the compact-helper source contract, GNU89/ASAN policy regression and target daemon builds complete.
+4. Verify AI handoff validation on the latest docs SHA, retain the frozen backup unchanged, then continue the next caller-backed P1 defect.
 
 ## Mandatory handoff checkpoint
 

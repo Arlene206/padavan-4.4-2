@@ -437,7 +437,7 @@ for call, label in (
         error_gate,
     )
     diagnostic = start_wan_code.index("logmessage(LOGNAME,", capture)
-    cleanup = start_wan_code.index("cleanup_status = remove_cb_links();", diagnostic)
+    cleanup = start_wan_code.index("cleanup_status = remove_cb_links(1);", diagnostic)
     abort = start_wan_code.index(
         "abort_status = wan_start_abort_with_remote_service_status(",
         cleanup,
