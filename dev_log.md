@@ -1,3 +1,11 @@
+## 2026-12-29 — Refresh IAPP/TPROXY lifecycle integration contract
+
+- The exact-head process-lifecycle workflow on 0a947e259d4b failed in `scripts/check_process_lifecycle_integration.py`, not in C compilation or runtime tests. Its source checker still expected the TPROXY step to execute `system("modprobe xt_TPROXY")` and carry a wait status.
+- The implementation now uses `module_smart_load_verified("xt_TPROXY", NULL)`, captures the errno from the verified probe, logs the load/postcondition failure and aggregates the first start error with `rc_service_start_status_with_errno()`. Updated the checker to assert the verified-loader ordering and errno-aware aggregation while retaining the system-command checks for the IAPP restart and post-start test.
+- No production C code changed in this correction. The process-lifecycle workflow must pass on the new commit; XY-C1/DBDC firmware runs on 0a947e2 remain separate source-SHA validation.
+
+---
+
 ## 2026-12-29 — Run both target firmware gates when boot-module checker changes
 
 - The XY-C1 workflow already includes `scripts/check_rc_boot_module_loads.py` in its push paths. The Wireless DBDC workflow did not, so a checker-only update could leave DBDC artifacts on an earlier commit even though the boot-module validation contract changed.

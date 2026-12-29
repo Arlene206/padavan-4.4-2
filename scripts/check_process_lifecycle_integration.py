@@ -4725,22 +4725,24 @@ iappd_boot_compact = "".join(iappd_boot.split())
 iappd_restart_at = iappd_boot.index(
     'iappd_restart_wait_status = system("/usr/bin/iappd.sh restart");')
 tproxy_load_at = iappd_boot.index(
-    'tproxy_module_wait_status = system("modprobe xt_TPROXY");')
+    'tproxy_module_status = module_smart_load_verified("xt_TPROXY", NULL);')
 iappd_test_at = iappd_boot.index(
     'iappd_test_wait_status = system("/usr/bin/iappd.sh test");')
 assert "Ralink IAPP restart command failed (status=%d, wait_status=%d, errno=%d)" in iappd_boot
-assert "xt_TPROXY module load command failed (status=%d, wait_status=%d, errno=%d)" in iappd_boot
+assert "xt_TPROXY module load or state verification failed (status=%d, errno=%d)" in iappd_boot
 assert "Ralink IAPP post-start test failed (status=%d, wait_status=%d, errno=%d)" in iappd_boot
 assert iappd_restart_at < tproxy_load_at < iappd_test_at
-for status_name, wait_name, errno_name, command in (
+
+# The IAPP script operations remain wait-status commands. The module load
+# moved to the shared verified loader and therefore has no system()/wait status.
+for status_name, wait_name, errno_name, command, message in (
     ("iappd_restart_status", "iappd_restart_wait_status",
-     "iappd_restart_errno", 'system("/usr/bin/iappd.sh restart")'),
-    ("tproxy_module_status", "tproxy_module_wait_status",
-     "tproxy_module_errno", 'system("modprobe xt_TPROXY")'),
+     "iappd_restart_errno", 'system("/usr/bin/iappd.sh restart")',
+     "Ralink IAPP restart command failed (status=%d, wait_status=%d, errno=%d)"),
     ("iappd_test_status", "iappd_test_wait_status",
-     "iappd_test_errno", 'system("/usr/bin/iappd.sh test")'),
+     "iappd_test_errno", 'system("/usr/bin/iappd.sh test")',
+     "Ralink IAPP post-start test failed (status=%d, wait_status=%d, errno=%d)"),
 ):
-    # Match raw C source so spaces inside shell string literals are preserved.
     call = wait_name + " = " + command + ";"
     call_at = iappd_boot.index(call)
     clear_at = iappd_boot.rfind("errno = 0;", 0, call_at)
@@ -4755,18 +4757,13 @@ for status_name, wait_name, errno_name, command in (
         wait_name + "," + errno_name + ");"
     )
     assert clear_at < call_at < capture_at < normalize_at
-    message = {
-        "iappd_restart_status": "Ralink IAPP restart command failed (status=%d, wait_status=%d, errno=%d)",
-        "tproxy_module_status": "xt_TPROXY module load command failed (status=%d, wait_status=%d, errno=%d)",
-        "iappd_test_status": "Ralink IAPP post-start test failed (status=%d, wait_status=%d, errno=%d)",
-    }[status_name]
     message_at = iappd_boot.index(message, normalize_end)
     log_start = iappd_boot.rfind("logmessage(LOGNAME,", 0, message_at)
     log_end = iappd_boot.index(");", message_at)
     log_body = iappd_boot[log_start:log_end]
     assert re.search(
-        re.escape(status_name) + r"\s*,\s*" +
-        re.escape(wait_name) + r"\s*,\s*" +
+        re.escape(status_name) + r"\\s*,\\s*" +
+        re.escape(wait_name) + r"\\s*,\\s*" +
         re.escape(errno_name),
         log_body,
     )
@@ -4776,8 +4773,8 @@ for status_name, wait_name, errno_name, command in (
     )
     assert aggregate in iappd_boot_compact
     aggregate_match = re.search(
-        r"start_status\s*=\s*rc_first_service_start_status\(\s*"
-        r"start_status\s*,\s*" + re.escape(status_name) + r"\s*\)\s*;",
+        r"start_status\\s*=\\s*rc_first_service_start_status\\(\\s*"
+        r"start_status\\s*,\\s*" + re.escape(status_name) + r"\\s*\\)\\s*;",
         iappd_boot[log_end:],
     )
     assert aggregate_match is not None
@@ -4787,8 +4784,27 @@ for status_name, wait_name, errno_name, command in (
         "rc_service_start_status_with_errno(start_status," +
         status_name + "," + errno_name + ");"
     ) not in iappd_boot_compact
+
+tproxy_call = 'tproxy_module_status = module_smart_load_verified("xt_TPROXY", NULL);'
+tproxy_call_at = iappd_boot.index(tproxy_call)
+tproxy_clear_at = iappd_boot.rfind("errno = 0;", 0, tproxy_call_at)
+tproxy_errno_at = iappd_boot.index("tproxy_module_errno = errno;", tproxy_call_at)
+tproxy_message = "xt_TPROXY module load or state verification failed (status=%d, errno=%d)"
+tproxy_message_at = iappd_boot.index(tproxy_message, tproxy_errno_at)
+tproxy_log_start = iappd_boot.rfind("logmessage(LOGNAME,", 0, tproxy_message_at)
+tproxy_log_end = iappd_boot.index(");", tproxy_message_at)
+tproxy_log = iappd_boot[tproxy_log_start:tproxy_log_end]
+assert re.search(r"tproxy_module_status\\s*,\\s*tproxy_module_errno", tproxy_log)
+tproxy_aggregate = (
+    "start_status=rc_service_start_status_with_errno(" +
+    "start_status,tproxy_module_status,tproxy_module_errno);"
+)
+assert tproxy_aggregate in iappd_boot_compact
+assert tproxy_clear_at < tproxy_call_at < tproxy_errno_at < tproxy_message_at < tproxy_log_end
+assert iappd_boot_compact.index(tproxy_aggregate) > tproxy_log_end
+assert 'system("modprobe xt_TPROXY")' not in iappd_boot
 assert not re.search(
-    r'(?m)^\s*(?:iappd_restart_status|iappd_test_status|tproxy_module_status)\s*=\s*system\(',
+    r'(?m)^\\s*(?:iappd_restart_status|iappd_test_status|tproxy_module_status)\\s*=\\s*system\\(',
     iappd_boot,
 )
 
