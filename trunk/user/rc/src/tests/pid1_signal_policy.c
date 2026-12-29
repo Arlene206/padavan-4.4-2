@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "pid1_signal_policy.h"
+#include "service_start_status.h"
 #include "service_wait_policy.h"
 
 static int fake_empty_result;
@@ -712,6 +713,27 @@ test_console_shell_sigchld_mask_is_required_only_with_handler(void)
 }
 
 static void
+test_console_shell_fork_failure_errno_survives_perror(void)
+{
+	int failure_errno;
+
+	assert(pid1_signal_console_shell_fork_failure_errno(ENOSPC, 0) == ENOSPC);
+	assert(pid1_signal_console_shell_fork_failure_errno(ENOSPC, EBUSY) == EBUSY);
+	assert(pid1_signal_console_shell_fork_failure_errno(0, 0) == EIO);
+
+	/* perror() can change errno; the selected failure must still be restored. */
+	failure_errno = pid1_signal_console_shell_fork_failure_errno(ENOSPC, 0);
+	errno = EACCES;
+	rc_service_lifecycle_restore_errno(failure_errno);
+	assert(errno == ENOSPC);
+
+	failure_errno = pid1_signal_console_shell_fork_failure_errno(ENOSPC, EBUSY);
+	errno = ENOSPC;
+	rc_service_lifecycle_restore_errno(failure_errno);
+	assert(errno == EBUSY);
+}
+
+static void
 test_optional_event_signal_failure_classification(void)
 {
 	assert(pid1_signal_event_failure_is_optional(SIGHUP));
@@ -1285,6 +1307,7 @@ main(void)
 	test_wait_mask_failure_keeps_interactive_console_recovery_available();
 	test_console_shell_async_mode_uses_handler_or_polling();
 	test_console_shell_sigchld_mask_is_required_only_with_handler();
+	test_console_shell_fork_failure_errno_survives_perror();
 	test_optional_event_signal_failure_classification();
 	test_sigusr2_requires_handler_or_successful_block();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();

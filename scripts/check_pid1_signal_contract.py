@@ -174,6 +174,25 @@ assert "if(sigemptyset(&sa.sa_mask)<0)" in reset_compact
 assert "if(sigfillset(&set)<0)" in reset_compact
 shell = body(init, "run_shell(int timeout, int nowait,")
 shell_compact = "".join(shell.split())
+fork_errno_policy = "".join(
+    body(policy, "pid1_signal_console_shell_fork_failure_errno(").split()
+)
+assert "if(mask_status>0)returnmask_status;" in fork_errno_policy
+assert "if(fork_error>0)returnfork_error;" in fork_errno_policy
+assert "returnEIO;" in fork_errno_policy
+fork_errno_select = shell_compact.index(
+    "failure_errno=pid1_signal_console_shell_fork_failure_errno(fork_error,mask_status);"
+)
+fork_perror = shell_compact.index('perror("fork");', fork_errno_select)
+fork_errno_restore = shell_compact.index(
+    "rc_service_lifecycle_restore_errno(failure_errno);", fork_perror
+)
+fork_failure_return = shell_compact.index("return-1;", fork_errno_restore)
+assert (
+    fork_errno_select < fork_perror < fork_errno_restore < fork_failure_return
+), "PID 1 must restore the selected fork/mask errno after perror()"
+assert "test_console_shell_fork_failure_errno_survives_perror" in pid1_test
+assert "test_console_shell_fork_failure_errno_survives_perror();" in pid1_test
 assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in shell_compact
 assert "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)" in shell_compact
 assert "waitpid(pid,NULL,WNOHANG)" not in shell_compact

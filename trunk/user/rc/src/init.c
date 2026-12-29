@@ -503,6 +503,7 @@ run_shell(int timeout, int nowait, int sigchld_handler_status)
 		int restore_status = 0;
 		int unblock_status = 0;
 		int mask_status = 0;
+		int failure_errno;
 
 		if (child_mask_blocked) {
 			mask_status = pid1_signal_restore_child_mask_with_ops(
@@ -529,10 +530,11 @@ run_shell(int timeout, int nowait, int sigchld_handler_status)
 					   mask_status);
 			}
 		}
+		failure_errno = pid1_signal_console_shell_fork_failure_errno(
+			fork_error, mask_status);
 		errno = fork_error;
 		perror("fork");
-		if (mask_status != 0)
-			errno = mask_status;
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 	case 0:

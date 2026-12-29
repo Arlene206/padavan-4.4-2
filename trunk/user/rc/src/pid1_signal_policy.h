@@ -657,6 +657,21 @@ pid1_signal_console_shell_sigchld_mask_required(int sigchld_handler_status)
 	return sigchld_handler_status == 0;
 }
 
+/*
+ * perror() reports the fork error but may itself change errno. If restoring
+ * SIGCHLD delivery also failed, that failure takes precedence for the caller
+ * because PID 1 must keep polling children until the mask is repaired.
+ */
+static inline int
+pid1_signal_console_shell_fork_failure_errno(int fork_error, int mask_status)
+{
+	if (mask_status > 0)
+		return mask_status;
+	if (fork_error > 0)
+		return fork_error;
+	return EIO;
+}
+
 typedef pid_t (*pid1_signal_waitpid_fn)(pid_t, int *, int);
 
 /*
