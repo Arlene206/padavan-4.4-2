@@ -2,9 +2,10 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` at checkpoint: `14cfcd46078581529286eef857916b97040a51e6` (default branch head fetched immediately before this documentation commit).
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Recent main history:
+- `main`: `bd4173d94f12271b50325a74c8a19083ff1ec4bd`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Recent main commits:
+- `bd4173d94f12271b50325a74c8a19083ff1ec4bd` — docs(dev): checkpoint WAN errno handoff
 - `14cfcd46078581529286eef857916b97040a51e6` — fix(wan): restore errno after WAN PVID diagnostics
 - `f496b1a40b1ebdf8b26a4bb36280a38342ad5fb9` — test(wan): fix DHCP renewal diagnostic assertion
 - `bb0908592a4fb7952ce63db364276d89931e9a82` — fix(wan): preserve DHCP errno through WANX IPv6 follow-up
@@ -15,7 +16,8 @@
 - `26302eb0906172048060cf9610c85bec81c2f034` — fix(wan): preserve PPP launch errno through startup rollback
 - `63345315112aa720810ded22c305c749b1f8fbe4` — test(vpn): fix callback errno fixture variable
 - `3a918532ab57c061e08e5ab453bb3351dacb0784` — test(watchdog): align NTP reset failure contract
-- Startup recovery/audit was already completed in the current development lineage; do not repeat it absent a concrete new signal.
+- `a048e8702e1e31e734f30edd7c7f00bdf0839a0c` — test(wan): correct USB modem errno checker contracts
+- Startup recovery and backup/main audit were completed previously. Do not repeat them absent a concrete new signal.
 
 ## Completed work
 
@@ -30,47 +32,46 @@
 - `b622ad5`: guest AP fail-closed rollback diagnostics no longer clobber errno.
 
 ## Active task
-- Completed source slice: `launch_wanx()` now captures the first negative errno from DHCP or ZCIP startup before subsequent IPv6 probes/diagnostics, carries the first failure through IPv6 status aggregation, and restores errno before returning a negative status.
-- The same boundary captures negative IPv6 transport/interface probes and both `wan6_up()` paths. Regression coverage was added to `trunk/user/rc/src/tests/modem_wan_start_policy.c`; `scripts/check_modem_wan_start_status.py` enforces capture ordering and final restoration.
-- Source commit: `bb0908592a4fb7952ce63db364276d89931e9a82` (message: `fix(wan): preserve DHCP errno through WANX IPv6 follow-up`).
-- NVRAM close-diagnostic follow-up: No separate NVRAM close-diagnostic commit was found in the recent main history; inspect `nvram_finish_ioctl()` before assuming its close-error diagnostic path is covered.
-- First next code task: inspect the static-IPv4 branch inside `launch_wanx()` for any negative-return path whose errno can be overwritten by subsequent logging or IPv6 follow-up. Keep changes limited to a demonstrable defect and add a targeted regression check.
+- Completed commit `bb0908592a4fb7952ce63db364276d89931e9a82`: fixed `launch_wanx()` so negative DHCP/ZCIP errno is captured immediately, carried through IPv6 transport/interface checks and both `wan6_up()` paths, and restored before a negative return.
+- Added regression coverage to `trunk/user/rc/src/tests/modem_wan_start_policy.c` and source-order assertions to `scripts/check_modem_wan_start_status.py`.
+- NVRAM close-diagnostic follow-up: No matching close-diagnostic commit appears in the last 30 main commits; inspect `nvram_finish_ioctl()` before assuming close-error errno survives `perror()`.
+- Next code task: inspect only the static-IPv4 branch inside `launch_wanx()` for a demonstrated negative-status errno loss after cleanup/logging; add a focused regression test and checker contract only if confirmed.
 
 ## Verification boundary
-- Exact-SHA Actions for `bb0908592a4fb7952ce63db364276d89931e9a82`: FAIL: at least one exact-SHA push workflow concluded failure.
-  - ZeroTier lifecycle stability regression: queued/no conclusion (head `undefined`)
-  - Wireless DBDC production cross-build: in_progress/no conclusion (head `undefined`)
-  - miniupnpd atomic configuration publication regression: queued/no conclusion (head `undefined`)
-  - watchdog signal lifecycle stability regression: queued/no conclusion (head `undefined`)
-  - HTTPD Authentication and Security Regression: completed/cancelled (head `undefined`)
-  - AP-client association status regression: completed/success (head `undefined`)
-  - LAN authentication NVRAM credential snapshot regression: completed/success (head `undefined`)
-  - WAN sysfs byte-counter status regression: completed/success (head `undefined`)
-  - WAN gateway ARP probe socket stability regression: completed/failure (head `undefined`)
-  - Wireless radio state regression: completed/success (head `undefined`)
-  - RC LED NVRAM status regression: completed/success (head `undefined`)
-  - AP/router mode checked-consumer regression: completed/success (head `undefined`)
-  - WAN IPv4 connectivity status regression: completed/success (head `undefined`)
-  - DNSMasq split-DNS reload regression: completed/cancelled (head `undefined`)
-  - Router mode NVRAM update failure regression: completed/cancelled (head `undefined`)
-  - DNSMasq lifecycle stability regression: completed/success (head `undefined`)
-  - detect_link signal lifecycle stability regression: completed/success (head `undefined`)
-  - NVRAM transaction boundary audit: completed/cancelled (head `undefined`)
-  - IPv6 service-type checked-read regression: completed/success (head `undefined`)
-  - USB modem WDM/NDIS physical identity stability: completed/failure (head `undefined`)
-  - VPN server lifecycle stability regression: completed/success (head `undefined`)
-  - Network daemon startup wait EINTR regression: completed/success (head `undefined`)
-  - detect_internet signal lifecycle stability regression: completed/success (head `undefined`)
-  - Process lifecycle inventory - bb0908592a4fb7952ce63db364276d89931e9a82: completed/cancelled (head `undefined`)
-  - Process inventory and lifecycle fail-closed regression: completed/cancelled (head `undefined`)
-  - WAN DHCP callback state stability regression: completed/failure (head `undefined`)
-  - XY-C1 Firmware Validation: in_progress/no conclusion (head `undefined`)
-  - WAN route operation status regression: completed/failure (head `undefined`)
-  - WAN interface teardown stability regression: in_progress/no conclusion (head `undefined`)
-  - Firewall Startup Stability Regression: in_progress/no conclusion (head `undefined`)
-- NVRAM close-diagnostic commit Actions, if applicable: No exact-SHA push workflow run was returned; status remains unverified.
-
-- Local router firmware cross-build was not executed in this session. Do not describe GitHub source-contract checks as a full firmware build.
+- WANX fix `bb0908592a4fb7952ce63db364276d89931e9a82`: **FAIL**.
+- HTTPD Authentication and Security Regression: completed/cancelled (`undefined`)
+- AP-client association status regression: completed/success (`undefined`)
+- LAN authentication NVRAM credential snapshot regression: completed/success (`undefined`)
+- WAN sysfs byte-counter status regression: completed/success (`undefined`)
+- WAN gateway ARP probe socket stability regression: completed/failure (`undefined`)
+- Wireless radio state regression: completed/success (`undefined`)
+- RC LED NVRAM status regression: completed/success (`undefined`)
+- AP/router mode checked-consumer regression: completed/success (`undefined`)
+- WAN IPv4 connectivity status regression: completed/success (`undefined`)
+- DNSMasq split-DNS reload regression: completed/cancelled (`undefined`)
+- Router mode NVRAM update failure regression: completed/cancelled (`undefined`)
+- DNSMasq lifecycle stability regression: completed/success (`undefined`)
+- detect_link signal lifecycle stability regression: completed/success (`undefined`)
+- NVRAM transaction boundary audit: completed/cancelled (`undefined`)
+- IPv6 service-type checked-read regression: completed/success (`undefined`)
+- USB modem WDM/NDIS physical identity stability: completed/failure (`undefined`)
+- Firewall Startup Stability Regression: completed/failure (`undefined`)
+- VPN server lifecycle stability regression: completed/success (`undefined`)
+- Network daemon startup wait EINTR regression: completed/success (`undefined`)
+- detect_internet signal lifecycle stability regression: completed/success (`undefined`)
+- Process lifecycle inventory - bb0908592a4fb7952ce63db364276d89931e9a82: completed/cancelled (`undefined`)
+- Process inventory and lifecycle fail-closed regression: completed/cancelled (`undefined`)
+- WAN DHCP callback state stability regression: completed/failure (`undefined`)
+- Wireless DBDC production cross-build: in_progress/no conclusion (`undefined`)
+- XY-C1 Firmware Validation: in_progress/no conclusion (`undefined`)
+- WAN route operation status regression: completed/failure (`undefined`)
+- WAN interface teardown stability regression: completed/success (`undefined`)
+- watchdog signal lifecycle stability regression: completed/success (`undefined`)
+- miniupnpd atomic configuration publication regression: in_progress/no conclusion (`undefined`)
+- ZeroTier lifecycle stability regression: completed/success (`undefined`)
+- NVRAM close-diagnostic follow-up: not found in the last 30 commits; not claimed as completed.
+- No run returned.
+- No local router firmware cross-build was run. Source-contract tests and a firmware build are distinct verification levels.
 - The checkpoint is mandatory; a document edit is conditional.
 
 ## Mandatory handoff checkpoint
@@ -80,7 +81,7 @@ The checkpoint is mandatory; a document edit is conditional.
 Every session MUST inspect the live repository state before ending. Record the current main SHA, relevant exact-head Action state transitions, any active source defect, and the first concrete action for the next GPT. Do not make a no-op commit merely to synchronize a documented SHA; when these facts are already accurate, leave the file untouched and conclude the checkpoint without a commit.
 
 ## Exact first action for the next GPT
-Start from the fetched `main` checkpoint `14cfcd46078581529286eef857916b97040a51e6`; do not repeat startup recovery. Fetch the current `launch_wanx()` source and its checker, inspect only the static-IPv4 failure/errno path identified above, then make one atomic source+test+checker commit if a concrete defect is confirmed. Check Actions against that exact commit SHA; while any run is pending, proceed only with an independent safe task. Re-fetch the branch head before every update and use a non-forced expected-SHA ref update.
+Start at current `main` `bd4173d94f12271b50325a74c8a19083ff1ec4bd`. Do not repeat startup recovery. Inspect `launch_wanx()` static-IPv4 error paths and `nvram_finish_ioctl()` close-error diagnostic only as the next bounded review; implement a fix only when a concrete errno-loss path is verified. Commit the complete source/test/checker tree atomically, update `main` with `force=false` and `expected_sha=bd4173d94f12271b50325a74c8a19083ff1ec4bd`, and inspect Actions for that exact commit SHA.
 
 ## Cross-session execution mandate
 
