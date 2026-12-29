@@ -374,7 +374,7 @@ init_sync_recovery_shell_wait_backoff(void)
 	status = errno > 0 ? errno : EIO;
 	if (!warning_logged) {
 		logmessage(LOGNAME,
-			   "recovery shell wait backoff was repeatedly interrupted (status=%d)",
+			   "recovery shell wait backoff failed (status=%d)",
 			   status);
 		warning_logged = 1;
 	}

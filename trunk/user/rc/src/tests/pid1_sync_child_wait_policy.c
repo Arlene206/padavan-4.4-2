@@ -178,6 +178,27 @@ test_interrupted_backoff_switches_to_blocking_wait_for_same_child(void)
 }
 
 static void
+test_non_eintr_backoff_error_returns_to_pid1_without_blocking(void)
+{
+	struct fake_sync_wait fake;
+
+	fake_init(&fake);
+	fake_add_wait(&fake, 0, 0, WNOHANG);
+	fake_add_backoff(&fake, -1, EIO);
+
+	errno = 0;
+	assert(pid1_sync_child_wait_with(FAKE_CHILD_PID, &fake_ops, &fake) == -1);
+	assert(errno == EIO);
+	assert(fake.wait_index == 1U);
+	assert(fake.backoff_index == 1U);
+	assert(fake.backoff_error_count == 1U);
+	assert(fake.last_backoff_error == EIO);
+	assert(fake.wait_error_count == 0U);
+	assert(fake.reaped_count == 0U);
+	assert(fake.reap_pending_count == 1U);
+}
+
+static void
 test_interrupted_wnohang_switches_to_blocking_wait(void)
 {
 	struct fake_sync_wait fake;
@@ -324,6 +345,7 @@ main(void)
 {
 	test_successful_backoff_keeps_bounded_wnohang_polling();
 	test_interrupted_backoff_switches_to_blocking_wait_for_same_child();
+	test_non_eintr_backoff_error_returns_to_pid1_without_blocking();
 	test_interrupted_wnohang_switches_to_blocking_wait();
 	test_blocking_wait_retries_eintr_without_returning_to_wnohang_polling();
 	test_shutdown_request_schedules_reap_and_returns();

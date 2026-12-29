@@ -16,11 +16,11 @@ struct pid1_sync_child_wait_ops {
 };
 
 /*
- * Poll while bounded sleep backoff succeeds. If the sleep is repeatedly
+ * Poll while bounded sleep backoff succeeds. If that sleep is repeatedly
  * interrupted, switch to blocking waitpid for this exact child instead of
- * discarding the failure and spinning on WNOHANG. An unexpected waitpid error
- * is not retried indefinitely: return it to PID 1 and schedule another reap
- * pass so a persistent kernel error cannot strand the main event loop.
+ * spinning on WNOHANG. Other backoff errors return to PID 1 with a pending
+ * reap pass, just like unexpected waitpid errors, so a failed sleep cannot
+ * strand the main event loop in a blocking wait.
  */
 static inline int
 pid1_sync_child_wait_with(
@@ -64,7 +64,8 @@ pid1_sync_child_wait_with(
 			errno = 0;
 			backoff_status = ops->backoff_fn(context);
 			if (backoff_status != 0) {
-				backoff_error = errno > 0 ? errno : EIO;
+				backoff_error = errno > 0 ? errno :
+					(backoff_status > 0 ? backoff_status : EIO);
 				ops->report_backoff_error_fn(context, backoff_error);
 				/*
 				 * The failed backoff may have consumed the shutdown
@@ -73,6 +74,11 @@ pid1_sync_child_wait_with(
 				if (ops->shutdown_pending_fn(context)) {
 					ops->record_reap_pending_fn(context);
 					errno = EINTR;
+					return -1;
+				}
+				if (backoff_error != EINTR) {
+					ops->record_reap_pending_fn(context);
+					errno = backoff_error;
 					return -1;
 				}
 				blocking_wait = 1;
