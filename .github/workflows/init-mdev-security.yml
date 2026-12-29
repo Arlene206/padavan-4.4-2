@@ -369,6 +369,9 @@ jobs:
           assert "*optional_signal_status=pid1_signal_status_merge(*optional_signal_status,status)" in signal_init_compact
           console_shell_mode_policy = body(pid1_policy, "pid1_signal_console_shell_async_allowed(")
           assert "return sigchld_handler_status == 0 || reap_polling != 0;" in console_shell_mode_policy
+          console_shell_mask_policy = body(pid1_policy, "pid1_signal_console_shell_sigchld_mask_required(")
+          assert "return sigchld_handler_status == 0;" in console_shell_mask_policy
+          assert "test_console_shell_sigchld_mask_is_required_only_with_handler" in pid1_test
           assert "test_console_shell_async_mode_uses_handler_or_polling" in pid1_test
           optional_event_policy = body(pid1_policy, "pid1_signal_event_failure_is_optional(int signal_number)")
           assert "return signal_number == SIGHUP || signal_number == SIGUSR2;" in optional_event_policy
@@ -408,10 +411,11 @@ jobs:
           assert "pid1_signal_update_mask(sigprocmask,SIG_UNBLOCK,&set,NULL)" in reset_compact
           assert "if(sigemptyset(&sa.sa_mask)<0)" in reset_compact
           assert "if(sigfillset(&set)<0)" in reset_compact
-          shell = body(init, "run_shell(int timeout, int nowait)")
+          shell = body(init, "run_shell(int timeout, int nowait, int sigchld_handler_status)")
           shell_compact = "".join(shell.split())
           assert '#include "pid1_sync_child_wait_policy.h"' in init
           assert "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)" in shell_compact
+          assert "pid1_signal_console_shell_sigchld_mask_required(sigchld_handler_status)" in shell_compact
           sync_wait = body(sync_wait_policy, "pid1_sync_child_wait_with(")
           assert "ops->shutdown_pending_fn(context)" in sync_wait
           assert "ops->record_reap_pending_fn(context)" in sync_wait
@@ -449,7 +453,9 @@ jobs:
           main_compact = "".join(main_loop.split())
           assert "usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" in main_compact
           assert "signal_status=pid1_signal_status_merge(signal_status,init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status));" in main_compact
-          assert "run_shell(0,pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling))" in main_compact
+          console_shell_launch = "run_shell(0,pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling),sigchld_handler_status)"
+          assert main_compact.count(console_shell_launch) == 2
+          assert "if(wait_mask_build_status!=0){" in main_compact
           assert main_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
           assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)" in main_compact
           assert main_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") < main_compact.index("control_signal(SIGUSR1,SIG_UNBLOCK)")
@@ -462,7 +468,7 @@ jobs:
           assert "init_router_result_merge_boot_status(router_init_status,optional_signal_status)" in main_compact
           assert "PID1signalsetupincomplete" in main_compact
           reaper = body(init, "catch_sig_reap(int sig)")
-          shell = body(init, "run_shell(int timeout, int nowait)")
+          shell = body(init, "run_shell(int timeout, int nowait, int sigchld_handler_status)")
           assert '#include "pid1_signal_policy.h"' in init
           assert "pid1_signal_reap_available_children(&signal_state, waitpid);" in reaper
           reaper_policy = body(pid1_policy, "pid1_signal_reap_available_children(")
@@ -478,19 +484,26 @@ jobs:
           assert "pid1_signal_take_console_shell_reaped" in pid1_policy
           assert "console_shell_reaped == 1" in pid1_test
           shell_compact = "".join(shell.split())
-          mask_at = shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
+          mask_gate_at = shell_compact.index(
+              "if(nowait&&pid1_signal_console_shell_sigchld_mask_required(sigchld_handler_status))")
+          mask_at = shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)", mask_gate_at)
           add_at = shell_compact.index("pid1_signal_add_set(sigaddset,&child_mask,SIGCHLD)", mask_at)
           block_at = shell_compact.index("pid1_signal_update_mask(sigprocmask,SIG_BLOCK,&child_mask,&saved_mask)", add_at)
-          fork_at = shell_compact.index("fork()", block_at)
+          fork_at = shell_compact.index("fork()", mask_gate_at)
           publish_at = shell_compact.index("pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)", fork_at)
           restore_at = shell_compact.index(
               "pid1_signal_restore_child_mask_with_ops(sigprocmask,&saved_mask,&child_mask,&restore_status,&unblock_status)",
               publish_at,
           )
-          assert mask_at < add_at < block_at < fork_at < publish_at < restore_at
-          assert "pid1_sigchld_reap_polling=1;" in shell_compact[restore_at:]
-          assert "signal_state.reap_pending=1;" in shell_compact[restore_at:]
-          assert mask_at < add_at < block_at < fork_at < publish_at < restore_at
+          assert mask_gate_at < mask_at < add_at < block_at < fork_at < publish_at < restore_at
+          assert "nowait=0;" in shell_compact[mask_at:fork_at]
+          restore_failure_at = shell_compact.index("if(mask_status!=0){", restore_at)
+          restore_return_at = shell_compact.index("returnpid;", restore_failure_at)
+          restore_failure = shell_compact[restore_failure_at:restore_return_at]
+          assert "pid1_sigchld_reap_polling=1;" in restore_failure
+          assert "signal_state.reap_pending=1;" in restore_failure
+          assert "pid1_sync_child_wait_with(" not in restore_failure
+          assert "return-1;" in shell_compact
           assert "sigemptyset(&child_mask)" not in shell_compact
           assert "sigaddset(&child_mask,SIGCHLD)" not in shell_compact
           assert "return-1;" in shell_compact
@@ -503,7 +516,7 @@ jobs:
           delay_at = main_compact.index("pid1_console_retry_delay_seconds()", reaped_at)
           sleep_at = main_compact.index("while(pid1_console_retry_should_wait(console_shell_retry_delay,signal_state.shutdown_pending))console_shell_retry_delay=sleep(console_shell_retry_delay);", delay_at)
           shutdown_break_at = main_compact.index("if(signal_state.shutdown_pending)break;", sleep_at)
-          launch_at = main_compact.index("run_shell(0,pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling))", shutdown_break_at)
+          launch_at = main_compact.index(console_shell_launch, shutdown_break_at)
           assert reaped_at < delay_at < sleep_at < shutdown_break_at < launch_at
           assert "if(!noconsole&&!signal_state.shutdown_pending&&!signal_state.console_shell_pid)" in main_compact
           assert "}elseif(!signal_state.shutdown_pending){" in main_compact

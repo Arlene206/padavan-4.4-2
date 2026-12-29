@@ -704,6 +704,14 @@ test_console_shell_async_mode_uses_handler_or_polling(void)
 }
 
 static void
+test_console_shell_sigchld_mask_is_required_only_with_handler(void)
+{
+	assert(pid1_signal_console_shell_sigchld_mask_required(0) == 1);
+	assert(pid1_signal_console_shell_sigchld_mask_required(EIO) == 0);
+	assert(pid1_signal_console_shell_sigchld_mask_required(EACCES) == 0);
+}
+
+static void
 test_optional_event_signal_failure_classification(void)
 {
 	assert(pid1_signal_event_failure_is_optional(SIGHUP));
@@ -1276,6 +1284,7 @@ main(void)
 	test_reap_polling_preserves_interactive_console_restart_path();
 	test_wait_mask_failure_keeps_interactive_console_recovery_available();
 	test_console_shell_async_mode_uses_handler_or_polling();
+	test_console_shell_sigchld_mask_is_required_only_with_handler();
 	test_optional_event_signal_failure_classification();
 	test_sigusr2_requires_handler_or_successful_block();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();

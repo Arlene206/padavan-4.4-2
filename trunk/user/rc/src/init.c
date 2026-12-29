@@ -446,7 +446,7 @@ static const struct pid1_sync_child_wait_ops init_sync_recovery_shell_wait_ops =
 };
 
 static pid_t
-run_shell(int timeout, int nowait)
+run_shell(int timeout, int nowait, int sigchld_handler_status)
 {
 	pid_t pid;
 	sigset_t child_mask, saved_mask;
@@ -471,10 +471,14 @@ run_shell(int timeout, int nowait)
 //		return 0;
 
 	/*
-	 * Publish the child PID before allowing SIGCHLD to run, preventing a
-	 * short-lived recovery shell from being reaped before it is tracked.
+	 * When a SIGCHLD handler is installed, block it around fork/PID
+	 * publication so the handler cannot reap an untracked console child.
+	 * Without that handler, PID 1 is the sole reaper and registers the child
+	 * before returning to its normal-context WNOHANG drain.
 	 */
-	if (nowait) {
+	if (nowait &&
+	    pid1_signal_console_shell_sigchld_mask_required(
+		    sigchld_handler_status)) {
 		int mask_error;
 
 		mask_error = pid1_signal_empty_set(sigemptyset, &child_mask);
@@ -485,12 +489,12 @@ run_shell(int timeout, int nowait)
 				sigprocmask, SIG_BLOCK, &child_mask, &saved_mask);
 		if (mask_error != 0) {
 			logmessage(LOGNAME,
-				   "cannot prepare SIGCHLD mask before starting recovery shell (status=%d)",
+				   "cannot prepare SIGCHLD mask before starting recovery shell; using synchronous child supervision (status=%d)",
 				   mask_error);
-			errno = mask_error;
-			return -1;
+			nowait = 0;
+		} else {
+			child_mask_blocked = 1;
 		}
-		child_mask_blocked = 1;
 	}
 
 	switch ((pid = fork())) {
@@ -606,27 +610,19 @@ run_shell(int timeout, int nowait)
 						   "cannot unblock SIGCHLD after recovery shell start (status=%d)",
 						   unblock_status);
 				if (mask_status != 0) {
-					int wait_status;
-
 					/*
-					 * Do not return an asynchronously supervised PID
-					 * while SIGCHLD may remain blocked. Wait for this
-					 * exact child, then keep polling other children until
-					 * SIGCHLD delivery can be restored.
+					 * Keep the exact shell PID registered and let the
+					 * normal-context WNOHANG drain service it together
+					 * with every unrelated child until SIGCHLD delivery
+					 * can be restored.
 					 */
 					pid1_sigchld_reap_polling = 1;
 					signal_state.reap_pending = 1;
 					logmessage(LOGNAME,
-						   "recovery shell async supervision unavailable; switching to exact-child wait (status=%d)",
+						   "recovery shell remains tracked for normal-context child polling (mask status=%d)",
 						   mask_status);
-					wait_status = pid1_sync_child_wait_with(
-						pid, &init_sync_recovery_shell_wait_ops, NULL);
-					if (wait_status != 0)
-						logmessage(LOGNAME,
-							   "recovery shell exact-child wait deferred (status=%d)",
-							   errno > 0 ? errno : EIO);
 					errno = mask_status;
-					return -1;
+					return pid;
 				}
 			}
 			return pid;
@@ -1774,12 +1770,16 @@ init_main_loop(void)
 						    signal_state.shutdown_pending,
 						    signal_state.console_shell_pid)) {
 						/*
-						 * The queued-work mask is unavailable. Keep the
-						 * console by waiting synchronously for this exact
-						 * shell child; never strand interactive recovery
-						 * behind the polling fallback.
+						 * Keep the recovery console interactive while the
+						 * normal-context reaper services every child. When
+						 * SIGCHLD delivery works, run_shell() still blocks
+						 * it around fork/PID publication.
 						 */
-						if (run_shell(0, 0) < 0)
+						if (run_shell(0,
+							      pid1_signal_console_shell_async_allowed(
+								      sigchld_handler_status,
+								      pid1_sigchld_reap_polling),
+							      sigchld_handler_status) < 0)
 							sleep(1);
 					} else {
 						sleep(1);
@@ -1814,7 +1814,8 @@ init_main_loop(void)
 				wait_mask_ready = 0;
 				if (run_shell(0, pid1_signal_console_shell_async_allowed(
 					    sigchld_handler_status,
-					    pid1_sigchld_reap_polling)) < 0)
+					    pid1_sigchld_reap_polling),
+					    sigchld_handler_status) < 0)
 					sleep(1);
 				mask_status = init_signal_mask_update(
 					SIG_BLOCK, &wait_mask, NULL,

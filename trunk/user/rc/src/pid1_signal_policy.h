@@ -629,8 +629,8 @@ pid1_signal_reap_polling_should_yield(int reap_polling, int noconsole,
 
 /*
  * If the queued-work mask cannot be built, keep the interactive recovery
- * console alive through the synchronous exact-child wait path instead of
- * sleeping forever before the first shell or a later respawn.
+ * console alive while the normal-context child reaper remains active instead
+ * of sleeping forever before the first shell or a later respawn.
  */
 static inline int
 pid1_signal_console_shell_recovery_start_allowed(int wait_mask_build_status,
@@ -648,6 +648,13 @@ pid1_signal_console_shell_async_allowed(int sigchld_handler_status,
 					int reap_polling)
 {
 	return sigchld_handler_status == 0 || reap_polling != 0;
+}
+
+/* SIGCHLD masking prevents only an installed handler from racing PID publication. */
+static inline int
+pid1_signal_console_shell_sigchld_mask_required(int sigchld_handler_status)
+{
+	return sigchld_handler_status == 0;
 }
 
 typedef pid_t (*pid1_signal_waitpid_fn)(pid_t, int *, int);

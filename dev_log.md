@@ -1,3 +1,9 @@
+## 2026-12-28 — Keep PID 1 recovery console under global child polling
+
+- When SIGCHLD handler installation failed and queued-work mask construction also failed, PID 1's interactive recovery fallback called `run_shell(0, 0)`. That exact-child synchronous wait did not drain unrelated daemon exits while the recovery shell remained open, so those children could stay zombies for the entire session.
+- The wait-mask failure path now launches a tracked asynchronous console child whenever the SIGCHLD handler or PID 1's polling fallback can supervise it. With no handler, the PID is registered before returning to the normal-context `waitpid(-1, WNOHANG)` drain and no unnecessary SIGCHLD mask is attempted. With a working handler, the mask still closes the fork/publication race; if mask preparation fails, the shell falls back to synchronous exact-child supervision, and if restoration fails after publication, the tracked PID is retained for global polling rather than blocking on that child alone.
+- Added GNU89 policy coverage and strengthened the PID 1 source contract for the mask gate, both console launch paths, and restoration-failure behavior. Exact-head PID 1 Actions and same-source XY-C1 validation are pending.
+
 ## 2026-12-29 14:06 BJT — Keep Internet endpoints and Router/AP mode in one NVRAM generation
 
 - Found a mixed-generation race in `detect_internet.c`: six probe endpoints and `di_poll_mode` were read in one NVRAM transaction, but `get_ap_mode_status()` read `wan_route_x` afterward under a separate lock. A concurrent Router/AP switch could combine endpoint settings from one generation with WAN-availability semantics from another.
