@@ -25,9 +25,9 @@ rc_module_load_probe_allows_attempt(int module_status)
 
 /*
  * module_smart_load() is not a reliable success indicator: it returns zero
- * both when a module is already present and when modprobe fails. The
- * /sys/module post-load state is authoritative; preserve module parameters.
- * A failed state probe is not proof that the module is absent.
+ * both when a module is already present and when modprobe fails. Probe first:
+ * only a confirmed ABSENT state permits a new load request, while an already
+ * loaded module is an idempotent success. Verify the post-load state as well.
  */
 static inline int
 rc_module_load_verified(const char *module_name, const char *module_param,
@@ -38,6 +38,14 @@ rc_module_load_verified(const char *module_name, const char *module_param,
 	if (!module_name || module_name[0] == '\0' ||
 	    !ops || !ops->load || !ops->is_loaded)
 		return EINVAL;
+
+	loaded = ops->is_loaded(module_name);
+	if (loaded < 0)
+		return -loaded;
+	if (loaded == 1)
+		return 0;
+	if (!rc_module_load_probe_allows_attempt(loaded))
+		return EIO;
 
 	(void)ops->load(module_name, module_param);
 	loaded = ops->is_loaded(module_name);

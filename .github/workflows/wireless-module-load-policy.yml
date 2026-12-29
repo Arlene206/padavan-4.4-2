@@ -1,0 +1,86 @@
+name: RC hardware module load preflight regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/wireless-module-load-policy.yml"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/wireless_module_load_policy.h"
+      - "trunk/user/rc/src/tests/wireless_module_load_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/wireless-module-load-policy.yml"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/wireless_module_load_policy.h"
+      - "trunk/user/rc/src/tests/wireless_module_load_policy.c"
+  workflow_dispatch:
+
+jobs:
+  module-load-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run fail-closed module-load regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wireless_module_load_policy.c \
+            -o /tmp/wireless-module-load-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/wireless-module-load-policy
+      - name: Check production module-load preflight contract
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/user/rc/src")
+          header = (root / "wireless_module_load_policy.h").read_text()
+          source = (root / "rc.c").read_text()
+          tests = (root / "tests/wireless_module_load_policy.c").read_text()
+
+          def body(text, signature):
+              pos = text.find(signature)
+              assert pos >= 0, "missing function: " + signature
+              brace = text.find("{", pos + len(signature))
+              assert brace >= 0, "missing body: " + signature
+              depth = 0
+              for index in range(brace, len(text)):
+                  if text[index] == "{":
+                      depth += 1
+                  elif text[index] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:index]
+              raise AssertionError("unterminated function: " + signature)
+
+          loader = body(
+              header,
+              "rc_module_load_verified(const char *module_name, const char *module_param,"
+          )
+          initial_probe = loader.index("loaded = ops->is_loaded(module_name);")
+          load_request = loader.index("(void)ops->load(module_name, module_param);")
+          assert initial_probe < load_request
+          assert "if (loaded < 0)\n\t\treturn -loaded;" in loader
+          assert "if (loaded == 1)\n\t\treturn 0;" in loader
+          assert "if (!rc_module_load_probe_allows_attempt(loaded))\n\t\treturn EIO;" in loader
+          assert loader.index("rc_module_load_probe_allows_attempt(loaded)") < load_request
+
+          boot_loader = body(
+              source,
+              "load_boot_module(const char *module_name, const char *module_param)"
+          )
+          wireless_loader = body(source, "load_wireless_module(const char *module_name)")
+          assert "rc_module_load_verified(module_name, module_param, &ops)" in boot_loader
+          assert "rc_module_load_verified(module_name, NULL, &ops)" in wireless_loader
+
+          for case in (
+              "test_already_loaded_is_success",
+              "test_load_probe_error_is_reported",
+              "test_unexpected_initial_module_state_fails_closed",
+              "test_required_module_set_probe_error_attempts_all_and_keeps_first_failure",
+          ):
+              assert case in tests and case + "();" in tests
+          print("RC module-load preflight and production caller contract: PASS")
+          PY

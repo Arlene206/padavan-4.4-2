@@ -64,6 +64,7 @@ test_load_preflight_requires_confirmed_absence(void)
 	assert(rc_module_load_probe_allows_attempt(1) == 0);
 	assert(rc_module_load_probe_allows_attempt(-EIO) == 0);
 	assert(rc_module_load_probe_allows_attempt(-EACCES) == 0);
+	assert(rc_module_load_probe_allows_attempt(2) == 0);
 }
 
 static void
@@ -71,7 +72,7 @@ test_already_loaded_is_success(void)
 {
 	reset_case(1, 0, 0);
 	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == 0);
-	assert(load_calls == 1);
+	assert(load_calls == 0);
 	assert(probe_calls == 1);
 }
 
@@ -81,7 +82,7 @@ test_newly_loaded_is_success(void)
 	reset_case(0, 1, 1);
 	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == 0);
 	assert(load_calls == 1);
-	assert(probe_calls == 1);
+	assert(probe_calls == 2);
 	assert(module_loaded == 1);
 }
 
@@ -91,7 +92,7 @@ test_failed_modprobe_is_not_success(void)
 	reset_case(0, 0, 0);
 	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == EIO);
 	assert(load_calls == 1);
-	assert(probe_calls == 1);
+	assert(probe_calls == 2);
 	assert(module_loaded == 0);
 }
 
@@ -101,7 +102,7 @@ test_visible_module_state_wins_over_loader_status(void)
 	reset_case(0, -1, 1);
 	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == 0);
 	assert(load_calls == 1);
-	assert(probe_calls == 1);
+	assert(probe_calls == 2);
 	assert(module_loaded == 1);
 }
 
@@ -111,7 +112,7 @@ test_load_probe_error_is_reported(void)
 	reset_case(0, 0, 0);
 	module_probe_result = -EACCES;
 	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == EACCES);
-	assert(load_calls == 1);
+	assert(load_calls == 0);
 	assert(probe_calls == 1);
 	assert(module_loaded == 0);
 }
@@ -125,8 +126,19 @@ test_module_parameter_is_forwarded(void)
 	assert(rc_module_load_verified("xhci_hcd", "usb3_disable=1",
 				       (const rc_module_load_ops_t *)&mock_ops) == 0);
 	assert(load_calls == 1);
-	assert(probe_calls == 1);
+	assert(probe_calls == 2);
 	assert(module_loaded == 1);
+}
+
+static void
+test_unexpected_initial_module_state_fails_closed(void)
+{
+	reset_case(0, 0, 0);
+	module_probe_result = 2;
+	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == EIO);
+	assert(load_calls == 0);
+	assert(probe_calls == 1);
+	assert(module_loaded == 0);
 }
 
 static void
@@ -150,17 +162,52 @@ test_invalid_inputs_fail_before_side_effects(void)
 }
 
 
-static const char *required_expected_names[3];
-static int required_expected_visible[3];
+#define REQUIRED_TEST_MODULES 3
+
+static const char *required_expected_names[REQUIRED_TEST_MODULES];
+static int required_initial_status[REQUIRED_TEST_MODULES];
+static int required_expected_visible[REQUIRED_TEST_MODULES];
+static int required_probe_count[REQUIRED_TEST_MODULES];
+static int required_expected_count;
 static int required_load_calls;
 static int required_probe_calls;
 
 static int
+required_module_index(const char *module_name)
+{
+	int i;
+
+	for (i = 0; i < required_expected_count; ++i) {
+		if (strcmp(module_name, required_expected_names[i]) == 0)
+			return i;
+	}
+	return -1;
+}
+
+static void
+reset_required_case(const char *names[], const int initial_status[],
+		    const int post_status[], int count)
+{
+	int i;
+
+	assert(count >= 0 && count <= REQUIRED_TEST_MODULES);
+	required_expected_count = count;
+	required_load_calls = 0;
+	required_probe_calls = 0;
+	for (i = 0; i < count; ++i) {
+		required_expected_names[i] = names[i];
+		required_initial_status[i] = initial_status[i];
+		required_expected_visible[i] = post_status[i];
+		required_probe_count[i] = 0;
+	}
+}
+
+static int
 mock_required_module_load(const char *module_name, const char *module_param)
 {
-	assert(required_load_calls < 3);
-	assert(module_name != NULL);
-	assert(strcmp(module_name, required_expected_names[required_load_calls]) == 0);
+	int index = required_module_index(module_name);
+
+	assert(index >= 0);
 	assert(module_param == NULL);
 	++required_load_calls;
 	return 0;
@@ -169,10 +216,15 @@ mock_required_module_load(const char *module_name, const char *module_param)
 static int
 mock_required_module_probe(const char *module_name)
 {
-	assert(required_probe_calls < required_load_calls);
-	assert(module_name != NULL);
-	assert(strcmp(module_name, required_expected_names[required_probe_calls]) == 0);
-	return required_expected_visible[required_probe_calls++];
+	int index = required_module_index(module_name);
+	int probe_number;
+
+	assert(index >= 0);
+	probe_number = required_probe_count[index]++;
+	assert(probe_number < 2);
+	++required_probe_calls;
+	return probe_number == 0 ? required_initial_status[index] :
+		required_expected_visible[index];
 }
 
 static const rc_module_load_ops_t required_mock_ops = {
@@ -188,20 +240,20 @@ test_required_module_set_attempts_all_and_keeps_first_failure(void)
 		{ "nf_nat_pptp", NULL, 1 },
 		{ "fast_classifier", NULL, 0 }
 	};
+	const char *names[] = {
+		"nf_conntrack_pptp", "nf_nat_pptp", "fast_classifier"
+	};
+	const int initial_status[] = { 0, 0, 0 };
+	const int post_status[] = { 0, 1, 0 };
 
-	required_expected_names[0] = "nf_conntrack_pptp";
-	required_expected_names[1] = "nf_nat_pptp";
-	required_expected_names[2] = "fast_classifier";
-	required_expected_visible[0] = 0;
-	required_expected_visible[1] = 1;
-	required_expected_visible[2] = 0;
-	required_load_calls = 0;
-	required_probe_calls = 0;
-
+	reset_required_case(names, initial_status, post_status, 3);
 	assert(rc_module_load_requirements_apply(requirements, 3,
 						 &required_mock_ops) == EIO);
 	assert(required_load_calls == 2);
-	assert(required_probe_calls == 2);
+	assert(required_probe_calls == 4);
+	assert(required_probe_count[0] == 2);
+	assert(required_probe_count[1] == 2);
+	assert(required_probe_count[2] == 0);
 }
 
 static void
@@ -211,18 +263,17 @@ test_required_module_set_probe_error_attempts_all_and_keeps_first_failure(void)
 		{ "nf_conntrack_pptp", NULL, 1 },
 		{ "nf_nat_pptp", NULL, 1 }
 	};
+	const char *names[] = { "nf_conntrack_pptp", "nf_nat_pptp" };
+	const int initial_status[] = { -EPERM, 0 };
+	const int post_status[] = { 1, 1 };
 
-	required_expected_names[0] = "nf_conntrack_pptp";
-	required_expected_names[1] = "nf_nat_pptp";
-	required_expected_visible[0] = -EPERM;
-	required_expected_visible[1] = 1;
-	required_load_calls = 0;
-	required_probe_calls = 0;
-
+	reset_required_case(names, initial_status, post_status, 2);
 	assert(rc_module_load_requirements_apply(requirements, 2,
 						 &required_mock_ops) == EPERM);
-	assert(required_load_calls == 2);
-	assert(required_probe_calls == 2);
+	assert(required_load_calls == 1);
+	assert(required_probe_calls == 3);
+	assert(required_probe_count[0] == 1);
+	assert(required_probe_count[1] == 2);
 }
 
 static void
@@ -232,23 +283,23 @@ test_required_module_set_success_and_invalid_inputs(void)
 		{ "nf_conntrack_sip", NULL, 1 },
 		{ "nf_nat_sip", NULL, 1 }
 	};
+	const char *names[] = { "nf_conntrack_sip", "nf_nat_sip" };
+	const int initial_status[] = { 1, 0 };
+	const int post_status[] = { 1, 1 };
 
-	required_expected_names[0] = "nf_conntrack_sip";
-	required_expected_names[1] = "nf_nat_sip";
-	required_expected_visible[0] = 1;
-	required_expected_visible[1] = 1;
-	required_load_calls = 0;
-	required_probe_calls = 0;
+	reset_required_case(names, initial_status, post_status, 2);
 	assert(rc_module_load_requirements_apply(requirements, 2,
 						 &required_mock_ops) == 0);
-	assert(required_load_calls == 2);
-	assert(required_probe_calls == 2);
+	assert(required_load_calls == 1);
+	assert(required_probe_calls == 3);
+	assert(required_probe_count[0] == 1);
+	assert(required_probe_count[1] == 2);
 	assert(rc_module_load_requirements_apply(NULL, 1,
 						 &required_mock_ops) == EINVAL);
 	assert(rc_module_load_requirements_apply(requirements, 2, NULL) == EINVAL);
 	assert(rc_module_load_requirements_apply(NULL, 0, &required_mock_ops) == 0);
-	assert(required_load_calls == 2);
-	assert(required_probe_calls == 2);
+	assert(required_load_calls == 1);
+	assert(required_probe_calls == 3);
 }
 
 #define UNLOAD_TEST_MODULES 3
@@ -437,6 +488,7 @@ main(void)
 	test_failed_modprobe_is_not_success();
 	test_visible_module_state_wins_over_loader_status();
 	test_load_probe_error_is_reported();
+	test_unexpected_initial_module_state_fails_closed();
 	test_module_parameter_is_forwarded();
 	test_invalid_inputs_fail_before_side_effects();
 	test_required_module_set_attempts_all_and_keeps_first_failure();
