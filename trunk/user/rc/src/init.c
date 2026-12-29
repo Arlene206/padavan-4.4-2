@@ -431,7 +431,7 @@ init_sync_recovery_shell_report_backoff_error(void *context, int error)
 {
 	(void)context;
 	logmessage(LOGNAME,
-		   "recovery shell polling backoff failed (status=%d); switching to blocking wait",
+		   "recovery shell polling backoff failed (status=%d)",
 		   error);
 }
 

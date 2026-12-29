@@ -172,6 +172,10 @@ backoff = body(init, "init_sync_recovery_shell_wait_backoff(void)")
 assert "service_wait_seconds(1U)" in backoff
 assert "recovery shell wait backoff failed" in backoff
 assert "errno = status" in backoff
+backoff_report = body(init, "init_sync_recovery_shell_report_backoff_error(void *context, int error)")
+assert "recovery shell polling backoff failed (status=%d)" in backoff_report
+assert "switching to blocking wait" not in backoff_report
+assert "test_positive_backoff_status_is_preserved_without_errno" in sync_wait_test
 assert "pid1_sync_child_wait_with(" in sync_wait
 assert "init_sync_recovery_shell_wait_ops" in sync_wait
 assert "waitpid(pid, NULL, WNOHANG)" not in sync_wait
