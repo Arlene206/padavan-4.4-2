@@ -709,7 +709,7 @@ wan_up_wrapper = compact_tokens(body(WAN_SOURCE, "wan_up(char *wan_ifname, int u
 assert "saved_errno=(status==-1)?(errno>0?errno:EIO):0;" in wan_up_wrapper
 assert wan_up_wrapper.index("logmessage(LOGNAME,") < wan_up_wrapper.index(
     "rc_service_lifecycle_restore_errno(saved_errno);"
-) < wan_up_wrapper.index("return status;")
+) < wan_up_wrapper.index("returnstatus;")
 
 wan_up_call = "wan_up_status=wan_up_internal_with_route_status("
 wan_up_pos = wan_start.index(wan_up_call)

@@ -290,7 +290,7 @@ jobs:
           assert "saved_errno=(status==-1)?(errno>0?errno:EIO):0;" in wan_down_wrapper
           assert wan_down_wrapper.index("logmessage(LOGNAME,") < wan_down_wrapper.index(
               "rc_service_lifecycle_restore_errno(saved_errno);"
-          ) < wan_down_wrapper.index("return status;")
+          ) < wan_down_wrapper.index("returnstatus;")
           assert "test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic" in teardown_test
           assert (
               "force_clear_wan_dns=wan_teardown_force_clear_dns_snapshot("

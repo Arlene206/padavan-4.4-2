@@ -1,3 +1,9 @@
+## 2026-12-29 — Align compacted WAN wrapper return tokens
+
+- Exact-head Actions for `483bb50e4709929f497764deaebbe6416a49c6bf` found the next checker-only issue after fixing the compactor initialization: `wan_up_wrapper` was whitespace-stripped, but its exit assertion still searched for `return status;`, causing `ValueError: substring not found`. The newly added WAN teardown workflow had the same mismatch for `wan_down_wrapper`.
+- Normalize both wrapper exit checks to the compact token `returnstatus;`. No firmware source behavior changes in this checker-only slice.
+- The WAN IPv6 teardown source fix is in `41aa22dd03e3eb0a689ccf438f66f775c665e375`; its Actions were initially queued and are superseded for the latest full-tree check by this new commit.
+
 ## 2026-12-29 — Preserve WAN-down IPv6 errno through remaining teardown
 
 - `wan6_down()` already restores its first failure errno, but the ordinary WAN-down callback continued through protocol/NVRAM reads, route and multicast cleanup, statistics clearing, post-down hooks and PPPoE-MWAN work after the IPv6 stage. The first negative IPv6 result remained the aggregate status while later operations and diagnostics overwrote errno; the public `wan_down()` wrapper then logged once more without restoring it.
