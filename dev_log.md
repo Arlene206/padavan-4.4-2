@@ -1,3 +1,9 @@
+## 2026-12-29 — Normalize WAN6 source checker token whitespace
+
+- Exact-head `2252f500154a0a88c06ac55e4365ec0f7c4b414b` passed the WAN DHCP callback and WAN route status workflows after the split-declaration checker repair. Firewall Startup, USB modem and Process inventory reached the same modem checker but exposed a checker-internal mismatch: the WAN start function was whitespace-compacted to single spaces, while the aggregate-status matcher expected a no-space token string.
+- Normalize the whole `start_wan` fragment with the existing `compact_tokens()` helper before matching both `wan6_up()` call sites, errno clears, errno captures and status merges. Keep the ordering assertions unchanged in meaning.
+- This is a test-only correction; no firmware source changed in this slice. The new exact-head Actions must confirm the repaired checker. The separate `052efa3300b3263800c53fe33ed7772671c76856` source change added WAN-up IPv6 errno capture and its first-error regression; its exact-head Actions were queued/in progress at the last poll.
+
 ## 2026-12-29 — Align remaining WAN6 errno checkers with split declarations
 
 - Exact-head bfaec workflow failures exposed three additional stale contracts after the first checker repair. Firewall Startup and USB modem stopped at the modem checker because `start_wan` is whitespace-compacted with single spaces while the new WAN6 call matcher incorrectly removed all whitespace. WAN route still expected the old inline declaration `int ipv6_status = wan6_up(...)` in static IPoE setup. WAN DHCP had three equivalent inline source assertions that still expected the declaration and call on one line.

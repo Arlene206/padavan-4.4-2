@@ -726,18 +726,19 @@ wan_up_status_merge = wan_start.index(
 assert wan_up_errno_clear < wan_up_pos < wan_up_capture_pos < wan_up_status_merge
 assert "test_wan_up_ipv6_errno_survives_followup_and_public_diagnostic();" in WAN_TEST
 
-wan6_up_call = "ipv6_status = wan6_up(wan_ifname, unit);"
+wan_start_tokens = compact_tokens(wan_start)
+wan6_up_call = "ipv6_status=wan6_up(wan_ifname,unit);"
 wan6_up_capture = (
-    "wan_start_failure_errno = rc_service_start_first_negative_errno( "
-    "wan_start_status, wan_start_failure_errno, ipv6_status, errno);"
+    "wan_start_failure_errno=rc_service_start_first_negative_errno("
+    "wan_start_status,wan_start_failure_errno,ipv6_status,errno);"
 )
-assert wan_start.count(wan6_up_call) == 2
+assert wan_start_tokens.count(wan6_up_call) == 2
 wan6_up_cursor = 0
 for _ in range(2):
-    call_pos = wan_start.index(wan6_up_call, wan6_up_cursor)
-    errno_clear = wan_start.rfind("errno=0;", 0, call_pos)
-    capture_pos = wan_start.index(wan6_up_capture, call_pos)
-    status_merge = wan_start.index(
+    call_pos = wan_start_tokens.index(wan6_up_call, wan6_up_cursor)
+    errno_clear = wan_start_tokens.rfind("errno=0;", 0, call_pos)
+    capture_pos = wan_start_tokens.index(wan6_up_capture, call_pos)
+    status_merge = wan_start_tokens.index(
         "wan_start_status=rc_first_service_start_status(wan_start_status,ipv6_status);",
         capture_pos,
     )
