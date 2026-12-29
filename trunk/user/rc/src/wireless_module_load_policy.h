@@ -2,6 +2,7 @@
 #define RC_WIRELESS_MODULE_LOAD_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 
 typedef struct {
@@ -56,6 +57,17 @@ rc_module_load_probe_allows_attempt(int module_status)
 }
 
 /*
+ * Probe callbacks report negative errno values. INT_MIN cannot be negated
+ * into a positive int; treat that invalid callback result as an I/O failure
+ * rather than invoking signed-overflow undefined behavior.
+ */
+static inline int
+rc_module_probe_error_errno(int probe_status)
+{
+	return probe_status == INT_MIN ? EIO : -probe_status;
+}
+
+/*
  * module_smart_load() is not a reliable success indicator: it returns zero
  * both when a module is already present and when modprobe fails. Probe first:
  * only a confirmed ABSENT state permits a new load request, while an already
@@ -73,7 +85,7 @@ rc_module_load_verified(const char *module_name, const char *module_param,
 
 	loaded = ops->is_loaded(module_name);
 	if (loaded < 0)
-		return -loaded;
+		return rc_module_probe_error_errno(loaded);
 	if (loaded == 1)
 		return 0;
 	if (!rc_module_load_probe_allows_attempt(loaded))
@@ -82,7 +94,7 @@ rc_module_load_verified(const char *module_name, const char *module_param,
 	(void)ops->load(module_name, module_param);
 	loaded = ops->is_loaded(module_name);
 	if (loaded < 0)
-		return -loaded;
+		return rc_module_probe_error_errno(loaded);
 	return loaded == 1 ? 0 : EIO;
 }
 
@@ -141,7 +153,7 @@ rc_module_unload_verified(const char *module_name, int recurse_unload,
 
 	loaded = ops->is_loaded(module_name);
 	if (loaded < 0)
-		return -loaded;
+		return rc_module_probe_error_errno(loaded);
 	if (loaded == 0)
 		return 0;
 	if (loaded != 1)
@@ -150,7 +162,7 @@ rc_module_unload_verified(const char *module_name, int recurse_unload,
 	(void)ops->unload(module_name, recurse_unload);
 	loaded = ops->is_loaded(module_name);
 	if (loaded < 0)
-		return -loaded;
+		return rc_module_probe_error_errno(loaded);
 	if (loaded == 1)
 		return EBUSY;
 	return loaded == 0 ? 0 : EIO;

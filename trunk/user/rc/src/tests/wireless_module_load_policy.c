@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -10,7 +11,7 @@ static int module_probe_result;
 static int load_result;
 static int make_module_visible;
 static int load_calls;
-static int load_post_probe_override = -1;
+static int load_post_probe_override = INT_MAX;
 static int probe_calls;
 static const char *expected_module;
 static const char *expected_param;
@@ -26,7 +27,7 @@ mock_module_load(const char *module_name, const char *module_param)
 	load_calls++;
 	if (make_module_visible) {
 		module_loaded = 1;
-		module_probe_result = load_post_probe_override >= 0 ?
+		module_probe_result = load_post_probe_override != INT_MAX ?
 			load_post_probe_override : 1;
 	}
 	return load_result;
@@ -53,7 +54,7 @@ reset_case(int loaded, int result, int visible)
 	module_probe_result = loaded;
 	load_result = result;
 	make_module_visible = visible;
-	load_post_probe_override = -1;
+	load_post_probe_override = INT_MAX;
 	load_calls = 0;
 	probe_calls = 0;
 	expected_module = "mt_7615e";
@@ -152,6 +153,26 @@ test_load_probe_error_is_reported(void)
 	assert(load_calls == 0);
 	assert(probe_calls == 1);
 	assert(module_loaded == 0);
+}
+
+static void
+test_load_initial_probe_int_min_fails_closed(void)
+{
+	reset_case(0, 0, 0);
+	module_probe_result = INT_MIN;
+	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == EIO);
+	assert(load_calls == 0);
+	assert(probe_calls == 1);
+}
+
+static void
+test_load_post_probe_int_min_fails_closed(void)
+{
+	reset_case(0, 0, 1);
+	load_post_probe_override = INT_MIN;
+	assert(rc_wireless_module_load_verified("mt_7615e", &mock_ops) == EIO);
+	assert(load_calls == 1);
+	assert(probe_calls == 2);
 }
 
 static void
@@ -395,7 +416,8 @@ mock_module_unload_probe(const char *module_name)
 	assert(i < unload_expected_count);
 	++unload_probe_calls;
 	if (unload_probe_error_call == unload_probe_calls)
-		return -unload_probe_error;
+		return unload_probe_error == INT_MIN ?
+			INT_MIN : -unload_probe_error;
 	return unload_module_loaded[i];
 }
 
@@ -543,6 +565,30 @@ test_unload_initial_probe_error_fails_closed(void)
 }
 
 static void
+test_unload_initial_probe_int_min_fails_closed(void)
+{
+	reset_unload_case("nf_nat_pptp", 1, 0, 1);
+	unload_probe_error_call = 1;
+	unload_probe_error = INT_MIN;
+	assert(rc_module_unload_verified("nf_nat_pptp", 1,
+					 &mock_unload_ops) == EIO);
+	assert(unload_calls == 0);
+	assert(unload_probe_calls == 1);
+}
+
+static void
+test_unload_post_probe_int_min_is_reported(void)
+{
+	reset_unload_case("nf_nat_h323", 1, 0, 1);
+	unload_probe_error_call = 2;
+	unload_probe_error = INT_MIN;
+	assert(rc_module_unload_verified("nf_nat_h323", 1,
+					 &mock_unload_ops) == EIO);
+	assert(unload_calls == 1);
+	assert(unload_probe_calls == 2);
+}
+
+static void
 test_unload_postcondition_probe_error_is_reported(void)
 {
 	reset_unload_case("nf_nat_h323", 1, 0, 1);
@@ -566,6 +612,8 @@ main(void)
 	test_failed_modprobe_is_not_success();
 	test_visible_module_state_wins_over_loader_status();
 	test_load_probe_error_is_reported();
+	test_load_initial_probe_int_min_fails_closed();
+	test_load_post_probe_int_min_fails_closed();
 	test_unexpected_initial_module_state_fails_closed();
 	test_unexpected_post_load_probe_state_is_rejected();
 	test_module_parameter_is_forwarded();
@@ -582,6 +630,8 @@ main(void)
 	test_unload_unexpected_post_probe_state_is_reported();
 	test_unload_initial_probe_error_fails_closed();
 	test_unload_postcondition_probe_error_is_reported();
+	test_unload_initial_probe_int_min_fails_closed();
+	test_unload_post_probe_int_min_is_reported();
 	puts("RC module load/unload postcondition policies: PASS");
 	return 0;
 }

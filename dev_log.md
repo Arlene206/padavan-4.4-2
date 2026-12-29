@@ -1,3 +1,11 @@
+## 2026-12-29 — Guard module-probe errno conversion against INT_MIN
+
+- Both verified module load and unload policies converted any negative probe result with `-loaded`. A callback returning `INT_MIN` (outside the valid negative-errno range) triggers signed integer overflow, rather than failing closed. The adjacent watchdog module policy already guards this exact boundary.
+- Added a shared conversion helper mapping `INT_MIN` to `EIO` and retaining normal negative-errno translation. Added initial and postcondition regression cases for load and unload, and updated the workflow source contract to require all four conversions to use the guarded helper.
+- Host regression uses GNU89 with ASan/UBSan; target firmware gates are checked separately for the resulting exact SHA.
+
+---
+
 ## 2026-12-29 — Correct regex escaping in the refreshed IAPP/TPROXY checker
 
 - A review of the newly committed source checker found that JavaScript patch-string escaping had doubled the Python raw-regex backslashes. This would have made the updated process-lifecycle check fail to match valid comma/whitespace-separated C arguments.
