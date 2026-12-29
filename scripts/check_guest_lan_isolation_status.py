@@ -937,7 +937,8 @@ for signature, band, bridge_mode in (
     assert "if (mode_status != 0)" in body
     assert "wireless_apcli_configure_auto_connect(ifname_apcli," in compact
     assert "if(sta_auto)" in compact
-    assert compact.index(snapshot_call) < compact.index("wif_control_success(ifname_apcli,1)")
+    apcli_ifup_call = "operation_status=wif_control(ifname_apcli,1);"
+    assert compact.index(snapshot_call) < compact.index(apcli_ifup_call)
     assert "cleanup_failure_status_out" in body
 
 for signature, bridge_managed in (
@@ -964,8 +965,23 @@ for signature, bridge_managed in (
     failure_at = apcli_compact.index(bridge_failure, record_at)
     assert record_at < failure_at
     assert "if (!all_started)" not in apcli_body
-    ifup_at = apcli_compact.index("if(!wif_control_success(ifname_apcli,1))")
-    assert ifup_at < record_at < failure_at
+    ifup_at = apcli_compact.index("operation_status=wif_control(ifname_apcli,1);")
+    errno_at = apcli_compact.index("operation_errno=errno;", ifup_at)
+    normalize_call = (
+        "operation_status=wireless_radio_shutdown_operation_status("
+        "operation_status,operation_errno);"
+    )
+    normalize_at = apcli_compact.index(normalize_call, errno_at)
+    failure_gate_at = apcli_compact.index("if(operation_status!=0){", normalize_at)
+    failure_call = (
+        "wireless_apcli_start_fail("
+        f"ifname_apcli,{bridge_managed},operation_status,cleanup_failure_status_out);"
+    )
+    failure_call_at = apcli_compact.index(failure_call, failure_gate_at)
+    assert (
+        ifup_at < errno_at < normalize_at < failure_gate_at
+        < failure_call_at < record_at < failure_at
+    )
 
 # Inactive APCLI teardown must report rollback completeness separately from
 # an already-failed startup aggregate, so init_bridge can still block br0.

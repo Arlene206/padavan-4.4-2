@@ -1,3 +1,9 @@
+## 2026-12-29 — Update APCLI production checker for preserved startup errno
+
+- Exact-SHA Wireless radio state run `52555308797` on `eeac0512089d89d979d9f4726c7105c49e689dec` passed the compiled wireless and guest policy tests, then failed in `scripts/check_guest_lan_isolation_status.py:940`: two older source assertions still expected `wif_control_success(ifname_apcli, 1)`.
+- Both APCLI bands now call raw `wif_control()`, capture errno, normalize it and pass the concrete status to `wireless_apcli_start_fail()`. The production checker now verifies snapshot-before-UP and the complete capture → normalize → failure rollback → bridge attach ordering for both bands.
+- Checker-only correction; the new APCLI policy regression passed earlier in the run. Exact-head Wireless radio state Actions must rerun. Concurrent iNIC checker work was preserved in parent `ddb73b7c`.
+
 ## 2026-12-29 — Align iNIC startup checker with errno-preserving interface activation
 
 - Exact-source iNIC signal workflow run `52554550788` on `6c0826de3f4c2443f51c1753348b1d8535f664e3` passed all compiled policy binaries and failed only in `scripts/check_inicd_signals.py`: its startup contract still required the removed Boolean `wif_control_success(ifname_inic, 1)` call.
