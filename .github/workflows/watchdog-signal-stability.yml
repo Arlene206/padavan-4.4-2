@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/watchdog-signal-stability.yml"
       - "trunk/user/rc/src/watchdog.c"
+      - "scripts/check_watchdog_start_probe_errno.py"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/ntpd.c"
       - "trunk/user/rc/src/watchdog_instance_lock_policy.h"
@@ -53,6 +54,7 @@ on:
     paths:
       - ".github/workflows/watchdog-signal-stability.yml"
       - "trunk/user/rc/src/watchdog.c"
+      - "scripts/check_watchdog_start_probe_errno.py"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/ntpd.c"
       - "trunk/user/rc/src/watchdog_instance_lock_policy.h"
@@ -890,3 +892,6 @@ jobs:
 
           print("watchdog signal/context and caller contract: PASS")
           PY
+
+      - name: Verify watchdog startup probe wait preserves errno after diagnostics
+        run: python3 scripts/check_watchdog_start_probe_errno.py

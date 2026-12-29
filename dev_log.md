@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve watchdog startup-wait errno after syslog
+
+- `watchdog_start_probe_wait()` captured the checked `service_wait_seconds()` failure, assigned errno, logged it, and returned without restoring errno. Syslog can overwrite errno, so both initial and retry readiness paths in `start_watchdog()` could propagate the diagnostic's errno into rollback and the public lifecycle result.
+- Restore errno immediately after the diagnostic. Add `scripts/check_watchdog_start_probe_errno.py` to verify assignment-before-log, restore-before-return, and both caller capture paths; add the checker to equal push/pull_request workflow filters and execute it in watchdog signal CI.
+- Parent SHA `7dc84e03aaf81e4c8a81486a680139795b380101` exact-head timezone #52469366591, watchdog #52469366918, Process #52469366663/#52469366897, AI handoff #52469366627 and XY-C1 #52469366651 were queued at last observation. These do not validate this newer source commit. New exact-head Actions and same-SHA firmware Build/TRX/artifact are required; physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Preserve timezone helper errno after diagnostics
 
 - `setenv_tz()` and `setkernel_tz()` computed deterministic status values, assigned errno, logged the failure, then returned without restoring errno. Syslog may overwrite errno, so PID 1, watchdog and command callers could lose the actual checked NVRAM, environment-publication, clock-read or time-conversion failure.

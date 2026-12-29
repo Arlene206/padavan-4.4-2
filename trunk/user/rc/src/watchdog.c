@@ -1331,6 +1331,7 @@ watchdog_start_probe_wait(unsigned int seconds)
 	errno = status;
 	logmessage("watchdog", "watchdog startup probe wait failed (status=%d)",
 		   status);
+	errno = status;
 	return status;
 }
 
