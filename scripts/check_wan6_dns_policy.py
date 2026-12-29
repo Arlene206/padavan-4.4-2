@@ -39,6 +39,15 @@ require("if (status != 0)" in builder[builder.index(validation):builder.index(as
 
 require("inet_pton(AF_INET6, address, &parsed) == 1" in POLICY,
         "policy must accept only one IPv6 literal")
+require('#include "wan6_address_policy.h"' in POLICY and
+        "wan6_address_has_embedded_ipv4(address)" in POLICY and
+        "IN6_IS_ADDR_LOOPBACK(address)" in POLICY,
+        "DNS endpoints must reject embedded-IPv4 forms without rejecting the loopback proxy exception")
+require(TEST.count('"::192.0.2.53"') >= 2 and
+        TEST.count('"::ffff:192.0.2.53"') >= 2,
+        "both static and DHCPv6 DNS tests must reject IPv4-compatible and IPv4-mapped addresses")
+require(TEST.count('"64:ff9b::c000:201"') >= 2,
+        "static and DHCPv6 DNS validation must preserve legitimate NAT64-prefix endpoints")
 require("test_static_dns_server_validation_accepts_ipv6_and_empty_slots" in TEST,
         "valid IPv6 and optional empty slots need regression coverage")
 require("test_static_dns_server_validation_rejects_non_literals_and_injection" in TEST,

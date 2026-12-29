@@ -10,6 +10,7 @@
 #include "wan_nvram_status_policy.h"
 #include "wan6_startup_snapshot_policy.h"
 #include "wan_ipv6_service_policy.h"
+#include "wan6_address_policy.h"
 
 /*
  * Static DNS fields are individual IPv6 literals, not lists or hostnames.
@@ -19,13 +20,17 @@
  * recursive resolvers.
  */
 /* DNS recursive-server endpoints must be unicast. Loopback remains
- * accepted for deployments that deliberately use a local DNS proxy. */
+ * accepted for deployments that deliberately use a local DNS proxy.
+ * IPv4-compatible and IPv4-mapped representations are not native IPv6
+ * resolver endpoints and must not be published as IPv6 DNS servers. */
 static inline int
 wan6_dns_address_is_usable(const struct in6_addr *address)
 {
 	return address != NULL &&
 	       !IN6_IS_ADDR_UNSPECIFIED(address) &&
-	       !IN6_IS_ADDR_MULTICAST(address);
+	       !IN6_IS_ADDR_MULTICAST(address) &&
+	       (IN6_IS_ADDR_LOOPBACK(address) ||
+		!wan6_address_has_embedded_ipv4(address));
 }
 
 static inline int

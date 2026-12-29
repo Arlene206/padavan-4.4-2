@@ -326,6 +326,7 @@ test_static_dns_server_validation_accepts_ipv6_and_empty_slots(void)
 {
 	assert(wan6_dns_validate_static_server("2001:db8::53") == 0);
 	assert(wan6_dns_validate_static_server("::1") == 0);
+	assert(wan6_dns_validate_static_server("64:ff9b::c000:201") == 0);
 	assert(wan6_dns_validate_static_server("fe80::1") == 0);
 	assert(wan6_dns_validate_static_server("") == 0);
 }
@@ -341,6 +342,8 @@ test_static_dns_server_validation_rejects_non_literals_and_injection(void)
 	assert(wan6_dns_validate_static_server("2001:db8::xyz") == EINVAL);
 	assert(wan6_dns_validate_static_server("::") == EINVAL);
 	assert(wan6_dns_validate_static_server("ff02::fb") == EINVAL);
+	assert(wan6_dns_validate_static_server("::192.0.2.53") == EINVAL);
+	assert(wan6_dns_validate_static_server("::ffff:192.0.2.53") == EINVAL);
 }
 
 static void
@@ -350,6 +353,7 @@ test_dhcp_dns_server_list_accepts_valid_literals_and_withdrawal(void)
 	assert(wan6_dns_validate_server_list("2001:db8::53") == 0);
 	assert(wan6_dns_validate_server_list(
 		"2001:db8::53  2001:db8::54\tfd00::1") == 0);
+	assert(wan6_dns_validate_server_list("64:ff9b::c000:201") == 0);
 }
 
 static void
@@ -369,6 +373,8 @@ test_dhcp_dns_server_list_rejects_malformed_tokens_and_controls(void)
 	assert(wan6_dns_validate_server_list("ff02::fb") == EINVAL);
 	assert(wan6_dns_validate_server_list(
 		"2001:db8::53 ff02::1") == EINVAL);
+	assert(wan6_dns_validate_server_list("::192.0.2.53") == EINVAL);
+	assert(wan6_dns_validate_server_list("::ffff:192.0.2.53") == EINVAL);
 }
 
 
