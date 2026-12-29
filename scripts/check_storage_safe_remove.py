@@ -2360,12 +2360,12 @@ require("rc_notify_merge_action_result(action_result,restart_iptv(is_ap_mode))" 
 require("int stop_igmpproxy(char *wan_ifname);" in rc_header,
         "RC header must export checked IPTV stop status")
 
-stop_all = body(services, "int\nstop_services(int stopall)")
+stop_all = body(services, "int\nstop_services_internal(int stopall, int stop_usb_printer)")
 require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "p910nd", stop_p910nd());' in stop_all and
         'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "IPTV proxies", stop_igmpproxy(NULL));' in stop_all,
         "stop_services must aggregate printer and IPTV proxy stop failures")
 flash = body(rc, "flash_firmware(void)")
-require("service_stop_status = stop_services(0);" in flash and
+require("service_stop_status = stop_services_without_usb_printer(0);" in flash and
         "if (upnp_stop_status != 0 || service_stop_status != 0)" in flash,
         "firmware write must be blocked by failed printer or IPTV proxy stop")
 flash_gate = flash.index("if (safe_remove_all_stor_devices_with_snapshot(0, &storage_eject_complete, &snapshot) != 0)")

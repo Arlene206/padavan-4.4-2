@@ -405,7 +405,7 @@ assert "firmware_update_start_iappd()" in iappd_restore
 iappd_test_action = block(iappd_source, "test_running()")
 assert "process_state" in iappd_test_action
 assert 'test) test_running; exit $? ;;' in iappd_source
-iappd_stop_group = block(services_source, "stop_services(int stopall)")
+iappd_stop_group = block(services_source, "stop_services_internal(int stopall, int stop_usb_printer)")
 iappd_stop_compact = "".join(iappd_stop_group.split())
 iappd_stop_script = block(services_source, "stop_ralink_iappd_script(void)")
 iappd_stop_script_compact = "".join(iappd_stop_script.split())
@@ -546,7 +546,7 @@ stop_calls = (
     "vpn_server_stop_status = stop_vpn_server_under_lifecycle_lock();",
     "release_status = vpn_server_lifecycle_lock_release(lock_fd);",
     "upnp_stop_status = stop_upnp();",
-    "service_stop_status = stop_services(0);",
+    "service_stop_status = stop_services_without_usb_printer(0);",
     "pppoe_stop_status = set_passthrough_pppoe(0);",
 )
 for index, call in enumerate(stop_calls):
@@ -594,7 +594,7 @@ write_call = 'flash_status = eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, 
 assert write_call in flash
 assert "int upnp_stop_status, service_stop_status;" in flash
 upnp_stop_call = "upnp_stop_status = stop_upnp();"
-services_stop_call = "service_stop_status = stop_services(0);"
+services_stop_call = "service_stop_status = stop_services_without_usb_printer(0);"
 assert flash.count(upnp_stop_call) == 1
 assert flash.count(services_stop_call) == 1
 assert flash.index(upnp_stop_call) < flash.index(services_stop_call)

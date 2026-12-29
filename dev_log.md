@@ -1,3 +1,9 @@
+## 2026-12-28 — Finish migration of storage and firmware stop contracts
+
+- Exact storage regression for 2b3a284b failed after its C regression passed because a second, later section of check_storage_safe_remove.py still extracted the public stop_services() wrapper and expected p910nd/IPTV aggregation there. The implementation lives in stop_services_internal(); the firmware path intentionally uses stop_services_without_usb_printer(0).
+- Updated the remaining storage checker assertions and the corresponding XY-C1 firmware notification checker (including Ralink IAPP ordering and firmware call expectations) to the shared internal function / printer-excluded entry point. Ordinary shutdown still uses the public wrapper.
+- These are test-contract corrections only; exact-head Actions for the resulting commit remain pending.
+
 ## 2026-12-28 — Update optional-app shutdown checker for printer-excluded firmware stop
 
 - The DNS Forwarder and Ralink IAPP source checks also extracted the public stop_services() wrapper instead of stop_services_internal(). The firmware abort assertion still expected stop_services(0), although the printer transaction now uses stop_services_without_usb_printer(0).
