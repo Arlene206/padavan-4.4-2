@@ -4943,7 +4943,11 @@ int wan_start_failure_errno = 0;
 					   wan_ifname, ipv6_type_status);
 			} else if (ipv6_is_sit < 0) {
 				/* Preserve disabled-mode teardown even when MTU setup failed. */
-				int ipv6_status = wan6_up(wan_ifname, unit);
+				int ipv6_status;
+				errno = 0;
+				ipv6_status = wan6_up(wan_ifname, unit);
+				wan_start_failure_errno = rc_service_start_first_negative_errno(
+					wan_start_status, wan_start_failure_errno, ipv6_status, errno);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, ipv6_status);
 				if (ipv6_status != 0)
@@ -4959,7 +4963,11 @@ int wan_start_failure_errno = 0;
 						   wan_ifname, ipv6_if_status);
 				} else if (wan_static_ipv6_setup_allowed(
 						static_ipoe_mtu_status, ipv6_is_ppp)) {
-					int ipv6_status = wan6_up(wan_ifname, unit);
+					int ipv6_status;
+					errno = 0;
+					ipv6_status = wan6_up(wan_ifname, unit);
+					wan_start_failure_errno = rc_service_start_first_negative_errno(
+						wan_start_status, wan_start_failure_errno, ipv6_status, errno);
 					wan_start_status = rc_first_service_start_status(
 						wan_start_status, ipv6_status);
 					if (ipv6_status != 0)

@@ -680,6 +680,26 @@ assert interface_failure.index(interface_error_record.group(0)) < interface_fail
 assert "continue;" in interface_failure
 assert "return wan_start_status;" in wan_start
 assert re.search(r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*ipv6_status\s*\)\s*;", wan_start)
+
+# wan6_up() preserves errno when disabled-mode teardown or native activation
+# fails with -1; capture both results before diagnostics and later WAN work.
+wan6_up_call = "ipv6_status=wan6_up(wan_ifname,unit);"
+wan6_up_capture = (
+    "wan_start_failure_errno=rc_service_start_first_negative_errno("
+    "wan_start_status,wan_start_failure_errno,ipv6_status,errno);"
+)
+assert wan_start.count(wan6_up_call) == 2
+wan6_up_cursor = 0
+for _ in range(2):
+    call_pos = wan_start.index(wan6_up_call, wan6_up_cursor)
+    errno_clear = wan_start.rfind("errno=0;", 0, call_pos)
+    capture_pos = wan_start.index(wan6_up_capture, call_pos)
+    status_merge = wan_start.index(
+        "wan_start_status=rc_first_service_start_status(wan_start_status,ipv6_status);",
+        capture_pos,
+    )
+    assert errno_clear < call_pos < capture_pos < status_merge
+    wan6_up_cursor = status_merge + 1
 ndis_launch_call = "vlan_result = launch_wan_usbnet(unit);"
 assert ndis_launch_call in wan_start
 ndis_launch_pos = wan_start.index(ndis_launch_call)
