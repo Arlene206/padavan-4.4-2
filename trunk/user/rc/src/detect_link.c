@@ -73,6 +73,8 @@ static volatile sig_atomic_t dl_pending_events = 0;
 static int dl_instance_lock_fd = -1;
 
 static int dl_wan_status_known = 0;
+/* SIGHUP LED refreshes may consume WAN state only after a current PHY sample. */
+static int dl_wan_link_sample_valid = 0;
 static int dl_status_wan = 0;
 static int dl_status_wan_old = -1;
 static int dl_status_wan_nvram_old = -1;
@@ -226,6 +228,7 @@ static int
 dl_reset_state(void)
 {
 	int ap_mode, status;
+	int previous_ap_mode = dl_is_ap_mode;
 
 	/* Never collapse an AP/router NVRAM read error into router mode. */
 	ap_mode = dl_is_ap_mode;
@@ -234,6 +237,8 @@ dl_reset_state(void)
 						&dl_is_ap_mode);
 	if (status != 0)
 		return status;
+	if (previous_ap_mode != dl_is_ap_mode)
+		dl_wan_link_sample_valid = 0;
 
 	dl_counter_total = 0;
 	dl_counter_wan_down = 0;
@@ -577,7 +582,8 @@ dl_on_timer(void)
 	is_link_changed = 0;
 	link_changed_result = phy_status_port_link_changed(&is_link_changed);
 	if (switch_status_link_refresh_required(dl_initialized,
-	                                       dl_refresh_pending,
+	                                       dl_refresh_pending ||
+	                                       !dl_wan_link_sample_valid,
 	                                       link_changed_result,
 	                                       is_link_changed)) {
 		int phy_link;
@@ -606,6 +612,7 @@ dl_on_timer(void)
 
 	wan_link_sample_actions_allowed = detect_link_wan_sample_actions_allowed(
 		dl_wan_status_known, wan_link_sample_attempted, wan_link_result);
+	dl_wan_link_sample_valid = wan_link_sample_actions_allowed;
 
 	if (!is_ap_mode) {
 		if (wan_link_sample_actions_allowed)
@@ -655,7 +662,10 @@ dl_update_leds(void)
 					  &dl_led_nvram_wan_error) == 0);
 	if (wan_led_known && !dl_is_ap_mode) {
 		if (front_led_x == 1) {
-			dl_state = dl_status_wan;
+			if (dl_wan_link_sample_valid)
+				dl_state = dl_status_wan;
+			else
+				wan_led_known = 0;
 		} else if (front_led_x == 2) {
 			wisp_status = get_wan_wisp_active_status(
 				&is_wisp_active, &wisp_link);
@@ -678,6 +688,8 @@ dl_update_leds(void)
 						dl_note_wan_ipv4_status(
 							modem_identity_status, dl_status_wan);
 						wan_led_known = 0;
+					} else if (!is_modem_wan && !dl_wan_link_sample_valid) {
+						wan_led_known = 0;
 					} else {
 						ipv4_status = dl_wan_ipv4_led_snapshot(
 							is_modem_wan ? 0 : 1,
@@ -695,16 +707,21 @@ dl_update_leds(void)
 			dl_state = get_internet_state_cached();
 		}
 	} else if (wan_led_known) {
-		if (front_led_x == 1)
-			dl_state = dl_status_wan;
-		else if (front_led_x == 3)
+		if (front_led_x == 1) {
+			if (dl_wan_link_sample_valid)
+				dl_state = dl_status_wan;
+			else
+				wan_led_known = 0;
+		} else if (front_led_x == 3)
 			dl_state = get_internet_state_cached();
 	}
 	if (wan_led_known)
 		LED_CONTROL(LED_WAN, (dl_state) ? LED_ON : LED_OFF);
 
 	if (dl_read_led_mode("front_led_lan", &front_led_x,
-			     &dl_led_nvram_lan_error) == 0) {
+			     &dl_led_nvram_lan_error) == 0 &&
+	    detect_link_lan_led_refresh_allowed(
+		    front_led_x, dl_wan_link_sample_valid)) {
 		dl_state = 0;
 		if (front_led_x == 1)
 			dl_state = dl_status_wan;

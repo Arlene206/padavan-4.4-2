@@ -611,6 +611,19 @@ jobs:
           assert timer.index("wan_link_sample_actions_allowed = detect_link_wan_sample_actions_allowed(") < timer.index("dl_handle_link_wan();")
           assert "else\n\t\t\tdl_dispatch_post_wan_script_if_pending();" in timer
           assert "front_led_wan == 2 && wan_link_sample_actions_allowed" in timer
+          assert "static int dl_wan_link_sample_valid = 0;" in source
+          reset = body(source, "dl_reset_state(void)")
+          assert "previous_ap_mode != dl_is_ap_mode" in reset
+          assert "dl_wan_link_sample_valid = 0;" in reset
+          assert "dl_refresh_pending ||" in timer
+          assert "!dl_wan_link_sample_valid," in timer
+          assert "dl_wan_link_sample_valid = wan_link_sample_actions_allowed;" in timer
+          update_leds = body(source, "dl_update_leds(void)")
+          assert "if (dl_wan_link_sample_valid)" in update_leds
+          assert "!is_modem_wan && !dl_wan_link_sample_valid" in update_leds
+          assert "front_led_x, dl_wan_link_sample_valid" in update_leds
+          assert update_leds.index("detect_link_lan_led_refresh_allowed(") < update_leds.index("LED_CONTROL(LED_LAN")
+          assert "test_composite_lan_led_waits_for_valid_wan_sample();" in test
           lan_handler = body(source, "dl_handle_link_lan(int wan_sample_valid)")
           assert "detect_link_lan_led_refresh_allowed(front_led_lan," in lan_handler
           policy_offset = lan_handler.index("detect_link_lan_led_refresh_allowed(")

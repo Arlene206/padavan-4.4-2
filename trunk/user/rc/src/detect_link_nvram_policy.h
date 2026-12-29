@@ -34,7 +34,7 @@ detect_link_wan_sample_actions_allowed(int sample_known,
 static inline int
 detect_link_lan_led_refresh_allowed(int led_mode, int wan_sample_valid)
 {
-	return led_mode != 3 || wan_sample_valid != 0;
+	return (led_mode != 1 && led_mode != 3) || wan_sample_valid != 0;
 }
 
 

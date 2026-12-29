@@ -137,7 +137,8 @@ test_composite_lan_led_waits_for_valid_wan_sample(void)
 	assert(detect_link_lan_led_refresh_allowed(2, 0) == 1);
 	assert(detect_link_lan_led_refresh_allowed(3, 0) == 0);
 	assert(detect_link_lan_led_refresh_allowed(3, 1) == 1);
-	assert(detect_link_lan_led_refresh_allowed(1, 0) == 1);
+	assert(detect_link_lan_led_refresh_allowed(1, 0) == 0);
+	assert(detect_link_lan_led_refresh_allowed(1, 1) == 1);
 }
 
 static void
