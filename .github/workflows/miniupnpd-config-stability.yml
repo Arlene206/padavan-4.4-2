@@ -995,9 +995,12 @@ jobs:
           )
           mask_validate = start_compact.index("ipv4_netmask_is_contiguous(lan_mask)", lan_hwaddr_read)
           subnet_derive = start_compact.index("ip2class(lan_addr,lan_mask,lan_class", mask_validate)
+          mac_validate = start_compact.index("miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)", subnet_derive)
           config_publish = start_compact.index('miniupnpd_config_publish("/etc/miniupnpd.conf"')
-          assert lan_addr_read < lan_mask_read < lan_hwaddr_read < mask_validate < subnet_derive < config_publish
-          assert "ether_atoe(lan_hwaddr,lan_mac);" in start_compact
+          assert lan_addr_read < lan_mask_read < lan_hwaddr_read < mask_validate < subnet_derive < mac_validate < config_publish
+          assert "miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)" in start_compact
+          assert "LAN hardware address is not a valid six-octet MAC" in start
+          assert "ether_atoe(lan_hwaddr,lan_mac);" not in start_compact
           for unsafe_read in (
               'nvram_safe_get("lan_ipaddr")',
               'nvram_safe_get("lan_netmask")',
