@@ -9,6 +9,7 @@ source = (RC / "net_wifi.c").read_text()
 policy = (RC / "wireless_radio_policy.h").read_text()
 tests = (RC / "tests/wireless_radio_policy.c").read_text()
 restart_tests = (RC / "tests/wireless_restart_policy.c").read_text()
+restart_policy = (RC / "wireless_restart_policy.h").read_text()
 
 
 def function_body(text: str, signature: str) -> str:
@@ -77,21 +78,63 @@ assert "wireless_apcli_wisp_active_snapshot_status(&transaction,p_wisp_ifname)" 
 assert "wireless_apcli_wisp_snapshot_status(&transaction,p_wisp_ifname)" not in "".join(active_getter.split())
 assert "test_apcli_wisp_active_resolve_preserves_radio_gate" in tests
 
-wan_snapshot = function_body(
+# Legacy snapshot callers keep their ABI; the AP-client restart reconciler
+# gets mode, WISP band and MAN identity from one transaction generation.
+legacy_snapshot = "".join(function_body(
     source,
     "get_apcli_wan_snapshot_status(int include_man_without_wisp,",
+).split())
+assert "get_apcli_wan_snapshot_status_internal(" in legacy_snapshot
+assert "p_wisp_ifname,NULL" in legacy_snapshot
+
+snapshot_internal = "".join(function_body(
+    source,
+    "get_apcli_wan_snapshot_status_internal(int include_man_without_wisp,",
+).split())
+assert "wireless_restart_apcli_wan_snapshot_read(" in snapshot_internal
+assert "wireless_apcli_wan_snapshot_ops" in snapshot_internal
+
+snapshot_policy = "".join(function_body(
+    restart_policy, "wireless_restart_apcli_wan_snapshot_read("
+).split())
+snapshot_order = (
+    "operations->begin(context)",
+    "operations->read_ap_mode(context,is_ap_mode)",
+    "operations->read_wisp(context,p_wisp_ifname)",
+    "operations->read_man(context,man_ifname,man_ifname_size)",
+    "operations->end(context)",
 )
-wan_snapshot_compact = "".join(wan_snapshot.split())
-wan_begin = wan_snapshot_compact.index("nvram_transaction_begin(&transaction)")
-wisp_read = wan_snapshot_compact.index("wireless_apcli_wisp_snapshot_status(&transaction,p_wisp_ifname)")
-man_gate = wan_snapshot_compact.index("if(status==0&&(include_man_without_wisp||*p_wisp_ifname))")
-man_read = wan_snapshot_compact.index('wireless_apcli_snapshot_text(&transaction,"wan0_ifname",man_ifname,man_ifname_size)')
-wan_end = wan_snapshot_compact.index("nvram_transaction_end(&transaction)")
-assert wan_begin < wisp_read < man_gate < man_read < wan_end
-assert "include_man_without_wisp!=0&&include_man_without_wisp!=1" in wan_snapshot_compact
-assert "if(status==0)status=end_status;" in wan_snapshot_compact
-assert "man_ifname[0]='\\0';" in wan_snapshot_compact
-assert "*p_wisp_ifname=NULL;" in wan_snapshot_compact
+assert all(token in snapshot_policy for token in snapshot_order)
+assert [snapshot_policy.index(token) for token in snapshot_order] == sorted(
+    snapshot_policy.index(token) for token in snapshot_order
+)
+assert "if(!is_ap_mode||!*is_ap_mode)" in snapshot_policy
+assert "if(status==0)status=end_status;" in snapshot_policy
+assert "errno=status;" in snapshot_policy
+
+mode_reader = "".join(function_body(
+    source,
+    "wireless_apcli_wan_snapshot_read_mode(void *context, int *is_ap_mode)",
+).split())
+assert 'nvram_transaction_get(transaction,"wan_route_x",&mode_value)' in mode_reader
+assert "rc_ap_mode_read_status(api_result,saved_errno,mode_value,is_ap_mode)" in mode_reader
+
+mode_snapshot_api = "".join(function_body(
+    source,
+    "get_apcli_wan_snapshot_with_mode_status(int include_man_without_wisp,",
+).split())
+assert "get_apcli_wan_snapshot_status_internal(" in mode_snapshot_api
+assert "if(!is_ap_mode)return-EINVAL;" in mode_snapshot_api
+
+for test_name in (
+    "test_apcli_snapshot_reads_mode_wisp_and_man_in_one_transaction",
+    "test_apcli_snapshot_skips_router_only_reads_in_ap_mode",
+    "test_apcli_snapshot_preserves_read_error_when_release_also_fails",
+    "test_apcli_snapshot_invalidates_values_on_close_failure",
+    "test_apcli_snapshot_begin_failure_does_not_read_or_release",
+    "test_apcli_snapshot_rejects_invalid_mode_before_wisp_reads",
+):
+    assert test_name in restart_tests
 
 manual_change = function_body(
     source,
@@ -114,7 +157,12 @@ transition = reconcile_compact.index("wireless_restart_apcli_wan_transition_acti
 stop = reconcile_compact.index("status=stop_wan();")
 full_restart = reconcile_compact.index("status=full_restart_wan();")
 reconnect = reconcile_compact.index("status=try_wan_reconnect(1,0);")
-assert "get_apcli_wan_snapshot_status(1,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)" in reconcile_compact
+assert "get_apcli_wan_snapshot_with_mode_status(1,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname,&is_ap_mode)" in reconcile_compact
+assert "get_ap_mode_status(" not in reconcile_compact
+assert "if(ifname_status!=0)" in reconcile_compact
+assert "if(is_ap_mode)return0;" in reconcile_compact
+assert "operation_errno=wireless_restart_failure_errno(ifname_status,operation_errno);" in reconcile_compact
+assert "rc_service_lifecycle_restore_errno(operation_errno);" in reconcile_compact
 assert "get_wan_unit_value_copy_status(" not in reconcile_compact
 assert "get_apcli_wisp_ifname_status(" not in reconcile_compact
 wan_source = (RC / "net_wan.c").read_text()
