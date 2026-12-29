@@ -1,3 +1,11 @@
+## 2026-12-30 — Compare TPROXY ordering offsets using whitespace-free normalization
+
+- The exact-main Process inventory/lifecycle regression run `#52635992516` failed at the TPROXY aggregate-order assertion after all preceding checks passed.
+- `iappd_boot_compact` removes all whitespace with `"".join(...split())`, but the compact-prefix offset had been counted with `" ".join(...split())`. That offset measured a different string, so it could exceed the actual compact aggregate position even though the source order is correct.
+- Use the same whitespace-free normalization for both strings. This changes only the checker; rerun the exact-SHA Process lifecycle workflow to verify the correction.
+
+---
+
 ## 2026-12-29 — Compare TPROXY source offsets in the same normalized string
 
 - The Process Inventory/Lifecycle run `#52635299007` reached the IAPP/TPROXY integration checker after the process-inventory, bounded-wait and other lifecycle checks passed. It failed because the checker compared an offset from whitespace-compacted source against an offset from the unmodified source; the TPROXY aggregate itself was correctly ordered after its log call.

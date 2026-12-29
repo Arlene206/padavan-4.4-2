@@ -4801,7 +4801,7 @@ tproxy_aggregate = (
 )
 assert tproxy_aggregate in iappd_boot_compact
 assert tproxy_clear_at < tproxy_call_at < tproxy_errno_at < tproxy_message_at < tproxy_log_end
-tproxy_log_end_compact = len(" ".join(iappd_boot[:tproxy_log_end].split()))
+tproxy_log_end_compact = len("".join(iappd_boot[:tproxy_log_end].split()))
 assert iappd_boot_compact.index(tproxy_aggregate) > tproxy_log_end_compact
 assert 'system("modprobe xt_TPROXY")' not in iappd_boot
 assert not re.search(
