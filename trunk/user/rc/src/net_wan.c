@@ -4017,6 +4017,7 @@ start_wan_internal(int *remote_service_status_out)
 	int vlan_result, mtu_status, interface_status, interface_cleanup_status;
 	int cleanup_status;
 	int callback_status;
+	int config_failure_errno, abort_status;
 	int static_address_clear_status;
 	int wan_start_status = 0, wan_up_status, wan_route_status = 0, sysctl_status;
 	int remote_service_status = 0, remote_service_status_ready = 0;
@@ -4076,15 +4077,20 @@ int wan_start_failure_errno = 0;
 		return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);
 	}
 
+	errno = 0;
 	vlan_result = config_vinet_wan();
 	if (vlan_result != 0) {
+		config_failure_errno = rc_service_start_status_errno(vlan_result, errno);
 		wan_start_status = rc_first_service_start_status(
 			wan_start_status, vlan_result);
 		logmessage(LOGNAME, "aborting WAN startup: WAN VLAN configuration failed (%d)", vlan_result);
 		cleanup_status = remove_cb_links();
 		if (cleanup_status != 0)
 			logmessage(LOGNAME, "WAN startup callback cleanup incomplete (status=%d)", cleanup_status);
-		return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);
+		abort_status = wan_start_abort_with_remote_service_status(
+			wan_start_status, remote_service_status_out);
+		rc_service_lifecycle_restore_errno(config_failure_errno);
+		return abort_status;
 	}
 
 	/*
@@ -4092,8 +4098,10 @@ int wan_start_failure_errno = 0;
 	 * DHCP/ZeroConf client. On migration failure, leave no client running
 	 * against an interface whose address/administrative state is unknown.
 	 */
+	errno = 0;
 	vlan_result = config_apcli_wisp();
 	if (vlan_result != 0) {
+		config_failure_errno = rc_service_start_status_errno(vlan_result, errno);
 		wan_start_status = rc_first_service_start_status(
 			wan_start_status, vlan_result);
 		logmessage(LOGNAME, "aborting WAN startup: AP-client WISP migration failed (status=%d)",
@@ -4101,7 +4109,10 @@ int wan_start_failure_errno = 0;
 		cleanup_status = remove_cb_links();
 		if (cleanup_status != 0)
 			logmessage(LOGNAME, "WAN startup callback cleanup incomplete (status=%d)", cleanup_status);
-		return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);
+		abort_status = wan_start_abort_with_remote_service_status(
+			wan_start_status, remote_service_status_out);
+		rc_service_lifecycle_restore_errno(config_failure_errno);
+		return abort_status;
 	}
 
 	vlan_result = launch_viptv_wan();

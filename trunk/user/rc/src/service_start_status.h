@@ -38,6 +38,23 @@ rc_service_start_failure_errno(int status, int operation_errno)
 }
 
 /*
+ * Network helpers may return -errno, while daemon wrappers use -1 with errno.
+ * Resolve either convention before caller-side cleanup/logging can overwrite
+ * the original failure. A bare -1 without errno is reported as EIO.
+ */
+static inline int
+rc_service_start_status_errno(int status, int operation_errno)
+{
+	if (status < -1)
+		return -status;
+	if (status > 0)
+		return status;
+	if (status == -1 && operation_errno > 0)
+		return operation_errno;
+	return EIO;
+}
+
+/*
  * Preserve errno only when this is the first failed start and the operation
  * uses the -1/errno contract. Positive status-returning APIs already carry
  * their failure cause in the return value.
