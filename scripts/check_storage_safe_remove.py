@@ -1016,6 +1016,41 @@ for path in ("trunk/user/rc/src/rc_factory_reset_cli_policy.h",
              "trunk/user/rc/src/tests/rc_factory_reset_cli_policy.c"):
     require(push_filters.count(path) == 1 and pull_filters.count(path) == 1,
             "factory reset helper and regression must trigger push and pull_request checks")
+factory_reset_erase = body(rc, "erase_nvram(void)")
+factory_reset_erase_compact = "".join(factory_reset_erase.split())
+erase_call = factory_reset_erase_compact.index(
+    "errno=0;status=rc_nvram_erase_and_commit(&rc_nvram_ops,NULL);"
+)
+erase_errno_capture = factory_reset_erase_compact.index(
+    "operation_errno=errno;", erase_call
+)
+erase_failure_errno = factory_reset_erase_compact.index(
+    "failure_errno=rc_factory_reset_failure_errno(status,operation_errno);",
+    erase_errno_capture,
+)
+erase_diagnostic = factory_reset_erase_compact.index(
+    'logmessage(LOGNAME,"NVRAMresetflagcouldnotbedurablycommitted(errno=%d)",failure_errno);',
+    erase_failure_errno,
+)
+erase_errno_restore = factory_reset_erase_compact.index(
+    "errno=failure_errno;", erase_diagnostic
+)
+erase_failure_return = factory_reset_erase_compact.index(
+    "returnstatus;", erase_errno_restore
+)
+require(
+    erase_call < erase_errno_capture < erase_failure_errno < erase_diagnostic
+    < erase_errno_restore < erase_failure_return,
+    "factory reset must preserve the original NVRAM set/commit errno across logging",
+)
+require(
+    "rc_factory_reset_failure_errno(-1,ENOSPC)==ENOSPC" in
+        "".join(factory_reset_test.split())
+    and "rc_factory_reset_failure_errno(-1,0)==EIO" in
+        "".join(factory_reset_test.split())
+    and "rc_factory_reset_failure_errno" in factory_reset_policy,
+    "factory reset NVRAM errno fallback must have regression coverage",
+)
 require(
     "Compile and run factory reset CLI argument regression" in workflow,
     "factory reset CLI regression must run in the storage workflow",

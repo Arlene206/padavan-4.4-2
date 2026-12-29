@@ -1272,9 +1272,19 @@ erase_storage(void)
 int
 erase_nvram(void)
 {
-	if (rc_nvram_erase_and_commit(&rc_nvram_ops, NULL) < 0) {
-		logmessage(LOGNAME, "NVRAM reset flag could not be durably committed");
-		return -1;
+	int status, operation_errno, failure_errno;
+
+	errno = 0;
+	status = rc_nvram_erase_and_commit(&rc_nvram_ops, NULL);
+	operation_errno = errno;
+	if (status < 0) {
+		failure_errno = rc_factory_reset_failure_errno(
+			status, operation_errno);
+		logmessage(LOGNAME,
+			   "NVRAM reset flag could not be durably committed (errno=%d)",
+			   failure_errno);
+		errno = failure_errno;
+		return status;
 	}
 
 	return 0;
