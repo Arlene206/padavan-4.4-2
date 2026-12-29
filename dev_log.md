@@ -1,3 +1,9 @@
+## 2026-12-29 — Align guest-disable checker with status-preserving down path
+
+- Exact-SHA Wireless radio state run `52550832602` confirmed the radio policy and guest isolation host tests pass, then failed at `check_guest_lan_isolation_status.py:396` because a legacy source assertion still required the removed `wif_control_success()` Boolean gate.
+- Updated the checker to assert the new raw `wif_control()` status capture occurs before guest operation recording and bridge detach. The prior checker block already verifies errno reset, immediate capture, shared normalization and scheduler publication gating in both bands.
+- This is a checker-only correction; source behavior remains the tested `764ec9a4064c10bbebb411f96e39436d2bb758af` change. Exact-SHA Actions for the correction are the next validation gate.
+
 ## 2026-12-29 — Preserve interface errors when manually disabling guest APs
 
 - Both band-specific guest AP disable paths still passed interface-down results through Boolean `wif_control_success()` and replaced every failure with generic `-EIO`, discarding the real backend errno.

@@ -392,11 +392,12 @@ for signature, finish_label in (
     assert local_escalation_pos < local_escalation_global_pos < second_shared_failure < second_global_rollback
     assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
     assert "wireless_guest_isolation_control_result(is_ap_changed, &control_status)" in body
-    down_gate = "if (!wif_control_success(ifname_ap, 0))"
-    down_pos = body.index(down_gate)
-    down_record = body.index("wireless_guest_isolation_status_record(&control_status", down_pos)
+    down_call = "down_status = wif_control(ifname_ap, 0);"
+    down_pos = body.index(down_call)
+    down_record = body.index("wireless_guest_isolation_record(&control_status", down_pos)
     detach_pos = body.index("wireless_guest_bridge_membership_record(&control_status,", down_record)
     assert down_pos < down_record < detach_pos
+    assert "if (!wif_control_success(ifname_ap, 0))" not in body
     assert "goto " + finish_label + ";" not in body[down_record:detach_pos]
 
 guest_bridge_record = function_body(
