@@ -1,73 +1,61 @@
-# Current authoritative handoff — 2026-12-29 (Wi-Fi shutdown propagation and MiniUPnP transaction)
+# Current authoritative handoff — 2026-12-29 (procfs identity and rollback validation)
 
-## Newest authoritative override — 2026-12-29
+## Newest authoritative override
 
-This state supersedes older branch-head, OpenVPN/PID 1 task, and pending-CI notes retained below. Startup recovery and main/backup audit have already been completed in this development period. Do not repeat them.
-
-### Live main and recent commits
-
-- Exact current main: `528401226ce7946dd80eb54b3ba51e08a6c5fe09`.
-- `528401226ce7946dd80eb54b3ba51e08a6c5fe09` — `test(upnp): check LAN snapshot cases in owning suite`. Corrected the process-lifecycle checker to look for MiniUPnP MAC/transaction regression cases in `trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c`, not the unrelated Samba NVRAM suite.
-- `ca5c8eede2151d8437e3d8e27af029c044c01168` — aligned MiniUPnP LAN MAC checker expectations with the formatted preflight call.
-- `213d5a746e61aa992e75eaabfd4e6ec2ffb58775` — aligned the WAN/UPnP checker with the transactional LAN identity snapshot call.
-- `9f8398f2cfe6d35433eeffc49f508684f351d9af` — refreshed Wi-Fi restart/iNIC lifecycle contracts after errno-preserving shutdown propagation.
-- `24b31c64d0d5817a06e01b381c6a5bba8edb258c` — production MiniUPnP LAN identity snapshot: address, mask, hardware address, and interface identity are read as one NVRAM transaction before restart preflight.
-- `6ac52f13c0b423d1ed58dc817fd1f6c5d08da80e` — Wi-Fi restart callers preserve concrete stop status/errno across primary-radio and DBDC peer rollback paths, instead of reducing failures to generic `-EIO`.
+- Main at checkpoint: `693413f140e0e9c8abcd5dc56fe15f71870a79d4`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not write it or force-push.
+- Startup recovery, relay-record reading, and the one-time main/backup audit have already been completed in this development period. Do not repeat them.
+- The earlier handoff's first IPTV proxy rollback caller-audit task is complete. The callers in `net.c` were checked; the rollback helper preserves primary startup errno, stop status/errno, final process state, and scan error. No production defect was found in that caller slice.
 
-### Exact-head Actions for current main
+## Completed work in this development period
 
-All four runs completed with conclusion SUCCESS and `head_sha=528401226ce7946dd80eb54b3ba51e08a6c5fe09`:
+- `1edb203f1aabb2aec39bee3a2a056275106a3de2` — procfs fallback skips unrelated tasks rather than rejecting a usable snapshot.
+- `2625f7c52fdbb200899a3fb931dd361fa097a4b8` — validates truncated daemon script names through NUL-delimited argv identity.
+- `df87d6d4b8c90ce844af8bd965ac42747bad601d` — re-reads procfs stat identity after argv sampling and adds a deterministic PID-generation replacement regression.
+- `8836bd783347317022a95e45ae674296e1d9b685` — additionally rejects an exec replacement that changes cmdline during identity sampling, with a deterministic no-signal regression.
+- `fec39faaba1cf0d3a3b8dcb1fc1a3d9b16f02c45` — makes the PPPoE rollback checker whitespace-tolerant.
+- `630d786761f1b75cd8c5992427e56763ba037d51` — corrects IPTV rollback declaration checks after production declarations were independently formatted.
+- `693413f140e0e9c8abcd5dc56fe15f71870a79d4` — fixes the remaining IPTV checker mismatch: the checker removes whitespace from the whole C function, including string literals, so its expected diagnostic strings must also be whitespace-compacted. Production code is unchanged in this final checker repair.
+- The shared procfs fallback fixture was also corrected at `e3bacb93727468f950e6165c20538ee95600685b`; this was an independent concurrent commit.
 
-- LLTD daemon lifecycle stability #52421733016 — PASS.
-- HTTPD Authentication and Security #52421733100 — PASS.
-- Service lifecycle ESRCH race #52421732966 — PASS.
-- Process inventory and lifecycle fail-closed #52421733018 — PASS. This confirms the corrected MiniUPnP test-suite path lookup on exact current head.
+## Exact-head CI and firmware verification
 
-Wireless restart marker #52420251085 passed on ancestor `9f8398f2cfe6d35433eeffc49f508684f351d9af`; Wi-Fi radio-state #52419713051 passed on ancestor `88b126b20ce121cda2702d4b892ac176bd7d9b02`. These are ancestor evidence, not runs on current exact head.
+All 12 Actions runs below completed `success` with `head_sha=693413f140e0e9c8abcd5dc56fe15f71870a79d4`:
 
-No XY-C1 or DBDC firmware build is present for current exact head `528401226ce7946dd80eb54b3ba51e08a6c5fe09`. Do not claim firmware L3 from ancestor builds or checker-only runs. Physical-router L4 is NOT VERIFIED.
+- Process inventory and lifecycle fail-closed regression: #52429060113.
+- Service lifecycle ESRCH race regression: #52429060116.
+- AI handoff documentation contract: #52429060101.
+- HTTPD Authentication and Security Regression: #52429060169.
+- 802.1x event-loop, descriptor and RADIUS safety: #52429060138.
+- LLTD daemon lifecycle stability: #52429060253.
+- MiniUPnP SSDP M-SEARCH header bounds: #52429060075.
+- MiniUPnP network and lease text input safety: #52429060262.
+- MiniUPnP NFQUEUE SSDP packet framing: #52429060158.
+- MiniUPnP options parser whitespace and pointer safety: #52429060285.
+- MiniUPnP select descriptor bounds: #52429060081.
+- MiniUPnP UDP datagram receive framing: #52429060147.
 
-## Exact first action for the next GPT
+- XY-C1 firmware workflow #52427786259 completed `success` on source SHA `8836bd783347317022a95e45ae674296e1d9b685`. The only later commits to current main (`630d...` and `693413...`) changed test/checker and dev-log content, not firmware source. Do not describe this as a build on the exact current SHA.
+- The earlier Process run on `630d...` failed only because of stale source-checker matchers. Those were repaired and the exact `693413...` Process workflow now passes. The old failure is not evidence of a current product failure.
 
-Continue P1 service/process lifecycle work with a caller-backed inspection of the IPTV proxy rollback path in `trunk/user/rc/src/net.c`:
+## Current source-audit boundaries
 
-1. Trace `iptv_proxy_rollback_failed_start()`, `iptv_proxy_process_stop()`, and `start_udpxy_locked()` / `start_xupnpd_locked()`.
-2. Verify startup errno remains primary, stop status/errno remains observable to diagnostics, and grace-window UNKNOWN/scan errors cannot be converted to confirmed absence.
-3. Compare production use of `detached_daemon_start_rollback_with_grace_ops()` with its `_and_errno` implementation and regression tests. Add a test or source change only if a concrete caller-level defect is demonstrated; retain the compatibility wrapper if status-only callers legitimately need it.
-4. Do not cherry-pick `work/xupnpd-rollback-grace-20261225`: it is 2 commits ahead but 2066 behind main. Current main already has the stronger errno-aware grace implementation and additional UNKNOWN-preservation tests. Rebase only a genuinely missing test/caller change, never the stale file wholesale.
-
-## Current repository state
-
-- Repository: `Arlene206/padavan-4.4-2`; main-only development.
-- Exact engineering baseline before this handoff update: `528401226ce7946dd80eb54b3ba51e08a6c5fe09`.
-- Backup ref: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PR #1 is closed and unmerged; no active PR is used for this workflow.
-- Multi-file logical slices must use all blobs, one complete Git tree and one commit, then update main with `force:false` and `expected_sha`. Never create partial commits.
-
-## Active task
-
-The immediate engineering focus is the IPTV proxy rollback caller audit above. Main already includes errno-preserving Wi-Fi restart/stop paths, transactional MiniUPnP LAN identity preflight, bounded detached-daemon readiness/rollback grace, and UNKNOWN-preserving process inventory. The stale xupnpd work branch is not a merge candidate; inspect current-main callers and implement only a proven gap.
+- The PID 1 startup-result propagation, signal/reap polling, console recovery path, and `start_services_once()` error/rollback aggregation were reviewed in this period; no new production defect was confirmed. Do not repeat the completed PID 1 and optional-daemon rollback audit.
+- `net_wan6.c` uses checked transactional startup snapshots; no direct unchecked NVRAM getter call was found in that source.
+- The `net_wan.c` direct legacy getter sites traced to the single-unit fallback helper and an unused integer helper; active runtime interface reads use checked snapshot helpers. No actionable defect was confirmed.
+- In `firewall_ex.c`, the raw-read `foreach_x` macro has no call sites and the older direct-read section is disabled. In `net_wifi.c`, the legacy `get_mlme_radio_wl/rt()` wrappers have no demonstrated caller; do not change them without finding a real caller.
+- `start_lan()` was checked for bridge-readiness gating, checked identity snapshots, and first-error accumulation. `stop_lan_with_teardown_state()` has had a partial review of AP DHCP stop ordering, teardown flags, and error aggregation; its full rollback matrix remains the next focused task.
 
 ## Verification boundary
 
-- Exact current main `528401226ce7946dd80eb54b3ba51e08a6c5fe09`: LLTD #52421733016 PASS; HTTPD #52421733100 PASS; service ESRCH race #52421732966 PASS; process inventory/lifecycle #52421733018 PASS.
-- Wi-Fi source change is in current main; restart marker #52420251085 and radio-state #52419713051 passed on their respective ancestor SHAs, not on `528401226ce7946dd80eb54b3ba51e08a6c5fe09`.
-- MiniUPnP production identity snapshot is in ancestor `24b31c64d0d5817a06e01b381c6a5bba8edb258c`; the exact-head process-lifecycle run passed the corrected owning-suite lookup.
-- No local full firmware build is claimed. Firmware L3 requires Build, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
+- GitHub Actions results above are observed exact-head CI results, not local test claims.
+- No local firmware compilation, physical router boot, network-interoperability test, or hardware validation was performed in this session.
+- The XY-C1 build result is tied to SHA `8836bd...`, not current main `693413...`; later changes are checker/documentation-only.
+- Keep UNKNOWN process state distinct from ABSENT. A failed/unknown scan must never authorize PID-scoped cleanup or be described as confirmed absence.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional.
-
-Before ending a session, inspect the live main ref, immutable backup ref and exact-head Actions relevant to changed source/test commits. Record verified PASS/FAIL/PENDING transitions only. If checkpoint facts and the first action remain accurate, explicitly conclude that no file update or commit was needed. Never create a no-op commit.
-
-# Cross-session execution mandate
-
-Continue the same repository work across GPT conversations: recover once, then execute. Every logical source/test slice is one atomic main commit, built from one complete Git tree and advanced through a non-forced compare-and-swap with `expected_sha`. Before context exhaustion, finish the safe slice and record source/test commit SHA, tests, exact-SHA CI state and next concrete task. Do not ask the user what to do next.
-
-## Continuity constraints
-
-- Do not repeat startup-protocol recovery, branch comparison or completed source/test audits.
-- Keep backup branch `72f4f157a084f8184b9597ca5bf334b8080e5807` untouched.
-- Preserve first-error semantics, tri-state UNKNOWN handling, bounded rollback waits, process identity validation, fail-closed cleanup and firmware/kernel compatibility.
+1. Fetch live `main` before any write. Build multi-file changes as complete blobs plus one Git tree and one commit; update `main` with `force=false` and `expected_sha=<live parent>`. Never force-push or create per-file partial commits.
+2. For every commit, inspect Actions for that exact SHA. PASS permits continuing; FAIL must be diagnosed and repaired; PENDING does not block independent work. Never infer status from a nearby commit.
+3. First next task: finish the end-to-end teardown/rollback review of `stop_lan_with_teardown_state()` and `full_restart_lan()` in `trunk/user/rc/src/net_lan.c`, using `lan_restart_policy.c` and `bridge_init_policy.c` as the regression baseline. Check each AP DHCP stop, monitor pause/resume, route/conntrack/IPv6/bridge failure, router-mode restoration, DNSMasq restart, and lock-release path. If a concrete state/errno defect is found, implement the source fix and targeted regression in the same atomic commit.
+4. Do not repeat the completed PID 1, start_lan readiness, procfs identity, or IPTV proxy caller audits unless new evidence appears. Keep each new slice small and update this file after its source change, tests, exact SHA and CI state are known.
