@@ -1,3 +1,9 @@
+## 2026-12-29 — Align main AP source checker with raw errno path
+
+- Wireless exact-head run `52557755872` on `91dc065ea17bdb9388820510b24520a03b8f1a8b` passed earlier radio, bridge, guest and HW-NAT source contracts, then failed at `scripts/check_wireless_radio_control_error.py:248` because that checker still required `wif_control_success(main_ifname,1)` and synthetic `-EIO`.
+- Updated the check to require errno clear, raw `wif_control()`, immediate errno capture, normalization, rollback with the original status, errno restoration and return before M2U. The MLME-before-VIF gate remains checked.
+- Checker-only correction. The exact-head workflow must rerun; no local firmware build or hardware test is claimed.
+
 ## 2026-12-29 — Restore APCLI and main-AP raw-status workflow assertions
 
 - Exact-head Wireless run `52557001311` on `e87fa48f9062808ffe2022d2cf850777048d1fd3` failed in the source-contract step after all compiled radio/guest policies and preceding guest isolation checks passed. The inline WISP check had regressed to the obsolete `wif_control_success(ifname_apcli,1)` gate; the same script's following AP schedule contract still expected Boolean main-AP interface-up and synthetic `-EIO` rollback.

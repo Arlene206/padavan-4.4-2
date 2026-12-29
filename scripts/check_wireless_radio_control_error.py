@@ -245,19 +245,35 @@ def main() -> None:
             f"{signature}: failed main-AP M2U configuration must quiesce its VIF",
         )
 
-        main_up = body.index(f"if(!wif_control_success({main_ifname},1)){{")
-        up_rollback = body.index(
-            f"wireless_interface_start_failure_rollback({main_ifname},-EIO,cleanup_failure_status_out);",
-            main_up,
+        main_up_call = f"operation_status=wif_control({main_ifname},1);"
+        errno_capture = "operation_errno=errno;"
+        normalize = (
+            "operation_status=wireless_radio_shutdown_operation_status("
+            "operation_status,operation_errno);"
         )
-        require(main_up < up_rollback < m2u_at,
-                f"{signature}: uncertain main-AP bring-up must also be quiesced")
+        failure_gate = "if(operation_status!=0){"
+        up_rollback = (
+            f"wireless_interface_start_failure_rollback("
+            f"{main_ifname},operation_status,cleanup_failure_status_out);"
+        )
+        main_up = body.index(main_up_call)
+        errno_clear = body.rindex("errno=0;", 0, main_up)
+        capture_at = body.index(errno_capture, main_up)
+        normalize_at = body.index(normalize, capture_at)
+        failure_at = body.index(failure_gate, normalize_at)
+        rollback_at = body.index(up_rollback, failure_at)
+        errno_restore_at = body.index("errno=-operation_status;", rollback_at)
+        return_at = body.index("returnoperation_status;", errno_restore_at)
+        require(
+            errno_clear < main_up < capture_at < normalize_at
+            < failure_at < rollback_at < errno_restore_at < return_at < m2u_at,
+            f"{signature}: uncertain main-AP bring-up must preserve errno and quiesce before M2U",
+        )
 
         mlme_failure = body.index(
             "if(mlme_status!=0)returnwireless_radio_startup_result(all_started);"
         )
-        main_start = body.index(f"wif_control_success({main_ifname},1)")
-        require(mlme_failure < main_start,
+        require(mlme_failure < main_up,
                 f"{signature}: do not start AP VIF when MLME publication fails")
 
     rollback_helper = compact(function_body(
