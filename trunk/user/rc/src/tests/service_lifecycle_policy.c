@@ -1489,6 +1489,55 @@ test_absent_pidfile_does_not_block_service_stop(void)
 }
 
 static void
+test_pidfile_only_targets_do_not_require_process_scan(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+	struct service_lifecycle_ops pidfile_only_ops;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "pidfile-only";
+	service.present = 1;
+	service.stop_on_term = 1;
+	service.pidfile_path = "/var/run/pidfile-only.pid";
+	service.pidfile_present = 1;
+	service.pidfile_remove_on_term = 1;
+	fake_setup(&context, &service, 1);
+	pidfile_only_ops = fake_ops;
+	pidfile_only_ops.scan = NULL;
+	memset(&target, 0, sizeof(target));
+	target.name = service.name;
+	target.pidfile = service.pidfile_path;
+
+	assert(service_lifecycle_stop_targets(&target, 1, &pidfile_only_ops,
+					      &context, 1, 0) ==
+	       SERVICE_LIFECYCLE_STOPPED);
+	assert(context.scans == 0);
+	assert(context.term_signals == 1);
+	assert(context.kill_signals == 0);
+	process_snapshot_release(&target.initial);
+
+	memset(&service, 0, sizeof(service));
+	service.name = "pidfile-only";
+	service.present = 1;
+	service.pidfile_path = "/var/run/pidfile-only.pid";
+	service.pidfile_present = 1;
+	fake_setup(&context, &service, 1);
+	memset(&target, 0, sizeof(target));
+	target.name = service.name;
+	target.pidfile = service.pidfile_path;
+
+	assert(service_lifecycle_notify_targets(&target, 1, &pidfile_only_ops,
+						SIGUSR1) ==
+	       SERVICE_LIFECYCLE_STOPPED);
+	assert(context.scans == 0);
+	assert(context.notification_signals == 1);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
+	process_snapshot_release(&target.initial);
+}
+
+static void
 test_overlapping_name_and_pidfile_targets_signal_once(void)
 {
 	struct fake_service service;
@@ -1620,6 +1669,7 @@ main(void)
 	test_pidfile_replacement_after_identity_absence_recheck_blocks_stop_success();
 	test_removed_pidfile_while_process_runs_blocks_stop_success();
 	test_absent_pidfile_does_not_block_service_stop();
+	test_pidfile_only_targets_do_not_require_process_scan();
 	test_overlapping_name_and_pidfile_targets_signal_once();
 	test_overlapping_name_and_pidfile_notifications_signal_once();
 	test_overlapping_name_and_pidfile_kill_targets_signal_once();

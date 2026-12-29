@@ -6613,6 +6613,25 @@ wait_func = c_function_body(lifecycle_policy_source, "service_lifecycle_wait_for
 stop_wrapper = c_function_body(lifecycle_policy_source, "service_lifecycle_stop(char *service_names[]")
 notify_wrapper = c_function_body(lifecycle_policy_source, "service_lifecycle_notify(char *service_names[]")
 notify_wrapper_compact = "".join(notify_wrapper.split())
+targets_require_scan = c_function_body(
+    lifecycle_policy_source, "service_lifecycle_targets_require_scan("
+)
+targets_require_pidfile_reader = c_function_body(
+    lifecycle_policy_source, "service_lifecycle_targets_require_pidfile_reader("
+)
+notify_targets_body = c_function_body(
+    lifecycle_policy_source, "service_lifecycle_notify_targets("
+)
+stop_targets_body = c_function_body(
+    lifecycle_policy_source, "service_lifecycle_stop_targets("
+)
+assert "if (!targets[i].pidfile)" in targets_require_scan
+assert "if (targets[i].pidfile)" in targets_require_pidfile_reader
+assert "service_lifecycle_targets_require_scan(targets, count) && !ops->scan" in notify_targets_body
+assert "service_lifecycle_targets_require_pidfile_reader(targets, count)" in notify_targets_body
+assert "service_lifecycle_targets_require_scan(targets, count) && !ops->scan" in stop_targets_body
+assert "service_lifecycle_targets_require_pidfile_reader(targets, count)" in stop_targets_body
+assert "test_pidfile_only_targets_do_not_require_process_scan" in policy_errno_test
 assert notify_wrapper_compact.index("result=service_lifecycle_notify_targets(") < notify_wrapper_compact.index("saved_errno=errno;")
 assert notify_wrapper_compact.index("saved_errno=errno;") < notify_wrapper_compact.index("service_lifecycle_release_targets(targets,count);")
 assert notify_wrapper_compact.index("service_lifecycle_release_targets(targets,count);") < notify_wrapper_compact.index("errno=saved_errno;")

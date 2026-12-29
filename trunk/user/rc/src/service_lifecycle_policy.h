@@ -91,6 +91,32 @@ service_lifecycle_snapshot_matches_presence(
 	return 0;
 }
 
+static inline int
+service_lifecycle_targets_require_scan(
+	const struct service_lifecycle_target *targets, size_t count)
+{
+	size_t i;
+
+	for (i = 0; i < count; i++) {
+		if (!targets[i].pidfile)
+			return 1;
+	}
+	return 0;
+}
+
+static inline int
+service_lifecycle_targets_require_pidfile_reader(
+	const struct service_lifecycle_target *targets, size_t count)
+{
+	size_t i;
+
+	for (i = 0; i < count; i++) {
+		if (targets[i].pidfile)
+			return 1;
+	}
+	return 0;
+}
+
 static inline enum process_presence
 service_lifecycle_scan_target(const struct service_lifecycle_target *target,
 			      const struct service_lifecycle_ops *ops,
@@ -538,7 +564,10 @@ service_lifecycle_notify_targets(struct service_lifecycle_target *targets,
 
 	if ((!targets && count != 0) ||
 	    !service_lifecycle_notification_allowed(signal_number) ||
-	    !ops || !ops->scan || !ops->validate || !ops->send_signal) {
+	    !ops || !ops->validate || !ops->send_signal ||
+	    (service_lifecycle_targets_require_scan(targets, count) && !ops->scan) ||
+	    (service_lifecycle_targets_require_pidfile_reader(targets, count) &&
+	     !ops->read_pidfile)) {
 		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
 	}
@@ -721,8 +750,11 @@ service_lifecycle_stop_targets(struct service_lifecycle_target *targets,
 {
 	enum service_lifecycle_result result;
 
-	if ((!targets && count != 0) || !ops || !ops->scan || !ops->validate ||
-	    !ops->send_signal || !ops->sleep_seconds) {
+	if ((!targets && count != 0) || !ops || !ops->validate ||
+	    !ops->send_signal || !ops->sleep_seconds ||
+	    (service_lifecycle_targets_require_scan(targets, count) && !ops->scan) ||
+	    (service_lifecycle_targets_require_pidfile_reader(targets, count) &&
+	     !ops->read_pidfile)) {
 		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
 	}

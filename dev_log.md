@@ -1,3 +1,9 @@
+## 2026-12-29 — Require only callbacks used by service lifecycle targets
+
+- The public target APIs unconditionally required `ops->scan`, although `service_lifecycle_scan_target()` deliberately bypasses that callback for PID-file-authoritative targets and reads them through `ops->read_pidfile`. A valid all-PID-file target set was therefore rejected with EINVAL before any authorized work.
+- The stop and notification APIs now require a process scan only if at least one target lacks a PID file, and require a PID-file reader whenever any target has one. Name-only and mixed target safety preconditions remain intact.
+- Added a regression that runs both stop and notification using PID-file-only targets with `scan == NULL`, asserting zero scan calls, one intended signal, and successful lifecycle completion. The process-lifecycle integration checker now enforces the callback contract.
+
 ## 2026-12-29 — Validate PID-file test arguments before use
 
 - Moved the PID-file test binary's `argc/argv/argv[0]` assertion to the start of `main()`, ahead of the new single-PID identity test that consumes `argv[0]`. This keeps the regression itself safe under malformed invocation.

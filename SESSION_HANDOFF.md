@@ -5,12 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 9b79e91f040b931244a9a5ddcaf31097dcc61284 (`fix(process): read pidfile writer identity directly`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: c76ab15335774600ac536203ec82867a5bbffd26 (`test(process): validate argv before current pid checks`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- P1 service-lifecycle API correction in this checkpoint: `service_lifecycle_stop_targets()` and `service_lifecycle_notify_targets()` rejected a NULL `ops->scan` unconditionally, even when every supplied target had a PID-file authority and `service_lifecycle_scan_target()` therefore only used `read_pidfile`. The callback contract now requires process-name scanning only when at least one target needs it, and requires `read_pidfile` when any PID-file target is present. Added stop and notification regressions with `scan == NULL`; both assert zero scan calls and exactly one authorized signal.
 
 - Small regression-harness hardening after the PID-file targeted-reader change: `main()` now validates `argc/argv/argv[0]` before passing `argv[0]` to the new current-PID identity test, so malformed invocation cannot be dereferenced before its guard.
 
@@ -98,6 +100,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- Exact SHA `9b79e91f040b931244a9a5ddcaf31097dcc61284`: Process lifecycle inventory #52602945039 PASS; shared procps PID scan fail-closed #52602945015 PASS; Service lifecycle ESRCH race #52602945174 PASS; VPN server lifecycle stability #52602945393 PASS. XY-C1 firmware #52602945315 and DBDC cross-build #52602944968 remained IN_PROGRESS at last inspection.
+- Exact SHA `c76ab15335774600ac536203ec82867a5bbffd26`: Process inventory upload #52603137715 PASS; Process lifecycle regression #52603137670 was still IN_PROGRESS (checkout complete; process-consumer inventory step active); AI handoff #52603137627 and NVRAM audit #52603137674 were still IN_PROGRESS. 802.1x #52603137729, MiniUPnP NFQUEUE #52603137703, UDP #52603137682, select descriptor #52603137819 and AP/router checked-consumer #52603137585 PASS. New callback-regression commit must be checked on its own SHA.
+
 - Process lifecycle #52601651810 on SHA `31423e25771273a81967816387bc03323ba30c8a` failed at the root-run PID-file regression. `process_pidfile_write()` invoked a full procfs scan and got UNKNOWN/EAGAIN for PID 111 (`pidfile-test`) before it could publish its own record. The implementation now uses a targeted single-PID identity read; the next exact-SHA Process workflow must prove the fix.
 
 - Exact SHA `31423e25771273a81967816387bc03323ba30c8a`:
@@ -127,9 +132,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process lifecycle Actions for this PID-file change. Require the current-PID reader regression and root-run writer regression to pass under ASAN/UBSAN; inspect logs for any remaining UNKNOWN/EAGAIN.
-2. Inspect PID 1 mdev #52602369928, AliyunDrive #52602369758, and AI handoff #52602369869 from parent SHA `656671232c4b0aca3dc946d1ab01f3f78b60a56c`; these verify the absolute dev_init source contracts and roadmap size correction.
-3. Recheck XY-C1 #52602369956 and other pending builds from the prior checkpoint. Continue independent P1 service lifecycle work while jobs are queued. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect exact-SHA Service lifecycle ESRCH and Process lifecycle Actions for the PID-file-only target callback change. Require GNU89/ASAN/UBSAN tests and the integration source checker to pass; investigate any failing job from its logs.
+2. Recheck Process lifecycle regression #52603137670 and AI handoff #52603137627 / NVRAM audit #52603137674 for the preceding `c76ab15335774600ac536203ec82867a5bbffd26` SHA; the current commit supersedes it for the new callback contract.
+3. Continue P1 caller-backed service/PID 1 lifecycle work while independent firmware builds run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
