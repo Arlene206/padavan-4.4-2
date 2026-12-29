@@ -1,3 +1,8 @@
+## 2026-12-29 — Remove undefined helper from LAN VPN errno checker
+
+- Static review of the checker added with `6f26c5c109902f4507b54f2e97ec147572eb31f0` found a test-only defect: the VPN abort assertion called `extract_block()`, which is not defined in `check_lan_restart_dhcp_stop_recovery.py`. The checker would fail with `NameError` before validating the updated production path.
+- Replace that call with a bounded source slice ending at the VPN abort's `return restart_status;`, and explicitly require that return marker. No production or regression-test source changed in this checker-only repair; the LAN workflow must pass on the exact repair SHA.
+
 ## 2026-12-29 — Preserve negative LAN restart operation errno in the first-error accumulator
 
 - The follow-up teardown audit found a second errno-loss path: `restart_vpn_server()` and other lifecycle hooks can return `-1` with a concrete `errno`, but `lan_restart_record_status()` previously stored the raw `-1`. Later operations could overwrite errno, and `full_restart_lan()` finally converted the negative aggregate to generic `EIO`.

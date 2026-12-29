@@ -124,7 +124,9 @@ vpn_capture = restart.index(
     "vpn_stop_errno = lan_restart_stop_errno(vpn_status, errno);", vpn_stop
 )
 vpn_gate = restart.index("if (vpn_status != 0)", vpn_capture)
-vpn_abort = extract_block(restart, restart.index("{", vpn_gate))
+vpn_abort_end = restart.find("return restart_status;", vpn_gate)
+require(vpn_abort_end >= 0, "VPN stop abort path does not return the accumulated status")
+vpn_abort = restart[vpn_gate:vpn_abort_end]
 require(
     restart.rfind("errno = 0;", 0, vpn_stop) >= 0
     and vpn_stop < vpn_capture < vpn_gate
