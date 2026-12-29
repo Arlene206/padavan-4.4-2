@@ -67,6 +67,8 @@ test_first_negative_start_errno_is_captured_only_for_first_failure(void)
 	/* Positive statuses and successful operations carry no negative errno. */
 	assert(rc_service_start_first_negative_errno(0, 0, EIO, EACCES) == 0);
 	assert(rc_service_start_first_negative_errno(0, 0, 0, ENOENT) == 0);
+	/* Negative errno-style statuses are not the -1/errno contract. */
+	assert(rc_service_start_first_negative_errno(0, 0, -EINVAL, EACCES) == 0);
 }
 
 static void

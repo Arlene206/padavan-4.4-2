@@ -48,7 +48,7 @@ rc_service_start_first_negative_errno(int first_status, int first_errno,
 				      int operation_errno)
 {
 	/* Never detach the captured cause from the first negative result. */
-	if (first_errno > 0 || first_status != 0 || operation_status >= 0)
+	if (first_errno > 0 || first_status != 0 || operation_status != -1)
 		return first_errno;
 	return operation_errno > 0 ? operation_errno : EIO;
 }
