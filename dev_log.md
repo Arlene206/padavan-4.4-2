@@ -1,3 +1,10 @@
+## 2026-12-29 — Align HTTPD storage retry assertions with PID 1 alarm scheduling
+
+- HTTPD Authentication/Security #52595970090 on exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a` failed at the final safe-eject storage source contract; its preceding HTTPD/security, storage-lock and lifecycle regression steps passed.
+- The checker still required raw `alarm(5);` in the ejected-unmount, ejected-retry scheduler and deferred hotplug callback. The current source now routes these retries through `init_schedule_alarm_earliest(5U)` to preserve an earlier PID 1 alarm deadline.
+- Updated the three HTTPD workflow assertions to require the new helper and forbid the obsolete raw call in each relevant source slice. No product C source changed.
+- Exact-head HTTPD Actions are required to validate this checker-only correction.
+
 ## 2026-12-29 — Align modem/WAN source checker with PID 1 earliest-alarm policy
 
 - Exact d604 SHA XY-C1 run #52595063698 reached the WAN source-contract step after the preceding 33 checks passed, then failed because `scripts/check_modem_wan_start_status.py` still required the removed raw `alarm(5);` text inside `on_deferred_hotplug_dev()`.

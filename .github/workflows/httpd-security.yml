@@ -3489,12 +3489,12 @@ jobs:
           assert "usb_hotplug_ms" not in ejected[incomplete_gate:mount_count]
           assert "if (mount_count > 0)" in ejected[mount_count:]
           assert "else if (mount_count == 0)" in ejected[mount_count:] and "unload_nfsd();" in ejected
-          assert 'nvram_set_int_temp("usb_hotplug_ms", 1);' in ejected[mount_count:] and "alarm(5);" in ejected[mount_count:]
+          assert 'nvram_set_int_temp("usb_hotplug_ms", 1);' in ejected[mount_count:] and "init_schedule_alarm_earliest(5U);" in ejected[mount_count:] and "alarm(5);" not in ejected[mount_count:]
           assert "usb_hotplug_ms" not in ejected[incomplete_gate:mount_count]
           scheduler_start = service.index("storage_schedule_ejected_cleanup_retry(void)")
           scheduler_end = service.index("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,", scheduler_start)
           retry_scheduler = service[scheduler_start:scheduler_end]
-          assert 'nvram_set_int_temp("usb_unplug_ms", 1);' in retry_scheduler and "alarm(5);" in retry_scheduler
+          assert 'nvram_set_int_temp("usb_unplug_ms", 1);' in retry_scheduler and "init_schedule_alarm_earliest(5U);" in retry_scheduler and "alarm(5);" not in retry_scheduler
           public_eject = service[service.index("umount_ejected(void)"):service.index("struct storage_unmount_mount_entry", service.index("umount_ejected(void)"))]
           assert public_eject.count("storage_schedule_ejected_cleanup_retry();") == 2
           assert public_eject.index("storage_schedule_ejected_cleanup_retry();") < public_eject.index("return -1;")
@@ -3521,7 +3521,7 @@ jobs:
           assert 'nvram_match("usb_opt_start","1")' not in storage_callback_code
           assert "storage_unplug_pending=1;" in storage_callback_code
           assert "cannot read deferred storage event markers; preserving pending events for retry" in storage_callback
-          assert "alarm(5);" in storage_callback
+          assert "init_schedule_alarm_earliest(5U);" in storage_callback and "alarm(5);" not in storage_callback
           assert storage_callback_code.index(unplug_read) < storage_callback_code.index(hotplug_read) < storage_callback_code.index(optware_read) < storage_callback_code.index("storage_deferred_start_dispatch_status(") < storage_callback_code.index("storage_start_result=try_start_stor_apps();")
           path_start = service.index("umount_stor_path_range(")
           path_end = service.index("umount_stor_path(disk_info_t", path_start)

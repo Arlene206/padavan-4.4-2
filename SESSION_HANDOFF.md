@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: c3167265e5332f29249b0862d6a2e807fc6cd5f4 (`fix(watchdog): retain pending reload cache reset`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 3d4b4f58d8f6cd45d137cda8e95a5fedabee342a (`test(wan): align hotplug checker with shared alarm policy`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -66,20 +66,26 @@ Continue development on `main`, using one atomic main commit per logical source/
 - A call-graph follow-up found two additional raw `alarm(5)` calls below the same PID 1 dispatcher: `umount_ejected()` reaches `storage_schedule_ejected_cleanup_retry()` on lock/cleanup failure and `umount_ejected_locked()` after application restart failure. These execute from both SIGUSR1 notification handling and the SIGALRM hotplug dispatch. Both now use the same earliest-deadline helper, and the storage source contract verifies all three functions are free of raw timer resets.
 ## Verification boundary
 
-- Exact SHA `5ad6880c3991e114db2de9b285e3d911fe874c27`: watchdog signal lifecycle #52593462967 completed SUCCESS, including GNU89/ASAN/UBSAN wireless tri-state tests and source-order contracts for the scheduled reload-marker readback.
-- Exact SHA `a432ed3f03c20c0e5f505823f61ff976d787039a`: manual wireless cache-refresh readback follow-up was committed; watchdog #52593985661 and XY-C1 #52593985743 were IN_PROGRESS at last inspection. A same-SHA NVRAM transaction audit and Process/DBDC workflows were also running.
-- Exact earlier SHA `b6828d75389b9f7147cc32f2d013598f0ac83776`: Process inventory/lifecycle #52592556771 and AI handoff #52592556884 completed SUCCESS; all 12 push Actions on that SHA completed SUCCESS.
-- WAN route status #52592349412 completed SUCCESS on `3fc33ec6ef37d3150da7dbbbe039543b0be3d62a`. XY-C1 Build/TRX/artifact #52590843453 completed SUCCESS on `b0997cf8f87ab53bfa4122cfb964fd976081c10d`, with a non-expired 13,070,026-byte artifact. Those production snapshots predate the current watchdog source changes.
-- Exact SHA `c3167265e5332f29249b0862d6a2e807fc6cd5f4`: watchdog signal lifecycle #52594542153 completed SUCCESS, including the per-band pending reload latch, GNU89/ASAN/UBSAN policy tests, scheduler ordering assertions and manual cache-refresh contract. Process inventory/lifecycle #52594541906 completed SUCCESS; the umbrella Process inventory #52594541920, XY-C1 #52594542100, NVRAM #52594541928 and Wireless DBDC #52594542065 were still in progress at last inspection.
+- Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: WAN route #52595970290, WAN DHCP #52595970161, Firewall Startup #52595970260, Process inventory/lifecycle #52595970153 and AI handoff #52595970191 completed SUCCESS.
+- Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: HTTPD Authentication/Security #52595970090 FAILED at the storage safe-eject timer contract because it still expected raw `alarm(5);` in three helpers now using PID 1's earliest-deadline API. The current workflow-only correction checks `init_schedule_alarm_earliest(5U)` and rejects the old raw call in each path.
+- Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: USB modem WDM/NDIS identity #52595970169 FAILED at a source assertion for the metadata parser: production correctly requires `!have_pref || !have_devnum || !have_port_id`, but the workflow omitted the leading `!` before `have_pref`. A later assertion in that same workflow still expects raw `alarm(5);` in deferred hotplug; both stale expectations remain to fix separately.
+- Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: XY-C1 firmware validation #52595970175 was IN_PROGRESS at the last inspection. No current-SHA Build/TRX/artifact conclusion is claimed.
+- Earlier exact SHA `286c8fe3a8b74af304801fea301de11782069bec`: Firewall startup was blocked by the obsolete alarm assertion before the checker-only correction in `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`; no separate runtime failure was reported in that step.
+- Earlier exact SHA `c3167265e5332f29249b0862d6a2e807fc6cd5f4`: Watchdog signal lifecycle and process inventory host regressions completed SUCCESS.
+- Earlier exact SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`: XY-C1 Build/TRX/artifact completed SUCCESS with a 13,070,026-byte artifact; it predates the later watchdog and PID 1 source changes and does not validate them.
+- No physical-router L4 test was run.
 
-- Exact SHA `d604a7786cee02d817e910340aefeafb386699be`: storage workflow YAML validation #52595063629 and Process lifecycle inventory #52595063620 completed SUCCESS; NVRAM audit #52595063621 completed SUCCESS. XY-C1 #52595063698 failed at the stale `scripts/check_modem_wan_start_status.py:2088` assertion requiring `alarm(5);` in `on_deferred_hotplug_dev()`; its prior ten paths intentionally use the earliest-deadline helper. The compile/build/TRX steps were skipped after this checker failure; this was not a firmware compile failure. USB storage #52595064009 was cancelled when its follow-up source commit superseded that run. The checker is being aligned on the next SHA.
+t #52595063621 completed SUCCESS. XY-C1 #52595063698 failed at the stale `scripts/check_modem_wan_start_status.py:2088` assertion requiring `alarm(5);` in `on_deferred_hotplug_dev()`; its prior ten paths intentionally use the earliest-deadline helper. The compile/build/TRX steps were skipped after this checker failure; this was not a firmware compile failure. USB storage #52595064009 was cancelled when its follow-up source commit superseded that run. The checker is being aligned on the next SHA.
 - No physical-router L4 test was run.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head storage-hotplug Actions for the three-function earliest-alarm contract and PID 1 timer test; the first d604 storage run was cancelled by its follow-up commit.
-2. Inspect the new XY-C1 run: its d604 predecessor failed only because the independent modem/WAN checker still demanded raw `alarm(5);`. Verify the updated checker and continue through Build/TRX/artifact.
-3. Inspect exact-head Process, NVRAM and DBDC workflows independently; continue another concrete P1 defect after resolving any failures. Frozen backup remains unchanged; physical-router L4 is NOT VERIFIED.
+1. Inspect exact-head HTTPD Authentication/Security Actions for this workflow correction; confirm all three ejected-storage retry paths use the PID 1 earliest-deadline helper and no obsolete raw `alarm(5)` remains.
+2. Fix the independent USB modem WDM/NDIS workflow assertions: require the production `!have_pref || !have_devnum || !have_port_id` guard and replace its stale deferred-hotplug raw alarm expectation with the ten earliest-deadline calls.
+3. Reconcile XY-C1 #52595970175 to its conclusion and inspect its compiler/TRX log if it fails.
+4. Continue other independent P1 tasks while builds run; preserve frozen backup and do not claim router L4.
+
+t exact-head Process, NVRAM and DBDC workflows independently; continue another concrete P1 defect after resolving any failures. Frozen backup remains unchanged; physical-router L4 is NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
