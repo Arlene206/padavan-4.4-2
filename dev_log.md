@@ -1,3 +1,10 @@
+## 2026-12-30 — Correct APCLI errno regression checker polarity
+
+- Exact SHA `282160acfd4dc479bd9ab57d2bfcbd41c06641c1` Wireless #52621697549 passed the updated MLME publish/failure-order contract, then failed at `scripts/check_wireless_radio_control_error.py:490`. The checker expected `==` fragments for `wireless_radio_startup_result_with_status(0,-ENODEV)` and `wireless_radio_startup_failure_errno(0,-ENODEV)`, but the actual C test intentionally writes these as `!=` conditions whose truth indicates regression failure. Corrected the checker to match the source exactly; production and test logic unchanged.
+- Exact 282 PASS: AI handoff #52621697484, HTTPD #52621697384, 802.1x #52621697591 and MiniUPnP network/lease #52621697634, options #52621697577, UDP #52621697558, NFQUEUE #52621697575, select #52621697554 and SSDP #52621697494.
+
+---
+
 ## 2026-12-30 — Generalize wireless MLME early-failure source contract
 
 - Exact SHA `1efab18b1a7653d3b5c9deb150de0db216fe81f3` Wireless #52621209990 passed the guest/M2U and AP/802.1X checks, then failed in `scripts/check_wireless_radio_control_error.py` line 369. The checker expected the 2.4-GHz compact direct-return spelling for both bands, but the 5-GHz production function has a braced failure block returning `wireless_radio_startup_result_with_status(all_started, cleanup_status)`. Updated the contract to assert common behavior—sticky MLME status publication, failure gate, early return before main-AP bring-up—without requiring identical formatting/cleanup handling. No production C or test source changed.

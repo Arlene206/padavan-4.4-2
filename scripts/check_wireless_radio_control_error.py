@@ -488,8 +488,8 @@ def main() -> None:
             f"{signature}: APCLI disable cleanup must preserve its exact errno",
         )
     require(
-        "wireless_radio_startup_result_with_status(0,-ENODEV)==-ENODEV" in compact(tests) and
-        "wireless_radio_startup_failure_errno(0,-ENODEV)==ENODEV" in compact(tests),
+        "wireless_radio_startup_result_with_status(0,-ENODEV)!=-ENODEV" in compact(tests) and
+        "wireless_radio_startup_failure_errno(0,-ENODEV)!=ENODEV" in compact(tests),
         "missing APCLI cleanup first-errno regression",
     )
 
