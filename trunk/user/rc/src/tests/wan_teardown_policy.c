@@ -585,6 +585,56 @@ test_dns_snapshot_clear_policy_rejects_invalid_arguments(void)
 	assert(wan_teardown_should_clear_dns_snapshot(1, 0, NULL, NULL) == EINVAL);
 }
 
+
+static void
+test_udhcpc_deconfig_preserves_first_negative_errno(void)
+{
+	int status = 0, first_errno = 0;
+	int interface_status, cleanup_status;
+
+	/* ifconfig() still returns raw -1 on socket/interface-name failures. */
+	errno = 0;
+	interface_status = -1;
+	errno = ENODEV;
+	first_errno = rc_service_start_first_negative_errno(
+		status, first_errno, interface_status, errno);
+	status = rc_first_service_start_status(status, interface_status);
+	assert(status == -1);
+	assert(first_errno == ENODEV);
+
+	/* Conntrack and route cleanup may run later and overwrite errno. */
+	errno = EBUSY;
+	cleanup_status = 0;
+	first_errno = rc_service_start_first_negative_errno(
+		status, first_errno, cleanup_status, errno);
+	status = rc_first_service_start_status(status, cleanup_status);
+	errno = EIO;
+	if (status < 0 && first_errno > 0)
+		rc_service_lifecycle_restore_errno(first_errno);
+	assert(status == -1);
+	assert(errno == ENODEV);
+
+	/* With a successful address clear, a raw cleanup -1 becomes primary. */
+	status = 0;
+	first_errno = 0;
+	errno = 0;
+	interface_status = 0;
+	first_errno = rc_service_start_first_negative_errno(
+		status, first_errno, interface_status, errno);
+	status = rc_first_service_start_status(status, interface_status);
+	errno = EACCES;
+	cleanup_status = -1;
+	first_errno = rc_service_start_first_negative_errno(
+		status, first_errno, cleanup_status, errno);
+	status = rc_first_service_start_status(status, cleanup_status);
+	errno = EBADF;
+	if (status < 0 && first_errno > 0)
+		rc_service_lifecycle_restore_errno(first_errno);
+	assert(status == -1);
+	assert(errno == EACCES);
+}
+
+
 int
 main(void)
 {
@@ -609,6 +659,7 @@ main(void)
 	test_wan_down_igmp_lock_errno_survives_auth_and_later_cleanup();
 	test_wan_down_notification_errno_survives_ipv6_and_interface_cleanup();
 	test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic();
+	test_udhcpc_deconfig_preserves_first_negative_errno();
 	test_protocol_error_survives_successful_independent_wan_teardown();
 	test_abort_status_preserves_primary_and_reports_resume_failures();
 	test_teardown_abort_errno_preserves_primary_and_normalizes_failures();

@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve raw errno from DHCP deconfig address cleanup
+
+- `udhcpc_deconfig()` clears the old address with `ifconfig()`. The helper normalizes ioctl errors to positive errno values, but socket creation and interface-name preparation still return raw `-1` with errno. The callback previously aggregated that status, then performed conntrack and MAN/WAN cleanup without retaining the first errno, so the DHCP callback could return `-1` with an unrelated errno.
+- Clear errno before the address-clear call and capture a raw `-1` immediately. Capture a later raw cleanup failure only when no earlier operation failed, then restore the first errno before returning a negative aggregate status. Positive status-returning errors remain authoritative.
+- Added a GNU89 policy regression for both early-address and later-cleanup failure ordering, plus a source-order assertion in `check_wan_manual_gateway.py`. The existing WAN teardown workflow compiles/runs the regression and invokes the checker.
+- No local firmware cross-build or physical-router test was run; use the exact new main SHA's Actions result for CI validation.
+
 ## 2026-12-29 — Align embedded L2TP workflow with the errno-aware helper
 
 - Exact-head Process inventory and lifecycle run `52508511932` on `473205baf3b1441be4ad683ec246a2ebb1ff64de` passed the first 130 checks, then failed in its embedded LAN/PID 1 source-contract block because `body()` still searched for the old two-argument `merge_l2tp_server_start_status()` definition. The production helper and all three updated callers use the third `wan_start_errno` argument.

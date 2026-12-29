@@ -9553,7 +9553,8 @@ udhcpc_deconfig(char *wan_ifname, int is_zcip)
 	int unit, wan_proto = 0, is_man, proto_status = 0;
 	int interface_status = 0, reset_man_address = 0;
 	int conntrack_status = 0;
-	int cleanup_status;
+	int cleanup_status, callback_status;
+	int first_failure_errno = 0;
 	char log_prefix[32], *udhcpc_state;
 
 	unit = get_wan_unit(wan_ifname);
@@ -9582,7 +9583,10 @@ udhcpc_deconfig(char *wan_ifname, int is_zcip)
 	}
 	else
 	{
+		errno = 0;
 		interface_status = ifconfig(wan_ifname, IFUP, "0.0.0.0", NULL);
+		first_failure_errno = rc_service_start_first_negative_errno(
+			proto_status, first_failure_errno, interface_status, errno);
 		if (interface_status != 0)
 			logmessage(log_prefix, "failed to clear address on %s (error=%d); continuing lease cleanup",
 				   wan_ifname, interface_status);
@@ -9618,20 +9622,29 @@ udhcpc_deconfig(char *wan_ifname, int is_zcip)
 	logmessage(log_prefix, "%s (%s): lease is lost",
 		udhcpc_state, wan_ifname);
 
+	errno = 0;
 	if (is_man)
 		cleanup_status = man_down_internal(wan_ifname, unit, reset_man_address);
 	else
 		cleanup_status = wan_down_internal(wan_ifname, unit, 0, 0);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		route_status_accumulate(
+			route_status_accumulate(proto_status, interface_status),
+			conntrack_status),
+		first_failure_errno, cleanup_status, errno);
 
 	if (cleanup_status != 0)
 		logmessage(log_prefix, "route teardown incomplete on %s (error=%d)",
 			   wan_ifname, cleanup_status);
 
-	return route_status_accumulate(
+	callback_status = route_status_accumulate(
 		route_status_accumulate(
 			route_status_accumulate(proto_status, interface_status),
 			conntrack_status),
 		cleanup_status);
+	if (callback_status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
+	return callback_status;
 }
 
 struct wan_dhcp_interface_context {

@@ -218,6 +218,69 @@ def main() -> None:
     )
     assert "test_man_down_igmp_lock_errno_survives_diagnostic" in teardown_test
 
+
+    deconfig_test = "test_udhcpc_deconfig_preserves_first_negative_errno"
+    deconfig = function_body(
+        SOURCE,
+        "udhcpc_deconfig(char *wan_ifname, int is_zcip)",
+    )
+    compact_deconfig = "".join(deconfig.split())
+    address_clear = (
+        'errno=0;interface_status=ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL);'
+    )
+    address_capture = (
+        "first_failure_errno=rc_service_start_first_negative_errno("
+        "proto_status,first_failure_errno,interface_status,errno);"
+    )
+    address_log = 'if(interface_status!=0)logmessage('
+    cleanup_call = (
+        "errno=0;if(is_man)cleanup_status=man_down_internal("
+        "wan_ifname,unit,reset_man_address);"
+        "elsecleanup_status=wan_down_internal(wan_ifname,unit,0,0);"
+    )
+    cleanup_capture = (
+        "first_failure_errno=rc_service_start_first_negative_errno("
+        "route_status_accumulate("
+        "route_status_accumulate(proto_status,interface_status),"
+        "conntrack_status),first_failure_errno,cleanup_status,errno);"
+    )
+    final_status = (
+        "callback_status=route_status_accumulate("
+        "route_status_accumulate("
+        "route_status_accumulate(proto_status,interface_status),"
+        "conntrack_status),cleanup_status);"
+    )
+    errno_restore = (
+        "if(callback_status<0&&first_failure_errno>0)"
+        "rc_service_lifecycle_restore_errno(first_failure_errno);"
+    )
+    final_return = "returncallback_status;"
+    for token in (
+        "intfirst_failure_errno=0;",
+        address_clear,
+        address_capture,
+        address_log,
+        cleanup_call,
+        cleanup_capture,
+        final_status,
+        errno_restore,
+        final_return,
+    ):
+        assert token in compact_deconfig, (
+            "udhcpc deconfig must preserve first raw errno: " + token
+        )
+    assert (
+        compact_deconfig.index(address_clear)
+        < compact_deconfig.index(address_capture)
+        < compact_deconfig.index(address_log)
+        < compact_deconfig.index(cleanup_call)
+        < compact_deconfig.index(cleanup_capture)
+        < compact_deconfig.index(final_status)
+        < compact_deconfig.index(errno_restore)
+        < compact_deconfig.index(final_return)
+    )
+    assert deconfig_test in teardown_test
+
     print("WAN/MAN/IPTV gateway and teardown errno contracts: PASS")
 
 
