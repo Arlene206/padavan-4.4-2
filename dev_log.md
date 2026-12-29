@@ -1,3 +1,8 @@
+## 2026-12-28 — Correct escaped source signature literals in errno checker
+
+- Exact Actions for `7ed7391418d919d8b4e7f2d24cd7a034f8698b07`: the storage errno policy C test passed, but its Python checker stopped before assertions because the two new `body()` signatures contained a literal backslash-plus-`n` rather than a newline escape. Corrected both checker literals; no production source changed in this follow-up.
+- The safe-removal workflow is still running independently. Re-poll exact-head Actions for both workflows on the next SHA.
+
 ## 2026-12-28 — Retry failed synchronous storage rollback starts
 
 - Found a transaction gap in `storage_rollback_stor_apps_after_stop_failure()`: external RC applets already requested a deferred PID 1 start, but PID 1's synchronous rollback path left the retry flag clear when `start_stor_apps()` itself failed. Safe-removal callers then released `storage.lock` without queueing another startup attempt.

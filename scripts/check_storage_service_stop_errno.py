@@ -24,7 +24,7 @@ def body(signature):
 
 # Eject-all enters after a successful inventory read, which may leave errno
 # from internal probes. Give the stop preflight a clean errno baseline.
-eject_all = "".join(body("int\\nsafe_remove_all_stor_devices_with_snapshot(").split())
+eject_all = "".join(body("int\nsafe_remove_all_stor_devices_with_snapshot(").split())
 eject_stop = eject_all.index("stop_status=stop_stor_apps();")
 eject_stop_reset = eject_all.rfind("errno=0;", 0, eject_stop)
 eject_stop_capture = eject_all.index("saved_errno=errno?errno:EIO;", eject_stop)
@@ -33,7 +33,7 @@ assert eject_stop_reset < eject_stop < eject_stop_capture < eject_rollback
 
 # Firewall refresh is a separate stop stage. Do not report errno left by a
 # successfully stopped daemon when restart_firewall() fails without errno.
-stop_apps = "".join(body("int\\nstop_stor_apps(void)").split())
+stop_apps = "".join(body("int\nstop_stor_apps(void)").split())
 stop_firewall = stop_apps.index("firewall_status=restart_firewall();")
 stop_firewall_reset = stop_apps.rfind("errno=0;", 0, stop_firewall)
 stop_firewall_capture = stop_apps.index(
