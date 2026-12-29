@@ -9,6 +9,8 @@ on:
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/detect_link.c"
+      - "trunk/user/rc/src/detect_link_nvram_policy.h"
+      - "trunk/user/rc/src/tests/detect_link_nvram_policy.c"
       - "trunk/user/rc/src/rc_led_nvram_policy.h"
       - "trunk/user/rc/src/tests/rc_led_nvram_policy.c"
   pull_request:
@@ -17,6 +19,8 @@ on:
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/detect_link.c"
+      - "trunk/user/rc/src/detect_link_nvram_policy.h"
+      - "trunk/user/rc/src/tests/detect_link_nvram_policy.c"
       - "trunk/user/rc/src/rc_led_nvram_policy.h"
       - "trunk/user/rc/src/tests/rc_led_nvram_policy.c"
 
@@ -45,6 +49,8 @@ jobs:
           source = Path("trunk/user/rc/src/rc.c").read_text()
           wan_source = Path("trunk/user/rc/src/net_wan.c").read_text()
           detect_source = Path("trunk/user/rc/src/detect_link.c").read_text()
+          detect_policy = Path("trunk/user/rc/src/detect_link_nvram_policy.h").read_text()
+          detect_test = Path("trunk/user/rc/src/tests/detect_link_nvram_policy.c").read_text()
           policy = Path("trunk/user/rc/src/rc_led_nvram_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/rc_led_nvram_policy.c").read_text()
           integer_test = Path("trunk/user/rc/src/tests/rc_integer_parse_policy.c").read_text()
@@ -195,6 +201,7 @@ jobs:
           assert "dl_wan_link_sample_valid" in update_leds
           assert "detect_link_lan_led_refresh_allowed(" in update_leds
           assert "if (dl_wan_link_sample_valid)" in update_leds
-          assert "test_composite_lan_led_waits_for_valid_wan_sample" in test
+          assert "return (led_mode != 1 && led_mode != 3) || wan_sample_valid != 0;" in detect_policy
+          assert "test_composite_lan_led_waits_for_valid_wan_sample" in detect_test
           print("RC, WAN and detect_link checked LED NVRAM contract: PASS")
           PY
