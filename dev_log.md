@@ -1,3 +1,10 @@
+## 2026-12-30 06:08 UTC+8 — Match M2U regression invocation in wireless checker
+
+- Exact SHA `456782910b7c7f25a1bab59c0d0bbcdd67ed0e93` Wireless run #52620157556 passed the guest schedule compile/run and guest-isolation contract, then failed at inline Python line 238 because the M2U test invocation assertion expected a semicolon-terminated standalone call. `wireless_radio_policy.c` invokes `test_m2u_operation_errno_is_preserved_by_startup_result() ||` inside its short-circuit test suite. Updated the assertion to match that source form. The fixture root was already corrected in the preceding commit.
+- No firmware C source or regression-test logic changed. The IPv6 caller-order fix was committed separately as `427451dd978f811feeb4530c4e04b98cf59d290a`; its IPv6 service-type run #52620359396 was queued at the time of this log entry and must be verified on that exact SHA.
+
+---
+
 ## 2026-12-30 06:02 UTC+8 — Preserve LAN IPv6 across restart snapshot failures
 
 - A caller-level ordering defect was found in `full_restart_ipv6()`: the IPv6-enable branch globally flushed `ip -6 addr flush scope global` before `reset_lan6_vars()` read/published the configured LAN address. If the coherent NVRAM snapshot failed, `reload_lan_addr6()` was skipped after the already-destructive flush, leaving the live bridge LAN IPv6 address removed.

@@ -5,17 +5,17 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` at this checkpoint: `dae66f413ed6cf434cbea507d7ecd56263d4d485`; always fetch its live ref before every write.
+- Live `main` at this checkpoint: `427451dd978f811feeb4530c4e04b98cf59d290a`; always fetch its live ref before every write.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the freshly fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Re-confirmed unchanged; keep immutable.
 - PR #1 is closed and unmerged; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- Latest main before this IPv6 source slice: `456782910b7c7f25a1bab59c0d0bbcdd67ed0e93`; every write must re-fetch main and use CAS.
-- Wireless checker-only fix is on main at `456782910b7c7f25a1bab59c0d0bbcdd67ed0e93`: step 9's guest regression assertion now checks the actual `main()` short-circuit invocation, and the later M2U fixture path uses the defined `root` variable instead of undefined `rc`. Exact-head Actions were queried immediately after the commit but the connector returned no run yet; verify by exact SHA again. On parent `dae66f4`, Wireless #52619808068 failed at the prior `rc` NameError; AI handoff #52619808157 and size guard #52619808198 passed. Pending runs then: HTTPD #52619808002, 802.1x #52619808043, MiniUPnP options #52619808062, XY-C1 #52619808046.
-- New P1 product defect fixed in this slice: `full_restart_ipv6()` previously globally flushed IPv6 addresses before `reset_lan6_vars()` read the complete LAN configuration snapshot. On snapshot failure it skipped reload after destroying the existing bridge address. `ipv6_restart_prepare_lan_address_flush()` now orders snapshot/publication before global flush and skips the flush on snapshot failure; it keeps clear status separate, and production always attempts LAN reload after a successful snapshot even if flush reports failure.
-- Added GNU89/ASan/UBSan-policy cases for snapshot failure preventing clear, clear failure remaining separate, and invalid callbacks; extended the IPv6 integration checker to assert helper behavior and production ordering. The exact Actions for this source commit are pending and must be checked before claiming host regression PASS.
+- Latest live `main` before this checker correction: `427451dd978f811feeb4530c4e04b98cf59d290a`.
+- Immediate P1 CI repair: Wireless run #52620157556 on exact SHA `456782910b7c7f25a1bab59c0d0bbcdd67ed0e93` passed the guest schedule compile/run, the guest-isolation assertions, and the M2U test fixture path read; it then failed at inline Python line 238 because the M2U regression invocation assertion still expected `test_m2u_operation_errno_is_preserved_by_startup_result();`. The C test is invoked in the short-circuit test-suite chain as `test_m2u_operation_errno_is_preserved_by_startup_result() ||`; correct only this workflow marker. The root-vs-rc fixture path was already corrected on 4567829.
+- Exact SHA 4567829 other Actions: AI handoff #52620157524, workflow-size #52620157715, HTTPD #52620157619, 802.1x #52620157585 and MiniUPnP UDP #52620157546, NFQUEUE #52620157597, options #52620157549, select #52620157600, SSDP #52620157591 and network/lease #52620157624 PASS. Wireless #52620157556 failed only at the stale M2U invocation-text marker. XY-C1 #52620157481 remained IN_PROGRESS when last checked.
+- Caller-level IPv6 P1 is now implemented on exact main `427451dd978f811feeb4530c4e04b98cf59d290a` (`fix(ipv6): snapshot LAN address before global flush`). The new orchestration helper snapshots/publishes LAN configuration before global address flush; snapshot failure prevents destructive flush, and successful snapshot still attempts LAN reload after a flush error. Regression callbacks cover failure/order/error separation, and the source checker pins production order. Exact SHA 427 IPv6 service-type run #52620359396 was QUEUED at last inspection; other dependent Actions were IN_PROGRESS/QUEUED. Inspect all exact-head Actions before claiming validation.
 - Existing IPv6 trigger parity remains enforced (36 required workflow paths, no duplicates, push/pull_request parity); this change adds no new workflow path.
 - Prior reviewed scopes remain closed: WAN start/stop, DHCPv6 callback generation fencing, SIT rollback, and LAN6 helper/snapshot/reset internals. The newly repaired issue is their previously unreviewed destructive caller order.
 - Firmware L3 is verified only for product SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; this newer product-source SHA does not inherit that result. Physical-router L4 is NOT VERIFIED.
@@ -71,7 +71,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect Actions attached to the latest exact main SHA. Require the IPv6 service-type workflow to pass its new GNU89/ASan/UBSan policy tests and source-order checker. Also inspect the Wireless checker-fix SHA `456782910b7c7f25a1bab59c0d0bbcdd67ed0e93` for newly dispatched runs and finish the parent `dae66f4` pending jobs separately.
+1. Inspect every exact-head push Action for the M2U-marker correction. Require Wireless radio state and workflow-size/AI handoff checks to PASS; then inspect the already-triggered SHA `427451dd978f811feeb4530c4e04b98cf59d290a` IPv6 service-type run #52620359396 and its dependent Actions.
 2. If the IPv6 workflow fails, fix the first causal test/checker issue without weakening the ordering contract. If it passes, continue with a different concrete network/wireless/router-state caller and add a focused regression for any demonstrated defect.
 3. L3 evidence remains only `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; the new IPv6 source commit needs its own XY-C1 Build/TRX/artifact before any L3 claim. Physical-router L4 remains NOT VERIFIED. Preserve the frozen backup.
 

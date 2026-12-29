@@ -3471,7 +3471,7 @@ jobs:
               m2u_test = (root / "tests/wireless_radio_policy.c").read_text()
               m2u_test_compact = "".join(m2u_test.split())
               assert "test_m2u_operation_errno_is_preserved_by_startup_result" in m2u_test
-              assert "test_m2u_operation_errno_is_preserved_by_startup_result();" in m2u_test
+              assert "test_m2u_operation_errno_is_preserved_by_startup_result() ||" in m2u_test
               if main_ifname == "IFNAME_5G_MAIN":
                   mlme_failure_pos = ap_compact.index("if(mlme_status!=0){")
                   mlme_result_pos = ap_compact.index(
