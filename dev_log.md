@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve wireless restart startup failure status and errno
+
+- `restart_wifi_wl()` and `restart_wifi_rt()` previously used short-circuit AP/WDS/AP-client startup expressions, then returned `wireless_restart_rollback_status(restart_status, -1)` after rollback. This discarded the failed helper's actual status; rollback and diagnostics could also overwrite its errno. The same generic `-1` existed after primary and DBDC-peer 802.1X launch failure.
+- Both restart paths now execute VIF startup sequentially, capture the initiating status and errno before rollback, preserve an earlier reload-marker failure, retain existing DBDC/APCLI rollback order, and restore errno before returning the normalized status. The successful-path marker errno is restored after later diagnostics.
+- Added policy tests for negative errno-style, positive errno, and legacy `-1` results with/without errno, plus source-order checks for all eight primary/peer VIF/authenticator failure paths. Existing wireless-radio-state workflow covers the touched source/header/test/checker files; exact-SHA CI remains to be checked.
+- No local test/build toolchain or physical router was available. No firmware L3 or hardware L4 result is claimed.
+
 ## 2026-12-29 — Verify deferred-start and Samba checker fixes; continue wireless lifecycle audit
 
 - Main exact SHA `eda988824a32544fd46d89caabf83b903e7eaef2` contains the USB deferred-start multiline status contract and the corrected Samba transaction durability caller contracts.

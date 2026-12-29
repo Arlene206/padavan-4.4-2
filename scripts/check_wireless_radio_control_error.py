@@ -704,6 +704,73 @@ def main() -> None:
             f"{signature}: preserve fail-closed errno after rollback diagnostics",
         )
 
+
+    # Preserve the first startup failure through primary/peer DBDC rollback.
+    for signature, primary_band, peer_band, peer_radio in (
+        ("restart_wifi_wl(int radio_on, int need_reload_conf)", "wl", "rt", "rt_radio_on"),
+        ("restart_wifi_rt(int radio_on, int need_reload_conf)", "rt", "wl", "wl_radio_on"),
+    ):
+        restart = compact(function_body(source, signature))
+        sequences = (
+            f"errno=0;start_status=start_wifi_ap_{primary_band}(radio_on);"
+            f"if(start_status==0){{errno=0;start_status=start_wifi_wds_{primary_band}(radio_on);}}"
+            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{primary_band}(radio_on);}}",
+            f"errno=0;start_status=start_wifi_ap_{peer_band}({peer_radio});"
+            f"if(start_status==0){{errno=0;start_status=start_wifi_wds_{peer_band}({peer_radio});}}"
+            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{peer_band}({peer_radio});}}",
+        )
+        for sequence in sequences:
+            require(sequence in restart,
+                    f"{signature}: VIF startup must retain each sequential step's status")
+        require(
+            restart.count("start_errno=wireless_restart_failure_errno(start_status,errno);") == 2 and
+            restart.count("start_status=wireless_restart_failure_status(start_status,errno);") == 2 and
+            restart.count("failure_status=wireless_restart_rollback_status(restart_status,start_status);") == 2,
+            f"{signature}: preserve primary and DBDC peer VIF startup errors",
+        )
+        require(
+            restart.count("auth_start_errno=wireless_restart_failure_errno(auth_start_status,errno);") == 2 and
+            restart.count("auth_failure_status=wireless_restart_failure_status(auth_start_status,errno);") == 2 and
+            restart.count("failure_status=wireless_restart_rollback_status(restart_status,auth_failure_status);") == 2,
+            f"{signature}: preserve primary and DBDC peer authenticator startup errors",
+        )
+        require(
+            restart.count("rc_service_lifecycle_restore_errno(failure_errno);") == 4 and
+            restart.count("returnfailure_status;") == 4,
+            f"{signature}: restore initiating errno after every startup rollback",
+        )
+        require("returnwireless_restart_rollback_status(restart_status,-1);" not in restart,
+                f"{signature}: failed startup must not collapse to generic -1")
+        marker_capture=restart.index("restart_errno=wireless_restart_failure_errno(marker_status,errno);")
+        require(marker_capture < restart.index("if(start_status<0){"),
+                f"{signature}: capture marker errno before subsequent startup work")
+        final_status=restart.index("result_status=wireless_radio_restart_status(restart_status,isolation_status);")
+        marker_restore=restart.index("rc_service_lifecycle_restore_errno(restart_errno);",final_status)
+        require(marker_restore < restart.index("returnresult_status;",marker_restore),
+                f"{signature}: restore marker errno after later diagnostics")
+
+    failure_status_policy = compact(function_body(
+        restart_policy, "wireless_restart_failure_status(int operation_status, int operation_errno)"
+    ))
+    failure_errno_policy = compact(function_body(
+        restart_policy, "wireless_restart_failure_errno(int operation_status, int operation_errno)"
+    ))
+    require(
+        "if(operation_status<0&&operation_status!=-1)returnoperation_status;" in failure_status_policy and
+        "return-(operation_errno>0?operation_errno:EIO);" in failure_status_policy and
+        "if(operation_status<0&&operation_status!=-1)return-operation_status;" in failure_errno_policy and
+        "returnoperation_errno>0?operation_errno:EIO;" in failure_errno_policy,
+        "restart status/errno mapping must preserve errno-style and legacy -1 failures",
+    )
+    for marker in (
+        "wireless_restart_failure_status(-EACCES,EBUSY)!=-EACCES",
+        "wireless_restart_failure_status(-1,ENOSPC)!=-ENOSPC",
+        "wireless_restart_failure_status(-1,0)!=-EIO",
+        "wireless_restart_failure_errno(-1,ENOSPC)!=ENOSPC",
+    ):
+        require(marker in compact_tests,
+                "missing restart first-error regression: " + marker)
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 

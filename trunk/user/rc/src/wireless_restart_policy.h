@@ -454,4 +454,34 @@ wireless_restart_auth_restore_mask(int primary_stop_status,
 	return mask;
 }
 
+
+/*
+ * Preserve the failed startup operation through later radio rollback.
+ * Negative errno-style statuses remain exact, positive errno statuses are
+ * normalized, and legacy -1 results are resolved from the captured errno.
+ */
+static inline int
+wireless_restart_failure_status(int operation_status, int operation_errno)
+{
+    if (operation_status == 0)
+        return 0;
+    if (operation_status < 0 && operation_status != -1)
+        return operation_status;
+    if (operation_status > 0)
+        return -operation_status;
+    return -(operation_errno > 0 ? operation_errno : EIO);
+}
+
+static inline int
+wireless_restart_failure_errno(int operation_status, int operation_errno)
+{
+    if (operation_status == 0)
+        return 0;
+    if (operation_status < 0 && operation_status != -1)
+        return -operation_status;
+    if (operation_status > 0)
+        return operation_status;
+    return operation_errno > 0 ? operation_errno : EIO;
+}
+
 #endif /* WIRELESS_RESTART_POLICY_H */

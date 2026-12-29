@@ -30,28 +30,16 @@ Commit a3c6fcfe9b36ad7330a0bc4145b62587a034b55c separates start_wins()'s one-tim
 
 ## Active task
 
-The USB deferred-start checker now handles the actual multiline `rc_first_service_start_status()` call and scopes its lock assertion to the unlock after integrated startup. The Samba transaction checker now keeps separate contracts for `start_wins()`'s errno snapshot and `run_samba()`'s immediate first-error captures. Both fixes have been committed; their exact-head runs are recorded below.
+`restart_wifi_wl()` and `restart_wifi_rt()` previously discarded the initiating status in four failure paths per radio: AP/WDS/AP-client short-circuit chains and primary/peer 802.1X launch failures returned `wireless_restart_rollback_status(restart_status, -1)` after cleanup. These paths lost the exact negative helper status and allowed rollback/logging to overwrite errno. This atomic fix captures each failure immediately, preserves any earlier reload-marker failure, keeps established DBDC/APCLI rollback order, then restores errno and returns the normalized initiating status.
 
-Next source audit: inspect `net_wifi.c` wireless restart/reload and rollback paths for any remaining status/errno loss or lock-release error propagation gap. Do not change production code without a concrete failure path and a focused regression. Preserve the established DBDC/APCLI rollback and WAN reconciliation behavior.
+Added focused GNU89 policy regression coverage and checker assertions for both radio sequences, both authenticator sequences, marker err## Verification boundary
 
-## Verification boundary
+- Pre-change main SHA: `6905aac83ab51ab9ff15e2175322153e80a41510`.
+- Parent exact-head Actions on `6905aac83ab51ab9ff15e2175322153e80a41510`: AI handoff and eight MiniUPnP / 802.1x checks passed; previous storage/Samba gates passed on their exact ancestor SHAs as recorded in `dev_log.md`.
+- Updated source/header/test/checker paths are covered by the existing wireless-radio-state workflow. Exact-commit Actions must be checked after this commit.
+- No local repository checkout, host execution, MIPS firmware build, or physical-router test was available. No new L3/L4 claim is made.
 
-- Exact main SHA: `eda988824a32544fd46d89caabf83b903e7eaef2`.
-- Exact-head Actions:
-- MiniUPnP SSDP M-SEARCH header bounds regression `52531218958`: PASS (head `undefined`).
-- AI handoff documentation contract `52531218725`: PASS (head `undefined`).
-- GitHub Actions Workflow File Size Guard `52531218934`: PASS (head `undefined`).
-- 802.1x event-loop, descriptor and RADIUS safety `52531218817`: PASS (head `undefined`).
-- MiniUPnP select descriptor bounds regression `52531218824`: PASS (head `undefined`).
-- MiniUPnP network and lease text input safety `52531218816`: PASS (head `undefined`).
-- MiniUPnP UDP datagram receive framing regression `52531218743`: PASS (head `undefined`).
-- MiniUPnP options parser whitespace and pointer safety `52531218877`: PASS (head `undefined`).
-- MiniUPnP NFQUEUE SSDP packet framing regression `52531218836`: PASS (head `undefined`).
-- Validate storage hotplug workflow syntax `52531218753`: PASS (head `undefined`).
-- HTTPD Authentication and Security Regression `52531219011`: PASS (head `undefined`).
-- USB storage hotplug stability regression `52531218832`: PASS (head `undefined`).
-- Exact-head completed failures: 0; pending/in-progress: 0.
-- USB deferred-start checker fix and Samba transaction errno checker fix are present on main. The product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` previously passed WAN DHCP callback, Firewall Startup, AI handoff, Process lifecycle and Process inventory checks; its XY-C1 run `52527718146` completed firmware build, TRX verification and artifact upload (L3). No physical-router L4 test is claimed.
+ passed WAN DHCP callback, Firewall Startup, AI handoff, Process lifecycle and Process inventory checks; its XY-C1 run `52527718146` completed firmware build, TRX verification and artifact upload (L3). No physical-router L4 test is claimed.
 - No local firmware checkout/toolchain or physical-router test was available in this session.
 
 ## Exact first action for the next GPT
@@ -62,12 +50,11 @@ Next source audit: inspect `net_wifi.c` wireless restart/reload and rollback pat
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. At each session end inspect live main, exact-head Actions, blockers and the first actionable next step. Update this file only when one of those facts materially changes.
+The checkpoint is mandatory; a document edit is conditional. At each session end inspect live main, exact-head Actions, blocke## Exact first action for the next GPT
 
-## Required execution rules
+1. Check exact-commit Wireless radio state regression and AI handoff Actions. Read the first failing step/log and fix only a demonstrated problem.
+2. Continue the remaining `net_wifi.c` reload/guest-isolation/APCLI WAN reconciliation paths; inspect every NVRAM transaction and operation-lock release so cleanup errors are not ignored or allowed to mask the primary result.
+3. After this bounded wireless audit, continue the next independent P1 caller in `REFACTOR_ROADMAP.md`. Do not repeat completed USB deferred-start or Samba checker repairs.
 
-- Every logical fix is one atomic main commit, assembled from a complete Git tree and advanced with a non-forced expected-SHA update.
-- Before context exhaustion, complete the current safe slice, inspect exact-SHA Actions, and leave the precise next action here.
-- Modify source, add a meaningful regression, commit atomically, and inspect Actions attached to that exact commit. PENDING does not block independent work.
-- Never force-push or write the frozen backup branch. Fetch live main immediately before every write and set expected_sha to that head.
+ch. Fetch live main immediately before every write and set expected_sha to that head.
 - Do not claim tests, commits, CI, firmware builds, artifacts, or hardware checks that were not actually completed.

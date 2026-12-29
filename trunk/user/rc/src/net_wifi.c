@@ -3923,6 +3923,12 @@ int
 restart_wifi_wl(int radio_on, int need_reload_conf)
 {
 	int auth_start_status;
+	int auth_start_errno;
+	int auth_failure_status;
+	int start_status, start_errno;
+	int failure_status, failure_errno;
+	int restart_errno = 0;
+	int result_status;
 	int isolation_status = 0;
 	int restart_status = 0;
 	int stop_status, rollback_status;
@@ -4031,20 +4037,34 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	}
 #endif
 
+	errno = 0;
 	marker_status = wireless_restart_publish_marker(
 		need_reload_conf, "reload_svc_wl", nvram_set_int_temp);
 	if (marker_status != 0) {
-		if (errno <= 0)
-			errno = EIO;
+		restart_errno = wireless_restart_failure_errno(marker_status, errno);
+		errno = restart_errno;
 		logmessage(LOGNAME,
 			   "5GHz wireless restart reload marker failed; continuing radio startup to restore service (status=%d)",
 			   marker_status);
 		restart_status = wireless_radio_restart_status(
 			restart_status, marker_status);
 	}
-	if (start_wifi_ap_wl(radio_on) < 0 ||
-	    start_wifi_wds_wl(radio_on) < 0 ||
-	    start_wifi_apcli_wl(radio_on) < 0) {
+	errno = 0;
+	start_status = start_wifi_ap_wl(radio_on);
+	if (start_status == 0) {
+		errno = 0;
+		start_status = start_wifi_wds_wl(radio_on);
+	}
+	if (start_status == 0) {
+		errno = 0;
+		start_status = start_wifi_apcli_wl(radio_on);
+	}
+	if (start_status < 0) {
+		start_errno = wireless_restart_failure_errno(start_status, errno);
+		start_status = wireless_restart_failure_status(start_status, errno);
+		failure_status = wireless_restart_rollback_status(
+			restart_status, start_status);
+		failure_errno = restart_status != 0 ? restart_errno : start_errno;
 		logmessage(LOGNAME, "5GHz wireless startup incomplete; rolling back interfaces");
 		rollback_status = wireless_restart_stop_band_with_retry(1);
 		if (wireless_restart_start_failure_requires_guest_fail_closed(
@@ -4064,11 +4084,21 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #else
 		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
 #endif
-		return wireless_restart_rollback_status(restart_status, -1);
+		rc_service_lifecycle_restore_errno(failure_errno);
+		return failure_status;
 	}
 
+	errno = 0;
 	auth_start_status = start_8021x_wl();
 	if (auth_start_status != 0) {
+		auth_start_errno = wireless_restart_failure_errno(
+			auth_start_status, errno);
+		auth_failure_status = wireless_restart_failure_status(
+			auth_start_status, errno);
+		failure_status = wireless_restart_rollback_status(
+			restart_status, auth_failure_status);
+		failure_errno = restart_status != 0 ?
+			restart_errno : auth_start_errno;
 		logmessage(LOGNAME, "5GHz wireless restart aborted: 802.1X authenticator launch failed (status=%d)", auth_start_status);
 		auth_band_cleanup_status = wireless_restart_stop_band_with_retry(1);
 		if (wireless_restart_auth_start_cleanup_authenticator_allowed(
@@ -4094,13 +4124,27 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #else
 		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
 #endif
-		return wireless_restart_rollback_status(restart_status, -1);
+		rc_service_lifecycle_restore_errno(failure_errno);
+		return failure_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
-		if (start_wifi_ap_rt(rt_radio_on) < 0 ||
-		    start_wifi_wds_rt(rt_radio_on) < 0 ||
-		    start_wifi_apcli_rt(rt_radio_on) < 0) {
+		errno = 0;
+		start_status = start_wifi_ap_rt(rt_radio_on);
+		if (start_status == 0) {
+			errno = 0;
+			start_status = start_wifi_wds_rt(rt_radio_on);
+		}
+		if (start_status == 0) {
+			errno = 0;
+			start_status = start_wifi_apcli_rt(rt_radio_on);
+		}
+		if (start_status < 0) {
+			start_errno = wireless_restart_failure_errno(start_status, errno);
+			start_status = wireless_restart_failure_status(start_status, errno);
+			failure_status = wireless_restart_rollback_status(
+				restart_status, start_status);
+			failure_errno = restart_status != 0 ? restart_errno : start_errno;
 			logmessage(LOGNAME, "DBDC 2.4GHz startup incomplete; rolling back both radios");
 			auth_band_cleanup_status = wireless_restart_stop_band_with_retry(0);
 			if (auth_band_cleanup_status < 0)
@@ -4134,11 +4178,21 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 					rollback_status);
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0, 0);
-			return wireless_restart_rollback_status(restart_status, -1);
+			rc_service_lifecycle_restore_errno(failure_errno);
+			return failure_status;
 		}
 
+		errno = 0;
 		auth_start_status = start_8021x_rt();
 		if (auth_start_status != 0) {
+			auth_start_errno = wireless_restart_failure_errno(
+				auth_start_status, errno);
+			auth_failure_status = wireless_restart_failure_status(
+				auth_start_status, errno);
+			failure_status = wireless_restart_rollback_status(
+				restart_status, auth_failure_status);
+			failure_errno = restart_status != 0 ?
+				restart_errno : auth_start_errno;
 			logmessage(LOGNAME, "DBDC startup aborted: 2.4GHz 802.1X authenticator launch failed (status=%d)", auth_start_status);
 			auth_band_cleanup_status = wireless_restart_stop_band_with_retry(0);
 			if (wireless_restart_auth_start_cleanup_authenticator_allowed(
@@ -4175,7 +4229,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 						auth_daemon_cleanup_status, peer_band_cleanup_status));
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0, 0);
-			return wireless_restart_rollback_status(restart_status, -1);
+			rc_service_lifecycle_restore_errno(failure_errno);
+			return failure_status;
 		}
 	}
 #endif
@@ -4221,13 +4276,22 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			isolation_status, iappd_restart_status);
 	}
 #endif
-	return wireless_radio_restart_status(restart_status, isolation_status);
+	result_status = wireless_radio_restart_status(restart_status, isolation_status);
+	if (restart_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
+	return result_status;
 }
 
 int
 restart_wifi_rt(int radio_on, int need_reload_conf)
 {
 	int auth_start_status;
+	int auth_start_errno;
+	int auth_failure_status;
+	int start_status, start_errno;
+	int failure_status, failure_errno;
+	int restart_errno = 0;
+	int result_status;
 	int marker_status;
 	int preflight_status;
 	int isolation_status;
@@ -4334,20 +4398,34 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	}
 #endif
 
+	errno = 0;
 	marker_status = wireless_restart_publish_marker(
 		need_reload_conf, "reload_svc_rt", nvram_set_int_temp);
 	if (marker_status != 0) {
-		if (errno <= 0)
-			errno = EIO;
+		restart_errno = wireless_restart_failure_errno(marker_status, errno);
+		errno = restart_errno;
 		logmessage(LOGNAME,
 			   "2.4GHz wireless restart reload marker failed; continuing radio startup to restore service (status=%d)",
 			   marker_status);
 		restart_status = wireless_radio_restart_status(
 			restart_status, marker_status);
 	}
-	if (start_wifi_ap_rt(radio_on) < 0 ||
-	    start_wifi_wds_rt(radio_on) < 0 ||
-	    start_wifi_apcli_rt(radio_on) < 0) {
+	errno = 0;
+	start_status = start_wifi_ap_rt(radio_on);
+	if (start_status == 0) {
+		errno = 0;
+		start_status = start_wifi_wds_rt(radio_on);
+	}
+	if (start_status == 0) {
+		errno = 0;
+		start_status = start_wifi_apcli_rt(radio_on);
+	}
+	if (start_status < 0) {
+		start_errno = wireless_restart_failure_errno(start_status, errno);
+		start_status = wireless_restart_failure_status(start_status, errno);
+		failure_status = wireless_restart_rollback_status(
+			restart_status, start_status);
+		failure_errno = restart_status != 0 ? restart_errno : start_errno;
 		logmessage(LOGNAME, "2.4GHz wireless startup incomplete; rolling back interfaces");
 		rollback_status = wireless_restart_stop_band_with_retry(0);
 		if (wireless_restart_start_failure_requires_guest_fail_closed(
@@ -4367,11 +4445,21 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #else
 		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
 #endif
-		return wireless_restart_rollback_status(restart_status, -1);
+		rc_service_lifecycle_restore_errno(failure_errno);
+		return failure_status;
 	}
 
+	errno = 0;
 	auth_start_status = start_8021x_rt();
 	if (auth_start_status != 0) {
+		auth_start_errno = wireless_restart_failure_errno(
+			auth_start_status, errno);
+		auth_failure_status = wireless_restart_failure_status(
+			auth_start_status, errno);
+		failure_status = wireless_restart_rollback_status(
+			restart_status, auth_failure_status);
+		failure_errno = restart_status != 0 ?
+			restart_errno : auth_start_errno;
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: 802.1X authenticator launch failed (status=%d)", auth_start_status);
 		auth_band_cleanup_status = wireless_restart_stop_band_with_retry(0);
 		if (wireless_restart_auth_start_cleanup_authenticator_allowed(
@@ -4397,13 +4485,27 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #else
 		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
 #endif
-		return wireless_restart_rollback_status(restart_status, -1);
+		rc_service_lifecycle_restore_errno(failure_errno);
+		return failure_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
-		if (start_wifi_ap_wl(wl_radio_on) < 0 ||
-		    start_wifi_wds_wl(wl_radio_on) < 0 ||
-		    start_wifi_apcli_wl(wl_radio_on) < 0) {
+		errno = 0;
+		start_status = start_wifi_ap_wl(wl_radio_on);
+		if (start_status == 0) {
+			errno = 0;
+			start_status = start_wifi_wds_wl(wl_radio_on);
+		}
+		if (start_status == 0) {
+			errno = 0;
+			start_status = start_wifi_apcli_wl(wl_radio_on);
+		}
+		if (start_status < 0) {
+			start_errno = wireless_restart_failure_errno(start_status, errno);
+			start_status = wireless_restart_failure_status(start_status, errno);
+			failure_status = wireless_restart_rollback_status(
+				restart_status, start_status);
+			failure_errno = restart_status != 0 ? restart_errno : start_errno;
 			logmessage(LOGNAME, "DBDC 5GHz startup incomplete; rolling back both radios");
 			auth_band_cleanup_status = wireless_restart_stop_band_with_retry(1);
 			if (auth_band_cleanup_status < 0)
@@ -4437,11 +4539,21 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 					rollback_status);
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0, 0);
-			return wireless_restart_rollback_status(restart_status, -1);
+			rc_service_lifecycle_restore_errno(failure_errno);
+			return failure_status;
 		}
 
+		errno = 0;
 		auth_start_status = start_8021x_wl();
 		if (auth_start_status != 0) {
+			auth_start_errno = wireless_restart_failure_errno(
+				auth_start_status, errno);
+			auth_failure_status = wireless_restart_failure_status(
+				auth_start_status, errno);
+			failure_status = wireless_restart_rollback_status(
+				restart_status, auth_failure_status);
+			failure_errno = restart_status != 0 ?
+				restart_errno : auth_start_errno;
 			logmessage(LOGNAME, "DBDC startup aborted: 5GHz 802.1X authenticator launch failed (status=%d)", auth_start_status);
 			auth_band_cleanup_status = wireless_restart_stop_band_with_retry(1);
 			if (wireless_restart_auth_start_cleanup_authenticator_allowed(
@@ -4478,7 +4590,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 						auth_daemon_cleanup_status, peer_band_cleanup_status));
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0, 0);
-			return wireless_restart_rollback_status(restart_status, -1);
+			rc_service_lifecycle_restore_errno(failure_errno);
+			return failure_status;
 		}
 	}
 #endif
@@ -4523,7 +4636,10 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		isolation_status = wireless_radio_restart_status(
 			isolation_status, iappd_restart_status);
 	}
-	return wireless_radio_restart_status(restart_status, isolation_status);
+	result_status = wireless_radio_restart_status(restart_status, isolation_status);
+	if (restart_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
+	return result_status;
 }
 
 int

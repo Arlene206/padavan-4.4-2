@@ -2810,6 +2810,22 @@ test_dbdc_authenticator_restore_mask_requires_confirmed_stops(void)
 	return 0;
 }
 
+
+static int
+test_restart_failure_status_and_errno_preserve_initiator(void)
+{
+    return wireless_restart_failure_status(-EACCES, EBUSY) != -EACCES ||
+           wireless_restart_failure_status(-1, ENOSPC) != -ENOSPC ||
+           wireless_restart_failure_status(-1, 0) != -EIO ||
+           wireless_restart_failure_status(ENOSPC, EACCES) != -ENOSPC ||
+           wireless_restart_failure_status(0, EBUSY) != 0 ||
+           wireless_restart_failure_errno(-EACCES, EBUSY) != EACCES ||
+           wireless_restart_failure_errno(-1, ENOSPC) != ENOSPC ||
+           wireless_restart_failure_errno(-1, 0) != EIO ||
+           wireless_restart_failure_errno(ENOSPC, EACCES) != ENOSPC ||
+           wireless_restart_failure_errno(0, EBUSY) != 0;
+}
+
 int
 main(void)
 {
@@ -2917,7 +2933,8 @@ main(void)
 	    test_inic_radio_enable_publish_retry_skipped_when_power_rollback_fails() ||
 	    test_inic_radio_policy_rejects_incomplete_operations() ||
 	test_dbdc_peer_restore_orders_cleanup_and_fails_closed() ||
-	test_dbdc_authenticator_restore_mask_requires_confirmed_stops()) {
+	test_dbdc_authenticator_restore_mask_requires_confirmed_stops() ||
+	    test_restart_failure_status_and_errno_preserve_initiator()) {
 		fprintf(stderr, "Wireless interface status policy: FAIL\n");
 		return 1;
 	}
