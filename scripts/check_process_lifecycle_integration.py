@@ -68,16 +68,23 @@ service_lifecycle_workflow = (
 
 
 def workflow_trigger_paths(source, event):
-    match = re.search(
-        r"(?m)^  " + re.escape(event) +
-        r":\\n    paths:\\n((?:      - [^\\n]+\\n)+)",
-        source,
-    )
-    assert match, "missing " + event + " paths in service lifecycle workflow"
-    paths = [line[8:].strip().strip('"') for line in match.group(1).splitlines()]
+    lines = source.splitlines()
+    event_header = "  " + event + ":"
+    try:
+        event_index = lines.index(event_header)
+    except ValueError as error:
+        raise AssertionError("missing " + event + " event in service lifecycle workflow") from error
+    if event_index + 1 >= len(lines) or lines[event_index + 1] != "    paths:":
+        raise AssertionError("missing " + event + " paths in service lifecycle workflow")
+
+    paths = []
+    for line in lines[event_index + 2:]:
+        if not line.startswith("      - "):
+            break
+        paths.append(line[8:].strip().strip('"'))
+    assert paths, event + " path filter is empty"
     assert len(paths) == len(set(paths)), event + " path filter contains duplicates"
     return paths
-
 
 service_lifecycle_push_paths = workflow_trigger_paths(
     service_lifecycle_workflow, "push"
@@ -1206,6 +1213,7 @@ assert "errno = select_errno;" in lpd_source[fatal_log - 80:fatal_log]
 
 pidfile_source = (root / "trunk/user/shared/src/process_pidfile.c").read_text()
 pidfile_header = (root / "trunk/user/shared/src/process_pidfile.h").read_text()
+process_pidfile_test = (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile.o" in shared_makefile
 assert "process_pidfile_parse_record" in pidfile_source
 assert "process_identity_validate(process_name, &snapshot.items[i])" in pidfile_source

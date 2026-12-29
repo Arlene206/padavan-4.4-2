@@ -1,3 +1,8 @@
+## 2026-12-29 — Repair process lifecycle source checker fixture and workflow path parser
+
+- Exact-head Process lifecycle #52604381870 reached the final integration checker after all preceding regressions passed, then failed because the checker asserted `test_process_inventory_reads_one_pid` against an undefined `process_pidfile_test` variable. The test is actually in `trunk/user/shared/src/tests/process_pidfile.c`; the checker now explicitly loads that fixture.
+- The newly added service-workflow trigger parity check used over-escaped newline tokens, so its regex could not parse the workflow YAML. Replaced the regex with a small indentation-aware parser and retained exact eight-path completeness, uniqueness and push/pull_request parity checks.
+
 ## 2026-12-29 — Align service lifecycle push and pull_request dependency filters
 
 - The service lifecycle ESRCH workflow's push trigger watched `common_ex.c`, `services_ex.c`, `services_usb.c` and `check_process_lifecycle_integration.py`, but the pull_request trigger omitted all four. The workflow's source-contract step reads the three caller files, so pull requests changing them could skip the lifecycle regression.
