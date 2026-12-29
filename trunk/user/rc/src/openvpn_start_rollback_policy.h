@@ -160,6 +160,16 @@ openvpn_start_rollback_cleanup_owned(enum process_presence process_state,
 
 /* Detach only membership added by this failed attempt. A newly-created TAP
  * device is removed by the full interface cleanup path instead. */
+/* Only a pre-existing TAP device may have its saved state restored. */
+static inline int
+openvpn_start_rollback_restore_existing_tap_state(
+		enum process_presence process_state, int interface_created,
+		int snapshot_valid)
+{
+	return process_state == PROCESS_PRESENCE_ABSENT &&
+		interface_created == 0 && snapshot_valid == 1;
+}
+
 static inline int
 openvpn_start_rollback_cleanup_bridge_membership(
 		enum process_presence process_state,

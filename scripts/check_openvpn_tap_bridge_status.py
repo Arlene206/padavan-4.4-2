@@ -42,7 +42,20 @@ def main() -> None:
     assert "extern int       br_add_del_if(" in netutils_header
     assert "extern int       br_add_del_if_tracked(" in netutils_header
 
+    capture = function_body(
+        openvpn,
+        "openvpn_tapif_capture_state(const char *ifname",
+    )
+    assert "get_interface_flags(ifname)" in capture
+    assert "get_interface_addr4(ifname)" in capture
+    assert "address_errno != EADDRNOTAVAIL" in capture
+    assert "snapshot->was_up = !!(flags & IFF_UP)" in capture
+    assert "snapshot->was_promisc = !!(flags & IFF_PROMISC)" in capture
+
     tap_start = function_body(openvpn, "openvpn_tapif_start(const char *ifname")
+    capture_state = tap_start.index(
+        "openvpn_tapif_capture_state(ifname, existing_state)"
+    )
     attach = tap_start.index("status = br_add_del_if_tracked(IFNAME_BR, ifname, 1,")
     attach_guard = tap_start.rindex("if (insert_to_bridge)", 0, attach)
     attach_check = tap_start.index("if (status != 0)", attach)
@@ -52,9 +65,18 @@ def main() -> None:
     tap_signature_end = openvpn.index("{", tap_signature_start)
     tap_signature = openvpn[tap_signature_start:tap_signature_end]
     assert "int *bridge_membership_created" in tap_signature
+    assert "struct openvpn_tapif_state_snapshot *existing_state" in tap_signature
     assert tap_start.count("br_add_del_if_tracked(") == 1
     assert "*bridge_membership_created = 0;" in tap_start
-    assert attach_guard < attach < attach_check < attach_return < configure
+    assert capture_state < attach_guard < attach < attach_check < attach_return < configure
+
+    restore_existing = function_body(
+        openvpn, "openvpn_tapif_restore_existing_state(",
+    )
+    assert "snapshot->ipv4_address" in restore_existing
+    assert 'snapshot->was_promisc ? "promisc" : "-promisc"' in restore_existing
+    assert 'snapshot->was_up ? "up" : "down"' in restore_existing
+    assert "openvpn_command_wait_status(status, command_errno)" in restore_existing
 
     detach_only = function_body(
         openvpn, "openvpn_tapif_detach_from_bridge(const char *ifname")
@@ -66,6 +88,16 @@ def main() -> None:
     assert "bridge_membership_created" in rollback
     assert "openvpn_start_rollback_cleanup_bridge_membership(" in rollback
     assert "openvpn_tapif_detach_from_bridge(ifname)" in rollback
+    restore_gate = rollback.index("openvpn_start_rollback_restore_existing_tap_state(")
+    restore_call = rollback.index(
+        "openvpn_tapif_restore_existing_state(ifname, existing_tap_state)"
+    )
+    owned_cleanup = rollback.index(
+        "if (openvpn_start_rollback_cleanup_owned(process_state,"
+    )
+    assert restore_gate < restore_call < owned_cleanup
+    assert "openvpn_start_rollback_restore_existing_tap_state" in rollback_policy
+    assert "test_existing_tap_state_restore_requires_absence_and_nonownership" in rollback_test
     assert "openvpn_start_rollback_cleanup_bridge_membership" in rollback_policy
     assert "bridge_membership_created == 1 && interface_created == 0" in rollback_policy
     assert "test_bridge_membership_cleanup_requires_ownership_and_absence" in rollback_test
@@ -77,6 +109,7 @@ def main() -> None:
         start_body = function_body(openvpn, signature)
         assert f"openvpn_tapif_start({interface_name}" in start_body
         assert "&bridge_membership_created" in start_body
+        assert "&existing_tap_state" in start_body
 
     tap_stop = function_body(openvpn, "openvpn_tapif_stop(const char *ifname")
     interface_down = tap_stop.index("status = ifconfig(ifname, 0, NULL, NULL);")
@@ -104,7 +137,7 @@ def main() -> None:
     bridge_ioctl = helper.index("ret = ioctl(sockfd, (is_add) ? SIOCBRADDIF : SIOCBRDELIF", satisfied)
     assert satisfied < idempotent_return < bridge_ioctl
 
-    print("OpenVPN TAP bridge attach/detach failures propagate: PASS")
+    print("OpenVPN TAP bridge errors and existing-device rollback state: PASS")
 
 
 if __name__ == "__main__":

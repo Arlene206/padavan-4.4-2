@@ -28,6 +28,7 @@
 #include <sys/time.h>
 #include <errno.h>
 #include <time.h>
+#include <net/if.h>
 
 #include "rc.h"
 #include "rc_io_retry_policy.h"
@@ -1587,19 +1588,67 @@ openvpn_interface_presence_read(const char *ifname, int *present)
 	return 0;
 }
 
+struct openvpn_tapif_state_snapshot {
+	int valid;
+	int was_up;
+	int was_promisc;
+	in_addr_t ipv4_address;
+};
+
+static int
+openvpn_tapif_capture_state(const char *ifname,
+			    struct openvpn_tapif_state_snapshot *snapshot)
+{
+	int flags, address_errno;
+	in_addr_t address;
+
+	if (!ifname || !snapshot) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	memset(snapshot, 0, sizeof(*snapshot));
+
+	errno = 0;
+	flags = get_interface_flags(ifname);
+	if (flags < 0) {
+		int saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
+		return saved_errno;
+	}
+
+	/* A TAP without IPv4 is valid; other read failures must fail closed. */
+	errno = 0;
+	address = get_interface_addr4(ifname);
+	address_errno = errno;
+	if (address == INADDR_ANY && address_errno != 0 &&
+	    address_errno != EADDRNOTAVAIL) {
+		errno = address_errno;
+		return address_errno;
+	}
+
+	snapshot->ipv4_address = address;
+	snapshot->was_up = !!(flags & IFF_UP);
+	snapshot->was_promisc = !!(flags & IFF_PROMISC);
+	snapshot->valid = 1;
+	errno = 0;
+	return 0;
+}
+
 static int
 openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
-		    int *interface_created, int *bridge_membership_created)
+		    int *interface_created, int *bridge_membership_created,
+		    struct openvpn_tapif_state_snapshot *existing_state)
 {
 	int created = 0;
 	int status, present, probe_status, command_errno;
 
-	if (!interface_created || !bridge_membership_created) {
+	if (!interface_created || !bridge_membership_created || !existing_state) {
 		errno = EINVAL;
 		return -1;
 	}
 	*interface_created = 0;
 	*bridge_membership_created = 0;
+	memset(existing_state, 0, sizeof(*existing_state));
 
 	probe_status = openvpn_interface_presence_read(ifname, &present);
 	if (probe_status != 0)
@@ -1612,6 +1661,12 @@ openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 		if (status != 0)
 			return status;
 		created = 1;
+	} else {
+		probe_status = openvpn_tapif_capture_state(ifname, existing_state);
+		if (probe_status != 0) {
+			errno = probe_status;
+			return probe_status;
+		}
 	}
 	/* Expose ownership even if a later bridge/ifconfig step fails. */
 	*interface_created = created;
@@ -1637,6 +1692,37 @@ openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 
 /* Undo only bridge membership created by this startup attempt. Keep a
  * pre-existing TAP device up and preserve its prior interface state. */
+/*
+ * Restore the kernel-visible settings overwritten by TAP preparation when
+ * a pre-existing interface survives a failed daemon start.
+ */
+static int
+openvpn_tapif_restore_existing_state(
+	const char *ifname, const struct openvpn_tapif_state_snapshot *snapshot)
+{
+	struct in_addr address;
+	const char *address_text;
+	int status, command_errno;
+
+	if (!ifname || !snapshot || !snapshot->valid) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	address.s_addr = snapshot->ipv4_address;
+	address_text = inet_ntoa(address);
+	if (!address_text) {
+		errno = EIO;
+		return EIO;
+	}
+
+	errno = 0;
+	status = doSystem("ifconfig %s %s %s %s", ifname, address_text,
+			  snapshot->was_promisc ? "promisc" : "-promisc",
+			  snapshot->was_up ? "up" : "down");
+	command_errno = errno;
+	return openvpn_command_wait_status(status, command_errno);
+}
+
 static int
 openvpn_tapif_detach_from_bridge(const char *ifname)
 {
@@ -2042,6 +2128,7 @@ openvpn_start_rollback_stop(void *context)
 static int
 openvpn_start_rollback_failed(const char *service_name, const char *ifname,
 			      int is_tun, int interface_created, int bridge_membership_created,
+			      const struct openvpn_tapif_state_snapshot *existing_tap_state,
 			      const char *script_path, int script_link_created,
 			      int client_secret_created, const char *pidfile,
 			      int daemon_launch_attempted,
@@ -2062,6 +2149,16 @@ openvpn_start_rollback_failed(const char *service_name, const char *ifname,
 		logmessage(service_name,
 			   "OpenVPN startup rollback stop reported status=%d (process state=%d scan_error=%d)",
 			   stop_status, process_state, scan_error);
+	if (openvpn_start_rollback_restore_existing_tap_state(
+		    process_state, interface_created,
+		    existing_tap_state ? existing_tap_state->valid : 0)) {
+		cleanup_status = openvpn_tapif_restore_existing_state(
+			ifname, existing_tap_state);
+		if (cleanup_status != 0)
+			logmessage(service_name,
+				   "cannot restore pre-existing OpenVPN TAP state on %s during startup rollback (status=%d, errno=%d)",
+				   ifname, cleanup_status, errno ? errno : EIO);
+	}
 	if (openvpn_start_rollback_cleanup_owned(process_state,
 						 interface_created)) {
 		cleanup_status = is_tun ? openvpn_tunif_stop(ifname) :
@@ -2578,6 +2675,7 @@ start_openvpn_server(void)
 	struct openvpn_server_options_config options;
 	int interface_status, script_link_created = 0, interface_created = 0;
 	int bridge_membership_created = 0;
+	struct openvpn_tapif_state_snapshot existing_tap_state;
 	int launch_status, launch_errno;
 	char vpns_cfg[64], vpns_scr[64];
 	char *server_conf = "server.conf";
@@ -2644,7 +2742,7 @@ start_openvpn_server(void)
 		interface_status = openvpn_tunif_start(IFNAME_SERVER_TUN, 1, &interface_created);
 	else
 		interface_status = openvpn_tapif_start(IFNAME_SERVER_TAP, 1, 1, &interface_created,
-					  &bridge_membership_created);
+					  &bridge_membership_created, &existing_tap_state);
 	if (interface_status != 0) {
 		int saved_errno = errno ? errno :
 			(interface_status > 0 ? interface_status : EIO);
@@ -2656,7 +2754,9 @@ start_openvpn_server(void)
 			SERVER_LOG_NAME,
 			network.is_tun ? IFNAME_SERVER_TUN : IFNAME_SERVER_TAP,
 			network.is_tun, interface_created,
-			bridge_membership_created, vpns_scr, script_link_created, 0, SERVER_PID_FILE, 0,
+			bridge_membership_created,
+			network.is_tun ? NULL : &existing_tap_state,
+			vpns_scr, script_link_created, 0, SERVER_PID_FILE, 0,
 			interface_status, saved_errno);
 	}
 
@@ -2683,7 +2783,9 @@ start_openvpn_server(void)
 			SERVER_LOG_NAME,
 			network.is_tun ? IFNAME_SERVER_TUN : IFNAME_SERVER_TAP,
 			network.is_tun, interface_created,
-			bridge_membership_created, vpns_scr, script_link_created, 0, SERVER_PID_FILE, 1,
+			bridge_membership_created,
+			network.is_tun ? NULL : &existing_tap_state,
+			vpns_scr, script_link_created, 0, SERVER_PID_FILE, 1,
 			launch_status, launch_errno);
 	}
 	return 0;
@@ -2697,6 +2799,7 @@ start_openvpn_client(void)
 	int secret_published = 0;
 	int script_link_created = 0, interface_created = 0;
 	int bridge_membership_created = 0;
+	struct openvpn_tapif_state_snapshot existing_tap_state;
 	int launch_status, launch_errno;
 	char vpnc_cfg[64], vpnc_scr[64];
 	char *client_conf = "client.conf";
@@ -2769,7 +2872,8 @@ start_openvpn_client(void)
 		interface_status = openvpn_tunif_start(IFNAME_CLIENT_TUN, 0, &interface_created);
 	else
 		interface_status = openvpn_tapif_start(IFNAME_CLIENT_TAP, 0, config.client_nat ? 0 : 1,
-					  &interface_created, &bridge_membership_created);
+					  &interface_created, &bridge_membership_created,
+					  &existing_tap_state);
 	if (interface_status != 0) {
 		int saved_errno = errno ? errno :
 			(interface_status > 0 ? interface_status : EIO);
@@ -2781,7 +2885,9 @@ start_openvpn_client(void)
 			CLIENT_LOG_NAME,
 			config.is_tun ? IFNAME_CLIENT_TUN : IFNAME_CLIENT_TAP,
 			config.is_tun, interface_created,
-			bridge_membership_created, vpnc_scr, script_link_created, secret_published, CLIENT_PID_FILE, 0,
+			bridge_membership_created,
+			config.is_tun ? NULL : &existing_tap_state,
+			vpnc_scr, script_link_created, secret_published, CLIENT_PID_FILE, 0,
 			interface_status, saved_errno);
 	}
 
@@ -2808,7 +2914,9 @@ start_openvpn_client(void)
 			CLIENT_LOG_NAME,
 			config.is_tun ? IFNAME_CLIENT_TUN : IFNAME_CLIENT_TAP,
 			config.is_tun, interface_created,
-			bridge_membership_created, vpnc_scr, script_link_created, secret_published, CLIENT_PID_FILE, 1,
+			bridge_membership_created,
+			config.is_tun ? NULL : &existing_tap_state,
+			vpnc_scr, script_link_created, secret_published, CLIENT_PID_FILE, 1,
 			launch_status, launch_errno);
 	}
 	return 0;
