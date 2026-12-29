@@ -1819,7 +1819,8 @@ jobs:
           assert "if(launch_status<0&&launch_failure_errno>0)rc_service_lifecycle_restore_errno(launch_failure_errno);" in launch_wanx_compact
           assert "WAN physical IPv6 setup incomplete" in launch_wanx
           start_wan = body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)")
-          assert "int ipv6_status = wan6_up(wan_ifname, unit);" in start_wan
+          assert start_wan.count("int ipv6_status;") == 2
+          assert start_wan.count("ipv6_status = wan6_up(wan_ifname, unit);") == 2
           assert "WAN IPv6 setup incomplete" in start_wan
           wan_up_internal = body(source, "wan_up_internal_with_route_status(char *wan_ifname, int unit,")
           assert "ipv6_status = wan6_up(wan_ifname, unit);" in wan_up_internal
@@ -2344,7 +2345,9 @@ jobs:
           assert 'set_wan_unit_error_status(unit, wan_err);' in wan_start
           assert wan_start.index(ipoe_dhcp_launch) < wan_start.index("if (dhcp_status != 0)")
           assert wan_start.index("if (dhcp_status != 0)") < wan_start.rindex('set_wan_unit_error_status(unit, wan_err);')
-          assert wan_start.index('set_wan_unit_error_status(unit, wan_err);') < wan_start.index("int ipv6_status = wan6_up(wan_ifname, unit);")
+          ipoe_ipv6_decl = wan_start.index("int ipv6_status;", wan_start.index("/* We are done configuration */"))
+          ipoe_ipv6_call = wan_start.index("ipv6_status = wan6_up(wan_ifname, unit);", ipoe_ipv6_decl)
+          assert wan_start.index('set_wan_unit_error_status(unit, wan_err);') < ipoe_ipv6_decl < ipoe_ipv6_call
           assert "start_udhcpc_wan(wan_ifname, unit, 0);" not in wan_start.replace(ipoe_dhcp_launch, "")
           assert wan_start.count("WAN physical interface setup incomplete") == 2
           ipoe_static_begin = wan_start.index("/* Assign static IP address to i/f */")
@@ -2406,8 +2409,11 @@ jobs:
           assert static_upnp in static_finish_compact
           assert "wan_upnp_status=wan_up_status==0?update_upnp():update_upnp_no_start();" not in static_finish_compact
           assert "&wan_route_status" in static_finish
-          assert "int ipv6_status = wan6_up(wan_ifname, unit);" in wan_start
-          assert wan_start.index("/* We are done configuration */") < wan_start.index("int ipv6_status = wan6_up(wan_ifname, unit);")
+          assert wan_start.count("int ipv6_status;") == 2
+          assert wan_start.count("ipv6_status = wan6_up(wan_ifname, unit);") == 2
+          ipoe_ipv6_decl = wan_start.index("int ipv6_status;", wan_start.index("/* We are done configuration */"))
+          ipoe_ipv6_call = wan_start.index("ipv6_status = wan6_up(wan_ifname, unit);", ipoe_ipv6_decl)
+          assert wan_start.index("/* We are done configuration */") < ipoe_ipv6_decl < ipoe_ipv6_call
 
           static_branch = wanx[wanx.index("if (is_same_subnet2("):]
           assert "launch_status = EINVAL;" in static_branch

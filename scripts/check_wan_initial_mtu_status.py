@@ -430,12 +430,16 @@ ipoe_ipv6_selector = ipoe_start.index(
 ipoe_ipv6_gate = ipoe_start.index(
     "wan_static_ipv6_setup_allowed(", ipoe_ipv6_selector
 )
+ipoe_ipv6_declaration = ipoe_start.index(
+    "int ipv6_status;", ipoe_ipv6_gate
+)
 ipoe_ipv6_up = ipoe_start.index(
-    "int ipv6_status = wan6_up(wan_ifname, unit);", ipoe_ipv6_gate
+    "ipv6_status = wan6_up(wan_ifname, unit);", ipoe_ipv6_declaration
 )
 require(
     ipoe_mtu_set < ipoe_mtu_capture < ipoe_ipv6_disabled < ipoe_ipv6_native
-    < ipoe_ipv6_selector < ipoe_ipv6_gate < ipoe_ipv6_up,
+    < ipoe_ipv6_selector < ipoe_ipv6_gate
+    < ipoe_ipv6_declaration < ipoe_ipv6_up,
     "static IPoE custom-MTU failure must block physical native IPv6 but preserve PPP/disabled-mode handling",
 )
 static_ipv6_policy = body(POLICY, "wan_static_ipv6_setup_allowed(")

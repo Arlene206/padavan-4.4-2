@@ -1,3 +1,10 @@
+## 2026-12-29 — Align remaining WAN6 errno checkers with split declarations
+
+- Exact-head bfaec workflow failures exposed three additional stale contracts after the first checker repair. Firewall Startup and USB modem stopped at the modem checker because `start_wan` is whitespace-compacted with single spaces while the new WAN6 call matcher incorrectly removed all whitespace. WAN route still expected the old inline declaration `int ipv6_status = wan6_up(...)` in static IPoE setup. WAN DHCP had three equivalent inline source assertions that still expected the declaration and call on one line.
+- Update those matchers to check the current split declaration/call, retain two-call counts and preserve the errno-clear → `wan6_up` → errno-capture → status-merge order. No production source changes.
+- bfaec exact-head results: HTTPD PASS, AI handoff PASS, 802.1x PASS, workflow size PASS and four MiniUPnP suites PASS; WAN DHCP, Firewall, USB modem and WAN route failed only at the identified source-contract assertions. Process inventory and XY-C1 were still running at the last poll. The new checker commit must be validated against exact-head Actions.
+- Local firmware and full repository test suites were not run.
+
 ## 2026-12-29 — Repair WAN errno checker contracts after startup rollback changes
 
 - Exact-head Process Lifecycle, USB modem and Firewall runs on `035966d386c84f29c518664859a0c248a73fb0d9` all reached `scripts/check_modem_wan_start_status.py:644` and failed because the whitespace-compacted source contains a space after the abort-helper opening parenthesis, but the expected concatenated string omitted it.
