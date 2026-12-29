@@ -189,12 +189,12 @@ jobs:
               "test_integer_reader_preserves_unknown_and_overflow",
           ):
               assert marker in test
-          lan_handler = detect_function_body("dl_handle_link_lan(int wan_sample_valid)")
-assert "detect_link_lan_led_refresh_allowed(front_led_lan," in lan_handler
-update_leds = detect_function_body("dl_update_leds(void)")
-assert "dl_wan_link_sample_valid" in update_leds
-assert "detect_link_lan_led_refresh_allowed(" in update_leds
-assert "if (dl_wan_link_sample_valid)" in update_leds
-assert "test_composite_lan_led_waits_for_valid_wan_sample" in test
-print("RC, WAN and detect_link checked LED NVRAM contract: PASS")
+                    lan_handler = detect_function_body("dl_handle_link_lan(int wan_sample_valid)")
+          assert "detect_link_lan_led_refresh_allowed(front_led_lan," in lan_handler
+          update_leds = detect_function_body("dl_update_leds(void)")
+          assert "dl_wan_link_sample_valid" in update_leds
+          assert "detect_link_lan_led_refresh_allowed(" in update_leds
+          assert "if (dl_wan_link_sample_valid)" in update_leds
+          assert "test_composite_lan_led_waits_for_valid_wan_sample" in test
+          print("RC, WAN and detect_link checked LED NVRAM contract: PASS")
           PY
