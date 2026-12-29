@@ -4141,7 +4141,10 @@ start_wan_internal(int *remote_service_status_out)
 		return abort_status;
 	}
 
+	errno = 0;
 	vlan_result = launch_viptv_wan();
+	wan_start_failure_errno = rc_service_start_first_negative_errno(
+		wan_start_status, wan_start_failure_errno, vlan_result, errno);
 	if (vlan_result != 0) {
 		wan_start_status = rc_first_service_start_status(
 			wan_start_status, vlan_result);

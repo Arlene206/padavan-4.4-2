@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve IPTV startup errno in WAN boot result
+
+- Found a concrete gap in `start_wan_internal()`: `launch_viptv_wan()` is intentionally best-effort and its status is aggregated, but the call did not clear/capture errno. It can return raw `-1`; later WAN setup and logging can overwrite the original IPTV VLAN/client failure cause before PID 1 receives the final status.
+- The caller now clears errno before IPTV startup and records the first negative `-1/errno` result immediately, without aborting core WAN startup. Added a regression for preserving `ENETDOWN` across later failures/diagnostics and the errno-less `EIO` fallback; the standalone source checker now enforces call/capture ordering.
+- Exact-head WAN Actions are required for this change. No local GNU89 run, firmware build, or router test is claimed.
+
+
 ## 2026-12-29 — Align standalone WDS errno checker with first-error cleanup
 
 - Exact-head Wireless run `52561014581` on `9d06ae4fe12f499460533d82c2bfff284d9cb130` passed compiled radio/guest policy tests and the earlier AP-client/DBDC contracts, then failed in `scripts/check_wireless_radio_control_error.py`. The standalone checker still searched for the removed generic startup-result merge and rejected the new `wireless_radio_shutdown_result_with_status(all_started, first_status)` flow.

@@ -1012,6 +1012,43 @@ test_wan_adjunct_service_failures_reach_start_status(void)
 }
 
 static void
+test_iptv_start_errno_survives_later_wan_start_work(void)
+{
+	int status = 0;
+	int failure_errno = 0;
+	int iptv_status = -1;
+
+	/* IPTV VLAN/client setup can return raw -1 with a concrete errno. */
+	errno = ENETDOWN;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, iptv_status, errno);
+	status = rc_first_service_start_status(status, iptv_status);
+	assert(status == -1);
+	assert(failure_errno == ENETDOWN);
+
+	/* Later WAN work may fail and clobber errno, but cannot replace IPTV's cause. */
+	errno = EIO;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	errno = EBUSY;
+	if (status < 0 && failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+
+	assert(status == -1);
+	assert(failure_errno == ENETDOWN);
+	assert(errno == ENETDOWN);
+
+	/* A backend -1 without errno has a deterministic EIO fallback. */
+	status = 0;
+	failure_errno = 0;
+	errno = 0;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	assert(failure_errno == EIO);
+}
+
+static void
 test_static_ipoe_upnp_reload_failure_reaches_start_status(void)
 {
 	int status = 0;
@@ -1563,6 +1600,7 @@ main(void)
 	test_required_ppp_failures_reach_wan_start_status();
 	test_required_ipoe_failures_reach_wan_start_status();
 	test_wan_adjunct_service_failures_reach_start_status();
+	test_iptv_start_errno_survives_later_wan_start_work();
 	test_static_ipoe_upnp_reload_failure_reaches_start_status();
 	test_hotplug_notification_queue_failure_reaches_handler_result();
 	test_unplug_notification_is_conservative_on_unknown_identity();
