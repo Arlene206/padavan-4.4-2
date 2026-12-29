@@ -13,41 +13,41 @@ Continue development on `main`, one atomic main commit per logical source/test/c
 ## Completed work carried forward
 
 - Runtime protected-listener revocation preserves positive errno-style callback statuses. Firewall Startup Stability run `52526373202` passed 33/33 on `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565`.
-- SMB fastpath refresh failure propagation was fixed in `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; WAN DHCP callback, Firewall Startup, AI handoff, Process lifecycle and Process inventory gates passed on that product source.
+- SMB fastpath refresh failure propagation was fixed in `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; earlier WAN DHCP callback, Firewall Startup, AI handoff, Process lifecycle and Process inventory gates passed on that product source.
 - Samba daemon transition first-error capture was fixed at `35e4a2530985ed3eb6d5271563999855a7544afc`.
 - Samba transaction checker was aligned at `a3c6fcfe9b36ad7330a0bc4145b62587a034b55c`; Samba share stability run `52530630989` passed.
 - USB deferred-start checker whitespace contract was fixed at `eda988824a32544fd46d89caabf83b903e7eaef2`; USB storage hotplug run `52531218832` passed.
-- Product source SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` has prior XY-C1 firmware build/TRX/artifact validation (run `52527718146`). This does not validate later wireless restart changes. No physical-router L4 claim exists.
+- Product source SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` has prior XY-C1 firmware build/TRX/artifact validation (run `52527718146`). It does not validate later wireless changes. No physical-router L4 claim exists.
 
 ## Active task
 
-Product commit `488d0ef4122c4ee2c056a1eae9547da79ce84784` fixes error propagation in `restart_wifi_wl()` and `restart_wifi_rt()`: AP/WDS/AP-client short-circuit startup chains and primary/DBDC peer 802.1X failures returned a generic rollback `-1`, discarding the initiating helper status and errno. The fix captures status/errno before rollback, preserves an earlier reload-marker failure, retains established DBDC/APCLI cleanup ordering, restores errno after cleanup, and returns the normalized initiating status. A GNU89 policy regression and source-order assertions were added.
+Product commit `488d0ef4122c4ee2c056a1eae9547da79ce84784` fixed startup-error loss in `restart_wifi_wl()` and `restart_wifi_rt()`: AP/WDS/AP-client short-circuit startup chains and primary/DBDC peer 802.1X failures returned generic rollback `-1`, discarding the initiating status and errno. The fix captures each status/errno before rollback, preserves earlier marker failure, retains established DBDC/APCLI cleanup ordering, and returns the normalized initiating status.
 
-Initial exact-SHA Actions exposed two stale checker contracts, not a production test failure:
-- Wireless radio state run `52535529470` on `488d0ef...` failed in `scripts/check_guest_lan_isolation_status.py`, which still expected the old direct `return wireless_radio_restart_status(...)` expression. Production now stores the final result, restores marker errno, and returns `result_status`.
-- Wireless restart NVRAM marker run `52535529449` on `488d0ef...` failed in `scripts/check_wireless_auth_start_failure_cleanup.py`, which still searched for the old short-circuit DBDC peer-start token. The startup now sequences through `start_status` before the existing fail-closed cleanup.
-- The policy executable, AP-client WISP identity check, DBDC peer fail-closed check, stop-failure authenticator cleanup check, and auth-start checker checks preceding the failing assertions all passed.
-- This checker-only follow-up updates those two contracts; it does not alter production source. The handoff has also been rewritten because a previous partial section splice damaged its headings and body.
+Two checker-only corrections at `57b36525d35cd4f2af07e72ee789395bbdfd1518` aligned the guest-isolation return check and updated the peer-start token. Its exact Actions then exposed:
+- Wireless radio state `52535968486`: the inline workflow check still expected a short-circuit AP/WDS/AP-client expression instead of the new sequential status gate.
+- Wireless restart NVRAM marker `52535968518`: the auth-start checker had a Python string literal split by a newline during the previous replacement.
+- AI handoff `52535968560`: the handoff checkpoint text lacked the exact required sentence `The checkpoint is mandatory; a document edit is conditional.`.
 
-After these checker contracts pass on the follow-up SHA, continue the remaining bounded `net_wifi.c` audit: guest isolation, reload, APCLI WAN reconciliation, NVRAM transactions, and operation-lock release error propagation. Do not reopen the completed AP/WDS/AP-client/authenticator startup-failure branches without new evidence.
+During that review a real adjacent defect was confirmed: the marker failure branch still passed its result through `wireless_radio_restart_status()`, a wait/diagnostic helper that collapses any nonzero operation result to `-EIO`. Marker failures must instead preserve the callback's negative errno-style status or normalize legacy `-1` using the errno captured immediately after the callback. This change makes that mapping explicit and adds a regression for `-1/ENOSPC`; it also updates the inline source contracts to the sequenced VIF startup.
 
 ## Verification boundary
 
 - Product/error-propagation commit: `488d0ef4122c4ee2c056a1eae9547da79ce84784`.
-- On that exact SHA: AI handoff `52535529546` PASS; wireless 802.1X boot rollback `52535529469` PASS; process lifecycle inventory `52535529454` PASS.
-- On that exact SHA: Wireless radio state `52535529470` FAIL at the stale guest-isolation return-expression assertion; Wireless restart NVRAM marker `52535529449` FAIL at the stale DBDC peer-start token. This checker-only follow-up is intended to resolve both; check its exact-SHA Actions.
-- Wireless DBDC production cross-build `52535529416`, XY-C1 firmware validation `52535529391`, and NVRAM transaction boundary audit `52535529445` were in progress at the last poll.
+- Checker/handoff commit: `57b36525d35cd4f2af07e72ee789395bbdfd1518`.
+- On `488d0ef...`: AI handoff `52535529546` PASS; wireless 802.1X boot rollback `52535529469` PASS; process lifecycle inventory `52535529454` PASS. Wireless state and marker runs failed at stale checker contracts as recorded above.
+- On `57b3652...`: the guest-isolation checker passed, but radio state failed at the old startup expression assertion; marker failed with Python syntax error; AI handoff failed on the exact mandatory checkpoint sentence. The current commit repairs these three failures and preserves errno-style marker results.
+- DBDC cross-build `52535529416` and XY-C1 firmware validation `52535529391` for the earlier product SHA were still in progress at last poll; NVRAM boundary audit `52535529445` passed on `488d0ef...`.
 - No local repository checkout, host execution, MIPS toolchain run, or physical-router test is available in this connector session. Do not claim new firmware L3 or hardware L4 validation.
 
 ## Exact first action for the next GPT
 
-1. Check exact-SHA Wireless radio state, Wireless restart NVRAM marker, AI handoff, DBDC cross-build, XY-C1, and NVRAM transaction Actions for the newest `main` commit. Inspect first failure logs and repair only the causal checker/source defect.
-2. Continue remaining `net_wifi.c` guest-isolation/reload/APCLI WAN reconciliation and lock/transaction error audit; implement only demonstrated defects with focused regression coverage.
-3. Before context exhaustion, commit a complete safe slice and update this handoff and `dev_log.md` with exact SHA/test/CI status.
+1. Check exact-SHA Wireless radio state, Wireless restart NVRAM marker, AI handoff, DBDC cross-build, XY-C1, and Process lifecycle Actions for the newest `main` SHA. Read the first failing log and fix only the causal issue.
+2. Continue the remaining `net_wifi.c` guest-isolation/reload/APCLI WAN reconciliation and lock/transaction error audit; implement only demonstrated defects with focused regression coverage.
+3. Before context exhaustion, commit a complete safe slice and update this handoff and `dev_log.md` with exact SHA/test/CI state.
 
 ## Mandatory handoff checkpoint
 
-At each session end inspect live `main`, exact-head Actions, blockers, and the first actionable next step. The checkpoint is mandatory; a document edit is conditional on facts materially changing.
+At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. The checkpoint is mandatory; a document edit is conditional.
 
 ## Required execution rules
 

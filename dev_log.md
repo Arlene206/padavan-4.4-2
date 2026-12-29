@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve NVRAM marker errno and align remaining wireless restart checks
+
+- Exact checker commit `57b36525d35cd4f2af07e72ee789395bbdfd1518` Actions exposed three follow-ups: wireless radio state run `52535968486` still expected a short-circuit AP/WDS/AP-client expression; restart marker run `52535968518` found an invalid multiline Python string in the auth-start checker; AI handoff run `52535968560` required the exact checkpoint sentence. The guest-isolation checker itself passed.
+- The inline radio-state contract now checks sequential `start_status` assignments and their failure/cleanup gates. The auth-start checker peer-start literals are repaired, and the handoff checkpoint uses the validator's exact sentence.
+- Further review found the marker path still converted callback failures through `wireless_radio_restart_status()`, which discards errno-style detail and yields generic `-EIO`. Both radio restart paths now normalize marker status using the already captured `restart_errno`, preserving `-ENOSPC` and legacy `-1/errno` results. The marker regression covers the `-1/ENOSPC` case and verifies later recovery/rollback does not replace it.
+- This is a production-plus-regression/checker slice; no local host or MIPS run is claimed. Exact-SHA Wireless radio state, marker, and AI handoff Actions must verify it.
+ 
 ## 2026-12-29 — Align WLAN restart checkers and repair handoff checkpoint
 
 - Exact commit `488d0ef4122c4ee2c056a1eae9547da79ce84784` Wireless radio state run `52535529470` failed in `check_guest_lan_isolation_status.py` because it still asserted the removed direct return expression. Wireless restart NVRAM marker run `52535529449` failed because it still searched for the removed short-circuit DBDC peer VIF start. The underlying wireless policy executable and earlier DBDC/auth cleanup checks passed.

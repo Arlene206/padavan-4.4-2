@@ -127,21 +127,27 @@ static int
 test_marker_failure_is_reported_without_suppressing_radio_recovery(void)
 {
     int status;
+    int restart_status = 0;
+    int restart_errno;
 
     marker_calls = 0;
-    marker_status = -EIO;
+    marker_status = -1;
+    errno = ENOSPC;
     status = wireless_restart_publish_marker(
         1, "reload_svc_wl", fake_write_marker);
-    if (status != -EIO || marker_calls != 1)
+    if (status != -1 || marker_calls != 1)
         return 1;
 
-    status = wireless_radio_restart_status(0, status);
-    if (status != -EIO)
+    restart_errno = wireless_restart_failure_errno(status, errno);
+    if (restart_status == 0)
+        restart_status = wireless_restart_failure_status(status, restart_errno);
+    if (restart_status != -ENOSPC || restart_errno != ENOSPC)
         return 1;
 
-    /* A later successful startup step must not erase the marker failure. */
-    status = wireless_radio_restart_status(status, 0);
-    return status != -EIO;
+    /* A later successful startup or failed rollback must not replace it. */
+    restart_status = wireless_restart_rollback_status(restart_status, 0);
+    restart_status = wireless_restart_rollback_status(restart_status, -EIO);
+    return restart_status != -ENOSPC;
 }
 
 static int

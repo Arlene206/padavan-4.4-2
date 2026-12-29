@@ -113,10 +113,15 @@ jobs:
               assert pre_marker_stops, signature
               last_stop = max(pre_marker_stops)
               error_pos = compact.index("if(marker_status!=0)", marker_pos)
-              merge_call = "wireless_radio_restart_status(restart_status,marker_status)"
+              errno_capture = "restart_errno=wireless_restart_failure_errno(marker_status,errno)"
+              errno_pos = compact.index(errno_capture, error_pos)
+              merge_call = (
+                  "if(restart_status==0)"
+                  "restart_status=wireless_restart_failure_status(marker_status,restart_errno);"
+              )
               merge_pos = compact.index(merge_call, error_pos)
               start_pos = compact.index("".join(start_call.split()))
-              assert last_stop < marker_pos < error_pos < merge_pos < start_pos, signature
+              assert last_stop < marker_pos < error_pos < errno_pos < merge_pos < start_pos, signature
               assert "returnmarker_status;" not in compact[marker_pos:start_pos]
               post_marker = compact[marker_pos:]
               assert post_marker.count(

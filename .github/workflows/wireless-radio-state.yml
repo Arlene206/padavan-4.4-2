@@ -1860,32 +1860,30 @@ jobs:
                "wireless_restart_stop_band_with_retry(1)"),
           ):
               body = function_body(source, name + "(int radio_on, int need_reload_conf)")
-              first = helpers[0]
-              gate = "if (" + first + " < 0 ||"
-              assert gate in body, f"{name}: startup helper failures must gate authentication startup"
-              gate_pos = body.index(gate)
+              first_start = "start_status = " + helpers[0] + ";"
+              last_start = "start_status = " + helpers[2] + ";"
+              first_pos = body.index(first_start)
+              last_pos = body.index(last_start, first_pos)
+              gate = "if (start_status < 0) {"
+              gate_pos = body.index(gate, last_pos)
               # A DBDC rollback may restart the primary authenticator before
               # the normal startup gate; validate the normal path after it.
               own_auth_pos = body.index(own_auth, gate_pos)
-              assert gate_pos < own_auth_pos
+              assert first_pos < last_pos < gate_pos < own_auth_pos
               cleanup_assignment = "rollback_status = " + own_stop + ";"
               cleanup_pos = body.index(cleanup_assignment, gate_pos)
               cleanup_guard = body.index(
                   "wireless_restart_start_failure_requires_guest_fail_closed(",
                   cleanup_pos,
               )
-              cleanup_return = body.index(
-                  "return wireless_restart_rollback_status(restart_status, -1);",
-                  cleanup_guard,
-              )
+              cleanup_return = body.index("return failure_status;", cleanup_guard)
               assert cleanup_pos < cleanup_guard < cleanup_return
-              peer_gate = "if (" + peer_helpers[0] + " < 0 ||"
-              assert peer_gate in body, f"{name}: DBDC peer startup failures must be propagated"
-              peer_pos = body.index(peer_gate)
-              peer_failure = body.index(
-                  "return wireless_restart_rollback_status(restart_status, -1);",
-                  peer_pos,
-              )
+              peer_first = "start_status = " + peer_helpers[0] + ";"
+              peer_last = "start_status = " + peer_helpers[2] + ";"
+              peer_pos = body.index(peer_first, own_auth_pos)
+              peer_last_pos = body.index(peer_last, peer_pos)
+              peer_gate_pos = body.index(gate, peer_last_pos)
+              peer_failure = body.index("return failure_status;", peer_gate_pos)
               # The primary authenticator is already running when peer
               # interface startup begins. Stop the peer and primary bands
               # before stopping the primary authenticator.

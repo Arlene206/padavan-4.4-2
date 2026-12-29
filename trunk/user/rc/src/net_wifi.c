@@ -4046,8 +4046,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		logmessage(LOGNAME,
 			   "5GHz wireless restart reload marker failed; continuing radio startup to restore service (status=%d)",
 			   marker_status);
-		restart_status = wireless_radio_restart_status(
-			restart_status, marker_status);
+		if (restart_status == 0)
+			restart_status = wireless_restart_failure_status(
+				marker_status, restart_errno);
 	}
 	errno = 0;
 	start_status = start_wifi_ap_wl(radio_on);
@@ -4407,8 +4408,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		logmessage(LOGNAME,
 			   "2.4GHz wireless restart reload marker failed; continuing radio startup to restore service (status=%d)",
 			   marker_status);
-		restart_status = wireless_radio_restart_status(
-			restart_status, marker_status);
+		if (restart_status == 0)
+			restart_status = wireless_restart_failure_status(
+				marker_status, restart_errno);
 	}
 	errno = 0;
 	start_status = start_wifi_ap_rt(radio_on);
