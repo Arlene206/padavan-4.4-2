@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix compact-source checker string-literal matching
+
+- The follow-up run for `766be28788f933492c8a6c20d591a0f813411d9a` exposed a checker-only false negative: the checker removes all whitespace from C source, including spaces inside quoted diagnostic strings, but the newly added expected markers retained those spaces.
+- The checker now matches the normalized call prefix in compact source and independently verifies the exact diagnostic label against the unmodified function body. Applied to both down and activation operation checks.
+- The production C changes and policy regressions had already passed their earlier compile/test steps; this correction fixes the checker assertion, not the firmware behavior. Exact-SHA Actions are required again.
+
 ## 2026-12-29 — Preserve interface errors when activating guest APs
 
 - The 5GHz and 2.4GHz guest activation paths also discarded `wif_control()` failures through the Boolean wrapper and replaced them with `-EIO`, even when the backend supplied a concrete interface errno or a hardware-NAT rollback reason.
