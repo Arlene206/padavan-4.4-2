@@ -64,7 +64,7 @@ compare = function_body(
 assert compare.index("wan6_parse_6rd_dhcp_option(") < compare.index(
     "wan6_read_service_flag_snapshot("
 )
-assert 'wan6_read_service_flag_snapshot(\\n\\t\\tIPV6_6RD, "ip6_6rd_dhcp", &mode_snapshot)' in compare
+assert 'wan6_read_service_flag_snapshot(\n\t\tIPV6_6RD, "ip6_6rd_dhcp", &mode_snapshot)' in compare
 assert "wan6_sixrd_dhcp_update_allowed(" in compare
 assert "get_ipv6_type_status(" not in compare
 assert "wan6_read_nvram_match_status(" not in compare
