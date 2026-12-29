@@ -1,3 +1,11 @@
+## 2026-12-29 — Refresh module-probe contracts after INT_MIN hardening
+
+- Exact-head module regression failed at the source-contract check because it required a standalone `return EIO` statement, but the correct helper uses a conditional return expression. Firewall Startup Stability and Process Lifecycle Regression also exposed an older modem/WAN contract that still required `return -loaded;`.
+- Updated both checkers to assert the actual guarded conversion `probe_status == INT_MIN ? EIO : -probe_status` and to require load-policy callsites to use the helper. The underlying GNU89/ASan/UBSan regression binaries and the main service-status regression had already passed; these were stale source assertions, not C test failures.
+- New exact-head Actions runs will verify the checker corrections; earlier failures remain recorded as failures on their original commits.
+
+---
+
 ## 2026-12-29 — Update module policy checker for guarded errno conversion
 
 - The new INT_MIN safety helper correctly replaced the direct `-loaded` conversions in both load and unload paths, but the module-policy workflow still asserted the old loader line. Updated the workflow contract to require the guarded conversion helper.

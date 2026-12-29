@@ -84,7 +84,7 @@ jobs:
               "rc_module_probe_error_errno(int probe_status)"
           )
           assert "probe_status == INT_MIN" in probe_error
-          assert "return EIO" in probe_error
+          assert "probe_status == INT_MIN ? EIO : -probe_status" in probe_error
 
           loader = body(
               header,

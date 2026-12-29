@@ -2467,7 +2467,9 @@ assert "rc_module_unload_verified" in MODULE_POLICY_SOURCE
 load_policy = compact(body(MODULE_POLICY_SOURCE, "rc_module_load_verified("))
 assert "loaded = ops->is_loaded(module_name);" in load_policy
 assert "if (loaded < 0)" in load_policy
-assert "return -loaded;" in load_policy
+assert "return rc_module_probe_error_errno(loaded);" in load_policy
+probe_error = compact(body(MODULE_POLICY_SOURCE, "rc_module_probe_error_errno("))
+assert "probe_status == INT_MIN ? EIO : -probe_status;" in probe_error
 assert "return loaded == 1 ? 0 : EIO;" in load_policy
 module_loaders = (
     compact(body(NET_SOURCE, "reload_nat_modules(void)")),
