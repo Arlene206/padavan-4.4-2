@@ -881,8 +881,7 @@ jobs:
               compact = "".join(restart.split())
               assert "isolation_status=restart_guest_lan_isolation();" in compact
               assert "intrestart_status=0;" in compact
-              # reload_svc marker errors are recorded before isolation/WAN/IAPP;
-              # final status aggregation must preserve that earlier error first.
+              # Preserve the first reload_svc marker error in final aggregation.
               assert "returnwireless_radio_restart_status(restart_status,isolation_status);" in compact
               assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
           handler_start = rc.index("handle_notifications(void)")
@@ -2619,8 +2618,7 @@ jobs:
           assert 'unlink(l2tp_conf)' not in xl2tp
           assert xl2tp.index("get_wan_ppp_peer_copy(unit, wan_peer") < xl2tp.index(xl_publish)
           assert xl2tp.index('get_wan_unit_value_copy_status(') < xl2tp.index(xl_publish)
-          # VPN client peer/user selectors are consumed from one checked
-          # transaction snapshot before the shared xl2tpd config is atomically published.
+          # Snapshot peer/user selectors before publishing xl2tpd config.
           assert "xl2tpd_read_config_snapshot(&config_snapshot)" in xl2tp
           assert "config_snapshot.vpnc_peer" in xl2tp
           assert "config_snapshot.vpnc_user" in xl2tp
@@ -4280,9 +4278,7 @@ jobs:
           adbyby_policy_test = Path("trunk/user/rc/src/tests/firewall_adbyby_restore_policy.c").read_text()
           shutils = Path("trunk/user/shared/src/shutils.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-          # doSystem() returns system(3)'s encoded wait status, not a plain
-          # shell exit code. Require every built-in and add-on restore to be
-          # wrapped so failures are visible in the router log.
+          # Decode system() wait status; expose restore failures in router logs.
           assert "return system(cmd_buf);" in shutils
           test_path = "trunk/user/rc/src/tests/firewall_snapshot_fd.c"
           push_paths = workflow.split("  pull_request:", 1)[0]

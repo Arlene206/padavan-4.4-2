@@ -1,3 +1,10 @@
+## 2026-12-29 — Refresh DHCP and WAN route callback contracts
+
+- The exact-head WAN DHCP callback regression failed at embedded Python line 821 because it still expected the former nested `route_status_accumulate()` return from `zcip_viptv_deconfig()`. Replaced that assertion with checks for current status aggregation, first negative errno capture/restoration and final return.
+- The exact-head WAN route regression failed at embedded Python line 479 because it still expected the old nested return from generic `udhcpc_deconfig()`. Updated both duplicated workflow assertions to require `callback_status`, first-error errno capture/restoration and the final return.
+- The workflow-size guard reported `.github/workflows/httpd-security.yml` at 486589 bytes against a 486400-byte limit. Condensed three explanatory comments only; all executable checks remain unchanged. New file size: 486284 bytes.
+- Re-run WAN DHCP callback, WAN route and workflow-size guard on this exact SHA; source regressions are not considered passed until those Actions complete.
+
 ## 2026-12-29 — Preserve the first raw errno during DHCP address rollback
 
 - `dhcp_wan_interface_apply()` calls the injected clear/set operation and then performs a best-effort rollback after failure. The production callbacks call `ifconfig()`, which can fail with raw `-1` and errno during socket creation or interface-name setup; a later rollback call can overwrite that errno before the helper returns.

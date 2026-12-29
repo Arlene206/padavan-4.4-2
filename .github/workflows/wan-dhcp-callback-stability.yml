@@ -1263,7 +1263,10 @@ jobs:
           assert "metadata_status" in zcip_deconfig
           assert "nvram_set_temp(" not in zcip_deconfig
           assert "stop_igmpproxy(man_ifname)" in zcip_deconfig
-          assert "return route_status_accumulate( route_status_accumulate( route_status_accumulate(interface_status, route_status), metadata_status), multicast_status);" in " ".join(zcip_deconfig.split())
+          assert "status = route_status_accumulate(status, multicast_status);" in zcip_deconfig
+          assert "first_failure_errno = rc_service_start_first_negative_errno(" in zcip_deconfig
+          assert "rc_service_lifecycle_restore_errno(first_failure_errno);" in zcip_deconfig
+          assert "return status;" in zcip_deconfig
           assert 'ret = zcip_viptv_deconfig(man_ifname)' in body(source, "zcip_viptv_main(int argc, char **argv)")
 
           zcip_viptv_start = body(source, "start_zcip_viptv(char *man_ifname)")
