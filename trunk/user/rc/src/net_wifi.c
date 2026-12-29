@@ -640,24 +640,35 @@ wireless_startup_disable_interface(void *opaque, const char *ifname)
 {
 	wireless_startup_disable_context_t *context =
 		(wireless_startup_disable_context_t *)opaque;
-	int status;
+	int status, operation_errno;
 
 	if (!ifname || !ifname[0])
 		return 0;
 
 	/*
-	 * Keep an interface attached while it may still be up. The shared stop
-	 * helper detaches bridge-managed ports only after the down request is
-	 * confirmed; the RT3352 iNIC AP-client path is not bridge-managed.
+	 * Keep an interface attached while it may still be up. Record the exact
+	 * stop/detach cause separately from the boolean used by the group walker.
 	 */
-	if (context && context->bridge_managed)
-		return wireless_stop_interface(ifname, ifname);
+	if (context && context->bridge_managed) {
+		status = wireless_stop_interface_status(ifname, ifname);
+		if (context)
+			context->cleanup_status = wireless_radio_status_merge(
+				context->cleanup_status, status);
+		return wireless_radio_status_success(status);
+	}
 
+	errno = 0;
 	status = wif_control(ifname, 0);
-	if (!wireless_radio_interface_stop_succeeded(status)) {
+	operation_errno = errno;
+	status = wireless_radio_interface_rollback_down_status(
+		0, status, operation_errno);
+	if (status != 0) {
 		logmessage(LOGNAME,
 			   "%s: failed to bring inactive wireless interface %s down (status=%d)",
 			   __func__, ifname, status);
+		if (context)
+			context->cleanup_status = wireless_radio_status_merge(
+				context->cleanup_status, status);
 		return 0;
 	}
 	return 1;
@@ -674,12 +685,14 @@ wireless_startup_disable_interfaces(int *all_started,
 	if (!all_started)
 		return -EINVAL;
 	context.bridge_managed = !!bridge_managed;
+	context.cleanup_status = 0;
 	cleanup_succeeded = wireless_radio_disable_interfaces(
 		ifnames, count, wireless_startup_disable_interface,
 		&context, 1);
 	*all_started = wireless_radio_shutdown_status(
 		*all_started, cleanup_succeeded);
-	return wireless_radio_shutdown_result(cleanup_succeeded);
+	return wireless_radio_shutdown_result_with_status(
+		cleanup_succeeded, context.cleanup_status);
 }
 
 typedef struct wireless_apcli_cleanup_context {
@@ -3061,14 +3074,14 @@ start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)
 {
 	int all_started = 1;
 #if BOARD_HAS_5G_RADIO
-	int cleanup_status;
-	int interface_started;
-	int result;
+	int cleanup_status, operation_status, operation_errno, bridge_status;
+	int first_status = 0, result;
 	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
 	snapshot_status = wireless_wds_start_snapshot_status(
 		1, radio_on, &i_mode_x, &wds_count);
 	if (snapshot_status != 0) {
+		first_status = -snapshot_status;
 		errno = snapshot_status;
 		logmessage(LOGNAME,
 			   "5GHz WDS startup aborted: cannot verify one coherent mode/apply/count snapshot (status=%d)",
@@ -3077,44 +3090,98 @@ start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	}
 
 	if (radio_on && (i_mode_x == 1 || i_mode_x == 2)) {
-
 		if (wireless_radio_wds_interface_selected(wds_count, 3)) {
-			interface_started = wif_control_success(IFNAME_5G_WDS3, 1);
-			all_started = wireless_radio_startup_status(all_started, interface_started);
-			if (interface_started)
-				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 1);
-		} else {
-			wireless_startup_disable_interfaces(
-				&all_started, &wireless_wl_wds_ifnames[0], 1, 1);
-		}
-		if (wireless_radio_wds_interface_selected(wds_count, 2)) {
-			interface_started = wif_control_success(IFNAME_5G_WDS2, 1);
-			all_started = wireless_radio_startup_status(all_started, interface_started);
-			if (interface_started)
-				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS2, 1);
-		} else {
-			wireless_startup_disable_interfaces(
-				&all_started, &wireless_wl_wds_ifnames[1], 1, 1);
-		}
-		if (wireless_radio_wds_interface_selected(wds_count, 1)) {
-			interface_started = wif_control_success(IFNAME_5G_WDS1, 1);
-			all_started = wireless_radio_startup_status(all_started, interface_started);
-			if (interface_started)
-				wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS1, 1);
-		} else {
-			wireless_startup_disable_interfaces(
-				&all_started, &wireless_wl_wds_ifnames[2], 1, 1);
-		}
-		if (wireless_radio_wds_interface_selected(wds_count, 0)) {
-			interface_started = wif_control_success(IFNAME_5G_WDS0, 1);
-			all_started = wireless_radio_startup_status(all_started, interface_started);
-			if (interface_started) {
-			wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS0, 1);
+			errno = 0;
+			operation_status = wif_control(IFNAME_5G_WDS3, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, operation_status, 0);
+			all_started = wireless_radio_startup_status(
+				all_started, operation_status == 0);
+			if (operation_status == 0) {
+				bridge_status = wireless_bridge_membership_record(
+					&all_started, IFNAME_5G_WDS3, 1);
+				first_status = wireless_radio_shutdown_error_status(
+					first_status, bridge_status, 0);
 			}
 		} else {
-			wireless_startup_disable_interfaces(
-				&all_started, &wireless_wl_wds_ifnames[3], 1, 1);
+			cleanup_status = wireless_startup_disable_interfaces(
+				&all_started, &wireless_wl_wds_ifnames[0], 1, 1);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, cleanup_status, 0);
 		}
+
+		if (wireless_radio_wds_interface_selected(wds_count, 2)) {
+			errno = 0;
+			operation_status = wif_control(IFNAME_5G_WDS2, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, operation_status, 0);
+			all_started = wireless_radio_startup_status(
+				all_started, operation_status == 0);
+			if (operation_status == 0) {
+				bridge_status = wireless_bridge_membership_record(
+					&all_started, IFNAME_5G_WDS2, 1);
+				first_status = wireless_radio_shutdown_error_status(
+					first_status, bridge_status, 0);
+			}
+		} else {
+			cleanup_status = wireless_startup_disable_interfaces(
+				&all_started, &wireless_wl_wds_ifnames[1], 1, 1);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, cleanup_status, 0);
+		}
+
+		if (wireless_radio_wds_interface_selected(wds_count, 1)) {
+			errno = 0;
+			operation_status = wif_control(IFNAME_5G_WDS1, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, operation_status, 0);
+			all_started = wireless_radio_startup_status(
+				all_started, operation_status == 0);
+			if (operation_status == 0) {
+				bridge_status = wireless_bridge_membership_record(
+					&all_started, IFNAME_5G_WDS1, 1);
+				first_status = wireless_radio_shutdown_error_status(
+					first_status, bridge_status, 0);
+			}
+		} else {
+			cleanup_status = wireless_startup_disable_interfaces(
+				&all_started, &wireless_wl_wds_ifnames[2], 1, 1);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, cleanup_status, 0);
+		}
+
+		if (wireless_radio_wds_interface_selected(wds_count, 0)) {
+			errno = 0;
+			operation_status = wif_control(IFNAME_5G_WDS0, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, operation_status, 0);
+			all_started = wireless_radio_startup_status(
+				all_started, operation_status == 0);
+			if (operation_status == 0) {
+				bridge_status = wireless_bridge_membership_record(
+					&all_started, IFNAME_5G_WDS0, 1);
+				first_status = wireless_radio_shutdown_error_status(
+					first_status, bridge_status, 0);
+			}
+		} else {
+			cleanup_status = wireless_startup_disable_interfaces(
+				&all_started, &wireless_wl_wds_ifnames[3], 1, 1);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, cleanup_status, 0);
+		}
+
 		if (!all_started)
 			goto cleanup_wds;
 		return wireless_radio_startup_result(all_started);
@@ -3126,10 +3193,12 @@ cleanup_wds:
 		sizeof(wireless_wl_wds_ifnames) / sizeof(wireless_wl_wds_ifnames[0]),
 		1);
 	if (cleanup_status != 0 && cleanup_failure_status_out)
-		*cleanup_failure_status_out = cleanup_status;
-	result = wireless_radio_startup_result(all_started);
-	if (snapshot_status != 0)
-		result = wireless_radio_status_merge(-snapshot_status, result);
+		*cleanup_failure_status_out = wireless_radio_status_merge(
+			*cleanup_failure_status_out, cleanup_status);
+	first_status = wireless_radio_shutdown_error_status(
+		first_status, cleanup_status, 0);
+	result = wireless_radio_shutdown_result_with_status(
+		all_started, first_status);
 	if (result != 0)
 		rc_service_lifecycle_restore_errno(
 			wireless_radio_startup_failure_errno(snapshot_status, result));
@@ -3139,6 +3208,7 @@ cleanup_wds:
 	return 0;
 #endif
 }
+
 
 int
 start_wifi_wds_wl(int radio_on)
@@ -3161,14 +3231,14 @@ static int
 start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)
 {
 	int all_started = 1;
-	int cleanup_status;
-	int interface_started;
-	int result;
+	int cleanup_status, operation_status, operation_errno, bridge_status;
+	int first_status = 0, result;
 	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
 	snapshot_status = wireless_wds_start_snapshot_status(
 		0, radio_on, &i_mode_x, &wds_count);
 	if (snapshot_status != 0) {
+		first_status = -snapshot_status;
 		errno = snapshot_status;
 		logmessage(LOGNAME,
 			   "2.4GHz WDS startup aborted: cannot verify one coherent mode/apply/count snapshot (status=%d)",
@@ -3177,75 +3247,126 @@ start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	}
 
 	if (radio_on && (i_mode_x == 1 || i_mode_x == 2)) {
-
 		if (wireless_radio_wds_interface_selected(wds_count, 3)) {
-			interface_started = wif_control_success(IFNAME_2G_WDS3, 1);
-			all_started = wireless_radio_startup_status(all_started, interface_started);
-			if (interface_started) {
+			errno = 0;
+			operation_status = wif_control(IFNAME_2G_WDS3, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, operation_status, 0);
+			all_started = wireless_radio_startup_status(
+				all_started, operation_status == 0);
 #if !defined(USE_RT3352_MII)
-				wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS3, 1);
-#endif
+			if (operation_status == 0) {
+				bridge_status = wireless_bridge_membership_record(
+					&all_started, IFNAME_2G_WDS3, 1);
+				first_status = wireless_radio_shutdown_error_status(
+					first_status, bridge_status, 0);
 			}
+#endif
 		} else {
-			#if !defined(USE_RT3352_MII)
-			wireless_startup_disable_interfaces(
+#if !defined(USE_RT3352_MII)
+			cleanup_status = wireless_startup_disable_interfaces(
 				&all_started, &wireless_rt_wds_ifnames[0], 1, 1);
 #else
-			wireless_startup_disable_interfaces(
+			cleanup_status = wireless_startup_disable_interfaces(
 				&all_started, &wireless_rt_wds_ifnames[0], 1, 0);
 #endif
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, cleanup_status, 0);
 		}
+
 		if (wireless_radio_wds_interface_selected(wds_count, 2)) {
-			interface_started = wif_control_success(IFNAME_2G_WDS2, 1);
-			all_started = wireless_radio_startup_status(all_started, interface_started);
-			if (interface_started) {
+			errno = 0;
+			operation_status = wif_control(IFNAME_2G_WDS2, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, operation_status, 0);
+			all_started = wireless_radio_startup_status(
+				all_started, operation_status == 0);
 #if !defined(USE_RT3352_MII)
-				wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS2, 1);
-#endif
+			if (operation_status == 0) {
+				bridge_status = wireless_bridge_membership_record(
+					&all_started, IFNAME_2G_WDS2, 1);
+				first_status = wireless_radio_shutdown_error_status(
+					first_status, bridge_status, 0);
 			}
+#endif
 		} else {
-			#if !defined(USE_RT3352_MII)
-			wireless_startup_disable_interfaces(
+#if !defined(USE_RT3352_MII)
+			cleanup_status = wireless_startup_disable_interfaces(
 				&all_started, &wireless_rt_wds_ifnames[1], 1, 1);
 #else
-			wireless_startup_disable_interfaces(
+			cleanup_status = wireless_startup_disable_interfaces(
 				&all_started, &wireless_rt_wds_ifnames[1], 1, 0);
 #endif
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, cleanup_status, 0);
 		}
+
 		if (wireless_radio_wds_interface_selected(wds_count, 1)) {
-			interface_started = wif_control_success(IFNAME_2G_WDS1, 1);
-			all_started = wireless_radio_startup_status(all_started, interface_started);
-			if (interface_started) {
+			errno = 0;
+			operation_status = wif_control(IFNAME_2G_WDS1, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, operation_status, 0);
+			all_started = wireless_radio_startup_status(
+				all_started, operation_status == 0);
 #if !defined(USE_RT3352_MII)
-				wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS1, 1);
-#endif
+			if (operation_status == 0) {
+				bridge_status = wireless_bridge_membership_record(
+					&all_started, IFNAME_2G_WDS1, 1);
+				first_status = wireless_radio_shutdown_error_status(
+					first_status, bridge_status, 0);
 			}
+#endif
 		} else {
-			#if !defined(USE_RT3352_MII)
-			wireless_startup_disable_interfaces(
+#if !defined(USE_RT3352_MII)
+			cleanup_status = wireless_startup_disable_interfaces(
 				&all_started, &wireless_rt_wds_ifnames[2], 1, 1);
 #else
-			wireless_startup_disable_interfaces(
+			cleanup_status = wireless_startup_disable_interfaces(
 				&all_started, &wireless_rt_wds_ifnames[2], 1, 0);
 #endif
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, cleanup_status, 0);
 		}
+
 		if (wireless_radio_wds_interface_selected(wds_count, 0)) {
-			interface_started = wif_control_success(IFNAME_2G_WDS0, 1);
-			all_started = wireless_radio_startup_status(all_started, interface_started);
-			if (interface_started) {
+			errno = 0;
+			operation_status = wif_control(IFNAME_2G_WDS0, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, operation_status, 0);
+			all_started = wireless_radio_startup_status(
+				all_started, operation_status == 0);
 #if !defined(USE_RT3352_MII)
-			wireless_bridge_membership_record(&all_started, IFNAME_2G_WDS0, 1);
-#endif
+			if (operation_status == 0) {
+				bridge_status = wireless_bridge_membership_record(
+					&all_started, IFNAME_2G_WDS0, 1);
+				first_status = wireless_radio_shutdown_error_status(
+					first_status, bridge_status, 0);
 			}
+#endif
 		} else {
-			#if !defined(USE_RT3352_MII)
-			wireless_startup_disable_interfaces(
+#if !defined(USE_RT3352_MII)
+			cleanup_status = wireless_startup_disable_interfaces(
 				&all_started, &wireless_rt_wds_ifnames[3], 1, 1);
 #else
-			wireless_startup_disable_interfaces(
+			cleanup_status = wireless_startup_disable_interfaces(
 				&all_started, &wireless_rt_wds_ifnames[3], 1, 0);
 #endif
+			first_status = wireless_radio_shutdown_error_status(
+				first_status, cleanup_status, 0);
 		}
+
 		if (!all_started)
 			goto cleanup_wds;
 		return wireless_radio_startup_result(all_started);
@@ -3257,24 +3378,25 @@ cleanup_wds:
 		&all_started, wireless_rt_wds_ifnames,
 		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]),
 		1);
-	if (cleanup_status != 0 && cleanup_failure_status_out)
-		*cleanup_failure_status_out = cleanup_status;
 #else
 	cleanup_status = wireless_startup_disable_interfaces(
 		&all_started, wireless_rt_wds_ifnames,
 		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]),
 		0);
-	if (cleanup_status != 0 && cleanup_failure_status_out)
-		*cleanup_failure_status_out = cleanup_status;
 #endif
-	result = wireless_radio_startup_result(all_started);
-	if (snapshot_status != 0)
-		result = wireless_radio_status_merge(-snapshot_status, result);
+	if (cleanup_status != 0 && cleanup_failure_status_out)
+		*cleanup_failure_status_out = wireless_radio_status_merge(
+			*cleanup_failure_status_out, cleanup_status);
+	first_status = wireless_radio_shutdown_error_status(
+		first_status, cleanup_status, 0);
+	result = wireless_radio_shutdown_result_with_status(
+		all_started, first_status);
 	if (result != 0)
 		rc_service_lifecycle_restore_errno(
 			wireless_radio_startup_failure_errno(snapshot_status, result));
 	return result;
 }
+
 
 int
 start_wifi_wds_rt(int radio_on)

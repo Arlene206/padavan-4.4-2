@@ -497,7 +497,7 @@ jobs:
               assert "wireless_radio_status_merge(-snapshot_status," in compact
               assert "cleanup_wds:" in compact
               assert compact.index(snapshot_call) < compact.index("if(radio_on&&(i_mode_x==1||i_mode_x==2))")
-              assert compact.index("if(snapshot_status!=0)") < compact.index("wif_control_success(")
+              assert compact.index("if(snapshot_status!=0)") < compact.index("operation_status=wif_control(")
 
           for signature, band, need_router_mode, cleanup in (
               ("start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)", "1", "1", "wireless_apcli_start_fail(ifname_apcli, 1, -mode_status, cleanup_failure_status_out)"),
@@ -1817,25 +1817,44 @@ jobs:
               assert "return;" not in body and "return -EIO;" not in body, (
                   f"{name}: one WDS failure must not block remaining WDS interfaces"
               )
+              compact = "".join(body.split())
               interface_positions = []
               for ifname in ifnames:
-                  gate = "interface_started = wif_control_success(" + ifname + ", 1);"
-                  assert gate in body, f"{name}: missing interface-up status capture for {ifname}"
-                  gate_pos = body.index(gate)
+                  gate = "operation_status=wif_control(" + ifname + ",1);"
+                  assert gate in compact, f"{name}: missing raw interface-up for {ifname}"
+                  gate_pos = compact.index(gate)
                   interface_positions.append(gate_pos)
-                  aggregate = "all_started = wireless_radio_startup_status(all_started, interface_started);"
-                  assert aggregate in body, f"{name}: failed {ifname} status is not aggregated"
-                  aggregate_pos = body.index(aggregate, gate_pos)
-                  assert gate_pos < aggregate_pos
-                  bridge = "wireless_bridge_membership_record(&all_started, " + ifname + ", 1)"
-                  if bridge in body:
-                      bridge_pos = body.index(bridge, aggregate_pos)
-                      assert aggregate_pos < bridge_pos, (
-                          f"{name}: {ifname} bridge add must follow its checked interface-up"
+                  errno_clear = compact.rindex("errno=0;", 0, gate_pos)
+                  errno_capture = compact.index("operation_errno=errno;", gate_pos)
+                  normalize = compact.index(
+                      "operation_status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
+                      errno_capture,
+                  )
+                  first_error = compact.index(
+                      "first_status=wireless_radio_shutdown_error_status(first_status,operation_status,0);",
+                      normalize,
+                  )
+                  aggregate = "all_started=wireless_radio_startup_status(all_started,operation_status==0);"
+                  aggregate_pos = compact.index(aggregate, first_error)
+                  assert errno_clear < gate_pos < errno_capture < normalize < first_error < aggregate_pos
+                  bridge = (
+                      "bridge_status=wireless_bridge_membership_record(&all_started,"
+                      + ifname + ",1);"
+                  )
+                  if bridge in compact:
+                      bridge_pos = compact.index(bridge, aggregate_pos)
+                      bridge_error = compact.index(
+                          "first_status=wireless_radio_shutdown_error_status(first_status,bridge_status,0);",
+                          bridge_pos,
+                      )
+                      assert aggregate_pos < bridge_pos < bridge_error, (
+                          f"{name}: {ifname} bridge error must join the first-error chain"
                       )
               assert interface_positions == sorted(interface_positions), (
                   f"{name}: all configured WDS interfaces must be attempted in order"
               )
+              assert compact.count("first_status=wireless_radio_shutdown_error_status(first_status,cleanup_status,0);") >= 4
+              assert "wireless_radio_shutdown_result_with_status(all_started,first_status)" in compact
               assert "return wireless_radio_startup_result(all_started);" in body
 
           # RT3352 iNIC startup must verify every state-changing dependency:
@@ -2594,21 +2613,29 @@ jobs:
           )
           compact_disable = "".join(disable_body.split())
           assert (
-              "if(context&&context->bridge_managed)"
-              "returnwireless_stop_interface(ifname,ifname);"
+              "if(context&&context->bridge_managed){"
+              "status=wireless_stop_interface_status(ifname,ifname);"
           ) in compact_disable
+          assert "context->cleanup_status=wireless_radio_status_merge(context->cleanup_status,status);" in compact_disable
+          assert "status=wif_control(ifname,0);" in compact_disable
+          assert "operation_errno=errno;" in compact_disable
+          assert "wireless_radio_interface_rollback_down_status(0,status,operation_errno)" in compact_disable
           wrapper = function_body(
               source,
               "wireless_startup_disable_interfaces(int *all_started,",
           )
           compact_wrapper = "".join(wrapper.split())
           assert "context.bridge_managed=!!bridge_managed;" in compact_wrapper
+          assert "context.cleanup_status=0;" in compact_wrapper
           assert (
               "cleanup_succeeded=wireless_radio_disable_interfaces("
               "ifnames,count,wireless_startup_disable_interface,&context,1)"
           ) in compact_wrapper
           assert "*all_started=wireless_radio_shutdown_status(*all_started,cleanup_succeeded);" in compact_wrapper
-          assert "returnwireless_radio_shutdown_result(cleanup_succeeded);" in compact_wrapper
+          assert (
+              "returnwireless_radio_shutdown_result_with_status("
+              "cleanup_succeeded,context.cleanup_status);"
+          ) in compact_wrapper
           assert "test_startup_cleanup_status_is_independent_of_primary_failure" in (
               (rc / "tests/wireless_radio_policy.c").read_text()
           )

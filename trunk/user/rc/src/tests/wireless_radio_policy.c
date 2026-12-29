@@ -1162,6 +1162,43 @@ test_shutdown_first_error_is_lossless(void)
 }
 
 static int
+test_wds_startup_preserves_first_interface_and_bridge_error(void)
+{
+	int first_error = 0;
+	int all_started = 1;
+	int status, result;
+
+	/* The first VIF-up errno must survive later bridge and cleanup errors. */
+	status = wireless_radio_shutdown_operation_status(-1, EACCES);
+	first_error = wireless_radio_shutdown_error_status(
+		first_error, status, 0);
+	all_started = wireless_radio_startup_status(
+		all_started, status == 0);
+	first_error = wireless_radio_shutdown_error_status(
+		first_error, wireless_radio_bridge_membership_operation_status(
+			1, -1, ENODEV), 0);
+	first_error = wireless_radio_shutdown_error_status(
+		first_error, -EBUSY, 0);
+	first_error = wireless_radio_shutdown_error_status(
+		first_error, -EIO, 0);
+	result = wireless_radio_shutdown_result_with_status(
+		all_started, first_error);
+	if (first_error != -EACCES || result != -EACCES ||
+	    wireless_radio_startup_failure_errno(0, result) != EACCES)
+		return 1;
+
+	/* A bridge attach may itself be the first concrete WDS failure. */
+	first_error = wireless_radio_shutdown_error_status(
+		0, wireless_radio_bridge_membership_operation_status(
+			1, -1, ENODEV), 0);
+	first_error = wireless_radio_shutdown_error_status(
+		first_error, -EBUSY, 0);
+	result = wireless_radio_shutdown_result_with_status(0, first_error);
+	return first_error != -ENODEV || result != -ENODEV ||
+		wireless_radio_startup_failure_errno(0, result) != ENODEV;
+}
+
+static int
 test_inic_monitor_shutdown_failure_still_attempts_safe_teardown(void)
 {
 	int all_stopped = 1;
@@ -2900,6 +2937,7 @@ main(void)
 	    test_radio_rollback_error_status_is_negative_and_lossless() ||
 	    test_shutdown_failure_is_sticky() ||
 	    test_shutdown_first_error_is_lossless() ||
+    test_wds_startup_preserves_first_interface_and_bridge_error() ||
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||
 	    test_incomplete_shutdown_is_reported() ||
 	    test_inactive_vif_cleanup_attempts_every_interface() ||

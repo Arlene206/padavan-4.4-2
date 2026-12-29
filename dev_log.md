@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve WDS interface and bridge startup causes
+
+- Implemented raw WDS VIF startup status/errno capture for all four indices on both radio bands. The first normalized interface-UP or bridge-attach failure is retained while the remaining configured WDS interfaces are still attempted, then returned after group rollback.
+- Extended the shared startup-disable context to retain its first precise DOWN/detach error. Bridge-managed cleanup uses the status-returning stop helper; non-bridge-managed cleanup captures errno and treats an absent optional VIF as already down. Cleanup completeness remains independent from the primary WDS failure.
+- Added a wireless-radio policy regression for first interface-UP errno, bridge-attach errno and first-error dominance. Updated the wireless workflow source contracts to validate raw WDS calls, ordering and exact cleanup status. Exact-head Actions are the verification gate; no local target build or hardware test is claimed.
+
 ## 2026-12-29 — Align main AP source checker with raw errno path
 
 - Wireless exact-head run `52557755872` on `91dc065ea17bdb9388820510b24520a03b8f1a8b` passed earlier radio, bridge, guest and HW-NAT source contracts, then failed at `scripts/check_wireless_radio_control_error.py:248` because that checker still required `wif_control_success(main_ifname,1)` and synthetic `-EIO`.
