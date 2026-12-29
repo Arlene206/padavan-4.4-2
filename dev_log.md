@@ -1,3 +1,9 @@
+## 2026-12-28 — Isolate safe-removal stop and firewall errno stages
+
+- The safe eject-all preflight entered `stop_stor_apps()` after disk inventory work without clearing errno, and the stop group's final firewall refresh also ran without clearing errno after daemon-stop probes. Both paths could attribute an earlier successful operation's stale errno to a later failure.
+- Clear errno at those stage boundaries; retain the existing first-failure capture before diagnostics and rollback. Extended the storage source checker to assert reset/capture ordering for eject-all and firewall refresh.
+- Safe-removal rollback remains fail-closed: incomplete swap/Optware/unmount work keeps storage applications stopped and the event retry path (for physical eject) intact. No change was made to intentional partial-eject gating.
+
 ## 2026-12-28 — Preserve first storage daemon startup errno
 
 - Found `start_stor_apps()` retained the first nonzero service status but not its errno. It continues launching independent services, and later start/probe/log/firewall steps can overwrite `errno`; `safe_remove_stor_device()` and ejected-device rollback then captured an unrelated or zero errno for the failed restart.

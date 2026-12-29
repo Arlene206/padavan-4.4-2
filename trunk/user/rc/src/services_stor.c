@@ -7523,6 +7523,7 @@ stop_stor_apps(void)
 		}
 #endif
 		if (!firewall_refresh_blocked) {
+			errno = 0;
 			firewall_status = restart_firewall();
 			if (firewall_status != 0) {
 				if (first_error_errno == 0)
@@ -8510,6 +8511,7 @@ safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
 		logmessage("Storage", "cannot obtain a complete disk inventory; refusing eject-all operation (errno %d)", saved_errno);
 		goto out;
 	}
+	errno = 0;
 	stop_status = stop_stor_apps();
 	if (stop_status != 0) {
 		saved_errno = errno ? errno : EIO;
