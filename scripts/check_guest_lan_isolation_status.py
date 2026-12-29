@@ -457,6 +457,18 @@ for signature, band in (
         control_compact.index(marker) for marker in down_status_order
     ), band
     assert "if(down_status==0&&guest_is_up)is_ap_changed=1;" in control_compact, band
+    activation_status_order = (
+        "errno=0;",
+        "operation_status=wif_control(ifname_ap,1);",
+        "operation_errno=errno;",
+        "operation_status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
+        f'wireless_guest_isolation_record(&control_status,"bring up {band} guest AP",operation_status);',
+    )
+    assert all(marker in control_compact for marker in activation_status_order), band
+    assert [control_compact.index(marker) for marker in activation_status_order] == sorted(
+        control_compact.index(marker) for marker in activation_status_order
+    ), band
+    assert "test_guest_activation_status_preserves_wif_control_errno" in regression
 assert "if (status != 0)" in verify_down
 assert "is_interface_up(" not in bring_down
 assert "is_interface_up(" not in verify_down

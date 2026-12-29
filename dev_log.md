@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve interface errors when activating guest APs
+
+- The 5GHz and 2.4GHz guest activation paths also discarded `wif_control()` failures through the Boolean wrapper and replaced them with `-EIO`, even when the backend supplied a concrete interface errno or a hardware-NAT rollback reason.
+- Both paths now capture the raw interface result and errno immediately, normalize to negative errno through the existing radio policy, and record the actual activation failure before entering fail-closed cleanup. The AP-change flag is published only after a successful normalized result.
+- Added direct policy coverage for success, raw `-1` with and without errno, positive errno and already-normalized errors. The source checker verifies both band paths use the captured result. No local build or hardware test is claimed; exact-SHA Actions are the validation gate.
+
 ## 2026-12-29 — Align guest-disable checker with status-preserving down path
 
 - Exact-SHA Wireless radio state run `52550832602` confirmed the radio policy and guest isolation host tests pass, then failed at `check_guest_lan_isolation_status.py:396` because a legacy source assertion still required the removed `wif_control_success()` Boolean gate.

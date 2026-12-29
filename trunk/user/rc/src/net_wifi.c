@@ -5498,7 +5498,7 @@ control_guest_wl(int guest_on, int manual)
 	const char *bridge_ifname = IFNAME_5G_GUEST;
 	int radio_on = 0, radio_status;
 	int i_mode_x = 0, mode_status;
-	int operation_status;
+	int operation_status, operation_errno;
 	int isolation_status;
 	int state_status;
 	int down_status, down_errno;
@@ -5615,12 +5615,15 @@ control_guest_wl(int guest_on, int manual)
 				"stage 5GHz guest isolation before AP activation", isolation_status);
 			if (isolation_status != 0)
 				goto finish_wl;
-			if (!wif_control_success(ifname_ap, 1)) {
-				errno = EIO;
-				wireless_guest_isolation_status_record(&control_status,
-					"bring up 5GHz guest AP", -EIO);
+			errno = 0;
+			operation_status = wif_control(ifname_ap, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			wireless_guest_isolation_record(&control_status,
+				"bring up 5GHz guest AP", operation_status);
+			if (operation_status != 0)
 				goto finish_wl;
-			}
 			is_ap_changed = 1;
 		}
 		operation_status = wif_control_m2u(1, ifname_ap);
@@ -5685,7 +5688,7 @@ control_guest_rt(int guest_on, int manual)
 {
 	int is_ap_changed = 0;
 	wireless_guest_isolation_status_t control_status;
-	int operation_status;
+	int operation_status, operation_errno;
 	int isolation_status;
 	int state_status;
 	int down_status, down_errno;
@@ -5846,12 +5849,15 @@ control_guest_rt(int guest_on, int manual)
 				"stage 2.4GHz guest isolation before AP activation", isolation_status);
 			if (isolation_status != 0)
 				goto finish_rt;
-			if (!wif_control_success(ifname_ap, 1)) {
-				errno = EIO;
-				wireless_guest_isolation_status_record(&control_status,
-					"bring up 2.4GHz guest AP", -EIO);
+			errno = 0;
+			operation_status = wif_control(ifname_ap, 1);
+			operation_errno = errno;
+			operation_status = wireless_radio_shutdown_operation_status(
+				operation_status, operation_errno);
+			wireless_guest_isolation_record(&control_status,
+				"bring up 2.4GHz guest AP", operation_status);
+			if (operation_status != 0)
 				goto finish_rt;
-			}
 			is_ap_changed = 1;
 		}
 #if !defined(USE_RT3352_MII)
