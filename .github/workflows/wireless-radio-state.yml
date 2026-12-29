@@ -1659,7 +1659,17 @@ jobs:
               )
               resolve = "wireless_apcli_bridge_attach_status(is_wisp,0,is_ap_mode,&bridge_attach_to_lan)"
               failure_log = "cannot verify AP/router mode for WISP bridge membership"
-              ifup = "if(!wif_control_success(ifname_apcli,1))"
+              ifup = "operation_status=wif_control(ifname_apcli,1);"
+              ifup_errno_capture = "operation_errno=errno;"
+              ifup_normalize = (
+                  "operation_status=wireless_radio_shutdown_operation_status("
+                  "operation_status,operation_errno);"
+              )
+              ifup_failure_gate = "if(operation_status!=0){"
+              ifup_failure_return = (
+                  "returnwireless_apcli_start_fail("
+                  "ifname_apcli," + bridge_mode + ",operation_status,cleanup_failure_status_out);"
+              )
               bridge_add = "bridge_attach_status=wireless_bridge_membership_record(&all_started,ifname_apcli,bridge_attach_to_lan);"
               bridge_add_failure = (
                   "if(bridge_attach_status!=0)returnwireless_apcli_start_fail("
@@ -1674,10 +1684,24 @@ jobs:
               assert failure_log in body and rollback_compact in compact
               assert resolve in compact
               assert compact.index(resolve) < compact.index(failure_log_compact)
-              assert compact.index(failure_log_compact) < compact.index(rollback_compact) < compact.index(ifup)
+              rollback_at = compact.index(rollback_compact)
+              ifup_at = compact.index(ifup, rollback_at)
+              errno_clear_at = compact.rindex("errno=0;", 0, ifup_at)
+              errno_capture_at = compact.index(ifup_errno_capture, ifup_at)
+              normalize_at = compact.index(ifup_normalize, errno_capture_at)
+              failure_gate_at = compact.index(ifup_failure_gate, normalize_at)
+              failure_return_at = compact.index(ifup_failure_return, failure_gate_at)
+              assert (
+                  compact.index(failure_log_compact) < rollback_at
+                  < errno_clear_at < ifup_at < errno_capture_at < normalize_at
+                  < failure_gate_at < failure_return_at
+              )
               assert bridge_add in compact
               assert bridge_add_failure in compact
-              assert compact.index(ifup) < compact.index(bridge_add) < compact.index(bridge_add_failure)
+              bridge_at = compact.index(bridge_add, failure_return_at)
+              bridge_failure_at = compact.index(bridge_add_failure, bridge_at)
+              assert failure_return_at < bridge_at < bridge_failure_at
+              assert "wif_control_success(ifname_apcli,1)" not in compact
           
 
           start_snapshot = function_body(
