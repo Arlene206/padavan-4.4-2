@@ -171,7 +171,7 @@ assert "miniupnpd_process_presence(&scan_error)" in preflight
 assert "PROCESS_PRESENCE_ABSENT" in preflight
 assert "PROCESS_PRESENCE_RUNNING" in preflight
 assert "miniupnpd_lan_identity_snapshot(" in preflight
-assert "miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)" in preflight
+assert "miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)" in preflight
 assert "ipv4_netmask_is_contiguous(lan_mask)" in preflight
 assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight
 assert preflight.index("miniupnpd_lan_identity_snapshot(") < preflight.index("miniupnpd_lan_hwaddr_status(") < preflight.index("miniupnpd_lan_interface_check_live(")
