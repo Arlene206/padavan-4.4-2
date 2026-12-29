@@ -2734,8 +2734,10 @@ jobs:
           assert rt_stop.count("LED_CONTROL(LED_SW2G, LED_OFF);") == 1
           assert "shutdown incomplete; retaining radio LED state" in rt_stop
 
-          assert "wireless_radio_shutdown_result_with_status(all_stopped, first_error)" in wl_stop
-          assert "wireless_radio_shutdown_result_with_status(all_stopped, first_error)" in rt_stop
+          wl_stop_compact = "".join(wl_stop.split())
+          rt_stop_compact = "".join(rt_stop.split())
+          assert "wireless_radio_shutdown_result_with_status(all_stopped,first_error)" in wl_stop_compact
+          assert "wireless_radio_shutdown_result_with_status(all_stopped,first_error)" in rt_stop_compact
 
           for name, own_stop, peer_stop, own_auth, peer_auth, first_start in (
               ("restart_wifi_wl", "stop_wifi_all_wl", "stop_wifi_all_rt",
