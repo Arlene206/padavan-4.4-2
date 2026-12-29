@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve MTD Optware worker-stop errno after logging
+
+- `stop_rwfs_optware()` returned from its early `SIG_BLOCK` failure after `logmessage()` and emitted its final worker/group failure diagnostic before returning, without restoring the operation errno. A failed mask restore, wait, close, process probe or stop postcondition could therefore reach the caller paired with a diagnostic-induced errno.
+- Capture a positive errno (falling back to `EIO`) for the early mask failure and restore it after logging. Add `storage_optware_stop_result_errno()` to map positive statuses unchanged, the fail-closed negative sentinel to `EIO`, and success to zero; restore the mapped error after the final stop diagnostic. Add GNU89 policy tests for zero/positive/negative mapping, extend the shared storage errno checker to assert both log/restore/return sequences, and trigger/compile the test in the dedicated storage-stop workflow.
+- The broad storage-hotplug workflow already covers `common_ex.c`, the Optware policy header and test. Exact main at slice start was `8447e38e856edc373f79e01735edba587cedf98c`; Process lifecycle run #52478515848 and unrelated workflows were queued/in progress then. No PASS is claimed for this new change until its exact SHA completes.
+
 ## 2026-12-29 — Fix PID 1 LAN regression whitespace assertion
 
 - Exact `453ca4b96ea7b907200ca3531cde3c87df741924` Process lifecycle run #52477874606 passed the newly updated LAN errno ordering contract, then failed one adjacent assertion requiring the text between `errno = 0;` and `start_lan()` to equal an empty string. The checker first normalizes the function with `" ".join(init_body.split())`, so the valid statement separator is one space. Strip that separator before testing emptiness; do not weaken the immediate-before-call condition.

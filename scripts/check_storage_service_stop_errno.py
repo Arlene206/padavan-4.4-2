@@ -6,6 +6,7 @@ source = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
 policy = (ROOT / "trunk/user/rc/src/storage_service_stop_policy.h").read_text()
 test = (ROOT / "trunk/user/rc/src/tests/storage_service_stop_policy.c").read_text()
 status_policy = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
+common_source = (ROOT / "trunk/user/rc/src/common_ex.c").read_text()
 
 
 def body(signature):
@@ -20,6 +21,20 @@ def body(signature):
             if depth == 0:
                 return source[brace + 1:pos]
     raise AssertionError("unterminated function: " + signature)
+
+
+def common_body(signature):
+    start = common_source.rindex(signature)
+    brace = common_source.index("{", start)
+    depth = 0
+    for pos in range(brace, len(common_source)):
+        if common_source[pos] == "{":
+            depth += 1
+        elif common_source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return common_source[brace + 1:pos]
+    raise AssertionError("unterminated common function: " + signature)
 
 
 # Eject-all enters after a successful inventory read, which may leave errno
@@ -436,6 +451,45 @@ for marker in (
     "later service failure must not replace",
     "Positive status-returning services own their status",
     "errno-less negative launch status is normalized",
+):
+    assert marker in test
+
+
+# MTD Optware stop APIs return errno-style statuses. Preserve operation errno
+# across both SIGCHLD-mask diagnostics and the final worker/group summary.
+optware_stop = "".join(common_body("int\nstop_rwfs_optware(void)").split())
+sigblock = optware_stop.index("if(sigprocmask(SIG_BLOCK,&child_mask,&old_mask)!=0){")
+sigblock_capture = optware_stop.index("stop_status=errno>0?errno:EIO;", sigblock)
+sigblock_log = optware_stop.index(
+    'logmessage(LOGNAME,"cannot block SIGCHLD while stopping MTD Optware startup (errno %d)",stop_status);',
+    sigblock_capture,
+)
+sigblock_restore = optware_stop.index(
+    "rc_service_lifecycle_restore_errno(stop_status);", sigblock_log
+)
+sigblock_return = optware_stop.index("returnstop_status;", sigblock_restore)
+assert sigblock < sigblock_capture < sigblock_log < sigblock_restore < sigblock_return
+
+final_result = optware_stop.rindex(
+    "result=storage_optware_stop_policy_result(worker_presence,group_presence,stop_status);"
+)
+result_errno = optware_stop.index(
+    "saved_errno=storage_optware_stop_result_errno(result);", final_result
+)
+final_log = optware_stop.index(
+    'logmessage(LOGNAME,"MTD Optware startup worker stop incomplete', result_errno
+)
+final_restore = optware_stop.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", final_log
+)
+final_return = optware_stop.index("returnresult;", final_restore)
+assert final_result < result_errno < final_log < final_restore < final_return
+assert "storage_optware_stop_result_errno(intresult)" in "".join(policy.split())
+for marker in (
+    "storage_optware_stop_result_errno(0) == 0",
+    "storage_optware_stop_result_errno(EBUSY) == EBUSY",
+    "storage_optware_stop_result_errno(ETIMEDOUT) == ETIMEDOUT",
+    "storage_optware_stop_result_errno(-1) == EIO",
 ):
     assert marker in test
 

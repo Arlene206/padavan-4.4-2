@@ -1969,12 +1969,14 @@ stop_rwfs_optware(void)
 	int operation_status;
 	int attempt;
 	int result;
+	int saved_errno;
 
 	sigemptyset(&child_mask);
 	sigaddset(&child_mask, SIGCHLD);
 	if (sigprocmask(SIG_BLOCK, &child_mask, &old_mask) != 0) {
-		stop_status = errno ? errno : EIO;
+		stop_status = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME, "cannot block SIGCHLD while stopping MTD Optware startup (errno %d)", stop_status);
+		rc_service_lifecycle_restore_errno(stop_status);
 		return stop_status;
 	}
 
@@ -2145,10 +2147,13 @@ stop_rwfs_optware(void)
 
 	result = storage_optware_stop_policy_result(worker_presence, group_presence,
 						    stop_status);
-	if (result != 0)
+	saved_errno = storage_optware_stop_result_errno(result);
+	if (result != 0) {
 		logmessage(LOGNAME,
 			   "MTD Optware startup worker stop incomplete (worker=%d, group=%d, status=%d); refusing storage persistence",
 			   worker_presence, group_presence, result);
+		rc_service_lifecycle_restore_errno(saved_errno);
+	}
 	return result;
 }
 

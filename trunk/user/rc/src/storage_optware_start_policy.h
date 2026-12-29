@@ -185,6 +185,15 @@ storage_optware_stop_policy_result(int worker_presence, int group_presence,
 	return 0;
 }
 
+/* Convert the stop result into errno before a diagnostic can overwrite it. */
+static inline int
+storage_optware_stop_result_errno(int result)
+{
+	if (result > 0)
+		return result;
+	return result < 0 ? EIO : 0;
+}
+
 /*
  * A revoked Optware worker may resume only after its private process group
  * has been confirmed absent. Unknown/error stop results stay fail closed.
