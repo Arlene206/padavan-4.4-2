@@ -584,8 +584,9 @@ jobs:
           assert "static int dl_wan_status_known = 0;" in source
           assert "detect_link_wan_sample_known" in policy
           assert timer.index("get_wan_ether_link_direct(is_ap_mode)") < timer.index("dl_wan_status_known = detect_link_wan_sample_known")
-          assert "if (dl_wan_status_known)" in timer
-          assert timer.index("if (dl_wan_status_known)") < timer.index("dl_handle_link_wan();")
+          assert "if (wan_link_sample_actions_allowed)" in timer
+          assert timer.index("wan_link_sample_actions_allowed = detect_link_wan_sample_actions_allowed(") < timer.index("if (wan_link_sample_actions_allowed)")
+          assert timer.index("if (wan_link_sample_actions_allowed)") < timer.index("dl_handle_link_wan();")
           assert "dl_publish_wan_nvram_status();" in body(source, "dl_handle_link_wan(void)")
           assert "test_wan_link_sample_stays_unknown_until_success();" in test
           wan_handler = body(source, "dl_handle_link_wan(void)")
