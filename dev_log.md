@@ -1,3 +1,8 @@
+## 2026-12-30 — Restore the mandatory handoff checkpoint after exact-head failure
+
+- AI handoff documentation #52588303393 on exact SHA `9823442a1264e0d03648da6246a27fa7fc704b62` failed because the preceding SESSION_HANDOFF.md rewrite accidentally dropped the required `## Mandatory handoff checkpoint` heading and its exact conditional-edit sentence.
+- Restored the mandatory accuracy-checkpoint section and the four execution-rule bullets. No validator was weakened. A fresh exact-head AI handoff workflow must confirm the repair.
+- USB storage hotplug #52588303438 on the same SHA was still building BusyBox 1.24.2/Optware ash after its first 23 regression steps passed; the source-contract assertion is later in that run. The older #52587866020 run was cancelled by the subsequent checker correction commit.
 ## 2026-12-30 02:45 UTC+8 — Complete system-time cleanup source contract
 
 - USB storage hotplug #52586559863 on exact SHA `ca48bb78e62b057a740d769077749d35f6e95838` reached the final checker after 65 successful steps but failed because the system-time persistence assertion did not match current production cleanup logic.

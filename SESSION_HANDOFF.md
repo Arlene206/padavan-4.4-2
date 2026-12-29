@@ -14,7 +14,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 - Process inventory P1 race fix on `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: negative identity outcomes now re-read cmdline byte-for-byte and revalidate the final `/proc/PID/stat` start-time/comm generation before returning ABSENT. Exact-head Process inventory/lifecycle #52587430553 completed SUCCESS, including the GNU89/ASAN/UBSAN scanner, allocation/procfs fault injection, identity-revalidation and full lifecycle regression steps. Companion Shared procps scan #52587430043 and lifecycle inventory #52587430202 also completed SUCCESS. This is host L2 PASS; same-source XY-C1 #52587430543 and Wireless DBDC #52587429954 were still IN_PROGRESS at last inspection, so L3 remains unverified.
 
-- USB storage hotplug source contract: #52586559863 on `ca48bb78e62b057a740d769077749d35f6e95838` failed at the final checker after all preceding job steps passed. Commit `cf0e0bf7339b583eff72a2c237a0b448884e65f3` partially aligned it, but its remaining compact tokens still miss the production `close_status` identifier and `errno > 0` primary-error fallback. Exact-head #52587866020 on `cf0e0bf...` is IN_PROGRESS at the Transmission/Aria syntax step; the current checker slice now asserts both close paths, the staged unlink, cleanup-status normalization, all three first-error merges and restoration ordering. A fresh exact-head storage run is required.
+- USB storage hotplug source contract is corrected in `9823442a1264e0d03648da6246a27fa7fc704b62`: it now checks the actual `close_status` identifier, both `fclose`/descriptor-close branches, normalized close and unlink errors, three first-error merges, staged unlink, and restoration of the first persistence errno. Exact-head USB storage #52588303438 was IN_PROGRESS in the BusyBox 1.24.2/Optware ash step at the last inspection; its first 23 regression steps passed. The earlier #52587866020 run on `cf0e0bf...` was cancelled when this checker correction superseded it.
 
 - PID1 fallback WNOHANG liveness fix on `ceb3f5584b0ca68e3a7ad46b461e317989289532`: emergency-shutdown grace wait #52584780632 passed exact-head GNU89/ASAN/UBSAN and source-contract checks.
 
@@ -42,16 +42,27 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
-- Exact source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: Process inventory/lifecycle #52587430553 completed SUCCESS. All job steps passed, including production scanner GNU89 + ASAN + UBSAN, procfs/allocation fault injection, negative identity revalidation, PID-file readers and the whole service-lifecycle regression set. Companion Shared procps PID scan #52587430043 and process lifecycle inventory #52587430202 also completed SUCCESS. Host L2 PASS for this source slice.
-- Same source SHA `fcf1d29...`: XY-C1 #52587430543 and Wireless DBDC #52587429954 were IN_PROGRESS at the latest check. No target Build/TRX/artifact or hardware result is inferred from host tests; L3/L4 remain NOT VERIFIED.
-- Exact test/checker SHA `cf0e0bf7339b583eff72a2c237a0b448884e65f3`: USB storage hotplug #52587866020 is IN_PROGRESS at step 16 (Transmission/Aria launcher syntax); the preceding 15 steps passed. Its checker source assertion has not yet executed at this checkpoint and still contains stale tokens corrected by the present commit.
-- Exact SHA `ca48bb78e62b057a740d769077749d35f6e95838`: USB hotplug #52586559863 failed only at `scripts/check_storage_safe_remove.py` after the first 65 checks passed. The failure was a source-contract mismatch, not a reported production runtime/regression failure.
+- Exact source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: Process inventory/lifecycle #52587430553 completed SUCCESS. All job steps passed, including production scanner GNU89 + ASAN + UBSAN, procfs/allocation fault injection, negative identity revalidation, PID-file readers and whole service-lifecycle regression. Companion Shared procps PID scan #52587430043 and process lifecycle inventory #52587430202 also completed SUCCESS. Host L2 PASS for this source slice.
+- Same source SHA `fcf1d29...`: XY-C1 #52587430543 and Wireless DBDC #52587429954 were still IN_PROGRESS at the latest check. No target Build/TRX/artifact or hardware result is inferred from host tests; L3/L4 remain NOT VERIFIED.
+- Exact checker SHA `9823442a1264e0d03648da6246a27fa7fc704b62`: USB storage hotplug #52588303438 is IN_PROGRESS in the BusyBox 1.24.2/Optware ash step; its first 23 steps passed. The corrected system-time source contract has not yet executed.
+- Exact same SHA `9823442...`: AI handoff documentation #52588303393 FAILED because the previous checkpoint edit accidentally removed the required `## Mandatory handoff checkpoint` section and its exact conditional-edit sentence. The required section is restored below in this corrective checkpoint; a new exact-head documentation run must pass.
+- Exact earlier SHA `ca48bb78e62b057a740d769077749d35f6e95838`: USB hotplug #52586559863 failed only at `scripts/check_storage_safe_remove.py` after the first 65 checks passed. This was a stale source-contract assertion, not a reported production runtime regression.
 - No local checkout or cross-toolchain is available. Local GNU89/ASAN, MIPS firmware Build/TRX/artifact, and physical-router L4 have not been run in this environment.
 
 ## Exact first action for the next GPT
 
-1. Inspect USB storage hotplug push Actions for the checker correction created after `cf0e0bf7339b583eff72a2c237a0b448884e65f3`. Confirm the corrected `check_storage_safe_remove.py` contract and all storage steps pass on its exact main SHA; inspect the first causal log line if not.
-2. Reconcile the prior in-flight storage run #52587866020 on `cf0e0bf...`; it was at step 16 when this checkpoint was written and its later source-contract assertion may still fail.
-3. Inspect same-source `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e` XY-C1 #52587430543 and Wireless DBDC #52587429954 until their conclusions are available. The process inventory/lifecycle host regressions already PASS on that source SHA.
-4. Continue the ranked P1 service-lifecycle or network/router-state queue only after resolving exact-head failures; preserve the frozen backup and use non-forced expected-SHA updates for every commit.
+1. Inspect the new AI handoff documentation run triggered by restoration of the mandatory checkpoint section; require exact-head PASS and inspect its log if it fails again.
+2. Inspect the USB storage hotplug run triggered by the latest main SHA when present. Confirm the exact `check_storage_safe_remove.py` contract and all storage regressions complete; #52588303438 on `9823442...` was still in its BusyBox/Optware ash step when superseded.
+3. Reconcile same-source `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e` XY-C1 #52587430543 and Wireless DBDC #52587429954. Process inventory/lifecycle host regressions already PASS on that source SHA.
+4. Continue the ranked P1 service-lifecycle or network/router-state queue after resolving the exact-head failures; preserve the frozen backup and use non-forced expected-SHA updates.
 
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. A documentation edit is conditional on a material state change.
+
+## Required execution rules
+
+- Every logical fix is one atomic main commit assembled from a complete Git tree and advanced with a non-forced expected-SHA update.
+- Modify source, add a meaningful regression, test, commit atomically, and inspect Actions attached to that exact SHA. PENDING does not block independent work.
+- Never force-push, create a development branch/PR, or write the frozen backup branch.
+- Do not claim tests, commits, builds, firmware artifacts, or hardware checks that were not actually completed.
