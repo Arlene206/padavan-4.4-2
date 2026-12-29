@@ -1395,40 +1395,52 @@ duid_wrapper = duid_source[duid_wrapper_start:duid_wrapper_end]
 assert "wan6_read_dhcp_integer_snapshot(" in duid_wrapper
 assert "start_dhcp6c_with_settings(" in duid_wrapper
 
-# DHCPv6 6rd options must fail closed when the mode selector is unreadable.
-sixrd_start = duid_source.index("store_ip6rd_from_dhcp_status(")
-sixrd_end = duid_source.index("\nvoid\nstore_ip6rd_from_dhcp(", sixrd_start)
+# DHCPv6 6rd publication rechecks the service selector inside the tuple
+# publication transaction, so a callback cannot write stale mode-specific data.
+sixrd_start = duid_source.index("int\\nstore_ip6rd_from_dhcp_status(")
+sixrd_end = duid_source.index("\\nvoid\\nstore_ip6rd_from_dhcp(", sixrd_start)
 sixrd_body = duid_source[sixrd_start:sixrd_end]
 assert "nvram_match(" not in sixrd_body
-assert "wan6_read_nvram_match_status(" in sixrd_body
-assert '"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled' in sixrd_body
-assert sixrd_body.index("if (!env_value || !prefix || !*prefix)") < sixrd_body.index("wan6_read_nvram_match_status(")
-sixrd_parse_start = duid_source.index("static int\nwan6_parse_6rd_dhcp_option(")
+assert "wan6_read_nvram_match_status(" not in sixrd_body
+assert "wan6_publish_6rd_snapshot(" in sixrd_body
+assert sixrd_body.index("if (!env_value || !prefix || !*prefix)") < sixrd_body.index("wan6_parse_6rd_dhcp_option(")
+assert sixrd_body.index("wan6_parse_6rd_dhcp_option(") < sixrd_body.index("wan6_publish_6rd_snapshot(")
+
+sixrd_parse_start = duid_source.index("static int\\nwan6_parse_6rd_dhcp_option(")
 sixrd_parse_end = duid_source.index(
-    "\nint\nwan6_sixrd_dhcp_option_changed_status(", sixrd_parse_start
+    "\\nint\\nwan6_sixrd_dhcp_option_changed_status(", sixrd_parse_start
 )
 sixrd_parse_body = duid_source[sixrd_parse_start:sixrd_parse_end]
-assert sixrd_body.index("wan6_parse_6rd_dhcp_option(") < sixrd_body.index(
-    "wan6_read_nvram_match_status("
-)
 assert sixrd_parse_body.index("wan6_sixrd_relay_list_first_valid(") < sixrd_parse_body.index(
     "if (inet_pton(AF_INET6")
-compare_start = duid_source.index("wan6_sixrd_dhcp_option_changed_status(")
+)
+
+publish_start = duid_source.index("static int\\nwan6_publish_6rd_snapshot(")
+publish_end = duid_source.index(
+    "\\nstatic int\\nwan6_read_6rd_dhcp_config_snapshot(", publish_start
+)
+publish_body = duid_source[publish_start:publish_end]
+txn_begin = publish_body.index("nvram_transaction_begin(&transaction)")
+service_read = publish_body.index('wan6_dhcp_nvram_transaction_get_value(\\n\\t\\t&transaction, "ip6_service", &service_value)')
+service_parse = publish_body.index("ipv6_service_type_parse_status(")
+selector_read = publish_body.index('wan6_dhcp_nvram_transaction_get_value(\\n\\t\\t\\t&transaction, "ip6_6rd_dhcp", &sixrd_dhcp_value)')
+selector_match = publish_body.index('rc_wan_nvram_match_status(\\n\\t\\t\\t\\t0, sixrd_dhcp_value, "0", &sixrd_dhcp_disabled)')
+update_gate = publish_body.index("wan6_sixrd_dhcp_update_allowed(")
+tuple_write = publish_body.index("dhcp_lease_nvram_publish(")
+assert txn_begin < service_read < service_parse < selector_read < selector_match < update_gate < tuple_write
+
+compare_start = duid_source.index("int\\nwan6_sixrd_dhcp_option_changed_status(")
 compare_end = duid_source.index(
-    "\nint\nstore_ip6rd_from_dhcp_status(", compare_start
+    "\\nint\\nstore_ip6rd_from_dhcp_status(", compare_start
 )
 compare_body = duid_source[compare_start:compare_end]
 assert compare_body.index("wan6_parse_6rd_dhcp_option(") < compare_body.index(
-    "get_ipv6_type_status(&ipv6_type)"
+    "wan6_read_service_flag_snapshot("
 )
-assert compare_body.index("get_ipv6_type_status(&ipv6_type)") < compare_body.index(
-    "if (ipv6_type != IPV6_6RD)"
-)
-assert compare_body.index("if (ipv6_type != IPV6_6RD)") < compare_body.index(
-    "wan6_read_nvram_match_status("
-)
-assert sixrd_body.index("if (status != 0)") < sixrd_body.index("wan6_publish_6rd_snapshot(")
-assert sixrd_body.index("if (sixrd_dhcp_disabled)") < sixrd_body.index("wan6_publish_6rd_snapshot(")
+assert 'wan6_read_service_flag_snapshot(\\n\\t\\tIPV6_6RD, "ip6_6rd_dhcp", &mode_snapshot)' in compare_body
+assert "wan6_sixrd_dhcp_update_allowed(" in compare_body
+assert "get_ipv6_type_status(" not in compare_body
+assert "wan6_read_nvram_match_status(" not in compare_body
 nvram_test_source = open("trunk/user/rc/src/tests/wan_nvram_status_policy.c", encoding="utf-8").read()
 assert "test_dhcp6_6rd_selector_preserves_missing_value_and_backend_errors" in nvram_test_source
 assert "test_dhcp6_6rd_selector_preserves_missing_value_and_backend_errors();" in nvram_test_source
