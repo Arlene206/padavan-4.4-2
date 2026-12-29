@@ -215,25 +215,17 @@ assert "cannotrefreshkerneltimezone;preservingpreviousoffset" in watchdog_compac
 assert "setkernel_tz();" not in watchdog_timer
 assert "if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'" in workflow
 
-rc_errno_log_cases = (
-    ("storage_load_time(void)", "status", "_t length = 0;\n\tssize_t bytes_read;\n\tunsigned int io_interruptions = 0;\n\tstruct "),
-    ("storage_load_time(void)", "status", "f !defined (USE_RTC_HCTOSYS)"),
-    ("rc_led_nvram_read_enabled(const char *key, int *enabled)", "status", "har *value = NULL;\n\tint api_result, saved_errno, status, parsed_value = 0;\n\n\tif "),
-)
-for signature, errno_value, diagnostic in rc_errno_log_cases:
-    checked_function = body(rc, signature)
-    diagnostic_at = checked_function.index(diagnostic)
-    log_at = checked_function.rfind("logmessage(", 0, diagnostic_at)
-    assigned_before = checked_function.rfind(
-        "errno = " + errno_value + ";", 0, log_at
-    )
-    restored_after = checked_function.index(
-        "errno = " + errno_value + ";", diagnostic_at
-    )
-    returned = checked_function.index(
-        "return " + errno_value + ";", restored_after
-    )
-    assert assigned_before >= 0
-    assert log_at < diagnostic_at < restored_after < returned
+
+# Persisted system-time overflow must preserve EOVERFLOW across syslog.
+storage_load = body(rc, "storage_load_time(void)")
+overflow_start = storage_load.index(
+    "if (adjusted_time > (time_t)(LONG_MAX - 5L))")
+overflow_return = storage_load.index("return status;", overflow_start)
+overflow_branch = storage_load[overflow_start:overflow_return]
+overflow_log = overflow_branch.index("logmessage(")
+assert overflow_branch.index("errno = status;") < overflow_log
+assert overflow_branch.rindex("errno = status;") > overflow_log
+assert overflow_branch.count("errno = status;") == 2
+
 
 print("RC timezone checked-read and failure-preserving integration: PASS")

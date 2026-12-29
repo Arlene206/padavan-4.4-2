@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair malformed RC errno follow-up and add executable source contracts
+
+- Parent `0920c832c247662964ebd270b3a3847be1cd4206` contained accidental source edits that placed `errno = status` before its declaration, removed the semicolon from `rc_io_retry_progress()`, and changed the LED input guard to an invalid unbraced statement using an uninitialized status. The attempted `rc_errno_log_cases` checker also used declaration text as a diagnostic marker, so its ordering logic could not be valid.
+- Restore the storage-time declarations and retry statement, preserve `EOVERFLOW` after the overflow diagnostic, restore the LED input-validation braces, and restore the checked LED failure status after its diagnostic.
+- Replace the malformed checker block with a focused persisted-time overflow ordering assertion. Add an RC LED workflow assertion requiring status assignment before the diagnostic and restoration after it. New exact-SHA timezone, RC LED, MTD, Process, watchdog, AI handoff and XY-C1 Actions are required; parent run IDs #52470614623, #52470614569, #52470614667, #52470614728, #52470614853, #52470614456 and #52470614829 were queued at last poll.
+
 ## 2026-12-29 — Preserve remaining RC helper errno after logging
 
 - A follow-on scan of RC translation-unit helpers found 3 additional error paths that set `errno`, called `logmessage()`, then returned the same captured status without restoring it: `storage_load_time` (status), `storage_load_time` (status), `rc_led_nvram_read_enabled` (status).

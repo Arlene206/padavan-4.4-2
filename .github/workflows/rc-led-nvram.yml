@@ -97,6 +97,15 @@ jobs:
           assert "value ? atoi(value) : 0" not in reader
           assert '#include "rc_integer_parse_policy.h"' in source
           assert "parsed_value = 0" in reader
+          reader_log = reader.index(
+              "cannot read NVRAM LED setting %s")
+          reader_log_start = reader.rfind("logmessage(", 0, reader_log)
+          reader_errno_before = reader.rfind("errno = status;", 0, reader_log_start)
+          reader_errno_after = reader.index("errno = status;", reader_log)
+          reader_return = reader.index("return status;", reader_errno_after)
+          assert reader_errno_before >= 0
+          assert reader_log_start < reader_log < reader_errno_after < reader_return
+
 
           control = function_body("rc_led_control_one(int gpio_led, int flag)")
           for key in ("front_led_wan", "front_led_lan", "front_led_wif",

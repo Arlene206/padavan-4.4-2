@@ -3642,7 +3642,6 @@ static int
 storage_load_time(void)
 {
 #if !defined (USE_RTC_HCTOSYS)
-		errno = status;
 	int fd = -1, status = 0, saved_errno;
 	struct stat st;
 	char buffer[33];
@@ -3652,8 +3651,7 @@ storage_load_time(void)
 	struct tm storage_tm;
 	time_t storage_time, adjusted_time;
 
-	rc_io_retry_progress(&io_interruptions)
-		errno = status;;
+	rc_io_retry_progress(&io_interruptions);
 	do {
 		fd = open("/etc/storage/system_time",
 			  O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
@@ -3748,6 +3746,7 @@ storage_load_time(void)
 		status = EOVERFLOW;
 		errno = status;
 		logmessage(LOGNAME, "persisted system time is too large to adjust safely");
+		errno = status;
 		return status;
 	}
 	adjusted_time += 5; /* add delta 5 sec (~boot time) */
@@ -4002,8 +4001,7 @@ rc_led_nvram_read_enabled(const char *key, int *enabled)
 	char *value = NULL;
 	int api_result, saved_errno, status, parsed_value = 0;
 
-	if (!key || !key[0] || !enabled)
-		errno = status; {
+	if (!key || !key[0] || !enabled) {
 		errno = EINVAL;
 		return EINVAL;
 	}
@@ -4029,6 +4027,7 @@ rc_led_nvram_read_enabled(const char *key, int *enabled)
 		logmessage(LOGNAME,
 			   "cannot read NVRAM LED setting %s (status=%d)",
 			   key, status);
+		errno = status;
 	}
 	return status;
 }
