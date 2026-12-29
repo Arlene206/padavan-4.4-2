@@ -24,6 +24,7 @@ def function_body(source, signature):
 
 
 lan = read("trunk/user/rc/src/net_lan.c")
+rc_source = read("trunk/user/rc/src/rc.c")
 net = read("trunk/user/rc/src/net.c")
 ralink = read("trunk/user/rc/src/ralink.c")
 switch_rtl = read("trunk/user/rc/src/switch_rtl8367.c")
@@ -730,5 +731,35 @@ for diagnostic in (
         errno_after = start_lan.index("errno = operation_status;", diagnostic_at)
     require(errno_before >= 0 and log_at < diagnostic_at < errno_after < return_at,
             "start_lan must restore hard-gate errno after " + diagnostic)
+
+# PID 1 must preserve the LAN start failure across its own diagnostic and
+# feed the normalized status into the same first-error boot aggregation.
+init_router = function_body(rc_source, "init_router(void)")
+init_router_compact = " ".join(init_router.split())
+lan_call = init_router_compact.index("lan_start_status = start_lan(is_ap_mode, 0);")
+lan_capture = init_router_compact.index("lan_start_errno = errno;", lan_call)
+lan_error_gate = init_router_compact.index("if (lan_start_status != 0) {", lan_capture)
+lan_normalize = init_router_compact.index(
+    "lan_start_errno = rc_service_start_status_with_errno( 0, lan_start_status, lan_start_errno);",
+    lan_error_gate,
+)
+lan_log = init_router_compact.index(
+    '"LAN boot startup incomplete (status=%d errno=%d)"', lan_normalize
+)
+lan_restore = init_router_compact.index(
+    "rc_service_lifecycle_restore_errno(lan_start_errno);", lan_log
+)
+lan_aggregate = init_router_compact.index(
+    "boot_services_status = rc_service_start_status_with_errno( boot_services_status, lan_start_status, lan_start_errno);",
+    lan_restore,
+)
+lan_errno_reset = init_router_compact.rfind("errno = 0;", 0, lan_call)
+require(lan_errno_reset >= 0 and lan_errno_reset < lan_call and
+        init_router_compact[lan_errno_reset + len("errno = 0;"):lan_call].strip() == "",
+        "PID 1 must clear errno immediately before start_lan")
+require(lan_call < lan_capture < lan_error_gate < lan_normalize < lan_log < lan_restore < lan_aggregate,
+        "PID 1 must capture, normalize, log, restore and aggregate start_lan failure errno")
+require("rc_first_service_start_status( boot_services_status, lan_start_status)" not in init_router_compact,
+        "PID 1 must not discard the captured start_lan errno")
 
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")

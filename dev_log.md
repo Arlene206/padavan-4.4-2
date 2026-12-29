@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve LAN startup failure errno at the PID 1 caller
+
+- `init_router()` called `start_lan()` without clearing/capturing errno, logged only its raw status, then aggregated through `rc_first_service_start_status()`. Unlike adjacent `start_detect_link()`/`start_detect_internet()` launch handling, negative errno-style LAN failures were not normalized with their operation-specific cause at the PID 1 boundary.
+- Clear errno before the call, capture it immediately, normalize through `rc_service_start_status_with_errno()` (positive service statuses remain authoritative; negative failures use captured errno or EIO), include the normalized cause in the diagnostic, restore errno after `logmessage()`, and aggregate through the same first-error helper.
+- Extend `scripts/check_bridge_init_waits.py` with a PID 1 caller-order contract and add `rc.c` to both push and pull-request filters of the LAN bridge workflow. Parent SHA `e2a34b30fd2f3402317522489a83292f5228bd8e` exact-head LAN bridge #52472895361, router-runtime NVRAM #52472895261, Process #52472895307/#52472895489, watchdog #52472895530, WAN route #52472895509, AP/router mode #52472895370, XY-C1 #52472895317, NVRAM audit #52472895385 and AI handoff #52472895538 were still queued/pending at the last poll; none validates this caller slice.
+
 ## 2026-12-29 — Restore errno at hard LAN service-start gates
 
 - `start_lan()` returns early when bridge readiness is unverified, the LAN identity snapshot fails, or bridge address setup fails. These branches assigned a normalized status before `logmessage()` but did not restore it afterward, so the lifecycle caller could observe the logger's errno instead of the original startup cause.

@@ -4536,11 +4536,21 @@ init_router(void)
 			boot_services_status, detect_internet_start_status, detect_internet_start_errno);
 	}
 	{
-		int lan_start_status = start_lan(is_ap_mode, 0);
-		if (lan_start_status != 0)
-			logmessage(LOGNAME, "LAN boot startup incomplete (status=%d)", lan_start_status);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, lan_start_status);
+		int lan_start_status, lan_start_errno;
+
+		errno = 0;
+		lan_start_status = start_lan(is_ap_mode, 0);
+		lan_start_errno = errno;
+		if (lan_start_status != 0) {
+			lan_start_errno = rc_service_start_status_with_errno(
+				0, lan_start_status, lan_start_errno);
+			logmessage(LOGNAME,
+				   "LAN boot startup incomplete (status=%d errno=%d)",
+				   lan_start_status, lan_start_errno);
+			rc_service_lifecycle_restore_errno(lan_start_errno);
+		}
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, lan_start_status, lan_start_errno);
 	}
 
 	if (log_remote) {
