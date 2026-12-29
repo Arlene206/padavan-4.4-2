@@ -30,27 +30,35 @@ Commit a3c6fcfe9b36ad7330a0bc4145b62587a034b55c separates start_wins()'s one-tim
 
 ## Active task
 
-Correct the final USB hotplug caller-graph checker and leave a clean, validator-compliant handoff:
-- Production try_start_stor_apps() uses a multiline rc_first_service_start_status() assignment in the STORAGE_OPTWARE_START_CHILD_FAILURE branch and a separate -1 merge in the storage_optware_start_async() launch-failure branch.
-- The prior USB checker asserted the conditional assignment as a single raw source substring. It failed on exact SHA ec1c76bf165fdb4f38f5ed53e0d83709e3471229 at Python line 1136 because the C call is wrapped across lines. The current workflow change normalizes whitespace, scopes the conditional merge to the child-failure branch, and separately verifies the async launch-failure branch returns the assigned result.
-- The prior AI handoff run 52530630973 on a3c6fcfe9b36ad7330a0bc4145b62587a034b55c failed because the handoff lacked the exact capitalized phrase Before context exhaustion. This rewrite restores that rule and all required headings. Do not weaken the documentation validator.
-- No production source change is indicated by either failure.
+The USB deferred-start checker now handles the actual multiline `rc_first_service_start_status()` call and scopes its lock assertion to the unlock after integrated startup. The Samba transaction checker now keeps separate contracts for `start_wins()`'s errno snapshot and `run_samba()`'s immediate first-error captures. Both fixes have been committed; their exact-head runs are recorded below.
 
-After the exact-head USB and AI documentation gates pass, continue the next independent P1 checked service-start caller from REFACTOR_ROADMAP.md. Do not repeat completed branch recovery, protected-listener or bounded service-stop audits without new evidence.
+Next source audit: inspect `net_wifi.c` wireless restart/reload and rollback paths for any remaining status/errno loss or lock-release error propagation gap. Do not change production code without a concrete failure path and a focused regression. Preserve the established DBDC/APCLI rollback and WAN reconciliation behavior.
 
 ## Verification boundary
 
-- Samba share stability: exact SHA a3c6fcfe9b36ad7330a0bc4145b62587a034b55c, run 52530630989, PASS. The earlier 35e4a2530985ed3eb6d5271563999855a7544afc run 52529606956 failed only because the checker expected the superseded unconditional errno snapshot; the checker-only correction passed on a3c6fcf.
-- USB storage hotplug: exact SHA ec1c76bf165fdb4f38f5ed53e0d83709e3471229, run 52530335641, FAIL at inline Python line 1136 on the whitespace-sensitive multiline assignment. This commit corrects that source contract; the new exact-head run is pending.
-- AI handoff: exact SHA a3c6fcfe9b36ad7330a0bc4145b62587a034b55c, run 52530630973, FAIL because Before context exhaustion was not present with the required exact capitalization. This rewrite corrects the missing rule; the new exact-head documentation run is pending.
-- XY-C1 Firmware Validation run 52529607169 for product SHA 35e4a2530985ed3eb6d5271563999855a7544afc remained IN_PROGRESS at last check. No firmware L3 claim until Build, TRX verification and artifact upload all pass on the same product SHA. Physical-router L4 remains NOT VERIFIED.
-- No local repository checkout or MIPS toolchain is available in this connector session. Do not claim a local execution that did not occur.
+- Exact main SHA: `eda988824a32544fd46d89caabf83b903e7eaef2`.
+- Exact-head Actions:
+- MiniUPnP SSDP M-SEARCH header bounds regression `52531218958`: PASS (head `undefined`).
+- AI handoff documentation contract `52531218725`: PASS (head `undefined`).
+- GitHub Actions Workflow File Size Guard `52531218934`: PASS (head `undefined`).
+- 802.1x event-loop, descriptor and RADIUS safety `52531218817`: PASS (head `undefined`).
+- MiniUPnP select descriptor bounds regression `52531218824`: PASS (head `undefined`).
+- MiniUPnP network and lease text input safety `52531218816`: PASS (head `undefined`).
+- MiniUPnP UDP datagram receive framing regression `52531218743`: PASS (head `undefined`).
+- MiniUPnP options parser whitespace and pointer safety `52531218877`: PASS (head `undefined`).
+- MiniUPnP NFQUEUE SSDP packet framing regression `52531218836`: PASS (head `undefined`).
+- Validate storage hotplug workflow syntax `52531218753`: PASS (head `undefined`).
+- HTTPD Authentication and Security Regression `52531219011`: PASS (head `undefined`).
+- USB storage hotplug stability regression `52531218832`: PASS (head `undefined`).
+- Exact-head completed failures: 0; pending/in-progress: 0.
+- USB deferred-start checker fix and Samba transaction errno checker fix are present on main. The product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` previously passed WAN DHCP callback, Firewall Startup, AI handoff, Process lifecycle and Process inventory checks; its XY-C1 run `52527718146` completed firmware build, TRX verification and artifact upload (L3). No physical-router L4 test is claimed.
+- No local firmware checkout/toolchain or physical-router test was available in this session.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB storage hotplug, AI handoff documentation, and workflow-size Actions for this commit. Read the first failing step/log if any; do not change production code without a demonstrated defect.
-2. Recheck XY-C1 run 52529607169 for product SHA 35e4a2530985ed3eb6d5271563999855a7544afc. Claim firmware L3 only if Build, TRX verification and artifact upload all completed successfully on that exact source SHA.
-3. Once those gates are resolved, continue the next distinct P1 service-start/first-error caller from the roadmap. Keep physical-router L4 unverified until actual hardware evidence exists.
+1. Continue the bounded wireless restart/reload audit in `trunk/user/rc/src/net_wifi.c`; inspect exact return conventions, primary/peer radio rollback, APCLI WAN reconciliation and every lock release. Only implement an evidenced defect.
+2. Add a focused policy regression and source-order checker if a new first-error or cleanup-order defect is found; commit the complete change in one tree and check exact-SHA Actions.
+3. Do not revisit the completed USB deferred-start checker or Samba transaction checker unless the exact-head Actions above show a new failure.
 
 ## Mandatory handoff checkpoint
 

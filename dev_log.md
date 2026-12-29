@@ -1,3 +1,22 @@
+## 2026-12-29 — Verify deferred-start and Samba checker fixes; continue wireless lifecycle audit
+
+- Main exact SHA `eda988824a32544fd46d89caabf83b903e7eaef2` contains the USB deferred-start multiline status contract and the corrected Samba transaction durability caller contracts.
+- Exact-head Actions for this SHA:
+- MiniUPnP SSDP M-SEARCH header bounds regression `52531218958`: PASS (head `undefined`).
+- AI handoff documentation contract `52531218725`: PASS (head `undefined`).
+- GitHub Actions Workflow File Size Guard `52531218934`: PASS (head `undefined`).
+- 802.1x event-loop, descriptor and RADIUS safety `52531218817`: PASS (head `undefined`).
+- MiniUPnP select descriptor bounds regression `52531218824`: PASS (head `undefined`).
+- MiniUPnP network and lease text input safety `52531218816`: PASS (head `undefined`).
+- MiniUPnP UDP datagram receive framing regression `52531218743`: PASS (head `undefined`).
+- MiniUPnP options parser whitespace and pointer safety `52531218877`: PASS (head `undefined`).
+- MiniUPnP NFQUEUE SSDP packet framing regression `52531218836`: PASS (head `undefined`).
+- Validate storage hotplug workflow syntax `52531218753`: PASS (head `undefined`).
+- HTTPD Authentication and Security Regression `52531219011`: PASS (head `undefined`).
+- USB storage hotplug stability regression `52531218832`: PASS (head `undefined`).
+- Exact-head completed failures: 0; pending/in-progress: 0. The next source task is a focused audit of WLAN restart/reload rollback and lock-release error propagation in `net_wifi.c`; no production change is claimed from that audit yet.
+- L3 firmware build/TRX/artifact validation is confirmed only for product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` (XY-C1 run `52527718146`). No physical-router L4 test was performed.
+
 ## 2026-12-29 — Fix USB deferred-start checker whitespace contract and repair handoff
 
 - Exact USB hotplug run 52530335641 on SHA ec1c76bf165fdb4f38f5ed53e0d83709e3471229 failed at inline Python line 1136. The checker compared a single-line assignment string, but production formats the same rc_first_service_start_status() call over multiple C lines in the child-result failure branch. The checker now normalizes whitespace and separately checks that branch's conditional status merge and the async Optware launch-failure branch's -1 merge/return.
