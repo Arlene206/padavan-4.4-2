@@ -421,7 +421,7 @@ jobs:
           # a new LAN/WAN topology against ports that may still be attached.
           bridge_cleanup = function_body(source, "disassembly_bridges_wan(void)")
           assert "int i, ret, status = 0, first_errno = 0;" in bridge_cleanup
-          assert "errno = 0;\\n\\t\\tbridge_ifindex = get_interface_index(br_ifname);" in bridge_cleanup
+          assert "errno = 0;\n\t\tbridge_ifindex = get_interface_index(br_ifname);" in bridge_cleanup
           assert "lookup_errno = errno;" in bridge_cleanup
           assert "first_errno = wan_teardown_first_error_errno(" in bridge_cleanup
           assert "first_errno, -1, lookup_errno);" in bridge_cleanup

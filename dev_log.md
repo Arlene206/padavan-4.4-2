@@ -1,3 +1,8 @@
+## 2026-12-29 — Correct bridge teardown checker newline escaping
+
+- Corrected the embedded Python source assertion so its string literal represents the actual newline and tab characters in `disassembly_bridges_wan()`; the previous checker-only revision contained a doubled backslash and would compare literal `\\n` text instead.
+- No firmware source or test behavior changed in this follow-up.
+
 ## 2026-12-29 — Preserve WAN bridge teardown errno across independent cleanup
 
 - `disassembly_bridges_wan()` normalizes every failed bridge operation to status `-1` and continues: bridge-index lookup, `ifconfig()`, port detachment and bridge removal. A raw `-1` from `ifconfig()` could therefore be followed by port cleanup and diagnostics that changed errno; the full WAN restart then entered another NVRAM error-state update, obscuring the initiating cause.
