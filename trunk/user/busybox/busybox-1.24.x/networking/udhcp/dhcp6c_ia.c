@@ -389,7 +389,7 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 				if (duration == DHCP6_DURATION_INFINITE)
 					ia->t1 = DHCP6_DURATION_INFINITE;
 				else
-					ia->t1 = duration / 2;
+					ia->t1 = dhcp6c_ia_t1_from_duration(duration);
 				ia->reply.t1_relative = 1;
 			}
 			if (ia->t2 == 0) {

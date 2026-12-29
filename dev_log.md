@@ -1,3 +1,9 @@
+## 2026-12-29 — Prevent zero-delay DHCPv6 Renew from a short local T1
+
+- `update_ia()` derived an omitted T1 with integer division (`duration / 2`). When only T2 was supplied by the server and the remaining preferred/valid lifetime was one second, the local T1 rounded down to zero. The IA timer was then armed with a zero delay, causing an immediate Renew despite the policy that a locally selected T1 must not be zero for a positive duration.
+- Added `dhcp6c_ia_t1_from_duration()` to retain the half-duration ratio while flooring positive durations to one second, and routed the missing-T1 branch through it. Server-supplied T2 is unchanged.
+- Added GNU89 policy coverage for zero/short durations and the one-second server-T2 scenario; extended the exact-source checker. Exact-head DHCPv6 IA Actions are required. No local MIPS firmware build or hardware validation is claimed.
+
 ## 2026-12-29 — Preserve raw errno through L2TP post-WAN startup
 
 - The three WAN restart/reconnect entry points captured the WAN result as a raw `-1`, then aggregated detect-link status and invoked `merge_l2tp_server_start_status()`. That helper subsequently read L2TP NVRAM, optionally started `xl2tpd`, and logged failures before returning the original negative status; these operations could overwrite the WAN/selector/daemon errno.

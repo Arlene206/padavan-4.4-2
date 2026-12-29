@@ -165,6 +165,15 @@ static inline uint32_t dhcp6c_ia_t2_from_duration(uint32_t duration)
 	return (duration / 5U) * 4U + ((duration % 5U) * 4U) / 5U;
 }
 
+static inline uint32_t
+dhcp6c_ia_t1_from_duration(uint32_t duration)
+{
+	uint32_t t1 = duration / 2U;
+
+	/* A positive local duration must not schedule an immediate Renew. */
+	return duration != 0U && t1 == 0U ? 1U : t1;
+}
+
 static inline uint32_t dhcp6c_ia_t1_from_t2(uint32_t t2)
 {
 	uint32_t t1;

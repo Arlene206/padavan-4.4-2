@@ -408,6 +408,11 @@ test_default_ia_timer_ratios_do_not_overflow(void)
 	assert(dhcp6c_ia_t2_from_duration(0xfffffffeU) == 3435973835U);
 
 	assert(dhcp6c_ia_t1_from_t2(0U) == 0U);
+	assert(dhcp6c_ia_t1_from_duration(0U) == 0U);
+	assert(dhcp6c_ia_t1_from_duration(1U) == 1U);
+	assert(dhcp6c_ia_t1_from_duration(2U) == 1U);
+	assert(dhcp6c_ia_t1_from_duration(3U) == 1U);
+	assert(dhcp6c_ia_t1_from_duration(4U) == 2U);
 	assert(dhcp6c_ia_t1_from_t2(1U) == 1U);
 	assert(dhcp6c_ia_t1_from_t2(8U) == 5U);
 	assert(dhcp6c_ia_t2_after_t1(1800U, 2880U) == 2880U);
@@ -432,6 +437,10 @@ test_server_timer_values_are_preserved_when_the_other_value_is_local(void)
 	/* Every nonzero local T2 schedules Renew after at least one second. */
 	assert(dhcp6c_ia_t1_from_t2(1U) == 1U);
 	assert(dhcp6c_ia_t1_from_t2(2U) == 1U);
+	/* With a server T2 of one second, a local T1 derived from a one-second
+	 * remaining lifetime must also be nonzero and no later than T2. */
+	assert(dhcp6c_ia_t1_from_duration(1U) == 1U);
+	assert(dhcp6c_ia_t1_from_duration(1U) <= 1U);
 }
 
 static void
