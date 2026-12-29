@@ -3468,7 +3468,7 @@ jobs:
               )
               assert guest_pos < guest_capture < guest_normalize < guest_failure < guest_rollback < guest_restore < guest_return
 
-              m2u_test = (rc / "tests/wireless_radio_policy.c").read_text()
+              m2u_test = (root / "tests/wireless_radio_policy.c").read_text()
               m2u_test_compact = "".join(m2u_test.split())
               assert "test_m2u_operation_errno_is_preserved_by_startup_result" in m2u_test
               assert "test_m2u_operation_errno_is_preserved_by_startup_result();" in m2u_test

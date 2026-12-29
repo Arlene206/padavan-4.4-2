@@ -1,3 +1,9 @@
+## 2026-12-30 05:47 UTC+8 — Fix wireless guest checker root variable scope
+
+- Exact main SHA `dae66f413ed6cf434cbea507d7ecd56263d4d485` Wireless radio-state run #52619808068 failed in step 9 at Python line 235 with `NameError: name 'rc' is not defined`. This heredoc declares `root = Path("trunk/user/rc/src")`, not `rc`; the later M2U test-file read incorrectly referenced `rc`.
+- Changed that single checker path to `root / "tests/wireless_radio_policy.c"`. The earlier guest-isolation test definition and `main()` invocation checks now use the actual C test invocation form. No firmware C source or test behavior changed.
+- On exact SHA `dae66f413ed6cf434cbea507d7ecd56263d4d485`, AI handoff #52619808157 and workflow-size guard #52619808198 passed; MiniUPnP network/lease #52619808461, UDP #52619808016, NFQUEUE #52619808094, SSDP #52619807995, select #52619808066 passed. Wireless #52619808068 failed only at the undefined checker variable. HTTPD #52619808002, 802.1x #52619808043, MiniUPnP options #52619808062 and XY-C1 #52619808046 were in progress at last poll. This checker-only follow-up needs exact-head Wireless validation; no new firmware/L3 or router/L4 claim.
+
 ## 2026-12-30 — Match wireless guest-isolation test invocation form
 
 - Exact main SHA `b528ec74c1dfd07ef8d345abbdefa467aa79b35b` Wireless run #52619374595 passed the checked guest AP schedule compile/run, then failed the inline source contract with `AssertionError` at Python line 163. The regression is called as `test_guest_isolation_failure_preserves_errno() ||` inside the C test-suite failure chain, not as a semicolon-terminated standalone call. The checker retains its function-definition assertion and now checks the actual invocation spelling.

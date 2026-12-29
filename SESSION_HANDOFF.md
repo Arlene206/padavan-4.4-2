@@ -5,19 +5,22 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Previous durable checkpoint parent: `d1c964b33067945276113782f555a11eeeb75ed0` (`test(ci): fix process lifecycle integration checker`). Latest inspected live `main` before this follow-up is `b528ec74c1dfd07ef8d345abbdefa467aa79b35b`; always fetch the live ref before writing.
-- Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
-- PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
+- Live `main` at this checkpoint: `dae66f413ed6cf434cbea507d7ecd56263d4d485`; always fetch its live ref before every write.
+- Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the freshly fetched SHA as `expected_sha`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Re-confirmed unchanged; keep immutable.
+- PR #1 is closed and unmerged; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- Latest inspected live `main` before this follow-up: `b528ec74c1dfd07ef8d345abbdefa467aa79b35b`; the first checker follow-up fixed the undefined fixture name but exposed a second stale assertion.
-- Immediate P1 CI repair: `.github/workflows/wireless-radio-state.yml` asserted that `test_guest_isolation_failure_preserves_errno();` appeared in `radio_test`. The C regression is invoked inside the `if (test_a() || test_b() || ...)` failure chain, so the actual call text is `test_guest_isolation_failure_preserves_errno() ||`, not a semicolon-terminated standalone statement. The definition assertion remains and the invocation assertion is corrected. Product C/test code is unchanged.
-- Exact base-SHA evidence: Wireless radio state #52619374595 FAIL at the source-contract assertion (inline Python line 163, `AssertionError`); the checked guest AP schedule compile/run step immediately before it passed. On the same exact `b528ec74c1dfd07ef8d345abbdefa467aa79b35b` SHA, AI handoff #52619374689, workflow-size #52619374623, HTTPD #52619374686, 802.1x #52619374688, MiniUPnP options #52619374625, network/lease #52619374636, SSDP header #52619374708, NFQUEUE #52619374650, select descriptor #52619374648 and UDP #52619374870 completed PASS. XY-C1 run #52619374714 was IN_PROGRESS with the cross-build job active at last inspection; inspect its final result separately. This correction requires its own exact-head push Actions.
-- The IPv6 workflow trigger-parity defect is already corrected on main: exact SHA `9fa7420972f41ca8ccd648e7114ae58209f098f3`, IPv6 service-type #52615461191 PASS, AI handoff #52615461205 PASS and workflow-size guard #52615461344 PASS. Its checker enforces the required 36-path set, no duplicates and identical push/pull_request lists.
-- Firmware L3 remains verified only on product-source SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c` (XY-C1 Build/TRX/artifact and Wireless DBDC cross-build passed there). Newer product-source changes are not covered by that evidence. Physical-router L4 is NOT VERIFIED.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed and its CA trust-store change is already on main.
+- Latest live `main` before this follow-up: `dae66f413ed6cf434cbea507d7ecd56263d4d485`.
+- Immediate P1 CI repair: Wireless run #52619808068 failed at step 9, Python line 235, with `NameError: name 'rc' is not defined`. That heredoc defines `root = Path("trunk/user/rc/src")`; the M2U test-fixture read used an undefined `rc`. Replace only that reference with `root`. The earlier fixture and invocation corrections now match `wireless_radio_policy.c`: the test function is defined and is called in `main()` via the short-circuit `||` chain.
+- Exact base-SHA evidence: on `dae66f413ed6cf434cbea507d7ecd56263d4d485`, Wireless #52619808068 FAIL solely at the above checker NameError. AI handoff #52619808157 and workflow-size #52619808198 PASS; MiniUPnP network/lease #52619808461, UDP #52619808016, NFQUEUE #52619808094, SSDP M-SEARCH #52619807995 and select bounds #52619808066 PASS. HTTPD #52619808002, 802.1x #52619808043, MiniUPnP options #52619808062 and XY-C1 #52619808046 were IN_PROGRESS at last poll; inspect their terminal result as needed. The checker-only follow-up needs its own exact-head Actions.
+- A separate IPv6 runtime review identified a new uncommitted P1 ordering defect in `trunk/user/rc/src/net6.c`: the enabled branch calls `clear_all_addr6()` (global flush) before `reset_lan6_vars()` reads the coherent LAN configuration snapshot. If that snapshot fails, `reset_lan6_vars()` returns without publication and `reload_lan_addr6()` is skipped, leaving the existing live LAN bridge IPv6 address removed. Fix caller sequencing so the snapshot/reset succeeds before the destructive global flush; a failed snapshot must prevent that flush. Preserve the separate clear error and still attempt LAN address reload after a successful reset even if the flush itself reports failure.
+- Add a small testable orchestration helper to `ipv6_restart_policy.h` and GNU89/ASan/UBSan cases to `tests/ipv6_restart_policy.c`; extend `scripts/check_ipv6_service_type_status.py` to pin production call order and ensure reload is not gated on clear success. `.github/workflows/ipv6-service-type-stability.yml` already includes these files in push and pull_request path filters.
+- Prior reviewed/closed scopes: WAN start/stop, DHCPv6 callback generation fence, SIT rollback, and LAN6 snapshot/reset internals. The new issue is the unreviewed caller-level destructive ordering; don't repeat those helper audits.
+- IPv6 workflow trigger parity is fixed on main: SHA `9fa7420972f41ca8ccd648e7114ae58209f098f3`, IPv6 service-type #52615461191, AI handoff #52615461205 and workflow-size #52615461344 PASS. The checker pins the dependency set, disallows duplicates, and enforces push/pull_request parity.
+- Firmware L3 remains verified only on product-source SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c` (XY-C1 Build/TRX/artifact and Wireless DBDC cross-build passed there). Newer product changes are not covered; physical-router L4 is NOT VERIFIED.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`. PR #1 remains closed/unmerged.
 
 ## Verification boundary
 
@@ -69,9 +72,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect every push-triggered Action for this follow-up commit's exact `main` SHA. Require Wireless radio state to PASS; confirm AI handoff and workflow-size checks, and inspect XY-C1 to its final state without treating a workflow-only change as firmware validation. Triage any exact-head failure from its first causal assertion/log line.
-2. Continue the P1 IPv6 runtime review in the live `net_wan6.c` / `net_lan6.c` callers. Prior review found no confirmed defect in WAN start/stop, DHCPv6 callback generation fencing, SIT rollback, and the LAN6 snapshot/reset paths; do not repeat those completed scopes. Choose a distinct caller/callee/error path and add a focused regression for any demonstrated defect.
-3. Keep L3 evidence scoped to `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; later source changes do not inherit its firmware result. Hardware L4 remains NOT VERIFIED. Preserve the frozen backup.
+1. Inspect every push-triggered Action for the latest main SHA. Require Wireless radio state to pass after the checker root-variable correction; record the exact failure cause if it does not. Finish checking the pending `dae66...` runs separately, especially XY-C1, but do not treat a checker-only SHA as a production firmware validation.
+2. Implement the IPv6 enable-branch ordering repair described above: snapshot/reset LAN state first, flush addresses only after the snapshot succeeds, then attempt LAN reload after a successful snapshot even when clear status is nonzero. Add deterministic regression and source-order checks; commit the complete tree atomically.
+3. Keep L3 evidence scoped to `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; current combined product-source L3 and physical-router L4 are not verified. Preserve the frozen backup.
 
 ## Mandatory handoff checkpoint
 
