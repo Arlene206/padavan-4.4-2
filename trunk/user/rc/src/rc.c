@@ -986,7 +986,7 @@ nvram_convert_misc_values(void)
 	char *sw_mode_value = NULL;
 	char *wlan_value = NULL;
 	int wlan_present, wlan_int_value;
-	int sw_mode, status, api_result, saved_errno;
+	int sw_mode, status, api_result, saved_errno, runtime_reset_errno;
 	int ntpc_counter_reset_status, ntp_ready_reset_status;
 
 	/* A failed read must not be mistaken for an absent/invalid mode. */
@@ -1180,9 +1180,11 @@ nvram_convert_misc_values(void)
 	 */
 	status = reset_router_runtime_nvram_state(sw_mode);
 	if (status != 0) {
+		runtime_reset_errno = rc_service_start_failure_errno(status, errno);
 		logmessage(LOGNAME,
-			   "Router initialization stopped: cannot reset volatile runtime NVRAM state (status=%d)",
-			   status);
+			   "Router initialization stopped: cannot reset volatile runtime NVRAM state (status=%d, errno=%d)",
+			   status, runtime_reset_errno);
+		rc_service_lifecycle_restore_errno(runtime_reset_errno);
 		return status;
 	}
 
@@ -4336,11 +4338,13 @@ init_router(void)
 
 	nvram_setup_status = nvram_convert_misc_values();
 	if (nvram_setup_status != 0) {
-		errno = nvram_setup_status;
+		int nvram_setup_errno = rc_service_start_failure_errno(
+			nvram_setup_status, errno);
+
 		logmessage(LOGNAME,
-			   "Router initialization stopped: WAN0 NVRAM setup failed (status=%d)",
-			   nvram_setup_status);
-		errno = nvram_setup_status;
+			   "Router initialization stopped: WAN0 NVRAM setup failed (status=%d, errno=%d)",
+			   nvram_setup_status, nvram_setup_errno);
+		rc_service_lifecycle_restore_errno(nvram_setup_errno);
 		return INIT_ROUTER_RESULT_FATAL;
 	}
 

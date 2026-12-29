@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "router_runtime_nvram_reset_policy.h"
+#include "service_start_status.h"
 
 struct fake_nvram_writer {
 	int fail_at;
@@ -150,12 +151,25 @@ test_invalid_batch_has_no_side_effects(void)
 	assert(fake.calls == 0);
 }
 
+static void
+test_runtime_reset_failure_errno_survives_startup_status_mapping(void)
+{
+	assert(rc_service_start_failure_errno(-1, ENOSPC) == ENOSPC);
+	assert(rc_service_start_failure_errno(EACCES, 0) == EACCES);
+	assert(rc_service_start_failure_errno(-1, 0) == EIO);
+
+	errno = EBUSY;
+	rc_service_lifecycle_restore_errno(ENOSPC);
+	assert(errno == ENOSPC);
+}
+ 
 int
 main(void)
 {
 	test_success_preserves_key_order_and_value_types();
 	test_all_resets_are_attempted_and_first_error_wins();
 	test_first_error_with_zero_errno_does_not_leak_later_errno();
+	test_runtime_reset_failure_errno_survives_startup_status_mapping();
 	test_invalid_batch_has_no_side_effects();
 	puts("Router runtime NVRAM reset policy regression: PASS");
 	return 0;

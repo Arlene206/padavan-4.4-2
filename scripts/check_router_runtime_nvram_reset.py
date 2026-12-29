@@ -62,11 +62,22 @@ def main() -> None:
     converter = function_body(rc, "nvram_convert_misc_values(void)")
     reset_call = converter.find("status = reset_router_runtime_nvram_state(sw_mode);")
     reset_check = converter.find("if (status != 0)", reset_call)
-    reset_return = converter.find("return status;", reset_check)
+    reset_errno = converter.find(
+        "runtime_reset_errno = rc_service_start_failure_errno(status, errno);",
+        reset_check,
+    )
+    reset_log = converter.find("cannot reset volatile runtime NVRAM state", reset_errno)
+    reset_restore = converter.find(
+        "rc_service_lifecycle_restore_errno(runtime_reset_errno);", reset_log
+    )
+    reset_return = converter.find("return status;", reset_restore)
     wan_start = converter.find("status = set_wan0_vars();")
     require(reset_call >= 0 and reset_check > reset_call and
-            reset_return > reset_check and wan_start > reset_return,
-            "startup must abort before WAN/service setup after any runtime reset failure")
+            reset_errno > reset_check and reset_log > reset_errno and
+            reset_restore > reset_log and reset_return > reset_restore and
+            wan_start > reset_return,
+            "runtime reset failure must preserve errno across its diagnostic and abort before WAN setup")
+
 
     require("first_status = status;" in policy and
             "first_errno = saved_errno;" in policy and
@@ -106,13 +117,18 @@ def main() -> None:
 
     init_router = function_body(rc, "init_router(void)")
     nvram_gate = init_router.index("if (nvram_setup_status != 0)")
+    nvram_errno = init_router.index(
+        "nvram_setup_errno = rc_service_start_failure_errno(nvram_setup_status, errno);",
+        nvram_gate,
+    )
     nvram_diag = init_router.index("WAN0 NVRAM setup failed", nvram_gate)
     nvram_log = init_router.rfind("logmessage(", 0, nvram_diag)
-    nvram_before = init_router.rfind("errno = nvram_setup_status;", 0, nvram_log)
-    nvram_after = init_router.index("errno = nvram_setup_status;", nvram_diag)
-    nvram_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", nvram_after)
-    require(nvram_before >= 0 and nvram_log < nvram_diag < nvram_after < nvram_return,
-            "PID 1 must preserve the LAN NVRAM startup failure across its fatal diagnostic")
+    nvram_restore = init_router.index(
+        "rc_service_lifecycle_restore_errno(nvram_setup_errno);", nvram_diag
+    )
+    nvram_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", nvram_restore)
+    require(nvram_errno < nvram_log < nvram_diag < nvram_restore < nvram_return,
+            "PID 1 must preserve the underlying runtime NVRAM errno across its fatal diagnostic")
 
     require("python3 scripts/check_router_runtime_nvram_reset.py" in workflow,
             "workflow must execute production source contract")
