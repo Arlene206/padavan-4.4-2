@@ -11,6 +11,12 @@ static int backup_mkstemp_failure_enabled;
 static int dnsmasq_test_backup_mkstemp(char *path);
 #define DNSMASQ_FILE_BACKUP_MKSTEMP(path) dnsmasq_test_backup_mkstemp(path)
 
+static int abort_close_call_count;
+static int abort_close_fail_call;
+static int abort_close_fail_errno;
+static int dnsmasq_test_abort_close(FILE *fp);
+#define DNSMASQ_FILE_ABORT_CLOSE(fp) dnsmasq_test_abort_close(fp)
+
 /* Inject EINTR through the helper's narrow fsync seam, without linker wrapping. */
 static int fsync_interrupt_call = -1;
 static int fsync_interrupt_remaining;
@@ -44,6 +50,20 @@ dnsmasq_test_fsync(int fd)
 
 #define DNSMASQ_FILE_FSYNC(fd) dnsmasq_test_fsync(fd)
 #include "dnsmasq_file.h"
+
+static int
+dnsmasq_test_abort_close(FILE *fp)
+{
+    int status = fclose(fp);
+
+    abort_close_call_count++;
+    if (abort_close_call_count == abort_close_fail_call) {
+        errno = abort_close_fail_errno;
+        return EOF;
+    }
+    return status;
+}
+
 
 static int
 dnsmasq_test_open_directory(const char *path, int flags, void *context)
@@ -1026,6 +1046,71 @@ test_publish_set_second_rename_failure_restores_all_published_paths(
     assert(unlink(first) == 0 && unlink(second) == 0 && unlink(third) == 0);
 }
 
+static void
+test_publish_set_reports_unprocessed_stream_close_failure(const char *directory)
+{
+    char first[256], second[256];
+    char first_stage[320], second_stage[320], second_created_stage[320];
+    char first_backup[320], second_backup[320];
+    FILE *staged_files[2];
+    char *staged_paths[2];
+    const char *destinations[2];
+    char *backup_paths[2];
+    int cleanup_status = 0;
+
+    assert(snprintf(first, sizeof(first), "%s/publish-close-first", directory) > 0);
+    assert(snprintf(second, sizeof(second), "%s/publish-close-second", directory) > 0);
+    assert(snprintf(first_stage, sizeof(first_stage),
+                    "%s/publish-close-first.XXXXXX", directory) > 0);
+    assert(snprintf(second_stage, sizeof(second_stage),
+                    "%s/publish-close-second.XXXXXX", directory) > 0);
+    assert(snprintf(first_backup, sizeof(first_backup),
+                    "%s/publish-close-first.rollback.XXXXXX", directory) > 0);
+    assert(snprintf(second_backup, sizeof(second_backup),
+                    "%s/publish-close-second.rollback.XXXXXX", directory) > 0);
+
+    staged_files[0] = dnsmasq_file_open(first_stage);
+    staged_files[1] = dnsmasq_file_open(second_stage);
+    assert(staged_files[0] != NULL && staged_files[1] != NULL);
+    assert(snprintf(second_created_stage, sizeof(second_created_stage),
+                    "%s", second_stage) > 0);
+    assert(fputs("new-first\n", staged_files[0]) >= 0);
+    assert(fputs("new-second\n", staged_files[1]) >= 0);
+
+    staged_paths[0] = first_stage;
+    staged_paths[1] = second_stage;
+    destinations[0] = first;
+    destinations[1] = second;
+    backup_paths[0] = first_backup;
+    backup_paths[1] = second_backup;
+
+    mock_publish_call_count = 0;
+    mock_publish_fail_call = 1;
+    mock_publish_inject_rollback_fsync_failure = 0;
+    abort_close_call_count = 0;
+    abort_close_fail_call = 1;
+    abort_close_fail_errno = EACCES;
+    errno = 0;
+    assert(dnsmasq_file_publish_set_with_cleanup_status_ops(
+        staged_files, staged_paths, destinations, backup_paths, 2, 0644,
+        mock_publish_failure_after_selected_rename, &cleanup_status) == -1);
+    abort_close_fail_call = 0;
+
+    /* The primary publication error remains errno; close failure is separate. */
+    assert(errno == EIO);
+    assert(cleanup_status == EACCES);
+    assert(abort_close_call_count == 1);
+    assert(staged_files[0] == NULL && staged_files[1] == NULL);
+    assert(first_stage[0] == '\0' && second_stage[0] == '\0');
+    assert(first_backup[0] == '\0' && second_backup[0] == '\0');
+    errno = 0;
+    assert(access(first, F_OK) != 0 && errno == ENOENT);
+    errno = 0;
+    assert(access(second, F_OK) != 0 && errno == ENOENT);
+    errno = 0;
+    assert(access(second_created_stage, F_OK) != 0 && errno == ENOENT);
+}
+
 int
 main(void)
 {
@@ -1089,6 +1174,7 @@ main(void)
 	test_publish_failure_after_rename_restores_destination(directory);
 	test_publish_pair_first_rename_failure_restores_destination(directory);
 	test_publish_set_second_rename_failure_restores_all_published_paths(directory);
+	test_publish_set_reports_unprocessed_stream_close_failure(directory);
 	test_open_failure_retains_path_for_retry(directory);
 	test_discard_retries_interrupted_unlink();
 	assert(snprintf(sentinel, sizeof(sentinel), "%s/sentinel", directory) > 0);

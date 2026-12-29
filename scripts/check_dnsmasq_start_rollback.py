@@ -13,6 +13,7 @@ DETACHED_POLICY = (RC / "detached_daemon_start_policy.h").read_text()
 DETACHED_TEST = (RC / "tests/detached_daemon_start_policy.c").read_text()
 RC_H = (RC / "rc.h").read_text()
 DNSMASQ_FILE_HEADER = (RC / "dnsmasq_file.h").read_text()
+DNSMASQ_FILE_TEST = (RC / "tests/dnsmasq_file.c").read_text()
 LAN6 = (RC / "net_lan6.c").read_text()
 DNSMASQ_OPTION_POLICY = (RC / "dnsmasq_nvram_option_policy.h").read_text()
 DNSMASQ_OPTION_TEST = (RC / "tests/dnsmasq_nvram_option_policy.c").read_text()
@@ -460,6 +461,21 @@ assert "cannot close staged static DHCP file '%s' after preparation failure" in 
 assert static_hosts_failed.index("result = dnsmasq_static_host_cleanup_errno(") < static_hosts_failed.index(
     "cannot close staged static DHCP file"
 )
+
+assert "dnsmasq_file_publish_set_with_cleanup_status(" in static_hosts
+assert "publish_cleanup_status" in static_hosts
+assert "cannot close unprocessed staged static DHCP streams after publication failure" in static_hosts
+assert "close_status = DNSMASQ_FILE_ABORT_CLOSE(staged_files[i]);" in DNSMASQ_FILE_HEADER
+assert "if (close_errno && cleanup_errno == 0)" in DNSMASQ_FILE_HEADER
+assert "*cleanup_status = cleanup_errno;" in DNSMASQ_FILE_HEADER
+for marker in (
+    "test_publish_set_reports_unprocessed_stream_close_failure",
+    "dnsmasq_file_publish_set_with_cleanup_status_ops(",
+    "assert(cleanup_status == EACCES)",
+    "assert(errno == EIO)",
+):
+    assert marker in DNSMASQ_FILE_TEST, marker
+
 static_host_cleanup_policy = body(
     DNSMASQ_STATIC_HOST_POLICY,
     "dnsmasq_static_host_cleanup_errno(",

@@ -1,3 +1,9 @@
+## 2026-12-29 — Surface staged-stream close failures after DNSMasq set rollback
+
+- `dnsmasq_file_publish_set_with_ops()` closed all still-unprocessed staged streams after an earlier member failed, but discarded `fclose()` results. The caller's FILE pointers were nulled, so `fill_static_ethers()` could not retry or report the secondary close failure.
+- Added an opt-in cleanup-status API while preserving the primary publication errno and existing API compatibility. `fill_static_ethers()` now logs the first secondary close errno through its existing first-error policy.
+- Added an injected close-failure regression: the first publication fails after rename, rollback restores its absent destination, the second stream close reports EACCES, and the API returns primary EIO plus separate cleanup EACCES. The DNSMasq checker now enforces the call, diagnostic and test contract.
+
 ## 2026-12-29 — Report MiniUPnP LAN probe socket close failures
 
 - `miniupnpd_lan_interface_check_live()` silently discarded `close(socket_fd)` failures after either ioctl failure and an unsupported address family, and ignored the close result on the successful readiness path.

@@ -40,6 +40,11 @@ dnsmasq_file_fsync_with_retry(int fd)
 #define DNSMASQ_FILE_BACKUP_MKSTEMP(path) mkstemp(path)
 #endif
 
+/* Test seam for the best-effort close of staged streams left after rollback. */
+#ifndef DNSMASQ_FILE_ABORT_CLOSE
+#define DNSMASQ_FILE_ABORT_CLOSE(fp) fclose(fp)
+#endif
+
 /* Preserve the staged file's preselected mode when publishing a related set. */
 #define DNSMASQ_FILE_PRESERVE_MODE ((mode_t)-1)
 
@@ -760,6 +765,12 @@ dnsmasq_file_publish_set_with_ops(FILE **staged_files, char **staged_paths,
                                   dnsmasq_file_publish_status_fn publish_fn);
 
 static inline int
+dnsmasq_file_publish_set_with_cleanup_status_ops(
+    FILE **staged_files, char **staged_paths, const char **destinations,
+    char **backup_paths, size_t count, mode_t mode,
+    dnsmasq_file_publish_status_fn publish_fn, int *cleanup_status);
+
+static inline int
 dnsmasq_file_publish_pair_with_ops(
     FILE *first_fp, char *first_stage_path, const char *first_destination,
     char *first_backup_path, FILE *second_fp, char *second_stage_path,
@@ -803,18 +814,20 @@ dnsmasq_file_publish_pair(FILE *first_fp, char *first_stage_path,
  * replaced if a later rename fails. If restoration fails, keep all remaining
  * snapshots for manual recovery rather than deleting the only old copies. */
 static inline int
-dnsmasq_file_publish_set_with_ops(FILE **staged_files, char **staged_paths,
-                                  const char **destinations,
-                                  char **backup_paths, size_t count,
-                                  mode_t mode,
-                                  dnsmasq_file_publish_status_fn publish_fn)
+dnsmasq_file_publish_set_with_cleanup_status_ops(
+    FILE **staged_files, char **staged_paths, const char **destinations,
+    char **backup_paths, size_t count, mode_t mode,
+    dnsmasq_file_publish_status_fn publish_fn, int *cleanup_status)
 {
     size_t i, published = 0, restore_count = 0;
     unsigned char restore_states[DNSMASQ_FILE_SNAPSHOT_SET_MAX];
     int saved_errno = 0;
     int rollback_errno = 0;
     int rollback_failed = 0;
+    int cleanup_errno = 0;
 
+    if (cleanup_status)
+        *cleanup_status = 0;
     if (!staged_files || !staged_paths || !destinations || !backup_paths ||
         !publish_fn || count == 0 || count > DNSMASQ_FILE_SNAPSHOT_SET_MAX) {
         errno = EINVAL;
@@ -891,8 +904,15 @@ failed:
         saved_errno = errno ? errno : EIO;
     for (i = 0; i < count; i++) {
         if (staged_files[i]) {
-            (void)fclose(staged_files[i]);
+            int close_status, close_errno;
+
+            errno = 0;
+            close_status = DNSMASQ_FILE_ABORT_CLOSE(staged_files[i]);
+            close_errno = close_status != 0 ?
+                (errno > 0 ? errno : EIO) : 0;
             staged_files[i] = NULL;
+            if (close_errno && cleanup_errno == 0)
+                cleanup_errno = close_errno;
         }
         dnsmasq_file_discard(staged_paths[i]);
         /*
@@ -903,8 +923,32 @@ failed:
         if (!rollback_failed || i >= restore_count)
             dnsmasq_file_backup_discard(backup_paths[i]);
     }
+    if (cleanup_status)
+        *cleanup_status = cleanup_errno;
     errno = saved_errno;
     return -1;
+}
+
+static inline int
+dnsmasq_file_publish_set_with_ops(FILE **staged_files, char **staged_paths,
+                                  const char **destinations,
+                                  char **backup_paths, size_t count,
+                                  mode_t mode,
+                                  dnsmasq_file_publish_status_fn publish_fn)
+{
+    return dnsmasq_file_publish_set_with_cleanup_status_ops(
+        staged_files, staged_paths, destinations, backup_paths, count, mode,
+        publish_fn, NULL);
+}
+
+static inline int
+dnsmasq_file_publish_set_with_cleanup_status(
+    FILE **staged_files, char **staged_paths, const char **destinations,
+    char **backup_paths, size_t count, mode_t mode, int *cleanup_status)
+{
+    return dnsmasq_file_publish_set_with_cleanup_status_ops(
+        staged_files, staged_paths, destinations, backup_paths, count, mode,
+        dnsmasq_file_publish_internal, cleanup_status);
 }
 
 static inline int

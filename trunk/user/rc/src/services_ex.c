@@ -384,7 +384,7 @@ fill_static_ethers(const char *lan_ip, const char *lan_mask)
 	struct nvram_transaction nvram_transaction;
 	int i, j, i_max_items, i_arp_bind;
 	int path_length, result = 0;
-	int directory_status, close_status, close_errno;
+	int directory_status, close_status, close_errno, publish_cleanup_status;
 	char dh_fn[64] = {0}, dhcp_hosts_stage[96] = "";
 	char dhcp_hosts_backup[128] = "";
 	char ethers_stage[] = "/etc/ethers.XXXXXX";
@@ -574,9 +574,18 @@ fill_static_ethers(const char *lan_ip, const char *lan_mask)
 	}
 
 	/* Keep DHCP hosts, ethers and named-host snapshots in one rollback set. */
-	if (dnsmasq_file_publish_set(fp, staged_paths, destinations, backup_paths,
-				     ARRAY_SIZE(fp), 0644) != 0) {
+	if (dnsmasq_file_publish_set_with_cleanup_status(
+		    fp, staged_paths, destinations, backup_paths,
+		    ARRAY_SIZE(fp), 0644, &publish_cleanup_status) != 0) {
 		result = errno ? errno : EIO;
+		if (publish_cleanup_status != 0) {
+			close_errno = publish_cleanup_status;
+			result = dnsmasq_static_host_cleanup_errno(
+				result, -1, close_errno);
+			logmessage(LOGNAME,
+				   "cannot close unprocessed staged static DHCP streams after publication failure (errno=%d)",
+				   close_errno);
+		}
 		goto failed;
 	}
 
