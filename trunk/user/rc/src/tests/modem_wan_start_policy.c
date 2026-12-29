@@ -663,6 +663,17 @@ test_ndis_node_identity_clear_requires_confirmed_absence(void)
 }
 
 static void
+test_ndis_missing_device_errno_survives_cleanup_diagnostics(void)
+{
+	int node_selection_status = ENOENT;
+
+	/* NVRAM cleanup and logmessage may replace the discovery errno. */
+	errno = EACCES;
+	rc_service_lifecycle_restore_errno(node_selection_status);
+	assert(errno == ENOENT);
+}
+
+static void
 test_ndis_rollback_only_clears_identity_after_ifdown(void)
 {
 	assert(modem_wan_ndis_rollback_identity_clear_allowed(0));
@@ -1364,6 +1375,7 @@ main(void)
 	test_ndis_identity_rejects_invalid_arguments_before_writes();
 	test_ndis_firewall_failure_blocks_control_and_dhcp();
 	test_ndis_node_identity_clear_requires_confirmed_absence();
+	test_ndis_missing_device_errno_survives_cleanup_diagnostics();
 	test_ndis_rollback_only_clears_identity_after_ifdown();
 	test_ndis_control_failure_cleanup_preserves_primary_error();
 	test_ndis_dhcp_failure_cleanup_stops_required_session();

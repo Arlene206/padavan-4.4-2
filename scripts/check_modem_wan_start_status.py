@@ -313,6 +313,27 @@ assert "set_wan_unit_error_status(unit, 1);" in node_identity_unknown
 assert "node metadata is unreadable" in node_identity_unknown
 assert "return modem_wan_start_status(node_selection_status, error_status);" in node_identity_unknown
 assert 'set_wan_unit_value_status(unit, "ifname_t", "")' not in node_identity_unknown
+
+# A positively absent NDIS device still returns -1, so restore the discovered
+# ENOENT after NVRAM identity cleanup and both diagnostics have had a chance
+# to overwrite errno.
+node_identity_absent = ndis[node_identity_clear_pos:]
+absent_cleanup = node_identity_absent.index(
+    'identity_status = set_wan_unit_value_status(unit, "ifname_t", "");'
+)
+absent_diag = node_identity_absent.index(
+    "USB modem WAN startup failed: selected NDIS interface is unavailable",
+    absent_cleanup,
+)
+absent_restore = node_identity_absent.index(
+    "rc_service_lifecycle_restore_errno(node_selection_status);", absent_diag
+)
+absent_return = node_identity_absent.index("return -1;", absent_restore)
+assert (
+    absent_cleanup < absent_diag < absent_restore < absent_return
+), "NDIS missing-device path must restore ENOENT after cleanup/diagnostics and before -1"
+assert "test_ndis_missing_device_errno_survives_cleanup_diagnostics" in WAN_TEST
+assert "test_ndis_missing_device_errno_survives_cleanup_diagnostics();" in WAN_TEST
 migration = "migration_status = check_upnp_wanif_changed(ndis_ifname);"
 identity_publish = "identity_status = modem_wan_publish_ndis_identity("
 identity_gate = "if (identity_status != 0)"

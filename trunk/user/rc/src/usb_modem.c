@@ -2253,6 +2253,8 @@ launch_wan_usbnet(int unit)
 			   "cannot clear unavailable USB modem WAN interface identity for unit %d (status=%d)",
 			   unit, identity_status);
 	logmessage(LOGNAME, "USB modem WAN startup failed: selected NDIS interface is unavailable");
+	/* NVRAM cleanup and diagnostics may overwrite the confirmed ENOENT. */
+	rc_service_lifecycle_restore_errno(node_selection_status);
 	return -1;
 }
 
