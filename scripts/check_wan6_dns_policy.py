@@ -84,7 +84,7 @@ require("wan6_dns_validate_server_list" in POLICY and
 
 # A stale dhcp6c callback must not republish automatic DNS after the user
 # changes either the IPv6 service type or the automatic-DNS selector.
-dns_publish_start = SOURCE.index("static int\\nwan6_publish_dhcp_dns_snapshot(")
+dns_publish_start = SOURCE.index("static int\nwan6_publish_dhcp_dns_snapshot(")
 dns_publish_open = SOURCE.index("{", dns_publish_start)
 depth = 0
 dns_publish_end = dns_publish_open
