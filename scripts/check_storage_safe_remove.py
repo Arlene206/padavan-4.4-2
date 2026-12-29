@@ -4066,10 +4066,20 @@ require("storage_hotplug_restore_add_status(" in restore_one_device and
 require("storage_hotplug_restore_disk_devices(" in restore_inventory_disk and
         "disk->partitions" in restore_inventory_disk and
         "snapshot_disks" in restore_inventory_disk and
-        "storage_hotplug_find_snapshot_disk(snapshot_disks, disk)" in restore_inventory_disk and
+        "storage_hotplug_find_snapshot_disk(" in restore_inventory_disk and
+        "snapshot_disk_identity_status(" in hotplug_stor and
+        "snapshot_identity.vendor = snapshot_disk->vendor;" in hotplug_stor and
+        "current_identity.model = current_disk->model;" in hotplug_stor and
         "storage_hotplug_partition_was_active(" in hotplug_stor and
         "partition->mount_point, partition->swapon" in hotplug_stor,
         "firmware rollback must restore only devices mounted or swapped before eject")
+require(
+    "storage_hotplug_snapshot_disk_identity_status(" in storage_restore_policy and
+    "test_snapshot_disk_identity_requires_same_device_and_model();" in storage_restore_test and
+    "test_snapshot_disk_identity_fails_closed_without_vendor_or_model();" in storage_restore_test,
+    "firmware rollback must reject same-slot replacement disks and incomplete snapshot identity",
+)
+
 require("read_disk_data_checked(&disks_info)" in restore_inventory and
         "storage_hotplug_restore_inventory_disk(disk, snapshot_disks)" in restore_inventory and
         "free_disk_data(disks_info)" in restore_inventory,

@@ -28,6 +28,74 @@ restore_device(const char *device_name, void *context)
 }
 
 static void
+test_snapshot_disk_identity_requires_same_device_and_model(void)
+{
+	storage_hotplug_disk_identity_t snapshot = {
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+	};
+	storage_hotplug_disk_identity_t current = {
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+	};
+
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 1);
+
+	current.vendor = "Other";
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 0);
+	current.vendor = "ACME";
+	current.model = "Replacement Disk";
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 0);
+	current.model = "USB Disk";
+
+	current.port_root++;
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 0);
+	current.port_root--;
+	current.minor++;
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 0);
+	current.minor--;
+	current.size_in_kilobytes++;
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 0);
+	current.size_in_kilobytes--;
+	current.device = "sdb";
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 0);
+}
+
+static void
+test_snapshot_disk_identity_fails_closed_without_vendor_or_model(void)
+{
+	storage_hotplug_disk_identity_t snapshot = {
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+	};
+	storage_hotplug_disk_identity_t current = {
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+	};
+
+	current.vendor = "";
+	errno = 0;
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == -1);
+	assert(errno == EIO);
+
+	current.vendor = "ACME";
+	current.model = NULL;
+	errno = 0;
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == -1);
+	assert(errno == EIO);
+
+	errno = 0;
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		NULL, &current) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_unpartitioned_disk_uses_whole_device_node(void)
 {
 	struct restore_fixture fixture = {
@@ -165,6 +233,8 @@ test_invalid_arguments_fail_closed(void)
 int
 main(void)
 {
+	test_snapshot_disk_identity_requires_same_device_and_model();
+	test_snapshot_disk_identity_fails_closed_without_vendor_or_model();
 	test_unpartitioned_disk_uses_whole_device_node();
 	test_previously_inactive_disk_is_not_mounted_on_abort();
 	test_partition_activity_requires_mount_or_swap_snapshot();

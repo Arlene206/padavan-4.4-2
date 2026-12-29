@@ -131,28 +131,51 @@ struct storage_hotplug_restore_context {
 	const disk_info_t *snapshot_disk;
 };
 
-static const disk_info_t *
+static int
 storage_hotplug_find_snapshot_disk(const disk_info_t *snapshot_disks,
-				   const disk_info_t *current_disk)
+				   const disk_info_t *current_disk,
+				   const disk_info_t **snapshot_disk_out)
 {
+	storage_hotplug_disk_identity_t snapshot_identity;
+	storage_hotplug_disk_identity_t current_identity;
 	const disk_info_t *snapshot_disk;
+	int identity_status;
 
-	if (!current_disk || !current_disk->device)
-		return NULL;
+	if (!current_disk || !snapshot_disk_out) {
+		errno = EINVAL;
+		return -1;
+	}
+	*snapshot_disk_out = NULL;
+
+	current_identity.device = current_disk->device;
+	current_identity.vendor = current_disk->vendor;
+	current_identity.model = current_disk->model;
+	current_identity.port_root = current_disk->port_root;
+	current_identity.major = current_disk->major;
+	current_identity.minor = current_disk->minor;
+	current_identity.size_in_kilobytes = current_disk->size_in_kilobytes;
 
 	for (snapshot_disk = snapshot_disks; snapshot_disk;
 	     snapshot_disk = snapshot_disk->next) {
-		if (!snapshot_disk->device ||
-		    strcmp(snapshot_disk->device, current_disk->device) != 0)
-			continue;
-		if (snapshot_disk->port_root != current_disk->port_root ||
-		    snapshot_disk->major != current_disk->major ||
-		    snapshot_disk->minor != current_disk->minor ||
-		    snapshot_disk->size_in_kilobytes != current_disk->size_in_kilobytes)
-			continue;
-		return snapshot_disk;
+		snapshot_identity.device = snapshot_disk->device;
+		snapshot_identity.vendor = snapshot_disk->vendor;
+		snapshot_identity.model = snapshot_disk->model;
+		snapshot_identity.port_root = snapshot_disk->port_root;
+		snapshot_identity.major = snapshot_disk->major;
+		snapshot_identity.minor = snapshot_disk->minor;
+		snapshot_identity.size_in_kilobytes = snapshot_disk->size_in_kilobytes;
+		identity_status = storage_hotplug_snapshot_disk_identity_status(
+			&snapshot_identity, &current_identity);
+		if (identity_status < 0)
+			return -1;
+		if (identity_status > 0) {
+			*snapshot_disk_out = snapshot_disk;
+			errno = 0;
+			return 1;
+		}
 	}
-	return NULL;
+	errno = 0;
+	return 0;
 }
 
 static int
@@ -303,8 +326,11 @@ storage_hotplug_restore_inventory_disk(disk_info_t *disk,
 		errno = EINVAL;
 		return -1;
 	}
-	snapshot_disk = storage_hotplug_find_snapshot_disk(snapshot_disks, disk);
-	if (!snapshot_disk)
+	status = storage_hotplug_find_snapshot_disk(
+		snapshot_disks, disk, &snapshot_disk);
+	if (status < 0)
+		return -1;
+	if (status == 0)
 		return 0;
 
 	whole_device_active = storage_hotplug_snapshot_device_was_active(
