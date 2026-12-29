@@ -697,7 +697,24 @@ assert ndis_remote_status < wan_start.index(ndis_errno_restore) < ndis_return, (
     "the outer WAN-start boundary must restore the first negative NDIS cause "
     "after later work and diagnostics, immediately before returning"
 )
-assert "vlan_result = launch_wan_modem_ras(unit);" in wan_start
+ras_launch_call = "vlan_result = launch_wan_modem_ras(unit);"
+assert ras_launch_call in wan_start
+ras_launch_pos = wan_start.index(ras_launch_call)
+ras_errno_capture = (
+    "modem_start_errno = modem_wan_start_first_failure_errno("
+    "wan_start_status, vlan_result, errno);"
+)
+ras_errno_clear = wan_start.rfind("errno = 0;", 0, ras_launch_pos)
+ras_capture_pos = wan_start.index(ras_errno_capture, ras_launch_pos)
+ras_status_merge = wan_start.index(
+    "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);",
+    ras_launch_pos,
+)
+assert ras_errno_clear < ras_launch_pos < ras_capture_pos < ras_status_merge
+assert "int modem_start_errno = 0;" in wan_start
+assert "if (wan_start_status < 0 && modem_start_errno > 0)" in wan_start
+assert "rc_service_lifecycle_restore_errno(modem_start_errno);" in wan_start
+assert "test_first_negative_modem_start_preserves_errno_at_wan_boundary" in WAN_TEST
 
 iptv_call = "vlan_result = launch_viptv_wan();"
 assert iptv_call in wan_start

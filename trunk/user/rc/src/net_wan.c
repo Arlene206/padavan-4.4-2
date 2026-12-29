@@ -3998,7 +3998,7 @@ start_wan_internal(int *remote_service_status_out)
 	int tcp_syncookies_status = 0;
 	int nvram_status, modem_type, ifname_status;
 #if defined (USE_USB_SUPPORT)
-	int ndis_start_errno = 0;
+	int modem_start_errno = 0;
 #endif
 #if defined (USE_IPV6)
 	int ipv6_type_status, ipv6_is_sit;
@@ -4278,7 +4278,7 @@ start_wan_internal(int *remote_service_status_out)
 			{
 				errno = 0;
 				vlan_result = launch_wan_usbnet(unit);
-				ndis_start_errno = modem_wan_start_first_failure_errno(
+				modem_start_errno = modem_wan_start_first_failure_errno(
 					wan_start_status, vlan_result, errno);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
@@ -4395,7 +4395,10 @@ start_wan_internal(int *remote_service_status_out)
 					continue;
 				}
 				
+				errno = 0;
 				vlan_result = launch_wan_modem_ras(unit);
+				modem_start_errno = modem_wan_start_first_failure_errno(
+					wan_start_status, vlan_result, errno);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
 				if (vlan_result != 0) {
@@ -4915,8 +4918,8 @@ start_wan_internal(int *remote_service_status_out)
 			route_status_wan_remote_service_status(wan_start_status,
 							      wan_interface_configured);
 #if defined (USE_USB_SUPPORT)
-	if (wan_start_status < 0 && ndis_start_errno > 0)
-		rc_service_lifecycle_restore_errno(ndis_start_errno);
+	if (wan_start_status < 0 && modem_start_errno > 0)
+		rc_service_lifecycle_restore_errno(modem_start_errno);
 #endif
 	return wan_start_status;
 }
