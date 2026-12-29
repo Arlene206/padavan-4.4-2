@@ -1,3 +1,7 @@
+## 2026-12-28 — Finish storage safe-remove checker newline repair
+
+- Read-back of the first checker correction commit `06f0005c831b023589dade939bab145e1ff1a514` found that the malformed source assertion still had a literal escaped newline after the boolean `and`, outside its quoted string. That backslash continuation remained invalid Python syntax even after the snapshot guard itself was changed to a regex. Replaced the stray escape with a real source newline inside the enclosing `require(...)` call. No product source changes; exact-head verification is pending.
+
 ## 2026-12-28 — Repair storage safe-remove checker Python syntax
 
 - Exact-head USB storage run #52453704389 on `983bb1dd78a3e2b91a3363e6a7809507cda8d20a` passed all preceding regression and lock-boundary steps, then failed before the final source contract could execute: `scripts/check_storage_safe_remove.py` contained a malformed literal at the snapshot-transfer assertion. Replaced the brittle multiline string check with a whitespace-tolerant regular expression matching the production `snapshot_out` gate. Production source is unchanged; exact-head rerun is pending.

@@ -2,27 +2,29 @@
 
 ## Current repository state
 
-- Source/test checkpoint: `983bb1dd78a3e2b91a3363e6a7809507cda8d20a` fixes the partitioned whole-disk rollback regression fixture on top of source baseline `7a546f6e1cbe8e25b359ffb315f84b4234a86f82`. The subsequent `27c16d62adc5155e194f22cbec7707a6990cb303` commit corrected the prior XY-C1 status record; it did not change production source or tests.
+- Product source/test baseline: `7a546f6e1cbe8e25b359ffb315f84b4234a86f82`. Regression fixture fix: `983bb1dd78a3e2b91a3363e6a7809507cda8d20a` (whole-disk rollback test consumes and validates the `sda` callback slot).
+- Checker repair attempt: `06f0005c831b023589dade939bab145e1ff1a514`. A read-back immediately after the commit found a remaining literal escaped newline after the new regex assertion; that left Python syntax invalid. This follow-up replaces it with a real source newline.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it. Startup recovery and backup-branch audit were already completed; do not repeat.
 - Main-only atomic workflow: create all blobs, one complete tree and one commit, then update `main` non-forced with `expected_sha`. Re-fetch live main before every ref update.
 
 ## Active task
 
-Repair and close the final USB storage exact-head CI blocker.
+Close the final USB storage exact-head CI checker failure.
 
-- On exact SHA `983bb1dd78a3e2b91a3363e6a7809507cda8d20a`, USB storage workflow #52453704389 passed all preceding build, sanitizer, ash and source-order regression steps, then failed at the final `python3 scripts/check_storage_safe_remove.py` invocation. Python reported `SyntaxError: unexpected character after line continuation character` at line 1161 in the snapshot-transfer assertion. This is a checker parse error, not a production or regression failure.
-- This correction replaces the malformed literal with a whitespace-tolerant regular expression for `if (snapshot_out && storage_safe_remove_snapshot_transfer_allowed(`; the production code and test fixture are unchanged.
-- Exact-head AI handoff documentation #52453704400 passed on `983bb1d`. Exact-head NVRAM transaction audit #52453704489 passed. Exact-head XY-C1 workflow #52453704416 completed successfully as host-only validation: its Build XY-C1, TRX verification and artifact-upload steps were skipped by the firmware-input detector. It is not L3 firmware evidence. Other exact-head push workflows reported success.
+- USB storage run #52453704389 on `983bb1d` passed all preceding regression, sanitizer, ash and source-order checks, then failed when parsing `scripts/check_storage_safe_remove.py` at the snapshot-transfer assertion. The cause was an invalid escaped-newline continuation after the boolean `and`, not a firmware/test failure.
+- Commit `06f0005` changed the multiline guard check to a whitespace-tolerant regex but did not remove the trailing escaped newline outside the Python string. This was caught by reading the committed source before treating the fix as complete. The current correction converts that token to a real newline inside the enclosing call.
+- Actions on `06f0005` were still running at last poll: USB storage #52454444666, AI handoff docs #52454444644, and other push workflows. Their results do not validate this follow-up.
+- On exact `983bb1d`, AI handoff documentation #52453704400 and NVRAM transaction audit #52453704489 passed. XY-C1 #52453704416 completed host-only; Build XY-C1, TRX verification and artifact upload were skipped by the firmware-input detector. No L3/L4 claim.
 
 ## Verification boundary
 
-- The checker syntax correction and this handoff/log refresh have not yet been run by Actions. Do not close the storage slice until the exact-new-head USB storage hotplug workflow and AI handoff documentation workflow pass.
-- The `983bb1d` XY-C1 run performed host checks only; firmware Build/TRX/artifact were skipped. No L3 firmware or physical-router L4 validation is claimed.
-- The earlier failed USB workflow #52453255660 was on parent `7a546f6`; its test-double bookkeeping defect was corrected in `983bb1d`. The current blocker is distinct and is confined to the final checker parse error.
+- The current newline repair, log entry and handoff have not yet been run by Actions. Exact-head USB storage and AI handoff documentation must pass before closing this checker slice.
+- XY-C1 on `983bb1d` was host-only; no target build/TRX/artifact or physical-router L4 verification is claimed.
+- The earlier partitioned whole-disk regression test fixture issue was fixed in `983bb1d`; this current issue is confined to Python source-checker syntax.
 
 ## Exact first action for the next GPT
 
-Read live `main`, then inspect exact-head USB storage hotplug and AI handoff documentation Actions for the checker parse correction. If either fails, inspect the failed step log and fix the causal issue. Once both pass, continue a separate caller-backed P1 reliability defect; do not repeat the completed startup recovery or storage rollback audit.
+Read live `main` and inspect exact-head USB storage hotplug and AI handoff documentation Actions for this newline repair. Inspect logs for any failure; do not assume the prior `06f0005` Actions validate this descendant. If both required checks pass, resume a separate caller-backed P1 reliability fix without repeating startup recovery or the completed storage rollback analysis.
 
 ## Mandatory handoff checkpoint
 
