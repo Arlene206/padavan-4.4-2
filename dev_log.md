@@ -1,3 +1,13 @@
+## 2026-12-29 — AP-client WAN coherent mode snapshot and status audit
+
+- Fixed the APCLI configuration-generation race: mode, WISP band and MAN interface are now captured in one NVRAM transaction. Existing snapshot API compatibility is retained.
+- Added callback-based regression coverage for transaction ordering, AP-mode short-circuit, begin/read/end failures, invalid mode, invalidated outputs and first-error preservation when transaction release also fails.
+- CI contract updates: `3cee3018c8c9f7d16a31e5652f3c3c2f18c6f35a`, `7e43bd5a362248777a5be078db3f0c6c95a80ad3`, `5eaf6110ae8d4be9a52b89b9e1f26014fdee517d`, `cc796f15708098179e7ac1bec2453d144a0940c0`, `f348352a68648a35b06adbe56c87fdbffc91e6ab`.
+- Exact-SHA Actions: Wireless restart NVRAM marker regression `52548797771` PASS on `f348...`; Wireless radio state regression `52548190918` PASS and XY-C1 Firmware Validation `52548190932` PASS on `7e43...`.
+- Audited status/errno normalization, transaction begin/end, first-error preservation, reconciler and restart callers; no additional proven production defect. No speculative change.
+- No local host test/MIPS build or physical-router test was performed; XY-C1 is CI validation only.
+- Source/checker baseline before this handoff-only documentation commit: `f348352a68648a35b06adbe56c87fdbffc91e6ab`.
+
 ## 2026-12-29 — Resolve rollback helper declaration-order build failure
 
 - Exact-SHA Wireless radio state run `52550053666` and HTTPD Authentication/Security run `52550053542` both exposed a header declaration-order failure: the newly added rollback status helper called `wireless_radio_shutdown_operation_status()` before its static-inline definition.

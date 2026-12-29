@@ -5,10 +5,10 @@ Continue development on `main`, one atomic main commit per logical source/test/c
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. Fetch the live ref before every write and use its exact SHA as `expected_sha`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never write, rename, reset, merge, prune, or delete it.
-- Do not create development branches or PRs. Build all changed blobs into one complete Git tree, create one commit, and advance `main` non-forcibly with compare-and-swap.
-- PR #1 is closed; its valid CA trust-store change was ported to `main` at `74b66ff960457379518d13c723c44a3515e6a228`.
+- Main source/checker baseline for this checkpoint: `f348352a68648a35b06adbe56c87fdbffc91e6ab`. The present documentation commit is based on the live main SHA fetched at startup (`04d6e10eaa5798dbb7f4537d1647191a9f2df4a7`); fetch live `main` before every subsequent write.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not mutate this branch.
+- Use one complete Git tree and one atomic main commit; advance the branch with `force:false` and the fetched SHA as `expected_sha`. No force push or development branch.
+- PR #1 is closed; its valid CA trust-store change was ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Completed work carried forward
 
@@ -21,25 +21,28 @@ Continue development on `main`, one atomic main commit per logical source/test/c
 
 ## Active task
 
-The current production slice is complete; the next defects are checker/CI-contract mismatches found on main SHA `32a1d7a6967d6680b2e83d0250a32f0b731aae39`:
+The AP-client WAN reconcile source slice is complete at `4ad25190d640f202e0deb885d461334b83f1d1a4`.
 
-- Wireless restart NVRAM marker run `52537883323` failed at the old direct-return assertion. Production now computes `result_status`, restores the saved marker errno, then returns `result_status`; the checker is updated to this contract.
-- HTTPD Security run `52537883313` failed with a workflow source-inspection `ValueError` at inline Python line 88. The workflow was missing an explicit manual-dispatch event delimiter; the current checkpoint adds `workflow_dispatch` to the affected workflow triggers.
-- Workflow file-size guard run `52537883270` reported the HTTPD workflow 36 bytes above the 486,400-byte cap. One standalone comment line is trimmed; no workflow step or assertion is removed.
-- The process lifecycle integration checker previously searched for errno restoration after `returnresult_status`; production restores errno before returning. Its ordering assertion is corrected to match the actual control flow.
-- Wireless radio state run `52537883271` was pending at the last recorded poll. Recheck it on the latest commit rather than assuming a result.
+- Confirmed race: `check_apcli_wan_reconcile()` used to read `wan_route_x` separately from the AP-client WISP selector and `wan0_ifname`; a concurrent WebUI apply could combine different NVRAM generations and make the wrong router-only WAN decision.
+- Production now captures AP/router mode, WISP band and MAN interface inside one NVRAM transaction via `wireless_restart_apcli_wan_snapshot_read()`. The legacy snapshot API remains compatible. Six callback-driven tests cover ordering, AP-mode short-circuit, begin/read/end failures, first-error preservation, invalid mode and output invalidation.
+- Checker/workflow follow-ups: `3cee3018c8c9f7d16a31e5652f3c3c2f18c6f35a`, `7e43bd5a362248777a5be078db3f0c6c95a80ad3`, `5eaf6110ae8d4be9a52b89b9e1f26014fdee517d`, `cc796f15708098179e7ac1bec2453d144a0940c0`, `f348352a68648a35b06adbe56c87fdbffc91e6ab`.
+- The requested status/errno and transaction-boundary audit found no additional demonstrated production defect. Transaction begin/end, positive errno normalization, first-error dominance, output clearing, AP-mode short-circuit and caller-side primary restart error preservation were inspected; do not invent a speculative fix.
+- Next work: continue at the next concrete WAN/APCLI restart transition or caller contract defect supported by source/CI evidence. Keep each source/test/checker slice atomic.
 
 ## Verification boundary
 
-- Wireless production commit `488d0ef4122c4ee2c056a1eae9547da79ce84784`; checker and continuity follow-ups `57b36525d35cd4f2af07e72ee789395bbdfd1518`, `ac9fc6fd6ce9aaa73a31dd8325facea39869c712), and concurrent checker baseline `32a1d7a6967d6680b2e83d0250a32f0b731aae39`.
-- On `488d0ef...`, AI handoff `52535529546`, wireless 802.1X boot rollback `52535529469`, and process lifecycle inventory `52535529454` passed. Other later checker gates exposed the stale contracts described above.
-- The current commit's exact-SHA Actions must be checked. No local repository checkout, host test execution, MIPS toolchain run, new firmware L3 result, or physical-router L4 result is available in this connector session.
+- AP-client coherent snapshot source/test change: `4ad25190d640f202e0deb885d461334b83f1d1a4`; follow-up descendants listed above changed workflow/checker contracts, not runtime C behavior.
+- Exact-head marker gate: run `52548797771`, Wireless restart NVRAM marker regression, completed/success on `f348352a68648a35b06adbe56c87fdbffc91e6ab`.
+- Wireless radio state regression `52548190918` and XY-C1 Firmware Validation `52548190932` completed/success on `7e43bd5a362248777a5be078db3f0c6c95a80ad3`. Those checks validate the same APCLI production snapshot implementation; later descendants corrected source-contract assertions. The marker run is the exact `f348...` check.
+- Earlier failures were stale checker contracts: radio workflow looked in the wrong test source; modem/WISP scripts still expected split mode/MAN/WISP reads; WISP checker expected negative EINVAL although the API returns positive EINVAL. Follow-up checker changes and the exact `f348...` marker gate pass resolved the reported failures.
+- No local checkout/host test, session-local MIPS cross-build, or physical-router test is claimed. XY-C1 is GitHub Actions firmware-validation evidence only, not hardware validation.
 
 ## Exact first action for the next GPT
 
-1. Check exact-SHA Wireless radio state, Wireless restart NVRAM marker, HTTPD Security, workflow file-size guard, and Process lifecycle Actions for this commit. Read the first failing log and fix only demonstrated defects.
-2. Continue the remaining `net_wifi.c` guest-isolation/reload/APCLI WAN reconciliation and lock/transaction error audit; add focused regressions for demonstrated failures.
-3. Before context exhaustion, complete a safe slice, commit the complete tree, and update this handoff and `dev_log.md` with exact SHA/test/CI state.
+1. Fetch live `main` and inspect Actions for the latest handoff checkpoint SHA; investigate only a concrete failing job.
+2. Continue the WAN/APCLI audit at the next transition-action/caller boundary; first prove a reproducible status or errno mismatch and add a focused regression before changing production code.
+3. A PENDING workflow does not block another independent safe task.
+4. Before context exhaustion, finish the active source slice, commit its complete tree atomically, and update this handoff plus `dev_log.md` with exact SHA/test/CI evidence.
 
 ## Mandatory handoff checkpoint
 
@@ -69,3 +72,13 @@ At each session end inspect the live repository state, exact-head Actions, block
 - No local checkout/host execution, MIPS cross-build by this session, or physical-router validation is claimed. Only report firmware build or hardware validation when the relevant exact-SHA workflow/job has completed successfully.
 - The checkpoint is mandatory; a document edit is conditional.
 - First next action: inspect exact-SHA Actions for the current `main` head; fetch failed job logs and repair a concrete failure before starting another independent source slice. Then re-poll any earlier DBDC/XY-C1/NVRAM jobs still marked pending.
+
+## 2026-12-29 — AP-client WAN coherent snapshot and audit checkpoint
+
+- Source/test commit `4ad25190d640f202e0deb885d461334b83f1d1a4` fixes the APCLI split-generation mode/MAN/WISP read; the old snapshot ABI remains available.
+- Six callback-driven regressions cover transaction ordering, AP-mode short-circuit, begin/read/end failures, invalid mode, cleared outputs and first-error preservation when release also fails.
+- Checker/workflow descendants: `3cee3018c8c9f7d16a31e5652f3c3c2f18c6f35a`, `7e43bd5a362248777a5be078db3f0c6c95a80ad3`, `5eaf6110ae8d4be9a52b89b9e1f26014fdee517d`, `cc796f15708098179e7ac1bec2453d144a0940c0`, `f348352a68648a35b06adbe56c87fdbffc91e6ab`.
+- Actions: run `52548797771` passed on exact SHA `f348...`; runs `52548190918` and `52548190932` passed on `7e43...`.
+- APCLI status/errno audit found no further proven production defect; no speculative edits. No local build or physical-router verification is claimed.
+- This checkpoint was prepared from source/checker baseline `f348352a68648a35b06adbe56c87fdbffc91e6ab`; its documentation commit is parented to the live main SHA fetched at checkpoint start.
+- The checkpoint is mandatory; a document edit is conditional.
