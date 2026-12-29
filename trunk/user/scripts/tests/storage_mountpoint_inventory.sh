@@ -331,6 +331,16 @@ Filename Type Size Used Priority
 EOF_SWAPS
 expect_swap_status 2 /dev/sda1 "$swaps"
 
+# A blank row after the required header makes the complete /proc/swaps
+# snapshot UNKNOWN, even when a later unrelated row is otherwise valid.
+cat > "$swaps" <<'EOF_SWAPS'
+Filename Type Size Used Priority
+
+/dev/sdb1 partition 1024 0 -2
+EOF_SWAPS
+expect_swap_status 2 /dev/sda1 "$swaps"
+echo "Automount swap inventory rejects blank rows: PASS"
+
 # Command substitution must not manufacture a missing procfs record terminator.
 printf 'Filename Type Size Used Priority' > "$swaps"
 expect_swap_status 2 /dev/sda1 "$swaps"

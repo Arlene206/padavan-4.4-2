@@ -1,3 +1,10 @@
+## 2026-12-29 — Reject blank rows in the automount swap inventory
+
+- The automount `automount_swap_status()` parser also skipped zero-field rows in `/proc/swaps`. On a malformed snapshot, this could leave an unrelated valid row intact while treating the target swap device as absent and allowing `swapon`.
+- Blank rows now make the full inventory UNKNOWN, matching the disk spindown swap parser. Added a regression with a required header, blank row, and unrelated valid device, and pinned the contract in the storage source checker.
+
+---
+
 ## 2026-12-29 — Preserve the original automount inventory terminator
 
 - The first BusyBox 1.24.2 run after strict whole-table validation failed its first valid-owner test: `mount_from_device` returned UNKNOWN (3) for a normal six-field row ending in one newline. The captured inventory already preserved its original final newline via a sentinel, but the parser then used `printf '%s\\n'`, appending a second newline and synthesizing a blank AWK record.

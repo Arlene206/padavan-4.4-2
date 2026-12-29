@@ -3446,6 +3446,12 @@ spindown_swap_reader = body(spindown_source, "spindown_swap_status()")
 require("NF == 0 { invalid = 1; next }" in spindown_swap_reader and
         "blank row after the required header" in spindown_test,
         "spindown must reject blank /proc/swaps records rather than treating them as an inactive-swap inventory")
+
+automount_swap_reader = body(fsck_automount, "automount_swap_status()")
+require("NF == 0 { invalid = 1; next }" in automount_swap_reader and
+        "NF == 0 { next }" not in automount_swap_reader and
+        "Automount swap inventory rejects blank rows: PASS" in mount_owner_test,
+        "automount must reject blank /proc/swaps records instead of accepting a partial inventory as proof of absence")
 require('trunk/user/scripts/tests/storage_mountpoint_inventory.sh' in workflow and
         workflow.count('"trunk/user/scripts/tests/storage_mountpoint_inventory.sh"') >= 2,
         "storage push/PR filters must run the mount-owner inventory regression")
