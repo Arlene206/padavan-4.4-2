@@ -1,3 +1,11 @@
+## 2026-12-28 continuation checkpoint
+
+- Live `main` before this handoff commit: `ca459d78abefe991a475db715668162641b3b5bf`. Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains the previously read-only reference; do not move it.
+- Storage startup errno product fix: `8ce2f29e2b12b6ebce98326cab962fa2a842be05`. It captures the first failing daemon/firewall-start errno across all seven independent service starts and restores that errno on nonzero aggregate return. C policy regression passed in the exact Actions runs.
+- Checker-only follow-ups: `194a5aede3286882c692c5429c81425d84ab986b` fixed the ambiguous `start_stor_apps()` source signature; `e3fd4ce62436408675c0783050fdd5f0baa52e30` fixed whitespace normalization in the expected header signature. These do not change production C behavior. The next GPT must poll exact-head Actions for `e3fd4ce62436408675c0783050fdd5f0baa52e30` and record whether the source checker now reaches PASS; the prior exact runs failed only in the Python checker after the C policy regression passed.
+- Earlier Inadyn fix `fe69f3ee7f46b727352a0c017ef0feb4eda326f4`, Firefly PR path-filter fix `f59c204f2f2ab84c6426b1f19a66f02476b90548`, and DNSMasq/LAN regression checkpoint `78355a1c8a7f1d770ceadb211d204b49e7752c95` remain completed slices.
+- Active next task: continue reviewing `safe_remove_stor_device()` and `safe_remove_all_stor_devices_with_snapshot()` rollback, retry-marker, queued PID 1 restart and `storage.lock` release paths. Do not redo startup recovery or repeat the completed LAN DNSMasq / Inadyn / Firefly work.
+
 # Current authoritative handoff — 2026-12-28
 
 ## Current repository state

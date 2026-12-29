@@ -1,3 +1,9 @@
+## 2026-12-28 — Fix storage start errno checker normalization
+
+- Checker follow-up `194a5aede3286882c692c5429c81425d84ab986b` narrowed the `start_stor_apps()` source signature after the prior exact run showed it matched `try_start_stor_apps()`.
+- The subsequent exact run #52439012121 passed the C policy regression but failed at the header-signature assertion: the checker compacted whitespace from the policy header but the expected literal still contained spaces.
+- `e3fd4ce62436408675c0783050fdd5f0baa52e30` changes the expected compact signature to `staticinlineintrc_first_service_start_errno(...)`. This is a checker-only correction; poll its exact-head workflow before closing the storage start/stop errno slice.
+
 ## 2026-12-28 — Isolate safe-removal stop and firewall errno stages
 
 - The safe eject-all preflight entered `stop_stor_apps()` after disk inventory work without clearing errno, and the stop group's final firewall refresh also ran without clearing errno after daemon-stop probes. Both paths could attribute an earlier successful operation's stale errno to a later failure.
