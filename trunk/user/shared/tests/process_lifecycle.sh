@@ -11,7 +11,7 @@ export PL_PROC_ROOT
 cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$PL_TEST_STATE")" in
- running|stubborn|pid-reused|long-name|long-script|long-script-race) echo 123; exit 0 ;;
+ running|stubborn|pid-reused|long-name|long-script|long-script-race|long-script-exec-race) echo 123; exit 0 ;;
  long-name-fallback|snapshot-fallback|snapshot-fallback-unknown|snapshot-race) exit 1 ;;
  foreign) exit 1 ;;
  multiple|multi-process) echo "123 456"; exit 0 ;;
@@ -65,14 +65,21 @@ elif [ "$#" -eq 3 ]; then
 else
     exit 2
 fi
+pl_hex_output=$(/usr/bin/od -A n -v -t x1 "$pl_hex_source" |
+    /usr/bin/awk '{ for (i = 1; i <= NF; i++) printf "%s", $i }') || exit $?
 if [ "$pl_hex_source" = "$PL_PROC_ROOT/123/cmdline" ] &&
    [ "$(cat "$PL_TEST_STATE")" = long-script-race ] &&
    [ ! -e "$PL_TEST_IDENTITY_RACE_FILE" ]; then
     : > "$PL_TEST_IDENTITY_RACE_FILE"
     printf '%s\n' '123 (transmission-da) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 504' > "$PL_PROC_ROOT/123/stat"
 fi
-/usr/bin/od -A n -v -t x1 "$pl_hex_source" |
-    /usr/bin/awk '{ for (i = 1; i <= NF; i++) printf "%s", $i }'
+if [ "$pl_hex_source" = "$PL_PROC_ROOT/123/cmdline" ] &&
+   [ "$(cat "$PL_TEST_STATE")" = long-script-exec-race ] &&
+   [ ! -e "$PL_TEST_IDENTITY_RACE_FILE" ]; then
+    : > "$PL_TEST_IDENTITY_RACE_FILE"
+    printf '/bin/sh\000/etc/init.d/not-transmission-daemon\000--foreground\000' > "$PL_PROC_ROOT/123/cmdline"
+fi
+printf '%s' "$pl_hex_output"
 STUB
 cat > "$tmp/bin/pgrep" <<'STUB'
 #!/bin/sh
@@ -391,6 +398,30 @@ fi
 rm -rf "$PL_PROC_ROOT/123"
 echo absent > "$state_file"
 echo "PID reuse during cmdline sampling remains UNKNOWN and cannot signal: PASS"
+
+# execve() can replace argv[1] without changing PID, start_time or the
+# truncated 15-byte comm. The second byte-for-byte cmdline sample must detect
+# the change before a stop can signal the captured PID.
+pl_test_write_process_stat 123 transmission-da 506
+printf '/bin/sh\\000/etc/init.d/transmission-daemon\\000--foreground\\000' > "$PL_PROC_ROOT/123/cmdline"
+echo long-script-exec-race > "$state_file"
+rm -f "$PL_TEST_IDENTITY_RACE_FILE"
+: > "$events_file"
+if pl_stop_named transmission-daemon 1 1; then
+    fail "execve during cmdline sampling authorized a process stop"
+else
+    pl_exec_race_status=$?
+fi
+[ "$pl_exec_race_status" -eq 2 ] ||
+    fail "execve during cmdline sampling returned $pl_exec_race_status instead of UNKNOWN"
+[ -e "$PL_TEST_IDENTITY_RACE_FILE" ] ||
+    fail "execve identity race fixture did not replace argv[1]"
+[ ! -s "$events_file" ] ||
+    fail "execve during cmdline sampling signalled the replacement command"
+rm -rf "$PL_PROC_ROOT/123"
+rm -f "$PL_TEST_IDENTITY_RACE_FILE"
+echo absent > "$state_file"
+echo "execve during cmdline sampling remains UNKNOWN and cannot signal: PASS"
 
 # A pidof status-1 fallback must retain the argv[0]-verified generation so
 # shutdown can still target the exact long-name process safely.

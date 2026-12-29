@@ -180,12 +180,17 @@ require('"$pl_identity_dir/cmdline"' in process_lib and
         "sed -n" not in process_lib and
         'match_mode = "argv0"' in process_lib and
 'pl_identity_verified_start=$(pl_process_stat_identity' in process_lib and
-'"$pl_identity_verified_start" = "$pl_identity_start"' in process_lib,
+'"$pl_identity_verified_start" = "$pl_identity_start"' in process_lib and
+'pl_identity_verified_cmdline_hex=$(hexdump -v -e' in process_lib and
+'pl_identity_verified_cmdline_hex" = "$pl_identity_cmdline_hex"' in process_lib and
+'pl_identity_verified_start_after_cmdline=$(pl_process_stat_identity' in process_lib and
+'pl_identity_verified_start_after_cmdline" = "$pl_identity_start"' in process_lib,
         "shared process lifecycle helper must verify exact NUL-delimited argv[0]/argv[1] bytes for truncated comm names")
 require('newline-suffixed argv[0] was accepted as the daemon' in process_test and
         'long executable names require exact NUL-delimited argv[0] identity: PASS' in process_test and
         'long script argv[1] identity remains fenced by truncated comm: PASS' in process_test and
-'PID reuse during cmdline sampling remains UNKNOWN and cannot signal: PASS' in process_test,
+'PID reuse during cmdline sampling remains UNKNOWN and cannot signal: PASS' in process_test and
+        'execve during cmdline sampling remains UNKNOWN and cannot signal: PASS' in process_test,
         "shared process lifecycle regression must reject argv[0] spoofing and verify exact argv[1] script identity")
 require("transmission-daemon" in daemon_stop_test and
         'for expected_status in 1 2' in daemon_stop_test and

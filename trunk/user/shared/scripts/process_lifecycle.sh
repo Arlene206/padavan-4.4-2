@@ -328,6 +328,24 @@ pl_process_start_time()
             pl_identity_verified_start=$(pl_process_stat_identity \
                 "$pl_identity_pid" "$pl_identity_name") || return $?
             [ "$pl_identity_verified_start" = "$pl_identity_start" ] || return 2
+
+            # execve() preserves PID and start_time, and a replacement command
+            # can retain the same truncated comm prefix. Read cmdline again and
+            # require byte-for-byte equality before accepting argv identity.
+            pl_identity_verified_cmdline_hex=$(hexdump -v -e '1/1 "%02x"' \
+                "$pl_identity_dir/cmdline" 2>/dev/null) || return 2
+            case "$pl_identity_verified_cmdline_hex" in
+                *00) ;;
+                *) return 2 ;;
+            esac
+            [ "$pl_identity_verified_cmdline_hex" = "$pl_identity_cmdline_hex" ] ||
+                return 2
+
+            # Bracket the second argv sample with a final stat-generation read.
+            pl_identity_verified_start_after_cmdline=$(pl_process_stat_identity \
+                "$pl_identity_pid" "$pl_identity_name") || return $?
+            [ "$pl_identity_verified_start_after_cmdline" = "$pl_identity_start" ] ||
+                return 2
             ;;
         *)
             return 2 ;;
