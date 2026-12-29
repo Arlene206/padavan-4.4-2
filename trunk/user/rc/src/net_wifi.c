@@ -3450,7 +3450,7 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int ssid_configured = 0, is_wisp = 0;
 	int sta_auto = 0, is_ap_mode = 0;
 	int bridge_attach_to_lan = 0, bridge_attach_status;
-	int cleanup_status, autoconnect_status;
+	int cleanup_status = 0, autoconnect_status;
 	int operation_status, operation_errno;
 
 	mode_status = wireless_apcli_start_snapshot_status(
@@ -3519,7 +3519,11 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	}
 #endif
 #if BOARD_HAS_5G_RADIO
-	return wireless_radio_startup_result(all_started);
+	if (cleanup_status != 0)
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(0, cleanup_status));
+	return wireless_radio_startup_result_with_status(
+		all_started, cleanup_status);
 #else
 	return 0;
 #endif
@@ -3554,7 +3558,7 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int bridge_attach_to_lan = 0, bridge_attach_status;
 #endif
 	int bridge_managed;
-	int cleanup_status, autoconnect_status;
+	int cleanup_status = 0, autoconnect_status;
 	int operation_status, operation_errno;
 
 	if (cleanup_failure_status_out)
@@ -3635,7 +3639,11 @@ else {
 			*cleanup_failure_status_out = cleanup_status;
 	}
 
-	return wireless_radio_startup_result(all_started);
+	if (cleanup_status != 0)
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(0, cleanup_status));
+	return wireless_radio_startup_result_with_status(
+		all_started, cleanup_status);
 }
 
 int

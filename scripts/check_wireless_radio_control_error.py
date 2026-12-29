@@ -361,6 +361,34 @@ def main() -> None:
         require(record_at < failure_at,
                 f"{signature}: AP-client bridge membership error must reach rollback unchanged")
 
+    # When an unused APCLI must be disabled, preserve the first concrete
+    # interface/bridge cleanup error instead of collapsing it to generic -EIO.
+    for signature in (
+        "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+        "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+    ):
+        apcli_start = compact(function_body(source, signature))
+        cleanup_error_errno = (
+            "if(cleanup_status!=0)rc_service_lifecycle_restore_errno("
+            "wireless_radio_startup_failure_errno(0,cleanup_status));"
+        )
+        result = (
+            "returnwireless_radio_startup_result_with_status("
+            "all_started,cleanup_status);"
+        )
+        require(
+            "intcleanup_status=0,autoconnect_status;" in apcli_start and
+            cleanup_error_errno in apcli_start and
+            result in apcli_start and
+            apcli_start.index(cleanup_error_errno) < apcli_start.index(result),
+            f"{signature}: APCLI disable cleanup must preserve its exact errno",
+        )
+    require(
+        "wireless_radio_startup_result_with_status(0,-ENODEV)==-ENODEV" in compact(tests) and
+        "wireless_radio_startup_failure_errno(0,-ENODEV)==ENODEV" in compact(tests),
+        "missing APCLI cleanup first-errno regression",
+    )
+
     # AP-client interface cleanup must normalize the ifconfig -1/errno
     # convention before deciding whether ENODEV is an already-down VIF.
     apcli_down = compact(function_body(
