@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 318a3cb43187026026ac38294e2c34b56d35b518 (`test(modem): cover missing WDM identity metadata`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: e10d22a90c2ab6a1211322fe860a365ff8845fc9 (`fix(openssh): generate host keys in persistent storage`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -76,6 +76,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 - Exact SHA `725939e76d4c9a3b05830e59b3367a8aea516281`: DBDC #52597384557 and XY-C1 #52597384699 remained IN_PROGRESS. DBDC's JCG-Q10Pro TRX step had passed and artifact upload was running; JCG-836PRO was still cross-building. XY-C1 was still at Build. Other host regressions, including USB storage #52597384649, Process #52597384570 and NVRAM #52597384578, completed SUCCESS.
 
+- Exact SHA `e10d22a90c2ab6a1211322fe860a365ff8845fc9` SSH detached-daemon run #52599412518 passed GNU89/ASAN/UBSAN daemon policy, detached rollback grace, SSH lifecycle lock and PID executable-identity checks. It failed only when the host-key persistence test directly executed the non-executable `sshd.sh` (exit 126, `Permission denied`); the test is corrected to run `sh "$sshd_script" start`. The production persistent-prefix fix itself was not reached by this first run, so its behavior remains unverified until the follow-up exact-SHA run passes.
+
 ## Verification boundary
 
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: WAN route #52595970290, WAN DHCP #52595970161, Firewall Startup #52595970260, Process inventory/lifecycle #52595970153 and AI handoff #52595970191 completed SUCCESS.
@@ -92,9 +94,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect the SSH detached-daemon startup/rollback workflow attached to this checkpoint's main SHA. Require the GNU89/ASAN/UBSAN/source-contract steps to prove `ssh-keygen -A -f "$dir_storage/ssh_host"` is used and that newly generated RSA/Ed25519 keys land under the persistent `$dir_storage` prefix, not the default `/etc/ssh` prefix. Diagnose any exact-head failure from its job logs.
-2. Recheck XY-C1 #52598183626 on `318a3cb43187026026ac38294e2c34b56d35b518` and DBDC #52597384557 / XY-C1 #52597384699 on `725939e76d4c9a3b05830e59b3367a8aea516281`; continue independent work while any run is pending.
-3. Resume the P1 PID 1 startup-result and service-lifecycle review with a distinct caller-backed defect and regression. The backup branch remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect the SSH detached-daemon startup/rollback workflow for this checkpoint's main SHA. Confirm the host-key persistence shell test runs through `sh`, verifies `ssh-keygen -A -f "$dir_storage/ssh_host"`, and confirms RSA/Ed25519 files land under persistent storage rather than the default prefix. Diagnose any new failure from the exact job logs.
+2. Inspect Process inventory/lifecycle #52599412500 and the queued exact-SHA runs, including XY-C1 #52599412583; continue independent work while builds are pending.
+3. Continue P1 PID 1 startup-result/service-lifecycle review with a concrete caller-backed defect and regression. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

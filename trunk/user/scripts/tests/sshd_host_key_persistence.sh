@@ -72,7 +72,7 @@ SSHD_UTMP_FILE="$run_dir/utmp" \
 SSHD_TEST_DEFAULT_KEYGEN_PREFIX="$test_root/default/ssh_host" \
 SSHD_TEST_KEYGEN_LOG="$test_root/keygen.log" \
 SSHD_TEST_SSHD_LOG="$test_root/sshd.log" \
-	"$sshd_script" start
+	sh "$sshd_script" start
 
 [ -s "$storage/ssh_host_rsa_key" ] || {
 	echo "OpenSSH startup did not create the RSA host key" >&2

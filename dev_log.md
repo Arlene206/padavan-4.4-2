@@ -1,3 +1,9 @@
+## 2026-12-29 — Run OpenSSH persistence test through the shell interpreter
+
+- Exact SHA `e10d22a90c2ab6a1211322fe860a365ff8845fc9` SSH detached-daemon run #52599412518 passed the SSH daemon policy, shared rollback-grace, lifecycle-lock and PID executable-identity regressions, then failed in the host-key persistence script before executing its assertions.
+- The failure was `Permission denied` when the test directly executed `trunk/user/openssh/sshd.sh`. That tracked shell script is not executable, so the test must invoke it as `sh "$sshd_script" start` rather than depending on the file mode.
+- This is a test-harness invocation correction only. The production `ssh-keygen -A -f "$dir_storage/ssh_host"` fix and separated default-prefix fixture remain unchanged. Re-run SSH detached-daemon startup/rollback on this follow-up SHA.
+
 ## 2026-12-29 — Generate OpenSSH host keys under persistent storage
 
 - `sshd.sh::func_start()` configured `HostKey` files below `$dir_storage`, but invoked `ssh-keygen -A` without `-f`. OpenSSH therefore generated missing host keys under its default `/etc/ssh` prefix; the subsequent required-key validation looked in persistent storage and failed first startup when no migrated keys existed.
