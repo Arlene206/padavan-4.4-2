@@ -170,6 +170,21 @@ test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active(void)
 }
 
 static void
+test_restore_target_needed_skips_targets_that_survived_partial_eject(void)
+{
+	assert(storage_hotplug_restore_target_needed(1, 0) == 1);
+	assert(storage_hotplug_restore_target_needed(1, 1) == 0);
+	assert(storage_hotplug_restore_target_needed(0, 0) == 0);
+	assert(storage_hotplug_restore_target_needed(0, 1) == 0);
+
+	errno = 0;
+	assert(storage_hotplug_restore_target_needed(-1, 0) == -1);
+	assert(errno == EINVAL);
+	assert(storage_hotplug_restore_target_needed(1, 2) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_successful_add_requires_current_active_target_confirmation(void)
 {
 	errno = EBUSY;
@@ -287,6 +302,7 @@ main(void)
 	test_partition_activity_requires_mount_or_swap_snapshot();
 	test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active();
 	test_swap_add_status_rejects_non_boolean_inventory();
+	test_restore_target_needed_skips_targets_that_survived_partial_eject();
 	test_successful_add_requires_current_active_target_confirmation();
 	test_partitioned_disk_restores_each_partition_only();
 	test_whole_device_and_partitions_are_restored_when_all_were_active();

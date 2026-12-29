@@ -1,3 +1,9 @@
+## 2026-12-28 — Preserve and safely restore partial firmware storage ejects
+
+- Confirmed a rollback gap: firmware preparation retained the pre-eject disk snapshot only when every per-device unmount, fallback unmount and final mount-inventory check succeeded. Any partial/unknown eject freed that snapshot and left storage-backed services stopped even though earlier targets might already have been detached.
+- Return the snapshot after storage applications have stopped and the eject attempt has begun, regardless of the eject postcondition. On firmware-preparation failure, replay the snapshot through the existing storage ADD path. The ADD callback now checks fresh mount/swap state first and skips targets that survived the partial eject; without this guard, automount would force-unmount an already-owned target before remounting it.
+- Added GNU89 policy regressions for snapshot-transfer gating and for restoring only previously active targets that are currently absent, plus source contracts tying the rollback decision to production callers. Exact-main Actions are pending at this commit; no target MIPS L3 or router L4 claim.
+
 ## 2026-12-28 — Retarget process lifecycle IAPP stop contract to shared stop body
 
 - Exact bdcd760774544b83fa75aad86bf0c12b25e31cad Process Lifecycle Actions passed the product tests through the final LAN/L2TP checks, then failed one stale workflow assertion: it extracted IAPP shutdown from the public stop_services(int stopall) wrapper. The printer transaction refactor moved all stop calls into stop_services_internal(int stopall, int stop_usb_printer), leaving the public function as a forwarding wrapper.

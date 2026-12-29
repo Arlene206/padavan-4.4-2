@@ -4082,9 +4082,13 @@ require(
 
 
 
-# A successful firmware-preparation eject is reversible on a later abort.
-# Restore only the currently enumerated storage nodes through their normal
-# ADD handlers; avoid replaying unrelated mdev coldplug actions.
+require("storage_safe_remove_snapshot_transfer_allowed(" in storage_stop_policy and
+        "storage_safe_remove_snapshot_transfer_allowed(1, 1)" in storage_start_test,
+        "partial storage eject snapshot-transfer phase must have a policy regression")
+
+# Firmware-preparation storage rollback is reversible after both complete
+# ejects and partial/unknown eject attempts. Restore only current storage nodes
+# through their normal ADD handlers; avoid unrelated mdev coldplug actions.
 storage_restore_policy = read("trunk/user/rc/src/storage_hotplug_restore_policy.h")
 storage_restore_test = read("trunk/user/rc/src/tests/storage_hotplug_restore_policy.c")
 restore_one_device = body(hotplug_stor, "storage_hotplug_restore_one_device(")
@@ -4096,6 +4100,12 @@ require("storage_hotplug_restore_add_status(" in restore_one_device and
         "storage_hotplug_snapshot_device_was_swap(" in restore_one_device and
         "storage_hotplug_current_device_is_swapon(" in restore_one_device and
         "storage_hotplug_current_device_is_active(device_name)" in restore_one_device and
+        "storage_hotplug_restore_target_needed(" in restore_one_device and
+        restore_one_device.index("storage_hotplug_restore_target_needed(") <
+            restore_one_device.index("mdev_mmc_main(3, argv)") and
+        restore_one_device.index("storage_hotplug_restore_target_needed(") <
+            restore_one_device.index("mdev_sd_main(3, argv)") and
+        "if (errno == ENODEV)" in restore_one_device and
         "storage_hotplug_restore_confirmed_add_status(target_is_active)" in restore_one_device and
         "read_disk_data_checked(&disks_info)" in body(hotplug_stor, "storage_hotplug_current_device_is_swapon(") and
         "storage_hotplug_partition_was_active(" in body(hotplug_stor, "storage_hotplug_current_device_is_active("),
@@ -4115,6 +4125,11 @@ require(
     "test_snapshot_disk_identity_requires_same_device_and_model();" in storage_restore_test and
     "test_snapshot_disk_identity_fails_closed_without_metadata();" in storage_restore_test,
     "firmware rollback must reject same-slot replacement disks and incomplete snapshot identity",
+)
+require(
+    "storage_hotplug_restore_target_needed(" in storage_restore_policy and
+    "test_restore_target_needed_skips_targets_that_survived_partial_eject();" in storage_restore_test,
+    "partial firmware rollback must skip targets which remain mounted/swapped",
 )
 require("storage_hotplug_restore_confirmed_add_status(" in storage_restore_policy and
         "test_successful_add_requires_current_active_target_confirmation();" in storage_restore_test,
@@ -4145,16 +4160,24 @@ require("read_disk_data_checked(&snapshot)" not in flash_update and
 eject_failure_end = flash_update.index("#endif", eject_start)
 post_eject_abort = flash_update[eject_failure_end + len("#endif"):]
 eject_failure = flash_update[eject_start:eject_failure_end]
-complete_eject_branch = body(eject_failure, "if (storage_eject_complete)")
-incomplete_eject_branch = eject_failure[eject_failure.index("else", eject_failure.index("if (storage_eject_complete)")):]
-require("firmware_update_restore_storage_devices(snapshot);" in complete_eject_branch and
-        "snapshot = NULL;" in complete_eject_branch and
-        "free_disk_data(snapshot)" not in complete_eject_branch,
-        "a completed eject followed by housekeeping failure must restore and consume the locked snapshot")
-require("firmware_update_restore_storage_devices(" not in incomplete_eject_branch and
-        "free_disk_data(snapshot)" in incomplete_eject_branch and
-        "snapshot = NULL;" in incomplete_eject_branch,
-        "an incomplete or unknown eject must remain fail-closed and release its unused snapshot")
+storage_eject = body(storage, "safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
+stop_failure = storage_eject.index("if (stop_status != 0)")
+services_stopped = storage_eject.index("storage_apps_stopped = 1;")
+eject_attempted = storage_eject.index("storage_eject_attempted = 1;")
+per_disk_unmount = storage_eject.index("umount_stor_path(disks_info, 0, NULL, do_spindown)")
+snapshot_transfer = storage_eject.index("storage_safe_remove_snapshot_transfer_allowed(")
+require("storage_apps_stopped = 0;" in storage_eject and
+        "storage_eject_attempted = 0;" in storage_eject and
+        stop_failure < services_stopped < eject_attempted < per_disk_unmount < snapshot_transfer and
+        "storage_safe_remove_snapshot_transfer_allowed(storage_apps_stopped,storage_eject_attempted)" in
+            "".join(storage_eject.split()),
+        "pre-eject inventory must be returned after any unmount attempt, including partial failure, but not before service stop")
+require(eject_failure.count("firmware_update_restore_storage_devices(snapshot);") == 1 and
+        "if (snapshot)" in eject_failure and
+        "if (storage_eject_complete)" in eject_failure and
+        "storage eject was partial/unknown; restoring previously active storage targets" in eject_failure and
+        "snapshot = NULL;" in eject_failure,
+        "firmware preparation must restore and consume the pre-eject snapshot after both complete and partial eject failures")
 require(post_eject_abort.count("firmware_update_restore_storage_devices(storage_snapshot);") ==
         post_eject_abort.count("return -1;") and
         post_eject_abort.count("return -1;") == 5,

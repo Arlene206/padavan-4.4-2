@@ -72,6 +72,18 @@ storage_hotplug_partition_was_active(const char *mount_point, int swapon)
 	return ((mount_point && *mount_point) || swapon == 1) ? 1 : 0;
 }
 
+/* Re-run ADD only for a pre-eject target which is inactive in the fresh view. */
+static inline int
+storage_hotplug_restore_target_needed(int snapshot_active, int current_active)
+{
+	if ((snapshot_active != 0 && snapshot_active != 1) ||
+	    (current_active != 0 && current_active != 1)) {
+		errno = EINVAL;
+		return -1;
+	}
+	return snapshot_active && !current_active;
+}
+
 /*
  * A zero mdev ADD status is not proof that a previously active target was
  * restored: whole-disk ADD deliberately skips mounting when partitions exist.

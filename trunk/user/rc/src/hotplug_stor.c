@@ -331,12 +331,39 @@ storage_hotplug_restore_one_device(const char *device_name, void *context)
 	struct storage_hotplug_restore_context *restore_context =
 		(struct storage_hotplug_restore_context *)context;
 	int status, was_active_swap, swap_is_active = 0, add_errno;
-	int target_is_active;
+	int target_is_active, snapshot_was_active, restore_needed;
 
 	if (!device_name || !*device_name || !restore_context) {
 		errno = EINVAL;
 		return -1;
 	}
+
+	snapshot_was_active = storage_hotplug_snapshot_device_was_active(
+		restore_context->snapshot_disk, device_name);
+	if (snapshot_was_active < 0)
+		return -1;
+
+	/* A partial eject may have left this target mounted/swapped already.
+	 * Do not replay ADD: automount intentionally unmounts an owned target
+	 * before mounting it, which would otherwise tear down a retained mount. */
+	target_is_active = storage_hotplug_current_device_is_active(device_name);
+	if (target_is_active < 0) {
+		/* A complete inventory can prove the removable target disappeared. */
+		if (errno == ENODEV) {
+			errno = 0;
+			return 0;
+		}
+		return -1;
+	}
+	restore_needed = storage_hotplug_restore_target_needed(
+		snapshot_was_active, target_is_active);
+	if (restore_needed < 0)
+		return -1;
+	if (!restore_needed) {
+		errno = 0;
+		return 0;
+	}
+
 	errno = 0;
 #if defined (USE_MMC_SUPPORT)
 	if (restore_context->is_mmc) {

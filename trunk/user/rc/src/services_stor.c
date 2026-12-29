@@ -8594,6 +8594,7 @@ safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
 	int stop_status, rollback_status, home_status;
 	int result = -1, saved_errno = 0;
 	int eject_status = 0;
+	int storage_apps_stopped = 0, storage_eject_attempted = 0;
 
 	if (eject_complete)
 		*eject_complete = 0;
@@ -8624,6 +8625,8 @@ safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
 			   stop_status, rollback_status);
 		goto out;
 	}
+	storage_apps_stopped = 1;
+	storage_eject_attempted = 1;
 
 	/* A complete empty inventory still needs the generic mounts fallback. */
 	errno = 0;
@@ -8669,9 +8672,11 @@ safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
 			result = -1;
 	}
 out:
-	/* Transfer only a verified pre-eject inventory; preserve rollback state
-	 * when independent home-link housekeeping fails after physical eject. */
-	if (snapshot_out && eject_status) {
+	/* Transfer the checked pre-eject snapshot after any eject attempt. A
+	 * failed postcondition may follow partial unmounts that need rollback. */
+	if (snapshot_out &&
+	    storage_safe_remove_snapshot_transfer_allowed(
+		    storage_apps_stopped, storage_eject_attempted)) {
 		*snapshot_out = disks_info;
 		disks_info = NULL;
 	}

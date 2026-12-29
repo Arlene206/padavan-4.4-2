@@ -137,4 +137,19 @@ storage_safe_remove_eject_completed(int path_status, int fallback_status,
 		path_status, fallback_status, remaining_mounts) == 0;
 }
 
+/*
+ * Keep the pre-eject inventory once storage applications have stopped and
+ * eject has begun. Partial per-device/fallback failures may already detach
+ * earlier targets, so the caller must retain a rollback snapshot.
+ */
+static inline int
+storage_safe_remove_snapshot_transfer_allowed(int storage_apps_stopped,
+					      int eject_attempted)
+{
+	if ((storage_apps_stopped != 0 && storage_apps_stopped != 1) ||
+	    (eject_attempted != 0 && eject_attempted != 1))
+		return 0;
+	return storage_apps_stopped && eject_attempted;
+}
+
 #endif

@@ -237,6 +237,15 @@ main(void)
 	    storage_safe_remove_eject_completed(0, 0, 1) ||
 	    storage_safe_remove_eject_completed(0, 0, -1))
 		return 1;
+
+	/* Keep the snapshot only after a verified service stop and eject start. */
+	if (storage_safe_remove_snapshot_transfer_allowed(0, 0) ||
+	    storage_safe_remove_snapshot_transfer_allowed(0, 1) ||
+	    storage_safe_remove_snapshot_transfer_allowed(1, 0) ||
+	    !storage_safe_remove_snapshot_transfer_allowed(1, 1) ||
+	    storage_safe_remove_snapshot_transfer_allowed(2, 1) ||
+	    storage_safe_remove_snapshot_transfer_allowed(1, -1))
+		return 1;
 	puts("storage daemon start/stop and tri-state firewall policies: PASS");
 	return 0;
 }

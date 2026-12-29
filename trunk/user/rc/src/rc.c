@@ -3534,19 +3534,27 @@ flash_firmware(void)
 
 		if (safe_remove_all_stor_devices_with_snapshot(0, &storage_eject_complete, &snapshot) != 0) {
 			saved_errno = errno ? errno : EIO;
-			if (storage_eject_complete) {
-				logmessage(LOGNAME,
-					   "firmware update aborted: storage eject completed but post-eject housekeeping failed; restoring active mounts (errno=%d)",
-					   saved_errno);
+			if (snapshot) {
+				if (storage_eject_complete) {
+					logmessage(LOGNAME,
+						   "firmware update aborted: storage eject completed but post-eject housekeeping failed; restoring active mounts (errno=%d)",
+						   saved_errno);
+				} else {
+					logmessage(LOGNAME,
+						   "firmware update aborted: storage eject was partial/unknown; restoring previously active storage targets (errno=%d)",
+						   saved_errno);
+				}
 				errno = saved_errno;
 				firmware_update_restore_storage_devices(snapshot);
 				snapshot = NULL;
+			} else if (storage_eject_complete) {
+				logmessage(LOGNAME,
+					   "firmware update aborted: storage eject completed with no removable-device snapshot to restore (errno=%d)",
+					   saved_errno);
 			} else {
 				logmessage(LOGNAME,
-					   "firmware update aborted: storage eject incomplete/unknown; leaving storage stopped (errno=%d)",
+					   "firmware update aborted: storage eject incomplete/unknown with no removable-device snapshot available (errno=%d)",
 					   saved_errno);
-				free_disk_data(snapshot);
-				snapshot = NULL;
 			}
 			errno = saved_errno;
 			firmware_update_restore_background_services(&background_services);

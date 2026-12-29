@@ -2,24 +2,26 @@
 
 ## Current repository state
 
-- Product-source checkpoint on main: 829844baef69806bf786dd87caf06c915cb2f96c. This commit fixes firmware-abort storage restoration for an active whole-disk node together with active child partitions, adds a regression, and includes the policy header/test in XY-C1 path filters.
-- The read-only backup branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never move or write it. Startup recovery and main/backup comparison were completed once in this session; do not repeat.
-- Storage daemon startup first-error, safe-eject errno isolation and PID 1 deferred retry are retained from the earlier checkpoint. Exact source 8c065c16 had 11/11 push workflows PASS and storage hotplug 66/66; XY-C1 was host-only, not L3.
+- The frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never touch it. Main-only startup recovery was already completed and must not be repeated.
+- Production/source baseline: THIS COMMIT adds rollback for partial/unknown firmware-preparation storage ejects and prevents replaying ADD on targets that remain mounted/swapped. Parent main SHA: `4b415dadf5d20dfa02695fbe625cc262d71b435e`. The parent changed only process-lifecycle workflow coverage and dev-log text, not storage source.
+- Parent `4b415dadf5d20dfa02695fbe625cc262d71b435e` Actions included queued process-lifecycle/workflow checks; those older-SHA runs do not validate THIS COMMIT.
 
-## Active task
+## Completed storage rollback slice
 
-Continue the P1 firmware-update preparation rollback review in trunk/user/rc/src/rc.c and trunk/user/rc/src/hotplug_stor.c. The first concrete gap is fixed in 829844ba: storage_hotplug_restore_disk_devices() previously ignored whole_device_was_active whenever at least one active partition existed, so rollback could restore partitions while leaving a separately active whole-disk target offline. It now replays the whole node first, then all previously active partitions, and preserves the first restore error while continuing independent targets.
-
-Remaining work: trace every pre-flash abort after VPN, MiniUPnP, services, PPPoE relay, custom shutdown script, printer, storage eject, IPTV, misc teardown and persistence. In particular, determine whether a partial/unknown safe_remove_all_stor_devices_with_snapshot() failure can leave storage services stopped or mounts inconsistent, and whether a safe rollback is possible. Verify that only previously-running services are restarted, reverse ordering is sound, and preparation errno remains primary.
+- `services_stor.c::safe_remove_all_stor_devices_with_snapshot()` retains and transfers the checked pre-eject inventory once storage applications have stopped and the eject attempt begins, including when per-device unmount, fallback unmount, or final mount-inventory verification fails. Stop failures before eject still use the existing app rollback path and do not transfer the inventory.
+- `rc.c::flash_firmware()` attempts snapshot-based restoration on any safe-remove failure when a snapshot is available, not just when the complete eject postcondition was met.
+- `hotplug_stor.c::storage_hotplug_restore_one_device()` checks fresh mount/swap state before ADD. It skips previously active targets that survived the partial eject and targets proved absent by a complete inventory; this avoids automount's force-unmount/remount behavior on retained mounts.
+- Added GNU89 policy tests in `storage_service_stop_policy.h` / test and `storage_hotplug_restore_policy.h` / test, documented the snapshot API in `rc.h`, and extended `scripts/check_storage_safe_remove.py`. Existing workflow filters already cover the modified production and test files.
 
 ## Verification boundary
 
-- Exact push SHA 829844baef69806bf786dd87caf06c915cb2f96c: at last poll, storage hotplug #52447092813 and XY-C1 #52447092822 were IN_PROGRESS; process inventory #52447092955, wireless DBDC #52447092762, 802.1x #52447092952, NVRAM #52447092913 and MiniUPnP M-SEARCH #52447092817 were IN_PROGRESS. HTTPD #52447092789 FAILED on a stale order assertion that still expected stop_usb_printer_spoolers() after eject; AI handoff docs #52447092937 FAILED because REFACTOR_ROADMAP.md was 132001 bytes against a 131072-byte hard limit. Eight other push workflows had completed PASS. This commit corrects those two validation/documentation failures; its exact-head Actions are not yet verified.
-- No firmware L3 claim until Build XY-C1, TRX verification and artifact upload all PASS on the same production-source SHA. No physical-router L4 test is claimed.
+- Exact-head push Actions for THIS COMMIT must be checked by its own `head_sha`; record run IDs/states. A pending run is not a reason to idle; inspect independent work. Diagnose any failed job from its logs.
+- No target MIPS build/TRX/artifact or physical-router validation is claimed unless the same-source XY-C1 workflow completes Build, TRX verification, and artifact upload. L3/L4 otherwise remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Continue from main after this checkpoint; do not repeat startup recovery or the whole-device/partition fix. Inspect storage_safe_remove_eject_completed() and the failure exits in safe_remove_all_stor_devices_with_snapshot(), then trace what flash_firmware() receives when per-device unmount, fallback unmount or remaining-mount verification fails. Add a focused policy/source regression only if a concrete rollback gap is confirmed.
+Fetch live main and the exact-head Actions once. If this slice's storage hotplug workflow is red, inspect the first causal job/log and fix it on main. If host checks pass, continue the roadmap's P1 RC/PID 1 startup-result propagation queue: find a concrete boot/service caller that still drops a failed startup or cleanup result/errno, then implement one bounded source fix and regression. Do not repeat the completed partial-eject investigation.
+
 
 
 # Historical context — superseded by the current checkpoint above
