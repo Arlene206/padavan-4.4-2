@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/detect-wan-arp-stability.yml"
       - "trunk/user/rc/src/detect_wan.c"
+      - "trunk/user/rc/src/detect_wan_udhcpc_policy.h"
+      - "trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c"
       - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/detect_wan_arp_config_policy.h"
@@ -30,6 +32,8 @@ on:
     paths:
       - ".github/workflows/detect-wan-arp-stability.yml"
       - "trunk/user/rc/src/detect_wan.c"
+      - "trunk/user/rc/src/detect_wan_udhcpc_policy.h"
+      - "trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c"
       - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/detect_wan_arp_config_policy.h"
@@ -125,6 +129,15 @@ jobs:
             trunk/user/rc/src/tests/detect_wan_signal_policy.c \
             -o /tmp/detect-wan-signal-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detect-wan-signal-policy
+      - name: Compile and run GNU89 DHCP renewal errno regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c \
+            -o /tmp/detect-wan-udhcpc-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/detect-wan-udhcpc-policy
       - name: Verify bounded receive and interface binding across the production call path
         run: |
           python3 - <<'PY'
@@ -288,7 +301,33 @@ jobs:
           assert ap_mode_check < ap_mode_failure
           assert "if (status != 0)" in wan_ip_reader
 
+          udhcpc_policy = (rc / "detect_wan_udhcpc_policy.h").read_text()
+          udhcpc_test = (rc / "tests/detect_wan_udhcpc_policy.c").read_text()
+          failure_errno_policy = body(udhcpc_policy, "detect_wan_udhcpc_failure_errno(")
+          failure_errno_compact = "".join(failure_errno_policy.split())
+          assert "if(status==-1&&operation_errno>0)returnoperation_errno;" in failure_errno_compact
+          assert "returnEIO;" in failure_errno_compact
           chk = body(detect, "chk_udhcpc(int ap_mode)")
+          chk_compact = "".join(chk.split())
+          inventory_failure = chk_compact.index("failure_errno=detect_wan_udhcpc_failure_errno(-1,scan_error);")
+          inventory_diagnostic = chk_compact.index("Unabletoverifyudhcpcstate;refusinggatewayDHCPrenew(error%d)", inventory_failure)
+          inventory_restore = chk_compact.index("rc_service_lifecycle_restore_errno(failure_errno);", inventory_diagnostic)
+          signal_failure = chk_compact.index("failure_errno=detect_wan_udhcpc_failure_errno(renew_status,errno);", inventory_restore)
+          signal_diagnostic = chk_compact.index("Failedtorequestudhc prenewal(status%d,error%d)", signal_failure)
+          signal_restore = chk_compact.index("rc_service_lifecycle_restore_errno(failure_errno);", signal_diagnostic)
+          assert inventory_failure < inventory_diagnostic < inventory_restore < signal_failure < signal_diagnostic < signal_restore
+          assert "test_udhcpc_failure_errno_survives_diagnostics" in udhcpc_test
+          assert "test_udhcpc_failure_errno_survives_diagnostics();" in udhcpc_test
+          paths = (
+              "trunk/user/rc/src/detect_wan_udhcpc_policy.h",
+              "trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c",
+          )
+          filters = workflow.split("jobs:", 1)[0]
+          push_filters, pr_filters = filters.split("  pull_request:", 1)
+          for path in paths:
+              assert push_filters.count(path) == 1, f"push path missing/duplicated: {path}"
+              assert pr_filters.count(path) == 1, f"pull_request path missing/duplicated: {path}"
+          assert "Compile and run GNU89 DHCP renewal errno regression" in workflow
           ip_reset = chk.index("errno = 0;")
           ip_capture = chk.index("ip_lookup_errno = errno;", ip_reset)
           ip_policy = chk.index("detect_wan_local_ip4_status(ip, ip_lookup_errno)", ip_capture)

@@ -132,7 +132,7 @@ chk_udhcpc(int ap_mode)
 	in_addr_t ip;
 	struct process_snapshot snapshot;
 	enum process_presence presence;
-	int scan_error, renew_decision, renew_status;
+	int scan_error, renew_decision, renew_status, failure_errno;
 	int gateway_status, wan_proto = 0;
 	int ip_lookup_errno, ip_lookup_status;
 
@@ -192,10 +192,11 @@ chk_udhcpc(int ap_mode)
 	process_snapshot_release(&snapshot);
 
 	if (renew_decision < 0) {
-		errno = scan_error ? scan_error : EIO;
+		failure_errno = detect_wan_udhcpc_failure_errno(-1, scan_error);
 		logmessage("detect_wan",
 			   "Unable to verify udhcpc state; refusing gateway DHCP renew (error %d)",
-			   errno);
+			   failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 	if (renew_decision == 0)
@@ -207,11 +208,11 @@ chk_udhcpc(int ap_mode)
 	renew_status = process_pidfile_signal(detect_wan_udhcpc_pidfile(ap_mode),
 					     "udhcpc", SIGUSR1);
 	if (renew_status != 0) {
-		if (renew_status != -1 || errno == 0)
-			errno = EIO;
+		failure_errno = detect_wan_udhcpc_failure_errno(renew_status, errno);
 		logmessage("detect_wan",
 			   "Failed to request udhcpc renewal (status %d, error %d)",
-			   renew_status, errno);
+			   renew_status, failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
