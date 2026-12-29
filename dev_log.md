@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair static MAN errno checker normalization
+
+- Exact-head USB modem Actions for `de247447c22901f0f573f653b6cad51af169bec5` reached the MAN MTU source contract and failed because its `wanx` fragment uses `compact()` (collapse formatting whitespace to one space), while the errno call/capture matchers searched for whitespace-free tokens. This caused `ValueError: substring not found` at the MTU call lookup.
+- Align those source matchers with the existing whitespace-collapsed representation and compute the final errno-restore and post-restore return offsets within that same function fragment.
+- No production source changed in this checker-only commit. Exact-head Actions remain the verification boundary.
+
 ## 2026-12-29 — Fix WAN-up caller checker normalization
 
 - Exact-head Firewall Startup and XY-C1 runs for `731e84e8692d1a1219d3828a5f167106531bfba1` exposed a stale assertion in `scripts/check_modem_wan_start_status.py`: the new WAN-up caller-order check searched a raw `wan_start` body for whitespace-stripped tokens such as `wan_up_status=...` and `errno=0;`. It failed at `wan_start.index(wan_up_call)` with `ValueError` before the later regression checks could finish.
