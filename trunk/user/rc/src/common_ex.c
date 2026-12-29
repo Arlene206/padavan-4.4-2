@@ -377,6 +377,7 @@ get_eeprom_params(void)
 		logmessage(LOGNAME,
 			   "cannot initialize factory wireless country codes (status=%d)",
 			   nvram_write_status);
+		errno = nvram_write_status;
 		return nvram_write_status;
 	}
 
@@ -426,6 +427,7 @@ get_eeprom_params(void)
 		logmessage(LOGNAME,
 			   "cannot publish factory wireless regulatory/WPS settings (status=%d)",
 			   nvram_write_status);
+		errno = nvram_write_status;
 		return nvram_write_status;
 	}
 
@@ -446,6 +448,7 @@ get_eeprom_params(void)
 				logmessage(LOGNAME,
 					   "cannot atomically publish factory iNIC EEPROM (status=%d)",
 					   inic_eeprom_status);
+				errno = inic_eeprom_status;
 				return inic_eeprom_status;
 			}
 		}
@@ -496,6 +499,7 @@ get_eeprom_params(void)
 		logmessage(LOGNAME,
 			   "cannot publish firmware identity NVRAM settings (status=%d)",
 			   nvram_write_status);
+		errno = nvram_write_status;
 		return nvram_write_status;
 	}
 
@@ -532,6 +536,7 @@ get_eeprom_params(void)
 			logmessage(LOGNAME,
 				   "cannot publish factory wireless TXBF state (status=%d)",
 				   i_ret);
+			errno = i_ret;
 			return i_ret;
 		}
 	}

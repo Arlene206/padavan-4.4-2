@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve factory EEPROM failure errno after diagnostics
+
+- Five error exits in `get_eeprom_params()` assigned a captured status to errno, logged the failure and returned without restoring errno afterward: country-code NVRAM, regulatory/WPS NVRAM, iNIC EEPROM publication, firmware identity NVRAM and TXBF NVRAM. Syslog may overwrite errno, hiding the failure cause from startup diagnostics.
+- Restore the existing status after each diagnostic. Extend `scripts/check_eeprom_mtd_read_policy.py` to assert assignment → log → restoration → return for all five exits; the existing EEPROM MTD workflow already runs this checker for `common_ex.c`.
+- Parent `98599439ec58b4d2a9b4ec365ceeb7cb79c645d9` exact-head AP/router mode #52471329769, RC LED #52471329792, EEPROM #52471329701, MTD storage #52471329275, XY-C1 #52471329324, Process inventory #52471329762, Process fail-closed #52471329627, watchdog #52471329642, timezone #52471329184, AI handoff #52471329805 and runtime NVRAM #52471329784 were queued at last poll. New exact-head Actions are needed.
+
 ## 2026-12-29 — Preserve errno in checked WLAN NVRAM read helpers
 
 - `rc_nvram_wlan_read_checked()` and `rc_nvram_wlan_read_int_checked()` normalized backend/read-parse failures to a status, logged the failure, and returned without restoring the primary errno. Syslog could replace the cause seen by the RC boot caller.

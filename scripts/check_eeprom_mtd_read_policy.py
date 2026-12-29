@@ -427,6 +427,24 @@ def main() -> None:
                  "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf_cal.c"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
 
+
+    # Factory EEPROM/NVRAM errors must survive syslog before get_eeprom_params
+    # returns their original status to the router startup gate.
+    for diagnostic, status_name in (
+        ("cannot initialize factory wireless country codes", "nvram_write_status"),
+        ("cannot publish factory wireless regulatory/WPS settings", "nvram_write_status"),
+        ("cannot atomically publish factory iNIC EEPROM", "inic_eeprom_status"),
+        ("cannot publish firmware identity NVRAM settings", "nvram_write_status"),
+        ("cannot publish factory wireless TXBF state", "i_ret"),
+    ):
+        diagnostic_at = body.index(diagnostic)
+        log_at = body.rfind("logmessage(", 0, diagnostic_at)
+        errno_before = body.rfind("errno = " + status_name + ";", 0, log_at)
+        errno_after = body.index("errno = " + status_name + ";", diagnostic_at)
+        return_at = body.index("return " + status_name + ";", errno_after)
+        assert errno_before >= 0, diagnostic
+        assert log_at < diagnostic_at < errno_after < return_at, diagnostic
+
     print("shared MTD exact-read and NAND logical read/write bad-block mapping contracts: PASS")
 
 
