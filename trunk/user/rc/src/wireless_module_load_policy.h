@@ -93,8 +93,9 @@ typedef struct {
 } rc_module_unload_ops_t;
 
 /*
- * module_smart_unload() can report that a module is busy without removing it.
- * Verify the postcondition instead of treating the command result as proof.
+ * The initial probe must be exactly LOADED (1) or ABSENT (0); unexpected
+ * positive values are unknown and must not authorize an unload. The post-load
+ * probe likewise accepts only the documented states.
  */
 static inline int
 rc_module_unload_verified(const char *module_name, int recurse_unload,
@@ -111,12 +112,16 @@ rc_module_unload_verified(const char *module_name, int recurse_unload,
 		return -loaded;
 	if (loaded == 0)
 		return 0;
+	if (loaded != 1)
+		return EIO;
 
 	(void)ops->unload(module_name, recurse_unload);
 	loaded = ops->is_loaded(module_name);
 	if (loaded < 0)
 		return -loaded;
-	return loaded ? EBUSY : 0;
+	if (loaded == 1)
+		return EBUSY;
+	return loaded == 0 ? 0 : EIO;
 }
 
 /* Preserve the existing call shape for wireless-driver users. */

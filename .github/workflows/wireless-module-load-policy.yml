@@ -75,12 +75,23 @@ jobs:
           assert "rc_module_load_verified(module_name, module_param, &ops)" in boot_loader
           assert "rc_module_load_verified(module_name, NULL, &ops)" in wireless_loader
 
+          unloader = body(
+              header,
+              "rc_module_unload_verified(const char *module_name, int recurse_unload,"
+          )
+          unload_probe = unloader.index("loaded = ops->is_loaded(module_name);")
+          unload_request = unloader.index("(void)ops->unload(module_name, recurse_unload);")
+          assert unload_probe < unload_request
+          assert "if (loaded == 0)\n\t\treturn 0;" in unloader
+          assert "if (loaded != 1)\n\t\treturn EIO;" in unloader
+          assert unloader.index("if (loaded != 1)") < unload_request
           for case in (
               "test_already_loaded_is_success",
               "test_load_probe_error_is_reported",
               "test_unexpected_initial_module_state_fails_closed",
               "test_required_module_set_probe_error_attempts_all_and_keeps_first_failure",
+              "test_unload_unexpected_initial_probe_state_fails_closed",
           ):
               assert case in tests and case + "();" in tests
-          print("RC module-load preflight and production caller contract: PASS")
+          print("RC module load/unload tri-state preflight contract: PASS")
           PY

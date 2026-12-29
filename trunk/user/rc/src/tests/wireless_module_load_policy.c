@@ -454,6 +454,17 @@ test_unload_requirement_set_attempts_all_and_keeps_first_failure(void)
 }
 
 static void
+test_unload_unexpected_initial_probe_state_fails_closed(void)
+{
+	reset_unload_case("nf_nat_pptp", 2, 0, 1);
+	assert(rc_module_unload_verified("nf_nat_pptp", 1,
+					 &mock_unload_ops) == EIO);
+	assert(unload_calls == 0);
+	assert(unload_probe_calls == 1);
+	assert(unload_module_loaded[0] == 2);
+}
+
+static void
 test_unload_initial_probe_error_fails_closed(void)
 {
 	reset_unload_case("nf_nat_pptp", 1, 0, 1);
@@ -499,6 +510,7 @@ main(void)
 	test_unload_busy_module_is_not_reported_as_removed();
 	test_unload_invalid_inputs_have_no_side_effects();
 	test_unload_requirement_set_attempts_all_and_keeps_first_failure();
+	test_unload_unexpected_initial_probe_state_fails_closed();
 	test_unload_initial_probe_error_fails_closed();
 	test_unload_postcondition_probe_error_is_reported();
 	puts("RC module load/unload postcondition policies: PASS");
