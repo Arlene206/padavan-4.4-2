@@ -2711,7 +2711,18 @@ jobs:
           apcli_detach = "".join(function_body(
               source, "wireless_apcli_cleanup_bridge_detach(void *opaque)"
           ).split())
-          assert "wireless_apcli_cleanup_interface_status(wif_control(context->ifname,0))" in apcli_down
+          down_markers = (
+              "errno=0;",
+              "operation_status=wif_control(context->ifname,0);",
+              "operation_errno=errno;",
+              "returnwireless_apcli_cleanup_interface_operation_status(operation_status,operation_errno);",
+          )
+          assert all(marker in apcli_down for marker in down_markers)
+          assert [apcli_down.index(marker) for marker in down_markers] == sorted(
+              apcli_down.index(marker) for marker in down_markers
+          )
+          assert "wireless_apcli_cleanup_interface_operation_status(-1,ENODEV)==0" in apcli_cleanup_test_compact
+          assert "wireless_apcli_cleanup_interface_operation_status(-1,EACCES)==-EACCES" in apcli_cleanup_test_compact
           detach_markers = (
               "errno=0;",
               "operation_status=br_add_del_if(IFNAME_BR,context->ifname,0);",
