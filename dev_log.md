@@ -1,3 +1,13 @@
+## 2026-12-29 — Correct MiniUPnP regression-suite lookup and exact-head checkpoint
+
+- Exact main baseline: `528401226ce7946dd80eb54b3ba51e08a6c5fe09`.
+- `528401226ce7946dd80eb54b3ba51e08a6c5fe09` corrected `scripts/check_process_lifecycle_integration.py`: MiniUPnP LAN MAC and transactional identity cases are checked in `trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c`, not the Samba NVRAM test file. This fixed a real prior checker failure; no product source changed in this commit.
+- Exact-head Actions on `528401226ce7946dd80eb54b3ba51e08a6c5fe09`: LLTD #52421733016 PASS; HTTPD Authentication/Security #52421733100 PASS; Service ESRCH race #52421732966 PASS; Process inventory/lifecycle #52421733018 PASS.
+- Wi-Fi restart caller errno fix is in ancestor `6ac52f13c0b423d1ed58dc817fd1f6c5d08da80e`; wireless marker/radio-state tests passed on recorded ancestor SHAs, not this exact head. MiniUPnP transactional identity source fix is in ancestor `24b31c64d0d5817a06e01b381c6a5bba8edb258c`.
+- No XY-C1/DBDC firmware build is recorded for `528401226ce7946dd80eb54b3ba51e08a6c5fe09`; no L3 firmware or L4 hardware result is claimed.
+- Next: inspect current-main IPTV proxy rollback callers (`iptv_proxy_rollback_failed_start`, `iptv_proxy_process_stop`, udpxy/xupnpd start) against the errno-aware grace helper; demonstrate any loss of stop errno or UNKNOWN state before changing production code.
+- Backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## 2026-12-29 — Wireless shutdown errno propagation and exact-head CI checkpoint
 
 - Current exact main head: `9f8398f2cfe6d35433eeffc49f508684f351d9af`.
