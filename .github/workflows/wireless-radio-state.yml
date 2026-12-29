@@ -2794,7 +2794,7 @@ jobs:
               wds_cleanup_body = "".join(function_body(source, signature).split())
               assert "cleanup_status=wireless_startup_disable_interfaces(" in wds_cleanup_body
               assert f"&all_started,{ifnames}," in wds_cleanup_body
-              assert "*cleanup_failure_status_out=cleanup_status;" in wds_cleanup_body
+              assert "*cleanup_failure_status_out=wireless_radio_status_merge(*cleanup_failure_status_out,cleanup_status);" in wds_cleanup_body
 
           init_bridge_compact = "".join(init_bridge.split())
           for band, cleanup_name, wrapper in (

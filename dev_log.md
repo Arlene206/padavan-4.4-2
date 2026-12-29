@@ -1,3 +1,9 @@
+## 2026-12-29 — Match WDS cleanup output checker to first-error merge
+
+- The next exact-head Wireless run `52560473369` on `0cfc4e5a0ec1e6fa8c6f7e59f62f0ab0ca9eee4f` passed the policy executables and source checks through APCLI/DBDC peer restore, then failed at the WDS public cleanup-status contract. The workflow still expected direct assignment `*cleanup_failure_status_out=cleanup_status`, while the WDS implementation correctly merges the cleanup cause into the caller's existing status with `wireless_radio_status_merge()`.
+- Updated that one stale assertion to require the first-status-preserving merge. Both 5GHz and 2.4GHz WDS functions were checked to confirm the merge is present; no production source changed in this commit.
+- Exact-head Actions must rerun before this checker slice is considered green. No local target build or hardware test is claimed.
+
 ## 2026-12-29 — Align inline WDS snapshot contract with first-error result
 
 - Exact-head Wireless run `52560068040` on `722edf694c34b7af28f232c0923a3ffe37c58e18` passed the compiled wireless radio/interface lifecycle policies and earlier source checks, then failed at the inline WDS source checker. It still required `wireless_radio_status_merge(-snapshot_status, result)`, the old generic-result merge removed by the first-error WDS implementation.
