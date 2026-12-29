@@ -348,6 +348,84 @@ proc_missing_cmdline_result(pid_t pid, int cmdline_error,
 }
 
 static enum process_presence
+proc_confirm_negative_identity(pid_t pid,
+				const struct process_identity *identity,
+				const char *cmdline_snapshot,
+				size_t cmdline_snapshot_length,
+				const struct process_inventory_ops *ops,
+				void *context, char *stat_buffer,
+				size_t stat_capacity, size_t *stat_length,
+				int *error)
+{
+	char path[64];
+	char verified_cmdline[PROCESS_CMDLINE_BUFFER];
+	char state = '?';
+	struct process_identity verified_identity;
+	size_t verified_cmdline_length;
+	int path_length;
+
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/cmdline",
+			       (long)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		*error = ENAMETOOLONG;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (ops->read_file(context, path, verified_cmdline,
+			   sizeof(verified_cmdline),
+			   &verified_cmdline_length) != 0) {
+		int cmdline_error = errno ? errno : EIO;
+		if (cmdline_error == ENOENT || cmdline_error == ESRCH)
+			return proc_missing_cmdline_result(
+				pid, cmdline_error, ops, context, stat_buffer,
+				stat_capacity, stat_length, error);
+		*error = cmdline_error;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (verified_cmdline_length >= sizeof(verified_cmdline)) {
+		*error = EOVERFLOW;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (verified_cmdline_length != cmdline_snapshot_length ||
+	    (cmdline_snapshot_length > 0 &&
+	     memcmp(cmdline_snapshot, verified_cmdline,
+		    cmdline_snapshot_length) != 0)) {
+		*error = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	/*
+	 * The negative argv observation is conclusive only while both the
+	 * command line and the original procfs process generation remain stable.
+	 */
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		*error = ENAMETOOLONG;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (ops->read_file(context, path, stat_buffer, stat_capacity,
+			   stat_length) != 0) {
+		*error = errno ? errno : EIO;
+		return (*error == ENOENT || *error == ESRCH) ?
+			PROCESS_PRESENCE_ABSENT : PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (proc_parse_stat(stat_buffer, *stat_length, pid, &verified_identity,
+			    &state) != 0) {
+		*error = errno ? errno : EPROTO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (state == 'Z' || state == 'X' || state == 'x')
+		return PROCESS_PRESENCE_ABSENT;
+	if (verified_identity.start_time != identity->start_time ||
+	    verified_identity.comm_truncated != identity->comm_truncated ||
+	    strcmp(verified_identity.comm, identity->comm) != 0) {
+		*error = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	*error = 0;
+	return PROCESS_PRESENCE_ABSENT;
+}
+
+static enum process_presence
 proc_read_identity(const char *process_name, pid_t pid,
 		   struct process_identity *identity,
 		   const struct process_inventory_ops *ops, void *context,
@@ -423,7 +501,9 @@ proc_read_identity(const char *process_name, pid_t pid,
 			*error = EPROTO;
 			return PROCESS_PRESENCE_UNKNOWN;
 		}
-		return PROCESS_PRESENCE_ABSENT;
+		return proc_confirm_negative_identity(
+			pid, identity, cmdline, cmdline_length, ops, context,
+			stat_buffer, sizeof(stat_buffer), &stat_length, error);
 	}
 	if (cmdline_length > 0) {
 		first_end = (char *)memchr(cmdline, '\0', cmdline_length);
@@ -449,7 +529,10 @@ proc_read_identity(const char *process_name, pid_t pid,
 				*error = EPROTO;
 				return PROCESS_PRESENCE_UNKNOWN;
 			}
-			return PROCESS_PRESENCE_ABSENT;
+			return proc_confirm_negative_identity(
+				pid, identity, cmdline, cmdline_length, ops,
+				context, stat_buffer, sizeof(stat_buffer),
+				&stat_length, error);
 		}
 		argv0 = (char *)ops->allocate(context, argv0_length + 1);
 		if (!argv0) {
@@ -499,7 +582,9 @@ proc_read_identity(const char *process_name, pid_t pid,
 		matched = 1;
 	}
 	if (!matched)
-		return PROCESS_PRESENCE_ABSENT;
+		return proc_confirm_negative_identity(
+			pid, identity, cmdline, cmdline_length, ops, context,
+			stat_buffer, sizeof(stat_buffer), &stat_length, error);
 
 	/*
 	 * The process may exec a different script under the same interpreter

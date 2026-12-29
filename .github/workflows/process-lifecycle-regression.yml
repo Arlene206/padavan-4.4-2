@@ -1060,9 +1060,20 @@ jobs:
           assert "if (cmdline_length == 0)" in identity_body
           assert "if (argv0_length == 0)" in identity_body
           assert "comm_matches" in identity_body and "EPROTO" in identity_body
+          assert identity_body.count("return proc_confirm_negative_identity(") == 3
+          assert "verified_cmdline_length != cmdline_snapshot_length" in source
+          assert "memcmp(cmdline_snapshot, verified_cmdline" in source
+          assert "verified_identity.start_time != identity->start_time" in source
           test = Path("trunk/user/shared/src/tests/process_inventory.c").read_text()
           assert "test_empty_cmdline_with_matching_comm_is_unknown" in test
           assert "test_empty_argv0_with_matching_comm_is_unknown" in test
+          for case in ("test_empty_argv0_with_nonmatching_comm_is_absent_after_revalidation",
+                       "test_empty_cmdline_pid_reuse_is_unknown",
+                       "test_empty_argv0_pid_reuse_is_unknown",
+                       "test_nonmatching_comm_pid_reuse_is_unknown",
+                       "test_truncated_comm_negative_pid_reuse_is_unknown",
+                       "test_negative_identity_cmdline_change_is_unknown"):
+              assert case in test, "missing negative process-identity regression: " + case
           assert "test_argv0_basename_does_not_spoof_unrelated_comm" in test
           start = source.index("proc_default_read_file(")
           opening = source.index("{", start)

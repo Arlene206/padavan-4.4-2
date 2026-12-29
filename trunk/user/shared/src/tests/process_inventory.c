@@ -79,6 +79,8 @@ struct fake_process {
 	int disappear_on_cmdline;
 	int reuse_on_cmdline;
 	int reuse_on_third_cmdline;
+	int reuse_stat_on_cmdline;
+	char reuse_stat_comm[64];
 	int change_cmdline_on_second_read;
 	int change_cmdline_on_third_read;
 	int stat_error_on_second_read;
@@ -192,6 +194,7 @@ fake_read_file(void *opaque, const char *path, char *buffer,
 	const char *value;
 	size_t value_length;
 	int error;
+	const char *replacement_comm;
 
 	if (sscanf(path, "/proc/%ld/%15s", &pid, kind) != 2) {
 		errno = EINVAL;
@@ -234,6 +237,14 @@ fake_read_file(void *opaque, const char *path, char *buffer,
 		    process->cmdline_reads == 3) {
 			strcpy(process->cmdline, "/usr/bin/unrelated");
 			process->cmdline_length = strlen(process->cmdline) + 1;
+		}
+		if (process->reuse_stat_on_cmdline) {
+			process->reuse_stat_on_cmdline = 0;
+			replacement_comm = process->reuse_stat_comm[0] ?
+				process->reuse_stat_comm : "dnsmasq";
+			snprintf(process->stat_text, sizeof(process->stat_text),
+				 "%ld (%s) S 1 123 123 0 0 0 0 0 0 0 10 20 0 0 20 0 1 0 98766 1024 1",
+				 (long)process->pid, replacement_comm);
 		}
 	}
 	if (strcmp(kind, "cmdline") == 0 &&
@@ -741,6 +752,8 @@ test_empty_cmdline_with_matching_comm_is_unknown(void)
 						&fake_ops, &context) ==
 	       PROCESS_PRESENCE_ABSENT);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
 }
 
 static void
@@ -755,6 +768,115 @@ test_empty_argv0_with_matching_comm_is_unknown(void)
 	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
 	assert(snapshot.error == EPROTO);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_empty_argv0_with_nonmatching_comm_is_absent_after_revalidation(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "unrelated", "");
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_ABSENT);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
+}
+
+static void
+test_empty_cmdline_pid_reuse_is_unknown(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "unrelated", "/usr/bin/unrelated");
+	context.processes[0].cmdline_length = 0;
+	context.processes[0].reuse_stat_on_cmdline = 1;
+	strcpy(context.processes[0].reuse_stat_comm, "dnsmasq");
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EAGAIN);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
+}
+
+static void
+test_empty_argv0_pid_reuse_is_unknown(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "unrelated", "");
+	context.processes[0].reuse_stat_on_cmdline = 1;
+	strcpy(context.processes[0].reuse_stat_comm, "dnsmasq");
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EAGAIN);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
+}
+
+static void
+test_nonmatching_comm_pid_reuse_is_unknown(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "unrelated", "/usr/sbin/dnsmasq");
+	context.processes[0].reuse_stat_on_cmdline = 1;
+	strcpy(context.processes[0].reuse_stat_comm, "dnsmasq");
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EAGAIN);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
+}
+
+static void
+test_truncated_comm_negative_pid_reuse_is_unknown(void)
+{
+	const char *entries[] = { "123" };
+	const char process_name[] = "long-service-process-name";
+	const char *argv[] = { "/usr/bin/worker", "different-service-name" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "long-service-pr", "/usr/bin/worker");
+	fake_set_argv(&context, 123, argv, 2);
+	context.processes[0].reuse_stat_on_cmdline = 1;
+	strcpy(context.processes[0].reuse_stat_comm, "long-service-pr");
+	assert(run_scan_for(&context, &snapshot, process_name) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EAGAIN);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
+}
+
+static void
+test_negative_identity_cmdline_change_is_unknown(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "unrelated", "/usr/bin/worker");
+	context.processes[0].change_cmdline_on_second_read = 1;
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EAGAIN);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 1);
 }
 
 static void
@@ -1067,6 +1189,8 @@ test_long_kernel_comm_without_matching_identity_does_not_abort_scan(void)
 	       PROCESS_PRESENCE_ABSENT);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
 	assert(snapshot.error == 0);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
 }
 
 
@@ -1121,6 +1245,8 @@ test_long_truncated_comm_rejects_unmatched_argv1(void)
 						&fake_ops, &context) ==
 	       PROCESS_PRESENCE_ABSENT);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
 }
 
 static void
@@ -1138,6 +1264,8 @@ test_exact_max_length_comm_requires_argv_identity(void)
 						&fake_ops, &context) ==
 	       PROCESS_PRESENCE_ABSENT);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(context.processes[0].cmdline_reads == 2);
+	assert(context.processes[0].stat_reads == 2);
 }
 
 static void
@@ -1398,6 +1526,12 @@ main(void)
 	test_malformed_stat_and_missing_cmdline_are_unknown();
 	test_empty_cmdline_with_matching_comm_is_unknown();
 	test_empty_argv0_with_matching_comm_is_unknown();
+	test_empty_argv0_with_nonmatching_comm_is_absent_after_revalidation();
+	test_empty_cmdline_pid_reuse_is_unknown();
+	test_empty_argv0_pid_reuse_is_unknown();
+	test_nonmatching_comm_pid_reuse_is_unknown();
+	test_truncated_comm_negative_pid_reuse_is_unknown();
+	test_negative_identity_cmdline_change_is_unknown();
 	test_proc_state_codes_are_validated();
 	test_proc_stat_pid_requires_unsigned_decimal();
 	test_proc_start_time_requires_unsigned_decimal();

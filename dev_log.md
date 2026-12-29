@@ -1,3 +1,9 @@
+## 2026-12-29 — Revalidate negative process-inventory observations
+
+- Fixed a P1 process-generation race in `proc_read_identity()`: empty cmdline, empty argv[0] and non-matching argv results previously returned ABSENT after only one stat sample. A PID could be recycled between that sample and cmdline collection, causing the scanner to miss the new generation.
+- Added `proc_confirm_negative_identity()`: it re-reads cmdline and requires byte-for-byte stability, then parses a final stat sample and requires the original start-time, comm and truncation identity. Cmdline/stat changes return UNKNOWN/EAGAIN; confirmed process disappearance or a zombie/dead state remains ABSENT; other read/parse errors remain UNKNOWN with their errno.
+- Added deterministic fake-proc regressions for empty cmdline, empty argv[0], normal non-match, truncated comm PID reuse, and cmdline mutation. Stable negative cases now assert both second cmdline and stat reads. Exact-head GNU89/ASAN/UBSAN Actions are the required test result; no local compile is claimed.
+
 ## 2026-12-29 — Correct storage persistence source contract after close-status addition
 
 - USB storage hotplug stability #52584780636 on exact SHA `ceb3f5584b0ca68e3a7ad46b461e317989289532` passed the C regression set and earlier integration checks, then failed at the final `check_storage_safe_remove.py` assertion for `storage_save_time()`.
