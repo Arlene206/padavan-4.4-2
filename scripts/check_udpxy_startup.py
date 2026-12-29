@@ -128,7 +128,8 @@ rollback = function_body(net, "iptv_proxy_rollback_failed_start(")
 assert "kill_services(service_names, 3, 1)" in rollback_stop
 rollback_compact = "".join(rollback.split())
 assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in rollback_compact
-assert "intstop_status=0,stop_errno=0;" in rollback_compact
+assert "intstop_status=0;" in rollback_compact
+assert "intstop_errno=0;" in rollback_compact
 assert "&stop_status,&stop_errno,&final_state,&scan_error" in rollback_compact
 assert "stop_errno=%d" in rollback_compact
 assert "saved_errno=errno;" in rollback_compact
