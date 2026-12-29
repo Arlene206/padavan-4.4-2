@@ -1,3 +1,9 @@
+## 2026-12-29 — Align modem WAN source checker with shared first-errno state
+
+- The exact-head Process inventory run `52516159528` for `bbf1bf7a087cc9f336d7c75968ae258c6af2fb5f` failed in `scripts/check_modem_wan_start_status.py` at the WAN IPv6 source assertion. Production WAN-up now uses the shared `first_failure_errno` slot for IPv4 notifications and IPv6 type/tunnel failures, but the modem checker still required the removed `ipv6_failure_errno` identifier.
+- Updated the two IPv6 capture expectations and final restoration assertion to the WAN-wide first-errno variable. This is checker-only; the underlying IPv6 capture code already migrated in `eeaebcc37b6464e2ea153bfcbda671f357551a28`.
+- Re-run Process inventory against the new exact SHA. The other exact-head runs for `bbf1bf7...` were: WAN teardown PASS; AI handoff PASS; HTTPD and WAN route QUEUED; WAN DHCP IN_PROGRESS at last check.
+
 ## 2026-12-29 — Preserve errno from MAN/WAN teardown resolver and firewall notifications
 
 - `man_down_internal()` already retained the first raw errno from proxy teardown but did not capture `queue_wan_firewall_restart("MAN down")`. That queue delegates to `notify_rc_status()`, which can return raw `-1` with errno; the later proxy capture is skipped because aggregate status is already negative, so a subsequent cleanup/log operation can overwrite the initiating errno.
