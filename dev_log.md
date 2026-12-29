@@ -1,7 +1,13 @@
+## 2026-12-28 — Repair DNSMasq lifecycle workflow block indentation
+
+- Exact push run #52434918649 on `794a013cee73ef3e387a3a1ae2ee3487158c5b8e` failed before creating a job; the run exposed the workflow file path as its name and the jobs endpoint returned zero jobs.
+- The committed diff showed the new compiler continuation lines had only two leading spaces, placing them outside the YAML `run: |` block. Correct their indentation so the wrapper flags and test source remain one shell command. No C regression or Python source checker executed in the failed attempt.
+- Verify the repair on its own exact main SHA before treating the lock test/checker as green.
+
 ## 2026-12-28 — Exercise LAN restart DNSMasq lifecycle-lock release failures
 
 - Completed the remaining `full_restart_lan()` lock-path audit: one acquisition and five mutually exclusive post-acquisition exits, each with exactly one release. All DNSMasq `*_locked()` calls remain before the release on their path; VPN and other lock-order-sensitive restoration occurs afterward. No production lock-order defect was found.
-- Extend the DNSMasq lock regression with injected `F_UNLCK` and `close()` failures, verifying that the unlock errno outranks a later close error and that a close-only error is returned. Expand the LAN source contract across every early-abort and normal release path.
+- Extended the DNSMasq lock regression with injected `F_UNLCK` and `close()` failures, verifying that the unlock errno outranks a later close error and that a close-only error is returned. Expanded the LAN source contract across every early-abort and normal release path.
 - The isolated GNU89 linker-wrapper smoke test passed. The DNSMasq lifecycle workflow compiles the full regression with syscall wrappers; its exact-head Actions run is the validation gate. Product behavior is unchanged.
 
 ## 2026-12-28 — Align verification-boundary heading with handoff contract

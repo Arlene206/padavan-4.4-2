@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Latest product-source checkpoint: `201d2c3a38e497414e16d64c5f474ed021b50697`. The parent of this atomic regression-only checkpoint is `a3c39f980458bf23412d6def9b451a95b7ddab46`; this slice changes tests, source-contract checks, workflow wiring and records, not production behavior.
+- Latest product-source checkpoint: `201d2c3a38e497414e16d64c5f474ed021b50697`. The preceding regression-test checkpoint `794a013cee73ef3e387a3a1ae2ee3487158c5b8e` added DNSMasq lock release coverage but its workflow failed before job creation due malformed YAML block indentation. This atomic follow-up is based on that SHA and repairs the command indentation; production behavior and regression assertions are unchanged.
 - Read-only backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify or force-push it.
 - Startup recovery, relay-record reading and the initial main/backup comparison were already completed once. Do not repeat those startup audits.
 - The latest LAN source slice is committed and has an exact-head LAN regression result (see CI section). Keep subsequent commits small and atomic.
@@ -23,12 +23,6 @@ Continue as the same autonomous repository developer across conversations. Befor
 - `693413f140e0e9c8abcd5dc56fe15f71870a79d4` passed the Process inventory/lifecycle fail-closed regression and the other recorded exact-SHA checks.
 
 ### LAN restart teardown and errno preservation
-### LAN DNSMasq lifecycle-lock release audit
-
-- Audited the complete `full_restart_lan()` control flow against `dnsmasq_lifecycle_lock.h` and the public/locked helpers in `services_ex.c`: one successful acquisition leads to exactly one release on each of five mutually exclusive paths. All `start_dns_dhcpd_locked()` / `stop_dns_dhcpd_locked()` calls remain under the lock; VPN and other lock-order-sensitive restoration happens after release. No production defect was found.
-- Added deterministic linker-injected `F_UNLCK` and `close()` failure cases to `dnsmasq_lifecycle_lock.c`, plus source-contract assertions for all five release paths and errno capture before diagnostics. The DNSMasq lifecycle workflow now links the syscall wrappers.
-- The isolated GNU89 linker-wrapper smoke test passed locally. The full repository regression remains subject to exact-head GitHub Actions validation.
-
 
 - `ab23b7c1f2b78ff7745475ba3cc8e99377b12779` — `full_restart_lan()` now clears errno before the VPN-server preflight stop, captures its negative-status errno, and preserves that cause on abort rather than replacing it with generic EIO.
 - `6f26c5c109902f4507b54f2e97ec147572eb31f0` — the common LAN restart status recorder captures errno before logging and normalizes negative operation statuses into the first-error accumulator, so later restoration/cleanup steps cannot overwrite the original cause.
@@ -36,20 +30,28 @@ Continue as the same autonomous repository developer across conversations. Befor
 - `201d2c3a38e497414e16d64c5f474ed021b50697` — diagnostics now print the normalized errno actually stored by the accumulator, rather than a potentially stale raw errno; the policy test verifies that a positive errno-style status overrides a different stale errno.
 - The active LAN teardown review covered AP rollback after DHCP/detect-WAN/route/bridge failure, router-mode interface restoration gating, conntrack/route/IPv6/bridge cleanup, DNSMasq absence/UNKNOWN checks, first-error accumulation and VPN/DNSMasq lock ordering. Continue the remaining lock-release edge-case audit below rather than repeating completed paths.
 
+#### DNSMasq lifecycle-lock release audit
+
+- Audited the complete `full_restart_lan()` control flow against `dnsmasq_lifecycle_lock.h` and the public/locked helpers in `services_ex.c`: one successful acquisition leads to exactly one release on each of five mutually exclusive paths. All `start_dns_dhcpd_locked()` / `stop_dns_dhcpd_locked()` calls remain under the lock; VPN and other lock-order-sensitive restoration happens after release. No production defect was found.
+- Added deterministic linker-injected `F_UNLCK` and `close()` failure cases to `dnsmasq_lifecycle_lock.c`, plus source-contract assertions for all five release paths and errno capture before diagnostics. The DNSMasq lifecycle workflow now links the syscall wrappers.
+- The isolated GNU89 linker-wrapper smoke test passed locally. The first full Actions attempt (#52434918649 on `794a013`) failed before creating any job because the shell continuation lines were outside the YAML block indentation; no repository C or Python regression executed. This commit corrects that workflow indentation, and its exact-head run is still required.
+
+
 ## Verification boundary and exact-SHA CI
 
 - Source SHA `201d2c3a38e497414e16d64c5f474ed021b50697`: all 30 push-triggered runs are terminal (29 `success`, 1 `cancelled`, 0 `failure`, 0 active). LAN bridge/wireless #52431611437, Process lifecycle fail-closed #52431611377, Process inventory #52431611401, XY-C1 Firmware Validation #52431611260 and Wireless DBDC cross-build #52431611378 succeeded. AI handoff documentation #52431611337 was cancelled, not failed.
 - Parent `main` SHA `a3c39f980458bf23412d6def9b451a95b7ddab46`: all 8 push-triggered runs completed successfully, including AI handoff documentation #52434047846.
 - The new DNSMasq lock-release test/checker checkpoint requires its own exact-head Actions result; parent-SHA PASS results do not validate this new test. The full repository lock regression and AI handoff contract have not yet run on the new commit.
+- The first attempt, DNSMasq lifecycle run #52434918649 on `794a013cee73ef3e387a3a1ae2ee3487158c5b8e`, failed before any job was created (`jobs` API returned zero); the added compiler continuation lines were indented outside the YAML `run: |` scalar. The lock C regression and source checker did not execute. The following main commit repairs only that indentation and still requires exact-head verification.
 - The isolated local GNU89 linker-wrapper smoke test passed. This is not a full repository build, firmware build or physical-router test. No router boot, network interoperability test or hardware verification is claimed.
 
 ## Active task
 
-First, verify the exact-head `dnsmasq-lifecycle` and AI handoff Actions for this regression-only main commit; do not infer results from parent `a3c39f9`. If a check fails, inspect its job logs and repair the test/checker in an atomic follow-up. Once the new checkpoint is green, proceed to a distinct P1 network/wireless/router-state review in `trunk/user/rc/src/net_wifi.c`, concentrating on restart/reload rollback and interface/authenticator state restoration. Trace the actual callers, helper lock contracts and existing wireless regression workflows; change production code only for a concrete caller-backed defect and add a focused regression.
+First, verify the exact-head `dnsmasq-lifecycle` and AI handoff Actions for the indentation-repair commit. The preceding run #52434918649 on `794a013` failed before job creation because the shell continuation lines were outside the YAML block; no C or Python test ran. If the new check fails, inspect the actual job logs and repair it atomically. Once green, proceed to a distinct P1 network/wireless/router-state review in `trunk/user/rc/src/net_wifi.c`, concentrating on restart/reload rollback and interface/authenticator state restoration. Trace actual callers, helper lock contracts and existing wireless regression workflows; change production code only for a concrete caller-backed defect and add a focused regression.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and check push-triggered Actions for that exact SHA, especially the DNSMasq lifecycle and AI handoff workflows that cover the new linker-injected unlock/close regression and five-path source contract. If they are pending, continue the independent next task rather than waiting. Then inspect `net_wifi.c` restart/reload functions together with their callers, lifecycle-lock/helper implementations and existing wireless state/DBDC workflows; identify a concrete rollback inconsistency before editing. Do not repeat startup recovery, procfs identity work, PID 1 work or the completed LAN DNSMasq lock audit.
+Fetch live `main` and check push-triggered Actions for that exact SHA. Confirm the DNSMasq workflow now creates a job and executes both the linker-injected lock C test and the extended LAN source checker; also check the AI handoff contract. The previous DNSMasq attempt #52434918649 had zero jobs because of the YAML indentation defect, so it is not a test result. If checks are pending, continue an independent source review rather than waiting. Inspect `net_wifi.c` restart/reload functions with callers, helper lock contracts and existing wireless state/DBDC workflows; identify a concrete rollback inconsistency before editing. Do not repeat startup recovery, procfs identity work, PID 1 work or the completed LAN DNSMasq lock audit.
 
 ## Mandatory handoff checkpoint
 
