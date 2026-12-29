@@ -165,9 +165,10 @@ jobs:
               assert target_call in compact
               assert fallback_call in compact
               assert "wireless_radio_restart_status(isolation_status,wan_status)" in compact
-              # The reload marker is written before guest isolation, WAN and IAPP.
-              # Preserve that failure as the chronological first error on normal completion.
-              assert "returnwireless_radio_restart_status(restart_status,isolation_status);" in compact
+              # Preserve the saved result and errno after guest/WAN/IAPP work.
+              assert "result_status=wireless_radio_restart_status(restart_status,isolation_status);" in compact
+              assert "returnresult_status;" in compact
+              assert "if(result_status!=0)rc_service_lifecycle_restore_errno(restart_errno>0?restart_errno:EIO);" in compact
               assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
               assert "need_reload_conf" in compact
 

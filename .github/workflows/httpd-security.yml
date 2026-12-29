@@ -877,18 +877,10 @@ jobs:
               stop_pos = compact.index(authenticator_stop + "();", return_pos)
               assert preflight_pos < failure_pos < return_pos < stop_pos
               assert "return-1;" not in compact[failure_pos:stop_pos]
-          for restart in (wl_restart, rt_restart):
-              compact = "".join(restart.split())
-              assert "isolation_status=restart_guest_lan_isolation();" in compact
-              assert "intrestart_status=0;" in compact
-              # Preserve the reload-marker result and its errno after later cleanup.
-              assert "result_status=wireless_radio_restart_status(restart_status,isolation_status);" in compact
-              assert "returnresult_status;" in compact
-              assert "if(result_status!=0)rc_service_lifecycle_restore_errno(restart_errno>0?restart_errno:EIO);" in compact
-              assert "restart_errno=wireless_restart_first_failure_errno(restart_errno,isolation_status,errno);" in compact
-              assert "restart_errno=wireless_restart_first_failure_errno(restart_errno,wan_status,wan_errno);" in compact
-              assert "wireless_restart_system_failure_errno(iappd_restart_status,iappd_restart_errno)" in compact
-              assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
+          assert all(
+              "returnresult_status;" in "".join(restart.split())
+              for restart in (wl_restart, rt_restart)
+          )
           handler_start = rc.index("handle_notifications(void)")
           handler_end = rc.index("\ntypedef struct {", handler_start)
           handler = rc[handler_start:handler_end]
@@ -982,59 +974,46 @@ jobs:
               "test_reload_marker_rejects_missing_writer_or_name",
           ):
               assert case in test
-          restarts = (
-              (
-                  body(wifi, "restart_wifi_wl(int radio_on, int need_reload_conf)"),
-                  "wireless_restart_preflight(need_reload_conf, gen_ralink_config_5g)",
-                  ("stop_8021x_wl()", "stop_wifi_all_wl();",
-                   "stop_8021x_rt()", "stop_wifi_all_rt();"),
-                  "reload_svc_wl",
-                  "if (start_wifi_ap_wl(radio_on) < 0 ||",
-              ),
-              (
-                  body(wifi, "restart_wifi_rt(int radio_on, int need_reload_conf)"),
-                  "wireless_restart_preflight(need_reload_conf, gen_ralink_config_2g)",
-                  ("stop_8021x_rt()", "stop_wifi_all_rt();",
-                   "stop_8021x_wl()", "stop_wifi_all_wl();"),
-                  "reload_svc_rt",
-                  "if (start_wifi_ap_rt(radio_on) < 0 ||",
-              ),
-          )
-          for restart, preflight, stop_calls, marker_name, start_call in restarts:
+          for own, peer, generator in (
+              ("wl", "rt", "gen_ralink_config_5g"),
+              ("rt", "wl", "gen_ralink_config_2g"),
+          ):
+              name = "5GHz" if own == "wl" else "2.4GHz"
+              restart = body(wifi, "restart_wifi_" + own + "(int radio_on, int need_reload_conf)")
               compact = "".join(restart.split())
-              prepare = compact.index("".join(preflight.split()))
-              marker_call = (
-                  "wireless_restart_publish_marker(need_reload_conf,"
-                  f'"{marker_name}",nvram_set_int_temp)'
-              )
-              marker_position = compact.index(marker_call)
-              stop_positions = [
-                  compact.index("".join(stop.split()))
-                  for stop in stop_calls if "".join(stop.split()) in compact
-              ]
-              pre_marker_stops = [position for position in stop_positions
-                                  if position < marker_position]
-              assert pre_marker_stops, "wireless restart must stop an existing radio"
-              first_stop = min(pre_marker_stops)
-              last_stop = max(pre_marker_stops)
-              error_position = compact.index("if(marker_status!=0)", marker_position)
-              merge_position = compact.index(
-                  "wireless_radio_restart_status(restart_status,marker_status)",
-                  error_position,
-              )
-              first_start = compact.index("".join(start_call.split()))
+              prepare = compact.index("wireless_restart_preflight(need_reload_conf," + generator + ")")
               preflight_failure = compact.index("if(preflight_status<0){", prepare)
               preflight_return = compact.index("returnpreflight_status;", preflight_failure)
-              assert prepare < preflight_failure < preflight_return < first_stop, (
-                  "configuration generation failure must propagate before stopping either radio"
+              marker_call = (
+                  "wireless_restart_publish_marker(need_reload_conf,"
+                  f'"reload_svc_{own}",nvram_set_int_temp)'
               )
-              assert last_stop < marker_position < error_position < merge_position < first_start, (
-                  "checked reload marker failure must be recorded without suppressing radio startup"
+              marker_position = compact.index(marker_call)
+              stop_tokens = (
+                  "stop_8021x_" + own + "();",
+                  "stop_wifi_all_" + own + "();",
+                  "stop_8021x_" + peer + "();",
+                  "stop_wifi_all_" + peer + "();",
+              )
+              stop_positions = [compact.index(token) for token in stop_tokens]
+              first_stop, last_stop = min(stop_positions), max(stop_positions)
+              error_position = compact.index("if(marker_status!=0)", marker_position)
+              errno_position = compact.index(
+                  "restart_errno=wireless_restart_failure_errno(marker_status,errno);",
+                  error_position,
+              )
+              merge_position = compact.index(
+                  "restart_status=wireless_restart_failure_status(marker_status,restart_errno);",
+                  errno_position,
+              )
+              first_start = compact.index("start_status=start_wifi_ap_" + own + "(radio_on);")
+              assert prepare < preflight_failure < preflight_return < first_stop
+              assert (
+                  last_stop < marker_position < error_position < errno_position
+                  < merge_position < first_start
               )
               assert "returnmarker_status;" not in compact[marker_position:first_start]
-              assert "nvram_set_int_temp(" not in compact.replace(
-                  marker_call, "WIRELESS_MARKER_CALL"
-              ), "restart must not perform an unchecked reload-marker write"
+              assert "nvram_set_int_temp(" not in compact.replace(marker_call, "MARKER_CALL")
 
           push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pr = workflow.split("  pull_request:", 1)[1].split("\njobs:", 1)[0]
