@@ -191,9 +191,15 @@ remote_start_abort = body(wan, "wan_start_abort_with_remote_service_status(int f
 remote_start_abort_compact = "".join(remote_start_abort.split())
 require("if (failure_status == 0)" in wan_start_abort and
         "failure_status = EIO;" in wan_start_abort and
+        "failure_errno = rc_service_start_status_errno(failure_status, errno);" in wan_start_abort and
         "set_wan_unit_error_status(0, 1)" in wan_start_abort and
-        "rc_first_service_start_status(failure_status, publish_status)" in wan_start_abort,
-        "pre-unit WAN startup abort must publish err=1 while preserving the original failure")
+        "status = rc_first_service_start_status(failure_status, publish_status);" in wan_start_abort and
+        "rc_service_lifecycle_restore_errno(failure_errno);" in wan_start_abort and
+        "return status;" in wan_start_abort,
+        "pre-unit WAN abort must publish err=1 and restore the first failure errno after publication")
+require("test_wan_abort_marker_publication_preserves_failure_errno" in service_start_status_test and
+        "test_wan_abort_marker_publication_preserves_failure_errno();" in service_start_status_test,
+        "WAN abort errno restoration regression missing")
 require("wan_start_abort_with_error_state(failure_status)" in remote_start_abort and
         "if (remote_service_status_out)" in remote_start_abort and
         "*remote_service_status_out = status;" in remote_start_abort and

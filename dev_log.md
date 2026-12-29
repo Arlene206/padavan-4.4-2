@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve errno across pre-unit WAN abort publication
+
+- `wan_start_abort_with_error_state()` published the WAN error marker after an early failure but returned without restoring the cause's errno. In particular, `create_cb_links()` captured the PPP callback-storage errno, logged it, and then entered an NVRAM write path that could overwrite errno before returning to PID 1.
+- The abort helper now normalizes/captures the original failure errno before publishing `wan0_err`, keeps the original status ahead of marker-publication failure, then restores the saved errno after the NVRAM update.
+- Added a GNU89 service-start regression for `-1/errno`, positive status and fallback EIO precedence, plus a WAN source-order assertion covering capture → marker write → first-status selection → errno restore. Exact-head WAN route workflow is the validation boundary; no local toolchain is available.
+
 ## 2026-12-29 — Fix VPN prune checker failure-label delimiter
 
 - Static review of the newly added VPN prune source contract found an over-escaped newline in the Python checker: it searched for the two-character text `\\nfailed:` instead of the actual newline-prefixed C `failed:` label. The assertion would fail before testing cleanup ordering.

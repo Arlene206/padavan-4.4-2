@@ -300,6 +300,32 @@ test_service_lifecycle_restore_errno_survives_diagnostics(void)
 }
 
 static void
+test_wan_abort_marker_publication_preserves_failure_errno(void)
+{
+	int saved_errno;
+
+	/* errno-style and positive status failures are captured before publication. */
+	errno = ENOENT;
+	saved_errno = rc_service_start_status_errno(-1, errno);
+	assert(saved_errno == ENOENT);
+	errno = EBUSY; /* The WAN error-marker NVRAM write may clobber errno. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == ENOENT);
+
+	saved_errno = rc_service_start_status_errno(EACCES, ENOENT);
+	assert(saved_errno == EACCES);
+	errno = EBADF;
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EACCES);
+
+	/* A missing failure code is normalized to EIO before cleanup/publish. */
+	saved_errno = rc_service_start_status_errno(EIO, 0);
+	errno = EINVAL;
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EIO);
+}
+
+static void
 test_service_enable_mode_preserves_previous_state_on_read_error(void)
 {
 	const int errors[] = { -1, EACCES, EIO, ETIMEDOUT, ENOMEM };
@@ -1258,6 +1284,7 @@ main(void)
 	test_start_status_errno_normalizes_both_encoded_conventions();
 	test_first_negative_start_errno_is_captured_only_for_first_failure();
 	test_service_lifecycle_restore_errno_survives_diagnostics();
+	test_wan_abort_marker_publication_preserves_failure_errno();
 	test_system_command_wait_status_is_normalized_to_errno();
 	test_service_stop_system_wait_status_is_normalized();
 	test_boot_start_errno_aggregation_preserves_errno_and_first_failure();

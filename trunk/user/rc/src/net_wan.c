@@ -4054,12 +4054,16 @@ wan_down_internal(char *, int, int, int);
 static int
 wan_start_abort_with_error_state(int failure_status)
 {
-	int publish_status;
+	int failure_errno, publish_status, status;
 
 	if (failure_status == 0)
 		failure_status = EIO;
+	/* Capture before the NVRAM write/logging path can overwrite errno. */
+	failure_errno = rc_service_start_status_errno(failure_status, errno);
 	publish_status = set_wan_unit_error_status(0, 1);
-	return rc_first_service_start_status(failure_status, publish_status);
+	status = rc_first_service_start_status(failure_status, publish_status);
+	rc_service_lifecycle_restore_errno(failure_errno);
+	return status;
 }
 
 static int
