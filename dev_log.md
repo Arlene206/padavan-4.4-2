@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix WAN-up caller checker normalization
+
+- Exact-head Firewall Startup and XY-C1 runs for `731e84e8692d1a1219d3828a5f167106531bfba1` exposed a stale assertion in `scripts/check_modem_wan_start_status.py`: the new WAN-up caller-order check searched a raw `wan_start` body for whitespace-stripped tokens such as `wan_up_status=...` and `errno=0;`. It failed at `wan_start.index(wan_up_call)` with `ValueError` before the later regression checks could finish.
+- Normalize the caller body once through `compact_tokens()` before checking the WAN-up call, preceding errno clear, errno capture and first-status merge. Reuse that tokenized representation for the adjacent physical WAN checks.
+- No production source changed in this checker-only commit. Exact-head Actions for this commit remain the verification boundary.
+
 ## 2026-12-29 — Align compacted WAN wrapper return tokens
 
 - Exact-head Actions for `483bb50e4709929f497764deaebbe6416a49c6bf` found the next checker-only issue after fixing the compactor initialization: `wan_up_wrapper` was whitespace-stripped, but its exit assertion still searched for `return status;`, causing `ValueError: substring not found`. The newly added WAN teardown workflow had the same mismatch for `wan_down_wrapper`.
