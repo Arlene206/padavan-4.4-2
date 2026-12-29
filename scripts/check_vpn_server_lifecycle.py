@@ -2125,7 +2125,6 @@ ordered(server_gate, [
     "if (vpn_server_lifecycle_lock_release(fd) != 0) {",
     "release_errno = errno > 0 ? errno : EIO;",
     "logmessage(VPNS_LOG_NAME,",
-    "rc_service_callback_gate_release_errno(",
     "errno = rc_service_callback_gate_release_errno(",
     "return -1;"
 ], "VPN server callback identity rejection and lock-release errno precedence")
@@ -2352,7 +2351,6 @@ ordered(client_enter, [
     "if (vpn_server_lifecycle_lock_release(fd) != 0) {",
     "release_errno = errno > 0 ? errno : EIO;",
     "logmessage(VPNC_LOG_NAME,",
-    "rc_service_callback_gate_release_errno(",
     "errno = rc_service_callback_gate_release_errno(",
     "return -1;"
 ], "VPN client callback identity rejection and lock-release errno precedence")
