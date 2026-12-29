@@ -3486,11 +3486,19 @@ jobs:
           assert 'system("/usr/bin/iappd.sh stop")' not in stop_services_body
           for command_marker in (
               'system("/usr/bin/iappd.sh restart")',
-              'system("modprobe xt_TPROXY")',
+              'module_smart_load_verified("xt_TPROXY", NULL)',
               'system("/usr/bin/iappd.sh test")',
           ):
               assert command_marker in services_body
-          assert services_body.count("rc_service_system_command_status(") >= 3
+          assert services_body.count("rc_service_system_command_status(") >= 2
+          tproxy_load = services_body.index(
+              'tproxy_module_status = module_smart_load_verified("xt_TPROXY", NULL);'
+          )
+          tproxy_errno = services_body.index("tproxy_module_errno = errno;", tproxy_load)
+          tproxy_aggregate = services_body.index(
+              "start_status = rc_service_start_status_with_errno(", tproxy_errno
+          )
+          assert tproxy_load < tproxy_errno < tproxy_aggregate
           wl_start = services_body.index("wl_auth_start_status = start_8021x_wl();")
           wl_errno = services_body.index("wl_auth_start_errno = errno;", wl_start)
           wl_diagnostic = services_body.index(

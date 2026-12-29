@@ -1,3 +1,11 @@
+## 2026-12-30 — Match TPROXY boot checker to verified module loader
+
+- Exact-main Process inventory/lifecycle run `#52636727342` reached the LAN startup integration step and failed because the workflow still required `system("modprobe xt_TPROXY")` inside `start_services_once()`.
+- The actual source uses `module_smart_load_verified("xt_TPROXY", NULL)`, captures its errno, and merges it with `rc_service_start_status_with_errno()`; the old checker also over-counted `rc_service_system_command_status()` calls after this safer loader replaced the shell command.
+- Updated the regression to require the verified loader, errno capture and status aggregation, while retaining explicit checks for the two remaining iappd system commands. No firmware C source changed.
+
+---
+
 ## 2026-12-30 — Compare TPROXY ordering offsets using whitespace-free normalization
 
 - The exact-main Process inventory/lifecycle regression run `#52635992516` failed at the TPROXY aggregate-order assertion after all preceding checks passed.
