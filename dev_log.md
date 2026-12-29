@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve vlmcsd and iperf3 restart errno after wrapper diagnostics
+
+- The optional-daemon restart callers `restart_vlmcsd()` and `restart_iperf3()` added their own configuration-unavailable log after `service_enabled_mode_status()` had already returned the checked failure. That second log could overwrite errno before returning `config_status`. Their unconfirmed previous-daemon-absence branches also assigned a normalized stop/inventory errno, logged and returned without restoring it.
+- Restore the checked configuration errno after the config diagnostic and save/restore `failure_errno` after the stop-postcondition diagnostic. Extend the existing process-integration restart matrix to require both configuration and unconfirmed-stop log → restore → return orderings for Shadowsocks tunnel, vlmcsd and iperf3. Stop inventory and fail-closed start gating are unchanged.
+- Parent SHA `3493edd17bd6a62f386c98889ace6ac17649a0ae` had exact-SHA Actions queued/pending for Shadowsocks #52468203673, Process #52468203800, XY-C1 #52468203862 and AI handoff #52468203860 at the last poll. New same-SHA checks are required for this fix.
+
 ## 2026-12-29 — Preserve legacy ss-tunnel lifecycle errno
 
 - The compatibility-only `ss-tunnel` RC hooks still allowed diagnostics to overwrite meaningful error state. `ss_tunnel_script_status()` treated expected `ENOENT` as an inactive helper but left stale errno set; start/stop helper lookup failures and the missing-helper unsafe-stop branch logged then returned without restoring errno. `restart_ss_tunnel()` also logged a checked enable-config failure and an unconfirmed previous-daemon-absence failure before returning without restoring the primary cause.

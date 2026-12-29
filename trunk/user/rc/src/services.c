@@ -3252,6 +3252,7 @@ int restart_vlmcsd(void)
 {
 	int enabled = 0;
 	int config_status, stop_status, stop_errno = 0, scan_error = 0;
+	int failure_errno;
 	enum process_presence process_state;
 
 	config_status = service_enabled_mode_status(
@@ -3260,6 +3261,7 @@ int restart_vlmcsd(void)
 		logmessage(LOGNAME,
 			   "vlmcsd restart aborted because configuration is unavailable (status=%d)",
 			   config_status);
+		rc_service_lifecycle_restore_errno(config_status);
 		return config_status;
 	}
 
@@ -3269,11 +3271,13 @@ int restart_vlmcsd(void)
 		stop_errno = errno;
 		process_state = optional_daemon_presence("vlmcsd", &scan_error);
 		if (!optional_daemon_restart_can_start(stop_status, process_state)) {
-			errno = optional_daemon_stop_failure_errno(
+			failure_errno = optional_daemon_stop_failure_errno(
 				stop_status, stop_errno, process_state, scan_error);
+			errno = failure_errno;
 			logmessage(LOGNAME,
 				   "vlmcsd restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
 				   stop_status, process_state, scan_error);
+			rc_service_lifecycle_restore_errno(failure_errno);
 			return stop_status;
 		}
 		logmessage(LOGNAME,
@@ -3340,6 +3344,7 @@ int restart_iperf3(void)
 {
 	int enabled = 0;
 	int config_status, stop_status, stop_errno = 0, scan_error = 0;
+	int failure_errno;
 	enum process_presence process_state;
 
 	config_status = service_enabled_mode_status(
@@ -3348,6 +3353,7 @@ int restart_iperf3(void)
 		logmessage(LOGNAME,
 			   "iperf3 restart aborted because configuration is unavailable (status=%d)",
 			   config_status);
+		rc_service_lifecycle_restore_errno(config_status);
 		return config_status;
 	}
 
@@ -3357,11 +3363,13 @@ int restart_iperf3(void)
 		stop_errno = errno;
 		process_state = optional_daemon_presence("iperf3", &scan_error);
 		if (!optional_daemon_restart_can_start(stop_status, process_state)) {
-			errno = optional_daemon_stop_failure_errno(
+			failure_errno = optional_daemon_stop_failure_errno(
 				stop_status, stop_errno, process_state, scan_error);
+			errno = failure_errno;
 			logmessage(LOGNAME,
 				   "iperf3 restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
 				   stop_status, process_state, scan_error);
+			rc_service_lifecycle_restore_errno(failure_errno);
 			return stop_status;
 		}
 		logmessage(LOGNAME,
