@@ -95,11 +95,25 @@ def main() -> None:
     inic_start = compact(function_body(
         source, "start_inic_mii(int inic_enabled, int radio_on,"
     ))
+    bridge_record = (
+        "operation_status=wireless_bridge_membership_record("
+        "&all_started,ifname_inic,requires_8021x);"
+    )
+    bridge_failure_gate = "if(operation_status!=0)gotofail_start;"
+    bridge_record_pos = inic_start.index(bridge_record)
+    bridge_failure_pos = inic_start.index(bridge_failure_gate, bridge_record_pos)
+    inic_test = compact(function_body(
+        tests, "test_inic_start_failure_preserves_primary_errno(void)"
+    ))
     require(
         inic_start.count("wireless_inic_radio_transition_report_cleanup(") == 2 and
         "wireless_radio_rollback_error_status(radio_transition_cleanup_status)" in inic_start and
-        "radio-transition=%d" in inic_start,
-        "iNIC startup must preserve and report radio-transition rollback failures",
+        "radio-transition=%d" in inic_start and
+        bridge_record_pos < bridge_failure_pos and
+        "operation_status=-EIO;" not in inic_start[bridge_record_pos:bridge_failure_pos] and
+        "wireless_radio_bridge_membership_operation_status(1,-1,EACCES)" in inic_test and
+        "wireless_inic_start_failure_result(bridge_attach_status,EACCES)!=-EACCES" in inic_test,
+        "iNIC startup must retain a concrete bridge-attach errno through rollback",
     )
     inic_health = compact(function_body(source, "check_inic_mii_rebooted(void)"))
     require(
@@ -303,11 +317,11 @@ def main() -> None:
         "is_add,operation_status,operation_errno);"
     )
     require(
-        raw_bridge_call in membership_body and
-        errno_capture in membership_body and
-        status_normalize in membership_body and
+        "errno=0;" in membership_body and
+        membership_body.index("errno=0;") < membership_body.index(raw_bridge_call) <
+        membership_body.index(errno_capture) < membership_body.index(status_normalize) and
         "errno=-status;" in membership_body,
-        "bridge membership helper must capture errno and return a normalized negative RC status",
+        "bridge membership helper must clear/capture errno and return a normalized negative RC status",
     )
     require(
         "wireless_radio_bridge_membership_operation_status" in policy and

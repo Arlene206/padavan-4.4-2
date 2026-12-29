@@ -1822,11 +1822,18 @@ static int test_inic_radio_power_off_failure_does_not_publish(void)
 static int
 test_inic_start_failure_preserves_primary_errno(void)
 {
+	int bridge_attach_status;
+
+	bridge_attach_status = wireless_radio_bridge_membership_operation_status(
+		1, -1, EACCES);
 	return wireless_inic_start_failure_result(EACCES, EBUSY) != -EACCES ||
 	       wireless_inic_start_failure_result(-EBUSY, EACCES) != -EBUSY ||
 	       wireless_inic_start_failure_result(-1, ENOENT) != -ENOENT ||
 	       wireless_inic_start_failure_result(-1, 0) != -EIO ||
-	       wireless_inic_start_failure_result(0, EIO) != -EIO;
+	       wireless_inic_start_failure_result(0, EIO) != -EIO ||
+	       bridge_attach_status != -EACCES ||
+	       wireless_inic_start_failure_result(
+		       bridge_attach_status, EACCES) != -EACCES;
 }
 
 static int

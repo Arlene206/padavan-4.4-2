@@ -839,6 +839,7 @@ wireless_bridge_membership_record(int *all_started, const char *ifname, int is_a
 {
 	int operation_status, operation_errno, status;
 
+	errno = 0;
 	operation_status = br_add_del_if(IFNAME_BR, ifname, is_add);
 	operation_errno = errno;
 	status = wireless_radio_bridge_membership_operation_status(
@@ -2142,12 +2143,10 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_
 		}
 
 		/* Add rai0 to bridge when 802.1X requires it. */
-		wireless_bridge_membership_record(
+		operation_status = wireless_bridge_membership_record(
 			&all_started, ifname_inic, requires_8021x);
-		if (!all_started) {
-			operation_status = -EIO;
+		if (operation_status != 0)
 			goto fail_start;
-		}
 		return 0;
 
 fail_start:

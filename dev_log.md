@@ -1,4 +1,5 @@
-## 2026-12-29 — Align sysctl and static IPTV errno source contracts
+## 2026-12-29 — Preserve iNIC bridge attach errno and align WAN contracts
+- Wireless review found `wireless_bridge_membership_record()` left errno uncleared before the raw bridge ioctl, allowing stale errno to be used on a raw `-1` result. It now clears errno before the call. More importantly, `start_inic_mii()` ignored the helper's concrete negative status and overwrote it with generic `-EIO`; the caller now propagates the actual bridge error through rollback. The GNU89 policy regression models bridge `EACCES`, and the source checker guards both changes.
 
 - Exact SHA `ccf2b741ee6a8aaf57bea4732389599461d1463e`: USB modem #52568833321 and Firewall #52568833534 reached the sysctl errno source contract, then raised `ValueError` because `compact_tokens()` removes the space in `return restart_status;`. The assertion now uses the normalized token `returnrestart_status;`.
 - WAN route #52568833640 reached the static IPTV policy contract after the earlier VLAN rollback and startup checks passed. It failed because the checker still expected a direct `route_status_accumulate` return; the implementation deliberately attempts multicast after route failure, merges route/proxy statuses, then restores the first errno. The checker now asserts this exact ordered sequence.
