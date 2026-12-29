@@ -23,8 +23,6 @@ on:
       - "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c"
       - "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h"
       - "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c"
-      - "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h"
-      - "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c"
       - "trunk/user/rc/src/wan6_teardown_policy.h"
       - "trunk/user/rc/src/tests/wan6_teardown_policy.c"
       - "trunk/user/rc/src/net_lan6.c"
@@ -61,9 +59,13 @@ on:
       - "trunk/user/rc/src/net_wan6.c"
       - "trunk/user/rc/src/wan6_startup_snapshot_policy.h"
       - "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c"
+      - "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c"
       - "trunk/user/rc/src/wan6_teardown_policy.h"
       - "trunk/user/rc/src/tests/wan6_teardown_policy.c"
       - "trunk/user/rc/src/net_lan6.c"
+      - "trunk/user/rc/src/lan6_reset_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/lan6_reset_snapshot_policy.c"
       - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/net_wan.c"
@@ -75,7 +77,6 @@ on:
       - "trunk/user/rc/src/net_ppp.c"
       - "trunk/user/rc/src/ppp_wan_option_policy.h"
       - "trunk/user/rc/src/tests/ppp_wan_option_policy.c"
-
 jobs:
   ipv6-service-type:
     runs-on: ubuntu-latest

@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair IPv6 workflow push/pull_request coverage
+
+- Audited `.github/workflows/ipv6-service-type-stability.yml`: its push filter had 38 entries but only 36 unique paths (two duplicate DHCPv6 callback policy/test entries). The pull_request filter had 32 entries and omitted four tested dependencies: `wan6_dhcp_callback_snapshot_policy.h`, its regression test, `lan6_reset_snapshot_policy.h` and its regression test.
+- Rebuilt both event filters from the same 36-path dependency list. Extended `check_ipv6_service_type_status.py` to require the exact dependency set, reject duplicates and assert push/pull_request list parity so future drift fails CI.
+- Prior exact-head d1c964b Actions are all PASS. XY-C1 firmware L3 (build, TRX verification, artifact upload) and DBDC cross-build are verified separately on product-source SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; physical-router L4 remains unverified.
+
 ## 2026-12-29 — Repair process lifecycle source checker fixture and workflow path parser
 
 - Exact-head Process lifecycle #52604381870 reached the final integration checker after all preceding regressions passed, then failed because the checker asserted `test_process_inventory_reads_one_pid` against an undefined `process_pidfile_test` variable. The test is actually in `trunk/user/shared/src/tests/process_pidfile.c`; the checker now explicitly loads that fixture.

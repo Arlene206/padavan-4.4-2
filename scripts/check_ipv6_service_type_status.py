@@ -1303,3 +1303,78 @@ final_log = down_compact.index(
 final_restore = down_compact.index("errno=failure_errno>0?failure_errno:EIO;", final_log)
 final_return = down_compact.index("returnstatus;", final_restore)
 assert final_log < final_restore < final_return
+
+# Keep both GitHub event filters complete for every source, policy, test and
+# checker consumed by this regression. A push-only path can silently skip the
+# tests for a pull request that changes that file.
+ipv6_workflow = (
+    ROOT / ".github/workflows/ipv6-service-type-stability.yml"
+).read_text()
+
+
+def ipv6_workflow_trigger_paths(source, event):
+    lines = source.splitlines()
+    event_header = "  " + event + ":"
+    try:
+        event_index = lines.index(event_header)
+    except ValueError as error:
+        raise AssertionError("missing " + event + " event in IPv6 workflow") from error
+    if event_index + 1 >= len(lines) or lines[event_index + 1] != "    paths:":
+        raise AssertionError("missing " + event + " paths in IPv6 workflow")
+
+    paths = []
+    for line in lines[event_index + 2:]:
+        if not line.startswith("      - "):
+            break
+        paths.append(line[8:].strip().strip('"'))
+    assert paths, event + " IPv6 path filter is empty"
+    assert len(paths) == len(set(paths)), event + " IPv6 path filter contains duplicates"
+    return paths
+
+
+ipv6_push_paths = ipv6_workflow_trigger_paths(ipv6_workflow, "push")
+ipv6_pr_paths = ipv6_workflow_trigger_paths(ipv6_workflow, "pull_request")
+required_ipv6_workflow_paths = {
+    ".github/workflows/ipv6-service-type-stability.yml",
+    "scripts/check_ipv6_service_type_status.py",
+    "trunk/user/shared/src/netutils.c",
+    "trunk/user/shared/src/netutils.h",
+    "trunk/user/shared/src/ipv6_service_type_policy.h",
+    "trunk/user/shared/src/tests/ipv6_service_type_policy.c",
+    "trunk/user/rc/src/net6.c",
+    "trunk/user/rc/src/ipv6_restart_policy.h",
+    "trunk/user/rc/src/tests/ipv6_restart_policy.c",
+    "trunk/user/rc/src/service_start_status.h",
+    "trunk/user/rc/src/tests/ipv6_cleanup_policy.c",
+    "trunk/user/rc/src/ipv6_cleanup_policy.h",
+    "trunk/user/rc/src/rc.h",
+    "trunk/user/rc/src/ipv6_boot_policy.h",
+    "trunk/user/rc/src/tests/ipv6_boot_policy.c",
+    "trunk/user/rc/src/net_wan6.c",
+    "trunk/user/rc/src/wan6_startup_snapshot_policy.h",
+    "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c",
+    "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h",
+    "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c",
+    "trunk/user/rc/src/wan6_teardown_policy.h",
+    "trunk/user/rc/src/tests/wan6_teardown_policy.c",
+    "trunk/user/rc/src/net_lan6.c",
+    "trunk/user/rc/src/lan6_reset_snapshot_policy.h",
+    "trunk/user/rc/src/tests/lan6_reset_snapshot_policy.c",
+    "trunk/user/rc/src/net_lan.c",
+    "trunk/user/rc/src/services_stor.c",
+    "trunk/user/rc/src/net_wan.c",
+    "trunk/user/rc/src/vpn_openvpn.c",
+    "trunk/user/rc/src/openvpn_ipv6_protocol_policy.h",
+    "trunk/user/rc/src/tests/openvpn_ipv6_protocol_policy.c",
+    "trunk/user/rc/src/rc.c",
+    "trunk/user/rc/src/firewall_ex.c",
+    "trunk/user/rc/src/net_ppp.c",
+    "trunk/user/rc/src/ppp_wan_option_policy.h",
+    "trunk/user/rc/src/tests/ppp_wan_option_policy.c",
+}
+assert set(ipv6_push_paths) == required_ipv6_workflow_paths, (
+    "IPv6 push filter omits or adds a tested dependency"
+)
+assert ipv6_push_paths == ipv6_pr_paths, (
+    "IPv6 push/pull_request path filters diverge"
+)
