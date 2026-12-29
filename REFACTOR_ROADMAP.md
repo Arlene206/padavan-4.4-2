@@ -1,6 +1,13 @@
-## 2026-12-28 — Firmware-abort storage restore includes independently active whole-disk nodes
+## 2026-12-29 — XY-C1 firmware tree verified after IPv6 LAN snapshot and storage restore fixes (CLOSED — L3 PASS)
 
-- Product SHA 829844baef69806bf786dd87caf06c915cb2f96c fixes the restore policy to replay an active whole-device node as well as every active child partition; the regression covers success and first-error aggregation. Storage hotplug and XY-C1 exact-head runs were pending at last poll; no L3/L4 claim.
+- Product tree at `f136062044c0036fb9c47c73511f474293c11923` includes the IPv6 LAN snapshot-before-global-flush fix (`427451dd978f811feeb4530c4e04b98cf59d290a`) and the whole-disk plus partition restore fix (`829844baef69806bf786dd87caf06c915cb2f96c`). The IPv6 service-type GNU89/Werror/ASan/UBSan suite and source-order contract passed on descendant `debc7b940bda81ab3761264a52476971739e4d48` (#52620670124).
+- Exact XY-C1 run #52621553025 on f136 SUCCESS: Build XY-C1 and TRX verification succeeded; artifact #18187921158 (`XY-C1-firmware-f136062044c0036fb9c47c73511f474293c11923`, 13,070,264 bytes, SHA-256 `eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b`) was uploaded and is not expired. This closes same-source L3 build/package evidence for the product tree.
+- Current main `870824e58fc564b4aa91f738094b1a521f78154f` is three commits ahead of f136, and compare shows only `SESSION_HANDOFF.md`, `dev_log.md` and `scripts/check_wireless_radio_control_error.py` changed. No product C/source tree changed after the successful firmware build.
+- Exact 870 push Actions: 10/10 workflows completed SUCCESS (Wireless radio state, AI handoff documentation, HTTPD security, 802.1x, and all six MiniUPnP regression workflows). Physical-router hardware validation L4 remains NOT VERIFIED.
+
+## 2026-12-28 — Firmware-abort storage restore includes independently active whole-disk nodes (CLOSED — XY-C1 L3 PASS)
+
+- Product SHA `829844baef69806bf786dd87caf06c915cb2f96c` restores active whole-device nodes as well as each active child partition; the regression covers success and first-error aggregation. The exact descendant f136 XY-C1 Build/TRX/artifact passed (#52621553025); see the 2026-12-29 record above for artifact identity and current product-tree equivalence. Physical-router L4 remains unverified.
 
 ## 2026-12-28 — Removable-storage rollback retry and safe-eject errno isolation (CLOSED — HOST CI PASS)
 

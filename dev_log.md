@@ -1,3 +1,12 @@
+## 2026-12-29 — Exact XY-C1 L3 build and current-main Actions verified
+
+- Current product tree SHA `f136062044c0036fb9c47c73511f474293c11923` passed XY-C1 run #52621553025: Build XY-C1, TRX verification and artifact upload all succeeded. Artifact #18187921158 is `XY-C1-firmware-f136062044c0036fb9c47c73511f474293c11923`, 13,070,264 bytes, not expired, digest `sha256:eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b`.
+- The product tree contains the IPv6 snapshot-before-global-flush correction and the storage whole-device restore correction. Current main `870824e58fc564b4aa91f738094b1a521f78154f` differs from f136 only in `SESSION_HANDOFF.md`, `dev_log.md`, and the wireless source checker; no product C/source changed after the successful firmware build.
+- Exact 870 main push Actions 10/10 PASS: Wireless #52622285280, AI handoff #52622285358, HTTPD #52622285331, 802.1x #52622285371, MiniUPnP network/lease #52622285334, UDP #52622285336, select #52622285270, SSDP #52622285379, NFQUEUE #52622285475, and options #52622285496. L3 build/TRX/artifact is verified for this unchanged product tree; physical-router L4 remains NOT VERIFIED.
+- Read-only audit of the remaining detect_internet signal dispatch and WAN pause notifier found no demonstrable defect; no speculative source change was made.
+
+---
+
 ## 2026-12-30 — Align APCLI raw errno regression source markers
 
 - Exact SHA `050c51a4a977fb3ca46193f01d50e134429e8314` Wireless #52622023073 passed MLME ordering and APCLI cleanup aggregate checks, then failed at `scripts/check_wireless_radio_control_error.py:513`. The checker expected positive equality expressions for `wireless_apcli_cleanup_interface_operation_status()` cases; the C regression intentionally places the negated expected-result comparisons inside its failure predicate: `(-1,EACCES) != -EACCES`, `(-1,ENODEV) != 0`, and `(-1,0) != -EIO`. Corrected the three source markers; no runtime or test logic changed.
