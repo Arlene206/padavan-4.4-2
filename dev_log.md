@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve AP-client startup errno through rollback diagnostics
+
+- `start_wifi_apcli_wl_internal()` and `start_wifi_apcli_rt_internal()` set a normalized negative RC status for failed NVRAM snapshot/WISP bridge decisions, log the failure, then call `wireless_apcli_start_fail()`. That helper sampled ambient errno only on entry, after the caller's log could already overwrite it; rollback logs could also change it before return. The returned status and errno could therefore disagree.
+- Add `wireless_apcli_start_failure_errno()`: preserve the positive/negative primary status first; use cleanup status only when startup itself succeeded; use captured errno for raw `-1` or no-status fallback. The rollback helper computes this before cleanup and restores it after its final diagnostic.
+- Add GNU89 policy cases for primary-error precedence, cleanup-only failure, raw-`-1` fallback and missing-errno EIO. Extend `check_wireless_radio_control_error.py` to assert source ordering and regression cases. Exact-head Wireless radio-state Actions pending; no target-build claim.
+
 ## 2026-12-29 — Normalize worker-start diagnostic source matchers
 
 - The worker-start source checker added in `f0cf8f0bb85cab12e0de5c5870daf993de641a04` compacts `rwfs_optware_start_worker()` with `"".join(...split())`; its two new diagnostic searches still contained spaces inside the expected C message literals. Apply the same normalization to both expected `logmessage()` prefixes so the checker compares like-for-like. This is a test-only correction; the production errno contract and GNU89 mapping cases remain unchanged.

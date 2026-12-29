@@ -1,8 +1,9 @@
-## 2026-12-29 continuation checkpoint — Optware worker start checker normalization
+## 2026-12-29 continuation checkpoint — AP-client startup errno
 
 ## Current repository state
 
 - Production fixes: `a5a1481b923a222265fd33bd75d41432bfb7491e` fixes PID 1 LAN caller errno propagation; `d09260ecb80a51c4eb5d9b75eff45f7626c14a3b` fixes watchdog NTP refresh errno; `65364afbb103b91cbb57d007c3def9a24bbf76c7` restores errno after eight wireless AP preflight failures; `2c3ee005c5ad1e7fddedeb4928b7195fe51773a1` fixes MTD Optware stop errno; `f0cf8f0bb85cab12e0de5c5870daf993de641a04` fixes Optware worker busy/command preflight errno and adds policy coverage.
+- Current parent main before AP-client patch: `2acdcd69b640bc89686a1be1ccf4f9d37e51bfc5` only normalizes the two Optware worker diagnostic source-check strings; no production change.
 - `5ce03b8` and `9d4a070` each repaired a successive whitespace mismatch in the stop checker. The exact Storage daemon run #52479413889 on `9d4a070` was still in progress at last poll; its result does not include the new worker-start code from `f0cf8f0`.
 - The worker-start checker added on `f0cf8f0` had two remaining expected-message strings with spaces even though it compacts the C function by removing whitespace. This follow-up normalizes both expected messages; production source and C policy tests are unchanged.
 - The `2c3ee` USB storage hotplug #52478968157, Process fail-closed #52478968037, Process inventory #52478967931, NVRAM audit #52478968146, Router mode #52478968136, WAN route #52478967808, workflow-size #52478967955, AI handoff #52478968081 and watchdog signal/lifecycle #52478968063 completed PASS. XY-C1 #52478967914 and Wireless DBDC #52478967895 were still running at last poll; no L3 claim.
@@ -10,16 +11,16 @@
 
 ## Active task
 
-Validate the checker normalization on its exact SHA, then validate Optware worker-start errno behavior with the dedicated Storage and USB hotplug workflows. Fix compile, source-contract or sanitizer failures from exact job logs. Poll the old stop workflow #52479413889 and outstanding XY-C1/DBDC runs.
+Validate this AP-client startup errno correction on its exact SHA using Wireless radio-state regression/source checker. Also inspect exact Storage workflow #52479910603 for the `f0cf8f0` worker-start change, poll predecessor stop workflow #52479413889 and hotplug/XY-C1/DBDC runs; repair failures only from actual logs.
 
 ## Verification boundary
 
 - Optware stop implementation and policy tests passed on `2c3ee`, but its first dedicated checker attempt failed on compacted diagnostic strings. `9d4a070` repaired the second stop matcher; its exact run #52479413889 was still in progress at last poll.
-- The new worker-start busy/command errno behavior was committed at `f0cf8f0` with policy assertions; its exact-SHA CI has not been observed yet. Firmware L3 requires same-SHA build, TRX and artifact upload PASS. Physical-router L4 remains NOT VERIFIED.
+- The worker-start busy/command errno behavior was committed at `f0cf8f0` with policy assertions. Its current-head exact Storage run #52479910603 is queued; predecessor run #52479766548 was still running at last poll. AP-client errno change in this commit is pending exact-head Wireless Actions. Firmware L3 requires same-SHA build, TRX and artifact upload PASS. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, inspect its Storage daemon start/stop errno and USB storage hotplug exact-head runs, and poll #52479413889. Confirm the new worker-start checker, GNU89 mappings and runtime/storage regressions. Repair any actual failure from job logs; continue a separate confirmed P1 production slice while other Actions are pending. Startup recovery is complete; do not repeat it or touch the frozen backup.
+Fetch live `main`, inspect exact-head Wireless radio-state for AP-client errno and Storage worker-start/stop plus USB hotplug workflows. Poll #52479413889 and the current worker-start run #52479910603; inspect exact failed steps/logs before repair. Continue an independent confirmed P1 source defect while Actions are pending. Startup recovery is complete; do not repeat it or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

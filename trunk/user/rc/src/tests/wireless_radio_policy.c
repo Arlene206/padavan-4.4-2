@@ -135,6 +135,31 @@ test_apcli_cleanup_failure_is_separate_from_primary_start_failure(void)
 }
 
 static int
+test_apcli_failure_errno_preserves_primary_and_cleanup_causes(void)
+{
+	if (wireless_apcli_start_failure_errno(-EACCES, -EBUSY, EINTR) !=
+		    EACCES ||
+	    wireless_apcli_start_failure_errno(EACCES, -EBUSY, EINTR) !=
+		    EACCES)
+		return 1;
+
+	/* Cleanup is authoritative only when startup itself succeeded. */
+	if (wireless_apcli_start_failure_errno(0, -EBUSY, EINTR) !=
+		    EBUSY ||
+	    wireless_apcli_start_failure_errno(0, EBUSY, EINTR) !=
+		    EBUSY)
+		return 1;
+
+	/* Raw -1 uses only errno captured before diagnostics. */
+	if (wireless_apcli_start_failure_errno(-1, -EBUSY, ENOENT) !=
+		    ENOENT ||
+	    wireless_apcli_start_failure_errno(-1, -EBUSY, 0) != EIO)
+		return 1;
+
+	return wireless_apcli_start_failure_errno(0, 0, 0) != EIO;
+}
+
+static int
 test_apcli_cleanup_normalizes_absent_interface_and_bridge(void)
 {
 	if (wireless_apcli_cleanup_interface_status(0) != 0 ||
@@ -2769,6 +2794,7 @@ main(void)
 	if (test_wireless_radio_mode_x_status() ||
 	    test_apcli_rollback_keeps_bridge_when_interface_stop_fails() ||
 	    test_apcli_cleanup_failure_is_separate_from_primary_start_failure() ||
+	    test_apcli_failure_errno_preserves_primary_and_cleanup_causes() ||
 	    test_apcli_cleanup_normalizes_absent_interface_and_bridge() ||
 	    test_apcli_wisp_config_fails_closed() ||
 	    test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed() ||

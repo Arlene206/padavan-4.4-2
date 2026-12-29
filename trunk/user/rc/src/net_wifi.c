@@ -686,7 +686,10 @@ wireless_apcli_start_fail(const char *ifname, int bridge_managed,
 	};
 	wireless_apcli_cleanup_context_t context;
 	int interface_status = 0, bridge_status = 0;
-	int cleanup_status, saved_errno = errno;
+	int cleanup_status, saved_errno;
+
+	saved_errno = wireless_apcli_start_failure_errno(
+		primary_status, 0, errno);
 
 	if (cleanup_failure_status_out)
 		*cleanup_failure_status_out = 0;
@@ -713,8 +716,8 @@ wireless_apcli_start_fail(const char *ifname, int bridge_managed,
 			   "AP-client startup rollback could not detach %s from %s (status=%d)",
 			   ifname, IFNAME_BR, bridge_status);
 	if (cleanup_status != 0)
-		errno = saved_errno > 0 ? saved_errno :
-			(cleanup_status < 0 ? -cleanup_status : EIO);
+		errno = wireless_apcli_start_failure_errno(
+			primary_status, cleanup_status, saved_errno);
 	return cleanup_status;
 }
 

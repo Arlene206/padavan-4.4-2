@@ -753,6 +753,32 @@ wireless_apcli_start_cleanup_failure_status(int interface_status,
 	return wireless_radio_status_merge(interface_status, bridge_status);
 }
 
+/*
+ * Preserve the initiating AP-client startup failure across rollback and
+ * diagnostic logging. When startup itself succeeded but cleanup failed,
+ * report the cleanup errno; use captured errno only for raw -1 results.
+ */
+static inline int
+wireless_apcli_start_failure_errno(int primary_status, int cleanup_status,
+				   int fallback_errno)
+{
+	if (primary_status > 0)
+		return primary_status;
+	if (primary_status < 0 && primary_status != -1)
+		return -primary_status;
+	if (primary_status == -1)
+		return fallback_errno > 0 ? fallback_errno : EIO;
+
+	if (cleanup_status > 0)
+		return cleanup_status;
+	if (cleanup_status < 0 && cleanup_status != -1)
+		return -cleanup_status;
+	if (cleanup_status == -1)
+		return fallback_errno > 0 ? fallback_errno : EIO;
+
+	return fallback_errno > 0 ? fallback_errno : EIO;
+}
+
 typedef int (*wireless_apcli_cleanup_step)(void *context);
 
 typedef struct wireless_apcli_cleanup_ops {

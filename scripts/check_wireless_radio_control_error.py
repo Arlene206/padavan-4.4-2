@@ -505,6 +505,52 @@ def main() -> None:
                 f"{signature}: {status} must restore its errno after the startup diagnostic",
             )
 
+    # AP-client startup cleanup logs after the original preflight/driver
+    # failure. Derive errno from the normalized primary result, not ambient
+    # errno sampled after a caller's diagnostic has already run.
+    apcli_failure = compact(function_body(
+        source,
+        "wireless_apcli_start_fail(const char *ifname, int bridge_managed,",
+    ))
+    apcli_errno_capture = (
+        "saved_errno=wireless_apcli_start_failure_errno("
+        "primary_status,0,errno);"
+    )
+    apcli_cleanup = "cleanup_status=wireless_apcli_start_cleanup_run("
+    apcli_errno_restore = (
+        "errno=wireless_apcli_start_failure_errno("
+        "primary_status,cleanup_status,saved_errno);"
+    )
+    apcli_return = "returncleanup_status;"
+    capture_at = apcli_failure.index(apcli_errno_capture)
+    cleanup_at = apcli_failure.index(apcli_cleanup, capture_at)
+    restore_at = apcli_failure.index(apcli_errno_restore, cleanup_at)
+    return_at = apcli_failure.index(apcli_return, restore_at)
+    last_diagnostic = apcli_failure.rfind("logmessage(", cleanup_at, restore_at)
+    require(
+        capture_at < cleanup_at < last_diagnostic < restore_at < return_at,
+        "AP-client startup rollback must restore the initiating errno after all cleanup diagnostics",
+    )
+    failure_errno = compact(function_body(
+        policy, "wireless_apcli_start_failure_errno(int primary_status,"
+    ))
+    require(
+        "if(primary_status>0)returnprimary_status;" in failure_errno and
+        "if(primary_status<0&&primary_status!=-1)return-primary_status;" in failure_errno and
+        "if(cleanup_status>0)returncleanup_status;" in failure_errno and
+        "fallback_errno>0?fallback_errno:EIO" in failure_errno,
+        "AP-client failure errno must prefer the primary status and use cleanup/fallback only when appropriate",
+    )
+    compact_tests = compact(tests)
+    for marker in (
+        "wireless_apcli_start_failure_errno(-EACCES,-EBUSY,EINTR)!=EACCES",
+        "wireless_apcli_start_failure_errno(0,-EBUSY,EINTR)!=EBUSY",
+        "wireless_apcli_start_failure_errno(-1,-EBUSY,ENOENT)!=ENOENT",
+        "wireless_apcli_start_failure_errno(-1,-EBUSY,0)!=EIO",
+    ):
+        require(marker in compact_tests,
+                "missing AP-client primary/cleanup errno regression: " + marker)
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 
