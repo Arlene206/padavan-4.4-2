@@ -3,6 +3,7 @@ name: RC hardware module load preflight regression
 on:
   push:
     paths:
+      - "scripts/check_rc_boot_module_loads.py"
       - ".github/workflows/wireless-module-load-policy.yml"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/common_ex.c"
@@ -12,6 +13,7 @@ on:
       - "trunk/user/rc/src/tests/wireless_module_load_policy.c"
   pull_request:
     paths:
+      - "scripts/check_rc_boot_module_loads.py"
       - ".github/workflows/wireless-module-load-policy.yml"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/common_ex.c"

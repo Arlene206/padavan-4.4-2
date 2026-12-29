@@ -1,3 +1,11 @@
+## 2026-12-29 rolling-window rotation — part-094
+
+- [part-094.md](2026/12/part-094.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-29 — Align main AP source checker with raw errno path** through **2026-12-30 07:02 UTC+8 — Update downstream IPv6 integration contracts for ordered flush**; 89193 UTF-8 bytes; Git blob `5a5b1ea80e6bee5a930ab74c26208ea2cef27dd7`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `90ec392d4791bea400326feeb60a059300b99112`). The oldest 100 complete records are preserved without rewriting; the newest 20 remain in root `dev_log.md`.
+- Original pre-rotation root `dev_log.md` blob: `90ec392d4791bea400326feeb60a059300b99112`.
+
+| `docs/dev-log/2026/12/part-094.md` | 100 | 2026-12-29 — Align main AP source checker with raw errno path → 2026-12-30 07:02 UTC+8 — Update downstream IPv6 integration contracts for ordered flush | 89193 | `5a5b1ea80e6bee5a930ab74c26208ea2cef27dd7` |
+
 ## 2026-12-29 rolling-window rotation — part-093
 
 - [part-093.md](2026/12/part-093.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-29 — Repair USB removal errno checker whitespace** through **2026-12-29 — Restore APCLI and main-AP raw-status workflow assertions**; 99183 UTF-8 bytes; Git blob SHA is recorded below.

@@ -53,7 +53,10 @@ assert "module_smart_load_verified(const char *module_name, const char *module_p
 
 assert "loaded = ops->is_loaded(module_name);" in policy
 assert "if (loaded < 0)" in policy
-assert "return rc_module_probe_error_errno(loaded);" in policy
+load_policy = body(policy, "rc_module_load_verified(const char *module_name, const char *module_param,")
+unload_policy = body(policy, "rc_module_unload_verified(const char *module_name, int recurse_unload,")
+assert load_policy.count("return rc_module_probe_error_errno(loaded);") == 2
+assert unload_policy.count("return rc_module_probe_error_errno(loaded);") == 2
 probe_error = body(policy, "rc_module_probe_error_errno(int probe_status)")
 assert "probe_status == INT_MIN ? EIO : -probe_status;" in probe_error
 assert "return loaded == 1 ? 0 : EIO;" in policy
