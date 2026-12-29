@@ -1,3 +1,8 @@
+## 2026-12-29 — Align Optware source contract with PID-generation revalidation
+
+- Exact Process fail-closed run #52427284574 on `4bf0cc9b7be4d1ff5cf76fda55b69e015be6e7f3` ran the shared shell lifecycle regression successfully, as well as all earlier process, PPPoE and RC/PID 1 policy checks. It failed only at `scripts/check_optware_lifecycle_lock.py`: the old checker expected a positive argv[0] equality branch, while the safe implementation now uses the inverse branch to select argv[1] fallback, then compares the complete post-cmdline stat identity with the initial tuple.
+- Updated the source contract to assert the actual inverse branch, explicit post-cmdline start-time/match-mode revalidation, and the deterministic PID-reuse/no-signal regression marker. This is a checker synchronization fix; process source and the passing shell regression remain unchanged. Exact-head Process workflow must rerun on the new commit.
+
 ## 2026-12-29 — Revalidate shell process generation after truncated-name cmdline lookup
 
 - The shared shell process-lifecycle helper parsed `/proc/PID/stat` once, then read `/proc/PID/cmdline` to corroborate a truncated 15-byte `comm` prefix. A PID recycled between those reads could therefore combine the old process start time with the replacement's matching argv[1] and later authorize a PID-scoped signal against the replacement during its final identity check.
