@@ -636,6 +636,26 @@ def main() -> None:
         require(marker in compact_tests,
                 "missing 802.1X stop errno policy regression: " + marker)
 
+    # 802.1X setup aggregates authenticator and RSSI command errors. Later
+    # RSSI operations/logging must not leave errno unrelated to the first result.
+    for signature in ("start_8021x_wl(void)", "start_8021x_rt(void)"):
+        start_auth = compact(function_body(source, signature))
+        restore = (
+            "rc_service_lifecycle_restore_errno("
+            "wireless_radio_startup_failure_errno(0,start_status));"
+        )
+        restore_at = start_auth.rindex(restore)
+        final_return = start_auth.rindex("returnstart_status;")
+        require(
+            restore_at < final_return,
+            f"{signature}: restore errno for the final aggregated startup result",
+        )
+        require(
+            start_auth.rindex("start_status=wireless_radio_status_merge(start_status,status);")
+            < restore_at,
+            f"{signature}: all per-radio startup commands must finish before errno restore",
+        )
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 

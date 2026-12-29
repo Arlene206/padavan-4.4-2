@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve 802.1X startup errno after final RSSI operations
+
+- `start_8021x_wl()` and `start_8021x_rt()` can fail to launch the authenticator, store that negative status in `start_status`, then continue with two RSSI `doSystem()` calls and diagnostics. Each later operation resets/overwrites ambient errno, but the functions finally return the original aggregated nonzero `start_status`, leaving the caller with a mismatched errno (often zero).
+- Restore errno from the final aggregate result via the existing `wireless_radio_startup_failure_errno(0, start_status)` after both RSSI command results have been merged and before returning.
+- Extend `check_wireless_radio_control_error.py` to assert both band functions restore errno after their final status merge. The same pure errno mapping already has GNU89 policy coverage from the WDS fix; exact-head Wireless workflow pending. No target-build claim.
+
 ## 2026-12-29 — Preserve errno through 802.1X authenticator stop diagnostics
 
 - `wireless_stop_8021x_service()` determines a meaningful failure from `kill_services()`, a process-inventory scan, or the still-running authenticator. It set `errno` to the command errno, `EBUSY`, or scan error, then emitted `logmessage()` and returned without restoring the selected errno. `stop_8021x_wl()`, `stop_8021x_rt()`, and `stop_8021x_all()` depend on that errno.

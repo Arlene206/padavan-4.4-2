@@ -4741,6 +4741,9 @@ start_8021x_wl(void)
 		logmessage(LOGNAME,
 			   "5GHz association RSSI threshold update failed (status=%d)", status);
 	start_status = wireless_radio_status_merge(start_status, status);
+	if (start_status != 0)
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(0, start_status));
 	return start_status;
 }
 
@@ -4909,6 +4912,9 @@ start_8021x_rt(void)
 		logmessage(LOGNAME,
 			   "2.4GHz association RSSI threshold update failed (status=%d)", status);
 	start_status = wireless_radio_status_merge(start_status, status);
+	if (start_status != 0)
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(0, start_status));
 	return start_status;
 }
 

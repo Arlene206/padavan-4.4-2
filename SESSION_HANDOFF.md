@@ -1,4 +1,4 @@
-## 2026-12-29 continuation checkpoint — 802.1X stop errno
+## 2026-12-29 continuation checkpoint — 802.1X start/stop errno
 
 ## Current repository state
 
@@ -17,7 +17,7 @@
 
 ## Active task
 
-Verify WDS checker syntax correction on exact-head Wireless run and Optware fixture correction on Storage #52481186321. The new WDS code and C policy test passed preceding workflow steps. This commit fixes another confirmed errno leak: `wireless_stop_8021x_service()` set command/process-scan errno, logged, and returned without restoring it; status callers could receive stale errno. It now uses a tested policy helper and restores errno after logging. Verify exact-head Wireless run.
+Verify exact-head Wireless run for 802.1X start/stop errno fixes. WDS exact radio-state #52481352737 passed; Storage Optware #52481186321 passed. New stop change captures command/process-scan errno and restores it after log; new start change restores the final primary error after subsequent RSSI commands/logs that otherwise overwrite errno. Source-order and pure policy regressions cover both. Check DBDC/XY-C1 completion.
 
 ## Verification boundary
 
@@ -26,7 +26,7 @@ Verify WDS checker syntax correction on exact-head Wireless run and Optware fixt
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; inspect exact-head Wireless radio-state run for this 802.1X stop errno change. Confirm WDS run #52481352737 and Storage run #52481186321 PASS, and poll WDS DBDC #52481065090 and XY-C1 #52481065201. Inspect exact failed-step logs, then continue another caller-backed errno defect while builds remain pending. Startup recovery is complete; never touch the frozen backup.
+Fetch live `main`; inspect exact-head Wireless radio-state run for both 802.1X start and stop errno changes. Inspect the failed step log if needed. Poll WDS DBDC #52481065090 and XY-C1 #52481065201. Then proceed to another concrete process/network service errno defect while independent Actions remain pending. Startup recovery is complete; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
