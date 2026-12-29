@@ -284,7 +284,7 @@ vpn_server_cleanup_lease_record(const struct vpn_server_lease_record *record,
 	memcpy(ifname, record->ifname, sizeof(ifname));
 	status = vpns_firewall_permission(ifname, 0, NULL);
 	if (status != 0) {
-		saved_errno = status > 0 ? status : (errno ? errno : EIO);
+		saved_errno = vpn_server_callback_command_failure_errno(status, errno);
 		logmessage(VPNS_LOG_NAME,
 			   "cannot remove VPN firewall permission for %s (status=%d)",
 			   record->ifname, status);
@@ -1997,12 +1997,13 @@ static int
 vpns_firewall_permission(char *ifname, int add, int *changed)
 {
 	char *argv[8];
-	int status;
+	int status, command_errno;
 
 	if (changed)
 		*changed = 0;
 	if (!firewall_ppp_interface_is_safe(ifname, VPN_SERVER_PPP_UNIT)) {
 		logmessage(VPNS_LOG_NAME, "rejecting invalid VPN firewall interface token");
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return -1;
 	}
 	argv[0] = "/bin/iptables";
@@ -2015,22 +2016,28 @@ vpns_firewall_permission(char *ifname, int add, int *changed)
 
 	/* Both directions are idempotent; ip-up replays must not duplicate ACCEPT rules. */
 	argv[1] = "-C";
+	errno = 0; /* _eval child exit codes are not errno; discard stale caller state. */
 	status = _eval(argv, NULL, 0, NULL);
 	if ((add && status == 0) || (!add && status == 1))
 		return 0;
 	if ((add && status != 1) || (!add && status != 0)) {
+		command_errno = vpn_server_callback_command_failure_errno(status, errno);
 		logmessage(VPNS_LOG_NAME,
 			   "cannot verify VPN firewall permission for %s before %s (status %d)",
 			   ifname, add ? "add" : "remove", status);
+		rc_service_lifecycle_restore_errno(command_errno);
 		return status;
 	}
 
 	argv[1] = add ? "-A" : "-D";
+	errno = 0;
 	status = _eval(argv, NULL, 0, NULL);
 	if (status != 0) {
+		command_errno = vpn_server_callback_command_failure_errno(status, errno);
 		logmessage(VPNS_LOG_NAME,
 			   "failed to %s firewall permission for %s (status %d)",
 			   add ? "add" : "remove", ifname, status);
+		rc_service_lifecycle_restore_errno(command_errno);
 		return status;
 	}
 	if (changed && add)
@@ -2837,8 +2844,12 @@ ipdown_vpns_main(int argc, char **argv)
 		cleanup_failed = 1;
 	} else {
 		firewall_status = vpns_firewall_permission(argv[1], 0, NULL);
-		if (firewall_status != 0)
+		if (firewall_status != 0) {
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno,
+				vpn_server_callback_command_failure_errno(firewall_status, errno));
 			cleanup_failed = 1;
+		}
 		if (route_status == 0 && firewall_status == 0) {
 			lease_status = vpns_prune_lease_file(argv[1], &i_clients);
 			if (lease_status != 0) {

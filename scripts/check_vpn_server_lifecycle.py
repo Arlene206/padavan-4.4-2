@@ -2374,6 +2374,41 @@ ordered(up, ["if (relay_action == PROCESS_PRESENCE_START_ABORT)",
 ordered(down, ["if (relay_action == PROCESS_PRESENCE_START_ABORT)",
                "else if (relay_action == PROCESS_PRESENCE_START_NOTIFY)",
                "kill_services(svcs, 3, 1)"], "VPN down bcrelay branch order")
+firewall=body(vpn, "static int\nvpns_firewall_permission(char *ifname, int add, int *changed)")
+ordered(firewall, [
+    "rc_service_lifecycle_restore_errno(EINVAL);",
+    'argv[1] = "-C";',
+    "errno = 0;",
+    "status = _eval(argv, NULL, 0, NULL);",
+    "if ((add && status == 0) || (!add && status == 1))",
+    "if ((add && status != 1) || (!add && status != 0)) {",
+    "command_errno = vpn_server_callback_command_failure_errno(status, errno);",
+    "rc_service_lifecycle_restore_errno(command_errno);",
+    "return status;",
+    'argv[1] = add ? "-A" : "-D";',
+    "errno = 0;",
+    "status = _eval(argv, NULL, 0, NULL);",
+    "if (status != 0) {",
+    "command_errno = vpn_server_callback_command_failure_errno(status, errno);",
+    "rc_service_lifecycle_restore_errno(command_errno);",
+    "return status;"
+], "VPN firewall command errno normalization")
+cleanup_lease=body(vpn, "static int\nvpn_server_cleanup_lease_record(")
+ordered(cleanup_lease, [
+    "status = vpns_firewall_permission(ifname, 0, NULL);",
+    "if (status != 0)",
+    "saved_errno = vpn_server_callback_command_failure_errno(status, errno);",
+    "logmessage(VPNS_LOG_NAME,",
+    "errno = saved_errno;"
+], "VPN lease cleanup firewall status normalization")
+ordered(down, [
+    "firewall_status = vpns_firewall_permission(argv[1], 0, NULL);",
+    "if (firewall_status != 0) {",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "vpn_server_callback_command_failure_errno(firewall_status, errno));",
+    "cleanup_failed = 1;"
+], "VPN down callback firewall failure errno retention")
+
 ordered(up,[
             "vpns_callback_lifecycle_enter(argv[1], &lifecycle_fd)",
             "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",

@@ -46,6 +46,19 @@ test_first_callback_errno_survives_followup_cleanup(void)
 }
 
 static void
+test_firewall_command_failure_errno_is_not_stale(void)
+{
+	/* Normal child exit codes are not errno, even when stale errno is supplied. */
+	assert(vpn_server_callback_command_failure_errno(1, 0) == EIO);
+	assert(vpn_server_callback_command_failure_errno(127, ENOENT) == EIO);
+	assert(vpn_server_callback_command_failure_errno(2, EACCES) == EIO);
+	/* _eval infrastructure failures return the matching errno value. */
+	assert(vpn_server_callback_command_failure_errno(ECHILD, ECHILD) == ECHILD);
+	assert(vpn_server_callback_command_failure_errno(-1, EINVAL) == EINVAL);
+	assert(vpn_server_callback_command_failure_errno(0, EBUSY) == 0);
+}
+
+static void
 test_callback_gate_release_errno_precedence(void)
 {
 	/* Failed identity validation is the first failure, even if unlock fails. */
@@ -132,6 +145,7 @@ main(void)
 	test_first_callback_errno_survives_followup_cleanup();
 	test_callback_lock_release_errno_survives_cleanup();
 	test_callback_gate_release_errno_precedence();
+	test_firewall_command_failure_errno_is_not_stale();
 	test_down_lease_inventory_errno_survives_teardown();
 	test_down_route_and_inventory_errno_survive_teardown();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);

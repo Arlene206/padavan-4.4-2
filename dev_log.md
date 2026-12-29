@@ -1,3 +1,10 @@
+## 2026-12-29 — Normalize VPN firewall command errno before callback cleanup
+
+- `_eval()` returns a child exit status for normally exited `/bin/iptables`; a normal nonzero exit does not set parent errno. The old helper could report stale caller errno as the firewall failure cause.
+- Clear errno before both idempotence-check and add/delete `_eval()` calls. On failure preserve an explicitly reported `_eval()` infrastructure errno only when it matches the returned status; otherwise map the child failure to EIO. Restore it after logging. Invalid interface rejection now reliably reports EINVAL.
+- The down callback captures firewall failure before continuing lease and relay teardown. Lease-file cleanup now also normalizes firewall command status rather than treating every positive child exit code as an errno.
+- Added policy regressions and exact-source checks for both command invocations, the cleanup caller and down-callback propagation. Exact-head VPN/AI Actions must validate this slice; no firmware/device test is claimed.
+
 ## 2026-12-29 — Add invalid-peer EINVAL callback regression
 
 - Parent `6a072423cc37be1dd6218ff59c748259761d62eb` moved the invalid-peer route status and first-error capture before its log call, correcting the ordering flagged by the previous VPN source checker.

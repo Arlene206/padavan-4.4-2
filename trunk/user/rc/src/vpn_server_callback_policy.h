@@ -59,4 +59,16 @@ vpn_server_callback_first_errno(int saved_errno, int operation_errno)
 	return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/* _eval returns child exit codes; only a matching errno is infrastructure failure. */
+static inline int
+vpn_server_callback_command_failure_errno(int command_status, int operation_errno)
+{
+	if (command_status == 0)
+		return 0;
+	if (operation_errno > 0 &&
+	    (command_status < 0 || command_status == operation_errno))
+		return operation_errno;
+	return EIO;
+}
+
 #endif /* PADAVAN_VPN_SERVER_CALLBACK_POLICY_H */
