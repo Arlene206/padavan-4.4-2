@@ -1,3 +1,9 @@
+## 2026-12-29 — Revalidate shell process generation after truncated-name cmdline lookup
+
+- The shared shell process-lifecycle helper parsed `/proc/PID/stat` once, then read `/proc/PID/cmdline` to corroborate a truncated 15-byte `comm` prefix. A PID recycled between those reads could therefore combine the old process start time with the replacement's matching argv[1] and later authorize a PID-scoped signal against the replacement during its final identity check.
+- Added a stat-identity reader and revalidated the same PID/start-time/comm match after the argv[0]/argv[1] lookup. The shared lifecycle regression injects a deterministic PID-generation replacement from the cmdline reader and asserts the snapshot and stop return UNKNOWN without sending any signal.
+- Exact production/test commit and exact-head Process inventory/lifecycle Actions are recorded in the next handoff checkpoint; no local firmware or hardware result is claimed.
+
 ## 2026-12-29 — Make PPPoE rollback source contract whitespace-tolerant
 
 - Process inventory/lifecycle push run #52425411677 on exact SHA `afdef3b3354fa27c8d67944d019a439a086cfa99` failed only in `scripts/check_process_lifecycle_integration.py`: the PPPoE rollback argument assertion expected a single-line spacing pattern, while the production call correctly wraps `&rollback_status` and `&stop_errno` across lines. All preceding regression steps passed; the failure is a formatting-sensitive source matcher, not a production/test failure.

@@ -209,18 +209,18 @@ pl_wait_stopped()
 # Linux truncates task comm to 15 bytes; if comm differs, verify argv[0].
 # Status 1 means the PID disappeared or names another process; status 2 means
 # the procfs/cmdline identity could not be verified.
-pl_process_start_time()
+pl_process_stat_identity()
 {
     [ "$#" -eq 2 ] || return 2
-    pl_identity_pid="$1"
-    pl_identity_name="$2"
-    case "$pl_identity_pid" in ''|0|*[!0-9]*) return 2 ;; esac
-    [ -n "$pl_identity_name" ] || return 2
-    pl_identity_dir="${PL_PROC_ROOT:-/proc}/$pl_identity_pid"
-    [ -d "$pl_identity_dir" ] || return 1
-    [ -r "$pl_identity_dir/stat" ] || return 2
-    pl_identity_start=$(LC_ALL=C awk -v expected_pid="$pl_identity_pid" \
-        -v expected_name="$pl_identity_name" '
+    pl_stat_pid="$1"
+    pl_stat_name="$2"
+    case "$pl_stat_pid" in ''|0|*[!0-9]*) return 2 ;; esac
+    [ -n "$pl_stat_name" ] || return 2
+    pl_stat_dir="${PL_PROC_ROOT:-/proc}/$pl_stat_pid"
+    [ -d "$pl_stat_dir" ] || return 1
+    [ -r "$pl_stat_dir/stat" ] || return 2
+    pl_stat_identity=$(LC_ALL=C awk -v expected_pid="$pl_stat_pid" \
+        -v expected_name="$pl_stat_name" '
         NR != 1 { malformed = 1 }
         NR == 1 {
             if (index($0, expected_pid " (") != 1)
@@ -257,7 +257,23 @@ pl_process_start_time()
                 exit 1
             print start_time " " match_mode
         }
-    ' "$pl_identity_dir/stat" 2>/dev/null) || return $?
+    ' "$pl_stat_dir/stat" 2>/dev/null) || return $?
+    case "$pl_stat_identity" in
+        *' '*) ;;
+        *) return 2 ;;
+    esac
+    printf '%s\n' "$pl_stat_identity"
+}
+
+pl_process_start_time()
+{
+    [ "$#" -eq 2 ] || return 2
+    pl_identity_pid="$1"
+    pl_identity_name="$2"
+    case "$pl_identity_pid" in ''|0|*[!0-9]*) return 2 ;; esac
+    [ -n "$pl_identity_name" ] || return 2
+    pl_identity_dir="${PL_PROC_ROOT:-/proc}/$pl_identity_pid"
+    pl_identity_start=$(pl_process_stat_identity "$pl_identity_pid" "$pl_identity_name") || return $?
     # Parse the AWK result with parameter expansion rather than IFS-driven
     # field splitting: this library is sourced into callers that may customize
     # IFS, and process identity checks must not depend on that shell setting.
@@ -306,6 +322,12 @@ pl_process_start_time()
                 pl_identity_argv1_basename_hex=${pl_identity_argv1_hex##*2f}
                 [ "$pl_identity_argv1_basename_hex" = "$pl_identity_name_hex" ] || return 1
             fi
+            # PID can be recycled after stat was read but before cmdline was
+            # sampled. Re-read /proc/PID/stat and require the same generation
+            # before returning an identity that may later authorize a signal.
+            pl_identity_verified_start=$(pl_process_stat_identity \
+                "$pl_identity_pid" "$pl_identity_name") || return $?
+            [ "$pl_identity_verified_start" = "$pl_identity_start" ] || return 2
             ;;
         *)
             return 2 ;;
