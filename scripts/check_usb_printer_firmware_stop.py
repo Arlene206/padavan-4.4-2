@@ -114,23 +114,28 @@ assert "start_p910nd(devlp)" in restore
 assert "usb_printer_record_rollback_start_status(" in restore
 assert "first_status != 0 ? first_errno : 0" in restore
 
-# The firmware path must use the transactional API and unwind both the
-# storage snapshot and background service snapshot if printer shutdown fails.
+# stop_services() contains the generic printer stop hooks. The dedicated
+# transaction must run first, while the original daemon group is still live;
+# the later generic stop calls then observe ABSENT members and are harmless.
 assert "int stop_usb_printer_spoolers_with_rollback(void);" in rc_header
 firmware_stop_at = firmware.index(
     "usb_stop_status = stop_usb_printer_spoolers_with_rollback();"
 )
 firmware_stop_failure = firmware.index("if (usb_stop_status != 0)", firmware_stop_at)
-firmware_storage_restore = firmware.index(
-    "firmware_update_restore_storage_devices(storage_snapshot);",
-    firmware_stop_failure,
-)
 firmware_background_restore = firmware.index(
     "firmware_update_restore_background_services(&background_services);",
     firmware_stop_failure,
 )
-firmware_abort_return = firmware.index("return -1;", firmware_stop_failure)
-assert firmware_stop_at < firmware_stop_failure < firmware_storage_restore < firmware_background_restore < firmware_abort_return
+firmware_abort_errno = firmware.index(
+    "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);",
+    firmware_stop_failure,
+)
+firmware_abort_return = firmware.index("return -1;", firmware_abort_errno)
+services_stop_at = firmware.index("service_stop_status = stop_services(0);")
+storage_eject_at = firmware.index("safe_remove_all_stor_devices_with_snapshot(")
+assert firmware_stop_at < firmware_stop_failure < firmware_background_restore < firmware_abort_errno < firmware_abort_return
+assert firmware_stop_at < services_stop_at < storage_eject_at
+assert firmware.count("stop_usb_printer_spoolers_with_rollback()") == 1
 assert "usb_stop_status = stop_usb_printer_spoolers();" not in firmware
 
 assert "usb_printer_stop_rollback_snapshot_record(" in policy

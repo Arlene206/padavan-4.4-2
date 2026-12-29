@@ -3438,6 +3438,29 @@ flash_firmware(void)
 			   "firmware update aborted: MiniUPnPd did not stop (status=%d, first errno=%d)",
 			   upnp_stop_status, saved_errno ? saved_errno : EIO);
 	}
+#if defined (USE_USB_SUPPORT)
+	{
+		int usb_stop_status;
+
+		/*
+		 * stop_services() also visits the printer daemons. Run the locked
+		 * printer transaction first so it can snapshot the original members
+		 * before the generic stop group sees them as already absent.
+		 */
+		errno = 0;
+		usb_stop_status = stop_usb_printer_spoolers_with_rollback();
+		saved_errno = firmware_update_stop_first_errno(
+			usb_stop_status, errno, saved_errno);
+		if (usb_stop_status != 0) {
+			logmessage(LOGNAME,
+				   "firmware update aborted: USB printer daemons did not stop (status=%d, first errno=%d)",
+				   usb_stop_status, saved_errno ? saved_errno : EIO);
+			firmware_update_restore_background_services(&background_services);
+			rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);
+			return -1;
+		}
+	}
+#endif
 	/* Continue independent stop attempts, but retain the first failure. */
 	errno = 0;
 	service_stop_status = stop_services(0);
@@ -3530,22 +3553,6 @@ flash_firmware(void)
 			return -1;
 		}
 		storage_snapshot = snapshot;
-	}
-#endif
-#if defined (USE_USB_SUPPORT)
-	{
-		int usb_stop_status;
-		errno = 0;
-		usb_stop_status = stop_usb_printer_spoolers_with_rollback();
-		if (usb_stop_status != 0) {
-			saved_errno = errno > 0 ? errno : EIO;
-			logmessage(LOGNAME, "firmware update aborted: USB printer daemons did not stop (status=%d)",
-				   usb_stop_status);
-			errno = saved_errno;
-			firmware_update_restore_storage_devices(storage_snapshot);
-			firmware_update_restore_background_services(&background_services);
-			return -1;
-		}
 	}
 #endif
 	{

@@ -1,3 +1,9 @@
+## 2026-12-28 — Run printer stop transaction before generic service teardown
+
+- Corrected an ordering defect in the firmware path: `stop_services(0)` already stops u2ec/lpd/p910nd before the later printer-specific block. That made the new locked snapshot observe an empty group, so it could not roll back printer members if generic teardown had partially stopped them.
+- Move the printer transaction before `stop_services(0)`, while the original group is still live. The later generic printer stop hooks are now idempotent no-ops. If the transaction fails, it has already attempted its own rollback; firmware preparation restores the saved background-service snapshot and returns with the earliest stop errno.
+- Updated the source-contract check to enforce printer transaction → generic service stop → storage eject ordering, and to forbid a second/post-eject printer transaction.
+
 ## 2026-12-28 — Fix printer rollback checker helper ownership
 
 - The exact-head USB storage hotplug run for `3adcc1b3881a512a08a46a0474b8e4125a008d76` passed the new C policy regression, then failed one source assertion: presence recording lives in the dedicated `usb_printer_stop_rollback_record_daemon()` helper, not directly in the inventory loop. Updated the checker to inspect the helper that actually performs the scan and policy call. No product source changed.
