@@ -1,3 +1,9 @@
+## 2026-12-29 — Report VPN lease append and rollback cleanup failures
+
+- Follow-up source audit found that `append_vpns_lease_record()` ignored `fclose(reader)`, duplicate-descriptor `close()` and final append-descriptor `close()` failures on its error path. `rollback_vpns_lease_append()` also discarded its descriptor-close result after an earlier rollback error.
+- Every cleanup operation is now checked, normalized to a useful errno, and logged. Rollback truncate/fsync failures remain visible; the original parse/write/rollback cause is restored after cleanup diagnostics and is not replaced by later close failures.
+- Added a GNU89 policy regression for primary-error precedence across reader/dup/rollback/final-close cleanup and source-contract ordering for both failure paths. The existing VPN lifecycle workflow already watches these source/test/checker files. No local checkout/toolchain is available; exact-head VPN Actions are required.
+
 ## 2026-12-29 — Preserve AP bridge attach errors across startup rollback
 
 - Five AP startup sites lost the concrete negative status from `wireless_bridge_membership_record()`: 5GHz main/guest, 2.4GHz main/guest and iNIC guest VLAN. Main VIF paths rolled back then returned aggregate `-EIO`; guest paths ignored the helper return or consulted only the aggregate flag. All five now gate on returned status and restore errno. Main-VIF rollback continues to report cleanup separately.

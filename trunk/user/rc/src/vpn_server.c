@@ -123,7 +123,7 @@ vpn_server_stop_after_policy_read_failure_locked(const char *phase,
 static int
 rollback_vpns_lease_append(const struct stat *original, off_t expected_size)
 {
-	int fd, saved_errno;
+	int fd, saved_errno, close_status, close_errno;
 	struct stat current;
 	fd = rc_io_open_with_retry(VPN_SERVER_LEASE_FILE, O_WRONLY | O_NOFOLLOW,
 			   rc_io_system_open, NULL);
@@ -144,8 +144,14 @@ rollback_vpns_lease_append(const struct stat *original, off_t expected_size)
 		return -1;
 	return 0;
 failed:
-	saved_errno = errno ? errno : EIO;
-	(void)close(fd);
+	saved_errno = errno > 0 ? errno : EIO;
+	close_status = close(fd);
+	if (close_status != 0) {
+		close_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME,
+			   "cannot close VPN lease rollback descriptor (errno=%d)",
+			   close_errno);
+	}
 	errno = saved_errno;
 	return -1;
 }
@@ -155,6 +161,7 @@ append_vpns_lease_record(const char *record, size_t record_length)
 {
 	int fd = -1, read_fd = -1, append_started = 0;
 	int saved_errno, close_status, line_status, match_status;
+	int cleanup_status, cleanup_errno, rollback_status;
 	int already_present = 0;
 	FILE *reader = NULL;
 	struct stat original;
@@ -249,19 +256,55 @@ append_vpns_lease_record(const char *record, size_t record_length)
 	}
 	return 0;
 failed:
-	saved_errno = errno ? errno : EIO;
-	if (reader)
-		(void)fclose(reader);
-	if (read_fd >= 0)
-		(void)close(read_fd);
-	if (fd >= 0) {
-		if (append_started &&
-		    (ftruncate(fd, original.st_size) != 0 ||
-		     vpn_server_lease_fsync_with_retry(fd) != 0))
+	saved_errno = errno > 0 ? errno : EIO;
+	if (reader) {
+		cleanup_status = fclose(reader);
+		reader = NULL;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
 			logmessage(VPNS_LOG_NAME,
-				   "cannot roll back failed VPN lease append (errno=%d)",
-				   errno ? errno : EIO);
-		(void)close(fd);
+				   "cannot close VPN lease reader after append failure (errno=%d)",
+				   cleanup_errno);
+		}
+	}
+	if (read_fd >= 0) {
+		cleanup_status = close(read_fd);
+		read_fd = -1;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot close duplicated VPN lease descriptor after append failure (errno=%d)",
+				   cleanup_errno);
+		}
+	}
+	if (fd >= 0) {
+		if (append_started) {
+			rollback_status = ftruncate(fd, original.st_size);
+			if (rollback_status == 0)
+				rollback_status = vpn_server_lease_fsync_with_retry(fd);
+			if (rollback_status != 0) {
+				cleanup_errno = errno > 0 ? errno : EIO;
+				saved_errno = vpn_server_callback_first_errno(
+					saved_errno, cleanup_errno);
+				logmessage(VPNS_LOG_NAME,
+					   "cannot roll back failed VPN lease append (errno=%d)",
+					   cleanup_errno);
+			}
+		}
+		cleanup_status = close(fd);
+		fd = -1;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
+			logmessage(VPNS_LOG_NAME,
+				   "cannot close VPN lease descriptor after append failure (errno=%d)",
+				   cleanup_errno);
+		}
 	}
 	errno = saved_errno;
 	return -1;

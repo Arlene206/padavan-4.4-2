@@ -46,6 +46,28 @@ test_first_callback_errno_survives_followup_cleanup(void)
 }
 
 static void
+test_lease_append_cleanup_preserves_primary_errno(void)
+{
+	int saved_errno = 0;
+
+	/* Parse/write failure remains primary over reader, dup, rollback and close errors. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EOVERFLOW);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EIO);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBADF);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, ENOSPC);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EIO);
+	assert(saved_errno == EOVERFLOW);
+
+	errno = EBUSY; /* Secondary cleanup diagnostics must not replace the primary error. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EOVERFLOW);
+
+	/* When rollback descriptor close is the sole failure, expose that errno. */
+	assert(vpn_server_callback_first_errno(0, EBADF) == EBADF);
+	assert(vpn_server_callback_first_errno(0, 0) == EIO);
+}
+
+static void
 test_firewall_command_failure_errno_is_not_stale(void)
 {
 	/* Normal child exit codes are not errno, even when stale errno is supplied. */
@@ -236,6 +258,7 @@ main(void)
 	test_callback_lock_release_errno_survives_cleanup();
 	test_primary_callback_errno_survives_lifecycle_release_failure();
 	test_lease_clear_cleanup_failures_preserve_primary_errno();
+	test_lease_append_cleanup_preserves_primary_errno();
 	test_callback_gate_release_errno_precedence();
 	test_firewall_command_failure_errno_is_not_stale();
 	test_down_lease_inventory_errno_survives_teardown();

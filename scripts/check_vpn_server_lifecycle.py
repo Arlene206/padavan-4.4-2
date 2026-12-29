@@ -757,6 +757,34 @@ ordered(lease_append, [
     "if (record_count >= MAX_CLIENTS_NUM)",
     "vpn_server_lease_append_record(fd, record, record_length)"
 ], "VPN up lease append recognizes exact callback replays and rejects conflicts")
+
+lease_append_failure = lease_append[lease_append.rindex("\nfailed:"):]
+ordered(lease_append_failure, [
+    "saved_errno = errno > 0 ? errno : EIO;",
+    "cleanup_status = fclose(reader);",
+    "cannot close VPN lease reader after append failure",
+    "cleanup_status = close(read_fd);",
+    "cannot close duplicated VPN lease descriptor after append failure",
+    "rollback_status = ftruncate(fd, original.st_size);",
+    "vpn_server_lease_fsync_with_retry(fd)",
+    "cannot roll back failed VPN lease append",
+    "cleanup_status = close(fd);",
+    "cannot close VPN lease descriptor after append failure",
+    "errno = saved_errno;",
+    "return -1;"
+], "VPN lease append must report every failed cleanup while preserving its primary errno")
+rollback_append = body(vpn, "rollback_vpns_lease_append(const struct stat *original, off_t expected_size)")
+rollback_append_failure = rollback_append[rollback_append.rindex("\nfailed:"):]
+ordered(rollback_append_failure, [
+    "saved_errno = errno > 0 ? errno : EIO;",
+    "close_status = close(fd);",
+    "cannot close VPN lease rollback descriptor",
+    "errno = saved_errno;",
+    "return -1;"
+], "VPN lease rollback must report descriptor-close failure without replacing its primary errno")
+require("test_lease_append_cleanup_preserves_primary_errno" in callback_test and
+        "test_lease_append_cleanup_preserves_primary_errno();" in callback_test,
+        "VPN lease append/rollback cleanup errno regression missing")
 require("vpn_server_lease_record_count_increment" in lease_policy and
         "test_lease_record_count_limit_is_fail_closed" in lease_policy_test,
         "VPN lease inventory row-count bound regression missing")
