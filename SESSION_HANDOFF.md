@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `01dc717ced77ef65b647f67593d04caaac979add` (`fix(xupnpd): report pair rollback stream close errors`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `d762e695200123eb6aa671e8e42b04555cb3f3a6` (`test(dnsmasq): update staged publisher source contract`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -44,7 +44,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 1. MiniUPnP daemon lifecycle run #52580178170 completed SUCCESS on exact SHA `f97ab6d...`, including the LAN probe socket-close checker and daemon-policy test.
 2. Timezone environment regression #52579010531 completed SUCCESS on exact SHA `92e5a42...`, including storage-time GNU89 sanitizer test and checker.
-3. Rerun DNSMasq lifecycle after replacing the final stale `fill_static_ethers()` source-contract token with `dnsmasq_file_publish_set_with_cleanup_status()`; run #52581674890 on `01dc717...` passed the staged-file ASAN/UBSAN test and XUPnP checker, then stopped at that earlier token array assertion.
+3. Rerun DNSMasq lifecycle after relaxing the static-host source token to the status-aware function name (its call places `fp` on the next source line); run #52582100363 on `d762e69...` reached the same assertion after the pair ASAN/UBSAN test and XUPnP checker passed.
 4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA; latest same-head queue IDs on `f97ab6d...` are #52580178533 and #52580178021.
 5. Continue independent WAN/PPP/process-lifecycle fixes while other Actions remain pending.
 

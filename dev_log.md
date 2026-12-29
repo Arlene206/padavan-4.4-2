@@ -1,3 +1,8 @@
+## 2026-12-29 — Match the multiline DNSMasq status-aware call in the workflow
+
+- Exact-head DNSMasq run #52582100363 on `d762e695200123eb6aa671e8e42b04555cb3f3a6` passed the staged-stream regression and XUPnP checker, then failed because the workflow token expected `dnsmasq_file_publish_set_with_cleanup_status(fp,` on one line. Production formats the call with `fp` on the next line.
+- Relaxed the token to the exact function-call prefix; the existing source-order assertion still checks publication occurs before backup deletion.
+
 ## 2026-12-29 — Fix remaining static-host publisher token in DNSMasq workflow
 
 - Exact-head DNSMasq run #52581674890 on `01dc717ced77ef65b647f67593d04caaac979add` passed the staged-file C regression and the XUPnP pair source checker, then failed later in the daemon-start contract. The workflow had two separate old API assertions: its final call-order assertion was updated, but an earlier token tuple still required `dnsmasq_file_publish_set(fp, ...)`.
