@@ -168,6 +168,13 @@ assert 'mkdir -p "$@"' in dir_policy and 'chmod "$dir_mode" "$@"' in dir_policy
 assert dir_policy.count("return 1") == 2
 
 normalized = [" ".join(line.split()) for line in script.splitlines()]
+assert normalized[:5] == [
+    "#!/bin/sh",
+    "",
+    "# PID 1 enters device initialization before publishing the router's normal PATH.",
+    "PATH=/sbin:/bin:/usr/sbin:/usr/bin",
+    "export PATH",
+], "dev_init must establish a trusted command PATH before using external tools"
 required_mounts = (
     "required_mount -t proc proc /proc || exit 1",
     "required_mount -t sysfs sysfs /sys || exit 1",

@@ -12,6 +12,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Active task
 
+- Follow-up PID 1 bootstrap hardening in this checkpoint: `dev_init.sh` itself runs `mount`, `mkdir`, `mtd_storage.sh load/fill` and other external commands before PID 1 installs `SYS_EXEC_PATH`. The script now exports `PATH=/sbin:/bin:/usr/sbin:/usr/bin` immediately after its shebang; `check_dev_init_boot.py` requires that exact prologue. Check exact-head Process/PID1 and XY-C1 Actions.
+
 - P1 PID 1 bootstrap path fix in this checkpoint: `init_main_loop()` previously used bare `system("dev_init.sh")` / `system("dev_init.sh -l")` before setting PID 1's controlled PATH. The installed executable is `/sbin/dev_init.sh`; both branches now use absolute paths, and `check_dev_init_boot.py` asserts the exact command pair. Check exact-head Process lifecycle and XY-C1 Actions before claiming PASS/L3.
 
 - WAN teardown callback lifetime fix on `44abbd0bd864418255310cb25947d364d825b57a`: `auth.c::start_auth_eapol()` launches `wpa_cli` with `-a SCRIPT_WPACLI_WAN`; `stop_wan_locked()` may preserve authenticators if interface ifdown or the EAPOL pair stop is unconfirmed. Callback cleanup now retains the WPACLI action link until both conditions are confirmed, while still removing unrelated links. Added a GNU89 policy truth table and source contracts. The first exact-SHA Actions exposed stale dependent checker expectations, now corrected in this checker-only follow-up.
@@ -86,6 +88,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- Exact SHA `d291635901ff6861ca68c826c0e9c1071a5c26f3` triggered 23 push workflows after the PID 1 absolute-entry-path fix. At first inspection, Process lifecycle inventory #52601030655, Process lifecycle regression #52601030715, PID 1 emergency shutdown #52601030654, PID 1 notification queue #52601030644, XY-C1 #52601030793 and dependent host/DBDC workflows were QUEUED or PENDING; no PASS is claimed. The present PATH-prologue follow-up supersedes that source SHA and requires exact-head reruns.
+
 - Exact SHA `ae96669c8465de9ed7be508e37e8b727cda7d6de` added VPN lifecycle-lock release error injection and ASAN/UBSAN coverage. At the last poll, VPN server lifecycle #52600875037, Process inventory #52600875012, XY-C1 #52600874990 and the linked MiniUPnP/DBDC/802.1x/NVRAM/HTTPD/AP-router checks were IN_PROGRESS or QUEUED; no PASS is claimed yet.
 
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: WAN route #52595970290, WAN DHCP #52595970161, Firewall Startup #52595970260, Process inventory/lifecycle #52595970153 and AI handoff #52595970191 completed SUCCESS.
@@ -102,9 +106,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Process lifecycle/PID 1 Actions triggered by this checkpoint. Confirm `check_dev_init_boot.py` requires exactly `/sbin/dev_init.sh` and `/sbin/dev_init.sh -l`, and diagnose any failing job from its logs.
-2. Recheck XY-C1 firmware validation #52600874990 and verify Build XY-C1, TRX verification and artifact upload all complete successfully on that same production-source SHA before claiming L3.
-3. Inspect VPN server lifecycle #52600875037 and the other runs attached to parent SHA `ae96669c8465de9ed7be508e37e8b727cda7d6de`; continue P1 caller-backed PID 1/service lifecycle review while unrelated builds are pending. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect exact-head Process lifecycle and PID 1 Actions for the latest main SHA. Confirm `check_dev_init_boot.py` requires both absolute invocation forms in `init.c` and the trusted PATH prologue at the top of `dev_init.sh`; diagnose failures from the corresponding job logs.
+2. Inspect the exact-head XY-C1 firmware workflow. Require Build XY-C1, TRX verification and artifact upload on that same source SHA before claiming L3.
+3. Recheck earlier still-pending Process/PID1/XY-C1 workflows from SHA `d291635901ff6861ca68c826c0e9c1071a5c26f3` and VPN lifecycle #52600875037 from `ae96669c8465de9ed7be508e37e8b727cda7d6de`; continue another caller-backed P1 defect while independent jobs run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

@@ -1,3 +1,9 @@
+## 2026-12-29 — Establish a trusted PATH inside PID 1 device bootstrap
+
+- The prior PID 1 fix selected `/sbin/dev_init.sh` by absolute path, but the script itself immediately invokes external setup tools and calls `mtd_storage.sh load/fill` before `init_main_loop()` publishes its environment. An absolute script entry point alone did not make the bootstrap's child command resolution independent of inherited PATH.
+- `dev_init.sh` now establishes and exports the firmware system path `/sbin:/bin:/usr/sbin:/usr/bin` at the top of the script, before any boot helper runs. This also ensures the required `mtd_storage.sh` calls resolve from `/sbin`.
+- `check_dev_init_boot.py` requires the exact top-of-file PATH prologue, so future changes cannot move it below the early mount/storage operations. Exact-head Process/PID1/XY-C1 Actions remain the verification source.
+
 ## 2026-12-29 — Invoke PID 1 device initialization by absolute path
 
 - `init_main_loop()` ran `system("dev_init.sh")` before installing PID 1's controlled `PATH`. The shipped script is installed as executable `/sbin/dev_init.sh`; resolving its bare name through inherited `PATH` could fail on a minimal environment or select a different same-name script.

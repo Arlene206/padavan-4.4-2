@@ -1,5 +1,9 @@
 #!/bin/sh
 
+# PID 1 enters device initialization before publishing the router's normal PATH.
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+
 required_mount()
 {
 	if ! mount "$@"; then

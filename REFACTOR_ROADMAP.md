@@ -1,3 +1,8 @@
+## 2026-12-29 — Make PID 1 device bootstrap command lookup deterministic
+
+- `dev_init.sh` invokes system utilities and `mtd_storage.sh` before PID 1 publishes its own `SYS_EXEC_PATH`; a controlled PATH in the parent process cannot retroactively populate the script's inherited environment.
+- Export `/sbin:/bin:/usr/sbin:/usr/bin` at the top of `dev_init.sh` and require that exact prologue in the boot-initialization source regression. This complements the absolute `/sbin/dev_init.sh` caller path.
+
 ## 2026-12-29 — PID 1 invokes device initialization by absolute path
 
 - `init_main_loop()` previously used the bare command `dev_init.sh` through `system()` before publishing PID 1's controlled `PATH`. The shipped executable is `/sbin/dev_init.sh`; both RAM-size branches now use absolute paths so boot does not depend on inherited command-search state.
