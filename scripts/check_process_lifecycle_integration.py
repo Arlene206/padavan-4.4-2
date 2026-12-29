@@ -2255,11 +2255,25 @@ assert "test_pid1_logger_start_errno_reaches_boot_status();" in service_status_t
 wan_start_errno_capture = (
     "errno=0;wan_start_status=start_wan_with_remote_service_status("
     "&wan_remote_service_status);wan_start_errno=errno;"
+)
+wan_start_errno_normalize = (
     "boot_services_status=rc_service_start_status_with_errno("
     "boot_services_status,wan_start_status,wan_start_errno);"
 )
+wan_start_errno_diagnostic = (
+    'logmessage(LOGNAME,"WANbootstartupincomplete(status=%d)",wan_start_status);'
+)
 assert init_router_compact.count(wan_start_errno_capture) == 1, (
-    "init_router must preserve the raw WAN startup errno at its boot boundary"
+    "init_router must capture the raw WAN startup errno immediately"
+)
+assert init_router_compact.count(wan_start_errno_normalize) == 1, (
+    "init_router must normalize the WAN startup status with its saved errno"
+)
+wan_capture_at = init_router_compact.index(wan_start_errno_capture)
+wan_diagnostic_at = init_router_compact.index(wan_start_errno_diagnostic, wan_capture_at)
+wan_normalize_at = init_router_compact.index(wan_start_errno_normalize, wan_diagnostic_at)
+assert wan_capture_at < wan_diagnostic_at < wan_normalize_at, (
+    "WAN errno must be captured before diagnostics and consumed by boot status aggregation"
 )
 wan_internal_start = c_function_body(
     wan_source, "start_wan_internal(int *remote_service_status_out)"

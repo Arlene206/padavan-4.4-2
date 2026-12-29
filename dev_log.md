@@ -1,3 +1,8 @@
+## 2026-12-29 — Repair multiline errno source contracts
+
+- The NVRAM reset checker reached its second assertion after the prior literal-newline correction, then failed because it compared a one-line helper expression against the intentionally wrapped call in `init_router()`. Normalize function whitespace before checking capture/diagnostic/restore ordering.
+- The Process lifecycle checker likewise assumed the WAN errno capture and boot aggregation were adjacent. The production code logs the WAN failure between them, after saving errno. Split the contract into immediate capture, diagnostic, and errno-aware aggregation, and assert their order.
+
 ## 2026-12-29 — Update WAN route workflow for PID 1 errno handoff
 
 - `wan-route-status.yml` still asserted the removed `rc_first_service_start_status(boot_services_status, wan_start_status)` call. Commit `54041d01580cca09c55b0d37d92c354c272605f0` changed that boundary to capture `wan_start_errno` and use `rc_service_start_status_with_errno()`. Updated the workflow contract to require immediate capture/normalization and reject the stale path.

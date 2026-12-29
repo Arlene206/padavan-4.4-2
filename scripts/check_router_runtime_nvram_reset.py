@@ -152,17 +152,18 @@ def main() -> None:
             "LAN runtime NVRAM reset must restore errno after diagnostics")
 
     init_router = function_body(rc, "init_router(void)")
-    nvram_gate = init_router.index("if (nvram_setup_status != 0)")
-    nvram_errno = init_router.index(
-        "nvram_setup_errno = rc_service_start_failure_errno(nvram_setup_status, errno);",
+    init_router_compact = "".join(init_router.split())
+    nvram_gate = init_router_compact.index("if(nvram_setup_status!=0)")
+    nvram_errno = init_router_compact.index(
+        "intnvram_setup_errno=rc_service_start_failure_errno(nvram_setup_status,errno);",
         nvram_gate,
     )
-    nvram_diag = init_router.index("WAN0 NVRAM setup failed", nvram_gate)
-    nvram_log = init_router.rfind("logmessage(", 0, nvram_diag)
-    nvram_restore = init_router.index(
+    nvram_diag = init_router_compact.index("WAN0NVRAMsetupfailed", nvram_gate)
+    nvram_log = init_router_compact.rfind("logmessage(", 0, nvram_diag)
+    nvram_restore = init_router_compact.index(
         "rc_service_lifecycle_restore_errno(nvram_setup_errno);", nvram_diag
     )
-    nvram_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", nvram_restore)
+    nvram_return = init_router_compact.index("returnINIT_ROUTER_RESULT_FATAL;", nvram_restore)
     require(nvram_errno < nvram_log < nvram_diag < nvram_restore < nvram_return,
             "PID 1 must preserve the underlying runtime NVRAM errno across its fatal diagnostic")
 
