@@ -1,81 +1,56 @@
-# Current authoritative handoff — 2026-12-29 (procfs identity and rollback validation)
+# Current authoritative handoff — 2026-12-28
 
 ## Current repository state
 
-- Main parent at the start of this checkpoint: `6e48e3cfe329b0e8fff8abbf142552b6bb148773`; the current documentation-contract run on this exact SHA failed because required handoff checkpoint headings/wording were omitted. Correct that contract before treating documentation CI as green.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Startup recovery and one-time main/backup audit were already completed; do not repeat them.
-
-## Newest authoritative override
-
-- Main at checkpoint: `693413f140e0e9c8abcd5dc56fe15f71870a79d4`.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not write it or force-push.
-- Startup recovery, relay-record reading, and the one-time main/backup audit have already been completed in this development period. Do not repeat them.
-- The earlier handoff's first IPTV proxy rollback caller-audit task is complete. The callers in `net.c` were checked; the rollback helper preserves primary startup errno, stop status/errno, final process state, and scan error. No production defect was found in that caller slice.
+- Main at this checkpoint: `201d2c3a38e497414e16d64c5f474ed021b50697`.
+- Read-only backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify or force-push it.
+- Startup recovery, relay-record reading and the initial main/backup comparison were already completed once. Do not repeat those startup audits.
+- The latest LAN source slice is committed and has an exact-head LAN regression result (see CI section). Keep subsequent commits small and atomic.
 
 # Cross-session execution mandate
 
-Continue as the same developer across conversations. Recover once, then execute. Use one atomic main commit per logical slice; create the complete Git tree before committing. Before context exhaustion, leave an accurate handoff checkpoint with the first next task and exact verification boundary. Do not stop at analysis when a safe source fix and regression are clear.
+Continue as the same autonomous repository developer across conversations. Spend work time on source changes, focused regression tests, atomic commits and exact-SHA Actions verification rather than repeated planning or summaries. If a concrete safe defect is found, fix it in source and add a regression before committing. Do not ask the user what to do next.
 
-## Completed work in this development period
+## Completed work relevant to this checkpoint
 
-- `1edb203f1aabb2aec39bee3a2a056275106a3de2` — procfs fallback skips unrelated tasks rather than rejecting a usable snapshot.
-- `2625f7c52fdbb200899a3fb931dd361fa097a4b8` — validates truncated daemon script names through NUL-delimited argv identity.
-- `df87d6d4b8c90ce844af8bd965ac42747bad601d` — re-reads procfs stat identity after argv sampling and adds a deterministic PID-generation replacement regression.
-- `8836bd783347317022a95e45ae674296e1d9b685` — additionally rejects an exec replacement that changes cmdline during identity sampling, with a deterministic no-signal regression.
-- `fec39faaba1cf0d3a3b8dcb1fc1a3d9b16f02c45` — makes the PPPoE rollback checker whitespace-tolerant.
-- `630d786761f1b75cd8c5992427e56763ba037d51` — corrects IPTV rollback declaration checks after production declarations were independently formatted.
-- `693413f140e0e9c8abcd5dc56fe15f71870a79d4` — fixes the remaining IPTV checker mismatch: the checker removes whitespace from the whole C function, including string literals, so its expected diagnostic strings must also be whitespace-compacted. Production code is unchanged in this final checker repair.
-- The shared procfs fallback fixture was also corrected at `e3bacb93727468f950e6165c20538ee95600685b`; this was an independent concurrent commit.
+### Process inventory and lifecycle
 
-## Exact-head CI and firmware verification
+- `1edb203f1aabb2aec39bee3a2a056275106a3de2` — procfs fallback ignores unrelated tasks rather than rejecting an otherwise usable snapshot.
+- `2625f7c52fdbb200899a3fb931dd361fa097a4b8` — validates long daemon/script names using NUL-delimited argv identity.
+- `df87d6d4b8c90ce844af8bd965ac42747bad601d` — revalidates procfs PID generation after cmdline sampling and adds deterministic PID-reuse coverage.
+- `8836bd783347317022a95e45ae674296e1d9b685` — rejects an exec replacement during cmdline sampling and tests that the raced PID is never signalled.
+- Related follow-up commits repaired source-contract checks for PPPoE, Optware and IPTV rollback. These were checker-only mismatches; the old failing runs must not be reported as current product failures.
+- `693413f140e0e9c8abcd5dc56fe15f71870a79d4` passed the Process inventory/lifecycle fail-closed regression and the other recorded exact-SHA checks.
 
-All 12 Actions runs below completed `success` with `head_sha=693413f140e0e9c8abcd5dc56fe15f71870a79d4`:
+### LAN restart teardown and errno preservation
 
-- Process inventory and lifecycle fail-closed regression: #52429060113.
-- Service lifecycle ESRCH race regression: #52429060116.
-- AI handoff documentation contract: #52429060101.
-- HTTPD Authentication and Security Regression: #52429060169.
-- 802.1x event-loop, descriptor and RADIUS safety: #52429060138.
-- LLTD daemon lifecycle stability: #52429060253.
-- MiniUPnP SSDP M-SEARCH header bounds: #52429060075.
-- MiniUPnP network and lease text input safety: #52429060262.
-- MiniUPnP NFQUEUE SSDP packet framing: #52429060158.
-- MiniUPnP options parser whitespace and pointer safety: #52429060285.
-- MiniUPnP select descriptor bounds: #52429060081.
-- MiniUPnP UDP datagram receive framing: #52429060147.
+- `ab23b7c1f2b78ff7745475ba3cc8e99377b12779` — `full_restart_lan()` now clears errno before the VPN-server preflight stop, captures its negative-status errno, and preserves that cause on abort rather than replacing it with generic EIO.
+- `6f26c5c109902f4507b54f2e97ec147572eb31f0` — the common LAN restart status recorder captures errno before logging and normalizes negative operation statuses into the first-error accumulator, so later restoration/cleanup steps cannot overwrite the original cause.
+- `b16e8fb35b85552455f5bbc3f27314776db76bde` — repaired the LAN source checker after the first checker-only run exposed stale variable/helper references. The LAN policy regression passed on this SHA.
+- `201d2c3a38e497414e16d64c5f474ed021b50697` — diagnostics now print the normalized errno actually stored by the accumulator, rather than a potentially stale raw errno; the policy test verifies that a positive errno-style status overrides a different stale errno.
+- The active LAN teardown review covered AP rollback after DHCP/detect-WAN/route/bridge failure, router-mode interface restoration gating, conntrack/route/IPv6/bridge cleanup, DNSMasq absence/UNKNOWN checks, first-error accumulation and VPN/DNSMasq lock ordering. Continue the remaining lock-release edge-case audit below rather than repeating completed paths.
 
-- XY-C1 firmware workflow #52427786259 completed `success` on source SHA `8836bd783347317022a95e45ae674296e1d9b685`. The only later commits to current main (`630d...` and `693413...`) changed test/checker and dev-log content, not firmware source. Do not describe this as a build on the exact current SHA.
-- The earlier Process run on `630d...` failed only because of stale source-checker matchers. Those were repaired and the exact `693413...` Process workflow now passes. The old failure is not evidence of a current product failure.
+## Exact-SHA CI and verification boundary
+
+- On `201d2c3a38e497414e16d64c5f474ed021b50697`, the LAN bridge/wireless settle workflow #52431611437 completed `success`. This exercises the current LAN source checker and policy regression path.
+- At the latest exact-head Actions poll, this SHA had 30 workflow runs: 27 completed successfully, zero completed failures, and three still active. The active runs observed were Process inventory/lifecycle fail-closed #52431611377, XY-C1 Firmware Validation #52431611260, and AI handoff documentation #52431611337. Recheck their terminal states before claiming a clean full matrix.
+- The preceding LAN checker-only repair SHA `b16e8fb35b85552455f5bbc3f27314776db76bde` also passed its LAN workflow #52431265444.
+- XY-C1 firmware validation #52427786259 passed on source SHA `8836bd783347317022a95e45ae674296e1d9b685`; this is not a build of the newer LAN source changes. The XY-C1 workflow on current main was still active at the last poll.
+- Exact Actions results are not local test or physical-device results. No local firmware compilation, router boot, network interoperability test, or hardware verification is claimed.
 
 ## Active task
 
-Complete the end-to-end teardown/rollback audit of `stop_lan_with_teardown_state()` and `full_restart_lan()` in `trunk/user/rc/src/net_lan.c`. The initial pass reviewed AP DHCP stop/monitor handling, route/conntrack/IPv6/bridge cleanup, router restoration gates, DNSMasq process postconditions, and DNSMasq lock release; the remaining callers and error/errno propagation need verification. Repair a confirmed defect with a focused regression and exact-SHA CI.
-
-## Current source-audit boundaries
-
-- The PID 1 startup-result propagation, signal/reap polling, console recovery path, and `start_services_once()` error/rollback aggregation were reviewed in this period; no new production defect was confirmed. Do not repeat the completed PID 1 and optional-daemon rollback audit.
-- `net_wan6.c` uses checked transactional startup snapshots; no direct unchecked NVRAM getter call was found in that source.
-- The `net_wan.c` direct legacy getter sites traced to the single-unit fallback helper and an unused integer helper; active runtime interface reads use checked snapshot helpers. No actionable defect was confirmed.
-- In `firewall_ex.c`, the raw-read `foreach_x` macro has no call sites and the older direct-read section is disabled. In `net_wifi.c`, the legacy `get_mlme_radio_wl/rt()` wrappers have no demonstrated caller; do not change them without finding a real caller.
-- `start_lan()` was checked for bridge-readiness gating, checked identity snapshots, and first-error accumulation. `stop_lan_with_teardown_state()` has had a partial review of AP DHCP stop ordering, teardown flags, and error aggregation; its full rollback matrix remains the next focused task.
-
-## Verification boundary
-
-- GitHub Actions results above are observed exact-head CI results, not local test claims.
-- No local firmware compilation, physical router boot, network-interoperability test, or hardware validation was performed in this session.
-- The XY-C1 build result is tied to SHA `8836bd...`, not current main `693413...`; later changes are checker/documentation-only.
-- Keep UNKNOWN process state distinct from ABSENT. A failed/unknown scan must never authorize PID-scoped cleanup or be described as confirmed absence.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect live repository state and the exact relevant CI result; change the file only when the recorded first action, SHA, CI state, or verification boundary needs correction.
-
-1. Fetch live `main` before any write. Build multi-file changes as complete blobs plus one Git tree and one commit; update `main` with `force=false` and `expected_sha=<live parent>`. Never force-push or create per-file partial commits.
-2. For every commit, inspect Actions for that exact SHA. PASS permits continuing; FAIL must be diagnosed and repaired; PENDING does not block independent work. Never infer status from a nearby commit.
-3. First next task: finish the end-to-end teardown/rollback review of `stop_lan_with_teardown_state()` and `full_restart_lan()` in `trunk/user/rc/src/net_lan.c`, using `lan_restart_policy.c` and `bridge_init_policy.c` as the regression baseline. Check each AP DHCP stop, monitor pause/resume, route/conntrack/IPv6/bridge failure, router-mode restoration, DNSMasq restart, and lock-release path. If a concrete state/errno defect is found, implement the source fix and targeted regression in the same atomic commit.
-4. Do not repeat the completed PID 1, start_lan readiness, procfs identity, or IPTV proxy caller audits unless new evidence appears. Keep each new slice small and update this file after its source change, tests, exact SHA and CI state are known.
+Finish the LAN teardown/restart audit in `trunk/user/rc/src/net_lan.c`, concentrating on the DNSMasq lifecycle lock's failure paths. In `full_restart_lan()`, trace every lock acquire/release and every early abort/restore branch. Verify each path releases the lock exactly once, preserves the release errno, does not call a helper whose name/contract requires the lock after it has been released, and does not restart DNSMasq while another lifecycle operation can race. Compare the contract against `dnsmasq_lifecycle_lock.h`, `services_ex.c`, and the existing LAN/DNSMasq regression tests. If a concrete violation exists, implement the source fix and targeted test in one atomic commit.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then check the AI handoff documentation workflow triggered by the current handoff-contract repair SHA. After that, resume the LAN teardown/rollback audit from the `Active task` section without repeating startup recovery.
+Fetch live `main` and inspect the exact-head Actions state for `201d2c3a38e497414e16d64c5f474ed021b50697`. Then read the full `full_restart_lan()`, `dnsmasq_lifecycle_lock.h`, and the locked DNSMasq start/stop helper implementations together; map every lock-release branch before changing code. Do not repeat startup recovery, procfs identity work, the PID 1 audit, or the already-completed VPN-stop errno fix without new evidence.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Before ending any development session, inspect live main, record the exact commit SHA, test outcomes and per-SHA Actions states, and leave the next concrete source task. Never mark PENDING as PASS or infer CI results from a nearby SHA.
+
+1. Before every write, fetch live main and use that SHA as the parent.
+2. Create all changed blobs and one complete Git tree, then one commit. Update main with `force=false` and `expected_sha=<parent>`. Never force-push or create per-file intermediate commits.
+3. For every source/test commit, inspect Actions for that exact commit SHA. PASS permits the next task; FAIL requires diagnosis and repair; PENDING does not block independent work.
+4. Keep the backup branch read-only. Preserve architecture, compatibility, safety and necessary regression requirements.

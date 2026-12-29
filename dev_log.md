@@ -1,3 +1,10 @@
+## 2026-12-28 — Checkpoint LAN errno fixes and exact-head verification state
+
+- Main checkpoint: `201d2c3a38e497414e16d64c5f474ed021b50697`. Read-only backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- LAN fixes in `ab23b7c1...` and `6f26c5c1...` preserve the VPN preflight stop errno and normalize negative teardown status into the first-error accumulator. `201d2c3a...` aligns the failure diagnostic with that normalized errno and adds positive-status-over-stale-errno regression coverage.
+- Exact LAN workflow #52431611437 succeeded on `201d2c3a...`. At the latest poll, 27 of 30 workflows on that SHA had completed successfully, none had failed, and Process fail-closed #52431611377, XY-C1 Firmware Validation #52431611260 and AI handoff documentation #52431611337 remained active. Recheck before claiming full matrix completion.
+- No local firmware build or physical-router test was performed. First next task: complete the DNSMasq lifecycle lock release/restore path audit in `full_restart_lan()`.
+
 ## 2026-12-29 — Log normalized LAN teardown errno rather than stale errno
 
 - `lan_restart_record_status()` preserves the first failure, but its diagnostic still printed raw `errno` when an operation returned a positive errno-style status. A stale errno from an earlier successful operation could therefore be logged as the cause even though the accumulator correctly selected the positive status.
