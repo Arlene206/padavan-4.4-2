@@ -1060,9 +1060,12 @@ require('nvram_set_temp("viptv_ifname", ifname)' in ifname_publish and
         "IPTV recovery interface identity must use the checked NVRAM write status")
 ifname_publish_policy = body(viptv_policy, "wan_viptv_ifname_publish_or_rollback(")
 require("status = ops->publish(context);" in ifname_publish_policy and
+        "int first_failure_errno = 0;" in ifname_publish_policy and
+        "first_failure_errno = wan_viptv_start_merge_failure_errno(" in ifname_publish_policy and
         "rollback_status = ops->rollback_vlan(context);" in ifname_publish_policy and
-        "return route_status_accumulate(status, rollback_status);" in ifname_publish_policy,
-        "IPTV interface identity publication failure must trigger VLAN rollback")
+        "result = route_status_accumulate(status, rollback_status);" in ifname_publish_policy and
+        "return wan_viptv_start_restore_failure_errno(result, first_failure_errno);" in ifname_publish_policy,
+        "IPTV interface identity publication failure must roll back VLAN and restore its primary errno")
 require("wan_viptv_ifname_publish_or_rollback(" in iptv_setup and
         "VLAN rollback attempted" in iptv_setup,
         "new IPTV VLAN must be rolled back if its recovery identity cannot be committed")

@@ -1,3 +1,9 @@
+## 2026-12-29 — Align WAN first-errno and IPTV publication rollback checks
+
+- On exact SHA `49397ba5c941fa67460cf40c522add02b48d2886`, USB modem #52567954332 and Firewall #52567954278 advanced beyond the macro-boundary check but failed at a later assertion: `compact()` folds whitespace to spaces, while the source contract expected a whitespace-free C token stream. The first-errno expression is now checked with `compact_tokens()`.
+- WAN route #52567954371 reached the IPTV publication policy check and exposed another stale assertion: the old check required a direct `route_status_accumulate` return. The actual policy captures the publication errno, performs VLAN rollback, aggregates status, then restores the first errno. The checker now requires those steps in the new order.
+- These were source-checker mismatches, not production-source changes. The GNU89/policy regression steps before the failing assertions passed. Exact-head reruns are required; no firmware L3 or hardware L4 result is claimed.
+
 ## 2026-12-29 — Repair WAN errno and VLAN rollback checker contracts
 
 - Exact SHA `bf97f750737f3ceed9690de4149fa16d5dd35815`: USB modem #52567465663 failed in `check_modem_wan_start_status.py` with `ValueError`; the macro slicer searched for literal backslash-n text rather than the actual blank-line delimiter in `net_wan.c`. The WAN route workflow #52567465742 failed a stale `check_wan_vlan_setup.py` assertion expecting a direct `return status;`, while the rollback now restores first errno through `wan_viptv_start_restore_failure_errno()`.

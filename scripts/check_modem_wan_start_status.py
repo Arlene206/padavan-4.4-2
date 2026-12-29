@@ -931,7 +931,7 @@ for signature in (
     code = compact(body(WAN_SOURCE, signature))
     assert "RC_WAN_LOGMESSAGE(" in code, signature
     assert "logmessage(" not in code, signature
-assert "first_failure_errno=wan_viptv_start_merge_failure_errno(" in compact(
+assert "first_failure_errno=wan_viptv_start_merge_failure_errno(" in compact_tokens(
     body(WAN_SOURCE, "rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)")
 )
 
