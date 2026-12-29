@@ -90,7 +90,7 @@ def main() -> None:
     assert "openvpn_tapif_detach_from_bridge(ifname)" in rollback
     restore_gate = rollback.index("openvpn_start_rollback_restore_existing_tap_state(")
     restore_call = rollback.index(
-        "openvpn_tapif_restore_existing_state(ifname, existing_tap_state)"
+        "openvpn_tapif_restore_existing_state("
     )
     owned_cleanup = rollback.index(
         "if (openvpn_start_rollback_cleanup_owned(process_state,"
