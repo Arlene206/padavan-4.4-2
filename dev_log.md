@@ -1,3 +1,8 @@
+## 2026-12-28 — Align snapshot transfer source contract with phase-gated ownership
+
+- The production eject path transfers the pre-eject inventory only when both phase flags confirm that storage apps stopped and an eject attempt began: `storage_safe_remove_snapshot_transfer_allowed(storage_apps_stopped, storage_eject_attempted)`. The previous source checker rejected an obsolete `snapshot_out && eject_status` condition even though the implementation correctly no longer gates ownership transfer on complete eject success.
+- Replaced that stale negative assertion with checks for the actual multiline transfer guard and both phase arguments. No product source changed; exact-head storage CI is running on the preceding checker fix and will be re-triggered by this atomic correction.
+
 ## 2026-12-28 — Fix combined phase-flag declaration assertion in storage checker
 
 - Storage hotplug workflow #52451899383 on `de90212dc7548738a4ebeef850900b724a8acd66` passed 65 regression steps, then failed the final storage source checker because it required the literal `storage_apps_stopped = 0;`.

@@ -1158,7 +1158,7 @@ eject_attempted = eject.index("storage_eject_attempted = 1;")
 snapshot_transfer = eject.index("storage_safe_remove_snapshot_transfer_allowed(")
 require(eject.index("storage_operation_lock_acquire(file_lock)") < eject.index("read_disk_data_checked(&disks_info)") < eject.index("stop_stor_apps()") < services_stopped < eject_attempted < snapshot_unmount < eject.index("umount_all_storage()") < eject.index("count_stor_mountpoint()") < eject.index("storage_safe_remove_eject_completed(") < snapshot_transfer < eject.index("*snapshot_out = disks_info;") < eject.index("free_disk_data(disks_info);") and
         re.search(r"\bint\s+storage_apps_stopped\s*=\s*0\s*,\s*storage_eject_attempted\s*=\s*0\s*;", eject) and
-        "if (snapshot_out && eject_status)" not in eject,
+        "if (snapshot_out &&\n\t    storage_safe_remove_snapshot_transfer_allowed(" in eject and\n        "storage_safe_remove_snapshot_transfer_allowed(storage_apps_stopped, storage_eject_attempted)" in eject,
         "snapshot must transfer after service stop and any eject attempt, including partial unmount or postcondition failure")
 require("safe_remove_all_stor_devices_with_snapshot" in rc_header and
         "struct disk_info_t **snapshot_out" in rc_header,
