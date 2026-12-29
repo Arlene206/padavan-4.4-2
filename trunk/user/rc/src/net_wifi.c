@@ -2715,8 +2715,11 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 		bridge_status = wireless_bridge_membership_record(
 			&all_started, IFNAME_5G_MAIN, 1);
 		if (bridge_status != 0) {
-			(void)wireless_interface_start_failure_rollback(IFNAME_5G_MAIN, bridge_status, cleanup_failure_status_out);
-			return wireless_radio_startup_result(all_started);
+			(void)wireless_interface_start_failure_rollback(
+				IFNAME_5G_MAIN, bridge_status, cleanup_failure_status_out);
+			errno = wireless_radio_startup_failure_errno(0, bridge_status);
+			return wireless_radio_startup_result_with_status(
+				all_started, bridge_status);
 		}
 		m2u_status = wif_control_m2u(1, IFNAME_5G_MAIN);
 		all_started = wireless_radio_startup_status(
@@ -2737,9 +2740,13 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 				errno = guest_control_errno;
 				return guest_control_status;
 			}
-			wireless_bridge_membership_record(&all_started, IFNAME_5G_GUEST, 1);
-			if (!all_started)
-				return wireless_radio_startup_result(all_started);
+			bridge_status = wireless_bridge_membership_record(
+				&all_started, IFNAME_5G_GUEST, 1);
+			if (bridge_status != 0) {
+				errno = wireless_radio_startup_failure_errno(0, bridge_status);
+				return wireless_radio_startup_result_with_status(
+					all_started, bridge_status);
+			}
 			isolation_status = restart_guest_lan_isolation();
 			all_started = wireless_radio_startup_status(
 				all_started, wireless_radio_status_success(isolation_status));
@@ -2965,9 +2972,13 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 			return guest_control_status;
 		}
 		if (!is_ap_mode) {
-			wireless_bridge_membership_record(&all_started, IFNAME_INIC_GUEST_VLAN, 1);
-			if (!all_started)
-				return wireless_radio_startup_result(all_started);
+			bridge_status = wireless_bridge_membership_record(
+				&all_started, IFNAME_INIC_GUEST_VLAN, 1);
+			if (bridge_status != 0) {
+				errno = wireless_radio_startup_failure_errno(0, bridge_status);
+				return wireless_radio_startup_result_with_status(
+					all_started, bridge_status);
+			}
 		}
 		isolation_status = restart_guest_lan_isolation();
 		all_started = wireless_radio_startup_status(
@@ -3009,8 +3020,11 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 		bridge_status = wireless_bridge_membership_record(
 			&all_started, IFNAME_2G_MAIN, 1);
 		if (bridge_status != 0) {
-			(void)wireless_interface_start_failure_rollback(IFNAME_2G_MAIN, bridge_status, cleanup_failure_status_out);
-			return wireless_radio_startup_result(all_started);
+			(void)wireless_interface_start_failure_rollback(
+				IFNAME_2G_MAIN, bridge_status, cleanup_failure_status_out);
+			errno = wireless_radio_startup_failure_errno(0, bridge_status);
+			return wireless_radio_startup_result_with_status(
+				all_started, bridge_status);
 		}
 		m2u_status = wif_control_m2u(0, IFNAME_2G_MAIN);
 		all_started = wireless_radio_startup_status(
@@ -3031,9 +3045,13 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 				errno = guest_control_errno;
 				return guest_control_status;
 			}
-			wireless_bridge_membership_record(&all_started, IFNAME_2G_GUEST, 1);
-			if (!all_started)
-				return wireless_radio_startup_result(all_started);
+			bridge_status = wireless_bridge_membership_record(
+				&all_started, IFNAME_2G_GUEST, 1);
+			if (bridge_status != 0) {
+				errno = wireless_radio_startup_failure_errno(0, bridge_status);
+				return wireless_radio_startup_result_with_status(
+					all_started, bridge_status);
+			}
 			isolation_status = restart_guest_lan_isolation();
 			all_started = wireless_radio_startup_status(
 				all_started, wireless_radio_status_success(isolation_status));

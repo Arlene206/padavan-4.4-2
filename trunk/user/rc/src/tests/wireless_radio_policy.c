@@ -1087,6 +1087,27 @@ test_main_ap_bridge_attach_failure_rolls_back_interface(void)
 
 
 static int
+test_ap_bridge_startup_result_preserves_errno(void)
+{
+	int bridge_status;
+
+	bridge_status = wireless_radio_bridge_membership_operation_status(
+		1, -1, EACCES);
+	if (bridge_status != -EACCES ||
+	    wireless_radio_startup_result_with_status(
+		    0, bridge_status) != -EACCES ||
+	    wireless_radio_startup_failure_errno(0, bridge_status) != EACCES)
+		return 1;
+
+	/* A later rollback failure remains secondary to the bridge attach error. */
+	if (wireless_radio_startup_result_with_status(0, -ENODEV) != -ENODEV)
+		return 1;
+
+	return wireless_radio_startup_result_with_status(1, 0) != 0 ||
+	       wireless_radio_startup_result_with_status(0, 0) != -EIO;
+}
+
+static int
 test_main_ap_m2u_failure_rolls_back_interface(void)
 {
 	struct fake_wireless_interface_down fake;
@@ -2940,6 +2961,7 @@ main(void)
 	    test_hw_nat_module_probe_fails_closed() ||
 	    test_hw_nat_registration_failure_rolls_back_interface_activation() ||
 	    test_main_ap_bridge_attach_failure_rolls_back_interface() ||
+	    test_ap_bridge_startup_result_preserves_errno() ||
 	    test_main_ap_m2u_failure_rolls_back_interface() ||
 	    test_radio_rollback_error_status_is_negative_and_lossless() ||
 	    test_shutdown_failure_is_sticky() ||

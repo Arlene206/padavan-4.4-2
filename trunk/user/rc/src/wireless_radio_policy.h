@@ -840,6 +840,15 @@ wireless_radio_startup_result(int all_started)
 	return all_started ? 0 : -EIO;
 }
 
+/* Prefer a concrete bridge/interface startup failure over aggregate -EIO. */
+static inline int
+wireless_radio_startup_result_with_status(int all_started, int first_error)
+{
+	if (first_error != 0)
+		return wireless_radio_normalize_error(first_error);
+	return wireless_radio_startup_result(all_started);
+}
+
 /* Cleanup may overwrite errno after the WDS return status is selected. */
 static inline int
 wireless_radio_startup_failure_errno(int snapshot_status, int result_status)

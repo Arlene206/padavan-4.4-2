@@ -396,6 +396,53 @@ def main() -> None:
         "missing AP-client optional bridge detach errno regression",
     )
 
+    # AP bridge-add callers must retain concrete normalized operation status,
+    # rather than converting it to aggregate -EIO or discarding the return.
+    ap_bridge_contracts = (
+        ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_5G_MAIN", True),
+        ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_5G_GUEST", False),
+        ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_INIC_GUEST_VLAN", False),
+        ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_2G_MAIN", True),
+        ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_2G_GUEST", False),
+    )
+    for signature, ifname, needs_rollback in ap_bridge_contracts:
+        ap_start = compact(function_body(source, signature))
+        bridge_call = (
+            f"bridge_status=wireless_bridge_membership_record("
+            f"&all_started,{ifname},1);"
+        )
+        gate = "if(bridge_status!=0){"
+        restore_errno = "errno=wireless_radio_startup_failure_errno(0,bridge_status);"
+        result_return = (
+            "returnwireless_radio_startup_result_with_status(all_started,bridge_status);"
+        )
+        call_at = ap_start.index(bridge_call)
+        gate_at = ap_start.index(gate, call_at)
+        errno_at = ap_start.index(restore_errno, gate_at)
+        result_at = ap_start.index(result_return, errno_at)
+        if needs_rollback:
+            rollback = (
+                f"wireless_interface_start_failure_rollback("
+                f"{ifname},bridge_status,cleanup_failure_status_out);"
+            )
+            rollback_at = ap_start.index(rollback, gate_at)
+            require(
+                call_at < gate_at < rollback_at < errno_at < result_at,
+                f"{signature}: {ifname} bridge error must survive interface rollback",
+            )
+        else:
+            require(
+                call_at < gate_at < errno_at < result_at,
+                f"{signature}: {ifname} bridge error must reach caller",
+            )
+
+    require(
+        "wireless_radio_startup_result_with_status" in policy and
+        "test_ap_bridge_startup_result_preserves_errno" in tests and
+        "test_ap_bridge_startup_result_preserves_errno()" in compact(tests),
+        "missing AP bridge startup first-errno regression",
+    )
+
     # Shutdown uses the same -1/errno bridge normalization as APCLI rollback.
     # A VIF can disappear after its down probe but before SIOCBRDELIF; that
     # ENODEV is already detached, while other failures must remain fatal.

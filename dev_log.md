@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve AP bridge attach errors across startup rollback
+
+- Five AP startup sites lost the concrete negative status from `wireless_bridge_membership_record()`: 5GHz main/guest, 2.4GHz main/guest and iNIC guest VLAN. Main VIF paths rolled back then returned aggregate `-EIO`; guest paths ignored the helper return or consulted only the aggregate flag. All five now gate on returned status and restore errno. Main-VIF rollback continues to report cleanup separately.
+- Added `wireless_radio_startup_result_with_status()`, a GNU89 regression for bridge `EACCES` retention and aggregate EIO fallback, plus caller-side source-order contracts for all five paths.
+- Parent `b10b58f...` MiniUPnP select/network/UDP/M-SEARCH/options checks passed; VPN lifecycle, Firewall, Process, HTTPD, AP/router, NVRAM and NFQUEUE were running, while XY-C1 and DBDC were queued. This fix awaits exact-SHA Actions; no local compile or firmware artifact is claimed.
+
 ## 2026-12-29 — Surface VPN lease-clear cleanup failures
 
 - Follow-up audit found `clear_vpns_lease_file()` used `(void)fclose(input)` and `(void)close(lease_fd)` on its error path. It also discarded lease-lock release failure whenever an earlier parse/firewall/route error had already set `result = -1`.
