@@ -1694,7 +1694,7 @@ vpn_client_callback_session_is_current(const char *ifname)
 static int
 vpn_client_callback_lifecycle_enter(const char *ifname, int *lifecycle_fd)
 {
-	int fd, current, saved_errno;
+	int fd, current, saved_errno, release_errno;
 
 	if (!lifecycle_fd) {
 		errno = EINVAL;
@@ -1707,11 +1707,14 @@ vpn_client_callback_lifecycle_enter(const char *ifname, int *lifecycle_fd)
 
 	current = vpn_client_callback_session_is_current(ifname);
 	if (current != 1) {
-		saved_errno = errno ? errno : EIO;
+		saved_errno = errno > 0 ? errno : EIO;
 		if (vpn_server_lifecycle_lock_release(fd) != 0) {
+			release_errno = errno > 0 ? errno : EIO;
 			logmessage(VPNC_LOG_NAME,
 				   "cannot release VPN client lifecycle lock after callback identity rejection (errno=%d)",
-				   errno ? errno : EIO);
+				   release_errno);
+			errno = rc_service_callback_gate_release_errno(
+				current, saved_errno, release_errno);
 			return -1;
 		}
 		if (current < 0)

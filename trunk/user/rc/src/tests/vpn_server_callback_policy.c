@@ -45,6 +45,18 @@ test_first_callback_errno_survives_followup_cleanup(void)
 }
 
 static void
+test_callback_gate_release_errno_precedence(void)
+{
+	/* Failed identity validation is the first failure, even if unlock fails. */
+	assert(rc_service_callback_gate_release_errno(-1, EACCES, EBADF) == EACCES);
+	assert(rc_service_callback_gate_release_errno(-1, 0, EBADF) == EIO);
+
+	/* A stale callback is a no-op; a failed unlock is its only failure. */
+	assert(rc_service_callback_gate_release_errno(0, EINVAL, EBADF) == EBADF);
+	assert(rc_service_callback_gate_release_errno(0, EINVAL, 0) == EIO);
+}
+
+static void
 test_callback_lock_release_errno_survives_cleanup(void)
 {
 	int saved_errno = 0;
@@ -69,6 +81,7 @@ main(void)
 	test_callback_errno_survives_diagnostic_and_unlock();
 	test_first_callback_errno_survives_followup_cleanup();
 	test_callback_lock_release_errno_survives_cleanup();
+	test_callback_gate_release_errno_precedence();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);
 	expect_invalid(NULL);

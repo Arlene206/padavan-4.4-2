@@ -102,6 +102,21 @@ rc_service_start_status_with_errno(int first_status, int operation_status,
 	return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/*
+ * A rejected identity check is the first failure even if lock release fails.
+ * A stale callback (status zero) is an intentional no-op, so failed lock
+ * release is its only error.
+ */
+static inline int
+rc_service_callback_gate_release_errno(int validation_status,
+                                       int validation_errno,
+                                       int release_errno)
+{
+	if (validation_status < 0)
+		return validation_errno > 0 ? validation_errno : EIO;
+	return release_errno > 0 ? release_errno : EIO;
+}
+
 /* Keep the first failed storage start's errno across later starts. */
 static inline int
 rc_first_service_start_errno(int first_errno, int next_status,

@@ -566,6 +566,7 @@ workflow=read(".github/workflows/vpn-server-stability.yml")
 test=read("trunk/user/rc/src/tests/vpn_server_lifecycle_lock.c")
 callback_policy=read("trunk/user/rc/src/vpn_server_callback_policy.h")
 callback_test=read("trunk/user/rc/src/tests/vpn_server_callback_policy.c")
+service_start_status=read("trunk/user/rc/src/service_start_status.h")
 client_callback_policy=read("trunk/user/rc/src/vpn_client_callback_policy.h")
 client_callback_test=read("trunk/user/rc/src/tests/vpn_client_callback_policy.c")
 restart_policy=read("trunk/user/rc/src/vpn_server_restart_policy.h")
@@ -2110,6 +2111,24 @@ require(
     and "test_first_callback_errno_survives_followup_cleanup();" in callback_test,
     "VPN callback first-errno regression missing",
 )
+require(
+    "rc_service_callback_gate_release_errno" in service_start_status
+    and "test_callback_gate_release_errno_precedence" in callback_test
+    and "test_callback_gate_release_errno_precedence();" in callback_test,
+    "VPN callback identity/lock-release errno precedence regression missing",
+)
+server_gate = body(vpn, "static int\nvpns_callback_lifecycle_enter(const char *ifname, int *lifecycle_fd)")
+ordered(server_gate, [
+    "current = vpns_callback_session_is_current(ifname);",
+    "if (current != 1) {",
+    "saved_errno = errno > 0 ? errno : EIO;",
+    "if (vpn_server_lifecycle_lock_release(fd) != 0) {",
+    "release_errno = errno > 0 ? errno : EIO;",
+    "logmessage(VPNS_LOG_NAME,",
+    "rc_service_callback_gate_release_errno(",
+    "errno = rc_service_callback_gate_release_errno(",
+    "return -1;"
+], "VPN server callback identity rejection and lock-release errno precedence")
 mode_read_reset = down.index("errno = 0;")
 mode_read_call = down.index(
     "mode_status = vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast);",
@@ -2326,6 +2345,17 @@ ordered(client_enter, [
     "vpn_client_callback_session_is_current(ifname)",
     "vpn_server_lifecycle_lock_release(fd)"
 ], "VPN client callback lifecycle gate")
+ordered(client_enter, [
+    "current = vpn_client_callback_session_is_current(ifname);",
+    "if (current != 1) {",
+    "saved_errno = errno > 0 ? errno : EIO;",
+    "if (vpn_server_lifecycle_lock_release(fd) != 0) {",
+    "release_errno = errno > 0 ? errno : EIO;",
+    "logmessage(VPNC_LOG_NAME,",
+    "rc_service_callback_gate_release_errno(",
+    "errno = rc_service_callback_gate_release_errno(",
+    "return -1;"
+], "VPN client callback identity rejection and lock-release errno precedence")
 require('#include "vpn_client_callback_policy.h"' in vpn_client and
         '#include <process_pidfile.h>' in vpn_client,
         "VPN client callback implementation missing identity dependencies")
