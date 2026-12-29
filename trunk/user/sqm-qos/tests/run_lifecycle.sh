@@ -150,6 +150,18 @@ expect_count 0 rmmod:hw_nat
     fail "state-file symlink reached persistent SQM mode changes"
 rm -f "$STATE_DIR/lo.state"
 
+# Reject directories and other non-regular objects at the state-file path too.
+mkdir "$STATE_DIR/lo.state"
+: > "$EVENT_LOG"
+if run_sqm start; then actual=0; else actual=$?; fi
+[ "$actual" -eq 1 ] || fail "non-regular state-file status=$actual expected=1"
+[ -d "$STATE_DIR/lo.state" ] || fail "non-regular state path was removed"
+expect_count 0 START:lo
+expect_count 0 rmmod:hw_nat
+! grep -q '^NVRAM:set ' "$EVENT_LOG" || \
+    fail "non-regular state path reached persistent SQM mode changes"
+rmdir "$STATE_DIR/lo.state"
+
 # Normal start publishes one state marker and a private stable lock inode.
 : > "$EVENT_LOG"
 run_sqm start
