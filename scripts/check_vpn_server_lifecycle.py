@@ -2420,7 +2420,7 @@ ordered(up, [
     "saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);",
     "stop_status = kill_services(svcs, 3, 1);",
     "if (stop_status != 0) {",
-    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    "saved_errno = vpn_server_callback_first_errno(",
     "bridge_start_error = bridge_readiness_status > 0 ?",
     "saved_errno = vpn_server_callback_first_errno(",
     "errno = 0;",

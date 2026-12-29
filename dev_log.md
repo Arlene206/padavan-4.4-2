@@ -1,3 +1,9 @@
+## 2026-12-29 — Correct VPN-up checker token in the intended assertion
+
+- Exact SHA `313f7248aafddcf42f5d23d1fc2bbcd090dd4b42` includes the disconnect callback hook/relay-stop errno fix. Its VPN lifecycle job was queued/pending at the time of the check; the preceding checker-only SHA `edaa2ce0be5bf98dbcc3e8e45ffa753c103a908d` failed at the VPN-up assertion because the earlier replacement had matched a separate disconnect mode-errno assertion first, leaving this newly added up token unchanged.
+- Corrected the one-line expectation only inside the `ordered(up, ...)` block to match the actual multi-line `vpn_server_callback_first_errno(saved_errno, errno)` formatting. The earlier disconnect assertion remains aligned with its own multi-line source.
+- No production code changed in this checker correction. Re-run exact-head VPN and AI Actions; no firmware/device validation is claimed.
+
 ## 2026-12-29 — Preserve VPN server disconnect hook and relay-stop errno
 
 - Audited the disconnect callback after the VPN-up caller fix. The optional down hook passed a nonzero `_eval()` child status into `cleanup_failed` without normalizing/capturing errno; final bcrelay stop used `kill_services()` but likewise failed to save its result errno.
