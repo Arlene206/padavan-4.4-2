@@ -1705,6 +1705,39 @@ firmware_restore = c_function_body(
 )
 iptv_net_source = (root / "trunk/user/rc/src/net.c").read_text()
 
+# Keep the production failed-start rollback wired to the errno-aware helper:
+# stop() may return a generic negative status while errno carries the cause.
+# The helper must retain that cleanup errno for diagnostics without replacing
+# the original launcher/readiness failure, and UNKNOWN grace scans stay UNKNOWN.
+iptv_rollback = c_function_body(
+    iptv_net_source, "iptv_proxy_rollback_failed_start("
+)
+iptv_rollback_compact = "".join(iptv_rollback.split())
+rollback_call = iptv_rollback_compact.index(
+    "detached_daemon_start_rollback_with_grace_ops_and_errno("
+)
+assert "intstop_status=0,stop_errno=0;" in iptv_rollback_compact
+assert (
+    "start_status,start_errno,iptv_proxy_process_stop,"
+    "iptv_proxy_process_presence,iptv_proxy_process_wait,"
+) in iptv_rollback_compact[rollback_call:]
+assert "&stop_status,&stop_errno,&final_state,&scan_error);" in iptv_rollback_compact[rollback_call:]
+primary_errno_capture = iptv_rollback_compact.index("saved_errno=errno;", rollback_call)
+confirmed_log = iptv_rollback_compact.index(
+    '"%s startup rollback confirmed process absent (stop_status=%d, stop_errno=%d)"',
+    primary_errno_capture,
+)
+incomplete_log = iptv_rollback_compact.index(
+    '"%s startup rollback incomplete (primary_status=%d, stop_status=%d, stop_errno=%d, process_state=%d, scan_error=%d)"',
+    primary_errno_capture,
+)
+errno_restore = iptv_rollback_compact.index("errno=saved_errno;", incomplete_log)
+rollback_return = iptv_rollback_compact.index("returnresult;", errno_restore)
+assert rollback_call < primary_errno_capture < confirmed_log < incomplete_log < errno_restore < rollback_return
+assert "process_name,stop_status,stop_errno);" in iptv_rollback_compact[confirmed_log:]
+assert "process_name,start_status,stop_status,stop_errno,final_state,scan_error);" in iptv_rollback_compact[incomplete_log:]
+print("IPTV proxy failed-start rollback preserves cleanup errno in diagnostics and primary startup errno: PASS")
+
 # IPTV proxy group state must be sampled under the same lifecycle lock used by
 # BOUND/DECONFIG callbacks and proxy start/stop paths; unlocked per-daemon
 # scans can observe a mixture of generations during a group transition.
