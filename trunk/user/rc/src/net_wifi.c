@@ -2653,7 +2653,7 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0, guest_status, mlme_status;
-	int isolation_status, bridge_status, cleanup_status, m2u_status;
+	int isolation_status, bridge_status, cleanup_status = 0, m2u_status;
 	int guest_control_status, guest_control_errno;
 	int operation_status, operation_errno;
 
@@ -2698,8 +2698,13 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 			   mlme_status);
 	all_started = wireless_radio_startup_status(all_started,
 		wireless_radio_status_success(mlme_status));
-	if (mlme_status != 0)
-		return wireless_radio_startup_result(all_started);
+	if (mlme_status != 0) {
+		if (cleanup_status != 0)
+			rc_service_lifecycle_restore_errno(
+				wireless_radio_startup_failure_errno(0, cleanup_status));
+		return wireless_radio_startup_result_with_status(
+			all_started, cleanup_status);
+	}
 
 	// check Radio enabled and not WDS only, not ApCli only
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3)
@@ -2766,7 +2771,11 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	}
 #endif
 #if BOARD_HAS_5G_RADIO
-	return wireless_radio_startup_result(all_started);
+	if (cleanup_status != 0)
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(0, cleanup_status));
+	return wireless_radio_startup_result_with_status(
+		all_started, cleanup_status);
 #else
 	(void)cleanup_failure_status_out;
 	return 0;
@@ -2911,7 +2920,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 			   mlme_status);
 	all_started = wireless_radio_startup_status(all_started,
 		wireless_radio_status_success(mlme_status));
-	if (mlme_status != 0)
+if (mlme_status != 0)
 		return wireless_radio_startup_result(all_started);
 #endif
 
@@ -3071,7 +3080,11 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	}
 #endif
 
-	return wireless_radio_startup_result(all_started);
+	if (cleanup_status != 0)
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(0, cleanup_status));
+	return wireless_radio_startup_result_with_status(
+		all_started, cleanup_status);
 }
 
 int

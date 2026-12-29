@@ -361,6 +361,21 @@ def main() -> None:
         require(record_at < failure_at,
                 f"{signature}: AP-client bridge membership error must reach rollback unchanged")
 
+    # WDS-only / APCLI-only radio modes also disable the AP VIF group.
+    # Those two AP startup paths must not collapse teardown errno to -EIO.
+    for signature in (
+        "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+        "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+    ):
+        ap_start = compact(function_body(source, signature))
+        require(
+            "cleanup_status=0" in ap_start and
+            "if(cleanup_status!=0)rc_service_lifecycle_restore_errno("
+            "wireless_radio_startup_failure_errno(0,cleanup_status));" in ap_start and
+            "returnwireless_radio_startup_result_with_status(all_started,cleanup_status);" in ap_start,
+            f"{signature}: AP VIF teardown must preserve its exact errno",
+        )
+
     # When an unused APCLI must be disabled, preserve the first concrete
     # interface/bridge cleanup error instead of collapsing it to generic -EIO.
     for signature in (
