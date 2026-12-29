@@ -167,6 +167,9 @@ assert 'mount "$@"' in mount_policy and "return 1" in mount_policy
 assert 'mkdir -p "$@"' in dir_policy and 'chmod "$dir_mode" "$@"' in dir_policy
 assert dir_policy.count("return 1") == 2
 
+assert ((root / "trunk/user/scripts/files/sbin/dev_init.sh").stat().st_mode & 0o111) == 0o111, (
+    "PID 1 device initialization script must remain executable"
+)
 normalized = [" ".join(line.split()) for line in script.splitlines()]
 assert normalized[:5] == [
     "#!/bin/sh",

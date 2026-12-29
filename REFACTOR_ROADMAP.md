@@ -1,3 +1,7 @@
+## 2026-12-29 — Preserve PID 1 device bootstrap executable mode
+
+- `dev_init.sh` is a directly invoked PID 1 entry point and must retain Git mode `100755`. Restored that mode after the preceding tree update accidentally set `100644`, and added a source-checker assertion over the tracked execute bits.
+
 ## 2026-12-29 — Make PID 1 device bootstrap command lookup deterministic
 
 - `dev_init.sh` invokes system utilities and `mtd_storage.sh` before PID 1 publishes its own `SYS_EXEC_PATH`; a controlled PATH in the parent process cannot retroactively populate the script's inherited environment.

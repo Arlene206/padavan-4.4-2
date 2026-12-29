@@ -5,12 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: ae96669c8465de9ed7be508e37e8b727cda7d6de (`test(vpn): cover lifecycle lock release errors`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 6125bd356d18d4d6ba253b094bf7bef6a057e4e1 (`fix(init): establish trusted PATH in device bootstrap`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- Immediate executable-mode correction in this checkpoint: the previous complete-tree update retained `dev_init.sh` contents but accidentally changed its tracked mode from `100755` to `100644`. That would make PID 1's direct `/sbin/dev_init.sh` execution fail. The current tree restores `100755`; the checker now asserts the script's execute bits.
 
 - Follow-up PID 1 bootstrap hardening in this checkpoint: `dev_init.sh` itself runs `mount`, `mkdir`, `mtd_storage.sh load/fill` and other external commands before PID 1 installs `SYS_EXEC_PATH`. The script now exports `PATH=/sbin:/bin:/usr/sbin:/usr/bin` immediately after its shebang; `check_dev_init_boot.py` requires that exact prologue. Check exact-head Process/PID1 and XY-C1 Actions.
 
@@ -88,6 +90,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- Exact SHA `6125bd356d18d4d6ba253b094bf7bef6a057e4e1` added the trusted PATH prologue but accidentally changed `dev_init.sh` from executable Git mode `100755` to `100644`. The current follow-up restores `100755` and adds an executable-mode source-checker assertion. Treat SHA 6125 as superseded; validate the repaired follow-up SHA only.
+
 - Exact SHA `d291635901ff6861ca68c826c0e9c1071a5c26f3` triggered 23 push workflows after the PID 1 absolute-entry-path fix. At first inspection, Process lifecycle inventory #52601030655, Process lifecycle regression #52601030715, PID 1 emergency shutdown #52601030654, PID 1 notification queue #52601030644, XY-C1 #52601030793 and dependent host/DBDC workflows were QUEUED or PENDING; no PASS is claimed. The present PATH-prologue follow-up supersedes that source SHA and requires exact-head reruns.
 
 - Exact SHA `ae96669c8465de9ed7be508e37e8b727cda7d6de` added VPN lifecycle-lock release error injection and ASAN/UBSAN coverage. At the last poll, VPN server lifecycle #52600875037, Process inventory #52600875012, XY-C1 #52600874990 and the linked MiniUPnP/DBDC/802.1x/NVRAM/HTTPD/AP-router checks were IN_PROGRESS or QUEUED; no PASS is claimed yet.
@@ -106,9 +110,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle and PID 1 Actions for the latest main SHA. Confirm `check_dev_init_boot.py` requires both absolute invocation forms in `init.c` and the trusted PATH prologue at the top of `dev_init.sh`; diagnose failures from the corresponding job logs.
-2. Inspect the exact-head XY-C1 firmware workflow. Require Build XY-C1, TRX verification and artifact upload on that same source SHA before claiming L3.
-3. Recheck earlier still-pending Process/PID1/XY-C1 workflows from SHA `d291635901ff6861ca68c826c0e9c1071a5c26f3` and VPN lifecycle #52600875037 from `ae96669c8465de9ed7be508e37e8b727cda7d6de`; continue another caller-backed P1 defect while independent jobs run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect the exact-head Process/PID 1 and XY-C1 Actions for the latest main SHA. Confirm the PID 1 checker validates both absolute invocation forms, the trusted PATH prologue and the `dev_init.sh` executable mode (`100755`).
+2. Treat the temporary SHA `6125bd356d18d4d6ba253b094bf7bef6a057e4e1` as superseded because its script mode was not executable; diagnose any workflow fallout only if required. The repaired follow-up SHA is the valid candidate for boot verification.
+3. Continue another caller-backed P1/service lifecycle defect while XY-C1 builds. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve the executable mode of PID 1 device initialization
+
+- The PATH-prologue update accidentally recreated the tracked `dev_init.sh` blob with Git mode `100644`, although this script is invoked directly by `system("/sbin/dev_init.sh")` and was tracked executable (`100755`). That mode would make PID 1's boot-critical script fail with `EACCES`.
+- Restored the script mode to `100755` while retaining the trusted PATH prologue. Extended `check_dev_init_boot.py` to assert all execute bits are present, preventing future tree updates from silently removing the executable bit.
+- This follow-up changes the Git tree mode; script contents remain unchanged.
+
 ## 2026-12-29 — Establish a trusted PATH inside PID 1 device bootstrap
 
 - The prior PID 1 fix selected `/sbin/dev_init.sh` by absolute path, but the script itself immediately invokes external setup tools and calls `mtd_storage.sh load/fill` before `init_main_loop()` publishes its environment. An absolute script entry point alone did not make the bootstrap's child command resolution independent of inherited PATH.
