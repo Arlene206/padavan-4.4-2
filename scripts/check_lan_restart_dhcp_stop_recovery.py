@@ -106,6 +106,31 @@ require("lan_restart_router_interface_restore_required" in POLICY, "missing rout
 require("lan_restart_dnsmasq_restore_allowed" in POLICY, "missing DNSMasq restore policy")
 require("lan_restart_abort_errno" in POLICY, "missing AP teardown errno policy")
 
+record_status = function_body(SOURCE, "lan_restart_record_status(")
+require(
+    "int status_errno = errno;" in record_status and
+    "int recorded_status = lan_restart_stop_errno(status, status_errno);" in record_status and
+    "rc_first_service_start_status(*first_status, recorded_status)" in record_status,
+    "LAN restart status recorder must preserve a negative operation's captured errno",
+)
+require(
+    "test_recorded_status_preserves_first_errno" in
+    (ROOT / "trunk/user/rc/src/tests/lan_restart_policy.c").read_text(encoding="utf-8"),
+    "missing errno-preserving LAN restart recorder regression",
+)
+
+vpn_stop = restart.index("vpn_status = stop_vpn_server();")
+vpn_capture = restart.index(
+    "vpn_stop_errno = lan_restart_stop_errno(vpn_status, errno);", vpn_stop
+)
+vpn_gate = restart.index("if (vpn_status != 0)", vpn_capture)
+vpn_abort = extract_block(restart, restart.index("{", vpn_gate))
+require(
+    restart.rfind("errno = 0;", 0, vpn_stop) >= 0
+    and vpn_stop < vpn_capture < vpn_gate
+    and "errno = restart_status > 0 ? restart_status : vpn_stop_errno;" in vpn_abort,
+    "VPN stop errno must be isolated and restored on preflight abort",
+)
 # full_restart_lan records a deferred remote-syslog NVRAM error before WAN,
 # STP, VPN and lifecycle-lock preflight. Later aborts must return that first
 # error rather than replacing it with the error that happened to abort work.

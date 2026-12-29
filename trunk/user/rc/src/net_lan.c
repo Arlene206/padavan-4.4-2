@@ -2895,9 +2895,13 @@ stop_lan(int is_ap_mode)
 static void
 lan_restart_record_status(int *first_status, const char *operation, int status)
 {
+	int status_errno = errno;
+	int recorded_status = lan_restart_stop_errno(status, status_errno);
+
 	if (status != 0)
-		logmessage(LOGNAME, "LAN restart %s failed (status=%d)", operation, status);
-	*first_status = rc_first_service_start_status(*first_status, status);
+		logmessage(LOGNAME, "LAN restart %s failed (status=%d, errno=%d)",
+			   operation, status, status_errno > 0 ? status_errno : EIO);
+	*first_status = rc_first_service_start_status(*first_status, recorded_status);
 }
 
 /*

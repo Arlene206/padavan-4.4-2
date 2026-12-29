@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve negative LAN restart operation errno in the first-error accumulator
+
+- The follow-up teardown audit found a second errno-loss path: `restart_vpn_server()` and other lifecycle hooks can return `-1` with a concrete `errno`, but `lan_restart_record_status()` previously stored the raw `-1`. Later operations could overwrite errno, and `full_restart_lan()` finally converted the negative aggregate to generic `EIO`.
+- Capture errno at recorder entry before logging, translate negative operation status through `lan_restart_stop_errno()`, and accumulate that errno-style value so the first concrete error survives subsequent cleanup/recovery operations. Keep the separately captured VPN preflight errno path introduced in the preceding commit.
+- Added a GNU89 regression for negative-status errno capture, first-error precedence and EIO fallback, plus source-contract checks for the generic recorder and VPN preflight isolation. The LAN bridge/wireless settle workflow compiles and runs `lan_restart_policy.c` under ASan/UBSan.
+
 ## 2026-12-29 — Preserve VPN teardown errno during LAN restart preflight
 
 - The LAN teardown audit confirmed a production error-propagation defect in `full_restart_lan()`: `stop_vpn_server()` can return `-1` while preserving the actual lifecycle/lock error in `errno`, but the abort path replaced that cause with generic `EIO` whenever no earlier positive status existed. It also inherited any errno left by preceding checked NVRAM reads.

@@ -59,6 +59,25 @@ static void test_router_dhcp_refusal_keeps_first_errno(void)
 	assert(lan_restart_abort_errno(-1, 0, EBUSY, EBUSY) == EIO);
 }
 
+static void test_recorded_status_preserves_first_errno(void)
+{
+	int first_status = 0;
+	int failing_status = -1;
+	int failing_errno = EBUSY;
+
+	/* The recorder captures errno before logging and stores the errno-style status. */
+	first_status = rc_first_service_start_status(
+		first_status, lan_restart_stop_errno(failing_status, failing_errno));
+	assert(first_status == EBUSY);
+
+	/* A later successful operation cannot overwrite the earlier failure. */
+	first_status = rc_first_service_start_status(
+		first_status, lan_restart_stop_errno(0, 0));
+	assert(first_status == EBUSY);
+
+	/* A negative status with no errno is still fail-closed. */
+	assert(lan_restart_stop_errno(-1, 0) == EIO);
+}
 static void test_full_restart_preserves_vpn_stop_errno(void)
 {
 	int restart_status = 0;
@@ -146,6 +165,7 @@ int main(void)
 	test_full_restart_preserves_remote_setting_error();
 	test_router_cleanup_keeps_first_errno();
 	test_full_restart_preserves_vpn_stop_errno();
+	test_recorded_status_preserves_first_errno();
 	test_router_rollback_requires_completed_ap_dhcp_stop();
 	puts("LAN restart stop-stage rollback policy: PASS");
 	return 0;
