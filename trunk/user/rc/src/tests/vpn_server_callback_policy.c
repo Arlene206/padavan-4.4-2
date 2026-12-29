@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <sys/types.h>
 #include "vpn_server_callback_policy.h"
+#include "service_start_status.h"
 
 static void
 expect_invalid(const char *text)
@@ -15,12 +16,25 @@ expect_invalid(const char *text)
 	assert(errno != 0);
 }
 
+static void
+test_callback_errno_survives_diagnostic_and_unlock(void)
+{
+	errno = EBUSY; /* Simulate a logger or lifecycle-lock close changing errno. */
+	rc_service_lifecycle_restore_errno(EINVAL);
+	assert(errno == EINVAL);
+
+	errno = EINTR;
+	rc_service_lifecycle_restore_errno(ENOSPC);
+	assert(errno == ENOSPC);
+}
+
 int
 main(void)
 {
 	pid_t parsed = 0;
 	char overflow[64];
 
+	test_callback_errno_survives_diagnostic_and_unlock();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);
 	expect_invalid(NULL);

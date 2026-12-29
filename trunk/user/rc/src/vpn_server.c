@@ -2576,25 +2576,32 @@ int bridge_readiness_status, bridge_start_error;
 	char *svcs[] = { "bcrelay", NULL };
 	const char *script_name = VPN_SERVER_UPDOWN_SCRIPT;
 
-	if (argc < 7 || !argv || !argv[1] || !argv[5] || !argv[6])
+	if (argc < 7 || !argv || !argv[1] || !argv[5] || !argv[6]) {
+		errno = EINVAL;
 		return -1;
+	}
 	if (!firewall_ppp_interface_is_safe(argv[1], VPN_SERVER_PPP_UNIT)) {
 		logmessage(VPNS_LOG_NAME, "rejecting VPN up event with invalid PPP interface token");
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return -1;
 	}
 	callback_state = vpns_callback_lifecycle_enter(argv[1], &lifecycle_fd);
 	if (callback_state <= 0) {
-		if (callback_state == 0)
+		if (callback_state == 0) {
 			logmessage(VPNS_LOG_NAME, "ignoring stale VPN up callback for %s", argv[1]);
-		else
-			logmessage(VPNS_LOG_NAME, "cannot authenticate VPN up callback for %s (errno=%d)",
-				   argv[1], errno ? errno : EIO);
-		return callback_state == 0 ? 0 : -1;
+			return 0;
+		}
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME, "cannot authenticate VPN up callback for %s (errno=%d)",
+			   argv[1], saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
+		return -1;
 	}
 	peer_name = safe_getenv("PEERNAME");
 	if (!vpn_server_lease_peer_name_valid(peer_name)) {
 		logmessage(VPNS_LOG_NAME, "rejecting VPN up event without a peer name");
 		(void)vpn_server_lifecycle_lock_release(lifecycle_fd);
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return -1;
 	}
 	record_length = snprintf(lease_record, sizeof(lease_record), "%s %s %s %s\n",
@@ -2607,8 +2614,8 @@ int bridge_readiness_status, bridge_start_error;
 		logmessage(VPNS_LOG_NAME,
 			   "rejecting malformed or non-roundtrippable VPN lease identity for %s",
 			   argv[1]);
-		errno = EINVAL;
 		(void)vpn_server_lifecycle_lock_release(lifecycle_fd);
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return -1;
 	}
 	if (vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast) != 0) {
@@ -2653,8 +2660,8 @@ int bridge_readiness_status, bridge_start_error;
 			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after append failure (errno=%d)", errno);
 		if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0)
 			logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after append failure (errno=%d)", errno);
-		errno = saved_errno;
 		logmessage(VPNS_LOG_NAME, "cannot persist VPN lease record for %s (errno=%d)", argv[1], saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	if (vpn_server_lease_lock_release(lock_fd) != 0) {
@@ -2760,20 +2767,26 @@ ipdown_vpns_main(int argc, char **argv)
 	char *svcs[] = { "bcrelay", NULL };
 	const char *script_name = VPN_SERVER_UPDOWN_SCRIPT;
 
-	if (argc < 7 || !argv || !argv[1] || !argv[5] || !argv[6])
+	if (argc < 7 || !argv || !argv[1] || !argv[5] || !argv[6]) {
+		errno = EINVAL;
 		return -1;
+	}
 	if (!firewall_ppp_interface_is_safe(argv[1], VPN_SERVER_PPP_UNIT)) {
 		logmessage(VPNS_LOG_NAME, "rejecting VPN down event with invalid PPP interface token");
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return -1;
 	}
 	callback_state = vpns_callback_lifecycle_enter(argv[1], &lifecycle_fd);
 	if (callback_state <= 0) {
-		if (callback_state == 0)
+		if (callback_state == 0) {
 			logmessage(VPNS_LOG_NAME, "ignoring stale VPN down callback for %s", argv[1]);
-		else
-			logmessage(VPNS_LOG_NAME, "cannot authenticate VPN down callback for %s (errno=%d)",
-				   argv[1], errno ? errno : EIO);
-		return callback_state == 0 ? 0 : -1;
+			return 0;
+		}
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME, "cannot authenticate VPN down callback for %s (errno=%d)",
+			   argv[1], saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
+		return -1;
 	}
 	mode_status = vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast);
 	if (mode_status != 0) {

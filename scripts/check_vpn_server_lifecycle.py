@@ -2054,6 +2054,55 @@ for t in ("vpn_server_callback_pid_parse", "vpn_server_callback_pids_match",
     require(t in callback_policy,f"callback policy missing {t}")
 up=body(vpn,"ipup_vpns_main(int argc, char **argv)")
 down=body(vpn,"ipdown_vpns_main(int argc, char **argv)")
+for callback, label in ((up, "up"), (down, "down")):
+    invalid_args = callback.index("if (argc < 7 || !argv || !argv[1] || !argv[5] || !argv[6])")
+    invalid_args_errno = callback.index("errno = EINVAL;", invalid_args)
+    invalid_args_return = callback.index("return -1;", invalid_args_errno)
+    invalid_interface = callback.index("if (!firewall_ppp_interface_is_safe(")
+    interface_log = callback.index("rejecting VPN " + label + " event with invalid PPP interface token", invalid_interface)
+    interface_restore = callback.index("rc_service_lifecycle_restore_errno(EINVAL);", interface_log)
+    interface_return = callback.index("return -1;", interface_restore)
+    callback_gate = callback.index("callback_state = vpns_callback_lifecycle_enter(")
+    callback_error_capture = callback.index(
+        "saved_errno = errno > 0 ? errno : EIO;", callback_gate
+    )
+    callback_error_log = callback.index("cannot authenticate VPN " + label + " callback", callback_error_capture)
+    callback_error_restore = callback.index(
+        "rc_service_lifecycle_restore_errno(saved_errno);", callback_error_log
+    )
+    callback_error_return = callback.index("return -1;", callback_error_restore)
+    require(
+        invalid_args < invalid_args_errno < invalid_args_return
+        < invalid_interface < interface_log < interface_restore < interface_return
+        < callback_gate < callback_error_capture < callback_error_log
+        < callback_error_restore < callback_error_return,
+        f"VPN {label} callback must preserve validation/authentication errno after diagnostics",
+    )
+require(
+    "test_callback_errno_survives_diagnostic_and_unlock" in callback_policy_test
+    and "test_callback_errno_survives_diagnostic_and_unlock();" in callback_policy_test,
+    "VPN callback errno regression missing",
+)
+peer_invalid = up.index("if (!vpn_server_lease_peer_name_valid(peer_name))")
+peer_log = up.index("rejecting VPN up event without a peer name", peer_invalid)
+peer_unlock = up.index("vpn_server_lifecycle_lock_release(lifecycle_fd);", peer_log)
+peer_restore = up.index("rc_service_lifecycle_restore_errno(EINVAL);", peer_unlock)
+peer_return = up.index("return -1;", peer_restore)
+malformed_log = up.index("rejecting malformed or non-roundtrippable VPN lease identity")
+malformed_unlock = up.index("vpn_server_lifecycle_lock_release(lifecycle_fd);", malformed_log)
+malformed_restore = up.index("rc_service_lifecycle_restore_errno(EINVAL);", malformed_unlock)
+malformed_return = up.index("return -1;", malformed_restore)
+append_failure = up.index("if (lease_status < 0)")
+append_final_log = up.index("cannot persist VPN lease record", append_failure)
+append_restore = up.index("rc_service_lifecycle_restore_errno(saved_errno);", append_final_log)
+append_return = up.index("return -1;", append_restore)
+require(
+    peer_log < peer_unlock < peer_restore < peer_return
+    and malformed_log < malformed_unlock < malformed_restore < malformed_return
+    and append_failure < append_final_log < append_restore < append_return,
+    "VPN server up callback must restore missing/malformed peer and lease-append errno after cleanup diagnostics",
+)
+
 require('#include <process_inventory.h>' in vpn and
         '#include "process_presence_start_policy.h"' in vpn,
         "VPN server callbacks missing tri-state process inventory dependencies")
