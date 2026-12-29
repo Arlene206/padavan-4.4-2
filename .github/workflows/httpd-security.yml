@@ -1250,28 +1250,11 @@ jobs:
           assert "wan_start_status = rc_first_service_start_status(" in callback_failure
           assert "wan_start_status, callback_status" in callback_failure
           assert "return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);" in callback_failure
-          config_end = start_wan.index("vlan_result = launch_viptv_wan();", config_start)
-          config_failure = " ".join(start_wan[config_start:config_end].split())
-          assert "wan_start_status = rc_first_service_start_status(" in config_failure
-          assert "wan_start_status, vlan_result" in config_failure
-          for setup_call in (
-              "vlan_result = config_vinet_wan();",
-              "vlan_result = config_apcli_wisp();",
-          ):
-              setup_pos = config_failure.index(setup_call)
-              error_gate = config_failure.index("if (vlan_result != 0)", setup_pos)
-              cleanup_pos = config_failure.index("remove_cb_links();", error_gate)
-              abort_pos = config_failure.index(
-                  "abort_status = wan_start_abort_with_remote_service_status(",
-                  cleanup_pos,
-              )
-              restore_pos = config_failure.index(
-                  "rc_service_lifecycle_restore_errno(config_failure_errno);",
-                  abort_pos,
-              )
-              return_pos = config_failure.index("return abort_status;", restore_pos)
-              assert setup_pos < error_gate < cleanup_pos < abort_pos < restore_pos < return_pos
-          assert config_start < config_end < start_wan.index("launch_viptv_wan()")
+          config_failure = " ".join(start_wan[config_start:start_wan.index("vlan_result = launch_viptv_wan();", config_start)].split())
+          for call in ("vlan_result = config_vinet_wan();", "vlan_result = config_apcli_wisp();"):
+              pos = config_failure.index(call)
+              for token in ("if (vlan_result != 0)", "wan_start_status = rc_first_service_start_status(", "wan_start_status, vlan_result", "remove_cb_links();", "abort_status = wan_start_abort_with_remote_service_status(", "rc_service_lifecycle_restore_errno(config_failure_errno);", "return abort_status;"):
+                  pos = config_failure.index(token, pos)
           hnat_update = body(net, "hwnat_configure(int wan_vid, int hwnat_allow)")
           assert "if (!hwnat_allow)" in hnat_update
           assert "module_loaded = is_hwnat_loaded_status();" in hnat_update
