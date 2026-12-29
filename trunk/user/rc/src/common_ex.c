@@ -1920,18 +1920,13 @@ retry_rwfs_optware(void)
 }
 
 /*
- * Keep SIGALRM's earliest outstanding PID 1 deadline when adding the
- * asynchronous Optware result-channel fallback poll.
+ * Use PID 1's shared precise-deadline scheduler for the asynchronous Optware
+ * result-channel fallback poll; do not round-trip through alarm()'s seconds.
  */
 static void
 rwfs_optware_schedule_result_poll(void)
 {
-	unsigned int previous_alarm, poll_delay;
-
-	previous_alarm = alarm(5);
-	poll_delay = storage_optware_preserve_earlier_alarm(previous_alarm, 5U);
-	if (poll_delay != 5U)
-		(void)alarm(poll_delay);
+	init_schedule_alarm_earliest(5U);
 }
 
 int start_rwfs_optware(void)

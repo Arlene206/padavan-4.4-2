@@ -111,21 +111,6 @@ storage_optware_start_read_error_result(int read_errno)
 }
 
 /*
- * SIGALRM is shared by PID 1's deferred work. Scheduling a result poll may
- * move an existing deadline earlier, but must not postpone an earlier alarm.
- */
-static inline unsigned int
-storage_optware_preserve_earlier_alarm(unsigned int previous_remaining,
-                                       unsigned int requested_delay)
-{
-	if (requested_delay == 0U)
-		return 0U;
-	if (previous_remaining > 0U && previous_remaining < requested_delay)
-		return previous_remaining;
-	return requested_delay;
-}
-
-/*
  * Negative MTD lookup results are errors, not evidence that Optware is absent.
  * Only valid system partitions below index 3 are an intentional no-Optware case.
  */

@@ -1247,10 +1247,10 @@ jobs:
           assert "usb_hotplug_ms" not in eject[incomplete_gate:mount_count]
           assert "if (mount_count > 0)" in eject[mount_count:]
           assert "else if (mount_count == 0)" in eject[mount_count:] and "unload_nfsd();" in eject
-          assert 'nvram_set_int_temp("usb_hotplug_ms", 1);' in eject[mount_count:] and "alarm(5);" in eject[mount_count:]
+          assert 'nvram_set_int_temp("usb_hotplug_ms", 1);' in eject[mount_count:] and "init_schedule_alarm_earliest(5U);" in eject[mount_count:]
           retry_scheduler = function_body(storage, "storage_schedule_ejected_cleanup_retry(void)")
           assert 'nvram_set_int_temp("usb_unplug_ms", 1);' in retry_scheduler
-          assert "alarm(5);" in retry_scheduler
+          assert "init_schedule_alarm_earliest(5U);" in retry_scheduler
           public_eject = function_body(storage, "umount_ejected(void)")
           assert "umount_ejected_locked(0, 1, &retry_storage_start)" in public_eject
           assert public_eject.count("storage_schedule_ejected_cleanup_retry();") == 2
@@ -1282,7 +1282,7 @@ jobs:
           assert "storage_unplug_pending=1;" in unplug_event
           assert "if (storage_dispatch_status != 0)" in deferred_storage
           assert "cannot read deferred storage event markers; preserving pending events for retry" in deferred_storage
-          assert "alarm(5);" in deferred_storage
+          assert "init_schedule_alarm_earliest(5U);" in deferred_storage
           storage_start = deferred_storage.index("storage_start_result = try_start_stor_apps();")
           assert deferred_code.index(unplug_read) < deferred_code.index(hotplug_read) < deferred_code.index(optware_read) < deferred_code.index("storage_deferred_start_dispatch_status(") < storage_start
           targeted_eject = function_body(storage, "safe_remove_stor_device(")
@@ -1545,7 +1545,7 @@ jobs:
           assert 'nvram_set_int_temp("usb_hotplug_lp", 1)' not in deferred_printer
           retry_block = deferred_printer[printer_failure_pos:deferred_printer.index("modem_unplug_marker_status =", printer_failure_pos)]
           assert "keeping event queued for retry" in retry_block
-          assert "alarm(5)" in retry_block
+          assert "init_schedule_alarm_earliest(5U);" in retry_block
 
           service_start_test = (rc_dir / "tests/service_start_status.c").read_text()
           assert "test_usb_printer_launchers_preserve_first_failure_and_continue" in service_start_test
@@ -2194,7 +2194,7 @@ jobs:
           assert 'nvram_match("usb_opt_start", "1")' not in deferred_event
           assert "storage_optware_result_fd >= 0" in deferred_event
           assert "if (storage_start_result != 0)" in deferred_event
-          assert "alarm(5);" in deferred_event
+          assert "init_schedule_alarm_earliest(5U);" in deferred_event
 
           assert "STORAGE_OPTWARE_START_CHILD_RUNNING" in optware_policy
           assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in optware_policy
@@ -2643,10 +2643,9 @@ jobs:
           assert "rwfs_optware_schedule_result_poll();" in rwfs_start
           assert "alarm(5);" not in rwfs_start
           rwfs_alarm = function_body(common_ex, "rwfs_optware_schedule_result_poll(void)")
-          assert "previous_alarm = alarm(5);" in rwfs_alarm
-          assert "storage_optware_preserve_earlier_alarm(previous_alarm, 5U)" in rwfs_alarm
-          assert "alarm(poll_delay);" in rwfs_alarm
-          assert "storage_optware_preserve_earlier_alarm" in optware_policy
+          assert "init_schedule_alarm_earliest(5U);" in rwfs_alarm
+          assert "alarm(" not in rwfs_alarm
+          assert "storage_optware_preserve_earlier_alarm" not in optware_policy
           assert "return start_status;" in rwfs_start
           assert 'doSystem("/usr/bin/opt-mount.sh %s %s &"' not in rwfs_start
           rwfs_retry = function_body(common_ex, "retry_rwfs_optware(void)")
@@ -3331,10 +3330,9 @@ jobs:
           assert "rwfs_optware_schedule_result_poll();" in rwfs_start
           assert "alarm(5);" not in rwfs_start
           rwfs_alarm = function_body(common_ex, "rwfs_optware_schedule_result_poll(void)")
-          assert "previous_alarm = alarm(5);" in rwfs_alarm
-          assert "storage_optware_preserve_earlier_alarm(previous_alarm, 5U)" in rwfs_alarm
-          assert "alarm(poll_delay);" in rwfs_alarm
-          assert "storage_optware_preserve_earlier_alarm" in optware_policy
+          assert "init_schedule_alarm_earliest(5U);" in rwfs_alarm
+          assert "alarm(" not in rwfs_alarm
+          assert "storage_optware_preserve_earlier_alarm" not in optware_policy
           assert "return start_status;" in rwfs_start
           assert 'doSystem("/usr/bin/opt-mount.sh %s %s &"' not in rwfs_start
           rwfs_retry = function_body(common_ex, "retry_rwfs_optware(void)")

@@ -5,6 +5,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 RC = ROOT / "trunk/user/rc/src"
 common = (RC / "common_ex.c").read_text()
+init = (RC / "init.c").read_text()
 router = (RC / "rc.c").read_text()
 header = (RC / "rc.h").read_text()
 policy = (RC / "storage_rwfs_mount_policy.h").read_text()
@@ -209,4 +210,11 @@ worker_poll=normal_retry.index("rwfs_optware_schedule_result_poll();",worker_lau
 worker_return=normal_retry.index("return 1;",worker_launch)
 assert worker_launch < worker_poll < worker_return
 assert normal_retry.count("rwfs_optware_schedule_result_poll();") >= 6
+result_poll = body(common, "static void\nrwfs_optware_schedule_result_poll(void)")
+pid1_alarm_schedule = body(init, "init_schedule_alarm_earliest(unsigned int seconds)")
+assert "init_schedule_alarm_earliest(5U);" in result_poll
+assert "alarm(" not in result_poll
+assert "pid1_signal_alarm_schedule_earliest_with_fallback(" in pid1_alarm_schedule
+assert "void init_schedule_alarm_earliest(unsigned int seconds);" in header
+print("RWFS Optware result polling uses PID 1's precise earliest-deadline scheduler: PASS")
 print("RWFS mount, Optware readiness and every deferred retry poll: PASS")

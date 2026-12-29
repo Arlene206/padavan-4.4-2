@@ -1,3 +1,10 @@
+## 2026-12-29 — Use PID 1 precise alarm scheduling for Optware result polling
+
+- `rwfs_optware_schedule_result_poll()` was still implementing its own "preserve earlier deadline" logic by calling `alarm(5)`, reading only whole seconds remaining, and restoring with a second `alarm()`. It is called from PID 1's startup and deferred Optware retry paths, so this duplicated, lossy timer manipulation could replace an already armed fractional ITIMER_REAL deadline and introduce a cancellation window.
+- Replaced the round-trip with `init_schedule_alarm_earliest(5U)`, the existing PID 1 helper which uses the shared precise getitimer/setitimer policy and bounded fallback. Removed the obsolete integer-second policy helper and its standalone unit case.
+- Extended `check_rwfs_mount_integration.py` to enforce that the Optware poll uses the PID 1 helper and that the implementation is backed by `pid1_signal_alarm_schedule_earliest_with_fallback()`. Updated both duplicated storage workflow source contracts and `check_storage_safe_remove.py` assertions for the dispatcher/eject call sites.
+- Exact storage, XY-C1, Process, NVRAM and DBDC Actions for the follow-up commit will be inspected by exact SHA. No local toolchain, firmware artifact or physical-router L4 is claimed.
+
 ## 2026-12-29 — Align HTTPD storage retry assertions with PID 1 alarm scheduling
 
 - HTTPD Authentication/Security #52595970090 on exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a` failed at the final safe-eject storage source contract; its preceding HTTPD/security, storage-lock and lifecycle regression steps passed.

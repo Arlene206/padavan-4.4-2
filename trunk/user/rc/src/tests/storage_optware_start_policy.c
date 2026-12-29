@@ -491,17 +491,6 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 }
 
 static void
-test_shared_alarm_never_postpones_an_earlier_deadline(void)
-{
-	assert(storage_optware_preserve_earlier_alarm(0U, 5U) == 5U);
-	assert(storage_optware_preserve_earlier_alarm(1U, 5U) == 1U);
-	assert(storage_optware_preserve_earlier_alarm(3U, 5U) == 3U);
-	assert(storage_optware_preserve_earlier_alarm(5U, 5U) == 5U);
-	assert(storage_optware_preserve_earlier_alarm(9U, 5U) == 5U);
-	assert(storage_optware_preserve_earlier_alarm(0U, 0U) == 0U);
-}
-
-static void
 test_result_pipe_read_errors_preserve_worker_ownership(void)
 {
 	assert(storage_optware_start_read_error_result(EAGAIN) ==
@@ -576,7 +565,6 @@ main(void)
 	test_control_pipe_keeps_worker_group_alive_until_release();
 	test_sigchld_reaper_cannot_consume_worker_before_publication();
 	test_sigchld_reaper_clears_killed_group_zombies();
-	test_shared_alarm_never_postpones_an_earlier_deadline();
 	test_result_pipe_read_errors_preserve_worker_ownership();
 	assert(storage_optware_start_decode_result(-1, 0) ==
 	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);

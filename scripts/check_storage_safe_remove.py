@@ -834,7 +834,7 @@ require(
 retry_scheduler = body(storage, "storage_schedule_ejected_cleanup_retry(void)")
 require(
     'nvram_set_int_temp("usb_unplug_ms", 1);' in retry_scheduler
-    and "alarm(5);" in retry_scheduler,
+    and "init_schedule_alarm_earliest(5U);" in retry_scheduler,
     "physical unplug cleanup must schedule a distinct unmount retry",
 )
 ejected_public = body(storage, "umount_ejected(void)")
@@ -917,7 +917,7 @@ require(
     and storage_use_declarations.count("storage_should_start=0;") == 1
     and deferred_storage_code.index("storage_should_start=0;") < deferred_storage_code.index(unplug_read)
     and "if(storage_dispatch_status!=0)" in deferred_storage_code
-    and "alarm(5);" in deferred_storage_code
+    and "init_schedule_alarm_earliest(5U);" in deferred_storage_code
     and "if(storage_should_start)" in deferred_storage_code,
     "deferred storage event read/cleanup errors must preserve pending state and schedule retry without starting apps",
 )
@@ -3544,7 +3544,7 @@ require("printer_unplug_status=0;" in printer_unplug_compact and
         printer_unplug_compact.index("usb_hotplug_event_ack_status("),
         "printer unplug must propagate spooler stop failure and retain its marker for retry")
 printer_unplug_retry = printer_unplug[printer_unplug.index("if (printer_unplug_status != 0)"): ]
-require("keeping event queued for retry" in printer_unplug_retry and "alarm(5);" in printer_unplug_retry,
+require("keeping event queued for retry" in printer_unplug_retry and "init_schedule_alarm_earliest(5U);" in printer_unplug_retry,
         "failed printer spooler stop or unplug-marker acknowledgement must schedule retry")
 printer_start = printer_unplug[printer_unplug.index("if (printer_hotplug_pending)"):]
 require(printer_start.index("try_start_usb_printer_spoolers()") <
@@ -3557,7 +3557,7 @@ require("if (printer_start_status == 0)" in printer_start and
         printer_start.index("if (printer_start_status != 0)"),
         "printer marker may be acknowledged only after successful spooler start")
 printer_retry = printer_start[printer_start.index("if (printer_start_status != 0)"):]
-require("keeping event queued for retry" in printer_retry and "alarm(5);" in printer_retry,
+require("keeping event queued for retry" in printer_retry and "init_schedule_alarm_earliest(5U);" in printer_retry,
         "failed printer startup or marker acknowledgement must retain and retry its event")
 modem_unplug = deferred_hotplug[
     deferred_hotplug.index("if (modem_unplug_pending)"):
