@@ -94,11 +94,11 @@ def main() -> None:
     # boot NVRAM conversion gate. Preserve their first error across syslog.
     ntp_reset = function_body(rc, "nvram_convert_misc_values(void)")
     ntpc_call = ntp_reset.index(
-        'errno = 0;\\n\\tntpc_counter_reset_status = nvram_set_temp("ntpc_counter", "0000000000");'
+        'errno = 0;\n\tntpc_counter_reset_status = nvram_set_temp("ntpc_counter", "0000000000");'
     )
     ntpc_errno = ntp_reset.index("ntpc_counter_reset_errno = errno;", ntpc_call)
     ntp_ready_call = ntp_reset.index(
-        'errno = 0;\\n\\tntp_ready_reset_status = nvram_set_int("ntp_ready", 0);',
+        'errno = 0;\n\tntp_ready_reset_status = nvram_set_int("ntp_ready", 0);',
         ntpc_errno,
     )
     ntp_ready_errno = ntp_reset.index("ntp_ready_reset_errno = errno;", ntp_ready_call)
