@@ -122,12 +122,28 @@ test_watchdog_and_monitor_notification_failures_are_ancillary(void)
 static void
 test_ap_same_value_renew_always_refreshes_hosts(void)
 {
-	assert(lan_dhcp_hosts_refresh_required(1, 1, 0) == 1);
-	assert(lan_dhcp_hosts_refresh_required(0, 0, 0) == 1);
-	assert(lan_dhcp_hosts_refresh_required(0, 1, 0) == 0);
-	/* AP renew is the durable fallback when the immediate queue cannot retry. */
-	assert(lan_dhcp_hosts_refresh_required(0, 1, 1) == 1);
-	assert(lan_dhcp_hosts_refresh_required(1, 1, 1) == 1);
+	assert(lan_dhcp_hosts_refresh_required(1, 1, 0, 0) == 1);
+	assert(lan_dhcp_hosts_refresh_required(0, 0, 0, 0) == 1);
+	assert(lan_dhcp_hosts_refresh_required(0, 1, 0, 0) == 0);
+	/* AP renew remains a periodic fallback when the immediate queue cannot retry. */
+	assert(lan_dhcp_hosts_refresh_required(0, 1, 1, 0) == 1);
+	assert(lan_dhcp_hosts_refresh_required(1, 1, 1, 0) == 1);
+}
+
+static void
+test_router_same_value_renew_retries_failed_hosts_publication(void)
+{
+	int retry_pending;
+
+	assert(lan_dhcp_hosts_retry_required(0) == 0);
+	assert(lan_dhcp_hosts_retry_required(1) == 1);
+	assert(lan_dhcp_hosts_retry_required(-EIO) == 1);
+	retry_pending = lan_dhcp_hosts_retry_required(1);
+	assert(lan_dhcp_hosts_refresh_required(0, 1, 0, retry_pending) == 1);
+	/* A verified absent marker keeps an unchanged router renewal inexpensive. */
+	assert(lan_dhcp_hosts_refresh_required(0, 1, 0, 0) == 0);
+	/* AP mode still refreshes every renewal even without a retry marker. */
+	assert(lan_dhcp_hosts_refresh_required(0, 1, 1, 0) == 1);
 }
 
 static void
@@ -459,6 +475,7 @@ main(void)
 	test_successful_lease_commit_ignores_ancillary_refresh_failure();
 	test_watchdog_and_monitor_notification_failures_are_ancillary();
 	test_ap_same_value_renew_always_refreshes_hosts();
+	test_router_same_value_renew_retries_failed_hosts_publication();
 	test_networkmap_refreshes_changed_address_renewals();
 	test_networkmap_pending_refresh_retries_unchanged_renew();
 	test_networkmap_probe_failure_conservatively_requeues();

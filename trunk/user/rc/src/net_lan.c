@@ -4336,15 +4336,20 @@ udhcpc_lan_deconfig(char *lan_ifname)
 static int
 lan_dhcp_publish_hosts_and_schedule_retry(void)
 {
-	int hosts_status, saved_errno, retry_errno;
+	int hosts_status, saved_errno, retry_errno, marker_status;
 	int notification_status, is_ap_mode, ap_mode_status;
 
 	errno = 0;
 	hosts_status = update_hosts_ap();
+	saved_errno = hosts_status != 0 ? (errno ? errno : EIO) : 0;
+	marker_status = lan_dhcp_hosts_retry_marker_update(hosts_status);
+	if (marker_status != 0)
+		logmessage("DHCP LAN Client",
+			   "cannot update hostname-file publication retry marker (status=%d; publish_status=%d)",
+			   marker_status, hosts_status);
 	if (hosts_status == 0)
-		return 0;
+		return marker_status;
 
-	saved_errno = errno ? errno : EIO;
 	logmessage("DHCP LAN Client",
 		   "LAN lease applied but hostname files could not be published (status=%d)",
 		   hosts_status);
@@ -4631,7 +4636,25 @@ lan_dhcp_networkmap_retry_pending(void)
 struct lan_dhcp_networkmap_retry_marker_context {
 	int dir_fd;
 	int lock_fd;
+	const char *marker_name;
 };
+
+static int
+lan_dhcp_hosts_retry_pending(void)
+{
+	int dir_fd, marker_status, close_status;
+
+	dir_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
+	if (dir_fd < 0)
+		return -(errno ? errno : EIO);
+
+	marker_status = lan_dhcp_networkmap_retry_marker_probe(
+		dir_fd, LAN_DHCP_HOSTS_RETRY_MARKER);
+	close_status = close(dir_fd);
+	if (close_status != 0 && marker_status >= 0)
+		return -(errno ? errno : EIO);
+	return marker_status;
+}
 
 static int
 lan_dhcp_networkmap_retry_marker_lock(void *opaque)
@@ -4652,10 +4675,10 @@ lan_dhcp_networkmap_retry_marker_create(void *opaque)
 		(struct lan_dhcp_networkmap_retry_marker_context *)opaque;
 	int status;
 
-	if (!context)
+	if (!context || !context->marker_name || !context->marker_name[0])
 		return EINVAL;
 	status = rc_notify_queue_touch_at(
-		context->dir_fd, LAN_DHCP_NETWORKMAP_RETRY_MARKER, 0);
+		context->dir_fd, context->marker_name, 0);
 	return status >= 0 ? 0 : (errno ? errno : EIO);
 }
 
@@ -4665,10 +4688,10 @@ lan_dhcp_networkmap_retry_marker_clear(void *opaque)
 	struct lan_dhcp_networkmap_retry_marker_context *context =
 		(struct lan_dhcp_networkmap_retry_marker_context *)opaque;
 
-	if (!context)
+	if (!context || !context->marker_name || !context->marker_name[0])
 		return EINVAL;
 	if (rc_notify_queue_unlinkat_retry(
-		    context->dir_fd, LAN_DHCP_NETWORKMAP_RETRY_MARKER, 0) != 0 &&
+		    context->dir_fd, context->marker_name, 0) != 0 &&
 	    errno != ENOENT)
 		return errno ? errno : EIO;
 	return 0;
@@ -4709,6 +4732,7 @@ lan_dhcp_networkmap_retry_marker_update(int notification_status)
 
 	context.dir_fd = dir_fd;
 	context.lock_fd = -1;
+	context.marker_name = LAN_DHCP_NETWORKMAP_RETRY_MARKER;
 	status = lan_dhcp_networkmap_retry_marker_update_with_ops(
 		notification_status,
 		lan_dhcp_networkmap_retry_marker_lock,
@@ -4725,6 +4749,35 @@ lan_dhcp_networkmap_retry_marker_update(int notification_status)
 	return status;
 }
 
+
+static int
+lan_dhcp_hosts_retry_marker_update(int hosts_status)
+{
+	struct lan_dhcp_networkmap_retry_marker_context context;
+	int status, dir_fd;
+
+	dir_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
+	if (dir_fd < 0)
+		return errno ? errno : EIO;
+
+	context.dir_fd = dir_fd;
+	context.lock_fd = -1;
+	context.marker_name = LAN_DHCP_HOSTS_RETRY_MARKER;
+	status = lan_dhcp_networkmap_retry_marker_update_with_ops(
+		hosts_status,
+		lan_dhcp_networkmap_retry_marker_lock,
+		lan_dhcp_networkmap_retry_marker_create,
+		lan_dhcp_networkmap_retry_marker_clear,
+		lan_dhcp_networkmap_retry_marker_unlock,
+		&context);
+	if (close(dir_fd) != 0 && status == 0)
+		status = errno ? errno : EIO;
+	if (status != 0)
+		errno = status;
+	else
+		errno = 0;
+	return status;
+}
 
 static int
 udhcpc_lan_bound(char *lan_ifname, int is_renew)
@@ -4751,6 +4804,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int nvram_rollback_status = 0, network_rollback_status = 0;
 	int network_rollback_cleanup_status = 0, network_transaction_applied = 0;
 	int refresh_hosts, networkmap_retry_pending;
+	int hosts_retry_status, hosts_retry_pending;
 	int networkmap_retry_status;
 	int is_ap_mode = 1, refresh_as_ap = 1;
 	int ap_mode_status, refresh_mode_status;
@@ -4965,6 +5019,14 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	 * conservatively as AP; host publication is ancillary to the committed
 	 * lease and its failure is handled by the existing retry path.
 	 */
+	hosts_retry_status = lan_dhcp_hosts_retry_pending();
+	hosts_retry_pending = lan_dhcp_hosts_retry_required(
+		hosts_retry_status);
+	if (hosts_retry_status < 0)
+		logmessage("DHCP LAN Client",
+			   "cannot inspect pending hostname-file publication retry (status=%d)",
+			   -hosts_retry_status);
+
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
 	refresh_mode_status = lan_dhcp_hosts_refresh_ap_mode_resolve(
 		ap_mode_status, is_ap_mode, &refresh_as_ap);
@@ -4973,7 +5035,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 			   "cannot verify AP/router mode before LAN DHCP host refresh; treating as AP (status=%d)",
 			   refresh_mode_status);
 	refresh_hosts = lan_dhcp_hosts_refresh_required(
-		is_changed, is_renew, refresh_as_ap);
+		is_changed, is_renew, refresh_as_ap, hosts_retry_pending);
 
 	context.lan_ifname = lan_ifname;
 	context.lan_gateway = gateway_buf;

@@ -361,16 +361,31 @@ assert 'Received NAK for %s' in nak_callback
 assert "lan_down_auto(" not in nak_callback
 assert "udhcpc_lan_deconfig(" not in nak_callback
 
-# Every later AP RENEW is a recovery opportunity, including after both the
-# volatile retry marker and the immediate PID 1 queue have failed.
+# Router mode must retry a failed hostname-file publication on an unchanged
+# DHCP renewal, not only on AP-mode's periodic renewal fallback.
 hosts_retry = c_function_body(
     lan, "lan_dhcp_publish_hosts_and_schedule_retry(void)")
 assert "hosts_status = update_hosts_ap();" in hosts_retry
+assert "lan_dhcp_hosts_retry_marker_update(hosts_status)" in hosts_retry
 assert "create_hosts_lan(" not in hosts_retry
 assert "hosts_status = lan_dhcp_publish_hosts_and_schedule_retry();" in lan
 bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
 publish = c_function_body(lan, "lan_dhcp_publish_hosts_and_schedule_retry(")
-assert "lan_hosts_retry" not in lan
+assert "LAN_DHCP_HOSTS_RETRY_MARKER" in callback_policy
+hosts_pending = c_function_body(lan, "lan_dhcp_hosts_retry_pending(void)")
+assert "LAN_DHCP_HOSTS_RETRY_MARKER" in hosts_pending
+assert "lan_dhcp_networkmap_retry_marker_probe(" in hosts_pending
+assert "close(dir_fd)" in hosts_pending
+hosts_marker_update = c_function_body(lan, "lan_dhcp_hosts_retry_marker_update(")
+for token in (
+    "context.marker_name = LAN_DHCP_HOSTS_RETRY_MARKER",
+    "lan_dhcp_networkmap_retry_marker_update_with_ops(",
+    "lan_dhcp_networkmap_retry_marker_lock",
+    "lan_dhcp_networkmap_retry_marker_create",
+    "lan_dhcp_networkmap_retry_marker_clear",
+    "lan_dhcp_networkmap_retry_marker_unlock",
+):
+    assert token in hosts_marker_update, token
 
 bound_compact = compact(bound)
 # AP-mode LAN DHCP must use the same RFC3442/249-over-Router next-hop
@@ -399,7 +414,10 @@ assert "refresh_mode_status = lan_dhcp_hosts_refresh_ap_mode_resolve( ap_mode_st
 assert "if (refresh_mode_status != 0)" in bound_compact
 assert "treating as AP (status=%d)" in bound
 assert "get_ap_mode()" not in bound
-assert "refresh_hosts = lan_dhcp_hosts_refresh_required( is_changed, is_renew, refresh_as_ap)" in bound_compact
+assert "hosts_retry_status = lan_dhcp_hosts_retry_pending()" in bound_compact
+assert "hosts_retry_pending = lan_dhcp_hosts_retry_required( hosts_retry_status)" in bound_compact
+assert "refresh_hosts = lan_dhcp_hosts_refresh_required( is_changed, is_renew, refresh_as_ap, hosts_retry_pending)" in bound_compact
+assert bound_compact.index("lan_dhcp_hosts_retry_pending()") < bound_compact.index("refresh_hosts = lan_dhcp_hosts_refresh_required(")
 assert bound_compact.index("get_ap_mode_status(&is_ap_mode)") < bound_compact.index("lan_dhcp_hosts_refresh_ap_mode_resolve(")
 assert bound_compact.index("lan_dhcp_hosts_refresh_ap_mode_resolve(") < bound_compact.index("refresh_hosts = lan_dhcp_hosts_refresh_required(")
 assert "test_host_refresh_treats_unknown_mode_as_ap" in callback_test
@@ -664,9 +682,14 @@ assert publish.count("notify_rc_status(RCN_RESTART_DHCPD)") == 2
 assert "notification_status = notify_rc_status(RCN_RESTART_DHCPD);" in publish
 assert "next AP DHCP renewal will retry hostname-file publication" in publish
 assert "lan_dhcp_hosts_refresh_required(int lease_changed, int is_renew," in callback_policy
+assert "int is_ap_mode, int retry_pending)" in callback_policy
+assert "lan_dhcp_hosts_retry_required(int probe_status)" in callback_policy
+assert "LAN_DHCP_HOSTS_RETRY_MARKER" in callback_policy
 assert "test_ap_same_value_renew_always_refreshes_hosts" in callback_test
-assert "lan_dhcp_hosts_refresh_required(0, 1, 0) == 0" in callback_test
-assert "lan_dhcp_hosts_refresh_required(0, 1, 1) == 1" in callback_test
+assert "test_router_same_value_renew_retries_failed_hosts_publication" in callback_test
+assert "lan_dhcp_hosts_refresh_required(0, 1, 0, 0) == 0" in callback_test
+assert "lan_dhcp_hosts_refresh_required(0, 1, 1, 0) == 1" in callback_test
+assert "lan_dhcp_hosts_retry_required(-EIO) == 1" in callback_test
 
 # The DHCPACK callback's exit status controls BusyBox's lease commit:
 # initial BOUND failures are deconfigured, while RENEW failures retain the

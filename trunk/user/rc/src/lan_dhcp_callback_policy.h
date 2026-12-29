@@ -117,13 +117,23 @@ lan_dhcp_effective_lease_seconds(const char *option,
  * operations are logged by the caller, but must not make BusyBox retain an old
  * lease while the router uses the new one.
  */
-/* Refresh AP host files on every RENEW. This periodic fallback guarantees a
- * later retry even when the NVRAM marker and PID 1 queue are unavailable. */
+/*
+ * Refresh after a changed/new lease, on every AP renewal, or whenever a
+ * previous hostname-file publication failed. Router mode needs the durable
+ * marker because an unchanged renewal otherwise skips the file refresh.
+ */
 static inline int
 lan_dhcp_hosts_refresh_required(int lease_changed, int is_renew,
-				int is_ap_mode)
+				int is_ap_mode, int retry_pending)
 {
-	return lease_changed || !is_renew || is_ap_mode;
+	return lease_changed || !is_renew || is_ap_mode || retry_pending;
+}
+
+/* Retry when the marker exists or its state cannot be safely inspected. */
+static inline int
+lan_dhcp_hosts_retry_required(int probe_status)
+{
+	return probe_status != 0;
 }
 
 /* Re-scan on initial BOUND and whenever RENEW changes the LAN subnet. */
@@ -157,6 +167,7 @@ lan_dhcp_networkmap_request_required(int address_changed, int is_renew,
  * a subsequent notification is accepted.
  */
 #define LAN_DHCP_NETWORKMAP_RETRY_MARKER "lan_dhcp_networkmap_retry"
+#define LAN_DHCP_HOSTS_RETRY_MARKER "lan_dhcp_hosts_retry"
 
 typedef int (*lan_dhcp_networkmap_retry_operation_fn)(void *context);
 
