@@ -389,6 +389,13 @@ require("return read_status > 0 ? -read_status : read_status;" in wan_vid_policy
         "wan_vlan_vid_policy_read_failure_result(EIO) == -EIO" in wan_vid_test and
         "wan_vlan_vid_policy_read_failure_result(ENODEV) == -ENODEV" in wan_vid_test,
         "WAN VLAN ID read-error mapping must have negative-errno regression coverage")
+require("if (failure_status < 0)" in wan_vid_policy and
+        "return -failure_status;" in wan_vid_policy and
+        "return failure_status > 0 ? failure_status : EIO;" in wan_vid_policy and
+        "wan_vlan_vid_policy_failure_errno(-EIO) == EIO" in wan_vid_test and
+        "wan_vlan_vid_policy_failure_errno(-EINVAL) == EINVAL" in wan_vid_test and
+        "wan_vlan_vid_policy_failure_errno(0) == EIO" in wan_vid_test,
+        "negative WAN VLAN startup statuses must map back to their errno with regression coverage")
 
 vinet = body(wan, "config_vinet_wan(void)")
 vinet_code = " ".join(vinet.split())
@@ -404,6 +411,25 @@ cpu_pri_read = 'get_nvram_int_checked_status("vlan_pri_cpu", &vlan_pri)'
 cpu_vid_pos = vinet_code.index(cpu_vid_read)
 iptv_vid_pos = vinet_code.index(iptv_vid_read)
 cpu_pri_pos = vinet_code.index(cpu_pri_read)
+pvid_read = vinet_code.index("pvid_result = phy_vlan_pvid_wan_get();")
+pvid_failure_gate = vinet_code.index(
+    "if (pvid_result < 0 || !is_vlan_vid_valid(pvid_result))", pvid_read
+)
+pvid_errno_map = vinet_code.index(
+    "pvid_failure_errno = wan_vlan_vid_policy_failure_errno(ret);",
+    pvid_failure_gate,
+)
+pvid_diagnostic = vinet_code.index(
+    "cannot configure WAN VLANs: switch PVID read failed", pvid_errno_map
+)
+pvid_errno_restore = vinet_code.index(
+    "rc_service_lifecycle_restore_errno(pvid_failure_errno);", pvid_diagnostic
+)
+pvid_return = vinet_code.index("return ret;", pvid_errno_restore)
+require(pvid_read < pvid_failure_gate < pvid_errno_map < pvid_diagnostic <
+        pvid_errno_restore < pvid_return,
+        "WAN PVID failure must restore the negative-errno cause after diagnostics and before returning")
+
 first_vlan_change = vinet_code.index("hw_vlan_tx_map(6, vlan_vid[0])")
 require(mode_read_pos < mode_error_return < filter_read_pos < filter_error_gate < filter_error_return and
         filter_error_return < cpu_vid_pos < iptv_vid_pos < cpu_pri_pos < first_vlan_change and

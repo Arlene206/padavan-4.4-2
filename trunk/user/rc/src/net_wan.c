@@ -2700,7 +2700,7 @@ config_vinet_wan(void)
 {
 	int vlan_vid[2], vlan_pri, pvid_wan;
 	int is_vlan_filter, is_vlan_ifname;
-	int need_pvid, pvid_result = 0, ret;
+	int need_pvid, pvid_result = 0, pvid_failure_errno, ret;
 #if defined (USE_IPV6)
 	int ipv6_type, ipv6_type_status;
 #endif
@@ -2778,7 +2778,9 @@ config_vinet_wan(void)
 		pvid_result = phy_vlan_pvid_wan_get();
 		if (pvid_result < 0 || !is_vlan_vid_valid(pvid_result)) {
 			ret = (pvid_result < 0) ? pvid_result : -EINVAL;
+			pvid_failure_errno = wan_vlan_vid_policy_failure_errno(ret);
 			logmessage(LOGNAME, "cannot configure WAN VLANs: switch PVID read failed (%d)", pvid_result);
+			rc_service_lifecycle_restore_errno(pvid_failure_errno);
 			return ret;
 		}
 	}
