@@ -551,6 +551,51 @@ def main() -> None:
         require(marker in compact_tests,
                 "missing AP-client primary/cleanup errno regression: " + marker)
 
+    # WDS cleanup can overwrite errno after the stable RC result is chosen.
+    for signature in (
+        "start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+        "start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+    ):
+        wds_start = compact(function_body(source, signature))
+        cleanup_label = wds_start.index("cleanup_wds:")
+        result_status = wds_start.index(
+            "result=wireless_radio_startup_result(all_started);", cleanup_label
+        )
+        snapshot_merge = wds_start.index(
+            "result=wireless_radio_status_merge(-snapshot_status,result);",
+            result_status,
+        )
+        restore = (
+            "rc_service_lifecycle_restore_errno("
+            "wireless_radio_startup_failure_errno(snapshot_status,result));"
+        )
+        restore_at = wds_start.index(restore, snapshot_merge)
+        final_return = wds_start.index("returnresult;", restore_at)
+        require(
+            cleanup_label < result_status < snapshot_merge < restore_at < final_return,
+            f"{signature}: restore errno matching the final WDS status after cleanup",
+        )
+    wds_errno_policy = compact(function_body(
+        policy,
+        "wireless_radio_startup_failure_errno(int snapshot_status, int result_status)",
+    ))
+    require(
+        "ifsnapshot_status>0returnsnapshot_status;" in wds_errno_policy and
+        "if(result_status>0)returnresult_status;" in wds_errno_policy and
+        "if(result_status<0&&result_status!=-1)return-result_status;" in wds_errno_policy,
+        "WDS startup errno must preserve snapshot cause or normalize the returned status",
+    )
+    compact_tests = compact(tests)
+    for marker in (
+        "wireless_radio_startup_failure_errno(EACCES,-EIO)!=EACCES",
+        "wireless_radio_startup_failure_errno(0,-EIO)!=EIO",
+        "wireless_radio_startup_failure_errno(0,-EACCES)!=EACCES",
+        "wireless_radio_startup_failure_errno(0,EBUSY)!=EBUSY",
+        "wireless_radio_startup_failure_errno(0,0)!=EIO",
+    ):
+        require(marker in compact_tests,
+                "missing WDS result/errno regression: " + marker)
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 

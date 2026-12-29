@@ -2949,6 +2949,7 @@ start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)
 #if BOARD_HAS_5G_RADIO
 	int cleanup_status;
 	int interface_started;
+	int result;
 	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
 	snapshot_status = wireless_wds_start_snapshot_status(
@@ -3012,14 +3013,17 @@ cleanup_wds:
 		1);
 	if (cleanup_status != 0 && cleanup_failure_status_out)
 		*cleanup_failure_status_out = cleanup_status;
+	result = wireless_radio_startup_result(all_started);
 	if (snapshot_status != 0)
-		return wireless_radio_status_merge(-snapshot_status,
-					   wireless_radio_startup_result(all_started));
+		result = wireless_radio_status_merge(-snapshot_status, result);
+	if (result != 0)
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(snapshot_status, result));
+	return result;
 #else
 	(void)cleanup_failure_status_out;
+	return 0;
 #endif
-
-	return wireless_radio_startup_result(all_started);
 }
 
 int
@@ -3045,6 +3049,7 @@ start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int all_started = 1;
 	int cleanup_status;
 	int interface_started;
+	int result;
 	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
 	snapshot_status = wireless_wds_start_snapshot_status(
@@ -3148,11 +3153,13 @@ cleanup_wds:
 	if (cleanup_status != 0 && cleanup_failure_status_out)
 		*cleanup_failure_status_out = cleanup_status;
 #endif
+	result = wireless_radio_startup_result(all_started);
 	if (snapshot_status != 0)
-		return wireless_radio_status_merge(-snapshot_status,
-					   wireless_radio_startup_result(all_started));
-
-	return wireless_radio_startup_result(all_started);
+		result = wireless_radio_status_merge(-snapshot_status, result);
+	if (result != 0)
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(snapshot_status, result));
+	return result;
 }
 
 int

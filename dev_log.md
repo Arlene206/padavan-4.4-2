@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve errno through WDS startup cleanup
+
+- `start_wifi_wds_wl_internal()` and `start_wifi_wds_rt_internal()` select a stable negative RC result after WDS snapshot/startup failures, but their fail paths then call `wireless_startup_disable_interfaces()` and diagnostics before returning. Neither restored errno to match the final result; a snapshot `EACCES` could return `-EACCES` with stale errno, and aggregate `-EIO` could leak unrelated errno.
+- Add `wireless_radio_startup_failure_errno()` and restore the selected primary snapshot errno (when present), otherwise the positive errno corresponding to the final result, after cleanup in both bands. Preserve cleanup status out-parameters and first-status result precedence.
+- Add GNU89 policy cases and extend the Wireless radio-state source checker to require post-cleanup errno restoration in both functions. Exact-head Actions pending; no target-build claim.
+
 ## 2026-12-29 — Correct the remaining Optware helper checker scope
 
 - Storage run #52480296380 on exact `27de9bd6a57fe765cba254d237c562bdd0ed68e8` passed both GNU89 policy compile/run steps, then failed at line 525 because the checker tested `storage_optware_start_command_errno()` against `policy`, which loads `storage_service_stop_policy.h`. The function is in `storage_optware_start_policy.h`, already loaded as `optware_policy`.

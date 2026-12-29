@@ -821,6 +821,19 @@ wireless_radio_startup_result(int all_started)
 	return all_started ? 0 : -EIO;
 }
 
+/* Cleanup may overwrite errno after the WDS return status is selected. */
+static inline int
+wireless_radio_startup_failure_errno(int snapshot_status, int result_status)
+{
+	if (snapshot_status > 0)
+		return snapshot_status;
+	if (result_status > 0)
+		return result_status;
+	if (result_status < 0 && result_status != -1)
+		return -result_status;
+	return EIO;
+}
+
 /*
  * Resolve the primary iNIC startup error before rollback can change errno.
  * Cleanup completeness is reported independently to the bridge-start gate.

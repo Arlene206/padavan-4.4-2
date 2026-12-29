@@ -639,6 +639,21 @@ test_wds_start_snapshot_resolve_uses_one_coherent_active_configuration(void)
 }
 
 static int
+test_wds_startup_errno_matches_returned_status(void)
+{
+	if (wireless_radio_startup_failure_errno(EACCES, -EIO) != EACCES ||
+	    wireless_radio_startup_failure_errno(EACCES, -EBUSY) != EACCES)
+		return 1;
+	if (wireless_radio_startup_failure_errno(0, -EIO) != EIO ||
+	    wireless_radio_startup_failure_errno(0, -EACCES) != EACCES)
+		return 1;
+	if (wireless_radio_startup_failure_errno(0, EBUSY) != EBUSY ||
+	    wireless_radio_startup_failure_errno(0, 0) != EIO)
+		return 1;
+	return 0;
+}
+
+static int
 test_inic_start_enable_gate_fails_closed(void)
 {
 	int enabled = 1;
@@ -2805,6 +2820,7 @@ main(void)
 	    test_wds_interface_selection_matches_configured_count() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||
 	    test_wds_start_snapshot_resolve_uses_one_coherent_active_configuration() ||
+	    test_wds_startup_errno_matches_returned_status() ||
 	    test_wireless_radio_error_status_is_negative_and_lossless() ||
 	    test_radio_state_transition_reads_state_before_power() ||
 	    test_radio_state_transition_restores_previous_power_after_publish_failure() ||
