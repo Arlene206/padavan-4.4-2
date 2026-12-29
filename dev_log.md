@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve crond timezone failure errno after logging
+
+- `crond_prepare_timezone_unlocked()` correctly rejected a failed timezone setup and set `errno = status`, but returned after `logmessage()` without restoring the error. Syslog can clobber errno, and the crond public/boot callers use that errno when aggregating startup failure status.
+- Restore the timezone status through `rc_service_lifecycle_restore_errno()` after the diagnostic. Strengthen the dedicated crond lifecycle checker to require the log → errno restore → return sequence; timezone failure still blocks startup.
+- Parent SHA `953f4501df18840f5d21a4d9e796ee4b2f2b00f9` had Process #52466992141 pending, crond lifecycle #52466992054 queued, Logger #52466992257 queued, XY-C1 #52466992306 queued and AI handoff #52466992135 queued. New exact-head crond, Process and XY-C1 results are required. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Preserve klogd readiness errno across diagnostics
 
 - The klogd start postcondition path can attach to an already-running daemon while its PID is being published. When a non-retryable identity probe or readiness timeout occurs, the helper logged the captured `start_errno`/`ETIMEDOUT` and returned that error without restoring errno; syslog can replace the actual readiness cause.

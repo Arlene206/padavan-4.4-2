@@ -1401,6 +1401,7 @@ crond_prepare_timezone_unlocked(void)
 		logmessage(LOGNAME,
 			   "crond startup refused: timezone configuration failed (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 	}
 	return status;
 }

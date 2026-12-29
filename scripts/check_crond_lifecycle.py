@@ -165,6 +165,11 @@ timezone_return = timezone_prepare.index("return status;", timezone_gate)
 launch_eval = start.index("launch_status = _eval(crond_argv")
 assert timezone_setup < timezone_gate < timezone_return
 assert "errno = status;" in timezone_prepare[timezone_gate:timezone_return]
+timezone_log = timezone_prepare.index("logmessage(", timezone_gate)
+timezone_restore = timezone_prepare.index(
+    "rc_service_lifecycle_restore_errno(status);", timezone_log
+)
+assert timezone_log < timezone_restore < timezone_return
 assert "if (!timezone_prepared)" in start
 assert "crond_prepare_timezone_unlocked()" in start
 assert "timezone configuration failed" in timezone_prepare[timezone_gate:timezone_return]
