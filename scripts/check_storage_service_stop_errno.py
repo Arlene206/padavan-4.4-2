@@ -505,11 +505,11 @@ command_errno_map = start_worker.index(
 )
 command_failure = start_worker.index("if(saved_errno!=0){", command_errno_map)
 format_diagnostic = start_worker.index(
-    "logmessage(LOGNAME,\"cannot format MTD Optware startup command (errno %d)\"",
+    "".join('logmessage(LOGNAME,"cannot format MTD Optware startup command (errno %d)"'.split()),
     command_failure,
 )
 length_diagnostic = start_worker.index(
-    "logmessage(LOGNAME,\"MTD Optware startup command is too long (errno %d)\"",
+    "".join('logmessage(LOGNAME,"MTD Optware startup command is too long (errno %d)"'.split()),
     format_diagnostic,
 )
 command_errno_restore = start_worker.index(

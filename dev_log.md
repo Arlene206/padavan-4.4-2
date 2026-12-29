@@ -1,3 +1,8 @@
+## 2026-12-29 — Normalize worker-start diagnostic source matchers
+
+- The worker-start source checker added in `f0cf8f0bb85cab12e0de5c5870daf993de641a04` compacts `rwfs_optware_start_worker()` with `"".join(...split())`; its two new diagnostic searches still contained spaces inside the expected C message literals. Apply the same normalization to both expected `logmessage()` prefixes so the checker compares like-for-like. This is a test-only correction; the production errno contract and GNU89 mapping cases remain unchanged.
+- The preceding Storage daemon start/stop errno run #52479413889 for `9d4a070624681b39b714f3a869b86729d9f195b5` was still in progress at the last poll. Its result validates only the stop checker and predates the worker-start production change.
+
 ## 2026-12-29 — Preserve errno on Optware worker launch preflight failures
 
 - `rwfs_optware_start_worker()` had two early `return -1` paths that did not establish errno: a still-open/unretired worker identity and failed/overlong command formatting. The command error path logged before returning, so both errno could be stale and the diagnostic could overwrite the actual formatting failure.
