@@ -2943,6 +2943,7 @@ int restart_ttyd(void)
 		logmessage(LOGNAME,
 			   "ttyd restart aborted because configuration is unavailable (status=%d)",
 			   config_status);
+		rc_service_lifecycle_restore_errno(config_status);
 		return config_status;
 	}
 	if (ttyd_mode == 1) {

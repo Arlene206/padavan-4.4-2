@@ -4997,6 +4997,23 @@ assert "return start_status;" in ttyd_start
 ttyd_start_wrapper_compact = " ".join(ttyd_start_wrapper.split())
 assert 'service_enabled_mode_status( "ttyd", "ttyd_enable", &ttyd_mode);' in ttyd_start_wrapper_compact
 assert "return start_ttyd_with_mode(ttyd_mode);" in ttyd_start_wrapper
+ttyd_restart_config_gate = ttyd_restart_wrapper.index("if (config_status != 0)")
+ttyd_restart_config_log = ttyd_restart_wrapper.index(
+    "logmessage(", ttyd_restart_config_gate
+)
+ttyd_restart_config_restore = ttyd_restart_wrapper.index(
+    "rc_service_lifecycle_restore_errno(config_status);",
+    ttyd_restart_config_log,
+)
+ttyd_restart_config_return = ttyd_restart_wrapper.index(
+    "return config_status;", ttyd_restart_config_restore
+)
+assert (
+    ttyd_restart_config_gate
+    < ttyd_restart_config_log
+    < ttyd_restart_config_restore
+    < ttyd_restart_config_return
+)
 assert 'return eval("/usr/bin/ttyd.sh", "restart");' in ttyd_restart_wrapper
 assert "if (ttyd_mode != 1)" in ttyd_restart_wrapper
 assert "return stop_ttyd();" in ttyd_restart_wrapper

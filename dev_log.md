@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve ttyd restart configuration errno
+
+- Follow-up inspection found `restart_ttyd()` wrapped the checked enable-setting failure in a second diagnostic, then returned `config_status` without restoring errno. The called `service_enabled_mode_status()` restored it correctly, but the additional `logmessage()` could clobber that errno again.
+- Restore `config_status` after the restart-aborted log. Extend the process integration checker to require the configuration gate → log → errno restore → return order. No shell restart behavior or firewall authorization ordering changed.
+- Parent SHA `9aa22e9f36f29c1c6c98087c2c41194b95da0216` had Actions not yet visible in the immediate exact-SHA run query; the preceding parent actions for LLTD/Process/XY-C1 had been queued. New exact-head Process and XY-C1 results are required.
+
 ## 2026-12-29 — Preserve ttyd startup transaction errno after logging
 
 - `start_ttyd_with_mode()` captures the shell transaction failure errno and writes it back before logging, but returned `start_status` immediately after `logmessage()` without restoring it. The boot aggregator and public callers capture errno to preserve the primary start cause; syslog can clobber it.
