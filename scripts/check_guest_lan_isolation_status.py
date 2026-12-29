@@ -743,7 +743,8 @@ assert (apcli_mode_read_at < apcli_mode_error_at < apcli_snapshot_at <
         "get_man_ifname(0)" not in apcli_wan and
         "get_wan_unit_value_copy_status(" not in apcli_wan and
         "get_apcli_wisp_ifname_status(" not in apcli_wan and
-        "errno=ifname_status;" in apcli_wan_compact), (
+        "operation_errno=wireless_restart_failure_errno(ifname_status,operation_errno);" in apcli_wan_compact and
+        "rc_service_lifecycle_restore_errno(operation_errno);" in apcli_wan), (
     "AP-client restart decision must use verified router mode and checked manual-interface identity"
 )
 assert "status = full_restart_wan();" in apcli_wan
