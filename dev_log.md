@@ -1,3 +1,9 @@
+## 2026-12-29 — Update embedded PID 1 workflow for the L2TP errno handoff
+
+- The process lifecycle regression on `0603fbee8ce64321d68c80bef44528fd7925064b` failed in the embedded LAN/PID 1 workflow assertion because it still required the two-argument `merge_l2tp_server_start_status()` call. The standalone `check_process_lifecycle_integration.py` had already been corrected, but `.github/workflows/process-lifecycle-regression.yml` duplicated the old caller contract.
+- Updated the full-restart assertion and the full-restart/reconnect/deferred loop to require the captured `wan_start_errno`, its placement after `start_wan_with_remote_service_status()`, and its propagation into the three-argument merge helper. No firmware source change in this slice.
+- The same workflow on `c7a521918ffd6437b4a9554017922a7d53f2ed9f` was still in progress when this repair was prepared; validate the new exact-head run rather than infer success from the source edit.
+
 ## 2026-12-29 — Preserve IPTV lock-release errno through MAN teardown
 
 - `stop_igmpproxy()` can return raw `-1` with a meaningful errno when the IPTV proxy lifecycle lock fails to release. `man_down_internal()` aggregated that negative status but logged the multicast teardown error and returned without restoring errno, so the caller could receive a stale diagnostic errno. The sibling WAN teardown path already captures and restores this errno.

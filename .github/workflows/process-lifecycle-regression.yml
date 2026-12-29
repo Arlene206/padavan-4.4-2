@@ -3357,7 +3357,20 @@ jobs:
           assert "wan_start_status = start_wan_with_remote_service_status(" in wan_restart_impl_compact
           assert "*remote_service_status_out = wan_remote_service_status;" in wan_restart_impl_compact
           assert "rc_first_service_start_status(detect_link_status, wan_start_status)" in wan_restart_impl_compact
-          assert "merge_l2tp_server_start_status(status, wan_remote_service_status)" in wan_restart_impl_compact
+          wan_restart_call = wan_restart_impl_compact.index(
+              "wan_start_status = start_wan_with_remote_service_status("
+          )
+          wan_restart_errno_capture = wan_restart_impl_compact.index(
+              "wan_start_errno = errno;", wan_restart_call
+          )
+          wan_restart_l2tp_merge = wan_restart_impl_compact.index(
+              "return merge_l2tp_server_start_status(", wan_restart_errno_capture
+          )
+          assert "int wan_start_errno;" in wan_restart_impl
+          assert "status, wan_remote_service_status, wan_start_errno);" in wan_restart_impl_compact[wan_restart_l2tp_merge:]
+          assert (
+              wan_restart_call < wan_restart_errno_capture < wan_restart_l2tp_merge
+          )
           assert "int full_restart_wan_with_start_status(int *remote_service_status_out);" in header
           restart = body(lan, "full_restart_lan(void)")
           restart_iappd_call = 'iappd_restart_wait_status = system("/usr/bin/iappd.sh restart");'
@@ -3948,7 +3961,15 @@ jobs:
           assert "test_l2tp_server_start_selector_failure_is_fail_closed" in route_status_regression
           assert "route_status_l2tp_server_start_result(0, EIO, 0) == EIO" in route_status_regression
           for caller in (full_wan_restart, try_wan_reconnect, deferred_wan_connect):
-              assert "return merge_l2tp_server_start_status(status, wan_remote_service_status);" in caller
+              compact_caller = "".join(caller.split())
+              wan_call = compact_caller.index("start_wan_with_remote_service_status(")
+              wan_errno_capture = compact_caller.index("wan_start_errno=errno;", wan_call)
+              l2tp_merge = compact_caller.index(
+                  "merge_l2tp_server_start_status(", wan_errno_capture
+              )
+              assert "intwan_start_errno;" in compact_caller
+              assert "wan_remote_service_status,wan_start_errno);" in compact_caller[l2tp_merge:]
+              assert wan_call < wan_errno_capture < l2tp_merge
           print("LAN bridge initialization status and caller aggregation: PASS")
           print("LAN startup error propagation and caller aggregation: PASS")
           PY
