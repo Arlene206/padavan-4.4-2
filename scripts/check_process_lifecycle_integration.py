@@ -4762,8 +4762,8 @@ for status_name, wait_name, errno_name, command, message in (
     log_end = iappd_boot.index(");", message_at)
     log_body = iappd_boot[log_start:log_end]
     assert re.search(
-        re.escape(status_name) + r"\\s*,\\s*" +
-        re.escape(wait_name) + r"\\s*,\\s*" +
+        re.escape(status_name) + r"\s*,\s*" +
+        re.escape(wait_name) + r"\s*,\s*" +
         re.escape(errno_name),
         log_body,
     )
@@ -4773,8 +4773,8 @@ for status_name, wait_name, errno_name, command, message in (
     )
     assert aggregate in iappd_boot_compact
     aggregate_match = re.search(
-        r"start_status\\s*=\\s*rc_first_service_start_status\\(\\s*"
-        r"start_status\\s*,\\s*" + re.escape(status_name) + r"\\s*\\)\\s*;",
+        r"start_status\s*=\s*rc_first_service_start_status\(\s*"
+        r"start_status\s*,\s*" + re.escape(status_name) + r"\s*\)\s*;",
         iappd_boot[log_end:],
     )
     assert aggregate_match is not None
@@ -4794,7 +4794,7 @@ tproxy_message_at = iappd_boot.index(tproxy_message, tproxy_errno_at)
 tproxy_log_start = iappd_boot.rfind("logmessage(LOGNAME,", 0, tproxy_message_at)
 tproxy_log_end = iappd_boot.index(");", tproxy_message_at)
 tproxy_log = iappd_boot[tproxy_log_start:tproxy_log_end]
-assert re.search(r"tproxy_module_status\\s*,\\s*tproxy_module_errno", tproxy_log)
+assert re.search(r"tproxy_module_status\s*,\s*tproxy_module_errno", tproxy_log)
 tproxy_aggregate = (
     "start_status=rc_service_start_status_with_errno(" +
     "start_status,tproxy_module_status,tproxy_module_errno);"
@@ -4804,7 +4804,7 @@ assert tproxy_clear_at < tproxy_call_at < tproxy_errno_at < tproxy_message_at < 
 assert iappd_boot_compact.index(tproxy_aggregate) > tproxy_log_end
 assert 'system("modprobe xt_TPROXY")' not in iappd_boot
 assert not re.search(
-    r'(?m)^\\s*(?:iappd_restart_status|iappd_test_status|tproxy_module_status)\\s*=\\s*system\\(',
+    r'(?m)^\s*(?:iappd_restart_status|iappd_test_status|tproxy_module_status)\s*=\s*system\(',
     iappd_boot,
 )
 

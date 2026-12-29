@@ -1,3 +1,10 @@
+## 2026-12-29 — Correct regex escaping in the refreshed IAPP/TPROXY checker
+
+- A review of the newly committed source checker found that JavaScript patch-string escaping had doubled the Python raw-regex backslashes. This would have made the updated process-lifecycle check fail to match valid comma/whitespace-separated C arguments.
+- Reduced the regex escapes to their intended single-backslash form before accepting the checker change. The production sources are unchanged; exact-head Actions remain the executable verification.
+
+---
+
 ## 2026-12-29 — Refresh IAPP/TPROXY lifecycle integration contract
 
 - The exact-head process-lifecycle workflow on 0a947e259d4b failed in `scripts/check_process_lifecycle_integration.py`, not in C compilation or runtime tests. Its source checker still expected the TPROXY step to execute `system("modprobe xt_TPROXY")` and carry a wait status.
