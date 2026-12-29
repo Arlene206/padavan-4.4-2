@@ -113,6 +113,34 @@ test_up_callback_operation_errors_survive_cleanup(void)
 }
 
 static void
+test_down_callback_operation_errors_survive_cleanup(void)
+{
+	int saved_errno = 0;
+	int hook_errno;
+
+	/* A normal nonzero hook child status has no parent errno; report EIO. */
+	hook_errno = vpn_server_callback_command_failure_errno(1, 0);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, hook_errno);
+	assert(saved_errno == EIO);
+
+	/* Later relay-stop and lock errors must not replace the hook failure. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBUSY);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBADF);
+	assert(saved_errno == EIO);
+
+	/* A prior route/scan error remains authoritative over hook/stop cleanup. */
+	saved_errno = vpn_server_callback_first_errno(0, ENETUNREACH);
+	hook_errno = vpn_server_callback_command_failure_errno(127, 0);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, hook_errno);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EIO);
+	assert(saved_errno == ENETUNREACH);
+
+	/* A stop helper that failed without errno must still produce a useful error. */
+	saved_errno = vpn_server_callback_first_errno(0, 0);
+	assert(saved_errno == EIO);
+}
+
+static void
 test_down_route_and_inventory_errno_survive_teardown(void)
 {
 	int saved_errno = 0;
@@ -174,6 +202,7 @@ main(void)
 	test_firewall_command_failure_errno_is_not_stale();
 	test_down_lease_inventory_errno_survives_teardown();
 	test_up_callback_operation_errors_survive_cleanup();
+	test_down_callback_operation_errors_survive_cleanup();
 	test_down_route_and_inventory_errno_survive_teardown();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);

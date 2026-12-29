@@ -37,8 +37,8 @@ Follow-up caller audit found that `ipup_vpns_main()` could return failure with n
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head VPN lifecycle and AI handoff Actions for this checker-token correction. The previous SHA compiled and passed every C policy test; the only failure was the checker's single-line expectation for a multi-line errno helper call. Confirm the corrected checker and VPN workflow.
-2. Continue the confirmed disconnect-callback gap next: the VPN down hook and final bcrelay stop failures still set `cleanup_failed` without preserving command/kill errno. Capture and normalize those errors with a focused regression, then re-run exact-head VPN CI.
+1. Verify exact-head VPN lifecycle and AI handoff Actions for the down-callback hook/relay-stop errno fix. Confirm that the corrected VPN-up source checker now passes as well as the new down-callback source contract and C policy regression.
+2. After this slice passes, continue with a distinct service lifecycle boundary. Do not re-audit VPN server connect/disconnect paths unless CI exposes a new concrete issue.
 3. Keep positive `_eval()`/child command exit statuses distinct from errno; normal child failures map to EIO, while matching infrastructure errno is preserved.
 
 ## Mandatory handoff checkpoint

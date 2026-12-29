@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve VPN server disconnect hook and relay-stop errno
+
+- Audited the disconnect callback after the VPN-up caller fix. The optional down hook passed a nonzero `_eval()` child status into `cleanup_failed` without normalizing/capturing errno; final bcrelay stop used `kill_services()` but likewise failed to save its result errno.
+- Clear errno before launching the down hook, normalize ordinary child failure through `vpn_server_callback_command_failure_errno()`, and preserve its first errno before logging. Capture errno from the final `kill_services()` result with EIO fallback before its diagnostic/final lock release.
+- Added policy regression coverage for child status normalization, errno-less stop failure and first-error retention, with source-order assertions for both production branches.
+- Parent `edaa2ce0be5bf98dbcc3e8e45ffa753c103a908d` VPN lifecycle run `52525221280` FAILED only at the VPN-up checker formatting assertion after all C policy tests passed; this was corrected by the intervening checker-only commit `edaa2ce0be5bf98dbcc3e8e45ffa753c103a908d`. Its exact-head VPN and AI runs were queued at last poll. This new source/test/checker slice requires its own exact-head Actions; no device testing is claimed.
+
 ## 2026-12-29 — Match VPN-up errno checker to multi-line source
 
 - Exact SHA `ceac5e851e3ea6e45c0f9040c3f638d4aa3c8d67`: AI handoff contract run `52525221232` success; Process inventory run `52525221337` in_progress; VPN lifecycle run `52525221280` failed only at the new Python source-order assertion after all GNU89/Werror/ASan/UBSan policy tests had passed.

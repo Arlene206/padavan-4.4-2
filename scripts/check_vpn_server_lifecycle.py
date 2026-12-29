@@ -2453,6 +2453,26 @@ ordered(up,[
             "set_vpn_balancing(argv[1], 1)",
             "_eval(hook_argv, NULL, 0, NULL)",
             "vpn_server_lifecycle_lock_release(lifecycle_fd)"],"VPN up callback")
+ordered(down, [
+    "errno = 0;",
+    "hook_status = _eval(hook_argv, NULL, 0, NULL);",
+    "command_errno = vpn_server_callback_command_failure_errno(",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "logmessage(VPNS_LOG_NAME, \"VPN down hook failed for peer %s (status=%d)\",",
+    "cleanup_failed = 1;",
+    "stop_status = kill_services(svcs, 3, 1);",
+    "if (stop_status != 0) {",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "logmessage(VPNS_LOG_NAME,",
+    "cleanup_failed = 1;",
+    "if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0)",
+    "if (cleanup_failed) {",
+    "rc_service_lifecycle_restore_errno(saved_errno);",
+    "return -1;"
+], "VPN down callback hook and relay-stop errno propagation")
+require("test_down_callback_operation_errors_survive_cleanup" in callback_test and
+        "test_down_callback_operation_errors_survive_cleanup();" in callback_test,
+        "VPN down callback operation errno regression missing")
 ordered(down,["vpns_callback_lifecycle_enter(argv[1], &lifecycle_fd)",
               "vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0)",
               "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",

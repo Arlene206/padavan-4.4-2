@@ -2574,7 +2574,7 @@ ipup_vpns_main(int argc, char **argv)
 {
 	int i_cast, i_vuse, lock_fd, firewall_status, lifecycle_fd, callback_state;
 	int cleanup_failed = 0, saved_errno = 0, record_length;
-int bridge_readiness_status, bridge_start_error, command_errno;
+	int bridge_readiness_status, bridge_start_error, command_errno;
 	int firewall_added = 0, lease_status;
 	int scan_error, stop_status, relay_status, route_status, hook_status, ifconfig_status;
 	struct process_snapshot snapshot;
@@ -2813,7 +2813,7 @@ ipdown_vpns_main(int argc, char **argv)
 {
 	int i_clients = 0, firewall_status = -1, lease_status = -1;
 	int cleanup_failed = 0, lock_fd, lifecycle_fd, callback_state;
-	int scan_error, stop_status, route_status, hook_status;
+	int scan_error, stop_status, route_status, hook_status, command_errno;
 	int i_vuse = 0, i_cast = 0, mode_status, saved_errno = 0;
 	struct process_snapshot snapshot;
 	enum process_presence presence;
@@ -2910,8 +2910,13 @@ ipdown_vpns_main(int argc, char **argv)
 		char *hook_argv[] = {
 			(char *)script_name, "down", argv[1], argv[5], argv[6], peer_name, NULL
 		};
+		errno = 0;
 		hook_status = _eval(hook_argv, NULL, 0, NULL);
 		if (hook_status != 0) {
+			command_errno = vpn_server_callback_command_failure_errno(
+				hook_status, errno);
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, command_errno);
 			logmessage(VPNS_LOG_NAME, "VPN down hook failed for peer %s (status=%d)",
 				   peer_name, hook_status);
 			cleanup_failed = 1;
@@ -2936,11 +2941,14 @@ ipdown_vpns_main(int argc, char **argv)
 				   scan_error ? scan_error : EIO);
 			cleanup_failed = 1;
 		} else if (relay_action == PROCESS_PRESENCE_START_NOTIFY) {
+			errno = 0;
 			stop_status = kill_services(svcs, 3, 1);
 			if (stop_status != 0) {
+				saved_errno = vpn_server_callback_first_errno(
+					saved_errno, errno);
 				logmessage(VPNS_LOG_NAME,
-					   "cannot stop broadcast relay after last VPN client disconnect (status=%d)",
-					   stop_status);
+					   "cannot stop broadcast relay after last VPN client disconnect (status=%d, errno=%d)",
+					   stop_status, saved_errno);
 				cleanup_failed = 1;
 			}
 		}
