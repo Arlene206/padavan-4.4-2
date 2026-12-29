@@ -57,7 +57,7 @@ pl_process_state()
             # Linux TASK_COMM_LEN truncates comm to 15 bytes. Retain the
             # expected truncated name so the argv[0] fallback below is used
             # only for plausible matches, not every unrelated proc entry.
-            pl_proc_expected_comm=$(printf '%s\\n' "$pl_name" | LC_ALL=C cut -c 1-15) || return 2
+            pl_proc_expected_comm=$(printf '%s\n' "$pl_name" | LC_ALL=C cut -c 1-15) || return 2
             # procfs names are newline-delimited. Do not use the caller's
             # IFS for this inventory: callers may deliberately set IFS=:.
             while IFS= read -r pl_proc_pid; do

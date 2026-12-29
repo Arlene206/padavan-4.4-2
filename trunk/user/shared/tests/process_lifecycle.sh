@@ -424,8 +424,8 @@ rm -rf "$PL_PROC_ROOT/323" "$PL_PROC_ROOT/324"
 # TASK_COMM_LEN-1 bytes. The complete procfs fallback must verify argv[0]
 # rather than incorrectly report the daemon ABSENT.
 mkdir -p "$PL_PROC_ROOT/325"
-printf '%s\\n' '325 (long-daemon-nam) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 900' > "$PL_PROC_ROOT/325/stat"
-printf '/usr/sbin/long-daemon-name\\000--fixture\\000' > "$PL_PROC_ROOT/325/cmdline"
+printf '%s\n' '325 (long-daemon-nam) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 900' > "$PL_PROC_ROOT/325/stat"
+printf '/usr/sbin/long-daemon-name\000--fixture\000' > "$PL_PROC_ROOT/325/cmdline"
 echo long-name-fallback > "$state_file"
 if pl_process_state long-daemon-name; then actual=0; else actual=$?; fi
 [ "$actual" -eq 0 ] || fail "procfs fallback missed long executable with truncated comm (status=$actual)"
