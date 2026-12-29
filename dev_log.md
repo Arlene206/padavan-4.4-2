@@ -1,3 +1,9 @@
+## 2026-12-29 — Restore APCLI and main-AP raw-status workflow assertions
+
+- Exact-head Wireless run `52557001311` on `e87fa48f9062808ffe2022d2cf850777048d1fd3` failed in the source-contract step after all compiled radio/guest policies and preceding guest isolation checks passed. The inline WISP check had regressed to the obsolete `wif_control_success(ifname_apcli,1)` gate; the same script's following AP schedule contract still expected Boolean main-AP interface-up and synthetic `-EIO` rollback.
+- Restored both errno-aware contracts: raw `wif_control()`, errno clear/capture, status normalization, rollback with the concrete status, and fail-before-bridge/M2U publication. Production sources were not changed in this checker correction.
+- Exact-head Wireless and XY-C1 workflows must rerun. No local target build or hardware validation is claimed.
+
 ## 2026-12-29 — Fix APCLI workflow checker variable shadowing
 
 - Exact-head Wireless run `52555677823` on `fa857c8851474c6b85d240f37f0569153cd9ff1b` passed the compiled wireless/guest policies and source scripts, then failed in the embedded APCLI contract with `TypeError: argument of type 'int' is not a container or iterable`.

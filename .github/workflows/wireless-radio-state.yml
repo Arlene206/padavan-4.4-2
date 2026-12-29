@@ -1659,7 +1659,17 @@ jobs:
               )
               resolve = "wireless_apcli_bridge_attach_status(is_wisp,0,is_ap_mode,&bridge_attach_to_lan)"
               failure_log = "cannot verify AP/router mode for WISP bridge membership"
-              ifup = "if(!wif_control_success(ifname_apcli,1))"
+              ifup = "operation_status=wif_control(ifname_apcli,1);"
+              ifup_errno_capture = "operation_errno=errno;"
+              ifup_normalize = (
+                  "operation_status=wireless_radio_shutdown_operation_status("
+                  "operation_status,operation_errno);"
+              )
+              ifup_failure_gate = "if(operation_status!=0){"
+              ifup_failure_return = (
+                  "returnwireless_apcli_start_fail("
+                  "ifname_apcli," + bridge_mode + ",operation_status,cleanup_failure_status_out);"
+              )
               bridge_add = "bridge_attach_status=wireless_bridge_membership_record(&all_started,ifname_apcli,bridge_attach_to_lan);"
               bridge_add_failure = (
                   "if(bridge_attach_status!=0)returnwireless_apcli_start_fail("
@@ -1674,10 +1684,24 @@ jobs:
               assert failure_log in body and rollback_compact in compact
               assert resolve in compact
               assert compact.index(resolve) < compact.index(failure_log_compact)
-              assert compact.index(failure_log_compact) < compact.index(rollback_compact) < compact.index(ifup)
+              rollback_at = compact.index(rollback_compact)
+              ifup_at = compact.index(ifup, rollback_at)
+              errno_clear_at = compact.rindex("errno=0;", 0, ifup_at)
+              errno_capture_at = compact.index(ifup_errno_capture, ifup_at)
+              normalize_at = compact.index(ifup_normalize, errno_capture_at)
+              failure_gate_at = compact.index(ifup_failure_gate, normalize_at)
+              failure_return_at = compact.index(ifup_failure_return, failure_gate_at)
+              assert (
+                  compact.index(failure_log_compact) < rollback_at
+                  < errno_clear_at < ifup_at < errno_capture_at < normalize_at
+                  < failure_gate_at < failure_return_at
+              )
               assert bridge_add in compact
               assert bridge_add_failure in compact
-              assert compact.index(ifup) < compact.index(bridge_add) < compact.index(bridge_add_failure)
+              bridge_at = compact.index(bridge_add, failure_return_at)
+              bridge_failure_at = compact.index(bridge_add_failure, bridge_at)
+              assert failure_return_at < bridge_at < bridge_failure_at
+              assert "wif_control_success(ifname_apcli,1)" not in compact
           
 
           start_snapshot = function_body(
@@ -3273,7 +3297,7 @@ jobs:
                   f"wireless_interface_start_failure_rollback({main_ifname},m2u_status,cleanup_failure_status_out);"
               )
               bringup_rollback = (
-                  f"wireless_interface_start_failure_rollback({main_ifname},-EIO,cleanup_failure_status_out);"
+                  f"wireless_interface_start_failure_rollback({main_ifname},operation_status,cleanup_failure_status_out);"
               )
               assert bridge_record in ap_compact, signature
               assert rollback_call in ap_compact, signature
@@ -3285,18 +3309,35 @@ jobs:
               )
               assert attach_pos < failure_gate < rollback_pos < return_pos, signature
 
-              # The main AP interface is already UP/attached when M2U is
-              # configured; failed setup must down it and report failed
-              # compensation independently to init_bridge().
-              bringup_pos = ap_compact.index(f"if(!wif_control_success({main_ifname},1)){{")
-              bringup_rollback_pos = ap_compact.index(bringup_rollback, bringup_pos)
-              m2u_pos = ap_compact.index(m2u_assignment, bringup_rollback_pos)
+              # The main AP interface is brought UP with errno preservation.
+              # A failed activation must roll back before bridge attach or M2U.
+              bringup_call = f"operation_status=wif_control({main_ifname},1);"
+              bringup_pos = ap_compact.index(bringup_call)
+              bringup_errno_clear = ap_compact.rfind("errno=0;", 0, bringup_pos)
+              bringup_errno_capture = ap_compact.index("operation_errno=errno;", bringup_pos)
+              bringup_normalize = ap_compact.index(
+                  "operation_status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
+                  bringup_errno_capture,
+              )
+              bringup_failure_gate = ap_compact.index("if(operation_status!=0){", bringup_normalize)
+              bringup_rollback_pos = ap_compact.index(bringup_rollback, bringup_failure_gate)
+              bringup_errno_restore = ap_compact.index("errno=-operation_status;", bringup_rollback_pos)
+              bringup_return = ap_compact.index("returnoperation_status;", bringup_errno_restore)
+              assert bringup_errno_clear >= 0
+              assert (
+                  bringup_errno_clear < bringup_pos < bringup_errno_capture
+                  < bringup_normalize < bringup_failure_gate < bringup_rollback_pos
+                  < bringup_errno_restore < bringup_return < attach_pos
+              ), signature
+              assert "wif_control_success(" + main_ifname + ",1)" not in ap_compact
+
+              m2u_pos = ap_compact.index(m2u_assignment, attach_pos)
               m2u_failure_pos = ap_compact.index("if(m2u_status!=0){", m2u_pos)
               m2u_rollback_pos = ap_compact.index(m2u_rollback, m2u_failure_pos)
               m2u_return_pos = ap_compact.index(
                   "returnwireless_radio_startup_result(all_started);", m2u_rollback_pos
               )
-              assert bringup_pos < bringup_rollback_pos < m2u_pos < m2u_failure_pos < m2u_rollback_pos < m2u_return_pos
+              assert attach_pos < m2u_pos < m2u_failure_pos < m2u_rollback_pos < m2u_return_pos
               mlme_failure_pos = ap_compact.index(
                   "if(mlme_status!=0)returnwireless_radio_startup_result(all_started);"
               )
