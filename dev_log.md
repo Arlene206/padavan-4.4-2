@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix PPP abort-close source-contract whitespace
+
+- Exact-head PPP options run #52575812021 compiled and ran the new C regression successfully, then failed only in the Python source contract. The checker normalized whitespace with `" ".join(...split())` but compared against a call token without the space immediately after the opening parenthesis, so a valid multiline call was rejected.
+- The assertion now removes all whitespace from both sides before checking the complete call signature. No production C change was needed for this false-negative; rerun the exact-head PPP workflow after this checker fix.
+- On parent SHA `fdcd4eabd9c8bd6f5bf7fea35d259bb1ee4606e8`, WAN route #52575811142, WAN DHCP #52575810932 and VPN lifecycle #52575811071 passed. XY-C1 #52575811581 and DBDC #52575811502 remained in progress; Process inventory #52575811298 remained in progress.
+
 ## 2026-12-29 — Check PPP options stream close after rejected input
 
 - `launch_wan_pppd_locked()` discarded `fclose(fp)` in its `invalid_options` path. An I/O/close failure was invisible even though the primary option validation error was correctly returned.

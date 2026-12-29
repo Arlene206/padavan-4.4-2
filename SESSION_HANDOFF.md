@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `456a9261f76c7c60a21086acd099d745a815df94` (`fix(wan): restore errno after startup abort publication`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `fdcd4eabd9c8bd6f5bf7fea35d259bb1ee4606e8` (`fix(ppp): report rejected options stream close errors`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -19,6 +19,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 - WAN macro link fix on SHA `fe50eccfbd578ce81cc625a5f50e1a46731ebc3c`: moved `RC_WAN_LOGMESSAGE` to unconditional file scope before the GMAC2-only guard, addressing XY-C1's earlier undefined-symbol failure.
 - Pre-unit WAN startup aborts now save the first errno before `wan0_err` NVRAM publication and restore it after marker write/logging; the source checker and `service_start_status.c` regression cover this ordering.
 - `launch_wan_pppd_locked()` now checks the stream-close result when rejecting unsafe/oversized PPP options, reports a secondary close error, continues deleting the invalid credential-bearing options file and restores the original parser errno. `ppp_options_file_abort_close()` has an injected-EBADF unit regression and an Actions source contract.
+- The parent PPP options run compiled/executed the EBADF C regression PASS, but its Python source-contract step failed because whitespace normalization expected the wrong spacing after `(`. The workflow assertion is corrected in this checkpoint; exact-head rerun pending.
 
 ## Verification boundary
 
@@ -29,10 +30,10 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Poll exact-head PPP options file stability and WAN route status workflows; inspect any failing job and preserve exact SHA evidence.
-2. Reconcile XY-C1 Build/TRX/artifact and both DBDC board builds on the latest identical production-source SHA; do not treat queued runs as passes.
-3. Continue caller-backed WAN/PPP/network cleanup audits, focusing on checked close/unlink results and preserving the first errno.
-4. Continue other independent Process/AP/router/Firewall validation and concrete source fixes without waiting for queued Actions.
+1. Verify PPP options file stability on the commit containing the whitespace assertion correction; inspect the source-contract result.
+2. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC both-board Build/TRX/artifact on one exact production-source SHA; distinguish complete jobs from in-progress or queued jobs.
+3. Continue focused caller-backed PPP/WAN resource cleanup review, preserving the first errno while surfacing secondary close/unlink failures.
+4. Continue other independent process, router-mode, AP and firewall regressions without waiting for pending firmware jobs.
 
 ## Mandatory handoff checkpoint
 
