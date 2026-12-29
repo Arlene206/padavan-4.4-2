@@ -237,7 +237,7 @@ echo "multi-PID procfs snapshots preserve and stop every PID: PASS"
 echo snapshot-fallback > "$state_file"
 pl_fallback_snapshot=$(pl_process_snapshot test-daemon) ||
     fail "stable procfs fallback snapshot was rejected"
-pl_fallback_expected=$(printf '123 100\\n456 200')
+pl_fallback_expected=$(printf '123 100\n456 200')
 [ "$pl_fallback_snapshot" = "$pl_fallback_expected" ] ||
     fail "procfs fallback snapshot lost a process: [$pl_fallback_snapshot]"
 : > "$events_file"
@@ -299,7 +299,7 @@ pl_stop_named transmission-daemon 1 1 ||
 # A pidof status-1 fallback must retain the argv[0]-verified generation so
 # shutdown can still target the exact long-name process safely.
 pl_test_write_process_stat 123 transmission-da 501
-printf '%s\\000%s\\000' /opt/bin/transmission-daemon --foreground > "$PL_PROC_ROOT/123/cmdline"
+printf '%s\000%s\000' /opt/bin/transmission-daemon --foreground > "$PL_PROC_ROOT/123/cmdline"
 echo long-name-fallback > "$state_file"
 pl_long_fallback_snapshot=$(pl_process_snapshot transmission-daemon) ||
     fail "long-name procfs fallback snapshot was rejected"
