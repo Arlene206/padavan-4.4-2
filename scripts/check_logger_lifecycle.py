@@ -87,6 +87,16 @@ for public, internal in (
     assert compact.index("errno=0;") < compact.index(internal) < compact.index("stop_errno=errno;")
     assert compact.index("stop_errno=errno;") < compact.index("logger_lifecycle_stop_lock_finish(")
 
+for public in ("start_logger(int showinfo)", "stop_logger(void)"):
+    wrapper = body(services, public)
+    lock_errno = wrapper.index("errno = lock_status;")
+    lock_log = wrapper.index("logmessage(", lock_errno)
+    lock_restore = wrapper.index(
+        "rc_service_lifecycle_restore_errno(lock_status);", lock_log
+    )
+    lock_return = wrapper.index("return lock_status;", lock_restore)
+    assert lock_errno < lock_log < lock_restore < lock_return, public
+
 start = body(services, "start_logger(int showinfo)")
 assert "logger_lifecycle_lock_acquire()" in start
 assert "start_syslogd_unlocked()" in start and "start_klogd_unlocked()" in start

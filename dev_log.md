@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve logger lifecycle-lock errno after diagnostics
+
+- `start_logger()` and `stop_logger()` both returned a normalized lock-acquisition failure after logging it, but did not restore the captured `lock_status` after `logmessage()`. Since syslog may overwrite errno, callers could observe a different cause than the lifecycle lock failure.
+- Restore errno after both diagnostics via `rc_service_lifecycle_restore_errno(lock_status)`. Extend the dedicated logger lifecycle checker to assert errno assignment → log → restore → return ordering for both public wrappers. The syslogd/klogd sub-wrappers do not log on lock-acquisition failure and already return their lock errno directly.
+- On parent SHA `c13d68bc8bc3f14f3fe0f667d0f6b89e0e6713cb`, LLTD #52467358260, Process #52467358337, XY-C1 #52467358262, Crond #52467357749, Logger #52467358300 and AI handoff #52467357489 were queued. New exact-head LLTD, Process, Logger and XY-C1 checks are required for this fix. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Preserve LLTD readiness and lifecycle-lock errno
 
 - LLTD still had the same syslog errno-clobbering gap in three failure paths inside `start_lltd_enabled_unlocked()`: a non-retryable PID identity error for an already-running daemon, the existing-daemon PID publication timeout, and the post-launch readiness timeout before rollback. The three public wrappers `start_lltd()`, `stop_lltd()` and `restart_lltd()` also logged lock-acquisition errors and returned without restoring the captured lock errno.

@@ -4957,6 +4957,7 @@ start_logger(int showinfo)
 		logmessage(LOGNAME,
 			   "logger startup refused: cannot acquire lifecycle lock (errno=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 
@@ -5021,6 +5022,7 @@ stop_logger(void)
 		logmessage(LOGNAME,
 			   "logger stop refused: cannot acquire lifecycle lock (errno=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return lock_status;
 	}
 	status = stop_logger_unlocked();
