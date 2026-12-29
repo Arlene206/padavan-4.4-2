@@ -1,3 +1,10 @@
+## 2026-12-30 02:45 UTC+8 — Complete system-time cleanup source contract
+
+- USB storage hotplug #52586559863 on exact SHA `ca48bb78e62b057a740d769077749d35f6e95838` reached the final checker after 65 successful steps but failed because the system-time persistence assertion did not match current production cleanup logic.
+- The intermediate checker correction on `cf0e0bf7339b583eff72a2c237a0b448884e65f3` still contained stale compact tokens: `closestatus` instead of `close_status`, and `errno?errno:EIO` instead of `errno>0?errno:EIO`. It also did not assert both stream/descriptor close paths or all first-error merges.
+- Updated `scripts/check_storage_safe_remove.py` to verify both close paths, normalized close/unlink statuses, three first-error aggregations, staged unlink and original-errno restoration. Product source unchanged; the new exact-head USB storage workflow must validate this checker-only correction. No local run is claimed.
+- Independently, Process inventory/lifecycle #52587430553, Shared procps #52587430043 and process lifecycle inventory #52587430202 completed SUCCESS on source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`, including the negative-result identity-revalidation regression under GNU89/ASAN/UBSAN.
+
 ## 2026-12-29 — Align system-time cleanup checker with first-error helpers
 
 - USB storage hotplug #52586559863 on exact SHA `ca48bb78e62b057a740d769077749d35f6e95838` passed its C and integration checks but failed the final source contract. Production's temporary-file cleanup now obtains the unlink/close error through `rc_storage_time_restore_operation_status(-1, errno, EIO)` and combines it with the original write/publish errno using `rc_storage_time_restore_first_error()`; the checker still required a direct `errno ? errno : EIO` assignment.

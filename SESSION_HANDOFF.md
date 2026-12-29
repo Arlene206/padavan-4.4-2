@@ -12,9 +12,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Active task
 
-- Process inventory P1 race implementation: negative identity outcomes (`cmdline_length == 0`, `argv0_length == 0`, or `!matched`) now re-read cmdline byte-for-byte and then revalidate `/proc/PID/stat` generation before returning ABSENT. A changed command line or changed start-time/comm generation returns UNKNOWN/EAGAIN. Added deterministic empty-cmdline, empty-argv0, normal non-match, truncated-comm PID-reuse and cmdline-change regressions; exact-head GNU89/ASAN/UBSAN Actions are still required.
+- Process inventory P1 race fix on `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: negative identity outcomes now re-read cmdline byte-for-byte and revalidate the final `/proc/PID/stat` start-time/comm generation before returning ABSENT. Exact-head Process inventory/lifecycle #52587430553 completed SUCCESS, including the GNU89/ASAN/UBSAN scanner, allocation/procfs fault injection, identity-revalidation and full lifecycle regression steps. Companion Shared procps scan #52587430043 and lifecycle inventory #52587430202 also completed SUCCESS. This is host L2 PASS; same-source XY-C1 #52587430543 and Wireless DBDC #52587429954 were still IN_PROGRESS at last inspection, so L3 remains unverified.
 
-- USB storage hotplug #52586559863 on exact SHA `ca48bb78e62b057a740d769077749d35f6e95838` completed FAIL at the final checker. The local declaration token was corrected, but the checker still expected an inline `cleanup_errno = errno ? errno : EIO` assignment; production routes cleanup status through `rc_storage_time_restore_operation_status()` and first-error precedence through `rc_storage_time_restore_first_error()`. This commit aligns the checker with the current helper-backed implementation; exact-head rerun required.
+- USB storage hotplug source contract: #52586559863 on `ca48bb78e62b057a740d769077749d35f6e95838` failed at the final checker after all preceding job steps passed. Commit `cf0e0bf7339b583eff72a2c237a0b448884e65f3` partially aligned it, but its remaining compact tokens still miss the production `close_status` identifier and `errno > 0` primary-error fallback. Exact-head #52587866020 on `cf0e0bf...` is IN_PROGRESS at the Transmission/Aria syntax step; the current checker slice now asserts both close paths, the staged unlink, cleanup-status normalization, all three first-error merges and restoration ordering. A fresh exact-head storage run is required.
 
 - PID1 fallback WNOHANG liveness fix on `ceb3f5584b0ca68e3a7ad46b461e317989289532`: emergency-shutdown grace wait #52584780632 passed exact-head GNU89/ASAN/UBSAN and source-contract checks.
 
@@ -34,7 +34,6 @@ Continue development on `main`, using one atomic main commit per logical source/
 - `miniupnpd_lan_interface_check_live()` now checks the probe socket close after both ioctl failures, non-IPv4 validation and a normal readiness read. It logs secondary close failures, preserves primary ioctl/family errno, and downgrades an otherwise READY interface to UNAVAILABLE if close fails; daemon policy tests and the MiniUPnP source checker cover it.
 - The first exact-head DNSMasq lifecycle run #52577014143 failed only at the new Python source checker because its function/failure-label delimiters were over-escaped. The checker fix is now anchored on the unique function signature and uses the proper newline literal; rerun required.
 - Process lifecycle fail-closed #52584781035 on `ceb3f5584b0ca68e3a7ad46b461e317989289532` failed only in `scripts/check_process_lifecycle_integration.py`: its XUPnP assertion still required the legacy `dnsmasq_file_publish_pair()` call after `start_xupnpd_locked()` correctly moved to the cleanup-status companion. This checker-only correction is the current slice; exact-head rerun is pending.
-- A P1 process inventory race remains to be fixed: negative identity results (`cmdline_length == 0`, `argv0_length == 0`, or `!matched`) can return ABSENT without confirming that `/proc/PID/stat` still names the same process generation. PID reuse between the first stat read and cmdline read can therefore hide a newly started target. Add final stat identity confirmation, and cmdline stability confirmation for ambiguous truncated comm, with deterministic fake-proc regressions.
 - PPP options file stability #52577394107 completed SUCCESS on `a456c3c19ebc91ca01d5fc685893eb750f476dfc`; USB modem WDM/NDIS identity #52578603471 completed SUCCESS on `1aa9ef0fc880c9d9fbd61f950422052cc7f507e8`. XY-C1 #52578603630 remained in progress on `1aa9ef...` at last inspection; successor XY-C1 run #52579716220 is queued on `0906ce43be48faea84d1b8e3e6c2f80233413ea2`. The earlier USB/XY contract failures on `e239d26...` and `3c53717...` were stale raw-unlink assertions fixed by the checker update.
 
 - The timezone workflow's push path filter included `storage_time_file_policy.h` and `tests/storage_time_file_policy.c`, but its pull-request filter omitted both. The current checker/workflow slice closes this PR-only test-trigger gap.
@@ -43,42 +42,16 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
-- Exact SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: Process lifecycle inventory #52587430202 completed SUCCESS, including its GNU89/ASAN/UBSAN scanner job. Full Process lifecycle fail-closed #52587430553 was IN_PROGRESS in the service-lifecycle all-target preflight compile at the last poll; it must be checked through completion.
-- Exact SHA `ca48bb78e62b057a740d769077749d35f6e95838`: USB storage hotplug #52586559863 completed FAIL at `scripts/check_storage_safe_remove.py` after preceding tests passed. The failure was a stale expectation for inline cleanup errno rather than the current cleanup-status and first-error helpers. This checker update requires a fresh exact-head run.
-- Same SHA `fcf1d29...`: Wireless DBDC #52587429954 was still cross-building both boards at last poll; XY-C1 also had a separate queued validation run.
-
-- Exact SHA `650511bc9e8cd14c9a17fe40a962457d60d24b1a`: Process inventory/lifecycle fail-closed #52585992723 completed SUCCESS, including the inventory scanner GNU89/ASAN/UBSAN/fault-injection steps and the full process-lifecycle regression job.
-- Exact SHA `ca48bb78e62b057a740d769077749d35f6e95838`: USB storage hotplug #52586559863 was IN_PROGRESS at last poll in the BusyBox/Optware ash regression step; the earlier #52584780636 failure on `ceb3f558...` was a stale checker declaration token, now corrected but still awaiting this exact-head confirmation.
-- Process inventory negative-result fix `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: its standalone inventory scanner workflow #52587430202 completed SUCCESS (GNU89/ASAN/UBSAN and inventory checks). The full Process lifecycle regression #52587430553 was still IN_PROGRESS at last poll in the service-lifecycle preflight compile. The exact-head suite must finish before counting the production fix as fully validated.
-
-- Exact SHA `650511bc9e8cd14c9a17fe40a962457d60d24b1a`: Process inventory/lifecycle fail-closed #52585992723 completed SUCCESS. The process scanner GNU89/ASAN/UBSAN, procfs fault-injection, service-lifecycle and remaining workflow regression steps all completed without failed steps.
-- USB storage hotplug #52584780636 on `ceb3f5584b0ca68e3a7ad46b461e317989289532` failed only at the final `check_storage_safe_remove.py` source assertion because the checker expected `intsaved_errno,cleanup_errno;` instead of the current `intsaved_errno,cleanup_errno,closestatus;`. All earlier C and integration steps completed successfully. The present checker update must be rerun on its own exact SHA.
-- PID1 emergency shutdown #52584780632, DNSMasq #52584780675, HTTPD #52584780638, AI handoff #52584780593, AP/router checked-consumer #52584780702 and PID1 notification #52584780640 passed on exact SHA `ceb3f558...`.
-
-- On exact workflow SHA `22eb819298009718e4d689ac3b43ccae4bee6aad`, DNSMasq #52582817635, HTTPD security #52582817666, AI handoff docs #52582817695 and workflow file-size guard #52582817705 all completed SUCCESS. The same exact-SHA push set also passed MiniUPnP select/SSDP/NFQUEUE/UDP regressions, the 802.1x event-loop/RADIUS regression and MiniUPnP parser/text-input checks.
-- Production SHA `01dc717ced77ef65b647f67593d04caaac979add` has XY-C1 #52581674841 SUCCESS including Build, TRX and artifact upload. Wireless DBDC #52581674856 has both JCG-836PRO and JCG-Q10Pro jobs SUCCESS, each including Build, TRX and artifact upload.
-
-- The previous system-time cleanup commit had a file-path mapping error in its Git tree: its `rc.c` production fix is intact, but the policy header, C test, checker, workflow, handoff and dev log were displaced one path each. This recovery commit restores each file to its correct path and corrects the checker newline literal. No test result is inferred from the displaced tree.
-
-- Prune commit `035a64291377dd7db19af981971991903ea2ac55` had its VPN checker fail with a literal-newline delimiter `ValueError`; commit `0273ff06753904f886ee64b545ebb17752dd1211` corrected all three newline slicers. Exact-head VPN lifecycle #52573987518 then completed SUCCESS (including all C policy and Python integration checks).
-- Parent `b10b58f32f761c044009cbd23b8b2a7bfdebf009`: 15 Actions passed; XY-C1 #52573066202 and DBDC #52573066117 were still building; NVRAM #52573066156 and Process fail-closed #52573066165 were cancelled after child commits superseded the run. This firmware result predates AP bridge and later VPN source updates, so it is not a current same-SHA firmware PASS.
-- On `c6b0497d7b35d8d91851a4a8d47cdf0b33b1338b`, VPN lifecycle #52572337153 and Process inventory #52572337149 passed. The AP bridge follow-up exact run #52573386311 was still running at last poll; subsequent child commits queued fresh workflows.
-- No local checkout or cross-toolchain is available. Do not claim local GNU89/ASAN, firmware Build/TRX/artifact, physical-router L3 or hardware L4 results until exact-SHA jobs/artifacts prove them. Earlier WDS L3 evidence applies only to `722edf694c34b7af28f232c0923a3ffe37c58e18`.
+- Exact source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: Process inventory/lifecycle #52587430553 completed SUCCESS. All job steps passed, including production scanner GNU89 + ASAN + UBSAN, procfs/allocation fault injection, negative identity revalidation, PID-file readers and the whole service-lifecycle regression set. Companion Shared procps PID scan #52587430043 and process lifecycle inventory #52587430202 also completed SUCCESS. Host L2 PASS for this source slice.
+- Same source SHA `fcf1d29...`: XY-C1 #52587430543 and Wireless DBDC #52587429954 were IN_PROGRESS at the latest check. No target Build/TRX/artifact or hardware result is inferred from host tests; L3/L4 remain NOT VERIFIED.
+- Exact test/checker SHA `cf0e0bf7339b583eff72a2c237a0b448884e65f3`: USB storage hotplug #52587866020 is IN_PROGRESS at step 16 (Transmission/Aria launcher syntax); the preceding 15 steps passed. Its checker source assertion has not yet executed at this checkpoint and still contains stale tokens corrected by the present commit.
+- Exact SHA `ca48bb78e62b057a740d769077749d35f6e95838`: USB hotplug #52586559863 failed only at `scripts/check_storage_safe_remove.py` after the first 65 checks passed. The failure was a source-contract mismatch, not a reported production runtime/regression failure.
+- No local checkout or cross-toolchain is available. Local GNU89/ASAN, MIPS firmware Build/TRX/artifact, and physical-router L4 have not been run in this environment.
 
 ## Exact first action for the next GPT
 
-1. Inspect USB storage hotplug Action on this checker-alignment commit's exact SHA. Verify the helper-backed system-time cleanup status contract and inspect any remaining failure.
-2. Poll Process lifecycle fail-closed #52587430553 on source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`; its service-lifecycle all-target preflight compile was still running. The separate Process lifecycle inventory run #52587430202 on the same SHA completed SUCCESS.
-3. Inspect same-SHA firmware Build/TRX/artifact Actions as required: XY-C1 #525874301? (find exact run IDs under the commit's push runs) and Wireless DBDC #52587429954 were still building at last poll; do not infer PASS while in progress.
-4. Continue with exact-head logs and independent work while checks run. Preserve the frozen backup and use a non-forced expected-SHA update for every commit.
+1. Inspect USB storage hotplug push Actions for the checker correction created after `cf0e0bf7339b583eff72a2c237a0b448884e65f3`. Confirm the corrected `check_storage_safe_remove.py` contract and all storage steps pass on its exact main SHA; inspect the first causal log line if not.
+2. Reconcile the prior in-flight storage run #52587866020 on `cf0e0bf...`; it was at step 16 when this checkpoint was written and its later source-contract assertion may still fail.
+3. Inspect same-source `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e` XY-C1 #52587430543 and Wireless DBDC #52587429954 until their conclusions are available. The process inventory/lifecycle host regressions already PASS on that source SHA.
+4. Continue the ranked P1 service-lifecycle or network/router-state queue only after resolving exact-head failures; preserve the frozen backup and use non-forced expected-SHA updates for every commit.
 
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. A documentation edit is conditional on a material state change.
-
-## Required execution rules
-
-- Every logical fix is one atomic main commit assembled from a complete Git tree and advanced with a non-forced expected-SHA update.
-- Modify source, add a meaningful regression, test, commit atomically, and inspect Actions attached to that exact SHA. PENDING does not block independent work.
-- Never force-push, create a development branch/PR, or write the frozen backup branch.
-- Do not claim tests, commits, builds, firmware artifacts, or hardware checks that were not actually completed.

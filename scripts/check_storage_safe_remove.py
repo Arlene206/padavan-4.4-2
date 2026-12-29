@@ -2448,14 +2448,21 @@ system_time_save_compact = "".join(system_time_save.split())
 require('#include "config_file_sync.h"' in rc and
         "config_file_unlink_staged(temp_path)" in system_time_save and
         "unlink(temp_path)" not in system_time_save and
-        "intsaved_errno,cleanup_errno,closestatus;" in system_time_save_compact and
-        "cleanup_errno=rc_storage_time_restore_operation_status(-1,errno,EIO);" in system_time_save_compact and
-        "saved_errno=rc_storage_time_restore_first_error(saved_errno,cleanup_errno);" in system_time_save_compact and
+        "intsaved_errno,cleanup_errno,close_status;" in system_time_save_compact and
+        "close_status=fclose(fp);" in system_time_save_compact and
+        "close_status=close(fd);" in system_time_save_compact and
+        "if(close_status!=0)" in system_time_save_compact and
+        "rc_storage_time_restore_operation_status(close_status,errno,EIO)" in system_time_save_compact and
+        "rc_storage_time_restore_operation_status(-1,errno,EIO)" in system_time_save_compact and
+        system_time_save_compact.count("rc_storage_time_restore_first_error(saved_errno,cleanup_errno)") == 3 and
+        "cannot close failed system-time stream" in system_time_save and
+        "cannot close failed system-time descriptor" in system_time_save and
         "cannot remove failed system-time temporary file" in system_time_save and
-        system_time_save_compact.index("saved_errno=errno?errno:EIO;") <
+        system_time_save_compact.index("saved_errno=errno>0?errno:EIO;") <
         system_time_save_compact.index("config_file_unlink_staged(temp_path)") <
+        system_time_save_compact.rindex("rc_storage_time_restore_first_error(saved_errno,cleanup_errno)") <
         system_time_save_compact.index("errno=saved_errno;"),
-        "system-time failed publication must retry staged-file removal, report cleanup errors, and preserve the primary errno")
+        "system-time failed publication must check both close paths, retry staged-file removal, report cleanup errors, and preserve the primary errno")
 require(flash_gate < flash.index("storage_save_time(") < flash.index("write_storage_to_mtd(") <
         flash.index('eval("/tmp/mtd_write"'),
         "firmware persistence and flash must follow successful storage eject")
