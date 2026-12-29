@@ -5,12 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 656671232c4b0aca3dc946d1ab01f3f78b60a56c (`test(init): align absolute bootstrap path contracts`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 9b79e91f040b931244a9a5ddcaf31097dcc61284 (`fix(process): read pidfile writer identity directly`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- Small regression-harness hardening after the PID-file targeted-reader change: `main()` now validates `argc/argv/argv[0]` before passing `argv[0]` to the new current-PID identity test, so malformed invocation cannot be dereferenced before its guard.
 
 - P1 Process PID-file publication fix in this checkpoint: `process_pidfile_write()` previously scanned all of `/proc` to recover its own start time. Unrelated concurrent exec/exit churn could turn the global fail-closed scan into UNKNOWN/EAGAIN and block publication. It now calls `process_inventory_read_pid(process_name, getpid(), ...)`, validating only the daemon writing its PID file; a dedicated current-PID/invalid-PID regression was added.
 

@@ -1,3 +1,8 @@
+## 2026-12-29 — Validate PID-file test arguments before use
+
+- Moved the PID-file test binary's `argc/argv/argv[0]` assertion to the start of `main()`, ahead of the new single-PID identity test that consumes `argv[0]`. This keeps the regression itself safe under malformed invocation.
+- The targeted PID writer implementation remains in the preceding atomic commit; exact-SHA Process lifecycle Actions remain pending.
+
 ## 2026-12-29 — Read the current PID directly when publishing daemon PID files
 
 - The root-run PID-file regression failed during `process_pidfile_write()` because the writer scanned every entry under `/proc` just to recover its own start time. A concurrently changing process could make the global fail-closed inventory return UNKNOWN/EAGAIN and block publication; the observed run stopped at PID 111 before the PID-file write assertions.

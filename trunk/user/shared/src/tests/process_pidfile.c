@@ -1603,6 +1603,7 @@ test_process_inventory_reads_one_pid(const char *argv0)
 
 int main(int argc, char **argv)
 {
+	assert(argc > 0 && argv != NULL && argv[0] != NULL);
 	test_process_inventory_reads_one_pid(argv[0]);
 	test_process_pidfile_reject_trailing_data_policy();
 	test_process_pidfile_fd_path_identity_policy();
@@ -1610,7 +1611,6 @@ int main(int argc, char **argv)
 	test_process_pidfile_stale_snapshot_result();
 	test_process_pidfile_path_revalidation();
 	test_process_pidfile_missing_snapshot_revalidation();
-	assert(argc > 0 && argv != NULL && argv[0] != NULL);
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
 	test_process_pidfile_identity_set(argv[0]);
 	test_process_pidfile_pid_reuse_generation_change_is_unknown(argv[0]);
