@@ -1,3 +1,7 @@
+## 2026-12-28 — Deduplicate printer workflow path filters
+
+- Removed duplicate push and pull-request path entries for the printer rollback policy header/test. Both remain covered alongside the source-contract checker.
+
 ## 2026-12-28 — Correct C line-comment parsing in printer source checker
 
 - The source-contract parser now recognizes a real newline when leaving a C `//` comment; keep only the single Python escape sequence. This prevents comments in `flash_firmware()` from being treated as extending through the rest of the source file.
