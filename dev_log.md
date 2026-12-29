@@ -1,3 +1,8 @@
+## 2026-12-29 — Fix compacted MTD Optware diagnostic matcher
+
+- Exact `2c3ee005c5ad1e7fddedeb4928b7195fe51773a1` Storage daemon start/stop errno run #52478968145 compiled and ran both C policy tests successfully, then the Python checker failed because `common_body(...).split()` removed spaces inside the C diagnostic literal while the expected matcher retained them. Normalize the expected SIG_BLOCK diagnostic using the same whitespace removal; production code and C tests need no change.
+- Exact SHA #52478968157 storage hotplug and #52478968037 process lifecycle were still in progress at last poll; process inventory #52478967931 and Router mode NVRAM #52478968136, WAN route #52478967808, workflow-size #52478967955 and AI handoff #52478968081 had passed. XY-C1, DBDC and NVRAM audit were still running.
+
 ## 2026-12-29 — Preserve MTD Optware worker-stop errno after logging
 
 - `stop_rwfs_optware()` returned from its early `SIG_BLOCK` failure after `logmessage()` and emitted its final worker/group failure diagnostic before returning, without restoring the operation errno. A failed mask restore, wait, close, process probe or stop postcondition could therefore reach the caller paired with a diagnostic-induced errno.

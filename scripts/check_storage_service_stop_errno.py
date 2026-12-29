@@ -461,7 +461,7 @@ optware_stop = "".join(common_body("int\nstop_rwfs_optware(void)").split())
 sigblock = optware_stop.index("if(sigprocmask(SIG_BLOCK,&child_mask,&old_mask)!=0){")
 sigblock_capture = optware_stop.index("stop_status=errno>0?errno:EIO;", sigblock)
 sigblock_log = optware_stop.index(
-    'logmessage(LOGNAME,"cannot block SIGCHLD while stopping MTD Optware startup (errno %d)",stop_status);',
+    "".join('logmessage(LOGNAME,"cannot block SIGCHLD while stopping MTD Optware startup (errno %d)",stop_status);'.split()),
     sigblock_capture,
 )
 sigblock_restore = optware_stop.index(
