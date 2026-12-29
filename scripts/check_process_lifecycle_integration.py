@@ -6824,3 +6824,83 @@ launch_at = usb_start_transaction_compact.index("exec_printer_daemons(call_fw);"
 assert lock_at < authorize_at < deny_at < stop_at < launch_at
 print("USB printer wildcard listener firewall authorization and revoke containment: PASS")
 print("USB printer group stop preserves the first errno across diagnostics and daemon attempts: PASS")
+
+
+# Shutdown MTD persistence is a separate fail-closed boundary from firmware
+# update persistence. Keep its host policy matrix and workflow trigger wired.
+shutdown_storage_policy = (
+    root / "trunk/user/rc/src/storage_persistence_policy.h"
+).read_text()
+shutdown_storage_test = (
+    root / "trunk/user/rc/src/tests/storage_persistence_policy.c"
+).read_text()
+shutdown_policy_compact = "".join(shutdown_storage_policy.split())
+shutdown_test_compact = "".join(shutdown_storage_test.split())
+assert "if(shutdown_level!=0&&shutdown_level!=1)" in shutdown_policy_compact
+assert (
+    "returnservice_stop_status==0&&lan_wan_stop_status==0&&"
+    "logger_stop_status==0&&lan_stop_status==0;"
+) in shutdown_policy_compact
+for marker in (
+    "storage_persistence_shutdown_services_verified(0,0,0,0,0)",
+    "storage_persistence_shutdown_services_verified(1,0,0,0,0)",
+    "storage_persistence_shutdown_services_verified(2,0,0,0,0)",
+    "storage_persistence_shutdown_services_verified(-1,0,0,0,0)",
+    "storage_persistence_shutdown_services_verified(0,EIO,0,0,0)",
+    "storage_persistence_shutdown_services_verified(0,0,EIO,0,0)",
+    "storage_persistence_shutdown_services_verified(0,0,0,EIO,0)",
+    "storage_persistence_shutdown_services_verified(0,0,0,0,EIO)",
+):
+    assert marker in shutdown_test_compact, marker
+
+shutdown_storage_body = c_function_body(rc_source, "shutdown_router(int level)")
+shutdown_storage_compact = "".join(shutdown_storage_body.split())
+shutdown_policy_call = (
+    "shutdown_service_stops_verified="
+    "storage_persistence_shutdown_services_verified(level,service_stop_status,"
+    "lan_wan_stop_status,logger_stop_status,lan_stop_status);"
+)
+assert shutdown_policy_call in shutdown_storage_compact
+shutdown_mtd_gate = shutdown_storage_compact.index(
+    "if(ap_mode_status==0&&shutdown_service_stops_verified&&"
+)
+shutdown_time_save = shutdown_storage_compact.index(
+    "storage_time_status=storage_save_time(10);", shutdown_mtd_gate
+)
+shutdown_mtd_gate_text = shutdown_storage_compact[shutdown_mtd_gate:shutdown_time_save]
+for marker in (
+    "ap_mode_status==0",
+    "shutdown_service_stops_verified",
+    "storage_remove_status==0",
+    "misc_stop_status==0",
+    "service_stop_status==0",
+    "printer_stop_status==0",
+    "wan_stop_status==0",
+    "lan_wan_stop_status==0",
+    "auth_stop_status==0",
+    "logger_stop_status==0",
+    "wifi_wl_stop_status==0",
+    "wifi_rt_stop_status==0",
+    "lan_stop_status==0",
+    "optware_stop_status==0",
+    "rwfs_unmount_status==0",
+    "shutdown_script_status==0",
+):
+    assert marker in shutdown_mtd_gate_text, marker
+assert shutdown_storage_compact.index(
+    "rwfs_unmount_status=umount_rwfs_partition();"
+) < shutdown_mtd_gate
+process_workflow = (
+    root / ".github/workflows/process-lifecycle-regression.yml"
+).read_text()
+assert process_workflow.count(
+    '"trunk/user/rc/src/storage_persistence_policy.h"'
+) == 2
+assert process_workflow.count(
+    '"trunk/user/rc/src/tests/storage_persistence_policy.c"'
+) == 2
+assert (
+    "Compile and run shutdown MTD persistence fail-closed policy regression"
+    in process_workflow
+)
+print("Shutdown MTD persistence gate and fail-closed regression wiring: PASS")

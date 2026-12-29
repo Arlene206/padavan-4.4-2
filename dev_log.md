@@ -1,3 +1,12 @@
+## 2026-12-29 — Wire shutdown MTD persistence fail-closed regression into Process CI
+
+- Reviewed `shutdown_router()`, the reboot/halt/power-off policy helper, RWFS UBI teardown, LAN stop postconditions, and the existing storage-eject status path. The production MTD gate already requires verified service/LAN/WAN/logger/auth/radio/Optware/RWFS/eject/custom-hook completion; power-off cannot pass the helper with zero-initialized stop statuses.
+- Found a validation gap: `storage_persistence_policy.c` covered reboot, halt, power-off, and every individual stop-status failure, but the owning Process workflow did not compile/run it or trigger on its header/test paths.
+- Added the GNU89/Werror/ASan/UBSan policy regression to both push and pull-request Process runs, added both paths to both filters, and extended the Process source checker to lock the helper matrix, complete shutdown MTD gate, and test/workflow wiring together.
+- No firmware C source change was required; this closes the regression-integration gap, not a newly discovered runtime defect. Exact-head Actions are pending after commit; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-29 — Validate every field in the Optware mount inventory
 
 - The shared `optware_lifecycle_mount_state()` parser previously accepted any six-field row as structurally valid as long as its mountpoint field was nonempty. Unlike the exact-owner matcher beside it, it did not validate the device, filesystem type, options, or numeric dump/pass columns. A malformed six-field unrelated row could therefore still yield a false `absent` result.

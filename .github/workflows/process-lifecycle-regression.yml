@@ -277,6 +277,7 @@ on:
       - "trunk/user/rc/src/sshd_daemon_policy.h"
       - "trunk/user/rc/src/firewall_nvram_match_policy.h"
       - "trunk/user/rc/src/storage_rwfs_mount_policy.h"
+      - "trunk/user/rc/src/storage_persistence_policy.h"
       - "trunk/user/rc/src/tests/ddns_restart_policy.c"
       - "trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c"
       - "trunk/user/rc/src/tests/file_write_status.c"
@@ -304,6 +305,7 @@ on:
       - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/tests/sshd_daemon_policy.c"
       - "trunk/user/rc/src/tests/storage_rwfs_mount_policy.c"
+      - "trunk/user/rc/src/tests/storage_persistence_policy.c"
       - "trunk/user/rc/src/tests/udhcpc_script_link_policy.c"
       - "trunk/user/rc/src/tests/upnp_restart_policy.c"
       - "trunk/user/rc/src/tests/vpn_server_restart_policy.c"
@@ -710,6 +712,7 @@ on:
       - "trunk/user/rc/src/sshd_daemon_policy.h"
       - "trunk/user/rc/src/firewall_nvram_match_policy.h"
       - "trunk/user/rc/src/storage_rwfs_mount_policy.h"
+      - "trunk/user/rc/src/storage_persistence_policy.h"
       - "trunk/user/rc/src/tests/ddns_restart_policy.c"
       - "trunk/user/rc/src/tests/detect_wan_udhcpc_policy.c"
       - "trunk/user/rc/src/tests/file_write_status.c"
@@ -737,6 +740,7 @@ on:
       - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/tests/sshd_daemon_policy.c"
       - "trunk/user/rc/src/tests/storage_rwfs_mount_policy.c"
+      - "trunk/user/rc/src/tests/storage_persistence_policy.c"
       - "trunk/user/rc/src/tests/udhcpc_script_link_policy.c"
       - "trunk/user/rc/src/tests/upnp_restart_policy.c"
       - "trunk/user/rc/src/tests/vpn_server_restart_policy.c"
@@ -2524,6 +2528,14 @@ jobs:
             trunk/user/rc/src/tests/storage_rwfs_mount_policy.c \
             -o "$RUNNER_TEMP/storage-rwfs-mount-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/storage-rwfs-mount-policy"
+      - name: Compile and run shutdown MTD persistence fail-closed policy regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/storage_persistence_policy.c \
+            -o "$RUNNER_TEMP/storage-persistence-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/storage-persistence-policy"
       - name: Compile and run RC service wait interruption regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
