@@ -627,13 +627,24 @@ for signature,call,label in (
      "vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0)", "down"),
 ):
     callback=body(vpn,signature)
-    ordered(callback,[
-        "route_status = "+call+";",
-        "if (route_status != 0)",
-        "cleanup_failed = 1;",
-        "vpn_server_lifecycle_lock_release(lifecycle_fd)",
-        "return cleanup_failed ? -1 : 0;"
-    ], "VPN "+label+" callback route result")
+    if label == "up":
+        ordered(callback,[
+            "route_status = "+call+";",
+            "if (route_status != 0)",
+            "cleanup_failed = 1;",
+            "vpn_server_lifecycle_lock_release(lifecycle_fd)",
+            "return cleanup_failed ? -1 : 0;"
+        ], "VPN up callback route result")
+    else:
+        ordered(callback,[
+            "route_status = "+call+";",
+            "if (route_status != 0)",
+            "cleanup_failed = 1;",
+            "vpn_server_lifecycle_lock_release(lifecycle_fd)",
+            "if (cleanup_failed) {",
+            "return -1;",
+            "return 0;"
+        ], "VPN down callback route result")
 require('#include "vpn_server_lifecycle_lock.h"' in vpn,"missing lifecycle lock include")
 require("vpn_server.o" in makefile,"vpn_server.o missing from RC build")
 for t in ("O_NOFOLLOW","O_CLOEXEC","fstat(fd, &st)","S_ISREG(st.st_mode)",

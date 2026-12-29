@@ -28,13 +28,14 @@ This slice addresses the adjacent confirmed failure in `ipup_vpns_main()`:
 
 - Parent main `4e31ba09992c3e681a13ac1834a2e34e4a4d2c72` had 15/15 push-triggered workflows complete successfully, including XY-C1 cross-build, TRX verification and artifact upload (L3 evidence for that parent SHA only).
 - Exact SHA `8608915607b753e5cd08a26169f22ae566e8d87f`: all VPN unit/regression steps preceding the lifecycle source checker passed; the job failed because the checker still expected the old down-callback ternary return. The AI handoff job failed because the handoff was missing the required checkpoint headings/section.
-- Correction commit `60348cde69d5e3e0b98cb8123b68885c7a3e6cd6` passed the AI handoff documentation contract. Its VPN server lifecycle workflow was still running at last poll (run `52520022419`); confirm the final conclusion for that exact SHA rather than assuming it.
+- Correction commit `60348cde69d5e3e0b98cb8123b68885c7a3e6cd6` passed the AI handoff documentation contract. Its VPN workflow's final state was superseded by the later source commit; do not treat that older run as validation of the connect-callback fix.
+- Exact SHA `f2845d96faff8eb0476c31096d7987db0d4c1fcc`: AI handoff documentation contract passed (run `52520295923`) and Process lifecycle inventory passed (run `52520295874`). VPN server lifecycle failed (run `52520295822`) after all policy tests passed, at the down-callback route-result source assertion, which still expected the obsolete ternary return. This correction changes that assertion only; verify the new exact SHA's VPN and AI runs. Other firmware/cross-build Actions for `f2845d96...` were still in progress at the last check.
 - The focused callback-policy test passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan using the production policy/test sources and the matching lifecycle errno helper contract. Rerun it after this up-callback extension. No full local firmware build or physical-router flash/boot test (L4) is claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect push-triggered Actions for the new exact source SHA. The `VPN server lifecycle stability regression` and `AI handoff documentation contract` must pass; inspect the failing job step/log if either does not.
-2. Continue the identity-gate audit in `vpns_callback_lifecycle_enter()`: if callback identity validation fails and releasing the lifecycle lock also fails, the helper currently returns after logging the release failure without restoring the earlier identity errno. Confirm the intended first-error policy, add a small regression/source assertion if still valid, and keep the lock release attempt.
+1. Inspect exact-head Actions for this checker-correction SHA. The VPN lifecycle workflow must pass; the AI handoff contract should remain green. If VPN fails again, inspect the first failing checker assertion and repair only the demonstrated stale contract.
+2. Once this slice validates, continue the identity-gate audit in `vpns_callback_lifecycle_enter()`: if callback identity validation fails and releasing the lifecycle lock also fails, verify whether the helper restores the earlier identity errno after the release diagnostic. Add a focused regression/source assertion only if the path remains reproducible, and keep the lock release attempt.
 3. Do not re-audit already fixed `ipdown_vpns_main()` mode-snapshot errno handling, the up callback's two lock-release sites, NVRAM lock-release internals or WAN down route/conntrack status paths absent new evidence.
 
 ## Mandatory handoff checkpoint

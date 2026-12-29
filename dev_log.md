@@ -1,3 +1,9 @@
+## 2026-12-29 — Align VPN down-route checker with explicit errno return
+
+- Exact-head VPN lifecycle run `52520295822` for `f2845d96faff8eb0476c31096d7987db0d4c1fcc` compiled and ran every preceding VPN regression successfully, then failed in the source checker because the down-callback route assertion still expected the old ternary return. The down callback already uses an explicit final failure block to restore the saved snapshot errno.
+- Updated the route-result contract to retain the up callback's ternary return while requiring the down callback's explicit failure/success returns. This is checker-only; no production source behavior changed.
+- The same exact SHA's AI handoff contract and Process lifecycle inventory passed. Re-run VPN lifecycle and handoff Actions on this correction SHA; no local full-checkout or firmware/device test is claimed.
+
 ## 2026-12-29 — Preserve VPN connect callback lock-release errno
 
 - The successful-lease path in `ipup_vpns_main()` continued multicast, route, relay and optional-hook work after `vpn_server_lease_lock_release()` failed, but it only set `cleanup_failed`; later operations and diagnostics could overwrite the lock's real errno. The final lifecycle-lock release had the same raw `-1`/errno contract and logged before returning.
