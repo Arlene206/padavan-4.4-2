@@ -4138,8 +4138,10 @@ require(
     "partial firmware rollback must skip targets which remain mounted/swapped",
 )
 require("storage_hotplug_restore_confirmed_add_status(" in storage_restore_policy and
-        "test_successful_add_requires_current_active_target_confirmation();" in storage_restore_test,
-        "successful firmware rollback ADD must have fresh inventory confirmation")
+        "test_successful_add_requires_current_active_target_confirmation();" in storage_restore_test and
+        "test_partitioned_whole_disk_add_noop_fails_closed_after_partition_restore();" in storage_restore_test and
+        "storage_hotplug_restore_confirmed_add_status(0)" in storage_restore_test,
+        "whole-disk ADD no-op with child partitions must fail closed after still attempting every child restore")
 
 require("read_disk_data_checked(&disks_info)" in restore_inventory and
         "storage_hotplug_restore_inventory_disk(disk, snapshot_disks)" in restore_inventory and

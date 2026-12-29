@@ -1,3 +1,8 @@
+## 2026-12-28 — Cover successful-no-op whole-disk ADD during partitioned rollback
+
+- The automount path may return success for a whole-disk ADD without mounting the raw disk when a partition table is present. The production restore callback already re-reads the mount/swap inventory and turns this silent no-op into EIO; the disk restore policy must still attempt each independently active child partition and preserve that first error.
+- Added a focused GNU89 policy regression which models that exact zero-status/no-active-target result for the whole disk, confirms both child partitions are attempted, and verifies the rollback remains failed with EIO rather than falsely claiming complete restoration. Added the source checker assertion. No firmware behavior changed.
+
 ## 2026-12-28 — Restore required atomic-main-commit phrase in handoff checkpoint
 
 - Exact-head AI handoff docs run #52452615391 on `6928ad6e30ce9226bc993299105f130b2ae83b37` failed because the current handoff no longer contained the validator-required phrase `one atomic main commit`, even though it described blobs, a complete tree, and an expected-SHA update.

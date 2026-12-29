@@ -241,6 +241,41 @@ test_whole_device_and_partitions_are_restored_when_all_were_active(void)
 	assert(errno == 0);
 }
 
+/*
+ * automount deliberately treats a whole-disk ADD as a successful no-op when
+ * the device has a partition table. Fresh inventory confirmation must reject
+ * that false success, while still attempting each independently active child
+ * partition and preserving the whole-device failure.
+ */
+static int
+restore_device_with_silent_whole_disk_add(const char *device_name,
+					  void *context)
+{
+	struct restore_fixture *fixture = context;
+
+	if (strcmp(device_name, "sda") == 0) {
+		fixture->calls++;
+		return storage_hotplug_restore_confirmed_add_status(0);
+	}
+	return restore_device(device_name, context);
+}
+
+static void
+test_partitioned_whole_disk_add_noop_fails_closed_after_partition_restore(void)
+{
+	const char *partitions[] = { "sda1", "sda2" };
+	struct restore_fixture fixture = {
+		{ "sda1", "sda2", NULL, NULL },
+		{ 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0
+	};
+
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", partitions, 2, 1,
+		restore_device_with_silent_whole_disk_add, &fixture) == -1);
+	assert(fixture.calls == 3);
+	assert(errno == EIO);
+}
+
 static void
 test_all_restore_targets_are_attempted_and_first_error_is_preserved(void)
 {
@@ -306,6 +341,7 @@ main(void)
 	test_successful_add_requires_current_active_target_confirmation();
 	test_partitioned_disk_restores_each_partition_only();
 	test_whole_device_and_partitions_are_restored_when_all_were_active();
+	test_partitioned_whole_disk_add_noop_fails_closed_after_partition_restore();
 	test_all_restore_targets_are_attempted_and_first_error_is_preserved();
 	test_invalid_partition_is_rejected_without_skipping_later_devices();
 	test_invalid_arguments_fail_closed();
