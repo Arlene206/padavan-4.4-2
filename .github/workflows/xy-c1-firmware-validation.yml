@@ -120,6 +120,9 @@ on:
       - "trunk/user/rc/src/tests/lan6_reset_snapshot_policy.c"
       - "scripts/check_ipv6_service_type_status.py"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_identity_policy.h"
+      - "trunk/user/rc/src/lan6_host_address_text_policy.h"
+      - "trunk/user/rc/src/tests/wan6_identity_policy.c"
       - "trunk/user/rc/src/vpn_client.c"
       - "trunk/user/rc/src/vpn_server.c"
       - "trunk/user/aliddns/aliddns-ipv4.sh"
@@ -1310,6 +1313,8 @@ jobs:
           net_wan = (rc / "net_wan.c").read_text()
           net6 = (rc / "net6.c").read_text()
           wan6 = (rc / "net_wan6.c").read_text()
+          identity_policy = (rc / "wan6_identity_policy.h").read_text()
+          identity_test = (rc / "tests/wan6_identity_policy.c").read_text()
           header = (rc / "rc.h").read_text()
           workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
           lan6_test = (rc / "tests/lan_addr6_reload_policy.c").read_text()
@@ -1391,8 +1396,30 @@ jobs:
           assert "get_ifaddr6(IFNAME_BR, 0, address)" in lan_lookup
           assert "return errno ? errno : 0;" in lan_lookup
           lan_publish = wan6.split("wan6_publish_lan_addr6_status(", 1)[1].split("int dhcp6c_main(", 1)[0]
-          assert "store_lan_addr6((char *)address)" in lan_publish
-          assert "return errno ? errno : EIO;" in lan_publish
+          assert "return wan6_publish_dhcp_lan_addr6_snapshot(address);" in lan_publish
+          assert "store_lan_addr6(" not in lan_publish
+          guarded_lan_publish = wan6.split(
+              "static int\\nwan6_publish_dhcp_lan_addr6_snapshot(", 1
+          )[1].split("\\nstatic int\\nwan6_publish_lan_addr6_status(", 1)[0]
+          guarded_lan_publish = "".join(guarded_lan_publish.split())
+          for fragment in (
+              "nvram_transaction_begin(&transaction)",
+              'wan6_dhcp_nvram_transaction_get_value(&transaction,"ip6_service",&service_value)',
+              "ipv6_service_type_parse_status(",
+              'wan6_dhcp_nvram_transaction_get_value(&transaction,"ip6_lan_auto",&lan_auto_value)',
+              "rc_wan_nvram_parse_int_value(",
+              "wan6_dhcp_flags_validate(&lan_auto_enabled,1U)",
+              "wan6_lan_addr6_dhcp_update_allowed(ipv6_type,IPV6_NATIVE_DHCP6,lan_auto_enabled)",
+              'wan6_dhcp_nvram_transaction_get_value(&transaction,"lan_addr6",&current_address)',
+              'wan6_dhcp_nvram_transaction_set(&transaction,"lan_addr6",address)',
+          ):
+              assert fragment in guarded_lan_publish, fragment
+          assert guarded_lan_publish.index('"ip6_service"') < guarded_lan_publish.index('"ip6_lan_auto"')
+          assert guarded_lan_publish.index('"ip6_lan_auto"') < guarded_lan_publish.index("wan6_lan_addr6_dhcp_update_allowed(")
+          assert guarded_lan_publish.index("wan6_lan_addr6_dhcp_update_allowed(") < guarded_lan_publish.index('"lan_addr6"')
+          assert "wan6_lan_addr6_dhcp_update_allowed" in identity_policy
+          assert "test_dhcp_lan_addr6_publication_requires_active_automatic_mode" in identity_test
+          assert "test_dhcp_lan_addr6_publication_requires_active_automatic_mode();" in identity_test
 
           for case in (
               "test_legacy_integer_parser_preserves_nvram_get_int_defaults",
