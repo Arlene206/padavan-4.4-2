@@ -5,12 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 19f772a3d92a6b3c1eff23ccbb9b43462c1e1ca7 (`fix(rc): allow pidfile-only lifecycle targets`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: efe65afca4dab8e9483f173088c4dee0785f6804 (`test(rc): load lifecycle regression source before assertions`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- Service lifecycle regression compile fix: `test_pidfile_only_targets_do_not_require_process_scan()` now passes its `&context` argument to `service_lifecycle_notify_targets()` before `SIGUSR1`, matching the five-argument API. This fixes the GNU89 `-Werror=int-conversion`/too-few-arguments failure from #52603700284.
 
 - Immediate checker follow-up: the new PID-file-only regression name check was inserted before `policy_errno_test` was loaded in the Python integration checker. Moved that assertion directly after the file read so the checker uses the initialized source text.
 
@@ -102,6 +104,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- The first Service lifecycle ESRCH workflow for the PID-file-only target change (#52603700284, SHA `19f772a3d92a6b3c1eff23ccbb9b43462c1e1ca7`) stopped at GNU89 compilation: the new notification test omitted the required `&context` callback argument, so the signal number was passed in the context slot. Corrected the test invocation; production policy callback validation compiled through syntax parsing but the test suite had not yet executed.
+
 - Exact SHA `9b79e91f040b931244a9a5ddcaf31097dcc61284`: Process lifecycle inventory #52602945039 PASS; shared procps PID scan fail-closed #52602945015 PASS; Service lifecycle ESRCH race #52602945174 PASS; VPN server lifecycle stability #52602945393 PASS. XY-C1 firmware #52602945315 and DBDC cross-build #52602944968 remained IN_PROGRESS at last inspection.
 - Exact SHA `c76ab15335774600ac536203ec82867a5bbffd26`: Process inventory upload #52603137715 PASS; Process lifecycle regression #52603137670 was still IN_PROGRESS (checkout complete; process-consumer inventory step active); AI handoff #52603137627 and NVRAM audit #52603137674 were still IN_PROGRESS. 802.1x #52603137729, MiniUPnP NFQUEUE #52603137703, UDP #52603137682, select descriptor #52603137819 and AP/router checked-consumer #52603137585 PASS. New callback-regression commit must be checked on its own SHA.
 
@@ -134,8 +138,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Service lifecycle ESRCH and Process lifecycle Actions for the PID-file-only callback contract and its checker-order correction. Require GNU89/ASAN/UBSAN tests plus the integration checker to pass; diagnose any failure from exact job logs.
-2. Recheck Process lifecycle regression #52603137670, AI handoff #52603137627 and NVRAM audit #52603137674 on the prior `c76ab15335774600ac536203ec82867a5bbffd26` SHA; the current follow-up commits supersede it.
+1. Inspect exact-SHA Service lifecycle ESRCH and Process lifecycle Actions after the `&context` test compile correction and checker-order correction. Require the PID-file-only stop/notification regression to execute and pass under GNU89/ASAN/UBSAN.
+2. Recheck the prior `c76ab15335774600ac536203ec82867a5bbffd26` run set. The AI handoff run logged an over-limit `REFACTOR_ROADMAP.md` snapshot at 132465 bytes, while the current main roadmap should be remeasured and brought under 131072 bytes if it has regressed.
 3. Continue P1 caller-backed service/PID 1 lifecycle work while independent firmware builds run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 

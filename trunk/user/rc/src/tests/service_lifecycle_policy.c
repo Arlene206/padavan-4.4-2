@@ -1529,7 +1529,7 @@ test_pidfile_only_targets_do_not_require_process_scan(void)
 	target.pidfile = service.pidfile_path;
 
 	assert(service_lifecycle_notify_targets(&target, 1, &pidfile_only_ops,
-						SIGUSR1) ==
+						&context, SIGUSR1) ==
 	       SERVICE_LIFECYCLE_STOPPED);
 	assert(context.scans == 0);
 	assert(context.notification_signals == 1);

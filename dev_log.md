@@ -1,3 +1,8 @@
+## 2026-12-29 — Pass the lifecycle callback context in the PID-file-only test
+
+- The first exact-head Service lifecycle run failed at compile time because the new notification regression supplied four arguments to a five-argument API. Added the fake callback context argument before `SIGUSR1`; production policy code was not implicated by this compiler error.
+- The test remains unverified until the next exact-SHA GNU89/ASAN/UBSAN workflow completes.
+
 ## 2026-12-29 — Keep PID-file-only source assertion after its file load
 
 - Moved the new service lifecycle regression-name assertion to the point after `policy_errno_test` is read by the integration checker. The prior insertion referenced the variable before assignment; no test result is claimed until exact-head CI completes.
