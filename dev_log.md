@@ -1,3 +1,8 @@
+## 2026-12-28 — Fix combined phase-flag declaration assertion in storage checker
+
+- Storage hotplug workflow #52451899383 on `de90212dc7548738a4ebeef850900b724a8acd66` passed 65 regression steps, then failed the final storage source checker because it required the literal `storage_apps_stopped = 0;`.
+- Production initializes both phase flags in one valid declaration: `int storage_apps_stopped = 0, storage_eject_attempted = 0;`. Updated the checker to validate that declaration using a whitespace-tolerant regular expression. This is a test-contract correction, not a production-code change; exact-head rerun pending.
+
 ## 2026-12-28 — Restore mandatory Active task section in current handoff
 
 - The exact-head handoff validator failed on both `fcc37d61a001324a4a86e2077d98e439382830e6` (#52451733027) and `de90212dc7548738a4ebeef850900b724a8acd66` (#52451899385) because the current `SESSION_HANDOFF.md` checkpoint lacked its required `## Active task` section.
