@@ -496,4 +496,8 @@
 - The printer transaction refactor intentionally moved the service body into stop_services_internal(stopall, stop_usb_printer), leaving public stop_services() as a thin ABI wrapper. Two source contracts still extracted the wrapper and therefore missed first-errno aggregation and Shadowsocks stop order.
 - Retargeted the storage safe-remove and firmware-update notification checkers to the shared internal implementation. No product source changed.
 - Exact-source SHA 829844baef69806bf786dd87caf06c915cb2f96c: storage hotplug #52447092813 and XY-C1 #52447092822 failed on these stale source contracts; HTTPD and AI handoff/docs failed on separately repaired assertions/size and pass on a4c4ffb849ab13ac6d9f36c6df0f723a2b7477a0. Other failures/pending checks are being handled independently.
-
+## 2026-12-29 — WAN startup errno boundary
+- Fixed `launch_wanx()` so negative DHCP/ZCIP startup errno is captured immediately and survives IPv6 transport/interface probes, both IPv6 activation paths, and subsequent diagnostics; restore the first errno before returning a negative launch status.
+- Added a regression case in `modem_wan_start_policy.c` and static source-order checks in `check_modem_wan_start_status.py`.
+- Commit: `bb0908592a4fb7952ce63db364276d89931e9a82`; exact-SHA Actions: FAIL: at least one exact-SHA push workflow concluded failure.
+- Firmware cross-build not run locally. NVRAM close-diagnostic follow-up in recent history: not found in recent 18 commits; keep it as an explicit review item.
