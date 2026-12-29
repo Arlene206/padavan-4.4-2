@@ -13,19 +13,39 @@
 #define INICD_LIFECYCLE_LOCK_FILE "/tmp/.inicd.lifecycle.lock"
 #define INICD_LIFECYCLE_LOCK_WAIT_SECONDS 10
 
+/*
+ * A non-sticky shared /tmp lets another user replace a privileged lock inode
+ * between participants. Require the same trusted directory as the NVRAM lock.
+ */
+static inline int
+inicd_lifecycle_lock_tmp_directory_status(mode_t mode, uid_t owner)
+{
+	if (!S_ISDIR(mode) || owner != (uid_t)0 ||
+	    (mode & S_ISVTX) == 0) {
+		errno = EPERM;
+		return -1;
+	}
+	return 0;
+}
+
 /* Keep this inode stable: unlinking it while locked can split participants. */
 static inline int
 inicd_lifecycle_lock_acquire_path(const char *path, unsigned int wait_seconds)
 {
 	int fd, saved_errno;
 	unsigned int attempt = 0;
-	struct stat st;
+	struct stat st, tmp_stat;
 	struct flock lock;
 
 	if (!path || !*path) {
 		errno = EINVAL;
 		return -1;
 	}
+	if (lstat("/tmp", &tmp_stat) != 0)
+		return -1;
+	if (inicd_lifecycle_lock_tmp_directory_status(
+		    tmp_stat.st_mode, tmp_stat.st_uid) != 0)
+		return -1;
 	fd = open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC,
 		  S_IRUSR | S_IWUSR);
 	if (fd < 0)

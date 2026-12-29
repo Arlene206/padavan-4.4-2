@@ -34,6 +34,30 @@ join_path(char *path, size_t path_size, const char *directory,
 }
 
 static int
+test_rejects_untrusted_tmp_directory_metadata(void)
+{
+	errno = 0;
+	CHECK(inicd_lifecycle_lock_tmp_directory_status(
+		      S_IFDIR | S_ISVTX | 0777, (uid_t)0) == 0);
+
+	errno = 0;
+	CHECK(inicd_lifecycle_lock_tmp_directory_status(
+		      S_IFDIR | 0777, (uid_t)0) == -1);
+	CHECK(errno == EPERM);
+
+	errno = 0;
+	CHECK(inicd_lifecycle_lock_tmp_directory_status(
+		      S_IFDIR | S_ISVTX | 0777, (uid_t)1000) == -1);
+	CHECK(errno == EPERM);
+
+	errno = 0;
+	CHECK(inicd_lifecycle_lock_tmp_directory_status(
+		      S_IFREG | S_ISVTX | 0777, (uid_t)0) == -1);
+	CHECK(errno == EPERM);
+	return 0;
+}
+
+static int
 test_rejects_symlink(const char *directory)
 {
 	char target[512], path[512];
@@ -167,6 +191,7 @@ main(void)
 	char directory[] = "/tmp/inicd-lock-test-XXXXXX";
 
 	CHECK(mkdtemp(directory) != NULL);
+	CHECK(test_rejects_untrusted_tmp_directory_metadata() == 0);
 	CHECK(test_rejects_symlink(directory) == 0);
 	CHECK(test_rejects_hard_link(directory) == 0);
 	CHECK(test_serializes_processes_and_reports_timeout(directory) == 0);

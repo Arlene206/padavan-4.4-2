@@ -205,12 +205,25 @@ assert 'char *services[] = { "inicd", NULL };' in pidfile_stop
 assert 'const char *pidfiles[] = { INICD_PID_FILE, NULL };' in pidfile_stop
 assert 'kill_services_with_pidfiles(services, pidfiles, "inicd", 0, 3, 1)' in pidfile_stop
 assert "killall" not in pidfile_stop
+lock_acquire = function_body(
+    lock_header, "inicd_lifecycle_lock_acquire_path("
+)
+assert 'lstat("/tmp", &tmp_stat)' in lock_acquire
+assert "inicd_lifecycle_lock_tmp_directory_status(" in lock_acquire
+assert (
+    lock_acquire.index('lstat("/tmp", &tmp_stat)')
+    < lock_acquire.index("open(path,")
+), "validate /tmp before opening the privileged lock inode"
+assert "S_ISDIR(mode)" in lock_header
+assert "owner != (uid_t)0" in lock_header
+assert "(mode & S_ISVTX) == 0" in lock_header
 for token in ("O_NOFOLLOW", "F_SETLK", "st_nlink != 1",
               "st_uid != geteuid()", "st_mode & 077",
               "service_wait_seconds(1)", "rc_lifecycle_lock_retry_interrupted"):
     assert token in lock_header
 assert "Keep this inode stable" in lock_header
-for token in ("test_rejects_symlink", "test_rejects_hard_link",
+for token in ("test_rejects_untrusted_tmp_directory_metadata",
+              "test_rejects_symlink", "test_rejects_hard_link",
               "test_serializes_processes_and_reports_timeout"):
     assert token in lock_test
 assert 'int process_pidfile_write(const char *path, const char *process_name);' in pidfile_header
