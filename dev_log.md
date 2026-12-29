@@ -1,3 +1,8 @@
+## 2026-12-29 — Correct XUPnP checker function-boundary escape
+
+- Static review found the first checker-only repair encoded two literal backslashes before `n`; Python would search for the characters `\\n` rather than the source's actual line break.
+- Reduced the two new slice delimiters to the single Python newline escape. The next exact-head DNSMasq run must verify both this checker and the later lifecycle contracts.
+
 ## 2026-12-29 — Update XUPnP source contract for publisher cleanup status API
 
 - Exact-head DNSMasq run #52580178248 on `f97ab6d14b51a36c02d69334c722dbec1a123633` compiled and passed the new ASAN/UBSAN staged-file C regression, then failed at `scripts/check_xupnpd_config_pair.py`: it expected the old `dnsmasq_file_publish_set_with_ops()` implementation body to contain backup creation.

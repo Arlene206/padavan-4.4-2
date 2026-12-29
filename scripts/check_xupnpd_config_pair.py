@@ -82,14 +82,14 @@ pair_transaction = function_body(helper, "dnsmasq_file_publish_pair_with_ops(")
 set_section = helper[helper.index(
     "/* Publish up to three related outputs as one rollback-capable transaction."):]
 set_implementation_start = set_section.rindex(
-    "static inline int\\ndnsmasq_file_publish_set_with_cleanup_status_ops("
+    "static inline int\ndnsmasq_file_publish_set_with_cleanup_status_ops("
 )
 set_implementation = set_section[set_implementation_start:]
 set_publisher = function_body(
     set_implementation, "dnsmasq_file_publish_set_with_cleanup_status_ops("
 )
 legacy_set_start = set_section.rindex(
-    "static inline int\\ndnsmasq_file_publish_set_with_ops("
+    "static inline int\ndnsmasq_file_publish_set_with_ops("
 )
 legacy_set_wrapper = function_body(
     set_section[legacy_set_start:], "dnsmasq_file_publish_set_with_ops("
