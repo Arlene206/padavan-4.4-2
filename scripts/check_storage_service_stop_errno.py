@@ -366,7 +366,7 @@ for marker in (
 
 # start_stor_apps() continues attempting later independent daemons after a
 # failure, so it must retain the first failure's errno across logging/probes.
-start_apps = "".join(body("start_stor_apps(void)").split())
+start_apps = "".join(body("int\nstart_stor_apps(void)").split())
 assert "intfirst_error_errno=0;" in start_apps
 start_operations = (
     "service_status=run_ftp_with_start_state(&ftp_run_started);",
