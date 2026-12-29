@@ -1,41 +1,26 @@
+## 2026-12-28 — Firmware-abort storage restore includes independently active whole-disk nodes
+
+- Product SHA 829844baef69806bf786dd87caf06c915cb2f96c fixes the restore policy to replay an active whole-device node as well as every active child partition; the regression covers success and first-error aggregation. Storage hotplug and XY-C1 exact-head runs were pending at last poll; no L3/L4 claim.
+
 ## 2026-12-28 — Removable-storage rollback retry and safe-eject errno isolation (CLOSED — HOST CI PASS)
 
-- Fixed PID 1's missing deferred retry after a failed synchronous `start_stor_apps()` rollback. Added policy tests and a caller-source contract; all retry enqueue calls remain after `storage.lock` release.
-- Cleared stale errno at the eject-all stop preflight and stop-firewall refresh boundaries. Corrected exact-source checker extraction/whitespace assertions without changing production behavior.
-- Exact head `8c065c16d6ae9375dbf7ffa0a2a87210b7c2ea71`: 11/11 push workflows PASS; USB storage hotplug #52440527287 PASS (66/66), XY-C1 host validation #52440527244 PASS with Build/TRX/artifact steps skipped. No L3/L4 claim.
-- Bounded review of physical eject, targeted removal and eject-all found no additional concrete defect. Next P1 review: `rc.c::flash_firmware()` abort restoration, especially the storage restore implementation and cross-service snapshot/restart order.
-
----
+- PID 1 now retries a failed synchronous storage-app rollback after releasing storage.lock; eject-all errno stages are isolated. Exact 8c065c1: 11/11 push workflows PASS and storage hotplug 66/66; XY-C1 ran host checks only. Bounded physical/targeted eject review closed.
 
 ## 2026-12-27 — LAN bridge callback status and multicast selector validation
 
-- `rc_bridge_config_apply()` normalizes each callback's positive errno, negative errno below -1, or -1/errno result; it still attempts independent operations and restores the first failure. `-EPERM` is excluded from negative-errno tests because it collides with the `-1` sentinel.
-- Persisted `ether_igmp` (0/1) and `ether_m2u` (0/1/2) selectors are checked from one NVRAM snapshot before bridge/switch side effects; invalid values return EINVAL.
-- Exact regressions: callback fix `be3a71a1`, LAN bridge #52186326554 PASS; selector fix `71c7b667`, LAN bridge #52186625941 PASS (GNU89/Werror, ASan/UBSan). XY-C1 #52186625830 and DBDC #52186625946 were still running on exact `71c7b667`; firmware L3 and physical L4 are not verified.
-
----
+- Bridge callback status/errno normalization preserves the first failure; invalid ether_igmp/ether_m2u selectors are rejected before side effects. Exact GNU89/ASan/UBSan host tests passed; XY-C1/DBDC were pending then, with no L3/L4 claim.
 
 ## 2026-12-27 — APCLI and main-AP rollback completeness gates LAN bridge activation
 
-- APCLI/main-AP startup now reports failed interface-down or detach compensation separately. Bridge setup keeps br0 down unless rollback is confirmed; optional AP startup remains degradable after successful compensation.
-- Wireless radio state policy/source contracts passed #52112653858 on `755f4cd4`. XY-C1 #52114566284 on `dddea3d` was still in progress at last poll; no L3/L4 claim.
-
----
+- Bridge activation remains gated unless APCLI/main-AP rollback succeeds. Wireless radio-state host regression passed; same-source XY-C1 was pending then. No L3/L4 claim.
 
 ## 2026-12-27 — DHCPv6 IA teardown and Reply error propagation
 
-- A cleanup-pending IA rejects late Reply reuse; the cleanup marker clears only after full new-lease reconciliation. Authparam-update and invalidated-IA removal failures now propagate through the first-error result; authparam remains primary and cleanup failure is logged.
-- GNU89/Werror + ASan/UBSan and exact policy/source tests #52114707610 passed on `3207259`. The first `dddea3d` attempt failed only on whitespace-sensitive checker layout, corrected before the passing run. XY-C1 #52114566284 on `dddea3d` was still pending; no L3/L4 claim.
-
----
+- Cleanup-pending IAs reject late Replies; authparam and invalidated-IA cleanup errors propagate while preserving the primary error. GNU89/Werror/ASan/UBSan regression passed; XY-C1 remained pending then.
 
 ## 2026-12-27 — SkipDBv2 daemon readiness checker scope restored (CLOSED — EXACT-SHA PASS)
 
-- Run #52071314367 on `e4d9e6a5a6440e956ef6de2a2120023f8a75838a` completed CMake build, 63/63 CTest and daemon readiness runtime policy test, then exposed a Python checker NameError: the process-presence retry assertions referenced `skipdb_start` after only the caller-side `skipdb_boot` block had been extracted.
-- Commit `389c92173fd7d22fd9c7e026fec74dc9365539a7` restored a separate `start_skipdbv2()` function-body extraction while retaining the dedicated boot-block contract. Exact SkipDBv2 Regression #52071546230 PASS. No product C change was needed for this checker-only repair.
-- This item is closed. Continue with the P1 caller-backed RC/PID 1 startup-result and service-lifecycle work below; firmware L3/L4 claims remain governed by the exact-source XY-C1 gate.
-
----
+- Restored a separate start_skipdbv2() function extraction in the source checker. Exact SkipDBv2 run 52071546230 passed after 63/63 CTest cases; no product C change was needed.
 
 ## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
 

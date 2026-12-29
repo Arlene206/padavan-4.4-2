@@ -1,3 +1,9 @@
+## 2026-12-28 — Align firmware preparation order contract and restore roadmap headroom
+
+- Updated the HTTPD firmware-order source contract to match the actual sequence: transactional printer stop, generic non-printer services, storage eject, IPTV stop, misc stop, then persistence. The previous assertion expected an obsolete direct printer-stop call after eject and failed with ValueError.
+- Condensed five older roadmap chronology notes into concise milestone summaries; detailed history remains in dev_log.md and its indexed archives. The roadmap is now below its 128 KiB hard limit.
+- Refreshed the handoff with source SHA 829844baef69806bf786dd87caf06c915cb2f96c, exact-head pending/failure evidence, and the remaining partial-eject rollback review. Exact Actions for this documentation/checker commit are pending.
+
 ## 2026-12-28 — Restore active whole-disk mounts alongside active partitions after firmware abort
 
 - The firmware-abort storage caller snapshots whole-device activity independently from child partitions, but the shared restore policy used that flag only when no active partition was selected. A disk with both a mounted/swapped whole-device node and active child partitions therefore restored only the partitions and silently left the whole-device target offline.
