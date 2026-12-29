@@ -1803,7 +1803,20 @@ jobs:
           assert wan6_down_call < ipv6_accumulate < ipv6_fail < ipv4_route_cleanup < wan_down_internal.index("return status;")
 
           launch_wanx = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
-          assert "int ipv6_status = wan6_up(man_ifname, unit);" in launch_wanx
+          launch_wanx_compact = "".join(launch_wanx.split())
+          wanx_ipv6_call = "errno=0;ipv6_status=wan6_up(man_ifname,unit);"
+          wanx_ipv6_capture = (
+              "launch_failure_errno=rc_service_start_first_negative_errno("
+              "launch_status,launch_failure_errno,ipv6_status,errno);"
+          )
+          assert launch_wanx_compact.count(wanx_ipv6_call) == 2
+          wanx_ipv6_cursor = 0
+          for _ in range(2):
+              call_pos = launch_wanx_compact.index(wanx_ipv6_call, wanx_ipv6_cursor)
+              capture_pos = launch_wanx_compact.index(wanx_ipv6_capture, call_pos)
+              assert call_pos < capture_pos
+              wanx_ipv6_cursor = capture_pos + 1
+          assert "if(launch_status<0&&launch_failure_errno>0)rc_service_lifecycle_restore_errno(launch_failure_errno);" in launch_wanx_compact
           assert "WAN physical IPv6 setup incomplete" in launch_wanx
           start_wan = body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)")
           assert "int ipv6_status = wan6_up(wan_ifname, unit);" in start_wan
