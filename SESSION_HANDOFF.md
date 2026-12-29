@@ -12,21 +12,24 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Active task completed in this checkpoint
 
-- `ipup_vpns_main()` previously discarded lifecycle lock release results on peer-name validation, malformed lease identity, callback-mode snapshot and lease-lock acquisition failures. It now checks each release result, normalizes a missing cleanup errno to `EIO`, logs the cleanup failure, and retains the earlier primary errno.
-- Firewall-add and lease-append error cleanup now also check both lease and lifecycle lock release results with normalized errno and first-error aggregation.
-- Added `test_primary_callback_errno_survives_lifecycle_release_failure()` and source-order assertions covering every early/error cleanup branch. Workflow path filters already include the touched source, policy test and checker.
+- `ipup_vpns_main()` now checks lifecycle lock release results on peer-name validation, malformed lease identity, callback-mode snapshot and lease-lock acquisition failures; it normalizes missing cleanup errno to `EIO`, logs cleanup failures, and preserves the original error.
+- Firewall-add and lease-append error cleanup check both lease and lifecycle lock release results with normalized errno and first-error aggregation.
+- A follow-up review of `clear_vpns_lease_file()` found that error-path `fclose()`, `close()`, and lease-lock release failures were silently discarded. They are now checked/logged; cleanup-only failure becomes the result, while an earlier lease/peer error remains primary.
+- Added regressions for primary callback errno surviving lifecycle release failure and for primary lease parse errno surviving stream/descriptor close and lock-release failures. The VPN source checker enforces every cleanup operation's ordering.
 
 ## Verification boundary
 
 - WAN macro fix commit `fe50eccfbd578ce81cc625a5f50e1a46731ebc3c`: moved `RC_WAN_LOGMESSAGE` outside the GMAC2-only conditional to resolve the exact XY-C1 undefined-symbol link failure from SHA `47af770...`. The new commit triggered 38 exact-SHA workflows, all queued at the last poll; no tests or firmware build are claimed yet.
-- The current VPN change was made against that exact parent while its Actions were queued. This commit's regression/checker and the preceding macro fix require exact-SHA host, VPN, WAN, XY-C1 and DBDC validation. No local checkout or cross-toolchain is available.
+- On exact SHA `c6b0497d7b35d8d91851a4a8d47cdf0b33b1338b`, the VPN server lifecycle workflow #52572337153 passed, including its GNU89 policy regression and Python source contract; Process lifecycle inventory #52572337149 also passed. At the last poll XY-C1 #52572337535 and DBDC #52572337253 were still building, while the independent Process inventory #52572337133 and NVRAM transaction audit #52572337489 were still running.
+- The WAN macro commit `fe50eccfbd578ce81cc625a5f50e1a46731ebc3c` had 34 Actions pass, two superseded runs cancelled, and XY-C1 #52571880250 plus DBDC #52571880253 still running. The c6 workflow inherits that macro fix; firmware TRX/artifact results are not yet established.
+- The current lease-clear follow-up needs exact-head VPN and host checks. No local checkout or cross-toolchain is available.
 - No same-SHA firmware artifact or physical-router L4 result is established. Earlier WDS L3 evidence applies only to `722edf694c34b7af28f232c0923a3ffe37c58e18`.
 
 ## Exact first action for the next GPT
 
-1. Poll exact-head Actions for this VPN lock-release commit and the preceding WAN macro fix. Confirm the VPN source checker and GNU89 policy regression pass; confirm XY-C1 links without undefined `RC_WAN_LOGMESSAGE`, then verify TRX/artifacts on the same SHA.
-2. If a VPN workflow fails, inspect its exact traceback/log before modifying source; if a firmware linker error remains, inspect the new link output.
-3. Continue caller-backed WAN/network/router-state work, retaining original errno through rollback, cleanup and PID 1 result publication.
+1. Poll exact-head Actions for this lease-clear cleanup follow-up; confirm the VPN source contract and GNU89 policy regression pass.
+2. Recheck XY-C1 and both DBDC board builds for `c6b0497...` and its descendants; verify TRX/artifact on an identical production-source SHA before claiming firmware validation.
+3. Continue caller-backed WAN/network/router-state work, preserving primary errno through rollback, cleanup and PID 1 result publication.
 4. Continue other PID 1/service-lifecycle tasks only when a concrete unchecked failure is demonstrated.
 
 ## Mandatory handoff checkpoint

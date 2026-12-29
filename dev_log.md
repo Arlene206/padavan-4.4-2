@@ -1,3 +1,9 @@
+## 2026-12-29 — Surface VPN lease-clear cleanup failures
+
+- Follow-up audit found `clear_vpns_lease_file()` used `(void)fclose(input)` and `(void)close(lease_fd)` on its error path. It also discarded lease-lock release failure whenever an earlier parse/firewall/route error had already set `result = -1`.
+- The cleanup now checks and logs stream close, raw descriptor close and lease-lock release failures. Cleanup errno is merged as a secondary failure, while the original lease/peer cleanup failure remains the returned errno; a cleanup-only failure converts a previously successful clear into failure.
+- Added a regression for a primary `EOVERFLOW` surviving later stream-close `EIO`, lock-release `EBADF` and diagnostic errno clobber, plus source-order assertions for all cleanup operations. No local checkout/toolchain is available; exact-SHA VPN Actions must run the GNU89/policy tests.
+
 ## 2026-12-29 — Preserve VPN callback errors across lock-release failures
 
 - Audited `ipup_vpns_main()`: missing/malformed peer identity, callback-mode snapshot failure and lease-lock acquisition failure all discarded lifecycle lock release results. Firewall-add and lease-append cleanup checked releases but logged an unnormalized zero errno.

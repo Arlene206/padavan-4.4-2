@@ -207,6 +207,24 @@ test_primary_callback_errno_survives_lifecycle_release_failure(void)
 }
 
 
+static void
+test_lease_clear_cleanup_failures_preserve_primary_errno(void)
+{
+	int saved_errno = 0;
+
+	/* A malformed lease is primary; close and lock-release errors are secondary. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EOVERFLOW);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EIO);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBADF);
+	assert(saved_errno == EOVERFLOW);
+
+	errno = EINTR; /* Cleanup diagnostics must not replace the parse failure. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EOVERFLOW);
+	assert(vpn_server_callback_first_errno(0, 0) == EIO);
+}
+
+
 int
 main(void)
 {
@@ -217,6 +235,7 @@ main(void)
 	test_first_callback_errno_survives_followup_cleanup();
 	test_callback_lock_release_errno_survives_cleanup();
 	test_primary_callback_errno_survives_lifecycle_release_failure();
+	test_lease_clear_cleanup_failures_preserve_primary_errno();
 	test_callback_gate_release_errno_precedence();
 	test_firewall_command_failure_errno_is_not_stale();
 	test_down_lease_inventory_errno_survives_teardown();

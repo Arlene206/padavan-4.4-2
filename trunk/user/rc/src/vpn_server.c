@@ -309,6 +309,7 @@ static int
 clear_vpns_lease_file(void)
 {
 	int lock_fd, lease_fd = -1, result = 0, saved_errno = 0;
+	int cleanup_status, cleanup_errno, lock_release_status;
 	FILE *input = NULL;
 	struct stat lease_stat;
 	struct vpn_server_lease_record records[MAX_CLIENTS_NUM];
@@ -365,16 +366,46 @@ failed:
 	saved_errno = errno ? errno : EIO;
 	result = -1;
 out:
-	if (input)
-		(void)fclose(input);
-	if (lease_fd >= 0)
-		(void)close(lease_fd);
-	if (vpn_server_lease_lock_release(lock_fd) != 0 && result == 0) {
-		result = -1;
-		saved_errno = errno ? errno : EIO;
+	if (input) {
+		cleanup_status = fclose(input);
+		input = NULL;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
+			if (result == 0)
+				result = -1;
+			logmessage(VPNS_LOG_NAME,
+				   "cannot close VPN lease inventory after cleanup (errno=%d)",
+				   cleanup_errno);
+		}
+	}
+	if (lease_fd >= 0) {
+		cleanup_status = close(lease_fd);
+		lease_fd = -1;
+		if (cleanup_status != 0) {
+			cleanup_errno = errno > 0 ? errno : EIO;
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, cleanup_errno);
+			if (result == 0)
+				result = -1;
+			logmessage(VPNS_LOG_NAME,
+				   "cannot close VPN lease inventory descriptor after cleanup (errno=%d)",
+				   cleanup_errno);
+		}
+	}
+	lock_release_status = vpn_server_lease_lock_release(lock_fd);
+	if (lock_release_status != 0) {
+		cleanup_errno = errno > 0 ? errno : EIO;
+		saved_errno = vpn_server_callback_first_errno(saved_errno, cleanup_errno);
+		if (result == 0)
+			result = -1;
+		logmessage(VPNS_LOG_NAME,
+			   "cannot release VPN lease lock after lease clear (errno=%d)",
+			   cleanup_errno);
 	}
 	if (result != 0)
-		errno = saved_errno;
+		rc_service_lifecycle_restore_errno(saved_errno);
 	return result;
 }
 

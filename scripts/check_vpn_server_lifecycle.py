@@ -715,6 +715,25 @@ ordered(root_lease_clear, [
     "vpn_server_lease_lock_release(lock_fd)",
 ], "root lease clear replays peer cleanup before removing markers")
 
+require("int cleanup_status, cleanup_errno, lock_release_status;" in root_lease_clear,
+        "VPN lease clear must track input close, descriptor close and lock release results")
+ordered(root_lease_clear, [
+    "cleanup_status = fclose(input);",
+    "if (cleanup_status != 0) {",
+    "cleanup_errno = errno > 0 ? errno : EIO;",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "cannot close VPN lease inventory after cleanup",
+    "cleanup_status = close(lease_fd);",
+    "cannot close VPN lease inventory descriptor after cleanup",
+    "lock_release_status = vpn_server_lease_lock_release(lock_fd);",
+    "cannot release VPN lease lock after lease clear",
+    "rc_service_lifecycle_restore_errno(saved_errno);",
+    "return result;"
+], "VPN lease clear must report every close/unlock failure and preserve the primary errno")
+require("test_lease_clear_cleanup_failures_preserve_primary_errno" in callback_test and
+        "test_lease_clear_cleanup_failures_preserve_primary_errno();" in callback_test,
+        "VPN lease clear secondary-cleanup errno regression missing")
+
 firewall_permission=body(vpn,"static int\nvpns_firewall_permission(char *ifname, int add, int *changed)")
 ordered(firewall_permission, [
     'argv[1] = "-C";',
