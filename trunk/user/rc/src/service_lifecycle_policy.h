@@ -564,10 +564,7 @@ service_lifecycle_notify_targets(struct service_lifecycle_target *targets,
 
 	if ((!targets && count != 0) ||
 	    !service_lifecycle_notification_allowed(signal_number) ||
-	    !ops || !ops->validate || !ops->send_signal ||
-	    (service_lifecycle_targets_require_scan(targets, count) && !ops->scan) ||
-	    (service_lifecycle_targets_require_pidfile_reader(targets, count) &&
-	     !ops->read_pidfile)) {
+	    !ops || !ops->validate || !ops->send_signal) {
 		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
 	}
@@ -577,6 +574,12 @@ service_lifecycle_notify_targets(struct service_lifecycle_target *targets,
 	}
 	if (count > (size_t)-1 / sizeof(*targets)) {
 		errno = EOVERFLOW;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	if ((service_lifecycle_targets_require_scan(targets, count) && !ops->scan) ||
+	    (service_lifecycle_targets_require_pidfile_reader(targets, count) &&
+	     !ops->read_pidfile)) {
+		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
 	}
 
@@ -751,10 +754,7 @@ service_lifecycle_stop_targets(struct service_lifecycle_target *targets,
 	enum service_lifecycle_result result;
 
 	if ((!targets && count != 0) || !ops || !ops->validate ||
-	    !ops->send_signal || !ops->sleep_seconds ||
-	    (service_lifecycle_targets_require_scan(targets, count) && !ops->scan) ||
-	    (service_lifecycle_targets_require_pidfile_reader(targets, count) &&
-	     !ops->read_pidfile)) {
+	    !ops->send_signal || !ops->sleep_seconds) {
 		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
 	}
@@ -764,6 +764,12 @@ service_lifecycle_stop_targets(struct service_lifecycle_target *targets,
 	}
 	if (count > (size_t)-1 / sizeof(*targets)) {
 		errno = EOVERFLOW;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	if ((service_lifecycle_targets_require_scan(targets, count) && !ops->scan) ||
+	    (service_lifecycle_targets_require_pidfile_reader(targets, count) &&
+	     !ops->read_pidfile)) {
+		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
 	}
 

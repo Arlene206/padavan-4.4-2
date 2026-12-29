@@ -1,3 +1,8 @@
+## 2026-12-29 — Check target-count overflow before PID-file callback inspection
+
+- ASan on exact SHA `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f` found the new callback-selection helpers iterating the target array before the existing `count > SIZE_MAX / sizeof(*targets)` guard. The overflow regression intentionally passes a one-element stack address with a huge count to verify deterministic `EOVERFLOW`; the new helper read beyond it.
+- Moved target callback selection after the overflow check in both notification and stop entry points. Oversized counts now return `EOVERFLOW` without dereferencing target entries; valid PID-file-only arrays still bypass the process-name scan callback. The source checker enforces this ordering.
+
 ## 2026-12-29 — Align PID 1 path assertions in process lifecycle integration
 
 - The comprehensive Process lifecycle run reached the final integration checker after all preceding C/ASan/UBSan process, service and daemon regressions passed. It then raised `ValueError: substring not found` because two checker strings still expected `system("dev_init.sh")` although PID 1 now invokes `system("/sbin/dev_init.sh")` and `system("/sbin/dev_init.sh -l")`.

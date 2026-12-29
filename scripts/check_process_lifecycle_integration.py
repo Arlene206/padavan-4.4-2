@@ -6631,6 +6631,8 @@ assert "service_lifecycle_targets_require_scan(targets, count) && !ops->scan" in
 assert "service_lifecycle_targets_require_pidfile_reader(targets, count)" in notify_targets_body
 assert "service_lifecycle_targets_require_scan(targets, count) && !ops->scan" in stop_targets_body
 assert "service_lifecycle_targets_require_pidfile_reader(targets, count)" in stop_targets_body
+assert notify_targets_body.index("if (count > (size_t)-1 / sizeof(*targets))") < notify_targets_body.index("service_lifecycle_targets_require_scan(targets, count)")
+assert stop_targets_body.index("if (count > (size_t)-1 / sizeof(*targets))") < stop_targets_body.index("service_lifecycle_targets_require_scan(targets, count)")
 assert notify_wrapper_compact.index("result=service_lifecycle_notify_targets(") < notify_wrapper_compact.index("saved_errno=errno;")
 assert notify_wrapper_compact.index("saved_errno=errno;") < notify_wrapper_compact.index("service_lifecycle_release_targets(targets,count);")
 assert notify_wrapper_compact.index("service_lifecycle_release_targets(targets,count);") < notify_wrapper_compact.index("errno=saved_errno;")

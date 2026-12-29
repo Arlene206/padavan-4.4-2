@@ -5,12 +5,16 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: b1dea87e60ee3f4159f1f40cda53425ebd2cc13f (`test(rc): pass lifecycle context to notification regression`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: d5cb01891eeb72921882a9dbcd07aeb3861411de (`test(process): align pid1 integration path assertions`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- Two exact-head failures identified and fixed in this checkpoint:
+  - The Process lifecycle run #52603700284 on SHA `19f772a3d92a6b3c1eff23ccbb9b43462c1e1ca7` got `ValueError: substring not found` at the final integration checker because it still expected bare PID 1 `dev_init.sh` calls. `d5cb01891eeb72921882a9dbcd07aeb3861411de` aligns the checker to `/sbin/dev_init.sh` and `/sbin/dev_init.sh -l`.
+  - Service lifecycle #52603986276 on SHA `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f` passed compilation but ASan found a stack-buffer-overflow: the new target callback precondition iterated `overflow_count` entries before the existing size-overflow guard. Both notification and stop APIs now reject oversized counts before inspecting any target element; the integration checker enforces that ordering.
 
 - Follow-up Process lifecycle source-contract fix: #52603137670 on SHA `c76ab15335774600ac536203ec82867a5bbffd26` passed all service/daemon tests but the integration checker still expected the old bare `system("dev_init.sh")` calls. The live `init.c` had already moved to `/sbin/dev_init.sh`; updated both normal- and low-RAM call strings to match the boot-critical absolute path.
 
@@ -106,6 +110,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- Exact SHA `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f`: Process lifecycle inventory #52603986392 PASS; AI handoff #52603986469 PASS; MiniUPnP options #52603986468, UDP #52603986293, select descriptor #52603986246, NFQUEUE #52603986067, network input #52603986135, SSDP header #52603986128, 802.1x #52603986138 and AP/router #52603986163 PASS. Service lifecycle ESRCH #52603986276 failed under ASan in the new PID-file-only callback precondition (see fix above); Watchdog #52603986222 failed in a separate workflow and remains independently diagnosed if still present. XY-C1 #52603986154 and NVRAM audit #52603986332 were IN_PROGRESS.
+- Exact SHA `d5cb01891eeb72921882a9dbcd07aeb3861411de`: Process lifecycle #52604164190 was PENDING, Service lifecycle #52604164351 QUEUED, AI handoff #52604164149 QUEUED. The PID1 absolute-path checker correction is in this SHA; the overflow-order fix is the next source change and must be validated on its own SHA.
+
 - Exact SHA `c76ab15335774600ac536203ec82867a5bbffd26`: Process inventory #52603137715 PASS; NVRAM audit #52603137674 PASS; HTTPD #52603137787 PASS; 802.1x #52603137729 PASS; MiniUPnP NFQUEUE #52603137703, UDP #52603137682, text input #52603137685, options #52603137633, SSDP #52603137836 and select descriptor #52603137819 PASS; AI handoff #52603137627 PASS. The larger Process lifecycle regression #52603137670 failed only at `check_process_lifecycle_integration.py` because two assertions still expected bare `dev_init.sh`; all preceding compile/injected process and service tests in that workflow passed, including PID-file identity tests. Both assertions are corrected here.
 - Exact SHA `19f772a3d92a6b3c1eff23ccbb9b43462c1e1ca7`: Process lifecycle inventory #52603701711 PASS, proving the direct PID-file writer identity path; Service lifecycle ESRCH #52603700284 failed only because the new notification regression omitted `&context`, fixed in `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f`. That compile-fix SHA's exact Service/Process workflows were still IN_PROGRESS at last poll.
 
@@ -143,9 +150,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process lifecycle and Service lifecycle ESRCH runs after the absolute `/sbin/dev_init.sh` checker correction and the `&context` test fix. Require all GNU89/ASAN/UBSAN policy binaries and the Python source-contract checker to pass.
-2. Diagnose any remaining exact-head failure from its job log. In particular confirm the PID-file-only target stop and notification cases execute with `ops->scan == NULL`, and the Process integration checker accepts both PID1 absolute path variants.
-3. Continue P1 caller-backed service/PID 1 lifecycle work while independent firmware builds run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect exact-SHA Service lifecycle ESRCH and Process lifecycle Actions after the oversized-count guard ordering fix. Require the PID-file-only target stop/notify tests, overflow errno contracts, and integration source checker to pass under GNU89/ASAN/UBSAN.
+2. Inspect the PID1 path checker in the same Process workflow; it must accept both `/sbin/dev_init.sh` command strings. Diagnose any failing step from exact job logs.
+3. Recheck XY-C1 #52603986154 and NVRAM #52603986332 from source SHA `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f`; firmware L3 only after same-SHA build, TRX verification and artifact upload. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
