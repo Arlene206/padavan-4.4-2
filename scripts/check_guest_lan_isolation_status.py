@@ -1152,14 +1152,14 @@ wl_control_compact = "".join(wl_control.split())
 wl_preflight = wl_control_compact.index("if(guest_is_up){isolation_status=restart_guest_lan_isolation();")
 wl_attach = wl_control_compact.index("wireless_guest_bridge_membership_record(&control_status,")
 wl_stage = wl_control_compact.index("stage5GHzguestisolationbeforeAPactivation")
-wl_enable = wl_control_compact.index("wif_control_success(ifname_ap,1)")
+wl_enable = wl_control_compact.index("operation_status=wif_control(ifname_ap,1)")
 assert wl_preflight < wl_attach < wl_stage < wl_enable
 
 rt_control = function_body(wifi, "control_guest_rt(int guest_on, int manual)")
 rt_control_compact = "".join(rt_control.split())
 rt_preflight = rt_control_compact.index("if(guest_is_up){isolation_status=restart_guest_lan_isolation();")
 rt_stage = rt_control_compact.index("stage2.4GHzguestisolationbeforeAPactivation")
-rt_enable = rt_control_compact.index("wif_control_success(ifname_ap,1)")
+rt_enable = rt_control_compact.index("operation_status=wif_control(ifname_ap,1)")
 assert rt_preflight < rt_stage < rt_enable
 rt_first_attach = rt_control_compact.index("wireless_guest_bridge_membership_record(&control_status,")
 rt_second_attach = rt_control_compact.index("wireless_guest_bridge_membership_record(&control_status,", rt_first_attach + 1)

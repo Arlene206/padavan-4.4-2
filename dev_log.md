@@ -1,3 +1,9 @@
+## 2026-12-29 — Align guest activation ordering checker with raw status calls
+
+- Exact-SHA Wireless radio state run `52551696384` passed radio policy, guest isolation policy, and the early source checks, then exposed two remaining legacy assertions in the checker: it still searched for `wif_control_success(ifname_ap,1)` inside the guest activation functions.
+- Those functions now intentionally call raw `wif_control()` and normalize the captured result/errno. The ordering check now locates that raw call, while the adjacent stricter assertions continue checking immediate errno capture, normalization and status recording.
+- Checker-only correction; production source and host regression had passed earlier steps in the failed run. Exact-SHA Actions are required again.
+
 ## 2026-12-29 — Make compact guest operation assertions position-specific
 
 - The checker correction for the guest-disable paths revealed that a generic compact recorder prefix could match an earlier state-read record, making the order assertion ambiguous.
