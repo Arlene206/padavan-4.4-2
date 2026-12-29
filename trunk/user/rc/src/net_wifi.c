@@ -2730,13 +2730,20 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 			return wireless_radio_startup_result_with_status(
 				all_started, bridge_status);
 		}
+		errno = 0;
 		m2u_status = wif_control_m2u(1, IFNAME_5G_MAIN);
+		operation_errno = errno;
+		m2u_status = wireless_radio_shutdown_operation_status(
+			m2u_status, operation_errno);
 		all_started = wireless_radio_startup_status(
 			all_started, wireless_radio_status_success(m2u_status));
 		if (m2u_status != 0) {
 			(void)wireless_interface_start_failure_rollback(
 				IFNAME_5G_MAIN, m2u_status, cleanup_failure_status_out);
-			return wireless_radio_startup_result(all_started);
+			rc_service_lifecycle_restore_errno(
+				wireless_radio_startup_failure_errno(0, m2u_status));
+			return wireless_radio_startup_result_with_status(
+				all_started, m2u_status);
 		}
 
 		if (guest_allowed)
@@ -2765,8 +2772,21 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 				IFNAME_5G_GUEST, 1);
 			if (guest_control_status != 0)
 				return guest_control_status;
-			all_started = wireless_radio_startup_status(all_started,
-				wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_GUEST)));
+			errno = 0;
+			m2u_status = wif_control_m2u(1, IFNAME_5G_GUEST);
+			operation_errno = errno;
+			m2u_status = wireless_radio_shutdown_operation_status(
+				m2u_status, operation_errno);
+			all_started = wireless_radio_startup_status(
+				all_started, wireless_radio_status_success(m2u_status));
+			if (m2u_status != 0) {
+				(void)wireless_interface_start_failure_rollback(
+					IFNAME_5G_GUEST, m2u_status, cleanup_failure_status_out);
+				rc_service_lifecycle_restore_errno(
+					wireless_radio_startup_failure_errno(0, m2u_status));
+				return wireless_radio_startup_result_with_status(
+					all_started, m2u_status);
+			}
 		}
 	}
 #endif
@@ -3039,13 +3059,20 @@ if (mlme_status != 0)
 			return wireless_radio_startup_result_with_status(
 				all_started, bridge_status);
 		}
+		errno = 0;
 		m2u_status = wif_control_m2u(0, IFNAME_2G_MAIN);
+		operation_errno = errno;
+		m2u_status = wireless_radio_shutdown_operation_status(
+			m2u_status, operation_errno);
 		all_started = wireless_radio_startup_status(
 			all_started, wireless_radio_status_success(m2u_status));
 		if (m2u_status != 0) {
 			(void)wireless_interface_start_failure_rollback(
 				IFNAME_2G_MAIN, m2u_status, cleanup_failure_status_out);
-			return wireless_radio_startup_result(all_started);
+			rc_service_lifecycle_restore_errno(
+				wireless_radio_startup_failure_errno(0, m2u_status));
+			return wireless_radio_startup_result_with_status(
+				all_started, m2u_status);
 		}
 
 		if (guest_allowed)
@@ -3074,8 +3101,21 @@ if (mlme_status != 0)
 				IFNAME_2G_GUEST, 1);
 			if (guest_control_status != 0)
 				return guest_control_status;
-			all_started = wireless_radio_startup_status(all_started,
-				wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_GUEST)));
+			errno = 0;
+			m2u_status = wif_control_m2u(0, IFNAME_2G_GUEST);
+			operation_errno = errno;
+			m2u_status = wireless_radio_shutdown_operation_status(
+				m2u_status, operation_errno);
+			all_started = wireless_radio_startup_status(
+				all_started, wireless_radio_status_success(m2u_status));
+			if (m2u_status != 0) {
+				(void)wireless_interface_start_failure_rollback(
+					IFNAME_2G_GUEST, m2u_status, cleanup_failure_status_out);
+				rc_service_lifecycle_restore_errno(
+					wireless_radio_startup_failure_errno(0, m2u_status));
+				return wireless_radio_startup_result_with_status(
+					all_started, m2u_status);
+			}
 		}
 	}
 #endif

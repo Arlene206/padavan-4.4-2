@@ -249,14 +249,62 @@ def main() -> None:
             f"wireless_interface_start_failure_rollback("
             f"{main_ifname},m2u_status,cleanup_failure_status_out);"
         )
+        clear_at = body.rfind("errno=0;", 0, body.index(m2u))
         m2u_at = body.index(m2u)
-        publish_at = body.index(publish, m2u_at)
+        capture_at = body.index("operation_errno=errno;", m2u_at)
+        normalize_at = body.index(
+            "m2u_status=wireless_radio_shutdown_operation_status(m2u_status,operation_errno);",
+            capture_at,
+        )
+        publish_at = body.index(publish, normalize_at)
         fail_at = body.index(fail_gate, publish_at)
         rollback_at = body.index(rollback, fail_at)
-        result_at = body.index("returnwireless_radio_startup_result(all_started);", rollback_at)
+        restore_at = body.index(
+            "rc_service_lifecycle_restore_errno(wireless_radio_startup_failure_errno(0,m2u_status));",
+            rollback_at,
+        )
+        result_at = body.index(
+            "returnwireless_radio_startup_result_with_status(all_started,m2u_status);",
+            restore_at,
+        )
         require(
-            m2u_at < publish_at < fail_at < rollback_at < result_at,
-            f"{signature}: failed main-AP M2U configuration must quiesce its VIF",
+            clear_at < m2u_at < capture_at < normalize_at < publish_at <
+            fail_at < rollback_at < restore_at < result_at,
+            f"{signature}: main-AP M2U error must survive rollback and startup result",
+        )
+
+        guest_ifname = "IFNAME_5G_GUEST" if band else "IFNAME_2G_GUEST"
+        guest_body = body[body.index("if(guest_allowed)"):]
+        guest_at = guest_body.index(
+            f"m2u_status=wif_control_m2u({band},{guest_ifname});"
+        )
+        guest_capture = guest_body.index("operation_errno=errno;", guest_at)
+        guest_normalize = guest_body.index(
+            "m2u_status=wireless_radio_shutdown_operation_status(m2u_status,operation_errno);",
+            guest_capture,
+        )
+        guest_fail = guest_body.index("if(m2u_status!=0){", guest_normalize)
+        guest_rollback = guest_body.index(
+            f"wireless_interface_start_failure_rollback({guest_ifname},m2u_status,cleanup_failure_status_out);",
+            guest_fail,
+        )
+        guest_restore = guest_body.index(
+            "rc_service_lifecycle_restore_errno(wireless_radio_startup_failure_errno(0,m2u_status));",
+            guest_rollback,
+        )
+        guest_result = guest_body.index(
+            "returnwireless_radio_startup_result_with_status(all_started,m2u_status);",
+            guest_restore,
+        )
+        require(
+            guest_at < guest_capture < guest_normalize < guest_fail <
+            guest_rollback < guest_restore < guest_result,
+            f"{signature}: guest-AP M2U error must survive rollback and startup result",
+        )
+        require(
+            "test_m2u_operation_errno_is_preserved_by_startup_result" in tests and
+            "test_m2u_operation_errno_is_preserved_by_startup_result();" in tests,
+            "missing M2U errno normalization regression test",
         )
 
         main_up_call = f"operation_status=wif_control({main_ifname},1);"
