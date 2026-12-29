@@ -1368,6 +1368,34 @@ test_wanx_dhcp_errno_survives_ipv6_followup(void)
 }
 
 static void
+test_wan_up_ipv6_errno_survives_followup_and_public_diagnostic(void)
+{
+	int status = 0;
+	int failure_errno = 0;
+
+	/* IPv6 type detection and tunnel setup both use the -1/errno contract. */
+	errno = ENETUNREACH;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	assert(status == -1);
+	assert(failure_errno == ENETUNREACH);
+
+	/* Resolver, firewall and the public WAN-up diagnostic run afterwards. */
+	errno = EIO;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	errno = EBUSY;
+	if (status == -1 && failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+
+	assert(status == -1);
+	assert(errno == ENETUNREACH);
+	assert(failure_errno == ENETUNREACH);
+}
+
+static void
 test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup(void)
 {
 	int scenario;
@@ -1479,6 +1507,7 @@ main(void)
 	test_modem_unplug_rule_read_fails_closed();
 	test_unplug_ifdown_failure_is_distinguished_from_removed_interface();
 	test_static_wan_address_and_netmask_validation();
+	test_wan_up_ipv6_errno_survives_followup_and_public_diagnostic();
 	test_wanx_dhcp_errno_survives_ipv6_followup();
 	test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup();
 

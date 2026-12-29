@@ -4886,8 +4886,11 @@ int wan_start_failure_errno = 0;
 			int static_wan_pre_route_status = 0;
 
 				if (!wan_err) {
+					errno = 0;
 					wan_up_status = wan_up_internal_with_route_status(
 						wan_ifname, unit, 1, &wan_route_status);
+					wan_start_failure_errno = rc_service_start_first_negative_errno(
+						wan_start_status, wan_start_failure_errno, wan_up_status, errno);
 					wan_start_status = rc_first_service_start_status(
 						wan_start_status, wan_up_status);
 					if (route_status_static_wan_error(wan_err, wan_route_status)) {
@@ -6313,6 +6316,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 		*dhcp_route_status = 0;
 #if defined (USE_IPV6)
 	int ipv6_status, ipv6_type_status, ipv6_is_sit;
+	int ipv6_failure_errno = 0;
 #endif
 
 	logmessage(LOGNAME, "%s %s (%s)", "WAN", "up", wan_ifname);
@@ -6506,14 +6510,20 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 		*dhcp_route_status = status;
 
 #if defined (USE_IPV6)
+	errno = 0;
 	ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
+	ipv6_failure_errno = rc_service_start_first_negative_errno(
+		status, ipv6_failure_errno, ipv6_type_status, errno);
 	if (ipv6_type_status != 0) {
 		status = route_status_accumulate(status, ipv6_type_status);
 		logmessage(LOGNAME,
 			   "cannot determine WAN IPv6 transport while bringing %s up (status=%d)",
 			   wan_ifname, ipv6_type_status);
 	} else if (ipv6_is_sit == 1 || ipv6_is_sit < 0) {
+		errno = 0;
 		ipv6_status = wan6_up(wan_ifname, unit);
+		ipv6_failure_errno = rc_service_start_first_negative_errno(
+			status, ipv6_failure_errno, ipv6_status, errno);
 		status = route_status_accumulate(status, ipv6_status);
 		if (ipv6_status != 0)
 			logmessage(LOGNAME, "WAN IPv6 tunnel setup incomplete on %s (status=%d)",
@@ -6657,6 +6667,10 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 			logmessage(LOGNAME, "WAN PPPoE-MWAN detection incomplete (status=%d)",
 				   route_status);
 	}
+#if defined (USE_IPV6)
+	if (status < 0 && ipv6_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(ipv6_failure_errno);
+#endif
 	return status;
 }
 
@@ -6671,10 +6685,14 @@ int
 wan_up(char *wan_ifname, int unit, int is_static)
 {
 	int status = wan_up_internal(wan_ifname, unit, is_static);
+	int saved_errno;
 
+	saved_errno = (status == -1) ? (errno > 0 ? errno : EIO) : 0;
 	if (status != 0)
 		logmessage(LOGNAME, "WAN route setup incomplete on %s (error=%d)",
 			   wan_ifname, status);
+	if (saved_errno > 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
 	return status;
 }
 

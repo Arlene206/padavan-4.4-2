@@ -683,6 +683,49 @@ assert re.search(r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*w
 
 # wan6_up() preserves errno when disabled-mode teardown or native activation
 # fails with -1; capture both results before diagnostics and later WAN work.
+# WAN-up's deferred IPv6 stage continues through resolver, firewall and
+# adjunct startup after an error. Capture the first -1/errno before this work.
+wan_up = tight(body(WAN_SOURCE, "wan_up_internal_with_route_status(char *wan_ifname, int unit,"))
+wan_up_type_call = "errno=0;ipv6_type_status=is_wan_ipv6_type_sit_status(&ipv6_is_sit);"
+wan_up_type_capture = (
+    "ipv6_failure_errno=rc_service_start_first_negative_errno("
+    "status,ipv6_failure_errno,ipv6_type_status,errno);"
+)
+wan_up_tunnel_call = "errno=0;ipv6_status=wan6_up(wan_ifname,unit);"
+wan_up_tunnel_capture = (
+    "ipv6_failure_errno=rc_service_start_first_negative_errno("
+    "status,ipv6_failure_errno,ipv6_status,errno);"
+)
+assert wan_up_type_call in wan_up and wan_up_type_capture in wan_up
+assert wan_up_tunnel_call in wan_up and wan_up_tunnel_capture in wan_up
+assert wan_up.index(wan_up_type_call) < wan_up.index(wan_up_type_capture)
+assert wan_up.index(wan_up_tunnel_call) < wan_up.index(wan_up_tunnel_capture)
+assert wan_up.index(wan_up_tunnel_capture) < wan_up.index(
+    "status=route_status_accumulate(status,ipv6_status);"
+)
+assert "if(status<0&&ipv6_failure_errno>0)rc_service_lifecycle_restore_errno(ipv6_failure_errno);" in wan_up
+
+wan_up_wrapper = tight(body(WAN_SOURCE, "wan_up(char *wan_ifname, int unit, int is_static)"))
+assert "saved_errno=(status==-1)?(errno>0?errno:EIO):0;" in wan_up_wrapper
+assert wan_up_wrapper.index("logmessage(LOGNAME,") < wan_up_wrapper.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);"
+) < wan_up_wrapper.index("return status;")
+
+wan_up_call = "wan_up_status=wan_up_internal_with_route_status("
+wan_up_pos = wan_start.index(wan_up_call)
+wan_up_errno_clear = wan_start.rfind("errno=0;", 0, wan_up_pos)
+wan_up_errno_capture = (
+    "wan_start_failure_errno=rc_service_start_first_negative_errno("
+    "wan_start_status,wan_start_failure_errno,wan_up_status,errno);"
+)
+wan_up_capture_pos = wan_start.index(wan_up_errno_capture, wan_up_pos)
+wan_up_status_merge = wan_start.index(
+    "wan_start_status=rc_first_service_start_status(wan_start_status,wan_up_status);",
+    wan_up_capture_pos,
+)
+assert wan_up_errno_clear < wan_up_pos < wan_up_capture_pos < wan_up_status_merge
+assert "test_wan_up_ipv6_errno_survives_followup_and_public_diagnostic();" in WAN_TEST
+
 wan6_up_call = "ipv6_status = wan6_up(wan_ifname, unit);"
 wan6_up_capture = (
     "wan_start_failure_errno = rc_service_start_first_negative_errno( "
