@@ -85,6 +85,7 @@ pid1_sync_child_wait_with(
 
 		wait_error = waited_pid < 0 ?
 			(wait_error > 0 ? wait_error : EIO) : EIO;
+		ops->report_wait_error_fn(context, wait_error);
 		/*
 		 * Only an empty poll or EINTR is safe to retry. Once waitpid
 		 * reports another error, return to PID 1 so the child stays
