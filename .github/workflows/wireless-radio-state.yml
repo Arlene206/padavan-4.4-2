@@ -2404,10 +2404,14 @@ jobs:
               "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
               "if(status!=0){errno=-status;",
           )
-          assert all(marker in stop_body for marker in stop_order)
-          assert [stop_body.index(marker) for marker in stop_order] == sorted(
-              stop_body.index(marker) for marker in stop_order
-          )
+          stop_positions = []
+          stop_cursor = 0
+          for marker in stop_order:
+              marker_pos = stop_body.find(marker, stop_cursor)
+              assert marker_pos >= 0, f"wireless shutdown ordering marker missing: {marker}"
+              stop_positions.append(marker_pos)
+              stop_cursor = marker_pos + len(marker)
+          assert stop_positions == sorted(stop_positions)
           assert "failedtodetach%sfrom%saftershutdown" in stop_body
           compact_tests = "".join((rc / "tests/wireless_radio_policy.c").read_text().split())
           assert "wireless_radio_bridge_membership_operation_status(0,-1,ENODEV)" in compact_tests
