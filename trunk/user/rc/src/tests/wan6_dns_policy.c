@@ -18,6 +18,16 @@ test_resolver_refresh_retries_after_unchanged_dhcpv6_dns_lease(void)
 
 
 static void
+test_dhcp_dns_publication_requires_active_automatic_mode(void)
+{
+	assert(wan6_dns_dhcp_update_allowed(2, 2, 1) == 1);
+	assert(wan6_dns_dhcp_update_allowed(2, 2, 0) == 0);
+	assert(wan6_dns_dhcp_update_allowed(1, 2, 1) == 0);
+	assert(wan6_dns_dhcp_update_allowed(0, 2, 1) == 0);
+	assert(wan6_dns_dhcp_update_allowed(2, 2, 2) == 0);
+}
+
+static void
 test_withdrawn_dns_option_clears_previous_lease(void)
 {
 	assert(wan6_dns_update_required("2001:db8::53", NULL));
@@ -794,6 +804,7 @@ main(void)
 	test_dhcp_dns_server_list_accepts_valid_literals_and_withdrawal();
 	test_dhcp_dns_server_list_rejects_malformed_tokens_and_controls();
 	test_resolver_refresh_retries_after_unchanged_dhcpv6_dns_lease();
+	test_dhcp_dns_publication_requires_active_automatic_mode();
 	test_withdrawn_dns_option_clears_previous_lease();
 	test_absent_dns_option_is_noop_when_already_empty();
 	test_changed_dns_list_is_published();

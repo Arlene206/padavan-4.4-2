@@ -93,6 +93,17 @@ wan6_dns_validate_server_list(const char *server_list)
 }
 
 /* Missing DNS options are represented as an empty automatic server list. */
+/*
+ * A DHCPv6 lease may update resolver NVRAM only while native DHCPv6 remains
+ * selected and automatic DNS is still enabled in the same config generation.
+ */
+static inline int
+wan6_dns_dhcp_update_allowed(int ipv6_type, int native_dhcp_type,
+			     int dns_auto_enabled)
+{
+	return ipv6_type == native_dhcp_type && dns_auto_enabled == 1;
+}
+
 static inline int
 wan6_dns_update_required(const char *current, const char *incoming)
 {

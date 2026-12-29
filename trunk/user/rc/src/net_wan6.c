@@ -1096,18 +1096,75 @@ store_ip6rd_from_dhcp(const char *env_value, const char *prefix)
 }
 
 static int
-wan6_dns_set_status(void *context, const char *dns_value)
+wan6_publish_dhcp_dns_snapshot(const char *dns_value)
 {
-	(void)context;
-	return set_wan_unit_value_status(0, "dns6", dns_value);
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+	struct nvram_transaction transaction;
+	const char *service_value = NULL, *dns_auto_value = NULL;
+	const char *current_dns_value = NULL;
+	char dns_auto_text[WAN6_DHCP_INTEGER_VALUE_SIZE];
+	int ipv6_type = IPV6_DISABLED, dns_auto_enabled = 0;
+	int status = 0, end_status, updated = 0;
+
+	if (!dns_value)
+		return -EINVAL;
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0)
+		return -(errno ? errno : EIO);
+
+	status = wan6_dhcp_nvram_transaction_get_value(
+		&transaction, "ip6_service", &service_value);
+	if (status == 0)
+		status = ipv6_service_type_parse_status(
+			1, 0, service_value, service_names,
+			(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+			IPV6_DISABLED, IPV6_NATIVE_STATIC, &ipv6_type);
+
+	if (status == 0 && ipv6_type == IPV6_NATIVE_DHCP6) {
+		status = wan6_dhcp_nvram_transaction_get_value(
+			&transaction, "ip6_dns_auto", &dns_auto_value);
+		if (status == 0)
+			status = rc_wan_nvram_copy_text(
+				dns_auto_value, dns_auto_text, sizeof(dns_auto_text));
+		if (status == 0)
+			status = rc_wan_nvram_parse_int_value(
+				dns_auto_text, &dns_auto_enabled);
+		if (status == 0)
+			status = wan6_dhcp_flags_validate(&dns_auto_enabled, 1U);
+	}
+
+	if (status == 0 &&
+	    wan6_dns_dhcp_update_allowed(
+		    ipv6_type, IPV6_NATIVE_DHCP6, dns_auto_enabled)) {
+		status = wan6_dhcp_nvram_transaction_get_value(
+			&transaction, "dns6", &current_dns_value);
+		if (status == 0 &&
+		    wan6_dns_update_required(current_dns_value, dns_value)) {
+			status = wan6_dhcp_nvram_transaction_set(
+				&transaction, "dns6", dns_value);
+			if (status == 0)
+				updated = 1;
+		}
+	}
+
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0) {
+		end_status = errno ? errno : EIO;
+		if (status == 0)
+			status = end_status;
+	}
+
+	return status != 0 ? -status : updated;
 }
 
 int store_wan_dns6(char *dns6_new)
 {
 	char dns6s[INET6_ADDRSTRLEN*3+8] = {0};
-	char dns6_old[INET6_ADDRSTRLEN*3+8] = {0};
 	size_t dns6_len = dns6_new ? strlen(dns6_new) : 0;
-	int read_status, status;
+	int status;
 
 	/* A missing option means the server withdrew its automatic DNS list. */
 	if (dns6_len >= sizeof(dns6s)) {
@@ -1126,10 +1183,7 @@ int store_wan_dns6(char *dns6_new)
 	}
 	trim_r(dns6s);
 
-	read_status = get_wan_unit_value_copy_status(
-		0, "dns6", dns6_old, sizeof(dns6_old));
-	status = wan6_dns_store_after_checked_read(
-		read_status, dns6_old, dns6s, wan6_dns_set_status, NULL);
+	status = wan6_publish_dhcp_dns_snapshot(dns6s);
 	if (status < 0) {
 		errno = -status;
 		logmessage("WAN IPv6",

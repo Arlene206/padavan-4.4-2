@@ -70,16 +70,40 @@ while store_end < len(SOURCE):
 require(depth == 0, "store_wan_dns6 body must be complete")
 store = SOURCE[store_open + 1:store_end]
 server_list_validation = "status = wan6_dns_validate_server_list(dns6s);"
-read_current = "read_status = get_wan_unit_value_copy_status("
+publish_call = "status = wan6_publish_dhcp_dns_snapshot(dns6s);"
 require(server_list_validation in store,
         "DHCPv6-provided DNS servers must be validated")
-require(store.index(server_list_validation) < store.index(read_current),
-        "invalid DHCPv6 DNS must be rejected before NVRAM access/publication")
+require(publish_call in store and
+        store.index(server_list_validation) < store.index(publish_call),
+        "invalid DHCPv6 DNS must be rejected before transactional publication")
 require("rejected malformed DHCPv6 DNS server list" in store,
         "invalid DHCPv6 DNS rejection must remain observable")
 require("wan6_dns_validate_server_list" in POLICY and
         "inet_pton(AF_INET6, address, &parsed) != 1" in POLICY,
         "DHCPv6 DNS token parser must reject non-IPv6 literals")
+
+# A stale dhcp6c callback must not republish automatic DNS after the user
+# changes either the IPv6 service type or the automatic-DNS selector.
+dns_publish = extract_body(SOURCE, "wan6_publish_dhcp_dns_snapshot(")
+dns_publish_compact = "".join(dns_publish.split())
+assert 'nvram_transaction_begin(&transaction)' in dns_publish_compact
+assert 'wan6_dhcp_nvram_transaction_get_value(&transaction,"ip6_service",&service_value)' in dns_publish_compact
+assert 'ipv6_service_type_parse_status(' in dns_publish_compact
+assert 'wan6_dhcp_nvram_transaction_get_value(&transaction,"ip6_dns_auto",&dns_auto_value)' in dns_publish_compact
+assert 'rc_wan_nvram_parse_int_value(' in dns_publish_compact
+assert 'wan6_dhcp_flags_validate(&dns_auto_enabled,1U)' in dns_publish_compact
+assert 'wan6_dns_dhcp_update_allowed(ipv6_type,IPV6_NATIVE_DHCP6,dns_auto_enabled)' in dns_publish_compact
+assert 'wan6_dhcp_nvram_transaction_get_value(&transaction,"dns6",&current_dns_value)' in dns_publish_compact
+assert 'wan6_dhcp_nvram_transaction_set(&transaction,"dns6",dns_value)' in dns_publish_compact
+assert dns_publish_compact.index('nvram_transaction_begin(&transaction)') < dns_publish_compact.index('"ip6_service"')
+assert dns_publish_compact.index('"ip6_service"') < dns_publish_compact.index('"ip6_dns_auto"')
+assert dns_publish_compact.index('"ip6_dns_auto"') < dns_publish_compact.index('wan6_dns_dhcp_update_allowed(')
+assert dns_publish_compact.index('wan6_dns_dhcp_update_allowed(') < dns_publish_compact.index('"dns6"')
+assert dns_publish_compact.index('"dns6"') < dns_publish_compact.index('nvram_transaction_set(')
+assert 'set_wan_unit_value_status(0,"dns6"' not in dns_publish_compact
+assert "wan6_dns_dhcp_update_allowed" in POLICY
+assert "test_dhcp_dns_publication_requires_active_automatic_mode" in TEST
+assert "test_dhcp_dns_publication_requires_active_automatic_mode();" in TEST
 require("test_dhcp_dns_server_list_accepts_valid_literals_and_withdrawal" in TEST and
         "test_dhcp_dns_server_list_rejects_malformed_tokens_and_controls" in TEST,
         "DHCPv6 DNS list needs positive and fail-closed tests")
