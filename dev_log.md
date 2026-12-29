@@ -1,3 +1,10 @@
+## 2026-12-30 — Align APCLI raw errno regression source markers
+
+- Exact SHA `050c51a4a977fb3ca46193f01d50e134429e8314` Wireless #52622023073 passed MLME ordering and APCLI cleanup aggregate checks, then failed at `scripts/check_wireless_radio_control_error.py:513`. The checker expected positive equality expressions for `wireless_apcli_cleanup_interface_operation_status()` cases; the C regression intentionally places the negated expected-result comparisons inside its failure predicate: `(-1,EACCES) != -EACCES`, `(-1,ENODEV) != 0`, and `(-1,0) != -EIO`. Corrected the three source markers; no runtime or test logic changed.
+- Exact 050 PASS: AI handoff #52622023401, 802.1x #52622023142, MiniUPnP options #52622023244, NFQUEUE #52622023203, network/lease #52622023155, select #52622023033, UDP #52622023099 and SSDP #52622023079. HTTPD #52622023100 was still running. Wireless needs exact-head rerun.
+
+---
+
 ## 2026-12-30 — Correct APCLI errno regression checker polarity
 
 - Exact SHA `282160acfd4dc479bd9ab57d2bfcbd41c06641c1` Wireless #52621697549 passed the updated MLME publish/failure-order contract, then failed at `scripts/check_wireless_radio_control_error.py:490`. The checker expected `==` fragments for `wireless_radio_startup_result_with_status(0,-ENODEV)` and `wireless_radio_startup_failure_errno(0,-ENODEV)`, but the actual C test intentionally writes these as `!=` conditions whose truth indicates regression failure. Corrected the checker to match the source exactly; production and test logic unchanged.

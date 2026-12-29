@@ -511,9 +511,9 @@ def main() -> None:
         "AP-client interface rollback must normalize ifconfig errno before treating a missing VIF as already down",
     )
     require(
-        "wireless_apcli_cleanup_interface_operation_status(-1,EACCES)==-EACCES" in compact(tests) and
-        "wireless_apcli_cleanup_interface_operation_status(-1,ENODEV)==0" in compact(tests) and
-        "wireless_apcli_cleanup_interface_operation_status(-1,0)==-EIO" in compact(tests),
+        "wireless_apcli_cleanup_interface_operation_status(-1,EACCES)!=-EACCES" in compact(tests) and
+        "wireless_apcli_cleanup_interface_operation_status(-1,ENODEV)!=0" in compact(tests) and
+        "wireless_apcli_cleanup_interface_operation_status(-1,0)!=-EIO" in compact(tests),
         "missing AP-client interface-down raw errno regression",
     )
 
