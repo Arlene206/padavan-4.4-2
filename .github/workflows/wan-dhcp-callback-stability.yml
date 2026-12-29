@@ -2461,7 +2461,15 @@ jobs:
           assert 'nvram_set_temp("lan_ipaddr_t", lease_ip)' not in lan_bound
           lan_publish = body(lan_source, "lan_dhcp_publish_hosts_and_schedule_retry(")
           assert "hosts_status = lan_dhcp_publish_hosts_and_schedule_retry(" in lan_bound
-          assert "hosts_status = update_hosts_ap();" in lan_publish
+          assert "hosts_status = lan_dhcp_hosts_publish_with_retry_markers(" in lan_publish
+          assert "lan_dhcp_hosts_publish_operation" in lan_publish
+          assert "lan_dhcp_hosts_queue_marker_operation" in lan_publish
+          assert "lan_dhcp_hosts_fallback_marker_operation" in lan_publish
+          assert "return update_hosts_ap();" in lan_publish
+          assert "return lan_dhcp_hosts_retry_marker_update(retry_pending);" in lan_publish
+          assert "return lan_dhcp_hosts_retry_fallback_update(retry_pending);" in lan_publish
+          assert "nvram_set_int_temp(LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in lan_publish
+          assert "LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in lan_callback_policy
           assert "create_hosts_lan(" not in lan_publish
           assert "LAN lease applied but hostname files could not be published" in lan_publish
           assert "watchdog_status = notify_watchdog_time();" in lan_bound

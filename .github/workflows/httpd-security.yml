@@ -2942,7 +2942,7 @@ jobs:
           assert "return lan_dhcp_hosts_retry_fallback_update(retry_pending);" in lan
           assert "nvram_set_int_temp(LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in lan
           assert "LAN_DHCP_HOSTS_RETRY_NVRAM_KEY" in lan_callback_policy
-          assert "nvram_get_checked(LAN_DHCP_HOSTS_RETRY_NVRAM_KEY, &hosts_retry_fallback_value)" in lan_bound_compact
+          assert "nvram_get_checked( LAN_DHCP_HOSTS_RETRY_NVRAM_KEY, &hosts_retry_fallback_value)" in lan_bound_compact
           assert "test_hosts_retry_marker_failure_keeps_fallback" in lan_callback_test
           assert "create_hosts_lan(" not in lan_publish
           assert "LAN lease applied but hostname files could not be published" in lan_publish
