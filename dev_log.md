@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve VPN connect callback lock-release errno
+
+- The successful-lease path in `ipup_vpns_main()` continued multicast, route, relay and optional-hook work after `vpn_server_lease_lock_release()` failed, but it only set `cleanup_failed`; later operations and diagnostics could overwrite the lock's real errno. The final lifecycle-lock release had the same raw `-1`/errno contract and logged before returning.
+- Capture both release failures immediately through the callback first-errno selector, preserve the earliest value across subsequent cleanup, and restore it before the aggregate failure return. Existing append/acquire rollback paths remain unchanged.
+- Added a focused regression simulating a lease-lock unlock/close failure followed by another cleanup errno and a source-order contract covering both lock releases and final restoration. `_eval()` was traced separately: its failures are normalized to positive errno/status results, not raw negative errno, so those command statuses are not treated as lock-release errno.
+- Focused GNU89/Werror/ASan/UBSan callback-policy test is rerun for this slice. Exact-head VPN workflow and all other Actions must be checked for the resulting SHA; no firmware or device validation is claimed.
+
 ## 2026-12-29 — Align VPN lifecycle and handoff contracts with the errno fix
 
 - Exact-head VPN workflow for `8608915607b753e5cd08a26169f22ae566e8d87f` compiled and ran all preceding VPN policy tests successfully, then its lifecycle source checker failed because the custom-hook assertion still required the old `return cleanup_failed ? -1 : 0;` form for the down callback. The errno fix intentionally uses an explicit final failure block; updated the checker to assert the new down form while leaving the up form unchanged.

@@ -2122,6 +2122,39 @@ require(
     < final_failure_return < final_success_return,
     "VPN down callback must restore mode-snapshot errno after independent teardown",
 )
+append_failure_up = up.index("if (lease_status < 0)")
+append_failure_return_up = up.index("return -1;", append_failure_up)
+lease_release_up = up.index(
+    "if (vpn_server_lease_lock_release(lock_fd) != 0) {",
+    append_failure_return_up,
+)
+lease_release_capture_up = up.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    lease_release_up,
+)
+lifecycle_release_up = up.index(
+    "if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0) {",
+    lease_release_capture_up,
+)
+lifecycle_release_capture_up = up.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    lifecycle_release_up,
+)
+final_errno_guard_up = up.index(
+    "if (cleanup_failed && saved_errno > 0)", lifecycle_release_capture_up
+)
+final_errno_restore_up = up.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", final_errno_guard_up
+)
+final_return_up = up.index("return cleanup_failed ? -1 : 0;", final_errno_restore_up)
+require(
+    lease_release_up < lease_release_capture_up < lifecycle_release_up
+    < lifecycle_release_capture_up < final_errno_guard_up
+    < final_errno_restore_up < final_return_up
+    and "test_callback_lock_release_errno_survives_cleanup" in callback_test
+    and "test_callback_lock_release_errno_survives_cleanup();" in callback_test,
+    "VPN up callback must preserve the first errno from lease/lifecycle lock release",
+)
 peer_invalid = up.index("if (!vpn_server_lease_peer_name_valid(peer_name))")
 peer_log = up.index("rejecting VPN up event without a peer name", peer_invalid)
 peer_unlock = up.index("vpn_server_lifecycle_lock_release(lifecycle_fd);", peer_log)

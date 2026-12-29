@@ -2563,7 +2563,7 @@ int
 ipup_vpns_main(int argc, char **argv)
 {
 	int i_cast, i_vuse, lock_fd, firewall_status, lifecycle_fd, callback_state;
-	int cleanup_failed = 0, saved_errno, record_length;
+	int cleanup_failed = 0, saved_errno = 0, record_length;
 int bridge_readiness_status, bridge_start_error;
 	int firewall_added = 0, lease_status;
 	int scan_error, stop_status, relay_status, route_status, hook_status, ifconfig_status;
@@ -2665,7 +2665,8 @@ int bridge_readiness_status, bridge_start_error;
 		return -1;
 	}
 	if (vpn_server_lease_lock_release(lock_fd) != 0) {
-		logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after successful connection record (errno=%d)", errno);
+		saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
+		logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after successful connection record (errno=%d)", saved_errno);
 		cleanup_failed = 1;
 	}
 
@@ -2747,9 +2748,12 @@ int bridge_readiness_status, bridge_start_error;
 		}
 	}
 	if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0) {
-		logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after connection callback (errno=%d)", errno);
+		saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
+		logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after connection callback (errno=%d)", saved_errno);
 		cleanup_failed = 1;
 	}
+	if (cleanup_failed && saved_errno > 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
 	return cleanup_failed ? -1 : 0;
 }
 

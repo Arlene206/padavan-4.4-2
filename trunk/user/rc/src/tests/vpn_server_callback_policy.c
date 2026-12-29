@@ -44,6 +44,22 @@ test_first_callback_errno_survives_followup_cleanup(void)
 	assert(vpn_server_callback_first_errno(0, 0) == EIO);
 }
 
+static void
+test_callback_lock_release_errno_survives_cleanup(void)
+{
+	int saved_errno = 0;
+
+	errno = EBADF; /* Failed PPP lease-lock unlock/close. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
+	errno = EBUSY; /* Later callback cleanup or lifecycle unlock failure. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
+	assert(saved_errno == EBADF);
+
+	errno = EIO; /* Diagnostics must not replace the first lock-release error. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EBADF);
+}
+
 int
 main(void)
 {
@@ -52,6 +68,7 @@ main(void)
 
 	test_callback_errno_survives_diagnostic_and_unlock();
 	test_first_callback_errno_survives_followup_cleanup();
+	test_callback_lock_release_errno_survives_cleanup();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);
 	expect_invalid(NULL);
