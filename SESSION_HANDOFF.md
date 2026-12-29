@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `eb31c6fdf6627275b623cc6b497f4fda1a6cd529` (`fix(recovery): restore timezone policy and workflow paths`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `1aa9ef0fc880c9d9fbd61f950422052cc7f507e8` (`test(modem): align bounded peer cleanup source contract`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -26,6 +26,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 - The first exact-head DNSMasq lifecycle run #52577014143 failed only at the new Python source checker because its function/failure-label delimiters were over-escaped. The checker fix is now anchored on the unique function signature and uses the proper newline literal; rerun required.
 - PPP options file stability #52577394107 completed SUCCESS on `a456c3c19ebc91ca01d5fc685893eb750f476dfc`. USB modem identity #52577884644 on `e239d26fa87f19aa958392c0e95950252645790f` and XY-C1 #52577252609 on `3c53717db3f27d262863866079fcec5a85f435dd` failed before the final checks because `scripts/check_modem_wan_start_status.py` still required raw `unlink(call_path)` after the production caller was changed to three bounded `ppp_options_file_remove(call_path)` calls. This checkpoint aligns the shared checker; reruns are pending.
 
+- The timezone workflow's push path filter included `storage_time_file_policy.h` and `tests/storage_time_file_policy.c`, but its pull-request filter omitted both. The current checker/workflow slice closes this PR-only test-trigger gap.
+
 ## Verification boundary
 
 - The previous system-time cleanup commit had a file-path mapping error in its Git tree: its `rc.c` production fix is intact, but the policy header, C test, checker, workflow, handoff and dev log were displaced one path each. This recovery commit restores each file to its correct path and corrects the checker newline literal. No test result is inferred from the displaced tree.
@@ -37,7 +39,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect timezone workflow #52578357052 on this recovery SHA; compile/run timezone and storage-time GNU89 ASAN/UBSAN tests and the corrected checked-read/source contract.
+1. Inspect timezone workflow after adding the storage-time header/test to its PR path contract; the prior exact run #52578357052 on `eb31c6f` completed SUCCESS for both C tests and the source checker.
 2. Inspect DNSMasq #52577884322: exact SHA `e239d26...` completed SUCCESS; confirm no newer run is needed after recovery.
 3. Rerun USB modem identity and XY-C1 after the shared modem checker update; PPP options #52577394107 is already PASS on `a456c3c...`.
 4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA.

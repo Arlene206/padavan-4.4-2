@@ -136,6 +136,8 @@ paths = (
     ".github/workflows/timezone-env-stability.yml",
     "scripts/check_timezone_env.py",
     "trunk/user/rc/src/rc.c",
+    "trunk/user/rc/src/storage_time_file_policy.h",
+    "trunk/user/rc/src/tests/storage_time_file_policy.c",
     "trunk/user/rc/src/init.c",
     "trunk/user/rc/src/watchdog.c",
     "trunk/user/rc/src/timezone_env_policy.h",

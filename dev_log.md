@@ -1,3 +1,8 @@
+## 2026-12-29 — Cover system-time policy files in timezone PR triggers
+
+- The timezone workflow's push path filter included `storage_time_file_policy.h` and `tests/storage_time_file_policy.c`, but its pull-request filter omitted both. A PR that changed only the new parser/durability policy or its regression would silently skip this workflow.
+- Added both paths to the PR trigger and to `check_timezone_env.py`'s symmetric path-contract tuple. The exact-head timezone workflow #52578357052 passed on `eb31c6fdf6627275b623cc6b497f4fda1a6cd529`; this commit adds a source-contract check for the previously uncovered PR-trigger gap.
+
 ## 2026-12-29 — Align modem start contract with bounded PPP peer cleanup
 
 - USB modem identity #52577884644 on `e239d26fa87f19aa958392c0e95950252645790f` and XY-C1 #52577252609 on `3c53717db3f27d262863866079fcec5a85f435dd` both stopped in `scripts/check_modem_wan_start_status.py`: its legacy assertion required raw `unlink(call_path)` although `launch_wan_modem_ras()` now uses the bounded EINTR-retrying `ppp_options_file_remove(call_path)` helper at all three cleanup sites.
