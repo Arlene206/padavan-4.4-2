@@ -1675,7 +1675,7 @@ l2tp_selector_capture = (
 l2tp_daemon_capture = (
     "errno=0;xl2tp_status=safe_start_xl2tpd();xl2tp_errno=errno;"
 )
-l2tp_merge_tokens = re.sub(r"\\s+", "", l2tp_merge)
+l2tp_merge_tokens = "".join(l2tp_merge.split())
 assert l2tp_selector_capture in l2tp_merge_tokens
 assert l2tp_daemon_capture in l2tp_merge_tokens
 assert "route_status_l2tp_server_start_failure_errno(" in l2tp_merge

@@ -958,15 +958,15 @@ jobs:
           )
           assert full_wan_vlan < full_wan_restore < full_wan_restore_guard
           assert full_wan_restore_guard < full_wan_restore_return < full_wan_start
-          full_wan_errno_capture = full_wan_restart_compact.index(
-    "wan_start_errno=errno;", full_wan_start
-)
-full_wan_l2tp_merge = full_wan_restart_compact.index(
-    "merge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno);",
-    full_wan_errno_capture,
-)
-assert "intwan_start_errno;" in full_wan_restart_compact
-assert full_wan_start < full_wan_errno_capture < full_wan_l2tp_merge
+                    full_wan_errno_capture = full_wan_restart_compact.index(
+              "wan_start_errno=errno;", full_wan_start
+          )
+          full_wan_l2tp_merge = full_wan_restart_compact.index(
+              "merge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno);",
+              full_wan_errno_capture,
+          )
+          assert "intwan_start_errno;" in full_wan_restart_compact
+          assert full_wan_start < full_wan_errno_capture < full_wan_l2tp_merge
           assert '#include "bridge_init_policy.h"' in wan
 
           stop_lan_body = body(net_lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")

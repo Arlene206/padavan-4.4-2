@@ -3,6 +3,7 @@
 - Exact-head USB modem and WAN route workflows on `2b4bdd6a375ef39c06808c62640d4fce1a270579` exposed two remaining stale source contracts after the production L2TP helper was changed to accept the captured WAN errno. The modem checker found the correct function but compared token strings against whitespace-normalized-with-spaces source; the route workflow still expected the old two-argument call and old helper signature.
 - Normalize the L2TP helper body to whitespace-free C tokens for the exact capture assertions. Update the WAN route workflow's full-restart and reconnect/deferred callers to require the saved `wan_start_errno`, its capture after WAN startup, and its propagation into the three-argument merge call.
 - These are regression-checker contract fixes; the production L2TP errno handoff remains unchanged. Re-run both WAN route and USB modem workflows on the new exact SHA.
+- The first combined checker patch exposed an indentation error in the embedded WAN workflow Python (the workflow-file guard rejected that revision before jobs ran); this follow-up restores the YAML block indentation. The modem checker now uses `''.join(source.split())` for token compaction, avoiding regex-escape ambiguity.
 
 ## 2026-12-29 — Align WAN teardown and modem contracts with L2TP errno handoff
 
