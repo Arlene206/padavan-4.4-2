@@ -24,11 +24,11 @@ rc_module_name_sysfs_normalize(const char *module_name, char *normalized,
 
 	if (!normalized || normalized_size == 0)
 		return EINVAL;
-	normalized[0] = '\\0';
+	normalized[0] = '\0';
 	if (!module_name || !module_name[0])
 		return EINVAL;
 
-	for (i = 0; module_name[i] != '\\0'; ++i) {
+	for (i = 0; module_name[i] != '\0'; ++i) {
 		unsigned char c = (unsigned char)module_name[i];
 
 		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
@@ -38,9 +38,9 @@ rc_module_name_sysfs_normalize(const char *module_name, char *normalized,
 	if (i >= normalized_size)
 		return ENAMETOOLONG;
 
-	for (i = 0; module_name[i] != '\\0'; ++i)
+	for (i = 0; module_name[i] != '\0'; ++i)
 		normalized[i] = module_name[i] == '-' ? '_' : module_name[i];
-	normalized[i] = '\\0';
+	normalized[i] = '\0';
 	return 0;
 }
 

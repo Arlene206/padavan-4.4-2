@@ -1,3 +1,10 @@
+## 2026-12-29 — Correct C null-character literals in module-name regression
+
+- The first exact-head module workflow exposed an over-escaped '\\0' in the new normalizer and its invalid-input assertions; GNU89 -Werror correctly rejected these as multi-character constants before tests ran.
+- Corrected all six literals to the C null-character '\0' form. This is a compile-only regression fix; normalization semantics are unchanged. Re-running the exact-SHA module, firmware and source contracts.
+
+---
+
 ## 2026-12-29 — Normalize modprobe aliases before sysfs module probes
 
 - Found production callers loading "sdhci-pltfm" and "mt7621-sd". modprobe accepts hyphen/underscore aliases, while the kernel exposes the canonical underscore spelling below /sys/module. The verified loader previously probed the literal hyphenated path and could report EIO even after a successful load.

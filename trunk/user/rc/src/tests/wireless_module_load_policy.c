@@ -84,10 +84,10 @@ test_sysfs_module_name_rejects_invalid_or_truncated_input(void)
 	strcpy(normalized, "stale");
 	assert(rc_module_name_sysfs_normalize(
 		"bad/name", normalized, sizeof(normalized)) == EINVAL);
-	assert(normalized[0] == '\\0');
+	assert(normalized[0] == '\0');
 	assert(rc_module_name_sysfs_normalize(
 		"sdhci-pltfm", normalized, 4) == ENAMETOOLONG);
-	assert(normalized[0] == '\\0');
+	assert(normalized[0] == '\0');
 	assert(rc_module_name_sysfs_normalize(
 		"", normalized, sizeof(normalized)) == EINVAL);
 	assert(rc_module_name_sysfs_normalize(
