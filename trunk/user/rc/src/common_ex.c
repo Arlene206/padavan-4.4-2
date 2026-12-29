@@ -998,6 +998,21 @@ module_smart_load(const char *module_name, const char *module_param)
 }
 
 int
+module_smart_load_verified(const char *module_name, const char *module_param)
+{
+	static const rc_module_load_ops_t ops = {
+		module_smart_load,
+		is_module_loaded_status
+	};
+	int status;
+
+	status = rc_module_load_verified(module_name, module_param, &ops);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
+int
 module_smart_unload(const char *module_name, int recurse_unload)
 {
 	int ret, refcount;

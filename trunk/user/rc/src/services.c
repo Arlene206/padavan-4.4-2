@@ -5837,19 +5837,16 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	}
 	{
 		int tproxy_module_status, tproxy_module_errno;
-		int tproxy_module_wait_status;
 
 		errno = 0;
-		tproxy_module_wait_status = system("modprobe xt_TPROXY");
+		tproxy_module_status = module_smart_load_verified("xt_TPROXY", NULL);
 		tproxy_module_errno = errno;
-		tproxy_module_status = rc_service_system_command_status(
-			tproxy_module_wait_status, tproxy_module_errno);
 		if (tproxy_module_status != 0)
-			logmessage(LOGNAME, "xt_TPROXY module load command failed (status=%d, wait_status=%d, errno=%d)",
-				   tproxy_module_status, tproxy_module_wait_status,
-				   tproxy_module_errno);
-		start_status = rc_first_service_start_status(
-			start_status, tproxy_module_status);
+			logmessage(LOGNAME,
+				   "xt_TPROXY module load or state verification failed (status=%d, errno=%d)",
+				   tproxy_module_status, tproxy_module_errno);
+		start_status = rc_service_start_status_with_errno(
+			start_status, tproxy_module_status, tproxy_module_errno);
 	}
 	{
 		int iappd_test_status, iappd_test_errno;

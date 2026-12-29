@@ -317,13 +317,8 @@ nvram_restore_defaults(int *optional_status)
 static int
 load_boot_module(const char *module_name, const char *module_param)
 {
-	static const rc_module_load_ops_t ops = {
-		module_smart_load,
-		is_module_loaded_status
-	};
-	int status;
+	int status = module_smart_load_verified(module_name, module_param);
 
-	status = rc_module_load_verified(module_name, module_param, &ops);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "boot hardware module load failed or module is unavailable: %s",
@@ -334,13 +329,8 @@ load_boot_module(const char *module_name, const char *module_param)
 static int
 load_wireless_module(const char *module_name)
 {
-	static const rc_module_load_ops_t ops = {
-		module_smart_load,
-		is_module_loaded_status
-	};
-	int status;
+	int status = module_smart_load_verified(module_name, NULL);
 
-	status = rc_module_load_verified(module_name, NULL, &ops);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "wireless driver module load failed or module is unavailable: %s",
