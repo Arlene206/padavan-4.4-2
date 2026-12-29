@@ -1109,13 +1109,24 @@ wanx_ipv6_up_capture = (
     "launch_failure_errno=rc_service_start_first_negative_errno("
     "launch_status,launch_failure_errno,ipv6_status,errno);"
 )
-wanx_ipv6_up_positions = []
-wanx_ipv6_up_cursor = wanx_ipv6_if_capture_pos
-for _ in range(2):
-    call_pos = launch_wanx.index(wanx_ipv6_up_call, wanx_ipv6_up_cursor)
-    capture_pos = launch_wanx.index(wanx_ipv6_up_capture, call_pos)
-    wanx_ipv6_up_positions.append((call_pos, capture_pos))
-    wanx_ipv6_up_cursor = capture_pos + 1
+# The disabled-SIT cleanup is before the PPP-interface selector; the
+# native physical-interface activation is after that selector.
+wanx_ipv6_cleanup_call_pos = launch_wanx.index(
+    wanx_ipv6_up_call, wanx_ipv6_type_capture_pos
+)
+wanx_ipv6_cleanup_capture_pos = launch_wanx.index(
+    wanx_ipv6_up_capture, wanx_ipv6_cleanup_call_pos
+)
+wanx_ipv6_up_call_pos = launch_wanx.index(
+    wanx_ipv6_up_call, wanx_ipv6_if_capture_pos
+)
+wanx_ipv6_up_capture_pos = launch_wanx.index(
+    wanx_ipv6_up_capture, wanx_ipv6_up_call_pos
+)
+wanx_ipv6_up_positions = [
+    (wanx_ipv6_cleanup_call_pos, wanx_ipv6_cleanup_capture_pos),
+    (wanx_ipv6_up_call_pos, wanx_ipv6_up_capture_pos),
+]
 wanx_restore = launch_wanx.index(
     "if(launch_status<0&&launch_failure_errno>0)"
     "rc_service_lifecycle_restore_errno(launch_failure_errno);"
@@ -1125,8 +1136,8 @@ assert (
     wanx_dhcp_pos < wanx_dhcp_capture_pos
     < wanx_zcip_pos < wanx_zcip_capture_pos
     < wanx_ipv6_type_pos < wanx_ipv6_type_capture_pos
-    < wanx_ipv6_if_pos < wanx_ipv6_if_capture_pos
     < wanx_ipv6_up_positions[0][0] < wanx_ipv6_up_positions[0][1]
+    < wanx_ipv6_if_pos < wanx_ipv6_if_capture_pos
     < wanx_ipv6_up_positions[1][0] < wanx_ipv6_up_positions[1][1]
     < wanx_restore < wanx_return
 ), "WANX must retain the first negative DHCP/ZCIP/IPv6 errno through follow-up diagnostics"

@@ -1,3 +1,9 @@
+## 2026-12-29 — Distinguish WANX disabled and native IPv6 call positions
+
+- Reviewing the full `launch_wanx()` body after the exact-head checker run uncovered another stale sequence assumption: the checker expected both `wan6_up()` calls after the IPv6 PPP-interface selector, but the source intentionally performs disabled-SIT teardown first, then queries the interface selector, then conditionally activates native physical IPv6. This meant the old two-call loop would fail after the newly corrected interface errno matcher.
+- Split the assertions into explicit disabled-SIT cleanup and native activation call/capture pairs, and place the interface-selector check between them to protect the real source order.
+- Checker-only change; source-order validation against current `net_wan.c` confirmed the sequence. Exact-head Actions remain required.
+
 ## 2026-12-29 — Separate WANX IPv6 type and interface errno matchers
 
 - Exact-head USB modem, Firewall Startup and Process inventory checks for `348d38154c401c54b04b3f332806a1045c11382c` progressed past static MAN MTU/address checks and exposed the next copied matcher defect in `scripts/check_modem_wan_start_status.py`: the IPv6 PPP-interface selection assertion reused the transport-type capture token, so it searched for an `ipv6_type_status` capture after the actual `ipv6_if_status` call and failed with `ValueError` at line 1100.
