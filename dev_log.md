@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix whitespace-compacted IPTV rollback log matchers
+
+- Exact Process inventory/lifecycle run #52428302800 on `630d786761f1b75cd8c5992427e56763ba037d51` completed FAIL only in `scripts/check_process_lifecycle_integration.py` after the preceding process, PID-file, detached-start and IPTV checks passed. The traceback was a `ValueError: substring not found` at the confirmation-log matcher.
+- Root cause: the checker first removes all whitespace from the entire C function, including whitespace inside string literals, then searched for log strings that still contained spaces. Both expected log literals are now written in their actual whitespace-compacted form; production code and runtime behavior are unchanged.
+- Re-run the Process inventory/lifecycle workflow on the exact repair SHA before treating the integration contract as PASS. The backup branch remains untouched.
+
 ## 2026-12-29 — Make IPTV rollback declaration contract match split declarations
 
 - Exact Process inventory/lifecycle run #52427786265 on `8836bd783347317022a95e45ae674296e1d9b685` passed the shared shell lifecycle race regression, process scanner fault/identity tests, PPPoE/detached-start rollback checks, IPTV proxy lifecycle and XUPnPD startup/stop tests, and the other preceding steps. It failed only in `scripts/check_process_lifecycle_integration.py` at the IPTV rollback declaration matcher.

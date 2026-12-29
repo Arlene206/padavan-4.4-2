@@ -1730,11 +1730,11 @@ assert (
 assert "&stop_status,&stop_errno,&final_state,&scan_error);" in iptv_rollback_compact[rollback_call:]
 primary_errno_capture = iptv_rollback_compact.index("saved_errno=errno;", rollback_call)
 confirmed_log = iptv_rollback_compact.index(
-    '"%s startup rollback confirmed process absent (stop_status=%d, stop_errno=%d)"',
+    '"%sstartuprollbackconfirmedprocessabsent(stop_status=%d,stop_errno=%d)"',
     primary_errno_capture,
 )
 incomplete_log = iptv_rollback_compact.index(
-    '"%s startup rollback incomplete (primary_status=%d, stop_status=%d, stop_errno=%d, process_state=%d, scan_error=%d)"',
+    '"%sstartuprollbackincomplete(primary_status=%d,stop_status=%d,stop_errno=%d,process_state=%d,scan_error=%d)"',
     primary_errno_capture,
 )
 errno_restore = iptv_rollback_compact.index("errno=saved_errno;", incomplete_log)
