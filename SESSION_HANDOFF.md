@@ -24,8 +24,18 @@ Continue development on `main`, using one atomic main commit per logical source/
 - SHA `8085248f88e8f56a27c6dbfbe3eb04d468a50340`: AI handoff documentation #52565535780 PASS.
 - SHA `5ff68f1a78dfe8c587a12c23bc821c69e90e748c`: `restart_all_sysctl()` first-negative errno change is present; WAN DHCP #52567147653 and AP/router checked consumer #52567147566 PASS.
 - SHA `47af77071b7f88ddb63e1d2f1faf67d5a45116e5`: WAN DHCP #52569205810, HTTPD #52569204011, MiniUPnP select #52569203975, network/lease #52569203938, options #52569203904, NFQUEUE #52569203900, M-SEARCH #52569203890, UDP #52569203825, USB modem #52569203860, 802.1x #52569203858, Firewall #52569203816, Process lifecycle #52569203791, AI handoff #52569203787 and WAN route #52569203777 all PASS. XY-C1 #52569203896 was still building at the last poll.
-- The current commit changes the iNIC bridge raw errno handling and startup caller. Its Wireless radio-state GNU89/source-contract workflow and current-source XY-C1/DBDC Build/TRX/artifact checks must be verified on the new exact SHA. Earlier WDS L3 evidence applies only to SHA `722edf694c34b7af28f232c0923a3ffe37c58e18`.
-- DBDC #52567147571 belongs to older source SHA `5ff68f1...` and is not current L3 evidence. No physical-router L4 validation is claimed. No local checkout/toolchain is available.
+- SHA `16f583f14e33247bbd7c9f006b717cc21098f472`: iNIC bridge attach now retains the returned negative status and immediate ioctl errno. Wireless radio-state #52570563641 FAILED at embedded YAML assertion line 1536 after its wireless policy/GNU89, bridge membership and AP-client snapshot regressions passed. The embedded workflow still expected the prior direct-call form at several iNIC ordering assertions; the code now assigns the helper result to `operation_status` and gates `fail_start`. Updated all identified embedded call-shape assertions and added an explicit order check for the status gate. This follow-up changes workflow contracts only.
+- iNIC signal lifecycle #52570563895 and watchdog signal lifecycle #52570563884 were in progress; XY-C1 #52570563832 was queued; DBDC #52570563621 had both board builds in progress at the last poll. Recheck exact-SHA results after this workflow update.
+- WDS L3 evidence applies only to SHA `722edf694c34b7af28f232c0923a3ffe37c58e18`; it does not cover the current WAN/iNIC source. No same-SHA XY-C1/DBDC Build+TRX+artifact PASS or physical-router L4 result is claimed. No local checkout/toolchain is available.
+
+## Exact first action for the next GPT
+
+1. Poll exact-head Wireless radio-state and confirm the workflow passes the former iNIC line-1536 contract. Inspect any next failing assertion rather than assuming the embedded workflow is fully updated.
+2. Poll iNIC signal/watchdog lifecycle, XY-C1 Build/TRX/artifact and DBDC's two board builds/TRX/artifacts. Keep each firmware result tied to one identical exact production SHA.
+3. Continue P1 WAN/network/router-state audit from concrete call paths, retaining first status/errno through rollback, independent cleanup and PID 1 publication.
+4. Continue distinct PID 1/service-lifecycle work only when source and callers demonstrate a real unchecked failure.
+
+heckout/toolchain is available.
 
 ## Exact first action for the next GPT
 

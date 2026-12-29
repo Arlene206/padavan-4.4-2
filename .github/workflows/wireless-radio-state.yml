@@ -448,7 +448,7 @@ jobs:
               assert auth_resolve in start_wifi_ap_rt
               assert auth_error_pos < auth_return_pos < start_wifi_ap_rt.index(inic_start_call)
               source_compact = "".join(source.split())
-              assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x);" in source_compact
+              assert "operation_status=wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x);" in source_compact
               inic_start_pos = start_wifi_ap_rt.index(inic_start_call)
               mii_else_pos = start_wifi_ap_rt.index("#else", inic_start_pos)
               mii_guest_branch = start_wifi_ap_rt[inic_start_pos:mii_else_pos]
@@ -1902,13 +1902,16 @@ jobs:
           rai0_config = inic.index("update_inic_mii();")
           radio_on_transition = inic.index("wireless_inic_radio_transition_report_cleanup(", radio_off_transition + 1)
           success_bridge = inic.index(
-              "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,")
+              "operation_status = wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,")
           assert initial_isolate < rgmii_enable
           assert (
               rgmii_enable < radio_off_transition < rai0_errno_reset < rai0_up
               < rai0_errno < rai0_normalize < rai0_gate < rai0_config
           )
-          assert rai0_config < radio_on_transition < success_bridge
+          success_bridge_gate = inic.index(
+              "if (operation_status != 0)\n\t\t\tgoto fail_start;", success_bridge
+          )
+          assert rai0_config < radio_on_transition < success_bridge < success_bridge_gate
           assert "operation_status = phy_isolate_inic(0);" not in inic
           assert "wireless_inic_radio_disable_hardware(" not in inic
           assert "wireless_radio_status_success(isolation_cleanup_status)" in inic
@@ -1953,7 +1956,7 @@ jobs:
               "update_inic_mii();",
     
     
-              "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,",
+              "operation_status = wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,",
           ):
               assert fail_start > inic.index(effect), (
                   f"start_inic_mii: setup effect {effect} must be after RGMII enable"
@@ -3498,7 +3501,7 @@ jobs:
 
           inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_failure_status_out)")
           inic_compact = "".join(inic.split())
-          assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x)" in inic_compact
+          assert "operation_status=wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x)" in inic_compact
           assert "nvram_wlan_get(" not in inic
           ap_rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
           ap_compact = "".join(ap_rt.split())
