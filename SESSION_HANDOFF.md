@@ -5,16 +5,16 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: d1c964b33067945276113782f555a11eeeb75ed0 (`test(ci): fix process lifecycle integration checker`). Always fetch live `main`; never assume this parent is still HEAD.
+- Previous durable checkpoint parent: `d1c964b33067945276113782f555a11eeeb75ed0` (`test(ci): fix process lifecycle integration checker`). Latest inspected live `main` before this follow-up is `b528ec74c1dfd07ef8d345abbdefa467aa79b35b`; always fetch the live ref before writing.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- Latest live `main` before this corrective slice: `d49fe47ca98c1bf1cafe1da17808057684d77d8e`. The previous durable checkpoint parent `d1c964b33067945276113782f555a11eeeb75ed0` is 29 first-parent commits behind; use live refs, not this recorded SHA, for all writes.
-- Immediate P1 CI repair: `.github/workflows/wireless-radio-state.yml` had two assertions in “Verify guest AP schedule reads fail closed before radio state changes” referring to undefined `tests`. The step defines `test` for `wireless_guest_schedule_policy.c` and `radio_test` for `wireless_radio_policy.c`; `test_guest_isolation_failure_preserves_errno` exists in the latter. Change both assertions to `radio_test`. This is a workflow checker defect; no product C or runtime test code is implicated.
-- Exact base-SHA evidence: Wireless radio state #52616568497 FAIL at the checker with `NameError: name 'tests' is not defined`; the preceding checked guest-schedule compile/run step passed. HTTPD security #52616568593 PASS and Process lifecycle #52616568636 PASS, all on exact SHA `d49fe47ca98c1bf1cafe1da17808057684d77d8e`. The corrective workflow/log/handoff commit must receive its own exact-head push validation.
+- Latest inspected live `main` before this follow-up: `b528ec74c1dfd07ef8d345abbdefa467aa79b35b`; the first checker follow-up fixed the undefined fixture name but exposed a second stale assertion.
+- Immediate P1 CI repair: `.github/workflows/wireless-radio-state.yml` asserted that `test_guest_isolation_failure_preserves_errno();` appeared in `radio_test`. The C regression is invoked inside the `if (test_a() || test_b() || ...)` failure chain, so the actual call text is `test_guest_isolation_failure_preserves_errno() ||`, not a semicolon-terminated standalone statement. The definition assertion remains and the invocation assertion is corrected. Product C/test code is unchanged.
+- Exact base-SHA evidence: Wireless radio state #52619374595 FAIL at the source-contract assertion (inline Python line 163, `AssertionError`); the checked guest AP schedule compile/run step immediately before it passed. On the same exact `b528ec74c1dfd07ef8d345abbdefa467aa79b35b` SHA, AI handoff #52619374689, workflow-size #52619374623, HTTPD #52619374686, 802.1x #52619374688, MiniUPnP options #52619374625, network/lease #52619374636, SSDP header #52619374708, NFQUEUE #52619374650, select descriptor #52619374648 and UDP #52619374870 completed PASS. XY-C1 run #52619374714 was IN_PROGRESS with the cross-build job active at last inspection; inspect its final result separately. This correction requires its own exact-head push Actions.
 - The IPv6 workflow trigger-parity defect is already corrected on main: exact SHA `9fa7420972f41ca8ccd648e7114ae58209f098f3`, IPv6 service-type #52615461191 PASS, AI handoff #52615461205 PASS and workflow-size guard #52615461344 PASS. Its checker enforces the required 36-path set, no duplicates and identical push/pull_request lists.
 - Firmware L3 remains verified only on product-source SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c` (XY-C1 Build/TRX/artifact and Wireless DBDC cross-build passed there). Newer product-source changes are not covered by that evidence. Physical-router L4 is NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed and its CA trust-store change is already on main.
@@ -69,7 +69,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect every push-triggered Action for the corrective commit's exact `main` SHA. Require Wireless radio state to PASS; also verify AI handoff docs and all relevant dependent runs against that same SHA. Triage any exact-head failure from its first causal log line.
+1. Inspect every push-triggered Action for this follow-up commit's exact `main` SHA. Require Wireless radio state to PASS; confirm AI handoff and workflow-size checks, and inspect XY-C1 to its final state without treating a workflow-only change as firmware validation. Triage any exact-head failure from its first causal assertion/log line.
 2. Continue the P1 IPv6 runtime review in the live `net_wan6.c` / `net_lan6.c` callers. Prior review found no confirmed defect in WAN start/stop, DHCPv6 callback generation fencing, SIT rollback, and the LAN6 snapshot/reset paths; do not repeat those completed scopes. Choose a distinct caller/callee/error path and add a focused regression for any demonstrated defect.
 3. Keep L3 evidence scoped to `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; later source changes do not inherit its firmware result. Hardware L4 remains NOT VERIFIED. Preserve the frozen backup.
 

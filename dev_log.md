@@ -1,3 +1,10 @@
+## 2026-12-30 — Match wireless guest-isolation test invocation form
+
+- Exact main SHA `b528ec74c1dfd07ef8d345abbdefa467aa79b35b` Wireless run #52619374595 passed the checked guest AP schedule compile/run, then failed the inline source contract with `AssertionError` at Python line 163. The regression is called as `test_guest_isolation_failure_preserves_errno() ||` inside the C test-suite failure chain, not as a semicolon-terminated standalone call. The checker retains its function-definition assertion and now checks the actual invocation spelling.
+- This repairs the second stale workflow assertion only; production C and regression test sources are unchanged. On exact base SHA b528ec7, AI handoff, workflow-size, HTTPD, 802.1x and the listed MiniUPnP checks passed. XY-C1 #52619374714 was actively cross-building at last inspection; inspect its final result separately. The new commit requires exact-head Wireless/AI/workflow Actions.
+
+---
+
 ## 2026-12-30 05:34 UTC+8 — Fix wireless guest-isolation source-contract fixture
 
 - Exact main push SHA `d49fe47ca98c1bf1cafe1da17808057684d77d8e` Wireless radio state run #52616568497 failed in the guest-schedule source-contract step with `NameError: name 'tests' is not defined`. The step loads `test` from `wireless_guest_schedule_policy.c` and `radio_test` from `wireless_radio_policy.c`; the asserted guest-isolation errno regression is present in the latter fixture, not the schedule test.
