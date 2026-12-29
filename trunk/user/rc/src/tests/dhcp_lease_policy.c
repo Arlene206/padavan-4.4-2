@@ -596,9 +596,12 @@ test_dhcp_lease_nvram_publish_attempts_all_and_restores_all(void)
  * operation succeeds. */
 struct dhcp_viptv_deconfig_fake {
 	int clear_status;
+	int clear_errno;
 	int route_status;
+	int route_errno;
 	int published;
 	int publish_status;
+	int publish_errno;
 	char events[16];
 	size_t event_count;
 };
@@ -657,6 +660,7 @@ dhcp_viptv_deconfig_clear(void *context)
 {
 	struct dhcp_viptv_deconfig_fake *fake = (struct dhcp_viptv_deconfig_fake *)context;
 	dhcp_viptv_deconfig_event(fake, 'C');
+	errno = fake->clear_errno;
 	return fake->clear_status;
 }
 
@@ -665,6 +669,7 @@ dhcp_viptv_deconfig_routes(void *context)
 {
 	struct dhcp_viptv_deconfig_fake *fake = (struct dhcp_viptv_deconfig_fake *)context;
 	dhcp_viptv_deconfig_event(fake, 'R');
+	errno = fake->route_errno;
 	return fake->route_status;
 }
 
@@ -674,6 +679,7 @@ dhcp_viptv_deconfig_publish(void *context)
 	struct dhcp_viptv_deconfig_fake *fake = (struct dhcp_viptv_deconfig_fake *)context;
 	fake->published++;
 	dhcp_viptv_deconfig_event(fake, 'P');
+	errno = fake->publish_errno;
 	return fake->publish_status;
 }
 
@@ -682,6 +688,70 @@ static const struct dhcp_lease_viptv_deconfig_ops dhcp_viptv_deconfig_fake_ops =
 	dhcp_viptv_deconfig_routes,
 	dhcp_viptv_deconfig_publish
 };
+
+
+
+static void
+test_dhcp_viptv_deconfig_preserves_returned_raw_errno(void)
+{
+	struct dhcp_viptv_deconfig_fake fake;
+	int status;
+
+	/* Route cleanup still runs, but a successful route callback must not
+	 * replace the raw ifconfig() errno from the address clear. */
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_status = -1;
+	fake.clear_errno = ENODEV;
+	fake.route_errno = EBUSY;
+	errno = 0;
+	status = dhcp_lease_viptv_deconfig_apply(
+		&dhcp_viptv_deconfig_fake_ops, &fake);
+	assert(status == -1);
+	assert(errno == ENODEV);
+	assert(strcmp(fake.events, "CR") == 0);
+	assert(fake.published == 0);
+
+	/* A non-idempotent raw route failure takes precedence over the clear
+	 * status, so its own errno—not the earlier clear errno—must be returned. */
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_status = -1;
+	fake.clear_errno = ENODEV;
+	fake.route_status = -1;
+	fake.route_errno = EHOSTUNREACH;
+	errno = 0;
+	status = dhcp_lease_viptv_deconfig_apply(
+		&dhcp_viptv_deconfig_fake_ops, &fake);
+	assert(status == -1);
+	assert(errno == EHOSTUNREACH);
+	assert(strcmp(fake.events, "CR") == 0);
+	assert(fake.published == 0);
+
+	/* When the earlier address clear succeeds, preserve route errno despite
+	 * a distinct errno left by a successful clear callback. */
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_errno = EBUSY;
+	fake.route_status = -1;
+	fake.route_errno = EHOSTUNREACH;
+	errno = 0;
+	status = dhcp_lease_viptv_deconfig_apply(
+		&dhcp_viptv_deconfig_fake_ops, &fake);
+	assert(status == -1);
+	assert(errno == EHOSTUNREACH);
+	assert(strcmp(fake.events, "CR") == 0);
+	assert(fake.published == 0);
+
+	/* The metadata publisher is returned directly, with its own raw errno. */
+	memset(&fake, 0, sizeof(fake));
+	fake.publish_status = -1;
+	fake.publish_errno = ENOSPC;
+	errno = 0;
+	status = dhcp_lease_viptv_deconfig_apply(
+		&dhcp_viptv_deconfig_fake_ops, &fake);
+	assert(status == -1);
+	assert(errno == ENOSPC);
+	assert(strcmp(fake.events, "CRP") == 0);
+	assert(fake.published == 1);
+}
 
 
 static void
@@ -1830,6 +1900,7 @@ main(void)
 	test_dhcp_lease_nvram_publish_attempts_all_and_restores_all();
 	test_dhcp_lease_6rd_snapshot_failure_restores_entire_tuple();
 	test_dhcp_lease_nvram_reverse_snapshot_validates_complete_tuple();
+	test_dhcp_viptv_deconfig_preserves_returned_raw_errno();
 	test_dhcp_lease_text_fits_buffer();
 	test_dhcp_lease_duration_defaults_and_rejects_invalid_callback_values();
 	test_dhcp_lease_optional_value_select_preserves_valid_previous();

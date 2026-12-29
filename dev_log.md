@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve raw errno in IPTV DHCP deconfig operations
+
+- `dhcp_lease_viptv_deconfig_apply()` runs address clearing and route deletion independently, then returns whichever failure `dhcp_lease_deconfig_status()` selects. A raw `-1` from the address clear could therefore lose its errno when route cleanup ran afterward; likewise, a later successful clear could leave stale errno when the route operation itself returned `-1`.
+- Clear errno before each callback, capture the errno associated with each raw negative status, and restore the errno belonging to the operation whose negative status is selected for return. Clear errno before the final metadata publisher so a raw `-1` there also cannot inherit stale errno.
+- Extended the existing GNU89 DHCP lease policy regression with address-clear, route-precedence, successful-clear/failed-route, and metadata-publisher raw errno cases. The WAN DHCP callback workflow already compiles and runs this test.
+- Exact-head Actions for this source/test commit are required; no local compile or hardware test is claimed.
+
 ## 2026-12-29 — Fix Process inventory L2TP signature assertion
 
 - The Process inventory job on `67f4e425a27cce1a32d2a01a032529d0f9488a84` failed at the newly added check because `body()` returns only the function body, excluding the declaration. The check therefore looked for `int wan_start_errno` in the wrong slice.

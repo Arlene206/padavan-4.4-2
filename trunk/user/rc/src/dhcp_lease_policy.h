@@ -1228,18 +1228,45 @@ dhcp_lease_viptv_deconfig_apply(
 	const struct dhcp_lease_viptv_deconfig_ops *ops, void *context)
 {
 	int interface_status, route_status, status;
+	int interface_errno = 0, route_errno = 0;
 
 	if (!ops || !ops->clear_address || !ops->delete_routes ||
 	    !ops->publish_empty_address)
 		return EINVAL;
 
-	/* A failed interface clear must not suppress independent route cleanup. */
+	/*
+	 * Address clearing and route deletion are independent. A raw -1 from
+	 * ifconfig() must retain its errno while route cleanup still runs.
+	 */
+	errno = 0;
 	interface_status = ops->clear_address(context);
-	route_status = ops->delete_routes(context);
-	status = dhcp_lease_deconfig_status(route_status, interface_status, 0, 0);
-	if (status != 0)
-		return status;
+	if (interface_status < 0 && errno > 0)
+		interface_errno = errno;
 
+	errno = 0;
+	route_status = ops->delete_routes(context);
+	if (route_status < 0 && errno > 0)
+		route_errno = errno;
+
+	status = dhcp_lease_deconfig_status(route_status, interface_status, 0, 0);
+	if (status != 0) {
+		/*
+		 * dhcp_lease_deconfig_status() gives a non-idempotent route error
+		 * precedence over address clear. Restore errno from the operation
+		 * whose negative status is actually returned.
+		 */
+		if (status < 0) {
+			if (!dhcp_lease_route_delete_is_ok(route_status) &&
+			    route_status < 0 && route_errno > 0)
+				errno = route_errno;
+			else if (interface_status < 0 && interface_errno > 0)
+				errno = interface_errno;
+		}
+		return status;
+	}
+
+	/* A failed NVRAM metadata publication is the returned primary result. */
+	errno = 0;
 	return ops->publish_empty_address(context);
 }
 
