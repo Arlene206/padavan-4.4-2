@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "wan_viptv_static_policy.h"
+#include "service_start_status.h"
 
 struct fake_start {
 	int address_status;
@@ -566,6 +567,39 @@ test_dynamic_rollback_failure_preserves_start_error(void)
 }
 
 static void
+test_deconfig_multicast_lock_errno_survives_diagnostic(void)
+{
+	int status = 0, first_failure_errno = 0, multicast_status;
+
+	/* A failed proxy-lock release reports raw -1 and leaves its errno. */
+	errno = 0;
+	multicast_status = -1;
+	errno = EDEADLK;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, multicast_status, errno);
+	status = route_status_accumulate(status, multicast_status);
+	assert(status == -1);
+	assert(first_failure_errno == EDEADLK);
+
+	/* The callback diagnostic must not replace the lock-release cause. */
+	errno = EBUSY;
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
+	assert(errno == EDEADLK);
+
+	/* An earlier positive deconfig failure remains primary. */
+	status = EACCES;
+	first_failure_errno = 0;
+	errno = EDEADLK;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, -1, errno);
+	status = route_status_accumulate(status, -1);
+	assert(status == EACCES);
+	assert(first_failure_errno == 0);
+}
+
+
+static void
 test_dynamic_start_rejects_incomplete_callbacks(void)
 {
 	struct fake_dynamic_start f;
@@ -606,6 +640,7 @@ main(void)
 	test_dynamic_start_failure_stops_before_vlan_rollback();
 	test_dynamic_stop_failure_preserves_vlan_recovery_handle();
 	test_dynamic_rollback_failure_preserves_start_error();
+	test_deconfig_multicast_lock_errno_survives_diagnostic();
 	test_dynamic_start_rejects_incomplete_callbacks();
 	puts("Static and dynamic IPTV startup/rollback regression: PASS");
 	return 0;

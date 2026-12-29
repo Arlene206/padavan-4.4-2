@@ -354,6 +354,8 @@ jobs:
             trunk/user/rc/src/tests/wan_viptv_static_policy.c \
             -o /tmp/wan-viptv-static-policy
           /tmp/wan-viptv-static-policy
+      - name: Verify IPTV DHCPv4 and ZeroConf deconfig errno propagation
+        run: python3 scripts/check_wan_viptv_deconfig_errno.py
       - name: Compile and run IPTV proxy altnet and config publication regressions
         run: |
           set -eu

@@ -12057,25 +12057,35 @@ udhcpc_viptv_deconfig(char *man_ifname)
 		udhcpc_viptv_deconfig_delete_routes,
 		manv_viptv_deconfig_publish_empty_metadata
 	};
-	int status, multicast_status;
+	int status, multicast_status, first_failure_errno = 0;
 
 	context.ifname = man_ifname;
+	errno = 0;
 	status = dhcp_lease_viptv_deconfig_apply(&ops, &context);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		0, first_failure_errno, status, errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "IPTV DHCP deconfig incomplete on %s (status=%d); retaining lease metadata for retry",
 			   man_ifname, status);
 
 	/* Always stop multicast service, even when address or route cleanup failed. */
+	errno = 0;
 	multicast_status = stop_igmpproxy(man_ifname);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, multicast_status, errno);
+	status = route_status_accumulate(status, multicast_status);
 	if (multicast_status != 0)
 		logmessage(LOGNAME,
 			   "IPTV DHCP multicast teardown incomplete on %s (status=%d)",
 			   man_ifname, multicast_status);
-	return route_status_accumulate(status, multicast_status);
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
+	return status;
 }
 
 int
+udhcpc_viptv_mainint
 udhcpc_viptv_main(int argc, char **argv)
 {
 	int ret = 0;
@@ -12120,13 +12130,27 @@ static int
 zcip_viptv_deconfig(char *man_ifname)
 {
 	int interface_status, route_status, metadata_status = 0, multicast_status;
+	int status = 0, first_failure_errno = 0;
 
+	errno = 0;
 	interface_status = ifconfig(man_ifname, IFUP, "0.0.0.0", NULL);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, interface_status, errno);
+	status = route_status_accumulate(status, interface_status);
 	if (interface_status != 0)
 		logmessage(LOGNAME, "failed to clear ZeroConf IPTV address on %s (error=%d)", man_ifname, interface_status);
+
+	errno = 0;
 	route_status = manv_route_deconfig(man_ifname);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
+	status = route_status_accumulate(status, route_status);
 	if (interface_status == 0 && route_status == 0) {
+		errno = 0;
 		metadata_status = manv_viptv_deconfig_publish_empty_metadata(NULL);
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, metadata_status, errno);
+		status = route_status_accumulate(status, metadata_status);
 		if (metadata_status != 0)
 			logmessage(LOGNAME,
 				   "ZeroConf IPTV lease metadata clear failed on %s (status=%d)",
@@ -12134,18 +12158,22 @@ zcip_viptv_deconfig(char *man_ifname)
 	} else {
 		logmessage(LOGNAME, "ZeroConf IPTV deconfig incomplete on %s (interface=%d route=%d); preserving lease identity", man_ifname, interface_status, route_status);
 	}
+
+	errno = 0;
 	multicast_status = stop_igmpproxy(man_ifname);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, multicast_status, errno);
+	status = route_status_accumulate(status, multicast_status);
 	if (multicast_status != 0)
 		logmessage(LOGNAME, "ZeroConf IPTV multicast teardown incomplete on %s (error=%d)",
 			   man_ifname, multicast_status);
-	return route_status_accumulate(
-		route_status_accumulate(
-			route_status_accumulate(interface_status, route_status),
-			metadata_status),
-		multicast_status);
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
+	return status;
 }
 
 int
+zcip_viptv_mainint
 zcip_viptv_main(int argc, char **argv)
 {
 	int ret = 0;

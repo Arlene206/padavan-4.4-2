@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve IPTV DHCP/ZeroConf proxy-stop errno
+
+- Both `udhcpc_viptv_deconfig()` and `zcip_viptv_deconfig()` called `stop_igmpproxy()`, then emitted diagnostics and returned the aggregated status without preserving a raw `-1`/errno from proxy lifecycle-lock release. This differed from the corrected MAN and WAN teardown callers.
+- Capture the first negative errno immediately around each fallible IPTV deconfig operation, clear stale errno before calls, retain the existing first-status precedence, and restore the captured errno before returning a negative status. ZeroConf address, route and metadata cleanup still run independently, and multicast shutdown still runs after earlier failures.
+- Added GNU89 regression coverage for EDEADLK surviving a later EBUSY diagnostic and for retaining an earlier positive error; added an exact source-order checker to `wan-dhcp-callback-stability.yml`. Exact-head Actions will provide compile/runtime verification; no local firmware build or hardware test is claimed.
+
 ## 2026-12-29 — Update embedded PID 1 workflow for the L2TP errno handoff
 
 - The process lifecycle regression on `0603fbee8ce64321d68c80bef44528fd7925064b` failed in the embedded LAN/PID 1 workflow assertion because it still required the two-argument `merge_l2tp_server_start_status()` call. The standalone `check_process_lifecycle_integration.py` had already been corrected, but `.github/workflows/process-lifecycle-regression.yml` duplicated the old caller contract.
