@@ -958,7 +958,15 @@ jobs:
           )
           assert full_wan_vlan < full_wan_restore < full_wan_restore_guard
           assert full_wan_restore_guard < full_wan_restore_return < full_wan_start
-          assert "merge_l2tp_server_start_status(status,wan_remote_service_status)" in full_wan_restart_compact
+          full_wan_errno_capture = full_wan_restart_compact.index(
+    "wan_start_errno=errno;", full_wan_start
+)
+full_wan_l2tp_merge = full_wan_restart_compact.index(
+    "merge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno);",
+    full_wan_errno_capture,
+)
+assert "intwan_start_errno;" in full_wan_restart_compact
+assert full_wan_start < full_wan_errno_capture < full_wan_l2tp_merge
           assert '#include "bridge_init_policy.h"' in wan
 
           stop_lan_body = body(net_lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
@@ -1230,7 +1238,7 @@ jobs:
           reset_abort = full_wan_restart.index("aborting full WAN restart because configured WAN protocol staging failed")
           assert reset_stage < reset_restore < reset_recovery_log < reset_abort
           assert full_wan_restart.index("return wan_start_abort_with_error_state(status);", reset_abort) > reset_abort
-          l2tp_server_start = body(wan, "merge_l2tp_server_start_status(int wan_status, int remote_service_status)")
+          l2tp_server_start = body(wan, "merge_l2tp_server_start_status(int wan_status")
           l2tp_server_compact = "".join(l2tp_server_start.split())
           assert 'get_nvram_match_checked_status("l2tp_srv_t","1",&l2tp_enabled)' in l2tp_server_compact
           assert "route_status_l2tp_server_start_allowed(remote_service_status,l2tp_config_status,l2tp_enabled)" in l2tp_server_compact
@@ -1248,7 +1256,14 @@ jobs:
               compact_caller = "".join(caller.split())
               assert "start_wan_with_remote_service_status(" in compact_caller
               assert "&wan_remote_service_status);" in compact_caller
-              assert "merge_l2tp_server_start_status(status,wan_remote_service_status)" in compact_caller
+              assert "intwan_start_errno;" in compact_caller
+              wan_call = compact_caller.index("start_wan_with_remote_service_status(")
+              wan_errno_capture = compact_caller.index("wan_start_errno=errno;", wan_call)
+              l2tp_merge = compact_caller.index(
+                  "merge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno)",
+                  wan_errno_capture,
+              )
+              assert wan_call < wan_errno_capture < l2tp_merge
           restore_policy = body(wan_route_policy, "rc_wan_restore_lan_routes_after_failed_step(")
           first_restore = restore_policy.index("route_status = restore(lan_ifname);")
           retry_restore = restore_policy.index("if (route_status != 0)", first_restore)
@@ -1273,7 +1288,7 @@ jobs:
 
           assert '#include "route_status_policy.h"' in net
           assert '#include "route_status_policy.h"' in wan
-          l2tp_server_merge = body(wan, "merge_l2tp_server_start_status(int wan_status, int remote_service_status)")
+          l2tp_server_merge = body(wan, "merge_l2tp_server_start_status(int wan_status")
           assert "route_status_l2tp_server_start_allowed(" in l2tp_server_merge
           assert "xl2tp_status = safe_start_xl2tpd();" in l2tp_server_merge
           assert "L2TP server startup skipped because WAN route readiness was not verified" in l2tp_server_merge
