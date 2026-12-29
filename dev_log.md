@@ -1,3 +1,9 @@
+## 2026-12-29 — Match VPN-up errno checker to multi-line source
+
+- Exact SHA `ceac5e851e3ea6e45c0f9040c3f638d4aa3c8d67`: AI handoff contract run `52525221232` success; Process inventory run `52525221337` in_progress; VPN lifecycle run `52525221280` failed only at the new Python source-order assertion after all GNU89/Werror/ASan/UBSan policy tests had passed.
+- The new source correctly records `kill_services()` failure with a multi-line `vpn_server_callback_first_errno(saved_errno, errno)` call. The checker incorrectly demanded a one-line rendering; replaced that token with the multiline call prefix while retaining its ordering assertion.
+- No production source changes in this correction. Exact-head VPN and AI workflows must be checked again.
+
 ## 2026-12-29 — Preserve first error across VPN server PPP-up cleanup
 
 - Follow-up caller audit found multiple `ipup_vpns_main()` branches that set `cleanup_failed` but left `saved_errno` unset: multicast ifconfig, remote-LAN route installation, bcrelay stop/start, LAN bridge readiness rejection and optional up-hook failure.

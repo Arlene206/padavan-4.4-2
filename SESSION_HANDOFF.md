@@ -24,6 +24,7 @@ This slice fixes stale errno leakage around `vpns_firewall_permission()`:
 Follow-up caller audit found that `ipup_vpns_main()` could return failure with no useful errno: failed multicast ifconfig, remote-route install, bcrelay stop/start, bridge readiness rejection and optional up-hook execution set `cleanup_failed` without consistently populating `saved_errno`. The callback now captures first route/readiness/stop errors and normalizes synchronous command failures through `vpn_server_callback_command_failure_errno()` before later cleanup/logging. A regression and exact-source order checks cover those operations.
 
 ## Verification boundary
+- Exact SHA `ceac5e851e3ea6e45c0f9040c3f638d4aa3c8d67`: AI handoff documentation contract run `52525221232` success. VPN server lifecycle run `52525221280` FAILED after all GNU89/Werror/ASan/UBSan C policy binaries passed; source checker check_vpn_server_lifecycle.py expected a one-line saved_errno = vpn_server_callback_first_errno(saved_errno, errno);, but production code uses a valid multi-line call in the relay-stop failure branch. This checker-only correction matches the actual multi-line source. Process inventory run `52525221337` in_progress.
 - Exact SHA `b4882718f51bdc3a3448344c1e96cebc0cd83a03`: VPN server lifecycle run `52524099423` SUCCESS. AI handoff run `52524099446` and Process lifecycle inventory run `52524099407` were in progress at last poll; these are not reported as passing. This validates the firewall errno slice only, not this VPN-up caller change.
 
 - Parent `4e31ba09992c3e681a13ac1834a2e34e4a4d2c72` had 15/15 push workflows pass, including XY-C1 cross-build, TRX verification and artifact upload (L3 for that SHA only).
@@ -36,8 +37,8 @@ Follow-up caller audit found that `ipup_vpns_main()` could return failure with n
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head VPN lifecycle and AI handoff Actions for this VPN-up operation errno slice. Parent `b4882718f51bdc3a3448344c1e96cebc0cd83a03` VPN lifecycle run `52524099423` passed; confirm the updated callback source, policy tests and checker on this exact SHA.
-2. After validation, continue to a different service lifecycle boundary with a focused source-level defect and regression.
+1. Verify exact-head VPN lifecycle and AI handoff Actions for this checker-token correction. The previous SHA compiled and passed every C policy test; the only failure was the checker's single-line expectation for a multi-line errno helper call. Confirm the corrected checker and VPN workflow.
+2. Continue the confirmed disconnect-callback gap next: the VPN down hook and final bcrelay stop failures still set `cleanup_failed` without preserving command/kill errno. Capture and normalize those errors with a focused regression, then re-run exact-head VPN CI.
 3. Keep positive `_eval()`/child command exit statuses distinct from errno; normal child failures map to EIO, while matching infrastructure errno is preserved.
 
 ## Mandatory handoff checkpoint

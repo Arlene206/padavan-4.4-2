@@ -2135,7 +2135,7 @@ mode_read_call = down.index(
 )
 mode_read_failure = down.index("if (mode_status != 0) {", mode_read_call)
 mode_errno_capture = down.index(
-    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    "saved_errno = vpn_server_callback_first_errno(",
     mode_read_failure,
 )
 final_cleanup_failure = down.index("if (cleanup_failed) {", mode_errno_capture)
