@@ -909,8 +909,17 @@ assert "test_multicast_errno_is_returned_without_gateway" in VIPTV_TEST
 assert "test_snapshot_errno_survives_address_clear_failure" in VIPTV_TEST
 assert "test_ifname_publish_errno_survives_vlan_rollback" in VIPTV_TEST
 assert "test_old_vlan_remove_errno_survives_identity_restore" in VIPTV_TEST
+wan_log_macro_start = WAN_SOURCE.index("#define RC_WAN_LOGMESSAGE")
+wan_log_macro_end = WAN_SOURCE.index(
+    "\\n\\nstatic int", wan_log_macro_start
+)
+wan_log_macro = WAN_SOURCE[wan_log_macro_start:wan_log_macro_end]
+# Remove preprocessor continuations before comparing the C macro token stream.
+wan_log_macro_tokens = compact_tokens(
+    wan_log_macro.replace(chr(92) + chr(10), "")
+)
 assert ("do{intrc_wan_log_saved_errno=errno;logmessage(__VA_ARGS__);"
-        "errno=rc_wan_log_saved_errno;}while(0)") in compact(WAN_SOURCE)
+        "errno=rc_wan_log_saved_errno;}while(0)") in wan_log_macro_tokens
 for signature in (
     "rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)",
     "rollback_viptv_vlan_setup(struct soft_bridge_other_entry *entry)",

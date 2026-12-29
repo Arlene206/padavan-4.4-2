@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix checker normalization for errno-preserving WAN macro
+
+- Exact-head Firewall #52567147465 on `5ff68f1...` reached the updated WAN regression and failed at the macro check. The implementation uses C preprocessor line continuations, whereas the checker passed the whole source through whitespace-folding `compact()`; its no-space token expectation could never match.
+- The checker now isolates `RC_WAN_LOGMESSAGE`, removes backslash-newline continuations and compares normalized tokens. This is a test-contract correction only; no production source is changed.
+- Re-run all exact-head host and firmware workflows after this correction. Same-SHA Build/TRX/artifact and hardware evidence remain unclaimed.
+
 ## 2026-12-29 — Preserve the first negative errno in system-control refresh
 
 - The second `set_passthrough_pppoe(1)` caller is in `restart_all_sysctl()`. It previously logged relay errors and continued independent SMB fastpath work without preserving a raw `-1/errno` result. The same function also aggregates other operations that can use the negative errno convention.
