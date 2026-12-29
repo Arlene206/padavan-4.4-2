@@ -1,3 +1,10 @@
+## 2026-12-29 — Reject malformed records in the disk spindown mount inventory
+
+- `spindown_mount_status()` used a six-field count to reject truncated/extra-column rows, but did not validate the four text fields or numeric dump/pass fields. A malformed six-column record on an unrelated mount could be accepted as part of a complete snapshot and allow `hdparm` to stop a disk.
+- The parser now rejects blank rows, missing mount fields, and nonnumeric dump/pass metadata as UNKNOWN. Regressions cover malformed dump/pass columns on unrelated mounts and a blank row; the storage source checker locks the same validation to the test.
+
+---
+
 ## 2026-12-29 — Reject malformed six-column automount inventory rows
 
 - The USB automount `mount_from_device()` parser rejected truncated and extra-column rows, but accepted malformed six-column records because it validated only `NF == 6`. Invalid dump/pass metadata on an unrelated mount row could therefore be ignored while the parser returned `owned` or `absent` for the requested mountpoint.

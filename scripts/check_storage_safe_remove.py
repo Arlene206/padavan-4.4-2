@@ -179,6 +179,8 @@ daemon_wait_policy = read("trunk/user/rc/src/service_daemon_wait_policy.h")
 workflow = read(".github/workflows/storage-hotplug-stability.yml")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 fsck_automount = read("trunk/user/scripts/files/sbin/automount.sh")
+spindown_source = read("trunk/user/scripts/files/sbin/spindown.sh")
+spindown_test = read("trunk/user/scripts/tests/spindown_mount_guard.sh")
 mount_owner_test = read("trunk/user/scripts/tests/storage_mountpoint_inventory.sh")
 fsck_status_policy = read("trunk/user/scripts/files/sbin/storage_fsck_status.sh")
 fsck_status_test = read("trunk/user/scripts/tests/storage_checker_status.sh")
@@ -3429,6 +3431,14 @@ require('cat "$mounts_file" 2>/dev/null && printf' in mount_owner_reader and
         "invalid 0" in mount_owner_test and "0 invalid" in mount_owner_test and
         "unterminated rows: PASS" in mount_owner_test,
         "automount mount ownership must reject malformed six-column rows and incomplete procfs snapshots")
+
+spindown_mount_reader = body(spindown_source, "spindown_mount_status()")
+require("NF == 0 { invalid = 1; next }" in spindown_mount_reader and
+        "NF != 6 || $1 == \"\" || $2 == \"\" || $3 == \"\"" in spindown_mount_reader and
+        "$4 == \"\" || $5 !~ /^[0-9]+$/ || $6 !~ /^[0-9]+$/" in spindown_mount_reader and
+        "invalid 0" in spindown_test and "0 invalid" in spindown_test and
+        "blank row also makes the complete mount inventory UNKNOWN" in spindown_test,
+        "spindown must reject malformed six-column and blank mount records before allowing hdparm")
 require('trunk/user/scripts/tests/storage_mountpoint_inventory.sh' in workflow and
         workflow.count('"trunk/user/scripts/tests/storage_mountpoint_inventory.sh"') >= 2,
         "storage push/PR filters must run the mount-owner inventory regression")

@@ -169,6 +169,25 @@ EOF
 spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
 [ "$status" -eq 2 ]
 
+# Six columns alone do not prove a valid procfs row. Validate dump/pass
+# metadata even on unrelated mounts before authorizing a disk spindown.
+cat > "$tmp/mounts" <<'EOF'
+/dev/sdb1 /mnt/other ext4 rw 0 0
+/dev/sdc1 /mnt/bad-dump ext4 rw invalid 0
+EOF
+spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
+[ "$status" -eq 2 ]
+cat > "$tmp/mounts" <<'EOF'
+/dev/sdb1 /mnt/other ext4 rw 0 0
+/dev/sdc1 /mnt/bad-pass ext4 rw 0 invalid
+EOF
+spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
+
+# A blank row also makes the complete mount inventory UNKNOWN.
+printf '/dev/sdb1 /mnt/other ext4 rw 0 0\n\n' > "$tmp/mounts"
+spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
+[ "$status" -eq 2 ]
+
 # A successfully read but empty mount inventory is incomplete, not proof
 # that no filesystems are mounted.
 : > "$tmp/empty"

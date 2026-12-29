@@ -175,8 +175,9 @@ spindown_mount_status() {
 	esac
 
 	if ! spindown_mount_sources=$(printf '%s' "$spindown_mount_snapshot" | awk -v root="$spindown_device_root" '
-NF == 0 { next }
-NF != 6 {
+NF == 0 { invalid = 1; next }
+NF != 6 || $1 == "" || $2 == "" || $3 == "" ||
+    $4 == "" || $5 !~ /^[0-9]+$/ || $6 !~ /^[0-9]+$/ {
 	invalid = 1
 	next
 }
