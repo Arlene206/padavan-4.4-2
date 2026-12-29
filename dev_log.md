@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve ttyd startup transaction errno after logging
+
+- `start_ttyd_with_mode()` captures the shell transaction failure errno and writes it back before logging, but returned `start_status` immediately after `logmessage()` without restoring it. The boot aggregator and public callers capture errno to preserve the primary start cause; syslog can clobber it.
+- Restore `start_errno` after the diagnostic using `rc_service_lifecycle_restore_errno()`. Extend the process-integration checker to require errno capture → log → restore → return ordering. The shell-owned lock, detached process readiness and rollback logic remain unchanged.
+- On parent SHA `ba751b91c4d7600fd100496e56c385dddf512bd0`, Process #52467472202, LLTD #52467472311, XY-C1 #52467472500 and Logger #52467472462 were queued; AI handoff #52467472039 was pending. New exact-head Process and XY-C1 checks are required. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Preserve logger lifecycle-lock errno after diagnostics
 
 - `start_logger()` and `stop_logger()` both returned a normalized lock-acquisition failure after logging it, but did not restore the captured `lock_status` after `logmessage()`. Since syslog may overwrite errno, callers could observe a different cause than the lifecycle lock failure.

@@ -4986,6 +4986,13 @@ assert "optional_daemon_presence(" not in ttyd_start
 assert "optional_daemon_start_status(" not in ttyd_start
 assert "optional_daemon_rollback_failed_start(" not in ttyd_start
 assert "errno = start_errno;" in ttyd_start
+ttyd_errno_capture = ttyd_start.index("errno = start_errno;")
+ttyd_log = ttyd_start.index("logmessage(", ttyd_errno_capture)
+ttyd_restore = ttyd_start.index(
+    "rc_service_lifecycle_restore_errno(start_errno);", ttyd_log
+)
+ttyd_return = ttyd_start.index("return start_status;", ttyd_restore)
+assert ttyd_errno_capture < ttyd_log < ttyd_restore < ttyd_return
 assert "return start_status;" in ttyd_start
 ttyd_start_wrapper_compact = " ".join(ttyd_start_wrapper.split())
 assert 'service_enabled_mode_status( "ttyd", "ttyd_enable", &ttyd_mode);' in ttyd_start_wrapper_compact

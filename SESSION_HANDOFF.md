@@ -2,31 +2,39 @@
 
 ## Current repository state
 
-- Main parent for this slice: `c13d68bc8bc3f14f3fe0f667d0f6b89e0e6713cb`; this change preserves logger lifecycle lock-acquisition errno after the startup/stop refusal diagnostics.
+- Main parent for this slice: `ba751b91c4d7600fd100496e56c385dddf512bd0`; this change preserves ttyd shell startup transaction errno after the failure diagnostic.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup recovery and backup audit are complete; do not repeat.
-- XUPnPD process-group isolation: `1b67d60e4831ad9b9b34d7f79c70a89f48707d1c`; exact XUPnPD #52465838636, Process #52465838422, NVRAM #52465838471 and AI handoff #52465838587 PASS.
-- Infosvr restart stale-errno: `f131520b48de6ad5be5345cbdeeb550f5ad3dca8`; exact Infosvr #52465604210 and AI handoff #52465604266 PASS.
-- Shared LAN readiness fix #`f8bdac52be4c810354d6869a6ebcbf206a051f65`; listener/UPnP authorization #`ba27ffd84538ff5c9f5d6cae4f159b5cb9976b0b`; checked selector #`000ade6212ae6abcc5f796f4ab28a7a6c0693978`; RStats #`f0be6159bd31aed78128bce0459f4374b8dd0d9a`; klogd #`953f4501df18840f5d21a4d9e796ee4b2f2b00f9`; crond #`39ea6bf8db3ffe66c5814fb43a080ac823907467`; LLTD #`c13d68bc8bc3f14f3fe0f667d0f6b89e0e6713cb`. Exact-SHA validations for the latest changes remain pending where not already explicitly reported.
-- On `c13d68bc8bc3f14f3fe0f667d0f6b89e0e6713cb`, LLTD #52467358260, Process #52467358337, XY-C1 #52467358262, Crond #52467357749, Logger #52467358300 and AI handoff #52467357489 were queued at last poll.
-- The last recorded full XY-C1 L3 pass remains #52462359324 on older production SHA `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`; every subsequent production change needs fresh Build, TRX and artifact PASS on one exact SHA.
-- Frozen branch stays untouched. Main-only work uses complete Git trees, one atomic commit per task, and non-forced expected-parent ref updates. Never force push or create a work branch/PR.
+- Recent errno fixes:
+  - Infosvr restart stale stop errno: `f131520b48de6ad5be5345cbdeeb550f5ad3dca8` (Infosvr #52465604210 PASS; AI handoff #52465604266 PASS).
+  - LAN readiness: `f8bdac52be4c810354d6869a6ebcbf206a051f65`.
+  - Protected/remote/UPnP listener authorization: `ba27ffd84538ff5c9f5d6cae4f159b5cb9976b0b`.
+  - Checked enable selector: `000ade6212ae6abcc5f796f4ab28a7a6c0693978`.
+  - RStats readiness and lifecycle locks: `f0be6159bd31aed78128bce0459f4374b8dd0d9a`.
+  - klogd readiness: `953f4501df18840f5d21a4d9e796ee4b2f2b00f9`.
+  - crond timezone: `39ea6bf8db3ffe66c5814fb43a080ac823907467`.
+  - LLTD readiness and lock failures: `c13d68bc8bc3f14f3fe0f667d0f6b89e0e6713cb`.
+  - Logger lock acquisition failures: `ba751b91c4d7600fd100496e56c385dddf512bd0`.
+  Exact validations for later production SHAs remain pending unless stated.
+- On parent `ba751b91c4d7600fd100496e56c385dddf512bd0`, Process #52467472202, LLTD #52467472311, XY-C1 #52467472500 and Logger #52467472462 were queued; AI handoff #52467472039 was pending.
+- Last recorded full XY-C1 L3 pass remains #52462359324 on older production SHA `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`. Each later production SHA needs Build, TRX verification and artifact upload PASS on that identical SHA.
+- Frozen branch remains untouched. Main-only work uses complete Git trees, one atomic commit per task and non-forced expected-parent updates. Never force push or create a work branch/PR.
 
 ## Active task
 
-Preserve logger lifecycle-lock errno after diagnostics.
+Preserve ttyd startup transaction errno after logging.
 
-- `start_logger()` and `stop_logger()` captured lock-acquisition errno, logged a refusal and returned without restoring it. Syslog may clobber errno.
-- Restore the saved lock status after each diagnostic. The dedicated logger lifecycle checker verifies both log → restore → return branches. The syslogd/klogd child wrappers have no logging on their lock-failure branch and need no change.
+- `start_ttyd_with_mode()` had captured the shell helper failure errno, logged it and returned without restoring it. Syslog may replace errno before PID 1/callers capture it.
+- Restore saved `start_errno` after the log. The process-integration source contract now checks capture → log → restore → return; shell-owned lifecycle serialization and rollback remain unchanged.
 
 ## Verification boundary
 
-- Exact parent-SHA LLTD #52467358260, Process #52467358337, XY-C1 #52467358262, Crond #52467357749, Logger #52467358300 and AI handoff #52467357489 were queued at last poll. These do not validate this new source SHA.
-- This slice changes firmware production source. Inspect exact-head Logger and Process checks, then same-SHA XY-C1 Build, TRX verification and artifact upload. L3 requires all three firmware stages to PASS on one identical SHA.
+- Exact parent-SHA Process #52467472202, LLTD #52467472311, XY-C1 #52467472500 and Logger #52467472462 were queued; AI handoff #52467472039 was pending. These are not verification of this new source SHA.
+- This production-source change needs exact-head Process regression and same-SHA XY-C1 Build, TRX verification and artifact upload. L3 requires all three firmware stages PASS on one SHA.
 - Physical-router L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Poll exact-SHA Logger, Process, LLTD and XY-C1 Actions on the new main SHA. Confirm the logger source checker asserts both public lock-failure errno paths and inspect the GNU89 ASan/UBSan lock regression. Confirm Build XY-C1, TRX verification and artifact upload all refer to that same SHA. Diagnose any failures. While unrelated workflows are pending, continue another concrete caller-backed lifecycle/status repair. Do not repeat startup recovery or closed storage, wireless, firewall, IPv6, PPP and Optware audits.
+Poll exact-SHA Process, XY-C1 and AI handoff workflows for the new main SHA. Verify the ttyd capture → log → restore → return source assertion, then inspect Build XY-C1, TRX verification and artifact upload for that same SHA. Diagnose failures from logs. Continue a separate caller-backed status/lifecycle fix while unrelated Actions are pending. Do not repeat startup recovery or closed storage, wireless, firewall, IPv6, PPP and Optware audits.
 
 ## Mandatory handoff checkpoint
 
