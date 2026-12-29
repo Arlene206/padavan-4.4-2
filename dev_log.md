@@ -1,3 +1,9 @@
+## 2026-12-30 — Restore WAN route workflow YAML block indentation
+
+- The WAN route workflow run #52592026587 on exact SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37` completed failure without creating any jobs. The source file showed the newly inserted `callback_cleanup_status != 0` assertion at column 1, outside the Python `run: |` scalar.
+- Re-indented that one assertion to match the surrounding block. No checker semantics or product source changed.
+- Exact-head WAN route and AI handoff Actions must validate the corrected workflow/document checkpoint.
+
 ## 2026-12-30 — Fix remaining WAN route callback lifecycle assertions
 
 - WAN route status #52591448416 on exact SHA `949f0d35b05d4cd78c03f90bfba9e51eb269b51f` failed in the inline source contract at the old no-argument callback-cleanup expectation.

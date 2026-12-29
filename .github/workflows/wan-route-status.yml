@@ -2312,7 +2312,7 @@ jobs:
           assert callback_start.count("cleanup_status = remove_cb_links(1);") == 2
           assert "callback_cleanup_status = remove_cb_links(" in callback_stop
           assert "wan_teardown_wpacli_callback_remove_allowed(" in callback_stop
-assert "callback_cleanup_status != 0" in callback_stop
+          assert "callback_cleanup_status != 0" in callback_stop
           assert "callbacks=%d" in callback_stop
 
           deferred_connect = body(wan, "deferred_wan_connect(void)")

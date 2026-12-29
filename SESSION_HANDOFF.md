@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 98d67df257f8eeed9f1a33762da1535360c619a3 (`test(process): align WAN callback cleanup integration contract`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37 (`test(wan): verify selective callback cleanup contract`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -50,23 +50,25 @@ Continue development on `main`, using one atomic main commit per logical source/
 - The process-lifecycle integration source contract also retained the obsolete zero-argument `remove_cb_links()` assumption. Its failing exact-b099 assertion at line 2512 is now updated to accept the status-aware call while requiring `wan_teardown_wpacli_callback_remove_allowed()` to remain in the stop path; this does not weaken the EAPOL/interface shutdown gate.
 
 - The WAN route-status inline source contract still assumed unconditional `remove_cb_links()` and the old `remove_cb_links(void)` signature. It now requires the status-aware `wan_teardown_wpacli_callback_remove_allowed(ifdown_status,eapol_stop_status)` call, the `remove_cb_links(int remove_wpacli)` helper, and both startup remove-all invocations.
+
+- The first WAN route workflow edit placed one new Python assertion at column 1 instead of inside the YAML `run: |` block. That made the workflow fail before creating any job on SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`; the assertion is now indented consistently with its surrounding block. The semantic callback-policy checks are unchanged.
 ## Verification boundary
 
-- WAN source SHA `44abbd0bd864418255310cb25947d364d825b57a` and checker-followup SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`: WAN teardown #52590843560, Firewall #52590843633, HTTPD security #52590843527, USB modem identity #52590843491 and selected MiniUPnP checks completed SUCCESS.
-- Exact b099 SHA: Process inventory/lifecycle #52590843628 failed in `scripts/check_process_lifecycle_integration.py` at its stale no-argument callback-cleanup token; the correction is committed on `98d67df257f8eeed9f1a33762da1535360c619a3`. This was a static integration assertion after earlier runtime/host regressions, not evidence of a WAN runtime defect.
-- Exact SHA `949f0d35b05d4cd78c03f90bfba9e51eb269b51f`: WAN DHCP callback #52591448434 completed SUCCESS; WAN route status #52591448416 failed at a remaining stale inline no-argument callback assertion in `.github/workflows/wan-route-status.yml`. This commit updates its conditional cleanup, helper signature and remove-all startup contracts.
-- Exact SHA `98d67df257f8eeed9f1a33762da1535360c619a3`: Process inventory/lifecycle #52591689475 was queued at last inspection. The current route workflow and handoff correction require fresh exact-head checks.
-- Exact b099 SHA: XY-C1 firmware validation #52590843453 remained IN_PROGRESS at last inspection; no Build/TRX/artifact or router L4 result is inferred.
-- Exact SHA `1b76d6f5f4707d3ad2d1467e7f391c9e0a092838`: MiniUPnP atomic configuration publication #52591025923 completed SUCCESS after the compact-helper expectation correction.
-- Older `fcf1d29...` process host L2/XY/DBDC success results do not validate the later WAN source change.
-- No local checkout/toolchain or hardware is available; local GNU89/ASAN, MIPS Build/TRX/artifacts and router L4 are not claimed.
+- WAN source SHA `44abbd0bd864418255310cb25947d364d825b57a` and checker-only SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`: WAN teardown #52590843560, Firewall #52590843633, HTTPD #52590843527, USB modem #52590843491 and several MiniUPnP regressions completed SUCCESS.
+- Exact b099 SHA: Process lifecycle #52590843628 failed at the stale no-argument callback cleanup in `check_process_lifecycle_integration.py`; fixed on `98d67df257f8eeed9f1a33762da1535360c619a3`.
+- Exact SHA `949f0d35b05d4cd78c03f90bfba9e51eb269b51f`: WAN DHCP callback #52591448434 completed SUCCESS. WAN route status #52591448416 failed at its stale inline cleanup call; source contract was corrected in `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`.
+- Exact SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`: the self-triggered WAN route workflow run #52592026587 failed before creating any job (0 jobs); the just-added policy assertion was at column 1 outside the YAML block scalar. The current commit restores indentation. AI handoff #52592029256 was queued at last inspection.
+- Exact SHA `98d67df...`: Process inventory run #52591689475 was IN_PROGRESS at last inspection. Exact b099 XY-C1 #52590843453 was IN_PROGRESS at last inspection.
+- Exact SHA `1b76d6f5f4707d3ad2d1467e7f391c9e0a092838`: MiniUPnP atomic configuration publication #52591025923 completed SUCCESS.
+- Older `fcf1d29...` process host/XY/DBDC PASS results do not validate later WAN source changes.
+- No local checkout/toolchain or physical hardware is available; local GNU89/ASAN, MIPS Build/TRX/artifact and router L4 are not claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head WAN route-status Action triggered by this workflow correction; require the selective callback policy call, helper signature and `remove_cb_links(1)` startup rollback assertions to pass.
-2. Inspect Process inventory/lifecycle #52591689475 on `98d67df...` after it starts; confirm the callback integration contract correction passes.
-3. Check XY-C1 #52590843453 on `b0997cf...` to its final status and inspect first compiler error if it fails. Reconcile any new same-source successor before claiming firmware L3.
-4. Keep frozen backup unchanged and continue the next caller-backed P1 lifecycle/network fix after exact-head gates.
+1. Inspect the WAN route status workflow on this commit; require it to create a job and pass the now-correctly-indented selective callback cleanup source contract.
+2. Inspect AI handoff validation #52592029256 from the previous SHA and the successor on this commit; confirm the mandatory checkpoint heading and rules are accepted.
+3. Inspect Process inventory #52591689475 on `98d67df...` and XY-C1 #52590843453 on `b0997cf...` to their final conclusions; diagnose first error logs if they fail.
+4. Continue the next caller-backed P1 lifecycle/network defect with atomic changes and exact-head tests; preserve backup unchanged.
 
 ## Mandatory handoff checkpoint
 
