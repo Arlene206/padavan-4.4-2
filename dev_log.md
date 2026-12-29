@@ -1,3 +1,10 @@
+## 2026-12-29 — Fix USB deferred-start checker whitespace contract and repair handoff
+
+- Exact USB hotplug run 52530335641 on SHA ec1c76bf165fdb4f38f5ed53e0d83709e3471229 failed at inline Python line 1136. The checker compared a single-line assignment string, but production formats the same rc_first_service_start_status() call over multiple C lines in the child-result failure branch. The checker now normalizes whitespace and separately checks that branch's conditional status merge and the async Optware launch-failure branch's -1 merge/return.
+- Samba transaction durability checker exact-head run 52530630989 passed on a3c6fcfe9b36ad7330a0bc4145b62587a034b55c. The AI handoff run 52530630973 on that SHA failed only because the handoff lacked the exact capitalized phrase Before context exhaustion; the handoff is rewritten with required headings, rules, exact CI state and next action.
+- This slice changes the USB workflow source contract and continuity records only; no production code changed. Exact-head USB and AI handoff Actions are pending for the resulting main SHA. XY-C1 run 52529607169 for product SHA 35e4a2530985ed3eb6d5271563999855a7544afc was still IN_PROGRESS at last check.
+- No local checkout/build, firmware L3 or physical-router L4 validation is claimed.
+
 ## 2026-12-29 — Align Samba transaction errno checker with immediate first-error capture
 
 - Samba share stability on exact parent SHA `35e4a2530985ed3eb6d5271563999855a7544afc` failed at `scripts/check_samba_transaction_durability.py:379`. The failed check required the old one-time unconditional operation errno snapshot in both callers.

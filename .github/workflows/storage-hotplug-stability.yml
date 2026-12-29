@@ -2085,7 +2085,22 @@ jobs:
           assert "result_status = rc_first_service_start_status(integrated_start_status, 1);" in deferred_start
           assert "return result_status;" in deferred_start
           assert "need_optware ? -1 : 0" in deferred_start
-          assert "result_status = rc_first_service_start_status(integrated_start_status, need_optware ? -1 : 0);" in deferred_start
+          deferred_start_compact = "".join(deferred_start.split())
+          child_failure_start = deferred_start_compact.index(
+              "if(child_result==STORAGE_OPTWARE_START_CHILD_FAILURE)"
+          )
+          no_optware_start = deferred_start_compact.index(
+              "if(!need_optware)", child_failure_start
+          )
+          child_failure_block = deferred_start_compact[child_failure_start:no_optware_start]
+          assert "result_status=rc_first_service_start_status(integrated_start_status,need_optware?-1:0);" in child_failure_block
+          optware_failure_start = deferred_start_compact.index(
+              "if(storage_optware_start_async()!=0)"
+          )
+          optware_failure_end = deferred_start_compact.index("}", optware_failure_start) + 1
+          optware_failure_block = deferred_start_compact[optware_failure_start:optware_failure_end]
+          assert "result_status=rc_first_service_start_status(integrated_start_status,-1);" in optware_failure_block
+          assert "returnresult_status;" in optware_failure_block
           assert "return result_status;" in deferred_start
           integrated_start_call = deferred_start.index("integrated_start_status = start_stor_apps();")
           storage_unlock = deferred_start.index("file_unlock(storage_lock);", integrated_start_call)
