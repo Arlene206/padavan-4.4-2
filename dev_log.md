@@ -1,3 +1,9 @@
+## 2026-12-29 — Separate WANX IPv6 type and interface errno matchers
+
+- Exact-head USB modem, Firewall Startup and Process inventory checks for `348d38154c401c54b04b3f332806a1045c11382c` progressed past static MAN MTU/address checks and exposed the next copied matcher defect in `scripts/check_modem_wan_start_status.py`: the IPv6 PPP-interface selection assertion reused the transport-type capture token, so it searched for an `ipv6_type_status` capture after the actual `ipv6_if_status` call and failed with `ValueError` at line 1100.
+- Add a distinct `wanx_ipv6_if_capture` token and assert the correct `ipv6_if_status` argument. Confirm both type and interface call/capture order against the current source body.
+- No production source changed in this checker-only slice. Exact-head Actions for the next commit are the verification boundary.
+
 ## 2026-12-29 — Repair static MAN errno checker normalization
 
 - Exact-head USB modem Actions for `de247447c22901f0f573f653b6cad51af169bec5` reached the MAN MTU source contract and failed because its `wanx` fragment uses `compact()` (collapse formatting whitespace to one space), while the errno call/capture matchers searched for whitespace-free tokens. This caused `ValueError: substring not found` at the MTU call lookup.

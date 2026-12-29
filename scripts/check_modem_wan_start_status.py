@@ -1097,8 +1097,12 @@ wanx_ipv6_type_capture_pos = launch_wanx.index(
 )
 wanx_ipv6_if_call = "errno=0;ipv6_if_status=is_wan_ipv6_if_ppp_status(&ipv6_is_ppp);"
 wanx_ipv6_if_pos = launch_wanx.index(wanx_ipv6_if_call, wanx_ipv6_type_capture_pos)
+wanx_ipv6_if_capture = (
+    "launch_failure_errno=rc_service_start_first_negative_errno("
+    "launch_status,launch_failure_errno,ipv6_if_status,errno);"
+)
 wanx_ipv6_if_capture_pos = launch_wanx.index(
-    wanx_ipv6_probe_capture, wanx_ipv6_if_pos
+    wanx_ipv6_if_capture, wanx_ipv6_if_pos
 )
 wanx_ipv6_up_call = "errno=0;ipv6_status=wan6_up(man_ifname,unit);"
 wanx_ipv6_up_capture = (
