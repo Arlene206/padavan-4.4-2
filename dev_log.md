@@ -1,3 +1,11 @@
+## 2026-12-29 — Preserve VPN server disconnect route and process-scan errno
+
+- The down callback received positive errno-style remote-LAN route failures (including an invalid peer route intent), logged them and continued teardown without adding the first cause to its final `-1`/errno result.
+- An unknown bcrelay process inventory also logged `snapshot.error` but did not preserve it; the snapshot cleanup occurred before the callback returned, so the operation errno needed to be selected before release.
+- Capture route status through the first-error selector and call `process_inventory_presence_errno()` before snapshot release. Positive `_eval()` statuses are untouched and are not treated as errno.
+- Added regression cases for route-vs-later-scan precedence and UNKNOWN/RUNNING/ABSENT process scan errno selection, plus exact-source order checks. The separate VPN client down audit found route helpers return positive errno values, journal I/O normalizes raw syscall failures, and DNS/NVRAM/hooks use positive statuses; no additional client-side raw errno gap was confirmed.
+- Exact parent `bc4f024da677ef9963a330db07704e9eff568bb7` passed VPN lifecycle run `52521999754` and AI handoff contract run `52521999689`. Verify those workflows again on this SHA. No full firmware/device validation is claimed.
+
 ## 2026-12-29 — Preserve VPN disconnect lease-inventory errno through teardown
 
 - The disconnect callback could fail lease-lock acquisition, safe lease-file pruning, lease-lock release or final lifecycle-lock release, then continue teardown and return `-1` without retaining the first raw errno.

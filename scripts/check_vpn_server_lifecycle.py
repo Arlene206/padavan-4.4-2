@@ -2202,6 +2202,58 @@ require(
     and "test_down_lease_inventory_errno_survives_teardown();" in callback_test,
     "VPN down callback must preserve first errno from lease inventory and lock operations",
 )
+down_invalid_peer = down.index("if (!vpn_server_lease_peer_name_valid(peer_name))")
+down_invalid_route_status = down.index("route_status = EINVAL;", down_invalid_peer)
+down_invalid_route_errno = down.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);",
+    down_invalid_route_status,
+)
+down_invalid_peer_log = down.index(
+    "VPN down callback has no valid peer name", down_invalid_route_errno
+)
+down_route_call = down.index(
+    "route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0);",
+    down_invalid_peer_log,
+)
+down_route_failure = down.index("if (route_status != 0)", down_route_call)
+down_route_errno = down.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);",
+    down_route_failure,
+)
+down_route_log = down.index(
+    "cannot remove remote-LAN route for peer", down_route_errno
+)
+down_inventory_scan = down.index(
+    'presence = process_inventory_scan("bcrelay", &snapshot);'
+)
+down_inventory_snapshot_error = down.index(
+    "scan_error = snapshot.error;", down_inventory_scan
+)
+down_inventory_unknown = down.index(
+    "if (presence != PROCESS_PRESENCE_RUNNING &&", down_inventory_snapshot_error
+)
+down_inventory_errno = down.index(
+    "scan_error = process_inventory_presence_errno(", down_inventory_unknown
+)
+down_inventory_capture = down.index(
+    "saved_errno = vpn_server_callback_first_errno(", down_inventory_errno
+)
+down_snapshot_release = down.index(
+    "process_snapshot_release(&snapshot);", down_inventory_capture
+)
+require(
+    down_invalid_peer < down_invalid_route_status < down_invalid_route_errno
+    < down_invalid_peer_log < down_route_call < down_route_failure
+    < down_route_errno < down_route_log < down_inventory_scan
+    < down_inventory_snapshot_error < down_inventory_unknown
+    < down_inventory_errno < down_inventory_capture < down_snapshot_release
+    and "process_inventory_presence_errno" in vpn
+    and '#include <process_inventory.h>' in callback_test
+    and "test_down_route_and_inventory_errno_survive_teardown" in callback_test
+    and "test_down_route_and_inventory_errno_survive_teardown();" in callback_test,
+    "VPN down callback must preserve route and pre-release process-inventory errno",
+)
+
 append_failure_up = up.index("if (lease_status < 0)")
 append_failure_return_up = up.index("return -1;", append_failure_up)
 lease_release_up = up.index(

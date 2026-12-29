@@ -5,6 +5,7 @@
 #include <sys/types.h>
 #include "vpn_server_callback_policy.h"
 #include "service_start_status.h"
+#include <process_inventory.h>
 
 static void
 expect_invalid(const char *text)
@@ -73,6 +74,35 @@ test_down_lease_inventory_errno_survives_teardown(void)
 }
 
 static void
+test_down_route_and_inventory_errno_survive_teardown(void)
+{
+	int saved_errno = 0;
+	int scan_error;
+
+	/* Route helpers return positive errno-style statuses, not _eval statuses. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, ENETUNREACH);
+	/* A later procfs inventory failure must not replace the route failure. */
+	scan_error = process_inventory_presence_errno(
+		PROCESS_PRESENCE_UNKNOWN, EACCES, EBADF);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, scan_error);
+	assert(saved_errno == ENETUNREACH);
+
+	/* The scan helper must snapshot errno before process_snapshot_release(). */
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_UNKNOWN, 0, ENOENT) == ENOENT);
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_UNKNOWN, 0, 0) == EIO);
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_RUNNING, EACCES, EBADF) == 0);
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_ABSENT, EACCES, EBADF) == 0);
+
+	errno = EIO; /* Subsequent relay cleanup/logging must not clobber the first. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == ENETUNREACH);
+}
+
+static void
 test_callback_lock_release_errno_survives_cleanup(void)
 {
 	int saved_errno = 0;
@@ -99,6 +129,7 @@ main(void)
 	test_callback_lock_release_errno_survives_cleanup();
 	test_callback_gate_release_errno_precedence();
 	test_down_lease_inventory_errno_survives_teardown();
+	test_down_route_and_inventory_errno_survives_teardown();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);
 	expect_invalid(NULL);

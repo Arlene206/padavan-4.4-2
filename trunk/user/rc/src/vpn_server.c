@@ -2693,6 +2693,13 @@ int bridge_readiness_status, bridge_start_error;
 	if (i_cast == 0 || i_vuse == 0) {
 		presence = process_inventory_scan("bcrelay", &snapshot);
 		scan_error = snapshot.error;
+		if (presence != PROCESS_PRESENCE_RUNNING &&
+		    presence != PROCESS_PRESENCE_ABSENT) {
+			scan_error = process_inventory_presence_errno(
+				presence, scan_error, errno);
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, scan_error);
+		}
 		process_snapshot_release(&snapshot);
 		relay_action = process_presence_start_action_for_state(presence);
 		if (relay_action == PROCESS_PRESENCE_START_ABORT) {
@@ -2811,11 +2818,13 @@ ipdown_vpns_main(int argc, char **argv)
 			   "VPN down callback has no valid peer name; preserving route lease for %s",
 			   argv[1]);
 		route_status = EINVAL;
+		saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);
 		cleanup_failed = 1;
 	} else {
 		logmessage(VPNS_LOG_NAME, "peer %s (%s) disconnected", argv[6], peer_name);
 		route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0);
 		if (route_status != 0) {
+			saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);
 			logmessage(VPNS_LOG_NAME, "cannot remove remote-LAN route for peer %s (status=%d)",
 				   peer_name, route_status);
 			cleanup_failed = 1;

@@ -5,7 +5,7 @@ Continue development in one atomic main commit per logical source/test/checker s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. This disconnect callback errno slice is based on parent `504c0799fcd45c605c6ca12e50ddfed142133c03`; fetch live main before the next write and use the exact SHA.
+- Development branch: `main` only. This route/process-scan errno slice is based on parent `bc4f024da677ef9963a330db07704e9eff568bb7`; fetch live main before the next write and use the exact SHA.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never write, rename, reset, merge, prune or delete it.
 - No development branches or PRs. Use complete blobs, one Git tree, one commit, then non-forced `update_ref` with exact `expected_sha`.
 - Closed PR #1 valid CA trust-store work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; no PR action remains.
@@ -21,7 +21,12 @@ Committed source fixes:
 - `a4caba61fac86e5468335589744b2a1256e58397` and `a64e731523b40984371f7239b58cafc3236f830f`: align exact-source checker expectations with the explicit down-callback return and shared gate errno helper.
 - `504c0799fcd45c605c6ca12e50ddfed142133c03`: preserve VPN client up/down callback identity errno across authentication diagnostics.
 
-This source slice covers four raw errno-producing failures in `ipdown_vpns_main()`: lease-lock acquisition, `vpns_prune_lease_file()`, lease-lock release and final lifecycle-lock release. Each failure now records the first errno before later cleanup can replace it. Cleanup order, lease retention rules and fail-closed behavior are unchanged.
+The disconnect errno work now covers the server route and relay failure paths as well as the lease inventory:
+- `ipdown_vpns_main()` captures positive errno-style remote-LAN route statuses (including invalid peer rejection) before diagnostics and later teardown.
+- Unknown/invalid bcrelay process inventory captures `process_inventory_presence_errno()` before releasing the snapshot, then participates in the callback's first-error aggregate.
+- The earlier lease-lock acquisition, safe lease-file pruning, lease-lock release and final lifecycle-lock release failures retain their first raw errno.
+- `ipdown_vpnc_main()` was audited separately: route operations return positive errno values, route journal read/remove normalize raw `-1`/errno at the call boundary, DNS/NVRAM and hook helpers return positive statuses, and the sole raw lifecycle-lock release failure is captured when no prior status exists. No distinct raw-errno loss was found there.
+- Positive `_eval()` command exit statuses remain command statuses and are not cast to errno.
 
 ## Verification boundary
 
@@ -30,14 +35,15 @@ This source slice covers four raw errno-producing failures in `ipdown_vpns_main(
 - Exact SHA `c0d24f9b7f2a07d9f01af6230052f02b194faccd`: VPN lifecycle run `52521026631` failed only on an overlapping source-check token expectation; preceding C tests passed.
 - Exact SHA `a64e731523b40984371f7239b58cafc3236f830f`: VPN server lifecycle run `52521337685` SUCCESS; HTTPD run `52521337735` SUCCESS.
 - Exact SHA `504c0799fcd45c605c6ca12e50ddfed142133c03`: VPN server lifecycle run `52521638530` SUCCESS; AI handoff contract run `52521638539` SUCCESS.
+- Exact SHA `bc4f024da677ef9963a330db07704e9eff568bb7`: VPN server lifecycle run `52521999754` SUCCESS and AI handoff contract run `52521999689` SUCCESS. This validates the preceding lease-inventory errno slice.
 - Focused callback-policy tests previously passed GNU89, `-Wall -Wextra -Werror`, ASan and UBSan using production sources and the matching errno helper contract. This expanded disconnect lease-inventory slice requires exact-head CI confirmation.
 - No full firmware image or physical-router flash/boot test (L4) is claimed.
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head VPN lifecycle and AI handoff Actions for this disconnect errno commit. Inspect the first failing job step/log if either fails.
-2. Continue the VPN client down callback (`ipdown_vpnc_main()`) audit for concrete first-error loss across route-lease and hook cleanup. Inspect each helper contract first; distinguish errno-returning APIs from positive `_eval()` command statuses.
-3. When VPN callback status/error handling has no remaining concrete gaps, move to a separate service lifecycle boundary.
+1. Verify exact-head VPN lifecycle and AI handoff Actions for this route/process-scan errno commit. Inspect the first failing job step/log if either fails.
+2. When this slice passes, continue with a separate service lifecycle boundary; the current VPN client down callback audit found no additional raw-errno loss after checking route, journal, DNS/NVRAM and hook contracts.
+3. Do not reinterpret positive `_eval()` exit codes as errno or revisit fixed VPN callback paths absent new evidence.
 
 ## Mandatory handoff checkpoint
 
