@@ -1,3 +1,8 @@
+## 2026-12-29 — Normalize DNSMasq cleanup-status publisher contracts in both workflows
+
+- DNSMasq #52582100363 and HTTPD #52582100372 on `d762e695200123eb6aa671e8e42b04555cb3f3a6` both passed their preceding focused C regression steps and then failed stale inline source contracts. Production `fill_static_ethers()` wraps the new publisher call after its opening parenthesis and now supplies `&publish_cleanup_status`; the former assertions expected the old one-line call / four-argument suffix.
+- The DNS workflow's first follow-up only relaxed the function-name token on `6bf42f6`; it still missed the wrapped `fp` argument and cleanup-status pointer. Both workflow contracts now compare whitespace-normalized function bodies and verify the status-aware API and its output argument. Exact-head reruns are required.
+
 ## 2026-12-29 — Match the multiline DNSMasq status-aware call in the workflow
 
 - Exact-head DNSMasq run #52582100363 on `d762e695200123eb6aa671e8e42b04555cb3f3a6` passed the staged-stream regression and XUPnP checker, then failed because the workflow token expected `dnsmasq_file_publish_set_with_cleanup_status(fp,` on one line. Production formats the call with `fp` on the next line.

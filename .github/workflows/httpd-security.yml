@@ -2097,7 +2097,8 @@ jobs:
           static_hosts_end = service.index("\nint\nfill_dnsmasq_servers", static_hosts_start)
           static_hosts_body = service[static_hosts_start:static_hosts_end]
           assert 'dnsmasq_file_open(hosts_static_stage)' in static_hosts_body
-          assert 'dnsmasq_file_publish_set(fp, staged_paths, destinations, backup_paths,' in static_hosts_body
+          static_hosts_body_compact = " ".join(static_hosts_body.split())
+          assert 'dnsmasq_file_publish_set_with_cleanup_status( fp, staged_paths, destinations, backup_paths,' in static_hosts_body_compact
           assert 'dnsmasq_file_publish(staged_fp, staged_paths[i]' not in static_hosts_body
           assert 'dnsmasq_file_publish_set' in helper
           assert 'dnsmasq_file_snapshot_set_restore_retry(' in helper
@@ -2110,7 +2111,7 @@ jobs:
           assert 'read_exact(set_second, "old-two\\n")' in test
           assert 'read_exact(set_third, "commit-three\\n")' in test
           assert 'destinations[2] = "/tmp/hosts.static";' in static_hosts_body
-          assert 'ARRAY_SIZE(fp), 0644)' in static_hosts_body
+          assert 'ARRAY_SIZE(fp), 0644, &publish_cleanup_status)' in static_hosts_body_compact
           assert 'fp = dnsmasq_file_open(servers_path);' in service
           assert 'dnsmasq_file_publish(fp, servers_path, DNS_SERVERS_FILE, 0644)' in service
           assert 'dnsmasq_lease_file_ensure(DHCPD_LEASE_FILE)' in service

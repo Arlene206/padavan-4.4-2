@@ -1131,16 +1131,17 @@ jobs:
           assert prepare.index("update_hosts_ap()") < prepare.index("dnsmasq_file_open(config_path)")
           assert prepare.index("fill_static_ethers(ipaddr, netmask)") < prepare.index("dnsmasq_file_open(config_path)")
           assert "return saved_errno;" in prepare
+          static_hosts_writer_compact = " ".join(static_hosts_writer.split())
           for token in (
               "dnsmasq_file_open(dhcp_hosts_stage)",
               "dnsmasq_file_open(ethers_stage)",
               "dnsmasq_file_open(hosts_static_stage)",
-              "dnsmasq_file_publish_set_with_cleanup_status(",
-              "ARRAY_SIZE(fp), 0644)",
+              "dnsmasq_file_publish_set_with_cleanup_status( fp, staged_paths, destinations, backup_paths,",
+              "ARRAY_SIZE(fp), 0644, &publish_cleanup_status)",
               "dnsmasq_file_discard(staged_paths[i])",
               "errno = ENOMEM;",
           ):
-              assert token in static_hosts_writer, token
+              assert token in static_hosts_writer_compact, token
           assert "dnsmasq_file_publish_set" in dnsmasq_file_helper
           assert "dnsmasq_file_publish_set_with_ops(" in dnsmasq_file_helper
           assert "dnsmasq_file_publish_pair_with_ops" in dnsmasq_file_helper

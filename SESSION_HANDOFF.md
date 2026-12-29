@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `d762e695200123eb6aa671e8e42b04555cb3f3a6` (`test(dnsmasq): update staged publisher source contract`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `6bf42f66d86865fdb8f5cbfb853b34ad784bae31` (`test(dnsmasq): allow multiline status publisher call`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -42,11 +42,10 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. MiniUPnP daemon lifecycle run #52580178170 completed SUCCESS on exact SHA `f97ab6d...`, including the LAN probe socket-close checker and daemon-policy test.
-2. Timezone environment regression #52579010531 completed SUCCESS on exact SHA `92e5a42...`, including storage-time GNU89 sanitizer test and checker.
-3. Rerun DNSMasq lifecycle after relaxing the static-host source token to the status-aware function name (its call places `fp` on the next source line); run #52582100363 on `d762e69...` reached the same assertion after the pair ASAN/UBSAN test and XUPnP checker passed.
-4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA; latest same-head queue IDs on `f97ab6d...` are #52580178533 and #52580178021.
-5. Continue independent WAN/PPP/process-lifecycle fixes while other Actions remain pending.
+1. Complete the current checker-only repair in both `.github/workflows/dnsmasq-lifecycle.yml` and `.github/workflows/httpd-security.yml`: normalize the `fill_static_ethers()` body and assert the full `dnsmasq_file_publish_set_with_cleanup_status(..., &publish_cleanup_status)` call, not the legacy call/signature. DNSMasq #52582100363 and HTTPD #52582100372 on `d762e695` failed only at these stale source contracts after their preceding focused C regressions passed; a one-token DNS-only follow-up is already on `6bf42f6` but did not yet address the cleanup-status argument or HTTPD workflow.
+2. Inspect DNSMasq and HTTPD Actions on the corrected commit's exact SHA; repair any new failure using job logs. Do not count the d762 runs as PASS.
+3. Poll XY-C1 #52581674841 and Wireless DBDC #52581674856 on product-source SHA `01dc717ced77ef65b647f67593d04caaac979add`. Their host validation passed; XY-C1 and both DBDC board builds were still running with TRX/artifact pending at last poll. Firmware L3 remains unverified until Build/TRX/artifact all pass on that same production SHA.
+4. Continue independent P1 service-lifecycle, WAN, PPP and process-inventory review while unrelated Actions are pending; only implement caller-backed defects with focused regressions.
 
 ## Mandatory handoff checkpoint
 
