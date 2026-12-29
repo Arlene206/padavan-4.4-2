@@ -4013,14 +4013,23 @@ jobs:
           # Direct alarm(5) calls here can postpone an earlier retry scheduled
           # earlier in this same event-loop pass (mdev, Optware or RC notices).
           deferred_hotplug = function_body(storage, "on_deferred_hotplug_dev(void)")
+          ejected_retry = function_body(storage, "storage_schedule_ejected_cleanup_retry(void)")
+          ejected_locked = function_body(storage, "umount_ejected_locked(")
           assert "alarm(" not in deferred_hotplug
           assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 10
+          # SIGUSR1 notification handling and SIGALRM deferred processing both
+          # reach umount_ejected(); its rollback helpers must preserve the
+          # same shared PID 1 deadline instead of replacing it with alarm(5).
+          assert "alarm(" not in ejected_retry
+          assert ejected_retry.count("init_schedule_alarm_earliest(5U);") == 1
+          assert "alarm(" not in ejected_locked
+          assert ejected_locked.count("init_schedule_alarm_earliest(5U);") == 1
           pid1_alarm_schedule = function_body(
               init_source, "init_schedule_alarm_earliest(unsigned int seconds)"
           )
           assert "pid1_signal_alarm_schedule_earliest_with_fallback(" in pid1_alarm_schedule
           assert "void init_schedule_alarm_earliest(unsigned int seconds);" in rc_header
-          print("USB deferred hotplug preserves PID 1's earliest retry deadline: PASS")
+          print("USB deferred storage preserves PID 1's earliest retry deadline through eject rollback: PASS")
           print("USB storage stop lock-boundary regression: PASS")
           print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
           PY

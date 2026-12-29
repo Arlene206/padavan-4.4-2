@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve retry deadlines through ejected-storage rollback
+
+- Followed the deferred storage call graph beyond `on_deferred_hotplug_dev()`: PID 1 also invokes `umount_ejected()` during SIGUSR1 notification handling and SIGALRM hotplug dispatch.
+- On lock acquisition or unmount cleanup failure, `storage_schedule_ejected_cleanup_retry()` and `umount_ejected_locked()` each called raw `alarm(5)`. They could therefore overwrite a nearer mdev, Optware or notification deadline just like the ten direct dispatcher branches.
+- Replaced both calls with `init_schedule_alarm_earliest(5U)`. Extended the storage caller-graph contract to cover the direct dispatcher and both transitive eject helpers; the existing PID 1 precise-deadline GNU89/ASAN/UBSAN regression remains in the same workflow.
+- The first commit `d604a7786cee02d817e910340aefeafb386699be` passed storage workflow YAML validation #52595063629 and Process inventory/lifecycle #52595063620; its full storage suite #52595064009 was still running when this transitive fix was prepared.
+
 ## 2026-12-29 — Preserve PID 1 retry deadlines during deferred storage dispatch
 
 - `init_main_loop()` handles a delivered SIGALRM by attempting mdev recovery and deferred Optware/notification work before calling `on_deferred_hotplug_dev()`. Those earlier operations can arm a nearer deadline for the same shared PID 1 timer.

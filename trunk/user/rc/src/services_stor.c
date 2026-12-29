@@ -6809,7 +6809,7 @@ storage_schedule_ejected_cleanup_retry(void)
 				   "unplug retry marker write failed (status=%d); PID 1 retry queued",
 				   marker_status);
 	}
-	alarm(5);
+	init_schedule_alarm_earliest(5U);
 	errno = saved_errno;
 }
 
@@ -7162,7 +7162,7 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,
 								   "storage restart marker write failed (status=%d); PID 1 retry queued",
 								   marker_status);
 					}
-					alarm(5);
+					init_schedule_alarm_earliest(5U);
 					result = -1;
 				}
 			} else if (mount_count == 0) {

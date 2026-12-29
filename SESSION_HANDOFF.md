@@ -62,6 +62,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 - The scheduler-side failed-clear path now retains a per-band pending bit until a later checked marker read confirms zero. If both the initial write and immediate readback fail, a subsequent read of zero still triggers cache invalidation; a still-set marker retries the clear, and read errors retain the pending state. Added GNU89 policy tests and source-order contracts.
 
 - New P1 storage/PID 1 defect: `on_deferred_hotplug_dev()` runs only from the `SIGALRM` branch after PID 1 may already have armed an earlier mdev, Optware or notification retry deadline in that same event-loop pass. Ten raw `alarm(5)` calls reset that shared timer and can postpone the earlier deadline. The current source follow-up switches these ten paths to exported `init_schedule_alarm_earliest(5U)`; it also runs the existing precise PID 1 timer policy regression on the storage Actions SHA and checks all ten call sites in the storage caller-graph contract.
+
+- A call-graph follow-up found two additional raw `alarm(5)` calls below the same PID 1 dispatcher: `umount_ejected()` reaches `storage_schedule_ejected_cleanup_retry()` on lock/cleanup failure and `umount_ejected_locked()` after application restart failure. These execute from both SIGUSR1 notification handling and the SIGALRM hotplug dispatch. Both now use the same earliest-deadline helper, and the storage source contract verifies all three functions are free of raw timer resets.
 ## Verification boundary
 
 - Exact SHA `5ad6880c3991e114db2de9b285e3d911fe874c27`: watchdog signal lifecycle #52593462967 completed SUCCESS, including GNU89/ASAN/UBSAN wireless tri-state tests and source-order contracts for the scheduled reload-marker readback.
