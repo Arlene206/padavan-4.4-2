@@ -3387,16 +3387,71 @@ jobs:
               assert "wif_control_success(" + main_ifname + ",1)" not in ap_compact
 
               m2u_pos = ap_compact.index(m2u_assignment, attach_pos)
-              m2u_failure_pos = ap_compact.index("if(m2u_status!=0){", m2u_pos)
+              m2u_errno_clear = ap_compact.rfind("errno=0;", 0, m2u_pos)
+              m2u_errno_capture = ap_compact.index("operation_errno=errno;", m2u_pos)
+              m2u_normalize = ap_compact.index(
+                  "m2u_status=wireless_radio_shutdown_operation_status(m2u_status,operation_errno);",
+                  m2u_errno_capture,
+              )
+              m2u_publish = ap_compact.index(
+                  "all_started=wireless_radio_startup_status(all_started,wireless_radio_status_success(m2u_status));",
+                  m2u_normalize,
+              )
+              m2u_failure_pos = ap_compact.index("if(m2u_status!=0){", m2u_publish)
               m2u_rollback_pos = ap_compact.index(m2u_rollback, m2u_failure_pos)
+              m2u_restore = ap_compact.index(
+                  "rc_service_lifecycle_restore_errno(wireless_radio_startup_failure_errno(0,m2u_status));",
+                  m2u_rollback_pos,
+              )
               m2u_return_pos = ap_compact.index(
-                  "returnwireless_radio_startup_result(all_started);", m2u_rollback_pos
+                  "returnwireless_radio_startup_result_with_status(all_started,m2u_status);",
+                  m2u_restore,
               )
-              assert attach_pos < m2u_pos < m2u_failure_pos < m2u_rollback_pos < m2u_return_pos
-              mlme_failure_pos = ap_compact.index(
-                  "if(mlme_status!=0)returnwireless_radio_startup_result(all_started);"
+              assert (
+                  m2u_errno_clear < m2u_pos < m2u_errno_capture < m2u_normalize <
+                  m2u_publish < m2u_failure_pos < m2u_rollback_pos < m2u_restore < m2u_return_pos
+              ), signature
+
+              guest_ifname = "IFNAME_5G_GUEST" if m2u_band else "IFNAME_2G_GUEST"
+              guest_body = ap_compact[ap_compact.index("if(guest_allowed)"):]
+              guest_m2u = f"m2u_status=wif_control_m2u({m2u_band},{guest_ifname});"
+              guest_pos = guest_body.index(guest_m2u)
+              guest_capture = guest_body.index("operation_errno=errno;", guest_pos)
+              guest_normalize = guest_body.index(
+                  "m2u_status=wireless_radio_shutdown_operation_status(m2u_status,operation_errno);",
+                  guest_capture,
               )
-              assert mlme_failure_pos < bringup_pos, signature
+              guest_failure = guest_body.index("if(m2u_status!=0){", guest_normalize)
+              guest_rollback = guest_body.index(
+                  f"wireless_interface_start_failure_rollback({guest_ifname},m2u_status,cleanup_failure_status_out);",
+                  guest_failure,
+              )
+              guest_restore = guest_body.index(
+                  "rc_service_lifecycle_restore_errno(wireless_radio_startup_failure_errno(0,m2u_status));",
+                  guest_rollback,
+              )
+              guest_return = guest_body.index(
+                  "returnwireless_radio_startup_result_with_status(all_started,m2u_status);",
+                  guest_restore,
+              )
+              assert guest_pos < guest_capture < guest_normalize < guest_failure < guest_rollback < guest_restore < guest_return
+
+              m2u_test = (rc / "tests/wireless_radio_policy.c").read_text()
+              m2u_test_compact = "".join(m2u_test.split())
+              assert "test_m2u_operation_errno_is_preserved_by_startup_result" in m2u_test
+              assert "test_m2u_operation_errno_is_preserved_by_startup_result();" in m2u_test
+              if main_ifname == "IFNAME_5G_MAIN":
+                  mlme_failure_pos = ap_compact.index("if(mlme_status!=0){")
+                  mlme_result_pos = ap_compact.index(
+                      "returnwireless_radio_startup_result_with_status(all_started,cleanup_status);",
+                      mlme_failure_pos,
+                  )
+                  assert mlme_failure_pos < mlme_result_pos < bringup_pos, signature
+              else:
+                  mlme_failure_pos = ap_compact.index(
+                      "if(mlme_status!=0)returnwireless_radio_startup_result(all_started);"
+                  )
+                  assert mlme_failure_pos < bringup_pos, signature
 
           rollback_down = function_body(
               source, "wireless_bridge_attach_rollback_down(void *context, const char *ifname)"
