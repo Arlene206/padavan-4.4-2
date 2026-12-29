@@ -955,6 +955,16 @@ jobs:
           assert "rc_notify_queue_touch_at(notify_dir_fd, event_name, owner)" in notify
           assert "extern int notify_rc_status(const char *event_name);" in notify_header
           assert "test_queue_failure_is_reported" in notify_status_test
+          notify_failure = function_body(notify, "notify_rc_internal(const char *event_name, int wait_sec)")
+          failure_errno_capture = notify_failure.index("saved_errno = errno ? errno : EIO;")
+          failure_diagnostic = notify_failure.index(
+              'fprintf(stderr, "notify_rc: refused unsafe notification queue operation (errno=%d)\\n",',
+              failure_errno_capture,
+          )
+          failure_errno_restore = notify_failure.index("errno = saved_errno;", failure_diagnostic)
+          failure_return = notify_failure.index("return -1;", failure_errno_restore)
+          assert failure_errno_capture < failure_diagnostic < failure_errno_restore < failure_return
+          assert "test_fprintf_clobber_errno = 1;" in notify_status_test
           assert "test_failed_enqueue_retries_incomplete_rollback" in notify_status_test
           assert "test_unlinkat_calls == 3" in notify_status_test
           assert "rc_notify_queue_unlinkat_retry(incomplete_dir_fd, event_name, 0)" in notify

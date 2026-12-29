@@ -167,7 +167,9 @@ test_queue_failure_is_reported(void)
 {
 	assert(mkdir(DIR_RC_NOTIFY, 0700) == 0);
 	errno = 0;
+	test_fprintf_clobber_errno = 1;
 	assert(notify_rc_status("restart_firewall") == -1);
+	test_fprintf_clobber_errno = 0;
 	assert(errno == ENOENT);
 	assert(test_kill_calls == 0);
 }

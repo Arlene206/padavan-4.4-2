@@ -124,6 +124,7 @@ fail:
 	errno = saved_errno;
 	fprintf(stderr, "notify_rc: refused unsafe notification queue operation (errno=%d)\n",
 		 saved_errno);
+	errno = saved_errno;
 	return -1;
 }
 
