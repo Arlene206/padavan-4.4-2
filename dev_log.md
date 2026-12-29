@@ -1,3 +1,8 @@
+## 2026-12-29 — Keep WDS bridge status local out of RT3352 MII builds
+
+- The 2.4GHz WDS path omits bridge membership operations for RT3352 MII, so its bridge result local is now declared only for non-MII builds. This avoids an unused-variable warning in toolchains that promote warnings to errors; the WDS status/error flow is unchanged.
+- Exact-head DBDC and XY-C1 builds remain the compile verification gate. No local target build or hardware test is claimed.
+
 ## 2026-12-29 — Repair WDS consumer checks and bound the session handoff
 
 - Exact-head Wireless run `52559340266` on `0d8e06fb8dfb9e3af9821c72340cedeefdde6d96` ran the compiled wireless radio/interface lifecycle policy regression successfully, then failed in the guest teardown checker because it expected the former generic cleanup result. Updated that contract to require the cleanup context's first precise status.

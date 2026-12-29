@@ -3231,7 +3231,10 @@ static int
 start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)
 {
 	int all_started = 1;
-	int cleanup_status, operation_status, operation_errno, bridge_status;
+	int cleanup_status, operation_status, operation_errno;
+#if !defined(USE_RT3352_MII)
+	int bridge_status;
+#endif
 	int first_status = 0, result;
 	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
