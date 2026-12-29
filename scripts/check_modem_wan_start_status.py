@@ -637,7 +637,7 @@ for setup_call, next_call, diagnostic in (
 ):
     setup_start = wan_start.index(setup_call)
     setup_end = wan_start.index(next_call, setup_start + len(setup_call))
-    setup_failure = wan_start[setup_start:setup_end]
+    setup_failure = " ".join(wan_start[setup_start:setup_end].split())
     aggregate = "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);"
     assert aggregate in setup_failure, diagnostic + " must be merged before abort"
     cleanup_pos = setup_failure.index("cleanup_status = remove_cb_links();")

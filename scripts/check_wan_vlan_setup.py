@@ -216,8 +216,16 @@ for begin, end, label in (
     (vinet_setup, wisp_setup, "WAN VLAN setup"),
     (wisp_setup, viptv_setup, "AP-client WISP migration"),
 ):
-    require("return wan_start_abort_with_remote_service_status(" in wan_start[begin:end],
-            label + " failure must publish the WAN error marker before returning")
+    failure_region = " ".join(wan_start[begin:end].split())
+    if label in ("WAN VLAN setup", "AP-client WISP migration"):
+        require(
+            "abort_status = wan_start_abort_with_remote_service_status(" in failure_region and
+            "rc_service_lifecycle_restore_errno(config_failure_errno);" in failure_region and
+            "return abort_status;" in failure_region,
+            label + " failure must preserve errno while publishing the WAN error marker")
+    else:
+        require("return wan_start_abort_with_remote_service_status(" in failure_region,
+                label + " failure must publish the WAN error marker before returning")
 require(wan_start.count("wan_start_abort_with_remote_service_status(") == 6,
         "every pre-unit WAN startup abort must use the checked error-state publisher")
 wan_start_compact = " ".join(wan_start.split())
