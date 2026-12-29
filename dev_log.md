@@ -1,3 +1,9 @@
+## 2026-12-30 — Fix remaining WAN route callback lifecycle assertions
+
+- WAN route status #52591448416 on exact SHA `949f0d35b05d4cd78c03f90bfba9e51eb269b51f` failed in the inline source contract at the old no-argument callback-cleanup expectation.
+- Updated `.github/workflows/wan-route-status.yml` to assert the exact conditional callback cleanup policy, the new `remove_cb_links(int remove_wpacli)` function signature, two startup `remove_cb_links(1)` calls, and the callback cleanup status before final status aggregation.
+- This is a source-contract-only correction. WAN DHCP callback #52591448434 on the same SHA completed SUCCESS; exact-head WAN route and AI handoff checks are required for the resulting commit.
+
 ## 2026-12-30 — Correct process lifecycle callback source contract
 
 - Process lifecycle regression #52590843628 on exact b099 SHA failed at `scripts/check_process_lifecycle_integration.py` line 2512 because the integration checker still searched for the old zero-argument callback cleanup.

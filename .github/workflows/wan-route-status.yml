@@ -1763,7 +1763,7 @@ jobs:
           ifdown_call = "ifdown_status=wan_teardown_ifdown_interfaces(man_ifname,IFNAME_WAN,usbnet_ifname,&wan_teardown_ifdown_ops,NULL);"
           assert ifdown_call in stop_wan_compact
           ifdown_at = stop_wan_compact.index(ifdown_call)
-          callback_cleanup_at = stop_wan_compact.index("callback_cleanup_status=remove_cb_links();", ifdown_at)
+          callback_cleanup_at = stop_wan_compact.index("callback_cleanup_status=remove_cb_links(wan_teardown_wpacli_callback_remove_allowed(ifdown_status,eapol_stop_status));", ifdown_at)
           first_error_at = stop_wan_compact.index(
               "stop_status=wan_teardown_first_error_status(stop_status,proto_status,ifdown_status,callback_cleanup_status);",
               callback_cleanup_at,
@@ -2290,7 +2290,7 @@ jobs:
           assert 'eval("ip", "-6", "route", "add", "default", "via", gate6_text, "metric", "1")' not in wan6
 
           callback_create = body(wan, "create_cb_links(void)")
-          callback_remove = body(wan, "remove_cb_links(void)")
+          callback_remove = body(wan, "remove_cb_links(int remove_wpacli)")
           callback_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
           callback_stop = body(wan, "stop_wan_locked(void)")
           cb_paths = wan.split("static const char *const wan_callback_link_paths[] = {", 1)[1].split("};", 1)[0]
@@ -2309,9 +2309,10 @@ jobs:
           assert 'ppp_callback_link_remove("/sbin/rc",wan_callback_link_paths[i])' in compact_create
           assert 'ppp_callback_link_remove("/sbin/rc",wan_callback_link_paths[i])' in compact_remove
           assert "unlink(" not in callback_remove and "symlink(" not in callback_create
-          assert callback_start.count("cleanup_status = remove_cb_links();") == 2
-          assert "callback_cleanup_status = remove_cb_links();" in callback_stop
-          assert "callback_cleanup_status != 0" in callback_stop
+          assert callback_start.count("cleanup_status = remove_cb_links(1);") == 2
+          assert "callback_cleanup_status = remove_cb_links(" in callback_stop
+          assert "wan_teardown_wpacli_callback_remove_allowed(" in callback_stop
+assert "callback_cleanup_status != 0" in callback_stop
           assert "callbacks=%d" in callback_stop
 
           deferred_connect = body(wan, "deferred_wan_connect(void)")
