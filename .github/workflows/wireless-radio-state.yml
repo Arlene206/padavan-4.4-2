@@ -1942,7 +1942,7 @@ jobs:
                   own_auth_cleanup, peer_auth_cleanup_pos
               )
               peer_auth_return = body.index(
-                  "return wireless_restart_rollback_status(restart_status, -1);",
+                  "return failure_status;",
                   peer_auth_failure_pos,
               )
               assert (
@@ -2191,7 +2191,7 @@ jobs:
               assert len(guards) == len(calls) == 2
               for guard, call in zip(guards, calls):
                   assert guard < call < restart_compact.index(
-                      "returnwireless_restart_rollback_status(restart_status,-1);", call
+                      "returnfailure_status;", call
                   ), (
                       f"{name}: fail-closed guest cleanup must run before returning startup failure"
                   )

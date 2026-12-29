@@ -124,9 +124,7 @@ jobs:
               assert last_stop < marker_pos < error_pos < errno_pos < merge_pos < start_pos, signature
               assert "returnmarker_status;" not in compact[marker_pos:start_pos]
               post_marker = compact[marker_pos:]
-              assert post_marker.count(
-                  "returnwireless_restart_rollback_status(restart_status,-1);"
-              ) == 4, signature
+              assert post_marker.count("returnfailure_status;") == 4, signature
               assert "return-1;" not in post_marker, signature
               assert "nvram_set_int_temp(" not in compact.replace(
                   call, "WIRELESS_MARKER_CALL"
@@ -365,12 +363,12 @@ jobs:
                "auth_peer_cleanup_status=stop_8021x_rt();",
                "auth_daemon_cleanup_status=stop_8021x_wl();",
                "wireless_restart_stop_band_with_retry(0)", "wireless_restart_stop_band_with_retry(1)",
-               "if(start_wifi_ap_rt(rt_radio_on)<0||"),
+               "start_status=start_wifi_ap_rt(rt_radio_on);"),
               ("restart_wifi_rt(int radio_on, int need_reload_conf)",
                "auth_peer_cleanup_status=stop_8021x_wl();",
                "auth_daemon_cleanup_status=stop_8021x_rt();",
                "wireless_restart_stop_band_with_retry(1)", "wireless_restart_stop_band_with_retry(0)",
-               "if(start_wifi_ap_wl(wl_radio_on)<0||"),
+               "start_status=start_wifi_ap_wl(wl_radio_on);"),
           ):
               restart = "".join(body(signature).split())
               assert "wireless_restart_auth_start_cleanup_status(auth_band_cleanup_status,auth_daemon_cleanup_status)" in restart

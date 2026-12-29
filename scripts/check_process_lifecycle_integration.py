@@ -3529,14 +3529,14 @@ for restart, band, own_auth_stop, peer_auth_stop in (
             "stop_status=stop_wifi_all_rt();",
         )
         marker_name = "reload_svc_wl"
-        start_call = "if(start_wifi_ap_wl(radio_on)<0||"
+        start_call = "start_status=start_wifi_ap_wl(radio_on);"
     else:
         radio_stop_calls = (
             "stop_status=stop_wifi_all_rt();",
             "stop_status=stop_wifi_all_wl();",
         )
         marker_name = "reload_svc_rt"
-        start_call = "if(start_wifi_ap_rt(radio_on)<0||"
+        start_call = "start_status=start_wifi_ap_rt(radio_on);"
 
     radio_stop_positions = [restart.index(call) for call in radio_stop_calls]
     radio_stop_guards = [
@@ -3573,16 +3573,34 @@ for restart, band, own_auth_stop, peer_auth_stop in (
     )
     marker_position = restart.index(marker_call)
     error_position = restart.index("if(marker_status!=0)", marker_position)
-    merge_position = restart.index(
-        "wireless_radio_restart_status(restart_status,marker_status)",
-        error_position,
+    errno_capture = "restart_errno=wireless_restart_failure_errno(marker_status,errno)"
+    errno_position = restart.index(errno_capture, error_position)
+    merge_call = (
+        "if(restart_status==0)"
+        "restart_status=wireless_restart_failure_status(marker_status,restart_errno);"
     )
+    merge_position = restart.index(merge_call, error_position)
     start_position = restart.index(start_call)
+    start_gate_position = restart.index("if(start_status<0){", start_position)
+    start_wds = restart.index(
+        "if(start_status==0){errno=0;start_status=start_wifi_wds_" + band + "(radio_on);}",
+        start_position,
+    )
+    start_apcli = restart.index(
+        "if(start_status==0){errno=0;start_status=start_wifi_apcli_" + band + "(radio_on);}",
+        start_wds,
+    )
+    auth_start = restart.index(
+        "auth_start_status=start_8021x_" + band + "();", start_gate_position
+    )
 
     assert max(radio_stop_returns) < own_auth_stop_position < own_auth_guard_position
     assert own_auth_guard_position < peer_reload_gate_position < peer_auth_stop_position
     assert peer_auth_stop_position < peer_auth_guard_position < marker_position
-    assert marker_position < error_position < merge_position < start_position
+    assert (
+        marker_position < error_position < errno_position < merge_position
+        < start_position < start_wds < start_apcli < start_gate_position < auth_start
+    )
     assert "returnmarker_status;" not in restart[marker_position:start_position]
 assert "DBDC rollback could not stop the 5GHz 802.1X daemon" in restart_wifi_wl
 assert "DBDC rollback could not stop the 2.4GHz 802.1X daemon" in restart_wifi_rt
@@ -3626,11 +3644,14 @@ for band, block in (("5GHz", restart_wifi_wl), ("2.4GHz", restart_wifi_rt)):
     merge_at = block_compact.index(
         "isolation_status=wireless_radio_restart_status(", failure_at
     )
-    return_status = block_compact.index(
-        "returnwireless_radio_restart_status(restart_status,isolation_status);",
-        merge_at,
+    return_status = block_compact.index("returnresult_status;", merge_at)
+    errno_restore = block_compact.index(
+        "rc_service_lifecycle_restore_errno(restart_errno);", return_status
     )
-    assert clear_at < system_at < capture_at < normalize_at < failure_at < merge_at < return_status
+    assert (
+        clear_at < system_at < capture_at < normalize_at < failure_at
+        < merge_at < return_status < errno_restore
+    )
 assert "wireless_restart_system_status(int system_status, int saved_errno)" in (
     root / "trunk/user/rc/src/wireless_restart_policy.h"
 ).read_text()
