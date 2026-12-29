@@ -6366,6 +6366,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 	int ppp_index, gateway_valid, gateway_off_subnet;
 	int wan_address_valid, wan_netmask_valid;
 	int status = 0, route_status, auth_status, auth_mode;
+	int first_failure_errno = 0;
 	int pppoemwan_status, pppoemwan_enabled;
 	int gateway_arp_status, gateway_arp_enabled;
 	int route_snapshot_status, wan_addr_status, wan_mask_status, wan_gate_status;
@@ -6376,7 +6377,6 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 		*dhcp_route_status = 0;
 #if defined (USE_IPV6)
 	int ipv6_status, ipv6_type_status, ipv6_is_sit;
-	int ipv6_failure_errno = 0;
 #endif
 
 	logmessage(LOGNAME, "%s %s (%s)", "WAN", "up", wan_ifname);
@@ -6572,7 +6572,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 #if defined (USE_IPV6)
 	errno = 0;
 	ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
-	ipv6_failure_errno = rc_service_start_first_negative_errno(
+	first_failure_errno = rc_service_start_first_negative_errno(
 		status, ipv6_failure_errno, ipv6_type_status, errno);
 	if (ipv6_type_status != 0) {
 		status = route_status_accumulate(status, ipv6_type_status);
@@ -6582,7 +6582,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 	} else if (ipv6_is_sit == 1 || ipv6_is_sit < 0) {
 		errno = 0;
 		ipv6_status = wan6_up(wan_ifname, unit);
-		ipv6_failure_errno = rc_service_start_first_negative_errno(
+		first_failure_errno = rc_service_start_first_negative_errno(
 			status, ipv6_failure_errno, ipv6_status, errno);
 		status = route_status_accumulate(status, ipv6_status);
 		if (ipv6_status != 0)
@@ -6592,12 +6592,18 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 #endif
 
 	/* Resolver refresh failure is non-fatal to the established WAN link. */
+	errno = 0;
 	route_status = refresh_resolvconf_nonfatal("WAN up", 0);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 
 	if (!is_static) {
 		/* re-start firewall */
+		errno = 0;
 		route_status = queue_wan_firewall_restart("WAN up");
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 	}
 
@@ -6609,7 +6615,10 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 			logmessage(LOGNAME,
 				   "cannot read WAN Kabinet authentication mode (status=%d)", auth_status);
 		} else if (auth_mode == 1) {
-			route_status = start_auth_kabinet();
+			errno = 0;
+		route_status = start_auth_kabinet();
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, route_status, errno);
 			status = route_status_accumulate(status, route_status);
 			if (route_status != 0)
 				logmessage(LOGNAME, "WAN kabinet authentication startup incomplete (status=%d)", route_status);
@@ -6618,7 +6627,10 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 
 	/* Start multicast router (for NDIS or IPoE) and retain its status. */
 	if (ppp_ifindex(wan_ifname) < 0) {
+		errno = 0;
 		route_status = start_igmpproxy(wan_ifname);
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
 			logmessage(LOGNAME, "WAN multicast startup incomplete on %s (error=%d)",
@@ -6626,20 +6638,29 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 	}
 
 	/* Notify the DDNS client only when configured, and preserve any failure. */
+	errno = 0;
 	route_status = notify_ddns_update();
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
 		logmessage(LOGNAME, "WAN DDNS client update incomplete on %s (status=%d)",
 			   wan_ifname, route_status);
 
 	/* Notify watchdog for NTP update and retain signalling/recovery errors. */
+	errno = 0;
 	route_status = notify_watchdog_time();
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
 		logmessage(LOGNAME, "WAN watchdog time notification incomplete (status=%d)", route_status);
 
 	/* Queue the deferred VPN-client startup and preserve notification errors. */
+	errno = 0;
 	route_status = notify_rc_status("start_vpn_client");
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
 		logmessage(LOGNAME, "WAN VPN client start notification incomplete (status=%d)",
@@ -6659,7 +6680,10 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 				   "cannot read gateway ARP checker enable setting (status=%d)",
 				   gateway_arp_status);
 		} else if (gateway_arp_enabled) {
+			errno = 0;
 			route_status = start_detect_wan_if_absent();
+			first_failure_errno = rc_service_start_first_negative_errno(
+				status, first_failure_errno, route_status, errno);
 			if (route_status != 0)
 				status = route_status_accumulate(status, route_status);
 		}
@@ -6669,7 +6693,10 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 		control_wan_led_isp_state(1, modem_unit_id);
 
 	/* DI wakeup after 2 secs; retain launch/inventory/signal errors. */
+	errno = 0;
 	route_status = notify_run_detect_internet(2);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
 		logmessage(LOGNAME, "WAN Internet monitor notification incomplete (status=%d)", route_status);
@@ -6693,7 +6720,10 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 					   "skipping WAN post-up script because the IPv4 address snapshot is invalid (status=%d)",
 					   wan_addr_status);
 			} else {
+				errno = 0;
 				route_status = eval(script_postw, "up", wan_ifname, wan_addr);
+				first_failure_errno = rc_service_start_first_negative_errno(
+					status, first_failure_errno, route_status, errno);
 				status = route_status_accumulate(status, route_status);
 				if (route_status != 0)
 					logmessage(LOGNAME, "WAN post-up script incomplete on %s (status=%d)",
@@ -6707,7 +6737,10 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 	 * the disabled no-op. Do not pre-gate it with an unchecked NVRAM matcher:
 	 * a backend error must reach the WAN-up status accumulator.
 	 */
+	errno = 0;
 	route_status = start_zerotier();
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
 		logmessage(LOGNAME, "WAN ZeroTier startup incomplete (status=%d)",
@@ -6721,16 +6754,17 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 			   "cannot read PPPoE-MWAN enable setting during WAN-up (status=%d)",
 			   pppoemwan_status);
 	} else if (pppoemwan_enabled) {
+		errno = 0;
 		route_status = eval("/usr/bin/detect.sh");
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
 			logmessage(LOGNAME, "WAN PPPoE-MWAN detection incomplete (status=%d)",
 				   route_status);
 	}
-#if defined (USE_IPV6)
-	if (status < 0 && ipv6_failure_errno > 0)
-		rc_service_lifecycle_restore_errno(ipv6_failure_errno);
-#endif
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
 	return status;
 }
 

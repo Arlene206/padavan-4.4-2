@@ -1670,6 +1670,26 @@ jobs:
           assert "wan_ipv4_gateway_snapshot_status(wan_gate)" in wan_up
           assert "int route_snapshot_status, wan_addr_status, wan_mask_status, wan_gate_status;" in wan_up
           wan_up_compact = "".join(wan_up.split())
+          assert "intfirst_failure_errno=0;" in wan_up_compact
+          wan_up_errno_calls = (
+              'errno=0;route_status=refresh_resolvconf_nonfatal("WANup",0);',
+              'errno=0;route_status=queue_wan_firewall_restart("WANup");',
+              'errno=0;route_status=start_auth_kabinet();',
+              'errno=0;route_status=start_igmpproxy(wan_ifname);',
+              'errno=0;route_status=notify_ddns_update();',
+              'errno=0;route_status=notify_watchdog_time();',
+              'errno=0;route_status=notify_rc_status("start_vpn_client");',
+              'errno=0;route_status=start_detect_wan_if_absent();',
+              'errno=0;route_status=notify_run_detect_internet(2);',
+              'errno=0;route_status=eval(script_postw,"up",wan_ifname,wan_addr);',
+              'errno=0;route_status=start_zerotier();',
+              'errno=0;route_status=eval("/usr/bin/detect.sh");',
+          )
+          for call in wan_up_errno_calls:
+              assert call in wan_up_compact, "WAN-up raw errno capture missing: " + call
+          assert "if(status<0&&first_failure_errno>0)rc_service_lifecycle_restore_errno(first_failure_errno);" in wan_up_compact
+          assert "ipv6_failure_errno" not in wan_up_compact
+
           route_snapshot_call = "route_snapshot_status=wan_unit_route_snapshot(unit,wan_gate,sizeof(wan_gate),wan_addr,sizeof(wan_addr),wan_mask,sizeof(wan_mask));"
           route_snapshot_fallback = 'wan_gate_status=get_wan_unit_value_copy_status(unit,"gateway",wan_gate,sizeof(wan_gate));'
           snapshot_pos = wan_up_compact.index(route_snapshot_call)

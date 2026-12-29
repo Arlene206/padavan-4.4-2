@@ -399,6 +399,61 @@ test_vpn_server_restart_uses_remote_wan_readiness(void)
 	assert(!vpn_server_restart_wan_allows_start(remote_service_status));
 }
 
+
+static void
+test_wan_up_notification_errno_survives_followup_actions(void)
+{
+	int status = 0, first_failure_errno = 0;
+	int operation_status;
+
+	/* Firewall queue failure is returned as raw -1 with its marker errno. */
+	errno = 0;
+	operation_status = -1;
+	errno = ENOSPC;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	assert(status == -1);
+	assert(first_failure_errno == ENOSPC);
+
+	/* A later VPN notification failure cannot replace the first cause. */
+	errno = 0;
+	operation_status = -1;
+	errno = EACCES;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	assert(first_failure_errno == ENOSPC);
+
+	/* Later successful work and diagnostics may clobber errno before return. */
+	errno = 0;
+	operation_status = 0;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	errno = EBADF;
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
+	assert(status == -1);
+	assert(errno == ENOSPC);
+
+	/* When the VPN notification is the first failure, preserve its errno. */
+	status = 0;
+	first_failure_errno = 0;
+	errno = 0;
+	operation_status = -1;
+	errno = EHOSTUNREACH;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	errno = EIO;
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
+	assert(status == -1);
+	assert(errno == EHOSTUNREACH);
+}
+
+
 int
 main(void)
 {
@@ -406,6 +461,7 @@ main(void)
 	test_wan_post_script_failure_is_reported_and_later_steps_continue();
 	test_wan_post_down_script_failure_is_reported_and_later_steps_continue();
 	test_wan_vpn_start_notification_failure_is_reported_without_skipping_later_actions();
+	test_wan_up_notification_errno_survives_followup_actions();
 	test_wan_vpn_stop_notification_failure_is_reported_without_skipping_later_cleanup();
 	test_dhcp_down_monitor_pause_failure_is_reported_and_cleanup_continues();
 	test_wan_resolver_snapshot_clear_failures_are_reported_while_teardown_continues();

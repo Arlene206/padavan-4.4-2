@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve raw errno across WAN-up notifications and follow-up actions
+
+- `wan_up_internal_with_route_status()` aggregated failures from `queue_wan_firewall_restart("WAN up")` and `notify_rc_status("start_vpn_client")`, but did not snapshot their raw `-1` errno. Later independent notifications, monitor startup, post-up hooks, or logging could overwrite errno while the function still returned the earlier negative status. Only the IPv6 path previously captured errno, and that restoration was compiled only with IPv6 support.
+- Added a WAN-wide first-negative errno snapshot. Clear errno before each late status-returning service/notification/script operation, capture immediately after the call, and restore the first raw failure before returning a negative aggregate. Migrated IPv6 captures to the same first-failure slot so the first failure across the whole WAN-up sequence remains authoritative.
+- Added GNU89 policy regression coverage for firewall-queue failure followed by VPN notification failure and later errno clobbering, plus the inverse case where VPN notification is the first failure. The WAN route workflow now asserts all operation capture sites and the unconditional final restore.
+- No local firmware cross-build or physical-router test was run. The exact commit's WAN route Actions must compile/run the policy regression and source checker.
+
 ## 2026-12-29 — Fail closed on NVRAM transaction lock-release errors
 
 - `nvram_api_lock_finish()` could return `-1` with errno reset to zero when the underlying NVRAM operation failed without setting errno. It now routes operation and lock-release outcomes through a shared completion policy: the operation error remains primary, a successful operation is failed if its transaction lock cannot be released, and missing negative-result errno becomes EIO.
