@@ -446,7 +446,17 @@ _ready_reset = _ntp_nvram_setup.index('ntp_ready_reset_status = nvram_set_int("n
 _reset_gate = _ntp_nvram_setup.index("if (!init_router_ntp_state_reset_succeeded(")
 assert _counter_reset < _ready_reset < _reset_gate
 assert "int ntpc_counter_reset_status, ntp_ready_reset_status;" in _ntp_nvram_setup
-assert "return INIT_ROUTER_RESULT_FATAL;" in _ntp_nvram_setup[_reset_gate:]
+# nvram_convert_misc_values() reports the concrete NVRAM failure and restores
+# its errno; init_router() maps that nonzero status to a fatal PID 1 result.
+_reset_log = _ntp_nvram_setup.index(
+    "Router initialization stopped: cannot reset per-boot NTP readiness state",
+    _reset_gate,
+)
+_reset_errno = _ntp_nvram_setup.index(
+    "rc_service_lifecycle_restore_errno(ntp_reset_errno);", _reset_log
+)
+_reset_return = _ntp_nvram_setup.index("return ntp_reset_status;", _reset_errno)
+assert _reset_gate < _reset_log < _reset_errno < _reset_return
 # init_router propagates the NVRAM setup failure before boot services and autostart.
 _setup_call = _ntp_init_router.index("nvram_setup_status = nvram_convert_misc_values();")
 _setup_gate = _ntp_init_router.index("if (nvram_setup_status != 0)", _setup_call)
