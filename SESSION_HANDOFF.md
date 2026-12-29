@@ -1,3 +1,61 @@
+## 2026-12-29 当前会话交接（自动续接）
+
+- 本段写入前 main：`4f8b719a424d45b74ddef7c079800b06285a0d31`；备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`。本段交接提交会成为 main 的新 HEAD；后续以实际分支 HEAD 为准。
+- 本轮已在 main 历史中完成的源码修复包括：MAN 静态路由/IGMP 生命周期锁负 errno 保存（`67d3e4dca101bbfd35c989cd77228dd012b88258`）；PID 1 logger 和 WAN 启动 errno 归一化（`1a03f9aa5a81de6ab8db19afd36cac76e7e18dfd`、`54041d01580cca09c55b0d37d92c354c272605f0`）；WAN restart/reconnect 与 L2TP selector/xl2tpd 的首个负 errno 传播（`c2e6dfd90e9a489d25bab33a4a27f1cc8a62691d`）。同时修正了相关 Actions 中的旧调用签名/空白归一化断言。
+- 当前 HEAD 的 Actions 快照：38 个 workflow，1 PASS，0 FAIL，37 PENDING。
+- HTTPD Authentication and Security Regression: in_progress/n/a (run 52509967976)
+- MiniUPnP options parser whitespace and pointer safety: completed/success (run 52509968031)
+- miniupnpd atomic configuration publication regression: queued/n/a (run 52509967952)
+- AI handoff documentation contract: queued/n/a (run 52509967837)
+- MiniUPnP network and lease text input safety: in_progress/n/a (run 52509967982)
+- WAN sysfs byte-counter status regression: queued/n/a (run 52509967919)
+- MiniUPnP NFQUEUE SSDP packet framing regression: queued/n/a (run 52509967950)
+- WAN interface teardown stability regression: queued/n/a (run 52509968041)
+- DNSMasq lifecycle stability regression: queued/n/a (run 52509967849)
+- VPN server lifecycle stability regression: queued/n/a (run 52509967831)
+- 802.1x event-loop, descriptor and RADIUS safety: queued/n/a (run 52509967900)
+- WAN gateway ARP probe socket stability regression: queued/n/a (run 52509968096)
+- MiniUPnP SSDP M-SEARCH header bounds regression: queued/n/a (run 52509967892)
+- Firewall Startup Stability Regression: queued/n/a (run 52509967997)
+- AP-client association status regression: queued/n/a (run 52509968062)
+- WAN DHCP callback state stability regression: queued/n/a (run 52509967970)
+- AP/router mode checked-consumer regression: queued/n/a (run 52509968139)
+- detect_internet signal lifecycle stability regression: queued/n/a (run 52509967905)
+- watchdog signal lifecycle stability regression: queued/n/a (run 52509967945)
+- XY-C1 Firmware Validation: queued/n/a (run 52509968037)
+- ZeroTier lifecycle stability regression: queued/n/a (run 52509967879)
+- IPv6 service-type checked-read regression: queued/n/a (run 52509968009)
+- Network daemon startup wait EINTR regression: queued/n/a (run 52509968024)
+- Wireless DBDC production cross-build: queued/n/a (run 52509967888)
+- USB modem WDM/NDIS physical identity stability: queued/n/a (run 52509967980)
+- Router mode NVRAM update failure regression: queued/n/a (run 52509967922)
+- RC LED NVRAM status regression: queued/n/a (run 52509967972)
+- MiniUPnP select descriptor bounds regression: queued/n/a (run 52509968016)
+- Wireless radio state regression: queued/n/a (run 52509967858)
+- LAN authentication NVRAM credential snapshot regression: queued/n/a (run 52509967916)
+- NVRAM transaction boundary audit: pending/n/a (run 52509967836)
+- DNSMasq split-DNS reload regression: queued/n/a (run 52509967931)
+- Process inventory and lifecycle fail-closed regression: queued/n/a (run 52509967946)
+- Process lifecycle inventory - 4f8b719a424d45b74ddef7c079800b06285a0d31: queued/n/a (run 52509967895)
+- detect_link signal lifecycle stability regression: in_progress/n/a (run 52509967936)
+- WAN IPv4 connectivity status regression: in_progress/n/a (run 52509967851)
+- MiniUPnP UDP datagram receive framing regression: in_progress/n/a (run 52509967907)
+- WAN route operation status regression: in_progress/n/a (run 52509967899)
+- 最近 main 提交：
+- 4f8b719a424d45b74ddef7c079800b06285a0d31 fix(wan): restore IPTV DHCP applet signatures
+- 49568e467b2ec75dee99eeb6c5083dc93f3cd0cf fix(wan): preserve DHCP deconfig errno across cleanup
+- a6e4b330ac472b56243e1db22005161ec08a1c26 test(process): align embedded L2TP helper signature
+- 9c3b19957ca85caa350839b0b128982a97de5ede fix(wan): preserve IPTV deconfig proxy-stop errno
+- 473205baf3b1441be4ad683ec246a2ebb1ff64de test(process): align embedded L2TP errno checks
+- c7a521918ffd6437b4a9554017922a7d53f2ed9f fix(wan): preserve MAN teardown lock-release errno
+- 本会话未获得本地仓库 checkout/固件工具链，因此没有声称本地 C 测试、固件构建或设备验证通过。CI 结果只按上面记录的当前 HEAD run 状态解释；旧 SHA 的 PASS 不代表新 SHA PASS。
+- 已检查 static IPv4 的 `launch_wanx()` 主错误路径：MTU/ifconfig/MAN 路由/IPv6 失败会捕获首个负 errno，末尾恢复；相关 NVRAM helper 返回 errno-style 状态，当前没有足够证据再改源码。已看过 `nvram_finish_ioctl()` 的 ioctl/close 错误优先级策略与对应策略测试，暂未发现明确缺陷。
+
+### 下一个 GPT 的第一项任务
+
+先读取当前 main 的 `process-lifecycle-regression.yml` 与 exact-HEAD Actions，确认 L2TP errno 合约断言是否已与 `merge_l2tp_server_start_status(int wan_status, ..., int wan_start_errno)` 同步；修复任何仍存在的旧签名/旧直接返回断言。然后追查 `nvram_transaction_lock_release()` 的实现，确认释放锁失败时是否始终保留真实 errno，并为“业务成功但解锁失败”补充回归测试（若发现缺陷再实施源码修复）。不要 cherry-pick 未进入 main 的临时对象；先比较当前 HEAD。
+
+
 ## 2026-12-29 continuation checkpoint — guest rollback errno
 
 ## Current repository state
