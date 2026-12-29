@@ -2946,7 +2946,7 @@ full_restart_lan(void)
 	char *log_remote_nvram_value = NULL;
 	char log_remote_address[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	int dnsmasq_lock, dnsmasq_lock_errno, release_status;
-	int dnsmasq_status, dnsmasq_start_status, vpn_status;
+	int dnsmasq_status, dnsmasq_start_status, vpn_status, vpn_stop_errno;
 	int ancillary_stop_error;
 	int logger_stop_errno = 0, lltd_stop_errno, infosvr_stop_errno;
 	int networkmap_stop_errno;
@@ -3035,14 +3035,19 @@ full_restart_lan(void)
 	/* Stop VPN under its own lifecycle lock before taking the DNSMasq lock.
 	 * WAN teardown holds VPN while refreshing DNS, so the global order is
 	 * VPN -> DNSMasq; acquiring them in reverse order can deadlock both paths. */
+	/* stop_vpn_server() reports some lifecycle failures as -1 + errno.
+	 * Isolate its errno from the preceding configuration reads and keep that
+	 * specific cause when the VPN teardown is the first LAN-restart failure.
+	 */
+	errno = 0;
 	vpn_status = stop_vpn_server();
+	vpn_stop_errno = lan_restart_stop_errno(vpn_status, errno);
 	if (vpn_status != 0) {
 		restart_status = rc_first_service_start_status(
 			restart_status, vpn_status);
 		logmessage(LOGNAME, "LAN restart aborted because VPN server teardown was incomplete (status=%d, first_status=%d)",
 			   vpn_status, restart_status);
-		errno = restart_status > 0 ? restart_status :
-			(vpn_status > 0 ? vpn_status : EIO);
+		errno = restart_status > 0 ? restart_status : vpn_stop_errno;
 		return restart_status;
 	}
 

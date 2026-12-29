@@ -59,6 +59,28 @@ static void test_router_dhcp_refusal_keeps_first_errno(void)
 	assert(lan_restart_abort_errno(-1, 0, EBUSY, EBUSY) == EIO);
 }
 
+static void test_full_restart_preserves_vpn_stop_errno(void)
+{
+	int restart_status = 0;
+	int vpn_status = -1;
+	int vpn_errno = EBUSY;
+
+	/* A failed VPN teardown returns -1 while its concrete cause lives in errno. */
+	assert(lan_restart_stop_errno(vpn_status, vpn_errno) == EBUSY);
+	restart_status = rc_first_service_start_status(restart_status, vpn_status);
+	assert(restart_status == -1);
+	errno = restart_status > 0 ? restart_status :
+		lan_restart_stop_errno(vpn_status, vpn_errno);
+	assert(errno == EBUSY);
+
+	/* A previous positive status retains priority over the later VPN failure. */
+	restart_status = EACCES;
+	restart_status = rc_first_service_start_status(restart_status, vpn_status);
+	assert(restart_status == EACCES);
+	errno = restart_status > 0 ? restart_status :
+		lan_restart_stop_errno(vpn_status, vpn_errno);
+	assert(errno == EACCES);
+}
 static void test_full_restart_preserves_remote_setting_error(void)
 {
 	int restart_status = 0;
@@ -123,6 +145,7 @@ int main(void)
 	test_router_dhcp_refusal_keeps_first_errno();
 	test_full_restart_preserves_remote_setting_error();
 	test_router_cleanup_keeps_first_errno();
+	test_full_restart_preserves_vpn_stop_errno();
 	test_router_rollback_requires_completed_ap_dhcp_stop();
 	puts("LAN restart stop-stage rollback policy: PASS");
 	return 0;

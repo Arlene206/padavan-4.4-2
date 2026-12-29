@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve VPN teardown errno during LAN restart preflight
+
+- The LAN teardown audit confirmed a production error-propagation defect in `full_restart_lan()`: `stop_vpn_server()` can return `-1` while preserving the actual lifecycle/lock error in `errno`, but the abort path replaced that cause with generic `EIO` whenever no earlier positive status existed. It also inherited any errno left by preceding checked NVRAM reads.
+- Clear errno immediately before the VPN stop, capture its status/errno via `lan_restart_stop_errno()`, and use the captured concrete errno for the abort return while preserving any earlier aggregate positive status. Extend `lan_restart_policy.c` with VPN-stop errno and first-error precedence regressions.
+- This slice does not change VPN locking or teardown order. Validate the LAN policy test and the exact-head Process inventory/lifecycle Actions; no local firmware or hardware result is claimed.
+
 ## 2026-12-29 — Restore required handoff checkpoint sections
 
 - The AI handoff documentation contract run #52429849850 on `6e48e3cfe329b0e8fff8abbf142552b6bb148773` failed only because the refreshed handoff omitted required exact headings for current repository state, active task, and exact first action, plus the mandatory end-of-session accuracy-checkpoint declaration.
