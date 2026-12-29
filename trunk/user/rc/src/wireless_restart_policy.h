@@ -2,6 +2,7 @@
 #define WIRELESS_RESTART_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
 
 /*
  * system(3) returns a wait status on success and -1 with errno when the
@@ -125,6 +126,107 @@ wireless_restart_apcli_wan_transition_action(int primary_is_5g,
             WIRELESS_RESTART_APCLI_WAN_STOP;
 
     return WIRELESS_RESTART_APCLI_WAN_KEEP;
+}
+
+/* Keep mode, WISP identity and wan0_ifname within one NVRAM generation. */
+typedef int (*wireless_restart_apcli_snapshot_begin_fn)(void *context);
+typedef int (*wireless_restart_apcli_snapshot_mode_fn)(void *context, int *is_ap_mode);
+typedef int (*wireless_restart_apcli_snapshot_wisp_fn)(void *context, const char **wisp_ifname);
+typedef int (*wireless_restart_apcli_snapshot_man_fn)(void *context, char *man_ifname, size_t man_ifname_size);
+typedef int (*wireless_restart_apcli_snapshot_end_fn)(void *context);
+
+typedef struct wireless_restart_apcli_snapshot_ops {
+    wireless_restart_apcli_snapshot_begin_fn begin;
+    wireless_restart_apcli_snapshot_mode_fn read_ap_mode;
+    wireless_restart_apcli_snapshot_wisp_fn read_wisp;
+    wireless_restart_apcli_snapshot_man_fn read_man;
+    wireless_restart_apcli_snapshot_end_fn end;
+} wireless_restart_apcli_snapshot_ops_t;
+
+static inline int
+wireless_restart_apcli_snapshot_operation_status(int operation_status, int operation_errno)
+{
+    if (operation_status == 0)
+        return 0;
+    if (operation_status > 0)
+        return operation_status;
+    if (operation_status < -1)
+        return -operation_status;
+    return operation_errno > 0 ? operation_errno : EIO;
+}
+
+static inline int
+wireless_restart_apcli_wan_snapshot_read(
+    const wireless_restart_apcli_snapshot_ops_t *operations, void *context,
+    int include_man_without_wisp, int *is_ap_mode,
+    char *man_ifname, size_t man_ifname_size, const char **p_wisp_ifname)
+{
+    int operation_status, operation_errno, status, end_status;
+
+    if (!operations || !operations->begin || !operations->read_wisp ||
+        !operations->read_man || !operations->end ||
+        (is_ap_mode && !operations->read_ap_mode) ||
+        (include_man_without_wisp != 0 && include_man_without_wisp != 1) ||
+        !man_ifname || man_ifname_size == 0 || !p_wisp_ifname)
+        return EINVAL;
+
+    if (is_ap_mode)
+        *is_ap_mode = 0;
+    man_ifname[0] = '\0';
+    *p_wisp_ifname = NULL;
+
+    errno = 0;
+    operation_status = operations->begin(context);
+    operation_errno = errno;
+    status = wireless_restart_apcli_snapshot_operation_status(operation_status, operation_errno);
+    if (status != 0)
+        goto failed;
+
+    if (is_ap_mode) {
+        errno = 0;
+        operation_status = operations->read_ap_mode(context, is_ap_mode);
+        operation_errno = errno;
+        status = wireless_restart_apcli_snapshot_operation_status(operation_status, operation_errno);
+        if (status == 0 && *is_ap_mode != 0 && *is_ap_mode != 1)
+            status = EINVAL;
+        if (status != 0)
+            goto finish;
+    }
+
+    /* AP mode has no router-only AP-client WAN actions. */
+    if (!is_ap_mode || !*is_ap_mode) {
+        errno = 0;
+        operation_status = operations->read_wisp(context, p_wisp_ifname);
+        operation_errno = errno;
+        status = wireless_restart_apcli_snapshot_operation_status(operation_status, operation_errno);
+        if (status == 0 && (include_man_without_wisp || *p_wisp_ifname)) {
+            errno = 0;
+            operation_status = operations->read_man(context, man_ifname, man_ifname_size);
+            operation_errno = errno;
+            status = wireless_restart_apcli_snapshot_operation_status(operation_status, operation_errno);
+        }
+    }
+
+finish:
+    errno = 0;
+    operation_status = operations->end(context);
+    operation_errno = errno;
+    end_status = wireless_restart_apcli_snapshot_operation_status(operation_status, operation_errno);
+    if (status == 0)
+        status = end_status;
+    if (status != 0)
+        goto failed;
+
+    errno = 0;
+    return 0;
+
+failed:
+    if (is_ap_mode)
+        *is_ap_mode = 0;
+    man_ifname[0] = '\0';
+    *p_wisp_ifname = NULL;
+    errno = status;
+    return status;
 }
 
 /*

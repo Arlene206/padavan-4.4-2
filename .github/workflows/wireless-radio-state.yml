@@ -2072,10 +2072,48 @@ jobs:
           assert rt_restart_body.count(
               "wireless_restart_reconcile_apcli_wan(0,radio_on,need_reload_conf,wl_radio_on,-EIO,rollback_peer_status)"
           ) == 2
+          snapshot_policy = function_body(
+              restart_apcli_policy, "wireless_restart_apcli_wan_snapshot_read("
+          )
+          assert "operations->read_ap_mode(context, is_ap_mode)" in snapshot_policy
+          assert "operations->read_wisp(context, p_wisp_ifname)" in snapshot_policy
+          assert "operations->read_man(context, man_ifname, man_ifname_size)" in snapshot_policy
+          assert "operations->end(context)" in snapshot_policy
+          assert "if (!is_ap_mode || !*is_ap_mode)" in snapshot_policy
+          mode_reader = function_body(
+              source, "wireless_apcli_wan_snapshot_read_mode(void *context,"
+          )
+          mode_read_pos = mode_reader.index('nvram_transaction_get(transaction, "wan_route_x"')
+          mode_parse_pos = mode_reader.index("rc_ap_mode_read_status(")
+          assert mode_read_pos < mode_parse_pos
+          snapshot_internal = function_body(
+              source, "get_apcli_wan_snapshot_status_internal(int include_man_without_wisp,"
+          )
+          assert "wireless_restart_apcli_wan_snapshot_read(" in snapshot_internal
+          snapshot_mode_api = function_body(
+              source, "get_apcli_wan_snapshot_with_mode_status(int include_man_without_wisp,"
+          )
+          assert "get_apcli_wan_snapshot_status_internal(" in snapshot_mode_api
+          assert "get_apcli_wan_snapshot_with_mode_status(" in (rc / "rc.h").read_text()
+          for test_name in (
+              "test_apcli_snapshot_reads_mode_wisp_and_man_in_one_transaction",
+              "test_apcli_snapshot_skips_router_only_reads_in_ap_mode",
+              "test_apcli_snapshot_preserves_read_error_when_release_also_fails",
+              "test_apcli_snapshot_invalidates_values_on_close_failure",
+              "test_apcli_snapshot_begin_failure_does_not_read_or_release",
+              "test_apcli_snapshot_rejects_invalid_mode_before_wisp_reads",
+          ):
+              assert test_name in notification_test
+
           apcli_reconcile = function_body(
               source,
               "check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,"
           )
+          snapshot_call = apcli_reconcile.index("get_apcli_wan_snapshot_with_mode_status(")
+          snapshot_error = apcli_reconcile.index("if (ifname_status != 0)", snapshot_call)
+          ap_mode_gate = apcli_reconcile.index("if (is_ap_mode)", snapshot_error)
+          assert "get_ap_mode_status(" not in apcli_reconcile
+          assert snapshot_call < snapshot_error < ap_mode_gate
           action_pos = apcli_reconcile.index(
               "wireless_restart_apcli_wan_transition_action("
           )

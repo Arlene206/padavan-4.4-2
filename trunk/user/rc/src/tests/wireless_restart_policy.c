@@ -217,6 +217,139 @@ test_apcli_wan_action_stops_unavailable_selected_radio(void)
 }
 
 
+enum { APCLI_SNAPSHOT_BEGIN=1, APCLI_SNAPSHOT_MODE=2,
+       APCLI_SNAPSHOT_WISP=3, APCLI_SNAPSHOT_MAN=4, APCLI_SNAPSHOT_END=5 };
+
+typedef struct apcli_snapshot_test_context {
+    int active, calls[5], call_count;
+    int begin_status, begin_errno, mode_status, mode_errno, is_ap_mode;
+    int wisp_status, wisp_errno;
+    const char *wisp_ifname;
+    int man_status, man_errno;
+    const char *man_ifname;
+    int end_status, end_errno;
+} apcli_snapshot_test_context_t;
+
+static int apcli_snapshot_test_begin(void *opaque)
+{
+    apcli_snapshot_test_context_t *c=(apcli_snapshot_test_context_t *)opaque;
+    if(!c||c->call_count>=5)return EINVAL;
+    c->calls[c->call_count++]=APCLI_SNAPSHOT_BEGIN;
+    if(c->begin_status){errno=c->begin_errno;return c->begin_status;}
+    c->active=1;return 0;
+}
+static int apcli_snapshot_test_mode(void *opaque,int *mode)
+{
+    apcli_snapshot_test_context_t *c=(apcli_snapshot_test_context_t *)opaque;
+    if(!c||!c->active||!mode||c->call_count>=5)return EINVAL;
+    c->calls[c->call_count++]=APCLI_SNAPSHOT_MODE;
+    if(c->mode_status){errno=c->mode_errno;return c->mode_status;}
+    *mode=c->is_ap_mode;return 0;
+}
+static int apcli_snapshot_test_wisp(void *opaque,const char **ifname)
+{
+    apcli_snapshot_test_context_t *c=(apcli_snapshot_test_context_t *)opaque;
+    if(!c||!c->active||!ifname||c->call_count>=5)return EINVAL;
+    c->calls[c->call_count++]=APCLI_SNAPSHOT_WISP;
+    if(c->wisp_status){errno=c->wisp_errno;return c->wisp_status;}
+    *ifname=c->wisp_ifname;return 0;
+}
+static int apcli_snapshot_test_man(void *opaque,char *ifname,size_t size)
+{
+    apcli_snapshot_test_context_t *c=(apcli_snapshot_test_context_t *)opaque;
+    size_t length;
+    if(!c||!c->active||!ifname||!size||c->call_count>=5)return EINVAL;
+    c->calls[c->call_count++]=APCLI_SNAPSHOT_MAN;
+    if(c->man_status){errno=c->man_errno;return c->man_status;}
+    length=strlen(c->man_ifname?c->man_ifname:"");
+    if(length>=size){errno=ENAMETOOLONG;return -1;}
+    memcpy(ifname,c->man_ifname?c->man_ifname:"",length+1);return 0;
+}
+static int apcli_snapshot_test_end(void *opaque)
+{
+    apcli_snapshot_test_context_t *c=(apcli_snapshot_test_context_t *)opaque;
+    if(!c||!c->active||c->call_count>=5)return EINVAL;
+    c->calls[c->call_count++]=APCLI_SNAPSHOT_END;c->active=0;
+    if(c->end_status){errno=c->end_errno;return c->end_status;}
+    return 0;
+}
+static const wireless_restart_apcli_snapshot_ops_t apcli_snapshot_test_ops={
+    apcli_snapshot_test_begin,apcli_snapshot_test_mode,apcli_snapshot_test_wisp,
+    apcli_snapshot_test_man,apcli_snapshot_test_end
+};
+static int apcli_snapshot_test_read(apcli_snapshot_test_context_t *c,int *mode,
+                                    char *man,size_t size,const char **wisp)
+{
+    return wireless_restart_apcli_wan_snapshot_read(
+        &apcli_snapshot_test_ops,c,1,mode,man,size,wisp);
+}
+
+static int test_apcli_snapshot_reads_mode_wisp_and_man_in_one_transaction(void)
+{
+    apcli_snapshot_test_context_t c;
+    int mode=9;
+    char man[16]="stale";
+    const char *wisp="stale";
+    memset(&c,0,sizeof(c));c.wisp_ifname="apcli0";c.man_ifname="apcli0";
+    if(apcli_snapshot_test_read(&c,&mode,man,sizeof(man),&wisp)!=0)return 1;
+    if(c.call_count!=5||c.active)return 1;
+    if(c.calls[0]!=APCLI_SNAPSHOT_BEGIN||c.calls[1]!=APCLI_SNAPSHOT_MODE||
+       c.calls[2]!=APCLI_SNAPSHOT_WISP||c.calls[3]!=APCLI_SNAPSHOT_MAN||
+       c.calls[4]!=APCLI_SNAPSHOT_END)return 1;
+    return mode!=0||strcmp(man,"apcli0")!=0||wisp!=c.wisp_ifname;
+}
+static int test_apcli_snapshot_skips_router_only_reads_in_ap_mode(void)
+{
+    apcli_snapshot_test_context_t c;
+    int mode=0;char man[16]="stale";const char *wisp="stale";
+    memset(&c,0,sizeof(c));c.is_ap_mode=1;c.wisp_ifname="apcli0";c.man_ifname="apcli0";
+    if(apcli_snapshot_test_read(&c,&mode,man,sizeof(man),&wisp)!=0)return 1;
+    if(c.call_count!=3||c.active||c.calls[0]!=APCLI_SNAPSHOT_BEGIN||
+       c.calls[1]!=APCLI_SNAPSHOT_MODE||c.calls[2]!=APCLI_SNAPSHOT_END)return 1;
+    return mode!=1||man[0]!='\0'||wisp!=NULL;
+}
+static int test_apcli_snapshot_preserves_read_error_when_release_also_fails(void)
+{
+    apcli_snapshot_test_context_t c;
+    int mode=9,status;char man[16]="stale";const char *wisp="stale";
+    memset(&c,0,sizeof(c));c.wisp_status=-1;c.wisp_errno=EACCES;
+    c.end_status=-1;c.end_errno=EPERM;c.wisp_ifname="apcli0";c.man_ifname="apcli0";
+    status=apcli_snapshot_test_read(&c,&mode,man,sizeof(man),&wisp);
+    if(status!=EACCES||errno!=EACCES||c.call_count!=4||c.active||
+       c.calls[3]!=APCLI_SNAPSHOT_END)return 1;
+    return mode!=0||man[0]!='\0'||wisp!=NULL;
+}
+static int test_apcli_snapshot_invalidates_values_on_close_failure(void)
+{
+    apcli_snapshot_test_context_t c;
+    int mode=9,status;char man[16]="stale";const char *wisp="stale";
+    memset(&c,0,sizeof(c));c.end_status=-1;c.end_errno=EIO;
+    c.wisp_ifname="apcli0";c.man_ifname="apcli0";
+    status=apcli_snapshot_test_read(&c,&mode,man,sizeof(man),&wisp);
+    if(status!=EIO||errno!=EIO||c.call_count!=5||c.active)return 1;
+    return mode!=0||man[0]!='\0'||wisp!=NULL;
+}
+static int test_apcli_snapshot_begin_failure_does_not_read_or_release(void)
+{
+    apcli_snapshot_test_context_t c;
+    int mode=9,status;char man[16]="stale";const char *wisp="stale";
+    memset(&c,0,sizeof(c));c.begin_status=-1;c.begin_errno=EBUSY;
+    status=apcli_snapshot_test_read(&c,&mode,man,sizeof(man),&wisp);
+    if(status!=EBUSY||errno!=EBUSY||c.call_count!=1||c.active)return 1;
+    return mode!=0||man[0]!='\0'||wisp!=NULL;
+}
+static int test_apcli_snapshot_rejects_invalid_mode_before_wisp_reads(void)
+{
+    apcli_snapshot_test_context_t c;
+    int mode=9,status;char man[16]="stale";const char *wisp="stale";
+    memset(&c,0,sizeof(c));c.is_ap_mode=2;c.wisp_ifname="apcli0";c.man_ifname="apcli0";
+    status=apcli_snapshot_test_read(&c,&mode,man,sizeof(man),&wisp);
+    if(status!=EINVAL||errno!=EINVAL||c.call_count!=3||c.active||
+       c.calls[0]!=APCLI_SNAPSHOT_BEGIN||c.calls[1]!=APCLI_SNAPSHOT_MODE||
+       c.calls[2]!=APCLI_SNAPSHOT_END)return 1;
+    return mode!=0||man[0]!='\0'||wisp!=NULL;
+}
+
 static int
 test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands(void)
 {
@@ -1016,6 +1149,12 @@ main(void)
         test_marker_failure_is_reported_without_suppressing_radio_recovery() ||
         test_marker_failure_remains_primary_on_later_start_failure() ||
         test_reload_marker_rejects_missing_writer_or_name() ||
+        test_apcli_snapshot_reads_mode_wisp_and_man_in_one_transaction() ||
+        test_apcli_snapshot_skips_router_only_reads_in_ap_mode() ||
+        test_apcli_snapshot_preserves_read_error_when_release_also_fails() ||
+        test_apcli_snapshot_invalidates_values_on_close_failure() ||
+        test_apcli_snapshot_begin_failure_does_not_read_or_release() ||
+        test_apcli_snapshot_rejects_invalid_mode_before_wisp_reads() ||
         test_apcli_wan_action_stops_unavailable_selected_radio() ||
         test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands() ||
         test_stop_failure_recovery_attempts_every_interface() ||

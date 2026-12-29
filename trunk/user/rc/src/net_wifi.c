@@ -1602,59 +1602,86 @@ wireless_apcli_wisp_active_snapshot_status(struct nvram_transaction *transaction
 	return status;
 }
 
-/*
- * Pair wan0_ifname with the AP-client WISP selectors in a single NVRAM
- * transaction. Separate checked reads can still straddle a concurrent WebUI
- * apply and compare a MAN interface from one generation with WISP state from
- * another, incorrectly choosing STOP versus full WAN restart.
- */
+static int
+wireless_apcli_wan_snapshot_begin(void *context)
+{
+    if (!context) { errno = EINVAL; return -1; }
+    return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+
+static int
+wireless_apcli_wan_snapshot_read_mode(void *context, int *is_ap_mode)
+{
+    struct nvram_transaction *transaction = (struct nvram_transaction *)context;
+    char *mode_value = NULL;
+    int api_result, saved_errno;
+
+    if (!transaction || !is_ap_mode) return EINVAL;
+    errno = 0;
+    api_result = nvram_transaction_get(transaction, "wan_route_x", &mode_value);
+    saved_errno = errno;
+    return rc_ap_mode_read_status(api_result, saved_errno, mode_value, is_ap_mode);
+}
+
+static int
+wireless_apcli_wan_snapshot_read_wisp(void *context, const char **p_wisp_ifname)
+{
+    if (!context || !p_wisp_ifname) return EINVAL;
+    return wireless_apcli_wisp_snapshot_status((struct nvram_transaction *)context, p_wisp_ifname);
+}
+
+static int
+wireless_apcli_wan_snapshot_read_man(void *context, char *man_ifname, size_t man_ifname_size)
+{
+    if (!context) return EINVAL;
+    return wireless_apcli_snapshot_text((struct nvram_transaction *)context,
+                                        "wan0_ifname", man_ifname, man_ifname_size);
+}
+
+static int
+wireless_apcli_wan_snapshot_end(void *context)
+{
+    if (!context) { errno = EINVAL; return -1; }
+    return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+static const wireless_restart_apcli_snapshot_ops_t wireless_apcli_wan_snapshot_ops = {
+    wireless_apcli_wan_snapshot_begin,
+    wireless_apcli_wan_snapshot_read_mode,
+    wireless_apcli_wan_snapshot_read_wisp,
+    wireless_apcli_wan_snapshot_read_man,
+    wireless_apcli_wan_snapshot_end
+};
+
+static int
+get_apcli_wan_snapshot_status_internal(int include_man_without_wisp,
+                                       char *man_ifname, size_t man_ifname_size,
+                                       const char **p_wisp_ifname, int *is_ap_mode)
+{
+    struct nvram_transaction transaction;
+
+    return wireless_restart_apcli_wan_snapshot_read(
+        &wireless_apcli_wan_snapshot_ops, &transaction, include_man_without_wisp,
+        is_ap_mode, man_ifname, man_ifname_size, p_wisp_ifname);
+}
+
 int
 get_apcli_wan_snapshot_status(int include_man_without_wisp,
                               char *man_ifname, size_t man_ifname_size,
                               const char **p_wisp_ifname)
 {
-	struct nvram_transaction transaction;
-	int status, end_status;
+    return get_apcli_wan_snapshot_status_internal(
+        include_man_without_wisp, man_ifname, man_ifname_size, p_wisp_ifname, NULL);
+}
 
-	if ((include_man_without_wisp != 0 && include_man_without_wisp != 1) ||
-	    !man_ifname || man_ifname_size == 0 || !p_wisp_ifname)
-		return EINVAL;
-	man_ifname[0] = '\0';
-	*p_wisp_ifname = NULL;
-
-	errno = 0;
-	if (nvram_transaction_begin(&transaction) != 0) {
-		status = errno > 0 ? errno : EIO;
-		goto failed;
-	}
-	status = wireless_apcli_wisp_snapshot_status(
-		&transaction, p_wisp_ifname);
-	/*
-	 * WAN restart reconciliation needs the MAN name even when no AP-client
-	 * WISP is selected. WISP migration can return early without reading
-	 * unrelated MAN state when the WISP selector is empty.
-	 */
-	if (status == 0 &&
-	    (include_man_without_wisp || *p_wisp_ifname))
-		status = wireless_apcli_snapshot_text(
-			&transaction, "wan0_ifname", man_ifname, man_ifname_size);
-
-	/* A failed close invalidates the complete MAN/WISP tuple. */
-	errno = 0;
-	if (nvram_transaction_end(&transaction) != 0) {
-		end_status = errno > 0 ? errno : EIO;
-		if (status == 0)
-			status = end_status;
-	}
-	if (status != 0)
-		goto failed;
-	return 0;
-
-failed:
-	man_ifname[0] = '\0';
-	*p_wisp_ifname = NULL;
-	errno = status;
-	return status;
+int
+get_apcli_wan_snapshot_with_mode_status(int include_man_without_wisp,
+                                        char *man_ifname, size_t man_ifname_size,
+                                        const char **p_wisp_ifname, int *is_ap_mode)
+{
+    if (!is_ap_mode) return EINVAL;
+    return get_apcli_wan_snapshot_status_internal(
+        include_man_without_wisp, man_ifname, man_ifname_size, p_wisp_ifname, is_ap_mode);
 }
 int
 get_apcli_wisp_ifname_status(const char **p_wisp_ifname)
@@ -1715,47 +1742,30 @@ check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,
                           int peer_startup_succeeded)
 {
 	int man_id, wisp_id, wan_action;
-	int status = 0, ap_mode_status, is_ap_mode, ifname_status;
+	int status = 0, is_ap_mode = 0, ifname_status;
 	int operation_errno;
 	char man_ifname[16], man_ifname_nvram[16];
 	const char *wisp_ifname;
 
-	errno = 0;
-	ap_mode_status = get_ap_mode_status(&is_ap_mode);
-	operation_errno = errno;
-	if (ap_mode_status != 0) {
-		operation_errno = wireless_restart_failure_errno(
-			ap_mode_status, operation_errno);
-		logmessage(LOGNAME,
-			   "cannot decide AP-client WAN recovery without verified router mode (status=%d)",
-			   ap_mode_status);
-		rc_service_lifecycle_restore_errno(operation_errno);
-		return ap_mode_status;
-	}
-	if (is_ap_mode)
-		return 0;
-
-	is_5g &= 1;
-
 	/*
-	 * Compare the saved MAN interface with the active AP-client WISP
-	 * interface only after the relevant NVRAM state is read successfully.
-	 * nvram_safe_get() can otherwise turn an I/O failure into an empty name
-	 * and spuriously request a full WAN restart.
+	 * Mode, configured WISP band and MAN interface must belong to one
+	 * NVRAM generation. A separate mode read could cross a WebUI apply.
 	 */
 	errno = 0;
-	ifname_status = get_apcli_wan_snapshot_status(
-		1, man_ifname_nvram, sizeof(man_ifname_nvram), &wisp_ifname);
+	ifname_status = get_apcli_wan_snapshot_with_mode_status(
+		1, man_ifname_nvram, sizeof(man_ifname_nvram), &wisp_ifname, &is_ap_mode);
 	operation_errno = errno;
 	if (ifname_status != 0) {
 		operation_errno = wireless_restart_failure_errno(
 			ifname_status, operation_errno);
 		logmessage(LOGNAME,
-			   "cannot decide AP-client WAN recovery without one consistent MAN/WISP snapshot (status=%d)",
+			   "cannot decide AP-client WAN recovery without one consistent mode/MAN/WISP snapshot (status=%d)",
 			   ifname_status);
 		rc_service_lifecycle_restore_errno(operation_errno);
 		return ifname_status;
 	}
+	if (is_ap_mode)
+		return 0;
 	if (man_ifname_nvram[0]) {
 		errno = 0;
 		ifname_status = wan_ifname_copy(

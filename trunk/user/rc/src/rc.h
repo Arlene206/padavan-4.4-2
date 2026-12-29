@@ -529,6 +529,9 @@ int get_apcli_wisp_ifname_status(const char **p_wisp_ifname);
 int get_apcli_wan_snapshot_status(int include_man_without_wisp,
 				  char *man_ifname, size_t man_ifname_size,
 				  const char **p_wisp_ifname);
+int get_apcli_wan_snapshot_with_mode_status(
+	int include_man_without_wisp, char *man_ifname,
+	size_t man_ifname_size, const char **p_wisp_ifname, int *is_ap_mode);
 #if defined (USE_RT3352_MII)
 int check_inic_mii_rebooted(void);
 #endif
