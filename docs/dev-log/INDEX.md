@@ -1,3 +1,11 @@
+## 2026-12-29 rolling-window rotation — part-093
+
+- [part-093.md](2026/12/part-093.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-29 — Repair USB removal errno checker whitespace** through **2026-12-29 — Restore APCLI and main-AP raw-status workflow assertions**; 99183 UTF-8 bytes; Git blob SHA is recorded below.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `acd880a728b57eaef40b2ef2d9c328806772d573`). The oldest 100 complete records are preserved without rewriting; the newest 20 remain in root `dev_log.md`.
+- Original pre-rotation root `dev_log.md` blob: `acd880a728b57eaef40b2ef2d9c328806772d573`.
+
+| `docs/dev-log/2026/12/part-093.md` | 100 | 2026-12-29 — Repair USB removal errno checker whitespace → 2026-12-29 — Restore APCLI and main-AP raw-status workflow assertions | 99183 | `177f5f9b418499ee848607d713838a14a2ac9a5d` |
+
 ## 2026-12-29 rolling-window rotation — part-092
 
 - [part-092.md](2026/12/part-092.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-29 — WAN startup errno boundary** through **2026-12-29 — Distinguish WANX disabled and native IPv6 call positions**; 90707 UTF-8 bytes; Git blob `60e68bb1939079dedcd5bcbf050368d6a7fa84f2`.

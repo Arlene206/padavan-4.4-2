@@ -80,6 +80,14 @@
 #include "wan_src_phy_policy.h"
 #include <gpioutils.h>
 
+#define RC_WAN_LOGMESSAGE(...) \
+	do { \
+		int rc_wan_log_saved_errno = errno; \
+		logmessage(__VA_ARGS__); \
+		errno = rc_wan_log_saved_errno; \
+	} while (0)
+
+
 static int
 wan_sethostname_status(const char *name, size_t length)
 {
@@ -2247,13 +2255,6 @@ config_soft_bridge_wan(int br_id, int vid, int prio, const char *wan_ifname,
 	return config_soft_bridge_wan_internal(br_id, vid, prio, wan_ifname,
 					       wan_hwaddr, NULL);
 }
-#define RC_WAN_LOGMESSAGE(...) \
-	do { \
-		int rc_wan_log_saved_errno = errno; \
-		logmessage(__VA_ARGS__); \
-		errno = rc_wan_log_saved_errno; \
-	} while (0)
-
 static int
 rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 {

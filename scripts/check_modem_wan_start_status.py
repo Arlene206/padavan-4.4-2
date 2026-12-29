@@ -910,6 +910,12 @@ assert "test_snapshot_errno_survives_address_clear_failure" in VIPTV_TEST
 assert "test_ifname_publish_errno_survives_vlan_rollback" in VIPTV_TEST
 assert "test_old_vlan_remove_errno_survives_identity_restore" in VIPTV_TEST
 wan_log_macro_start = WAN_SOURCE.index("#define RC_WAN_LOGMESSAGE")
+wan_gmac2_guard_start = WAN_SOURCE.index(
+    "#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)"
+)
+assert wan_log_macro_start < wan_gmac2_guard_start, (
+    "errno-preserving WAN log macro must be file-scope, before the GMAC2-only guard"
+)
 wan_log_macro_end = WAN_SOURCE.index(
     "\n\nstatic int", wan_log_macro_start
 )
