@@ -12,7 +12,7 @@ cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$PL_TEST_STATE")" in
  running|stubborn|pid-reused|long-name) echo 123; exit 0 ;;
- long-name-fallback|snapshot-fallback|snapshot-fallback-unknown) exit 1 ;;
+ long-name-fallback|snapshot-fallback|snapshot-fallback-unknown|snapshot-race) exit 1 ;;
  foreign) exit 1 ;;
  multiple|multi-process) echo "123 456"; exit 0 ;;
  replacement) echo 456; exit 0 ;;
@@ -40,12 +40,13 @@ cat > "$tmp/bin/ls" <<'STUB'
 #!/bin/sh
 /bin/ls "$@"
 pl_ls_status=$?
-if [ "$(cat "$PL_TEST_STATE")" = late ] &&
-   [ ! -e "$PL_TEST_LATE_LS_FILE" ]; then
+case "$(cat "$PL_TEST_STATE")" in late|snapshot-race)
+    if [ ! -e "$PL_TEST_LATE_LS_FILE" ]; then
     : > "$PL_TEST_LATE_LS_FILE"
     mkdir -p "$PL_PROC_ROOT/654"
     printf '%s\n' '654 (test-daemon) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PL_PROC_ROOT/654/stat"
-fi
+    fi ;;
+esac
 exit "$pl_ls_status"
 STUB
 cat > "$tmp/bin/killall" <<'STUB'
@@ -279,6 +280,37 @@ fi
 rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/457"
 echo absent > "$state_file"
 echo "incomplete procfs snapshots remain UNKNOWN and cannot signal: PASS"
+
+# The procfs inventory must be stable across both full passes. Simulate a
+# matching daemon arriving after the first directory listing: neither a
+# partial snapshot nor a later retry may authorize a signal.
+pl_test_write_process_stat 123 test-daemon 400
+echo snapshot-race > "$state_file"
+rm -f "$PL_TEST_LATE_LS_FILE"
+if pl_process_snapshot test-daemon >/dev/null; then
+    fail "changing procfs inventory was accepted as a complete snapshot"
+else
+    pl_race_status=$?
+fi
+[ "$pl_race_status" -eq 2 ] ||
+    fail "changing procfs inventory returned $pl_race_status instead of UNKNOWN"
+[ -d "$PL_PROC_ROOT/654" ] ||
+    fail "snapshot race did not insert the late process fixture"
+rm -rf "$PL_PROC_ROOT/654"
+rm -f "$PL_TEST_LATE_LS_FILE"
+: > "$events_file"
+if pl_stop_named test-daemon 1 1; then
+    fail "stop accepted a procfs inventory that changed between passes"
+else
+    pl_race_status=$?
+fi
+[ "$pl_race_status" -eq 2 ] ||
+    fail "raced procfs stop returned $pl_race_status instead of UNKNOWN"
+[ ! -s "$events_file" ] ||
+    fail "raced procfs stop sent a signal from an incomplete snapshot"
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/654"
+echo absent > "$state_file"
+echo "changing procfs inventory remains UNKNOWN and cannot signal: PASS"
 
 # transmission-daemon exceeds Linux TASK_COMM_LEN. pidof returns its PID by
 # argv[0], while /proc/PID/stat exposes only the truncated comm field.
