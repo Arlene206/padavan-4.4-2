@@ -252,12 +252,18 @@ restore_device_with_silent_whole_disk_add(const char *device_name,
 					  void *context)
 {
 	struct restore_fixture *fixture = context;
+	int index = fixture->calls++;
 
-	if (strcmp(device_name, "sda") == 0) {
-		fixture->calls++;
+	assert(index < 4);
+	assert(strcmp(device_name, fixture->expected[index]) == 0);
+	if (strcmp(device_name, "sda") == 0)
 		return storage_hotplug_restore_confirmed_add_status(0);
+
+	if (fixture->results[index] != 0) {
+		errno = fixture->errors[index];
+		return fixture->results[index];
 	}
-	return restore_device(device_name, context);
+	return 0;
 }
 
 static void
@@ -265,7 +271,7 @@ test_partitioned_whole_disk_add_noop_fails_closed_after_partition_restore(void)
 {
 	const char *partitions[] = { "sda1", "sda2" };
 	struct restore_fixture fixture = {
-		{ "sda1", "sda2", NULL, NULL },
+		{ "sda", "sda1", "sda2", NULL },
 		{ 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0
 	};
 

@@ -1,3 +1,11 @@
+## 2026-12-28 rolling-window rotation — part-091
+
+- [part-091.md](2026/12/part-091.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-28 20:16 UTC+8 — Serialize FRP archive download before extraction** through **2026-12-28 — Align firmware preparation order contract and restore roadmap headroom**; 99834 UTF-8 bytes; Git blob `67384bc74c489e91796d1a34cbd2d43615bdfb32`.
+- The pre-rotation root `dev_log.md` contained 123 dated records (source blob `bc6acf0f530062c3699124c6ba4a3e6e523fbfff`). The oldest 100 complete records are preserved without rewriting; the newest 23 remain in root `dev_log.md`.
+- Original pre-rotation root `dev_log.md` blob: `bc6acf0f530062c3699124c6ba4a3e6e523fbfff`.
+
+| `docs/dev-log/2026/12/part-091.md` | 100 | 2026-12-28 20:16 UTC+8 — Serialize FRP archive download before extraction → 2026-12-28 — Align firmware preparation order contract and restore roadmap headroom | 99834 | `67384bc74c489e91796d1a34cbd2d43615bdfb32` |
+
 ## 2026-12-28 rolling-window rotation — part-090
 
 - [part-090.md](2026/12/part-090.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-28 08:15 UTC+8 — Assert static IPoE native IPv6 MTU gating** through **2026-12-28 20:13 UTC+8 — Normalize PID 1 main-loop call checks in boot checker**; 119465 UTF-8 bytes; Git blob `6cd6f933e6ee1a22be5ed93a4113f5ef397e72ae`.
