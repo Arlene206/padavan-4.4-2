@@ -65,7 +65,9 @@ nvram_get_checked_unlocked(const char *name, char **value,
 	*value = NULL;
 	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
+		saved_errno = errno;
 		perror(PATH_DEV_NVRAM);
+		nvram_restore_errno_after_diagnostic(saved_errno);
 		return -1;
 	}
 
@@ -103,11 +105,11 @@ nvram_get_checked_unlocked(const char *name, char **value,
 	}
 
 	if (ret < 0) {
-		saved_errno = errno;
+		saved_errno = errno > 0 ? errno : EIO;
 		perror(PATH_DEV_NVRAM);
 		if (close(nvram_fd) < 0 && saved_errno == 0)
 			saved_errno = errno;
-		errno = saved_errno;
+		nvram_restore_errno_after_diagnostic(saved_errno);
 		return -1;
 	}
 
@@ -124,8 +126,10 @@ nvram_get_checked_unlocked(const char *name, char **value,
 	}
 
 	if (close(nvram_fd) < 0) {
+		saved_errno = errno;
 		perror(PATH_DEV_NVRAM);
 		*value = NULL;
+		nvram_restore_errno_after_diagnostic(saved_errno);
 		return -1;
 	}
 
@@ -144,9 +148,8 @@ nvram_finish_ioctl(int nvram_fd, int ioctl_result, int ioctl_errno)
 						close_result, close_errno,
 						&result_errno);
 	if (ioctl_result < 0) {
-		errno = result_errno;
 		perror(PATH_DEV_NVRAM);
-		errno = result_errno;
+		nvram_restore_errno_after_diagnostic(result_errno);
 	}
 	return ioctl_result;
 }
@@ -253,7 +256,9 @@ nvram_getall_unlocked(char *buf, int count, int include_temp)
 
 	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
+		saved_errno = errno;
 		perror(PATH_DEV_NVRAM);
+		nvram_restore_errno_after_diagnostic(saved_errno);
 		return -1;
 	}
 
@@ -269,7 +274,7 @@ nvram_getall_unlocked(char *buf, int count, int include_temp)
 
 	ret = ioctl(nvram_fd, NVRAM_IOCTL_GET, &nvr);
 	if (ret < 0) {
-		saved_errno = errno;
+		saved_errno = errno > 0 ? errno : EIO;
 		perror(PATH_DEV_NVRAM);
 	}
 	if (close(nvram_fd) < 0) {
@@ -279,8 +284,8 @@ nvram_getall_unlocked(char *buf, int count, int include_temp)
 		}
 		perror(PATH_DEV_NVRAM);
 	}
-	if (ret < 0 && saved_errno)
-		errno = saved_errno;
+	if (ret < 0)
+		nvram_restore_errno_after_diagnostic(saved_errno);
 	return ret;
 }
 
@@ -312,7 +317,9 @@ nvram_set_unlocked(const char *name, const char *value, int is_temp)
 
 	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
+		saved_errno = errno;
 		perror(PATH_DEV_NVRAM);
+		nvram_restore_errno_after_diagnostic(saved_errno);
 		return -1;
 	}
 
@@ -405,7 +412,9 @@ nvram_commit_unlocked(void)
 
 	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
+		saved_errno = errno;
 		perror(PATH_DEV_NVRAM);
+		nvram_restore_errno_after_diagnostic(saved_errno);
 		return -1;
 	}
 
@@ -436,7 +445,9 @@ nvram_clear_unlocked(void)
 
 	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
+		saved_errno = errno;
 		perror(PATH_DEV_NVRAM);
+		nvram_restore_errno_after_diagnostic(saved_errno);
 		return -1;
 	}
 

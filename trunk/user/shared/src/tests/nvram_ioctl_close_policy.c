@@ -38,9 +38,21 @@ static void test_missing_error_values_fail_closed(void)
 	assert(errno == EINVAL);
 }
 
+static void test_diagnostic_preserves_operation_errno(void)
+{
+	errno = EINTR; /* Simulate perror() changing the thread-local errno. */
+	nvram_restore_errno_after_diagnostic(ENOSPC);
+	assert(errno == ENOSPC);
+
+	errno = EACCES;
+	nvram_restore_errno_after_diagnostic(0);
+	assert(errno == EIO);
+}
+
 int main(void)
 {
 	test_success_requires_successful_close();
+	test_diagnostic_preserves_operation_errno();
 	test_ioctl_error_takes_precedence_over_close_error();
 	test_missing_error_values_fail_closed();
 	puts("NVRAM ioctl/close error precedence regression: PASS");

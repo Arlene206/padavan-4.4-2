@@ -3,6 +3,13 @@
 
 #include <errno.h>
 
+/* perror() and other diagnostics may overwrite the errno being reported. */
+static inline void
+nvram_restore_errno_after_diagnostic(int operation_errno)
+{
+	errno = operation_errno > 0 ? operation_errno : EIO;
+}
+
 /* Preserve the primary ioctl failure, but never report success when close()
  * fails after an otherwise successful NVRAM operation. */
 static inline int

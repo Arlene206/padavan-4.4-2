@@ -422,6 +422,45 @@ def run() -> int:
     except ValueError as error:
         failures.append("NVRAM ioctl/close source contract: " + str(error))
 
+    # Every NVRAM device open failure and GET-close failure prints a diagnostic.
+    # Restore the captured syscall errno afterwards because perror() may change it.
+    try:
+        if "nvram_restore_errno_after_diagnostic" not in close_policy:
+            failures.append("NVRAM diagnostic errno restore helper is missing")
+        if "test_diagnostic_preserves_operation_errno" not in close_policy_test:
+            failures.append("NVRAM diagnostic errno regression is missing")
+        for function in (
+            "nvram_get_checked_unlocked",
+            "nvram_getall_unlocked",
+            "nvram_set_unlocked",
+            "nvram_commit_unlocked",
+            "nvram_clear_unlocked",
+        ):
+            body = extract_function(adapter, function)
+            open_failure = body.index("if (nvram_fd < 0)")
+            saved = body.index("saved_errno = errno;", open_failure)
+            diagnostic = body.index("perror(PATH_DEV_NVRAM);", saved)
+            restored = body.index(
+                "nvram_restore_errno_after_diagnostic(saved_errno);", diagnostic
+            )
+            returned = body.index("return -1;", restored)
+            if not saved < diagnostic < restored < returned:
+                failures.append(
+                    f"{function} must restore device-open errno after perror()"
+                )
+        get_body = extract_function(adapter, "nvram_get_checked_unlocked")
+        close_failure = get_body.index("if (close(nvram_fd) < 0)")
+        close_capture = get_body.index("saved_errno = errno;", close_failure)
+        close_diagnostic = get_body.index("perror(PATH_DEV_NVRAM);", close_capture)
+        close_restore = get_body.index(
+            "nvram_restore_errno_after_diagnostic(saved_errno);", close_diagnostic
+        )
+        close_return = get_body.index("return -1;", close_restore)
+        if not close_capture < close_diagnostic < close_restore < close_return:
+            failures.append("NVRAM checked GET must restore close errno after perror()")
+    except ValueError as error:
+        failures.append("NVRAM diagnostic errno source contract: " + str(error))
+
     # A late lock-release failure invalidates an otherwise successful GET.
     # Do not leak the cache pointer to callers when the public API returns -1.
     checked_get_policy = checked_get_output_policy_path.read_text(encoding="utf-8", errors="replace")
