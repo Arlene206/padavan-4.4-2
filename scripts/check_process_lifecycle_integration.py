@@ -5622,11 +5622,14 @@ restart_live = miniupnpd_restart_compact.index(
     "miniupnpd_lan_interface_check_live(lan_ifname,lan_addr)"
 )
 assert restart_snapshot < restart_mac < restart_live
+miniupnpd_policy_test = (
+    root / "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
+).read_text()
 for test_case in (
     "test_miniupnpd_lan_hwaddr_status",
     "test_miniupnpd_lan_identity_snapshot_transaction",
 ):
-    assert test_case + "();" in samba_nvram_regression
+    assert test_case + "();" in miniupnpd_policy_test
 
 ddns_start = c_function_body(services_source, "start_ddns_locked(int clear_cache)")
 assert "get_ap_mode_status(&is_ap_mode)" in ddns_start
