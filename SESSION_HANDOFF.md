@@ -24,6 +24,10 @@ This slice addresses the adjacent confirmed failure in `ipup_vpns_main()`:
 - Added a focused policy regression simulating lease-lock release failure followed by a later cleanup/lifecycle-unlock errno. Added a source-order contract requiring both lock-release captures and final restoration.
 - The earlier down callback errno regression and its source checker assertion remain in place. The lifecycle checker was also corrected to accept the explicit down-callback final failure block while retaining the unchanged up-hook contract.
 
+Both PPP callback identity gates now preserve the original validation errno when identity rejection and lifecycle-lock release fail together. For a stale callback (validation status zero), failed lock release is the only error and its errno is returned. A shared policy regression covers negative and zero validation status, real and missing errno, and both server/client source-order contracts.
+
+The VPN client up/down callbacks also preserve authentication errno across their own log call: they capture the gate error before logging and restore it immediately before returning -1. Stale callbacks still return zero.
+
 ## Verification boundary
 
 - Parent main `4e31ba09992c3e681a13ac1834a2e34e4a4d2c72` had 15/15 push-triggered workflows complete successfully, including XY-C1 cross-build, TRX verification and artifact upload (L3 evidence for that parent SHA only).
@@ -32,11 +36,14 @@ This slice addresses the adjacent confirmed failure in `ipup_vpns_main()`:
 - Exact SHA `f2845d96faff8eb0476c31096d7987db0d4c1fcc`: AI handoff documentation contract passed (run `52520295923`) and Process lifecycle inventory passed (run `52520295874`). VPN server lifecycle failed (run `52520295822`) after all policy tests passed, at the down-callback route-result source assertion, which still expected the obsolete ternary return. This correction changes that assertion only; verify the new exact SHA's VPN and AI runs. Other firmware/cross-build Actions for `f2845d96...` were still in progress at the last check.
 - The focused callback-policy test passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan using the production policy/test sources and the matching lifecycle errno helper contract. Rerun it after this up-callback extension. No full local firmware build or physical-router flash/boot test (L4) is claimed.
 
+- Exact SHA `a64e731523b40984371f7239b58cafc3236f830f`: VPN server lifecycle run `52521337685` passed and HTTPD security run `52521337735` passed. This validated the route checker and callback gate source-order assertions; it did not include the subsequent VPN client authentication-log change.
+- The client authentication-log fix is committed in the current slice. Its exact-head VPN lifecycle and AI handoff runs must be checked after this commit. No full firmware/device validation is claimed.
+
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for this checker-correction SHA. The VPN lifecycle workflow must pass; the AI handoff contract should remain green. If VPN fails again, inspect the first failing checker assertion and repair only the demonstrated stale contract.
-2. Once this slice validates, continue the identity-gate audit in `vpns_callback_lifecycle_enter()`: if callback identity validation fails and releasing the lifecycle lock also fails, verify whether the helper restores the earlier identity errno after the release diagnostic. Add a focused regression/source assertion only if the path remains reproducible, and keep the lock release attempt.
-3. Do not re-audit already fixed `ipdown_vpns_main()` mode-snapshot errno handling, the up callback's two lock-release sites, NVRAM lock-release internals or WAN down route/conntrack status paths absent new evidence.
+1. Inspect exact-head Actions for this VPN client callback slice. The VPN server lifecycle workflow and the AI handoff contract must pass; inspect the first failing job step/log if either fails.
+2. After validation, audit `ipdown_vpnc_main()` for first-error preservation across route-lease and hook cleanup, distinguishing positive status APIs from raw `-1`/errno helpers before changing code.
+3. Do not re-audit already fixed `ipdown_vpns_main()` snapshot errno handling, `ipup_vpns_main()` lock-release errno, server/client PPP identity-gate precedence, VPN client authentication logging, NVRAM transaction lock release or WAN teardown status paths absent new evidence.
 
 ## Mandatory handoff checkpoint
 

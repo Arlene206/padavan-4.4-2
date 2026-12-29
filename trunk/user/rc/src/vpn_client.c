@@ -1765,10 +1765,14 @@ ipup_vpnc_main(int argc, char **argv)
 		if (callback_state == 0)
 			logmessage(VPNC_LOG_NAME,
 				   "ignoring stale VPN client up callback for %s", argv[1]);
-		else
+		else {
+			int callback_errno = errno > 0 ? errno : EIO;
+
 			logmessage(VPNC_LOG_NAME,
 				   "cannot authenticate VPN client up callback for %s (errno=%d)",
-				   argv[1], errno ? errno : EIO);
+				   argv[1], callback_errno);
+			rc_service_lifecycle_restore_errno(callback_errno);
+		}
 		return callback_state == 0 ? 0 : -1;
 	}
 
@@ -1916,10 +1920,14 @@ ipdown_vpnc_main(int argc, char **argv)
 		if (callback_state == 0)
 			logmessage(VPNC_LOG_NAME,
 				   "ignoring stale VPN client down callback for %s", argv[1]);
-		else
+		else {
+			int callback_errno = errno > 0 ? errno : EIO;
+
 			logmessage(VPNC_LOG_NAME,
 				   "cannot authenticate VPN client down callback for %s (errno=%d)",
-				   argv[1], errno ? errno : EIO);
+				   argv[1], callback_errno);
+			rc_service_lifecycle_restore_errno(callback_errno);
+		}
 		return callback_state == 0 ? 0 : -1;
 	}
 

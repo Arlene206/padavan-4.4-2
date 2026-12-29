@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve VPN client callback authentication errno after logging
+
+- Both VPN client PPP callbacks logged an identity-gate failure and immediately returned -1, allowing the diagnostic to overwrite errno even though the lifecycle gate had preserved the original identity/release error.
+- Capture the gate errno before logging and restore it after the diagnostic in both up and down callbacks. Stale callbacks remain successful no-ops and keep their existing behavior.
+- Added client callback policy coverage for errno restoration/EIO fallback and source-order assertions requiring capture → log → restore → return. The VPN server lifecycle workflow already watches the touched client source, test and checker.
+- The shared PPP callback gate errno policy also passed a host GNU89/Werror/ASan/UBSan harness. No full firmware build or hardware test is claimed.
+
 ## 2026-12-29 — Align VPN down-route checker with explicit errno return
 
 - Exact-head VPN lifecycle run `52520295822` for `f2845d96faff8eb0476c31096d7987db0d4c1fcc` compiled and ran every preceding VPN regression successfully, then failed in the source checker because the down-callback route assertion still expected the old ternary return. The down callback already uses an explicit final failure block to restore the saved snapshot errno.

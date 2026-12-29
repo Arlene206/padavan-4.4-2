@@ -18,6 +18,23 @@ test_callback_script_wait_status_is_normalized(void)
 }
 
 static void
+test_callback_authentication_errno_survives_diagnostic(void)
+{
+	int callback_errno = EACCES;
+
+	errno = EBADF; /* Simulate logmessage() replacing the thread errno. */
+	rc_service_lifecycle_restore_errno(callback_errno);
+	assert(errno == EACCES);
+
+	callback_errno = 0; /* Failed validation without errno must normalize. */
+	errno = 0;
+	callback_errno = errno > 0 ? errno : EIO;
+	errno = EBADF;
+	rc_service_lifecycle_restore_errno(callback_errno);
+	assert(errno == EIO);
+}
+
+static void
 test_optional_script_presence_preserves_inspection_errors(void)
 {
 	int run_script = 77;
@@ -78,6 +95,7 @@ main(void)
 		"ppp10", NULL, (pid_t)12345, (pid_t)12345));
 
 	test_optional_script_presence_preserves_inspection_errors();
+	test_callback_authentication_errno_survives_diagnostic();
 	test_callback_script_wait_status_is_normalized();
 	puts("VPN client PPP callback identity policy: PASS");
 	return 0;

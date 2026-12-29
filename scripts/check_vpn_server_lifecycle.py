@@ -2364,6 +2364,22 @@ for signature,label,side_effect in (
      'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_state_t", "0")')
 ):
     callback=body(vpn_client,signature)
+    gate_failure = callback.index("if (callback_state <= 0)")
+    auth_errno_capture = callback.index(
+        "int callback_errno = errno > 0 ? errno : EIO;", gate_failure
+    )
+    auth_log = callback.index("cannot authenticate VPN client "+label+" callback",
+                              auth_errno_capture)
+    auth_restore = callback.index(
+        "rc_service_lifecycle_restore_errno(callback_errno);", auth_log
+    )
+    auth_return = callback.index(
+        "return callback_state == 0 ? 0 : -1;", auth_restore
+    )
+    require(
+        gate_failure < auth_errno_capture < auth_log < auth_restore < auth_return,
+        "VPN client "+label+" callback must restore identity errno after diagnostics",
+    )
     ordered(callback, [
         "if (argc < 2 || !argv || !argv[1] || !ifname",
         "vpn_client_callback_lifecycle_enter(\n\t\targv[1], &lifecycle_fd)",
