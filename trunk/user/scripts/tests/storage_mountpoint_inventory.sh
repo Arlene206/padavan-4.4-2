@@ -255,6 +255,14 @@ expect_status 3 /media/usb "$mounts"
 printf '/dev/sda1 /media/usb ext4 rw 0 0 unexpected\n' > "$mounts"
 expect_status 3 /media/usb "$mounts"
 
+# A six-column row is not valid unless all mount metadata fields are present
+# and dump/pass columns are numeric. An unrelated malformed row invalidates
+# the complete snapshot even when the requested device appears to be mounted.
+printf '/dev/sda1 /media/usb ext4 rw 0 0\n/dev/sdb1 /mnt/other ext4 rw invalid 0\n' > "$mounts"
+expect_status 3 /media/usb "$mounts"
+printf '/dev/sda1 /media/usb ext4 rw 0 0\n/dev/sdb1 /mnt/other ext4 rw 0 invalid\n' > "$mounts"
+expect_status 3 /media/usb "$mounts"
+
 # A complete-looking six-column final row without a newline is truncated.
 # Command substitution must not manufacture the missing procfs terminator.
 printf '%s' '/dev/sda1 /media/usb ext4 rw 0 0' > "$mounts"

@@ -1,3 +1,11 @@
+## 2026-12-29 — Reject malformed six-column automount inventory rows
+
+- The USB automount `mount_from_device()` parser rejected truncated and extra-column rows, but accepted malformed six-column records because it validated only `NF == 6`. Invalid dump/pass metadata on an unrelated mount row could therefore be ignored while the parser returned `owned` or `absent` for the requested mountpoint.
+- Tightened the whole-snapshot parser to require nonempty source, mountpoint, filesystem and options fields plus numeric dump/pass columns; blank rows now also invalidate the inventory. UNKNOWN continues to map to status 3, never to mount ownership or absence.
+- Added regression cases where a valid matching mount row coexists with an unrelated malformed dump/pass record, and extended `scripts/check_storage_safe_remove.py` to enforce the full parser contract.
+
+---
+
 ## 2026-12-29 — Wire shutdown MTD persistence fail-closed regression into Process CI
 
 - Reviewed `shutdown_router()`, the reboot/halt/power-off policy helper, RWFS UBI teardown, LAN stop postconditions, and the existing storage-eject status path. The production MTD gate already requires verified service/LAN/WAN/logger/auth/radio/Optware/RWFS/eject/custom-hook completion; power-off cannot pass the helper with zero-initialized stop statuses.

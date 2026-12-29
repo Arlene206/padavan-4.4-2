@@ -472,8 +472,12 @@ mount_from_device()
 	esac
 
 	if mount_state=$(printf '%s\n' "$mount_inventory" | awk -v mount="$1" -v device="$dev_full" '
-		NF == 0 { next }
-		NF != 6 { invalid = 1; next }
+		NF == 0 { invalid = 1; next }
+		NF != 6 || $1 == "" || $2 == "" || $3 == "" ||
+		    $4 == "" || $5 !~ /^[0-9]+$/ || $6 !~ /^[0-9]+$/ {
+			invalid = 1
+			next
+		}
 		{
 			records++
 		}
