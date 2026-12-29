@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve AP-client interface startup errors
+
+- The 5GHz and 2.4GHz AP-client startup paths still used `wif_control_success()` and replaced driver failure with generic `-EIO` before calling `wireless_apcli_start_fail()`. That discarded the initiating error even though the rollback policy already preserves a concrete primary status across interface/bridge cleanup.
+- Both bands now clear errno, call raw `wif_control()`, capture errno immediately, normalize with `wireless_radio_shutdown_operation_status()`, and pass the negative errno to the existing cleanup transaction. Failed startup still exits before bridge attach or auto-connect configuration.
+- Extended the APCLI policy regression to compose raw `-1 + errno`, positive errno and missing-errno normalization with primary-error precedence over cleanup failures; updated the wireless workflow to enforce the capture/normalize/fail-before-bridge order for both bands. No local compile or router test is claimed.
+
 ## 2026-12-29 — Anchor AP main failure-gate lookup after normalization
 
 - Exact-SHA Wireless radio state run `52554550710` on `6c0826de3f4c2443f51c1753348b1d8535f664e3` passed compiled wireless/guest policy tests and all preceding source checks, then failed in the inline AP-main startup ordering contract for `start_wifi_ap_rt_internal`.

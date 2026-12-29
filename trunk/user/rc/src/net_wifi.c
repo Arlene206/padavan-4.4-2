@@ -3305,6 +3305,7 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int sta_auto = 0, is_ap_mode = 0;
 	int bridge_attach_to_lan = 0, bridge_attach_status;
 	int cleanup_status, autoconnect_status;
+	int operation_status, operation_errno;
 
 	mode_status = wireless_apcli_start_snapshot_status(
 		1, radio_on, 1, &i_mode_x, &ssid_configured, &is_wisp,
@@ -3330,8 +3331,16 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 			return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status, cleanup_failure_status_out);
 		}
 
-		if (!wif_control_success(ifname_apcli, 1))
-			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
+		errno = 0;
+		operation_status = wif_control(ifname_apcli, 1);
+		operation_errno = errno;
+		operation_status = wireless_radio_shutdown_operation_status(
+			operation_status, operation_errno);
+		if (operation_status != 0) {
+			errno = -operation_status;
+			return wireless_apcli_start_fail(
+				ifname_apcli, 1, operation_status, cleanup_failure_status_out);
+		}
 		bridge_attach_status = wireless_bridge_membership_record(
 			&all_started, ifname_apcli, bridge_attach_to_lan);
 		if (bridge_attach_status != 0)
@@ -3400,6 +3409,7 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 #endif
 	int bridge_managed;
 	int cleanup_status, autoconnect_status;
+	int operation_status, operation_errno;
 
 	if (cleanup_failure_status_out)
 		*cleanup_failure_status_out = 0;
@@ -3435,8 +3445,16 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 		}
 
 #endif
-		if (!wif_control_success(ifname_apcli, 1))
-			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO, cleanup_failure_status_out);
+		errno = 0;
+		operation_status = wif_control(ifname_apcli, 1);
+		operation_errno = errno;
+		operation_status = wireless_radio_shutdown_operation_status(
+			operation_status, operation_errno);
+		if (operation_status != 0) {
+			errno = -operation_status;
+			return wireless_apcli_start_fail(
+				ifname_apcli, bridge_managed, operation_status, cleanup_failure_status_out);
+		}
 #if !defined(USE_RT3352_MII)
 		bridge_attach_status = wireless_bridge_membership_record(
 			&all_started, ifname_apcli, bridge_attach_to_lan);

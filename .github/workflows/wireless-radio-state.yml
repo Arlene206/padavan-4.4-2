@@ -1481,11 +1481,11 @@ jobs:
                    ("wireless_bridge_membership_record(&all_started, IFNAME_2G_MAIN, 1)", "wif_control_m2u(0, IFNAME_2G_MAIN)")),
               )),
               ("start_wifi_apcli_wl_internal", (
-                  ("if (!wif_control_success(ifname_apcli, 1))",
+                  ("operation_status = wif_control(ifname_apcli, 1);",
                    ("wireless_bridge_membership_record(&all_started, ifname_apcli,", "ApCliAutoConnect")),
               )),
               ("start_wifi_apcli_rt_internal", (
-                  ("if (!wif_control_success(ifname_apcli, 1))",
+                  ("operation_status = wif_control(ifname_apcli, 1);",
                    ("wireless_bridge_membership_record(&all_started, ifname_apcli,", "ApCliAutoConnect")),
               )),
           ):
@@ -1509,6 +1509,40 @@ jobs:
                       assert gate_pos < failure_return < effect_pos, (
                           f"{name}: failed interface-up may still reach {effect}"
                       )
+
+
+          for name, bridge_managed in (
+              ("start_wifi_apcli_wl_internal", "1"),
+              ("start_wifi_apcli_rt_internal", "bridge_managed"),
+          ):
+              body = function_body(
+                  source, name + "(int radio_on, int *cleanup_failure_status_out)"
+              )
+              compact = "".join(body.split())
+              status_order = (
+                  "errno=0;",
+                  "operation_status=wif_control(ifname_apcli,1);",
+                  "operation_errno=errno;",
+                  "operation_status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
+              )
+              assert all(marker in compact for marker in status_order), name
+              assert [compact.index(marker) for marker in status_order] == sorted(
+                  compact.index(marker) for marker in status_order
+              ), name
+              normalize_pos = compact.index(status_order[-1])
+              failure_gate_pos = compact.index("if(operation_status!=0){", normalize_pos)
+              failure_call = (
+                  f"wireless_apcli_start_fail(ifname_apcli,{bridge_managed},"
+                  "operation_status,cleanup_failure_status_out);"
+              )
+              failure_pos = compact.index(failure_call, failure_gate_pos)
+              bridge_pos = compact.index(
+                  "wireless_bridge_membership_record(&all_started,ifname_apcli,",
+                  failure_pos,
+              )
+              assert normalize_pos < failure_gate_pos < failure_pos < bridge_pos, name
+              assert "wireless_apcli_start_failure_errno(" in radio_policy
+              assert "test_apcli_failure_errno_preserves_primary_and_cleanup_causes" in regression
 
           for name, ifname in (
               ("start_wifi_ap_wl_internal", "IFNAME_5G_MAIN"),

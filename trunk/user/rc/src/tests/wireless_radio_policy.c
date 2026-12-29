@@ -137,10 +137,26 @@ test_apcli_cleanup_failure_is_separate_from_primary_start_failure(void)
 static int
 test_apcli_failure_errno_preserves_primary_and_cleanup_causes(void)
 {
+	int status;
+
 	if (wireless_apcli_start_failure_errno(-EACCES, -EBUSY, EINTR) !=
 		    EACCES ||
 	    wireless_apcli_start_failure_errno(EACCES, -EBUSY, EINTR) !=
 		    EACCES)
+		return 1;
+
+	/* A raw interface error is normalized before rollback can replace errno. */
+	status = wireless_radio_shutdown_operation_status(-1, EACCES);
+	if (status != -EACCES ||
+	    wireless_apcli_start_failure_errno(status, -EBUSY, EINTR) != EACCES)
+		return 1;
+	status = wireless_radio_shutdown_operation_status(EHOSTUNREACH, EINTR);
+	if (status != -EHOSTUNREACH ||
+	    wireless_apcli_start_failure_errno(status, -EBUSY, EINTR) != EHOSTUNREACH)
+		return 1;
+	status = wireless_radio_shutdown_operation_status(-1, 0);
+	if (status != -EIO ||
+	    wireless_apcli_start_failure_errno(status, 0, EINTR) != EIO)
 		return 1;
 
 	/* Cleanup is authoritative only when startup itself succeeded. */
