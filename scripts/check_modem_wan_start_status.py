@@ -1686,8 +1686,8 @@ for signature in (
     "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
     "deferred_wan_connect(void)",
 ):
-    function = compact(body(WAN_SOURCE, signature))
-    assert "int wan_start_errno;" in function
+    function = compact_tokens(body(WAN_SOURCE, signature))
+    assert "intwan_start_errno;" in function
     assert "wan_start_errno=errno;" in function
     assert "merge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno)" in function
     wan_call = function.index("start_wan_with_remote_service_status(")
@@ -1705,18 +1705,20 @@ for signature in (
     "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
     "deferred_wan_connect(void)",
 ):
-    function = compact(body(WAN_SOURCE, signature))
-    assert "int wan_remote_service_status = 0;" in function
+    function = body(WAN_SOURCE, signature)
+    function_compact = compact(function)
+    function_tokens = compact_tokens(function)
+    assert "int wan_remote_service_status = 0;" in function_compact
     if signature == full_restart_signature:
-        assert "wan_start_status = start_wan_with_remote_service_status(" in function
-        assert "&wan_remote_service_status);" in function
-        assert "if (remote_service_status_out) *remote_service_status_out = EIO;" in function
-        assert "*remote_service_status_out = wan_remote_service_status;" in function
-        assert "status = rc_first_service_start_status(detect_link_status, wan_start_status);" in function
+        assert "wan_start_status = start_wan_with_remote_service_status(" in function_compact
+        assert "&wan_remote_service_status);" in function_compact
+        assert "if (remote_service_status_out) *remote_service_status_out = EIO;" in function_compact
+        assert "*remote_service_status_out = wan_remote_service_status;" in function_compact
+        assert "status = rc_first_service_start_status(detect_link_status, wan_start_status);" in function_compact
     else:
-        assert "status = start_wan_with_remote_service_status(" in function
-        assert "&wan_remote_service_status);" in function
-    assert "returnmerge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno);" in function
+        assert "status = start_wan_with_remote_service_status(" in function_compact
+        assert "&wan_remote_service_status);" in function_compact
+    assert "returnmerge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno);" in function_tokens
 
 wan_stop = compact(body(WAN_SOURCE, "stop_wan_locked(void)"))
 assert "stop_status = wan_down_internal(man_ifname, unit, 1, 1);" in wan_stop

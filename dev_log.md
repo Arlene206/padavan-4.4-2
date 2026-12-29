@@ -1,3 +1,8 @@
+## 2026-12-29 — Fix L2TP caller checker tokenization
+
+- The corrected WAN route workflow indentation and L2TP merge helper whitespace matcher are now on main, but the shared modem checker still used `compact()` (single-space normalization) for assertions written as whitespace-free C tokens. Switched the three WAN caller contracts to `compact_tokens()`; the second caller loop now keeps both spaced and token-compacted forms so its existing formatting-sensitive assertions remain valid.
+- No runtime source change in this slice; this is a focused regression-checker repair for the L2TP errno-preservation change.
+
 ## 2026-12-29 — Normalize all L2TP errno handoff contracts
 
 - Exact-head USB modem and WAN route workflows on `2b4bdd6a375ef39c06808c62640d4fce1a270579` exposed two remaining stale source contracts after the production L2TP helper was changed to accept the captured WAN errno. The modem checker found the correct function but compared token strings against whitespace-normalized-with-spaces source; the route workflow still expected the old two-argument call and old helper signature.
