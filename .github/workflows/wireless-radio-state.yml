@@ -1229,22 +1229,61 @@ jobs:
               assert finish_label + ":" in body
               assert "wireless_guest_bridge_membership_record(&control_status," in body
               assert "br_add_del_if(" not in body, f"{name}: raw bridge status bypasses errno normalization"
-              up_gate = "if (!wif_control_success(ifname_ap, 1))"
-              assert up_gate in body, f"{name}: missing interface-up failure gate"
-              up_pos = body.index(up_gate)
-              up_record = body.index("wireless_guest_isolation_status_record(&control_status", up_pos)
-              up_jump = body.index("goto " + finish_label + ";", up_record)
-              publish = body.index("is_ap_changed = 1;", up_pos)
-              attach = body.index("wireless_guest_bridge_membership_record(&control_status,", up_pos)
-              assert up_pos < up_record < up_jump < publish < attach, f"{name}: failed interface-up may publish bridge/scheduler state"
+              body_compact = "".join(body.split())
 
-              down_gate = "if (!wif_control_success(ifname_ap, 0))"
-              assert down_gate in body, f"{name}: missing interface-down status gate"
-              down_pos = body.index(down_gate)
-              down_record = body.index("wireless_guest_isolation_status_record(&control_status", down_pos)
-              detach = body.index("wireless_guest_bridge_membership_record(&control_status,", down_record)
-              assert down_pos < down_record < detach, f"{name}: interface-down failure must not skip bridge detach"
-              assert "goto " + finish_label + ";" not in body[down_record:detach]
+              # The guest VIF is attached before it is activated. Preserve the
+              # raw interface errno, record it, and gate scheduler publication.
+              up_call = "operation_status = wif_control(ifname_ap, 1);"
+              up_call_pos = body.index(up_call)
+              up_errno_pos = body.index("operation_errno = errno;", up_call_pos)
+              up_normalize_pos = body.index(
+                  "operation_status = wireless_radio_shutdown_operation_status(",
+                  up_errno_pos
+              )
+              up_record_pos = body.index(
+                  "wireless_guest_isolation_status_record(&control_status,",
+                  up_normalize_pos
+              )
+              up_gate_pos = body.index("if (operation_status != 0)", up_record_pos)
+              up_jump_pos = body.index("goto " + finish_label + ";", up_gate_pos)
+              publish_pos = body.index("is_ap_changed = 1;", up_jump_pos)
+              attach_pos = body.index("wireless_guest_bridge_membership_record(&control_status,")
+              up_call_compact = up_call.replace(" ", "")
+              up_reset_pos = body_compact.rfind("errno=0;", 0, body_compact.index(up_call_compact))
+              assert (
+                  attach_pos < up_call_pos < up_errno_pos < up_normalize_pos
+                  < up_record_pos < up_gate_pos < up_jump_pos < publish_pos
+              ), f"{name}: guest activation must preserve errors before publishing state"
+              assert up_reset_pos >= 0, f"{name}: interface-up errno must be cleared before capture"
+              assert "if (!wif_control_success(ifname_ap, 1))" not in body
+
+              # A failed down request must not prevent bridge detach; only a
+              # confirmed successful down may publish the scheduler transition.
+              down_call = "down_status = wif_control(ifname_ap, 0);"
+              down_call_pos = body.index(down_call)
+              down_errno_pos = body.index("down_errno = errno;", down_call_pos)
+              down_normalize_pos = body.index(
+                  "down_status = wireless_radio_interface_rollback_down_status(",
+                  down_errno_pos
+              )
+              down_record_pos = body.index(
+                  "wireless_guest_isolation_status_record(&control_status,",
+                  down_normalize_pos
+              )
+              detach_pos = body.index(
+                  "wireless_guest_bridge_membership_record(&control_status,",
+                  down_record_pos
+              )
+              down_call_compact = down_call.replace(" ", "")
+              down_reset_pos = body_compact.rfind("errno=0;", 0, body_compact.index(down_call_compact))
+              assert (
+                  down_call_pos < down_errno_pos < down_normalize_pos
+                  < down_record_pos < detach_pos
+              ), f"{name}: interface-down error must be recorded before bridge detach"
+              assert down_reset_pos >= 0, f"{name}: interface-down errno must be cleared before capture"
+              assert "if (down_status == 0 && guest_is_up)" in body[down_record_pos:detach_pos]
+              assert "goto " + finish_label + ";" not in body[down_record_pos:detach_pos]
+              assert "if (!wif_control_success(ifname_ap, 0))" not in body
 
               assert "rollback_candidate = 1;" in body
               assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2

@@ -1,3 +1,9 @@
+## 2026-12-29 — Align inline wireless workflow with guest AP status forwarding
+
+- Exact-SHA Wireless radio state run `52552203112` on `4b8a61e82f2ceee6b44aaff3087b863c504b42e9` passed the compiled wireless policy, guest isolation policy, and preceding source contracts, then failed in the workflow's duplicated inline checker because it still required the removed `wif_control_success()` up/down gates.
+- The production caller now captures raw `wif_control()` status and errno, normalizes and records the cause, and only publishes a successful scheduler transition after the gate. The embedded contract now checks this order for both bands and requires failed down requests to continue through bridge detach.
+- Workflow/checker-only correction; exact-head Wireless radio state Actions must validate the updated contract. No local target firmware build or hardware test is claimed.
+
 ## 2026-12-29 — Preserve guest AP startup transition errors
 
 - The AP-start paths still used Boolean `wif_control_success()` wrappers for guest-VIF DOWN/UP, converting concrete driver errno (including optional-VIF disappearance during DOWN) into generic `-EIO`.
