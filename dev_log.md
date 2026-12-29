@@ -1,3 +1,9 @@
+## 2026-12-29 — Resolve rollback helper declaration-order build failure
+
+- Exact-SHA Wireless radio state run `52550053666` and HTTPD Authentication/Security run `52550053542` both exposed a header declaration-order failure: the newly added rollback status helper called `wireless_radio_shutdown_operation_status()` before its static-inline definition.
+- The rollback helper now applies the same established `-1/errno` normalization locally after preserving the original probe error and optional-VIF ENODEV behavior. The regression already exercises these branches; no production logic or assertions were removed.
+- Both runs failed at compile time before test execution. The corrected exact-SHA Actions must be rechecked; no local build is claimed.
+
 ## 2026-12-29 — Preserve guest AP rollback interface-down errors
 
 - The guest rollback path previously called the Boolean `wif_control_success()` wrapper, losing the down operation's backend status and errno before the rollback aggregator recorded it. A missing optional guest VIF also did not use the repository's established idempotent `ENODEV` stop contract.

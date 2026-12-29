@@ -480,8 +480,9 @@ wireless_radio_interface_rollback_down_status(int state_status,
 		return 0;
 	if (state_status != 0)
 		return wireless_radio_normalize_error(state_status);
-	return wireless_radio_shutdown_operation_status(operation_status,
-							operation_errno);
+	if (operation_status == -1)
+		return operation_errno > 0 ? -operation_errno : -EIO;
+	return wireless_radio_normalize_error(operation_status);
 }
 
 typedef struct wireless_radio_state_ops {
