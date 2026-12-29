@@ -250,8 +250,11 @@ pl_process_start_time()
                 exit 1
             if (comm == expected_name)
                 match_mode = "comm"
-            else
+            else if (length(expected_name) > 15 &&
+                     comm == substr(expected_name, 1, 15))
                 match_mode = "argv0"
+            else
+                exit 1
             print start_time " " match_mode
         }
     ' "$pl_identity_dir/stat" 2>/dev/null) || return $?
