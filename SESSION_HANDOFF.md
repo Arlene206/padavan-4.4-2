@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `e239d26fa87f19aa958392c0e95950252645790f` (`fix(rc): report system-time failure cleanup errors`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `eb31c6fdf6627275b623cc6b497f4fda1a6cd529` (`fix(recovery): restore timezone policy and workflow paths`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -24,7 +24,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 - `fill_static_ethers()` now reports failed closes of staged DHCP-host, ethers and static-host streams on preparation failure while preserving the original staging/publish error. Its cleanup errno policy has focused C regression coverage and the DNSMasq lifecycle source checker enforces the checked close and diagnostic.
 - `storage_save_time()` now checks temporary stream/descriptor close and staged unlink after write/sync/rename failure, logs secondary cleanup errors and restores the original persistence errno. Its first-error policy regression is extended and the timezone workflow compiles/runs the GNU89/ASAN/UBSAN storage-time test.
 - The first exact-head DNSMasq lifecycle run #52577014143 failed only at the new Python source checker because its function/failure-label delimiters were over-escaped. The checker fix is now anchored on the unique function signature and uses the proper newline literal; rerun required.
-- The PPP/USB exact-head runs on `3c53717db3f27d262863866079fcec5a85f435dd` were queued at handoff. Static review caught that the new checker range delimiter was double-escaped and therefore searched for a literal backslash-n; this checkpoint changes the range to stable function-name anchors before the exact-head rerun.
+- PPP options file stability #52577394107 completed SUCCESS on `a456c3c19ebc91ca01d5fc685893eb750f476dfc`. USB modem identity #52577884644 on `e239d26fa87f19aa958392c0e95950252645790f` and XY-C1 #52577252609 on `3c53717db3f27d262863866079fcec5a85f435dd` failed before the final checks because `scripts/check_modem_wan_start_status.py` still required raw `unlink(call_path)` after the production caller was changed to three bounded `ppp_options_file_remove(call_path)` calls. This checkpoint aligns the shared checker; reruns are pending.
 
 ## Verification boundary
 
@@ -37,9 +37,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Verify the file-path recovery commit and inspect the exact-head timezone environment workflow; it must compile/run both timezone and storage-time GNU89 ASAN/UBSAN tests and pass the updated source contract.
-2. Verify DNSMasq lifecycle after the checker delimiter fix in `0555567ab790aa3cf89beb9c2a74f409fb6c0911`; repair any remaining assertion issue.
-3. Poll PPP options and USB modem workflows after their caller-range and bounded peer-cleanup corrections; distinguish completed PASS from queued runs.
+1. Inspect timezone workflow #52578357052 on this recovery SHA; compile/run timezone and storage-time GNU89 ASAN/UBSAN tests and the corrected checked-read/source contract.
+2. Inspect DNSMasq #52577884322: exact SHA `e239d26...` completed SUCCESS; confirm no newer run is needed after recovery.
+3. Rerun USB modem identity and XY-C1 after the shared modem checker update; PPP options #52577394107 is already PASS on `a456c3c...`.
 4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA.
 5. Continue independent source fixes while other Actions are pending.
 

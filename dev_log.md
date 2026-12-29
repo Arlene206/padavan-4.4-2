@@ -1,3 +1,8 @@
+## 2026-12-29 — Align modem start contract with bounded PPP peer cleanup
+
+- USB modem identity #52577884644 on `e239d26fa87f19aa958392c0e95950252645790f` and XY-C1 #52577252609 on `3c53717db3f27d262863866079fcec5a85f435dd` both stopped in `scripts/check_modem_wan_start_status.py`: its legacy assertion required raw `unlink(call_path)` although `launch_wan_modem_ras()` now uses the bounded EINTR-retrying `ppp_options_file_remove(call_path)` helper at all three cleanup sites.
+- Updated the shared source contract to require exactly three helper calls and forbid raw unlink. No production code changes. Both USB modem identity and XY-C1 workflows include this checker path and should rerun on the new SHA.
+
 ## 2026-12-29 — Restore timezone workflow and policy files to their intended paths
 
 - Recovered a path-to-content indexing error from the preceding system-time cleanup tree. The `rc.c` production cleanup patch remained intact; the policy header, test, Python checker, workflow, handoff and dev log had been assigned to the wrong target paths.
