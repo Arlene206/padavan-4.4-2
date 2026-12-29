@@ -1,3 +1,8 @@
+## 2026-12-28 — Refresh firmware-abort restore regression names in storage checker
+
+- Exact ccef5e605a2fe6f3453d9f9505244cea0b8ab57b USB storage workflow ran all product-policy regressions successfully, including the new whole-device-plus-partitions and first-error cases, then failed the source contract because it still required the superseded test name test_all_partitions_are_attempted_and_first_error_is_preserved.
+- Updated the source contract to require both current tests: test_whole_device_and_partitions_are_restored_when_all_were_active and test_all_restore_targets_are_attempted_and_first_error_is_preserved. No production-source change.
+
 ## 2026-12-28 — Match firmware rollback contract to five actual post-eject abort paths
 
 - Exact eabb02de536145f6dfe2ff6c67dbdea84939c81f storage Actions passed the new C inventory and mountpoint policy test, but scripts/check_storage_safe_remove.py still required six post-eject return paths.

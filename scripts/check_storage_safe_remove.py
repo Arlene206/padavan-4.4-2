@@ -4166,7 +4166,8 @@ for token in (
     "test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active",
     "test_swap_add_status_rejects_non_boolean_inventory",
     "test_partitioned_disk_restores_each_partition_only",
-    "test_all_partitions_are_attempted_and_first_error_is_preserved",
+    "test_whole_device_and_partitions_are_restored_when_all_were_active",
+    "test_all_restore_targets_are_attempted_and_first_error_is_preserved",
     "test_invalid_partition_is_rejected_without_skipping_later_devices",
     "test_invalid_arguments_fail_closed",
 ):
