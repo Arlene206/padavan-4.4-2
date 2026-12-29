@@ -2095,6 +2095,7 @@ jobs:
           )
           assert "get_apcli_wan_snapshot_status_internal(" in snapshot_mode_api
           assert "get_apcli_wan_snapshot_with_mode_status(" in (rc / "rc.h").read_text()
+          apcli_restart_test = (rc / "tests/wireless_restart_policy.c").read_text()
           for test_name in (
               "test_apcli_snapshot_reads_mode_wisp_and_man_in_one_transaction",
               "test_apcli_snapshot_skips_router_only_reads_in_ap_mode",
@@ -2103,7 +2104,7 @@ jobs:
               "test_apcli_snapshot_begin_failure_does_not_read_or_release",
               "test_apcli_snapshot_rejects_invalid_mode_before_wisp_reads",
           ):
-              assert test_name in notification_test
+              assert test_name in apcli_restart_test
 
           apcli_reconcile = function_body(
               source,
