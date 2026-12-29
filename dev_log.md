@@ -1,3 +1,11 @@
+## 2026-12-29 — Refresh XY-C1 boot checker for guarded module-probe errors
+
+- The XY-C1 exact-head run on `dd60723d` built no firmware: it failed in `scripts/check_rc_boot_module_loads.py`, which still asserted the removed `return -loaded;` implementation. The updated shared loader now routes negative probe values through `rc_module_probe_error_errno()`.
+- Updated the checker to require both use of the guarded helper and its explicit `INT_MIN` to `EIO` mapping. Combined with the preceding modem/WAN checker fix, the module policy source contract is now consistent across the dedicated regression, firewall and firmware checks.
+- The DBDC cross-build on `dd60723d` was still active at last poll; XY-C1 must be rerun on a SHA containing this checker correction.
+
+---
+
 ## 2026-12-29 — Refresh module-probe contracts after INT_MIN hardening
 
 - Exact-head module regression failed at the source-contract check because it required a standalone `return EIO` statement, but the correct helper uses a conditional return expression. Firewall Startup Stability and Process Lifecycle Regression also exposed an older modem/WAN contract that still required `return -loaded;`.

@@ -53,7 +53,9 @@ assert "module_smart_load_verified(const char *module_name, const char *module_p
 
 assert "loaded = ops->is_loaded(module_name);" in policy
 assert "if (loaded < 0)" in policy
-assert "return -loaded;" in policy
+assert "return rc_module_probe_error_errno(loaded);" in policy
+probe_error = body(policy, "rc_module_probe_error_errno(int probe_status)")
+assert "probe_status == INT_MIN ? EIO : -probe_status;" in probe_error
 assert "return loaded == 1 ? 0 : EIO;" in policy
 assert '"/sys/module/%s"' in common and "opendir(mod_path)" in common
 assert "if (errno == ENOENT)" in common
