@@ -1,3 +1,7 @@
+## 2026-12-28 — Normalize storage snapshot-transfer source assertion
+
+- Exact-head USB storage run #52454556599 on `07f05c5f66faa65317ea9657f7545442bb3b8e13` passed the production regressions and caller-graph checks, then failed in the final `check_storage_safe_remove.py` contract. The only failing condition required the snapshot-transfer call to appear on one physical source line, but `services_stor.c` correctly wraps the function arguments across lines. Replaced that whitespace-sensitive literal with a regex that accepts formatting while still pinning both phase arguments. No product source or runtime regression failed; exact-head rerun is pending.
+
 ## 2026-12-28 — Finish storage safe-remove checker newline repair
 
 - Read-back of the first checker correction commit `06f0005c831b023589dade939bab145e1ff1a514` found that the malformed source assertion still had a literal escaped newline after the boolean `and`, outside its quoted string. That backslash continuation remained invalid Python syntax even after the snapshot guard itself was changed to a regex. Replaced the stray escape with a real source newline inside the enclosing `require(...)` call. No product source changes; exact-head verification is pending.
