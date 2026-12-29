@@ -5022,7 +5022,13 @@ start_wan_internal(int *remote_service_status_out)
 	}
 
 	{
-		int passthrough_status = set_passthrough_pppoe(1);
+		int passthrough_status;
+
+		errno = 0;
+		passthrough_status = set_passthrough_pppoe(1);
+		wan_start_failure_errno = rc_service_start_first_negative_errno(
+			wan_start_status, wan_start_failure_errno,
+			passthrough_status, errno);
 		if (passthrough_status != 0) {
 			wan_start_status = rc_first_service_start_status(
 				wan_start_status, passthrough_status);

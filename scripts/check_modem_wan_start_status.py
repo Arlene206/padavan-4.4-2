@@ -898,14 +898,31 @@ assert iptv_status_merge in iptv_wan_start[iptv_error_pos:iptv_log_pos], (
 )
 assert "test_iptv_start_errno_survives_later_wan_start_work();" in WAN_TEST
 
-passthrough_call = "int passthrough_status = set_passthrough_pppoe(1);"
-assert passthrough_call in wan_start
-passthrough_pos = wan_start.index(passthrough_call)
-passthrough_error_pos = wan_start.index("if (passthrough_status != 0)", passthrough_pos)
-passthrough_status_pos = wan_start.index("wan_start_status = rc_first_service_start_status(", passthrough_error_pos)
-passthrough_status_end = wan_start.index(";", passthrough_status_pos)
-assert "wan_start_status, passthrough_status" in wan_start[passthrough_status_pos:passthrough_status_end]
-assert passthrough_status_pos < wan_start.rindex("return wan_start_status;")
+passthrough_wan_start = compact_tokens(wan_start)
+passthrough_call = "errno=0;passthrough_status=set_passthrough_pppoe(1);"
+assert passthrough_call in passthrough_wan_start
+passthrough_pos = passthrough_wan_start.index(passthrough_call)
+passthrough_capture = (
+    "wan_start_failure_errno=rc_service_start_first_negative_errno("
+    "wan_start_status,wan_start_failure_errno,passthrough_status,errno);"
+)
+passthrough_capture_pos = passthrough_wan_start.index(passthrough_capture, passthrough_pos)
+passthrough_error_pos = passthrough_wan_start.index(
+    "if(passthrough_status!=0)", passthrough_capture_pos
+)
+passthrough_status_merge = (
+    "wan_start_status=rc_first_service_start_status("
+    "wan_start_status,passthrough_status);"
+)
+passthrough_status_pos = passthrough_wan_start.index(
+    passthrough_status_merge, passthrough_error_pos
+)
+passthrough_log_pos = passthrough_wan_start.index(
+    '"PPPoepassthroughstartupincomplete(status=%d)"', passthrough_status_pos
+)
+assert (passthrough_pos < passthrough_capture_pos < passthrough_error_pos <
+        passthrough_status_pos < passthrough_log_pos)
+assert "test_passthrough_start_errno_survives_final_wan_return();" in WAN_TEST
 
 wait_ppp = compact(body(WAN_SOURCE, "wait_ppp_up(char *ppp_ifname, int unit)"))
 assert "failure_status = (interface_status < 0 && errno != 0) ?" in wait_ppp

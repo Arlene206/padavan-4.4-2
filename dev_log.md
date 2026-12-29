@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve PPPoE passthrough startup errno before WAN return
+
+- A second caller-backed gap remained at the tail of `start_wan_internal()`: `set_passthrough_pppoe(1)` returned a status that was aggregated, but its errno was not captured. The helper's launch/configuration paths can set errno, and a later remote-service result calculation or diagnostic could replace the raw `-1` cause before the WAN result reached PID 1.
+- Clear errno and feed the immediate result into the existing WAN first-negative errno accumulator. Added a GNU89 policy regression for `ECONNREFUSED` surviving a later `EBUSY` clobber and the errno-less `EIO` fallback; the standalone checker now requires call/capture/status/log order. The Firewall workflow also watches this regression file directly.
+- No local checkout/toolchain was available. Validate the policy test and checker with exact-head Firewall/USB/WAN Actions; verify XY-C1 Build/TRX/artifact on the same source SHA. No L3/L4 result is claimed.
+
 ## 2026-12-30 00:36 Beijing — Restore required handoff checkpoint wording
 
 - Exact main SHA `7899f53dff40ba8e5629f74434f72c637a50e69c`: AI handoff documentation run `52565059989` failed because the live checkpoint used equivalent wording but omitted the exact required statement enforced by `scripts/check_ai_handoff_docs.py`.

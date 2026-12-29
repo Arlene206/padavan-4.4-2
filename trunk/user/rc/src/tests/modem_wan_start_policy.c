@@ -1049,6 +1049,38 @@ test_iptv_start_errno_survives_later_wan_start_work(void)
 }
 
 static void
+test_passthrough_start_errno_survives_final_wan_return(void)
+{
+	int status = 0;
+	int failure_errno = 0;
+	int passthrough_status = -1;
+
+	/* PPPoE relay startup can fail with raw -1 and a meaningful errno. */
+	errno = ECONNREFUSED;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, passthrough_status, errno);
+	status = rc_first_service_start_status(status, passthrough_status);
+	assert(status == -1);
+	assert(failure_errno == ECONNREFUSED);
+
+	/* WAN result publication and diagnostics must not replace the relay cause. */
+	errno = EBUSY;
+	if (status < 0 && failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+
+	assert(status == -1);
+	assert(errno == ECONNREFUSED);
+
+	/* errno-less negative returns still have a deterministic fallback. */
+	status = 0;
+	failure_errno = 0;
+	errno = 0;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	assert(failure_errno == EIO);
+}
+
+static void
 test_static_ipoe_upnp_reload_failure_reaches_start_status(void)
 {
 	int status = 0;
@@ -1601,6 +1633,7 @@ main(void)
 	test_required_ipoe_failures_reach_wan_start_status();
 	test_wan_adjunct_service_failures_reach_start_status();
 	test_iptv_start_errno_survives_later_wan_start_work();
+	test_passthrough_start_errno_survives_final_wan_return();
 	test_static_ipoe_upnp_reload_failure_reaches_start_status();
 	test_hotplug_notification_queue_failure_reaches_handler_result();
 	test_unplug_notification_is_conservative_on_unknown_identity();
