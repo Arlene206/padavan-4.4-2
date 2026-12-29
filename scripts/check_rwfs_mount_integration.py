@@ -23,8 +23,17 @@ def body(source, signature):
             depth-=1
             if depth==0: return source[opening+1:pos]
     raise AssertionError("unterminated function: "+signature)
+def block(source, marker):
+    start=source.index(marker); opening=source.index("{",start); depth=0
+    for pos in range(opening,len(source)):
+        if source[pos]=="{": depth+=1
+        elif source[pos]=="}":
+            depth-=1
+            if depth==0: return source[opening+1:pos]
+    raise AssertionError("unterminated block: "+marker)
 mount=body(common,"int mount_rwfs_partition(void)")
 start=body(common,"int start_rwfs_optware(void)")
+retry=body(common,"int\nretry_rwfs_optware(void)")
 unmount=body(common,"umount_rwfs_partition(void)")
 prepare=body(common,"rwfs_mount_prepare_mountpoint(")
 mount_ubifs=body(common,"rwfs_mount_ubifs(")
@@ -170,4 +179,34 @@ assert (
 )
 assert optware_dispatch < optware_capture < optware_log < optware_merge
 assert "initial MTD Optware startup could not be completed" in router_init
-print("RWFS mount, Optware launch result propagation and retry wiring: PASS")
+
+# Normal startup result handling must keep its independent five-second poll
+# armed on every deferred outcome. The worker SIGALRM is only a fast-path hint;
+# a missing notification must not strand a pending worker or its retry state.
+normal_retry=retry[retry.index("if (!rwfs_optware_start_pending)"):]
+def require_poll_before_deferred_return(section, label):
+    poll=section.index("rwfs_optware_schedule_result_poll();")
+    deferred_return=section.index("return 1;")
+    assert poll < deferred_return, label + " must rearm the result poll before returning"
+running=block(normal_retry,
+    "if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING)")
+unknown=block(normal_retry,
+    "if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN)")
+backoff=block(normal_retry,
+    "if (uptime() < rwfs_optware_retry_at)")
+worker_stop=block(normal_retry,"if (stop_status != 0)")
+listener_gate=block(normal_retry,"if (start_status != 0)")
+for section,label in (
+    (running,"running startup worker"),
+    (unknown,"unreadable startup result"),
+    (backoff,"exponential retry backoff"),
+    (worker_stop,"unretired worker group"),
+    (listener_gate,"unverified protected-listener authorization"),
+):
+    require_poll_before_deferred_return(section,label)
+worker_launch=normal_retry.index("if (rwfs_optware_start_worker(0) != 0)")
+worker_poll=normal_retry.index("rwfs_optware_schedule_result_poll();",worker_launch)
+worker_return=normal_retry.index("return 1;",worker_launch)
+assert worker_launch < worker_poll < worker_return
+assert normal_retry.count("rwfs_optware_schedule_result_poll();") >= 6
+print("RWFS mount, Optware readiness and every deferred retry poll: PASS")

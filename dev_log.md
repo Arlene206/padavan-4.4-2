@@ -1,3 +1,10 @@
+## 2026-12-29 — Re-arm PID 1 Optware result polling across normal retry paths
+
+- Found a concrete deferred-event liveness bug in `retry_rwfs_optware()`: the normal startup path consumed its one-shot five-second alarm and returned without rearming it when the child result was RUNNING/UNKNOWN, when exponential backoff had not expired, when process-group retirement failed, when protected-listener authorization was unavailable, or after attempting a relaunch. The revoke-worker path already rearmed on these outcomes, but normal startup did not.
+- Re-arm the existing earliest-deadline-preserving result poll before every deferred normal-path return and after each worker relaunch. The worker's SIGALRM remains the fast-path completion notification; polling remains an independent recovery path if that notification is lost or consumed.
+- Extended `scripts/check_rwfs_mount_integration.py` to assert a poll rearm for RUNNING, UNKNOWN, backoff, stop failure, authorization denial and relaunch outcomes. Exact-head Process and XY-C1 runs on the new production SHA are pending.
+- XY-C1 run #52462359324 has now PASSed all host checks, Build XY-C1, TRX verification and artifact upload on exact production SHA `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`; it does not validate later source changes. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 14:55 BJT — Align process-lifecycle workflow with recovery-shell signature
 
 - Exact run #52462359505 on `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b` failed in the process inventory/lifecycle Python source contract after its compiled host tests: the embedded `c_function_body()` extractor still searched for `run_shell(int timeout, int nowait)`. Production `init.c` had already added the third `sigchld_handler_status` argument, so extraction stopped with `ValueError: substring not found`; production PID 1 code was not implicated.

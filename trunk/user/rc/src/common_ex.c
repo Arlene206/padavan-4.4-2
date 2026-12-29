@@ -1773,15 +1773,23 @@ retry_rwfs_optware(void)
 	if (!rwfs_optware_start_pending)
 		return 0;
 
+	/*
+	 * Keep a five-second fallback poll armed until startup completes. The
+	 * worker's SIGALRM is the fast path; it must not be the only wakeup,
+	 * because unrelated alarm users or a failed signal can consume that edge.
+	 */
 	child_result = rwfs_optware_start_result_read();
-	if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING)
+	if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING) {
+		rwfs_optware_schedule_result_poll();
 		return 1;
+	}
 	if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
 		saved_errno = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME,
 			   "MTD Optware worker result is unreadable; retaining its channel and scheduling another read (status=%d)",
 			   saved_errno);
 		rwfs_optware_schedule_retry();
+		rwfs_optware_schedule_result_poll();
 		errno = saved_errno;
 		return 1;
 	}
@@ -1796,8 +1804,10 @@ retry_rwfs_optware(void)
 		logmessage(LOGNAME, "MTD Optware startup failed; preserving pending state for retry");
 
 	rwfs_optware_schedule_retry();
-	if (uptime() < rwfs_optware_retry_at)
+	if (uptime() < rwfs_optware_retry_at) {
+		rwfs_optware_schedule_result_poll();
 		return 1;
+	}
 
 	rwfs_optware_retry_at = 0;
 	/*
@@ -1812,6 +1822,7 @@ retry_rwfs_optware(void)
 				   "previous MTD Optware worker group is not confirmed stopped (status=%d); delaying retry",
 				   stop_status);
 			rwfs_optware_schedule_retry();
+			rwfs_optware_schedule_result_poll();
 			return 1;
 		}
 	}
@@ -1821,12 +1832,14 @@ retry_rwfs_optware(void)
 			   "deferring MTD Optware retry because router firewall authorization is not verified (status=%d)",
 			   start_status);
 		rwfs_optware_schedule_retry();
+		rwfs_optware_schedule_result_poll();
 		return 1;
 	}
 	if (rwfs_optware_start_worker(0) != 0) {
 		logmessage(LOGNAME, "MTD Optware startup worker could not be relaunched; will retry");
 		rwfs_optware_schedule_retry();
 	}
+	rwfs_optware_schedule_result_poll();
 
 	return 1;
 }
