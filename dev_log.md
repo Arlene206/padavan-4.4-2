@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair WDS consumer checks and bound the session handoff
+
+- Exact-head Wireless run `52559340266` on `0d8e06fb8dfb9e3af9821c72340cedeefdde6d96` ran the compiled wireless radio/interface lifecycle policy regression successfully, then failed in the guest teardown checker because it expected the former generic cleanup result. Updated that contract to require the cleanup context's first precise status.
+- Exact-head Wireless restart marker run `52559340081` on the same SHA failed because the WISP identity checker still expected WDS' former generic startup-result merge and Boolean interface control. Updated it to validate the first-error status path.
+- Replaced the stale, over-limit handoff with a bounded checkpoint containing the required Verification boundary, exact prior-SHA Actions, frozen backup and next tasks. The new main SHA requires fresh exact-head Actions; no local target build or hardware test is claimed.
+
 ## 2026-12-29 — Preserve WDS interface and bridge startup causes
 
 - Implemented raw WDS VIF startup status/errno capture for all four indices on both radio bands. The first normalized interface-UP or bridge-attach failure is retained while the remaining configured WDS interfaces are still attempted, then returned after group rollback.

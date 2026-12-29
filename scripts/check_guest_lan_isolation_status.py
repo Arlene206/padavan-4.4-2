@@ -992,8 +992,9 @@ startup_disable_compact = "".join(startup_disable.split())
 for token in (
     "cleanup_succeeded=wireless_radio_disable_interfaces(",
     "&context,1)",
+    "context.cleanup_status=0;",
     "*all_started=wireless_radio_shutdown_status(*all_started,cleanup_succeeded);",
-    "returnwireless_radio_shutdown_result(cleanup_succeeded);",
+    "returnwireless_radio_shutdown_result_with_status(cleanup_succeeded,context.cleanup_status);",
 ):
     assert token in startup_disable_compact
 for signature in (
