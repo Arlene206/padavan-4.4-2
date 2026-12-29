@@ -203,6 +203,16 @@ fake_lan_addr6_publish(void *opaque, const char *address)
 }
 
 static void
+test_dhcp_lan_addr6_publication_requires_active_automatic_mode(void)
+{
+	assert(wan6_lan_addr6_dhcp_update_allowed(2, 2, 1) == 1);
+	assert(wan6_lan_addr6_dhcp_update_allowed(2, 2, 0) == 0);
+	assert(wan6_lan_addr6_dhcp_update_allowed(1, 2, 1) == 0);
+	assert(wan6_lan_addr6_dhcp_update_allowed(0, 2, 1) == 0);
+	assert(wan6_lan_addr6_dhcp_update_allowed(2, 2, 2) == 0);
+}
+
+static void
 test_lan_addr6_read_error_is_not_a_successful_noop(void)
 {
 	struct fake_lan_addr6_backend fake;
@@ -1445,6 +1455,7 @@ main(void)
 	test_wan6_address_host_no_address_is_a_non_error();
 	test_wan6_address_host_rejects_invalid_arguments();
 
+	test_dhcp_lan_addr6_publication_requires_active_automatic_mode();
 	test_lan_addr6_read_error_is_not_a_successful_noop();
 	test_lan_addr6_clean_miss_preserves_last_published_value();
 	test_lan_addr6_success_publishes_one_complete_address();

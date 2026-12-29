@@ -7,6 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
 POLICY = (ROOT / "trunk/user/rc/src/wan6_dns_policy.h").read_text()
 TEST = (ROOT / "trunk/user/rc/src/tests/wan6_dns_policy.c").read_text()
+IDENTITY_POLICY = (ROOT / "trunk/user/rc/src/wan6_identity_policy.h").read_text()
+IDENTITY_TEST = (ROOT / "trunk/user/rc/src/tests/wan6_identity_policy.c").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -214,5 +216,34 @@ for diagnostic, saved_errno in (
     )
     return_at = store_error_compact.index("return-1;", restore_at)
     assert log_at < restore_at < return_at
+
+# The DHCPv6 LAN address callback also revalidates its service and automatic
+# selector inside the transaction that publishes lan_addr6.
+lan_publish = extract_body(SOURCE, "wan6_publish_dhcp_lan_addr6_snapshot(")
+lan_publish_compact = "".join(lan_publish.split())
+for fragment in (
+    "nvram_transaction_begin(&transaction)",
+    'wan6_dhcp_nvram_transaction_get_value(&transaction,"ip6_service",&service_value)',
+    "ipv6_service_type_parse_status(",
+    'wan6_dhcp_nvram_transaction_get_value(&transaction,"ip6_lan_auto",&lan_auto_value)',
+    "rc_wan_nvram_parse_int_value(",
+    "wan6_dhcp_flags_validate(&lan_auto_enabled,1U)",
+    "wan6_lan_addr6_dhcp_update_allowed(ipv6_type,IPV6_NATIVE_DHCP6,lan_auto_enabled)",
+    'wan6_dhcp_nvram_transaction_get_value(&transaction,"lan_addr6",&current_address)',
+    'wan6_dhcp_nvram_transaction_set(&transaction,"lan_addr6",address)',
+):
+    assert fragment in lan_publish_compact, fragment
+assert lan_publish_compact.index('nvram_transaction_begin(&transaction)') < lan_publish_compact.index('"ip6_service"')
+assert lan_publish_compact.index('"ip6_service"') < lan_publish_compact.index('"ip6_lan_auto"')
+assert lan_publish_compact.index('"ip6_lan_auto"') < lan_publish_compact.index("wan6_lan_addr6_dhcp_update_allowed(")
+assert lan_publish_compact.index("wan6_lan_addr6_dhcp_update_allowed(") < lan_publish_compact.index('"lan_addr6"')
+assert lan_publish_compact.index('"lan_addr6"') < lan_publish_compact.index("nvram_transaction_set(")
+lan_callback = extract_body(SOURCE, "wan6_publish_lan_addr6_status(void *context, const char *address)")
+lan_callback_compact = "".join(lan_callback.split())
+assert "wan6_publish_dhcp_lan_addr6_snapshot(address)" in lan_callback_compact
+assert "store_lan_addr6(" not in lan_callback_compact
+assert "wan6_lan_addr6_dhcp_update_allowed" in IDENTITY_POLICY
+assert "test_dhcp_lan_addr6_publication_requires_active_automatic_mode" in IDENTITY_TEST
+assert "test_dhcp_lan_addr6_publication_requires_active_automatic_mode();" in IDENTITY_TEST
 
 print("WAN IPv6 DNS mode and static resolver tuple snapshot contract: PASS")

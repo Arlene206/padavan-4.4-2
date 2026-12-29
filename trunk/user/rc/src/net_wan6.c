@@ -36,6 +36,7 @@
 #include "wan_ipv6_service_policy.h"
 #include "wan6_startup_snapshot_policy.h"
 #include "wan6_identity_policy.h"
+#include "lan6_host_address_text_policy.h"
 #include "wan_ipv4_endpoint_policy.h"
 #include "wan6_native_route_policy.h"
 #include "wan_nvram_status_policy.h"
@@ -2568,15 +2569,73 @@ wan6_lookup_lan_addr6_status(void *context, char *address,
 }
 
 static int
+wan6_publish_dhcp_lan_addr6_snapshot(const char *address)
+{
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+	struct nvram_transaction transaction;
+	const char *service_value = NULL, *lan_auto_value = NULL;
+	const char *current_address = NULL;
+	char lan_auto_text[WAN6_DHCP_INTEGER_VALUE_SIZE];
+	int ipv6_type = IPV6_DISABLED, lan_auto_enabled = 0;
+	int status = 0, end_status;
+
+	if (!address || !address[0])
+		return EINVAL;
+	status = lan6_host_address_text_status(address);
+	if (status != 0)
+		return status;
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0)
+		return errno ? errno : EIO;
+
+	status = wan6_dhcp_nvram_transaction_get_value(
+		&transaction, "ip6_service", &service_value);
+	if (status == 0)
+		status = ipv6_service_type_parse_status(
+			1, 0, service_value, service_names,
+			(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+			IPV6_DISABLED, IPV6_NATIVE_STATIC, &ipv6_type);
+
+	if (status == 0 && ipv6_type == IPV6_NATIVE_DHCP6) {
+		status = wan6_dhcp_nvram_transaction_get_value(
+			&transaction, "ip6_lan_auto", &lan_auto_value);
+		if (status == 0)
+			status = rc_wan_nvram_copy_text(
+				lan_auto_value, lan_auto_text, sizeof(lan_auto_text));
+		if (status == 0)
+			status = rc_wan_nvram_parse_int_value(
+				lan_auto_text, &lan_auto_enabled);
+		if (status == 0)
+			status = wan6_dhcp_flags_validate(&lan_auto_enabled, 1U);
+	}
+
+	if (status == 0 &&
+	    wan6_lan_addr6_dhcp_update_allowed(
+		    ipv6_type, IPV6_NATIVE_DHCP6, lan_auto_enabled)) {
+		status = wan6_dhcp_nvram_transaction_get_value(
+			&transaction, "lan_addr6", &current_address);
+		if (status == 0 && strcmp(current_address, address) != 0)
+			status = wan6_dhcp_nvram_transaction_set(
+				&transaction, "lan_addr6", address);
+	}
+
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0) {
+		end_status = errno ? errno : EIO;
+		if (status == 0)
+			status = end_status;
+	}
+	return status;
+}
+
+static int
 wan6_publish_lan_addr6_status(void *context, const char *address)
 {
-	int status;
-
 	(void)context;
-	status = store_lan_addr6((char *)address);
-	if (status < 0)
-		return errno ? errno : EIO;
-	return 0;
+	return wan6_publish_dhcp_lan_addr6_snapshot(address);
 }
 
 int dhcp6c_main(int argc, char **argv)

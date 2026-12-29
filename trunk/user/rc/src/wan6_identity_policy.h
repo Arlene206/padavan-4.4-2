@@ -197,6 +197,17 @@ typedef int (*wan6_lan_addr6_lookup_fn)(void *context, char *address,
 typedef int (*wan6_lan_addr6_publish_fn)(void *context, const char *address);
 
 /*
+ * A DHCPv6 lease may publish the derived LAN address only while native
+ * DHCPv6 is still selected and the LAN address remains in automatic mode.
+ */
+static inline int
+wan6_lan_addr6_dhcp_update_allowed(int ipv6_type, int native_dhcp_type,
+				   int lan_auto_enabled)
+{
+	return ipv6_type == native_dhcp_type && lan_auto_enabled == 1;
+}
+
+/*
  * Keep the historical clean-miss behavior (do not overwrite the last
  * published address), but never collapse an address-enumeration error into
  * a successful no-op.
