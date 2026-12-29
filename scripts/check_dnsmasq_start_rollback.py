@@ -449,8 +449,8 @@ for event in ("push", "pull_request"):
     assert event_paths.count('"trunk/user/rc/src/rc.h"') == 1
     assert event_paths.count('"scripts/check_dnsmasq_start_rollback.py"') == 1
 
-static_hosts = body(SERVICES, "static int\\nfill_static_ethers(")
-static_hosts_failed = static_hosts[static_hosts.index("\\nfailed:"):]
+static_hosts = body(SERVICES, "fill_static_ethers(const char *")
+static_hosts_failed = static_hosts[static_hosts.index("\nfailed:"):]
 assert "(void)fclose(fp[i])" not in static_hosts_failed
 assert "close_status = fclose(fp[i]);" in static_hosts_failed
 assert "fp[i] = NULL;" in static_hosts_failed

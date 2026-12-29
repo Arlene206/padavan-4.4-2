@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix DNSMasq static-host checker source delimiters
+
+- Exact-head DNSMasq lifecycle run #52577014143 compiled the existing C policy steps, then the new Python contract failed before reaching its assertions: the checker source contained double-escaped newline tokens in both the `fill_static_ethers` signature and failed-label slicer, so it searched for literal backslash-n.
+- Replaced the declaration anchor with the unique function signature fragment `fill_static_ethers(const char *` and corrected the failure-label literal to a single escaped newline. No production C or policy change.
+- The DNSMasq lifecycle workflow must be rerun on this exact checker-fix SHA; the prior failed run is not counted as a pass.
+
 ## 2026-12-29 — Anchor USB PPP caller source contract without escaped newlines
 
 - Static inspection found the newly added PPP workflow assertion used a double-escaped newline in Python string delimiters; it would search for literal backslash-n rather than the C source's line break.
