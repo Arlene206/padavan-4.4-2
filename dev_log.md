@@ -1,3 +1,9 @@
+## 2026-12-28 — Isolate DNSMasq lock fault-injection wrappers
+
+- Exact DNSMasq run #52435058008 on `0fb956e` created one job and passed all lock-test builds and prior checks, but the extended LAN source checker failed at the normal restart branch: its slice began at `dnsmasq_lifecycle_lock_release(...)` and omitted the assignment prefix expected by the helper.
+- Exact HTTPD run #52435057863 exposed cross-workflow test coupling: its existing compile of `dnsmasq_lifecycle_lock.c` has no linker `--wrap` flags, so unconditional `__wrap_fcntl` / `__wrap_close` references left `__real_fcntl` / `__real_close` unresolved. This failure is caused by the new test integration, not the HTTPD product code.
+- Gate wrapper definitions and fault-injection assertions behind `DNSMASQ_LIFECYCLE_LOCK_TEST_WRAP_SYSCALLS`, define that macro only for the DNSMasq workflow's wrapper-enabled compile, and leave other workflows on the baseline test build. Include the full assignment line when checking the normal release path. Validate both workflows on the next exact SHA.
+
 ## 2026-12-28 — Repair DNSMasq lifecycle workflow block indentation
 
 - Exact push run #52434918649 on `794a013cee73ef3e387a3a1ae2ee3487158c5b8e` failed before creating a job; the run exposed the workflow file path as its name and the jobs endpoint returned zero jobs.

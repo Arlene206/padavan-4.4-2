@@ -297,7 +297,11 @@ for label, block in release_blocks:
     assert_release_error_capture(block, label)
 
 normal_release = release_positions[-1]
-normal_tail = restart[normal_release:]
+normal_release_statement = restart.rfind(
+    "release_status = ", 0, normal_release
+)
+assert normal_release_statement >= 0
+normal_tail = restart[normal_release_statement:]
 for helper in ("stop_dns_dhcpd_locked(", "start_dns_dhcpd_locked("):
     assert helper not in normal_tail, (
         f"normal LAN restart calls {helper} after releasing the lifecycle lock"
