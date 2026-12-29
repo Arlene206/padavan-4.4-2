@@ -3523,7 +3523,7 @@ jobs:
               < lan_errno_normalize < lan_diagnostic < lan_errno_restore
               < lan_boot_aggregate < lan_boot_aggregate_args
           )
-          assert init_body_compact[lan_errno_reset + len("errno = 0;"):lan_start_call] == ""
+          assert init_body_compact[lan_errno_reset + len("errno = 0;"):lan_start_call].strip() == ""
           assert "rc_first_service_start_status( boot_services_status, lan_start_status)" not in init_body_compact
           assert "int loopback_start_status = init_loopback();" in init_body
           assert "boot_services_status, loopback_start_status);" in init_body

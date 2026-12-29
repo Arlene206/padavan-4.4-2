@@ -1,3 +1,7 @@
+## 2026-12-29 — Fix PID 1 LAN regression whitespace assertion
+
+- Exact `453ca4b96ea7b907200ca3531cde3c87df741924` Process lifecycle run #52477874606 passed the newly updated LAN errno ordering contract, then failed one adjacent assertion requiring the text between `errno = 0;` and `start_lan()` to equal an empty string. The checker first normalizes the function with `" ".join(init_body.split())`, so the valid statement separator is one space. Strip that separator before testing emptiness; do not weaken the immediate-before-call condition.
+
 ## 2026-12-29 — Repair wireless diagnostic matcher and PID 1 LAN lifecycle contract
 
 - Wireless radio state run #52477381204 on `65364afbb103b91cbb57d007c3def9a24bbf76c7` passed every C policy/sanitizer test and earlier source check, then failed because the new Python checker compacted the C function by removing whitespace but searched for its diagnostic using the original spaced text. Normalize the expected diagnostic before lookup; this was a checker defect, not a production failure.
