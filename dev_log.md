@@ -1,3 +1,11 @@
+## 2026-12-29 — Preserve the first raw errno across all WAN-down cleanup stages
+
+- The previous IPv6-only accumulator missed an earlier raw failure from `notify_rc_status("stop_vpn_client")`: the notification queue API returns `-1` with its saved errno. Later WAN6 and cleanup operations could become the aggregate status while overwriting that original errno. The static-IP address clear and its forced-interface-down fallback also call `ifconfig()`, which can return raw `-1` when socket creation or interface-name validation fails; ioctl failures are normalized to positive errno values.
+- Generalize the accumulator to `first_failure_errno` outside the IPv6 build guard. Clear errno and capture the VPN notification failure, both WAN6 teardown paths, and both static-IP interface operations before later logging/cleanup. Restore the first raw errno at the internal return so the existing public wrapper can preserve it across its diagnostic.
+- Add a regression where notification failure `ENOSPC` is followed by later IPv6 and interface failures and then by both internal/public diagnostics. Extend the WAN teardown source contract to verify operation → capture ordering and the new test registration.
+- `route_del()`, static-route management, IPTV/authenticator stops, conntrack flushing and synchronous `eval()` return positive errno/status values, so they do not need the raw-`-1` accumulator. `notify_pause_detect_internet()` also converts its internal failures to positive operation errors.
+- Local target firmware build not run; exact-head WAN teardown Actions are required.
+
 ## 2026-12-29 — Align DHCP renewal integration checker with errno policy helper
 
 - Exact-head Process inventory and lifecycle run `52497695503` on `d811071cf9513d376cb09120d0490852b2f17757` failed at `scripts/check_process_lifecycle_integration.py:2886`. The checker still expected inline `errno = scan_error ? scan_error : EIO;`, but `chk_udhcpc()` now delegates normalization to `detect_wan_udhcpc_failure_errno(-1, scan_error)`, restores the captured value after logging, and returns `-1`.

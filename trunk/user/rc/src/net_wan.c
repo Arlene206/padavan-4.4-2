@@ -6721,6 +6721,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	int wan_proto = 0, proto_status, modem_unit_id, modem_status;
 	int ppp_index, gateway_valid, address_valid, netmask_valid, gateway_off_subnet;
 	int status = 0, route_status, interface_cleanup_status;
+	int first_failure_errno = 0;
 	int auth_status, auth_mode;
 	int pppoemwan_status, pppoemwan_enabled;
 	int statistics_status;
@@ -6730,7 +6731,6 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	char wanx_dns[256];
 #if defined (USE_IPV6)
 	int ipv6_status, ipv6_type_status, ipv6_is_sit;
-	int ipv6_failure_errno = 0;
 #endif
 
 	logmessage(LOGNAME, "%s %s (%s)", "WAN", "down", wan_ifname);
@@ -6753,7 +6753,10 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 			   "failed to clear VPN resolver snapshot during WAN teardown (status=%d)",
 			   route_status);
 	if (!is_static) {
+		errno = 0;
 		route_status = notify_rc_status("stop_vpn_client");
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
 			logmessage(LOGNAME,
@@ -6764,15 +6767,15 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 #if defined (USE_IPV6)
 	errno = 0;
 	ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
-	ipv6_failure_errno = rc_service_start_first_negative_errno(
-		status, ipv6_failure_errno, ipv6_type_status, errno);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, ipv6_type_status, errno);
 	if (ipv6_type_status != 0) {
 		status = route_status_accumulate(status, ipv6_type_status);
 		/* Stop DHCPv6 callback work before declining an interface guess. */
 		errno = 0;
 		ipv6_status = wan6_down(wan_ifname, unit);
-		ipv6_failure_errno = rc_service_start_first_negative_errno(
-			status, ipv6_failure_errno, ipv6_status, errno);
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, ipv6_status, errno);
 		status = route_status_accumulate(status, ipv6_status);
 		logmessage(LOGNAME,
 			   "cannot determine WAN IPv6 transport during teardown on %s (status=%d)",
@@ -6783,8 +6786,8 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	} else if (ipv6_is_sit == 1 || ipv6_is_sit < 0) {
 		errno = 0;
 		ipv6_status = wan6_down(wan_ifname, unit);
-		ipv6_failure_errno = rc_service_start_first_negative_errno(
-			status, ipv6_failure_errno, ipv6_status, errno);
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, ipv6_status, errno);
 		status = route_status_accumulate(status, ipv6_status);
 		if (ipv6_status != 0)
 			logmessage(LOGNAME, "WAN IPv6 teardown incomplete on %s (status=%d)",
@@ -7021,12 +7024,18 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 
 	if (modem_status == 0 && !modem_unit_id && proto_status == 0 &&
 	    wan_proto == IPV4_WAN_PROTO_IPOE_STATIC) {
+		errno = 0;
 		route_status = ifconfig(wan_ifname, IFUP, "0.0.0.0", NULL);
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 		if (rc_wan_static_ipoe_clear_failure_requires_ifdown(1, route_status)) {
 			logmessage(LOGNAME, "failed to clear static WAN address on %s (error=%d); forcing interface down",
 				   wan_ifname, route_status);
+			errno = 0;
 			interface_cleanup_status = ifconfig(wan_ifname, 0, NULL, NULL);
+			first_failure_errno = rc_service_start_first_negative_errno(
+				status, first_failure_errno, interface_cleanup_status, errno);
 			status = route_status_accumulate(status, interface_cleanup_status);
 			if (interface_cleanup_status != 0)
 				logmessage(LOGNAME, "failed to take static WAN interface %s down after address cleanup failure (status=%d)",
@@ -7097,10 +7106,8 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 				   route_status);
 	}
 
-#if defined (USE_IPV6)
-	if (status < 0 && ipv6_failure_errno > 0)
-		rc_service_lifecycle_restore_errno(ipv6_failure_errno);
-#endif
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
 	return status;
 }
 

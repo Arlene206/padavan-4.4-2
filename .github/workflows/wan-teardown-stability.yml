@@ -258,10 +258,25 @@ jobs:
           route_down_compact = "".join(route_down.split())
           wan_down_type_call = "errno=0;ipv6_type_status=is_wan_ipv6_type_sit_status(&ipv6_is_sit);"
           wan_down_type_capture = (
-              "ipv6_failure_errno=rc_service_start_first_negative_errno("
-              "status,ipv6_failure_errno,ipv6_type_status,errno);"
+              "first_failure_errno=rc_service_start_first_negative_errno("
+              "status,first_failure_errno,ipv6_type_status,errno);"
           )
-          assert "int ipv6_failure_errno = 0;" in route_down
+          assert "int first_failure_errno = 0;" in route_down
+          wan_notify_call = 'errno=0;route_status=notify_rc_status("stop_vpn_client");'
+          wan_notify_capture = (
+              "first_failure_errno=rc_service_start_first_negative_errno("
+              "status,first_failure_errno,route_status,errno);"
+          )
+          assert wan_notify_call in route_down_compact
+          wan_notify_call_pos = route_down_compact.index(wan_notify_call)
+          wan_notify_capture_pos = route_down_compact.index(
+              wan_notify_capture, wan_notify_call_pos
+          )
+          wan_notify_status_pos = route_down_compact.index(
+              "status=route_status_accumulate(status,route_status);",
+              wan_notify_capture_pos,
+          )
+          assert wan_notify_call_pos < wan_notify_capture_pos < wan_notify_status_pos
           assert wan_down_type_call in route_down_compact
           assert wan_down_type_capture in route_down_compact
           assert route_down_compact.index(wan_down_type_call) < route_down_compact.index(
@@ -269,8 +284,8 @@ jobs:
           ) < route_down_compact.index("status=route_status_accumulate(status,ipv6_type_status);")
           wan_down_call = "ipv6_status=wan6_down(wan_ifname,unit);"
           wan_down_capture = (
-              "ipv6_failure_errno=rc_service_start_first_negative_errno("
-              "status,ipv6_failure_errno,ipv6_status,errno);"
+              "first_failure_errno=rc_service_start_first_negative_errno("
+              "status,first_failure_errno,ipv6_status,errno);"
           )
           assert route_down_compact.count(wan_down_call) == 2
           wan_down_cursor = 0
@@ -283,7 +298,7 @@ jobs:
               )
               assert down_pos < down_capture_pos < down_status_pos
               wan_down_cursor = down_status_pos + 1
-          assert "if(status<0&&ipv6_failure_errno>0)rc_service_lifecycle_restore_errno(ipv6_failure_errno);" in route_down_compact
+          assert "if(status<0&&first_failure_errno>0)rc_service_lifecycle_restore_errno(first_failure_errno);" in route_down_compact
           wan_down_wrapper = "".join(
               function_body(source, "wan_down(char *wan_ifname, int unit, int is_static)").split()
           )
@@ -291,6 +306,29 @@ jobs:
           assert wan_down_wrapper.index("logmessage(LOGNAME,") < wan_down_wrapper.index(
               "rc_service_lifecycle_restore_errno(saved_errno);"
           ) < wan_down_wrapper.index("returnstatus;")
+          assert "test_wan_down_notification_errno_survives_ipv6_and_interface_cleanup" in teardown_test
+          wan_address_clear_call = 'errno=0;route_status=ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL);'
+          wan_address_clear_capture = (
+              "first_failure_errno=rc_service_start_first_negative_errno("
+              "status,first_failure_errno,route_status,errno);"
+          )
+          assert wan_address_clear_call in route_down_compact
+          wan_address_clear_pos = route_down_compact.index(wan_address_clear_call)
+          wan_address_capture_pos = route_down_compact.index(
+              wan_address_clear_capture, wan_address_clear_pos
+          )
+          assert wan_address_clear_pos < wan_address_capture_pos
+          wan_forced_ifdown_call = "errno=0;interface_cleanup_status=ifconfig(wan_ifname,0,NULL,NULL);"
+          wan_forced_ifdown_capture = (
+              "first_failure_errno=rc_service_start_first_negative_errno("
+              "status,first_failure_errno,interface_cleanup_status,errno);"
+          )
+          assert wan_forced_ifdown_call in route_down_compact
+          wan_forced_ifdown_pos = route_down_compact.index(wan_forced_ifdown_call)
+          wan_forced_ifdown_capture_pos = route_down_compact.index(
+              wan_forced_ifdown_capture, wan_forced_ifdown_pos
+          )
+          assert wan_forced_ifdown_pos < wan_forced_ifdown_capture_pos
           assert "test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic" in teardown_test
           assert (
               "force_clear_wan_dns=wan_teardown_force_clear_dns_snapshot("

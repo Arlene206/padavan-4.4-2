@@ -230,6 +230,41 @@ test_full_wan_pause_failure_preserves_errno_across_logging(void)
 }
 
 static void
+test_wan_down_notification_errno_survives_ipv6_and_interface_cleanup(void)
+{
+	int status = 0, failure_errno = 0, saved_errno;
+
+	/* The notification queue failure occurs before the IPv6 callback. */
+	errno = ENOSPC;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	assert(status == -1);
+	assert(failure_errno == ENOSPC);
+
+	/* Later IPv6 and forced ifdown failures must not replace that errno. */
+	errno = EIO;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	errno = EACCES;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	assert(failure_errno == ENOSPC);
+
+	/* Model both internal cleanup and the public WAN-down diagnostic. */
+	if (status < 0 && failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+	saved_errno = (status == -1) ? (errno > 0 ? errno : EIO) : 0;
+	errno = EBADF;
+	if (saved_errno > 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == ENOSPC);
+}
+
+
+static void
 test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic(void)
 {
 	/* An IPv6 type-read failure remains primary across best-effort wan6_down. */
@@ -509,6 +544,7 @@ main(void)
 	test_gateway_host_route_rejects_invalid_address_and_netmask();
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
 	test_full_wan_pause_failure_preserves_errno_across_logging();
+	test_wan_down_notification_errno_survives_ipv6_and_interface_cleanup();
 	test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic();
 	test_protocol_error_survives_successful_independent_wan_teardown();
 	test_abort_status_preserves_primary_and_reports_resume_failures();
