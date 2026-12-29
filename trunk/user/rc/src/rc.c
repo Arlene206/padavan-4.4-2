@@ -3800,7 +3800,7 @@ storage_save_time(time_t delta)
 #if !defined (USE_RTC_HCTOSYS)
 	FILE *fp = NULL;
 	int fd = -1;
-	int saved_errno, cleanup_errno;
+	int saved_errno, cleanup_errno, close_status;
 	int api_result, read_errno, read_status, store_enabled = 0;
 	char *stored_value = NULL;
 	time_t now_time;
@@ -3871,13 +3871,37 @@ storage_save_time(time_t delta)
 	return 0;
 
 fail:
-	saved_errno = errno ? errno : EIO;
-	if (fp)
-		(void)fclose(fp);
-	else if (fd >= 0)
-		(void)close(fd);
+	saved_errno = errno > 0 ? errno : EIO;
+	if (fp) {
+		close_status = fclose(fp);
+		fp = NULL;
+		if (close_status != 0) {
+			cleanup_errno = rc_storage_time_restore_operation_status(
+				close_status, errno, EIO);
+			saved_errno = rc_storage_time_restore_first_error(
+				saved_errno, cleanup_errno);
+			logmessage(LOGNAME,
+				   "cannot close failed system-time stream (status=%d)",
+				   cleanup_errno);
+		}
+	} else if (fd >= 0) {
+		close_status = close(fd);
+		fd = -1;
+		if (close_status != 0) {
+			cleanup_errno = rc_storage_time_restore_operation_status(
+				close_status, errno, EIO);
+			saved_errno = rc_storage_time_restore_first_error(
+				saved_errno, cleanup_errno);
+			logmessage(LOGNAME,
+				   "cannot close failed system-time descriptor (status=%d)",
+				   cleanup_errno);
+		}
+	}
 	if (config_file_unlink_staged(temp_path) != 0) {
-		cleanup_errno = errno ? errno : EIO;
+		cleanup_errno = rc_storage_time_restore_operation_status(
+			-1, errno, EIO);
+		saved_errno = rc_storage_time_restore_first_error(
+			saved_errno, cleanup_errno);
 		logmessage(LOGNAME,
 			   "cannot remove failed system-time temporary file (status=%d)",
 			   cleanup_errno);
