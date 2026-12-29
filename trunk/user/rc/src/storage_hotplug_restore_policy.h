@@ -73,6 +73,26 @@ storage_hotplug_partition_was_active(const char *mount_point, int swapon)
 }
 
 /*
+ * A zero mdev ADD status is not proof that a previously active target was
+ * restored: whole-disk ADD deliberately skips mounting when partitions exist.
+ * Require the fresh inventory to confirm the mount or swap state.
+ */
+static inline int
+storage_hotplug_restore_confirmed_add_status(int target_is_active)
+{
+	if (target_is_active != 0 && target_is_active != 1) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!target_is_active) {
+		errno = EIO;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
+/*
  * automount.sh deliberately returns nonzero for swap devices even when
  * swapon succeeded. Accept that mdev result only after a fresh inventory
  * confirms that a device marked as swap before eject is active again.

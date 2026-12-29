@@ -4061,8 +4061,11 @@ flash_update = body(rc, "flash_firmware(void)")
 require("storage_hotplug_restore_add_status(" in restore_one_device and
         "storage_hotplug_snapshot_device_was_swap(" in restore_one_device and
         "storage_hotplug_current_device_is_swapon(" in restore_one_device and
-        "read_disk_data_checked(&disks_info)" in body(hotplug_stor, "storage_hotplug_current_device_is_swapon("),
-        "expected nonzero swap ADD status must be accepted only after fresh inventory confirms swapon")
+        "storage_hotplug_current_device_is_active(device_name)" in restore_one_device and
+        "storage_hotplug_restore_confirmed_add_status(target_is_active)" in restore_one_device and
+        "read_disk_data_checked(&disks_info)" in body(hotplug_stor, "storage_hotplug_current_device_is_swapon(") and
+        "storage_hotplug_partition_was_active(" in body(hotplug_stor, "storage_hotplug_current_device_is_active("),
+        "firmware restore must confirm successful ADD against fresh mount/swap inventory and reject silent no-op whole-disk ADD")
 require("storage_hotplug_restore_disk_devices(" in restore_inventory_disk and
         "disk->partitions" in restore_inventory_disk and
         "snapshot_disks" in restore_inventory_disk and
@@ -4079,6 +4082,9 @@ require(
     "test_snapshot_disk_identity_fails_closed_without_metadata();" in storage_restore_test,
     "firmware rollback must reject same-slot replacement disks and incomplete snapshot identity",
 )
+require("storage_hotplug_restore_confirmed_add_status(" in storage_restore_policy and
+        "test_successful_add_requires_current_active_target_confirmation();" in storage_restore_test,
+        "successful firmware rollback ADD must have fresh inventory confirmation")
 
 require("read_disk_data_checked(&disks_info)" in restore_inventory and
         "storage_hotplug_restore_inventory_disk(disk, snapshot_disks)" in restore_inventory and

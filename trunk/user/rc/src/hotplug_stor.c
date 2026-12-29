@@ -263,12 +263,75 @@ storage_hotplug_current_device_is_swapon(const char *device_name)
 	return active;
 }
 
+/*
+ * Verify the effect of a successful mdev ADD against a fresh checked
+ * inventory. A whole-disk ADD can intentionally be a no-op when a partition
+ * table exists; its zero exit status alone does not prove the pre-eject
+ * mount/swap target has been restored.
+ *
+ * An unmounted whole-disk node is omitted from disk_info->partitions by
+ * create_partition(), so a present disk with no matching whole-device row
+ * is an inactive target, not an unknown inventory.
+ */
+static int
+storage_hotplug_current_device_is_active(const char *device_name)
+{
+	disk_info_t *disks_info = NULL, *disk;
+	partition_info_t *partition;
+	int whole_disk_found = 0, active, saved_errno;
+
+	if (!device_name || !*device_name) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (read_disk_data_checked(&disks_info) != 0) {
+		if (errno <= 0)
+			errno = EIO;
+		return -1;
+	}
+
+	for (disk = disks_info; disk; disk = disk->next) {
+		if (disk->device && strcmp(disk->device, device_name) == 0)
+			whole_disk_found = 1;
+		for (partition = disk->partitions; partition;
+		     partition = partition->next) {
+			if (!partition->device) {
+				free_disk_data(disks_info);
+				errno = EIO;
+				return -1;
+			}
+			if (strcmp(partition->device, device_name) != 0)
+				continue;
+			active = storage_hotplug_partition_was_active(
+				partition->mount_point, partition->swapon);
+			saved_errno = errno;
+			free_disk_data(disks_info);
+			if (active < 0) {
+				errno = saved_errno > 0 ? saved_errno : EIO;
+				return -1;
+			}
+			errno = 0;
+			return active;
+		}
+		if (whole_disk_found) {
+			free_disk_data(disks_info);
+			errno = 0;
+			return 0;
+		}
+	}
+
+	free_disk_data(disks_info);
+	errno = ENODEV;
+	return -1;
+}
+
 static int
 storage_hotplug_restore_one_device(const char *device_name, void *context)
 {
 	struct storage_hotplug_restore_context *restore_context =
 		(struct storage_hotplug_restore_context *)context;
 	int status, was_active_swap, swap_is_active = 0, add_errno;
+	int target_is_active;
 
 	if (!device_name || !*device_name || !restore_context) {
 		errno = EINVAL;
@@ -293,8 +356,10 @@ storage_hotplug_restore_one_device(const char *device_name, void *context)
 	}
 #endif
 	if (status == 0) {
-		errno = 0;
-		return 0;
+		target_is_active = storage_hotplug_current_device_is_active(device_name);
+		if (target_is_active < 0)
+			return -1;
+		return storage_hotplug_restore_confirmed_add_status(target_is_active);
 	}
 	add_errno = errno;
 	was_active_swap = storage_hotplug_snapshot_device_was_swap(

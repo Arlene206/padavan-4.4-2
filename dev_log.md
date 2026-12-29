@@ -1,3 +1,9 @@
+## 2026-12-28 — Verify successful firmware-abort ADDs against live storage state
+
+- Found a concrete false-success path after the whole-disk/partition restore fix: mdev_sd_main()/mdev_mmc_main() deliberately return success without mounting a whole disk when it has child partitions. storage_hotplug_restore_one_device() previously treated any zero ADD status as a completed restore, so it could report success while the formerly mounted whole-device target remained inactive.
+- Successful ADDs now require a fresh complete disk inventory to show that exact device as mounted or active swap. A whole disk absent from partition rows but present in the disk inventory is treated as inactive; malformed/unknown inventory fails closed. The normal child-partition restore loop still runs and preserves earlier errors.
+- Added a policy regression for active, inactive, and invalid fresh-state results, plus a source contract proving the production callback invokes the fresh probe. GNU89/Werror/ASan/UBSan Actions are triggered by this commit; not yet verified.
+
 ## 2026-12-28 — Finish migration of storage and firmware stop contracts
 
 - Exact storage regression for 2b3a284b failed after its C regression passed because a second, later section of check_storage_safe_remove.py still extracted the public stop_services() wrapper and expected p910nd/IPTV aggregation there. The implementation lives in stop_services_internal(); the firmware path intentionally uses stop_services_without_usb_printer(0).
