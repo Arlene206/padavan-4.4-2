@@ -142,8 +142,10 @@ assert "boot_services_status, wins_start_status);" not in normalized_init, (
 
 assert normalized_init.count("logger_start_status = start_logger(1);") == 2
 assert normalized_init.count(
-    "boot_services_status, logger_start_status);"
-) == 2, "both mutually exclusive logger paths must aggregate status"
+    "rc_service_start_status_with_errno( boot_services_status, "
+    "logger_start_status, logger_start_errno);"
+) == 2, "both mutually exclusive logger paths must preserve startup errno"
+assert "boot_services_status, logger_start_status);" not in normalized_init
 assert "one or more boot service startup operations failed" in init
 assert "int wireless_auth_rollback_status = 0;" in init
 service_call = (
