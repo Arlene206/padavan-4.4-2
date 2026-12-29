@@ -5,49 +5,40 @@ Continue development in one atomic main commit per logical source/test/checker s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. This runtime listener status fix is based on parent `856eec6cb08e2f8d459762c17ceb134ac3128605`; fetch the live HEAD before the next write and use the exact expected SHA.
+- Development branch: `main` only. Latest committed source/test/checker baseline: `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565`; fetch live HEAD before every write and use the exact expected SHA.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never write, rename, reset, merge, prune or delete it.
 - No development branches or PRs. Create all blobs, one complete tree, one commit and use non-force `update_ref` with exact `expected_sha`.
 - Closed PR #1 valid CA trust-store work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; no PR action remains.
 
+## Completed baseline
+
+### Runtime protected-listener revocation errno
+
+Runtime listener stop failures now preserve positive errno-style callback statuses. Exact-head Firewall Startup Stability passed 33/33 on `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565` (run `52526373202`); AI handoff `52526373224`, Process lifecycle `52526373419`, NVRAM `52526373220`, and Process inventory/lifecycle `52526373170` passed on the same SHA.
+
+### Bounded service-stop return-contract audit
+
+Verified the shared stop errno normalizer and the known `kill_services()` callers in DNSMasq, MiniUPnP, Samba, FTP/DMS and grouped PID 1 teardown. The Samba fastpath write helper returns positive errno and explicitly treats ENOENT as an optional-hook success; existing callers capture errors before later probes/locks. No additional service-stop defect was evidenced, so this audit is closed.
+
 ## Active task
 
-### Firewall startup runtime listener errno propagation
+### Propagate checked SMB fastpath failures from `restart_all_sysctl()`
 
-The runtime protected-listener revocation path had an inconsistency with the boot listener-group path. Stop callbacks return positive errno-style statuses (existing test callbacks return EIO/ENOENT without setting errno). The boot group helper falls back to the positive status when errno is zero, but `firewall_startup_policy_stop_protected_listeners_if_denied()` only synthesized EIO for negative statuses. It therefore returned a failure with errno cleared, and the runtime caller subsequently restored errno=0 after diagnostics.
-
-This slice applies the same positive-status fallback to runtime revocation, adds a test that begins with stale EBUSY and verifies errno becomes EIO, and extends the source checker to require the production fallback.
-
-
-VPN PPP callback error propagation.
-
-This slice fixes stale errno leakage around `vpns_firewall_permission()`:
-- `_eval()` returns a child exit status for normally exited `/bin/iptables`; a normal nonzero exit does not set parent errno. The old helper could report stale caller errno as the firewall failure cause.
-- Clear errno before both `_eval()` calls. On failure, preserve an explicit `_eval()` infrastructure errno only when it matches the returned status; otherwise use EIO for ordinary nonzero child status. Restore it after logging. Invalid interface rejection now restores EINVAL.
-- `ipdown_vpns_main()` captures firewall failure as its first callback errno before continuing lease and relay cleanup.
-- The lease cleanup callback now uses the same return-contract normalization instead of interpreting every positive iptables exit code as errno.
-- Added callback policy regression coverage and exact-source checks for both command calls, the cleanup caller and down-callback propagation.
-
-Follow-up caller audit found that `ipup_vpns_main()` could return failure with no useful errno: failed multicast ifconfig, remote-route install, bcrelay stop/start, bridge readiness rejection and optional up-hook execution set `cleanup_failed` without consistently populating `saved_errno`. The callback now captures first route/readiness/stop errors and normalizes synchronous command failures through `vpn_server_callback_command_failure_errno()` before later cleanup/logging. A regression and exact-source order checks cover those operations.
+`restart_all_sysctl()` aggregates failures from conntrack, SYN-cookie, IGMP/MLD, WAN stop and PPPoE passthrough, and PID 1 uses the returned status to decide whether to acknowledge the restart notification. Under `APP_SMBD` it currently calls the legacy `void config_smb_fastpath(1)` wrapper, which discards the result from `config_smb_fastpath_status(1)`. The checked helper still publishes the safe disabled state when selector/process/address/write work fails and returns a positive errno-style cause. Capture that status and merge it with `rc_first_service_start_status()` so the first failure remains authoritative and PID 1 can retry the event. The source change, regression and exact workflow contract are in this commit.
 
 ## Verification boundary
 - Exact SHA `313f7248aafddcf42f5d23d1fc2bbcd090dd4b42`: VPN server lifecycle run `52525680223` was completed at last poll (its source was subsequently identified as retaining a one-line expectation in the up-callback assertion); AI handoff run `52525680374` in_progress; process inventory run `52525680227` pending. This checker correction changes only the up-callback assertion to accept the actual multi-line first-errno call. The down-hook/relay-stop source fix is included in this SHA and remains unvalidated pending exact-head Actions.
-- Exact SHA `ceac5e851e3ea6e45c0f9040c3f638d4aa3c8d67`: AI handoff documentation contract run `52525221232` success. VPN server lifecycle run `52525221280` FAILED after all GNU89/Werror/ASan/UBSan C policy binaries passed; source checker check_vpn_server_lifecycle.py expected a one-line saved_errno = vpn_server_callback_first_errno(saved_errno, errno);, but production code uses a valid multi-line call in the relay-stop failure branch. This checker-only correction matches the actual multi-line source. Process inventory run `52525221337` in_progress.
-- Exact SHA `b4882718f51bdc3a3448344c1e96cebc0cd83a03`: VPN server lifecycle run `52524099423` SUCCESS. AI handoff run `52524099446` and Process lifecycle inventory run `52524099407` were in progress at last poll; these are not reported as passing. This validates the firewall errno slice only, not this VPN-up caller change.
+- Exact SHA `ceac5e851e3ea6e45c0f9040c3f638d4aa3c8d67`: AI handoff documentation contract run `52525221232` success. VPN## Verification boundary
 
-- Parent `4e31ba09992c3e681a13ac1834a2e34e4a4d2c72` had 15/15 push workflows pass, including XY-C1 cross-build, TRX verification and artifact upload (L3 for that SHA only).
-- Exact SHA `a4caba61fac86e5468335589744b2a1256e58397`: VPN server lifecycle and AI handoff both passed.
-- Exact SHA `a64e731523b40984371f7239b58cafc3236f830f`: VPN server lifecycle passed.
-- Exact SHA `504c0799fcd45c605c6ca12e50ddfed142133c03`: VPN server lifecycle and AI handoff both passed.
-- Exact SHA `bc4f024da677ef9963a330db07704e9eff568bb7`: VPN server lifecycle and AI handoff both passed.
-- Exact SHA `f40458a0b54c062acc3231295558e0eddab756a8`: AI handoff passed; VPN lifecycle failed only at the invalid-peer source-order assertion, with all prior compile/regression steps passing. Commit `6a072423cc37be1dd6218ff59c748259761d62eb` moved the EINVAL assignment/capture before the diagnostic to match that required order; its Actions must be checked.
-- Earlier callback-policy regressions passed GNU89/Werror with ASan/UBSan in focused CI/local harness runs. This firewall command errno regression requires exact-head VPN CI. No full firmware image or physical-router flash/boot test (L4) is claimed.
+- Exact parent SHA `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565`: Firewall Startup Stability run `52526373202` SUCCESS (33/33 steps); AI handoff `52526373224` SUCCESS; Process lifecycle `52526373419` SUCCESS; Process inventory/lifecycle `52526373170` SUCCESS; NVRAM audit `52526373220` SUCCESS.
+- Exact parent SHA `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565`: XY-C1 run `52526373251` completed host-only validations successfully; firmware Build, TRX verification and artifact upload were skipped. This is not an L3 firmware-build pass.
+- The active SMB fastpath propagation slice requires exact-head WAN DHCP callback stability, XY-C1 host regression, Firewall Startup (common_ex path filter) and AI handoff checks. No local checkout/toolchain is available here; no physical-router L4 test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head Firewall Startup stability Actions for this checker correction; confirm the source checker, C policy regression, and py_compile pass.
-2. If the firewall suite passes, continue a separate service-stop boundary only where the callback return contract is known. Keep positive errno statuses distinct from raw child exit codes.
-3. When no concrete listener lifecycle defect remains, move to a separate service startup/stop boundary with focused regression coverage.
+1. Verify exact-head WAN DHCP callback stability and XY-C1 host regression Actions for the SMB fastpath status propagation commit. The WAN workflow must pass its new `restart_all_sysctl()` source contract; XY-C1 must compile/run `service_start_status.c` under GNU89/Werror and sanitizers.
+2. Check the exact-head Firewall Startup and AI handoff runs as well; do not infer pass from the parent SHA.
+3. If all host checks pass, continue to the next independent checked service-start caller. No full firmware/TRX or physical-router L4 result is implied unless the exact-head workflow reports those steps successful.
 
 ## Mandatory handoff checkpoint
 

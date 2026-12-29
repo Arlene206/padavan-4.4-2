@@ -1,3 +1,11 @@
+## 2026-12-29 — Propagate checked SMB fastpath failure from sysctl restart
+
+- `restart_all_sysctl()` already aggregates failures from conntrack, SYN-cookie, IGMP/MLD, WAN stop and PPPoE passthrough. PID 1 uses its return status to decide whether to acknowledge the restart notification.
+- Under `APP_SMBD`, the function previously called the legacy `void config_smb_fastpath(1)` wrapper, which discarded the result from `config_smb_fastpath_status(1)`. The checked helper still writes a safe disabled state on selector/process/address/sysfs failure, but its positive errno-style result was lost, so PID 1 could acknowledge a refresh that was incomplete.
+- Capture the status-returning call and merge it using `rc_first_service_start_status()`. Added a regression proving a fastpath error keeps the notification pending and cannot replace an earlier sysctl failure; the WAN DHCP callback workflow now asserts the exact caller uses the checked API and first-error aggregation.
+- Parent exact-head SHA `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565`: Firewall Startup Stability `52526373202` PASS (33/33), AI handoff `52526373224` PASS, Process lifecycle `52526373419` PASS, NVRAM `52526373220` PASS. XY-C1 `52526373251` was host-only; Build/TRX/artifact steps were skipped, so no L3 claim.
+- No local checkout/toolchain is available. New exact-head WAN/XY/Firewall/AI Actions must validate this change; no physical-router L4 test is claimed.
+
 ## 2026-12-29 — Repair stale runtime listener revocation checker after positive errno fix
 
 - Exact main SHA `4c00cad8f623a00a88d99787f03cdbf1286552e5` Firewall Startup Stability run `52525970910` failed at `scripts/check_firewall_remote_service_revocation.py`: line 88 still expected the superseded negative-status-only EIO fallback, while production now preserves a positive errno-style status with `first_errno = first_status > 0 ? first_status : EIO`. The policy source change and regression are intact; this was a stale checker assertion.

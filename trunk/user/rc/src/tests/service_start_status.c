@@ -1045,6 +1045,25 @@ test_sysctl_pppoe_relay_failure_keeps_notification_pending(void)
 }
 
 static void
+test_sysctl_samba_fastpath_failure_keeps_notification_pending(void)
+{
+	int restart_status = 0;
+	int action_result = 0;
+
+	/* The checked fastpath refresh returns positive errno-style failures. */
+	restart_status = rc_first_service_start_status(restart_status, EACCES);
+	assert(restart_status == EACCES);
+
+	/* PID 1 must leave the sysctl restart event pending for a retry. */
+	action_result = rc_notify_merge_action_result(action_result, restart_status);
+	assert(action_result < 0);
+
+	/* An earlier sysctl failure stays primary when fastpath also fails. */
+	restart_status = rc_first_service_start_status(EBUSY, EACCES);
+	assert(restart_status == EBUSY);
+}
+
+static void
 test_crond_positive_restart_error_reaches_boot_and_notification_status(void)
 {
 	int boot_status = 0;
@@ -1282,6 +1301,7 @@ main(void)
 	test_ap_lan_monitor_resume_failure_preserves_primary_teardown_status();
 	test_ap_lan_dhcp_start_depends_on_phy_wait_not_monitor();
 	test_sysctl_pppoe_relay_failure_keeps_notification_pending();
+	test_sysctl_samba_fastpath_failure_keeps_notification_pending();
 	test_storage_app_startup_preserves_first_failure_and_continues();
 	test_storage_event_remains_pending_after_failure();
 	test_loopback_start_preserves_first_required_failure();

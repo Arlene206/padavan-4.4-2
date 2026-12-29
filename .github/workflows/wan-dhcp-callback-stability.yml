@@ -1343,6 +1343,14 @@ jobs:
           assert "signal_number != SIGTERM && signal_number != SIGKILL" in signal_adapter
           assert "kill(identity->pid, signal_number)" in signal_adapter
 
+          # A failed checked SMB fastpath refresh must reach PID 1's
+          # restart-notification result instead of disappearing in a void wrapper.
+          sysctl_reload = body(common_ex_source, "restart_all_sysctl(void)")
+          assert "fastpath_status = config_smb_fastpath_status(1);" in sysctl_reload
+          assert "restart_status = rc_first_service_start_status(" in sysctl_reload
+          assert "restart_status, fastpath_status);" in sysctl_reload
+          assert "config_smb_fastpath(1);" not in sysctl_reload
+
           callback_policy = body(dhcp6_callback_policy, "dhcp6c_callback_session_lock_with(")
           callback_reader = body(dhcp6_callback_policy, "dhcp6c_callback_session_read_with(")
           callback_writer = body(dhcp6_callback_policy, "dhcp6c_callback_session_write_with(")

@@ -718,7 +718,22 @@ restart_all_sysctl(void)
 	}
 
 #if defined(APP_SMBD)
-	config_smb_fastpath(1);
+	{
+		int fastpath_status;
+
+		/*
+		 * The status-returning variant still publishes the safe disabled
+		 * state on failure, but a rejected refresh must remain visible to
+		 * PID 1 so the restart notification can be retried.
+		 */
+		fastpath_status = config_smb_fastpath_status(1);
+		if (fastpath_status != 0)
+			logmessage(LOGNAME,
+				   "system control refresh could not reconcile SMB fastpath state (status=%d)",
+				   fastpath_status);
+		restart_status = rc_first_service_start_status(
+			restart_status, fastpath_status);
+	}
 #endif
 
 	return restart_status;
