@@ -5163,11 +5163,7 @@ inadyn_process_inventory_scan(struct process_snapshot *snapshot)
 			return PROCESS_PRESENCE_UNKNOWN;
 		}
 	}
-	snapshot->count = retained;
-	snapshot->state = retained ? PROCESS_PRESENCE_RUNNING :
-		PROCESS_PRESENCE_ABSENT;
-	snapshot->error = 0;
-	return snapshot->state;
+	return inadyn_process_snapshot_filter_result(snapshot, retained);
 }
 
 static enum process_presence

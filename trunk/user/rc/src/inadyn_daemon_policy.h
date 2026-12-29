@@ -22,6 +22,44 @@ enum inadyn_restore_action {
 	INADYN_RESTORE_LAUNCH = 1
 };
 
+/*
+ * Executable filtering may turn a non-empty name-based procfs snapshot into
+ * ABSENT when every same-name candidate is a different executable. ABSENT
+ * snapshots must own no identity array; service_lifecycle_scan_target()
+ * enforces that invariant before it accepts a scan.
+ */
+static inline enum process_presence
+inadyn_process_snapshot_filter_result(struct process_snapshot *snapshot,
+				      size_t retained)
+{
+	if (!snapshot || snapshot->state != PROCESS_PRESENCE_RUNNING ||
+	    retained > snapshot->count ||
+	    (snapshot->count > 0 && !snapshot->items)) {
+		if (snapshot) {
+			snapshot->state = PROCESS_PRESENCE_UNKNOWN;
+			snapshot->error = EINVAL;
+		}
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	if (retained == 0) {
+		/* Release the original non-empty candidate array before publishing ABSENT. */
+		process_snapshot_release(snapshot);
+		snapshot->state = PROCESS_PRESENCE_ABSENT;
+		snapshot->error = 0;
+		errno = 0;
+		return PROCESS_PRESENCE_ABSENT;
+	}
+
+	snapshot->count = retained;
+	snapshot->state = PROCESS_PRESENCE_RUNNING;
+	snapshot->error = 0;
+	errno = 0;
+	return PROCESS_PRESENCE_RUNNING;
+}
+
+
 /* Restore the last-known-good daemon only when this operation stopped one. */
 static enum inadyn_restore_action
 inadyn_restore_action_for_state(int previous_running,

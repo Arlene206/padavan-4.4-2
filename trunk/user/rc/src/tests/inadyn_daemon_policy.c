@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -504,6 +505,109 @@ test_failed_start_may_leave_daemon(void)
 }
 
 
+
+struct fake_snapshot_release {
+	int calls;
+};
+
+static void
+fake_snapshot_release_items(void *context, void *pointer)
+{
+	struct fake_snapshot_release *fake =
+		(struct fake_snapshot_release *)context;
+
+	fake->calls++;
+	free(pointer);
+}
+
+static void
+test_inadyn_snapshot_filter_releases_empty_inventory(void)
+{
+	struct process_snapshot snapshot;
+	struct process_identity *items;
+	struct fake_snapshot_release release_state;
+	enum process_presence state;
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	memset(&release_state, 0, sizeof(release_state));
+	items = calloc(2, sizeof(*items));
+	assert(items != NULL);
+	snapshot.state = PROCESS_PRESENCE_RUNNING;
+	snapshot.items = items;
+	snapshot.count = 2;
+	snapshot.release_items = fake_snapshot_release_items;
+	snapshot.release_context = &release_state;
+
+	/* Both same-name entries were rejected as non-/bin/inadyn executables. */
+	errno = EACCES;
+	state = inadyn_process_snapshot_filter_result(&snapshot, 0);
+	assert(state == PROCESS_PRESENCE_ABSENT);
+	assert(service_lifecycle_snapshot_matches_presence(state, &snapshot));
+	assert(snapshot.items == NULL && snapshot.count == 0);
+	assert(snapshot.release_items == NULL && snapshot.release_context == NULL);
+	assert(snapshot.error == 0 && errno == 0);
+	assert(release_state.calls == 1);
+}
+
+static void
+test_inadyn_snapshot_filter_retains_live_identities(void)
+{
+	struct process_snapshot snapshot;
+	struct process_identity *items;
+	struct fake_snapshot_release release_state;
+	enum process_presence state;
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	memset(&release_state, 0, sizeof(release_state));
+	items = calloc(2, sizeof(*items));
+	assert(items != NULL);
+	items[0].pid = 101;
+	items[1].pid = 202;
+	snapshot.state = PROCESS_PRESENCE_RUNNING;
+	snapshot.items = items;
+	snapshot.count = 2;
+	snapshot.release_items = fake_snapshot_release_items;
+	snapshot.release_context = &release_state;
+
+	state = inadyn_process_snapshot_filter_result(&snapshot, 1);
+	assert(state == PROCESS_PRESENCE_RUNNING);
+	assert(service_lifecycle_snapshot_matches_presence(state, &snapshot));
+	assert(snapshot.items == items && snapshot.count == 1);
+	assert(snapshot.items[0].pid == 101);
+	assert(snapshot.error == 0 && errno == 0);
+	assert(release_state.calls == 0);
+
+	process_snapshot_release(&snapshot);
+	assert(release_state.calls == 1);
+	assert(snapshot.items == NULL && snapshot.count == 0);
+}
+
+static void
+test_inadyn_snapshot_filter_rejects_invalid_retained_count(void)
+{
+	struct process_snapshot snapshot;
+	struct process_identity *items;
+	struct fake_snapshot_release release_state;
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	memset(&release_state, 0, sizeof(release_state));
+	items = calloc(1, sizeof(*items));
+	assert(items != NULL);
+	snapshot.state = PROCESS_PRESENCE_RUNNING;
+	snapshot.items = items;
+	snapshot.count = 1;
+	snapshot.release_items = fake_snapshot_release_items;
+	snapshot.release_context = &release_state;
+
+	errno = 0;
+	assert(inadyn_process_snapshot_filter_result(&snapshot, 2) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EINVAL && snapshot.error == EINVAL);
+	assert(snapshot.state == PROCESS_PRESENCE_UNKNOWN);
+	process_snapshot_release(&snapshot);
+	assert(release_state.calls == 1);
+}
+
 struct fake_inadyn_executable {
 	enum process_presence base_state;
 	int base_error;
@@ -656,6 +760,9 @@ main(void)
 	test_identity_bound_hup_signal();
 	test_identity_bound_usr1_signal();
 	test_executable_bound_inadyn_identity();
+	test_inadyn_snapshot_filter_releases_empty_inventory();
+	test_inadyn_snapshot_filter_retains_live_identities();
+	test_inadyn_snapshot_filter_rejects_invalid_retained_count();
 	puts("inadyn tri-state daemon and PID-bound HUP/USR1 policy: PASS");
 	return 0;
 }

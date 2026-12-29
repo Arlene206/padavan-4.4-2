@@ -398,6 +398,11 @@ assert 'service_start_wait_one_second("Inadyn")' in confirm
 assert "sleep(1)" not in confirm
 presence = body("inadyn_process_presence(int *scan_error)")
 assert "inadyn_process_inventory_scan(&snapshot)" in presence
+inadyn_scan = body("inadyn_process_inventory_scan(struct process_snapshot *snapshot)")
+assert "inadyn_process_snapshot_filter_result(snapshot, retained)" in inadyn_scan
+assert "inadyn_process_snapshot_filter_result" in policy
+assert "test_inadyn_snapshot_filter_releases_empty_inventory" in test
+assert "service_lifecycle_snapshot_matches_presence(state, &snapshot)" in test
 assert "inadyn_start_status(launch_status, state, scan_error)" in confirm
 assert "process_presence_start_retryable_unknown(state, status)" in confirm
 assert "state == PROCESS_PRESENCE_UNKNOWN" in confirm

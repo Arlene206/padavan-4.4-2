@@ -1,3 +1,9 @@
+## 2026-12-28 — Release filtered Inadyn snapshots when all same-name entries are decoys
+
+- Found a cross-layer lifecycle defect in `inadyn_process_inventory_scan()`: executable validation correctly filtered every same-name but non-`/bin/inadyn` process and published `PROCESS_PRESENCE_ABSENT`, but retained the original allocated identity array with `count == 0`. The generic lifecycle contract requires an ABSENT snapshot to have both zero count and `items == NULL`; its preflight therefore converted this valid no-Inadyn case to UNKNOWN and refused `stop_ddns_locked()`.
+- Added `inadyn_process_snapshot_filter_result()` to release the now-empty snapshot before returning ABSENT, while retaining and compacting non-empty live identities. Added GNU89/ASan/UBSan regressions for all-decoy release, retained identities, invalid retained counts, and the generic lifecycle snapshot invariant. Extended the Inadyn production source checker to require the new integration.
+- The prior DNSMasq lifecycle and HTTPD test integration is closed on exact SHA `78355a1c8a7f1d770ceadb211d204b49e7752c95`: all 14/14 push Actions passed. This Inadyn fix is a new product-source slice and requires its own exact-head workflow result.
+
 ## 2026-12-28 — Reconstruct lock regression after patch boundary error
 
 - While reviewing the just-created `305cd6dd` checkpoint before CI polling, found the patch transformation had inserted the guarded wrappers without removing the old wrapper block and had sliced the following child-lock test line. The file therefore contained duplicate definitions and a truncated statement. The SHA is superseded and must not be treated as validated.
