@@ -3444,9 +3444,18 @@ jobs:
           assert "storage_ejected_mount_matches_disk(entry->device, disk)" in unmount
           assert 'eval("/usr/bin/opt-umount.sh", entry->device' in unmount
           assert "if (hook_status != 0)" in unmount
+          assert "if (mount_status < 0)" in unmount
+          assert "mountpoint ownership could not be confirmed after Optware teardown" in unmount
           assert "result = -1;" in unmount and "continue;" in unmount
-          assert unmount.index("eval(\"/usr/bin/opt-umount.sh\"") < unmount.index("if (hook_status != 0)") < unmount.index("if (umount(entry->mountpoint) != 0)")
-          assert unmount.index("if (umount(entry->mountpoint) != 0)") < unmount.index("(void)rmdir(entry->mountpoint)")
+          unmount_hook = unmount.index("eval(\"/usr/bin/opt-umount.sh\"")
+          unmount_hook_failure = unmount.index("if (hook_status != 0)", unmount_hook)
+          unmount_post_hook_check = unmount.index("storage_mountpoint_status_after_optware_hook(", unmount_hook_failure)
+          unmount_detached_branch = unmount.index("if (mount_status == 0)", unmount_post_hook_check)
+          unmount_detached_rmdir = unmount.index("(void)rmdir(entry->mountpoint)", unmount_detached_branch)
+          unmount_detached_continue = unmount.index("continue;", unmount_detached_rmdir)
+          unmount_syscall = unmount.index("if (umount(entry->mountpoint) != 0)", unmount_detached_continue)
+          unmount_mounted_rmdir = unmount.index("(void)rmdir(entry->mountpoint)", unmount_syscall)
+          assert unmount_hook < unmount_hook_failure < unmount_post_hook_check < unmount_detached_branch < unmount_detached_rmdir < unmount_detached_continue < unmount_syscall < unmount_mounted_rmdir
           ejected_start = service.index("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,")
           ejected_end = service.index("struct storage_unmount_mount_entry", ejected_start)
           ejected = service[ejected_start:ejected_end]
@@ -3469,7 +3478,13 @@ jobs:
           rollback_at = ejected.index("storage_rollback_stor_apps_after_stop_failure(")
           rollback_abort = ejected.index("return -1;", rollback_at)
           assert rollback_at < rollback_abort < ejected.index('eval("/usr/bin/opt-umount.sh"')
-          assert ejected.index("if (umount(entry->mountpoint) != 0)") < ejected.index("(void)rmdir(entry->mountpoint)")
+          ejected_post_hook_check = ejected.index("storage_mountpoint_status_after_optware_hook(")
+          ejected_detached_branch = ejected.index("if (mount_status == 0)", ejected_post_hook_check)
+          ejected_detached_rmdir = ejected.index("(void)rmdir(entry->mountpoint)", ejected_detached_branch)
+          ejected_detached_continue = ejected.index("continue;", ejected_detached_rmdir)
+          ejected_umount = ejected.index("if (umount(entry->mountpoint) != 0)", ejected_detached_continue)
+          ejected_mounted_rmdir = ejected.index("(void)rmdir(entry->mountpoint)", ejected_umount)
+          assert ejected_post_hook_check < ejected_detached_branch < ejected_detached_rmdir < ejected_detached_continue < ejected_umount < ejected_mounted_rmdir
           public_eject = service[service.index("umount_ejected(void)"):service.index("struct storage_unmount_mount_entry", service.index("umount_ejected(void)"))]
           assert "umount_ejected_locked(0, 1, &retry_storage_start)" in public_eject
           assert public_eject.index("file_unlock(storage_lock);") < public_eject.index("storage_queue_rollback_start_retry(")

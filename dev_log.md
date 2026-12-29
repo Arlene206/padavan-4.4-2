@@ -1,3 +1,8 @@
+## 2026-12-28 — Update HTTPD workflow's Optware post-hook unmount contract
+
+- Exact eabb02de536145f6dfe2ff6c67dbdea84939c81f HTTPD Actions failed on an obsolete source assertion requiring every rmdir(entry->mountpoint) to follow the C umount call. The new safe path intentionally removes the mountpoint directory immediately when the Optware hook has already detached /opt, and only calls umount when a fresh inventory confirms the original device still owns the path.
+- Updated the embedded workflow checks to verify both valid branches: hook-detached paths skip the second umount, retained mounts are unmounted then rmdir'd, and unverified/foreign ownership remains fail-closed. No production source change.
+
 ## 2026-12-28 — Avoid duplicate Optware /opt unmount and verify mount ownership after hooks
 
 - Confirmed an integration defect in both firmware safe-remove and physical hotplug eject: opt-umount.sh owns and performs the /opt unmount (including its retry), then the C callers unconditionally issue a second umount(entry->mountpoint). A successful /opt teardown therefore turns into a spurious EINVAL and makes the storage operation report failure.
