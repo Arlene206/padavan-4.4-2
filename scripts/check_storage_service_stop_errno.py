@@ -579,7 +579,7 @@ lock_restore = deferred_start.index(
 )
 lock_return = deferred_start.index("return-1;", lock_restore)
 mount_call = deferred_start.index(
-    'mounted_devices=storage_has_mounted_devices("starting storage applications");'
+    'mounted_devices=storage_has_mounted_devices("startingstorageapplications");'
 )
 mount_failure = deferred_start.index("if(mounted_devices<0){", mount_call)
 mount_errno = deferred_start.index(
