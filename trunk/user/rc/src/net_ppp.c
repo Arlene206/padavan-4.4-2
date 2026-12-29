@@ -1459,6 +1459,7 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	struct ppp_wan_option_snapshot_context option_snapshot;
 	int auth_type, mtu, mru, mtu_max, mtu_def, mru_def, mru_max;
 	int option_status, saved_errno, launch_status, cleanup_status;
+	int abort_close_status, abort_close_errno;
 	int pppd_wait_status, pppd_failure_status, pppd_rollback_status;
 	int link_pidfile_length, mwan_collect_status, mwan_rollback_status;
 	struct ppp_wan_mwan_start_context mwan_start_context;
@@ -1967,7 +1968,12 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 
 invalid_options:
 	saved_errno = errno ? errno : EINVAL;
-	(void)fclose(fp);
+	abort_close_status = ppp_options_file_abort_close(
+		&fp, saved_errno, &abort_close_errno);
+	if (abort_close_status != 0)
+		logmessage(LOGNAME,
+			   "cannot close PPP options stream after rejecting %s (errno=%d)",
+			   failed_option, abort_close_errno);
 	if (ppp_options_file_remove(options) != 0)
 		logmessage(LOGNAME,
 			   "PPP options cleanup remains pending at '%s' (errno=%d)",

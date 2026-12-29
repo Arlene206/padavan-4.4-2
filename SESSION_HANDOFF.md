@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `0273ff06753904f886ee64b545ebb17752dd1211` (`test(vpn): fix prune failure-label source slicing`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `456a9261f76c7c60a21086acd099d745a815df94` (`fix(wan): restore errno after startup abort publication`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -18,6 +18,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 - AP bridge startup was also fixed on SHA `0b40663a79dc7a9135ffa850110e8ef97a653436`: five 5GHz/2.4GHz main/guest/iNIC guest-VLAN paths now preserve concrete bridge-membership negative status through startup rollback rather than returning aggregate `-EIO` or discarding the result.
 - WAN macro link fix on SHA `fe50eccfbd578ce81cc625a5f50e1a46731ebc3c`: moved `RC_WAN_LOGMESSAGE` to unconditional file scope before the GMAC2-only guard, addressing XY-C1's earlier undefined-symbol failure.
 - Pre-unit WAN startup aborts now save the first errno before `wan0_err` NVRAM publication and restore it after marker write/logging; the source checker and `service_start_status.c` regression cover this ordering.
+- `launch_wan_pppd_locked()` now checks the stream-close result when rejecting unsafe/oversized PPP options, reports a secondary close error, continues deleting the invalid credential-bearing options file and restores the original parser errno. `ppp_options_file_abort_close()` has an injected-EBADF unit regression and an Actions source contract.
 
 ## Verification boundary
 
@@ -28,10 +29,10 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Poll the exact-head WAN route operation status workflow for this `wan0_err` errno restoration and inspect any failing job logs.
-2. Reconcile XY-C1 Build/TRX/artifact and both DBDC board builds on the latest identical production-source SHA; keep checker-only and production-source evidence distinct.
-3. Continue caller-backed WAN/PPP/network cleanup audits for first errno preservation and rollback status propagation.
-4. Keep checking pending independent Process/AP/router/Firewall workflows without waiting before beginning other safe slices.
+1. Poll exact-head PPP options file stability and WAN route status workflows; inspect any failing job and preserve exact SHA evidence.
+2. Reconcile XY-C1 Build/TRX/artifact and both DBDC board builds on the latest identical production-source SHA; do not treat queued runs as passes.
+3. Continue caller-backed WAN/PPP/network cleanup audits, focusing on checked close/unlink results and preserving the first errno.
+4. Continue other independent Process/AP/router/Firewall validation and concrete source fixes without waiting for queued Actions.
 
 ## Mandatory handoff checkpoint
 

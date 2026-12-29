@@ -1,3 +1,9 @@
+## 2026-12-29 — Check PPP options stream close after rejected input
+
+- `launch_wan_pppd_locked()` discarded `fclose(fp)` in its `invalid_options` path. An I/O/close failure was invisible even though the primary option validation error was correctly returned.
+- Added `ppp_options_file_abort_close()`: it relinquishes the stream exactly once, returns any secondary close failure and its errno separately, and restores the primary validation errno. The rejected-options cleanup logs the close failure and still attempts to remove the temporary credential-bearing options file.
+- Extended the PPP options file regression to inject `EBADF` on close, verify the secondary errno is reported while the primary `EINVAL` remains, and verify successful close also preserves the primary error. The workflow source contract checks the production caller uses the helper.
+
 ## 2026-12-29 — Preserve errno across pre-unit WAN abort publication
 
 - `wan_start_abort_with_error_state()` published the WAN error marker after an early failure but returned without restoring the cause's errno. In particular, `create_cb_links()` captured the PPP callback-storage errno, logged it, and then entered an NVRAM write path that could overwrite errno before returning to PID 1.

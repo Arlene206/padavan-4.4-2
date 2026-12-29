@@ -45,6 +45,7 @@ main(void)
 	char directory[] = "/tmp/ppp-options-test.XXXXXX";
 	char unsafe_directory[256], options[256], victim[256];
 	char symlink_path[256], hardlink_path[256], fifo_path[256], fail_path[256];
+	char abort_close_path[256];
 	char peers_directory[256], peer_path[256];
 	char callback_path[256], wrong_callback_path[256], regular_callback_path[256];
 	char link_value[64];
@@ -52,7 +53,7 @@ main(void)
 	FILE *fp;
 	struct stat st;
 	mode_t original_umask;
-	int saved_errno;
+	int saved_errno, close_errno;
 
 	assert(mkdtemp(directory) != NULL);
 	assert(ppp_options_directory_ready(directory) == 0);
@@ -160,6 +161,34 @@ main(void)
 	saved_errno = errno;
 	assert(saved_errno != 0);
 	assert(access(fail_path, F_OK) == 0);
+
+	/* A failed abort-close is reported separately without replacing the parser error. */
+	assert(snprintf(abort_close_path, sizeof(abort_close_path),
+			"%s/options.abort-close", directory) > 0);
+	fp = ppp_options_file_open(abort_close_path);
+	assert(fp != NULL);
+	assert(fputs("invalid-option-fragment\n", fp) >= 0);
+	assert(close(fileno(fp)) == 0);
+	saved_errno = EINVAL;
+	close_errno = 0;
+	errno = EBUSY;
+	assert(ppp_options_file_abort_close(&fp, saved_errno, &close_errno) != 0);
+	assert(fp == NULL);
+	assert(close_errno == EBADF);
+	assert(errno == saved_errno);
+	assert(access(abort_close_path, F_OK) == 0);
+	assert(ppp_options_file_remove(abort_close_path) == 0);
+
+	/* A successful abort-close still restores the caller's primary errno. */
+	fp = ppp_options_file_open(abort_close_path);
+	assert(fp != NULL);
+	close_errno = -1;
+	errno = EBUSY;
+	assert(ppp_options_file_abort_close(&fp, EACCES, &close_errno) == 0);
+	assert(fp == NULL);
+	assert(close_errno == 0);
+	assert(errno == EACCES);
+	assert(ppp_options_file_remove(abort_close_path) == 0);
 
 	/* A bounded EINTR storm also leaves the caller-owned pathname intact. */
 	ppp_options_test_unlink_calls = 0;

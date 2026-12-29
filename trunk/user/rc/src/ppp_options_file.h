@@ -50,6 +50,41 @@ ppp_options_file_remove(const char *path)
 	return ppp_options_file_remove_with(path, PPP_OPTIONS_FILE_UNLINK);
 }
 
+/*
+ * Close an options stream after a primary validation/write failure. Report a
+ * secondary close error separately and keep the original errno for the caller.
+ */
+static inline int
+ppp_options_file_abort_close(FILE **stream, int primary_errno,
+                             int *close_errno_out)
+{
+	FILE *fp;
+	int status, close_errno = 0;
+
+	if (close_errno_out)
+		*close_errno_out = 0;
+	if (!stream) {
+		if (close_errno_out)
+			*close_errno_out = EINVAL;
+		errno = primary_errno > 0 ? primary_errno : EIO;
+		return -1;
+	}
+	if (!*stream) {
+		errno = primary_errno > 0 ? primary_errno : EIO;
+		return 0;
+	}
+
+	fp = *stream;
+	*stream = NULL;
+	status = fclose(fp);
+	if (status != 0)
+		close_errno = errno > 0 ? errno : EIO;
+	if (close_errno_out)
+		*close_errno_out = close_errno;
+	errno = primary_errno > 0 ? primary_errno : EIO;
+	return status;
+}
+
 /* The directory must never be a symlink, a non-directory or writable by
  * another uid. Repair permissive mode on a root-owned directory in /tmp. */
 static inline int
