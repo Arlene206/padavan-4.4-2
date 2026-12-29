@@ -6,6 +6,234 @@
 #include "wireless_guest_isolation_policy.h"
 #include "wireless_radio_policy.h"
 
+
+typedef struct {
+	int begin_result;
+	int begin_errno;
+	int end_result;
+	int end_errno;
+	int read_result[3];
+	int read_errno[3];
+	const char *value[3];
+	const char *read_name[3];
+	unsigned int begin_calls;
+	unsigned int end_calls;
+	unsigned int read_calls;
+	int locked;
+} guest_snapshot_mock_t;
+
+static int
+guest_snapshot_mock_begin(void *context)
+{
+	guest_snapshot_mock_t *mock = (guest_snapshot_mock_t *)context;
+
+	assert(mock != NULL);
+	mock->begin_calls++;
+	if (mock->begin_result != 0) {
+		errno = mock->begin_errno;
+		return mock->begin_result;
+	}
+	mock->locked = 1;
+	return 0;
+}
+
+static int
+guest_snapshot_mock_get(void *context, const char *name, char **value)
+{
+	static const char *const expected_names[] = {
+		"wan_route_x", "wl_guest_lan_isolate", "rt_guest_lan_isolate"
+	};
+	guest_snapshot_mock_t *mock = (guest_snapshot_mock_t *)context;
+	unsigned int index;
+
+	assert(mock != NULL);
+	assert(mock->locked);
+	assert(name != NULL);
+	assert(value != NULL);
+	index = mock->read_calls;
+	assert(index < 3);
+	assert(strcmp(name, expected_names[index]) == 0);
+	mock->read_name[index] = name;
+	mock->read_calls++;
+	*value = mock->read_result[index] == 1 ?
+		(char *)mock->value[index] : NULL;
+	if (mock->read_result[index] < 0)
+		errno = mock->read_errno[index];
+	return mock->read_result[index];
+}
+
+static int
+guest_snapshot_mock_end(void *context)
+{
+	guest_snapshot_mock_t *mock = (guest_snapshot_mock_t *)context;
+
+	assert(mock != NULL);
+	assert(mock->locked);
+	mock->locked = 0;
+	mock->end_calls++;
+	if (mock->end_result != 0)
+		errno = mock->end_errno;
+	return mock->end_result;
+}
+
+static int
+guest_snapshot_mock_parse_mode(int api_result, int saved_errno,
+			       const char *value, int *is_ap_mode)
+{
+	if (!is_ap_mode)
+		return EINVAL;
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (api_result == 0) {
+		if (value)
+			return EIO;
+		*is_ap_mode = 0;
+		return 0;
+	}
+	if (api_result != 1 || !value)
+		return EIO;
+	*is_ap_mode = strcmp(value, "IP_Bridged") == 0;
+	return 0;
+}
+
+static int
+guest_snapshot_mock_parse_flag(int api_result, int saved_errno,
+			       const char *value, int *enabled)
+{
+	int configured_value = 0;
+	int read_status;
+
+	if (!enabled)
+		return EINVAL;
+	if (api_result < 0)
+		read_status = saved_errno > 0 ? saved_errno : EIO;
+	else if (api_result == 0)
+		read_status = value ? EIO : 0;
+	else if (api_result == 1 && value)
+		read_status = 0;
+	else
+		read_status = EIO;
+	if (read_status == 0 && api_result == 1) {
+		if (strcmp(value, "0") == 0)
+			configured_value = 0;
+		else if (strcmp(value, "1") == 0 || strcmp(value, "-1") == 0)
+			configured_value = 1;
+		else
+			read_status = EINVAL;
+	}
+	return wireless_guest_isolation_nvram_flag_status(
+		read_status, configured_value, enabled);
+}
+
+static int
+guest_snapshot_mock_run(guest_snapshot_mock_t *mock, int *is_ap_mode,
+			int *wl_isolation, int *rt_isolation)
+{
+	return wireless_guest_isolation_config_snapshot_status(
+		guest_snapshot_mock_begin, guest_snapshot_mock_get,
+		guest_snapshot_mock_end, guest_snapshot_mock_parse_mode,
+		guest_snapshot_mock_parse_flag, mock, is_ap_mode,
+		wl_isolation, rt_isolation);
+}
+
+static void
+test_guest_isolation_snapshot_reads_one_generation(void)
+{
+	guest_snapshot_mock_t mock = {
+		0, 0, 0, 0,
+		{ 1, 1, 0 }, { 0, 0, 0 },
+		{ "IP_Bridged", "-1", NULL }, { NULL, NULL, NULL },
+		0, 0, 0, 0
+	};
+	int is_ap_mode = 9, wl_isolation = 9, rt_isolation = 9;
+
+	assert(guest_snapshot_mock_run(&mock, &is_ap_mode,
+				       &wl_isolation, &rt_isolation) == 0);
+	assert(mock.begin_calls == 1);
+	assert(mock.read_calls == 3);
+	assert(mock.end_calls == 1);
+	assert(!mock.locked);
+	assert(is_ap_mode == 1);
+	assert(wl_isolation == 1);
+	assert(rt_isolation == 0);
+	assert(strcmp(mock.read_name[0], "wan_route_x") == 0);
+	assert(strcmp(mock.read_name[1], "wl_guest_lan_isolate") == 0);
+	assert(strcmp(mock.read_name[2], "rt_guest_lan_isolate") == 0);
+}
+
+static void
+test_guest_isolation_snapshot_releases_lock_on_read_failure(void)
+{
+	guest_snapshot_mock_t mock = {
+		0, 0, 0, 0,
+		{ 1, 1, -1 }, { 0, 0, EACCES },
+		{ "IP_Routed", "1", NULL }, { NULL, NULL, NULL },
+		0, 0, 0, 0
+	};
+	int is_ap_mode = 9, wl_isolation = 9, rt_isolation = 9;
+
+	assert(guest_snapshot_mock_run(&mock, &is_ap_mode,
+				       &wl_isolation, &rt_isolation) == EACCES);
+	assert(mock.begin_calls == 1);
+	assert(mock.read_calls == 3);
+	assert(mock.end_calls == 1);
+	assert(!mock.locked);
+	assert(is_ap_mode == 0 && wl_isolation == 0 && rt_isolation == 0);
+	assert(errno == EACCES);
+}
+
+static void
+test_guest_isolation_snapshot_rejects_malformed_read_and_close_failure(void)
+{
+	guest_snapshot_mock_t malformed = {
+		0, 0, 0, 0,
+		{ 1, 1, 1 }, { 0, 0, 0 },
+		{ "IP_Bridged", "malformed", "0" }, { NULL, NULL, NULL },
+		0, 0, 0, 0
+	};
+	guest_snapshot_mock_t close_failure = {
+		0, 0, -1, EIO,
+		{ 1, 1, 1 }, { 0, 0, 0 },
+		{ "IP_Routed", "1", "0" }, { NULL, NULL, NULL },
+		0, 0, 0, 0
+	};
+	int is_ap_mode, wl_isolation, rt_isolation;
+
+	assert(guest_snapshot_mock_run(&malformed, &is_ap_mode,
+				       &wl_isolation, &rt_isolation) == EINVAL);
+	assert(malformed.end_calls == 1);
+	assert(malformed.read_calls == 2);
+	assert(is_ap_mode == 0 && wl_isolation == 0 && rt_isolation == 0);
+
+	assert(guest_snapshot_mock_run(&close_failure, &is_ap_mode,
+				       &wl_isolation, &rt_isolation) == EIO);
+	assert(close_failure.end_calls == 1);
+	assert(close_failure.read_calls == 3);
+	assert(is_ap_mode == 0 && wl_isolation == 0 && rt_isolation == 0);
+}
+
+static void
+test_guest_isolation_snapshot_begin_failure_does_not_read_or_close(void)
+{
+	guest_snapshot_mock_t mock = {
+		-1, EBUSY, 0, 0,
+		{ 1, 1, 1 }, { 0, 0, 0 },
+		{ "IP_Routed", "1", "0" }, { NULL, NULL, NULL },
+		0, 0, 0, 0
+	};
+	int is_ap_mode = 9, wl_isolation = 9, rt_isolation = 9;
+
+	assert(guest_snapshot_mock_run(&mock, &is_ap_mode,
+				       &wl_isolation, &rt_isolation) == EBUSY);
+	assert(mock.begin_calls == 1);
+	assert(mock.read_calls == 0);
+	assert(mock.end_calls == 0);
+	assert(!mock.locked);
+	assert(is_ap_mode == 0 && wl_isolation == 0 && rt_isolation == 0);
+	assert(errno == EBUSY);
+}
+
+
 static void
 test_empty_and_success_status(void)
 {
@@ -513,6 +741,10 @@ test_ebtables_disable_preserves_unknown_module_state(void)
 int
 main(void)
 {
+	test_guest_isolation_snapshot_reads_one_generation();
+	test_guest_isolation_snapshot_releases_lock_on_read_failure();
+	test_guest_isolation_snapshot_rejects_malformed_read_and_close_failure();
+	test_guest_isolation_snapshot_begin_failure_does_not_read_or_close();
 	test_empty_and_success_status();
 	test_guest_bridge_isolation_stages_while_down();
 	test_ebtables_enable_requires_confirmed_module_presence();

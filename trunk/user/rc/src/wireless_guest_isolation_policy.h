@@ -409,4 +409,117 @@ wireless_guest_isolation_ipv6_control_type_allowed(int icmp_type)
 		icmp_type == WIRELESS_GUEST_IPV6_ICMP_NEIGHBOR_ADVERTISEMENT;
 }
 
+
+/*
+ * Router/AP mode and both guest-isolation selectors form one policy tuple.
+ * Read them under the NVRAM transaction lock so a concurrent UI commit
+ * cannot combine values from different configuration generations.
+ */
+typedef int (*wireless_guest_snapshot_transaction_fn)(void *context);
+typedef int (*wireless_guest_snapshot_get_fn)(void *context,
+					      const char *name, char **value);
+typedef int (*wireless_guest_snapshot_mode_parse_fn)(
+	int api_result, int saved_errno, const char *value, int *is_ap_mode);
+typedef int (*wireless_guest_snapshot_flag_parse_fn)(
+	int api_result, int saved_errno, const char *value, int *enabled);
+
+static inline int
+wireless_guest_isolation_snapshot_read_status(int api_result, int saved_errno,
+					      const char *value)
+{
+	if (api_result == 0)
+		return value ? EIO : 0;
+	if (api_result == 1)
+		return value ? 0 : EIO;
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	return EIO;
+}
+
+static inline int
+wireless_guest_isolation_config_snapshot_status(
+	wireless_guest_snapshot_transaction_fn begin_transaction,
+	wireless_guest_snapshot_get_fn get_value,
+	wireless_guest_snapshot_transaction_fn end_transaction,
+	wireless_guest_snapshot_mode_parse_fn parse_mode,
+	wireless_guest_snapshot_flag_parse_fn parse_flag,
+	void *context, int *is_ap_mode, int *wl_isolation, int *rt_isolation)
+{
+	int api_result, saved_errno, status = 0, end_status, end_errno;
+	int mode_value = 0, wl_value = 0, rt_value = 0;
+	char *value = 0;
+
+	if (!begin_transaction || !get_value || !end_transaction ||
+	    !parse_mode || !parse_flag || !is_ap_mode ||
+	    !wl_isolation || !rt_isolation)
+		return EINVAL;
+
+	*is_ap_mode = 0;
+	*wl_isolation = 0;
+	*rt_isolation = 0;
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	if (api_result != 0) {
+		status = api_result > 0 ? api_result :
+			(saved_errno > 0 ? saved_errno : EIO);
+		goto done;
+	}
+
+	errno = 0;
+	value = 0;
+	api_result = get_value(context, "wan_route_x", &value);
+	saved_errno = errno;
+	status = wireless_guest_isolation_snapshot_read_status(
+		api_result, saved_errno, value);
+	if (status == 0)
+		status = parse_mode(api_result, saved_errno, value, &mode_value);
+	if (status != 0)
+		goto finish;
+
+	errno = 0;
+	value = 0;
+	api_result = get_value(context, "wl_guest_lan_isolate", &value);
+	saved_errno = errno;
+	status = wireless_guest_isolation_snapshot_read_status(
+		api_result, saved_errno, value);
+	if (status == 0)
+		status = parse_flag(api_result, saved_errno, value, &wl_value);
+	if (status != 0)
+		goto finish;
+
+	errno = 0;
+	value = 0;
+	api_result = get_value(context, "rt_guest_lan_isolate", &value);
+	saved_errno = errno;
+	status = wireless_guest_isolation_snapshot_read_status(
+		api_result, saved_errno, value);
+	if (status == 0)
+		status = parse_flag(api_result, saved_errno, value, &rt_value);
+
+finish:
+	errno = 0;
+	end_status = end_transaction(context);
+	end_errno = errno;
+	if (end_status != 0 && status == 0)
+		status = end_status > 0 ? end_status :
+			(end_errno > 0 ? end_errno : EIO);
+
+done:
+	if (status == 0) {
+		*is_ap_mode = mode_value;
+		*wl_isolation = wl_value;
+		*rt_isolation = rt_value;
+		errno = 0;
+	} else {
+		*is_ap_mode = 0;
+		*wl_isolation = 0;
+		*rt_isolation = 0;
+		errno = status;
+	}
+	return status;
+}
+
+
 #endif /* WIRELESS_GUEST_ISOLATION_POLICY_H */

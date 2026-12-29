@@ -243,21 +243,46 @@ assert "wireless_guest_isolation_ebtables_disable_action" in policy
 assert "wireless_guest_isolation_nvram_flag_status" in policy
 assert "test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness" in regression
 assert "return wireless_guest_isolation_status_result(&status);" in isolation_body
-assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in isolation_body
+assert "wireless_guest_isolation_config_snapshot_status(" in isolation_body
 assert "int is_ap_mode = get_ap_mode();" not in isolation_body
-assert "guest LAN isolation deferred because AP/router mode cannot be verified" in isolation_body
-assert "read AP/router mode before guest LAN isolation" in isolation_body
-mode_read = isolation_body.index("ap_mode_status = get_ap_mode_status(&is_ap_mode);")
-mode_error = isolation_body.index("if (ap_mode_status != 0)", mode_read)
-mode_return = isolation_body.index("return wireless_guest_isolation_status_result(&status);", mode_error)
+assert "guest isolation policy is unknown; taking all guest APs offline" in isolation_body
+snapshot_call = isolation_body.index("wireless_guest_isolation_config_snapshot_status(")
+snapshot_error = isolation_body.index("if (snapshot_status != 0)", snapshot_call)
+snapshot_rollback = isolation_body.index(
+    "wireless_guest_isolation_fail_closed_rollback(&status)", snapshot_error
+)
+snapshot_restore_errno = isolation_body.index(
+    "rc_service_lifecycle_restore_errno(snapshot_status);", snapshot_rollback
+)
+snapshot_return = isolation_body.index(
+    "return wireless_guest_isolation_status_result(&status);", snapshot_restore_errno
+)
 first_side_effect = isolation_body.index("wireless_guest_interface_state_checked(")
-assert mode_read < mode_error < mode_return < first_side_effect
+assert snapshot_call < snapshot_error < snapshot_rollback < snapshot_restore_errno < snapshot_return < first_side_effect
 
 isolation_compact = "".join(isolation_body.split())
-assert 'wireless_nvram_get_int_status("wl_guest_lan_isolate",&wl_guest_lan_isolate_value)' in isolation_compact
-assert 'wireless_nvram_get_int_status("rt_guest_lan_isolate",&rt_guest_lan_isolate_value)' in isolation_compact
+assert "wireless_nvram_get_int_status(" not in isolation_body
+assert "wireless_guest_isolation_config_snapshot_status(" in policy
+for key in ('"wan_route_x"', '"wl_guest_lan_isolate"', '"rt_guest_lan_isolate"'):
+    assert key in policy
+assert "wireless_guest_isolation_snapshot_read_status(" in policy
 assert "wireless_guest_isolation_nvram_flag_status(" in isolation_body
-assert "guest isolation policy is unknown; taking all guest APs offline" in isolation_body
+for signature, required in (
+    ("wireless_guest_isolation_snapshot_begin(", "nvram_transaction_begin("),
+    ("wireless_guest_isolation_snapshot_get(", "nvram_transaction_get("),
+    ("wireless_guest_isolation_snapshot_end(", "nvram_transaction_end("),
+    ("wireless_guest_isolation_snapshot_parse_mode(", "rc_ap_mode_read_status("),
+    ("wireless_guest_isolation_snapshot_parse_flag(", "rc_wan_nvram_read_int_status("),
+):
+    adapter_body = function_body(wifi, "static int\\n" + signature)
+    assert required in adapter_body, (signature, required)
+for test_name in (
+    "test_guest_isolation_snapshot_reads_one_generation",
+    "test_guest_isolation_snapshot_releases_lock_on_read_failure",
+    "test_guest_isolation_snapshot_rejects_malformed_read_and_close_failure",
+    "test_guest_isolation_snapshot_begin_failure_does_not_read_or_close",
+):
+    assert test_name in regression
 dhcp_state_read = "dhcp_read_status = is_dhcpd_enabled_status(1, &configured_dhcp_enabled);"
 dhcp_state_normalize = "dhcp_read_status = wireless_guest_isolation_nvram_flag_status("
 dhcp_state_record = '"read AP DHCP server state for guest isolation"'
@@ -279,17 +304,12 @@ assert "if (dhcp_read_status != 0)" in isolation_body
 assert "i_need_dhcp = 0;" in isolation_body
 assert 'nvram_wlan_get_int(1,"guest_lan_isolate")' not in isolation_compact
 assert 'nvram_wlan_get_int(0,"guest_lan_isolate")' not in isolation_compact
-wl_name_pos = isolation_body.index('"wl_guest_lan_isolate"')
-wl_guard_pos = isolation_body.rfind("#if BOARD_HAS_5G_RADIO", 0, wl_name_pos)
-wl_guard_end = isolation_body.index("#endif", wl_name_pos)
-rt_name_pos = isolation_body.index('"rt_guest_lan_isolate"')
-assert wl_guard_pos < wl_name_pos < wl_guard_end < rt_name_pos
-wl_read = isolation_compact.index('wireless_nvram_get_int_status("wl_guest_lan_isolate"')
-rt_read = isolation_compact.index('wireless_nvram_get_int_status("rt_guest_lan_isolate"')
-policy_error = isolation_compact.index("if(status.first_status!=0)", rt_read)
-policy_return = isolation_compact.index("returnwireless_guest_isolation_status_result(&status);", policy_error)
-first_state_probe = isolation_compact.index("wireless_guest_interface_state_checked(")
-assert wl_read < rt_read < policy_error < policy_return < first_state_probe
+snapshot_keys = (
+    '"wan_route_x"', '"wl_guest_lan_isolate"', '"rt_guest_lan_isolate"'
+)
+for key in snapshot_keys:
+    assert key in policy
+assert policy.index(snapshot_keys[0]) < policy.index(snapshot_keys[1]) < policy.index(snapshot_keys[2])
 assert isolation_body.count("wireless_guest_interface_state_checked(") == 3
 assert "is_interface_up(" not in isolation_body
 for diagnostic in (
@@ -1073,23 +1093,23 @@ assert "wif_control(IFNAME_INIC_GUEST,1)" not in inic_recovery_compact
 assert "iNIC guest AP recovery deferred until the next health check" in inic_recovery
 
 
-# Unknown AP/router mode or unreadable guest-isolation NVRAM must stop all
-# guest APs. This helper is rollback-only and must never recurse into policy.
+# A failed or unclosed coherent guest policy snapshot must roll back all
+# guest APs before any interface-state query; preserve the original cause.
 config_rollback = function_body(wifi, "wireless_guest_isolation_fail_closed_rollback(")
 assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, status);" in config_rollback
 assert "wireless_guest_rt_ap_rollback(status);" in config_rollback
 assert "restart_guest_lan_isolation()" not in config_rollback
 restart_isolation = function_body(wifi, "restart_guest_lan_isolation(void)")
-mode_error_start = restart_isolation.index("if (ap_mode_status != 0)")
-mode_error_end = restart_isolation.index("#if BOARD_HAS_5G_RADIO", mode_error_start)
-mode_error = restart_isolation[mode_error_start:mode_error_end]
-assert mode_error.index("wireless_guest_isolation_fail_closed_rollback(&status)") < mode_error.index(
-    "return wireless_guest_isolation_status_result(&status)"
+snapshot_read = restart_isolation.index("wireless_guest_isolation_config_snapshot_status(")
+snapshot_fail = restart_isolation.index("if (snapshot_status != 0)", snapshot_read)
+snapshot_rollback = restart_isolation.index(
+    "wireless_guest_isolation_fail_closed_rollback(&status)", snapshot_fail
 )
-settings_begin = restart_isolation.index("guest_setting_status = wireless_nvram_get_int_status")
-settings_error_start = restart_isolation.index("if (status.first_status != 0)", settings_begin)
-settings_error_end = restart_isolation.index("#if BOARD_HAS_5G_RADIO", settings_error_start)
-settings_error = restart_isolation[settings_error_start:settings_error_end]
-assert settings_error.index("wireless_guest_isolation_fail_closed_rollback(&status)") < settings_error.index(
-    "return wireless_guest_isolation_status_result(&status)"
+snapshot_errno = restart_isolation.index(
+    "rc_service_lifecycle_restore_errno(snapshot_status);", snapshot_rollback
 )
+snapshot_return = restart_isolation.index(
+    "return wireless_guest_isolation_status_result(&status);", snapshot_errno
+)
+first_probe = restart_isolation.index("wireless_guest_interface_state_checked(")
+assert snapshot_read < snapshot_fail < snapshot_rollback < snapshot_errno < snapshot_return < first_probe

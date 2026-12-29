@@ -34,6 +34,7 @@
 #include "wireless_radio_policy.h"
 #include "wireless_auth_mode_policy.h"
 #include "wan_nvram_status_policy.h"
+#include "ap_mode_read_policy.h"
 #include "wan_ifname_policy.h"
 #include "service_wait_policy.h"
 #include "service_start_status.h"
@@ -5924,6 +5925,60 @@ wireless_guest_isolation_record(wireless_guest_isolation_status_t *status,
 		errno = status->first_errno > 0 ? status->first_errno : EIO;
 }
 
+
+static int
+wireless_guest_isolation_snapshot_begin(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+
+static int
+wireless_guest_isolation_snapshot_get(void *context, const char *name,
+				      char **value)
+{
+	if (!context || !name || !name[0] || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     name, value);
+}
+
+static int
+wireless_guest_isolation_snapshot_end(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+static int
+wireless_guest_isolation_snapshot_parse_mode(int api_result, int saved_errno,
+					      const char *value, int *is_ap_mode)
+{
+	return rc_ap_mode_read_status(api_result, saved_errno, value,
+				      is_ap_mode);
+}
+
+static int
+wireless_guest_isolation_snapshot_parse_flag(int api_result, int saved_errno,
+					      const char *value, int *enabled)
+{
+	int configured_value = 0;
+	int read_status;
+
+	read_status = rc_wan_nvram_read_int_status(
+		api_result, saved_errno, value, 0, &configured_value);
+	return wireless_guest_isolation_nvram_flag_status(
+		read_status, configured_value, enabled);
+}
+
 static void
 ebtables_filter_guest_ap(const char *wifname, int is_aband, int i_need_dhcp,
 			 wireless_guest_isolation_status_t *status)
@@ -6006,14 +6061,11 @@ ebtables_filter_guest_ap(const char *wifname, int is_aband, int i_need_dhcp,
 int
 restart_guest_lan_isolation(void)
 {
+	struct nvram_transaction isolation_transaction;
 	int bp_isolate, is_need_ebtables = 0;
-	int rt_guest_lan_isolate_value = 0, rt_guest_lan_isolate = 0;
-#if BOARD_HAS_5G_RADIO
-	int wl_guest_lan_isolate_value = 0, wl_guest_lan_isolate = 0;
-#endif
-	int guest_setting_status;
+	int rt_guest_lan_isolate = 0, wl_guest_lan_isolate = 0;
 	int is_ap_mode = 0;
-	int ap_mode_status;
+	int snapshot_status;
 	int cleanup_status = 0;
 	int operation_status;
 	int operation_errno;
@@ -6033,42 +6085,23 @@ restart_guest_lan_isolation(void)
 #endif
 
 	wireless_guest_isolation_status_reset(&status);
-	ap_mode_status = get_ap_mode_status(&is_ap_mode);
-	if (ap_mode_status != 0) {
+	snapshot_status = wireless_guest_isolation_config_snapshot_status(
+		wireless_guest_isolation_snapshot_begin,
+		wireless_guest_isolation_snapshot_get,
+		wireless_guest_isolation_snapshot_end,
+		wireless_guest_isolation_snapshot_parse_mode,
+		wireless_guest_isolation_snapshot_parse_flag,
+		&isolation_transaction, &is_ap_mode,
+		&wl_guest_lan_isolate, &rt_guest_lan_isolate);
+	if (snapshot_status != 0) {
 		wireless_guest_isolation_status_record(&status,
-			"read AP/router mode before guest LAN isolation", ap_mode_status);
+			"read coherent AP/router mode and guest isolation NVRAM snapshot",
+			snapshot_status);
 		logmessage(LOGNAME,
-			   "guest LAN isolation deferred because AP/router mode cannot be verified (status=%d)",
-			   ap_mode_status);
-		logmessage(LOGNAME,
-			   "guest isolation mode is unknown; taking all guest APs offline");
+			   "guest isolation policy is unknown; taking all guest APs offline (snapshot_status=%d)",
+			   snapshot_status);
 		wireless_guest_isolation_fail_closed_rollback(&status);
-		return wireless_guest_isolation_status_result(&status);
-	}
-#if BOARD_HAS_5G_RADIO
-	guest_setting_status = wireless_nvram_get_int_status(
-		"wl_guest_lan_isolate", &wl_guest_lan_isolate_value);
-	guest_setting_status = wireless_guest_isolation_nvram_flag_status(
-		guest_setting_status, wl_guest_lan_isolate_value,
-		&wl_guest_lan_isolate);
-	wireless_guest_isolation_status_record(&status,
-		"read 5GHz guest LAN isolation NVRAM setting", guest_setting_status);
-#endif
-
-	guest_setting_status = wireless_nvram_get_int_status(
-		"rt_guest_lan_isolate", &rt_guest_lan_isolate_value);
-	guest_setting_status = wireless_guest_isolation_nvram_flag_status(
-		guest_setting_status, rt_guest_lan_isolate_value,
-		&rt_guest_lan_isolate);
-	wireless_guest_isolation_status_record(&status,
-		"read 2.4GHz guest LAN isolation NVRAM setting", guest_setting_status);
-
-	if (status.first_status != 0) {
-		errno = status.first_status;
-		logmessage(LOGNAME,
-			   "guest isolation policy is unknown; taking all guest APs offline (failed_operations=%u,status=%d)",
-			   status.failure_count, status.first_status);
-		wireless_guest_isolation_fail_closed_rollback(&status);
+		rc_service_lifecycle_restore_errno(snapshot_status);
 		return wireless_guest_isolation_status_result(&status);
 	}
 #if BOARD_HAS_5G_RADIO
