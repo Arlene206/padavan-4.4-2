@@ -1199,6 +1199,38 @@ test_pid1_logger_start_errno_reaches_boot_status(void)
 	assert(rc_service_start_status_with_errno(EBUSY, -1, EACCES) == EBUSY);
 }
 
+static int
+pid1_wan_start_failure_with_errno(void)
+{
+	errno = ENETDOWN;
+	return -1;
+}
+
+static void
+test_pid1_wan_start_errno_reaches_boot_status(void)
+{
+	int boot_status = 0;
+	int wan_start_status, wan_start_errno;
+
+	/* start_wan_internal() carries its first negative operation errno to PID 1. */
+	errno = 0;
+	wan_start_status = pid1_wan_start_failure_with_errno();
+	wan_start_errno = errno;
+	assert(wan_start_status == -1);
+	assert(wan_start_errno == ENETDOWN);
+
+	/* The boot call site snapshots errno before its diagnostic and later work. */
+	errno = EBUSY;
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, wan_start_status, wan_start_errno);
+	assert(boot_status == ENETDOWN);
+
+	/* Preserve the WAN failure as the first boot error. */
+	boot_status = rc_service_start_status_with_errno(boot_status, -1, EACCES);
+	assert(boot_status == ENETDOWN);
+	assert(rc_service_start_status_with_errno(EBUSY, -1, EACCES) == EBUSY);
+}
+
 int
 main(void)
 {
@@ -1223,6 +1255,7 @@ main(void)
 	test_initial_led_refresh_notification_failure_is_reported_while_startup_continues();
 	test_pid1_optware_start_errno_reaches_boot_status();
 	test_pid1_logger_start_errno_reaches_boot_status();
+	test_pid1_wan_start_errno_reaches_boot_status();
 	assert(rc_first_service_start_status(0, 0) == 0);
 	assert(rc_first_service_start_status(0, -1) == -1);
 	assert(rc_first_service_start_status(0, 17) == 17);

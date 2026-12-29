@@ -4719,12 +4719,16 @@ init_router(void)
 			}
 #endif
 		} else {
+			int wan_start_errno;
+
+			errno = 0;
 			wan_start_status = start_wan_with_remote_service_status(
 				&wan_remote_service_status);
+			wan_start_errno = errno;
 			if (wan_start_status != 0)
 				logmessage(LOGNAME, "WAN boot startup incomplete (status=%d)", wan_start_status);
-			boot_services_status = rc_first_service_start_status(
-				boot_services_status, wan_start_status);
+			boot_services_status = rc_service_start_status_with_errno(
+				boot_services_status, wan_start_status, wan_start_errno);
 		}
 	}
 

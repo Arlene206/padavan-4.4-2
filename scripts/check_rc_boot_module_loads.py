@@ -146,6 +146,18 @@ assert normalized_init.count(
     "logger_start_status, logger_start_errno);"
 ) == 2, "both mutually exclusive logger paths must preserve startup errno"
 assert "boot_services_status, logger_start_status);" not in normalized_init
+
+assert "int wan_start_errno;" in normalized_init
+assert (
+    "errno = 0; wan_start_status = start_wan_with_remote_service_status( "
+    "&wan_remote_service_status); wan_start_errno = errno;"
+) in normalized_init, "init_router must snapshot WAN startup errno immediately"
+assert (
+    "rc_service_start_status_with_errno( boot_services_status, "
+    "wan_start_status, wan_start_errno);"
+) in normalized_init, "init_router must normalize WAN startup's -1/errno result"
+assert "boot_services_status, wan_start_status);" not in normalized_init
+
 assert "one or more boot service startup operations failed" in init
 assert "int wireless_auth_rollback_status = 0;" in init
 service_call = (

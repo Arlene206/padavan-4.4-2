@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve WAN startup errno at the PID 1 boot boundary
+
+- `start_wan_internal()` deliberately preserves the first negative-operation errno and returns raw `-1`; `start_wan_with_remote_service_status()` forwards that result unchanged. The `init_router()` WAN boot call previously aggregated it with `rc_first_service_start_status()`, leaving an uninformative `-1` in the boot result and allowing its diagnostic/later startup work to overwrite the cause. Clear and snapshot errno immediately at the call site, then normalize with `rc_service_start_status_with_errno()` while retaining any earlier boot failure.
+- Add a GNU89 regression for PID 1 WAN errno aggregation, plus source-contract assertions for the internal restoration, public wrapper and call-site capture in both process-lifecycle and boot-module checks.
+- Local host execution and target firmware build remain unavailable from this session; exact-SHA Actions are the validation boundary. Hardware testing was not run.
+
 ## 2026-12-29 — Preserve logger startup errno at PID 1 boot boundary
 
 - `start_logger()` deliberately returns raw `-1` with its saved `errno` when logger daemon startup or lifecycle-lock release fails. Both the immediate local-syslog and deferred remote-syslog branches in `init_router()` previously aggregated this value with `rc_first_service_start_status()`, leaving a raw `-1` in the boot result and allowing subsequent startup work to overwrite its cause. Capture each invocation's errno before follow-up work and normalize the status with `rc_service_start_status_with_errno()`, preserving any earlier boot error.

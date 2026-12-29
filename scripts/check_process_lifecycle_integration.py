@@ -2248,7 +2248,38 @@ assert "if(status!=0&&saved_errno>0)errno=saved_errno;" in logger_finish_compact
 assert "test_pid1_logger_start_errno_reaches_boot_status" in service_status_test
 assert "test_pid1_logger_start_errno_reaches_boot_status();" in service_status_test
 
-print("RC logger startup status propagation and regression integration: PASS")
+
+# start_wan_internal deliberately returns raw -1 only after restoring the
+# first captured negative errno. PID 1 must snapshot it before logging and
+# normalize it instead of retaining an errno-less -1 in boot_services_status.
+wan_start_errno_capture = (
+    "errno=0;wan_start_status=start_wan_with_remote_service_status("
+    "&wan_remote_service_status);wan_start_errno=errno;"
+    "boot_services_status=rc_service_start_status_with_errno("
+    "boot_services_status,wan_start_status,wan_start_errno);"
+)
+assert init_router_compact.count(wan_start_errno_capture) == 1, (
+    "init_router must preserve the raw WAN startup errno at its boot boundary"
+)
+wan_internal_start = c_function_body(
+    wan_source, "start_wan_internal(int *remote_service_status_out)"
+)
+wan_internal_compact = "".join(wan_internal_start.split())
+assert (
+    "if(wan_start_status<0&&wan_start_failure_errno>0)"
+    "rc_service_lifecycle_restore_errno(wan_start_failure_errno);"
+    "returnwan_start_status;"
+) in wan_internal_compact, (
+    "start_wan_internal must restore its first negative errno before returning"
+)
+wan_public_start = c_function_body(
+    wan_source, "start_wan_with_remote_service_status(int *remote_service_status_out)"
+)
+assert "returnstart_wan_internal(remote_service_status_out);" in "".join(wan_public_start.split())
+assert "test_pid1_wan_start_errno_reaches_boot_status" in service_status_test
+assert "test_pid1_wan_start_errno_reaches_boot_status();" in service_status_test
+
+print("RC logger and WAN startup status propagation and regression integration: PASS")
 
 
 net_wan = (root / "trunk/user/rc/src/net_wan.c").read_text()
