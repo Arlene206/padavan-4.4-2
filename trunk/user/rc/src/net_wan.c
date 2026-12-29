@@ -12098,7 +12098,6 @@ udhcpc_viptv_deconfig(char *man_ifname)
 }
 
 int
-udhcpc_viptv_mainint
 udhcpc_viptv_main(int argc, char **argv)
 {
 	int ret = 0;
@@ -12186,7 +12185,6 @@ zcip_viptv_deconfig(char *man_ifname)
 }
 
 int
-zcip_viptv_mainint
 zcip_viptv_main(int argc, char **argv)
 {
 	int ret = 0;

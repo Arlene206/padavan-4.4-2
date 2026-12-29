@@ -1,3 +1,9 @@
+## 2026-12-29 — Correct IPTV DHCP applet entrypoint signatures
+
+- Review of `9c3b19957ca85caa350839b0b128982a97de5ede` found the source splice duplicated the `int`/function-name boundary for `udhcpc_viptv_main()` and `zcip_viptv_main()`. The errno handling was present, but the malformed declarations would prevent the WAN DHCP callback code from compiling.
+- Restored both C function signatures and extended the IPTV source checker to parse both entrypoint bodies as well as the deconfig helpers.
+- The prior exact-head callback Actions are not considered valid; verify the new correction SHA.
+
 ## 2026-12-29 — Preserve raw errno from DHCP deconfig address cleanup
 
 - `udhcpc_deconfig()` clears the old address with `ifconfig()`. The helper normalizes ioctl errors to positive errno values, but socket creation and interface-name preparation still return raw `-1` with errno. The callback previously aggregated that status, then performed conntrack and MAN/WAN cleanup without retaining the first errno, so the DHCP callback could return `-1` with an unrelated errno.

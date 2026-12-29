@@ -92,6 +92,10 @@ def check_callback(signature: str, multicast_marker: str) -> None:
 
 
 def main() -> None:
+    # Parse the applet entrypoints too, not only their deconfig helpers.
+    function_body(SOURCE, "udhcpc_viptv_main(int argc, char **argv)")
+    function_body(SOURCE, "zcip_viptv_main(int argc, char **argv)")
+
     udhcpc = compact(function_body(
         SOURCE, "udhcpc_viptv_deconfig(char *man_ifname)"
     ))
