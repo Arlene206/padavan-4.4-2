@@ -567,6 +567,7 @@ set_timezone(void)
 		errno = status;
 		logmessage(LOGNAME,
 			   "cannot map configured timezone (status=%d)", status);
+		errno = status;
 		return status;
 	}
 	status = setenv_tz();

@@ -181,6 +181,8 @@ assert "return app->main(argc,argv);" not in rc_main_compact
 assert "return notify_rc_status(RCN_RESTART_FRP);" not in rc_main_compact
 
 startup_timezone = body(rc, "set_timezone(void)")
+require_errno_survives_log(
+    startup_timezone, "cannot map configured timezone", "set_timezone")
 startup_compact = " ".join(startup_timezone.split())
 assert "status = time_zone_x_mapping();" in startup_compact
 assert "status = setenv_tz();" in startup_compact

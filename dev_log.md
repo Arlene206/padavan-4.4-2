@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve RC startup timezone mapping errno after diagnostics
+
+- `set_timezone()` set `errno = status` when `time_zone_x` mapping failed, then logged and returned without restoring the checked status. Syslog may overwrite errno before the startup or clock-notification caller receives the failure.
+- Restore errno after the mapping diagnostic and extend `scripts/check_timezone_env.py` to require assignment-before-log and restore-before-return in `set_timezone()`. Mapping failure still returns the same status and skips environment/kernel timezone publication.
+- Parent SHA `dea6c0f1272a99676c6b68e40be3cbb30ca38e27` timezone #52470137615, watchdog #52470137658, Process #52470137679/#52470137678, AI handoff #52470137692, XY-C1 #52470137792 and workflow-size guard #52470137754 were queued. New exact-head checks are required; physical-router L4 is NOT VERIFIED.
+
 ## 2026-12-29 — Preserve watchdog startup-wait errno after syslog
 
 - `watchdog_start_probe_wait()` captured the checked `service_wait_seconds()` failure, assigned errno, logged it, and returned without restoring errno. Syslog can overwrite errno, so both initial and retry readiness paths in `start_watchdog()` could propagate the diagnostic's errno into rollback and the public lifecycle result.
