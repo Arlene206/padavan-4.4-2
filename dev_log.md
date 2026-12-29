@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix Process inventory L2TP signature assertion
+
+- The Process inventory job on `67f4e425a27cce1a32d2a01a032529d0f9488a84` failed at the newly added check because `body()` returns only the function body, excluding the declaration. The check therefore looked for `int wan_start_errno` in the wrong slice.
+- The checker now normalizes the complete `net_wan.c` source and verifies the complete three-argument function declaration, independent of line wrapping. The function-body extraction remains anchored on the stable two-argument prefix.
+- Checker-only correction; exact-head Process inventory Actions on the new SHA are required.
+
 ## 2026-12-29 — Refresh DHCP and WAN route callback contracts
 
 - The exact-head WAN DHCP callback regression failed at embedded Python line 821 because it still expected the former nested `route_status_accumulate()` return from `zcip_viptv_deconfig()`. Replaced that assertion with checks for current status aggregation, first negative errno capture/restoration and final return.
