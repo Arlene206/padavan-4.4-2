@@ -175,6 +175,31 @@ stop_lock_release = stop_wrapper.index("inicd_lifecycle_lock_release(lock_fd)")
 assert stop_lock_acquire < stop_operation < stop_lock_release
 assert "Stop refused: cannot acquire lifecycle lock" in stop_wrapper
 assert "cannot release lifecycle lock" in stop_wrapper
+stop_lock_failure = stop_wrapper.index("if (lock_fd < 0)")
+stop_lock_errno = stop_wrapper.index("lock_status = errno > 0 ? errno : EIO;", stop_lock_failure)
+stop_lock_log = stop_wrapper.index("Stop refused: cannot acquire lifecycle lock", stop_lock_errno)
+stop_lock_restore = stop_wrapper.index(
+    "rc_service_lifecycle_restore_errno(lock_status);", stop_lock_log
+)
+stop_lock_return = stop_wrapper.index("return -1;", stop_lock_restore)
+stop_release_errno = stop_wrapper.index("release_errno = errno > 0 ? errno : EIO;")
+stop_release_gate = stop_wrapper.index("if (status == 0)", stop_release_errno)
+stop_release_log = stop_wrapper.index(
+    "Stop failed: cannot release lifecycle lock", stop_release_gate
+)
+stop_release_restore = stop_wrapper.index(
+    "rc_service_lifecycle_restore_errno(release_errno);", stop_release_log
+)
+stop_release_return = stop_wrapper.index("return -1;", stop_release_restore)
+assert (
+    stop_lock_failure < stop_lock_errno < stop_lock_log
+    < stop_lock_restore < stop_lock_return
+    < stop_release_errno < stop_release_gate < stop_release_log
+    < stop_release_restore < stop_release_return
+), "iNIC stop must restore lock-acquire and lock-release errno after logmessage()"
+assert '#include "service_start_status.h"' in source
+assert "test_stop_error_errno_survives_diagnostics" in lock_test
+assert "test_stop_error_errno_survives_diagnostics() == 0" in lock_test
 pidfile_stop = function_body(source, "stop_inicd_unlocked(void)")
 assert 'char *services[] = { "inicd", NULL };' in pidfile_stop
 assert 'const char *pidfiles[] = { INICD_PID_FILE, NULL };' in pidfile_stop

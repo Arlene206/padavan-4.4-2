@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "inicd_lifecycle_lock.h"
+#include "service_start_status.h"
 
 #define CHECK(condition) do { \
 	if (!(condition)) { \
@@ -143,6 +144,23 @@ test_serializes_processes_and_reports_timeout(const char *directory)
 	return 0;
 }
 
+static int
+test_stop_error_errno_survives_diagnostics(void)
+{
+	int captured_errno;
+
+	captured_errno = ELOOP;
+	errno = EBUSY; /* Simulate logmessage() replacing errno. */
+	rc_service_lifecycle_restore_errno(captured_errno);
+	CHECK(errno == ELOOP);
+
+	captured_errno = EIO;
+	errno = EINTR; /* Simulate the lock-release diagnostic changing errno. */
+	rc_service_lifecycle_restore_errno(captured_errno);
+	CHECK(errno == EIO);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -152,6 +170,7 @@ main(void)
 	CHECK(test_rejects_symlink(directory) == 0);
 	CHECK(test_rejects_hard_link(directory) == 0);
 	CHECK(test_serializes_processes_and_reports_timeout(directory) == 0);
+	CHECK(test_stop_error_errno_survives_diagnostics() == 0);
 	CHECK(rmdir(directory) == 0);
 	puts("iNIC lifecycle lock regression: PASS");
 	return 0;

@@ -16,6 +16,7 @@
 #include "inicd_signal_policy.h"
 #include "inicd_start_policy.h"
 #include "inicd_lifecycle_lock.h"
+#include "service_start_status.h"
 #include "service_wait_policy.h"
 
 #define INICD_POLL_INTERVAL 15
@@ -107,10 +108,11 @@ stop_inicd(void)
 	lock_fd = inicd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
-		errno = lock_status;
+
 		logmessage("inicd",
 			   "Stop refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 
@@ -119,10 +121,10 @@ stop_inicd(void)
 	if (inicd_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
-			errno = release_errno;
 			logmessage("inicd",
 				   "Stop failed: cannot release lifecycle lock (status=%d)",
 				   release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
