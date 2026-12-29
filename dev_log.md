@@ -1,3 +1,8 @@
+## 2026-12-29 — Align system-time cleanup checker with first-error helpers
+
+- USB storage hotplug #52586559863 on exact SHA `ca48bb78e62b057a740d769077749d35f6e95838` passed its C and integration checks but failed the final source contract. Production's temporary-file cleanup now obtains the unlink/close error through `rc_storage_time_restore_operation_status(-1, errno, EIO)` and combines it with the original write/publish errno using `rc_storage_time_restore_first_error()`; the checker still required a direct `errno ? errno : EIO` assignment.
+- Updated the source contract to require both current helper calls and retain the existing staged-unlink, diagnostic and primary-errno restoration ordering. A new exact-head USB storage run is required; no PASS is claimed yet.
+
 ## 2026-12-29 — Revalidate negative process-inventory observations
 
 - Fixed a P1 process-generation race in `proc_read_identity()`: empty cmdline, empty argv[0] and non-matching argv results previously returned ABSENT after only one stat sample. A PID could be recycled between that sample and cmdline collection, causing the scanner to miss the new generation.

@@ -2449,7 +2449,8 @@ require('#include "config_file_sync.h"' in rc and
         "config_file_unlink_staged(temp_path)" in system_time_save and
         "unlink(temp_path)" not in system_time_save and
         "intsaved_errno,cleanup_errno,closestatus;" in system_time_save_compact and
-        "cleanup_errno=errno?errno:EIO;" in system_time_save_compact and
+        "cleanup_errno=rc_storage_time_restore_operation_status(-1,errno,EIO);" in system_time_save_compact and
+        "saved_errno=rc_storage_time_restore_first_error(saved_errno,cleanup_errno);" in system_time_save_compact and
         "cannot remove failed system-time temporary file" in system_time_save and
         system_time_save_compact.index("saved_errno=errno?errno:EIO;") <
         system_time_save_compact.index("config_file_unlink_staged(temp_path)") <

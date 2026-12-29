@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `ca48bb78e62b057a740d769077749d35f6e95838` (`test(storage): accept system-time close status contract`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e` (`fix(process): revalidate negative proc identity results`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -14,7 +14,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 - Process inventory P1 race implementation: negative identity outcomes (`cmdline_length == 0`, `argv0_length == 0`, or `!matched`) now re-read cmdline byte-for-byte and then revalidate `/proc/PID/stat` generation before returning ABSENT. A changed command line or changed start-time/comm generation returns UNKNOWN/EAGAIN. Added deterministic empty-cmdline, empty-argv0, normal non-match, truncated-comm PID-reuse and cmdline-change regressions; exact-head GNU89/ASAN/UBSAN Actions are still required.
 
-- USB storage hotplug #52586559863 on exact SHA `ca48bb78e62b057a740d769077749d35f6e95838` was IN_PROGRESS at last poll in the BusyBox/Optware ash regression step. Its predecessor #52584780636 on `ceb3f558...` failed only because `check_storage_safe_remove.py` expected the old `storage_save_time()` local declaration; commit `ca48bb7` updated that checker token. Inspect the current exact-head job result before counting this fix as PASS.
+- USB storage hotplug #52586559863 on exact SHA `ca48bb78e62b057a740d769077749d35f6e95838` completed FAIL at the final checker. The local declaration token was corrected, but the checker still expected an inline `cleanup_errno = errno ? errno : EIO` assignment; production routes cleanup status through `rc_storage_time_restore_operation_status()` and first-error precedence through `rc_storage_time_restore_first_error()`. This commit aligns the checker with the current helper-backed implementation; exact-head rerun required.
 
 - PID1 fallback WNOHANG liveness fix on `ceb3f5584b0ca68e3a7ad46b461e317989289532`: emergency-shutdown grace wait #52584780632 passed exact-head GNU89/ASAN/UBSAN and source-contract checks.
 
@@ -43,9 +43,13 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- Exact SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: Process lifecycle inventory #52587430202 completed SUCCESS, including its GNU89/ASAN/UBSAN scanner job. Full Process lifecycle fail-closed #52587430553 was IN_PROGRESS in the service-lifecycle all-target preflight compile at the last poll; it must be checked through completion.
+- Exact SHA `ca48bb78e62b057a740d769077749d35f6e95838`: USB storage hotplug #52586559863 completed FAIL at `scripts/check_storage_safe_remove.py` after preceding tests passed. The failure was a stale expectation for inline cleanup errno rather than the current cleanup-status and first-error helpers. This checker update requires a fresh exact-head run.
+- Same SHA `fcf1d29...`: Wireless DBDC #52587429954 was still cross-building both boards at last poll; XY-C1 also had a separate queued validation run.
+
 - Exact SHA `650511bc9e8cd14c9a17fe40a962457d60d24b1a`: Process inventory/lifecycle fail-closed #52585992723 completed SUCCESS, including the inventory scanner GNU89/ASAN/UBSAN/fault-injection steps and the full process-lifecycle regression job.
 - Exact SHA `ca48bb78e62b057a740d769077749d35f6e95838`: USB storage hotplug #52586559863 was IN_PROGRESS at last poll in the BusyBox/Optware ash regression step; the earlier #52584780636 failure on `ceb3f558...` was a stale checker declaration token, now corrected but still awaiting this exact-head confirmation.
-- The current process-inventory negative-result change in this checkpoint has no CI result yet; its Actions must be inspected by exact SHA after commit.
+- Process inventory negative-result fix `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: its standalone inventory scanner workflow #52587430202 completed SUCCESS (GNU89/ASAN/UBSAN and inventory checks). The full Process lifecycle regression #52587430553 was still IN_PROGRESS at last poll in the service-lifecycle preflight compile. The exact-head suite must finish before counting the production fix as fully validated.
 
 - Exact SHA `650511bc9e8cd14c9a17fe40a962457d60d24b1a`: Process inventory/lifecycle fail-closed #52585992723 completed SUCCESS. The process scanner GNU89/ASAN/UBSAN, procfs fault-injection, service-lifecycle and remaining workflow regression steps all completed without failed steps.
 - USB storage hotplug #52584780636 on `ceb3f5584b0ca68e3a7ad46b461e317989289532` failed only at the final `check_storage_safe_remove.py` source assertion because the checker expected `intsaved_errno,cleanup_errno;` instead of the current `intsaved_errno,cleanup_errno,closestatus;`. All earlier C and integration steps completed successfully. The present checker update must be rerun on its own exact SHA.
@@ -63,10 +67,10 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect Process lifecycle fail-closed Actions on the exact SHA produced by this checkpoint. Confirm the new negative-identity cmdline/stat revalidation tests pass under GNU89/ASAN/UBSAN and repair any failure from exact job logs.
-2. Poll USB storage hotplug #52586559863 on `ca48bb78e62b057a740d769077749d35f6e95838`; its ash/Optware step was still running at last inspection. Verify the close-status checker correction on that exact SHA.
-3. Continue independent P1 lifecycle work only where a caller-backed defect is demonstrated; avoid speculative changes. The previously passing process run #52585992723 is on `650511bc...`, before the current negative-identity fix.
-4. Preserve the frozen backup `backup/pre-plugin-overhaul-2026-11-14`; fetch live `main` before every commit.
+1. Inspect USB storage hotplug Action on this checker-alignment commit's exact SHA. Verify the helper-backed system-time cleanup status contract and inspect any remaining failure.
+2. Poll Process lifecycle fail-closed #52587430553 on source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`; its service-lifecycle all-target preflight compile was still running. The separate Process lifecycle inventory run #52587430202 on the same SHA completed SUCCESS.
+3. Inspect same-SHA firmware Build/TRX/artifact Actions as required: XY-C1 #525874301? (find exact run IDs under the commit's push runs) and Wireless DBDC #52587429954 were still building at last poll; do not infer PASS while in progress.
+4. Continue with exact-head logs and independent work while checks run. Preserve the frozen backup and use a non-forced expected-SHA update for every commit.
 
 ## Mandatory handoff checkpoint
 
