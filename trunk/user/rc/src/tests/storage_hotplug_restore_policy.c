@@ -67,7 +67,7 @@ test_snapshot_disk_identity_requires_same_device_and_model(void)
 }
 
 static void
-test_snapshot_disk_identity_fails_closed_without_vendor_or_model(void)
+test_snapshot_disk_identity_fails_closed_without_metadata(void)
 {
 	storage_hotplug_disk_identity_t snapshot = {
 		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
@@ -76,14 +76,28 @@ test_snapshot_disk_identity_fails_closed_without_vendor_or_model(void)
 		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
 	};
 
+	/* Some MMC vendors are not in the current manufacturer-ID map. */
 	current.vendor = "";
-	errno = 0;
 	assert(storage_hotplug_snapshot_disk_identity_status(
-		&snapshot, &current) == -1);
-	assert(errno == EIO);
+		&snapshot, &current) == 0);
+	snapshot.vendor = "";
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 1);
 
+	/* A known vendor is also sufficient when the model field is absent. */
 	current.vendor = "ACME";
-	current.model = NULL;
+	current.model = "";
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 0);
+	snapshot.vendor = "ACME";
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 1);
+
+	/* No vendor or model on either candidate is not safe to match. */
+	current.vendor = "";
+	current.model = "";
+	snapshot.vendor = "";
+	snapshot.model = "";
 	errno = 0;
 	assert(storage_hotplug_snapshot_disk_identity_status(
 		&snapshot, &current) == -1);
@@ -234,7 +248,7 @@ int
 main(void)
 {
 	test_snapshot_disk_identity_requires_same_device_and_model();
-	test_snapshot_disk_identity_fails_closed_without_vendor_or_model();
+	test_snapshot_disk_identity_fails_closed_without_metadata();
 	test_unpartitioned_disk_uses_whole_device_node();
 	test_previously_inactive_disk_is_not_mounted_on_abort();
 	test_partition_activity_requires_mount_or_swap_snapshot();

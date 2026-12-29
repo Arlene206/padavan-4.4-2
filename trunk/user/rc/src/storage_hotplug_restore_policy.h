@@ -11,7 +11,7 @@ typedef int (*storage_hotplug_restore_device_fn)(const char *device_name,
 /*
  * Match the original disk object, not just a reusable /dev node and USB
  * port. Vendor/model are the strongest per-device descriptors retained by
- * disk_info_t; without both, a same-slot replacement cannot be excluded.
+ * disk_info_t; at least one must be available to exclude a same-slot replacement.
  *
  * Return 1 for the same disk, 0 for a different disk, and -1 when identity
  * data is incomplete for a candidate occupying the original device slot.
@@ -44,16 +44,21 @@ storage_hotplug_snapshot_disk_identity_status(
 	    snapshot->size_in_kilobytes != current->size_in_kilobytes)
 		return 0;
 
-	if (!snapshot->vendor || !*snapshot->vendor ||
-	    !current->vendor || !*current->vendor ||
-	    !snapshot->model || !*snapshot->model ||
-	    !current->model || !*current->model) {
-		errno = EIO;
-		return -1;
-	}
+	{
+		const char *snapshot_vendor = snapshot->vendor ? snapshot->vendor : "";
+		const char *current_vendor = current->vendor ? current->vendor : "";
+		const char *snapshot_model = snapshot->model ? snapshot->model : "";
+		const char *current_model = current->model ? current->model : "";
 
-	return strcmp(snapshot->vendor, current->vendor) == 0 &&
-	       strcmp(snapshot->model, current->model) == 0;
+		if ((!*snapshot_vendor && !*snapshot_model) ||
+		    (!*current_vendor && !*current_model)) {
+			errno = EIO;
+			return -1;
+		}
+
+		return strcmp(snapshot_vendor, current_vendor) == 0 &&
+		       strcmp(snapshot_model, current_model) == 0;
+	}
 }
 
 /* Only restore a partition which was mounted or active as swap pre-eject. */

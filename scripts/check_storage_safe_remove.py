@@ -4076,7 +4076,7 @@ require("storage_hotplug_restore_disk_devices(" in restore_inventory_disk and
 require(
     "storage_hotplug_snapshot_disk_identity_status(" in storage_restore_policy and
     "test_snapshot_disk_identity_requires_same_device_and_model();" in storage_restore_test and
-    "test_snapshot_disk_identity_fails_closed_without_vendor_or_model();" in storage_restore_test,
+    "test_snapshot_disk_identity_fails_closed_without_metadata();" in storage_restore_test,
     "firmware rollback must reject same-slot replacement disks and incomplete snapshot identity",
 )
 
