@@ -1,3 +1,8 @@
+## 2026-12-28 — Retarget process lifecycle IAPP stop contract to shared stop body
+
+- Exact bdcd760774544b83fa75aad86bf0c12b25e31cad Process Lifecycle Actions passed the product tests through the final LAN/L2TP checks, then failed one stale workflow assertion: it extracted IAPP shutdown from the public stop_services(int stopall) wrapper. The printer transaction refactor moved all stop calls into stop_services_internal(int stopall, int stop_usb_printer), leaving the public function as a forwarding wrapper.
+- Updated the final remaining process-workflow extractor to the shared implementation so the stop_ralink_iappd_script() check examines the actual code. No product source change.
+
 ## 2026-12-28 — Correct process-lifecycle firmware stop entrypoint contract
 
 - Rerunning the cancelled 2759 process-lifecycle workflow exposed one final stale firmware source assertion: flash_firmware() now invokes stop_services_without_usb_printer(0), but the checker still required service_stop_status = stop_services(0). All earlier process-lifecycle checks in that run passed.
