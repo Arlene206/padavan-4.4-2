@@ -170,7 +170,7 @@ for marker in (
 sync_wait = body(init, "run_shell(int timeout, int nowait)")
 backoff = body(init, "init_sync_recovery_shell_wait_backoff(void)")
 assert "service_wait_seconds(1U)" in backoff
-assert "recovery shell wait backoff was repeatedly interrupted" in backoff
+assert "recovery shell wait backoff failed" in backoff
 assert "errno = status" in backoff
 assert "pid1_sync_child_wait_with(" in sync_wait
 assert "init_sync_recovery_shell_wait_ops" in sync_wait
@@ -180,6 +180,8 @@ assert "(void)init_sync_recovery_shell_wait_backoff();" not in init
 sync_policy_body = body(sync_wait_policy, "pid1_sync_child_wait_with(")
 assert "blocking_wait ? 0 : WNOHANG" in sync_policy_body
 assert "backoff_status != 0" in sync_policy_body
+assert "backoff_error != EINTR" in sync_policy_body
+assert "test_non_eintr_backoff_error_returns_to_pid1_without_blocking" in sync_wait_test
 assert "blocking_wait = 1;" in sync_policy_body
 assert "blocking_wait && waited_pid < 0 && wait_error == EINTR" in sync_policy_body
 assert "record_reap_pending_fn(context)" in sync_policy_body
