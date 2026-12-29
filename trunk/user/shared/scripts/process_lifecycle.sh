@@ -219,7 +219,7 @@ pl_process_start_time()
     pl_identity_dir="${PL_PROC_ROOT:-/proc}/$pl_identity_pid"
     [ -d "$pl_identity_dir" ] || return 1
     [ -r "$pl_identity_dir/stat" ] || return 2
-    pl_identity_start=$(awk -v expected_pid="$pl_identity_pid" \
+    pl_identity_start=$(LC_ALL=C awk -v expected_pid="$pl_identity_pid" \
         -v expected_name="$pl_identity_name" '
         NR != 1 { malformed = 1 }
         NR == 1 {
@@ -278,16 +278,34 @@ pl_process_start_time()
             # argv[0] is NUL-delimited and may itself contain newlines. Parse
             # its exact bytes rather than truncating it through line tools.
             pl_identity_cmdline_hex=$(hexdump -v -e '1/1 "%02x"' "$pl_identity_dir/cmdline" 2>/dev/null) || return 2
+            # Require a complete NUL-terminated argv snapshot. Long scripts
+            # and BusyBox applets may expose their executable/script name in
+            # argv[1], while argv[0] names the interpreter or BusyBox binary.
             case "$pl_identity_cmdline_hex" in
-                *00*) pl_identity_argv0_hex=${pl_identity_cmdline_hex%%00*} ;;
+                *00) ;;
+                *) return 2 ;;
+            esac
+            case "$pl_identity_cmdline_hex" in
+                *00*)
+                    pl_identity_argv0_hex=${pl_identity_cmdline_hex%%00*}
+                    pl_identity_after_argv0=${pl_identity_cmdline_hex#*00} ;;
                 *) return 2 ;;
             esac
             # An empty argv[0] cannot corroborate a truncated comm name.
             [ -n "$pl_identity_argv0_hex" ] || return 2
-            pl_identity_argv0_basename_hex=${pl_identity_argv0_hex##*2f}
             pl_identity_name_hex=$(printf '%s' "$pl_identity_name" |
                 hexdump -v -e '1/1 "%02x"' 2>/dev/null) || return 2
-            [ "$pl_identity_argv0_basename_hex" = "$pl_identity_name_hex" ] || return 1
+            pl_identity_argv0_basename_hex=${pl_identity_argv0_hex##*2f}
+            if [ "$pl_identity_argv0_basename_hex" != "$pl_identity_name_hex" ]; then
+                case "$pl_identity_after_argv0" in
+                    *00*) pl_identity_argv1_hex=${pl_identity_after_argv0%%00*} ;;
+                    '') return 1 ;;
+                    *) return 2 ;;
+                esac
+                [ -n "$pl_identity_argv1_hex" ] || return 1
+                pl_identity_argv1_basename_hex=${pl_identity_argv1_hex##*2f}
+                [ "$pl_identity_argv1_basename_hex" = "$pl_identity_name_hex" ] || return 1
+            fi
             ;;
         *)
             return 2 ;;

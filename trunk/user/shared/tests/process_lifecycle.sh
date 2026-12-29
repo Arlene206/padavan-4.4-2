@@ -11,7 +11,7 @@ export PL_PROC_ROOT
 cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$PL_TEST_STATE")" in
- running|stubborn|pid-reused|long-name) echo 123; exit 0 ;;
+ running|stubborn|pid-reused|long-name|long-script) echo 123; exit 0 ;;
  long-name-fallback|snapshot-fallback|snapshot-fallback-unknown|snapshot-race) exit 1 ;;
  foreign) exit 1 ;;
  multiple|multi-process) echo "123 456"; exit 0 ;;
@@ -329,6 +329,28 @@ pl_stop_named transmission-daemon 1 1 ||
     fail "long executable name stop failed"
 [ "$(count_event 'TERM:123')" -eq 1 ] ||
     fail "long executable name was not signalled by its captured PID"
+
+# Long scripts expose the interpreter in argv[0] and their own path in argv[1].
+# The truncated comm prefix still corroborates the requested daemon name.
+pl_test_write_process_stat 123 transmission-da 504
+printf '/bin/sh\000/etc/init.d/transmission-daemon\000--foreground\000' > "$PL_PROC_ROOT/123/cmdline"
+echo long-script > "$state_file"
+if pl_process_state transmission-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 0 ] ||
+    fail "long script with matching argv[1] was classified as $actual"
+pl_script_snapshot=$(pl_process_snapshot transmission-daemon) ||
+    fail "long script process snapshot was rejected"
+[ "$pl_script_snapshot" = "123 504" ] ||
+    fail "long script process snapshot mismatch: [$pl_script_snapshot]"
+: > "$events_file"
+PL_TERM_STATE=absent; PL_TERM_STATUS=0
+pl_stop_named transmission-daemon 1 1 ||
+    fail "long script process stop failed"
+[ "$(count_event 'TERM:123')" -eq 1 ] ||
+    fail "long script process was not signalled by its captured PID"
+rm -rf "$PL_PROC_ROOT/123"
+echo absent > "$state_file"
+echo "long script argv[1] identity remains fenced by truncated comm: PASS"
 
 # A pidof status-1 fallback must retain the argv[0]-verified generation so
 # shutdown can still target the exact long-name process safely.
