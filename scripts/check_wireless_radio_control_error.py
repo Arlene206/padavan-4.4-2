@@ -678,6 +678,32 @@ def main() -> None:
             "wireless interface-stop status must restore errno after down/detach diagnostics",
         )
 
+    # Guest restart/bridge rollback returns -EIO after attempting all cleanup.
+    # Its final diagnostic must not replace the errno observed by callers.
+    for signature, diagnostic in (
+        (
+            "wireless_guest_restart_fail_closed_with_context(const char *operation,",
+            "rollback incomplete: %s failed first",
+        ),
+        (
+            "wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,",
+            "LAN bridge guest AP rollback incomplete:",
+        ),
+    ):
+        guest_rollback = compact(function_body(source, signature))
+        diagnostic_at = guest_rollback.index("".join(diagnostic.split()))
+        log_at = guest_rollback.rfind("logmessage(", 0, diagnostic_at)
+        errno_restore = (
+            "rc_service_lifecycle_restore_errno("
+            "wireless_radio_startup_failure_errno(0,result));"
+        )
+        restore_at = guest_rollback.index(errno_restore, diagnostic_at)
+        final_return = guest_rollback.index("returnresult;", restore_at)
+        require(
+            log_at < diagnostic_at < restore_at < final_return,
+            f"{signature}: preserve fail-closed errno after rollback diagnostics",
+        )
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 

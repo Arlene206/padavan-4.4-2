@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve errno through guest AP fail-closed rollback diagnostics
+
+- `wireless_guest_restart_fail_closed_with_context()` and `wireless_guest_init_bridge_fail_closed()` both run guest AP/interface rollback, reconcile guest LAN isolation, then derive `-EIO` from `wireless_guest_isolation_status_result()`. Each logs the first failed operation before returning the status but did not restore errno after the log. The rollback result remained fail-closed, but callers could observe stale errno.
+- Store the final status in `result` and restore its corresponding errno via `wireless_radio_startup_failure_errno(0, result)` after the diagnostic in both functions. The existing first-failure reporting, rollback attempts, and fail-closed `-EIO` result are unchanged.
+- Extend `check_wireless_radio_control_error.py` to verify both final diagnostics precede errno restoration and return. Exact-head Wireless validation pending; no firmware or physical-router build claim.
+
 ## 2026-12-29 — Preserve errno through wireless interface shutdown diagnostics
 
 - `wireless_stop_interface_status()` returns negative errno-style status from either the interface-down probe or bridge-detach operation. It set `errno = -status`, emitted `logmessage()`, and returned without restoring errno; syslog/diagnostic work could therefore leave callers with stale errno even though the negative result retained the original cause.

@@ -1,31 +1,25 @@
-## 2026-12-29 continuation checkpoint — wireless interface-stop errno
+## 2026-12-29 continuation checkpoint — guest rollback errno
 
 ## Current repository state
 
-- Current `main`: `34bf2bd4a9a55b6c38fca628f578759970ac6b98` (`fix(wireless): restore final 802.1X startup errno`). This slice's exact-head Actions have not yet been returned by the last query.
-- Completed errno fixes: PID 1 LAN caller (`a5a1481`); watchdog NTP refresh (`d09260e`); eight wireless AP preflight paths (`65364af`); MTD Optware stop (`2c3ee00`); Optware worker-start preflight (`f0cf8f0`); AP-client rollback (`764ffa4`); WDS start cleanup (`c8a5eed`); 802.1X stop (`215b37b`); 802.1X aggregate startup after RSSI commands (`34bf2bd`).
-- Exact earlier validations: Storage Optware run #52481186321 on `37b8d78` PASS; AP-client Wireless radio-state #52480126132 PASS; WDS Wireless radio-state #52481352737 on checker-corrected `2a057fa` PASS.
+- Current `main` before this commit: `593a1a112de761fcf441a30e6a310687802e1e5e` (`fix(wireless): preserve errno after interface stop diagnostics`).
+- Exact validation of the previous checker repair: Wireless radio-state #52482186709 and Wireless restart-marker #52482186760 on `a1683c2` both PASS.
+- Recent production fixes on main include PID 1 LAN caller (`a5a1481`), watchdog NTP refresh (`d09260e`), AP preflight (`65364af`), Optware stop/start (`2c3ee00`, `f0cf8f0`), AP-client rollback (`764ffa4`), WDS startup cleanup (`c8a5eed`), and 802.1X stop/start (`215b37b`, `34bf2bd`).
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 
 ## Active task
 
-Repair two checker-only failures from exact parent SHA `215b37b287fba74e755a40aba2dd29a862d42586`:
-1. Wireless radio-state run #52481678487 failed at `check_wireless_radio_control_error.py`: its compacted function-body matcher retained spaces inside the 802.1X stop diagnostic string. The source is compacted with `"".join(body.split())`, so the expected prefix must be `802.1Xauthenticator%sstopincomplete`.
-2. Wireless restart-marker run #52481678293 failed at `check_wireless_wisp_identity.py`: its WDS assertion expected the old direct return expression, while the WDS errno fix now stores the result, merges snapshot failure, restores errno after cleanup and returns the result.
-
-The current commit will update only these two Python contracts plus this handoff and dev log. No production C change is part of the checker repair.
+`wireless_guest_restart_fail_closed_with_context()` and `wireless_guest_init_bridge_fail_closed()` both return `-EIO` after recording/attempting guest isolation rollback. They emit their final failure diagnostic after cleanup but did not restore errno, allowing logging to overwrite the errno-style failure expected by callers. This commit stores the result, logs, then restores errno from the final status in both functions; the Wireless source checker asserts both orderings.
 
 ## Verification boundary
 
-- The failed #52481678487 log shows all earlier C/policy compile and regression steps passed, including the wireless policy ASan/UBSan binary. Failure was only the compacted 802.1X stop-log string lookup.
-- The failed #52481678293 log shows restart-preflight and wireless policy compile/run passed. Failure was only the stale WDS return-shape assertion.
-- The exact-head Wireless radio-state result for the latest 802.1X start/stop commits must still be checked after this checker repair. Firmware L3 and physical-router L4 are NOT VERIFIED.
-- DBDC and XY-C1 validation on the earlier WDS SHA `c8a5eed` were still pending at last poll; do not infer a result for later SHAs.
+- The exact-head results for the previous interface-stop fix at `593a1a1` were not yet returned at the last poll. Check its Wireless radio-state workflow along with the new exact SHA run.
+- No local firmware build, cross-build, image upload, or physical-router test is claimed in this session. Firmware L3 and hardware L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, inspect exact-head Wireless radio-state and Wireless restart-marker Actions triggered by the checker repair, and inspect exact failed-step logs. If PASS, continue with a separately confirmed source defect in a network/service errno-return path. If FAIL, fix the demonstrated assertion or production cause and rerun. Startup recovery was already completed; do not repeat it. Never touch the frozen backup.
+Fetch live `main`; inspect exact-head Wireless radio-state for this guest rollback errno correction and the preceding interface-stop fix. Diagnose failed steps from their job logs. If PASS, continue another independently verified caller-backed errno defect in network/service shutdown. Startup recovery is complete; do not repeat it. Never touch the frozen backup.
 
 ## Mandatory workflow
 
-For each logical task: modify source or checker, add/adjust regression coverage, validate, make one atomic commit, then inspect Actions for the exact commit SHA. PENDING checks do not block independent tasks. Build all changed files into one Git tree and one commit, then update `main` with non-forced compare-and-swap using the expected parent SHA. Never force-push or expose a partial multi-file commit.
+For each logical task: implement a bounded fix, add regression/source-order coverage, create one tree and one atomic commit, update `main` with `force:false` and `expected_sha`, then inspect Actions for that exact SHA. PENDING is not a blocker for independent work. Never force-push or expose partial multi-file commits.

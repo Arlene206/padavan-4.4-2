@@ -398,6 +398,7 @@ wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 {
 	wireless_guest_isolation_status_t status;
 	int cleanup_status;
+	int result;
 	int rollback_rt;
 	int rollback_wl;
 
@@ -422,12 +423,16 @@ wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 	wireless_guest_isolation_status_record(&status,
 		"reconcile guest isolation after LAN bridge startup rollback",
 		cleanup_status);
-	if (status.first_status != 0)
+	result = wireless_guest_isolation_status_result(&status);
+	if (status.first_status != 0) {
 		logmessage(LOGNAME,
 			   "LAN bridge guest AP rollback incomplete: %s failed first (status=%d; failed_operations=%u)",
 			   status.first_operation ? status.first_operation : "unknown",
 			   status.first_status, status.failure_count);
-	return wireless_guest_isolation_status_result(&status);
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(0, result));
+	}
+	return result;
 }
 
 static int
@@ -438,6 +443,7 @@ wireless_guest_restart_fail_closed_with_context(const char *operation,
 	wireless_guest_isolation_status_t status;
 	unsigned int rollback_mask;
 	int cleanup_status;
+	int result;
 
 	if (!operation || !operation[0])
 		operation = "guest isolation after wireless restart";
@@ -461,13 +467,17 @@ wireless_guest_restart_fail_closed_with_context(const char *operation,
 	cleanup_status = restart_guest_lan_isolation();
 	wireless_guest_isolation_status_record(&status,
 		"reconcile guest isolation after wireless rollback", cleanup_status);
-	if (status.first_status != 0)
+	result = wireless_guest_isolation_status_result(&status);
+	if (status.first_status != 0) {
 		logmessage(LOGNAME,
 			   "%s rollback incomplete: %s failed first (status=%d; failed_operations=%u)",
 			   log_prefix,
 			   status.first_operation ? status.first_operation : "unknown",
 			   status.first_status, status.failure_count);
-	return wireless_guest_isolation_status_result(&status);
+		rc_service_lifecycle_restore_errno(
+			wireless_radio_startup_failure_errno(0, result));
+	}
+	return result;
 }
 
 static int
