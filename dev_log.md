@@ -1,3 +1,9 @@
+## 2026-12-29 — Align process lifecycle checker with L2TP errno forwarding
+
+- The process-lifecycle regression run `52506439200` on `4d846a37e99491ec579bb5919c2fb7f66a9cb9aa` passed every preceding runtime and source-contract check, then failed at `scripts/check_process_lifecycle_integration.py:2655`: its reconnect assertion still expected the old two-argument L2TP status merger. The same stale two-argument contract remained in the full-restart branch at line 5674.
+- Updated both source contracts to require the captured `wan_start_errno` argument and verify that capture occurs after `start_wan_with_remote_service_status()` and before the merger. No production source change is indicated by this failure.
+- Re-run the process-lifecycle workflow on the correction SHA. Prior exact-head checks on `4d846a37...`: WAN route, USB modem identity, firewall startup, DHCP callback, and AI handoff checks passed; XY-C1 firmware cross-build and process lifecycle were still running, with process lifecycle failing only at the stale checker assertion described above.
+
 ## 2026-12-29 — Fix L2TP caller checker tokenization
 
 - The corrected WAN route workflow indentation and L2TP merge helper whitespace matcher are now on main, but the shared modem checker still used `compact()` (single-space normalization) for assertions written as whitespace-free C tokens. Switched the three WAN caller contracts to `compact_tokens()`; the second caller loop now keeps both spaced and token-compacted forms so its existing formatting-sensitive assertions remain valid.

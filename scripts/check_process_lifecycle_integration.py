@@ -2652,7 +2652,24 @@ assert "if (status != 0)" in wan_reconnect_body and "return status;" in wan_reco
 assert "int wan_remote_service_status = 0;" in wan_reconnect_body
 assert "status = start_wan_with_remote_service_status(\n\t\t&wan_remote_service_status);" in wan_reconnect_body
 assert "status = rc_first_service_start_status(detect_link_status, status);" in wan_reconnect_body
-assert "return merge_l2tp_server_start_status(status, wan_remote_service_status);" in wan_reconnect_body
+wan_reconnect_compact = "".join(wan_reconnect_body.split())
+wan_reconnect_call = (
+    "status=start_wan_with_remote_service_status(&wan_remote_service_status);"
+)
+wan_reconnect_errno_capture = "wan_start_errno=errno;"
+wan_reconnect_l2tp_merge = (
+    "returnmerge_l2tp_server_start_status("
+    "status,wan_remote_service_status,wan_start_errno);"
+)
+assert "int wan_start_errno;" in wan_reconnect_body
+assert wan_reconnect_call in wan_reconnect_compact
+assert wan_reconnect_errno_capture in wan_reconnect_compact
+assert wan_reconnect_l2tp_merge in wan_reconnect_compact
+assert (
+    wan_reconnect_compact.index(wan_reconnect_call)
+    < wan_reconnect_compact.index(wan_reconnect_errno_capture)
+    < wan_reconnect_compact.index(wan_reconnect_l2tp_merge)
+)
 
 usbnet_stop_pos = wan_stop.index("stop_status = stop_wan_usbnet();")
 wan_ifdown_pos = wan_stop.index("ifdown_status = wan_teardown_ifdown_interfaces(")
@@ -5671,7 +5688,24 @@ for signature in (
         function_compact = "".join(function.split())
         assert "if(remote_service_status_out)*remote_service_status_out=EIO;" in function_compact
         assert "*remote_service_status_out=wan_remote_service_status;" in function_compact
-        assert "merge_l2tp_server_start_status(status,wan_remote_service_status)" in function_compact
+        full_restart_wan_call = (
+            "wan_start_status=start_wan_with_remote_service_status("
+            "&wan_remote_service_status);"
+        )
+        full_restart_errno_capture = "wan_start_errno=errno;"
+        full_restart_l2tp_merge = (
+            "returnmerge_l2tp_server_start_status("
+            "status,wan_remote_service_status,wan_start_errno);"
+        )
+        assert "intwan_start_errno;" in function_compact
+        assert full_restart_wan_call in function_compact
+        assert full_restart_errno_capture in function_compact
+        assert full_restart_l2tp_merge in function_compact
+        assert (
+            function_compact.index(full_restart_wan_call)
+            < function_compact.index(full_restart_errno_capture)
+            < function_compact.index(full_restart_l2tp_merge)
+        )
     else:
         assert "if (ap_mode_status != 0)" in function, signature
         assert "return ap_mode_status;" in function, signature
