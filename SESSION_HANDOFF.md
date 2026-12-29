@@ -5,7 +5,7 @@ Continue development in one atomic `main` commit per logical source/test/checker
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. Current source/test/checker checkpoint: `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; fetch live HEAD before every write and use exact `expected_sha`.
+- Development branch: `main` only. Latest committed source/test baseline: `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; latest documentation checkpoint: `506b47b2769af72ba127d5dbf722434bd7e35650`. Fetch live HEAD before every write and use exact `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never write, rename, reset, merge, prune or delete it.
 - No development branches or PRs. Create all blobs, one complete tree, one commit and update `main` non-forcibly with compare-and-swap.
 - Closed PR #1 valid CA trust-store work was ported to `main` in `74b66ff960457379518d13c723c44a3515e6a228`; no PR action remains.
@@ -26,7 +26,7 @@ Commit `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` replaces the legacy void `conf
 
 ## Active task
 
-Verify exact-head Actions for the SMB fastpath status propagation in product commit `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`. The WAN DHCP callback workflow and Firewall Startup workflow have passed on that SHA. Its XY-C1 host job and Process inventory job were still running at the last poll. The separate AI handoff job for the intervening documentation checkpoint `b8cbe5b9e9ab5385439fb1128fdea693d7635469` failed because this file omitted required section headings; this commit restores those headings and records the exact next validator run.
+Repair and re-run the USB storage hotplug stability workflow's final source-contract assertion. Exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` run `52527717928` reached the last caller-graph checker and failed at Python line 1133 because the contract expected `return rc_first_service_start_status(integrated_start_status, 1);`. Production `try_start_stor_apps()` intentionally stores that merged result in `result_status` and then returns `result_status`; the checker expectation was stale, not a lock leak. The actual unlock after `start_stor_apps()` occurs before `storage_optware_start_async()`. The checker now asserts the assigned result and returned variable, and scopes the lock-boundary assertion to the unlock after integrated startup.
 
 ## Verification boundary
 
@@ -42,11 +42,24 @@ For exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`:
 
 Other independent Actions were queued or in progress at that poll; inspect the exact current run list rather than assuming results. No local checkout/toolchain is available in this connector session. No physical-router L4 result is claimed.
 
+## Verification boundary
+
+Parent/product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`:
+- WAN DHCP callback stability `52527717847`: PASS.
+- Firewall Startup Stability `52527717904`: PASS.
+- AI handoff documentation contract `52527717919`: PASS.
+- Process lifecycle inventory `52527717898`: PASS.
+- Process inventory fail-closed regression `52527717698`: PASS.
+- USB storage hotplug `52527717928`: FAIL at the final source checker, Python line 1133; it expected a direct `return rc_first_service_start_status(..., 1)` instead of the implemented `result_status = ...; return result_status;`. All preceding hotplug steps were successful. This commit corrects the stale checker and does not change production lock behavior.
+- XY-C1 firmware validation `52527718146`: IN_PROGRESS at last poll; host-side RC service-start status and nested storage mount/unmount tests passed, firmware build/TRX/artifact steps were pending.
+
+Documentation checkpoint SHA `506b47b2769af72ba127d5dbf722434bd7e35650`: AI handoff contract `52528254572` PASS. This confirms required handoff headings are restored. No target firmware L3 or physical-router L4 result is claimed.
+
 ## Exact first action for the next GPT
 
-1. Verify the AI handoff validator for this repaired checkpoint commit, then check the still-running exact-head XY-C1 and Process inventory runs for product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`.
-2. If any exact-head run fails, inspect its first failed step/log and repair only the proven regression. PENDING does not block independent work.
-3. After the host gates pass, continue to the next independent checked service-start caller. Do not repeat the completed startup recovery, branch audit, listener errno fix or bounded service-stop audit absent new evidence. Do not claim full firmware/TRX or hardware validation unless those steps actually pass.
+1. Verify exact-head USB storage hotplug stability and AI handoff Actions for the checker-correction commit. Inspect the next first failing assertion, if any; do not change production code unless a source defect is demonstrated.
+2. Poll XY-C1 run `52527718146` for product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`; its host RC startup-status regression passed, but the firmware build/TRX outcome was pending.
+3. Once the USB and XY-C1 gates are resolved, continue to the next independent checked service-start caller. Avoid repeating completed startup recovery and bounded service-stop audits. No firmware/TRX or hardware validation is claimed until the corresponding steps pass.
 
 ## Mandatory handoff checkpoint
 

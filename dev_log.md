@@ -1,3 +1,11 @@
+## 2026-12-29 — Correct stale USB hotplug caller-graph checker contract
+
+- Exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` USB storage hotplug workflow run `52527717928` failed in its final Python caller-graph checker at stdin line 1133. All earlier USB hotplug job steps passed.
+- The failed assertion expected `return rc_first_service_start_status(integrated_start_status, 1);`, but production `try_start_stor_apps()` deliberately assigns the merged result to `result_status` and returns that variable. The implementation also releases `storage.lock` after integrated startup and before the Optware worker launch. This is a stale source-contract test, not an observed lock leak.
+- Updated the checker to require the actual `result_status` assignment and return, and to anchor the unlock-order assertion after `start_stor_apps()` rather than using the last unlock anywhere in a multi-branch function.
+- On the same product SHA, WAN DHCP, Firewall Startup, AI handoff, Process lifecycle and Process inventory runs passed. XY-C1 run `52527718146` remained in progress; its host RC service-start status and nested storage mount/unmount tests passed, while the firmware build/TRX steps were still pending.
+- The next exact-head USB checker run and AI handoff contract must pass. No firmware L3/TRX or physical-router L4 claim is made.
+
 ## 2026-12-29 — Restore required AI handoff section headings
 
 - The handoff checkpoint commit `b8cbe5b9e9ab5385439fb1128fdea693d7635469` failed its exact-head documentation validator `52527901573`. The failure was specific and direct: `scripts/check_ai_handoff_docs.py` requires literal headings `## Active task` and `## Verification boundary`; the rewrite had renamed the latter and folded the active task into a completed section.

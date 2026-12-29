@@ -2082,7 +2082,8 @@ jobs:
           assert "return -1;" in unknown_result_block
           assert "preserving USB storage startup event for retry" in storage_event
           assert "return integrated_start_status;" in deferred_start
-          assert "return rc_first_service_start_status(integrated_start_status, 1);" in deferred_start
+          assert "result_status = rc_first_service_start_status(integrated_start_status, 1);" in deferred_start
+          assert "return result_status;" in deferred_start
           assert "need_optware ? -1 : 0" in deferred_start
           assert "return rc_first_service_start_status(integrated_start_status, -1);" in deferred_start
           assert deferred_start.rindex("file_unlock(storage_lock);") < deferred_start.index("storage_optware_start_async()")
@@ -2104,9 +2105,10 @@ jobs:
           assert inventory_check < start_apps_call
           hotplug_flag_clear = deferred_start.index('storage_ack_event_marker_status("usb_hotplug_ms")', start_apps_call)
           assert start_apps_call < hotplug_flag_clear
-          storage_unlock = deferred_start.rindex("file_unlock(storage_lock);")
+          integrated_start_call = deferred_start.index("integrated_start_status = start_stor_apps();")
+          storage_unlock = deferred_start.index("file_unlock(storage_lock);", integrated_start_call)
           optware_launch = deferred_start.index("storage_optware_start_async()")
-          assert storage_unlock < optware_launch
+          assert integrated_start_call < storage_unlock < optware_launch
           assert "STORAGE_OPTWARE_START_CHILD_SUCCESS" in deferred_start
           child_success = deferred_start.index("if (child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS)")
           child_latch = deferred_start.index("storage_optware_start_ack_pending = 1", child_success)
