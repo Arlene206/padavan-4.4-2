@@ -4157,7 +4157,7 @@ require("firmware_update_restore_storage_devices(" not in incomplete_eject_branc
         "an incomplete or unknown eject must remain fail-closed and release its unused snapshot")
 require(post_eject_abort.count("firmware_update_restore_storage_devices(storage_snapshot);") ==
         post_eject_abort.count("return -1;") and
-        post_eject_abort.count("return -1;") == 6,
+        post_eject_abort.count("return -1;") == 5,
         "every post-eject firmware-update abort must replay storage ADD handlers exactly once")
 for token in (
     "test_unpartitioned_disk_uses_whole_device_node",

@@ -1,3 +1,8 @@
+## 2026-12-28 — Match firmware rollback contract to five actual post-eject abort paths
+
+- Exact eabb02de536145f6dfe2ff6c67dbdea84939c81f storage Actions passed the new C inventory and mountpoint policy test, but scripts/check_storage_safe_remove.py still required six post-eject return paths.
+- The current flash_firmware() body has five post-eject failure exits (IPTV stop, misc stop, storage persistence, settling wait, and flash command), and all five call firmware_update_restore_storage_devices(storage_snapshot) exactly once. Updated the stale expected count from six to five while retaining the one-to-one count assertion.
+
 ## 2026-12-28 — Fix firewall workflow boundary after service-stop refactor
 
 - Exact eabb HTTP-independent Firewall Startup Actions failed because the boot-start checker ended its start_services_once() slice at the prefix "\nint\nstop_services". That prefix now matched stop_services_internal() first, so the "no stop calls during startup" assertion accidentally scanned the full service-stop implementation.
