@@ -397,6 +397,34 @@ def main() -> None:
         "legacy wireless stop consumers must retain their boolean success contract",
     )
 
+    # The band shutdown helpers now preserve a concrete negative errno. Every
+    # restart caller must keep that first failure across rollback logging and
+    # return it unchanged instead of replacing it with generic -EIO.
+    for signature, stop_functions in (
+        (
+            "restart_wifi_wl(int radio_on, int need_reload_conf)",
+            ("stop_wifi_all_wl", "stop_wifi_all_rt"),
+        ),
+        (
+            "restart_wifi_rt(int radio_on, int need_reload_conf)",
+            ("stop_wifi_all_rt", "stop_wifi_all_wl"),
+        ),
+    ):
+        restart = compact(function_body(source, signature))
+        cursor = 0
+        for stop_function in stop_functions:
+            call = f"stop_status={stop_function}();" 
+            call = call.strip()
+            call_at = restart.find(call, cursor)
+            gate_at = restart.find("if(stop_status<0){", call_at + len(call))
+            recovery_at = restart.find("wireless_restart_recover_after_stop_failure(", gate_at)
+            return_at = restart.find("errno=-stop_status;returnstop_status;", recovery_at)
+            require(
+                call_at >= 0 and gate_at > call_at and recovery_at > gate_at and return_at > recovery_at,
+                f"{signature}: preserve {stop_function} errno after rollback",
+            )
+            cursor = return_at + len("errno=-stop_status;returnstop_status;")
+
     for signature in ("stop_wifi_all_wl(void)", "stop_wifi_all_rt(void)"):
         shutdown = compact(function_body(source, signature))
         require(

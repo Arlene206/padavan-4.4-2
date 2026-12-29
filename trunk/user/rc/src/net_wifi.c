@@ -3933,16 +3933,19 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		}
 	}
 #endif
-	if (stop_wifi_all_wl() < 0) {
+	stop_status = stop_wifi_all_wl();
+	if (stop_status < 0) {
 		logmessage(LOGNAME, "5GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
 		rollback_status = wireless_restart_recover_after_stop_failure(1, radio_on);
 		wireless_restart_reconcile_apcli_wan(1, radio_on, 0, 0, rollback_status, 0);
 		(void)rollback_status;
-		return -EIO;
+		errno = -stop_status;
+		return stop_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
-		if (stop_wifi_all_rt() < 0) {
+		stop_status = stop_wifi_all_rt();
+		if (stop_status < 0) {
 			logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz interfaces did not all stop; restoring both radios");
 			rollback_status = wireless_restart_recover_after_stop_failure(1, radio_on);
 			rollback_peer_status = wireless_restart_recover_after_stop_failure(0, rt_radio_on);
@@ -3951,7 +3954,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				rollback_status, rollback_peer_status);
 			(void)rollback_status;
 			(void)rollback_peer_status;
-			return -EIO;
+			errno = -stop_status;
+			return stop_status;
 		}
 	}
 #endif
@@ -4232,16 +4236,19 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		}
 	}
 #endif
-	if (stop_wifi_all_rt() < 0) {
+	stop_status = stop_wifi_all_rt();
+	if (stop_status < 0) {
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
 		rollback_status = wireless_restart_recover_after_stop_failure(0, radio_on);
 		wireless_restart_reconcile_apcli_wan(0, radio_on, 0, 0, rollback_status, 0);
 		(void)rollback_status;
-		return -EIO;
+		errno = -stop_status;
+		return stop_status;
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
-		if (stop_wifi_all_wl() < 0) {
+		stop_status = stop_wifi_all_wl();
+		if (stop_status < 0) {
 			logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz interfaces did not all stop; restoring both radios");
 			rollback_status = wireless_restart_recover_after_stop_failure(0, radio_on);
 			rollback_peer_status = wireless_restart_recover_after_stop_failure(1, wl_radio_on);
@@ -4250,7 +4257,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				rollback_status, rollback_peer_status);
 			(void)rollback_status;
 			(void)rollback_peer_status;
-			return -EIO;
+			errno = -stop_status;
+			return stop_status;
 		}
 	}
 #endif
