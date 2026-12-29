@@ -2694,29 +2694,60 @@ assert "get_wan_unit_value_copy_status(" not in config_wisp
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "manual_wisp_reassoc(void)"))
 # MAN and WISP identity are one decision tuple read from the same transaction.
 wisp_snapshot = tight(body(NET_WIFI_SOURCE, "static int\nwireless_apcli_wisp_snapshot_status("))
-wan_snapshot = tight(body(NET_WIFI_SOURCE, "int\nget_apcli_wan_snapshot_status("))
-wan_order = (
-    "nvram_transaction_begin(&transaction)",
-    "wireless_apcli_wisp_snapshot_status(&transaction,p_wisp_ifname)",
-    "if(status==0&&(include_man_without_wisp||*p_wisp_ifname))",
-    'wireless_apcli_snapshot_text(&transaction,"wan0_ifname",man_ifname,man_ifname_size)',
-    "nvram_transaction_end(&transaction)",
+# The old public API remains available to legacy callers. Restart reconciliation
+# uses the same transaction engine but adds AP/router mode to the tuple.
+restart_policy_source = (RC / "wireless_restart_policy.h").read_text()
+restart_policy_snapshot = tight(body(
+    restart_policy_source, "wireless_restart_apcli_wan_snapshot_read("
+))
+snapshot_order = (
+    "operations->begin(context)",
+    "operations->read_ap_mode(context,is_ap_mode)",
+    "operations->read_wisp(context,p_wisp_ifname)",
+    "operations->read_man(context,man_ifname,man_ifname_size)",
+    "operations->end(context)",
 )
-assert all(token in wan_snapshot for token in wan_order)
-assert [wan_snapshot.index(token) for token in wan_order] == sorted(
-    wan_snapshot.index(token) for token in wan_order
+assert all(token in restart_policy_snapshot for token in snapshot_order)
+assert [restart_policy_snapshot.index(token) for token in snapshot_order] == sorted(
+    restart_policy_snapshot.index(token) for token in snapshot_order
 )
-assert "include_man_without_wisp!=0&&include_man_without_wisp!=1" in wan_snapshot
-assert "if(status==0)status=end_status;" in wan_snapshot
-assert "if(status!=0)gotofailed;" in wan_snapshot
-assert "*p_wisp_ifname=NULL;" in wan_snapshot
+assert "if(!is_ap_mode||!*is_ap_mode)" in restart_policy_snapshot
+assert "if(status==0)status=end_status;" in restart_policy_snapshot
+assert "errno=status;" in restart_policy_snapshot
+
+snapshot_internal = tight(body(
+    NET_WIFI_SOURCE,
+    "static int\nget_apcli_wan_snapshot_status_internal(int include_man_without_wisp,"
+))
+assert "wireless_restart_apcli_wan_snapshot_read(&wireless_apcli_wan_snapshot_ops,&transaction,include_man_without_wisp,is_ap_mode,man_ifname,man_ifname_size,p_wisp_ifname)" in snapshot_internal
+mode_reader = tight(body(
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_wan_snapshot_read_mode(void *context,"
+))
+assert 'nvram_transaction_get(transaction,"wan_route_x",&mode_value)' in mode_reader
+assert "rc_ap_mode_read_status(api_result,saved_errno,mode_value,is_ap_mode)" in mode_reader
 assert "wireless_apcli_wisp_band_status(transaction,0,&is_wisp)" in wisp_snapshot or "wireless_apcli_wisp_band_status(transaction,1,&is_wisp)" in wisp_snapshot
+
 apcli_wan_reconcile = tight(body(NET_WIFI_SOURCE, "check_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,"))
-assert "get_apcli_wan_snapshot_status(1,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)" in apcli_wan_reconcile
+assert "get_apcli_wan_snapshot_with_mode_status(1,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname,&is_ap_mode)" in apcli_wan_reconcile
+assert "get_ap_mode_status(" not in apcli_wan_reconcile
+assert "if(ifname_status!=0)" in apcli_wan_reconcile
+assert "if(is_ap_mode)return0;" in apcli_wan_reconcile
 assert "get_wan_unit_value_copy_status(" not in apcli_wan_reconcile
 assert "get_apcli_wisp_ifname_status(" not in apcli_wan_reconcile
 assert "wireless_restart_apcli_wan_transition_action(" in apcli_wan_reconcile
 assert "startup_succeeded" in apcli_wan_reconcile
+assert "operation_errno=wireless_restart_failure_errno(ifname_status,operation_errno);" in apcli_wan_reconcile
+assert "rc_service_lifecycle_restore_errno(operation_errno);" in apcli_wan_reconcile
+restart_test_source = (RC / "tests/wireless_restart_policy.c").read_text()
+for test_name in (
+    "test_apcli_snapshot_reads_mode_wisp_and_man_in_one_transaction",
+    "test_apcli_snapshot_skips_router_only_reads_in_ap_mode",
+    "test_apcli_snapshot_preserves_read_error_when_release_also_fails",
+    "test_apcli_snapshot_invalidates_values_on_close_failure",
+    "test_apcli_snapshot_begin_failure_does_not_read_or_release",
+    "test_apcli_snapshot_rejects_invalid_mode_before_wisp_reads",
+):
+    assert test_name in restart_test_source
 assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in WIRELESS_TEST
 assert "intget_apcli_wisp_ifname_status(constchar**p_wisp_ifname);" in tight(HEADER)
 
