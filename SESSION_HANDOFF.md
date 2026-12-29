@@ -86,3 +86,24 @@ Start at current `main` `bd4173d94f12271b50325a74c8a19083ff1ec4bd`. Do not repea
 ## Cross-session execution mandate
 
 Continue the same repository work across conversations. Use one atomic main commit per logical slice: modify source, add regression coverage, run available tests, create all blobs and one Git tree, create one commit, then update main using a non-forced compare-and-swap with the expected parent SHA. Check Actions against the exact new commit. A PENDING run is not a gate on independent work. Before context exhaustion, checkpoint the exact SHA, tests, CI results, unfinished risks, and first next action. Do not ask the user what to do next.
+## 2026-12-29 — WAN lifecycle errno checkpoint
+
+- Main at checkpoint: `1a03f9aa5a81de6ab8db19afd36cac76e7e18dfd`. The session's latest source/test/checker commit is `fc3ca056d0a0829eec50a80d982822eea0983164` (`fix(wan): preserve daemon stop errno during teardown`); it adds immediate errno capture for `stop_igmpproxy()` and `stop_auth_kabinet()`, extends the WAN teardown regression, and strengthens its workflow source-order assertions. If main is now ahead of that SHA, inspect the intervening commit(s) before writing.
+- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- The preceding WAN-down work generalized the first raw-negative errno accumulator across VPN notification, IPv6 type detection / `wan6_down()`, static address clear and forced interface-down cleanup. The latest slice completed the audit of two additional negative-return lifecycle stops: IPTV proxy lock release and authenticator service stop. The regression models first-error retention across both subsequent stops, IPv6 cleanup and public diagnostics.
+- Exact-head Actions for `fc3ca056d0a0829eec50a80d982822eea0983164` at checkpoint:
+  - XY-C1 Firmware Validation: in_progress (run 52500503690)
+  - WAN interface teardown stability regression: success (run 52500503701)
+  - WAN DHCP callback state stability regression: success (run 52500504038)
+  - Process inventory and lifecycle fail-closed regression: cancelled (run 52500503962)
+  - Firewall Startup Stability Regression: success (run 52500504006)
+  - AI handoff documentation contract: success (run 52500504008)
+  - WAN route operation status regression: success (run 52500503842)
+- No local target firmware build or full local test suite was run. Do not mark CI PASS without checking the exact SHA's run and job conclusions.
+
+### First task for the next session
+
+1. Poll push-triggered Actions for `fc3ca056d0a0829eec50a80d982822eea0983164`, especially WAN interface teardown, WAN route status, WAN DHCP, Firewall Startup, USB modem, Process lifecycle and XY-C1. Investigate any FAIL from job logs; do not wait on PENDING jobs.
+2. If green, continue the raw-negative return audit of `wan_down_internal()`: verify that every status-returning helper not captured in `first_failure_errno` normalizes errors to non-negative status values. Focus on `del_dhcp_routes_by_prefix()`, route/static-route deletion and conntrack flush; add capture only where the callee can genuinely return raw `-1` with meaningful errno.
+3. Keep the established atomic workflow: full Git tree → one commit → non-force CAS update of main → exact-SHA Actions check. Backup branch is immutable.
+
