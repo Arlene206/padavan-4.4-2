@@ -1,4 +1,4 @@
-## 2026-12-29 continuation checkpoint — WDS startup errno
+## 2026-12-29 continuation checkpoint — Optware test fixture scope
 
 ## Current repository state
 
@@ -9,6 +9,7 @@
 - The worker-start checker added on `f0cf8f0` had two remaining expected-message strings with spaces even though it compacts the C function by removing whitespace. This follow-up normalizes both expected messages; production source and C policy tests are unchanged.
 - Exact Storage runs #52479766548 (`f0cf8f0`) and #52479910603 (`2acdcd6`) both compiled and ran both C policy binaries successfully, then failed at the final checker assertion because `policy` points to `storage_service_stop_policy.h` while `storage_optware_stop_result_errno()` is correctly defined in `storage_optware_start_policy.h`. The checker now loads a separate `optware_policy` and verifies the helper in the correct header.
 - Exact Storage run #52480296380 on `27de9bd` confirmed the previous scope correction, and both GNU89 C policy binaries again passed. It then exposed the same header-scope mistake in the *second* Optware helper assertion: `storage_optware_start_command_errno()` was still checked against `policy`, not `optware_policy`. This commit switches that assertion too; no production source or C policy changed.
+- - Storage #52480664459 on `9c34e9f` confirmed the two Optware helper assertions now target the correct header and both GNU89 C policy binaries pass; it then failed because the Optware regression markers were still checked in `test`, which loads `storage_service_stop_policy.c`, rather than the separate `storage_optware_start_policy.c` fixture. This commit adds `optware_test` and checks the command/stop helper cases there. No C fixture or production code changes.
 - The follow-up checker correction is committed at `9c34e9f27cdf0418f646d95417c7d71f053b9e2a`; the Storage rerun #52480664459 was queued at last poll.
 
 - The `2c3ee` USB storage hotplug #52478968157, Process fail-closed #52478968037, Process inventory #52478967931, NVRAM audit #52478968146, Router mode #52478968136, WAN route #52478967808, workflow-size #52478967955, AI handoff #52478968081 and watchdog signal/lifecycle #52478968063 completed PASS. XY-C1 #52478967914 and Wireless DBDC #52478967895 were still running at last poll; no L3 claim.

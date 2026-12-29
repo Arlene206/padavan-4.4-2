@@ -1,3 +1,8 @@
+## 2026-12-29 — Fix Optware checker regression-fixture scope
+
+- Storage run #52480664459 on exact `9c34e9f27cdf0418f646d95417c7d71f053b9e2a` passed both GNU89 compile/run policy steps and passed the Optware helper-header assertions, then failed at line 534 because the command errno cases were asserted against `test`, which loads `storage_service_stop_policy.c`. The cases live in `storage_optware_start_policy.c`.
+- Add a distinct `optware_test` input and use it for the Optware worker-start and worker-stop policy marker loops. Checker-only repair; no source or C tests changed. Exact-head Storage rerun pending.
+
 ## 2026-12-29 — Preserve errno through WDS startup cleanup
 
 - `start_wifi_wds_wl_internal()` and `start_wifi_wds_rt_internal()` select a stable negative RC result after WDS snapshot/startup failures, but their fail paths then call `wireless_startup_disable_interfaces()` and diagnostics before returning. Neither restored errno to match the final result; a snapshot `EACCES` could return `-EACCES` with stale errno, and aggregate `-EIO` could leak unrelated errno.

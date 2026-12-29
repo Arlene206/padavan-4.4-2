@@ -6,6 +6,7 @@ source = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
 policy = (ROOT / "trunk/user/rc/src/storage_service_stop_policy.h").read_text()
 optware_policy = (ROOT / "trunk/user/rc/src/storage_optware_start_policy.h").read_text()
 test = (ROOT / "trunk/user/rc/src/tests/storage_service_stop_policy.c").read_text()
+optware_test = (ROOT / "trunk/user/rc/src/tests/storage_optware_start_policy.c").read_text()
 status_policy = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
 common_source = (ROOT / "trunk/user/rc/src/common_ex.c").read_text()
 
@@ -531,7 +532,7 @@ for marker in (
     "storage_optware_start_command_errno(-1, 128, 0) == EIO",
     "storage_optware_start_command_errno(0, 0, 0) == EINVAL",
 ):
-    assert marker in test
+    assert marker in optware_test
 
 for marker in (
     "storage_optware_stop_result_errno(0) == 0",
@@ -539,6 +540,6 @@ for marker in (
     "storage_optware_stop_result_errno(ETIMEDOUT) == ETIMEDOUT",
     "storage_optware_stop_result_errno(-1) == EIO",
 ):
-    assert marker in test
+    assert marker in optware_test
 
 print("Storage daemon start/stop errno provenance and final-state regression: PASS")
