@@ -1,3 +1,13 @@
+## 2026-12-29 — Repair Process lifecycle checker drift and verify the exact validation matrix
+
+- Fixed the TPROXY source-order checker normalization mismatch in `scripts/check_process_lifecycle_integration.py` (`a077b8ad77e25c1d400b69e934ae400259cdc71f`): the compact prefix and full body now both remove whitespace, so the compared offsets describe the same string.
+- Updated the LAN/boot startup section of `.github/workflows/process-lifecycle-regression.yml` (`6eb4d41db5bb73dc63ad29b37880c28b3a01089e`) to match the current verified TPROXY load path: `module_smart_load_verified("xt_TPROXY", NULL)`, immediate errno capture, and `rc_service_start_status_with_errno()`. The previous embedded check still expected the retired `system("modprobe xt_TPROXY")` call and over-counted shell-command status conversions.
+- Exact-main Process lifecycle regression #52637477854 completed SUCCESS; all other push-triggered workflows attached to `6eb4d41` also completed SUCCESS.
+- Firmware source validation remains anchored at `5332908561765145c21e16b046a56da310aad905`; its exact-source descendant `b95424f` passed module-load preflight #52635633039, XY-C1 Build/TRX/artifact upload #52635633261, and both DBDC build/TRX/artifact jobs #52635633041. No firmware C source changed in the three later checker/documentation commits.
+- A caller-backed scan of `init_router()` and `shutdown_router()` did not establish an additional source defect; the next distinct review is the shutdown/storage-persistence gate listed in `SESSION_HANDOFF.md`. Physical L4 remains unverified.
+
+---
+
 ## 2026-12-30 — Match TPROXY boot checker to verified module loader
 
 - Exact-main Process inventory/lifecycle run `#52636727342` reached the LAN startup integration step and failed because the workflow still required `system("modprobe xt_TPROXY")` inside `start_services_once()`.
