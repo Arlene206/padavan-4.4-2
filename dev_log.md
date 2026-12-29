@@ -1,3 +1,10 @@
+## 2026-12-29 — Align standalone WDS errno checker with first-error cleanup
+
+- Exact-head Wireless run `52561014581` on `9d06ae4fe12f499460533d82c2bfff284d9cb130` passed compiled radio/guest policy tests and the earlier AP-client/DBDC contracts, then failed in `scripts/check_wireless_radio_control_error.py`. The standalone checker still searched for the removed generic startup-result merge and rejected the new `wireless_radio_shutdown_result_with_status(all_started, first_status)` flow.
+- Reworked the WDS check to require snapshot failure capture, per-VIF and bridge first-error merges, final cleanup merge, status-bearing result, and errno restoration immediately before return for both bands. Production behavior and ABI are unchanged.
+- Exact-head Wireless rerun is required. DBDC production cross-build and XY-C1 firmware validation from the product-source SHA `722edf694c34b7af28f232c0923a3ffe37c58e18` were still in progress at the last exact poll; no target build or router validation is claimed here.
+
+
 ## 2026-12-29 — Match WDS cleanup output checker to first-error merge
 
 - The next exact-head Wireless run `52560473369` on `0cfc4e5a0ec1e6fa8c6f7e59f62f0ab0ca9eee4f` passed the policy executables and source checks through APCLI/DBDC peer restore, then failed at the WDS public cleanup-status contract. The workflow still expected direct assignment `*cleanup_failure_status_out=cleanup_status`, while the WDS implementation correctly merges the cleanup cause into the caller's existing status with `wireless_radio_status_merge()`.

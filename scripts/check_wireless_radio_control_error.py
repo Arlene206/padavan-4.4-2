@@ -570,29 +570,46 @@ def main() -> None:
         require(marker in compact_tests,
                 "missing AP-client primary/cleanup errno regression: " + marker)
 
-    # WDS cleanup can overwrite errno after the stable RC result is chosen.
+    # WDS keeps the first snapshot/interface/bridge/cleanup cause in one
+    # status chain, then restores errno only after the final cleanup result.
     for signature in (
         "start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)",
         "start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)",
     ):
         wds_start = compact(function_body(source, signature))
+        snapshot_failure = wds_start.index("if(snapshot_status!=0){")
+        snapshot_error = wds_start.index("first_status=-snapshot_status;", snapshot_failure)
         cleanup_label = wds_start.index("cleanup_wds:")
-        result_status = wds_start.index(
-            "result=wireless_radio_startup_result(all_started);", cleanup_label
+        interface_error = wds_start.index(
+            "first_status=wireless_radio_shutdown_error_status(first_status,operation_status,0);",
+            snapshot_error,
         )
-        snapshot_merge = wds_start.index(
-            "result=wireless_radio_status_merge(-snapshot_status,result);",
-            result_status,
+        bridge_error = wds_start.index(
+            "first_status=wireless_radio_shutdown_error_status(first_status,bridge_status,0);",
+            interface_error,
+        )
+        cleanup_error = wds_start.index(
+            "first_status=wireless_radio_shutdown_error_status(first_status,cleanup_status,0);",
+            cleanup_label,
+        )
+        result_status = wds_start.index(
+            "result=wireless_radio_shutdown_result_with_status(all_started,first_status);",
+            cleanup_error,
         )
         restore = (
             "rc_service_lifecycle_restore_errno("
             "wireless_radio_startup_failure_errno(snapshot_status,result));"
         )
-        restore_at = wds_start.index(restore, snapshot_merge)
+        restore_at = wds_start.index(restore, result_status)
         final_return = wds_start.index("returnresult;", restore_at)
         require(
-            cleanup_label < result_status < snapshot_merge < restore_at < final_return,
-            f"{signature}: restore errno matching the final WDS status after cleanup",
+            snapshot_failure < snapshot_error < interface_error < bridge_error < cleanup_label
+            < cleanup_error < result_status < restore_at < final_return,
+            f"{signature}: preserve first WDS status through VIF, bridge and final cleanup",
+        )
+        require(
+            "wireless_radio_shutdown_result_with_status(all_started,first_status)" in wds_start,
+            f"{signature}: final result must include the concrete first startup error",
         )
     wds_errno_policy = compact(function_body(
         policy,
