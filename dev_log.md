@@ -1,3 +1,11 @@
+## 2026-12-29 — Compare TPROXY source offsets in the same normalized string
+
+- The Process Inventory/Lifecycle run `#52635299007` reached the IAPP/TPROXY integration checker after the process-inventory, bounded-wait and other lifecycle checks passed. It failed because the checker compared an offset from whitespace-compacted source against an offset from the unmodified source; the TPROXY aggregate itself was correctly ordered after its log call.
+- Now computes the log-call end offset from the same compacted prefix before comparing it with the compacted aggregate position. This repairs the test contract rather than changing production code.
+- Exact-head process-lifecycle Actions must pass on the resulting SHA. The b954 XY-C1 and DBDC firmware builds are separate and remain in progress.
+
+---
+
 ## 2026-12-29 — Trigger module preflight when its boot checker changes
 
 - The dedicated RC hardware module-load workflow checked the verified loader and its regression, but its push/pull-request path filters omitted `scripts/check_rc_boot_module_loads.py`. A checker-only correction could therefore bypass the workflow that owns that contract.
