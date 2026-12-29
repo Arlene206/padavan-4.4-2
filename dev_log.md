@@ -1,3 +1,9 @@
+## 2026-12-29 — Restore required AI handoff section headings
+
+- The handoff checkpoint commit `b8cbe5b9e9ab5385439fb1128fdea693d7635469` failed its exact-head documentation validator `52527901573`. The failure was specific and direct: `scripts/check_ai_handoff_docs.py` requires literal headings `## Active task` and `## Verification boundary`; the rewrite had renamed the latter and folded the active task into a completed section.
+- Restore both required headings and keep the active item focused on validating the committed SMB fastpath propagation slice. Refresh exact SHA run status: product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` WAN DHCP callback and Firewall Startup PASS; AI handoff on that SHA PASS; Process lifecycle PASS; XY-C1 and Process inventory still in progress at the last poll.
+- No source change is involved in this repair. The new checkpoint SHA must pass the AI handoff contract before it is treated as valid.
+
 ## 2026-12-29 — Propagate checked SMB fastpath failure from sysctl restart
 
 - `restart_all_sysctl()` already aggregates failures from conntrack, SYN-cookie, IGMP/MLD, WAN stop and PPPoE passthrough. PID 1 uses its return status to decide whether to acknowledge the restart notification.

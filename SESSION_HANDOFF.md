@@ -24,24 +24,29 @@ Verified the shared stop errno normalizer and known `kill_services()` callers in
 
 Commit `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` replaces the legacy void `config_smb_fastpath(1)` call in `restart_all_sysctl()` with `config_smb_fastpath_status(1)`, merges a failure with `rc_first_service_start_status()`, and preserves the first sysctl error. This matters because PID 1 uses the returned status to decide whether to acknowledge the restart notification; the checked helper still writes a safe disabled state but previously its selector/process/address/sysfs failure was discarded. The change includes a notification-pending policy regression and a WAN DHCP workflow source contract.
 
-## Exact-head verification boundary
+## Active task
+
+Verify exact-head Actions for the SMB fastpath status propagation in product commit `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`. The WAN DHCP callback workflow and Firewall Startup workflow have passed on that SHA. Its XY-C1 host job and Process inventory job were still running at the last poll. The separate AI handoff job for the intervening documentation checkpoint `b8cbe5b9e9ab5385439fb1128fdea693d7635469` failed because this file omitted required section headings; this commit restores those headings and records the exact next validator run.
+
+## Verification boundary
 
 Parent SHA `ac6dd04d08c30c0ad4ee546791d39fdcd4a14565` passed Firewall Startup Stability (run `52526373202`, 33/33), AI handoff (`52526373224`), Process lifecycle (`52526373419`), Process inventory/lifecycle (`52526373170`) and NVRAM (`52526373220`). Its XY-C1 run `52526373251` completed host-only checks successfully, but firmware Build, TRX verification and artifact upload were skipped; this is not an L3 firmware-build pass.
 
-For exact SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`, the following critical Actions were queued at the last poll:
-- WAN DHCP callback state stability: `52527717847`.
-- XY-C1 Firmware Validation: `52527718146`.
-- Firewall Startup Stability: `52527717904`.
-- AI handoff documentation contract: `52527717919`.
-- Process inventory/lifecycle: `52527717898`.
+For exact product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`:
+- WAN DHCP callback state stability `52527717847`: PASS.
+- Firewall Startup Stability `52527717904`: PASS.
+- AI handoff documentation contract `52527717919`: PASS on that exact product SHA.
+- Process lifecycle inventory `52527717898`: PASS.
+- XY-C1 `52527718146` and Process inventory fail-closed regression `52527717698` were IN_PROGRESS at the last poll.
+- The doc-only checkpoint `b8cbe5b9e9ab5385439fb1128fdea693d7635469` AI handoff run `52527901573` FAILED because the rewritten handoff omitted the exact required headings `## Active task` and `## Verification boundary`; this commit restores both. Its successor exact-head AI handoff run must pass.
 
 Other independent Actions were queued or in progress at that poll; inspect the exact current run list rather than assuming results. No local checkout/toolchain is available in this connector session. No physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Poll the five exact-head runs above for SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`. If any fail, inspect its first failing step/log and repair the demonstrated regression. PENDING does not block independent work.
-2. Confirm the WAN workflow's new `restart_all_sysctl()` source contract and the XY-C1 GNU89/Werror/sanitizer run of `service_start_status.c`.
-3. After the host gates pass, continue with the next independent checked service-start caller. Do not repeat the completed startup recovery, branch audit, listener errno fix or bounded service-stop audit absent new evidence. Do not claim full firmware/TRX or hardware validation unless those steps actually pass.
+1. Verify the AI handoff validator for this repaired checkpoint commit, then check the still-running exact-head XY-C1 and Process inventory runs for product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`.
+2. If any exact-head run fails, inspect its first failed step/log and repair only the proven regression. PENDING does not block independent work.
+3. After the host gates pass, continue to the next independent checked service-start caller. Do not repeat the completed startup recovery, branch audit, listener errno fix or bounded service-stop audit absent new evidence. Do not claim full firmware/TRX or hardware validation unless those steps actually pass.
 
 ## Mandatory handoff checkpoint
 
