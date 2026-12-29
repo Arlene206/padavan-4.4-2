@@ -1,3 +1,11 @@
+## 2026-12-29 — Align wireless restart/process checks and workflow-size/trigger contracts
+
+- Main baseline SHA `d6486010a051366acf1f766da023e8cc688935c8`. Wireless restart marker run `52537883323` failed at the stale direct-return assertion; production now assigns `result_status`, restores saved marker errno, and returns the result. The marker checker now validates that sequence.
+- HTTPD Security run `52537883313` failed during inline workflow parsing at line 88. The affected workflow now has an explicit `workflow_dispatch` event boundary so the trigger parser can delimit push, PR and manual events.
+- Workflow-size guard run `52537883270` reported the HTTPD security workflow 36 bytes above its 486,400-byte cap. A standalone explanatory comment was removed; no test or workflow step was dropped.
+- The process lifecycle checker ordering is aligned with the implementation: errno is restored after result merging and before the final return. The wireless radio-state run `52537883271` was pending at the last poll and must be rechecked on this exact commit.
+- This slice changes checker/workflow/handoff files only; no production source changed. No local test, firmware build, or hardware validation is claimed.
+
 ## 2026-12-29 — Preserve NVRAM marker errno and align remaining wireless restart checks
 
 - Exact checker commit `57b36525d35cd4f2af07e72ee789395bbdfd1518` Actions exposed three follow-ups: wireless radio state run `52535968486` still expected a short-circuit AP/WDS/AP-client expression; restart marker run `52535968518` found an invalid multiline Python string in the auth-start checker; AI handoff run `52535968560` required the exact checkpoint sentence. The guest-isolation checker itself passed.

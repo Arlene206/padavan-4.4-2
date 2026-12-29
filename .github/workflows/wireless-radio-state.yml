@@ -84,6 +84,8 @@ on:
       - "trunk/user/rc/src/tests/wireless_radio_policy.c"
       - "trunk/linux-4.4.x/net/bridge/br_if.c"
 
+  workflow_dispatch:
+
 jobs:
   wireless-radio-state:
     runs-on: ubuntu-latest
