@@ -417,7 +417,8 @@ func_start()
 		return "$key_validation_status"
 	fi
 	if [ ! -f "$rsa_key" ] || [ ! -f "$ed25519_key" ] ; then
-		if "$ssh_keygen_bin" -A; then
+		# Keep -A output under the configured persistent HostKey prefix, not /etc/ssh.
+		if "$ssh_keygen_bin" -A -f "$dir_storage/ssh_host"; then
 			:
 		else
 			keygen_status=$?

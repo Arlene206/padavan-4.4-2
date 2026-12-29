@@ -10,20 +10,27 @@ storage="$test_root/storage"
 legacy="$test_root/legacy"
 run_dir="$test_root/run"
 bin_dir="$test_root/bin"
-mkdir -p "$storage" "$legacy" "$run_dir" "$bin_dir"
+mkdir -p "$storage" "$legacy" "$run_dir" "$bin_dir" "$test_root/default"
 
 cat > "$bin_dir/ssh-keygen" <<'EOF'
 #!/bin/sh
 set -eu
 case "${1:-}" in
 -A)
-	: "${SSHD_STORAGE_DIR:?}"
+	: "${SSHD_TEST_DEFAULT_KEYGEN_PREFIX:?}"
 	: "${SSHD_TEST_KEYGEN_LOG:?}"
-	printf '%s\n' '-A' >> "$SSHD_TEST_KEYGEN_LOG"
+	prefix=$SSHD_TEST_DEFAULT_KEYGEN_PREFIX
+	if [ "$#" -eq 3 ]; then
+		[ "$2" = "-f" ] || exit 2
+		prefix=$3
+	elif [ "$#" -ne 1 ]; then
+		exit 2
+	fi
+	printf '%s\n' "$*" >> "$SSHD_TEST_KEYGEN_LOG"
 	umask 077
-	printf '%s\\n' 'fixture-rsa-private-key' > "$SSHD_STORAGE_DIR/ssh_host_rsa_key"
-	printf '%s\\n' 'fixture-ecdsa-private-key' > "$SSHD_STORAGE_DIR/ssh_host_ecdsa_key"
-	printf '%s\\n' 'fixture-ed25519-private-key' > "$SSHD_STORAGE_DIR/ssh_host_ed25519_key"
+	printf '%s\n' 'fixture-rsa-private-key' > "${prefix}_rsa_key"
+	printf '%s\n' 'fixture-ecdsa-private-key' > "${prefix}_ecdsa_key"
+	printf '%s\n' 'fixture-ed25519-private-key' > "${prefix}_ed25519_key"
 	exit 0
 	;;
 -y)
@@ -62,6 +69,7 @@ SSHD_OLD_PATH="$legacy" \
 SSHD_BIN="$bin_dir/sshd" \
 SSHD_KEYGEN_BIN="$bin_dir/ssh-keygen" \
 SSHD_UTMP_FILE="$run_dir/utmp" \
+SSHD_TEST_DEFAULT_KEYGEN_PREFIX="$test_root/default/ssh_host" \
 SSHD_TEST_KEYGEN_LOG="$test_root/keygen.log" \
 SSHD_TEST_SSHD_LOG="$test_root/sshd.log" \
 	"$sshd_script" start
@@ -78,7 +86,11 @@ SSHD_TEST_SSHD_LOG="$test_root/sshd.log" \
 	echo "OpenSSH 9.7 startup unexpectedly created a DSA host key" >&2
 	exit 1
 }
-grep -F -- '-A' "$test_root/keygen.log" >/dev/null
+grep -F -- "-A -f $storage/ssh_host" "$test_root/keygen.log" >/dev/null
+[ ! -e "$test_root/default/ssh_host_rsa_key" ] || {
+	echo "OpenSSH host-key generation ignored the persistent storage prefix" >&2
+	exit 1
+}
 grep -F "HostKey $storage/ssh_host_rsa_key" "$storage/sshd_config" >/dev/null
 grep -F "HostKey $storage/ssh_host_ed25519_key" "$storage/sshd_config" >/dev/null
 if grep -E '^[[:space:]]*HostKey[[:space:]].*ssh_host_dsa_key' "$storage/sshd_config" >/dev/null; then

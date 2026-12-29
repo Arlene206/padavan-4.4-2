@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 0f12bcb74704b2d772f647438aa196321dc45bea (`test(modem): align identity checks with fail-closed parser`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 318a3cb43187026026ac38294e2c34b56d35b518 (`test(modem): cover missing WDM identity metadata`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -70,6 +70,12 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 - Added a focused C regression that writes each incomplete metadata form (missing `pref`, `devnum` or `portid`) and verifies both `modem_node_file_read_identity()` and `modem_node_file_read_node_info()` return `EINVAL` while clearing all output fields. The independent modem/WAN checker now asserts the parser's three-field fail-closed condition and requires this test to be present and invoked. Touching the checker/test paths also causes the corrected USB modem workflow to run on the new source SHA.
 
+- USB modem missing-field regression is closed at host level: exact SHA `318a3cb43187026026ac38294e2c34b56d35b518` WDM/NDIS identity #52598183627 completed SUCCESS; NVRAM #52598183540 and Process inventory/lifecycle #52598183631 also completed SUCCESS. XY-C1 #52598183626 was still building at last inspection; do not claim its TRX/artifact until the same run completes.
+
+- New OpenSSH first-boot defect found and fixed in this checkpoint: `sshd.sh` passed no `-f` prefix to `ssh-keygen -A`, so keys were generated under OpenSSH's default `/etc/ssh` prefix while `sshd_config` points at persistent `$dir_storage`. Production now supplies `$dir_storage/ssh_host`; the host fixture models a distinct default prefix and requires the configured prefix. Inspect the exact-head SSH detached-daemon rollback workflow before treating this as verified.
+
+- Exact SHA `725939e76d4c9a3b05830e59b3367a8aea516281`: DBDC #52597384557 and XY-C1 #52597384699 remained IN_PROGRESS. DBDC's JCG-Q10Pro TRX step had passed and artifact upload was running; JCG-836PRO was still cross-building. XY-C1 was still at Build. Other host regressions, including USB storage #52597384649, Process #52597384570 and NVRAM #52597384578, completed SUCCESS.
+
 ## Verification boundary
 
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: WAN route #52595970290, WAN DHCP #52595970161, Firewall Startup #52595970260, Process inventory/lifecycle #52595970153 and AI handoff #52595970191 completed SUCCESS.
@@ -86,10 +92,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect USB modem WDM/NDIS identity Actions on the new parser-test SHA; require the missing-field GNU89/ASAN/UBSAN regression, corrected workflow predicate and deferred-storage alarm assertion to pass.
-2. Inspect exact SHA `725939e76d4c9a3b05830e59b3367a8aea516281` storage #52597384649, Process #52597384570, NVRAM #52597384578, DBDC #52597384557 and XY-C1 #52597384699; resolve only failures tied to this SHA.
-3. Verify the Optware precise-alarm and storage earliest-deadline slice on the same-SHA Actions; frozen backup remains immutable and physical-router L4 is NOT VERIFIED.
-
+1. Inspect the SSH detached-daemon startup/rollback workflow attached to this checkpoint's main SHA. Require the GNU89/ASAN/UBSAN/source-contract steps to prove `ssh-keygen -A -f "$dir_storage/ssh_host"` is used and that newly generated RSA/Ed25519 keys land under the persistent `$dir_storage` prefix, not the default `/etc/ssh` prefix. Diagnose any exact-head failure from its job logs.
+2. Recheck XY-C1 #52598183626 on `318a3cb43187026026ac38294e2c34b56d35b518` and DBDC #52597384557 / XY-C1 #52597384699 on `725939e76d4c9a3b05830e59b3367a8aea516281`; continue independent work while any run is pending.
+3. Resume the P1 PID 1 startup-result and service-lifecycle review with a distinct caller-backed defect and regression. The backup branch remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

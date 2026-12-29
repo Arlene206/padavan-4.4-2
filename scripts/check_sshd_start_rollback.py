@@ -251,10 +251,13 @@ assert 'HostKey ${rsa_key}' in host_key_config
 assert 'HostKey ${ed25519_key}' in host_key_config
 assert 'HostKey ${dsa_key}' not in host_key_config
 assert '[ ! -f "$rsa_key" ] || [ ! -f "$ed25519_key" ]' in host_key_start
+assert '"$ssh_keygen_bin" -A -f "$dir_storage/ssh_host"' in host_key_start
 assert '[ ! -f "$dsa_key" ]' not in host_key_start
 assert "for i in ssh_host_rsa_key ssh_host_dsa_key" in host_key_start
 assert "OpenSSH 9.7 host-key generation without DSA requirement" in host_key_test
 assert "SSHD_TEST_KEYGEN_LOG" in host_key_test
+assert "SSHD_TEST_DEFAULT_KEYGEN_PREFIX" in host_key_test
+assert 'grep -F -- "-A -f $storage/ssh_host"' in host_key_test
 assert "Verify OpenSSH 9.7 host-key generation does not require DSA" in workflow
 
 for path in (

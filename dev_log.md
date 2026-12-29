@@ -1,3 +1,10 @@
+## 2026-12-29 — Generate OpenSSH host keys under persistent storage
+
+- `sshd.sh::func_start()` configured `HostKey` files below `$dir_storage`, but invoked `ssh-keygen -A` without `-f`. OpenSSH therefore generated missing host keys under its default `/etc/ssh` prefix; the subsequent required-key validation looked in persistent storage and failed first startup when no migrated keys existed.
+- Pass the filename prefix `$dir_storage/ssh_host` with `-A -f`, matching the configured RSA/Ed25519 paths rather than passing the directory itself.
+- Strengthened the host-key persistence regression so its fake keygen uses a separate default prefix unless the exact `-A -f <storage>/ssh_host` invocation is supplied. The source checker requires both production argument and fixture assertions.
+- Exact-head SSH detached-daemon startup/rollback Actions are triggered by the changed script, test and checker; no router L4 claim is made.
+
 ## 2026-12-29 — Test fail-closed USB modem node identity metadata
 
 - The metadata parser requires all three fields (`pref`, `devnum`, `portid`), but existing C coverage exercised valid preferences, malformed values and duplicate keys without independently testing each missing-field case.
