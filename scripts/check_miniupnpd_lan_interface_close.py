@@ -28,7 +28,7 @@ compact = lambda value: "".join(value.split())
 
 assert "close_status = close(socket_fd);" in close_socket
 assert "cannot close MiniUPnP LAN probe socket after %s (errno=%d)" in close_socket
-assert "miniupnpd_lan_interface_cleanup_errno(primary_errno, close_status, close_errno)" in compact(close_socket)
+assert "miniupnpd_lan_interface_cleanup_errno(primary_errno,close_status,close_errno)" in compact(close_socket)
 assert probe.count("miniupnpd_lan_interface_close_probe_socket(") == 4
 assert "(void)close(socket_fd)" not in probe
 for operation in ("SIOCGIFFLAGS ioctl failure", "SIOCGIFADDR ioctl failure",

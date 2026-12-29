@@ -1,3 +1,9 @@
+## 2026-12-30 — Normalize MiniUPnP LAN probe close source contract
+
+- MiniUPnP atomic configuration publication #52589773060 on source SHA `44abbd0bd864418255310cb25947d364d825b57a` failed because `check_miniupnpd_lan_interface_close.py` removed whitespace from the C function body but retained spaces inside the expected helper-call token.
+- Updated the expected token to the compact form. This is a checker-only correction; production MiniUPnP close/error handling and the existing GNU89 regression remain unchanged.
+- The correction requires exact-head MiniUPnP/HTTPD Actions on the resulting SHA. Other exact-44ab failures include an independent RC boot status aggregation C regression and XY-C1 cross-build failure, which remain open for diagnosis.
+
 ## 2026-12-29 — Align dependent WAN source contracts with selective callback cleanup
 
 - Exact SHA `44abbd0bd864418255310cb25947d364d825b57a` exposed four stale downstream source contracts after `remove_cb_links()` became selective:
