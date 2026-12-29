@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `9464496842d431045b44b7d87b2c7b792b36ab3d` (`fix(vpn): report lease append cleanup failures`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `035a64291377dd7db19af981971991903ea2ac55` (`fix(vpn): report lease prune cleanup failures`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -20,14 +20,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
-- Exact parent SHA `9464496842d431045b44b7d87b2c7b792b36ab3d`: 19 Actions were listed at last poll; MiniUPnP network/lease #52573453901 and PPP options #52573453892 were in progress, and the other 17 were queued/pending. There were no completed failures at that poll. This prune change has not yet had its own exact-head Actions run.
+- Prune commit `035a64291377dd7db19af981971991903ea2ac55` initially had 19 exact-head Actions queued/pending. Before the VPN job started, the newly added checker was corrected in this follow-up: its source slicer had over-escaped the newline before the C `failed:` label. The production-source prune cleanup remains unchanged; this checker-only follow-up has a fresh exact-head Actions run pending.
 - Parent `b10b58f32f761c044009cbd23b8b2a7bfdebf009`: 15 Actions passed; XY-C1 #52573066202 and DBDC #52573066117 were still building; NVRAM #52573066156 and Process fail-closed #52573066165 were cancelled after child commits superseded the run. This firmware result predates AP bridge and later VPN source updates, so it is not a current same-SHA firmware PASS.
 - On `c6b0497d7b35d8d91851a4a8d47cdf0b33b1338b`, VPN lifecycle #52572337153 and Process inventory #52572337149 passed. The AP bridge follow-up exact run #52573386311 was still running at last poll; subsequent child commits queued fresh workflows.
 - No local checkout or cross-toolchain is available. Do not claim local GNU89/ASAN, firmware Build/TRX/artifact, physical-router L3 or hardware L4 results until exact-SHA jobs/artifacts prove them. Earlier WDS L3 evidence applies only to `722edf694c34b7af28f232c0923a3ffe37c58e18`.
 
 ## Exact first action for the next GPT
 
-1. Poll the exact-head VPN server lifecycle workflow for this prune cleanup commit; inspect logs if its source-order or GNU89 policy test fails.
+1. Poll the exact-head VPN server lifecycle workflow for this checker correction; verify it locates the C failure label and passes the new prune-cleanup source contract and GNU89 policy regression.
 2. Poll XY-C1 and both DBDC board builds on the newest production-source SHA; verify Build, TRX validation and artifact upload all reference identical source content.
 3. Reconcile pending HTTPD, NVRAM, Process, AP/router, Firewall and WAN Actions without waiting before starting independent tasks.
 4. Continue caller-backed network/WAN/router-state work, preserving first failure status/errno through rollback, descriptor cleanup, diagnostics and PID 1 result publication.

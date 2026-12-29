@@ -1,3 +1,8 @@
+## 2026-12-29 — Fix VPN prune checker failure-label delimiter
+
+- Static review of the newly added VPN prune source contract found an over-escaped newline in the Python checker: it searched for the two-character text `\\nfailed:` instead of the actual newline-prefixed C `failed:` label. The assertion would fail before testing cleanup ordering.
+- Corrected the source slicer to use the actual newline delimiter. No production source changed; the exact-head VPN run for the parent commit was still queued when this was caught.
+
 ## 2026-12-29 — Report VPN lease-prune cleanup failures
 
 - Follow-up review found `vpns_prune_lease_file()` silently discarded failed `fclose()` operations on its source/temporary streams and failed `close()` operations on the source/temp descriptors after a prune error. A failed staged-temp unlink was logged but its errno was not normalized or merged.

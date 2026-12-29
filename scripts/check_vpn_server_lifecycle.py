@@ -678,7 +678,7 @@ require(
     "VPN lease pruning must retain O_NOFOLLOW while retrying bounded EINTR opens",
 )
 
-prune_failed_cleanup = lease_prune[lease_prune.rindex("\\nfailed:"):]
+prune_failed_cleanup = lease_prune[lease_prune.rindex("\nfailed:"):]
 ordered(prune_failed_cleanup, [
     "saved_errno = errno > 0 ? errno : EIO;",
     "cleanup_status = fclose(input);",
