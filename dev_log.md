@@ -1,3 +1,9 @@
+## 2026-12-28 — Update optional-app shutdown checker for printer-excluded firmware stop
+
+- The DNS Forwarder and Ralink IAPP source checks also extracted the public stop_services() wrapper instead of stop_services_internal(). The firmware abort assertion still expected stop_services(0), although the printer transaction now uses stop_services_without_usb_printer(0).
+- Retargeted both checks to the actual shared stop body and updated the firmware caller assertion. Ordinary shutdown continues to use the public stop_services() API.
+- Exact SHA 829844ba failed the process-lifecycle regression in check_optional_app_start_status.py on the stale DNS Forwarder source extraction; independent process tests before that checker passed. Exact-head rerun pending.
+
 ## 2026-12-28 — Retarget service-stop contracts to shared implementation
 
 - The printer transaction refactor intentionally moved the service body into stop_services_internal(stopall, stop_usb_printer), leaving public stop_services() as a thin ABI wrapper. Two source contracts still extracted the wrapper and therefore missed first-errno aggregation and Shadowsocks stop order.

@@ -146,7 +146,7 @@ def check_dns_forwarder_rc_shutdown_registration():
     start_body = extract_c_function_body(
         services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
     )
-    stop_body = extract_c_function_body(services, "stop_services(int stopall)")
+    stop_body = extract_c_function_body(services, "stop_services_internal(int stopall, int stop_usb_printer)")
 
     start_guard = start_body.index("#if defined(APP_DNSFORWARDER)")
     start_end = start_body.index("#endif", start_guard)
@@ -175,7 +175,7 @@ def check_dns_forwarder_rc_shutdown_registration():
 
     firmware_update_body = extract_c_function_body(rc_source, "flash_firmware(void)")
     upnp_stop_call = "upnp_stop_status = stop_upnp();"
-    services_stop_call = "service_stop_status = stop_services(0);"
+    services_stop_call = "service_stop_status = stop_services_without_usb_printer(0);"
     stop_failure = "if (upnp_stop_status != 0 || service_stop_status != 0)"
     assert upnp_stop_call in firmware_update_body
     assert services_stop_call in firmware_update_body
@@ -211,7 +211,7 @@ def check_ralink_iappd_rc_shutdown_registration():
     start_body = extract_c_function_body(
         services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
     )
-    stop_body = extract_c_function_body(services, "stop_services(int stopall)")
+    stop_body = extract_c_function_body(services, "stop_services_internal(int stopall, int stop_usb_printer)")
 
     assert 'system("/usr/bin/iappd.sh restart")' in start_body
     assert 'system("/usr/bin/iappd.sh test")' in start_body
