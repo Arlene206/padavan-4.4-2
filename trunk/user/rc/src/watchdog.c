@@ -922,10 +922,21 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 		reset_status = nvram_set_int_temp(reload_key, 0);
 		reset_errno = errno;
 		if (reset_status != 0) {
+			int readback_status, persisted_marker = -1;
+
+			readback_status = watchdog_nvram_read_int_status(
+				reload_key, 0, &persisted_marker);
+			if (!watchdog_wireless_reload_marker_write_allows_cache_reset(
+				    reset_status, readback_status, persisted_marker)) {
+				logmessage("watchdog",
+					   "%s scheduler cache reset failed; preserving previous state (write=%d errno=%d readback=%d marker=%d)",
+					   band, reset_status, reset_errno,
+					   readback_status, persisted_marker);
+				return;
+			}
 			logmessage("watchdog",
-				   "%s scheduler cache reset failed; preserving previous state (status=%d errno=%d)",
+				   "%s scheduler cache reset reported failure after zero readback; invalidating cached state (status=%d errno=%d)",
 				   band, reset_status, reset_errno);
-			return;
 		}
 		svcStatus[radio_item] = -1;
 		svcStatus[guest_item] = -1;

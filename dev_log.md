@@ -1,3 +1,10 @@
+## 2026-12-29 — Confirm ambiguous watchdog scheduler reload-marker writes
+
+- The wireless manual-control path explicitly documents that an NVRAM setter can fail after its SET ioctl committed (for example, close or transaction-lock release failure), and performs checked readback before deciding whether runtime reconciliation is safe.
+- `watchdog_wireless_band_timecheck()` previously returned immediately on any `nvram_set_int_temp(reload_key, 0)` failure. If that error occurred after the clear committed, the marker was already zero but cached radio/guest notification state remained valid; the next tick would not see a reload marker and could suppress the required re-apply notification.
+- Added a small policy helper that permits cache invalidation after a reported write error only when a checked readback confirms marker zero. Added GNU89 unit cases for committed-after-error, retained marker, readback failure and invalid marker, plus a workflow source-order contract. Production watchdog source uses the checked readback before invalidating caches.
+- Exact-head watchdog-signal-stability Actions are required; no local toolchain is available.
+
 ## 2026-12-30 — Finish process lifecycle WAN callback contract correction
 
 - Process inventory/lifecycle #52591689475 on exact SHA `98d67df257f8eeed9f1a33762da1535360c619a3` passed its preceding scanner, lifecycle, PID-bound cleanup and WAN startup integration checks, then failed at line 2684 of `check_process_lifecycle_integration.py` because one later assertion still demanded the old no-argument callback cleanup.

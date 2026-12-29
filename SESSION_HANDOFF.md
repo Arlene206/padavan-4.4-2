@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 3fc33ec6ef37d3150da7dbbbe039543b0be3d62a (`fix(ci): restore WAN route workflow block indentation`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: b6828d75389b9f7147cc32f2d013598f0ac83776 (`test(process): finish WAN callback integration contract`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -54,22 +54,21 @@ Continue development on `main`, using one atomic main commit per logical source/
 - The first WAN route workflow edit placed one new Python assertion at column 1 instead of inside the YAML `run: |` block. That made the workflow fail before creating any job on SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`; the assertion is now indented consistently with its surrounding block. The semantic callback-policy checks are unchanged.
 
 - The first process-integration checker adjustment left one second assertion in the same WAN teardown section requiring the old exact `callback_cleanup_status = remove_cb_links();` text. The exact-b098 Process lifecycle failure was at this line (2684); the final assertion now checks the status-aware call prefix while the earlier policy-helper assertion guards selective WPACLI retention.
+
+- Watchdog wireless scheduler reload-marker reset now checks back the marker when `nvram_set_int_temp(reload_key, 0)` reports failure. The NVRAM setter can report a late close/transaction-lock release error after its SET ioctl committed (the manual radio/guest path already uses checked readback for this ambiguity). If a checked read confirms the marker is zero, the watchdog invalidates radio/guest notification caches and proceeds; otherwise it preserves caches and retries on the next tick. Added GNU89 policy tests and exact source-order assertions.
 ## Verification boundary
 
-- WAN checker SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`: WAN teardown, Firewall, HTTPD security, USB modem and several MiniUPnP host checks completed SUCCESS. WAN DHCP and WAN route source-contract failures on b099 were corrected in `949f0d35...` and `7dc9e710...`; WAN DHCP passed on 949f, while WAN route needed one additional workflow indentation repair.
-- Exact SHA `98d67df257f8eeed9f1a33762da1535360c619a3`: Process inventory/lifecycle #52591689475 FAILED in `scripts/check_process_lifecycle_integration.py` line 2684 at a second stale expectation for the no-argument callback removal. The same job log shows preceding process scanner, service lifecycle, PID-bound cleanup and earlier WAN assertions PASS. This commit corrects that final stale token.
-- Exact SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`: the route workflow self-run #52592026587 completed failure with zero jobs because an inserted Python assertion was not indented into its YAML block. Commit `3fc33ec6ef37d3150da7dbbbe039543b0be3d62a` repaired that line. AI handoff #52592029256 completed SUCCESS on 7dc9.
-- Exact SHA `3fc33ec6...`: selected MiniUPnP, HTTPD, AI and XY workflows were queued at last inspection; the WAN route self-run was not present in the first-page exact-SHA list and must be rechecked against Actions.
-- Exact b099 SHA: XY-C1 firmware validation #52590843453 remained IN_PROGRESS at last inspection; no firmware Build/TRX/artifact or router L4 is inferred.
-- Exact SHA `1b76d6f...`: MiniUPnP atomic configuration publication #52591025923 completed SUCCESS.
-- No local checkout/toolchain or physical-router hardware is available; local GNU89/ASAN, MIPS Build/TRX/artifacts and L4 are not claimed.
+- Exact SHA `b6828d75389b9f7147cc32f2d013598f0ac83776`: Process inventory/lifecycle #52592556771 completed SUCCESS. The full job passed GNU89/ASAN/UBSAN scanner and fault-injection tests, PID identity revalidation, service lifecycle and all integration assertions including the WAN callback cleanup API. AI handoff documentation #52592556884 completed SUCCESS. All 12 push workflows attached to this SHA completed SUCCESS.
+- WAN route status #52592349412 completed SUCCESS on exact SHA `3fc33ec6ef37d3150da7dbbbe039543b0be3d62a`. Its full checked-interface, route ownership, WAN teardown policy and PPP callback ownership regression steps passed. This validates the corrected workflow/source contracts for the existing WAN source; no new WAN production source was changed afterward.
+- XY-C1 firmware validation #52590843453 completed SUCCESS on exact SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`. Its complete job passed `Build XY-C1`, `Verify TRX output`, and artifact upload; artifact `XY-C1-firmware-b0997cf8f87ab53bfa4122cfb964fd976081c10d` (13,070,026 bytes) exists and is not expired. This validates the product-source snapshot on b099; descendants through `b6828d75389b9f7147cc32f2d013598f0ac83776` changed only checkers and documentation, not production C.
+- The current watchdog reload-marker readback fix has not yet been committed or tested at this checkpoint. Exact-head watchdog workflow is required after commit.
+- No physical-router L4 test was run. Do not claim hardware verification.
 
 ## Exact first action for the next GPT
 
-1. Inspect the Process inventory/lifecycle Action triggered by this checker fix; require all scanner, ASAN/UBSAN, lifecycle and WAN integration assertions to pass.
-2. Reconcile the WAN route status workflow after the YAML indentation repair. If no job is created on the next exact SHA, inspect workflow run metadata and YAML before treating it as a test result.
-3. Recheck XY-C1 #52590843453 on b099 to final status; diagnose the first compiler error if it fails, then require a current-source successor before claiming L3.
-4. Continue the next P1 service-lifecycle/network issue after these exact-head gates; preserve backup unchanged.
+1. Inspect exact-head watchdog-signal-stability Actions for the reload-marker readback fix. Confirm the new GNU89/ASAN/UBSAN policy cases and source-order contract pass.
+2. Continue the next distinct P1 service-lifecycle/network-state defect after that gate; do not reopen completed WAN callback or process inventory slices without new evidence.
+3. Keep the frozen backup unchanged and retain exact-SHA/build/artifact distinctions. Physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

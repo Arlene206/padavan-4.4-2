@@ -317,6 +317,19 @@ jobs:
           assert "watchdog_wireless_state_snapshot(" in cache_compact
           assert cache_compact.index("if(status!=0)") < cache_compact.index("svcStatus[radio_item]=radio_state;")
           assert "nvram_set_int_temp(reload_key,0)" in cache_compact
+          assert "watchdog_wireless_reload_marker_write_allows_cache_reset(" in policy
+          assert "test_reload_marker_write_failure_requires_confirmed_clear" in test
+          reload_write = compact.index("nvram_set_int_temp(reload_key,0)")
+          reload_readback = compact.index(
+              "watchdog_nvram_read_int_status(reload_key,0,&persisted_marker)",
+              reload_write,
+          )
+          reload_resolve = compact.index(
+              "watchdog_wireless_reload_marker_write_allows_cache_reset(reset_status,readback_status,persisted_marker)",
+              reload_readback,
+          )
+          reload_cache_reset = compact.index("svcStatus[radio_item]=-1;", reload_resolve)
+          assert reload_write < reload_readback < reload_resolve < reload_cache_reset
 
           radio = body(wireless, "wireless_radio_schedule_state_status_internal(")
           radio_compact = "".join(radio.split())
