@@ -563,7 +563,11 @@ for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
     assert "intrestart_status=0;" in compact
     # The reload marker is written before guest isolation, WAN recovery and IAPP.
     # Preserve that earlier marker result on the normal completion path.
-    assert "returnwireless_radio_restart_status(restart_status,isolation_status);" in compact
+    # The final result retains the earlier reload-marker status and restores
+    # its errno after the later isolation diagnostics.
+    assert "result_status=wireless_radio_restart_status(restart_status,isolation_status);" in compact
+    assert "returnresult_status;" in compact
+    assert "rc_service_lifecycle_restore_errno(restart_errno);" in compact
     assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
 
 init_bridge = function_body(lan, "int\ninit_bridge(int is_ap_mode, int *switch_wan_status)")

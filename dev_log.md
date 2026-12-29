@@ -1,3 +1,10 @@
+## 2026-12-29 — Align WLAN restart checkers and repair handoff checkpoint
+
+- Exact commit `488d0ef4122c4ee2c056a1eae9547da79ce84784` Wireless radio state run `52535529470` failed in `check_guest_lan_isolation_status.py` because it still asserted the removed direct return expression. Wireless restart NVRAM marker run `52535529449` failed because it still searched for the removed short-circuit DBDC peer VIF start. The underlying wireless policy executable and earlier DBDC/auth cleanup checks passed.
+- Updated the guest-isolation checker to validate the saved final result and marker errno restoration, and changed the authenticator cleanup checker to locate the new sequential peer startup call while retaining the existing order assertions for fail-closed teardown.
+- AI handoff `52535529546`, 802.1X boot rollback `52535529469`, and process lifecycle inventory `52535529454` passed on `488d0ef...`. DBDC cross-build `52535529416`, XY-C1 firmware validation `52535529391`, and NVRAM boundary audit `52535529445` were still running at last poll.
+- Rewrote `SESSION_HANDOFF.md` completely after the preceding partial splice damaged section boundaries. This follow-up changes checkers/continuity only; no additional production source change or local host/MIPS test is claimed.
+
 ## 2026-12-29 — Preserve wireless restart startup failure status and errno
 
 - `restart_wifi_wl()` and `restart_wifi_rt()` previously used short-circuit AP/WDS/AP-client startup expressions, then returned `wireless_restart_rollback_status(restart_status, -1)` after rollback. This discarded the failed helper's actual status; rollback and diagnostics could also overwrite its errno. The same generic `-1` existed after primary and DBDC-peer 802.1X launch failure.

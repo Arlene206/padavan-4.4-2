@@ -112,14 +112,14 @@ for signature, peer_auth, own_auth, peer_band, own_band in (
 for signature, peer_start, peer_band, primary_band, primary_auth in (
     (
         "restart_wifi_wl(int radio_on, int need_reload_conf)",
-        "if(start_wifi_ap_rt(rt_radio_on)<0||",
+        "start_status=start_wifi_ap_rt(rt_radio_on);
         "wireless_restart_stop_band_with_retry(0)",
         "wireless_restart_stop_band_with_retry(1)",
         "auth_daemon_cleanup_status=stop_8021x_wl();",
     ),
     (
         "restart_wifi_rt(int radio_on, int need_reload_conf)",
-        "if(start_wifi_ap_wl(wl_radio_on)<0||",
+        "start_status=start_wifi_ap_wl(wl_radio_on);
         "wireless_restart_stop_band_with_retry(1)",
         "wireless_restart_stop_band_with_retry(0)",
         "auth_daemon_cleanup_status=stop_8021x_rt();",
