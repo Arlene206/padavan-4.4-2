@@ -1,3 +1,8 @@
+## 2026-12-28 — Complete exact handoff checkpoint wording required by CI
+
+- AI handoff contract run #52432811194 on `3efc8c6ea0de04f4f00638472cd473508a266fe0` failed only because `SESSION_HANDOFF.md` lacked the validator's exact cross-session rule phrase `Before context exhaustion`. The prior wording described the handoff checkpoint but did not satisfy this literal contract.
+- Add the explicit before-context-exhaustion requirement to the existing cross-session mandate. No source, test, roadmap, or archive content is changed. Re-run the AI handoff workflow on the resulting exact SHA; the active engineering baseline remains `201d2c3a38e497414e16d64c5f474ed021b50697`.
+
 ## 2026-12-28 — Repair required atomic-main-commit handoff wording
 
 - AI handoff documentation workflow #52432461250 on docs checkpoint `9e12aa47aa1647f3eae1a2ec5dc7f4e81c74140d` failed only because the handoff said “one atomic commit per logical slice” but the validator requires the exact governance phrase “one atomic main commit”. This was a documentation contract failure, not a source or regression failure.
