@@ -2900,7 +2900,7 @@ lan_restart_record_status(int *first_status, const char *operation, int status)
 
 	if (status != 0)
 		logmessage(LOGNAME, "LAN restart %s failed (status=%d, errno=%d)",
-			   operation, status, status_errno > 0 ? status_errno : EIO);
+			   operation, status, recorded_status);
 	*first_status = rc_first_service_start_status(*first_status, recorded_status);
 }
 

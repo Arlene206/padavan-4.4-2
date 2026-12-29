@@ -110,7 +110,8 @@ record_status = function_body(SOURCE, "lan_restart_record_status(")
 require(
     "int status_errno = errno;" in record_status and
     "int recorded_status = lan_restart_stop_errno(status, status_errno);" in record_status and
-    "rc_first_service_start_status(*first_status, recorded_status)" in record_status,
+    "rc_first_service_start_status(*first_status, recorded_status)" in record_status and
+    "status, recorded_status);" in record_status,
     "LAN restart status recorder must preserve a negative operation's captured errno",
 )
 require(

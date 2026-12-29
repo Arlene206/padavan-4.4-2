@@ -1,3 +1,8 @@
+## 2026-12-29 — Log normalized LAN teardown errno rather than stale errno
+
+- `lan_restart_record_status()` preserves the first failure, but its diagnostic still printed raw `errno` when an operation returned a positive errno-style status. A stale errno from an earlier successful operation could therefore be logged as the cause even though the accumulator correctly selected the positive status.
+- Log `recorded_status` as the normalized errno and test that a positive `EACCES` result overrides stale `EBUSY`. Update the source checker to enforce the diagnostic/accumulator consistency.
+
 ## 2026-12-29 — Complete LAN VPN errno checker variable rename
 
 - Final static review of the LAN source checker found one remaining stale reference after rebinding the VPN source assertions: the errno-clear search used `restart.rfind()` instead of the extracted `restart_body`. This would still produce a checker `NameError`.

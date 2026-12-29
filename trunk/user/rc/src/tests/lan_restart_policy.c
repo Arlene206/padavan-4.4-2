@@ -77,6 +77,9 @@ static void test_recorded_status_preserves_first_errno(void)
 
 	/* A negative status with no errno is still fail-closed. */
 	assert(lan_restart_stop_errno(-1, 0) == EIO);
+
+	/* A positive errno-style status must override an unrelated stale errno. */
+	assert(lan_restart_stop_errno(EACCES, EBUSY) == EACCES);
 }
 static void test_full_restart_preserves_vpn_stop_errno(void)
 {
