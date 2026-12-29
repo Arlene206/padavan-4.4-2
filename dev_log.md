@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair USB removal errno checker whitespace
+
+- Exact-head Firewall Startup and USB modem Actions for `3dba270e70913b0d055fb1274a7813d663df7ff8` failed in the shared WAN/modem source checker at line 2836. The production helper has normal C spacing (`saved_errno = scan_error ? scan_error : EIO;`, `errno = saved_errno;`, `return -1;`), but the checker had searched its whitespace-collapsed `compact()` view using whitespace-free tokens. This was a checker-only `ValueError`, after the earlier modem/QMI checks had passed.
+- Align all USB process-removal errno/source-order tokens with the checker’s existing `compact()` representation, including the diagnostic call and return. Independently confirm the captured scan errno precedes publication, diagnostic, restore and negative return in current `usb_modem.c`.
+- No firmware source behavior changed. Exact-head Actions for this checker repair must be inspected; the WAN route regression and WAN DHCP callback regression had passed on the prior SHA.
+
 ## 2026-12-29 — Distinguish WANX disabled and native IPv6 call positions
 
 - Reviewing the full `launch_wanx()` body after the exact-head checker run uncovered another stale sequence assumption: the checker expected both `wan6_up()` calls after the IPv6 PPP-interface selector, but the source intentionally performs disabled-SIT teardown first, then queries the interface selector, then conditionally activates native physical IPv6. This meant the old two-call loop would fail after the newly corrected interface errno matcher.

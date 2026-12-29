@@ -2833,16 +2833,20 @@ print("detect_link bounded modem reconnect retry and status propagation: PASS")
 # across logmessage(), otherwise callers see the logger's errno instead.
 remove_gate = body(USB_SOURCE, "usb_modem_require_no_active_process(const char *process_name)")
 remove_gate_compact = compact(remove_gate)
-remove_errno_capture = remove_gate_compact.index("saved_errno=scan_error?scan_error:EIO;")
-remove_errno_publish = remove_gate_compact.index("errno=saved_errno;", remove_errno_capture)
+remove_errno_capture = remove_gate_compact.index(
+    "saved_errno = scan_error ? scan_error : EIO;"
+)
+remove_errno_publish = remove_gate_compact.index(
+    "errno = saved_errno;", remove_errno_capture
+)
 remove_diagnostic = remove_gate_compact.index(
-    'logmessage(LOGNAME,"refusingUSBmodemremovalwhile%sisactiveorunknown(status=%d,errno=%d)",process_name,presence,saved_errno);',
+    'logmessage(LOGNAME, "refusing USB modem removal while %s is active or unknown (status=%d, errno=%d)", process_name, presence, saved_errno);',
     remove_errno_publish,
 )
 remove_restore = remove_gate_compact.index(
     "rc_service_lifecycle_restore_errno(saved_errno);", remove_diagnostic
 )
-remove_return = remove_gate_compact.index("return-1;", remove_restore)
+remove_return = remove_gate_compact.index("return -1;", remove_restore)
 assert (
     remove_errno_capture < remove_errno_publish < remove_diagnostic
     < remove_restore < remove_return
