@@ -272,6 +272,17 @@ wan_teardown_authenticator_stop_allowed(int ifdown_status)
 }
 
 /*
+ * wpa_cli uses SCRIPT_WPACLI_WAN as its -a event handler. Do not unlink
+ * the callback while interface shutdown or EAPOL-pair shutdown is unknown.
+ */
+static inline int
+wan_teardown_wpacli_callback_remove_allowed(int ifdown_status,
+					    int eapol_stop_status)
+{
+	return ifdown_status == 0 && eapol_stop_status == 0;
+}
+
+/*
  * Route teardown inside stop_wan_locked() is preliminary. Its Kabinet auth
  * cleanup waits for the later checked all-WAN ifdown; normal lease-down
  * callbacks keep the existing immediate cleanup behavior.

@@ -5,12 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e` (`fix(process): revalidate negative proc identity results`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `9c5ceb2d9bbe2e3dddb33500fe8e33fe53f4ec5d` (`docs(ai): restore mandatory handoff checkpoint`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- WAN teardown callback lifetime fix in the current source slice: `auth.c::start_auth_eapol()` launches `wpa_cli` with `-a SCRIPT_WPACLI_WAN`; however, `stop_wan_locked()` deliberately leaves authentication daemons running when interface ifdown is unconfirmed (and can leave the EAPOL pair unconfirmed after a failed stop), then unconditionally removed every callback link. The current change retains only the WPACLI action link until both interface shutdown and EAPOL shutdown are confirmed, while removing unrelated callback links as before. Added GNU89 policy truth-table coverage and a source contract tying the action argument, stop status and link-selection loop together.
 
 - Process inventory P1 race fix on `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: negative identity outcomes now re-read cmdline byte-for-byte and revalidate the final `/proc/PID/stat` start-time/comm generation before returning ABSENT. Exact-head Process inventory/lifecycle #52587430553 completed SUCCESS, including the GNU89/ASAN/UBSAN scanner, allocation/procfs fault injection, identity-revalidation and full lifecycle regression steps. Companion Shared procps scan #52587430043 and lifecycle inventory #52587430202 also completed SUCCESS. This is host L2 PASS; same-source XY-C1 #52587430543 and Wireless DBDC #52587429954 were still IN_PROGRESS at last inspection, so L3 remains unverified.
 
@@ -43,18 +45,18 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Verification boundary
 
 - Exact source SHA `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e`: Process inventory/lifecycle #52587430553 completed SUCCESS. All job steps passed, including production scanner GNU89 + ASAN + UBSAN, procfs/allocation fault injection, negative identity revalidation, PID-file readers and whole service-lifecycle regression. Companion Shared procps PID scan #52587430043 and process lifecycle inventory #52587430202 also completed SUCCESS. Host L2 PASS for this source slice.
-- Same source SHA `fcf1d29...`: XY-C1 #52587430543 and Wireless DBDC #52587429954 were still IN_PROGRESS at the latest check. No target Build/TRX/artifact or hardware result is inferred from host tests; L3/L4 remain NOT VERIFIED.
-- Exact checker SHA `9823442a1264e0d03648da6246a27fa7fc704b62`: USB storage hotplug #52588303438 is IN_PROGRESS in the BusyBox 1.24.2/Optware ash step; its first 23 steps passed. The corrected system-time source contract has not yet executed.
-- Exact same SHA `9823442...`: AI handoff documentation #52588303393 FAILED because the previous checkpoint edit accidentally removed the required `## Mandatory handoff checkpoint` section and its exact conditional-edit sentence. The required section is restored below in this corrective checkpoint; a new exact-head documentation run must pass.
+- Same source SHA `fcf1d29...`: XY-C1 #52587430543 was still in Build; DBDC #52587429954 had JCG-Q10Pro Build/TRX/artifact SUCCESS while JCG-836PRO was still cross-building. This does not validate the subsequent WAN source change; L3 remains incomplete for the full firmware matrix.
+- Exact checker SHA `9823442a1264e0d03648da6246a27fa7fc704b62`: USB storage hotplug #52588303438 completed SUCCESS. XY-C1 #52588303469 also completed SUCCESS, but production Build, TRX verification and artifact upload were SKIPPED because that commit changed no firmware production inputs; this was host-only validation, not L3.
+- Exact same SHA `9823442...`: AI handoff documentation #52588303393 FAILED because the mandatory checkpoint heading was missing. Commit `9c5ceb2d9bbe2e3dddb33500fe8e33fe53f4ec5d` restored the section and rules; exact-head AI handoff #52588747266 on `9c5ceb2...` completed SUCCESS.
 - Exact earlier SHA `ca48bb78e62b057a740d769077749d35f6e95838`: USB hotplug #52586559863 failed only at `scripts/check_storage_safe_remove.py` after the first 65 checks passed. This was a stale source-contract assertion, not a reported production runtime regression.
 - No local checkout or cross-toolchain is available. Local GNU89/ASAN, MIPS firmware Build/TRX/artifact, and physical-router L4 have not been run in this environment.
 
 ## Exact first action for the next GPT
 
-1. Inspect the new AI handoff documentation run triggered by restoration of the mandatory checkpoint section; require exact-head PASS and inspect its log if it fails again.
-2. Inspect the USB storage hotplug run triggered by the latest main SHA when present. Confirm the exact `check_storage_safe_remove.py` contract and all storage regressions complete; #52588303438 on `9823442...` was still in its BusyBox/Optware ash step when superseded.
-3. Reconcile same-source `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e` XY-C1 #52587430543 and Wireless DBDC #52587429954. Process inventory/lifecycle host regressions already PASS on that source SHA.
-4. Continue the ranked P1 service-lifecycle or network/router-state queue after resolving the exact-head failures; preserve the frozen backup and use non-forced expected-SHA updates.
+1. Inspect the WAN teardown stability Action triggered by this source commit on its exact SHA. Confirm the GNU89 policy regression and source contract prove `SCRIPT_WPACLI_WAN` is retained unless both all-interface ifdown and `stop_auth_eapol()` succeed; inspect exact failing logs if needed.
+2. Process inventory negative-observation fix passed host regression on `fcf1d29a7b6bdb6f3891a9d408ad45d96998c26e` (#52587430553, #52587430202, #52587430043). On that same source SHA, XY-C1 #52587430543 was still building and DBDC #52587429954 had JCG-Q10Pro complete but JCG-836PRO still building. The current WAN commit changes production input and needs its own same-SHA Build/TRX/artifact matrix; do not carry forward old L3 evidence.
+3. Confirmed adjacent validation: USB hotplug #52588303438 on `9823442...` SUCCESS; HTTPD security #52588303398 on `9823442...` SUCCESS; AI handoff #52588747266 on `9c5ceb2...` SUCCESS. XY-C1 #52588303469 on `9823442...` was host-only (firmware Build/TRX/artifact SKIPPED).
+4. Continue the next caller-backed P1 lifecycle/network defect while unrelated firmware checks run. Keep the frozen backup unchanged and fetch live `main` before every non-forced expected-SHA update.
 
 ## Mandatory handoff checkpoint
 

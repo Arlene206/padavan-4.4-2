@@ -149,6 +149,16 @@ test_authenticators_stop_only_after_all_wan_interfaces_are_down(void)
 }
 
 static void
+test_wpacli_action_link_removal_requires_confirmed_eapol_stop(void)
+{
+	assert(wan_teardown_wpacli_callback_remove_allowed(0, 0) == 1);
+	assert(wan_teardown_wpacli_callback_remove_allowed(-1, 0) == 0);
+	assert(wan_teardown_wpacli_callback_remove_allowed(EBUSY, 0) == 0);
+	assert(wan_teardown_wpacli_callback_remove_allowed(0, -1) == 0);
+	assert(wan_teardown_wpacli_callback_remove_allowed(0, EIO) == 0);
+}
+
+static void
 test_route_authenticator_stop_is_deferred_for_whole_wan_teardown(void)
 {
 	assert(wan_teardown_route_authenticator_stop_allowed(0, 1) == 1);
@@ -681,6 +691,7 @@ main(void)
 	test_duplicate_names_are_attempted_once();
 	test_empty_management_interface_still_tears_down_wan_targets();
 	test_authenticators_stop_only_after_all_wan_interfaces_are_down();
+	test_wpacli_action_link_removal_requires_confirmed_eapol_stop();
 	test_route_authenticator_stop_is_deferred_for_whole_wan_teardown();
 	test_invalid_required_inputs_fail_without_side_effects();
 	test_wan_bridge_lookup_distinguishes_absence_from_errors();

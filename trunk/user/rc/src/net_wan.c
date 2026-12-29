@@ -4027,10 +4027,13 @@ create_cb_links(void)
  return 0;
 }
 static int
-remove_cb_links(void)
+remove_cb_links(int remove_wpacli)
 {
  size_t i;int first_error=0;
  for(i=0;i<WAN_CALLBACK_LINK_COUNT;++i){
+  if(!remove_wpacli&&
+     strcmp(wan_callback_link_paths[i],SCRIPT_WPACLI_WAN)==0)
+   continue;
   if(ppp_callback_link_remove("/sbin/rc",wan_callback_link_paths[i])!=0){
    int remove_errno=errno?errno:EIO;
    if(first_error==0)first_error=remove_errno;
@@ -4151,7 +4154,7 @@ start_wan_internal(int *remote_service_status_out)
 		wan_start_status = rc_first_service_start_status(
 			wan_start_status, vlan_result);
 		logmessage(LOGNAME, "aborting WAN startup: WAN VLAN configuration failed (%d)", vlan_result);
-		cleanup_status = remove_cb_links();
+		cleanup_status = remove_cb_links(1);
 		if (cleanup_status != 0)
 			logmessage(LOGNAME, "WAN startup callback cleanup incomplete (status=%d)", cleanup_status);
 		abort_status = wan_start_abort_with_remote_service_status(
@@ -4173,7 +4176,7 @@ start_wan_internal(int *remote_service_status_out)
 			wan_start_status, vlan_result);
 		logmessage(LOGNAME, "aborting WAN startup: AP-client WISP migration failed (status=%d)",
 			   vlan_result);
-		cleanup_status = remove_cb_links();
+		cleanup_status = remove_cb_links(1);
 		if (cleanup_status != 0)
 			logmessage(LOGNAME, "WAN startup callback cleanup incomplete (status=%d)", cleanup_status);
 		abort_status = wan_start_abort_with_remote_service_status(
@@ -5241,6 +5244,7 @@ stop_wan_locked(void)
 {
 	int unit, wan_proto = 0, proto_status, ifdown_status, stop_status = -1;
 	int callback_cleanup_status, modem_status, ifname_status;
+	int eapol_stop_status = -1;
 	int is_usb_modem, is_ndis_modem = 0;
 	int manual_ifname_is_current_wan = 0;
 	int pause_status, pause_errno, resume_status;
@@ -5561,7 +5565,7 @@ stop_wan_locked(void)
 	 * be up. A failed ifdown must not leave a live WAN endpoint unauthenticated.
 	 */
 	if (wan_teardown_authenticator_stop_allowed(ifdown_status)) {
-		int eapol_stop_status, kabinet_stop_status;
+		int kabinet_stop_status;
 
 		errno = 0;
 		eapol_stop_status = stop_auth_eapol();
@@ -5594,7 +5598,9 @@ stop_wan_locked(void)
 	}
 
 	errno = 0;
-	callback_cleanup_status = remove_cb_links();
+	callback_cleanup_status = remove_cb_links(
+		wan_teardown_wpacli_callback_remove_allowed(
+			ifdown_status, eapol_stop_status));
 	if (callback_cleanup_status != 0)
 		callback_errno = wan_teardown_first_error_errno(
 			callback_errno, callback_cleanup_status, errno);

@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/auth.c"
       - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
@@ -26,6 +27,7 @@ on:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/auth.c"
       - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
@@ -80,6 +82,7 @@ jobs:
           root = Path(".")
           rc = root / "trunk/user/rc/src"
           source = (rc / "net_wan.c").read_text()
+          auth_source = (rc / "auth.c").read_text()
           mwan = (root / "trunk/user/pppoe/mwan.sh").read_text()
           mwan_test = (root / "trunk/user/pppoe/tests/mwan_lifecycle.sh").read_text()
           lan6 = (rc / "net_lan6.c").read_text()
@@ -236,18 +239,33 @@ jobs:
           assert "ifdown_status != ENODEV" in usbnet_stop
           assert "return result;" in usbnet_stop
           assert stop.index(dhcp_client_gate) < stop.index(wan_daemon_gate) < stop.index("modem_stop_status = stop_wan_usbnet();") < stop.index(teardown)
-          teardown_path = stop[stop.index(teardown):stop.index("remove_cb_links();")]
+          teardown_path = stop[stop.index(teardown):stop.index("callback_cleanup_status = remove_cb_links(")]
           assert "usbnet_ifname" in teardown_path
-          assert stop.index(teardown) < stop.index("remove_cb_links();")
+          assert stop.index(teardown) < stop.index("callback_cleanup_status = remove_cb_links(")
           auth_gate = "if (wan_teardown_authenticator_stop_allowed(ifdown_status)) {"
           eapol_stop = "eapol_stop_status = stop_auth_eapol();"
           kabinet_stop = "kabinet_stop_status = stop_auth_kabinet();"
           assert stop.index(teardown) < stop.index(auth_gate) < stop.index(eapol_stop)
-          assert stop.index(eapol_stop) < stop.index(kabinet_stop) < stop.index("callback_cleanup_status = remove_cb_links();")
+          callback_cleanup = "callback_cleanup_status = remove_cb_links("
+          assert stop.index(eapol_stop) < stop.index(kabinet_stop) < stop.index(callback_cleanup)
           assert "preserving WAN authentication daemons because WAN interface shutdown is unconfirmed" in stop
           assert "test_authenticators_stop_only_after_all_wan_interfaces_are_down" in teardown_test
           auth_gate_policy = function_body(wan_teardown_policy, "wan_teardown_authenticator_stop_allowed(")
           assert "return ifdown_status == 0;" in auth_gate_policy
+          eapol_start = function_body(auth_source, "start_auth_eapol(char *ifname, int unit, int eap_algo)")
+          assert '"-a", SCRIPT_WPACLI_WAN' in eapol_start
+          callback_policy = function_body(wan_teardown_policy, "wan_teardown_wpacli_callback_remove_allowed(")
+          assert "return ifdown_status == 0 && eapol_stop_status == 0;" in callback_policy
+          callback_remove = function_body(source, "remove_cb_links(int remove_wpacli)")
+          callback_remove_compact = "".join(callback_remove.split())
+          assert "if(!remove_wpacli&&strcmp(wan_callback_link_paths[i],SCRIPT_WPACLI_WAN)==0)continue;" in callback_remove_compact
+          assert source.count("remove_cb_links(1)") == 2
+          assert "int eapol_stop_status = -1;" in stop
+          stop_compact = "".join(stop.split())
+          expected_cleanup = "callback_cleanup_status=remove_cb_links(wan_teardown_wpacli_callback_remove_allowed(ifdown_status,eapol_stop_status));"
+          assert expected_cleanup in stop_compact
+          assert "test_wpacli_action_link_removal_requires_confirmed_eapol_stop" in teardown_test
+          assert source.index("remove_cb_links(int remove_wpacli)") < source.index("stop_wan_locked(void)")
           deferred_route_down = "stop_status = wan_down_internal(man_ifname, unit, 1, 1);"
           assert deferred_route_down in stop
           assert stop.index(deferred_route_down) < stop.index(teardown)

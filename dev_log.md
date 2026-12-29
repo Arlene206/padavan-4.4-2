@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve WPA CLI action callback while authentication may remain live
+
+- `auth.c::start_auth_eapol()` launches `wpa_cli` with `-a SCRIPT_WPACLI_WAN`, making that callback link part of the running daemon's event-handler contract.
+- `stop_wan_locked()` intentionally preserves WAN authenticators when any managed interface fails to go down. It also treats an unsuccessful `stop_auth_eapol()` as an incomplete stop. The old unconditional `remove_cb_links()` nevertheless removed the WPA CLI action link in either case.
+- Callback cleanup is now selective: startup aborts still remove every link; WAN stop preserves only `SCRIPT_WPACLI_WAN` unless both interface ifdown and EAPOL shutdown report success. Other callback links continue to be cleaned.
+- Added a GNU89 policy truth table and source checks for the `-a` consumer, cleanup loop and ordered stop results. Exact-head WAN Actions are required; no local compile or hardware result is claimed.
+
 ## 2026-12-30 — Restore the mandatory handoff checkpoint after exact-head failure
 
 - AI handoff documentation #52588303393 on exact SHA `9823442a1264e0d03648da6246a27fa7fc704b62` failed because the preceding SESSION_HANDOFF.md rewrite accidentally dropped the required `## Mandatory handoff checkpoint` heading and its exact conditional-edit sentence.
