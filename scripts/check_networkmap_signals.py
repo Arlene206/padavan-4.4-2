@@ -633,7 +633,7 @@ for token in ("test_rejects_symlink", "test_rejects_hard_link",
               "networkmap_lifecycle_lock_release"):
     assert token in lifecycle_lock_test
 
-stop_services = function_body(services, "stop_services(int stopall)")
+stop_services = function_body(services, "stop_services_internal(int stopall, int stop_usb_printer)")
 assert 'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "networkmap", stop_networkmap());' in stop_services
 assert "errno = stop_errno;" in stop_services
 assert "return stop_status;" in stop_services

@@ -1,3 +1,9 @@
+## 2026-12-28 — Update service-stop source contracts for firmware printer transaction
+
+- Refactoring the service group into `stop_services_internal(stopall, stop_usb_printer)` left the public `stop_services()` ABI as a thin wrapper. Two independent regression contracts still extracted the wrapper as if it contained every stop hook, causing unrelated NetworkMap and Detect Internet CI failures.
+- Updated those contracts to inspect the shared internal stop implementation. The Detect Internet firmware-order contract now explicitly covers UPnP → transactional printer stop → generic services without duplicate printer hooks → PPPoE, including the printer failure rollback/abort boundary.
+- No production code changed in this checker-only follow-up.
+
 ## 2026-12-28 — Exclude duplicate printer hooks from generic firmware stop
 
 - The dedicated printer transaction runs before generic service teardown so it can snapshot the original daemon group. Avoid invoking the individual printer stop hooks again, which would create a second stop pass and a race for a concurrent restart: added `stop_services_without_usb_printer(0)` for firmware preparation.
