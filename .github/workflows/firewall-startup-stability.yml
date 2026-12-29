@@ -494,7 +494,7 @@ jobs:
           router = open("trunk/user/rc/src/rc.c", encoding="utf-8").read()
           startup_test = open("trunk/user/rc/src/tests/firewall_startup_policy.c", encoding="utf-8").read()
           start = services.index("start_services_once(int is_ap_mode")
-          stop = services.index("\nint\nstop_services", start)
+          stop = services.index("\nstatic int\nstop_services_internal(int stopall, int stop_usb_printer)", start)
           boot = services[start:stop]
           preflight_start = services.index(
               "services_prepare_boot_listener_policy(int allow_protected_listeners,"

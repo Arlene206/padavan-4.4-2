@@ -1,3 +1,8 @@
+## 2026-12-28 — Fix firewall workflow boundary after service-stop refactor
+
+- Exact eabb HTTP-independent Firewall Startup Actions failed because the boot-start checker ended its start_services_once() slice at the prefix "\nint\nstop_services". That prefix now matched stop_services_internal() first, so the "no stop calls during startup" assertion accidentally scanned the full service-stop implementation.
+- Changed the boundary to the exact stop_services_internal() definition. This keeps the checker scoped to the startup implementation and excludes the separate stop implementation it was intended to ignore. No product-source change.
+
 ## 2026-12-28 — Update HTTPD workflow's Optware post-hook unmount contract
 
 - Exact eabb02de536145f6dfe2ff6c67dbdea84939c81f HTTPD Actions failed on an obsolete source assertion requiring every rmdir(entry->mountpoint) to follow the C umount call. The new safe path intentionally removes the mountpoint directory immediately when the Optware hook has already detached /opt, and only calls umount when a fresh inventory confirms the original device still owns the path.
