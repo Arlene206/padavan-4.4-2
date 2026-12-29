@@ -1,3 +1,8 @@
+## 2026-12-29 — Align PID 1 path assertions in process lifecycle integration
+
+- The comprehensive Process lifecycle run reached the final integration checker after all preceding C/ASan/UBSan process, service and daemon regressions passed. It then raised `ValueError: substring not found` because two checker strings still expected `system("dev_init.sh")` although PID 1 now invokes `system("/sbin/dev_init.sh")` and `system("/sbin/dev_init.sh -l")`.
+- Updated those two assertions to the absolute paths; the next exact-SHA run must verify the checker and the preceding PID-file-only callback tests.
+
 ## 2026-12-29 — Pass the lifecycle callback context in the PID-file-only test
 
 - The first exact-head Service lifecycle run failed at compile time because the new notification regression supplied four arguments to a five-argument API. Added the fake callback context argument before `SIGUSR1`; production policy code was not implicated by this compiler error.

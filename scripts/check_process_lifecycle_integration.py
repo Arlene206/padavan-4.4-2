@@ -82,8 +82,8 @@ assert (
 assert "mtd_unlock_status, mtd_unlock_wait_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
 
 pid1_main_loop = c_function_body(init_source, "init_main_loop(void)")
-dev_init_call = 'dev_init_wait_status = system("dev_init.sh");'
-dev_init_alt_call = 'dev_init_wait_status = system("dev_init.sh -l");'
+dev_init_call = 'dev_init_wait_status = system("/sbin/dev_init.sh");'
+dev_init_alt_call = 'dev_init_wait_status = system("/sbin/dev_init.sh -l");'
 dev_init_call_at = pid1_main_loop.index(dev_init_call)
 dev_init_alt_at = pid1_main_loop.index(dev_init_alt_call)
 dev_init_clear_at = pid1_main_loop.rfind("errno = 0;", 0, dev_init_call_at)

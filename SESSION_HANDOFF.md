@@ -5,12 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: efe65afca4dab8e9483f173088c4dee0785f6804 (`test(rc): load lifecycle regression source before assertions`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: b1dea87e60ee3f4159f1f40cda53425ebd2cc13f (`test(rc): pass lifecycle context to notification regression`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- Follow-up Process lifecycle source-contract fix: #52603137670 on SHA `c76ab15335774600ac536203ec82867a5bbffd26` passed all service/daemon tests but the integration checker still expected the old bare `system("dev_init.sh")` calls. The live `init.c` had already moved to `/sbin/dev_init.sh`; updated both normal- and low-RAM call strings to match the boot-critical absolute path.
 
 - Service lifecycle regression compile fix: `test_pidfile_only_targets_do_not_require_process_scan()` now passes its `&context` argument to `service_lifecycle_notify_targets()` before `SIGUSR1`, matching the five-argument API. This fixes the GNU89 `-Werror=int-conversion`/too-few-arguments failure from #52603700284.
 
@@ -104,6 +106,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- Exact SHA `c76ab15335774600ac536203ec82867a5bbffd26`: Process inventory #52603137715 PASS; NVRAM audit #52603137674 PASS; HTTPD #52603137787 PASS; 802.1x #52603137729 PASS; MiniUPnP NFQUEUE #52603137703, UDP #52603137682, text input #52603137685, options #52603137633, SSDP #52603137836 and select descriptor #52603137819 PASS; AI handoff #52603137627 PASS. The larger Process lifecycle regression #52603137670 failed only at `check_process_lifecycle_integration.py` because two assertions still expected bare `dev_init.sh`; all preceding compile/injected process and service tests in that workflow passed, including PID-file identity tests. Both assertions are corrected here.
+- Exact SHA `19f772a3d92a6b3c1eff23ccbb9b43462c1e1ca7`: Process lifecycle inventory #52603701711 PASS, proving the direct PID-file writer identity path; Service lifecycle ESRCH #52603700284 failed only because the new notification regression omitted `&context`, fixed in `b1dea87e60ee3f4159f1f40cda53425ebd2cc13f`. That compile-fix SHA's exact Service/Process workflows were still IN_PROGRESS at last poll.
+
 - The first Service lifecycle ESRCH workflow for the PID-file-only target change (#52603700284, SHA `19f772a3d92a6b3c1eff23ccbb9b43462c1e1ca7`) stopped at GNU89 compilation: the new notification test omitted the required `&context` callback argument, so the signal number was passed in the context slot. Corrected the test invocation; production policy callback validation compiled through syntax parsing but the test suite had not yet executed.
 
 - Exact SHA `9b79e91f040b931244a9a5ddcaf31097dcc61284`: Process lifecycle inventory #52602945039 PASS; shared procps PID scan fail-closed #52602945015 PASS; Service lifecycle ESRCH race #52602945174 PASS; VPN server lifecycle stability #52602945393 PASS. XY-C1 firmware #52602945315 and DBDC cross-build #52602944968 remained IN_PROGRESS at last inspection.
@@ -138,8 +143,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Service lifecycle ESRCH and Process lifecycle Actions after the `&context` test compile correction and checker-order correction. Require the PID-file-only stop/notification regression to execute and pass under GNU89/ASAN/UBSAN.
-2. Recheck the prior `c76ab15335774600ac536203ec82867a5bbffd26` run set. The AI handoff run logged an over-limit `REFACTOR_ROADMAP.md` snapshot at 132465 bytes, while the current main roadmap should be remeasured and brought under 131072 bytes if it has regressed.
+1. Inspect exact-SHA Process lifecycle and Service lifecycle ESRCH runs after the absolute `/sbin/dev_init.sh` checker correction and the `&context` test fix. Require all GNU89/ASAN/UBSAN policy binaries and the Python source-contract checker to pass.
+2. Diagnose any remaining exact-head failure from its job log. In particular confirm the PID-file-only target stop and notification cases execute with `ops->scan == NULL`, and the Process integration checker accepts both PID1 absolute path variants.
 3. Continue P1 caller-backed service/PID 1 lifecycle work while independent firmware builds run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
