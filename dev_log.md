@@ -1,3 +1,9 @@
+## 2026-12-29 — Anchor AP main failure-gate lookup after normalization
+
+- Exact-SHA Wireless radio state run `52554550710` on `6c0826de3f4c2443f51c1753348b1d8535f664e3` passed compiled wireless/guest policy tests and all preceding source checks, then failed in the inline AP-main startup ordering contract for `start_wifi_ap_rt_internal`.
+- The checker searched for the first `if (operation_status != 0)` in the whole function; that function has an earlier, unrelated status gate in the RT3352 MII branch. The assertion now anchors the relevant gate after the normalized `wif_control(IFNAME_2G_MAIN, 1)` call, then checks rollback and errno-preserving return order. Applied identically to both AP bands.
+- This is a source-contract checker correction, not a C behavior change. DBDC and XY-C1 builds at the parent SHA are still in progress; exact-head Actions on this correction must validate the wireless regression.
+
 ## 2026-12-29 — Keep non-MII AP errno local out of RT3352 builds
 
 - A compile-matrix review of the primary AP status propagation change found `operation_errno` is only referenced in the non-RT3352 AP branch of `start_wifi_ap_rt_internal()`; the RT3352 MII branch reuses `operation_status` but does not need that errno local.

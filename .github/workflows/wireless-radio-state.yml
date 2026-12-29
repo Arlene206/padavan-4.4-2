@@ -1523,14 +1523,22 @@ jobs:
                   f"operation_status=wif_control({ifname},1);",
                   "operation_errno=errno;",
                   "operation_status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
-                  "if(operation_status!=0){",
-                  f"wireless_interface_start_failure_rollback({ifname},operation_status,cleanup_failure_status_out);",
-                  "errno=-operation_status;returnoperation_status;",
               )
               assert all(marker in compact for marker in status_order), name
               assert [compact.index(marker) for marker in status_order] == sorted(
                   compact.index(marker) for marker in status_order
               ), name
+              normalize_pos = compact.index(status_order[-1])
+              failure_gate_pos = compact.index("if(operation_status!=0){", normalize_pos)
+              rollback_call = (
+                  f"wireless_interface_start_failure_rollback({ifname},"
+                  "operation_status,cleanup_failure_status_out);"
+              )
+              rollback_pos = compact.index(rollback_call, failure_gate_pos)
+              return_pos = compact.index(
+                  "errno=-operation_status;returnoperation_status;", rollback_pos
+              )
+              assert normalize_pos < failure_gate_pos < rollback_pos < return_pos, name
 
           # Guest VIFs intentionally use the opposite order from main APs:
           # keep each guest DOWN, attach its bridge port, publish isolation,
