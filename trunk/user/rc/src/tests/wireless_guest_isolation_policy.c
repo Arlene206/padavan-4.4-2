@@ -24,10 +24,14 @@ test_first_failure_and_independent_later_operations(void)
 	wireless_guest_isolation_status_t status;
 
 	wireless_guest_isolation_status_reset(&status);
+	errno = EACCES;
 	wireless_guest_isolation_status_record(&status, "5GHz bridge isolation", -1);
+	errno = EPERM;
 	wireless_guest_isolation_status_record(&status, "2.4GHz bridge isolation", 0);
 	wireless_guest_isolation_status_record(&status, "ebtables flush", 256);
+	assert(status.first_errno == EACCES);
 	assert(wireless_guest_isolation_status_result(&status) == -EIO);
+	assert(errno == EACCES);
 	assert(status.first_status == -1);
 	assert(status.failure_count == 2);
 	assert(strcmp(status.first_operation, "5GHz bridge isolation") == 0);
@@ -39,8 +43,11 @@ test_positive_system_wait_status_is_a_failure(void)
 	wireless_guest_isolation_status_t status;
 
 	wireless_guest_isolation_status_reset(&status);
+	errno = EACCES;
 	wireless_guest_isolation_status_record(&status, "ebtables rule", 256);
+	assert(status.first_errno == EIO);
 	assert(wireless_guest_isolation_status_result(&status) == -EIO);
+	assert(errno == EIO);
 	assert(status.first_status == 256);
 	assert(status.failure_count == 1);
 	assert(strcmp(status.first_operation, "ebtables rule") == 0);
@@ -52,10 +59,13 @@ test_later_failures_do_not_replace_first_error(void)
 	wireless_guest_isolation_status_t status;
 
 	wireless_guest_isolation_status_reset(&status);
+	errno = 0;
 	wireless_guest_isolation_status_record(&status, "module load", ENODEV);
+	errno = EACCES;
 	wireless_guest_isolation_status_record(&status, "flush", EIO);
 	wireless_guest_isolation_status_record(&status, "rule install", -1);
 	assert(status.first_status == ENODEV);
+	assert(status.first_errno == ENODEV);
 	assert(status.failure_count == 3);
 	assert(strcmp(status.first_operation, "module load") == 0);
 }
@@ -69,9 +79,12 @@ test_control_result_preserves_changed_boolean_only_on_success(void)
 	assert(wireless_guest_isolation_control_result(0, &status) == 0);
 	assert(wireless_guest_isolation_control_result(1, &status) == 1);
 
+	errno = 0;
 	wireless_guest_isolation_status_record(&status, "ebtables rules", 256);
 	assert(wireless_guest_isolation_control_result(0, &status) == -EIO);
+	assert(errno == EIO);
 	assert(wireless_guest_isolation_control_result(1, &status) == -EIO);
+	assert(errno == EIO);
 }
 
 typedef struct {

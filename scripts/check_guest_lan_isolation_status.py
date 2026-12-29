@@ -71,6 +71,15 @@ assert "void restart_guest_lan_isolation(void);" not in rc_header
 
 record = function_body(wifi, "static void\nwireless_guest_isolation_record(", last=True)
 assert "wireless_guest_isolation_status_record(status, operation, operation_status);" in record
+assert record.index("wireless_guest_isolation_status_record(") < record.index("logmessage(")
+assert "errno = status->first_errno > 0 ? status->first_errno : EIO;" in record
+status_result = function_body(policy, "wireless_guest_isolation_status_result(")
+assert "errno = status && status->first_errno > 0 ?" in status_result
+assert "status->first_errno = wireless_guest_isolation_status_operation_errno(" in policy
+assert "operation_status > 255" in policy
+for token in ("first_errno == EACCES", "errno == EACCES",
+              "status.first_errno == EIO", "errno == EIO"):
+    assert token in regression
 filter_body = function_body(wifi, "static void\nebtables_filter_guest_ap(")
 assert filter_body.count("doSystem(") == filter_body.count("wireless_guest_isolation_record(")
 assert "WIRELESS_GUEST_IPV6_ICMP_ROUTER_SOLICITATION" in filter_body

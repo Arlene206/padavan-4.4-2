@@ -5,9 +5,27 @@
 
 typedef struct {
 	int first_status;
+	int first_errno;
 	unsigned int failure_count;
 	const char *first_operation;
 } wireless_guest_isolation_status_t;
+
+static inline int
+wireless_guest_isolation_status_operation_errno(int operation_status,
+						int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	/* system()/wait statuses are not errno values. */
+	if (operation_status > 255)
+		return EIO;
+	/* Aggregate helpers return -EIO but retain the original errno separately. */
+	if (operation_status == -1 || operation_status == -EIO)
+		return operation_errno > 0 ? operation_errno : EIO;
+	if (operation_status < 0)
+		return -operation_status;
+	return operation_status;
+}
 
 static inline void
 wireless_guest_isolation_status_reset(wireless_guest_isolation_status_t *status)
@@ -15,6 +33,7 @@ wireless_guest_isolation_status_reset(wireless_guest_isolation_status_t *status)
 	if (!status)
 		return;
 	status->first_status = 0;
+	status->first_errno = 0;
 	status->failure_count = 0;
 	status->first_operation = 0;
 }
@@ -23,10 +42,14 @@ static inline void
 wireless_guest_isolation_status_record(wireless_guest_isolation_status_t *status,
 				       const char *operation, int operation_status)
 {
+	int operation_errno = errno;
+
 	if (!status || operation_status == 0)
 		return;
 	if (status->first_status == 0) {
 		status->first_status = operation_status;
+		status->first_errno = wireless_guest_isolation_status_operation_errno(
+			operation_status, operation_errno);
 		status->first_operation = operation;
 	}
 	status->failure_count++;
@@ -35,7 +58,12 @@ wireless_guest_isolation_status_record(wireless_guest_isolation_status_t *status
 static inline int
 wireless_guest_isolation_status_result(const wireless_guest_isolation_status_t *status)
 {
-	return (status && status->first_status == 0) ? 0 : -EIO;
+	if (!status || status->first_status != 0) {
+		errno = status && status->first_errno > 0 ?
+			status->first_errno : EIO;
+		return -EIO;
+	}
+	return 0;
 }
 
 /*

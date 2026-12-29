@@ -430,7 +430,7 @@ wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 			   status.first_operation ? status.first_operation : "unknown",
 			   status.first_status, status.failure_count);
 		rc_service_lifecycle_restore_errno(
-			wireless_radio_startup_failure_errno(0, result));
+			status.first_errno > 0 ? status.first_errno : EIO);
 	}
 	return result;
 }
@@ -475,7 +475,7 @@ wireless_guest_restart_fail_closed_with_context(const char *operation,
 			   status.first_operation ? status.first_operation : "unknown",
 			   status.first_status, status.failure_count);
 		rc_service_lifecycle_restore_errno(
-			wireless_radio_startup_failure_errno(0, result));
+			status.first_errno > 0 ? status.first_errno : EIO);
 	}
 	return result;
 }
@@ -5597,6 +5597,7 @@ control_guest_wl(int guest_on, int manual)
 			if (isolation_status != 0)
 				goto finish_wl;
 			if (!wif_control_success(ifname_ap, 1)) {
+				errno = EIO;
 				wireless_guest_isolation_status_record(&control_status,
 					"bring up 5GHz guest AP", -EIO);
 				goto finish_wl;
@@ -5610,6 +5611,7 @@ control_guest_wl(int guest_on, int manual)
 		/* Unknown state still triggers best-effort down and bridge detach. */
 		if (state_status != 0 || guest_is_up) {
 			if (!wif_control_success(ifname_ap, 0)) {
+				errno = EIO;
 				wireless_guest_isolation_status_record(&control_status,
 					"bring down 5GHz guest AP", -EIO);
 			} else if (guest_is_up) {
@@ -5823,6 +5825,7 @@ control_guest_rt(int guest_on, int manual)
 			if (isolation_status != 0)
 				goto finish_rt;
 			if (!wif_control_success(ifname_ap, 1)) {
+				errno = EIO;
 				wireless_guest_isolation_status_record(&control_status,
 					"bring up 2.4GHz guest AP", -EIO);
 				goto finish_rt;
@@ -5838,6 +5841,7 @@ control_guest_rt(int guest_on, int manual)
 		/* Unknown state still triggers best-effort down and bridge detach. */
 		if (state_status != 0 || guest_is_up) {
 			if (!wif_control_success(ifname_ap, 0)) {
+				errno = EIO;
 				wireless_guest_isolation_status_record(&control_status,
 					"bring down 2.4GHz guest AP", -EIO);
 			} else if (guest_is_up) {
@@ -5911,10 +5915,13 @@ static void
 wireless_guest_isolation_record(wireless_guest_isolation_status_t *status,
 				const char *operation, int operation_status)
 {
+	/* Record the failure before logging, which may overwrite errno. */
+	wireless_guest_isolation_status_record(status, operation, operation_status);
 	if (operation_status != 0)
 		logmessage(LOGNAME, "guest LAN isolation operation '%s' failed (status=%d)",
 			   operation, operation_status);
-	wireless_guest_isolation_status_record(status, operation, operation_status);
+	if (status && status->first_status != 0)
+		errno = status->first_errno > 0 ? status->first_errno : EIO;
 }
 
 static void
@@ -6028,12 +6035,11 @@ restart_guest_lan_isolation(void)
 	wireless_guest_isolation_status_reset(&status);
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
 	if (ap_mode_status != 0) {
-		errno = ap_mode_status;
+		wireless_guest_isolation_status_record(&status,
+			"read AP/router mode before guest LAN isolation", ap_mode_status);
 		logmessage(LOGNAME,
 			   "guest LAN isolation deferred because AP/router mode cannot be verified (status=%d)",
 			   ap_mode_status);
-		wireless_guest_isolation_status_record(&status,
-			"read AP/router mode before guest LAN isolation", ap_mode_status);
 		logmessage(LOGNAME,
 			   "guest isolation mode is unknown; taking all guest APs offline");
 		wireless_guest_isolation_fail_closed_rollback(&status);
