@@ -1,3 +1,49 @@
+## 2026-12-29 — Session checkpoint (latest exact state)
+
+### Git state
+- `main`: `a361195461e65d803e98207feb4b9f858ac1ce22`
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`
+- This checkpoint is based on the live main parent above. Continue with expected-SHA, non-force updates only.
+- Root `dev_log.md`: `a106c999b8d40aeb53e4727c6ad286d48ffe7175`, 37 dated records at this checkpoint.
+
+### Exact-head GitHub Actions
+- AI handoff documentation contract (#52513482517): queued / PENDING
+- MiniUPnP select descriptor bounds regression (#52513482519): queued / PENDING
+- HTTPD Authentication and Security Regression (#52513482437): queued / PENDING
+- MiniUPnP network and lease text input safety (#52513482452): queued / PENDING
+- WAN interface teardown stability regression (#52513482442): queued / PENDING
+- MiniUPnP UDP datagram receive framing regression (#52513482422): queued / PENDING
+- MiniUPnP NFQUEUE SSDP packet framing regression (#52513482481): queued / PENDING
+- MiniUPnP SSDP M-SEARCH header bounds regression (#52513482426): queued / PENDING
+- 802.1x event-loop, descriptor and RADIUS safety (#52513482427): queued / PENDING
+- GitHub Actions Workflow File Size Guard (#52513482525): queued / PENDING
+- MiniUPnP options parser whitespace and pointer safety (#52513482446): queued / PENDING
+
+### Confirmed regression results from this development sequence
+- Confirmed DHCPv6 IA regression on `973a5868e9446053a7aadda9df664a0ca1db20cf`: GNU89 sanitizer-backed policy tests passed.
+- Confirmed WAN interface teardown workflow on `c7a521918ffd6437b4a9554017922a7d53f2ed9f`: PASS.
+- Do not carry forward CI conclusions from superseded SHAs as current-head PASS.
+
+### Work completed in recent atomic commits
+- `411591c30ae09fac641f94c3234c51eb1adba0ac`: floor positive locally-derived DHCPv6 T1 to one second to prevent zero-delay Renew.
+- `973a5868e9446053a7aadda9df664a0ca1db20cf`: correct DHCPv6 source-checker declaration order.
+- `c7a521918ffd6437b4a9554017922a7d53f2ed9f`: preserve MAN IPTV proxy lifecycle-lock errno through diagnostics; rotate the rolling dev log into `docs/dev-log/2026/12/part-092.md`.
+- `4f8b719a424d45b74ddef7c079800b06285a0d31`: restore the IPTV DHCP applet entrypoint signatures and strengthen the checker.
+- `49568e467b2ec75dee99eeb6c5083dc93f3cd0cf`: preserve the first negative errno in generic DHCP deconfig.
+- `9c3b19957ca85caa350839b0b128982a97de5ede` and its corrective follow-ups: IPTV DHCPv4/ZeroConf deconfig errno propagation; applet signature splice corrected in the later commit above.
+- `69bf4d3fa0ad74270cd267369a306811c717210b`: align current WAN DHCP/WAN route source contracts and reduce HTTPD workflow size without changing executable checks.
+- Other concurrently created commits may be ahead of the list; inspect the live main diff before the next source change.
+
+### First implementation task for the next pass
+Inspect and finish the pending `launch_wanx()` static IPv4 startup/gateway-route error path in `trunk/user/rc/src/net_wan.c`. Trace the static IPv4 snapshot and route-add return path, implement a narrowly-scoped correction only where the current source still loses a real error, and add/extend a regression test plus exact-source checker. Then continue the WAN teardown and NVRAM ioctl close-error audits as independent slices. Do not repeat the already-completed startup audit.
+
+### Working rules
+- Modify source → run focused regression → create one complete tree/commit for the logical slice → update `main` with `force:false` and `expected_sha` → check Actions for that exact SHA.
+- PENDING workflows do not block unrelated slices. Investigate FAIL from the exact job log; never infer PASS from a later SHA.
+- No local target firmware build or hardware validation is claimed unless those are actually performed.
+- Refresh this handoff after the next completed source slice, including its commit SHA, test commands/results and exact-head Actions state.
+
+
 ## 2026-12-29 当前会话交接（自动续接）
 
 - 本段写入前 main：`4f8b719a424d45b74ddef7c079800b06285a0d31`；备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`。本段交接提交会成为 main 的新 HEAD；后续以实际分支 HEAD 为准。
