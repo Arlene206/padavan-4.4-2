@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve legacy ss-tunnel lifecycle errno
+
+- The compatibility-only `ss-tunnel` RC hooks still allowed diagnostics to overwrite meaningful error state. `ss_tunnel_script_status()` treated expected `ENOENT` as an inactive helper but left stale errno set; start/stop helper lookup failures and the missing-helper unsafe-stop branch logged then returned without restoring errno. `restart_ss_tunnel()` also logged a checked enable-config failure and an unconfirmed previous-daemon-absence failure before returning without restoring the primary cause.
+- Clear errno when missing helper is the explicitly successful inactive case. Restore status/failure errno after each failure diagnostic in start, stop and restart. Extend the dedicated Shadowsocks lifecycle checker for the helper contract and all five failure-return orderings. No policy changed: an absent helper remains acceptable only when process inventory confirms no legacy daemon; UNKNOWN/RUNNING remains fail-closed.
+- Parent SHA `58f1ddf9c7636b4153ef9ddc4ec441ea5a6e7dca` had Process #52467730110 and AI handoff #52467729702 pending; Shadowsocks #52467730206 and XY-C1 #52467730322 queued. Exact-head checks are required for this change.
+
 ## 2026-12-29 — Preserve ttyd restart configuration errno
 
 - Follow-up inspection found `restart_ttyd()` wrapped the checked enable-setting failure in a second diagnostic, then returned `config_status` without restoring errno. The called `service_enabled_mode_status()` restored it correctly, but the additional `logmessage()` could clobber that errno again.

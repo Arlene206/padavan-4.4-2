@@ -3045,8 +3045,11 @@ ss_tunnel_script_status(int *available)
 		*available = 1;
 		return 0;
 	}
-	if (errno == ENOENT)
+	if (errno == ENOENT) {
+		/* A missing legacy helper is an expected inactive state, not an error. */
+		errno = 0;
 		return 0;
+	}
 
 	return errno > 0 ? errno : EIO;
 }
@@ -3060,6 +3063,7 @@ int stop_ss_tunnel(void)
 		logmessage(LOGNAME,
 			   "Shadowsocks tunnel helper lookup failed (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 	if (!available) {
@@ -3078,6 +3082,7 @@ int stop_ss_tunnel(void)
 			logmessage(LOGNAME,
 				   "Shadowsocks tunnel helper is missing and legacy daemon cannot be stopped safely (state=%d, errno=%d)",
 				   presence, status);
+			rc_service_lifecycle_restore_errno(status);
 			return status;
 		}
 		logmessage(LOGNAME,
@@ -3100,6 +3105,7 @@ start_ss_tunnel_with_mode(int ss_tunnel_mode)
 		logmessage(LOGNAME,
 			   "Shadowsocks tunnel helper lookup failed (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 	if (!available) {
@@ -3126,6 +3132,7 @@ int restart_ss_tunnel(void)
 {
 	int ss_tunnel_mode = 0;
 	int config_status, stop_status, stop_errno = 0, scan_error = 0;
+	int failure_errno;
 	enum process_presence process_state;
 
 	config_status = service_enabled_mode_status(
@@ -3134,6 +3141,7 @@ int restart_ss_tunnel(void)
 		logmessage(LOGNAME,
 			   "Shadowsocks tunnel restart aborted because configuration is unavailable (status=%d)",
 			   config_status);
+		rc_service_lifecycle_restore_errno(config_status);
 		return config_status;
 	}
 
@@ -3143,11 +3151,13 @@ int restart_ss_tunnel(void)
 		stop_errno = errno;
 		process_state = optional_daemon_presence("ss-tunnel", &scan_error);
 		if (!optional_daemon_restart_can_start(stop_status, process_state)) {
-			errno = optional_daemon_stop_failure_errno(
+			failure_errno = optional_daemon_stop_failure_errno(
 				stop_status, stop_errno, process_state, scan_error);
+			errno = failure_errno;
 			logmessage(LOGNAME,
 				   "Shadowsocks tunnel restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
 				   stop_status, process_state, scan_error);
+			rc_service_lifecycle_restore_errno(failure_errno);
 			return stop_status;
 		}
 		logmessage(LOGNAME,

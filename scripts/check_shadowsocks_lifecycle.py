@@ -1116,8 +1116,9 @@ ss_tunnel_start = c_function(services_source, "start_ss_tunnel_with_mode(int ss_
 ss_tunnel_restart = c_function(services_source, "restart_ss_tunnel(void)")
 require('access("/usr/bin/ss-tunnel.sh", X_OK)' in ss_tunnel_probe and
         "errno == ENOENT" in ss_tunnel_probe and
+        "errno = 0;" in ss_tunnel_probe and
         "return errno > 0 ? errno : EIO;" in ss_tunnel_probe,
-        "legacy tunnel helper lookup must distinguish ENOENT from other inspection failures")
+        "legacy tunnel helper lookup must clear expected ENOENT while rejecting other inspection failures")
 require("ss_tunnel_script_status(&available)" in ss_tunnel_stop and
         "if (!available)" in ss_tunnel_stop and
         'optional_daemon_presence("ss-tunnel", &scan_error)' in ss_tunnel_stop and
@@ -1126,6 +1127,35 @@ require("ss_tunnel_script_status(&available)" in ss_tunnel_stop and
         "no legacy daemon is running" in ss_tunnel_stop and
         'eval("/usr/bin/ss-tunnel.sh", "stop")' in ss_tunnel_stop,
         "missing legacy helper must not hide a running or unobservable ss-tunnel process")
+
+ss_start_log = ss_tunnel_start.index("logmessage(")
+ss_start_restore = ss_tunnel_start.index(
+    "rc_service_lifecycle_restore_errno(status);", ss_start_log
+)
+ss_start_return = ss_tunnel_start.index("return status;", ss_start_restore)
+require(ss_start_log < ss_start_restore < ss_start_return,
+        "ss-tunnel start helper lookup errno must survive logging")
+
+ss_stop_lookup_log = ss_tunnel_stop.index("logmessage(")
+ss_stop_lookup_restore = ss_tunnel_stop.index(
+    "rc_service_lifecycle_restore_errno(status);", ss_stop_lookup_log
+)
+ss_stop_lookup_return = ss_tunnel_stop.index(
+    "return status;", ss_stop_lookup_restore
+)
+require(ss_stop_lookup_log < ss_stop_lookup_restore < ss_stop_lookup_return,
+        "ss-tunnel stop helper lookup errno must survive logging")
+ss_stop_missing_log = ss_tunnel_stop.index(
+    "legacy daemon cannot be stopped safely"
+)
+ss_stop_missing_restore = ss_tunnel_stop.index(
+    "rc_service_lifecycle_restore_errno(status);", ss_stop_missing_log
+)
+ss_stop_missing_return = ss_tunnel_stop.index(
+    "return status;", ss_stop_missing_restore
+)
+require(ss_stop_missing_log < ss_stop_missing_restore < ss_stop_missing_return,
+        "missing-helper unsafe-stop errno must survive logging")
 require("if (ss_tunnel_mode != 1)" in ss_tunnel_start and
         "ss_tunnel_script_status(&available)" in ss_tunnel_start and
         "if (!available)" in ss_tunnel_start and
@@ -1134,6 +1164,29 @@ require("if (ss_tunnel_mode != 1)" in ss_tunnel_start and
 require("stop_ss_tunnel()" in ss_tunnel_restart and
         "start_ss_tunnel_with_mode(ss_tunnel_mode)" in ss_tunnel_restart,
         "legacy tunnel restart must preserve stop-before-start ordering")
+
+ss_restart_config_log = ss_tunnel_restart.index(
+    "Shadowsocks tunnel restart aborted because configuration is unavailable"
+)
+ss_restart_config_restore = ss_tunnel_restart.index(
+    "rc_service_lifecycle_restore_errno(config_status);", ss_restart_config_log
+)
+ss_restart_config_return = ss_tunnel_restart.index(
+    "return config_status;", ss_restart_config_restore
+)
+require(ss_restart_config_log < ss_restart_config_restore < ss_restart_config_return,
+        "ss-tunnel restart configuration errno must survive logging")
+ss_restart_stop_log = ss_tunnel_restart.index(
+    "Shadowsocks tunnel restart aborted: previous daemon absence is unconfirmed"
+)
+ss_restart_stop_restore = ss_tunnel_restart.index(
+    "rc_service_lifecycle_restore_errno(failure_errno);", ss_restart_stop_log
+)
+ss_restart_stop_return = ss_tunnel_restart.index(
+    "return stop_status;", ss_restart_stop_restore
+)
+require(ss_restart_stop_log < ss_restart_stop_restore < ss_restart_stop_return,
+        "ss-tunnel restart postcondition errno must survive logging")
 print("Shadowsocks legacy tunnel helper availability contract: PASS")
 
 ss_load_state = shell_function(script, "ss_load_runtime_state")
