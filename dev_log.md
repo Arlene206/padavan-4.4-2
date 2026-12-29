@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve the original automount inventory terminator
+
+- The first BusyBox 1.24.2 run after strict whole-table validation failed its first valid-owner test: `mount_from_device` returned UNKNOWN (3) for a normal six-field row ending in one newline. The captured inventory already preserved its original final newline via a sentinel, but the parser then used `printf '%s\\n'`, appending a second newline and synthesizing a blank AWK record.
+- Changed the parser pipe to `printf '%s'` so AWK consumes the exact captured bytes, retained blank-row rejection for genuinely empty records, added a dedicated double-newline regression, and made the source checker enforce that no newline is appended after command substitution.
+
+---
+
 ## 2026-12-29 — Treat blank /proc/swaps rows as an incomplete disk-use inventory
 
 - `spindown_swap_status()` validated the required header and each nonempty five-column row, but skipped blank rows. A malformed or interrupted swap snapshot containing a blank record could therefore still be accepted as a complete inventory and authorize disk spindown.

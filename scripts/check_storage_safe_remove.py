@@ -3424,12 +3424,14 @@ mount_owner_end = fsck_automount.index("\n}\n", mount_owner_start)
 mount_owner_reader = fsck_automount[mount_owner_start:mount_owner_end]
 require('cat "$mounts_file" 2>/dev/null && printf' in mount_owner_reader and
         'mount_inventory=${mount_inventory%.}' in mount_owner_reader and
+        "printf '%s' \"$mount_inventory\" | awk" in mount_owner_reader and
+        "printf '%s\\n' \"$mount_inventory\" | awk" not in mount_owner_reader and
         "NF == 0 { invalid = 1; next }" in mount_owner_reader and
         "NF != 6 || $1 == \"\" || $2 == \"\" || $3 == \"\"" in mount_owner_reader and
         "$4 == \"\" || $5 !~ /^[0-9]+$/ || $6 !~ /^[0-9]+$/" in mount_owner_reader and
         "records == 0" in mount_owner_reader and
         "invalid 0" in mount_owner_test and "0 invalid" in mount_owner_test and
-        "unterminated rows: PASS" in mount_owner_test,
+        "malformed, blank and unterminated rows: PASS" in mount_owner_test,
         "automount mount ownership must reject malformed six-column rows and incomplete procfs snapshots")
 
 spindown_mount_reader = body(spindown_source, "spindown_mount_status()")

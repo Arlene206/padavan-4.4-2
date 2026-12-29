@@ -263,11 +263,16 @@ expect_status 3 /media/usb "$mounts"
 printf '/dev/sda1 /media/usb ext4 rw 0 0\n/dev/sdb1 /mnt/other ext4 rw 0 invalid\n' > "$mounts"
 expect_status 3 /media/usb "$mounts"
 
+# A blank row in a nonempty snapshot is malformed too. The reader must
+# preserve the original final newline without appending another one itself.
+printf '/dev/sda1 /media/usb ext4 rw 0 0\n\n' > "$mounts"
+expect_status 3 /media/usb "$mounts"
+
 # A complete-looking six-column final row without a newline is truncated.
 # Command substitution must not manufacture the missing procfs terminator.
 printf '%s' '/dev/sda1 /media/usb ext4 rw 0 0' > "$mounts"
 expect_status 3 /media/usb "$mounts"
-echo "Automount mount ownership inventory rejects unterminated rows: PASS"
+echo "Automount mount ownership rejects malformed, blank and unterminated rows: PASS"
 
 
 # Swap activation must distinguish an active device, a fully inventoried
