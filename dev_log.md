@@ -1,3 +1,8 @@
+## 2026-12-28 — Keep rollback checker offsets in one coordinate system
+
+- The first checker correction normalized the multiline C assignment but reused compacted-string offsets in a later assertion that compared raw-source offsets. Keep all rollback-order positions on the same whitespace-compacted function body and normalize the associated token checks. Product code and policy tests are unchanged.
+- Verify the exact SHA's storage-hotplug job reaches the checked eject/firmware gate step.
+
 ## 2026-12-28 — Normalize multiline rollback source assertion
 
 - Exact USB storage hotplug Actions for `7ed7391418d919d8b4e7f2d24cd7a034f8698b07` passed 63 preceding storage/eject checks but failed the new source assertion because the retry-policy assignment is intentionally wrapped across two C lines. The product C policy test itself passed. Normalized the extracted rollback function's whitespace before checking statement order; no production source changed.
