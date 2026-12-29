@@ -1,3 +1,8 @@
+## 2026-12-29 — Correct storage persistence source contract after close-status addition
+
+- USB storage hotplug stability #52584780636 on exact SHA `ceb3f5584b0ca68e3a7ad46b461e317989289532` passed the C regression set and earlier integration checks, then failed at the final `check_storage_safe_remove.py` assertion for `storage_save_time()`.
+- Production correctly declares `saved_errno, cleanup_errno, close_status`; the source checker still required the previous two-variable declaration. Updated that exact token only. A fresh exact-head run is required; no PASS is claimed for this correction.
+
 ## 2026-12-29 — Align process lifecycle checker with XUPnP cleanup-status publication
 
 - Exact-head Process lifecycle fail-closed run #52584781035 on `ceb3f5584b0ca68e3a7ad46b461e317989289532` stopped in `scripts/check_process_lifecycle_integration.py` because its XUPnP contract still required `dnsmasq_file_publish_pair()`. Production now intentionally uses `dnsmasq_file_publish_pair_with_cleanup_status()` so secondary close failures are observable.
