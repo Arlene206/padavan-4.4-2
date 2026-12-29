@@ -170,6 +170,12 @@ test_guest_isolation_snapshot_releases_lock_on_read_failure(void)
 		{ "IP_Routed", "1", NULL }, { NULL, NULL, NULL },
 		0, 0, 0, 0
 	};
+	guest_snapshot_mock_t read_and_close_failure = {
+		0, 0, -1, EPERM,
+		{ 1, 1, -1 }, { 0, 0, EACCES },
+		{ "IP_Routed", "1", NULL }, { NULL, NULL, NULL },
+		0, 0, 0, 0
+	};
 	int is_ap_mode = 9, wl_isolation = 9, rt_isolation = 9;
 
 	assert(guest_snapshot_mock_run(&mock, &is_ap_mode,
@@ -178,6 +184,17 @@ test_guest_isolation_snapshot_releases_lock_on_read_failure(void)
 	assert(mock.read_calls == 3);
 	assert(mock.end_calls == 1);
 	assert(!mock.locked);
+	assert(is_ap_mode == 0 && wl_isolation == 0 && rt_isolation == 0);
+	assert(errno == EACCES);
+
+	/* A failing release must not mask the earlier read failure. */
+	is_ap_mode = wl_isolation = rt_isolation = 9;
+	assert(guest_snapshot_mock_run(&read_and_close_failure, &is_ap_mode,
+				       &wl_isolation, &rt_isolation) == EACCES);
+	assert(read_and_close_failure.begin_calls == 1);
+	assert(read_and_close_failure.read_calls == 3);
+	assert(read_and_close_failure.end_calls == 1);
+	assert(!read_and_close_failure.locked);
 	assert(is_ap_mode == 0 && wl_isolation == 0 && rt_isolation == 0);
 	assert(errno == EACCES);
 }
