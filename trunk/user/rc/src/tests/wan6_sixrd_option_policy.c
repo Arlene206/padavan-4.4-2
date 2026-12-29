@@ -13,6 +13,15 @@ is_ipv4_literal(const char *address)
 }
 
 static void
+test_dhcp_update_gate_requires_active_automatic_6rd(void)
+{
+	assert(wan6_sixrd_dhcp_update_allowed(5, 5, 0) == 1);
+	assert(wan6_sixrd_dhcp_update_allowed(5, 5, 1) == 0);
+	assert(wan6_sixrd_dhcp_update_allowed(1, 5, 0) == 0);
+	assert(wan6_sixrd_dhcp_update_allowed(0, 5, 0) == 0);
+}
+
+static void
 test_single_relay(void)
 {
 	char first[WAN6_SIXRD_IPV4_TEXT_SIZE];
@@ -137,6 +146,7 @@ test_reject_relay_count_above_dhcp_limit(void)
 int
 main(void)
 {
+	test_dhcp_update_gate_requires_active_automatic_6rd();
 	test_single_relay();
 	test_multiple_relays_select_first_and_validate_all();
 	test_reject_empty_and_truncated_tokens();

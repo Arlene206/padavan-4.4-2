@@ -752,6 +752,9 @@ wan6_publish_6rd_snapshot(const char *prefix, const char *addr6,
 			  const char *size4, const char *relay4,
 			  int *rollback_status)
 {
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
 	static const char *const suffixes[WAN6_6RD_SNAPSHOT_COUNT] = {
 		"addr6", "6rd_size", "6rd_relay"
 	};
@@ -764,8 +767,10 @@ wan6_publish_6rd_snapshot(const char *prefix, const char *addr6,
 	const char *current_values[WAN6_6RD_SNAPSHOT_COUNT];
 	struct dhcp_lease_nvram_value values[WAN6_6RD_SNAPSHOT_COUNT];
 	struct nvram_transaction transaction;
+	const char *service_value = NULL, *sixrd_dhcp_value = NULL;
 	char *previous_value;
 	size_t i;
+	int ipv6_type = IPV6_DISABLED, sixrd_dhcp_disabled = 0;
 	int length, read_result, saved_errno;
 	int status = 0, end_status, publish_attempted = 0;
 	int transaction_rollback_status = 0, snapshot_status = 0;
@@ -791,10 +796,33 @@ wan6_publish_6rd_snapshot(const char *prefix, const char *addr6,
 		values[i].previous_value = previous_values[i];
 	}
 
-	/* Avoid restoring values read from a different concurrent DHCP writer. */
+	/*
+	 * The active IPv6 service and its automatic-6rd selector must be checked
+	 * under the same transaction as the 6rd tuple publication. A callback
+	 * captured before a service-mode change must not repopulate stale 6rd data.
+	 */
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0)
 		return errno ? errno : EIO;
+
+	status = wan6_dhcp_nvram_transaction_get_value(
+		&transaction, "ip6_service", &service_value);
+	if (status == 0)
+		status = ipv6_service_type_parse_status(
+			1, 0, service_value, service_names,
+			(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+			IPV6_DISABLED, IPV6_NATIVE_STATIC, &ipv6_type);
+	if (status == 0 && ipv6_type == IPV6_6RD) {
+		status = wan6_dhcp_nvram_transaction_get_value(
+			&transaction, "ip6_6rd_dhcp", &sixrd_dhcp_value);
+		if (status == 0)
+			status = rc_wan_nvram_match_status(
+				0, sixrd_dhcp_value, "0", &sixrd_dhcp_disabled);
+	}
+	if (status != 0 ||
+	    !wan6_sixrd_dhcp_update_allowed(
+		    ipv6_type, IPV6_6RD, sixrd_dhcp_disabled))
+		goto close_transaction;
 
 	for (i = 0; i < WAN6_6RD_SNAPSHOT_COUNT; ++i) {
 		previous_value = NULL;
@@ -829,6 +857,7 @@ wan6_publish_6rd_snapshot(const char *prefix, const char *addr6,
 			&current_text[0][0], sizeof(current_text[0]), current_values);
 	}
 
+close_transaction:
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
 		end_status = errno ? errno : EIO;
@@ -992,8 +1021,8 @@ wan6_sixrd_dhcp_option_changed_status(const char *env_value,
 	char old_addr6[INET6_ADDRSTRLEN + 5];
 	char old_size4[16];
 	char old_relay4[WAN6_SIXRD_IPV4_TEXT_SIZE];
-	int sixrd_dhcp_disabled = 0;
-	int ipv6_type, status;
+	struct wan6_service_flag_snapshot mode_snapshot;
+	int status;
 
 	if (!changed || !prefix || !prefix[0])
 		return EINVAL;
@@ -1011,17 +1040,12 @@ wan6_sixrd_dhcp_option_changed_status(const char *env_value,
 	if (status != 0)
 		return status;
 
-	status = get_ipv6_type_status(&ipv6_type);
+	status = wan6_read_service_flag_snapshot(
+		IPV6_6RD, "ip6_6rd_dhcp", &mode_snapshot);
 	if (status != 0)
 		return status;
-	if (ipv6_type != IPV6_6RD)
-		return 0;
-
-	status = wan6_read_nvram_match_status(
-		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);
-	if (status != 0)
-		return status;
-	if (sixrd_dhcp_disabled)
+	if (!wan6_sixrd_dhcp_update_allowed(
+		    mode_snapshot.ipv6_type, IPV6_6RD, mode_snapshot.flag_matches))
 		return 0;
 
 	status = wan6_read_6rd_dhcp_config_snapshot(
@@ -1042,7 +1066,6 @@ store_ip6rd_from_dhcp_status(const char *env_value, const char *prefix)
 	char addr6[INET6_ADDRSTRLEN + 5];
 	char size4[16];
 	char relay4[WAN6_SIXRD_IPV4_TEXT_SIZE];
-	int sixrd_dhcp_disabled = 0;
 	int status, rollback_status = 0;
 
 	/* Malformed or absent optional options remain a no-op. */
@@ -1056,18 +1079,7 @@ store_ip6rd_from_dhcp_status(const char *env_value, const char *prefix)
 	if (status != 0)
 		return status;
 
-	status = wan6_read_nvram_match_status(
-		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);
-	if (status != 0) {
-		errno = status;
-		logmessage("WAN IPv6",
-			   "cannot read DHCPv6 6rd selector; refusing automatic update (status=%d)",
-			   status);
-		return status;
-	}
-	if (sixrd_dhcp_disabled)
-		return 0;
-
+	/* The publisher rechecks service type and selector under its write lock. */
 	status = wan6_publish_6rd_snapshot(
 		prefix, addr6, size4, relay4, &rollback_status);
 	if (status != 0)

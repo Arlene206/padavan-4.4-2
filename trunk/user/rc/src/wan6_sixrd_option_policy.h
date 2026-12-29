@@ -16,6 +16,17 @@
 
 typedef int (*wan6_sixrd_ipv4_validator_fn)(const char *address);
 
+/*
+ * DHCP-supplied 6rd data is active only while 6rd is the selected IPv6
+ * service and its manual-configuration selector is not set.
+ */
+static inline int
+wan6_sixrd_dhcp_update_allowed(int ipv6_type, int sixrd_type,
+			       int manual_selector_matches)
+{
+	return ipv6_type == sixrd_type && manual_selector_matches == 0;
+}
+
 static inline int
 wan6_sixrd_is_separator(char ch)
 {

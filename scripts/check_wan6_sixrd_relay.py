@@ -52,6 +52,34 @@ require("wan6_parse_6rd_dhcp_option(" in STORE and
         "prefix, addr6, size4, relay4, &rollback_status" in STORE,
         "the normalized first relay and prefix must be published together")
 
+# The mode selector and automatic/manual flag are read under the exact same
+# NVRAM transaction as publication. A stale DHCP callback cannot repopulate
+# the 6rd tuple after the router has moved to another IPv6 service.
+require("wan6_sixrd_dhcp_update_allowed" in POLICY and
+        "test_dhcp_update_gate_requires_active_automatic_6rd" in TEST and
+        "test_dhcp_update_gate_requires_active_automatic_6rd();" in TEST,
+        "6rd publication needs explicit active-service and automatic-mode gate coverage")
+PUBLISH_START = SOURCE.index("static int\\nwan6_publish_6rd_snapshot(")
+PUBLISH_END = SOURCE.index("\\nstatic int\\nwan6_read_6rd_dhcp_config_snapshot(", PUBLISH_START)
+PUBLISH = SOURCE[PUBLISH_START:PUBLISH_END]
+TXN_BEGIN = PUBLISH.index("nvram_transaction_begin(&transaction)")
+SERVICE_READ = PUBLISH.index('wan6_dhcp_nvram_transaction_get_value(\\n\\t\\t&transaction, "ip6_service", &service_value)')
+TYPE_PARSE = PUBLISH.index("ipv6_service_type_parse_status(")
+FLAG_READ = PUBLISH.index('wan6_dhcp_nvram_transaction_get_value(\\n\\t\\t\\t&transaction, "ip6_6rd_dhcp", &sixrd_dhcp_value)')
+FLAG_MATCH = PUBLISH.index('rc_wan_nvram_match_status(\\n\\t\\t\\t\\t0, sixrd_dhcp_value, "0", &sixrd_dhcp_disabled)')
+UPDATE_GATE = PUBLISH.index("wan6_sixrd_dhcp_update_allowed(")
+FIRST_WRITE = PUBLISH.index("dhcp_lease_nvram_publish(")
+require(TXN_BEGIN < SERVICE_READ < TYPE_PARSE < FLAG_READ < FLAG_MATCH < UPDATE_GATE < FIRST_WRITE,
+        "6rd active-service and automatic selector checks must precede every tuple write under one transaction")
+CHANGE_START = SOURCE.index("int\\nwan6_sixrd_dhcp_option_changed_status(")
+CHANGE_END = SOURCE.index("\\nint\\nstore_ip6rd_from_dhcp_status(", CHANGE_START)
+CHANGE = SOURCE[CHANGE_START:CHANGE_END]
+require('wan6_read_service_flag_snapshot(\\n\\t\\tIPV6_6RD, "ip6_6rd_dhcp", &mode_snapshot)' in CHANGE and
+        "wan6_sixrd_dhcp_update_allowed(" in CHANGE and
+        "get_ipv6_type_status(" not in CHANGE and
+        "wan6_read_nvram_match_status(" not in CHANGE,
+        "6rd renewal comparison must read the service selector and manual flag coherently")
+
 require("length >= sizeof(candidate)" in POLICY and
         "!validate_ipv4(candidate)" in POLICY and
         "relay_count >= WAN6_SIXRD_MAX_RELAY_COUNT" in POLICY and
