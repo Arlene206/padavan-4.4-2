@@ -1081,6 +1081,37 @@ test_passthrough_start_errno_survives_final_wan_return(void)
 }
 
 static void
+test_system_control_passthrough_errno_survives_fastpath_refresh(void)
+{
+	int status = 0;
+	int failure_errno = 0;
+	int passthrough_status = -1;
+	int fastpath_status = EIO;
+
+	/* The relay stop/start is the first raw negative failure. */
+	errno = ECONNREFUSED;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, passthrough_status, errno);
+	status = rc_first_service_start_status(status, passthrough_status);
+	assert(status == -1);
+	assert(failure_errno == ECONNREFUSED);
+
+	/* Later logging and the independent SMB fastpath result cannot replace it. */
+	errno = EBUSY;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, fastpath_status, errno);
+	status = rc_first_service_start_status(status, fastpath_status);
+	errno = EPERM;
+	if (status < 0 && failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+
+	assert(status == -1);
+	assert(failure_errno == ECONNREFUSED);
+	assert(errno == ECONNREFUSED);
+}
+
+
+static void
 test_static_ipoe_upnp_reload_failure_reaches_start_status(void)
 {
 	int status = 0;
@@ -1634,6 +1665,7 @@ main(void)
 	test_wan_adjunct_service_failures_reach_start_status();
 	test_iptv_start_errno_survives_later_wan_start_work();
 	test_passthrough_start_errno_survives_final_wan_return();
+	test_system_control_passthrough_errno_survives_fastpath_refresh();
 	test_static_ipoe_upnp_reload_failure_reaches_start_status();
 	test_hotplug_notification_queue_failure_reaches_handler_result();
 	test_unplug_notification_is_conservative_on_unknown_identity();

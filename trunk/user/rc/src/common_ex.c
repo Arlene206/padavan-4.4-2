@@ -641,9 +641,13 @@ int
 restart_all_sysctl(void)
 {
 	int restart_status = 0;
+	int restart_failure_errno = 0;
 	int is_ap_mode = 0, ap_mode_status;
 
+	errno = 0;
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
+	restart_failure_errno = rc_service_start_first_negative_errno(
+		restart_status, restart_failure_errno, ap_mode_status, errno);
 	if (ap_mode_status != 0) {
 		restart_status = ap_mode_status;
 		logmessage(LOGNAME,
@@ -659,7 +663,10 @@ restart_all_sysctl(void)
 		char *syncookies_value = NULL;
 		int stop_wan_status;
 
+		errno = 0;
 		operation_status = set_nf_conntrack();
+		restart_failure_errno = rc_service_start_first_negative_errno(
+			restart_status, restart_failure_errno, operation_status, errno);
 		if (operation_status != 0)
 			logmessage(LOGNAME, "nf_conntrack_max configuration failed (status=%d)",
 				   operation_status);
@@ -678,8 +685,11 @@ restart_all_sysctl(void)
 				   "cannot read TCP SYN-cookie policy; refusing WAN admission (status=%d)",
 				   operation_status);
 		} else {
+			errno = 0;
 			operation_status = set_tcp_syncookies(syncookies_enabled,
 							      &syncookies_status);
+			restart_failure_errno = rc_service_start_first_negative_errno(
+				restart_status, restart_failure_errno, operation_status, errno);
 			if (operation_status != 0)
 				logmessage(LOGNAME,
 					   "TCP/ICMP security sysctl configuration failed (status=%d)",
@@ -687,7 +697,10 @@ restart_all_sysctl(void)
 		}
 		restart_status = rc_first_service_start_status(restart_status, operation_status);
 
+		errno = 0;
 		operation_status = set_igmp_mld_version();
+		restart_failure_errno = rc_service_start_first_negative_errno(
+			restart_status, restart_failure_errno, operation_status, errno);
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IGMP/MLD version sysctl configuration failed (status=%d)",
 				   operation_status);
@@ -698,7 +711,10 @@ restart_all_sysctl(void)
 			logmessage(LOGNAME,
 				   "configured TCP SYN cookies could not be applied; stopping the active WAN (status=%d)",
 				   syncookies_status);
+			errno = 0;
 			stop_wan_status = stop_wan();
+			restart_failure_errno = rc_service_start_first_negative_errno(
+				restart_status, restart_failure_errno, stop_wan_status, errno);
 			if (stop_wan_status != 0)
 				logmessage(LOGNAME,
 					   "WAN shutdown after SYN-cookie configuration failure was incomplete (status=%d)",
@@ -706,7 +722,10 @@ restart_all_sysctl(void)
 			restart_status = rc_first_service_start_status(
 				restart_status, stop_wan_status);
 		} else {
+			errno = 0;
 			passthrough_status = set_passthrough_pppoe(1);
+			restart_failure_errno = rc_service_start_first_negative_errno(
+				restart_status, restart_failure_errno, passthrough_status, errno);
 			if (passthrough_status != 0) {
 				logmessage(LOGNAME,
 					   "system control refresh could not reconcile PPPoE relay (status=%d)",
@@ -726,7 +745,10 @@ restart_all_sysctl(void)
 		 * state on failure, but a rejected refresh must remain visible to
 		 * PID 1 so the restart notification can be retried.
 		 */
+		errno = 0;
 		fastpath_status = config_smb_fastpath_status(1);
+		restart_failure_errno = rc_service_start_first_negative_errno(
+			restart_status, restart_failure_errno, fastpath_status, errno);
 		if (fastpath_status != 0)
 			logmessage(LOGNAME,
 				   "system control refresh could not reconcile SMB fastpath state (status=%d)",
@@ -736,6 +758,8 @@ restart_all_sysctl(void)
 	}
 #endif
 
+	if (restart_status < 0 && restart_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(restart_failure_errno);
 	return restart_status;
 }
 

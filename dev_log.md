@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve the first negative errno in system-control refresh
+
+- The second `set_passthrough_pppoe(1)` caller is in `restart_all_sysctl()`. It previously logged relay errors and continued independent SMB fastpath work without preserving a raw `-1/errno` result. The same function also aggregates other operations that can use the negative errno convention.
+- Added immediate first-negative errno capture for AP-mode lookup, conntrack, SYN-cookie configuration, IGMP/MLD, WAN stop, PPPoE relay and SMB fastpath. The first negative cause is restored before return after later logging/follow-up; positive status results retain existing first-status semantics.
+- Added a regression for relay `ECONNREFUSED` surviving later fastpath `EIO` and diagnostic errno clobbering. The WAN checker now enforces immediate capture and final restore for every raw negative-capable status call in this function.
+- No local checkout/toolchain is available. Validate via exact-head WAN/Firewall Actions and same-SHA XY-C1/DBDC build artifacts; no L3/L4 result is claimed.
+
 ## 2026-12-29 — Correct PPPoE WAN checker string-literal expectation
 
 - Exact SHA `ca3ecc97188980dde31dc97e929213e3364e7523` Actions exposed a checker-only failure shared by Firewall Startup, USB modem identity, Process lifecycle regression and XY-C1: the normalized token stream preserves whitespace inside C string literals, while the new checker expected the diagnostic string with all spaces removed.

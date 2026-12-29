@@ -953,6 +953,33 @@ assert (passthrough_pos < passthrough_capture_pos < passthrough_error_pos <
         passthrough_status_pos < passthrough_log_pos)
 assert "test_passthrough_start_errno_survives_final_wan_return();" in WAN_TEST
 
+sysctl_refresh = compact_tokens(body(COMMON_EX_SOURCE, "restart_all_sysctl(void)"))
+assert "intrestart_failure_errno=0;" in sysctl_refresh
+for result_name, call in (
+    ("ap_mode_status", "errno=0;ap_mode_status=get_ap_mode_status(&is_ap_mode);"),
+    ("operation_status", "errno=0;operation_status=set_nf_conntrack();"),
+    ("operation_status", "errno=0;operation_status=set_tcp_syncookies(syncookies_enabled,&syncookies_status);"),
+    ("operation_status", "errno=0;operation_status=set_igmp_mld_version();"),
+    ("stop_wan_status", "errno=0;stop_wan_status=stop_wan();"),
+    ("passthrough_status", "errno=0;passthrough_status=set_passthrough_pppoe(1);"),
+    ("fastpath_status", "errno=0;fastpath_status=config_smb_fastpath_status(1);"),
+):
+    call_pos = sysctl_refresh.index(call)
+    capture = (
+        "restart_failure_errno=rc_service_start_first_negative_errno("
+        "restart_status,restart_failure_errno," + result_name + ",errno);"
+    )
+    capture_pos = sysctl_refresh.index(capture, call_pos)
+    assert call_pos < capture_pos, (
+        "restart_all_sysctl must capture raw negative errno immediately: " + result_name
+    )
+assert "if(restart_status<0&&restart_failure_errno>0)" in sysctl_refresh
+sysctl_errno_restore_pos = sysctl_refresh.index(
+    "rc_service_lifecycle_restore_errno(restart_failure_errno);"
+)
+assert sysctl_errno_restore_pos < sysctl_refresh.rindex("return restart_status;")
+assert "test_system_control_passthrough_errno_survives_fastpath_refresh();" in WAN_TEST
+
 wait_ppp = compact(body(WAN_SOURCE, "wait_ppp_up(char *ppp_ifname, int unit)"))
 assert "failure_status = (interface_status < 0 && errno != 0) ?" in wait_ppp
 assert "return failure_status;" in wait_ppp
