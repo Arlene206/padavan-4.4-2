@@ -1257,9 +1257,9 @@ dhcp_lease_viptv_deconfig_apply(
 		 */
 		if (status < 0) {
 			if (!dhcp_lease_route_delete_is_ok(route_status) &&
-			    route_status < 0 && route_errno > 0)
+			    route_status < 0)
 				errno = route_errno;
-			else if (interface_status < 0 && interface_errno > 0)
+			else if (interface_status < 0)
 				errno = interface_errno;
 		}
 		return status;

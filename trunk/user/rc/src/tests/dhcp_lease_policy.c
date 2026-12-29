@@ -740,6 +740,29 @@ test_dhcp_viptv_deconfig_preserves_returned_raw_errno(void)
 	assert(strcmp(fake.events, "CR") == 0);
 	assert(fake.published == 0);
 
+	/* If a failing callback provides no errno, do not leak errno left by
+	 * a later successful callback or misattribute an earlier callback's errno. */
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_status = -1;
+	fake.route_errno = EBUSY;
+	errno = EINVAL;
+	status = dhcp_lease_viptv_deconfig_apply(
+		&dhcp_viptv_deconfig_fake_ops, &fake);
+	assert(status == -1);
+	assert(errno == 0);
+	assert(strcmp(fake.events, "CR") == 0);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_status = -1;
+	fake.clear_errno = ENODEV;
+	fake.route_status = -1;
+	errno = EINVAL;
+	status = dhcp_lease_viptv_deconfig_apply(
+		&dhcp_viptv_deconfig_fake_ops, &fake);
+	assert(status == -1);
+	assert(errno == 0);
+	assert(strcmp(fake.events, "CR") == 0);
+
 	/* The metadata publisher is returned directly, with its own raw errno. */
 	memset(&fake, 0, sizeof(fake));
 	fake.publish_status = -1;

@@ -1,3 +1,9 @@
+## 2026-12-29 — Avoid stale errno when a raw DHCP deconfig error has no errno
+
+- Tightened the same IPTV deconfig errno fix: when the operation selected for the returned negative status has no errno, explicitly restore zero rather than falling back to an earlier operation's errno or leaving a later successful callback's stale errno.
+- Added regressions for a raw address-clear failure with no errno followed by a successful route callback that leaves errno set, and for a later raw route failure with no errno taking precedence over an earlier address-clear errno.
+- The result-status precedence is unchanged; this only keeps errno associated with the exact callback whose negative status is returned.
+
 ## 2026-12-29 — Update Process L2TP status/errno contract
 
 - Exact-head Process inventory run `52512170023` on `6cd5417ed10c2b399c8e6a0c25f0f4d378756667` passed the source signature checks but failed at the next stale assertion: the helper no longer directly returns `route_status_l2tp_server_start_result()`. It stores the aggregate, derives the primary failure errno across WAN/NVRAM/daemon startup, restores that errno, and returns `status`.
