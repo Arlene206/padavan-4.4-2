@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve raw errno through L2TP post-WAN startup
+
+- The three WAN restart/reconnect entry points captured the WAN result as a raw `-1`, then aggregated detect-link status and invoked `merge_l2tp_server_start_status()`. That helper subsequently read L2TP NVRAM, optionally started `xl2tpd`, and logged failures before returning the original negative status; these operations could overwrite the WAN/selector/daemon errno.
+- Capture WAN errno immediately at all three call sites. Inside the merge helper, capture selector and `safe_start_xl2tpd()` errno before diagnostics, then restore the errno belonging to the first negative stage selected by `route_status_l2tp_server_start_result()`. Missing errno falls back to `EIO`.
+- Add pure policy regression coverage for WAN/selector/daemon precedence and errno-less negative returns. Extend the existing WAN source contract checker; its workflow already compiles `route_status_policy.c` with sanitizers and watches the relevant source/test/checker paths.
+- Exact-head Actions will validate this change. No local compiler/firmware toolchain was available; hardware testing was not run.
+
 ## 2026-12-29 — Repair multiline errno source contracts
 
 - The NVRAM reset checker reached its second assertion after the prior literal-newline correction, then failed because it compared a one-line helper expression against the intentionally wrapped call in `init_router()`. Normalize function whitespace before checking capture/diagnostic/restore ordering.

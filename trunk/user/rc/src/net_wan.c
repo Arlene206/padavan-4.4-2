@@ -7157,14 +7157,21 @@ wan_down(char *wan_ifname, int unit, int is_static)
 }
 
 static int
-merge_l2tp_server_start_status(int wan_status, int remote_service_status)
+merge_l2tp_server_start_status(int wan_status, int remote_service_status,
+			       int wan_start_errno)
 {
 	int l2tp_enabled = 0;
 	int l2tp_config_status;
+	int l2tp_config_errno;
 	int xl2tp_status = 0;
+	int xl2tp_errno = 0;
+	int status;
+	int failure_errno;
 
+	errno = 0;
 	l2tp_config_status = get_nvram_match_checked_status(
 		"l2tp_srv_t", "1", &l2tp_enabled);
+	l2tp_config_errno = errno;
 	if (l2tp_config_status != 0)
 		logmessage(LOGNAME,
 			   "cannot read L2TP server enable setting after WAN start (status=%d)",
@@ -7178,7 +7185,9 @@ merge_l2tp_server_start_status(int wan_status, int remote_service_status)
 	if (route_status_l2tp_server_start_allowed(
 		    remote_service_status, l2tp_config_status, l2tp_enabled)) {
 		/* safe_start_xl2tpd() returns 1 when the shared daemon is already running. */
+		errno = 0;
 		xl2tp_status = safe_start_xl2tpd();
+		xl2tp_errno = errno;
 		if (xl2tp_status < 0)
 			logmessage(LOGNAME,
 				   "L2TP server start failed after WAN start (status=%d)",
@@ -7189,8 +7198,15 @@ merge_l2tp_server_start_status(int wan_status, int remote_service_status)
 			   remote_service_status);
 	}
 
-	return route_status_l2tp_server_start_result(
+	status = route_status_l2tp_server_start_result(
 		wan_status, l2tp_config_status, xl2tp_status);
+	failure_errno = route_status_l2tp_server_start_failure_errno(
+		status, wan_status, wan_start_errno,
+		l2tp_config_status, l2tp_config_errno,
+		xl2tp_status, xl2tp_errno);
+	if (failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+	return status;
 }
 
 int
@@ -7198,6 +7214,7 @@ full_restart_wan_with_start_status(int *remote_service_status_out)
 {
 	int status;
 	int wan_start_status;
+	int wan_start_errno;
 	int wan_remote_service_status = 0;
 	int detect_link_status;
 	int reset_status;
@@ -7440,12 +7457,15 @@ full_restart_wan_with_start_status(int *remote_service_status_out)
 			   status, wan_restore_quiesce_status);
 		return wan_start_abort_with_error_state(status);
 	}
+	errno = 0;
 	wan_start_status = start_wan_with_remote_service_status(
 		&wan_remote_service_status);
+	wan_start_errno = errno;
 	if (remote_service_status_out)
 		*remote_service_status_out = wan_remote_service_status;
 	status = rc_first_service_start_status(detect_link_status, wan_start_status);
-	return merge_l2tp_server_start_status(status, wan_remote_service_status);
+	return merge_l2tp_server_start_status(
+		status, wan_remote_service_status, wan_start_errno);
 }
 
 int
@@ -7458,6 +7478,7 @@ int
 try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 {
 	int status, detect_link_status;
+	int wan_start_errno;
 	int wan_remote_service_status = 0;
 	int is_ap_mode, ap_mode_status;
 
@@ -7519,16 +7540,20 @@ try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 		logmessage(LOGNAME,
 			   "WAN reconnect continues after detect_link reset notification failed (status=%d)",
 			   detect_link_status);
+	errno = 0;
 	status = start_wan_with_remote_service_status(
 		&wan_remote_service_status);
+	wan_start_errno = errno;
 	status = rc_first_service_start_status(detect_link_status, status);
-	return merge_l2tp_server_start_status(status, wan_remote_service_status);
+	return merge_l2tp_server_start_status(
+		status, wan_remote_service_status, wan_start_errno);
 }
 
 int
 deferred_wan_connect(void)
 {
 	int status, detect_link_status, script_status, script_exists = 0;
+	int wan_start_errno;
 	int wan_remote_service_status = 0;
 	int script_link_state, script_link_errno;
 	int deferred_deadline = 0, deferred_due = 0;
@@ -7631,10 +7656,13 @@ deferred_wan_connect(void)
 		logmessage(LOGNAME,
 			   "deferred WAN startup continues after detect_link reset notification failed (status=%d)",
 			   detect_link_status);
+	errno = 0;
 	status = start_wan_with_remote_service_status(
 		&wan_remote_service_status);
+	wan_start_errno = errno;
 	status = rc_first_service_start_status(detect_link_status, status);
-	return merge_l2tp_server_start_status(status, wan_remote_service_status);
+	return merge_l2tp_server_start_status(
+		status, wan_remote_service_status, wan_start_errno);
 }
 
 int

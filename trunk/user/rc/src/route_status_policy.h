@@ -91,6 +91,25 @@ route_status_l2tp_server_start_result(int wan_status, int selector_status,
 	return status;
 }
 
+
+/* Preserve the errno belonging to the first negative WAN/L2TP startup stage. */
+static inline int
+route_status_l2tp_server_start_failure_errno(int result_status,
+					     int wan_status, int wan_errno,
+					     int selector_status, int selector_errno,
+					     int daemon_status, int daemon_errno)
+{
+	if (result_status >= 0)
+		return 0;
+	if (wan_status < 0)
+		return wan_errno > 0 ? wan_errno : EIO;
+	if (selector_status < 0)
+		return selector_errno > 0 ? selector_errno : EIO;
+	if (daemon_status < 0)
+		return daemon_errno > 0 ? daemon_errno : EIO;
+	return EIO;
+}
+
 static inline int
 route_status_demand_ready(int route_status)
 {

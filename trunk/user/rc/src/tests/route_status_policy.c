@@ -284,6 +284,28 @@ test_l2tp_server_start_selector_failure_is_fail_closed(void)
 }
 
 
+
+static void
+test_l2tp_server_start_preserves_first_negative_errno(void)
+{
+	assert(route_status_l2tp_server_start_failure_errno(
+		-1, -1, EDEADLK, -1, EACCES, -1, EPERM) == EDEADLK);
+	assert(route_status_l2tp_server_start_failure_errno(
+		-1, 0, 0, -1, ENODEV, -1, EACCES) == ENODEV);
+	assert(route_status_l2tp_server_start_failure_errno(
+		-1, 0, 0, 0, 0, -1, EACCES) == EACCES);
+	assert(route_status_l2tp_server_start_failure_errno(
+		-1, -1, 0, 0, 0, 0, 0) == EIO);
+	assert(route_status_l2tp_server_start_failure_errno(
+		-1, 0, 0, -1, 0, 0, 0) == EIO);
+	assert(route_status_l2tp_server_start_failure_errno(
+		-1, 0, 0, 0, 0, -1, 0) == EIO);
+	assert(route_status_l2tp_server_start_failure_errno(
+		EIO, EIO, EIO, 0, 0, 0, 0) == 0);
+	assert(route_status_l2tp_server_start_failure_errno(
+		0, 0, 0, 0, 0, 0, 0) == 0);
+}
+
 static void
 test_static_wan_error_flag_tracks_core_route_phase_only(void)
 {
@@ -391,6 +413,7 @@ main(void)
 	test_manual_lan_gateway_route_retry_after_resolver_failure();
 	test_ap_gateway_route_cleanup_accepts_absent_route_only();
 	test_l2tp_server_start_selector_failure_is_fail_closed();
+	test_l2tp_server_start_preserves_first_negative_errno();
 	test_static_wan_error_flag_tracks_core_route_phase_only();
 	test_static_wan_upnp_start_uses_core_route_status_only();
 	test_static_wan_remote_service_gate_ignores_optional_startup_failures();

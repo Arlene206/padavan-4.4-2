@@ -1666,6 +1666,38 @@ assert wan_route_cleanup < wan_neigh_cleanup < wan_addr_cleanup
 assert wan6_down.count("status = route_status_accumulate(status, operation_status);") == 11
 assert 'return eval("ip", "tunnel", "del", IFNAME_SIT);' in stop_sit
 
+
+l2tp_merge = compact(body(WAN_SOURCE, "merge_l2tp_server_start_status(int wan_status"))
+l2tp_selector_capture = (
+    'errno=0;l2tp_config_status=get_nvram_match_checked_status("l2tp_srv_t","1",&l2tp_enabled);'
+    "l2tp_config_errno=errno;"
+)
+l2tp_daemon_capture = (
+    "errno=0;xl2tp_status=safe_start_xl2tpd();xl2tp_errno=errno;"
+)
+assert l2tp_selector_capture in l2tp_merge
+assert l2tp_daemon_capture in l2tp_merge
+assert "route_status_l2tp_server_start_failure_errno(" in l2tp_merge
+assert "rc_service_lifecycle_restore_errno(failure_errno);" in l2tp_merge
+
+for signature in (
+    "full_restart_wan_with_start_status(int *remote_service_status_out)",
+    "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
+    "deferred_wan_connect(void)",
+):
+    function = compact(body(WAN_SOURCE, signature))
+    assert "int wan_start_errno;" in function
+    assert "wan_start_errno=errno;" in function
+    assert "merge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno)" in function
+    wan_call = function.index("start_wan_with_remote_service_status(")
+    errno_snapshot = function.index("wan_start_errno=errno;", wan_call)
+    status_merge = function.index("rc_first_service_start_status(", errno_snapshot)
+    assert wan_call < errno_snapshot < status_merge
+
+assert "test_l2tp_server_start_preserves_first_negative_errno" in ROUTE_STATUS_TEST
+assert "test_l2tp_server_start_preserves_first_negative_errno();" in ROUTE_STATUS_TEST
+assert "route_status_l2tp_server_start_failure_errno" in ROUTE_STATUS_POLICY_SOURCE
+
 full_restart_signature = "full_restart_wan_with_start_status(int *remote_service_status_out)"
 for signature in (
     full_restart_signature,
