@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair WAN errno and VLAN rollback checker contracts
+
+- Exact SHA `bf97f750737f3ceed9690de4149fa16d5dd35815`: USB modem #52567465663 failed in `check_modem_wan_start_status.py` with `ValueError`; the macro slicer searched for literal backslash-n text rather than the actual blank-line delimiter in `net_wan.c`. The WAN route workflow #52567465742 failed a stale `check_wan_vlan_setup.py` assertion expecting a direct `return status;`, while the rollback now restores first errno through `wan_viptv_start_restore_failure_errno()`.
+- Corrected both source contracts: slice the real macro boundary before removing C line continuations, and require the bridge rollback's first-errno merge/restore path. No production source changed.
+- The preceding GNU89/policy regressions passed in both failing workflows before the final source assertion. Exact-head reruns are required. No same-SHA firmware artifact or physical hardware validation is claimed.
+
 ## 2026-12-29 — Fix checker normalization for errno-preserving WAN macro
 
 - Exact-head Firewall #52567147465 on `5ff68f1...` reached the updated WAN regression and failed at the macro check. The implementation uses C preprocessor line continuations, whereas the checker passed the whole source through whitespace-folding `compact()`; its no-space token expectation could never match.

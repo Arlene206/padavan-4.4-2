@@ -902,7 +902,9 @@ require("static int\nrollback_soft_bridge_other_entry(" in wan and
         "if (entry->port_vlan_created)" in other_rollback and
         "if (bridge->bwan_vlan_created)" in other_rollback and
         "bridge->bridge_existed" in other_rollback and
-        "return status;" in other_rollback and
+        "int first_failure_errno = 0;" in other_rollback and
+        "wan_viptv_start_merge_failure_errno(" in other_rollback and
+        "return wan_viptv_start_restore_failure_errno(status, first_failure_errno);" in other_rollback and
         "if (bwan_detached_safe)" in other_rollback and
         "if (wan_detached_safe)" in other_rollback and
         "bridge_empty_errno = bridge_empty < 0" in other_rollback and

@@ -911,7 +911,7 @@ assert "test_ifname_publish_errno_survives_vlan_rollback" in VIPTV_TEST
 assert "test_old_vlan_remove_errno_survives_identity_restore" in VIPTV_TEST
 wan_log_macro_start = WAN_SOURCE.index("#define RC_WAN_LOGMESSAGE")
 wan_log_macro_end = WAN_SOURCE.index(
-    "\\n\\nstatic int", wan_log_macro_start
+    "\n\nstatic int", wan_log_macro_start
 )
 wan_log_macro = WAN_SOURCE[wan_log_macro_start:wan_log_macro_end]
 # Remove preprocessor continuations before comparing the C macro token stream.
