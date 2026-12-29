@@ -1,3 +1,9 @@
+## 2026-12-29 — Restore the required handoff exhaustion checkpoint phrase
+
+- Exact main push SHA `e7f48830f7fba7719a38a0a834015688176f772b` AI handoff run #52625113051 failed after passing the roadmap-size limit: `SESSION_HANDOFF.md` lacked the exact required `Before context exhaustion` phrase checked by `scripts/check_ai_handoff_docs.py`. This was a documentation-contract assertion, not a product-code/test failure.
+- Restored the required execution wording in the live handoff opening paragraph and recorded the exact e7 failure. No product source, tests, firmware inputs or runtime behavior changed. Exact-head AI handoff validation for THIS COMMIT: PENDING; the seven other e7 push workflows passed.
+
+---
 ## 2026-12-29 — Repair handoff documentation size regression
 
 - Exact docs SHA `f16ad7e169515a28581093591fa07c23b4a0c826` AI handoff run #52624523005 failed at `scripts/check_ai_handoff_docs.py`: `REFACTOR_ROADMAP.md` was 132,556 bytes, above the 131,072-byte hard limit. This was a documentation-size regression, not a code/test failure. The other seven exact-head workflows (MiniUPnP SSDP/select/UDP/NFQUEUE/options, 802.1x and network/lease) passed.
