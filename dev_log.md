@@ -1,3 +1,9 @@
+## 2026-12-29 — Update Process L2TP status/errno contract
+
+- Exact-head Process inventory run `52512170023` on `6cd5417ed10c2b399c8e6a0c25f0f4d378756667` passed the source signature checks but failed at the next stale assertion: the helper no longer directly returns `route_status_l2tp_server_start_result()`. It stores the aggregate, derives the primary failure errno across WAN/NVRAM/daemon startup, restores that errno, and returns `status`.
+- Updated the embedded workflow assertions and ordering check to verify the result assignment, failure-errno selector, errno restoration and final return. The source implementation was already correct; this is checker-only.
+- The separate IPTV DHCP raw-errno fix is commit `ef20f8076df578c02e1163613fec68b06d37cb38`; its 16 exact-head Actions were queued when last checked. Check both commit SHAs independently.
+
 ## 2026-12-29 — Preserve raw errno in IPTV DHCP deconfig operations
 
 - `dhcp_lease_viptv_deconfig_apply()` runs address clearing and route deletion independently, then returns whichever failure `dhcp_lease_deconfig_status()` selects. A raw `-1` from the address clear could therefore lose its errno when route cleanup ran afterward; likewise, a later successful clear could leave stale errno when the route operation itself returned `-1`.
