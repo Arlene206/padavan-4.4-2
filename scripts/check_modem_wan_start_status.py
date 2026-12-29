@@ -64,6 +64,8 @@ ROUTE_FLUSH_POLICY_SOURCE = (RC / "wan_route_flush_policy.h").read_text()
 ROUTE_FLUSH_POLICY_TEST = (RC / "tests/wan_route_flush_policy.c").read_text()
 POLICY_SOURCE = (RC / "modem_wan_start_policy.h").read_text()
 WAN_TEST = (RC / "tests/modem_wan_start_policy.c").read_text()
+VIPTV_POLICY = (RC / "wan_viptv_static_policy.h").read_text()
+VIPTV_TEST = (RC / "tests/wan_viptv_static_policy.c").read_text()
 SERVICE_START_STATUS_SOURCE = (RC / "service_start_status.h").read_text()
 SERVICE_START_STATUS_TEST = (RC / "tests/service_start_status.c").read_text()
 PPP_VALUE_POLICY_SOURCE = (RC / "ppp_option_value_policy.h").read_text()
@@ -897,6 +899,33 @@ assert iptv_status_merge in iptv_wan_start[iptv_error_pos:iptv_log_pos], (
     "configured IPTV startup failure must reach the WAN result without aborting core startup"
 )
 assert "test_iptv_start_errno_survives_later_wan_start_work();" in WAN_TEST
+
+# Static IPTV startup retains the first raw -1/errno across follow-up work.
+viptv_static = compact(body(VIPTV_POLICY, "wan_viptv_static_start("))
+assert "wan_viptv_start_merge_failure_errno(" in viptv_static
+assert "wan_viptv_start_restore_failure_errno(" in viptv_static
+assert "test_first_route_errno_survives_multicast_failure" in VIPTV_TEST
+assert "test_multicast_errno_is_returned_without_gateway" in VIPTV_TEST
+assert "test_snapshot_errno_survives_address_clear_failure" in VIPTV_TEST
+assert "test_ifname_publish_errno_survives_vlan_rollback" in VIPTV_TEST
+assert "test_old_vlan_remove_errno_survives_identity_restore" in VIPTV_TEST
+assert ("do{intrc_wan_log_saved_errno=errno;logmessage(__VA_ARGS__);"
+        "errno=rc_wan_log_saved_errno;}while(0)") in compact(WAN_SOURCE)
+for signature in (
+    "rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)",
+    "rollback_viptv_vlan_setup(struct soft_bridge_other_entry *entry)",
+    "wan_viptv_old_vlan_clear_identity(void *opaque)",
+    "wan_viptv_old_vlan_remove(void *opaque)",
+    "wan_viptv_old_vlan_restore_identity(void *opaque)",
+    "launch_viptv_wan(void)",
+):
+    code = compact(body(WAN_SOURCE, signature))
+    assert "RC_WAN_LOGMESSAGE(" in code, signature
+    assert "logmessage(" not in code, signature
+assert "first_failure_errno=wan_viptv_start_merge_failure_errno(" in compact(
+    body(WAN_SOURCE, "rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)")
+)
+
 
 passthrough_wan_start = compact_tokens(wan_start)
 passthrough_call = "errno=0;passthrough_status=set_passthrough_pppoe(1);"

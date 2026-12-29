@@ -2247,11 +2247,19 @@ config_soft_bridge_wan(int br_id, int vid, int prio, const char *wan_ifname,
 	return config_soft_bridge_wan_internal(br_id, vid, prio, wan_ifname,
 					       wan_hwaddr, NULL);
 }
+#define RC_WAN_LOGMESSAGE(...) \
+	do { \
+		int rc_wan_log_saved_errno = errno; \
+		logmessage(__VA_ARGS__); \
+		errno = rc_wan_log_saved_errno; \
+	} while (0)
+
 static int
 rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 {
 	struct soft_bridge_wan_ownership *bridge = &entry->bridge;
 	int ret, bridge_flags, bridge_empty, bridge_empty_errno, status = 0;
+	int first_failure_errno = 0;
 	int wan_detached_safe, bwan_detached_safe;
 
 	wan_detached_safe = bridge_batch_membership_detached_safe(
@@ -2268,8 +2276,10 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 		if (bwan_detached_safe)
 			bridge->bwan_port_detached_safe = 1;
 		if (ret != 0) {
+			first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
 			status = route_status_accumulate(status, ret);
-			logmessage(LOGNAME, "LAN bridge batch rollback could not detach %s (status=%d)",
+			RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not detach %s (status=%d)",
 				   bridge->bwan_ifname, ret);
 		}
 	}
@@ -2279,8 +2289,10 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 		if (wan_detached_safe)
 			bridge->wan_port_detached_safe = 1;
 		if (ret != 0) {
+			first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
 			status = route_status_accumulate(status, ret);
-			logmessage(LOGNAME, "LAN bridge batch rollback could not detach %s (status=%d)",
+			RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not detach %s (status=%d)",
 				   bridge->wan_ifname, ret);
 		}
 	}
@@ -2290,13 +2302,15 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 		if (bwan_detached_safe) {
 			ret = remove_vlan_iface(bridge->bwan_ifname);
 			if (ret != 0) {
-				status = route_status_accumulate(status, ret);
-				logmessage(LOGNAME, "LAN bridge batch rollback could not remove WAN-side VLAN %s (status=%d)",
+				first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
+				RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not remove WAN-side VLAN %s (status=%d)",
 					   bridge->bwan_ifname, ret);
 			}
 		} else {
 			status = route_status_accumulate(status, EIO);
-			logmessage(LOGNAME, "LAN bridge batch rollback preserved VLAN %s because membership ownership is uncertain",
+			RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback preserved VLAN %s because membership ownership is uncertain",
 				   bridge->bwan_ifname);
 		}
 	} else if (bridge->bwan_vlan_existed) {
@@ -2305,13 +2319,15 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 				ifconfig(bridge->bwan_ifname, IFUP, "0.0.0.0", NULL) :
 				ifconfig(bridge->bwan_ifname, 0, NULL, NULL);
 			if (ret != 0) {
-				status = route_status_accumulate(status, ret);
-				logmessage(LOGNAME, "LAN bridge batch rollback could not restore VLAN %s state (status=%d)",
+				first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
+				RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not restore VLAN %s state (status=%d)",
 					   bridge->bwan_ifname, ret);
 			}
 		} else {
 			status = route_status_accumulate(status, EIO);
-			logmessage(LOGNAME, "LAN bridge batch rollback preserved VLAN %s state because membership ownership is uncertain",
+			RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback preserved VLAN %s state because membership ownership is uncertain",
 				   bridge->bwan_ifname);
 		}
 	}
@@ -2320,13 +2336,15 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 		if (wan_detached_safe) {
 			ret = remove_vlan_iface(entry->port_ifname);
 			if (ret != 0) {
-				status = route_status_accumulate(status, ret);
-				logmessage(LOGNAME, "LAN bridge batch rollback could not remove VLAN %s (status=%d)",
+				first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
+				RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not remove VLAN %s (status=%d)",
 					   entry->port_ifname, ret);
 			}
 		} else {
 			status = route_status_accumulate(status, EIO);
-			logmessage(LOGNAME, "LAN bridge batch rollback preserved VLAN %s because membership ownership is uncertain",
+			RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback preserved VLAN %s because membership ownership is uncertain",
 				   entry->port_ifname);
 		}
 	} else if (entry->port_vlan_existed) {
@@ -2335,13 +2353,15 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 				ifconfig(entry->port_ifname, IFUP, "0.0.0.0", NULL) :
 				ifconfig(entry->port_ifname, 0, NULL, NULL);
 			if (ret != 0) {
-				status = route_status_accumulate(status, ret);
-				logmessage(LOGNAME, "LAN bridge batch rollback could not restore VLAN %s state (status=%d)",
+				first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
+				RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not restore VLAN %s state (status=%d)",
 					   entry->port_ifname, ret);
 			}
 		} else {
 			status = route_status_accumulate(status, EIO);
-			logmessage(LOGNAME, "LAN bridge batch rollback preserved VLAN %s state because membership ownership is uncertain",
+			RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback preserved VLAN %s state because membership ownership is uncertain",
 				   entry->port_ifname);
 		}
 	}
@@ -2358,24 +2378,28 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 					if (ret == 0)
 						ret = br_add_del_bridge(bridge->bridge_name, 0);
 					if (ret != 0) {
-						status = route_status_accumulate(status, ret);
-						logmessage(LOGNAME, "LAN bridge batch rollback could not remove bridge %s (status=%d)",
+						first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
+						RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not remove bridge %s (status=%d)",
 							   bridge->bridge_name, ret);
 					}
 				} else {
 					ret = ifconfig(bridge->bridge_name, 0, NULL, NULL);
 					if (ret != 0)
-						status = route_status_accumulate(status, ret);
+						first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
 					if (bridge_empty < 0)
 						status = route_status_accumulate(status, bridge_empty_errno);
 					else
 						status = route_status_accumulate(status, EBUSY);
-					logmessage(LOGNAME, "LAN bridge batch rollback preserved bridge %s because it is non-empty or its port inventory is unknown",
+					RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback preserved bridge %s because it is non-empty or its port inventory is unknown",
 						   bridge->bridge_name);
 				}
 			} else if (errno != ENODEV && errno != ENXIO) {
 				status = route_status_accumulate(status, errno ? errno : EIO);
-				logmessage(LOGNAME, "LAN bridge batch rollback could not inspect bridge %s",
+				RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not inspect bridge %s",
 					   bridge->bridge_name);
 			}
 		} else if (bridge->bridge_existed) {
@@ -2384,21 +2408,25 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 					ifconfig(bridge->bridge_name, IFUP, "0.0.0.0", NULL) :
 					ifconfig(bridge->bridge_name, 0, NULL, NULL);
 				if (ret != 0) {
-					status = route_status_accumulate(status, ret);
-					logmessage(LOGNAME, "LAN bridge batch rollback could not restore bridge %s state (status=%d)",
+					first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
+					RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not restore bridge %s state (status=%d)",
 						   bridge->bridge_name, ret);
 				}
 			} else {
 				ret = ifconfig(bridge->bridge_name, 0, NULL, NULL);
 				status = route_status_accumulate(status, EIO);
 				if (ret != 0)
-					status = route_status_accumulate(status, ret);
-				logmessage(LOGNAME, "LAN bridge batch rollback kept bridge %s down because membership ownership is uncertain",
+					first_failure_errno = wan_viptv_start_merge_failure_errno(
+				status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
+				RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback kept bridge %s down because membership ownership is uncertain",
 					   bridge->bridge_name);
 			}
 		}
 	}
-	return status;
+	return wan_viptv_start_restore_failure_errno(status, first_failure_errno);
 }
 
 static int
@@ -2575,12 +2603,14 @@ wan_viptv_ifname_publish_status(const char *ifname)
 static int
 rollback_viptv_vlan_setup(struct soft_bridge_other_entry *entry)
 {
-	int status = 0, ret = 0;
+	int status = 0, ret = 0, first_failure_errno = 0;
 	const char *recovery_ifname = NULL;
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	int bridge_flags;
 
 	status = rollback_soft_bridge_other_entry(entry);
+	first_failure_errno = wan_viptv_start_merge_failure_errno(
+		0, first_failure_errno, status, errno);
 	if (entry->bridge.bridge_name[0]) {
 		bridge_flags = get_interface_flags(entry->bridge.bridge_name);
 		if (entry->bridge.bridge_existed || bridge_flags >= 0 ||
@@ -2601,8 +2631,10 @@ rollback_viptv_vlan_setup(struct soft_bridge_other_entry *entry)
 			ifconfig(entry->port_ifname, 0, NULL, NULL);
 	}
 	if (ret != 0) {
-		status = route_status_accumulate(status, ret);
-		logmessage(LOGNAME, "IPTV VLAN-only rollback incomplete for %s (status=%d)",
+		first_failure_errno = wan_viptv_start_merge_failure_errno(
+			status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
+		RC_WAN_LOGMESSAGE(LOGNAME, "IPTV VLAN-only rollback incomplete for %s (status=%d)",
 			   entry->port_ifname, ret);
 	}
 	if (status != 0 || entry->port_vlan_existed)
@@ -2612,12 +2644,14 @@ rollback_viptv_vlan_setup(struct soft_bridge_other_entry *entry)
 	ret = wan_viptv_ifname_publish_status(
 		recovery_ifname ? recovery_ifname : "");
 	if (ret != 0) {
-		logmessage(LOGNAME,
+		RC_WAN_LOGMESSAGE(LOGNAME,
 			   "failed to publish IPTV VLAN recovery interface identity (status=%d)",
 			   ret);
-		status = route_status_accumulate(status, ret);
+		first_failure_errno = wan_viptv_start_merge_failure_errno(
+			status, first_failure_errno, ret, errno);
+			status = route_status_accumulate(status, ret);
 	}
-	return status;
+	return wan_viptv_start_restore_failure_errno(status, first_failure_errno);
 }
 
 struct wan_viptv_ifname_publish_context {
@@ -2665,7 +2699,7 @@ wan_viptv_old_vlan_clear_identity(void *opaque)
 	(void)opaque;
 	status = wan_viptv_ifname_publish_status("");
 	if (status != 0)
-		logmessage(LOGNAME,
+		RC_WAN_LOGMESSAGE(LOGNAME,
 			   "cannot clear old IPTV VLAN recovery identity (status=%d); old VLAN retained",
 			   status);
 	return status;
@@ -2682,7 +2716,7 @@ wan_viptv_old_vlan_remove(void *opaque)
 		return EINVAL;
 	status = remove_vlan_iface(context->ifname);
 	if (status != 0)
-		logmessage(LOGNAME,
+		RC_WAN_LOGMESSAGE(LOGNAME,
 			   "old IPTV VLAN removal failed for %s (status=%d); recovery identity will be restored",
 			   context->ifname, status);
 	return status;
@@ -2699,7 +2733,7 @@ wan_viptv_old_vlan_restore_identity(void *opaque)
 		return EINVAL;
 	status = wan_viptv_ifname_publish_status(context->ifname);
 	if (status != 0)
-		logmessage(LOGNAME,
+		RC_WAN_LOGMESSAGE(LOGNAME,
 			   "cannot restore old IPTV VLAN recovery identity for %s (status=%d)",
 			   context->ifname, status);
 	return status;
@@ -3291,7 +3325,7 @@ launch_viptv_wan(void)
 		if (ret == 0)
 			ret = get_nvram_int_checked_status("vlan_pri_iptv", &vlan_pri);
 		if (ret != 0) {
-			logmessage(LOGNAME,
+			RC_WAN_LOGMESSAGE(LOGNAME,
 				   "cannot read IPTV VLAN configuration (status=%d)", ret);
 			return ret;
 		}
@@ -3307,7 +3341,7 @@ launch_viptv_wan(void)
 		pvid_wan = phy_vlan_pvid_wan_get();
 		if (pvid_wan < 0 || !is_vlan_vid_valid(pvid_wan)) {
 			ret = (pvid_wan < 0) ? pvid_wan : -EINVAL;
-			logmessage(LOGNAME, "cannot configure IPTV VLANs: switch PVID read failed (%d)", pvid_wan);
+			RC_WAN_LOGMESSAGE(LOGNAME, "cannot configure IPTV VLANs: switch PVID read failed (%d)", pvid_wan);
 			return ret;
 		}
 	}
@@ -3352,7 +3386,7 @@ launch_viptv_wan(void)
 		viptv_ifname[0] = 0;
 		ret = wan_viptv_ifname_publish_status(viptv_ifname);
 		if (ret != 0)
-			logmessage(LOGNAME,
+			RC_WAN_LOGMESSAGE(LOGNAME,
 				   "failed to clear IPTV VLAN interface identity (status=%d)",
 				   ret);
 		return ret;
@@ -3363,7 +3397,7 @@ launch_viptv_wan(void)
 	/* case5: CPU Internet tagged: y, CPU IPTV tagged: n */
 	ret = get_nvram_int_checked_status("viptv_mode", &viptv_mode);
 	if (ret != 0) {
-		logmessage(LOGNAME, "cannot read IPTV address mode (status=%d)", ret);
+		RC_WAN_LOGMESSAGE(LOGNAME, "cannot read IPTV address mode (status=%d)", ret);
 		return ret;
 	}
 	viptv_gate[0] = 0;
@@ -3378,7 +3412,7 @@ launch_viptv_wan(void)
 						      viptv_mask_setting,
 						      sizeof(viptv_mask_setting));
 		if (ret != 0) {
-			logmessage(LOGNAME,
+			RC_WAN_LOGMESSAGE(LOGNAME,
 				   "cannot read static IPTV address/netmask (status=%d)", ret);
 			return ret;
 		}
@@ -3387,14 +3421,14 @@ launch_viptv_wan(void)
 					      "viptv_gateway", viptv_gate_setting,
 					      sizeof(viptv_gate_setting));
 		if (ret != 0) {
-			logmessage(LOGNAME,
+			RC_WAN_LOGMESSAGE(LOGNAME,
 				   "cannot read static IPTV gateway (status=%d)", ret);
 			return ret;
 		}
 		if (!wan_viptv_static_address_is_valid(viptv_addr_setting,
 						       viptv_mask_setting) ||
 		    !wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)) {
-			logmessage(LOGNAME,
+			RC_WAN_LOGMESSAGE(LOGNAME,
 				   "rejecting non-unicast or non-literal static IPTV address, netmask or gateway");
 			return EINVAL;
 		}
@@ -3411,7 +3445,7 @@ launch_viptv_wan(void)
 				      "wan_hwaddr", wan_hwaddr,
 				      sizeof(wan_hwaddr));
 	if (ret != 0) {
-		logmessage(LOGNAME, "cannot read WAN MAC for IPTV VLAN (status=%d)", ret);
+		RC_WAN_LOGMESSAGE(LOGNAME, "cannot read WAN MAC for IPTV VLAN (status=%d)", ret);
 		return ret;
 	}
 	memset(&rollback_entry, 0, sizeof(rollback_entry));
@@ -3420,7 +3454,7 @@ launch_viptv_wan(void)
 	vlan_flags = get_interface_flags(viptv_ifname);
 	ret = vlan_interface_probe_result(vlan_flags, errno, &vlan_exists);
 	if (ret != 0) {
-		logmessage(LOGNAME,
+		RC_WAN_LOGMESSAGE(LOGNAME,
 			   "cannot inspect IPTV VLAN interface %s (status=%d)",
 			   viptv_ifname, ret);
 		return ret;
@@ -3457,7 +3491,7 @@ launch_viptv_wan(void)
 		saved_errno = errno;
 		rollback_status = rollback_viptv_vlan_setup(&rollback_entry);
 		if (rollback_status != 0)
-			logmessage(LOGNAME, "IPTV VLAN creation rollback incomplete (status=%d)",
+			RC_WAN_LOGMESSAGE(LOGNAME, "IPTV VLAN creation rollback incomplete (status=%d)",
 				   rollback_status);
 		errno = saved_errno;
 		return ret;
@@ -3471,7 +3505,7 @@ launch_viptv_wan(void)
 			saved_errno = errno;
 			rollback_status = rollback_viptv_vlan_setup(&rollback_entry);
 			if (rollback_status != 0)
-				logmessage(LOGNAME, "IPTV VLAN/bridge rollback incomplete (status=%d)",
+				RC_WAN_LOGMESSAGE(LOGNAME, "IPTV VLAN/bridge rollback incomplete (status=%d)",
 					   rollback_status);
 			errno = saved_errno;
 			return ret;
@@ -3484,7 +3518,7 @@ launch_viptv_wan(void)
 		saved_errno = errno;
 		rollback_status = rollback_viptv_vlan_setup(&rollback_entry);
 		if (rollback_status != 0)
-			logmessage(LOGNAME, "IPTV interface setup rollback incomplete (status=%d)",
+			RC_WAN_LOGMESSAGE(LOGNAME, "IPTV interface setup rollback incomplete (status=%d)",
 				   rollback_status);
 		errno = saved_errno;
 		return ret;
@@ -3494,7 +3528,7 @@ launch_viptv_wan(void)
 	ret = wan_viptv_ifname_publish_or_rollback(
 		&wan_viptv_ifname_publish_ops, &ifname_context);
 	if (ret != 0) {
-		logmessage(LOGNAME,
+		RC_WAN_LOGMESSAGE(LOGNAME,
 			   "cannot publish IPTV VLAN interface identity on %s; VLAN rollback attempted (status=%d)",
 			   viptv_ifname, ret);
 		return ret;
@@ -3509,10 +3543,10 @@ launch_viptv_wan(void)
 		ret = wan_viptv_static_start(wan_viptv_static_gateway_is_present(viptv_gate),
 					     &wan_viptv_static_start_ops, &context);
 		if (ret != 0)
-			logmessage(LOGNAME, "static IPTV startup incomplete on %s (error=%d)",
+			RC_WAN_LOGMESSAGE(LOGNAME, "static IPTV startup incomplete on %s (error=%d)",
 				   viptv_ifname, ret);
 		else
-			logmessage(LOGNAME, "%s %s (%s)", "IPTV MAN", "up", viptv_ifname);
+			RC_WAN_LOGMESSAGE(LOGNAME, "%s %s (%s)", "IPTV MAN", "up", viptv_ifname);
 		return ret;
 	} else {
 		struct wan_viptv_dynamic_start_context dynamic_context;
@@ -3525,17 +3559,17 @@ launch_viptv_wan(void)
 			&wan_viptv_dynamic_start_ops, &dynamic_context,
 			&dynamic_result);
 		if (ret != 0) {
-			logmessage(LOGNAME,
+			RC_WAN_LOGMESSAGE(LOGNAME,
 				   "%s IPTV client startup failed on %s (status=%d)",
 				   dynamic_context.zeroconf ? "ZeroConf" : "DHCP",
 				   viptv_ifname, ret);
 			if (dynamic_result.stop_status != 0) {
-				logmessage(LOGNAME,
+				RC_WAN_LOGMESSAGE(LOGNAME,
 					   "IPTV client stop is unconfirmed (status=%d errno=%d); retaining VLAN recovery identity",
 					   dynamic_result.stop_status,
 					   dynamic_result.stop_errno);
 			} else if (dynamic_result.rollback_status != 0) {
-				logmessage(LOGNAME,
+				RC_WAN_LOGMESSAGE(LOGNAME,
 					   "IPTV VLAN rollback after client startup failure is incomplete (status=%d errno=%d)",
 					   dynamic_result.rollback_status,
 					   dynamic_result.rollback_errno);
@@ -3544,6 +3578,8 @@ launch_viptv_wan(void)
 	}
 	return ret;
 }
+#undef RC_WAN_LOGMESSAGE
+
 
 static int
 wan_apcli_wait_status_if_needed(char *ifname)

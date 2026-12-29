@@ -8,10 +8,15 @@
 
 struct fake_start {
 	int address_status;
+	int address_errno;
 	int publish_status;
+	int publish_errno;
 	int clear_address_status;
+	int clear_address_errno;
 	int route_status;
+	int route_errno;
 	int multicast_status;
+	int multicast_errno;
 	char events[16];
 	int snapshot_published;
 	int address_cleared;
@@ -40,6 +45,7 @@ fake_configure_address(void *opaque)
 	struct fake_start *fake = (struct fake_start *)opaque;
 
 	record_event(fake, 'A');
+	errno = fake->address_errno;
 	return fake->address_status;
 }
 
@@ -49,6 +55,7 @@ fake_publish_snapshot(void *opaque)
 	struct fake_start *fake = (struct fake_start *)opaque;
 
 	record_event(fake, 'P');
+	errno = fake->publish_errno;
 	if (fake->publish_status == 0)
 		fake->snapshot_published = 1;
 	return fake->publish_status;
@@ -61,6 +68,7 @@ fake_clear_address(void *opaque)
 
 	fake->address_cleared = 1;
 	record_event(fake, 'C');
+	errno = fake->clear_address_errno;
 	return fake->clear_address_status;
 }
 
@@ -70,6 +78,7 @@ fake_add_default_route(void *opaque)
 	struct fake_start *fake = (struct fake_start *)opaque;
 
 	record_event(fake, 'R');
+	errno = fake->route_errno;
 	return fake->route_status;
 }
 
@@ -80,6 +89,7 @@ fake_start_multicast(void *opaque)
 
 	fake->multicast_started = 1;
 	record_event(fake, 'M');
+	errno = fake->multicast_errno;
 	return fake->multicast_status;
 }
 
@@ -215,6 +225,61 @@ test_first_route_error_is_preserved_when_multicast_also_fails(void)
 }
 
 static void
+test_first_route_errno_survives_multicast_failure(void)
+{
+	struct fake_start fake;
+
+	init_fake(&fake);
+	fake.route_status = -1;
+	fake.route_errno = ENETUNREACH;
+	fake.multicast_status = -1;
+	fake.multicast_errno = EIO;
+	errno = 0;
+	assert(wan_viptv_static_start(1, &fake_ops, &fake) == -1);
+	assert(strcmp(fake.events, "APRM") == 0);
+	assert(fake.multicast_started);
+	assert(errno == ENETUNREACH);
+}
+
+static void
+test_multicast_errno_is_returned_without_gateway(void)
+{
+	struct fake_start fake;
+
+	init_fake(&fake);
+	fake.multicast_status = -1;
+	fake.multicast_errno = EACCES;
+	errno = 0;
+	assert(wan_viptv_static_start(0, &fake_ops, &fake) == -1);
+	assert(strcmp(fake.events, "APM") == 0);
+	assert(errno == EACCES);
+}
+
+static void
+test_snapshot_errno_survives_address_clear_failure(void)
+{
+	struct fake_start fake;
+
+	init_fake(&fake);
+	fake.publish_status = -1;
+	fake.publish_errno = ENOSPC;
+	fake.clear_address_status = -1;
+	fake.clear_address_errno = EBUSY;
+	errno = 0;
+	assert(wan_viptv_static_start(1, &fake_ops, &fake) == -1);
+	assert(strcmp(fake.events, "APC") == 0);
+	assert(errno == ENOSPC);
+}
+
+static void
+test_errno_less_raw_status_uses_eio_fallback(void)
+{
+	errno = 0;
+	assert(wan_viptv_start_restore_failure_errno(-1, 0) == -1);
+	assert(errno == EIO);
+}
+
+static void
 test_missing_gateway_skips_default_route(void)
 {
 	struct fake_start fake;
@@ -256,7 +321,9 @@ test_invalid_arguments_fail_before_side_effects(void)
 
 struct fake_ifname_publish {
 	int publish_status;
+	int publish_errno;
 	int rollback_status;
+	int rollback_errno;
 	char events[8];
 };
 
@@ -277,6 +344,7 @@ fake_ifname_publish(void *opaque)
 		(struct fake_ifname_publish *)opaque;
 
 	record_ifname_event(fake, 'P');
+	errno = fake->publish_errno;
 	return fake->publish_status;
 }
 
@@ -287,6 +355,7 @@ fake_ifname_rollback(void *opaque)
 		(struct fake_ifname_publish *)opaque;
 
 	record_ifname_event(fake, 'R');
+	errno = fake->rollback_errno;
 	return fake->rollback_status;
 }
 
@@ -329,6 +398,22 @@ test_ifname_rollback_failure_does_not_mask_publish_error(void)
 }
 
 static void
+test_ifname_publish_errno_survives_vlan_rollback(void)
+{
+	struct fake_ifname_publish fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.publish_status = -1;
+	fake.publish_errno = ENOSPC;
+	fake.rollback_status = -1;
+	fake.rollback_errno = EBUSY;
+	errno = 0;
+	assert(wan_viptv_ifname_publish_or_rollback(&fake_ifname_ops, &fake) == -1);
+	assert(strcmp(fake.events, "PR") == 0);
+	assert(errno == ENOSPC);
+}
+
+static void
 test_ifname_publish_policy_rejects_incomplete_callbacks(void)
 {
 	struct fake_ifname_publish fake;
@@ -345,8 +430,11 @@ test_ifname_publish_policy_rejects_incomplete_callbacks(void)
 
 struct fake_old_vlan_replace {
 	int clear_status;
+	int clear_errno;
 	int remove_status;
+	int remove_errno;
 	int restore_status;
+	int restore_errno;
 	char events[8];
 };
 
@@ -367,6 +455,7 @@ fake_old_vlan_clear(void *opaque)
 		(struct fake_old_vlan_replace *)opaque;
 
 	record_old_vlan_event(fake, 'C');
+	errno = fake->clear_errno;
 	return fake->clear_status;
 }
 
@@ -377,6 +466,7 @@ fake_old_vlan_remove(void *opaque)
 		(struct fake_old_vlan_replace *)opaque;
 
 	record_old_vlan_event(fake, 'R');
+	errno = fake->remove_errno;
 	return fake->remove_status;
 }
 
@@ -387,6 +477,7 @@ fake_old_vlan_restore(void *opaque)
 		(struct fake_old_vlan_replace *)opaque;
 
 	record_old_vlan_event(fake, 'S');
+	errno = fake->restore_errno;
 	return fake->restore_status;
 }
 
@@ -438,6 +529,22 @@ test_old_vlan_restore_failure_preserves_remove_error(void)
 	fake.restore_status = ENOSPC;
 	assert(wan_viptv_ifname_remove_old_vlan(&fake_old_vlan_ops, &fake) == EBUSY);
 	assert(strcmp(fake.events, "CRS") == 0);
+}
+
+static void
+test_old_vlan_remove_errno_survives_identity_restore(void)
+{
+	struct fake_old_vlan_replace fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.remove_status = -1;
+	fake.remove_errno = ENODEV;
+	fake.restore_status = -1;
+	fake.restore_errno = EBUSY;
+	errno = 0;
+	assert(wan_viptv_ifname_remove_old_vlan(&fake_old_vlan_ops, &fake) == -1);
+	assert(strcmp(fake.events, "CRS") == 0);
+	assert(errno == ENODEV);
 }
 
 static void
@@ -625,16 +732,22 @@ main(void)
 	test_route_failure_is_reported_after_recovery_state_publication();
 	test_multicast_failure_is_returned_without_gateway();
 	test_first_route_error_is_preserved_when_multicast_also_fails();
+	test_first_route_errno_survives_multicast_failure();
+	test_multicast_errno_is_returned_without_gateway();
+	test_snapshot_errno_survives_address_clear_failure();
+	test_errno_less_raw_status_uses_eio_fallback();
 	test_missing_gateway_skips_default_route();
 	test_invalid_arguments_fail_before_side_effects();
 	test_ifname_publish_success_keeps_vlan_and_skips_rollback();
 	test_ifname_publish_failure_rolls_back_vlan_and_preserves_primary_error();
 	test_ifname_rollback_failure_does_not_mask_publish_error();
+	test_ifname_publish_errno_survives_vlan_rollback();
 	test_ifname_publish_policy_rejects_incomplete_callbacks();
 	test_old_vlan_metadata_is_cleared_before_vlan_removal();
 	test_old_vlan_clear_failure_preserves_vlan_and_skips_removal();
 	test_old_vlan_remove_failure_restores_recovery_identity();
 	test_old_vlan_restore_failure_preserves_remove_error();
+	test_old_vlan_remove_errno_survives_identity_restore();
 	test_old_vlan_transition_rejects_incomplete_callbacks();
 	test_dynamic_start_success_does_not_stop_or_rollback();
 	test_dynamic_start_failure_stops_before_vlan_rollback();

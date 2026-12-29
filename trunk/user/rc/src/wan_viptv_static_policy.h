@@ -31,6 +31,27 @@ wan_viptv_static_gateway_is_present(const char *gateway)
 }
 
 
+/*
+ * Preserve the first POSIX -1/errno cause across best-effort cleanup.
+ * Status APIs that return positive errno values remain unchanged.
+ */
+static inline int
+wan_viptv_start_merge_failure_errno(int first_status, int first_errno,
+				    int operation_status, int operation_errno)
+{
+	if (first_errno > 0 || first_status != 0 || operation_status != -1)
+		return first_errno;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
+static inline int
+wan_viptv_start_restore_failure_errno(int result_status, int first_errno)
+{
+	if (result_status == -1)
+		errno = first_errno > 0 ? first_errno : EIO;
+	return result_status;
+}
+
 struct wan_viptv_static_ops {
 	int (*configure_address)(void *context);
 	int (*publish_snapshot)(void *context);
@@ -50,7 +71,8 @@ static inline int
 wan_viptv_static_start(int has_gateway,
 		       const struct wan_viptv_static_ops *ops, void *context)
 {
-	int status, rollback_status, multicast_status;
+	int status, rollback_status, multicast_status, result;
+	int first_failure_errno = 0;
 
 	if ((has_gateway != 0 && has_gateway != 1) ||
 	    !ops || !ops->configure_address ||
@@ -60,22 +82,37 @@ wan_viptv_static_start(int has_gateway,
 		return EINVAL;
 
 	status = ops->configure_address(context);
-	if (status != 0)
-		return status;
+	if (status != 0) {
+		first_failure_errno = wan_viptv_start_merge_failure_errno(
+			0, first_failure_errno, status, errno);
+		return wan_viptv_start_restore_failure_errno(
+			status, first_failure_errno);
+	}
 
 	status = ops->publish_snapshot(context);
 	if (status != 0) {
+		first_failure_errno = wan_viptv_start_merge_failure_errno(
+			0, first_failure_errno, status, errno);
 		rollback_status = ops->clear_address(context);
-		return route_status_accumulate(status, rollback_status);
+		result = route_status_accumulate(status, rollback_status);
+		return wan_viptv_start_restore_failure_errno(
+			result, first_failure_errno);
 	}
 
 	status = 0;
-	if (has_gateway)
+	if (has_gateway) {
 		status = ops->add_default_route(context);
+		first_failure_errno = wan_viptv_start_merge_failure_errno(
+			0, first_failure_errno, status, errno);
+	}
 
-	/* A route failure must not skip multicast setup; keep the first error. */
+	/* A route failure must not skip multicast setup; keep its status and errno. */
 	multicast_status = ops->start_multicast(context);
-	return route_status_accumulate(status, multicast_status);
+	first_failure_errno = wan_viptv_start_merge_failure_errno(
+		status, first_failure_errno, multicast_status, errno);
+	result = route_status_accumulate(status, multicast_status);
+	return wan_viptv_start_restore_failure_errno(
+		result, first_failure_errno);
 }
 
 /*
@@ -93,7 +130,8 @@ static inline int
 wan_viptv_ifname_publish_or_rollback(
 	const struct wan_viptv_ifname_ops *ops, void *context)
 {
-	int status, rollback_status;
+	int status, rollback_status, result;
+	int first_failure_errno = 0;
 
 	if (!ops || !ops->publish || !ops->rollback_vlan)
 		return EINVAL;
@@ -101,9 +139,13 @@ wan_viptv_ifname_publish_or_rollback(
 	status = ops->publish(context);
 	if (status == 0)
 		return 0;
+	first_failure_errno = wan_viptv_start_merge_failure_errno(
+		0, first_failure_errno, status, errno);
 
 	rollback_status = ops->rollback_vlan(context);
-	return route_status_accumulate(status, rollback_status);
+	result = route_status_accumulate(status, rollback_status);
+	return wan_viptv_start_restore_failure_errno(
+		result, first_failure_errno);
 }
 
 /*
@@ -121,22 +163,31 @@ static inline int
 wan_viptv_ifname_remove_old_vlan(
 	const struct wan_viptv_old_vlan_ops *ops, void *context)
 {
-	int status, restore_status;
+	int status, restore_status, result;
+	int first_failure_errno = 0;
 
 	if (!ops || !ops->clear_identity || !ops->remove_vlan ||
 	    !ops->restore_identity)
 		return EINVAL;
 
 	status = ops->clear_identity(context);
-	if (status != 0)
-		return status;
+	if (status != 0) {
+		first_failure_errno = wan_viptv_start_merge_failure_errno(
+			0, first_failure_errno, status, errno);
+		return wan_viptv_start_restore_failure_errno(
+			status, first_failure_errno);
+	}
 
 	status = ops->remove_vlan(context);
 	if (status == 0)
 		return 0;
+	first_failure_errno = wan_viptv_start_merge_failure_errno(
+		0, first_failure_errno, status, errno);
 
 	restore_status = ops->restore_identity(context);
-	return route_status_accumulate(status, restore_status);
+	result = route_status_accumulate(status, restore_status);
+	return wan_viptv_start_restore_failure_errno(
+		result, first_failure_errno);
 }
 
 

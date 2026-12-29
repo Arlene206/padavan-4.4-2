@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve IPTV errno across rollback, multicast and diagnostics
+
+- Follow-up review found the earlier `start_wan_internal()` capture was too late for some IPTV errors: `launch_viptv_wan()` logs before returning, and static startup continues into multicast after route failure. Both paths could replace the original raw `-1/errno` before the caller captured it.
+- Added shared first-error/restore helpers to the IPTV startup policy. Static route, multicast and snapshot rollback now retain the first concrete errno; VLAN publish/rollback and old-VLAN remove/identity restore do the same. Bridge/VLAN rollback paths capture first errno before subsequent cleanup. IPTV diagnostics now use an errno-preserving log wrapper.
+- Added regressions for route errno surviving multicast failure, multicast-only errno, snapshot failure surviving address clear, VLAN publication errno surviving rollback, and old VLAN removal errno surviving identity restoration, plus EIO fallback. The WAN checker now validates source/callback contracts and the compiled policy test registration. Exact-head Actions required; no local compiler, firmware or hardware validation claimed.
+
+
 ## 2026-12-29 — Preserve PPPoE passthrough startup errno before WAN return
 
 - A second caller-backed gap remained at the tail of `start_wan_internal()`: `set_passthrough_pppoe(1)` returned a status that was aggregated, but its errno was not captured. The helper's launch/configuration paths can set errno, and a later remote-service result calculation or diagnostic could replace the raw `-1` cause before the WAN result reached PID 1.
