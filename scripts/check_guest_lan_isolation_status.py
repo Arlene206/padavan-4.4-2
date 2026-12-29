@@ -751,31 +751,44 @@ for command, status_assignment in guest_commands.items():
         next_branch = len(rc_source)
     assert status_assignment in rc_source[branch:next_branch], command
 assert "return ret;" in function_body(rc_source, "int\nmain(int argc, char **argv)")
-# AP-client radio restart must surface any dependent WAN recovery failure.
+# AP-client radio restart must use one coherent mode/MAN/WISP snapshot and
+# propagate either the snapshot cause or the dependent WAN recovery failure.
 apcli_wan = function_body(wifi, "static int\ncheck_apcli_wan_reconcile(int is_5g, int radio_on, int peer_restarted,")
-assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in apcli_wan
-assert "if (ap_mode_status != 0)" in apcli_wan
+assert "get_apcli_wan_snapshot_with_mode_status(" in apcli_wan
+assert "get_ap_mode_status(" not in apcli_wan
+assert "if (ifname_status != 0)" in apcli_wan
 assert "if (is_ap_mode)" in apcli_wan and "return 0;" in apcli_wan
 assert '#include "wan_ifname_policy.h"' in wifi
 apcli_wan_compact = "".join(apcli_wan.split())
-apcli_mode_read_at = apcli_wan_compact.index("ap_mode_status=get_ap_mode_status(&is_ap_mode)")
-apcli_mode_error_at = apcli_wan_compact.index("if(ap_mode_status!=0)", apcli_mode_read_at)
-apcli_snapshot_at = apcli_wan_compact.index("get_apcli_wan_snapshot_status(1,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname)")
-apcli_manual_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_snapshot_at)
-apcli_manual_copy_at = apcli_wan_compact.index("wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)")
-apcli_manual_copy_error_at = apcli_wan_compact.index("if(ifname_status!=0)", apcli_manual_copy_at)
+apcli_snapshot_at = apcli_wan_compact.index(
+    "get_apcli_wan_snapshot_with_mode_status(1,man_ifname_nvram,sizeof(man_ifname_nvram),&wisp_ifname,&is_ap_mode)"
+)
+apcli_snapshot_error_at = apcli_wan_compact.index(
+    "if(ifname_status!=0)", apcli_snapshot_at
+)
+apcli_mode_gate_at = apcli_wan_compact.index("if(is_ap_mode)", apcli_snapshot_error_at)
+apcli_manual_copy_at = apcli_wan_compact.index(
+    "wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)",
+    apcli_mode_gate_at
+)
+apcli_manual_copy_error_at = apcli_wan_compact.index(
+    "if(ifname_status!=0)", apcli_manual_copy_at
+)
 apcli_restart_at = apcli_wan_compact.index("full_restart_wan()")
-assert (apcli_mode_read_at < apcli_mode_error_at < apcli_snapshot_at <
-        apcli_manual_error_at < apcli_manual_copy_at < apcli_manual_copy_error_at <
-        apcli_restart_at and
+assert (apcli_snapshot_at < apcli_snapshot_error_at < apcli_mode_gate_at <
+        apcli_manual_copy_at < apcli_manual_copy_error_at < apcli_restart_at and
         "man_ifname[0]='\\0';" in apcli_wan_compact and
         "get_man_ifname(0)" not in apcli_wan and
         "get_wan_unit_value_copy_status(" not in apcli_wan and
         "get_apcli_wisp_ifname_status(" not in apcli_wan and
         "operation_errno=wireless_restart_failure_errno(ifname_status,operation_errno);" in apcli_wan_compact and
         "rc_service_lifecycle_restore_errno(operation_errno);" in apcli_wan), (
-    "AP-client restart decision must use verified router mode and checked manual-interface identity"
+    "AP-client restart decision must use one coherent mode/MAN/WISP snapshot and checked manual-interface identity"
 )
+mode_reader = function_body(wifi, "static int\nwireless_apcli_wan_snapshot_read_mode(void *context,")
+assert 'nvram_transaction_get(transaction, "wan_route_x", &mode_value)' in mode_reader
+assert "rc_ap_mode_read_status(api_result, saved_errno, mode_value, is_ap_mode)" in mode_reader
+assert "wireless_restart_apcli_wan_snapshot_read(" in wifi
 assert "status = full_restart_wan();" in apcli_wan
 assert "status = try_wan_reconnect(1, 0);" in apcli_wan
 assert "wireless_restart_apcli_wan_transition_action(" in apcli_wan
