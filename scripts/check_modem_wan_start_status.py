@@ -928,6 +928,62 @@ snapshot_helper = "".join(body(WAN_SOURCE, "wan_static_ipv4_snapshot(").split())
 assert '"wan%d_%s",unit,wan_addr_suffix' in snapshot_helper
 assert '"wan%d_%s",unit,wan_mask_suffix' in snapshot_helper
 launch_wanx = "".join(body(WAN_SOURCE, "launch_wanx(").split())
+
+# launch_wanx is itself a multi-stage boundary: DHCP/ZCIP failure errno must
+# be saved before IPv6 probes and their diagnostics, then restored before the
+# outer WAN-start caller observes the negative result.
+wanx_dhcp_call = "errno=0;launch_status=start_udhcpc_wan(man_ifname,unit,wait_dhcpc);"
+wanx_dhcp_capture = (
+    "launch_failure_errno=rc_service_start_first_negative_errno(0,0,launch_status,errno);"
+)
+wanx_dhcp_pos = launch_wanx.index(wanx_dhcp_call)
+wanx_dhcp_capture_pos = launch_wanx.index(wanx_dhcp_capture, wanx_dhcp_pos)
+wanx_zcip_call = "errno=0;launch_status=start_zcip_wan(man_ifname);"
+wanx_zcip_pos = launch_wanx.index(wanx_zcip_call, wanx_dhcp_capture_pos)
+wanx_zcip_capture_pos = launch_wanx.index(wanx_dhcp_capture, wanx_zcip_pos)
+wanx_ipv6_type_call = "errno=0;ipv6_type_status=is_wan_ipv6_type_sit_status(&ipv6_is_sit);"
+wanx_ipv6_type_pos = launch_wanx.index(wanx_ipv6_type_call, wanx_zcip_capture_pos)
+wanx_ipv6_probe_capture = (
+    "launch_failure_errno=rc_service_start_first_negative_errno("
+    "launch_status,launch_failure_errno,ipv6_type_status,errno);"
+)
+wanx_ipv6_type_capture_pos = launch_wanx.index(
+    wanx_ipv6_probe_capture, wanx_ipv6_type_pos
+)
+wanx_ipv6_if_call = "errno=0;ipv6_if_status=is_wan_ipv6_if_ppp_status(&ipv6_is_ppp);"
+wanx_ipv6_if_pos = launch_wanx.index(wanx_ipv6_if_call, wanx_ipv6_type_capture_pos)
+wanx_ipv6_if_capture_pos = launch_wanx.index(
+    wanx_ipv6_probe_capture, wanx_ipv6_if_pos
+)
+wanx_ipv6_up_call = "errno=0;ipv6_status=wan6_up(man_ifname,unit);"
+wanx_ipv6_up_capture = (
+    "launch_failure_errno=rc_service_start_first_negative_errno("
+    "launch_status,launch_failure_errno,ipv6_status,errno);"
+)
+wanx_ipv6_up_positions = []
+wanx_ipv6_up_cursor = wanx_ipv6_if_capture_pos
+for _ in range(2):
+    call_pos = launch_wanx.index(wanx_ipv6_up_call, wanx_ipv6_up_cursor)
+    capture_pos = launch_wanx.index(wanx_ipv6_up_capture, call_pos)
+    wanx_ipv6_up_positions.append((call_pos, capture_pos))
+    wanx_ipv6_up_cursor = capture_pos + 1
+wanx_restore = launch_wanx.index(
+    "if(launch_status<0&&launch_failure_errno>0)"
+    "rc_service_lifecycle_restore_errno(launch_failure_errno);"
+)
+wanx_return = launch_wanx.index("returnlaunch_status;", wanx_restore)
+assert (
+    wanx_dhcp_pos < wanx_dhcp_capture_pos
+    < wanx_zcip_pos < wanx_zcip_capture_pos
+    < wanx_ipv6_type_pos < wanx_ipv6_type_capture_pos
+    < wanx_ipv6_if_pos < wanx_ipv6_if_capture_pos
+    < wanx_ipv6_up_positions[0][0] < wanx_ipv6_up_positions[0][1]
+    < wanx_ipv6_up_positions[1][0] < wanx_ipv6_up_positions[1][1]
+    < wanx_restore < wanx_return
+), "WANX must retain the first negative DHCP/ZCIP/IPv6 errno through follow-up diagnostics"
+assert "test_wanx_dhcp_errno_survives_ipv6_followup" in WAN_TEST
+assert "test_wanx_dhcp_errno_survives_ipv6_followup();" in WAN_TEST
+
 man_snapshot_call = 'snapshot_status=wan_static_ipv4_snapshot(unit,"man_ipaddr","man_netmask",'
 assert man_snapshot_call in launch_wanx
 assert "charman_addr_storage[16],man_mask_storage[16],lan_addr[16],lan_mask[16];" in launch_wanx

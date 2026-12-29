@@ -3550,6 +3550,7 @@ static int
 launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 {
 	int launch_status = 0;
+	int launch_failure_errno = 0;
 	int man_mtu = 0;
 	int snapshot_status, nvram_status, publish_status;
 #if defined (USE_IPV6)
@@ -3606,8 +3607,11 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 		/* PPPoE connection not needed WAN physical address first, skip wait DHCP lease */
 		/* PPTP and L2TP needed WAN physical first for create VPN tunnel, wait DHCP lease */
 		if (!use_zcip) {
+			errno = 0;
 			launch_status = start_udhcpc_wan(man_ifname, unit, wait_dhcpc);
-			
+			launch_failure_errno = rc_service_start_first_negative_errno(
+				0, 0, launch_status, errno);
+
 			/* add delay 2s after eth3 up: gethostbyname delay issue (L2TP/PPTP) */
 			if (wait_dhcpc && launch_status == 0 &&
 			    service_wait_seconds(2) != 0) {
@@ -3615,8 +3619,12 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 				logmessage(LOGNAME, "WAN DHCP settling wait failed on %s (status=%d)",
 					   man_ifname, launch_status);
 			}
-		} else
+		} else {
+			errno = 0;
 			launch_status = start_zcip_wan(man_ifname);
+			launch_failure_errno = rc_service_start_first_negative_errno(
+				0, 0, launch_status, errno);
+		}
 	} else {
 		int man_err = 0, gateway_route_status = 0, route_status, address_status, mtu_status = 0;
 		
@@ -3683,20 +3691,31 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 	}
 
 #if defined (USE_IPV6)
+	errno = 0;
 	ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
+	launch_failure_errno = rc_service_start_first_negative_errno(
+		launch_status, launch_failure_errno, ipv6_type_status, errno);
 	if (ipv6_type_status != 0) {
 		launch_status = route_status_accumulate(launch_status, ipv6_type_status);
 		logmessage(LOGNAME,
 			   "cannot determine WAN IPv6 transport for %s (status=%d)",
 			   man_ifname, ipv6_type_status);
 	} else if (ipv6_is_sit < 0) {
-		int ipv6_status = wan6_up(man_ifname, unit);
+		int ipv6_status;
+
+		errno = 0;
+		ipv6_status = wan6_up(man_ifname, unit);
+		launch_failure_errno = rc_service_start_first_negative_errno(
+			launch_status, launch_failure_errno, ipv6_status, errno);
 		if (ipv6_status != 0)
 			logmessage(LOGNAME, "WAN IPv6 disabled-state cleanup incomplete on %s (status=%d)",
 				   man_ifname, ipv6_status);
 		launch_status = route_status_accumulate(launch_status, ipv6_status);
 	} else if (ipv6_is_sit == 0) {
+		errno = 0;
 		ipv6_if_status = is_wan_ipv6_if_ppp_status(&ipv6_is_ppp);
+		launch_failure_errno = rc_service_start_first_negative_errno(
+			launch_status, launch_failure_errno, ipv6_if_status, errno);
 		if (ipv6_if_status != 0) {
 			launch_status = route_status_accumulate(launch_status, ipv6_if_status);
 			logmessage(LOGNAME,
@@ -3704,7 +3723,12 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 				   man_ifname, ipv6_if_status);
 		} else if (!ipv6_is_ppp &&
 			   wan_static_man_address_setup_allowed(static_man_mtu_status)) {
-			int ipv6_status = wan6_up(man_ifname, unit);
+			int ipv6_status;
+
+		errno = 0;
+		ipv6_status = wan6_up(man_ifname, unit);
+		launch_failure_errno = rc_service_start_first_negative_errno(
+			launch_status, launch_failure_errno, ipv6_status, errno);
 			if (ipv6_status != 0)
 				logmessage(LOGNAME, "WAN physical IPv6 setup incomplete on %s (status=%d)",
 					   man_ifname, ipv6_status);
@@ -3717,6 +3741,8 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 	}
 #endif
 
+	if (launch_status < 0 && launch_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(launch_failure_errno);
 	return launch_status;
 }
 

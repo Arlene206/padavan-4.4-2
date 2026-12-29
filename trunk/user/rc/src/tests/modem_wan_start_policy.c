@@ -1341,6 +1341,32 @@ test_modem_restart_requires_known_identity(void)
 	assert(!modem_wan_restart_allowed(ENOSPC));
 }
 
+static void
+test_wanx_dhcp_errno_survives_ipv6_followup(void)
+{
+	int status = 0;
+	int failure_errno = 0;
+	int operation_status = -1;
+
+	/* The physical DHCP failure happens before IPv6 follow-up work. */
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, operation_status, ENETDOWN);
+	status = rc_first_service_start_status(status, operation_status);
+	assert(status == -1);
+	assert(failure_errno == ENETDOWN);
+
+	/* A later IPv6 failure and its diagnostics must not replace DHCP's cause. */
+	errno = EIO;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	errno = EBUSY; /* Simulate the last IPv6 diagnostic changing errno. */
+	if (status < 0 && failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+	assert(errno == ENETDOWN);
+	assert(failure_errno == ENETDOWN);
+}
+
 int
 main(void)
 {
@@ -1421,6 +1447,7 @@ main(void)
 	test_modem_unplug_rule_read_fails_closed();
 	test_unplug_ifdown_failure_is_distinguished_from_removed_interface();
 	test_static_wan_address_and_netmask_validation();
+	test_wanx_dhcp_errno_survives_ipv6_followup();
 
 	puts("USB modem WAN startup status policy: PASS");
 	return 0;
