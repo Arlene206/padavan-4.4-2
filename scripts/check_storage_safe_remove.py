@@ -1153,9 +1153,14 @@ require("storage_operation_lock_acquire(file_lock)" in eject and
 require(eject.index("read_disk_data_checked(&disks_info)") < eject.index("stop_stor_apps()"),
         "obtain a complete inventory before stopping services")
 snapshot_unmount = eject.index("umount_stor_path(disks_info, 0, NULL, do_spindown)")
-snapshot_transfer = eject.index("if (snapshot_out && eject_status)")
-require(eject.index("storage_operation_lock_acquire(file_lock)") < eject.index("read_disk_data_checked(&disks_info)") < eject.index("stop_stor_apps()") < snapshot_unmount < eject.index("umount_all_storage()") < eject.index("count_stor_mountpoint()") < eject.index("storage_safe_remove_eject_completed(") < snapshot_transfer < eject.index("*snapshot_out = disks_info;") < eject.index("free_disk_data(disks_info);"),
-        "snapshot must remain unchanged under the shared lock and transfer only after eject verification")
+services_stopped = eject.index("storage_apps_stopped = 1;")
+eject_attempted = eject.index("storage_eject_attempted = 1;")
+snapshot_transfer = eject.index("storage_safe_remove_snapshot_transfer_allowed(")
+require(eject.index("storage_operation_lock_acquire(file_lock)") < eject.index("read_disk_data_checked(&disks_info)") < eject.index("stop_stor_apps()") < services_stopped < eject_attempted < snapshot_unmount < eject.index("umount_all_storage()") < eject.index("count_stor_mountpoint()") < eject.index("storage_safe_remove_eject_completed(") < snapshot_transfer < eject.index("*snapshot_out = disks_info;") < eject.index("free_disk_data(disks_info);") and
+        "storage_apps_stopped = 0;" in eject and
+        "storage_eject_attempted = 0;" in eject and
+        "if (snapshot_out && eject_status)" not in eject,
+        "snapshot must transfer after service stop and any eject attempt, including partial unmount or postcondition failure")
 require("safe_remove_all_stor_devices_with_snapshot" in rc_header and
         "struct disk_info_t **snapshot_out" in rc_header,
         "RC header must declare the snapshot-aware eject API")

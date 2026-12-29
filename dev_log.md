@@ -1,3 +1,7 @@
+## 2026-12-28 — Correct storage safe-remove source contract after partial-eject fix
+
+- The exact-SHA USB storage workflow for `36056def7c492b9078d09584ef236ad66d891cff` passed the first 65 steps, including new snapshot-transfer and retained-target policy tests, then failed because an older source assertion still searched for the removed `if (snapshot_out && eject_status)` gate. Updated that original ordering assertion to require the verified stop/eject phase flags and the new unconditional-after-eject snapshot transfer. Product code was not implicated by this failure; rerun pending.
+
 ## 2026-12-28 — Retarget VPN server stop contract to shared service implementation
 
 - Exact SHA 36056def7c492b9078d09584ef236ad66d891cff VPN server lifecycle Actions completed all 39 VPN policy/runtime checks, then failed the source contract because it still extracted service-stop behavior from the public stop_services() wrapper.
