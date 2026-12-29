@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Current `main` baseline before this slice: `a3273d4db9032801fe7e53d4041bc9584923cf6d`.
+- Current `main` baseline before this slice: `7bf916f2e12eec6aadb4064e205780ec0298b1d7`.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup recovery and backup audit were completed earlier; do not repeat.
 - PID 1 recovery-console global child-polling fix is in `0cbb62be40bd0002f5a5fc4305ef6b4ed6fe9d57`. GNU89/Werror/ASan/UBSan PID 1 policy tests passed; the mdev source-contract follow-up `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b` has exact run #52462359431 PASS.
 - PID 1 emergency-shutdown source-checker follow-ups are active. The compiled synchronous-wait and PID1 signal policy tests passed on runs #52462272714 and #52462557186, but both source-contract runs exposed stale assertions; the latest a327 repair still failed because it searched for a return expression beginning before its search offset. This slice replaces that assertion with a direct check of the tracked-PID restore-failure branch and the separate synchronous fallback path.
@@ -31,7 +31,7 @@ Poll all Actions attached to the new main SHA, especially PID 1 emergency shutdo
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live repository state before ending. Update this handoff when the first task or verification facts materially change; avoid no-op documentation commits.
+Every session MUST inspect live repository state before ending. The checkpoint is mandatory; a document edit is conditional. Update this handoff when the first task or verification facts materially change; avoid no-op documentation commits.
 
 # Cross-session execution mandate
 

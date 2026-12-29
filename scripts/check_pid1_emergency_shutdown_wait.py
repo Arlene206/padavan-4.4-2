@@ -167,7 +167,7 @@ for marker in (
 ):
     assert marker in test, marker
 
-sync_wait = body(init, "run_shell(int timeout, int nowait)")
+sync_wait = body(init, "run_shell(int timeout, int nowait,")
 backoff = body(init, "init_sync_recovery_shell_wait_backoff(void)")
 assert "service_wait_seconds(1U)" in backoff
 assert "recovery shell wait backoff failed" in backoff

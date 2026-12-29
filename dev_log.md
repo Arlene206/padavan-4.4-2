@@ -1,3 +1,9 @@
+## 2026-12-29 14:42 BJT — Sync emergency shutdown checker and handoff checkpoint contract
+
+- Exact-head PID 1 emergency shutdown run #52462738463 on `7bf916f2e12eec6aadb4064e205780ec0298b1d7` passed the compiled policy tests, then failed because `scripts/check_pid1_emergency_shutdown_wait.py` still extracted `run_shell(int timeout, int nowait)`. Production has the additional `sigchld_handler_status` argument; updated the selector to the signature prefix.
+- AI handoff documentation run #52462738508 failed because the current handoff lacked the exact sentence `The checkpoint is mandatory; a document edit is conditional.`; added the required checkpoint clause.
+- These are checker/handoff-only updates. Exact-new-head PID 1 and AI handoff Actions remain PENDING until observed.
+
 ## 2026-12-29 — Correct PID 1 mask-restore source contract
 
 - PID 1 emergency-shutdown run #52462557186 on `a3273d4db9032801fe7e53d4041bc9584923cf6d` passed both compiled GNU89/Werror/ASan/UBSan host tests, then failed in `scripts/check_pid1_signal_contract.py`: the checker searched for a full `return pid1_sync_child_wait_with(...)` expression starting at the callee token, which is inside rather than before the return expression. The predecessor run #52462272714 had exposed an earlier stale expectation that mask-restore failure must synchronously wait and return -1.
