@@ -1856,6 +1856,7 @@ usb_modem_require_no_active_process(const char *process_name)
 	logmessage(LOGNAME,
 		   "refusing USB modem removal while %s is active or unknown (status=%d, errno=%d)",
 		   process_name, presence, saved_errno);
+	rc_service_lifecycle_restore_errno(saved_errno);
 	return -1;
 }
 

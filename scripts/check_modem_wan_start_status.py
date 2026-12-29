@@ -2513,3 +2513,24 @@ assert "strtol(argv[1]" not in zerocd_main and "strtol(argv[2]" not in zerocd_ma
 print("QMI stop reuses the persisted WDS CID and fails closed without session ownership: PASS")
 
 print("detect_link bounded modem reconnect retry and status propagation: PASS")
+
+# Refusing modem removal must preserve the captured process-inventory errno
+# across logmessage(), otherwise callers see the logger's errno instead.
+remove_gate = body(USB_SOURCE, "usb_modem_require_no_active_process(const char *process_name)")
+remove_gate_compact = compact(remove_gate)
+remove_errno_capture = remove_gate_compact.index("saved_errno=scan_error?scan_error:EIO;")
+remove_errno_publish = remove_gate_compact.index("errno=saved_errno;", remove_errno_capture)
+remove_diagnostic = remove_gate_compact.index(
+    'logmessage(LOGNAME,"refusingUSBmodemremovalwhile%sisactiveorunknown(status=%d,errno=%d)",process_name,presence,saved_errno);',
+    remove_errno_publish,
+)
+remove_restore = remove_gate_compact.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", remove_diagnostic
+)
+remove_return = remove_gate_compact.index("return-1;", remove_restore)
+assert (
+    remove_errno_capture < remove_errno_publish < remove_diagnostic
+    < remove_restore < remove_return
+), "USB modem removal gate must restore the original process-inventory errno after diagnostics"
+assert "test_usb_modem_process_gate_restores_scan_errno_after_logging" in WAN_TEST
+assert "test_usb_modem_process_gate_restores_scan_errno_after_logging();" in WAN_TEST

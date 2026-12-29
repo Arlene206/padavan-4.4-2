@@ -663,6 +663,19 @@ test_ndis_node_identity_clear_requires_confirmed_absence(void)
 }
 
 static void
+test_usb_modem_process_gate_restores_scan_errno_after_logging(void)
+{
+	/* Running and uninspectable processes both preserve their captured cause. */
+	errno = EACCES;
+	rc_service_lifecycle_restore_errno(EBUSY);
+	assert(errno == EBUSY);
+
+	errno = ENOSPC;
+	rc_service_lifecycle_restore_errno(EIO);
+	assert(errno == EIO);
+}
+
+static void
 test_ndis_missing_device_errno_survives_cleanup_diagnostics(void)
 {
 	int node_selection_status = ENOENT;
@@ -1376,6 +1389,7 @@ main(void)
 	test_ndis_firewall_failure_blocks_control_and_dhcp();
 	test_ndis_node_identity_clear_requires_confirmed_absence();
 	test_ndis_missing_device_errno_survives_cleanup_diagnostics();
+	test_usb_modem_process_gate_restores_scan_errno_after_logging();
 	test_ndis_rollback_only_clears_identity_after_ifdown();
 	test_ndis_control_failure_cleanup_preserves_primary_error();
 	test_ndis_dhcp_failure_cleanup_stops_required_session();
