@@ -2580,7 +2580,11 @@ jobs:
               compact_body = "".join(body.split())
               assert "br_add_del_if(" not in body, f"{name}: unchecked bridge call remains"
               assert "wireless_bridge_membership_record(&all_started," in compact_body
-              assert "wireless_radio_startup_result(all_started)" in body
+              if name.startswith("start_wifi_apcli"):
+                  assert "wireless_radio_startup_result_with_status(" in body
+                  assert "wireless_radio_startup_failure_errno(0, cleanup_status)" in body
+              else:
+                  assert "wireless_radio_startup_result(all_started)" in body
           for name, ifnames in (
               ("start_wifi_wds_rt_internal", ("IFNAME_2G_WDS3", "IFNAME_2G_WDS2", "IFNAME_2G_WDS1", "IFNAME_2G_WDS0")),
               ("start_wifi_wds_wl_internal", ("IFNAME_5G_WDS3", "IFNAME_5G_WDS2", "IFNAME_5G_WDS1", "IFNAME_5G_WDS0")),
