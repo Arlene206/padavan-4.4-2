@@ -1721,7 +1721,8 @@ iptv_rollback_compact = "".join(iptv_rollback.split())
 rollback_call = iptv_rollback_compact.index(
     "detached_daemon_start_rollback_with_grace_ops_and_errno("
 )
-assert "intstop_status=0,stop_errno=0;" in iptv_rollback_compact
+assert "intstop_status=0;" in iptv_rollback_compact
+assert "intstop_errno=0;" in iptv_rollback_compact
 assert (
     "start_status,start_errno,iptv_proxy_process_stop,"
     "iptv_proxy_process_presence,iptv_proxy_process_wait,"

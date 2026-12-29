@@ -1,3 +1,9 @@
+## 2026-12-29 — Make IPTV rollback declaration contract match split declarations
+
+- Exact Process inventory/lifecycle run #52427786265 on `8836bd783347317022a95e45ae674296e1d9b685` passed the shared shell lifecycle race regression, process scanner fault/identity tests, PPPoE/detached-start rollback checks, IPTV proxy lifecycle and XUPnPD startup/stop tests, and the other preceding steps. It failed only in `scripts/check_process_lifecycle_integration.py` at the IPTV rollback declaration matcher.
+- The checker whitespace-compacted the production function but incorrectly expected `stop_status` and `stop_errno` to be declared together on one line. Production correctly declares the variables independently; split the contract into two independent declaration assertions. No IPTV product code change is indicated by this failure.
+- Main `8836bd783347317022a95e45ae674296e1d9b685` also contains the process-generation revalidation and execve-during-cmdline regression added by the preceding concurrent slice. The process workflow must pass on the repaired exact SHA; the initial run on `8836bd...` remains recorded as FAIL due to this checker-only mismatch.
+
 ## 2026-12-29 — Align Optware source contract with PID-generation revalidation
 
 - Exact Process fail-closed run #52427284574 on `4bf0cc9b7be4d1ff5cf76fda55b69e015be6e7f3` ran the shared shell lifecycle regression successfully, as well as all earlier process, PPPoE and RC/PID 1 policy checks. It failed only at `scripts/check_optware_lifecycle_lock.py`: the old checker expected a positive argv[0] equality branch, while the safe implementation now uses the inverse branch to select argv[1] fallback, then compares the complete post-cmdline stat identity with the initial tuple.
