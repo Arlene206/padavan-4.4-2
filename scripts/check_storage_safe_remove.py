@@ -4186,8 +4186,7 @@ services_stopped = storage_eject.index("storage_apps_stopped = 1;")
 eject_attempted = storage_eject.index("storage_eject_attempted = 1;")
 per_disk_unmount = storage_eject.index("umount_stor_path(disks_info, 0, NULL, do_spindown)")
 snapshot_transfer = storage_eject.index("storage_safe_remove_snapshot_transfer_allowed(")
-require("storage_apps_stopped = 0;" in storage_eject and
-        "storage_eject_attempted = 0;" in storage_eject and
+require(re.search(r"\bint\s+storage_apps_stopped\s*=\s*0\s*,\s*storage_eject_attempted\s*=\s*0\s*;", storage_eject) and
         stop_failure < services_stopped < eject_attempted < per_disk_unmount < snapshot_transfer and
         "storage_safe_remove_snapshot_transfer_allowed(storage_apps_stopped,storage_eject_attempted)" in
             "".join(storage_eject.split()),

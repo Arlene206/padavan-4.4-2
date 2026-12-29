@@ -1,3 +1,7 @@
+## 2026-12-28 — Align final storage phase-flag contract with combined declaration
+
+- Exact-head USB storage run #52455710419 on `b34cb6bd7de686895cc3e71203d5f0a20c2df802` completed all 67 steps; 66 passed and the last source contract failed at line 4189. Production correctly declares `int storage_apps_stopped = 0, storage_eject_attempted = 0;`, but a duplicate lower checker block still searched for two independent semicolon-terminated assignments. The earlier checker block already uses the correct whitespace-tolerant combined-declaration regex. Reused that semantic check against the extracted production eject body; call ordering and phase-gated snapshot-transfer assertions remain unchanged. No product/runtime source changed. Exact-new-head storage and docs Actions pending.
+
 ## 2026-12-28 — Fix final storage checker policy binding
 
 - Exact-head USB storage run #52455181633 on `5cfa7814679449e60f078114d4056801956964f3` passed all 65 preceding compiled and source-order regression steps, including the normalized snapshot-transfer contract. Its final Python check failed with `NameError: storage_stop_policy is not defined` at line 4090. The checker already loads the exact `storage_service_stop_policy.h` into `policy` and its regression fixture into `storage_start_test`; changed the assertion to use that existing binding. No firmware/runtime source changed. Exact-new-head USB storage and documentation Actions are pending.
