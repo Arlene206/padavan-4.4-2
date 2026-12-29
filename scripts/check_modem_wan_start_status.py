@@ -727,6 +727,37 @@ assert wan_up_errno_clear < wan_up_pos < wan_up_capture_pos < wan_up_status_merg
 assert "test_wan_up_ipv6_errno_survives_followup_and_public_diagnostic();" in WAN_TEST
 
 wan_start_tokens = compact_tokens(wan_start)
+# Physical WAN MTU and address syscalls return raw -1 with errno.
+# Snapshot each cause before status aggregation and diagnostics/cleanup.
+for operation, capture, boundary in (
+    (
+        "errno=0;mtu_status=set_interface_mtu(wan_ifname,1500);",
+        "wan_start_failure_errno=rc_service_start_first_negative_errno(wan_start_status,wan_start_failure_errno,mtu_status,errno);",
+        "if(mtu_status!=0)",
+    ),
+    (
+        'errno=0;interface_status=ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL);',
+        "wan_start_failure_errno=rc_service_start_first_negative_errno(wan_start_status,wan_start_failure_errno,interface_status,errno);",
+        "if(interface_status!=0)",
+    ),
+    (
+        "errno=0;mtu_status=set_interface_mtu(wan_ifname,wan_mtu);",
+        "wan_start_failure_errno=rc_service_start_first_negative_errno(wan_start_status,wan_start_failure_errno,mtu_status,errno);",
+        "if(mtu_status!=0)",
+    ),
+    (
+        "errno=0;address_status=ifconfig(wan_ifname,IFUP,wan_addr,wan_mask);",
+        "wan_start_failure_errno=rc_service_start_first_negative_errno(wan_start_status,wan_start_failure_errno,address_status,errno);",
+        "if(address_status!=0)",
+    ),
+):
+    operation_pos = wan_start_tokens.index(operation)
+    capture_pos = wan_start_tokens.index(capture, operation_pos)
+    boundary_pos = wan_start_tokens.index(boundary, capture_pos)
+    assert operation_pos < capture_pos < boundary_pos
+
+assert "test_physical_wan_errno_survives_mtu_and_ifup_diagnostics();" in WAN_TEST
+
 wan6_up_call = "ipv6_status=wan6_up(wan_ifname,unit);"
 wan6_up_capture = (
     "wan_start_failure_errno=rc_service_start_first_negative_errno("

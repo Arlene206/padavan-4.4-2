@@ -4032,7 +4032,7 @@ start_wan_internal(int *remote_service_status_out)
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
 	int nvram_status, modem_type, ifname_status;
-int wan_start_failure_errno = 0;
+	int wan_start_failure_errno = 0;
 #if defined (USE_IPV6)
 	int ipv6_type_status, ipv6_is_sit;
 	int ipv6_if_status, ipv6_is_ppp;
@@ -4263,7 +4263,10 @@ int wan_start_failure_errno = 0;
 		 */
 		if (wan_default_mtu_should_be_set(
 			wan_proto == IPV4_WAN_PROTO_IPOE_STATIC, wan_mtu)) {
+			errno = 0;
 			mtu_status = set_interface_mtu(wan_ifname, 1500);
+			wan_start_failure_errno = rc_service_start_first_negative_errno(
+				wan_start_status, wan_start_failure_errno, mtu_status, errno);
 			if (mtu_status != 0) {
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, mtu_status);
@@ -4271,7 +4274,10 @@ int wan_start_failure_errno = 0;
 					   wan_ifname, mtu_status);
 			}
 		}
+		errno = 0;
 		interface_status = ifconfig(wan_ifname, IFUP, "0.0.0.0", NULL);
+		wan_start_failure_errno = rc_service_start_first_negative_errno(
+			wan_start_status, wan_start_failure_errno, interface_status, errno);
 		if (interface_status != 0) {
 			wan_start_status = rc_first_service_start_status(
 				wan_start_status, interface_status);
@@ -4748,7 +4754,10 @@ int wan_start_failure_errno = 0;
 						"WAN", wan_ifname, wan_addr, wan_mask, lan_addr, lan_mask);
 				} else {
 					if (wan_mtu >= 1300 && wan_mtu < 1500) {
+						errno = 0;
 						mtu_status = set_interface_mtu(wan_ifname, wan_mtu);
+						wan_start_failure_errno = rc_service_start_first_negative_errno(
+							wan_start_status, wan_start_failure_errno, mtu_status, errno);
 #if defined (USE_IPV6)
 						static_ipoe_mtu_status = mtu_status;
 #endif
@@ -4763,7 +4772,10 @@ int wan_start_failure_errno = 0;
 					
 					/* Do not publish an address or route using a requested MTU we failed to apply. */
 					if (!wan_err) {
+						errno = 0;
 						address_status = ifconfig(wan_ifname, IFUP, wan_addr, wan_mask);
+						wan_start_failure_errno = rc_service_start_first_negative_errno(
+							wan_start_status, wan_start_failure_errno, address_status, errno);
 						if (address_status != 0) {
 							wan_err = 1;
 							wan_start_status = rc_first_service_start_status(

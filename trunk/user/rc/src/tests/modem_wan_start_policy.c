@@ -1368,6 +1368,41 @@ test_wanx_dhcp_errno_survives_ipv6_followup(void)
 }
 
 static void
+test_physical_wan_errno_survives_mtu_and_ifup_diagnostics(void)
+{
+	int scenario;
+	int status, failure_errno;
+
+	for (scenario = 0; scenario < 4; ++scenario) {
+		status = 0;
+		failure_errno = 0;
+		errno = (scenario == 0) ? ENOSPC :
+			(scenario == 1) ? EACCES :
+			(scenario == 2) ? ENETDOWN : EADDRNOTAVAIL;
+
+		/* set_interface_mtu()/ifconfig() expose raw -1 with errno. */
+		failure_errno = rc_service_start_first_negative_errno(
+			status, failure_errno, -1, errno);
+		status = rc_first_service_start_status(status, -1);
+		assert(status == -1);
+		assert(failure_errno == errno);
+
+		/* Logging, NVRAM writes and rollback can replace global errno. */
+		errno = EBUSY;
+		failure_errno = rc_service_start_first_negative_errno(
+			status, failure_errno, EIO, errno);
+		status = rc_first_service_start_status(status, EIO);
+		errno = EPERM;
+		rc_service_lifecycle_restore_errno(failure_errno);
+
+		assert(status == -1);
+		assert(errno == ((scenario == 0) ? ENOSPC :
+			(scenario == 1) ? EACCES :
+			(scenario == 2) ? ENETDOWN : EADDRNOTAVAIL));
+	}
+}
+
+static void
 test_wan_up_ipv6_errno_survives_followup_and_public_diagnostic(void)
 {
 	int status = 0;
@@ -1507,6 +1542,7 @@ main(void)
 	test_modem_unplug_rule_read_fails_closed();
 	test_unplug_ifdown_failure_is_distinguished_from_removed_interface();
 	test_static_wan_address_and_netmask_validation();
+	test_physical_wan_errno_survives_mtu_and_ifup_diagnostics();
 	test_wan_up_ipv6_errno_survives_followup_and_public_diagnostic();
 	test_wanx_dhcp_errno_survives_ipv6_followup();
 	test_wanx_static_man_errno_survives_diagnostics_and_ipv6_followup();
