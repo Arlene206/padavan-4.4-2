@@ -79,7 +79,8 @@ jobs:
           assert "ppp_options_file_remove(call_path)" in invalid_credential
           assert "errno = saved_errno;" in invalid_credential
           assert "(void)fclose(fp)" not in modem
-          ras_launch = modem[modem.index("int\\nlaunch_wan_modem_ras("):modem.index("\\nstatic int\\nusb_modem_wan_identity_set_value")]
+          ras_launch_start = modem.index("launch_wan_modem_ras(int unit)")
+          ras_launch = modem[ras_launch_start:modem.index("usb_modem_wan_identity_set_value", ras_launch_start)]
           assert ras_launch.count("ppp_options_file_remove(call_path)") == 3
           assert "unlink(call_path)" not in ras_launch
           assert net_ppp.count("ppp_options_file_remove(options)") == 2

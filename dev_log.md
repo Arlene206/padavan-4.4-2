@@ -1,3 +1,8 @@
+## 2026-12-29 — Anchor USB PPP caller source contract without escaped newlines
+
+- Static inspection found the newly added PPP workflow assertion used a double-escaped newline in Python string delimiters; it would search for literal backslash-n rather than the C source's line break.
+- Changed the checker to slice from the stable `launch_wan_modem_ras(int unit)` definition through the next `usb_modem_wan_identity_set_value` symbol, avoiding newline escaping entirely. No production code changed in this checker correction.
+
 ## 2026-12-29 — Retry interrupted USB modem PPP peer cleanup
 
 - `launch_wan_modem_ras()` used raw `unlink(call_path)` in all three cleanup branches: failed pppd launch, invalid modem-node metadata, and stale-peer removal. A single `EINTR` could leave a credential-bearing peer file behind even though the shared PPP cleanup helper already has bounded interruption retries.
