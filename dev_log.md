@@ -1,3 +1,10 @@
+## 2026-12-29 — Repair WAN errno checker contracts after startup rollback changes
+
+- Exact-head Process Lifecycle, USB modem and Firewall runs on `035966d386c84f29c518664859a0c248a73fb0d9` all reached `scripts/check_modem_wan_start_status.py:644` and failed because the whitespace-compacted source contains a space after the abort-helper opening parenthesis, but the expected concatenated string omitted it.
+- WAN DHCP run `52493095550` reached the AP-client WISP startup assertions and failed because its compacted abort-helper call expected the same missing space. WAN route run `52492881867` failed because its MAN IPv6 checker still expected the old declaration-plus-call spelling after the source correctly split the declaration from the errno-capturing call.
+- Update only the three stale checker contracts. Keep the IPv6 regression strict: it now explicitly verifies separate status declarations, both teardown/activation call sites, and their fail-closed ordering. No production code behavior changed in this checker-only slice.
+- Local full-repository tests were not run. Exact-head Actions for this repair are the required next verification.
+
 ## 2026-12-29 — Repair mandatory end-of-session handoff checkpoint
 
 - Exact AI handoff docs run #52482661648 on `b622ad561b4571841adf2ca0b45ac1e616137044` failed with `current handoff does not require an end-of-session accuracy checkpoint`.

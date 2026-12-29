@@ -2264,7 +2264,7 @@ jobs:
           assert "wan_start_status, vlan_result" in apcli_failure_compact
           assert "remove_cb_links();" in apcli_failure_compact
           apcli_abort = (
-              "abort_status = wan_start_abort_with_remote_service_status("
+              "abort_status = wan_start_abort_with_remote_service_status( "
               "wan_start_status, remote_service_status_out);"
           )
           apcli_restore = "rc_service_lifecycle_restore_errno(config_failure_errno);"

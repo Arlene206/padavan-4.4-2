@@ -642,7 +642,7 @@ for setup_call, next_call, diagnostic in (
     assert aggregate in setup_failure, diagnostic + " must be merged before abort"
     cleanup_pos = setup_failure.index("cleanup_status = remove_cb_links();")
     abort_pos = setup_failure.index(
-        "abort_status = wan_start_abort_with_remote_service_status("
+        "abort_status = wan_start_abort_with_remote_service_status( "
         "wan_start_status, remote_service_status_out);"
     )
     restore_pos = setup_failure.index(

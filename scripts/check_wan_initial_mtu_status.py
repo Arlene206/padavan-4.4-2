@@ -387,18 +387,25 @@ native_ipv6_gate_helper = launch_wanx.index(
     "wan_static_man_address_setup_allowed(static_man_mtu_status)",
     native_ipv6_gate,
 )
+native_ipv6_declaration = launch_wanx.index(
+    "int ipv6_status;", native_ipv6_gate
+)
 native_ipv6_up = launch_wanx.index(
-    "int ipv6_status = wan6_up(man_ifname, unit);", native_ipv6_gate
+    "ipv6_status = wan6_up(man_ifname, unit);", native_ipv6_declaration
 )
 native_ipv6_fallback = launch_wanx.index(
     "else if (!ipv6_is_ppp)", native_ipv6_up
 )
 disabled_ipv6_cleanup = launch_wanx.index(
-    "int ipv6_status = wan6_up(man_ifname, unit);"
+    "ipv6_status = wan6_up(man_ifname, unit);"
+)
+disabled_ipv6_declaration = launch_wanx.rfind(
+    "int ipv6_status;", 0, disabled_ipv6_cleanup
 )
 require(
-    disabled_ipv6_cleanup < native_ipv6_branch < native_ipv6_gate
-    < native_ipv6_gate_helper < native_ipv6_up < native_ipv6_fallback,
+    disabled_ipv6_declaration < disabled_ipv6_cleanup < native_ipv6_branch
+    < native_ipv6_gate < native_ipv6_gate_helper
+    < native_ipv6_declaration < native_ipv6_up < native_ipv6_fallback,
     "native IPv6 address/routes must be gated by static MAN MTU while disabled-mode cleanup remains reachable",
 )
 require(
