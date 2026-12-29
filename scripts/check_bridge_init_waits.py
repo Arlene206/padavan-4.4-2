@@ -729,8 +729,10 @@ for diagnostic in (
     if diagnostic.startswith("refusing LAN service activation"):
         errno_before = start_lan.rfind("errno = operation_status;", 0, log_at)
         errno_after = start_lan.index("errno = operation_status;", diagnostic_at)
-    require(errno_before >= 0 and log_at < diagnostic_at < errno_after < return_at,
-            "start_lan must restore hard-gate errno after " + diagnostic)
+    assert (
+        errno_before >= 0
+        and log_at < diagnostic_at < errno_after < return_at
+    ), "start_lan must restore hard-gate errno after " + diagnostic
 
 # PID 1 must preserve the LAN start failure across its own diagnostic and
 # feed the normalized status into the same first-error boot aggregation.
@@ -754,12 +756,18 @@ lan_aggregate = init_router_compact.index(
     lan_restore,
 )
 lan_errno_reset = init_router_compact.rfind("errno = 0;", 0, lan_call)
-require(lan_errno_reset >= 0 and lan_errno_reset < lan_call and
-        init_router_compact[lan_errno_reset + len("errno = 0;"):lan_call].strip() == "",
-        "PID 1 must clear errno immediately before start_lan")
-require(lan_call < lan_capture < lan_error_gate < lan_normalize < lan_log < lan_restore < lan_aggregate,
-        "PID 1 must capture, normalize, log, restore and aggregate start_lan failure errno")
-require("rc_first_service_start_status( boot_services_status, lan_start_status)" not in init_router_compact,
-        "PID 1 must not discard the captured start_lan errno")
+assert (
+    lan_errno_reset >= 0
+    and lan_errno_reset < lan_call
+    and init_router_compact[lan_errno_reset + len("errno = 0;"):lan_call].strip() == ""
+), "PID 1 must clear errno immediately before start_lan"
+assert (
+    lan_call < lan_capture < lan_error_gate < lan_normalize
+    < lan_log < lan_restore < lan_aggregate
+), "PID 1 must capture, normalize, log, restore and aggregate start_lan failure errno"
+assert (
+    "rc_first_service_start_status( boot_services_status, lan_start_status)"
+    not in init_router_compact
+), "PID 1 must not discard the captured start_lan errno"
 
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")

@@ -1,3 +1,7 @@
+## 2026-12-29 — Fix LAN bridge checker assertion NameError
+
+- Exact `a5a1481b923a222265fd33bd75d41432bfb7491e` LAN bridge run #52474664483 passed all four GNU89/ASan/UBSan policy executables and `check_lan_restart_dhcp_stop_recovery.py`, then failed in `check_bridge_init_waits.py`: the newly added source-contract checks called undefined `require()` (NameError at line 732). Convert the four checks to the script's existing native `assert` style; revalidate the source contract on this commit's exact SHA.
+
 ## 2026-12-29 — Preserve LAN startup failure errno at the PID 1 caller
 
 - `init_router()` called `start_lan()` without clearing/capturing errno, logged only its raw status, then aggregated through `rc_first_service_start_status()`. Unlike adjacent `start_detect_link()`/`start_detect_internet()` launch handling, negative errno-style LAN failures were not normalized with their operation-specific cause at the PID 1 boundary.
