@@ -399,9 +399,9 @@ jobs:
               wan_teardown_policy, "wan_teardown_route_authenticator_stop_allowed(")
           assert "return !defer_until_ifdown && auth_required;" in route_auth_policy
           assert "test_route_authenticator_stop_is_deferred_for_whole_wan_teardown" in teardown_test
-          assert "callback_cleanup_status = remove_cb_links();" in stop
+          assert "callback_cleanup_status = remove_cb_links(" in stop
           assert "callbacks=%d" in stop
-          assert stop.index("remove_cb_links();") < stop.index(failure_gate)
+          assert stop.index("callback_cleanup_status = remove_cb_links(") < stop.index(failure_gate)
           failure_path = stop[stop.index(failure_gate):]
           assert failure_path.index("goto abort_resume_detect;") < failure_path.index("clear_wan_state_status();")
           assert "resume_status = notify_run_detect_internet(2);" in failure_path
@@ -589,7 +589,7 @@ jobs:
               checked_proto_log) < stop.index(
               "stop_status = stop_vpn_client_under_lifecycle_lock();")
           final_status = "stop_status = wan_teardown_first_error_status("
-          callback_cleanup = "callback_cleanup_status = remove_cb_links();"
+          callback_cleanup = "callback_cleanup_status = remove_cb_links("
           final_gate = "if (stop_status != 0)"
           assert final_status in stop and callback_cleanup in stop and final_gate in stop
           final_status_at = stop.index(final_status)
@@ -680,7 +680,8 @@ jobs:
           pause_return = stop.index("return pause_status;", pause_restore)
           assert pause_capture < pause_log < pause_restore < pause_return
           assert "test_full_wan_pause_failure_preserves_errno_across_logging" in teardown_test
-          assert "int eapol_stop_status, kabinet_stop_status;" in stop
+          assert "int eapol_stop_status = -1;" in stop
+          assert "int kabinet_stop_status;" in stop
           assert "resume_status = notify_run_detect_internet(2);" in stop
           assert "Internet monitor resume failed after aborted WAN teardown" in stop
           assert "return wan_teardown_abort_status(stop_status, resume_status);" in stop

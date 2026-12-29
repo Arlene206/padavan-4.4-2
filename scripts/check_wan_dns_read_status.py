@@ -192,10 +192,14 @@ require("get_wan_dns_static_status(&is_static)" in legacy_dns and
 stop_wan = "".join(body(source, "stop_wan_locked(void)").split())
 stop_proto_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
 stop_protocol_aggregate = "stop_status=wan_teardown_first_error_status(stop_status,proto_status,ifdown_status,callback_cleanup_status)"
-stop_callback_cleanup = "callback_cleanup_status=remove_cb_links()"
+stop_callback_cleanup = (
+    "callback_cleanup_status=remove_cb_links("
+    "wan_teardown_wpacli_callback_remove_allowed(ifdown_status,eapol_stop_status))"
+)
 require(stop_proto_read in stop_wan and
         "if(proto_status!=0)" in stop_wan and
         stop_protocol_aggregate in stop_wan and
+        stop_callback_cleanup in stop_wan and
         stop_wan.index(stop_callback_cleanup) < stop_wan.index(stop_protocol_aggregate) and
         "if((proto_status!=0||wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)" in stop_wan,
         "WAN stop must retain protocol errors after independent cleanup and use conservative WAN-down cleanup")

@@ -1236,7 +1236,7 @@ jobs:
           config_failure = " ".join(start_wan[config_start:start_wan.index("vlan_result = launch_viptv_wan();", config_start)].split())
           for call in ("vlan_result = config_vinet_wan();", "vlan_result = config_apcli_wisp();"):
               pos = config_failure.index(call)
-              for token in ("if (vlan_result != 0)", "wan_start_status = rc_first_service_start_status(", "wan_start_status, vlan_result", "remove_cb_links();", "abort_status = wan_start_abort_with_remote_service_status(", "rc_service_lifecycle_restore_errno(config_failure_errno);", "return abort_status;"):
+              for token in ("if (vlan_result != 0)", "wan_start_status = rc_first_service_start_status(", "wan_start_status, vlan_result", "remove_cb_links(1);", "abort_status = wan_start_abort_with_remote_service_status(", "rc_service_lifecycle_restore_errno(config_failure_errno);", "return abort_status;"):
                   pos = config_failure.index(token, pos)
           hnat_update = body(net, "hwnat_configure(int wan_vid, int hwnat_allow)")
           assert "if (!hwnat_allow)" in hnat_update
@@ -6462,7 +6462,8 @@ jobs:
           assert "if(iptv_lock_fd>=0)" in stop_compact
           assert "int pause_status, pause_errno, resume_status;" in stop_wan
           wan_auth_stop = body(stop_wan, "if (wan_teardown_authenticator_stop_allowed(ifdown_status))")
-          assert "int eapol_stop_status, kabinet_stop_status;" in wan_auth_stop
+          assert "int kabinet_stop_status;" in wan_auth_stop
+          assert "int eapol_stop_status = -1;" in stop_wan
           assert "return wan_teardown_abort_status(stop_status, resume_status);" in stop_wan
           assert "resume_status = notify_run_detect_internet(2);" in stop_ppp
           assert "resume_status = notify_run_detect_internet(2);" in stop_wan
@@ -6483,7 +6484,7 @@ jobs:
           interface_teardown = stop_wan.index("wan_teardown_ifdown_interfaces(")
           assert callback_fence < wan_release < wan_dhcp_stop < wan_daemon_stop < interface_teardown
           final_status = "stop_status = wan_teardown_first_error_status("
-          callback_cleanup = "callback_cleanup_status = remove_cb_links();"
+          callback_cleanup = "callback_cleanup_status = remove_cb_links("
           final_gate = "if (stop_status != 0)"
           assert final_status in stop_wan and callback_cleanup in stop_wan
           final_status_at = stop_wan.index(final_status)

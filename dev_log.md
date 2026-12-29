@@ -1,3 +1,13 @@
+## 2026-12-29 — Align dependent WAN source contracts with selective callback cleanup
+
+- Exact SHA `44abbd0bd864418255310cb25947d364d825b57a` exposed four stale downstream source contracts after `remove_cb_links()` became selective:
+  - HTTPD security still expected zero-argument callback cleanup for WAN stop, old combined EAPOL locals, and the old startup-failure remove-all call.
+  - WAN teardown had two inline assertions for unconditional callback unlink and the previous combined EAPOL declaration.
+  - `check_wan_dns_read_status.py` expected the old zero-argument cleanup call in its compact stop function.
+  - `check_modem_wan_start_status.py` expected the old zero-argument startup cleanup.
+- Updated each contract to recognize the explicit `remove_cb_links(1)` startup cleanup and the status-aware WAN-stop invocation. The DNS checker now requires the full `wan_teardown_wpacli_callback_remove_allowed(ifdown_status,eapol_stop_status)` guard before first-error aggregation.
+- The failures were Python source-contract failures; no production C runtime/test failure was reported in those traces. A fresh exact-head run is required to establish PASS.
+
 ## 2026-12-29 — Preserve WPA CLI action callback while authentication may remain live
 
 - `auth.c::start_auth_eapol()` launches `wpa_cli` with `-a SCRIPT_WPACLI_WAN`, making that callback link part of the running daemon's event-handler contract.
