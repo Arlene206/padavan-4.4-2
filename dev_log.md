@@ -1,3 +1,10 @@
+## 2026-12-29 — Make IPTV startup errno source contract formatting-independent
+
+- Exact main SHA `fa57fb93cd1ec59b41d234c484d0798248638391`: Firewall Startup #52564396051 and USB modem identity #52564395761 both passed their preceding policy and source checks, then failed at line 885 of `check_modem_wan_start_status.py`. Both failures had the same cause: the new IPTV error-capture call is formatted across lines after its opening parenthesis, but the checker matched a whitespace-sensitive fragment.
+- Changed only the source checker to compare the IPTV call, first-errno capture, status aggregation and diagnostic order as normalized C tokens. The existing production errno fix and runtime regression are unchanged.
+- Exact-head Firewall, USB modem and WAN regressions must pass on the correction SHA. XY-C1 Build/TRX/artifact are still required for L3; no physical-router L4 validation is claimed.
+
+
 ## 2026-12-29 — Preserve IPTV startup errno in WAN boot result
 
 - Found a concrete gap in `start_wan_internal()`: `launch_viptv_wan()` is intentionally best-effort and its status is aggregated, but the call did not clear/capture errno. It can return raw `-1`; later WAN setup and logging can overwrite the original IPTV VLAN/client failure cause before PID 1 receives the final status.

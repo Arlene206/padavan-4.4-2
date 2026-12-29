@@ -875,21 +875,27 @@ ppp_lock_restore = ppp_lock.index("errno = saved_errno;", ppp_lock_log)
 ppp_lock_return = ppp_lock.index("return -1;", ppp_lock_restore)
 assert ppp_lock_call < ppp_lock_failure < ppp_lock_errno < ppp_lock_log < ppp_lock_restore < ppp_lock_return
 
-iptv_call = "errno = 0; vlan_result = launch_viptv_wan();"
-assert iptv_call in wan_start
-iptv_call_pos = wan_start.index(iptv_call)
+iptv_wan_start = compact_tokens(wan_start)
+iptv_call = "errno=0;vlan_result=launch_viptv_wan();"
+assert iptv_call in iptv_wan_start
+iptv_call_pos = iptv_wan_start.index(iptv_call)
 iptv_capture = (
-    "wan_start_failure_errno = rc_service_start_first_negative_errno("
-    " wan_start_status, wan_start_failure_errno, vlan_result, errno);"
+    "wan_start_failure_errno=rc_service_start_first_negative_errno("
+    "wan_start_status,wan_start_failure_errno,vlan_result,errno);"
 )
-iptv_capture_pos = wan_start.index(iptv_capture, iptv_call_pos)
-iptv_error_pos = wan_start.index("if (vlan_result != 0)", iptv_capture_pos)
-iptv_log_pos = wan_start.index("IPTV VLAN or service setup incomplete", iptv_error_pos)
+iptv_capture_pos = iptv_wan_start.index(iptv_capture, iptv_call_pos)
+iptv_error_pos = iptv_wan_start.index("if(vlan_result!=0)", iptv_capture_pos)
+iptv_log_pos = iptv_wan_start.index(
+    '"IPTVVLANorservicesetupincomplete(error=%d)"', iptv_error_pos
+)
+iptv_status_merge = (
+    "wan_start_status=rc_first_service_start_status("
+    "wan_start_status,vlan_result);"
+)
 assert iptv_call_pos < iptv_capture_pos < iptv_error_pos < iptv_log_pos
-assert re.search(
-    r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*vlan_result\s*\)\s*;",
-    wan_start[iptv_error_pos:iptv_log_pos],
-), "configured IPTV startup failure must be returned without aborting WAN core startup"
+assert iptv_status_merge in iptv_wan_start[iptv_error_pos:iptv_log_pos], (
+    "configured IPTV startup failure must reach the WAN result without aborting core startup"
+)
 assert "test_iptv_start_errno_survives_later_wan_start_work();" in WAN_TEST
 
 passthrough_call = "int passthrough_status = set_passthrough_pppoe(1);"
