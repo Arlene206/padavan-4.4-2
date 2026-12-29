@@ -521,6 +521,20 @@ require("storage_ejected_first_errno" in ejected_policy and
         "test_first_errno_preserves_chronological_failure();" in ejected_policy_test,
         "safe-remove first-errno policy regression must cover first-error and errno-less failures")
 
+post_hook_mount = body(storage, "storage_mountpoint_status_after_optware_hook(")
+require("storage_ejected_parse_mount_line(" in post_hook_mount and
+        "storage_ejected_inventory_complete(" in post_hook_mount and
+        "ferror(procpt)" in post_hook_mount and
+        "fclose(procpt)" in post_hook_mount and
+        "strcmp(mpname, mountpoint) != 0" in post_hook_mount and
+        "strcmp(devname, expected_device) == 0" in post_hook_mount and
+        "foreign_present = 1;" in post_hook_mount and
+        "storage_ejected_mountpoint_post_hook_status(expected_present," in post_hook_mount,
+        "post-Optware unmount check must use a complete fresh mount inventory and reject foreign mount ownership")
+require("storage_ejected_mountpoint_post_hook_status" in ejected_policy and
+        "test_post_hook_mountpoint_ownership();" in ejected_policy_test,
+        "post-hook mountpoint ownership policy must cover detached, retained, foreign and invalid states")
+
 # Every per-disk Optware/unmount failure must return the earliest errno to the caller.
 disk_unmount = body(storage, "storage_unmount_staged_disk_mounts(const char *disk,")
 disk_hook_call = disk_unmount.index('hook_status = eval("/usr/bin/opt-umount.sh"')
@@ -530,7 +544,13 @@ disk_hook_errno = disk_unmount.index(
     "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
     disk_hook_failure,
 )
-disk_umount_reset = disk_unmount.index("errno = 0;", disk_hook_errno)
+disk_mount_check = disk_unmount.index(
+    "mount_status = storage_mountpoint_status_after_optware_hook(",
+    disk_hook_errno,
+)
+disk_mount_failure = disk_unmount.index("if (mount_status < 0)", disk_mount_check)
+disk_already_detached = disk_unmount.index("if (mount_status == 0)", disk_mount_failure)
+disk_umount_reset = disk_unmount.index("errno = 0;", disk_already_detached)
 disk_umount_call = disk_unmount.index("if (umount(entry->mountpoint) != 0)", disk_umount_reset)
 disk_umount_errno = disk_unmount.index(
     "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
@@ -538,11 +558,15 @@ disk_umount_errno = disk_unmount.index(
 )
 disk_result_errno = disk_unmount.index("errno = saved_errno > 0 ? saved_errno : EIO;")
 disk_result_return = disk_unmount.index("return result;", disk_result_errno)
+disk_skip_block = disk_unmount[disk_already_detached:disk_umount_reset]
 require(disk_hook_reset < disk_hook_call < disk_hook_failure < disk_hook_errno <
+        disk_mount_check < disk_mount_failure < disk_already_detached <
         disk_umount_reset < disk_umount_call < disk_umount_errno <
         disk_result_errno < disk_result_return and
+        "continue;" in disk_skip_block and
+        "(void)rmdir(entry->mountpoint);" in disk_skip_block and
         "errno = saved_errno;" not in disk_unmount,
-        "per-disk safe removal must clear errno for each command and return its first failure")
+        "per-disk safe removal must avoid duplicate unmount after Optware hook and preserve first errno")
 disk_range = body(storage, "umount_stor_path_range(")
 disk_range_call = disk_range.index("disk_status = storage_unmount_staged_disk_mounts(")
 disk_range_capture = disk_range.index(
@@ -761,17 +785,27 @@ ejected_hook_errno = ejected.index(
     "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
     ejected_hook_failure,
 )
-ejected_umount_reset = ejected.index("errno = 0;", ejected_hook_errno)
+ejected_mount_check = ejected.index(
+    "mount_status = storage_mountpoint_status_after_optware_hook(",
+    ejected_hook_errno,
+)
+ejected_mount_failure = ejected.index("if (mount_status < 0)", ejected_mount_check)
+ejected_already_detached = ejected.index("if (mount_status == 0)", ejected_mount_failure)
+ejected_umount_reset = ejected.index("errno = 0;", ejected_already_detached)
 ejected_umount_call = ejected.index("if (umount(entry->mountpoint) != 0)", ejected_umount_reset)
 ejected_umount_errno = ejected.index(
     "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
     ejected_umount_call,
 )
+ejected_skip_block = ejected[ejected_already_detached:ejected_umount_reset]
 require(ejected_hook_reset < ejected_hook_call < ejected_hook_failure < ejected_hook_errno <
+        ejected_mount_check < ejected_mount_failure < ejected_already_detached <
         ejected_umount_reset < ejected_umount_call < ejected_umount_errno and
+        "continue;" in ejected_skip_block and
+        "(void)rmdir(entry->mountpoint);" in ejected_skip_block and
         "saved_errno = errno;" not in ejected[ejected_hook_call:ejected.index(
             "free_storage_ejected_mounts(head);", ejected_hook_call)],
-        "physical-eject hook and unmount failures must reset errno and preserve the chronological first error")
+        "physical eject must skip duplicate unmount after Optware detached the path and preserve first errno")
 
 require(
     "if (has_ejected_mounts && !storage_apps_stopped)" in ejected

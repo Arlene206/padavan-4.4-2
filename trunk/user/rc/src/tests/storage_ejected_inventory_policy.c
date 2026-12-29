@@ -5,6 +5,28 @@
 #include "storage_ejected_inventory_policy.h"
 
 static void
+test_post_hook_mountpoint_ownership(void)
+{
+	errno = EBUSY;
+	assert(storage_ejected_mountpoint_post_hook_status(1, 0) == 1);
+	assert(errno == 0);
+
+	errno = EBUSY;
+	assert(storage_ejected_mountpoint_post_hook_status(0, 0) == 0);
+	assert(errno == 0);
+
+	assert(storage_ejected_mountpoint_post_hook_status(0, 1) == -1);
+	assert(errno == EBUSY);
+	assert(storage_ejected_mountpoint_post_hook_status(1, 1) == -1);
+	assert(errno == EBUSY);
+
+	assert(storage_ejected_mountpoint_post_hook_status(-1, 0) == -1);
+	assert(errno == EINVAL);
+	assert(storage_ejected_mountpoint_post_hook_status(0, 2) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_first_errno_preserves_chronological_failure(void)
 {
 	assert(storage_ejected_first_errno(0, EBUSY) == EBUSY);
@@ -22,6 +44,7 @@ main(void)
 	int matches;
 
 	test_first_errno_preserves_chronological_failure();
+	test_post_hook_mountpoint_ownership();
 
 	assert(storage_ejected_line_is_complete("/dev/sda1 /media/usb ext4 rw 0 0\n"));
 	assert(!storage_ejected_line_is_complete("/dev/sda1 /media/usb ext4 rw"));

@@ -1,3 +1,9 @@
+## 2026-12-28 — Avoid duplicate Optware /opt unmount and verify mount ownership after hooks
+
+- Confirmed an integration defect in both firmware safe-remove and physical hotplug eject: opt-umount.sh owns and performs the /opt unmount (including its retry), then the C callers unconditionally issue a second umount(entry->mountpoint). A successful /opt teardown therefore turns into a spurious EINVAL and makes the storage operation report failure.
+- Added a fresh, complete /proc/mounts post-hook check. If the exact original device still owns the mountpoint, C performs the unmount; if the hook already detached it, C skips the duplicate syscall; if another device owns the same path or the inventory is incomplete, it fails closed without unmounting a foreign mount. Applied to both per-disk firmware removal and physical eject.
+- Added policy regression for retained, detached, foreign, overlaid and invalid mount ownership states, plus source contracts covering complete inventory validation and both call sites. Exact-head GNU89/Werror/ASan/UBSan Actions pending.
+
 ## 2026-12-28 — Migrate process-lifecycle service stop extractors
 
 - Exact e555 process-lifecycle Actions failed after the product regressions passed: check_process_lifecycle_integration.py still extracted four service stop groups from the public stop_services(int stopall) wrapper. The refactor moved the full checked sequence into stop_services_internal(int stopall, int stop_usb_printer), with the public wrapper only forwarding arguments.

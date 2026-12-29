@@ -6792,13 +6792,85 @@ storage_schedule_ejected_cleanup_retry(void)
 	errno = saved_errno;
 }
 
+/*
+ * Optware owns the /opt unmount because it must keep host links intact until
+ * detachment is confirmed. Other storage mountpoints are left to this caller.
+ * Re-read the complete mount table after the hook: a zero hook status may mean
+ * /opt is already gone, while a different filesystem may now own the path.
+ *
+ * Return 1 when the original device still owns the mountpoint, 0 when it is
+ * detached, and -1 when ownership cannot be verified or has changed.
+ */
+static int
+storage_mountpoint_status_after_optware_hook(const char *expected_device,
+					     const char *mountpoint)
+{
+	FILE *procpt;
+	char line[512], devname[32], mpname[256];
+	int expected_present, foreign_present;
+	int mount_read_error, mount_close_error, mount_parse_error, saved_errno;
+
+	if (!expected_device || !*expected_device || !mountpoint || !*mountpoint) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	expected_present = 0;
+	foreign_present = 0;
+	saved_errno = 0;
+	errno = 0;
+	procpt = fopen(PROC_MOUNTS_FILE, "r");
+	if (!procpt) {
+		errno = errno > 0 ? errno : EIO;
+		return -1;
+	}
+
+	mount_parse_error = 0;
+	while (1) {
+		errno = 0;
+		if (!fgets(line, sizeof(line), procpt))
+			break;
+		if (storage_ejected_parse_mount_line(line, devname, sizeof(devname),
+						     mpname, sizeof(mpname)) != 0) {
+			mount_parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
+			break;
+		}
+		if (strcmp(mpname, mountpoint) != 0)
+			continue;
+		if (strcmp(devname, expected_device) == 0)
+			expected_present = 1;
+		else
+			foreign_present = 1;
+	}
+
+	mount_read_error = ferror(procpt);
+	if (mount_read_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
+	errno = 0;
+	mount_close_error = (fclose(procpt) != 0);
+	if (mount_close_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
+	if (!storage_ejected_inventory_complete(mount_read_error,
+						mount_close_error,
+						mount_parse_error)) {
+		if (saved_errno == 0)
+			saved_errno = EIO;
+		errno = saved_errno;
+		return -1;
+	}
+
+	return storage_ejected_mountpoint_post_hook_status(expected_present,
+							 foreign_present);
+}
+
 static int
 umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,
 			      int *retry_storage_start)
 {
 	FILE *procpt;
 	char line[512], devname[32], mpname[256];
-	int active, result, saved_errno, hook_status;
+	int active, result, saved_errno, hook_status, mount_status;
 	int swapoff_status, swap_status;
 	int mount_read_error, mount_close_error, mount_parse_error;
 	int has_ejected_mounts, has_ejected_swaps, stop_status, rollback_status;
@@ -6996,6 +7068,20 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,
 			logmessage("Storage", "refusing to unmount ejected device %s from %s because Optware teardown failed (status %d)",
 				   entry->device, entry->mountpoint, hook_status);
 			result = -1;
+			continue;
+		}
+
+		mount_status = storage_mountpoint_status_after_optware_hook(
+			entry->device, entry->mountpoint);
+		if (mount_status < 0) {
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
+			logmessage("Storage", "refusing to unmount ejected device %s from %s because mountpoint ownership could not be confirmed after Optware teardown (errno %d)",
+				   entry->device, entry->mountpoint, saved_errno);
+			result = -1;
+			continue;
+		}
+		if (mount_status == 0) {
+			(void)rmdir(entry->mountpoint);
 			continue;
 		}
 
@@ -7224,7 +7310,7 @@ storage_unmount_staged_disk_mounts(const char *disk,
 				   struct storage_unmount_mount_entry *mounts)
 {
 	struct storage_unmount_mount_entry *entry;
-	int result, hook_status, saved_errno;
+	int result, hook_status, saved_errno, mount_status;
 
 	if (!disk || !*disk) {
 		errno = EINVAL;
@@ -7245,6 +7331,19 @@ storage_unmount_staged_disk_mounts(const char *disk,
 			logmessage("Storage", "refusing to unmount %s from %s because Optware teardown failed (status %d, errno %d)",
 				   entry->device, entry->mountpoint, hook_status, saved_errno);
 			result = -1;
+			continue;
+		}
+		mount_status = storage_mountpoint_status_after_optware_hook(
+			entry->device, entry->mountpoint);
+		if (mount_status < 0) {
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
+			logmessage("Storage", "refusing to unmount %s from %s because mountpoint ownership could not be confirmed after Optware teardown (errno %d)",
+				   entry->device, entry->mountpoint, saved_errno);
+			result = -1;
+			continue;
+		}
+		if (mount_status == 0) {
+			(void)rmdir(entry->mountpoint);
 			continue;
 		}
 		errno = 0;

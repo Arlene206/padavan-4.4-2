@@ -363,6 +363,31 @@ storage_ejected_mount_matches_disk(const char *device, const char *disk)
 	return 0;
 }
 
+/*
+ * A successful Optware hook may already have unmounted /opt. Do not issue a
+ * second umount against a detached path, and never unmount a foreign mount
+ * that appeared at the same path while the hook was running.
+ *
+ * Return 1 when the original device is still mounted, 0 when it is absent,
+ * and -1 when another device owns the mountpoint or the inventory is invalid.
+ */
+static int
+storage_ejected_mountpoint_post_hook_status(int expected_present,
+					    int foreign_present)
+{
+	if ((expected_present != 0 && expected_present != 1) ||
+	    (foreign_present != 0 && foreign_present != 1)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (foreign_present) {
+		errno = EBUSY;
+		return -1;
+	}
+	errno = 0;
+	return expected_present ? 1 : 0;
+}
+
 /* Do not unmount unless the mount inventory is complete and all swapoffs pass. */
 static int
 storage_ejected_may_unmount_device(int mount_inventory_complete,
