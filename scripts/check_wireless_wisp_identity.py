@@ -179,7 +179,13 @@ for public_name, internal_name, band, array_name in (
     )
     assert snapshot_call in wds_start_compact
     assert "if(snapshot_status!=0)" in wds_start_compact
-    assert "wireless_radio_status_merge(-snapshot_status,wireless_radio_startup_result(all_started))" in wds_start_compact
+    assert "result=wireless_radio_startup_result(all_started);" in wds_start_compact
+    assert "result=wireless_radio_status_merge(-snapshot_status,result);" in wds_start_compact
+    assert (
+        "rc_service_lifecycle_restore_errno("
+        "wireless_radio_startup_failure_errno(snapshot_status,result));"
+    ) in wds_start_compact
+    assert "returnresult;" in wds_start_compact
     assert "wireless_nvram_get_int_status(" not in wds_start_compact
     assert wds_start_compact.index(snapshot_call) < wds_start_compact.index("wif_control_success(")
     assert "cleanup_status=wireless_startup_disable_interfaces(" in wds_start_compact

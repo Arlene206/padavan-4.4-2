@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair stale wireless checker contracts after WDS/802.1X errno changes
+
+- Wireless radio-state run #52481678487 on exact `215b37b287fba74e755a40aba2dd29a862d42586` passed all preceding compilation and regression gates, then `check_wireless_radio_control_error.py` failed because its expected 802.1X log prefix retained spaces inside the C string literal, while the checker compacts the entire function with `"".join(body.split())`. Normalize the expected text to `802.1Xauthenticator%sstopincomplete`.
+- Wireless restart-marker run #52481678293 on the same exact SHA passed restart preflight and C policy checks, then `check_wireless_wisp_identity.py` failed because it expected the pre-WDS-fix return expression `wireless_radio_status_merge(-snapshot_status, wireless_radio_startup_result(all_started))`. WDS startup now stores and merges the result, restores matching errno after cleanup, then returns it. Update the checker to require that new ordered contract in both WDS internal functions.
+- No production C or C policy change in this commit. The exact logs confirm preceding C/policy compilation and tests passed; new exact-head Actions pending.
+
 ## 2026-12-29 — Preserve 802.1X startup errno after final RSSI operations
 
 - `start_8021x_wl()` and `start_8021x_rt()` can fail to launch the authenticator, store that negative status in `start_status`, then continue with two RSSI `doSystem()` calls and diagnostics. Each later operation resets/overwrites ambient errno, but the functions finally return the original aggregated nonzero `start_status`, leaving the caller with a mismatched errno (often zero).

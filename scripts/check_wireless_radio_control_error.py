@@ -605,7 +605,7 @@ def main() -> None:
         "stop_errno=wireless_restart_authenticator_stop_errno("
     )
     stop_log = stop_auth.index(
-        "logmessage(LOGNAME,\"802.1X authenticator %s stop incomplete",
+        "logmessage(LOGNAME,\"802.1Xauthenticator%sstopincomplete",
         stop_errno,
     )
     stop_restore = stop_auth.index(
