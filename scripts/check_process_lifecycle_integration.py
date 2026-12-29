@@ -5570,36 +5570,45 @@ for test_case in (
 ):
     assert test_case + "();" in samba_nvram_regression
 
-miniupnpd_nvram_get = c_function_body(
+miniupnpd_snapshot = c_function_body(
     services_source,
-    "miniupnpd_nvram_get_checked(void *context, const char *param_name,",
+    "miniupnpd_lan_identity_snapshot(",
 )
-assert "return nvram_get_checked(param_name, value);" in miniupnpd_nvram_get
-miniupnpd_nvram_copy = c_function_body(
-    services_source, "miniupnpd_copy_nvram_value(const char *param_name, char *destination,"
-)
-assert "rc_wan_nvram_copy_value(" in miniupnpd_nvram_copy
+miniupnpd_snapshot_compact = "".join(miniupnpd_snapshot.split())
+assert "miniupnpd_lan_identity_snapshot_with(" in miniupnpd_snapshot_compact
+assert "nvram_transaction_begin" in services_source
+assert "nvram_transaction_get" in services_source
+assert "nvram_transaction_end" in services_source
+assert "miniupnpd_copy_nvram_value(" not in services_source
+
 miniupnpd_start = c_function_body(services_source, "start_upnp_locked(void)")
 miniupnpd_start_compact = "".join(miniupnpd_start.split())
-for key, destination in (
-    ("lan_ipaddr", "lan_addr"),
-    ("lan_netmask", "lan_mask"),
-    ("lan_hwaddr", "lan_hwaddr"),
-):
-    assert 'miniupnpd_copy_nvram_value("' + key + '",' in miniupnpd_start_compact
-    assert destination + ",sizeof(" + destination + "))" in miniupnpd_start_compact
-assert "ether_atoe(lan_hwaddr,lan_mac);" in miniupnpd_start_compact
+assert "miniupnpd_lan_identity_snapshot(" in miniupnpd_start_compact
+assert "miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)" in miniupnpd_start_compact
+assert "ether_atoe(lan_hwaddr,lan_mac);" not in miniupnpd_start_compact
 assert 'nvram_safe_get("lan_ipaddr")' not in miniupnpd_start
 assert 'nvram_safe_get("lan_netmask")' not in miniupnpd_start
 assert 'ether_atoe(nvram_safe_get("lan_hwaddr")' not in miniupnpd_start
 assert miniupnpd_start_compact.index(
-    'miniupnpd_copy_nvram_value("lan_ipaddr",'
+    "miniupnpd_lan_identity_snapshot("
 ) < miniupnpd_start_compact.index("miniupnpd_config_publish(")
+
+miniupnpd_restart = c_function_body(
+    services_source, "miniupnpd_restart_preflight_locked(void)"
+)
+miniupnpd_restart_compact = "".join(miniupnpd_restart.split())
+restart_snapshot = miniupnpd_restart_compact.index("miniupnpd_lan_identity_snapshot(")
+restart_mac = miniupnpd_restart_compact.index("miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)")
+restart_live = miniupnpd_restart_compact.index(
+    "miniupnpd_lan_interface_check_live(lan_ifname,lan_addr)"
+)
+assert restart_snapshot < restart_mac < restart_live
 for test_case in (
-    "test_miniupnpd_lan_identity_survives_shared_cache_overwrite",
-    "test_miniupnpd_lan_identity_read_failure_stops_snapshot",
+    "test_miniupnpd_lan_hwaddr_status",
+    "test_miniupnpd_lan_identity_snapshot_transaction",
 ):
     assert test_case + "();" in samba_nvram_regression
+
 ddns_start = c_function_body(services_source, "start_ddns_locked(int clear_cache)")
 assert "get_ap_mode_status(&is_ap_mode)" in ddns_start
 assert "return ap_mode_status;" in ddns_start

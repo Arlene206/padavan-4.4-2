@@ -100,19 +100,31 @@ jobs:
           assert "miniupnpd_lan_interface_index_status(0, 0)" in lan_test
 
           start = function_body(source, "start_upnp_locked(void)")
-          snapshot = start.index('miniupnpd_copy_nvram_value(\n\t\t     "lan_ifname"')
+          snapshot = start.index("miniupnpd_lan_identity_snapshot(")
           validate = start.index("!is_valid_ipv4(lan_addr)")
           live_check = start.index("miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)")
           mac_check = start.index("miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)")
           publish = start.index('miniupnpd_config_publish("/etc/miniupnpd.conf"')
           assert snapshot < validate < live_check < mac_check < publish
           assert "MINIUPNPD_LAN_INTERFACE_READY" in start[live_check:mac_check]
+          assert "miniupnpd_copy_nvram_value(" not in source
           assert "ether_atoe(lan_hwaddr, lan_mac)" not in start
+          snapshot_reader = function_body(source, "miniupnpd_lan_identity_snapshot(")
+          assert "miniupnpd_lan_identity_snapshot_with(" in snapshot_reader
+          assert "nvram_transaction_begin" in source
+          assert "nvram_transaction_get" in source
+          assert "nvram_transaction_end" in source
+          restart = function_body(source, "miniupnpd_restart_preflight_locked(void)")
+          restart_snapshot = restart.index("miniupnpd_lan_identity_snapshot(")
+          restart_mac = restart.index("miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)")
+          restart_live = restart.index("miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)")
+          assert restart_snapshot < restart_mac < restart_live
           policy = Path("trunk/user/rc/src/miniupnpd_daemon_policy.h").read_text()
           assert '#include "ether_addr_parse_policy.h"' in policy
-          assert "return ether_addr_parse_policy(value, address) ? 0 : EINVAL;" in policy
+          assert "miniupnpd_lan_identity_snapshot_with(" in policy
           lan_test = Path("trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c").read_text()
           assert "test_miniupnpd_lan_hwaddr_status();" in lan_test
+          assert "test_miniupnpd_lan_identity_snapshot_transaction();" in lan_test
           print("MiniUPnP live LAN identity and MAC parser gate configuration publication: PASS")
           PY
       - name: Verify MiniUPnP failed-start rollback waits for late daemon children

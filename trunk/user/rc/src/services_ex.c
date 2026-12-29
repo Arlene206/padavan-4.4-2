@@ -3465,21 +3465,51 @@ miniupnpd_read_stop_policy(int *should_stop)
 static int stop_upnp_locked(void);
 
 static int
-miniupnpd_nvram_get_checked(void *context, const char *param_name,
-			    char **value)
+miniupnpd_transaction_nvram_get_checked(void *context, const char *param_name,
+					char **value)
 {
-	(void)context;
-	return nvram_get_checked(param_name, value);
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     param_name, value);
 }
 
+static int
+miniupnpd_lan_snapshot_begin(void *context)
+{
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
 
 static int
-miniupnpd_copy_nvram_value(const char *param_name, char *destination,
-			   size_t destination_size)
+miniupnpd_lan_snapshot_copy(void *context, const char *name,
+			    char *destination, size_t destination_size)
 {
-	return rc_wan_nvram_copy_value(miniupnpd_nvram_get_checked, NULL,
-				       param_name, destination,
-				       destination_size);
+	return rc_wan_nvram_copy_value(
+		miniupnpd_transaction_nvram_get_checked, context,
+		name, destination, destination_size);
+}
+
+static int
+miniupnpd_lan_snapshot_end(void *context)
+{
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+static int
+miniupnpd_lan_identity_snapshot(char *lan_addr, size_t lan_addr_size,
+				char *lan_mask, size_t lan_mask_size,
+				char *lan_hwaddr, size_t lan_hwaddr_size,
+				char *lan_ifname, size_t lan_ifname_size)
+{
+	static const struct miniupnpd_lan_snapshot_ops ops = {
+		miniupnpd_lan_snapshot_begin,
+		miniupnpd_lan_snapshot_copy,
+		miniupnpd_lan_snapshot_end
+	};
+	struct nvram_transaction transaction;
+
+	return miniupnpd_lan_identity_snapshot_with(
+		&ops, &transaction, lan_addr, lan_addr_size,
+		lan_mask, lan_mask_size, lan_hwaddr, lan_hwaddr_size,
+		lan_ifname, lan_ifname_size);
 }
 
 
@@ -3602,6 +3632,8 @@ miniupnpd_restart_preflight_locked(void)
 	char lan_addr[NVRAM_MAX_VALUE_LEN + 1];
 	char lan_ifname[IFNAMSIZ];
 	char lan_mask[NVRAM_MAX_VALUE_LEN + 1];
+	char lan_hwaddr[NVRAM_MAX_VALUE_LEN + 1];
+	unsigned char lan_mac[6];
 	int should_stop = 0;
 	int status;
 	int scan_error = 0;
@@ -3631,12 +3663,11 @@ miniupnpd_restart_preflight_locked(void)
 		return status;
 	}
 
-	if ((status = miniupnpd_copy_nvram_value(
-		     "lan_ipaddr", lan_addr, sizeof(lan_addr))) != 0 ||
-	    (status = miniupnpd_copy_nvram_value(
-		     "lan_netmask", lan_mask, sizeof(lan_mask))) != 0 ||
-	    (status = miniupnpd_copy_nvram_value(
-		     "lan_ifname", lan_ifname, sizeof(lan_ifname))) != 0) {
+	if ((status = miniupnpd_lan_identity_snapshot(
+		     lan_addr, sizeof(lan_addr),
+		     lan_mask, sizeof(lan_mask),
+		     lan_hwaddr, sizeof(lan_hwaddr),
+		     lan_ifname, sizeof(lan_ifname))) != 0) {
 		errno = status;
 		logmessage(LOGNAME,
 			   "miniupnpd restart aborted before stop: cannot read complete LAN identity (status=%d)",
@@ -3649,6 +3680,15 @@ miniupnpd_restart_preflight_locked(void)
 		logmessage(LOGNAME,
 			   "miniupnpd restart aborted before stop: LAN IPv4 identity is invalid");
 		return EINVAL;
+	}
+
+	status = miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd restart aborted before stop: LAN hardware address is invalid (status=%d)",
+			   status);
+		return status;
 	}
 
 	lan_status = miniupnpd_lan_interface_check_live(lan_ifname, lan_addr);
@@ -3794,18 +3834,14 @@ start_upnp_locked(void)
 	}
 
 	/*
-	 * nvram_safe_get() returns a pointer into the shared cache. Reading the
-	 * netmask immediately after the address can overwrite the first value;
-	 * snapshot all LAN identity fields before deriving or publishing config.
+	 * These four fields form one LAN identity. Keep the NVRAM transaction
+	 * open across every read so concurrent reconfiguration cannot mix epochs.
 	 */
-	if ((lan_identity_status = miniupnpd_copy_nvram_value(
-		     "lan_ipaddr", lan_addr, sizeof(lan_addr))) != 0 ||
-	    (lan_identity_status = miniupnpd_copy_nvram_value(
-		     "lan_netmask", lan_mask, sizeof(lan_mask))) != 0 ||
-	    (lan_identity_status = miniupnpd_copy_nvram_value(
-		     "lan_hwaddr", lan_hwaddr, sizeof(lan_hwaddr))) != 0 ||
-	    (lan_identity_status = miniupnpd_copy_nvram_value(
-		     "lan_ifname", lan_ifname, sizeof(lan_ifname))) != 0) {
+	if ((lan_identity_status = miniupnpd_lan_identity_snapshot(
+		     lan_addr, sizeof(lan_addr),
+		     lan_mask, sizeof(lan_mask),
+		     lan_hwaddr, sizeof(lan_hwaddr),
+		     lan_ifname, sizeof(lan_ifname))) != 0) {
 		errno = lan_identity_status;
 		logmessage(LOGNAME,
 			   "miniupnpd start aborted: cannot read complete LAN identity (status=%d)",

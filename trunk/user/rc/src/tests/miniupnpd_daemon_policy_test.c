@@ -386,6 +386,142 @@ test_miniupnpd_lan_interface_readiness_policy(void)
 		MINIUPNPD_LAN_INTERFACE_INVALID);
 }
 
+struct miniupnpd_fake_lan_snapshot {
+	int begin_status;
+	int begin_error;
+	int end_status;
+	int end_error;
+	int fail_copy_number;
+	int copy_count;
+	int begin_count;
+	int end_count;
+	int opened;
+};
+
+static int
+miniupnpd_fake_lan_snapshot_begin(void *context)
+{
+	struct miniupnpd_fake_lan_snapshot *fake =
+		(struct miniupnpd_fake_lan_snapshot *)context;
+
+	fake->begin_count++;
+	if (fake->begin_status != 0) {
+		if (fake->begin_error)
+			errno = fake->begin_error;
+		return fake->begin_status;
+	}
+	fake->opened = 1;
+	return 0;
+}
+
+static int
+miniupnpd_fake_lan_snapshot_copy(void *context, const char *name,
+				 char *destination, size_t destination_size)
+{
+	struct miniupnpd_fake_lan_snapshot *fake =
+		(struct miniupnpd_fake_lan_snapshot *)context;
+	const char *value = NULL;
+
+	assert(fake->opened);
+	fake->copy_count++;
+	if (fake->copy_count == fake->fail_copy_number) {
+		errno = EIO;
+		return -1;
+	}
+	if (strcmp(name, "lan_ipaddr") == 0)
+		value = "192.168.50.1";
+	else if (strcmp(name, "lan_netmask") == 0)
+		value = "255.255.255.0";
+	else if (strcmp(name, "lan_hwaddr") == 0)
+		value = "00:11:22:aa:bb:cc";
+	else if (strcmp(name, "lan_ifname") == 0)
+		value = "br0";
+	else
+		return EINVAL;
+	if (strlen(value) + 1 > destination_size)
+		return ENOSPC;
+	strcpy(destination, value);
+	return 0;
+}
+
+static int
+miniupnpd_fake_lan_snapshot_end(void *context)
+{
+	struct miniupnpd_fake_lan_snapshot *fake =
+		(struct miniupnpd_fake_lan_snapshot *)context;
+
+	assert(fake->opened);
+	fake->end_count++;
+	fake->opened = 0;
+	if (fake->end_status != 0) {
+		if (fake->end_error)
+			errno = fake->end_error;
+		return fake->end_status;
+	}
+	return 0;
+}
+
+static void
+test_miniupnpd_lan_identity_snapshot_transaction(void)
+{
+	static const struct miniupnpd_lan_snapshot_ops ops = {
+		miniupnpd_fake_lan_snapshot_begin,
+		miniupnpd_fake_lan_snapshot_copy,
+		miniupnpd_fake_lan_snapshot_end
+	};
+	struct miniupnpd_fake_lan_snapshot fake;
+	char lan_addr[32], lan_mask[32], lan_hwaddr[32], lan_ifname[16];
+
+	memset(&fake, 0, sizeof(fake));
+	errno = 0;
+	assert(miniupnpd_lan_identity_snapshot_with(
+		&ops, &fake, lan_addr, sizeof(lan_addr),
+		lan_mask, sizeof(lan_mask), lan_hwaddr, sizeof(lan_hwaddr),
+		lan_ifname, sizeof(lan_ifname)) == 0);
+	assert(fake.begin_count == 1 && fake.end_count == 1);
+	assert(fake.copy_count == 4 && !fake.opened);
+	assert(strcmp(lan_addr, "192.168.50.1") == 0);
+	assert(strcmp(lan_mask, "255.255.255.0") == 0);
+	assert(strcmp(lan_hwaddr, "00:11:22:aa:bb:cc") == 0);
+	assert(strcmp(lan_ifname, "br0") == 0);
+
+	/* A failed read still closes the transaction; the first error wins. */
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_copy_number = 3;
+	fake.end_status = -1;
+	fake.end_error = EACCES;
+	errno = 0;
+	assert(miniupnpd_lan_identity_snapshot_with(
+		&ops, &fake, lan_addr, sizeof(lan_addr),
+		lan_mask, sizeof(lan_mask), lan_hwaddr, sizeof(lan_hwaddr),
+		lan_ifname, sizeof(lan_ifname)) == EIO);
+	assert(errno == EIO && fake.copy_count == 3);
+	assert(fake.begin_count == 1 && fake.end_count == 1 && !fake.opened);
+
+	/* A release failure is reported when all four reads succeeded. */
+	memset(&fake, 0, sizeof(fake));
+	fake.end_status = -1;
+	fake.end_error = EACCES;
+	errno = 0;
+	assert(miniupnpd_lan_identity_snapshot_with(
+		&ops, &fake, lan_addr, sizeof(lan_addr),
+		lan_mask, sizeof(lan_mask), lan_hwaddr, sizeof(lan_hwaddr),
+		lan_ifname, sizeof(lan_ifname)) == EACCES);
+	assert(errno == EACCES && fake.copy_count == 4);
+	assert(fake.begin_count == 1 && fake.end_count == 1 && !fake.opened);
+
+	/* Positive errno-style begin status must not depend on errno being set. */
+	memset(&fake, 0, sizeof(fake));
+	fake.begin_status = EBUSY;
+	errno = 0;
+	assert(miniupnpd_lan_identity_snapshot_with(
+		&ops, &fake, lan_addr, sizeof(lan_addr),
+		lan_mask, sizeof(lan_mask), lan_hwaddr, sizeof(lan_hwaddr),
+		lan_ifname, sizeof(lan_ifname)) == EBUSY);
+	assert(errno == EBUSY && fake.copy_count == 0);
+	assert(fake.begin_count == 1 && fake.end_count == 0 && !fake.opened);
+}
+
 static void
 test_miniupnpd_lan_hwaddr_status(void)
 {
@@ -416,6 +552,7 @@ main(void)
 {
 	test_miniupnpd_lan_interface_readiness_policy();
 	test_miniupnpd_lan_hwaddr_status();
+	test_miniupnpd_lan_identity_snapshot_transaction();
 
 	miniupnpd_test_presence_policy();
 	miniupnpd_test_lifecycle_status_preserves_errno();

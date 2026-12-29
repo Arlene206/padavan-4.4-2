@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <stddef.h>
 #include <process_inventory.h>
 #include "ether_addr_parse_policy.h"
 
@@ -44,6 +45,95 @@ miniupnpd_operation_errno(int operation_status, int operation_errno)
 	if (operation_status > 0)
 		return operation_status;
 	return operation_errno > 0 ? operation_errno : EIO;
+}
+
+typedef int (*miniupnpd_lan_snapshot_begin_fn)(void *context);
+typedef int (*miniupnpd_lan_snapshot_copy_fn)(void *context,
+					     const char *name,
+					     char *destination,
+					     size_t destination_size);
+typedef int (*miniupnpd_lan_snapshot_end_fn)(void *context);
+
+struct miniupnpd_lan_snapshot_ops {
+	miniupnpd_lan_snapshot_begin_fn begin_fn;
+	miniupnpd_lan_snapshot_copy_fn copy_fn;
+	miniupnpd_lan_snapshot_end_fn end_fn;
+};
+
+static int
+miniupnpd_lan_snapshot_copy_status(
+	const struct miniupnpd_lan_snapshot_ops *ops, void *context,
+	const char *name, char *destination, size_t destination_size)
+{
+	int status, saved_errno;
+
+	errno = 0;
+	status = ops->copy_fn(context, name, destination, destination_size);
+	saved_errno = errno;
+	status = miniupnpd_operation_errno(status, saved_errno);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
+/*
+ * The LAN interface, address, netmask and MAC form one identity. Read all
+ * four values under one NVRAM transaction so reconfiguration cannot publish
+ * a mixed-generation daemon configuration.
+ */
+static int
+miniupnpd_lan_identity_snapshot_with(
+	const struct miniupnpd_lan_snapshot_ops *ops, void *context,
+	char *lan_addr, size_t lan_addr_size,
+	char *lan_mask, size_t lan_mask_size,
+	char *lan_hwaddr, size_t lan_hwaddr_size,
+	char *lan_ifname, size_t lan_ifname_size)
+{
+	int status, saved_errno, end_status, end_errno;
+
+	if (!ops || !ops->begin_fn || !ops->copy_fn || !ops->end_fn ||
+	    !lan_addr || lan_addr_size == 0 ||
+	    !lan_mask || lan_mask_size == 0 ||
+	    !lan_hwaddr || lan_hwaddr_size == 0 ||
+	    !lan_ifname || lan_ifname_size == 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	status = ops->begin_fn(context);
+	saved_errno = errno;
+	status = miniupnpd_operation_errno(status, saved_errno);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	status = miniupnpd_lan_snapshot_copy_status(
+		ops, context, "lan_ipaddr", lan_addr, lan_addr_size);
+	if (status == 0)
+		status = miniupnpd_lan_snapshot_copy_status(
+			ops, context, "lan_netmask", lan_mask, lan_mask_size);
+	if (status == 0)
+		status = miniupnpd_lan_snapshot_copy_status(
+			ops, context, "lan_hwaddr", lan_hwaddr, lan_hwaddr_size);
+	if (status == 0)
+		status = miniupnpd_lan_snapshot_copy_status(
+			ops, context, "lan_ifname", lan_ifname, lan_ifname_size);
+
+	/*
+	 * Once begin succeeds, end is mandatory even after a failed read. Keep
+	 * the first read error if releasing the transaction fails as well.
+	 */
+	errno = 0;
+	end_status = ops->end_fn(context);
+	end_errno = errno;
+	end_status = miniupnpd_operation_errno(end_status, end_errno);
+	if (status == 0 && end_status != 0)
+		status = end_status;
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 /*
