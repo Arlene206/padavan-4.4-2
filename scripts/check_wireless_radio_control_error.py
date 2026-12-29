@@ -366,11 +366,18 @@ def main() -> None:
             f"{signature}: uncertain main-AP bring-up must preserve errno and quiesce before M2U",
         )
 
-        mlme_failure = body.index(
-            "if(mlme_status!=0)returnwireless_radio_startup_result(all_started);"
+        mlme_publish = body.index(
+            "all_started=wireless_radio_startup_status("
+            "all_started,wireless_radio_status_success(mlme_status));"
         )
-        require(mlme_failure < main_up,
-                f"{signature}: do not start AP VIF when MLME publication fails")
+        mlme_failure = body.index("if(mlme_status!=0)", mlme_publish)
+        mlme_failure_return = body.index(
+            "returnwireless_radio_startup_result", mlme_failure
+        )
+        require(
+            mlme_publish < mlme_failure < mlme_failure_return < main_up,
+            f"{signature}: do not start AP VIF when MLME publication fails",
+        )
 
     rollback_helper = compact(function_body(
         source, "wireless_interface_start_failure_rollback(const char *ifname, int startup_status,"

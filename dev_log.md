@@ -1,3 +1,10 @@
+## 2026-12-30 — Generalize wireless MLME early-failure source contract
+
+- Exact SHA `1efab18b1a7653d3b5c9deb150de0db216fe81f3` Wireless #52621209990 passed the guest/M2U and AP/802.1X checks, then failed in `scripts/check_wireless_radio_control_error.py` line 369. The checker expected the 2.4-GHz compact direct-return spelling for both bands, but the 5-GHz production function has a braced failure block returning `wireless_radio_startup_result_with_status(all_started, cleanup_status)`. Updated the contract to assert common behavior—sticky MLME status publication, failure gate, early return before main-AP bring-up—without requiring identical formatting/cleanup handling. No production C or test source changed.
+- Concurrent f136062 checker updates align XY-C1/WAN-route snapshot-before-flush contracts; those exact-head Actions were queued/in progress and remain to be verified.
+
+---
+
 ## 2026-12-30 07:02 UTC+8 — Update downstream IPv6 integration contracts for ordered flush
 
 - The IPv6 runtime fix on `427451dd978f811feeb4530c4e04b98cf59d290a` intentionally replaced a direct `clear_all_addr6()` call followed by `reset_lan6_vars()` with `ipv6_restart_prepare_lan_address_flush(reset_lan6_vars, clear_all_addr6, &address_clear_status)`.
