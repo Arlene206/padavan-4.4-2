@@ -1,3 +1,9 @@
+## 2026-12-28 — Reconstruct lock regression after patch boundary error
+
+- While reviewing the just-created `305cd6dd` checkpoint before CI polling, found the patch transformation had inserted the guarded wrappers without removing the old wrapper block and had sliced the following child-lock test line. The file therefore contained duplicate definitions and a truncated statement. The SHA is superseded and must not be treated as validated.
+- Rebuild `dnsmasq_lifecycle_lock.c` from the intact committed `0fb956e` test, then replace the wrapper region and fault-injection case region using exact structural boundaries. Verify one wrapper definition each, one injected block and no leftover truncated statement before pushing.
+- This reconstruction is a test-source repair only; no production source behavior changed.
+
 ## 2026-12-28 — Isolate DNSMasq lock fault-injection wrappers
 
 - Exact DNSMasq run #52435058008 on `0fb956e` created one job and passed all lock-test builds and prior checks, but the extended LAN source checker failed at the normal restart branch: its slice began at `dnsmasq_lifecycle_lock_release(...)` and omitted the assignment prefix expected by the helper.

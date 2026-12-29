@@ -8,6 +8,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "dnsmasq_lifecycle_lock.h"
+
 #ifdef DNSMASQ_LIFECYCLE_LOCK_TEST_WRAP_SYSCALLS
 #include <stdarg.h>
 
@@ -59,55 +60,6 @@ __wrap_close(int fd)
 	return status;
 }
 #endif /* DNSMASQ_LIFECYCLE_LOCK_TEST_WRAP_SYSCALLS */
-
-
-/*
- * Linker-wrapped syscalls let this test force unlock/close failures without
- * changing the production lock implementation.
- */
-static int fail_next_unlock;
-static int fail_next_close;
-
-int __real_fcntl(int fd, int command, ...);
-int __real_close(int fd);
-
-int
-__wrap_fcntl(int fd, int command, ...)
-{
-	va_list arguments;
-	struct flock *lock;
-
-	if (command != F_SETLK) {
-		errno = EINVAL;
-		return -1;
-	}
-	va_start(arguments, command);
-	lock = va_arg(arguments, struct flock *);
-	va_end(arguments);
-	if (!lock) {
-		errno = EINVAL;
-		return -1;
-	}
-	if (lock->l_type == F_UNLCK && fail_next_unlock) {
-		fail_next_unlock = 0;
-		errno = EIO;
-		return -1;
-	}
-	return __real_fcntl(fd, command, lock);
-}
-
-int
-__wrap_close(int fd)
-{
-	int status = __real_close(fd);
-
-	if (status == 0 && fail_next_close) {
-		fail_next_close = 0;
-		errno = ENOSPC;
-		return -1;
-	}
-	return status;
-}
 
 static void
 write_all(int fd, const void *buffer, size_t length)
@@ -189,10 +141,35 @@ main(void)
 	assert(!fail_next_close);
 	lock_fd = dnsmasq_lifecycle_lock_acquire_path(lock_path, 0);
 	assert(lock_fd >= 0 && dnsmasq_lifecycle_lock_release(lock_fd) == 0);
-
 #endif /* DNSMASQ_LIFECYCLE_LOCK_TEST_WRAP_SYSCALLS */
 
-_lock_acquire_path(lock_path, 0) == -1);
+	/* A child owns the lock while the parent must fail closed immediately. */
+	assert(pipe(parent_to_child) == 0);
+	assert(pipe(child_to_parent) == 0);
+	child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		close(parent_to_child[1]);
+		close(child_to_parent[0]);
+		child_fd = dnsmasq_lifecycle_lock_acquire_path(lock_path, 0);
+		if (child_fd < 0)
+			_exit(10);
+		signal_byte = 'L';
+		write_all(child_to_parent[1], &signal_byte, 1);
+		read_all(parent_to_child[0], &signal_byte, 1);
+		if (signal_byte != 'R')
+			_exit(11);
+		if (dnsmasq_lifecycle_lock_release(child_fd) != 0)
+			_exit(12);
+		close(parent_to_child[0]);
+		close(child_to_parent[1]);
+		_exit(0);
+	}
+	close(parent_to_child[0]);
+	close(child_to_parent[1]);
+	read_all(child_to_parent[0], &signal_byte, 1);
+	assert(signal_byte == 'L');
+	assert(dnsmasq_lifecycle_lock_acquire_path(lock_path, 0) == -1);
 	assert(errno == EBUSY);
 	signal_byte = 'R';
 	write_all(parent_to_child[1], &signal_byte, 1);
