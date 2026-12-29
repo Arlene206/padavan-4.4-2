@@ -210,7 +210,8 @@ optware_lifecycle_mount_state()
 		while ((read_status = (getline line < procfile)) > 0) {
 			records++
 			$0 = line
-			if (NF != 6 || $2 == "")
+			if (NF != 6 || $1 == "" || $2 == "" || $3 == "" ||
+			    $4 == "" || $5 !~ /^[0-9]+$/ || $6 !~ /^[0-9]+$/)
 				invalid = 1
 			else if ($2 == wanted_mountpoint)
 				found++

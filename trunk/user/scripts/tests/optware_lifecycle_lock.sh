@@ -39,7 +39,7 @@ printf '%s\n' "rootfs / rootfs rw 0 0" > "$mounts_file"
 	echo "Optware mount-state helper did not report a complete absent inventory" >&2
 	exit 1
 }
-for invalid_mounts in empty malformed duplicate; do
+for invalid_mounts in empty malformed duplicate bad-dump bad-pass; do
 	case "$invalid_mounts" in
 	empty)
 		: > "$mounts_file"
@@ -49,6 +49,12 @@ for invalid_mounts in empty malformed duplicate; do
 			;;
 		duplicate)
 			printf '%s\n' "rootfs / rootfs rw 0 0" "/dev/sda1 /opt ext4 rw 0 0" "/dev/sda2 /opt ext4 rw 0 0" > "$mounts_file"
+			;;
+		bad-dump)
+			printf '%s\n' "rootfs / rootfs rw invalid 0" > "$mounts_file"
+			;;
+		bad-pass)
+			printf '%s\n' "rootfs / rootfs rw 0 invalid" > "$mounts_file"
 			;;
 	esac
 	if optware_lifecycle_mount_state /opt "$mounts_file" >/dev/null; then

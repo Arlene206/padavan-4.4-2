@@ -1,3 +1,10 @@
+## 2026-12-29 — Validate every field in the Optware mount inventory
+
+- The shared `optware_lifecycle_mount_state()` parser previously accepted any six-field row as structurally valid as long as its mountpoint field was nonempty. Unlike the exact-owner matcher beside it, it did not validate the device, filesystem type, options, or numeric dump/pass columns. A malformed six-field unrelated row could therefore still yield a false `absent` result.
+- Tightened the complete-inventory predicate to require all six fields and numeric dump/pass values. Expanded the shell regression with malformed six-field dump/pass records and extended the source checker to keep those validations coupled to the tests.
+
+---
+
 ## 2026-12-29 — Require verified /opt mount state before startup and bind setup
 
 - The same lossy `mountpoint -q /opt` check remained in `opt-start.sh` and `opt-mount.sh`. The former silently treated inventory errors as “not mounted” and returned success without starting services; the latter could attempt another bind mount when it could not prove that `/opt` was absent.

@@ -1228,8 +1228,11 @@ mount_state_start = helper.index("optware_lifecycle_mount_state()")
 mount_state_end = helper.index("optware_lifecycle_mount_matches()", mount_state_start)
 mount_state_helper = helper[mount_state_start:mount_state_end]
 require("next" not in mount_state_helper and
-        "else if ($2 == wanted_mountpoint)" in mount_state_helper,
-        "mount-state awk BEGIN scanner must avoid next and count exact /opt entries")
+        "NF != 6 || $1 == \"\" || $2 == \"\" || $3 == \"\"" in mount_state_helper and
+        "$4 == \"\" || $5 !~ /^[0-9]+$/ || $6 !~ /^[0-9]+$/" in mount_state_helper and
+        "else if ($2 == wanted_mountpoint)" in mount_state_helper and
+        'for invalid_mounts in empty malformed duplicate bad-dump bad-pass' in lock_test,
+        "mount-state awk scanner must validate all six proc-mount fields and reject malformed numeric columns")
 
 for forbidden in ("umount ","ubidetach","swapoff","optware_lifecycle_umount_opt"):
     require(forbidden not in revoke_caller,
