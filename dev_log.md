@@ -1,3 +1,7 @@
+## 2026-12-29 — Restore mandatory end-of-session handoff checkpoint contract
+
+- Exact AI handoff run #52475932138 on `e7faa7ff5c30d560a4215e27bf3577a1690a14b1` passed the roadmap byte ceiling, then failed because the current `SESSION_HANDOFF.md` omitted the exact mandatory accuracy-checkpoint sentence and cross-session execution markers. Restore the requirement that every session inspects live state while handoff edits remain conditional; retain the one atomic main commit/CAS and before-context-exhaustion rules. The previous #52475739457 failure on `8272ca2` was the older roadmap-size error and is superseded by this separate contract failure.
+
 ## 2026-12-29 — Restore AI handoff documentation size budget
 
 - Exact `a5a1481b923a222265fd33bd75d41432bfb7491e` AI handoff run #52474665117 failed because `REFACTOR_ROADMAP.md` was 131,283 UTF-8 bytes, 211 above its 131,072-byte ceiling. Consolidate the overlapping live-file/archive-preservation rules while retaining the single-copy/material-update-only policy, legacy archive/index/hash preservation and Git-history rule. Keep `ROADMAP_LIMIT` and archive integrity checks unchanged; inspect the full docs workflow on the exact repaired SHA.

@@ -23,8 +23,8 @@ Fetch live `main` and inspect exact-head LAN bridge and AI handoff workflows for
 
 ## Mandatory handoff checkpoint
 
-Inspect live repository state before each handoff. Update only when baseline, active task, validation boundary or exact next action materially changes; do not commit routine CI-result bookkeeping.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before ending. Record material changes to CI conclusions, the engineering baseline, active task, validation boundary and exact first action. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
 # Cross-session execution mandate
 
-Finish each safe source/test slice, commit atomically, inspect exact-SHA Actions, update `main` non-forced with expected parent SHA, and never force-push or expose partial multi-file commits. Do not ask the user what to do next.
+One logical task, one atomic main commit: use Git data APIs to create all blobs, one tree and one commit, then update `main` with non-forced compare-and-swap against the expected parent SHA. Before context exhaustion, finish the safe source/test slice, inspect its exact-SHA Actions, and update this handoff when material facts change. Never force-push or expose partial multi-file commits. Do not ask the user what to do next.
