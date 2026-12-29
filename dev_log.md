@@ -1,3 +1,9 @@
+## 2026-12-28 — Retarget service-stop contracts to shared implementation
+
+- The printer transaction refactor intentionally moved the service body into stop_services_internal(stopall, stop_usb_printer), leaving public stop_services() as a thin ABI wrapper. Two source contracts still extracted the wrapper and therefore missed first-errno aggregation and Shadowsocks stop order.
+- Retargeted the storage safe-remove and firmware-update notification checkers to the shared internal implementation. No product source changed.
+- Exact-source SHA 829844baef69806bf786dd87caf06c915cb2f96c: storage hotplug #52447092813 and XY-C1 #52447092822 failed on these stale source contracts; HTTPD and AI handoff/docs failed on separately repaired assertions/size and pass on a4c4ffb849ab13ac6d9f36c6df0f723a2b7477a0. Other failures/pending checks are being handled independently.
+
 ## 2026-12-28 — Align firmware preparation order contract and restore roadmap headroom
 
 - Updated the HTTPD firmware-order source contract to match the actual sequence: transactional printer stop, generic non-printer services, storage eject, IPTV stop, misc stop, then persistence. The previous assertion expected an obsolete direct printer-stop call after eject and failed with ValueError.

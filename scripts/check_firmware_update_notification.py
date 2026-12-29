@@ -212,7 +212,7 @@ assert all(name in shadowsocks_group for name in (
 shadowsocks_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
 assert shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_ADBYBY") < shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS")
 assert shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS") < shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_ADGUARDHOME")
-shadowsocks_stop_order = block(services_source, "stop_services(int stopall)")
+shadowsocks_stop_order = block(services_source, "stop_services_internal(int stopall, int stop_usb_printer)")
 assert shadowsocks_stop_order.index("stop_adguardhome()") < shadowsocks_stop_order.index("stop_ss()")
 assert shadowsocks_stop_order.index("stop_ss()") < shadowsocks_stop_order.index("stop_adbyby()")
 assert "test_shadowsocks_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test

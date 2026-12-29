@@ -1905,7 +1905,7 @@ for signature, call_fw in (("restart_usb_printer_spoolers(void)", "0"),
     starter = body(services_usb, signature)
     require("return usb_printer_spoolers_start_transaction(" + call_fw + ");" in starter,
             "printer public entrypoint must use serialized transaction: " + signature)
-stop_all = body(services, "int\nstop_services(int stopall)")
+stop_all = body(services, "stop_services_internal(int stopall, int stop_usb_printer)")
 require("errno = stop_errno;" in stop_all,
         "stop_services must restore the first stop errno")
 for daemon in ("p910nd", "lpd", "u2ec", "IPTV proxies",
