@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve WAN-down IPv6 errno through remaining teardown
+
+- `wan6_down()` already restores its first failure errno, but the ordinary WAN-down callback continued through protocol/NVRAM reads, route and multicast cleanup, statistics clearing, post-down hooks and PPPoE-MWAN work after the IPv6 stage. The first negative IPv6 result remained the aggregate status while later operations and diagnostics overwrote errno; the public `wan_down()` wrapper then logged once more without restoring it.
+- Capture the first raw `-1` errno from IPv6 transport detection or `wan6_down()` before later work, restore it at the internal return, and preserve it across the public wrapper diagnostic. The deferred full WAN stop path already has its own explicit IPv6 errno gate and remains unchanged.
+- Add a GNU89 regression covering both transport-read and `wan6_down()` failures through subsequent teardown and the public diagnostic, plus source-order contracts in the WAN teardown workflow.
+- Local target firmware build not run; exact-head WAN teardown Actions are the required validation.
+
 ## 2026-12-29 — Normalize WAN6 source checker token whitespace
 
 - Exact-head `2252f500154a0a88c06ac55e4365ec0f7c4b414b` passed the WAN DHCP callback and WAN route status workflows after the split-declaration checker repair. Firewall Startup, USB modem and Process inventory reached the same modem checker but exposed a checker-internal mismatch: the WAN start function was whitespace-compacted to single spaces, while the aggregate-status matcher expected a no-space token string.

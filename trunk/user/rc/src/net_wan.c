@@ -6718,6 +6718,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	char wanx_dns[256];
 #if defined (USE_IPV6)
 	int ipv6_status, ipv6_type_status, ipv6_is_sit;
+	int ipv6_failure_errno = 0;
 #endif
 
 	logmessage(LOGNAME, "%s %s (%s)", "WAN", "down", wan_ifname);
@@ -6749,11 +6750,17 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	}
 
 #if defined (USE_IPV6)
+	errno = 0;
 	ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
+	ipv6_failure_errno = rc_service_start_first_negative_errno(
+		status, ipv6_failure_errno, ipv6_type_status, errno);
 	if (ipv6_type_status != 0) {
 		status = route_status_accumulate(status, ipv6_type_status);
 		/* Stop DHCPv6 callback work before declining an interface guess. */
+		errno = 0;
 		ipv6_status = wan6_down(wan_ifname, unit);
+		ipv6_failure_errno = rc_service_start_first_negative_errno(
+			status, ipv6_failure_errno, ipv6_status, errno);
 		status = route_status_accumulate(status, ipv6_status);
 		logmessage(LOGNAME,
 			   "cannot determine WAN IPv6 transport during teardown on %s (status=%d)",
@@ -6762,7 +6769,10 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 			logmessage(LOGNAME, "WAN IPv6 best-effort teardown incomplete on %s (status=%d)",
 				   wan_ifname, ipv6_status);
 	} else if (ipv6_is_sit == 1 || ipv6_is_sit < 0) {
+		errno = 0;
 		ipv6_status = wan6_down(wan_ifname, unit);
+		ipv6_failure_errno = rc_service_start_first_negative_errno(
+			status, ipv6_failure_errno, ipv6_status, errno);
 		status = route_status_accumulate(status, ipv6_status);
 		if (ipv6_status != 0)
 			logmessage(LOGNAME, "WAN IPv6 teardown incomplete on %s (status=%d)",
@@ -7075,6 +7085,10 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 				   route_status);
 	}
 
+#if defined (USE_IPV6)
+	if (status < 0 && ipv6_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(ipv6_failure_errno);
+#endif
 	return status;
 }
 
@@ -7082,10 +7096,13 @@ int
 wan_down(char *wan_ifname, int unit, int is_static)
 {
 	int status = wan_down_internal(wan_ifname, unit, is_static, 0);
+	int saved_errno = (status == -1) ? (errno > 0 ? errno : EIO) : 0;
 
 	if (status != 0)
 		logmessage(LOGNAME, "WAN route teardown incomplete on %s (error=%d)",
 			   wan_ifname, status);
+	if (saved_errno > 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
 	return status;
 }
 

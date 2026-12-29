@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "wan_teardown_policy.h"
+#include "service_start_status.h"
 
 struct fake_context {
 	const char *seen[3];
@@ -226,6 +227,61 @@ test_full_wan_pause_failure_preserves_errno_across_logging(void)
 
 	/* A signal failure's errno takes precedence over an opaque negative status. */
 	assert(wan_teardown_first_error_errno(0, -1, EBUSY) == EBUSY);
+}
+
+static void
+test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic(void)
+{
+	/* An IPv6 type-read failure remains primary across best-effort wan6_down. */
+	{
+		int status = 0, failure_errno = 0, saved_errno;
+
+		errno = ENETUNREACH;
+		failure_errno = rc_service_start_first_negative_errno(
+			status, failure_errno, -1, errno);
+		status = rc_first_service_start_status(status, -1);
+		assert(status == -1);
+		assert(failure_errno == ENETUNREACH);
+
+		errno = EIO;
+		failure_errno = rc_service_start_first_negative_errno(
+			status, failure_errno, -1, errno);
+		status = rc_first_service_start_status(status, -1);
+		assert(failure_errno == ENETUNREACH);
+
+		/* Later teardown work and the public diagnostic both clobber errno. */
+		if (status < 0 && failure_errno > 0)
+			rc_service_lifecycle_restore_errno(failure_errno);
+		saved_errno = (status == -1) ? (errno > 0 ? errno : EIO) : 0;
+		errno = EBUSY;
+		if (saved_errno > 0)
+			rc_service_lifecycle_restore_errno(saved_errno);
+		assert(errno == ENETUNREACH);
+	}
+
+	/* A clean transport read followed by wan6_down failure is also preserved. */
+	{
+		int status = 0, failure_errno = 0, saved_errno;
+
+		failure_errno = rc_service_start_first_negative_errno(
+			status, failure_errno, 0, 0);
+		assert(failure_errno == 0);
+		errno = EACCES;
+		failure_errno = rc_service_start_first_negative_errno(
+			status, failure_errno, -1, errno);
+		status = rc_first_service_start_status(status, -1);
+		assert(status == -1);
+		assert(failure_errno == EACCES);
+
+		errno = EIO;
+		if (status < 0 && failure_errno > 0)
+			rc_service_lifecycle_restore_errno(failure_errno);
+		saved_errno = (status == -1) ? (errno > 0 ? errno : EIO) : 0;
+		errno = EBADF;
+		if (saved_errno > 0)
+			rc_service_lifecycle_restore_errno(saved_errno);
+		assert(errno == EACCES);
+	}
 }
 
 static void
@@ -453,6 +509,7 @@ main(void)
 	test_gateway_host_route_rejects_invalid_address_and_netmask();
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
 	test_full_wan_pause_failure_preserves_errno_across_logging();
+	test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic();
 	test_protocol_error_survives_successful_independent_wan_teardown();
 	test_abort_status_preserves_primary_and_reports_resume_failures();
 	test_teardown_abort_errno_preserves_primary_and_normalizes_failures();

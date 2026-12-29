@@ -256,6 +256,42 @@ jobs:
               "wan_down_internal(char *wan_ifname, int unit, int is_static,",
           )
           route_down_compact = "".join(route_down.split())
+          wan_down_type_call = "errno=0;ipv6_type_status=is_wan_ipv6_type_sit_status(&ipv6_is_sit);"
+          wan_down_type_capture = (
+              "ipv6_failure_errno=rc_service_start_first_negative_errno("
+              "status,ipv6_failure_errno,ipv6_type_status,errno);"
+          )
+          assert "int ipv6_failure_errno = 0;" in route_down
+          assert wan_down_type_call in route_down_compact
+          assert wan_down_type_capture in route_down_compact
+          assert route_down_compact.index(wan_down_type_call) < route_down_compact.index(
+              wan_down_type_capture
+          ) < route_down_compact.index("status=route_status_accumulate(status,ipv6_type_status);")
+          wan_down_call = "ipv6_status=wan6_down(wan_ifname,unit);"
+          wan_down_capture = (
+              "ipv6_failure_errno=rc_service_start_first_negative_errno("
+              "status,ipv6_failure_errno,ipv6_status,errno);"
+          )
+          assert route_down_compact.count(wan_down_call) == 2
+          wan_down_cursor = 0
+          for _ in range(2):
+              down_pos = route_down_compact.index(wan_down_call, wan_down_cursor)
+              down_capture_pos = route_down_compact.index(wan_down_capture, down_pos)
+              down_status_pos = route_down_compact.index(
+                  "status=route_status_accumulate(status,ipv6_status);",
+                  down_capture_pos,
+              )
+              assert down_pos < down_capture_pos < down_status_pos
+              wan_down_cursor = down_status_pos + 1
+          assert "if(status<0&&ipv6_failure_errno>0)rc_service_lifecycle_restore_errno(ipv6_failure_errno);" in route_down_compact
+          wan_down_wrapper = "".join(
+              function_body(source, "wan_down(char *wan_ifname, int unit, int is_static)").split()
+          )
+          assert "saved_errno=(status==-1)?(errno>0?errno:EIO):0;" in wan_down_wrapper
+          assert wan_down_wrapper.index("logmessage(LOGNAME,") < wan_down_wrapper.index(
+              "rc_service_lifecycle_restore_errno(saved_errno);"
+          ) < wan_down_wrapper.index("return status;")
+          assert "test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic" in teardown_test
           assert (
               "force_clear_wan_dns=wan_teardown_force_clear_dns_snapshot("
               "modem_status,modem_unit_id,proto_status,"
