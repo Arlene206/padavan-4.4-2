@@ -291,6 +291,10 @@ start_sqm_section() {
         echo "sqm: state directory must not be a symlink" >&2
         return 1
     }
+    if [ -L "${SQM_STATE_DIR}/${IFACE}.state" ]; then
+        echo "sqm: state file must not be a symlink" >&2
+        return 1
+    fi
     [ -f "${SQM_STATE_DIR}/${IFACE}.state" ] && return 0
 
     # Read the complete shaping configuration before changing hardware mode,

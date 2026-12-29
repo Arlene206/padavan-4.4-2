@@ -135,6 +135,21 @@ if run_sqm start; then actual=0; else actual=$?; fi
 expect_count 0 START:lo
 rm -f "$LOCK_FILE"
 
+# Reject state-marker symlinks before treating the interface as already active.
+printf 'sentinel\n' > "$TMP_DIR/state-victim"
+ln -s "$TMP_DIR/state-victim" "$STATE_DIR/lo.state"
+: > "$EVENT_LOG"
+if run_sqm start; then actual=0; else actual=$?; fi
+[ "$actual" -eq 1 ] || fail "symlink state-file status=$actual expected=1"
+[ -L "$STATE_DIR/lo.state" ] || fail "state-file symlink was removed"
+[ "$(cat "$TMP_DIR/state-victim")" = "sentinel" ] || \
+    fail "state-file symlink target was modified"
+expect_count 0 START:lo
+expect_count 0 rmmod:hw_nat
+! grep -q '^NVRAM:set ' "$EVENT_LOG" || \
+    fail "state-file symlink reached persistent SQM mode changes"
+rm -f "$STATE_DIR/lo.state"
+
 # Normal start publishes one state marker and a private stable lock inode.
 : > "$EVENT_LOG"
 run_sqm start

@@ -62,7 +62,11 @@ def main() -> None:
     assert 'sqm_iface_name_is_valid "$RUN_IFACE"' in run_script
     start_section = region(run_script, "start_sqm_section() {", "\nsqm_stop_all()")
     assert start_section.index('case "$runmode" in') < start_section.index('sqm_iface_name_is_valid "$IFACE"')
-    assert start_section.index('sqm_iface_name_is_valid "$IFACE"') < start_section.index('[ -f "${SQM_STATE_DIR}/${IFACE}.state" ]')
+    assert start_section.index('sqm_iface_name_is_valid "$IFACE"') < start_section.index('if [ -L "${SQM_STATE_DIR}/${IFACE}.state" ]')
+    assert start_section.index('if [ -L "${SQM_STATE_DIR}/${IFACE}.state" ]') < start_section.index('[ -f "${SQM_STATE_DIR}/${IFACE}.state" ]')
+    assert 'echo "sqm: state file must not be a symlink" >&2' in start_section
+    assert 'ln -s "$TMP_DIR/state-victim" "$STATE_DIR/lo.state"' in run_test
+    assert 'symlink state-file status=$actual expected=1' in run_test
     nvram_reader = region(run_script, "sqm_nvram_read() {", "\n}")
     nvram_exporter = region(run_script, "sqm_nvram_export() {", "\n}")
     assert 'SQM_NVRAM_VALUE=$(nvram get "$1")' in nvram_reader
