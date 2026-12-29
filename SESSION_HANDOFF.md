@@ -13,12 +13,12 @@ Close the partitioned whole-disk storage rollback regression.
 - Exact-head USB storage run #52453255660 on `7a546f6e1cbe8e25b359ffb315f84b4234a86f82` failed at the ASan/UBSan policy binary. The test double for the whole-device callback incremented `fixture.calls` without consuming/checking the expected `sda` slot, so the next child callback compared against the wrong expected entry. The test double now validates the whole-device callback and the fixture expects `sda`, `sda1`, `sda2` in order. Product code did not cause this failure.
 - The test asserts that an mdev whole-disk ADD can return success while mounting nothing; the production fresh-inventory confirmation turns this no-op into `EIO`, while both active child partitions are still attempted and the whole restore remains failed.
 - The handoff-doc workflow #52453255729 failed because root `dev_log.md` had 123 entries, violating the 20–119 rolling window. Archived the oldest 100 complete records to `docs/dev-log/2026/12/part-091.md`, retained 23 newest records, and indexed the new shard in `docs/dev-log/INDEX.md`.
-- Exact-head XY-C1 firmware validation #52453255768 passed. Other workflows on the parent SHA passed: HTTPD auth, MiniUPnP options parser, NFQUEUE/SSDP framing, AP/router checked consumer, network/lease safety, UDP framing, select bounds, 802.1x, process-lifecycle inventory, SSDP M-SEARCH, and NVRAM transaction audit. USB storage #52453255660 and handoff #52453255729 were the two failures addressed in this checkpoint.
+- Exact-head XY-C1 firmware validation #52453255768 was IN_PROGRESS at last poll; target build/TRX/artifact success is not established. Other workflows on the parent SHA passed: HTTPD auth, MiniUPnP options parser, NFQUEUE/SSDP framing, AP/router checked consumer, network/lease safety, UDP framing, select bounds, 802.1x, process-lifecycle inventory, SSDP M-SEARCH, and NVRAM transaction audit. USB storage #52453255660 and handoff #52453255729 were the two failures addressed in this checkpoint.
 
 ## Verification boundary
 
 - The updated storage policy test and documentation archive have not yet been run by Actions on the new head. Do not report them PASS until exact-head USB storage hotplug and AI handoff documentation workflows complete successfully.
-- XY-C1 workflow #52453255768 completed successfully on the parent SHA, including its configured build/TRX/artifact steps; it is not a physical-router test, so L4/hardware validation remains NOT VERIFIED.
+- XY-C1 workflow #52453255768 was still IN_PROGRESS at the last observed poll on the parent SHA; do not claim target build/TRX/artifact success or physical-router L4 validation until a later exact-head result confirms it.
 - Older SHA results do not validate the new checkpoint commit.
 
 ## Exact first action for the next GPT

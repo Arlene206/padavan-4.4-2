@@ -1,3 +1,7 @@
+## 2026-12-28 — Correct pending XY-C1 status in handoff
+
+- The prior checkpoint overstated XY-C1 run #52453255768 as PASS. The last observed exact-head result was `IN_PROGRESS`; target build/TRX/artifact completion was not verified. Corrected the handoff and verification boundary so the next session must poll the exact run rather than rely on an unsupported claim.
+
 ## 2026-12-28 — Cover successful-no-op whole-disk ADD during partitioned rollback
 
 - The automount path may return success for a whole-disk ADD without mounting the raw disk when a partition table is present. The production restore callback already re-reads the mount/swap inventory and turns this silent no-op into EIO; the disk restore policy must still attempt each independently active child partition and preserve that first error.
