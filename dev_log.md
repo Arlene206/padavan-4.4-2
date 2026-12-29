@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve CPU watchdog config and module restart errno
+
+- Both public CPU watchdog entry points logged a checked `watchdog_cpu` NVRAM-read failure and returned without restoring the status errno. `restart_watchdog_cpu()` also logged the result of the verified module-state transition without first setting errno to that status or restoring it afterward; the policy helper reports positive errno-style statuses but does not update the thread errno.
+- Restore `config_status` after each configuration diagnostic. For module enable/disable postcondition failure, set errno to the returned status before the branch-specific diagnostic and restore it after logging. Extend the watchdog workflow's source contract to verify all three log → restore → return sequences plus module errno assignment before either diagnostic. Module state verification and fail-closed semantics are unchanged.
+- Parent SHA `ee69c98db776e07c7576438d7d630ed7c4afbeb4` exact-SHA Actions were all queued at the last poll: watchdog signal, Process inventory/lifecycle, XY-C1 and AI handoff. New exact-head regression and firmware validation are required for this fix.
+
 ## 2026-12-29 — Preserve vlmcsd and iperf3 restart errno after wrapper diagnostics
 
 - The optional-daemon restart callers `restart_vlmcsd()` and `restart_iperf3()` added their own configuration-unavailable log after `service_enabled_mode_status()` had already returned the checked failure. That second log could overwrite errno before returning `config_status`. Their unconfirmed previous-daemon-absence branches also assigned a normalized stop/inventory errno, logged and returned without restoring it.

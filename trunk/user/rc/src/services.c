@@ -5082,6 +5082,7 @@ start_watchdog_cpu(void)
 		logmessage(LOGNAME,
 			   "cannot read CPU watchdog configuration; preserving current module state (status=%d)",
 			   config_status);
+		rc_service_lifecycle_restore_errno(config_status);
 		return config_status;
 	}
 	if (!should_load)
@@ -5144,17 +5145,20 @@ restart_watchdog_cpu(void)
 		logmessage(LOGNAME,
 			   "cannot read CPU watchdog configuration; refusing module state change (status=%d)",
 			   config_status);
+		rc_service_lifecycle_restore_errno(config_status);
 		return config_status;
 	}
 	status = rc_watchdog_cpu_restart_verified("rt_timer_wdg", should_load,
 					 &watchdog_cpu_restart_ops);
 	if (status != 0) {
+		errno = status;
 		if (should_load)
 			logmessage(LOGNAME, "CPU watchdog module enable failed or module is unavailable (status=%d)",
 				   status);
 		else
 			logmessage(LOGNAME, "CPU watchdog module disable failed; module remains loaded (status=%d)",
 				   status);
+		rc_service_lifecycle_restore_errno(status);
 	}
 	return status;
 }

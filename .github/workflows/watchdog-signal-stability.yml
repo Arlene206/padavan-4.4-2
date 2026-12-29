@@ -684,6 +684,26 @@ jobs:
           assert "watchdog_cpu_config_enabled(&should_load)" in cpu_restart
           assert cpu_restart.index("watchdog_cpu_config_enabled(&should_load)") < cpu_restart.index("rc_watchdog_cpu_restart_verified(")
           assert "return config_status;" in cpu_start and "return config_status;" in cpu_restart
+          for cpu_function in (cpu_start, cpu_restart):
+              config_gate = cpu_function.index("if (config_status != 0)")
+              config_log = cpu_function.index("logmessage(", config_gate)
+              config_restore = cpu_function.index(
+                  "rc_service_lifecycle_restore_errno(config_status);", config_log
+              )
+              config_return = cpu_function.index("return config_status;", config_restore)
+              assert config_gate < config_log < config_restore < config_return
+          restart_failure = cpu_restart.index("if (status != 0)")
+          restart_errno = cpu_restart.index("errno = status;", restart_failure)
+          restart_first_log = cpu_restart.index("logmessage(", restart_errno)
+          restart_last_log = cpu_restart.rindex("logmessage(")
+          restart_restore = cpu_restart.index(
+              "rc_service_lifecycle_restore_errno(status);", restart_last_log
+          )
+          restart_return = cpu_restart.index("return status;", restart_restore)
+          assert (
+              restart_failure < restart_errno < restart_first_log
+              < restart_last_log < restart_restore < restart_return
+          )
           assert 'nvram_get_int("watchdog_cpu")' not in cpu_start + cpu_restart
           cpu_start = body(services, "start_watchdog_cpu(void)")
           cpu_restart = body(services, "restart_watchdog_cpu(void)")
