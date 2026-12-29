@@ -1,3 +1,9 @@
+## 2026-12-30 05:18 UTC+8 — Reject overflowing LAN IPv6 CIDR prefixes
+
+- The LAN host-address validator accumulated an untrusted decimal prefix in `unsigned int` and only checked for values above 128 after multiplication. Long decimal strings could wrap (for example `4294967296` becomes 0 on the supported 32-bit target ABI) and be accepted as valid IPv6 address text. That undermined the fail-closed stored-address and DHCP callback validation.
+- Changed the parser to check the next digit against the remaining 128 limit before multiplying. Extended the existing IPv6 snapshot regression with both wrap-to-zero and wrap-to-64 cases, a very long digit string, and a valid zero-padded /64.
+- Added `lan6_host_address_text_policy.h` to both IPv6 workflow path filters and the exact dependency-set checker; the checker now enforces the overflow guard and its regression case. Exact-head GNU89/ASan/UBSan Actions verification is pending for the commit below.
+
 ## 2026-12-30 05:06 UTC+8 — Repair the remaining wireless APCLI declaration assertion
 
 - Exact main push SHA `61f824120cfc5d4890e3777ea83899bb69a9b6c5` Wireless radio state run #52613242310 failed in the inline Python source contract at the RT APCLI cleanup declaration check. The production code now initializes the first-error accumulator as `int cleanup_status = 0, autoconnect_status;`; the checker still searched for the prior uninitialized declaration and stopped before later compile/regression steps.

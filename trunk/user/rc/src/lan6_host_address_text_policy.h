@@ -42,10 +42,14 @@ lan6_host_address_text_status(const char *address)
 		for (; *prefix; ++prefix) {
 			if (*prefix < '0' || *prefix > '9')
 				return EINVAL;
-			prefix_length = prefix_length * 10U +
-				(unsigned int)(*prefix - '0');
-			if (prefix_length > 128U)
-				return ERANGE;
+			{
+				unsigned int digit = (unsigned int)(*prefix - '0');
+
+				/* Check before multiplication so long CIDR text cannot wrap. */
+				if (prefix_length > (128U - digit) / 10U)
+					return ERANGE;
+				prefix_length = prefix_length * 10U + digit;
+			}
 		}
 	}
 

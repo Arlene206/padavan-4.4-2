@@ -321,6 +321,9 @@ test_host_address_text_validation_rejects_malformed_or_injectable_values(void)
 		"/64",
 		"2001:db8::1/",
 		"2001:db8::1/129",
+		"2001:db8::1/4294967296",
+		"2001:db8::1/4294967360",
+		"2001:db8::1/999999999999999999999999999999999999",
 		"2001:db8::1/64/extra",
 		"2001:db8::1/64\\n192.0.2.9 bad.example",
 		"2001:db8::1\n192.0.2.9 bad.example",
@@ -331,6 +334,7 @@ test_host_address_text_validation_rejects_malformed_or_injectable_values(void)
 	assert(lan6_host_address_text_status("2001:db8::1/64") == 0);
 	assert(lan6_host_address_text_status("2001:db8::1") == 0);
 	assert(lan6_host_address_text_status("::ffff:192.0.2.1/128") == 0);
+	assert(lan6_host_address_text_status("2001:db8::1/00000000000000000000000000000064") == 0);
 	assert(lan6_host_address_text_status("") == 0);
 	assert(lan6_host_address_text_status(NULL) == EINVAL);
 

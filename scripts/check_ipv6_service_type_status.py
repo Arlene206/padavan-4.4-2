@@ -1028,7 +1028,10 @@ lan_host_validator = function_body(
     lan6_host_address_policy, "static inline int" + chr(10) + "lan6_host_address_text_status("
 )
 assert "inet_pton(AF_INET6, address_text, &parsed_address)" in lan_host_validator
-assert "prefix_length > 128U" in lan_host_validator
+assert "prefix_length > (128U - digit) / 10U" in lan_host_validator
+assert "prefix_length = prefix_length * 10U + digit;" in lan_host_validator
+assert "test_host_address_text_validation_rejects_malformed_or_injectable_values" in lan6_snapshot_test
+assert "2001:db8::1/4294967296" in lan6_snapshot_test
 assert "test_host_address_text_validation_rejects_malformed_or_injectable_values" in lan6_snapshot_test
 # Reject malformed input before reading current state or publishing to NVRAM.
 lan_publish_validate = lan_publish.index(
@@ -1359,6 +1362,7 @@ required_ipv6_workflow_paths = {
     "trunk/user/rc/src/tests/wan6_teardown_policy.c",
     "trunk/user/rc/src/net_lan6.c",
     "trunk/user/rc/src/lan6_reset_snapshot_policy.h",
+    "trunk/user/rc/src/lan6_host_address_text_policy.h",
     "trunk/user/rc/src/tests/lan6_reset_snapshot_policy.c",
     "trunk/user/rc/src/net_lan.c",
     "trunk/user/rc/src/services_stor.c",
