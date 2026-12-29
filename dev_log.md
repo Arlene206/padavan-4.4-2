@@ -1,3 +1,9 @@
+## 2026-12-29 — Read the current PID directly when publishing daemon PID files
+
+- The root-run PID-file regression failed during `process_pidfile_write()` because the writer scanned every entry under `/proc` just to recover its own start time. A concurrently changing process could make the global fail-closed inventory return UNKNOWN/EAGAIN and block publication; the observed run stopped at PID 111 before the PID-file write assertions.
+- Added `process_inventory_read_pid()` to validate one known PID with the existing stat/cmdline/stat identity reader. `process_pidfile_write()` now validates only `getpid()`, which is the sole identity needed for its record, and preserves UNKNOWN errors. This avoids allowing unrelated process churn to block a daemon's own PID-file publication.
+- Added an ASAN/UBSAN regression for the targeted current-PID reader and invalid PID guard. The existing root PID-file writer test now exercises this narrower production path. Exact-SHA Process lifecycle Actions are required before claiming the failure closed.
+
 ## 2026-12-29 — Align PID 1 source contracts and trim the live roadmap
 
 - Exact SHA `31423e25771273a81967816387bc03323ba30c8a` passed Process lifecycle inventory #52601651671 and multiple independent 802.1x/MiniUPnP/HTTPD/IAPP suites. PID 1 mdev security #52601651823 and AliyunDrive WebDAV #52601651780 both stopped at the stale `dev_init.sh` source-contract assertion; the production source uses the absolute `/sbin/dev_init.sh` path.

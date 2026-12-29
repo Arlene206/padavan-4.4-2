@@ -1169,6 +1169,14 @@ assert "process_identity_validate(process_name, &snapshot.items[i])" in pidfile_
 assert "process_inventory_scan(process_name, &snapshot)" in pidfile_source
 pidfile_write_body = c_function_body(pidfile_source, "process_pidfile_write(")
 pidfile_write_compact = " ".join(pidfile_write_body.split())
+assert "process_inventory_read_pid(process_name, getpid(), &identity, &identity_error)" in pidfile_write_compact
+assert "process_inventory_scan(process_name, &snapshot)" not in pidfile_write_body
+process_identity_reader = c_function_body(
+    process_inventory, "process_inventory_read_pid("
+)
+assert "proc_read_identity(process_name, pid, identity" in process_identity_reader
+assert "process_inventory_scan" not in process_identity_reader
+assert "test_process_inventory_reads_one_pid" in process_pidfile_test
 assert "fstat(fd, &published_status)" in pidfile_write_compact
 assert "rename(temp_path, path)" in pidfile_write_compact
 assert "lstat(path, &path_status)" in pidfile_write_compact

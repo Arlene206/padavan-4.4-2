@@ -107,6 +107,12 @@ process_identity_validate_with_ops(const char *process_name,
 enum process_presence
 process_inventory_scan(const char *process_name, struct process_snapshot *snapshot);
 
+/* Read one known PID without scanning unrelated /proc entries. */
+enum process_presence
+process_inventory_read_pid(const char *process_name, pid_t pid,
+                           struct process_identity *identity,
+                           int *identity_error);
+
 /* Tri-state process query for callers that must distinguish UNKNOWN from ABSENT. */
 enum process_presence
 pids_presence(const char *process_name);

@@ -1573,8 +1573,37 @@ test_process_pidfile_set_state_policy(void)
 	assert(error == EIO && errno == EIO);
 }
 
+static void
+test_process_inventory_reads_one_pid(const char *argv0)
+{
+	const char *process_name;
+	const char *slash;
+	struct process_identity identity;
+	int identity_error = -1;
+	enum process_presence state;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	state = process_inventory_read_pid(process_name, getpid(), &identity,
+					   &identity_error);
+	assert(state == PROCESS_PRESENCE_RUNNING);
+	assert(identity_error == 0);
+	assert(identity.pid == getpid() && identity.start_time != 0);
+
+	identity_error = 0;
+	errno = 0;
+	state = process_inventory_read_pid(process_name, (pid_t)1, &identity,
+					   &identity_error);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(identity_error == EINVAL && errno == EINVAL);
+}
+
 int main(int argc, char **argv)
 {
+	test_process_inventory_reads_one_pid(argv[0]);
 	test_process_pidfile_reject_trailing_data_policy();
 	test_process_pidfile_fd_path_identity_policy();
 	test_process_pidfile_fd_path_rejects_real_replacement();

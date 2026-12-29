@@ -947,6 +947,38 @@ process_inventory_scan(const char *process_name, struct process_snapshot *snapsh
 }
 
 enum process_presence
+process_inventory_read_pid(const char *process_name, pid_t pid,
+                           struct process_identity *identity,
+                           int *identity_error)
+{
+	int error = 0;
+	enum process_presence state;
+
+	if (!identity_error || !identity || !process_name || !*process_name ||
+	    pid <= (pid_t)1) {
+		errno = EINVAL;
+		if (identity_error)
+			*identity_error = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	memset(identity, 0, sizeof(*identity));
+	state = proc_read_identity(process_name, pid, identity,
+				   &proc_default_ops, NULL, &error);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		if (error <= 0)
+			error = EIO;
+		*identity_error = error;
+		errno = error;
+		return state;
+	}
+
+	*identity_error = 0;
+	errno = 0;
+	return state;
+}
+
+enum process_presence
 process_identity_validate(const char *process_name,
 			  const struct process_identity *identity)
 {

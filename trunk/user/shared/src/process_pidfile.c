@@ -727,38 +727,34 @@ process_pidfile_write_all(int fd, const char *buffer, size_t length)
 int
 process_pidfile_write(const char *path, const char *process_name)
 {
-	struct process_snapshot snapshot;
+	struct process_identity identity;
 	enum process_presence state;
-	unsigned long long start_time = 0;
 	char record[PROCESS_PIDFILE_RECORD_SIZE];
 	char temp_path[PROCESS_PIDFILE_PATH_SIZE];
 	struct stat published_status, path_status;
 	int fd, record_length, temp_path_length, saved_errno;
-	size_t i;
+	int identity_error = 0;
 
 	if (!path || !*path || !process_name || !*process_name) {
 		errno = EINVAL;
 		return -1;
 	}
-	state = process_inventory_scan(process_name, &snapshot);
-	if (state == PROCESS_PRESENCE_UNKNOWN) {
-		errno = snapshot.error ? snapshot.error : EIO;
-		process_snapshot_release(&snapshot);
-		return -1;
-	}
-	for (i = 0; i < snapshot.count; i++) {
-		if (snapshot.items[i].pid == getpid()) {
-			start_time = snapshot.items[i].start_time;
-			break;
-		}
-	}
-	process_snapshot_release(&snapshot);
-	if (start_time == 0) {
-		errno = ESRCH;
+	/*
+	 * A writer only needs to prove its own process generation. Scanning all
+	 * of /proc makes publication fail closed on unrelated processes that
+	 * exec or exit while the inventory is being collected.
+	 */
+	state = process_inventory_read_pid(process_name, getpid(), &identity,
+					   &identity_error);
+	if (state != PROCESS_PRESENCE_RUNNING ||
+	    identity.start_time == 0) {
+		errno = state == PROCESS_PRESENCE_UNKNOWN ?
+			(identity_error > 0 ? identity_error : EIO) :
+			(state == PROCESS_PRESENCE_ABSENT ? ESRCH : EIO);
 		return -1;
 	}
 	record_length = snprintf(record, sizeof(record), "%ld %llu\n",
-				 (long)getpid(), start_time);
+				 (long)getpid(), identity.start_time);
 	if (record_length <= 0 || record_length >= (int)sizeof(record)) {
 		errno = EOVERFLOW;
 		return -1;
