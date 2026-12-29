@@ -12,7 +12,7 @@ cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$PL_TEST_STATE")" in
  running|stubborn|pid-reused|long-name) echo 123; exit 0 ;;
- long-name-fallback) exit 1 ;;
+ long-name-fallback|snapshot-fallback|snapshot-fallback-unknown) exit 1 ;;
  foreign) exit 1 ;;
  multiple|multi-process) echo "123 456"; exit 0 ;;
  replacement) echo 456; exit 0 ;;
@@ -232,6 +232,52 @@ pl_stop_named test-daemon 2 1 ||
     fail "multi-PID stop omitted second process"
 echo "multi-PID procfs snapshots preserve and stop every PID: PASS"
 
+# When pidof reports no complete list, procfs fallback must collect every
+# matching PID/start-time pair twice before allowing PID-scoped signals.
+echo snapshot-fallback > "$state_file"
+pl_fallback_snapshot=$(pl_process_snapshot test-daemon) ||
+    fail "stable procfs fallback snapshot was rejected"
+pl_fallback_expected=$(printf '123 100\\n456 200')
+[ "$pl_fallback_snapshot" = "$pl_fallback_expected" ] ||
+    fail "procfs fallback snapshot lost a process: [$pl_fallback_snapshot]"
+: > "$events_file"
+PL_TERM_STATE=absent; PL_TERM_STATUS=0
+pl_stop_named test-daemon 2 1 ||
+    fail "procfs fallback process stop failed"
+[ "$(count_event 'TERM:123')" -eq 1 ] ||
+    fail "procfs fallback stop omitted first process"
+[ "$(count_event 'TERM:456')" -eq 1 ] ||
+    fail "procfs fallback stop omitted second process"
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
+echo absent > "$state_file"
+echo "procfs fallback builds a complete stable multi-PID stop snapshot: PASS"
+
+# An unreadable unrelated PID invalidates a fallback snapshot. A partial list
+# must never be used to signal only the subset that happened to be readable.
+pl_test_write_process_stat 123 test-daemon 300
+mkdir -p "$PL_PROC_ROOT/457/stat"
+echo snapshot-fallback-unknown > "$state_file"
+if pl_process_snapshot test-daemon >/dev/null; then
+    fail "incomplete procfs fallback snapshot was accepted"
+else
+    pl_fallback_status=$?
+fi
+[ "$pl_fallback_status" -eq 2 ] ||
+    fail "incomplete procfs fallback returned $pl_fallback_status instead of UNKNOWN"
+: > "$events_file"
+if pl_stop_named test-daemon 1 1; then
+    fail "incomplete procfs fallback authorized a stop"
+else
+    pl_fallback_status=$?
+fi
+[ "$pl_fallback_status" -eq 2 ] ||
+    fail "incomplete procfs fallback stop returned $pl_fallback_status"
+[ ! -s "$events_file" ] ||
+    fail "incomplete procfs fallback sent a signal"
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/457"
+echo absent > "$state_file"
+echo "incomplete procfs snapshots remain UNKNOWN and cannot signal: PASS"
+
 # transmission-daemon exceeds Linux TASK_COMM_LEN. pidof returns its PID by
 # argv[0], while /proc/PID/stat exposes only the truncated comm field.
 pl_test_write_process_stat 123 transmission-da 500
@@ -249,6 +295,25 @@ pl_stop_named transmission-daemon 1 1 ||
     fail "long executable name stop failed"
 [ "$(count_event 'TERM:123')" -eq 1 ] ||
     fail "long executable name was not signalled by its captured PID"
+
+# A pidof status-1 fallback must retain the argv[0]-verified generation so
+# shutdown can still target the exact long-name process safely.
+pl_test_write_process_stat 123 transmission-da 501
+printf '%s\\000%s\\000' /opt/bin/transmission-daemon --foreground > "$PL_PROC_ROOT/123/cmdline"
+echo long-name-fallback > "$state_file"
+pl_long_fallback_snapshot=$(pl_process_snapshot transmission-daemon) ||
+    fail "long-name procfs fallback snapshot was rejected"
+[ "$pl_long_fallback_snapshot" = "123 501" ] ||
+    fail "long-name procfs fallback snapshot mismatch: [$pl_long_fallback_snapshot]"
+: > "$events_file"
+PL_TERM_STATE=absent; PL_TERM_STATUS=0
+pl_stop_named transmission-daemon 1 1 ||
+    fail "long-name procfs fallback stop failed"
+[ "$(count_event 'TERM:123')" -eq 1 ] ||
+    fail "long-name procfs fallback did not signal the captured PID"
+rm -rf "$PL_PROC_ROOT/123"
+echo absent > "$state_file"
+echo "long-name procfs fallback preserves argv0 identity through shutdown: PASS"
 
 # A matching truncated comm must not override a different executable argv[0].
 pl_test_write_process_stat 123 transmission-da 501

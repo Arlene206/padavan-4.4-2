@@ -292,6 +292,72 @@ pl_process_start_time()
     printf '%s\n' "$pl_identity_start_value"
 }
 
+# When pidof cannot produce a complete candidate list, rebuild a stable
+# PID/start-time snapshot from procfs. Every numeric PID must be inspectable,
+# and two complete passes must agree before any caller is allowed to signal.
+# Return 0 with a snapshot, 1 only for a stable empty inventory, or 2 UNKNOWN.
+pl_process_snapshot_procfs()
+{
+    [ "$#" -eq 1 ] || return 2
+    pl_snapshot_procfs_name="$1"
+    [ -n "$pl_snapshot_procfs_name" ] || return 2
+    pl_snapshot_procfs_root="${PL_PROC_ROOT:-/proc}"
+    [ -d "$pl_snapshot_procfs_root" ] &&
+        [ -r "$pl_snapshot_procfs_root" ] &&
+        [ -x "$pl_snapshot_procfs_root" ] || return 2
+
+    pl_snapshot_procfs_first=""
+    for pl_snapshot_procfs_pass in 1 2; do
+        pl_snapshot_procfs_listing=$(LC_ALL=C ls -1 "$pl_snapshot_procfs_root" 2>/dev/null) || return 2
+        pl_snapshot_procfs_numeric_found=0
+        pl_snapshot_procfs_result=""
+        while IFS= read -r pl_snapshot_procfs_pid; do
+            case "$pl_snapshot_procfs_pid" in
+                ''|*[!0-9]*) continue ;;
+                0*) return 2 ;;
+            esac
+            pl_snapshot_procfs_dir="$pl_snapshot_procfs_root/$pl_snapshot_procfs_pid"
+            [ -d "$pl_snapshot_procfs_dir" ] || continue
+            pl_snapshot_procfs_numeric_found=1
+            if pl_snapshot_procfs_start=$(pl_process_start_time \
+                "$pl_snapshot_procfs_pid" "$pl_snapshot_procfs_name"); then
+                pl_snapshot_procfs_result="${pl_snapshot_procfs_result}${pl_snapshot_procfs_pid} ${pl_snapshot_procfs_start}
+"
+            else
+                pl_snapshot_procfs_identity_status=$?
+                case "$pl_snapshot_procfs_identity_status" in
+                    1) ;;
+                    2)
+                        [ -d "$pl_snapshot_procfs_dir" ] || continue
+                        return 2 ;;
+                    *) return 2 ;;
+                esac
+            fi
+        done <<EOF
+$pl_snapshot_procfs_listing
+EOF
+        [ "$pl_snapshot_procfs_numeric_found" -eq 1 ] || return 2
+        if [ "$pl_snapshot_procfs_pass" -eq 1 ]; then
+            pl_snapshot_procfs_first="$pl_snapshot_procfs_result"
+        else
+            [ "$pl_snapshot_procfs_result" = "$pl_snapshot_procfs_first" ] || return 2
+        fi
+    done
+
+    if [ -z "$pl_snapshot_procfs_result" ]; then
+        # A fresh state check catches a process that appeared after the second
+        # directory listing; a failed or incomplete recheck remains UNKNOWN.
+        if pl_process_state "$pl_snapshot_procfs_name"; then
+            return 2
+        else
+            pl_snapshot_procfs_state=$?
+        fi
+        [ "$pl_snapshot_procfs_state" -eq 1 ] && return 1
+        return 2
+    fi
+    printf '%s' "$pl_snapshot_procfs_result"
+}
+
 # Capture only PIDs returned by pidof whose /proc identity matches the name.
 # Each line is "pid starttime"; no later same-name process joins this snapshot.
 pl_process_snapshot()
@@ -306,13 +372,16 @@ pl_process_snapshot()
     fi
     case "$pl_snapshot_pid_status" in
         1)
-            if pl_process_state "$pl_snapshot_name"; then
-                return 2
+            if pl_snapshot_fallback=$(pl_process_snapshot_procfs "$pl_snapshot_name"); then
+                printf '%s' "$pl_snapshot_fallback"
+                return 0
             else
-                pl_snapshot_state=$?
+                pl_snapshot_fallback_status=$?
             fi
-            [ "$pl_snapshot_state" -eq 1 ] && return 1
-            return 2 ;;
+            case "$pl_snapshot_fallback_status" in
+                1) return 1 ;;
+                *) return 2 ;;
+            esac ;;
         0)
             [ -n "$pl_snapshot_pids" ] || return 2
             # pidof returns a whitespace-separated PID list, usually on one
