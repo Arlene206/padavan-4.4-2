@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `03980ffcb5b8dcb9a27a6d1d29977fa56034afcb` (`fix(modem): report rejected credential stream close errors`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `fe15e9b288dc76be85775e0c028c52a539cffba6` (`fix(dnsmasq): report staged static host close failures`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -20,8 +20,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 - Pre-unit WAN startup aborts now save the first errno before `wan0_err` NVRAM publication and restore it after marker write/logging; the source checker and `service_start_status.c` regression cover this ordering.
 - `launch_wan_pppd_locked()` now checks the stream-close result when rejecting unsafe/oversized PPP options, reports a secondary close error, continues deleting the invalid credential-bearing options file and restores the original parser errno. `ppp_options_file_abort_close()` has an injected-EBADF unit regression and an Actions source contract.
 - `write_pppd_ras_conf()` also checks the stream close when rejecting unsafe USB-modem credentials; it logs secondary close failure and preserves the validation errno before retrying peer-file removal. Its call site is checked by the PPP options source-contract workflow.
+- `launch_wan_modem_ras()` now uses the bounded EINTR-retrying peer-file removal helper for failed pppd launch, node-metadata error and stale-peer cleanup. The PPP source contract requires the shared helper at all three call sites.
 - `fill_static_ethers()` now reports failed closes of staged DHCP-host, ethers and static-host streams on preparation failure while preserving the original staging/publish error. Its cleanup errno policy has focused C regression coverage and the DNSMasq lifecycle source checker enforces the checked close and diagnostic.
-- The parent PPP options run compiled/executed the EBADF C regression PASS, but its Python source-contract step failed because whitespace normalization expected the wrong spacing after `(`. The workflow assertion is corrected in this checkpoint; exact-head rerun pending.
+- Exact-head PPP options file stability #52576535767 and USB modem WDM/NDIS physical identity #52576535734 completed SUCCESS on production-source SHA `03980ffcb5b8dcb9a27a6d1d29977fa56034afcb`; both ran before this EINTR caller change and do not validate the new cleanup update.
 
 ## Verification boundary
 
@@ -32,8 +33,8 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head DNSMasq lifecycle, PPP options file and USB modem identity Actions; the 03980ff PPP/USB and WAN-DHCP runs must be reconciled before recording PASS.
-2. Verify the DNSMasq static-host cleanup close regression and source checker on the new exact SHA.
+1. Inspect exact-head PPP options file stability and USB modem identity Actions for the bounded EINTR peer cleanup; the previous PPP/USB PASS on 03980ff predates this caller change.
+2. Verify DNSMasq static-host cleanup close regression and source checker on an exact SHA containing fe15e9b; then inspect WAN/DHCP and other independent Actions.
 3. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC both-board Build/TRX/artifact on one identical production-source SHA.
 4. Continue caller-backed configuration-file/PPP cleanup audits, preserving primary errno and surfacing secondary close/unlink failures.
 

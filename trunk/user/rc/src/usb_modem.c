@@ -1992,7 +1992,7 @@ launch_wan_modem_ras(int unit)
 
 			/* Never leave credentials in a peer file after a failed launch. */
 			saved_errno = errno;
-			if (unlink(call_path) != 0 && errno != ENOENT)
+			if (ppp_options_file_remove(call_path) != 0)
 				logmessage(LOGNAME,
 					   "cannot remove failed USB modem RAS peer file (status=%d, errno=%d)",
 					   launch_status, errno);
@@ -2006,7 +2006,7 @@ launch_wan_modem_ras(int unit)
 		logmessage(LOGNAME,
 			   "cannot read USB modem RAS node metadata (status=%d)",
 			   saved_errno);
-		if (unlink(call_path) != 0 && errno != ENOENT)
+		if (ppp_options_file_remove(call_path) != 0)
 			logmessage(LOGNAME,
 				   "cannot remove stale USB modem RAS peer after selection error (errno=%d)",
 				   errno);
@@ -2015,7 +2015,7 @@ launch_wan_modem_ras(int unit)
 	}
 
 	/* Never leave a stale peer with old credentials available for a later call. */
-	if (unlink(call_path) != 0 && errno != ENOENT)
+	if (ppp_options_file_remove(call_path) != 0)
 		logmessage(LOGNAME, "cannot remove stale USB modem RAS peer file (errno=%d)", errno);
 	logmessage(LOGNAME, "unable to open RAS modem script!");
 	return 1;

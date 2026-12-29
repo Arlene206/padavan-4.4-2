@@ -1,3 +1,9 @@
+## 2026-12-29 — Retry interrupted USB modem PPP peer cleanup
+
+- `launch_wan_modem_ras()` used raw `unlink(call_path)` in all three cleanup branches: failed pppd launch, invalid modem-node metadata, and stale-peer removal. A single `EINTR` could leave a credential-bearing peer file behind even though the shared PPP cleanup helper already has bounded interruption retries.
+- Replaced all three direct removals with `ppp_options_file_remove()`, preserving the original launch/metadata errno and retaining diagnostics for persistent cleanup failure.
+- Extended the PPP options source contract to require the bounded helper at all three call sites and forbid raw `unlink(call_path)`. Its existing GNU99 regression exercises transient EINTR retries and the retry limit; exact-head Actions are the execution boundary because no local checkout/toolchain is available.
+
 ## 2026-12-29 — Report static DHCP staging stream-close failures
 
 - `fill_static_ethers()` silently ignored `fclose()` failures for staged DHCP-hosts, `/etc/ethers` and hosts-static files on the failed preparation path. That hid secondary I/O/close failures while the caller was refusing to publish the incomplete generation.
