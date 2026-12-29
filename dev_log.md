@@ -1,3 +1,7 @@
+## 2026-12-29 — Restore AI handoff documentation size budget
+
+- Exact `a5a1481b923a222265fd33bd75d41432bfb7491e` AI handoff run #52474665117 failed because `REFACTOR_ROADMAP.md` was 131,283 UTF-8 bytes, 211 above its 131,072-byte ceiling. Consolidate the overlapping live-file/archive-preservation rules while retaining the single-copy/material-update-only policy, legacy archive/index/hash preservation and Git-history rule. Keep `ROADMAP_LIMIT` and archive integrity checks unchanged; inspect the full docs workflow on the exact repaired SHA.
+
 ## 2026-12-29 — Fix LAN bridge checker assertion NameError
 
 - Exact `a5a1481b923a222265fd33bd75d41432bfb7491e` LAN bridge run #52474664483 passed all four GNU89/ASan/UBSan policy executables and `check_lan_restart_dhcp_stop_recovery.py`, then failed in `check_bridge_init_waits.py`: the newly added source-contract checks called undefined `require()` (NameError at line 732). Convert the four checks to the script's existing native `assert` style; revalidate the source contract on this commit's exact SHA.

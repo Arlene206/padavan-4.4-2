@@ -668,8 +668,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
 - Every path-filtered workflow watches production files, helper, tests and workflow for push and pull_request.
 - Actions evidence is valid only for the exact head SHA. Inspect logs for failures.
 - Let root dev_log.md accumulate from 20 to 119 newest-first records. When the next entry would make 120, archive the oldest 100 complete records verbatim and retain the newest 20; use 384 KiB as an earlier batch-rotation target and 512 KiB as the hard limit.
-- Treat SESSION_HANDOFF.md and REFACTOR_ROADMAP.md as live single-copy files: update in place only when their information materially changes; use Git history for previous versions. Do not create new routine handoff/roadmap archive snapshots.
-- Preserve existing handoff/roadmap archive snapshots and indexes byte-for-byte as legacy history. Continue validating their inventory and hashes; do not add new snapshots for ordinary edits.
+- Keep handoff/roadmap live and single-copy; update only for material changes. Preserve legacy archives/indexes and hashes; use Git history, never routine snapshots.
 - Run scripts/check_ai_handoff_docs.py when a local checkout is available, then inspect the documentation workflow on the exact pushed SHA. Do not create a follow-up docs-only commit solely to write completed CI results into the files.
 
 - Completed P1 validation integration — IPTV proxy altnet: strict IPv4 octets, CIDR range 0–32, rejection of octal/broadcast aliases, and empty-only legacy 0/0 default are source-checked. Existing NVRAM snapshot and atomic IGMP config regressions plus the source contract now run in `wan-dhcp-callback-stability.yml`; exact-head Actions pending. Hardware L4 NOT VERIFIED.
