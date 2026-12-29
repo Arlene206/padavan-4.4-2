@@ -1,3 +1,8 @@
+## 2026-12-28 — Include transactional USB printer stop in firmware errno contract
+
+- The process-lifecycle source contract still expected six explicit firmware stop-result captures. The firmware path now has seven: VPN client/server, VPN lifecycle lock release, MiniUPnPd, transactional USB printer group, printer-excluded generic service group and PPPoE relay. The previous count caused check_optional_app_start_status.py to fail after its earlier stale service-body fixes.
+- Updated the assertion and documented the actual stop inventory. No product-source change.
+
 ## 2026-12-28 — Verify successful firmware-abort ADDs against live storage state
 
 - Found a concrete false-success path after the whole-disk/partition restore fix: mdev_sd_main()/mdev_mmc_main() deliberately return success without mounting a whole disk when it has child partitions. storage_hotplug_restore_one_device() previously treated any zero ADD status as a completed restore, so it could report success while the formerly mounted whole-device target remained inactive.
