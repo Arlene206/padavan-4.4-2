@@ -5,12 +5,19 @@ Continue development in one atomic main commit per logical source/test/checker s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only. This VPN firewall errno slice is based on parent `9ee5eb12523274fc15ce70ac33e4945af950650f`; fetch live HEAD before the next write and use its exact SHA.
+- Development branch: `main` only. This runtime listener status fix is based on parent `856eec6cb08e2f8d459762c17ceb134ac3128605`; fetch the live HEAD before the next write and use the exact expected SHA.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable: never write, rename, reset, merge, prune or delete it.
 - No development branches or PRs. Create all blobs, one complete tree, one commit and use non-force `update_ref` with exact `expected_sha`.
 - Closed PR #1 valid CA trust-store work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; no PR action remains.
 
 ## Active task
+
+### Firewall startup runtime listener errno propagation
+
+The runtime protected-listener revocation path had an inconsistency with the boot listener-group path. Stop callbacks return positive errno-style statuses (existing test callbacks return EIO/ENOENT without setting errno). The boot group helper falls back to the positive status when errno is zero, but `firewall_startup_policy_stop_protected_listeners_if_denied()` only synthesized EIO for negative statuses. It therefore returned a failure with errno cleared, and the runtime caller subsequently restored errno=0 after diagnostics.
+
+This slice applies the same positive-status fallback to runtime revocation, adds a test that begins with stale EBUSY and verifies errno becomes EIO, and extends the source checker to require the production fallback.
+
 
 VPN PPP callback error propagation.
 
@@ -38,9 +45,9 @@ Follow-up caller audit found that `ipup_vpns_main()` could return failure with n
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head VPN lifecycle and AI handoff Actions for this checker-token correction plus down-callback hook/relay-stop errno fix. Confirm the VPN-up assertion accepts the production multi-line errno call, then inspect any subsequent source-contract failure.
-2. After validation, continue with a distinct service lifecycle boundary. Do not re-audit VPN server connect/disconnect paths unless CI exposes a new concrete issue.
-3. Keep positive `_eval()`/child command exit statuses distinct from errno; normal child failures map to EIO, while matching infrastructure errno is preserved.
+1. Verify the exact-head Firewall Startup stability workflow for the positive-status errno fix. Inspect and repair the first failing step if needed; do not infer success from earlier SHAs.
+2. Continue the adjacent service-stop status audit only where a callback return contract is known. Preserve positive errno-style statuses as errno when the callback leaves errno unset; do not convert raw child exit codes into errno without checking their helper contract.
+3. When no concrete listener lifecycle defect remains, move to a separate service startup/stop boundary with focused regression coverage.
 
 ## Mandatory handoff checkpoint
 

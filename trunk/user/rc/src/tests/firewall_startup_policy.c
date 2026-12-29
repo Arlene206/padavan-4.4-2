@@ -381,12 +381,14 @@ test_runtime_listener_revocation_stops_existing_listeners(void)
 	size_t stop_count = sizeof(stop_functions) / sizeof(stop_functions[0]);
 
 	runtime_listener_stop_calls = 0;
-	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+	errno = EBUSY; /* The callback returns EIO without setting errno. */
+assert(firewall_startup_policy_stop_protected_listeners_if_denied(
 		1, stop_functions, stop_count) == 0);
 	assert(runtime_listener_stop_calls == 0);
 
 	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
 		0, stop_functions, stop_count) == EIO);
+	assert(errno == EIO);
 	assert(runtime_listener_stop_calls == 3);
 
 	errno = 0;

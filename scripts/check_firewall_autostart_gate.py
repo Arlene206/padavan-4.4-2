@@ -120,3 +120,22 @@ for marker in (
     assert marker in AUTOSTART
 
 print("PID 1 persistent and optional startup scripts require verified firewall/mode authorization: PASS")
+
+# Runtime listener revocation must expose errno-style positive stop statuses
+# when a stop callback returns one without modifying the cleared errno.
+firewall_startup_policy_source = (
+    Path(__file__).resolve().parents[1]
+    / "trunk/user/rc/src/firewall_startup_policy.h"
+).read_text(encoding="utf-8")
+firewall_startup_test_source = (
+    Path(__file__).resolve().parents[1]
+    / "trunk/user/rc/src/tests/firewall_startup_policy.c"
+).read_text(encoding="utf-8")
+assert (
+    "first_errno = first_status > 0 ? first_status : EIO;"
+    in firewall_startup_policy_source
+), "runtime listener stop policy must preserve positive errno-style statuses"
+assert (
+    "errno = EBUSY;" in firewall_startup_test_source
+    and "assert(errno == EIO);" in firewall_startup_test_source
+), "runtime listener positive-status errno regression is missing"

@@ -216,8 +216,8 @@ firewall_startup_policy_stop_protected_listeners_if_denied(
 		if (status != 0 && first_status == 0) {
 			first_status = status;
 			first_errno = operation_errno;
-			if (first_status < 0 && first_errno == 0)
-				first_errno = EIO;
+			if (first_errno == 0)
+				first_errno = first_status > 0 ? first_status : EIO;
 		}
 	}
 

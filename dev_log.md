@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve positive errno-style stop status in runtime listener revocation
+
+- `firewall_startup_policy_stop_protected_listeners_if_denied()` cleared errno before each callback and recorded the first nonzero status, but only synthesized EIO for a negative status. Existing runtime stop callbacks return positive errno-style statuses (for example EIO) without setting errno, so the helper returned a failure while leaving errno zero.
+- The boot listener-group helper already had the correct fallback: use the first positive status when errno is unset, otherwise EIO for a negative status. Applied the same rule to runtime revocation so `services_refresh_protected_listeners_runtime_policy()` can preserve the error across its later logs and errno restoration.
+- Extended the runtime listener regression to start with a stale errno and assert that the positive EIO result is also published as errno. Added a source-checker contract for the production fallback and regression.
+- This slice is based on parent `856eec6cb08e2f8d459762c17ceb134ac3128605`; inspect VPN-independent Firewall Startup Actions for the new exact SHA. No firmware/device validation is claimed.
+
 ## 2026-12-29 — Correct VPN-up checker token in the intended assertion
 
 - Exact SHA `313f7248aafddcf42f5d23d1fc2bbcd090dd4b42` includes the disconnect callback hook/relay-stop errno fix. Its VPN lifecycle job was queued/pending at the time of the check; the preceding checker-only SHA `edaa2ce0be5bf98dbcc3e8e45ffa753c103a908d` failed at the VPN-up assertion because the earlier replacement had matched a separate disconnect mode-errno assertion first, leaving this newly added up token unchanged.
