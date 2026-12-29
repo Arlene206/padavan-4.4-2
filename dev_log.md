@@ -1,3 +1,10 @@
+## 2026-12-29 — Update module policy checker for guarded errno conversion
+
+- The new INT_MIN safety helper correctly replaced the direct `-loaded` conversions in both load and unload paths, but the module-policy workflow still asserted the old loader line. Updated the workflow contract to require the guarded conversion helper.
+- This keeps the source-level test aligned with the new four-path regression coverage. No firmware source changed in this checker correction.
+
+---
+
 ## 2026-12-29 — Keep DBDC build triggers aligned with the module-probe policy
 
 - The INT_MIN module-probe hardening touches the shared RC wireless module policy header and regression source. XY-C1 already watches both paths, but DBDC watched only the boot-module checker, so a future policy-only change could skip the DBDC build.
