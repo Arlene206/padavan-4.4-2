@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve LAN readiness errno across syslog diagnostics
+
+- Found that `services_lan_bound_service_start_status()` assigned the bridge-readiness failure to `errno`, called `logmessage()`, and returned without restoring it. This helper is shared by LAN-bound service launchers whose callers capture errno as the specific readiness failure; syslog diagnostics must not overwrite that primary cause.
+- Restore the computed readiness status to errno immediately after logging. Extended the existing Process inventory/lifecycle workflow's LAN startup source contract to require the log → errno restore → return order and exactly one pre-log plus one post-log assignment.
+- On exact predecessor SHA `1b67d60e4831ad9b9b34d7f79c70a89f48707d1c`, XUPnPD restart/PID generation #52465838636, Process inventory/lifecycle #52465838422, NVRAM transaction audit #52465838471 and AI handoff #52465838587 all PASSed. XY-C1 #52465838584 had completed all host regressions and was at Build XY-C1; TRX verification and artifact upload remained pending. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Fail closed when XUPnPD cannot isolate its process group
 
 - `lua_core_mainloop()` ignored `setsid()` failure but later unconditionally called `kill(0,SIGTERM)`. That syscall signals every process in the caller's process group; if session creation fails while the process is already a group leader, the group may include unrelated services.

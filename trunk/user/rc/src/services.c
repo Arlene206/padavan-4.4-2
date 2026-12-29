@@ -573,6 +573,8 @@ services_lan_bound_service_start_status(const char *service_name)
 	logmessage(LOGNAME,
 		   "refusing %s startup because br0 readiness is not confirmed (status=%d)",
 		   service_name ? service_name : "bridge-bound service", status);
+	/* syslog may clobber errno; callers capture it as the readiness cause. */
+	errno = status;
 	return status;
 }
 
