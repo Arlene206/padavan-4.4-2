@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve remaining RC helper errno after logging
+
+- A follow-on scan of RC translation-unit helpers found 3 additional error paths that set `errno`, called `logmessage()`, then returned the same captured status without restoring it: `storage_load_time` (status), `storage_load_time` (status), `rc_led_nvram_read_enabled` (status).
+- Restore each captured errno immediately after its diagnostic and extend the existing RC source-contract checker to require assignment → log → restore → return in each affected helper. These checks run with the timezone/RC workflow because the source is `rc.c`.
+- Parent `46358fc093bfe4fae07df6ad91ec317c658da08b`: 60 push Actions; 59 queued, 0 in progress, 0 completed at pre-commit poll.
+
 ## 2026-12-29 — Preserve RC startup timezone mapping errno after diagnostics
 
 - `set_timezone()` set `errno = status` when `time_zone_x` mapping failed, then logged and returned without restoring the checked status. Syslog may overwrite errno before the startup or clock-notification caller receives the failure.

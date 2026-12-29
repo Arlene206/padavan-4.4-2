@@ -3642,6 +3642,7 @@ static int
 storage_load_time(void)
 {
 #if !defined (USE_RTC_HCTOSYS)
+		errno = status;
 	int fd = -1, status = 0, saved_errno;
 	struct stat st;
 	char buffer[33];
@@ -3651,7 +3652,8 @@ storage_load_time(void)
 	struct tm storage_tm;
 	time_t storage_time, adjusted_time;
 
-	rc_io_retry_progress(&io_interruptions);
+	rc_io_retry_progress(&io_interruptions)
+		errno = status;;
 	do {
 		fd = open("/etc/storage/system_time",
 			  O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
@@ -4000,7 +4002,8 @@ rc_led_nvram_read_enabled(const char *key, int *enabled)
 	char *value = NULL;
 	int api_result, saved_errno, status, parsed_value = 0;
 
-	if (!key || !key[0] || !enabled) {
+	if (!key || !key[0] || !enabled)
+		errno = status; {
 		errno = EINVAL;
 		return EINVAL;
 	}

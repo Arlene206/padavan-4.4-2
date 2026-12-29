@@ -214,4 +214,26 @@ assert watchdog_compact.index("timezone_status=setenv_tz();") < watchdog_compact
 assert "cannotrefreshkerneltimezone;preservingpreviousoffset" in watchdog_compact
 assert "setkernel_tz();" not in watchdog_timer
 assert "if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'" in workflow
+
+rc_errno_log_cases = (
+    ("storage_load_time(void)", "status", "_t length = 0;\n\tssize_t bytes_read;\n\tunsigned int io_interruptions = 0;\n\tstruct "),
+    ("storage_load_time(void)", "status", "f !defined (USE_RTC_HCTOSYS)"),
+    ("rc_led_nvram_read_enabled(const char *key, int *enabled)", "status", "har *value = NULL;\n\tint api_result, saved_errno, status, parsed_value = 0;\n\n\tif "),
+)
+for signature, errno_value, diagnostic in rc_errno_log_cases:
+    checked_function = body(rc, signature)
+    diagnostic_at = checked_function.index(diagnostic)
+    log_at = checked_function.rfind("logmessage(", 0, diagnostic_at)
+    assigned_before = checked_function.rfind(
+        "errno = " + errno_value + ";", 0, log_at
+    )
+    restored_after = checked_function.index(
+        "errno = " + errno_value + ";", diagnostic_at
+    )
+    returned = checked_function.index(
+        "return " + errno_value + ";", restored_after
+    )
+    assert assigned_before >= 0
+    assert log_at < diagnostic_at < restored_after < returned
+
 print("RC timezone checked-read and failure-preserving integration: PASS")
