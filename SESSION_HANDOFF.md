@@ -1,6 +1,6 @@
 # Cross-session execution mandate
 
-Continue development in one atomic `main` commit per logical source/test/checker slice. Recover once, then execute; before context exhaustion, leave an accurate handoff checkpoint in Git. The backup branch is archival and immutable.
+Continue development in one atomic main commit per logical source/test/checker slice. Recover once, then execute; before context exhaustion, leave an accurate handoff checkpoint in Git. The backup branch is archival and immutable.
 
 ## Current repository state
 
@@ -34,11 +34,11 @@ Commit `35e4a2530985ed3eb6d5271563999855a7544afc` updates `run_samba()` to snaps
 
 ## Active task
 
-Finish the two independent checker corrections:
-1. USB hotplug: align the final deferred-start return and lock-order assertions with the actual `result_status` return and unlock-after-integrated-start code.
-2. Samba share: adapt `scripts/check_samba_transaction_durability.py` so `start_wins()` retains the existing unconditional operation-errno snapshot contract, while `run_samba()` is checked for immediate operation-specific first-error captures and the new fallback only when no operation error was saved. Retain the lock-release-before-cleanup-merge and final-errno restoration assertions.
-
-Do not change production code to satisfy stale source-string assertions unless the source itself demonstrates a defect.
+The Samba transaction checker must reflect the different established error-capture contracts:
+- `start_wins()` retains its single operation errno snapshot before transaction-lock release.
+- `run_samba()` now captures each required daemon and checked fastpath error immediately, preserves the earliest nonzero `operation_errno`, and only falls back to global errno at `out:` when no earlier operation failure was saved.
+- Both callers must still release the Samba transaction lock before merging cleanup status, and restore `final_errno` after diagnostics/cleanup.
+- The USB deferred-start checker correction is committed in `ec1c76bf165fdb4f38f5ed53e0d83709e3471229`; its exact-head workflow was queued/in progress at the last poll.
 
 ## Verification boundary
 
@@ -46,13 +46,15 @@ Do not change production code to satisfy stale source-string assertions unless t
 - On `3aa7455...`, XY-C1 `52527718146` passed host RC service-start and nested storage mount/unmount tests; full firmware build/TRX/artifact outcome was not confirmed and must not be claimed.
 - USB hotplug on `35e4a2530985ed3eb6d5271563999855a7544afc`: run `52529607140` was still in progress at last poll. Prior run `52528866381` failed at stale stdin line 1136; this commit addresses the remaining stale return and unlock assertions.
 - Samba share stability on exact SHA `35e4a2530985ed3eb6d5271563999855a7544afc`: run `52529606956` failed in `scripts/check_samba_transaction_durability.py:379`. It expected the old unconditional operation errno snapshot in `run_samba()`; the production change now captures operation errors immediately and only falls back at `out:` if no earlier error was saved. The next commit must adapt this checker without weakening lock ordering.
+- No local checkout/toolchain is available. No full firmware L3/TRX or physical-router L4 resu## Exact first action for the next GPT
+
+1. Verify exact-head Samba share stability and AI handoff Actions for this checker adaptation; inspect the first failing assertion/log if either fails.
+2. Poll USB storage hotplug run `52530335641` for the preceding `ec1c76bf165fdb4f38f5ed53e0d83709e3471229` commit. If pending, check the new exact-head run triggered by this commit.
+3. Then continue to the next independent service-start error boundary. Do not repeat the completed branch recovery or service-stop audit; no firmware/TRX or hardware test is claimed unless exact-head Actions complete it.
+
+ FAILED because the rewritten handoff used markdown code formatting inside the literal required phrase `one atomic main commit`; this commit fixes the wording without weakening the validator. Other new exact-head Actions were queued/in progress.
+- Product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460`: WAN DHCP, Firewall Startup, AI handoff, Process lifecycle and Process inventory Actions passed. XY-C1 passed the host RC startup-status and nested storage mount/unmount checks, but full firmware/TRX/artifact steps were not confirmed.
 - No local checkout/toolchain is available. No full firmware L3/TRX or physical-router L4 result is claimed.
-
-## Exact first action for the next GPT
-
-1. Verify exact-head USB hotplug and AI handoff Actions for this checker correction.
-2. Repair the Samba transaction-durability source contract described above, preserving the separate `start_wins()` assertion and all lock-release/cleanup merge checks; then inspect the exact-head Samba workflow.
-3. Poll XY-C1 for product SHA `3aa74558728c5bc8ed5ee61e84e80fd19aba5460` if its prior run remains unresolved. Continue to another independent checked service-start caller only after current gates; do not claim firmware/TRX or hardware validation unless those steps completed.
 
 ## Mandatory handoff checkpoint
 

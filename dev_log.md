@@ -1,3 +1,11 @@
+## 2026-12-29 — Align Samba transaction errno checker with immediate first-error capture
+
+- Samba share stability on exact parent SHA `35e4a2530985ed3eb6d5271563999855a7544afc` failed at `scripts/check_samba_transaction_durability.py:379`. The failed check required the old one-time unconditional operation errno snapshot in both callers.
+- `start_wins()` still uses that snapshot and keeps it before transaction-lock release. `run_samba()` now intentionally captures required `nmbd` and `smbd` errors immediately, captures checked fastpath status before logging, and at `out:` uses global errno only if no earlier failure was saved. Preserve these different contracts rather than changing production logic to satisfy a stale common assertion.
+- Updated the checker to assert each immediate capture and its ordering in `run_samba()`, retain the original `start_wins()` snapshot check, and continue enforcing transaction-lock release before cleanup-status merge and final errno restoration.
+- The checker correction also fixes the AI handoff validator's literal required phrase `one atomic main commit`, which failed on prior SHA `ec1c76bf165fdb4f38f5ed53e0d83709e3471229` because markdown delimiters interrupted the phrase. USB exact-head run `52530335641` was still in progress at last poll.
+- No local test build, firmware L3/TRX or physical-router L4 result is claimed.
+
 ## 2026-12-29 — Correct final USB deferred-start checker assertions
 
 - The first USB hotplug checker correction `f1ce049db1f31c3a556c59d36f13ef229206e810` fixed the direct `... , 1` status assertion but left a stale direct return for the Optware `-1` case and compared the final unlock in the whole function. The exact-head run `52528866381` reached this next assertion and failed; the subsequent current-main run `52529607140` was still running when inspected.

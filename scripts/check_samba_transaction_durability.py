@@ -376,11 +376,40 @@ for source, signature, lock_release in (
     caller = compact(service_body(source, signature))
     capture = "operation_errno=result!=0?(errno>0?errno:EIO):0;"
     merge = "samba_config_transaction_merge_cleanup_status(result,operation_errno,release_status,release_errno,&final_errno)"
-    assert capture in caller
-    assert caller.index(capture) < caller.index(lock_release)
+
+    if signature == "start_wins(void)":
+        # WINS still captures its final operation errno once before cleanup.
+        assert capture in caller
+        assert caller.index(capture) < caller.index(lock_release)
+    else:
+        # run_samba captures required operation failures at their source; the
+        # out: fallback must never replace a previously saved first error.
+        fallback = "if(result!=0&&operation_errno==0)operation_errno=errno>0?errno:EIO;"
+        nmbd_call = caller.index('if(samba_ensure_daemon("nmbd",&nmbd_snapshot)!=0)')
+        nmbd_capture = caller.index(
+            "operation_errno=rc_first_service_start_errno(operation_errno,-1,errno);",
+            nmbd_call)
+        smbd_call = caller.index('if(samba_ensure_daemon("smbd",&smbd_snapshot)!=0)')
+        smbd_capture = caller.index(
+            "operation_errno=rc_first_service_start_errno(operation_errno,-1,errno);",
+            smbd_call)
+        fastpath_call = caller.index(
+            "fastpath_status=config_smb_fastpath_status(1);", smbd_call)
+        fastpath_capture = caller.index(
+            "operation_errno=rc_first_service_start_errno(operation_errno,fastpath_status,errno);",
+            fastpath_call)
+        fallback_pos = caller.index(fallback)
+        assert 'errno=0;if(samba_ensure_daemon("nmbd",&nmbd_snapshot)!=0)' in caller
+        assert 'errno=0;if(samba_ensure_daemon("smbd",&smbd_snapshot)!=0)' in caller
+        assert "errno=0;fastpath_status=config_smb_fastpath_status(1);" in caller
+        assert nmbd_call < nmbd_capture < smbd_call < smbd_capture < fastpath_call < fastpath_capture < fallback_pos
+        assert fallback in caller
+        assert fallback_pos < caller.index(lock_release)
+
     assert merge in caller
     assert caller.index(lock_release) < caller.index(merge)
     assert "if(result!=0)errno=final_errno;" in caller
+    assert caller.index(merge) < caller.index("if(result!=0)errno=final_errno;")
 
 print("Samba first-error preservation across transaction-lock cleanup: PASS")
 print("WINS-only Samba configuration crash-recovery and lock-order contract: PASS")
