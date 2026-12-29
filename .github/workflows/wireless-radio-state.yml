@@ -2386,12 +2386,15 @@ jobs:
           # A detach race that reports ENODEV is already a completed detach.
           stop_body = "".join(function_body(
               source,
-              "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
+              "wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)",
           ).split())
           stop_order = (
-              "ret=wif_control(ifname,0);",
-              "if(!wireless_radio_interface_stop_succeeded(ret)){",
-              "if(ret==ENODEV){errno=0;return1;}",
+              "errno=0;ret=wif_control(ifname,0);",
+              "operation_errno=errno;",
+              "status=wireless_radio_shutdown_operation_status(ret,operation_errno);",
+              "if(status==0)status=-EIO;",
+              "errno=-status;",
+              "if(ret==ENODEV){errno=0;return0;}",
               "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
               "operation_errno=errno;",
               "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
@@ -2638,12 +2641,15 @@ jobs:
 
           stop_helper = "".join(function_body(
               source,
-              "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
+              "wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)",
           ).split())
           stop_order = (
-              "ret=wif_control(ifname,0)",
-              "if(!wireless_radio_interface_stop_succeeded(ret))",
-              "if(ret==ENODEV){errno=0;return1;}",
+              "errno=0;ret=wif_control(ifname,0);",
+              "operation_errno=errno;",
+              "status=wireless_radio_shutdown_operation_status(ret,operation_errno);",
+              "if(status==0)status=-EIO;",
+              "errno=-status;",
+              "if(ret==ENODEV){errno=0;return0;}",
               "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
               "operation_errno=errno;",
               "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
@@ -2663,8 +2669,8 @@ jobs:
               normalized = " ".join(body.split())
               calls = []
               for ifname, bridge_ifname in interfaces:
-                  call = ("all_stopped = wireless_radio_shutdown_status(all_stopped, "
-                          "wireless_stop_interface(" + ifname + ", " + bridge_ifname + "));")
+                  call = ("wireless_radio_shutdown_interface_record(&all_stopped, &first_error, "
+                          + ifname + ", " + bridge_ifname + ");")
                   normalized_call = " ".join(call.split())
                   assert normalized_call in normalized, (
                       f"shutdown must stop and detach {ifname} ({bridge_ifname})")
@@ -2674,6 +2680,7 @@ jobs:
 
           wl_stop = function_body(source, "stop_wifi_all_wl(void)")
           assert "int all_stopped = 1;" in wl_stop
+          assert "int first_error = 0;" in wl_stop
           assert_shutdown_calls(wl_stop, (
               ("IFNAME_5G_APCLI", "IFNAME_5G_APCLI"),
               ("IFNAME_5G_WDS3", "IFNAME_5G_WDS3"),
@@ -2689,6 +2696,7 @@ jobs:
 
           rt_stop = function_body(source, "stop_wifi_all_rt(void)")
           assert "int all_stopped = 1;" in rt_stop
+          assert "int first_error = 0;" in rt_stop
           assert "wireless_guest_isolation_status_t guest_cleanup;" in rt_stop
           mii_start = rt_stop.index("#if defined(USE_RT3352_MII)")
           mii_else = rt_stop.index("#else", mii_start)
@@ -2715,8 +2723,8 @@ jobs:
           assert rt_stop.count("LED_CONTROL(LED_SW2G, LED_OFF);") == 1
           assert "shutdown incomplete; retaining radio LED state" in rt_stop
 
-          assert "return wireless_radio_shutdown_result(all_stopped);" in wl_stop
-          assert "return wireless_radio_shutdown_result(all_stopped);" in rt_stop
+          assert "wireless_radio_shutdown_result_with_status(all_stopped, first_error)" in wl_stop
+          assert "wireless_radio_shutdown_result_with_status(all_stopped, first_error)" in rt_stop
 
           for name, own_stop, peer_stop, own_auth, peer_auth, first_start in (
               ("restart_wifi_wl", "stop_wifi_all_wl", "stop_wifi_all_rt",
@@ -3773,22 +3781,32 @@ jobs:
 
           body = function_body(
               source,
-              "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
+              "wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)",
           )
           compact = "".join(body.split())
           stop_order = (
-              "ret=wif_control(ifname,0)",
-              "if(!wireless_radio_interface_stop_succeeded(ret))",
-              "if(ret==ENODEV){errno=0;return1;}",
+              "errno=0;ret=wif_control(ifname,0);",
+              "operation_errno=errno;",
+              "if(!wireless_radio_interface_stop_succeeded(ret)){",
+              "status=wireless_radio_shutdown_operation_status(ret,operation_errno);",
+              "if(status==0)status=-EIO;",
+              "errno=-status;",
+              "if(ret==ENODEV){errno=0;return0;}",
               "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
               "operation_errno=errno;",
               "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
               "if(status!=0){errno=-status;",
+              "returnstatus;",
           )
           assert all(marker in compact for marker in stop_order)
           assert [compact.index(marker) for marker in stop_order] == sorted(
               compact.index(marker) for marker in stop_order
           )
+          legacy_stop = "".join(function_body(
+              source,
+              "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
+          ).split())
+          assert "returnwireless_stop_interface_status(ifname,bridge_ifname)==0;" in legacy_stop
           compact_tests = "".join(tests.split())
           bridge_operation = "".join(function_body(
               policy, "wireless_radio_bridge_membership_operation_status("
@@ -3832,25 +3850,25 @@ jobs:
 
           body = function_body(source, "stop_wifi_all_rt(void)")
           compact = "".join(body.split())
-          isolate = compact.index("phy_isolate_inic(1)")
-          isolate_failure = compact.index("all_stopped=0;", isolate)
-          monitor = compact.index("inicd_status=stop_inicd();", isolate_failure)
-          monitor_failure = compact.index("all_stopped=0;", monitor)
+          isolate = compact.index("operation_status=phy_isolate_inic(1)")
+          isolate_record = compact.index("wireless_radio_shutdown_record_status(", isolate)
+          monitor = compact.index("inicd_status=stop_inicd();", isolate_record)
+          monitor_record = compact.index("wireless_radio_shutdown_record_status(", monitor)
           guest = compact.index(
               "wireless_guest_rt_ap_rollback(&guest_cleanup)",
-              monitor_failure,
+              monitor_record,
           )
           main = compact.index(
-              "wireless_stop_interface(IFNAME_INIC_MAIN,IFNAME_INIC_MAIN)",
+              "wireless_radio_shutdown_interface_record(&all_stopped,&first_error,IFNAME_INIC_MAIN,IFNAME_INIC_MAIN)",
               guest,
           )
           disable = compact.index("phy_disable_inic(1)", main)
-          assert isolate < isolate_failure < monitor < monitor_failure < guest < main < disable
+          assert isolate < isolate_record < monitor < monitor_record < guest < main < disable
           assert "wireless_guest_isolation_status_reset(&guest_cleanup);" in body
           assert "wireless_guest_isolation_status_result(&guest_cleanup)" in body
           assert "wireless_stop_interface(IFNAME_INIC_GUEST,IFNAME_INIC_GUEST_VLAN)" not in compact
           assert "return-1;" not in compact[monitor:guest]
-          assert "wireless_radio_shutdown_result(all_stopped)" in compact
+          assert "wireless_radio_shutdown_result_with_status(all_stopped,first_error)" in compact
           regression = "test_inic_monitor_shutdown_failure_still_attempts_safe_teardown"
           assert regression in tests and regression + "()" in tests
           print("RT3352 iNIC fail-safe shutdown continuation contract: PASS")

@@ -645,11 +645,46 @@ wireless_radio_shutdown_status(int all_stopped, int stop_succeeded)
 	return all_stopped && stop_succeeded;
 }
 
+/*
+ * Convert a backend result to the negative-errno convention. A raw -1
+ * carries its concrete cause in errno; missing errno must fail as EIO.
+ */
+static inline int
+wireless_radio_shutdown_operation_status(int operation_status,
+					 int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	if (operation_status == -1)
+		return operation_errno > 0 ? -operation_errno : -EIO;
+	return wireless_radio_normalize_error(operation_status);
+}
+
+/* Keep the first shutdown failure; later successful/failed stops cannot mask it. */
+static inline int
+wireless_radio_shutdown_error_status(int first_error, int operation_status,
+				     int operation_errno)
+{
+	return wireless_radio_status_merge(
+		wireless_radio_normalize_error(first_error),
+		wireless_radio_shutdown_operation_status(
+			operation_status, operation_errno));
+}
+
 /* Convert the aggregate stop result to the RC restart convention. */
 static inline int
 wireless_radio_shutdown_result(int all_stopped)
 {
 	return all_stopped ? 0 : -EIO;
+}
+
+/* Return the first concrete cause when available, retaining -EIO as fallback. */
+static inline int
+wireless_radio_shutdown_result_with_status(int all_stopped, int first_error)
+{
+	if (first_error != 0)
+		return wireless_radio_normalize_error(first_error);
+	return wireless_radio_shutdown_result(all_stopped);
 }
 
 typedef int (*wireless_radio_disable_interface_step)(void *context,

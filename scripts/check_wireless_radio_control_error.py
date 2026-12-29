@@ -296,6 +296,14 @@ def main() -> None:
         "test_bridge_membership_operation_status_preserves_errno()" in compact(tests),
         "missing bridge membership errno-preservation policy regression",
     )
+    require(
+        "wireless_radio_shutdown_operation_status" in policy and
+        "wireless_radio_shutdown_error_status" in policy and
+        "wireless_radio_shutdown_result_with_status" in policy and
+        "test_shutdown_first_error_is_lossless" in tests and
+        "test_shutdown_first_error_is_lossless()" in compact(tests),
+        "missing first-error wireless shutdown errno regression",
+    )
     for signature, bridge_managed in (
         (
             "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
@@ -359,22 +367,50 @@ def main() -> None:
     # A VIF can disappear after its down probe but before SIOCBRDELIF; that
     # ENODEV is already detached, while other failures must remain fatal.
     stop_interface = compact(function_body(
-        source, "wireless_stop_interface(const char *ifname, const char *bridge_ifname)"
+        source, "wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)"
     ))
     stop_order = (
-        "ret=wif_control(ifname,0)",
-        "if(!wireless_radio_interface_stop_succeeded(ret))",
-        "if(ret==ENODEV){errno=0;return1;}",
+        "errno=0;ret=wif_control(ifname,0);",
+        "operation_errno=errno;",
+        "if(!wireless_radio_interface_stop_succeeded(ret)){",
+        "status=wireless_radio_shutdown_operation_status(ret,operation_errno);",
+        "if(status==0)status=-EIO;",
+        "errno=-status;",
+        "if(ret==ENODEV){errno=0;return0;}",
         "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
         "operation_errno=errno;",
         "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
         "if(status!=0){errno=-status;",
+        "returnstatus;",
     )
     require(
         all(marker in stop_interface for marker in stop_order) and
         [stop_interface.index(marker) for marker in stop_order] ==
         sorted(stop_interface.index(marker) for marker in stop_order),
-        "wireless shutdown must normalize bridge detach errno and tolerate a raced-away optional VIF",
+        "wireless shutdown must return the exact down/detach errno and tolerate a raced-away optional VIF",
+    )
+    stop_wrapper = compact(function_body(
+        source, "wireless_stop_interface(const char *ifname, const char *bridge_ifname)"
+    ))
+    require(
+        "returnwireless_stop_interface_status(ifname,bridge_ifname)==0;" in stop_wrapper,
+        "legacy wireless stop consumers must retain their boolean success contract",
+    )
+
+    for signature in ("stop_wifi_all_wl(void)", "stop_wifi_all_rt(void)"):
+        shutdown = compact(function_body(source, signature))
+        require(
+            "intfirst_error=0;" in shutdown and
+            "wireless_radio_shutdown_result_with_status(all_stopped,first_error)" in shutdown,
+            f"{signature}: return the first concrete VIF shutdown errno instead of generic -EIO",
+        )
+    stop_record = compact(function_body(
+        source, "wireless_radio_shutdown_record_status(int *all_stopped, int *first_error,"
+    ))
+    require(
+        "wireless_radio_shutdown_operation_status(operation_status,operation_errno)" in stop_record and
+        "wireless_radio_shutdown_error_status(*first_error,operation_status,operation_errno)" in stop_record,
+        "radio shutdown must preserve normalized first error while continuing cleanup",
     )
     require(
         "wireless_radio_bridge_membership_operation_status(0,-1,ENODEV)" in compact(tests) and

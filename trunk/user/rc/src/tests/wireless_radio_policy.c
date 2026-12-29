@@ -1084,6 +1084,28 @@ test_shutdown_failure_is_sticky(void)
 }
 
 static int
+test_shutdown_first_error_is_lossless(void)
+{
+	int first_error = 0;
+
+	first_error = wireless_radio_shutdown_error_status(first_error, EBUSY, 0);
+	if (first_error != -EBUSY)
+		return 1;
+	first_error = wireless_radio_shutdown_error_status(first_error, EACCES, 0);
+	if (first_error != -EBUSY)
+		return 1;
+
+	if (wireless_radio_shutdown_error_status(0, -1, EAGAIN) != -EAGAIN ||
+	    wireless_radio_shutdown_error_status(0, -1, 0) != -EIO ||
+	    wireless_radio_shutdown_error_status(0, -EHOSTUNREACH, 0) != -EHOSTUNREACH)
+		return 1;
+
+	return wireless_radio_shutdown_result_with_status(1, 0) != 0 ||
+		wireless_radio_shutdown_result_with_status(0, 0) != -EIO ||
+		wireless_radio_shutdown_result_with_status(0, -EBUSY) != -EBUSY;
+}
+
+static int
 test_inic_monitor_shutdown_failure_still_attempts_safe_teardown(void)
 {
 	int all_stopped = 1;
@@ -2796,6 +2818,7 @@ main(void)
 	    test_main_ap_m2u_failure_rolls_back_interface() ||
 	    test_radio_rollback_error_status_is_negative_and_lossless() ||
 	    test_shutdown_failure_is_sticky() ||
+	    test_shutdown_first_error_is_lossless() ||
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||
 	    test_incomplete_shutdown_is_reported() ||
 	    test_inactive_vif_cleanup_attempts_every_interface() ||

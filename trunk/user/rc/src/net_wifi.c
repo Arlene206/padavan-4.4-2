@@ -484,15 +484,21 @@ wireless_guest_restart_fail_closed(int isolation_status)
  * the same shutdown result so restart cannot inherit stale WDS/AP memberships.
  */
 static int
-wireless_stop_interface(const char *ifname, const char *bridge_ifname)
+wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)
 {
 	int ret, operation_status, operation_errno, status;
 
+	errno = 0;
 	ret = wif_control(ifname, 0);
+	operation_errno = errno;
 	if (!wireless_radio_interface_stop_succeeded(ret)) {
-		logmessage(LOGNAME, "%s: failed to bring %s down before bridge detach (status=%d)",
-			   __func__, ifname, ret);
-		return 0;
+		status = wireless_radio_shutdown_operation_status(ret, operation_errno);
+		if (status == 0)
+			status = -EIO;
+		errno = -status;
+		logmessage(LOGNAME, "%s: failed to bring %s down before bridge detach (status=%d, backend_status=%d)",
+			   __func__, ifname, status, ret);
+		return status;
 	}
 
 	/*
@@ -503,7 +509,7 @@ wireless_stop_interface(const char *ifname, const char *bridge_ifname)
 	 */
 	if (ret == ENODEV) {
 		errno = 0;
-		return 1;
+		return 0;
 	}
 
 	/* br_add_del_if() reports ioctl/socket failures as -1 plus errno. */
@@ -516,11 +522,45 @@ wireless_stop_interface(const char *ifname, const char *bridge_ifname)
 		errno = -status;
 		logmessage(LOGNAME, "%s: failed to detach %s from %s after shutdown (status=%d)",
 			   __func__, bridge_ifname, IFNAME_BR, status);
-		return 0;
+		return status;
 	}
 
 	errno = 0;
-	return 1;
+	return 0;
+}
+
+/* Keep legacy callers on their boolean success contract. */
+static int
+wireless_stop_interface(const char *ifname, const char *bridge_ifname)
+{
+	return wireless_stop_interface_status(ifname, bridge_ifname) == 0;
+}
+
+static void
+wireless_radio_shutdown_record_status(int *all_stopped, int *first_error,
+				      int operation_status, int operation_errno)
+{
+	int status;
+
+	if (!all_stopped || !first_error)
+		return;
+
+	status = wireless_radio_shutdown_operation_status(
+		operation_status, operation_errno);
+	*all_stopped = wireless_radio_shutdown_status(*all_stopped, status == 0);
+	*first_error = wireless_radio_shutdown_error_status(
+		*first_error, operation_status, operation_errno);
+}
+
+static void
+wireless_radio_shutdown_interface_record(int *all_stopped, int *first_error,
+					 const char *ifname,
+					 const char *bridge_ifname)
+{
+	int status = wireless_stop_interface_status(ifname, bridge_ifname);
+
+	wireless_radio_shutdown_record_status(
+		all_stopped, first_error, status, 0);
 }
 
 #if BOARD_HAS_5G_RADIO
@@ -2390,35 +2430,44 @@ int
 stop_wifi_all_wl(void)
 {
 	int all_stopped = 1;
+	int first_error = 0;
 #if BOARD_HAS_5G_RADIO
 
 	/* Attempt every interface even after one failure; the LED is a state report. */
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_5G_APCLI, IFNAME_5G_APCLI));
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_5G_APCLI, IFNAME_5G_APCLI);
 
 	/* stop WDS (4 interfaces) */
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_5G_WDS3, IFNAME_5G_WDS3));
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_5G_WDS2, IFNAME_5G_WDS2));
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_5G_WDS1, IFNAME_5G_WDS1));
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_5G_WDS0, IFNAME_5G_WDS0));
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_5G_WDS3, IFNAME_5G_WDS3);
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_5G_WDS2, IFNAME_5G_WDS2);
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_5G_WDS1, IFNAME_5G_WDS1);
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_5G_WDS0, IFNAME_5G_WDS0);
 
 	/* stop AP (guest + main) */
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_5G_GUEST, IFNAME_5G_GUEST));
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_5G_MAIN, IFNAME_5G_MAIN));
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_5G_GUEST, IFNAME_5G_GUEST);
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_5G_MAIN, IFNAME_5G_MAIN);
 
 	if (all_stopped)
 		LED_CONTROL(LED_SW5G, LED_OFF);
 	else
 		logmessage(LOGNAME, "5GHz shutdown incomplete; retaining radio LED state");
 #endif
-	return wireless_radio_shutdown_result(all_stopped);
+	{
+		int status = wireless_radio_shutdown_result_with_status(
+			all_stopped, first_error);
+		if (status != 0)
+			errno = -status;
+		return status;
+	}
 }
 
 int
 stop_wifi_all_rt(void)
 {
 	int all_stopped = 1;
+	int first_error = 0;
 #if defined(USE_RT3352_MII)
-	int inicd_status;
+	int inicd_status, operation_errno;
+	int operation_status;
 	wireless_guest_isolation_status_t guest_cleanup;
 #endif
 
@@ -2427,22 +2476,28 @@ stop_wifi_all_rt(void)
 	 * Secure the switch boundary before waiting for the iNIC lifecycle lock.
 	 * A concurrent start/stop may hold that lock while this radio is exposed.
 	 */
-	if (phy_isolate_inic(1) != 0) {
-		logmessage(LOGNAME, "failed to isolate iNIC during 2.4GHz shutdown");
-		all_stopped = 0;
-	}
+	errno = 0;
+	operation_status = phy_isolate_inic(1);
+	operation_errno = errno;
+	if (operation_status != 0)
+		logmessage(LOGNAME, "failed to isolate iNIC during 2.4GHz shutdown (status=%d)",
+			   operation_status);
+	wireless_radio_shutdown_record_status(
+		&all_stopped, &first_error, operation_status, operation_errno);
 
 	/*
 	 * A failed monitor stop is not a reason to skip independent interface
 	 * teardown and RGMII disable operations.
 	 */
+	errno = 0;
 	inicd_status = stop_inicd();
-	if (inicd_status != 0) {
+	operation_errno = errno;
+	if (inicd_status != 0)
 		logmessage(LOGNAME,
 			   "2.4GHz shutdown: iNIC health monitor did not stop (status=%d)",
 			   inicd_status);
-		all_stopped = 0;
-	}
+	wireless_radio_shutdown_record_status(
+		&all_stopped, &first_error, inicd_status, operation_errno);
 
 	/*
 	 * Resolve the AP/router-specific bridge port before tearing down the
@@ -2451,27 +2506,33 @@ stop_wifi_all_rt(void)
 	 */
 	wireless_guest_isolation_status_reset(&guest_cleanup);
 	wireless_guest_rt_ap_rollback(&guest_cleanup);
-	all_stopped = wireless_radio_shutdown_status(all_stopped,
-		wireless_guest_isolation_status_result(&guest_cleanup) == 0);
-	all_stopped = wireless_radio_shutdown_status(all_stopped,
-		wireless_stop_interface(IFNAME_INIC_MAIN, IFNAME_INIC_MAIN));
-	if (phy_disable_inic(1) != 0) {
-		logmessage(LOGNAME, "failed to disable iNIC RGMII during 2.4GHz shutdown");
-		all_stopped = 0;
-	}
+	operation_status = wireless_guest_isolation_status_result(&guest_cleanup);
+	wireless_radio_shutdown_record_status(
+		&all_stopped, &first_error, operation_status, 0);
+	wireless_radio_shutdown_interface_record(
+		&all_stopped, &first_error, IFNAME_INIC_MAIN, IFNAME_INIC_MAIN);
+
+	errno = 0;
+	operation_status = phy_disable_inic(1);
+	operation_errno = errno;
+	if (operation_status != 0)
+		logmessage(LOGNAME, "failed to disable iNIC RGMII during 2.4GHz shutdown (status=%d)",
+			   operation_status);
+	wireless_radio_shutdown_record_status(
+		&all_stopped, &first_error, operation_status, operation_errno);
 #else
 	// stop ApCli
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_2G_APCLI, IFNAME_2G_APCLI));
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_2G_APCLI, IFNAME_2G_APCLI);
 
 	// stop WDS (4 interfaces)
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_2G_WDS3, IFNAME_2G_WDS3));
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_2G_WDS2, IFNAME_2G_WDS2));
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_2G_WDS1, IFNAME_2G_WDS1));
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_2G_WDS0, IFNAME_2G_WDS0));
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_2G_WDS3, IFNAME_2G_WDS3);
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_2G_WDS2, IFNAME_2G_WDS2);
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_2G_WDS1, IFNAME_2G_WDS1);
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_2G_WDS0, IFNAME_2G_WDS0);
 
 	// stop AP (guest + main)
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_2G_GUEST, IFNAME_2G_GUEST));
-	all_stopped = wireless_radio_shutdown_status(all_stopped, wireless_stop_interface(IFNAME_2G_MAIN, IFNAME_2G_MAIN));
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_2G_GUEST, IFNAME_2G_GUEST);
+	wireless_radio_shutdown_interface_record(&all_stopped, &first_error, IFNAME_2G_MAIN, IFNAME_2G_MAIN);
 #endif
 
 	if (all_stopped)
@@ -2479,7 +2540,13 @@ stop_wifi_all_rt(void)
 	else
 		logmessage(LOGNAME, "2.4GHz shutdown incomplete; retaining radio LED state");
 
-	return wireless_radio_shutdown_result(all_stopped);
+	{
+		int status = wireless_radio_shutdown_result_with_status(
+			all_stopped, first_error);
+		if (status != 0)
+			errno = -status;
+		return status;
+	}
 }
 
 static int
