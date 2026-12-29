@@ -1,3 +1,9 @@
+## 2026-12-30 05:34 UTC+8 — Fix wireless guest-isolation source-contract fixture
+
+- Exact main push SHA `d49fe47ca98c1bf1cafe1da17808057684d77d8e` Wireless radio state run #52616568497 failed in the guest-schedule source-contract step with `NameError: name 'tests' is not defined`. The step loads `test` from `wireless_guest_schedule_policy.c` and `radio_test` from `wireless_radio_policy.c`; the asserted guest-isolation errno regression is present in the latter fixture, not the schedule test.
+- Corrected both fixture assertions in `.github/workflows/wireless-radio-state.yml` to inspect `radio_test`. No product C source or test behavior changed. The checked guest-schedule GNU89/ASan/UBSan executable had already passed earlier in the same run; subsequent checks were skipped after the Python NameError.
+- Exact-head HTTPD security #52616568593 and Process lifecycle #52616568636 passed on the base SHA. This commit's Wireless, AI handoff and other triggered push checks require exact-head verification. No local checkout/build was available; this was a source-level checker diagnosis. XY-C1 L3 and router L4 are not claimed for this commit.
+
 ## 2026-12-30 05:18 UTC+8 — Reject overflowing LAN IPv6 CIDR prefixes
 
 - The LAN host-address validator accumulated an untrusted decimal prefix in `unsigned int` and only checked for values above 128 after multiplication. Long decimal strings could wrap (for example `4294967296` becomes 0 on the supported 32-bit target ABI) and be accepted as valid IPv6 address text. That undermined the fail-closed stored-address and DHCP callback validation.

@@ -12,10 +12,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Active task
 
-- Current main before this slice: `d1c964b33067945276113782f555a11eeeb75ed0`; all exact-SHA Actions for that commit passed, including the full Process lifecycle regression, Service lifecycle ESRCH regression and AI handoff contract.
-- New P1 CI coverage defect: `.github/workflows/ipv6-service-type-stability.yml` had duplicate push paths for the WAN DHCPv6 callback policy/test and omitted those two plus the LAN6 reset policy/test from `pull_request.paths`. Pull requests changing those policy/test files could skip the regression that compiles and checks them. This slice deduplicates both lists and adds an exact dependency-set/parity guard to `check_ipv6_service_type_status.py`.
-- Firmware L3 is verified for exact product-source SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`: XY-C1 build/TRX verification/artifact upload all passed; Wireless DBDC production cross-build passed. Physical-router L4 remains NOT VERIFIED.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched. Continue P1 runtime work only after exact-head CI confirms this trigger-coverage fix.## Verification boundary
+- Latest live `main` before this corrective slice: `d49fe47ca98c1bf1cafe1da17808057684d77d8e`. The previous durable checkpoint parent `d1c964b33067945276113782f555a11eeeb75ed0` is 29 first-parent commits behind; use live refs, not this recorded SHA, for all writes.
+- Immediate P1 CI repair: `.github/workflows/wireless-radio-state.yml` had two assertions in “Verify guest AP schedule reads fail closed before radio state changes” referring to undefined `tests`. The step defines `test` for `wireless_guest_schedule_policy.c` and `radio_test` for `wireless_radio_policy.c`; `test_guest_isolation_failure_preserves_errno` exists in the latter. Change both assertions to `radio_test`. This is a workflow checker defect; no product C or runtime test code is implicated.
+- Exact base-SHA evidence: Wireless radio state #52616568497 FAIL at the checker with `NameError: name 'tests' is not defined`; the preceding checked guest-schedule compile/run step passed. HTTPD security #52616568593 PASS and Process lifecycle #52616568636 PASS, all on exact SHA `d49fe47ca98c1bf1cafe1da17808057684d77d8e`. The corrective workflow/log/handoff commit must receive its own exact-head push validation.
+- The IPv6 workflow trigger-parity defect is already corrected on main: exact SHA `9fa7420972f41ca8ccd648e7114ae58209f098f3`, IPv6 service-type #52615461191 PASS, AI handoff #52615461205 PASS and workflow-size guard #52615461344 PASS. Its checker enforces the required 36-path set, no duplicates and identical push/pull_request lists.
+- Firmware L3 remains verified only on product-source SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c` (XY-C1 Build/TRX/artifact and Wireless DBDC cross-build passed there). Newer product-source changes are not covered by that evidence. Physical-router L4 is NOT VERIFIED.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed and its CA trust-store change is already on main.
+
+## Verification boundary
 
 - Exact SHA `d1c964b33067945276113782f555a11eeeb75ed0`: Process lifecycle #52605478179 PASS; Service lifecycle ESRCH #52605477910 PASS; AI handoff docs #52605478064 PASS; MiniUPnP UDP #52605477810 PASS, NFQUEUE #52605477818, 802.1x #52605477667, HTTPD security #52605478476, MiniUPnP select bounds #52605477982, SSDP header bounds #52605477983, parser whitespace/pointer safety #52605478136, network/lease text safety #52605477688, LLTD lifecycle #52605477850 PASS. All reported runs were completed successfully on this exact SHA.
 - Firmware L3 on exact product-source SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`: XY-C1 run #52604381696 passed Build, TRX verification and artifact upload (artifact `18180182751`, `firmware-XY-C1-20261229.1`); DBDC run #52604381789 passed both production cross-build jobs. Router hardware L4 has not been performed.
@@ -65,9 +69,11 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect every run attached to the new exact main SHA. Require the IPv6 service-type workflow to PASS and confirm its source checker enforces the complete 36-path allowlist, duplicate rejection and exact push/pull_request parity.
-2. Continue P1 runtime review in IPv6 state handling from the live `net_wan6.c` / `net_lan6.c` callers; the inspected WAN start/stop, DHCPv6 callback generation fence, SIT rollback and LAN6 snapshot/reset paths had no confirmed runtime defect. Do not repeat prior completed startup, service, LAN/WAN or wireless reviews.
-3. Keep firmware evidence scoped to exact SHA `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; L3 passed there, physical-router L4 is NOT VERIFIED. Frozen backup remains immutable.## Mandatory handoff checkpoint
+1. Inspect every push-triggered Action for the corrective commit's exact `main` SHA. Require Wireless radio state to PASS; also verify AI handoff docs and all relevant dependent runs against that same SHA. Triage any exact-head failure from its first causal log line.
+2. Continue the P1 IPv6 runtime review in the live `net_wan6.c` / `net_lan6.c` callers. Prior review found no confirmed defect in WAN start/stop, DHCPv6 callback generation fencing, SIT rollback, and the LAN6 snapshot/reset paths; do not repeat those completed scopes. Choose a distinct caller/callee/error path and add a focused regression for any demonstrated defect.
+3. Keep L3 evidence scoped to `c86ccbbe267760d2a9b9b84407f810a07dcacc8c`; later source changes do not inherit its firmware result. Hardware L4 remains NOT VERIFIED. Preserve the frozen backup.
+
+## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. A documentation edit is conditional on a material state change.
 

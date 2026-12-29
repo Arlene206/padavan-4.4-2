@@ -3395,8 +3395,8 @@ jobs:
                       isolation_restore_pos < isolation_result_pos < isolation_fallback_pos
                   ), signature
                   isolation_offset = isolation_fallback_pos + 1
-              assert "test_guest_isolation_failure_preserves_errno" in tests
-              assert "test_guest_isolation_failure_preserves_errno();" in tests
+              assert "test_guest_isolation_failure_preserves_errno" in radio_test
+              assert "test_guest_isolation_failure_preserves_errno();" in radio_test
 
               bringup_call = f"operation_status=wif_control({main_ifname},1);"
               bringup_pos = ap_compact.index(bringup_call)
