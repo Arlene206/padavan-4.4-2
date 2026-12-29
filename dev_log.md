@@ -1,3 +1,9 @@
+## 2026-12-29 — Normalize whitespace in the RT3352 iNIC startup contract
+
+- Exact-head Wireless radio state run `52553318267` on `0365db99812180d0307cd5dc1516f6a7a1add309` passed the policy and shared guest-isolation checks, then failed in the RT3352-specific inline workflow assertion. The status helper call spans lines in C source; the new assertion searched the raw function substring for a single-line literal and raised `ValueError: substring not found`.
+- Changed this narrow contract to search whitespace-compacted source for the iNIC helper call and its nonzero-status gate, requiring both before MLME publication. This corrects the checker representation only; the production implementation is unchanged.
+- Exact-head Wireless radio state and documentation/size Actions must be rechecked. No local target build or router hardware test is claimed.
+
 ## 2026-12-29 — Fix remaining iNIC guest startup workflow assertion
 
 - The exact-head Wireless radio state run `52552970465` on `f5e21b1656f2aea842776bcb8a836a30c10737aa` passed the radio/guest policy executables and shared source checkers, then failed in the workflow's RT3352-specific inline source contract. One remaining assertion still searched for the removed `wif_control_success(IFNAME_INIC_GUEST, 1)` call.
