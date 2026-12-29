@@ -7,6 +7,7 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/services_usb.c"
+      - "scripts/check_usb_printer_firmware_stop.py"
       - "trunk/user/rc/src/usb_printer_stop_rollback_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_stop_rollback_policy.c"
       - "trunk/user/rc/src/usb_printer_lifecycle_lock.h"
@@ -185,6 +186,7 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/services_usb.c"
+      - "scripts/check_usb_printer_firmware_stop.py"
       - "trunk/user/rc/src/usb_printer_stop_rollback_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_stop_rollback_policy.c"
       - "trunk/user/rc/src/usb_printer_lifecycle_lock.h"
@@ -413,6 +415,8 @@ jobs:
             trunk/user/rc/src/tests/usb_printer_stop_rollback_policy.c \
             -o /tmp/usb-printer-stop-rollback-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-stop-rollback-policy
+      - name: Verify USB printer firmware-stop rollback transaction
+        run: python3 scripts/check_usb_printer_firmware_stop.py
       - name: Compile and run storage hotplug firmware-abort restore policy regression
         run: |
           set -eu

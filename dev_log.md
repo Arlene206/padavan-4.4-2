@@ -1,3 +1,9 @@
+## 2026-12-28 — Transactional USB printer firmware-stop rollback
+
+- Fixed a pre-flash abort gap: the generic printer spooler stop intentionally attempts all daemons and aggregates errors, but did not restore members stopped before a later member failed. Firmware preparation now uses a dedicated stop transaction; it holds the printer lifecycle lock, captures executable-bound presence for u2ec/lpd and p9100d–p9109d, aborts before stopping on any UNKNOWN scan, and restarts only the previously-running members after a partial stop failure.
+- The original stop errno remains primary if rollback startup also fails. Generic shutdown stop semantics are unchanged; only the firmware-update path opts into rollback.
+- Added a standalone C policy regression and a source-contract checker in the USB storage hotplug workflow. The exact source SHA must pass both and the complete workflow before this task is closed.
+
 ## 2026-12-28 — Storage stop rollback retry and safe-eject errno isolation (CLOSED — EXACT-SHA PASS)
 
 - `ca459d78abefe991a475db715668162641b3b5bf` clears stale errno before the eject-all storage-stop preflight and before the stop group's independent firewall refresh. The stop-errno source checker now verifies that each stage starts with a clean errno and captures the stage's own failure.

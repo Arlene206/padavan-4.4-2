@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Source-contract checks for transactional USB printer firmware shutdown."""
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+RC_DIR = ROOT / "trunk/user/rc/src"
+usb = (RC_DIR / "services_usb.c").read_text()
+rc = (RC_DIR / "rc.c").read_text()
+rc_header = (RC_DIR / "rc.h").read_text()
+policy = (RC_DIR / "usb_printer_stop_rollback_policy.h").read_text()
+test = (RC_DIR / "tests/usb_printer_stop_rollback_policy.c").read_text()
+
+
+def function_body(source, signature):
+    start = source.find(signature)
+    if start < 0:
+        raise AssertionError("missing function: " + signature)
+    brace = source.find("{", start + len(signature))
+    if brace < 0:
+        raise AssertionError("missing function body: " + signature)
+
+    depth = 0
+    state = "code"
+    index = brace
+    while index < len(source):
+        char = source[index]
+        following = source[index + 1] if index + 1 < len(source) else ""
+        if state == "code":
+            if char == "/" and following == "*":
+                state = "block"
+                index += 1
+            elif char == "/" and following == "/":
+                state = "line"
+                index += 1
+            elif char == '"':
+                state = "string"
+            elif char == "'":
+                state = "char"
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[start:index + 1]
+        elif state in ("string", "char"):
+            if char == "\\\\":
+                index += 1
+            elif (state == "string" and char == '"') or (
+                state == "char" and char == "'"
+            ):
+                state = "code"
+        elif state == "block" and char == "*" and following == "/":
+            state = "code"
+            index += 1
+        elif state == "line" and char == "\\n":
+            state = "code"
+        index += 1
+
+    raise AssertionError("unterminated function: " + signature)
+
+
+snapshot = function_body(
+    usb, "usb_printer_stop_rollback_snapshot(unsigned int *running_mask)"
+)
+restore = function_body(
+    usb, "usb_printer_stop_rollback_restore_unlocked(unsigned int running_mask)"
+)
+transaction = function_body(
+    usb, "stop_usb_printer_spoolers_with_rollback(void)"
+)
+generic_stop = function_body(usb, "stop_usb_printer_spoolers(void)")
+firmware = function_body(rc, "flash_firmware(void)")
+
+assert '#include "usb_printer_stop_rollback_policy.h"' in usb
+assert "usb_printer_daemon_presence_status(process_name, &is_running)" in usb
+assert 'running_mask, "u2ec", USB_PRINTER_STOP_ROLLBACK_U2EC_BIT' in snapshot
+assert 'running_mask, "lpd", USB_PRINTER_STOP_ROLLBACK_LPD_BIT' in snapshot
+assert 'char process_name[] = "p9100d";' in snapshot
+assert "process_name[4] = (char)('0' + port);" in snapshot
+assert "port < 10" in snapshot
+assert "usb_printer_stop_rollback_snapshot_record(" in snapshot
+
+# Snapshot every enabled daemon while holding the common lock, before any stop.
+lock_at = transaction.index("usb_printer_lifecycle_lock_acquire()")
+snapshot_at = transaction.index("usb_printer_stop_rollback_snapshot(&running_mask)")
+stop_at = transaction.index("stop_usb_printer_spoolers_unlocked()")
+stop_errno_at = transaction.index("stop_errno = errno;", stop_at)
+rollback_at = transaction.index("usb_printer_stop_rollback_restore_unlocked(", stop_errno_at)
+rollback_errno_at = transaction.index("rollback_errno = errno;", rollback_at)
+primary_errno_at = transaction.index("usb_printer_stop_rollback_result_errno(", rollback_errno_at)
+finish_at = transaction.rindex("usb_printer_lifecycle_finish(lock_fd, stop_status)")
+assert lock_at < snapshot_at < stop_at < stop_errno_at < rollback_at < rollback_errno_at < primary_errno_at < finish_at
+assert "if (stop_status != 0)" in transaction[stop_errno_at:rollback_at]
+assert "errno = saved_errno;" in transaction[primary_errno_at:finish_at]
+assert "stop_usb_printer_spoolers_with_rollback()" not in generic_stop
+
+# Roll back only members confirmed RUNNING before the stop. Keep attempting
+# independent members, and preserve the first rollback-start error for logs.
+for bit, starter in (
+    ("USB_PRINTER_STOP_ROLLBACK_U2EC_BIT", "start_u2ec()"),
+    ("USB_PRINTER_STOP_ROLLBACK_LPD_BIT", "start_lpd()"),
+):
+    assert "if (running_mask & " + bit + ")" in restore
+    assert starter in restore
+for port in range(10):
+    assert "USB_PRINTER_STOP_ROLLBACK_P910_BIT(port)" in restore
+assert "start_p910nd(devlp)" in restore
+assert "usb_printer_record_rollback_start_status(" in restore
+assert "first_status != 0 ? first_errno : 0" in restore
+
+# The firmware path must use the transactional API and unwind both the
+# storage snapshot and background service snapshot if printer shutdown fails.
+assert "int stop_usb_printer_spoolers_with_rollback(void);" in rc_header
+firmware_stop_at = firmware.index(
+    "usb_stop_status = stop_usb_printer_spoolers_with_rollback();"
+)
+firmware_stop_failure = firmware.index("if (usb_stop_status != 0)", firmware_stop_at)
+firmware_storage_restore = firmware.index(
+    "firmware_update_restore_storage_devices(storage_snapshot);",
+    firmware_stop_failure,
+)
+firmware_background_restore = firmware.index(
+    "firmware_update_restore_background_services(&background_services);",
+    firmware_stop_failure,
+)
+firmware_abort_return = firmware.index("return -1;", firmware_stop_failure)
+assert firmware_stop_at < firmware_stop_failure < firmware_storage_restore < firmware_background_restore < firmware_abort_return
+assert "usb_stop_status = stop_usb_printer_spoolers();" not in firmware
+
+assert "usb_printer_stop_rollback_snapshot_record(" in policy
+assert "usb_printer_stop_rollback_result_errno(" in policy
+for marker in (
+    "test_snapshot_records_only_verified_running_daemons",
+    "test_unknown_inventory_aborts_snapshot_without_mutating_mask",
+    "test_invalid_snapshot_arguments_fail_closed",
+    "test_original_stop_errno_wins_over_rollback_failure",
+):
+    assert marker + "();" in test
+
+print("USB printer firmware-stop rollback source contract: PASS")
