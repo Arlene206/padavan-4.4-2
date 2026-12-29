@@ -484,15 +484,19 @@ assert rgmii_enable in inic_start
 assert radio_off_transition in inic_start_compact
 assert radio_on_transition in inic_start_compact
 assert inic_start_compact.index(initial_isolate.replace(" ", "")) < inic_start_compact.index(rgmii_enable.replace(" ", ""))
+ifup_normalize_at = inic_start_compact.index(ifup_normalize)
+ifup_failure_gate_at = inic_start_compact.index(ifup_failure_gate, ifup_normalize_at)
+ifup_errno_restore_at = inic_start_compact.index(ifup_errno_restore, ifup_failure_gate_at)
+ifup_failure_jump_at = inic_start_compact.index(ifup_failure_jump, ifup_failure_gate_at)
 assert (
     inic_start_compact.index(radio_off_transition)
     < inic_start_compact.index(ifup_errno_clear)
     < inic_start_compact.index(ifup_call)
     < inic_start_compact.index(ifup_errno_capture)
-    < inic_start_compact.index(ifup_normalize)
-    < inic_start_compact.index(ifup_failure_gate)
-    < inic_start_compact.index(ifup_errno_restore, inic_start_compact.index(ifup_failure_gate))
-    < inic_start_compact.index(ifup_failure_jump, inic_start_compact.index(ifup_failure_gate))
+    < ifup_normalize_at
+    < ifup_failure_gate_at
+    < ifup_errno_restore_at
+    < ifup_failure_jump_at
     < inic_start_compact.index(radio_on_transition)
     < inic_start_compact.index(bridge_call)
 )

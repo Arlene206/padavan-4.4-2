@@ -1,3 +1,9 @@
+## 2026-12-29 — Anchor iNIC interface failure gate after status normalization
+
+- Exact-head iNIC signal run `52555502907` on `ddb73b7cb8c5718a228b456f1c5984e3db9062a7` passed all four compiled policy executables, then failed in the new source-order assertion: `start_inic_mii()` contains an earlier unrelated `if (operation_status != 0)` for reset settling before the AP radio-off transition.
+- The contract now locates the interface-UP failure gate only after the raw `wif_control()` errno capture and normalization marker, then checks errno restoration and the fail-start jump before the later radio-on transition and bridge publication.
+- Checker-only correction; exact-head iNIC signal Actions must rerun. No local build or hardware test is claimed.
+
 ## 2026-12-29 — Update APCLI production checker for preserved startup errno
 
 - Exact-SHA Wireless radio state run `52555308797` on `eeac0512089d89d979d9f4726c7105c49e689dec` passed the compiled wireless and guest policy tests, then failed in `scripts/check_guest_lan_isolation_status.py:940`: two older source assertions still expected `wif_control_success(ifname_apcli, 1)`.
