@@ -233,10 +233,19 @@ pl_process_start_time()
             print start_time " " match_mode
         }
     ' "$pl_identity_dir/stat" 2>/dev/null) || return $?
-    set -- $pl_identity_start
-    [ "$#" -eq 2 ] || return 2
-    pl_identity_start_value=$1
-    case "$2" in
+    # Parse the AWK result with parameter expansion rather than IFS-driven
+    # field splitting: this library is sourced into callers that may customize
+    # IFS, and process identity checks must not depend on that shell setting.
+    case "$pl_identity_start" in
+        *' '*) ;;
+        *) return 2 ;;
+    esac
+    pl_identity_start_value=${pl_identity_start%% *}
+    pl_identity_match_mode=${pl_identity_start#* }
+    case "$pl_identity_start_value" in
+        ''|*[!0-9]*) return 2 ;;
+    esac
+    case "$pl_identity_match_mode" in
         comm)
             ;;
         argv0)

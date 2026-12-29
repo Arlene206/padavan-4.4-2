@@ -377,6 +377,40 @@ if pl_process_state test-daemon; then actual=0; else actual=$?; fi
 set -- one two
 [ "$#" -eq 2 ] || fail "procfs scan changed default field splitting after unset IFS"
 IFS=$pl_test_saved_ifs
+
+# Executable start-time parsing and process snapshots must not rely on the
+# caller's IFS. pidof's result is a PID list; the stat parser's result is a
+# separate "start_time match_mode" record with a fixed delimiter.
+pl_test_write_process_stat 123 test-daemon 800
+echo running > "$state_file"
+IFS=:
+pl_custom_ifs_start=$(pl_process_start_time 123 test-daemon) ||
+    fail "start-time lookup failed with custom IFS"
+[ "$pl_custom_ifs_start" = 800 ] ||
+    fail "start-time lookup parsed the stat result using caller IFS"
+[ "$IFS" = ":" ] || fail "start-time lookup changed caller IFS"
+pl_custom_ifs_snapshot=$(pl_process_snapshot test-daemon) ||
+    fail "process snapshot failed with custom IFS"
+[ "$pl_custom_ifs_snapshot" = "123 800" ] ||
+    fail "process snapshot lost identity under custom IFS"
+[ "$IFS" = ":" ] || fail "process snapshot changed caller IFS"
+
+unset IFS
+pl_unset_ifs_start=$(pl_process_start_time 123 test-daemon) ||
+    fail "start-time lookup failed with unset IFS"
+[ "$pl_unset_ifs_start" = 800 ] ||
+    fail "start-time lookup changed result with unset IFS"
+[ "${IFS+x}" != x ] || fail "start-time lookup set caller IFS"
+pl_unset_ifs_snapshot=$(pl_process_snapshot test-daemon) ||
+    fail "process snapshot failed with unset IFS"
+[ "$pl_unset_ifs_snapshot" = "123 800" ] ||
+    fail "process snapshot changed result with unset IFS"
+[ "${IFS+x}" != x ] || fail "process snapshot set caller IFS"
+IFS=$pl_test_saved_ifs
+rm -rf "$PL_PROC_ROOT/123"
+echo absent > "$state_file"
+echo "process identity snapshots are independent of caller IFS: PASS"
+
 case "$-" in *f*) fail "test expected pathname expansion to be enabled" ;; esac
 set -f
 if pl_process_state test-daemon; then actual=0; else actual=$?; fi
