@@ -81,7 +81,19 @@ pair_publisher = function_body(helper, "dnsmasq_file_publish_pair(FILE *first_fp
 pair_transaction = function_body(helper, "dnsmasq_file_publish_pair_with_ops(")
 set_section = helper[helper.index(
     "/* Publish up to three related outputs as one rollback-capable transaction."):]
-set_publisher = function_body(set_section, "dnsmasq_file_publish_set_with_ops(")
+set_implementation_start = set_section.rindex(
+    "static inline int\\ndnsmasq_file_publish_set_with_cleanup_status_ops("
+)
+set_implementation = set_section[set_implementation_start:]
+set_publisher = function_body(
+    set_implementation, "dnsmasq_file_publish_set_with_cleanup_status_ops("
+)
+legacy_set_start = set_section.rindex(
+    "static inline int\\ndnsmasq_file_publish_set_with_ops("
+)
+legacy_set_wrapper = function_body(
+    set_section[legacy_set_start:], "dnsmasq_file_publish_set_with_ops("
+)
 pair_compact = " ".join(pair_publisher.split())
 pair_transaction_compact = " ".join(pair_transaction.split())
 set_compact = " ".join(set_publisher.split())
@@ -114,6 +126,13 @@ assert "test_publish_set_second_rename_failure_restores_all_published_paths" in 
 assert "fsync_fail_call = fsync_call_count + 1;" in test
 assert "fsync_calls_before + 18" in test
 assert "dnsmasq_file_publish_set_with_ops(" in helper
+assert "dnsmasq_file_publish_set_with_cleanup_status_ops(" in legacy_set_wrapper
+assert "publish_fn, NULL" in " ".join(legacy_set_wrapper.split())
+assert "DNSMASQ_FILE_ABORT_CLOSE(staged_files[i])" in set_publisher
+assert "if (close_errno && cleanup_errno == 0)" in set_publisher
+assert "*cleanup_status = cleanup_errno;" in set_publisher
+assert "test_publish_set_reports_unprocessed_stream_close_failure" in test
+
 
 
 assert "test_xupnpd_pair_preserves_modes_and_rolls_back" in test

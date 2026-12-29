@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `0906ce43be48faea84d1b8e3e6c2f80233413ea2` (`fix(miniupnpd): report LAN probe socket close failures`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `f97ab6d14b51a36c02d69334c722dbec1a123633` (`fix(dnsmasq): report staged stream close failures on rollback`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -40,10 +40,10 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect MiniUPnP LAN probe socket-close checker and daemon-policy test on exact SHA `0906ce43...`.
+1. MiniUPnP daemon lifecycle run #52580178170 completed SUCCESS on exact SHA `f97ab6d...`, including the LAN probe socket-close checker and daemon-policy test.
 2. Timezone environment regression #52579010531 completed SUCCESS on exact SHA `92e5a42...`, including storage-time GNU89 sanitizer test and checker.
-3. Inspect exact-head DNSMasq lifecycle run #52579716162 triggered by the current staged-stream close-status change; confirm both ASAN/UBSAN C regression and source contract.
-4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA; latest same-head queue IDs are #52579716220 and #52579716390.
+3. Rerun DNSMasq lifecycle after aligning `check_xupnpd_config_pair.py` with the new cleanup-status publisher; exact run #52580178248 passed the ASAN/UBSAN C regression then stopped at the stale source checker.
+4. Reconcile XY-C1 Build/TRX/artifact and Wireless DBDC board builds on one identical production-source SHA; latest same-head queue IDs on `f97ab6d...` are #52580178533 and #52580178021.
 5. Continue independent WAN/PPP/process-lifecycle fixes while other Actions remain pending.
 
 ## Mandatory handoff checkpoint

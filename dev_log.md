@@ -1,3 +1,8 @@
+## 2026-12-29 — Update XUPnP source contract for publisher cleanup status API
+
+- Exact-head DNSMasq run #52580178248 on `f97ab6d14b51a36c02d69334c722dbec1a123633` compiled and passed the new ASAN/UBSAN staged-file C regression, then failed at `scripts/check_xupnpd_config_pair.py`: it expected the old `dnsmasq_file_publish_set_with_ops()` implementation body to contain backup creation.
+- The implementation now lives in `dnsmasq_file_publish_set_with_cleanup_status_ops()`, while the legacy API is an intentionally preserved wrapper. Updated the XUPnP checker to follow the new implementation and assert that the legacy wrapper still delegates with a null cleanup-status pointer. No production source changes in this checker-only repair.
+
 ## 2026-12-29 — Surface staged-stream close failures after DNSMasq set rollback
 
 - `dnsmasq_file_publish_set_with_ops()` closed all still-unprocessed staged streams after an earlier member failed, but discarded `fclose()` results. The caller's FILE pointers were nulled, so `fill_static_ethers()` could not retry or report the secondary close failure.
