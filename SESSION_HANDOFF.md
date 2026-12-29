@@ -5,12 +5,16 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 6125bd356d18d4d6ba253b094bf7bef6a057e4e1 (`fix(init): establish trusted PATH in device bootstrap`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 31423e25771273a81967816387bc03323ba30c8a (`fix(init): preserve dev_init executable mode`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- Exact-head CI repair in this checkpoint: PID 1 mdev #52601651823 and AliyunDrive #52601651780 both exposed duplicated `check_dev_init_boot.py` assertions still expecting bare `system("dev_init.sh...")` even though `init.c` now invokes `/sbin/dev_init.sh`. All seven remaining stale command references are updated to the absolute path.
+- The AI handoff run #52601651836 found the roadmap over its 128 KiB hard limit (132465 bytes). Removed only this session's three just-added PID 1 roadmap headings; the actual implementation and regression history remains in `dev_log.md` and this handoff.
+- Separate unresolved Process lifecycle failure on #52601651810: the root-run `process_pidfile_write()` test hit UNKNOWN/EAGAIN for procfs PID 111 while scanning `pidfile-test`; investigate the exact procfs read stage before changing production behavior.
 
 - Immediate executable-mode correction in this checkpoint: the previous complete-tree update retained `dev_init.sh` contents but accidentally changed its tracked mode from `100755` to `100644`. That would make PID 1's direct `/sbin/dev_init.sh` execution fail. The current tree restores `100755`; the checker now asserts the script's execute bits.
 
@@ -90,6 +94,13 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- Exact SHA `31423e25771273a81967816387bc03323ba30c8a`:
+  - PASS: Process lifecycle inventory #52601651671; 802.1x #52601651816; MiniUPnP NFQUEUE #52601652207, SSDP header #52601651856, UDP datagram #52601651809, network input #52601651778, options parser #52601651773, select descriptor #52601651762; HTTPD #52601651691; IAPP #52601651689.
+  - FAIL (stale source contract): PID 1 mdev #52601651823 and AliyunDrive WebDAV #52601651780. Both invoked `check_dev_init_boot.py`; the first stale assertion expected the pre-absolute `dev_init.sh` command. The full seven remaining bare-path checks are corrected in this checkpoint.
+  - FAIL (documentation size): AI handoff #52601651836 measured `REFACTOR_ROADMAP.md` at 132465 bytes against a 131072-byte hard cap. The three PID 1 headings added at the start of this session have been removed.
+  - FAIL (separate process test): Process lifecycle #52601651810 reached the root-run PID-file identity regression, where `process_pidfile_write(stale_path, "pidfile-test")` failed after procfs scan UNKNOWN/EAGAIN for PID 111. Preserve this as an open investigation; the earlier inventory workflow is not a replacement for this regression.
+  - IN_PROGRESS at last poll: XY-C1 #52601651803 and USB storage #52601651769. No firmware L3 claim.
+
 - Exact SHA `6125bd356d18d4d6ba253b094bf7bef6a057e4e1` added the trusted PATH prologue but accidentally changed `dev_init.sh` from executable Git mode `100755` to `100644`. The current follow-up restores `100755` and adds an executable-mode source-checker assertion. Treat SHA 6125 as superseded; validate the repaired follow-up SHA only.
 
 - Exact SHA `d291635901ff6861ca68c826c0e9c1071a5c26f3` triggered 23 push workflows after the PID 1 absolute-entry-path fix. At first inspection, Process lifecycle inventory #52601030655, Process lifecycle regression #52601030715, PID 1 emergency shutdown #52601030654, PID 1 notification queue #52601030644, XY-C1 #52601030793 and dependent host/DBDC workflows were QUEUED or PENDING; no PASS is claimed. The present PATH-prologue follow-up supersedes that source SHA and requires exact-head reruns.
@@ -110,9 +121,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Process/PID 1 and XY-C1 Actions for the latest main SHA. Confirm the PID 1 checker validates both absolute invocation forms, the trusted PATH prologue and the `dev_init.sh` executable mode (`100755`).
-2. Treat the temporary SHA `6125bd356d18d4d6ba253b094bf7bef6a057e4e1` as superseded because its script mode was not executable; diagnose any workflow fallout only if required. The repaired follow-up SHA is the valid candidate for boot verification.
-3. Continue another caller-backed P1/service lifecycle defect while XY-C1 builds. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
+1. Inspect the exact-head Actions for this checker/roadmap correction. Confirm PID 1 mdev and AliyunDrive pass `check_dev_init_boot.py`, AI handoff passes the 128 KiB roadmap limit, and the Process PID-file regression has been independently diagnosed or rerun.
+2. Continue the Process PID-file UNKNOWN/EAGAIN investigation from #52601651810. Determine which of the three cmdline/stat snapshot comparisons returned EAGAIN before changing the fail-closed procfs policy.
+3. Recheck XY-C1 #52601651803 and USB storage #52601651769. L3 requires same-SHA Build XY-C1, TRX verification and artifact upload. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

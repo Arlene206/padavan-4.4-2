@@ -1,3 +1,10 @@
+## 2026-12-29 — Align PID 1 source contracts and trim the live roadmap
+
+- Exact SHA `31423e25771273a81967816387bc03323ba30c8a` passed Process lifecycle inventory #52601651671 and multiple independent 802.1x/MiniUPnP/HTTPD/IAPP suites. PID 1 mdev security #52601651823 and AliyunDrive WebDAV #52601651780 both stopped at the stale `dev_init.sh` source-contract assertion; the production source uses the absolute `/sbin/dev_init.sh` path.
+- Updated every remaining duplicate contract in `check_dev_init_boot.py` to require the absolute normal/low-RAM invocations. The same stale checker runs in both failing workflows.
+- AI handoff validation #52601651836 found `REFACTOR_ROADMAP.md` exceeded its 131072-byte hard limit (132465 bytes). Removed only the three PID 1 notes just added by this session; the implementation facts remain in this log and `SESSION_HANDOFF.md`.
+- Process lifecycle run #52601651810 independently failed in the root-run PID-file regression: the live procfs inventory returned UNKNOWN/EAGAIN for PID 111 while `process_pidfile_write()` was scanning for `pidfile-test`. This test/runtime failure remains under investigation; no Process lifecycle PASS is claimed for this SHA.
+
 ## 2026-12-29 — Preserve the executable mode of PID 1 device initialization
 
 - The PATH-prologue update accidentally recreated the tracked `dev_init.sh` blob with Git mode `100644`, although this script is invoked directly by `system("/sbin/dev_init.sh")` and was tracked executable (`100755`). That mode would make PID 1's boot-critical script fail with `EACCES`.
