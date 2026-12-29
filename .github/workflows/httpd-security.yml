@@ -2927,7 +2927,7 @@ jobs:
           assert "treating as AP (status=%d)" in lan_bound
           assert "get_ap_mode()" not in lan_bound
           assert "refresh_hosts = lan_dhcp_hosts_refresh_required(" in lan_bound
-          assert "is_changed, is_renew, refresh_as_ap)" in lan_bound_compact
+          assert "is_changed, is_renew, refresh_as_ap, hosts_retry_pending)" in lan_bound_compact
           assert "lan_dhcp_hosts_refresh_ap_mode_resolve" in lan_callback_policy
           assert "test_host_refresh_treats_unknown_mode_as_ap" in lan_callback_test
           assert 'nvram_match("lan_hosts_retry"' not in lan_bound
