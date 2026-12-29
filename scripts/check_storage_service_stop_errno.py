@@ -664,3 +664,29 @@ assert (
 )
 
 print("Storage daemon start/stop errno provenance and final-state regression: PASS")
+
+# A failed NFS exports rename may require staged-file cleanup before logging.
+# The original rename errno must survive both cleanup and the diagnostic.
+nfs_exports = "".join(body("write_nfsd_exports(void)").split())
+nfs_rename_failure = nfs_exports.index(
+    "if(rename(staged_path,exports_file)!=0){"
+)
+nfs_rename_errno = nfs_exports.index(
+    "saved_errno=errno?errno:EIO;", nfs_rename_failure
+)
+nfs_rename_cleanup = nfs_exports.index(
+    "config_file_unlink_staged(staged_path);", nfs_rename_errno
+)
+nfs_rename_log = nfs_exports.index(
+    'logmessage("Storage","cannotpublishcustomNFSexportslink(errno%d)",saved_errno);',
+    nfs_rename_cleanup,
+)
+nfs_rename_restore = nfs_exports.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", nfs_rename_log
+)
+nfs_rename_return = nfs_exports.index("return-1;", nfs_rename_restore)
+assert (
+    nfs_rename_failure < nfs_rename_errno < nfs_rename_cleanup
+    < nfs_rename_log < nfs_rename_restore < nfs_rename_return
+), "NFS exports publication must preserve the rename errno after staging cleanup and logging"
+

@@ -3736,6 +3736,7 @@ write_nfsd_exports(void)
 			config_file_unlink_staged(staged_path);
 			errno = saved_errno;
 			logmessage("Storage", "cannot publish custom NFS exports link (errno %d)", saved_errno);
+			rc_service_lifecycle_restore_errno(saved_errno);
 			return -1;
 		}
 		/*
