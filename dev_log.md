@@ -1,3 +1,7 @@
+## 2026-12-28 — Correct C line-comment parsing in printer source checker
+
+- The source-contract parser now recognizes a real newline when leaving a C `//` comment; keep only the single Python escape sequence. This prevents comments in `flash_firmware()` from being treated as extending through the rest of the source file.
+
 ## 2026-12-28 — Tighten printer rollback source validation
 
 - Use a fixed-width single-character rewrite for `/dev/usb/lp0`–`lp9` rollback paths rather than formatting a fixed range through a general integer `snprintf`.

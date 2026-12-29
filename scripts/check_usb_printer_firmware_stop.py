@@ -54,7 +54,7 @@ def function_body(source, signature):
         elif state == "block" and char == "*" and following == "/":
             state = "code"
             index += 1
-        elif state == "line" and char == "\\n":
+        elif state == "line" and char == "\n":
             state = "code"
         index += 1
 
