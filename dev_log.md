@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve timezone helper errno after diagnostics
+
+- `setenv_tz()` and `setkernel_tz()` computed deterministic status values, assigned errno, logged the failure, then returned without restoring errno. Syslog may overwrite errno, so PID 1, watchdog and command callers could lose the actual checked NVRAM, environment-publication, clock-read or time-conversion failure.
+- Restore `errno = status` immediately after each of the eight diagnostics (two in `setenv_tz`, six in `setkernel_tz`). Extend `scripts/check_timezone_env.py` to assert errno is set before each log and restored between log and return, including the kernel `settimeofday` failure branch. Timezone fallback, conversion, kernel-update and cache semantics are unchanged.
+- Parent SHA `e65daefedfea7b7bd00525fe81cafc628e080266` had all 54 push workflows queued at the last full poll, including watchdog #52468817808, Process #52468817756, XY-C1 #52468817908 and AI handoff #52468817498. New exact-head timezone and firmware checks are required.
+
 ## 2026-12-29 — Preserve CPU watchdog config and module restart errno
 
 - Both public CPU watchdog entry points logged a checked `watchdog_cpu` NVRAM-read failure and returned without restoring the status errno. `restart_watchdog_cpu()` also logged the result of the verified module-state transition without first setting errno to that status or restoring it afterward; the policy helper reports positive errno-style statuses but does not update the thread errno.

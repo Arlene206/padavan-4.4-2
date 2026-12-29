@@ -60,6 +60,33 @@ for marker in (
     assert marker in mapping_regression, marker
 
 timezone = body(rc, "setenv_tz(void)")
+timezone_kernel = body(rc, "setkernel_tz(void)")
+
+def require_errno_survives_log(function_body, diagnostic, label):
+    diagnostic_at = function_body.index(diagnostic)
+    log_at = function_body.rfind("logmessage(", 0, diagnostic_at)
+    errno_before = function_body.rfind("errno = status;", 0, log_at)
+    errno_after = function_body.index("errno = status;", diagnostic_at)
+    return_at = function_body.index("return status;", errno_after)
+    assert errno_before >= 0, label + ": errno must be set before logging"
+    assert log_at < diagnostic_at < errno_after < return_at, label
+
+for diagnostic in (
+    "cannot update timezone environment because NVRAM read or value validation failed",
+    "cannot publish timezone environment",
+):
+    require_errno_survives_log(timezone, diagnostic, "setenv_tz")
+
+for diagnostic in (
+    "cannot read system time for kernel timezone update",
+    "cannot convert UTC time for kernel timezone update",
+    "cannot convert local time for kernel timezone update",
+    "cannot normalize UTC time for kernel timezone update",
+    "cannot normalize local time for kernel timezone update",
+    "cannot update kernel timezone (minuteswest=%d, status=%d)",
+):
+    require_errno_survives_log(timezone_kernel, diagnostic, "setkernel_tz")
+
 compact = " ".join(timezone.split())
 assert '#include "timezone_env_policy.h"' in rc
 assert 'nvram_get_checked("time_zone_x", &time_zone)' in compact

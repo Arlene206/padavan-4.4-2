@@ -3876,6 +3876,7 @@ setenv_tz(void)
 		logmessage(LOGNAME,
 			   "cannot update timezone environment because NVRAM read or value validation failed (status=%d)",
 			   status);
+			   errno = status;
 		return status;
 	}
 
@@ -3888,6 +3889,7 @@ setenv_tz(void)
 		errno = status;
 		logmessage(LOGNAME,
 			   "cannot publish timezone environment (status=%d)", status);
+			   errno = status;
 		return status;
 	}
 	return 0;
@@ -3912,6 +3914,7 @@ setkernel_tz(void)
 		logmessage(LOGNAME,
 			   "cannot read system time for kernel timezone update (status=%d)",
 			   status);
+			   errno = status;
 		return status;
 	}
 
@@ -3922,6 +3925,7 @@ setkernel_tz(void)
 		logmessage(LOGNAME,
 			   "cannot convert UTC time for kernel timezone update (status=%d)",
 			   status);
+			   errno = status;
 		return status;
 	}
 
@@ -3932,6 +3936,7 @@ setkernel_tz(void)
 		logmessage(LOGNAME,
 			   "cannot convert local time for kernel timezone update (status=%d)",
 			   status);
+			   errno = status;
 		return status;
 	}
 
@@ -3944,6 +3949,7 @@ setkernel_tz(void)
 		logmessage(LOGNAME,
 			   "cannot normalize UTC time for kernel timezone update (status=%d)",
 			   status);
+			   errno = status;
 		return status;
 	}
 
@@ -3955,6 +3961,7 @@ setkernel_tz(void)
 		logmessage(LOGNAME,
 			   "cannot normalize local time for kernel timezone update (status=%d)",
 			   status);
+			   errno = status;
 		return status;
 	}
 
@@ -3980,6 +3987,7 @@ setkernel_tz(void)
 		logmessage(LOGNAME,
 			   "cannot update kernel timezone (minuteswest=%d, status=%d)",
 			   tz.tz_minuteswest, status);
+			   errno = status;
 	} else {
 		tz_minuteswest_valid = 1;
 	}
