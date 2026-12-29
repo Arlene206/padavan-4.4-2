@@ -883,6 +883,7 @@ int stop_p910nd(void);
 int safe_remove_usb_device(int port, const char *dev_name);
 int restart_usb_printer_spoolers(void);
 int stop_usb_printer_spoolers(void);
+int stop_usb_printer_spoolers_with_rollback(void);
 int try_start_usb_printer_spoolers(void);
 int try_start_usb_modem_to_wan(void);
 #endif

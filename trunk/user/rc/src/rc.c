@@ -3536,7 +3536,7 @@ flash_firmware(void)
 	{
 		int usb_stop_status;
 		errno = 0;
-		usb_stop_status = stop_usb_printer_spoolers();
+		usb_stop_status = stop_usb_printer_spoolers_with_rollback();
 		if (usb_stop_status != 0) {
 			saved_errno = errno > 0 ? errno : EIO;
 			logmessage(LOGNAME, "firmware update aborted: USB printer daemons did not stop (status=%d)",

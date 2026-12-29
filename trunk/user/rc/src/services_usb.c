@@ -61,6 +61,7 @@
 #include "usb_printer_executable_policy.h"
 #include "usb_printer_start_policy.h"
 #include "usb_printer_lifecycle_lock.h"
+#include "usb_printer_stop_rollback_policy.h"
 #include "service_lifecycle_policy.h"
 
 static ssize_t
@@ -1191,6 +1192,162 @@ stop_usb_printer_spoolers(void)
 	return usb_printer_lifecycle_finish(lock_fd, stop_status);
 }
 
+enum {
+	USB_PRINTER_STOP_ROLLBACK_U2EC_BIT = (1U << 10),
+	USB_PRINTER_STOP_ROLLBACK_LPD_BIT = (1U << 11)
+};
+
+#define USB_PRINTER_STOP_ROLLBACK_P910_BIT(port) (1U << (port))
+
+static int
+usb_printer_stop_rollback_record_daemon(unsigned int *running_mask,
+					const char *process_name,
+					unsigned int daemon_bit)
+{
+	int is_running = 0;
+	int status;
+
+	status = usb_printer_daemon_presence_status(process_name, &is_running);
+	return usb_printer_stop_rollback_snapshot_record(
+		running_mask, daemon_bit, status, is_running);
+}
+
+static int
+usb_printer_stop_rollback_snapshot(unsigned int *running_mask)
+{
+	char process_name[] = "p9100d";
+	int port, status;
+
+	if (!running_mask) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*running_mask = 0;
+#if defined(SRV_U2EC)
+	status = usb_printer_stop_rollback_record_daemon(
+		running_mask, "u2ec", USB_PRINTER_STOP_ROLLBACK_U2EC_BIT);
+	if (status != 0)
+		return status;
+#endif
+#if defined(SRV_LPRD)
+	status = usb_printer_stop_rollback_record_daemon(
+		running_mask, "lpd", USB_PRINTER_STOP_ROLLBACK_LPD_BIT);
+	if (status != 0)
+		return status;
+#endif
+	for (port = 0; port < 10; port++) {
+		process_name[4] = (char)('0' + port);
+		status = usb_printer_stop_rollback_record_daemon(
+			running_mask, process_name, (1U << port));
+		if (status != 0)
+			return status;
+	}
+	errno = 0;
+	return 0;
+}
+
+static void
+usb_printer_record_rollback_start_status(int *first_status,
+					 int *first_errno,
+					 const char *daemon, int status)
+{
+	int operation_errno;
+
+	if (status == 0)
+		return;
+	operation_errno = errno > 0 ? errno :
+		(status > 0 ? status : EIO);
+	if (*first_status == 0) {
+		*first_status = status;
+		*first_errno = operation_errno;
+	}
+	logmessage("USB Printer",
+		   "%s rollback restart failed (status=%d, errno=%d)",
+		   daemon, status, operation_errno);
+	errno = *first_errno;
+}
+
+static int
+usb_printer_stop_rollback_restore_unlocked(unsigned int running_mask)
+{
+	int first_status = 0, first_errno = 0, status, port;
+	char devlp[sizeof("/dev/usb/lp9")];
+
+#if defined(SRV_U2EC)
+	if (running_mask & USB_PRINTER_STOP_ROLLBACK_U2EC_BIT) {
+		errno = 0;
+		status = start_u2ec();
+		usb_printer_record_rollback_start_status(
+			&first_status, &first_errno, "u2ec", status);
+	}
+#endif
+#if defined(SRV_LPRD)
+	if (running_mask & USB_PRINTER_STOP_ROLLBACK_LPD_BIT) {
+		errno = 0;
+		status = start_lpd();
+		usb_printer_record_rollback_start_status(
+			&first_status, &first_errno, "lpd", status);
+	}
+#endif
+	for (port = 0; port < 10; port++) {
+		if (!(running_mask & USB_PRINTER_STOP_ROLLBACK_P910_BIT(port)))
+			continue;
+		if (snprintf(devlp, sizeof(devlp), "/dev/usb/lp%d", port) < 0) {
+			status = EIO;
+			errno = status;
+			usb_printer_record_rollback_start_status(
+				&first_status, &first_errno, "p910nd", status);
+			continue;
+		}
+		errno = 0;
+		status = start_p910nd(devlp);
+		usb_printer_record_rollback_start_status(
+			&first_status, &first_errno, devlp, status);
+	}
+	errno = first_status != 0 ? first_errno : 0;
+	return first_status;
+}
+
+int
+stop_usb_printer_spoolers_with_rollback(void)
+{
+	int lock_fd, status, stop_status, stop_errno;
+	int rollback_status = 0, rollback_errno = 0, saved_errno;
+	unsigned int running_mask = 0;
+
+	lock_fd = usb_printer_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+
+	/*
+	 * Capture each daemon's executable-bound state before changing any
+	 * member. An incomplete inventory must abort before the group is stopped.
+	 */
+	status = usb_printer_stop_rollback_snapshot(&running_mask);
+	if (status != 0) {
+		errno = status;
+		return usb_printer_lifecycle_finish(lock_fd, status);
+	}
+
+	errno = 0;
+	stop_status = stop_usb_printer_spoolers_unlocked();
+	stop_errno = errno;
+	if (stop_status != 0) {
+		rollback_status = usb_printer_stop_rollback_restore_unlocked(
+			running_mask);
+		rollback_errno = errno;
+		saved_errno = usb_printer_stop_rollback_result_errno(
+			stop_status, stop_errno, rollback_status, rollback_errno);
+		if (rollback_status != 0)
+			logmessage("USB Printer",
+				   "printer daemon stop failed and rollback was incomplete (stop_status=%d, stop_errno=%d, rollback_status=%d, rollback_errno=%d)",
+				   stop_status, stop_errno, rollback_status,
+				   rollback_errno);
+		errno = saved_errno;
+	}
+
+	return usb_printer_lifecycle_finish(lock_fd, stop_status);
+}
 static int
 usb_printer_spoolers_start_transaction(int call_fw)
 {
