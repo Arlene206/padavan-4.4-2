@@ -1,3 +1,9 @@
+## 2026-12-29 — Restore errno at hard LAN service-start gates
+
+- `start_lan()` returns early when bridge readiness is unverified, the LAN identity snapshot fails, or bridge address setup fails. These branches assigned a normalized status before `logmessage()` but did not restore it afterward, so the lifecycle caller could observe the logger's errno instead of the original startup cause.
+- Restore the corresponding status after each diagnostic without changing the returned status or fail-closed behavior.
+- Extend `scripts/check_bridge_init_waits.py` to enforce assignment → log → restore → return at all three gates. Existing LAN bridge workflow already triggers on `net_lan.c` and runs this checker. Parent SHA `8f434e4a7e85bc59581ace3b5e5ff650798a7e97` router-runtime NVRAM #52472731553, LAN bridge #52472731734, Process #52472731110/#52472731423, watchdog #52472731693, XY-C1 #52472731177, EEPROM #52472731521, WAN route #52472731771 and AI handoff #52472731468 were queued.
+
 ## 2026-12-29 — Preserve LAN NVRAM reset errno through PID 1 fatal startup gate
 
 - `reset_lan_vars_status()` and `reset_lan_temp_status()` are called by `nvram_convert_misc_values()` during required early boot initialization. Their error branches logged and returned without restoring the checked status, and `init_router()` then logged the fatal WAN0 NVRAM setup failure once more before returning.

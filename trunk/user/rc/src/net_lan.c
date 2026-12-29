@@ -2448,6 +2448,7 @@ start_lan(int is_ap_mode, int do_wait)
 		logmessage(LOGNAME,
 			   "refusing LAN service activation because init_bridge did not verify required Ethernet topology (status=%d)",
 			   operation_status);
+		errno = operation_status;
 		return lan_interface_start_status;
 	}
 
@@ -2479,6 +2480,7 @@ start_lan(int is_ap_mode, int do_wait)
 		logmessage(LOGNAME,
 			   "cannot snapshot LAN identity before interface activation (status=%d)",
 			   lan_interface_start_status);
+		errno = lan_interface_start_status;
 		return lan_interface_start_status;
 	}
 
@@ -2490,6 +2492,7 @@ start_lan(int is_ap_mode, int do_wait)
 		errno = lan_interface_start_status;
 		logmessage(LOGNAME, "LAN bridge address setup failed; dependent LAN services are blocked (status=%d)",
 			   lan_interface_start_status);
+		errno = lan_interface_start_status;
 		return lan_interface_start_status;
 	}
 	lan_interface_start_status = 0;

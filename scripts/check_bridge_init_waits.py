@@ -711,4 +711,24 @@ assert route_reset < route_call < route_gate < route_log
 assert route_errno_before >= 0
 assert route_log < route_errno_after < return_at
 
+
+# start_lan() is a PID 1 service-start hook. Its hard readiness gates must
+# leave the checked failure errno intact after the log emitted before return.
+start_lan = function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
+for diagnostic in (
+    "refusing LAN service activation because init_bridge did not verify required Ethernet topology",
+    "cannot snapshot LAN identity before interface activation",
+    "LAN bridge address setup failed; dependent LAN services are blocked",
+):
+    diagnostic_at = start_lan.index(diagnostic)
+    log_at = start_lan.rfind("logmessage(", 0, diagnostic_at)
+    errno_before = start_lan.rfind("errno = lan_interface_start_status;", 0, log_at)
+    errno_after = start_lan.index("errno = lan_interface_start_status;", diagnostic_at)
+    return_at = start_lan.index("return lan_interface_start_status;", errno_after)
+    if diagnostic.startswith("refusing LAN service activation"):
+        errno_before = start_lan.rfind("errno = operation_status;", 0, log_at)
+        errno_after = start_lan.index("errno = operation_status;", diagnostic_at)
+    require(errno_before >= 0 and log_at < diagnostic_at < errno_after < return_at,
+            "start_lan must restore hard-gate errno after " + diagnostic)
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")
