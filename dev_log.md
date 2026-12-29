@@ -1,3 +1,9 @@
+## 2026-12-29 — Correct PPPoE WAN checker string-literal expectation
+
+- Exact SHA `ca3ecc97188980dde31dc97e929213e3364e7523` Actions exposed a checker-only failure shared by Firewall Startup, USB modem identity, Process lifecycle regression and XY-C1: the normalized token stream preserves whitespace inside C string literals, while the new checker expected the diagnostic string with all spaces removed.
+- The actual source diagnostic is `"PPPoE passthrough startup incomplete (status=%d)"`; corrected the checker expectation without changing production code. The GNU89 modem WAN policy test and preceding source checks passed before this final assertion failed.
+- Re-run exact-head host/firmware Actions after the correction. DBDC was still in progress at the last poll; do not claim L3 without Build/TRX/artifact PASS on one identical SHA. No L4 test is available.
+
 ## 2026-12-29 — Preserve IPTV errno across rollback, multicast and diagnostics
 
 - Follow-up review found the earlier `start_wan_internal()` capture was too late for some IPTV errors: `launch_viptv_wan()` logs before returning, and static startup continues into multicast after route failure. Both paths could replace the original raw `-1/errno` before the caller captured it.

@@ -20,19 +20,19 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
-- On SHA `7899f53dff40ba8e5629f74434f72c637a50e69c`, the IPTV checker correction was verified by Firewall Startup #52565059952: PASS, and USB modem identity #52565059942: PASS. WAN route #52565059975, WAN DHCP callback #52565060383 and Process lifecycle regression #52565059930: PASS.
-- The mandatory handoff wording was corrected on SHA `8085248f88e8f56a27c6dbfbe3eb04d468a50340`; exact-head AI handoff documentation #52565535780: PASS. Other unrelated MiniUPnP and 802.1x jobs on this docs-only SHA also passed.
-- XY-C1 #52565059871 was still IN_PROGRESS on the product-equivalent SHA `7899f53...` at the last poll. The older XY-C1 run #52564395766 on `fa57fb9...` failed only at the former whitespace-sensitive IPTV source checker after the GNU89 policy tests and earlier source checks passed; the checker correction subsequently passed Firewall and USB exact-head jobs. No product compile failure was established by that old run.
-- Wireless DBDC run #52564396344 on `fa57fb9...` remained IN_PROGRESS for both board builds at last poll. It predates the latest WAN edits and is not evidence for the current product tree.
-- The latest WAN passthrough change requires fresh exact-SHA host regression runs and XY-C1 Build/TRX/artifact verification on the same source SHA before L3 can be claimed. The WDS-only L3 evidence on `722edf694c34b7af28f232c0923a3ffe37c58e18` does not transfer to the later WAN changes.
-- No physical-router L4 validation is claimed. No local checkout/toolchain was available, so no local GNU89 or full firmware build is claimed.
+- SHA `8085248f88e8f56a27c6dbfbe3eb04d468a50340`: AI handoff documentation #52565535780 PASS.
+- On PPPoE startup errno SHA `ca3ecc97188980dde31dc97e929213e3364e7523`, WAN route #52566154548, WAN DHCP #52566154047, AI docs #52566153981, and many independent checks passed, including process lifecycle inventory #52566153559 and MiniUPnP/IPv6/APCLI/WAN IPv4/AP-mode/NVRAM tests.
+- Firewall Startup #52566154098, USB modem identity #52566154011, Process lifecycle regression #52566154036, and XY-C1 #52566154055 all stopped at the same false source-check failure in `check_modem_wan_start_status.py`: the normalized C token stream preserves spaces inside string literals, but the checker incorrectly expected `"PPPoepassthroughstartupincomplete(status=%d)"`. The actual source literal is `"PPPoE passthrough startup incomplete (status=%d)"`. The GNU89 tests preceding this final checker all passed; this is a checker-contract mismatch, not evidence of a product compile/runtime defect.
+- Wireless DBDC #52566154115 was IN_PROGRESS for both board jobs at the last poll.
+- The preceding XY-C1 attempt on SHA `7899f53...` had failed on the earlier IPTV checker mismatch. The current checker correction must be followed by fresh exact-head host and firmware checks.
+- No same-SHA XY-C1 Build/TRX/artifact PASS is yet established for the current WAN source changes. No physical-router L4 validation is claimed; no local checkout/toolchain is available.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and poll host/WAN Actions attached to the newest exact SHA. Diagnose any failure from its job log before editing.
-2. Verify XY-C1 Build, TRX verification and artifact upload on one identical product-source SHA. Do not infer L3 from host tests or an earlier product SHA.
-3. Continue the caller audit for `set_passthrough_pppoe(1)` in system-control refresh and other WAN/router transitions; preserve first errno only where the operation can return raw negative status.
-4. Continue distinct P1 RC/PID 1, service-lifecycle and network/router-state defects from the roadmap; do not reopen closed APCLI/AP/WDS/VPN slices without new caller-backed evidence.
+1. Poll exact-head Actions after this checker correction; verify Firewall, USB modem, Process lifecycle, WAN and XY-C1 jobs progress beyond the corrected final source assertion. Inspect each failing job's actual traceback.
+2. Verify XY-C1 Build, TRX verification and artifact upload on one identical product-source SHA. DBDC Build/TRX/artifact must also be checked on its own exact same SHA.
+3. Patch the caller-backed `restart_all_sysctl()` first-errno gap for `set_passthrough_pppoe(1)`: clear/capture raw `-1/errno`, restore it before return after APP_SMBD work, and add a GNU89 regression + checker contract.
+4. Continue other independent WAN/router lifecycle consumers only when a concrete unchecked `-1/errno` operation and downstream errno-clobber path are found.
 
 ## Mandatory handoff checkpoint
 

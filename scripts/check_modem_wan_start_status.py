@@ -947,7 +947,7 @@ passthrough_status_pos = passthrough_wan_start.index(
     passthrough_status_merge, passthrough_error_pos
 )
 passthrough_log_pos = passthrough_wan_start.index(
-    '"PPPoepassthroughstartupincomplete(status=%d)"', passthrough_status_pos
+    '"PPPoE passthrough startup incomplete (status=%d)"', passthrough_status_pos
 )
 assert (passthrough_pos < passthrough_capture_pos < passthrough_error_pos <
         passthrough_status_pos < passthrough_log_pos)
