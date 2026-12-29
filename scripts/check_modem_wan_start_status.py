@@ -880,7 +880,7 @@ assert iptv_call in wan_start
 iptv_call_pos = wan_start.index(iptv_call)
 iptv_capture = (
     "wan_start_failure_errno = rc_service_start_first_negative_errno("
-    "wan_start_status, wan_start_failure_errno, vlan_result, errno);"
+    " wan_start_status, wan_start_failure_errno, vlan_result, errno);"
 )
 iptv_capture_pos = wan_start.index(iptv_capture, iptv_call_pos)
 iptv_error_pos = wan_start.index("if (vlan_result != 0)", iptv_capture_pos)
