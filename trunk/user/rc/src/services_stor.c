@@ -8107,8 +8107,8 @@ try_start_stor_apps(void)
 		if (rc_service_start_event_is_complete(integrated_start_status)) {
 			marker_status = storage_ack_event_marker_status("usb_hotplug_ms");
 			if (marker_status != 0) {
-				integrated_start_errno = rc_service_start_failure_errno(
-					marker_status, errno);
+				integrated_start_errno = marker_status > 0 ?
+					marker_status : EIO;
 				logmessage("Storage",
 					   "cannot acknowledge USB storage startup event; preserving it for retry (status=%d, errno=%d)",
 					   marker_status, integrated_start_errno);

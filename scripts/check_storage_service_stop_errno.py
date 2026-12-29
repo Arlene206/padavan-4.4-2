@@ -602,9 +602,13 @@ integrated_start = "".join(body("try_start_stor_apps(void)").split())
 integrated_call = integrated_start.index(
     "errno=0;integrated_start_status=start_stor_apps();"
 )
+integrated_marker_errno = integrated_start.index(
+    "integrated_start_errno=marker_status>0?marker_status:EIO;",
+    integrated_call,
+)
 integrated_failure_errno = integrated_start.index(
     "integrated_start_errno=rc_service_start_failure_errno(integrated_start_status,errno);",
-    integrated_call,
+    integrated_marker_errno,
 )
 integrated_failure_log = integrated_start.index(
     'logmessage("Storage","integratedstorageapplicationstartupfailed;',
