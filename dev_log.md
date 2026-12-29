@@ -1,3 +1,9 @@
+## 2026-12-29 — Keep non-MII AP errno local out of RT3352 builds
+
+- A compile-matrix review of the primary AP status propagation change found `operation_errno` is only referenced in the non-RT3352 AP branch of `start_wifi_ap_rt_internal()`; the RT3352 MII branch reuses `operation_status` but does not need that errno local.
+- Moved only `operation_errno` under `#if !defined(USE_RT3352_MII)` to avoid an unused-local warning in MII builds while retaining a shared `operation_status` for the MII startup path.
+- This is a compile-configuration hygiene correction; exact-SHA DBDC and XY-C1 validation remain the required build evidence.
+
 ## 2026-12-29 — Preserve primary AP and iNIC interface startup errors
 
 - The primary 5GHz and 2.4GHz AP bring-up and RT3352 iNIC main-interface bring-up still converted every `wif_control()` failure to generic `-EIO`, discarding the driver errno even though rollback already accepts a normalized concrete status.

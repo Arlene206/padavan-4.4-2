@@ -2775,8 +2775,9 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int isolation_status;
 	int cleanup_status = 0;
 	int guest_control_status, guest_control_errno;
-	int operation_status, operation_errno;
+	int operation_status;
 #if !defined(USE_RT3352_MII)
+	int operation_errno;
 	int guest_status, mlme_status, bridge_status, m2u_status;
 #endif
 #if defined(USE_RT3352_MII)
