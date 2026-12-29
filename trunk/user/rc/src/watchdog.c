@@ -370,10 +370,11 @@ refresh_ntp(void)
 	char *ntp_server;
 
 	if (nvram_transaction_begin(&transaction) != 0) {
-		saved_errno = errno ? errno : EIO;
+		saved_errno = errno > 0 ? errno : EIO;
 		logmessage("NTP Client",
 			   "Cannot begin NVRAM snapshot before refresh (status %d)",
 			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return saved_errno;
 	}
 
@@ -390,6 +391,7 @@ refresh_ntp(void)
 		logmessage("NTP Client",
 			   "Cannot read a complete NTP server snapshot; preserving the running ntpd (status %d)",
 			   snapshot_status);
+		rc_service_lifecycle_restore_errno(snapshot_status);
 		return snapshot_status;
 	}
 
@@ -399,14 +401,17 @@ refresh_ntp(void)
 		logmessage("NTP Client",
 			   "NTP server configuration is invalid; preserving the running ntpd (status %d)",
 			   snapshot_status);
+		rc_service_lifecycle_restore_errno(snapshot_status);
 		return snapshot_status;
 	}
 
 	stop_status = kill_services(svcs, 3, 1);
 	if (!watchdog_ntp_refresh_should_launch(stop_status)) {
+		saved_errno = rc_service_start_failure_errno(stop_status, errno);
 		logmessage("NTP Client",
 			   "Previous ntpd instance did not stop (status %d); refusing overlapping synchronization",
 			   stop_status);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return stop_status;
 	}
 
@@ -417,15 +422,19 @@ refresh_ntp(void)
 			   ntpc_server_idx);
 		ntpc_server_idx = 0;
 		if (watchdog_ntp_next_server_index(ntpc_server_idx,
-						   &next_ntpc_server_idx) != 0)
+						   &next_ntpc_server_idx) != 0) {
+			errno = EINVAL;
 			return EINVAL;
+		}
 	}
 	ntp_server = ntp_addr[ntpc_server_idx];
 	result = eval("/usr/sbin/ntpd", "-qt", "-S", NTPC_DONE_SCRIPT, "-p", ntp_server);
+	saved_errno = errno;
 	/* Rotate after failures too; otherwise an offline primary starves its backup. */
 	ntpc_server_idx = next_ntpc_server_idx;
 
 	logmessage("NTP Client", "Synchronizing time to %s (status %d).", ntp_server, result);
+	errno = saved_errno;
 	return result;
 }
 

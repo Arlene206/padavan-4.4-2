@@ -1,25 +1,25 @@
-## 2026-12-29 continuation checkpoint — source checker and docs budget repair
+## 2026-12-29 continuation checkpoint — watchdog NTP errno propagation
 
 ## Current repository state
 
-- Production commit `a5a1481b923a222265fd33bd75d41432bfb7491e` adds errno capture/normalization/restoration and first-error aggregation around PID 1 `init_router()`'s `start_lan()` call in `trunk/user/rc/src/rc.c`.
-- Follow-up `8272ca206995dc591e3319eb2b550a023accbb43` fixes four new source-contract checks in `scripts/check_bridge_init_waits.py` to use the file's existing native `assert` convention. Parent `a5a1481` LAN bridge run #52474664483 had passed all GNU89/ASan/UBSan policy executables and `check_lan_restart_dhcp_stop_recovery.py`, then failed solely with `NameError: require is not defined` in the final source checker.
-- AI handoff run #52474665117 on `a5a1481` failed because `REFACTOR_ROADMAP.md` measured 131,283 UTF-8 bytes against the 131,072-byte hard limit. This commit consolidates two overlapping working rules while retaining live/single-copy and material-update-only policy, legacy archive/index/hash preservation, Git history and no routine snapshots. The checker limit is unchanged.
-- Exact `a5a1481` workflow-size guard #52474664746, Process lifecycle inventory #52474664486, and WAN route operation status #52474664539 passed. Other exact-SHA checks were pending/queued or still running at last poll; re-poll. No firmware L3 or physical-router L4 claim.
-- Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify/delete it. Do not develop on auxiliary `work/*` refs.
+- Production baseline `a5a1481b923a222265fd33bd75d41432bfb7491e` fixed PID 1 `init_router()` errno capture/normalization/restoration around `start_lan()`; `8272ca206995dc591e3319eb2b550a023accbb43` repaired the LAN bridge checker to use its native `assert` convention; `e7faa7ff5c30d560a4215e27bf3577a1690a14b1` consolidated overlapping roadmap rules under the unchanged 128 KiB limit; `f3907fe806ced60a2698852c76495f4d95e685b9` restored the mandatory handoff checkpoint contract.
+- Exact-head Actions for F390 all completed PASS: AI handoff docs #52476196317, MiniUPnP options parser #52476196407, select bounds #52476196413, SSDP M-SEARCH header bounds #52476196388, NFQUEUE SSDP framing #52476196352, 802.1x event loop #52476196320, UDP framing #52476196312, and network/lease input safety #52476196387.
+- Newly confirmed defect: `refresh_ntp()` in `trunk/user/rc/src/watchdog.c` logs and returns transaction-begin, server-snapshot, server-configuration and failed-stop errors without restoring the operation errno. It is also the direct `ntpc_syncnow_main()` implementation. The active commit restores the exact status after diagnostics, normalizes stop failure errno from the lifecycle helper, and protects the final `eval()` errno from its log call.
+- `scripts/check_watchdog_ntp_lifecycle.py` now asserts the source-order contract for all error paths. The existing `.github/workflows/watchdog-signal-stability.yml` already path-filters both files and runs this checker plus GNU89 ASan/UBSan watchdog/NTP/service lifecycle tests.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify or delete it. Do not develop on auxiliary `work/*` refs.
 
 ## Active task
 
-Verify the corrected LAN bridge source checker and consolidated roadmap size on exact-SHA Actions. Inspect any failures/logs; poll outstanding Process inventory/lifecycle, NVRAM, watchdog, AP/router mode, wireless and XY-C1 checks. Continue an independent, caller-backed P1 production fix while pending CI executes.
+Validate watchdog NTP errno propagation on its exact commit SHA. Inspect the watchdog signal/lifecycle workflow and checker, repair any failures, and verify the runtime NTP/service lifecycle sanitizer regressions. Continue another separately confirmed P1 source slice while unrelated Actions are pending.
 
 ## Verification boundary
 
-- `a5a1481` is the production PID1 errno-propagation SHA. `8272ca2` fixes the test checker; its exact-head Actions results must be inspected. The four runtime sanitizer fixtures passed on `a5a1481`, but checker invocation then failed in Python.
-- L3 requires Build, TRX verification and artifact upload PASS on the same SHA. Historical L3 evidence does not transfer. Physical-router L4 remains NOT VERIFIED.
+- F390 exact-head Actions all PASS as listed above. The NTP refresh fix is a new source/test change; its exact-head workflow result is not transferable from F390.
+- The earlier LAN bridge caller fix has its dedicated checker corrected on `8272ca2`; do not infer unrelated CI status from that SHA. The firmware L3 threshold still requires same-SHA Build, TRX verification and artifact upload PASS. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head LAN bridge and AI handoff workflows for `8272ca2` and the docs-budget commit. Poll still-running/queued workflows, investigate any FAIL logs, and continue a distinct caller-backed P1 source fix without waiting for pending CI. Startup recovery has already been completed once; do not repeat it or touch the frozen backup branch.
+Fetch live `main`, inspect the exact-SHA watchdog signal/lifecycle run for the NTP refresh change, and repair any failing source-contract or sanitizer test. Poll other outstanding workflows without waiting; continue a distinct caller-backed P1 defect once this slice is clean. Startup recovery has already been completed once; do not repeat it or touch the frozen backup branch.
 
 ## Mandatory handoff checkpoint
 

@@ -114,6 +114,82 @@ assert "return stop_status;" in failure_body
 assert "eval(" not in failure_body
 assert refresh.count("kill_services(svcs, 3, 1)") == 1
 
+# Every refresh abort restores its operation-specific errno after logging.
+begin_failure = function_body(
+    refresh, "if (nvram_transaction_begin(&transaction) != 0)"
+)
+begin_log = begin_failure.index("logmessage(")
+begin_restore = begin_failure.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);"
+)
+begin_return = begin_failure.index("return saved_errno;")
+assert (
+    "saved_errno = errno > 0 ? errno : EIO;" in begin_failure
+    and begin_log < begin_restore < begin_return
+)
+
+snapshot_failure_start = refresh.index("if (snapshot_status != 0)")
+snapshot_failure_log = refresh.index("logmessage(", snapshot_failure_start)
+snapshot_failure_diagnostic = refresh.index(
+    "Cannot read a complete NTP server snapshot", snapshot_failure_log
+)
+snapshot_failure_restore = refresh.index(
+    "rc_service_lifecycle_restore_errno(snapshot_status);",
+    snapshot_failure_diagnostic,
+)
+snapshot_failure_return = refresh.index(
+    "return snapshot_status;", snapshot_failure_restore
+)
+assert (
+    snapshot_failure_start < snapshot_failure_log
+    < snapshot_failure_diagnostic < snapshot_failure_restore
+    < snapshot_failure_return
+)
+
+resolve_failure_start = refresh.index(
+    "if (snapshot_status != 0)", resolve
+)
+resolve_failure_log = refresh.index("logmessage(", resolve_failure_start)
+resolve_failure_diagnostic = refresh.index(
+    "NTP server configuration is invalid", resolve_failure_log
+)
+resolve_failure_restore = refresh.index(
+    "rc_service_lifecycle_restore_errno(snapshot_status);",
+    resolve_failure_diagnostic,
+)
+resolve_failure_return = refresh.index(
+    "return snapshot_status;", resolve_failure_restore
+)
+assert (
+    resolve_failure_start < resolve_failure_log
+    < resolve_failure_diagnostic < resolve_failure_restore
+    < resolve_failure_return
+)
+
+stop_errno_capture = failure_body.index(
+    "saved_errno = rc_service_start_failure_errno(stop_status, errno);"
+)
+stop_log = failure_body.index("logmessage(")
+stop_restore = failure_body.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);"
+)
+stop_return = failure_body.index("return stop_status;")
+assert stop_errno_capture < stop_log < stop_restore < stop_return
+
+fallback_reset = refresh.index("ntpc_server_idx = 0;")
+fallback_failure = refresh.index(
+    "if (watchdog_ntp_next_server_index(", fallback_reset
+)
+fallback_errno = refresh.index("errno = EINVAL;", fallback_failure)
+fallback_return = refresh.index("return EINVAL;", fallback_errno)
+assert fallback_errno < fallback_return
+
+launch_errno = refresh.index("saved_errno = errno;", launch)
+launch_log = refresh.index("logmessage(", launch_errno)
+launch_restore = refresh.index("errno = saved_errno;", launch_log)
+launch_return = refresh.index("return result;", launch_restore)
+assert launch < launch_errno < launch_log < launch_restore < launch_return
+
 
 assert "watchdog_ntp_copy_server_value" in policy
 assert "return errno > 0 ? errno : EIO;" in policy
