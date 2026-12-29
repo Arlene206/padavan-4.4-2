@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve logger startup errno at PID 1 boot boundary
+
+- `start_logger()` deliberately returns raw `-1` with its saved `errno` when logger daemon startup or lifecycle-lock release fails. Both the immediate local-syslog and deferred remote-syslog branches in `init_router()` previously aggregated this value with `rc_first_service_start_status()`, leaving a raw `-1` in the boot result and allowing subsequent startup work to overwrite its cause. Capture each invocation's errno before follow-up work and normalize the status with `rc_service_start_status_with_errno()`, preserving any earlier boot error.
+- Add a GNU89 regression for the PID 1 aggregation boundary and source-contract assertions for both logger call sites plus the logger lock-finish `-1/errno` contract. Existing Process lifecycle workflow already watches `rc.c`, `service_start_status.c` and the integration checker.
+- Exact-source Actions validation is used because a local clone/toolchain remains unavailable. No firmware hardware test was performed.
+
 ## 2026-12-29 — Preserve raw errno from WAN-down daemon lifecycle stops
 
 - A follow-up audit found two more raw-negative teardown paths that the generic WAN-down accumulator still missed. `stop_igmpproxy()` can return `-1` when releasing the IPTV proxy lifecycle lock fails; `stop_auth_kabinet()` delegates to service lifecycle shutdown and must also preserve a raw `-1` errno if the stop fails.

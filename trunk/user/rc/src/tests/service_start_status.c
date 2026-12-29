@@ -1166,6 +1166,39 @@ test_ap_lan_teardown_rollback_requires_confirmed_dhcp_stop(void)
 	assert(rc_lan_ap_teardown_recovery_required(0, ETIMEDOUT));
 }
 
+static int
+pid1_logger_start_failure_with_errno(void)
+{
+	errno = EDEADLK;
+	return -1;
+}
+
+static void
+test_pid1_logger_start_errno_reaches_boot_status(void)
+{
+	int boot_status = 0;
+	int logger_start_status, logger_start_errno;
+
+	/* start_logger() may return -1 with errno preserved by its lifecycle guard. */
+	errno = 0;
+	logger_start_status = pid1_logger_start_failure_with_errno();
+	logger_start_errno = errno;
+	assert(logger_start_status == -1);
+	assert(logger_start_errno == EDEADLK);
+
+	/* The PID 1 logger call site snapshots errno before later diagnostics. */
+	errno = EBADF;
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, logger_start_status, logger_start_errno);
+	assert(boot_status == EDEADLK);
+
+	/* A second, independent boot failure cannot replace the first logger cause. */
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, -1, EACCES);
+	assert(boot_status == EDEADLK);
+	assert(rc_service_start_status_with_errno(EBUSY, -1, EACCES) == EBUSY);
+}
+
 int
 main(void)
 {
@@ -1189,6 +1222,7 @@ main(void)
 	test_pid1_crond_restart_errno_reaches_boot_status();
 	test_initial_led_refresh_notification_failure_is_reported_while_startup_continues();
 	test_pid1_optware_start_errno_reaches_boot_status();
+	test_pid1_logger_start_errno_reaches_boot_status();
 	assert(rc_first_service_start_status(0, 0) == 0);
 	assert(rc_first_service_start_status(0, -1) == -1);
 	assert(rc_first_service_start_status(0, 17) == 17);

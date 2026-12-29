@@ -2225,6 +2225,29 @@ assert '"trunk/user/rc/src/tests/logger_start_policy.c"' in process_workflow
 assert '"trunk/user/rc/src/logger_start_policy.h"' in xy_workflow
 assert '"trunk/user/rc/src/tests/logger_start_policy.c"' in xy_workflow
 assert "Compile and run RC logger startup result policy regression" in process_workflow
+
+# Both boot logger-start branches may receive the raw -1/errno contract from
+# start_logger()/logger_lifecycle_lock_finish(). Normalize it at the PID 1
+# boundary before later startup work can overwrite the thread-local errno.
+init_router_body = c_function_body(rc_source, "init_router(void)")
+init_router_compact = "".join(init_router_body.split())
+logger_start_errno_capture = (
+    "errno=0;logger_start_status=start_logger(1);logger_start_errno=errno;"
+    "boot_services_status=rc_service_start_status_with_errno("
+    "boot_services_status,logger_start_status,logger_start_errno);"
+)
+assert init_router_compact.count(logger_start_errno_capture) == 2, (
+    "both immediate and deferred logger starts must preserve their first errno"
+)
+logger_lifecycle_finish = c_function_body(
+    services_source, "logger_lifecycle_lock_finish(int lock_fd, int status, const char *operation)"
+)
+logger_finish_compact = "".join(logger_lifecycle_finish.split())
+assert "if(status==0){status=-1;saved_errno=release_errno;}" in logger_finish_compact
+assert "if(status!=0&&saved_errno>0)errno=saved_errno;" in logger_finish_compact
+assert "test_pid1_logger_start_errno_reaches_boot_status" in service_status_test
+assert "test_pid1_logger_start_errno_reaches_boot_status();" in service_status_test
+
 print("RC logger startup status propagation and regression integration: PASS")
 
 

@@ -4481,9 +4481,13 @@ init_router(void)
 			boot_services_status, log_remote_status);
 	}
 	if (!log_remote) {
-		int logger_start_status = start_logger(1);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, logger_start_status);
+		int logger_start_status, logger_start_errno;
+
+		errno = 0;
+		logger_start_status = start_logger(1);
+		logger_start_errno = errno;
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, logger_start_status, logger_start_errno);
 	}
 
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
@@ -4582,9 +4586,13 @@ init_router(void)
 	}
 
 	if (log_remote) {
-		int logger_start_status = start_logger(1);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, logger_start_status);
+		int logger_start_status, logger_start_errno;
+
+		errno = 0;
+		logger_start_status = start_logger(1);
+		logger_start_errno = errno;
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, logger_start_status, logger_start_errno);
 	}
 
 	dnsmasq_start_status = start_dns_dhcpd(is_ap_mode);
