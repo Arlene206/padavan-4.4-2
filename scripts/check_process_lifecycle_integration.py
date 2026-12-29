@@ -835,7 +835,9 @@ assert udpxy_start.index("errno = 0;") < udpxy_start.index("eval(")
 
 rollback_helper = c_function_body(net_source, "iptv_proxy_rollback_failed_start(")
 rollback_stop = c_function_body(net_source, "iptv_proxy_process_stop(")
-assert "detached_daemon_start_rollback_with_grace_ops(" in rollback_helper
+assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in rollback_helper
+assert "&stop_status, &stop_errno, &final_state, &scan_error" in rollback_helper
+assert "stop_errno=%d" in rollback_helper
 assert "iptv_proxy_process_presence" in rollback_helper
 assert "iptv_proxy_process_wait" in rollback_helper
 assert "PROCESS_PRESENCE_ABSENT" in rollback_helper
