@@ -774,6 +774,18 @@ test_module_unload_boolean_result_is_normalized(void)
 	assert(errno == EIO);
 }
 
+static void
+test_guest_rollback_down_status_preserves_first_errno(void)
+{
+	assert(wireless_radio_interface_rollback_down_status(0, 0, 0) == 0);
+	assert(wireless_radio_interface_rollback_down_status(0, ENODEV, 0) == 0);
+	assert(wireless_radio_interface_rollback_down_status(0, -1, EACCES) == -EACCES);
+	assert(wireless_radio_interface_rollback_down_status(0, -1, 0) == -EIO);
+	assert(wireless_radio_interface_rollback_down_status(0, EBUSY, 0) == -EBUSY);
+	assert(wireless_radio_interface_rollback_down_status(-EIO, -1, EACCES) == -EIO);
+	assert(wireless_radio_interface_rollback_down_status(-EACCES, 0, 0) == 0);
+}
+
 int
 main(void)
 {
@@ -794,6 +806,7 @@ main(void)
 	test_fail_closed_rollback_success_and_invalid_ops();
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
+	test_guest_rollback_down_status_preserves_first_errno();
 	test_guest_activation_unknown_link_state_requires_rollback();
 	test_guest_activation_policy_blocked_state_rolls_back();
 	test_guest_vif_must_be_down_when_main_ap_is_down();

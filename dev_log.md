@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve guest AP rollback interface-down errors
+
+- The guest rollback path previously called the Boolean `wif_control_success()` wrapper, losing the down operation's backend status and errno before the rollback aggregator recorded it. A missing optional guest VIF also did not use the repository's established idempotent `ENODEV` stop contract.
+- Rollback now clears errno, captures the `wif_control()` result and errno immediately, normalizes them through a shared radio-policy helper, and restores the normalized errno before returning. If both the original state probe and down request fail, the first probe error remains primary; the independent postcondition probe continues to verify that the VIF is actually down.
+- Added policy regression coverage for backend errno, missing errno, positive errno, first-error precedence and absent-interface handling; the production checker enforces the source ordering. No local compile or router hardware test is claimed; exact-SHA Actions are the validation gate.
+
 ## 2026-12-29 — Correct guest ebtables command errno and module-unload status handling
 
 - Every guest-isolation ebtables command now clears errno immediately before `doSystem()`, then records that command's own result; module-presence probes also start with a clean errno so an earlier failure cannot leak into a later diagnostic.

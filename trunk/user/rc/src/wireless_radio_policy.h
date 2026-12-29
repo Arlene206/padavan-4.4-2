@@ -466,6 +466,24 @@ wireless_radio_interface_stop_succeeded(int operation_status)
 	return operation_status == 0 || operation_status == ENODEV;
 }
 
+/*
+ * Guest AP rollback must report an interface-down failure without losing
+ * either the original state-probe error or the down request's errno. An
+ * absent optional VIF is already down; the postcondition probe still runs.
+ */
+static inline int
+wireless_radio_interface_rollback_down_status(int state_status,
+                                              int operation_status,
+                                              int operation_errno)
+{
+	if (wireless_radio_interface_stop_succeeded(operation_status))
+		return 0;
+	if (state_status != 0)
+		return wireless_radio_normalize_error(state_status);
+	return wireless_radio_shutdown_operation_status(operation_status,
+							operation_errno);
+}
+
 typedef struct wireless_radio_state_ops {
 	int (*get_power)(void *context, int *is_on);
 	int (*set_power)(void *context, int is_on);

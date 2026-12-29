@@ -10,6 +10,7 @@ lan = (RC / "net_lan.c").read_text()
 rc_source = (RC / "rc.c").read_text()
 rc_header = (RC / "rc.h").read_text()
 policy = (RC / "wireless_guest_isolation_policy.h").read_text()
+radio_policy = (RC / "wireless_radio_policy.h").read_text()
 regression = (RC / "tests/wireless_guest_isolation_policy.c").read_text()
 bridge_policy = (RC / "bridge_init_policy.h").read_text()
 bridge_regression = (RC / "tests/bridge_init_policy.c").read_text()
@@ -417,14 +418,25 @@ assert [guest_bridge_record_compact.index(marker) for marker in guest_bridge_rec
 assert "test_guest_bridge_membership_preserves_syscall_errno" in regression
 
 bring_down = function_body(wifi, "wireless_guest_rollback_bring_down(void *context)")
+bring_down_compact = "".join(bring_down.split())
 verify_down = function_body(wifi, "wireless_guest_rollback_verify_down(void *context)")
 assert "wireless_guest_rollback_should_request_down(status, is_up)" in bring_down
-assert "if (!wif_control_success(rollback->ifname_ap, 0))" in bring_down
-assert "return status != 0 ? status : -EIO;" in bring_down
+rollback_down_order = (
+    "errno=0;",
+    "operation_status=wif_control(rollback->ifname_ap,0);",
+    "operation_errno=errno;",
+    "rollback_status=wireless_radio_interface_rollback_down_status(status,operation_status,operation_errno);",
+    "if(rollback_status!=0)errno=-rollback_status;",
+)
+assert all(marker in bring_down_compact for marker in rollback_down_order)
+assert [bring_down_compact.index(marker) for marker in rollback_down_order] == sorted(
+    bring_down_compact.index(marker) for marker in rollback_down_order
+)
+assert "wif_control_success(rollback->ifname_ap, 0)" not in bring_down
 assert "wireless_guest_interface_state_checked(rollback->ifname_ap," in bring_down
-assert "wireless_guest_rollback_should_request_down(status, is_up)" in bring_down
-assert "if (!wif_control_success(rollback->ifname_ap, 0))" in bring_down
 assert "wireless_guest_interface_state_checked(rollback->ifname_ap," in verify_down
+assert "wireless_radio_interface_rollback_down_status" in radio_policy
+assert "test_guest_rollback_down_status_preserves_first_errno" in regression
 assert "if (status != 0)" in verify_down
 assert "is_interface_up(" not in bring_down
 assert "is_interface_up(" not in verify_down

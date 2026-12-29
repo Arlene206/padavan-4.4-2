@@ -178,19 +178,26 @@ wireless_guest_rollback_bring_down(void *context)
 		(wireless_guest_rollback_context_t *)context;
 	int is_up;
 	int status;
+	int operation_status, operation_errno, rollback_status;
 
 	status = wireless_guest_interface_state_checked(rollback->ifname_ap,
 							 &is_up);
 	if (!wireless_guest_rollback_should_request_down(status, is_up))
 		return 0;
-	if (!wif_control_success(rollback->ifname_ap, 0))
-		return status != 0 ? status : -EIO;
+
 	/*
 	 * A failed flags probe is UNKNOWN, not DOWN. Still request the interface
-	 * down; the rollback's independent postcondition probe decides whether
-	 * the fail-closed transition actually completed.
+	 * down; capture the backend error before later logging or cleanup changes
+	 * errno. The independent postcondition probe verifies the result.
 	 */
-	return 0;
+	errno = 0;
+	operation_status = wif_control(rollback->ifname_ap, 0);
+	operation_errno = errno;
+	rollback_status = wireless_radio_interface_rollback_down_status(
+		status, operation_status, operation_errno);
+	if (rollback_status != 0)
+		errno = -rollback_status;
+	return rollback_status;
 }
 
 static int
