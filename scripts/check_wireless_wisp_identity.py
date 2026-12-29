@@ -124,7 +124,7 @@ mode_snapshot_api = "".join(function_body(
     "get_apcli_wan_snapshot_with_mode_status(int include_man_without_wisp,",
 ).split())
 assert "get_apcli_wan_snapshot_status_internal(" in mode_snapshot_api
-assert "if(!is_ap_mode)return-EINVAL;" in mode_snapshot_api
+assert "if(!is_ap_mode)returnEINVAL;" in mode_snapshot_api
 
 for test_name in (
     "test_apcli_snapshot_reads_mode_wisp_and_man_in_one_transaction",
