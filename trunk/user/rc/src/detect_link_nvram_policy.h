@@ -16,6 +16,20 @@ detect_link_wan_sample_known(int was_known, int sample_result)
 	return (was_known != 0 || sample_result >= 0);
 }
 
+/*
+ * A previously known link value is not safe for renew/reconnect decisions
+ * after the latest attempted PHY refresh failed. When no refresh was due,
+ * the last successful sample remains the monitor's current cached state.
+ */
+static inline int
+detect_link_wan_sample_actions_allowed(int sample_known,
+					       int sample_attempted,
+					       int sample_result)
+{
+	return sample_known != 0 &&
+		(sample_attempted == 0 || sample_result >= 0);
+}
+
 
 static inline int
 detect_link_wan_notification_required(int previous_link_status,

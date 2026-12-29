@@ -558,6 +558,9 @@ dl_on_timer(void)
 	unsigned int is_link_changed;
 	int link_changed_result;
 	int wisp_active = 0, wisp_link = 0, wisp_status;
+	int wan_link_result = 0;
+	int wan_link_sample_attempted = 0;
+	int wan_link_sample_actions_allowed;
 	int front_led_wan;
 
 	dl_counter_total++;
@@ -569,9 +572,9 @@ dl_on_timer(void)
 	                                       link_changed_result,
 	                                       is_link_changed)) {
 		int phy_link;
-		int wan_link_result;
 		int lan_link_result;
 
+		wan_link_sample_attempted = 1;
 		wan_link_result = get_wan_ether_link_direct(is_ap_mode);
 		dl_wan_status_known = detect_link_wan_sample_known(
 			dl_wan_status_known, wan_link_result);
@@ -592,9 +595,14 @@ dl_on_timer(void)
 			dl_initialized = 1;
 	}
 
+	wan_link_sample_actions_allowed = detect_link_wan_sample_actions_allowed(
+		dl_wan_status_known, wan_link_sample_attempted, wan_link_result);
+
 	if (!is_ap_mode) {
-		if (dl_wan_status_known)
+		if (wan_link_sample_actions_allowed)
 			dl_handle_link_wan();
+		else
+			dl_dispatch_post_wan_script_if_pending();
 
 		wisp_status = get_wan_wisp_active_status(
 			&wisp_active, &wisp_link);
@@ -606,7 +614,7 @@ dl_on_timer(void)
 				  dl_led_nvram_wan_error != 0) &&
 				 dl_read_led_mode("front_led_wan", &front_led_wan,
 						  &dl_led_nvram_wan_error) == 0 &&
-				 front_led_wan == 2)
+				 front_led_wan == 2 && wan_link_sample_actions_allowed)
 				dl_refresh_nonwisp_wan_led(dl_status_wan);
 		} else if (dl_read_led_mode("front_led_wan", &front_led_wan,
 					    &dl_led_nvram_wan_error) == 0 &&

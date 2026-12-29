@@ -120,6 +120,18 @@ test_wan_link_sample_stays_unknown_until_success(void)
 }
 
 static void
+test_failed_refresh_blocks_stale_wan_side_effects(void)
+{
+	/* A cached status is usable until a scheduled refresh actually fails. */
+	assert(detect_link_wan_sample_actions_allowed(1, 0, -EIO) == 1);
+	assert(detect_link_wan_sample_actions_allowed(1, 1, 0) == 1);
+	assert(detect_link_wan_sample_actions_allowed(1, 1, 1) == 1);
+	assert(detect_link_wan_sample_actions_allowed(1, 1, -EIO) == 0);
+	assert(detect_link_wan_sample_actions_allowed(0, 0, 0) == 0);
+	assert(detect_link_wan_sample_actions_allowed(0, 1, 1) == 0);
+}
+
+static void
 test_ap_mode_cache_changes_only_after_successful_read(void)
 {
 	int cached_ap_mode = 1;
@@ -220,6 +232,7 @@ main(void)
 	test_first_known_status_forces_refresh();
 	test_wan_notification_is_gated_by_link_transition();
 	test_wan_link_sample_stays_unknown_until_success();
+	test_failed_refresh_blocks_stale_wan_side_effects();
 	test_ap_mode_cache_changes_only_after_successful_read();
 	test_post_wan_hook_retries_failed_snapshot();
 	test_post_wan_hook_retries_dispatch_failure();
