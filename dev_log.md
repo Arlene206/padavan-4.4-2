@@ -1,3 +1,9 @@
+## 2026-12-29 — Refresh WAN IPTV deconfig source contracts after errno fix
+
+- Exact-head WAN DHCP callback run `52509520506` and WAN route run `52509520272` on `9c3b19957ca85caa350839b0b128982a97de5ede` failed only in stale source assertions: the embedded DHCP workflow expected the old direct `return route_status_accumulate(...)`, while the VLAN checker expected the old ZeroConf aggregate expression. The IPTV deconfig implementation now accumulates into `status`, captures the first negative errno, restores it before return, and returns `status`.
+- Updated both checkers to assert the current aggregate/errno-preservation contract; no production behavior changed in this checker-alignment commit. The exact-head WAN callback and WAN route workflows on the new SHA must verify these assertions.
+- In parallel, commit `4f8b719a424d45b74ddef7c079800b06285a0d31` corrected malformed `udhcpc_viptv_main` and `zcip_viptv_main` function declaration boundaries. Verify that SHA's Actions separately.
+
 ## 2026-12-29 — Correct IPTV DHCP applet entrypoint signatures
 
 - Review of `9c3b19957ca85caa350839b0b128982a97de5ede` found the source splice duplicated the `int`/function-name boundary for `udhcpc_viptv_main()` and `zcip_viptv_main()`. The errno handling was present, but the malformed declarations would prevent the WAN DHCP callback code from compiling.

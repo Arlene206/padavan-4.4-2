@@ -1162,7 +1162,10 @@ jobs:
           assert "retaining lease metadata for retry" in viptv_dhcp_deconfig
           assert viptv_dhcp_deconfig.index("dhcp_lease_viptv_deconfig_apply(") < viptv_dhcp_deconfig.index("stop_igmpproxy(man_ifname)")
           assert viptv_dhcp_deconfig.index("if (status != 0)") < viptv_dhcp_deconfig.index("stop_igmpproxy(man_ifname)")
-          assert "return route_status_accumulate(status, multicast_status);" in viptv_dhcp_deconfig
+          assert "status = route_status_accumulate(status, multicast_status);" in viptv_dhcp_deconfig
+          assert "first_failure_errno = rc_service_start_first_negative_errno(" in viptv_dhcp_deconfig
+          assert "rc_service_lifecycle_restore_errno(first_failure_errno);" in viptv_dhcp_deconfig
+          assert "return status;" in viptv_dhcp_deconfig
           assert "udhcpc_viptv_deconfig_restore_address" not in source
           clear_address = body(source, "udhcpc_viptv_deconfig_clear_address(void *opaque)")
           delete_routes = body(source, "udhcpc_viptv_deconfig_delete_routes(void *opaque)")
