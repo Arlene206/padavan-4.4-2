@@ -1,3 +1,9 @@
+## 2026-12-29 — Repair mandatory end-of-session handoff checkpoint
+
+- Exact AI handoff docs run #52482661648 on `b622ad561b4571841adf2ca0b45ac1e616137044` failed with `current handoff does not require an end-of-session accuracy checkpoint`.
+- The source checker requires the literal handoff markers `Mandatory handoff checkpoint` and `The checkpoint is mandatory; a document edit is conditional.`, as well as a live repository state, verification boundary, and exact first action. Rewrote `SESSION_HANDOFF.md` to include the mandatory checkpoint rule, exact b622 workflow outcomes, pending CI, known earlier validation, current SHA, frozen-backup guard, and a concrete next action.
+- Documentation-only repair; no production code or source test changes. Exact-head AI handoff docs rerun pending.
+
 ## 2026-12-29 — Preserve errno through guest AP fail-closed rollback diagnostics
 
 - `wireless_guest_restart_fail_closed_with_context()` and `wireless_guest_init_bridge_fail_closed()` both run guest AP/interface rollback, reconcile guest LAN isolation, then derive `-EIO` from `wireless_guest_isolation_status_result()`. Each logs the first failed operation before returning the status but did not restore errno after the log. The rollback result remained fail-closed, but callers could observe stale errno.
