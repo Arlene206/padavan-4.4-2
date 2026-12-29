@@ -1,3 +1,9 @@
+## 2026-12-29 — Align iNIC startup checker with errno-preserving interface activation
+
+- Exact-source iNIC signal workflow run `52554550788` on `6c0826de3f4c2443f51c1753348b1d8535f664e3` passed all compiled policy binaries and failed only in `scripts/check_inicd_signals.py`: its startup contract still required the removed Boolean `wif_control_success(ifname_inic, 1)` call.
+- The production `start_inic_mii()` path now clears errno, calls raw `wif_control()`, captures errno immediately, normalizes through `wireless_radio_shutdown_operation_status()`, and routes failures to the existing fail-start rollback before the radio-on transition or bridge publication. Updated the checker to enforce that full order for RT3352.
+- Checker and log only; production source is unchanged in this commit. Exact-head iNIC signal and wireless Actions must revalidate. No local target build or physical-router test is claimed.
+
 ## 2026-12-29 — Preserve AP-client interface startup errors
 
 - The 5GHz and 2.4GHz AP-client startup paths still used `wif_control_success()` and replaced driver failure with generic `-EIO` before calling `wireless_apcli_start_fail()`. That discarded the initiating error even though the rollback policy already preserves a concrete primary status across interface/bridge cleanup.

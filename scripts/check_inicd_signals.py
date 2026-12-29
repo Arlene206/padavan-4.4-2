@@ -456,30 +456,48 @@ assert "wireless_radio_restart_status(0, 256)" in read("trunk/user/rc/src/tests/
 # transition used by runtime toggles. Radio-on must reapply RadioOn and TxPower
 # before the switch port is exposed; radio-off must complete before rai0 up.
 inic_start = function_body(wifi, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_failure_status_out)")
-inic_start_compact = " ".join(inic_start.split())
+inic_start_compact = "".join(inic_start.split())
 initial_isolate = "operation_status = phy_isolate_inic(1);"
 rgmii_enable = "operation_status = phy_disable_inic(0);"
 radio_off_transition = (
-    "wireless_inic_radio_transition_report_cleanup( 0, &wireless_inic_radio_ops, &radio_context, &radio_transition_cleanup_status)"
+    "wireless_inic_radio_transition_report_cleanup(0,&wireless_inic_radio_ops,&radio_context,&radio_transition_cleanup_status)"
 )
 radio_on_transition = (
-    "wireless_inic_radio_transition_report_cleanup( 1, &wireless_inic_radio_ops, &radio_context, &radio_transition_cleanup_status)"
+    "wireless_inic_radio_transition_report_cleanup(1,&wireless_inic_radio_ops,&radio_context,&radio_transition_cleanup_status)"
 )
-ifup_call = "wif_control_success(ifname_inic, 1)"
+ifup_errno_clear = "errno=0;"
+ifup_call = "operation_status=wif_control(ifname_inic,1);"
+ifup_errno_capture = "operation_errno=errno;"
+ifup_normalize = (
+    "operation_status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);"
+)
+ifup_failure_gate = "if(operation_status!=0){"
+ifup_errno_restore = "errno=-operation_status;"
+ifup_failure_jump = "gotofail_start;"
 bridge_call = "wireless_bridge_membership_record("
 assert "wireless_inic_radio_context_t radio_context;" in inic_start
 assert "radio_context.ifname = ifname_inic;" in inic_start
-assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x);" in "".join(inic_start.split())
+assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x);" in inic_start_compact
 assert "nvram_wlan_get(" not in inic_start
 assert initial_isolate in inic_start
 assert rgmii_enable in inic_start
 assert radio_off_transition in inic_start_compact
 assert radio_on_transition in inic_start_compact
-assert inic_start_compact.index(initial_isolate) < inic_start_compact.index(rgmii_enable)
-assert inic_start_compact.index(radio_off_transition) < inic_start_compact.index(ifup_call)
+assert inic_start_compact.index(initial_isolate.replace(" ", "")) < inic_start_compact.index(rgmii_enable.replace(" ", ""))
+assert (
+    inic_start_compact.index(radio_off_transition)
+    < inic_start_compact.index(ifup_errno_clear)
+    < inic_start_compact.index(ifup_call)
+    < inic_start_compact.index(ifup_errno_capture)
+    < inic_start_compact.index(ifup_normalize)
+    < inic_start_compact.index(ifup_failure_gate)
+    < inic_start_compact.index(ifup_errno_restore, inic_start_compact.index(ifup_failure_gate))
+    < inic_start_compact.index(ifup_failure_jump, inic_start_compact.index(ifup_failure_gate))
+    < inic_start_compact.index(radio_on_transition)
+    < inic_start_compact.index(bridge_call)
+)
+assert "wif_control_success(ifname_inic,1)" not in inic_start_compact
 assert "radio-transition=%d" in inic_start
-assert inic_start_compact.index(ifup_call) < inic_start_compact.index(radio_on_transition)
-assert inic_start_compact.index(radio_on_transition) < inic_start_compact.index(bridge_call)
 assert "phy_isolate_inic(0)" not in inic_start_compact
 assert "wireless_inic_radio_disable_hardware(" not in inic_start_compact
 assert 'doSystem("iwpriv %s set %s=%d", ifname_inic, "RadioOn", 0)' not in inic_start_compact
