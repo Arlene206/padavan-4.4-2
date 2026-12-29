@@ -462,8 +462,8 @@ jobs:
               guest_ifup_gate = mii_guest_branch_compact.index(
                   "if(guest_control_status!=0)", guest_ifup_pos
               )
+              assert guest_enable_pos < guest_ifup_pos < guest_ifup_gate
               radio_publish_pos = mii_guest_branch_compact.index("operation_status=mlme_state_rt(radio_on);")
-              assert guest_enable_pos < guest_ifup_pos < guest_ifup_gate < radio_publish_pos
               disabled_gate_pos = mii_guest_branch_compact.index("if(!inic_enabled)")
               assert "is_guest_allowed_rt()" not in mii_guest_branch
               assert guest_read_pos < guest_error_pos < guest_log_pos < guest_return_pos

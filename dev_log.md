@@ -1,3 +1,9 @@
+## 2026-12-29 — Separate RT3352 guest activation and disabled-radio publication checks
+
+- Exact-SHA Wireless radio state run `52553573019` on `3a77770d92886187e7e55ce6f9a8b2f6fc0b9ae4` passed the compiled policy and prior inline checks, then raised an assertion in the RT3352-specific workflow contract.
+- The contract incorrectly required guest-VIF UP to precede `mlme_state_rt(radio_on)`. That MLME call belongs to the mutually exclusive `!inic_enabled` path, whereas guest-VIF UP only runs when `inic_enabled && guest_allowed`; these operations are not ordered relative to each other. The check now enforces guest enable → status helper → failure gate, while retaining the independent `!inic_enabled` → MLME publication assertion.
+- Workflow-only correction to accurately model the two branches. Exact-head Wireless Actions are required again; no target build or router test is claimed.
+
 ## 2026-12-29 — Normalize whitespace in the RT3352 iNIC startup contract
 
 - Exact-head Wireless radio state run `52553318267` on `0365db99812180d0307cd5dc1516f6a7a1add309` passed the policy and shared guest-isolation checks, then failed in the RT3352-specific inline workflow assertion. The status helper call spans lines in C source; the new assertion searched the raw function substring for a single-line literal and raised `ValueError: substring not found`.
