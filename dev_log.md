@@ -1,3 +1,8 @@
+## 2026-12-28 — Tighten printer rollback source validation
+
+- Use a fixed-width single-character rewrite for `/dev/usb/lp0`–`lp9` rollback paths rather than formatting a fixed range through a general integer `snprintf`.
+- Corrected escaped-character handling in the new source-contract parser and added the policy header/test to both push and pull-request path filters. The exact SHA workflow for `78c720b8e5e6d83e51f609ba916772feaf1e9251` was queued/pending when this follow-up was prepared.
+
 ## 2026-12-28 — Transactional USB printer firmware-stop rollback
 
 - Fixed a pre-flash abort gap: the generic printer spooler stop intentionally attempts all daemons and aggregates errors, but did not restore members stopped before a later member failed. Firmware preparation now uses a dedicated stop transaction; it holds the printer lifecycle lock, captures executable-bound presence for u2ec/lpd and p9100d–p9109d, aborts before stopping on any UNKNOWN scan, and restarts only the previously-running members after a partial stop failure.

@@ -1271,7 +1271,7 @@ static int
 usb_printer_stop_rollback_restore_unlocked(unsigned int running_mask)
 {
 	int first_status = 0, first_errno = 0, status, port;
-	char devlp[sizeof("/dev/usb/lp9")];
+	char devlp[] = "/dev/usb/lp0";
 
 #if defined(SRV_U2EC)
 	if (running_mask & USB_PRINTER_STOP_ROLLBACK_U2EC_BIT) {
@@ -1292,13 +1292,7 @@ usb_printer_stop_rollback_restore_unlocked(unsigned int running_mask)
 	for (port = 0; port < 10; port++) {
 		if (!(running_mask & USB_PRINTER_STOP_ROLLBACK_P910_BIT(port)))
 			continue;
-		if (snprintf(devlp, sizeof(devlp), "/dev/usb/lp%d", port) < 0) {
-			status = EIO;
-			errno = status;
-			usb_printer_record_rollback_start_status(
-				&first_status, &first_errno, "p910nd", status);
-			continue;
-		}
+		devlp[sizeof("/dev/usb/lp") - 1] = (char)('0' + port);
 		errno = 0;
 		status = start_p910nd(devlp);
 		usb_printer_record_rollback_start_status(

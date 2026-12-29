@@ -45,7 +45,7 @@ def function_body(source, signature):
                 if depth == 0:
                     return source[start:index + 1]
         elif state in ("string", "char"):
-            if char == "\\\\":
+            if char == "\\":
                 index += 1
             elif (state == "string" and char == '"') or (
                 state == "char" and char == "'"
@@ -104,8 +104,9 @@ for bit, starter in (
 ):
     assert "if (running_mask & " + bit + ")" in restore
     assert starter in restore
-for port in range(10):
-    assert "USB_PRINTER_STOP_ROLLBACK_P910_BIT(port)" in restore
+assert "port < 10" in restore
+assert "USB_PRINTER_STOP_ROLLBACK_P910_BIT(port)" in restore
+assert 'devlp[sizeof("/dev/usb/lp") - 1]' in restore
 assert "start_p910nd(devlp)" in restore
 assert "usb_printer_record_rollback_start_status(" in restore
 assert "first_status != 0 ? first_errno : 0" in restore
