@@ -669,7 +669,34 @@ assert interface_failure.index(interface_error_record.group(0)) < interface_fail
 assert "continue;" in interface_failure
 assert "return wan_start_status;" in wan_start
 assert re.search(r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*ipv6_status\s*\)\s*;", wan_start)
-assert "vlan_result = launch_wan_usbnet(unit);" in wan_start
+ndis_launch_call = "vlan_result = launch_wan_usbnet(unit);"
+assert ndis_launch_call in wan_start
+ndis_launch_pos = wan_start.index(ndis_launch_call)
+ndis_errno_capture = (
+    "ndis_start_errno = modem_wan_start_first_failure_errno("
+    "wan_start_status, vlan_result, errno);"
+)
+ndis_errno_clear = wan_start.rfind("errno = 0;", 0, ndis_launch_pos)
+ndis_capture_pos = wan_start.index(ndis_errno_capture, ndis_launch_pos)
+ndis_status_merge = wan_start.index(
+    "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);",
+    ndis_launch_pos,
+)
+assert ndis_errno_clear < ndis_launch_pos < ndis_capture_pos < ndis_status_merge
+assert "int ndis_start_errno = 0;" in wan_start
+assert "modem_wan_start_first_failure_errno" in POLICY_SOURCE
+assert "test_first_negative_modem_start_preserves_errno_at_wan_boundary" in WAN_TEST
+ndis_errno_restore = (
+    "if (wan_start_status < 0 && ndis_start_errno > 0) "
+    "rc_service_lifecycle_restore_errno(ndis_start_errno);"
+)
+assert ndis_errno_restore in wan_start
+ndis_remote_status = wan_start.index("*remote_service_status_out =")
+ndis_return = wan_start.rindex("return wan_start_status;")
+assert ndis_remote_status < wan_start.index(ndis_errno_restore) < ndis_return, (
+    "the outer WAN-start boundary must restore the first negative NDIS cause "
+    "after later work and diagnostics, immediately before returning"
+)
 assert "vlan_result = launch_wan_modem_ras(unit);" in wan_start
 
 iptv_call = "vlan_result = launch_viptv_wan();"

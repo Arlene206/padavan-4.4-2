@@ -452,6 +452,22 @@ test_dhcp_launch_result_is_returned_after_migration(void)
 }
 
 static void
+test_first_negative_modem_start_preserves_errno_at_wan_boundary(void)
+{
+	assert(modem_wan_start_first_failure_errno(0, -1, ENOENT) == ENOENT);
+	assert(modem_wan_start_first_failure_errno(0, -1, EACCES) == EACCES);
+	assert(modem_wan_start_first_failure_errno(0, -1, 0) == EIO);
+
+	/* An earlier failure remains authoritative over this later operation. */
+	assert(modem_wan_start_first_failure_errno(EBUSY, -1, ENOENT) == 0);
+	assert(modem_wan_start_first_failure_errno(EBUSY, EIO, EACCES) == 0);
+
+	/* Positive status values already carry their failure code in the result. */
+	assert(modem_wan_start_first_failure_errno(0, EIO, EACCES) == 0);
+	assert(modem_wan_start_first_failure_errno(0, 0, ENOENT) == 0);
+}
+
+static void
 test_modem_ras_peer_path_format_checks_unit_and_truncation(void)
 {
 	char call_file[sizeof("modem.wan0")];
@@ -1375,6 +1391,7 @@ main(void)
 	test_modem_selection_skips_priority_read_when_no_modem_is_present();
 	test_modem_selection_rejects_invalid_probe_and_output();
 	test_dhcp_launch_result_is_returned_after_migration();
+	test_first_negative_modem_start_preserves_errno_at_wan_boundary();
 	test_ras_peer_file_cleanup_only_after_failed_launch();
 	test_modem_ras_peer_path_format_checks_unit_and_truncation();
 	test_ndis_interface_bringup_failure_skips_network_start();
