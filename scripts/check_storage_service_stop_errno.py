@@ -522,7 +522,7 @@ assert (
     < format_diagnostic < length_diagnostic < command_errno_restore
     < command_failure_return
 )
-assert "storage_optware_start_command_errno(intcommand_len,intcommand_capacity,intformat_errno)" in "".join(policy.split())
+assert "storage_optware_start_command_errno(intcommand_len,intcommand_capacity,intformat_errno)" in "".join(optware_policy.split())
 for marker in (
     "storage_optware_start_command_errno(0, 128, 0) == 0",
     "storage_optware_start_command_errno(127, 128, 0) == 0",

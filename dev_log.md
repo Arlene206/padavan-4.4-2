@@ -1,3 +1,8 @@
+## 2026-12-29 — Correct the remaining Optware helper checker scope
+
+- Storage run #52480296380 on exact `27de9bd6a57fe765cba254d237c562bdd0ed68e8` passed both GNU89 policy compile/run steps, then failed at line 525 because the checker tested `storage_optware_start_command_errno()` against `policy`, which loads `storage_service_stop_policy.h`. The function is in `storage_optware_start_policy.h`, already loaded as `optware_policy`.
+- Correct the assertion to inspect `optware_policy`. This is a checker-only repair; both C policy fixtures and production files were unchanged and passed the preceding workflow steps. New exact-head storage rerun pending.
+
 ## 2026-12-29 — Fix Optware checker policy-header scope
 
 - The exact Storage daemon start/stop errno runs #52479766548 (`f0cf8f0`) and #52479910603 (`2acdcd6`) both compiled and ran the storage and Optware C policy binaries successfully, then failed at `assert "storage_optware_stop_result_errno(intresult)" in "".join(policy.split())`.

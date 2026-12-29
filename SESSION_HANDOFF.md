@@ -1,4 +1,4 @@
-## 2026-12-29 continuation checkpoint — storage policy checker scope
+## 2026-12-29 continuation checkpoint — Optware checker assertion scope
 
 ## Current repository state
 
@@ -7,21 +7,22 @@
 - `5ce03b8` and `9d4a070` each repaired a successive whitespace mismatch in the stop checker. The exact Storage daemon run #52479413889 on `9d4a070` was still in progress at last poll; its result does not include the new worker-start code from `f0cf8f0`.
 - The worker-start checker added on `f0cf8f0` had two remaining expected-message strings with spaces even though it compacts the C function by removing whitespace. This follow-up normalizes both expected messages; production source and C policy tests are unchanged.
 - Exact Storage runs #52479766548 (`f0cf8f0`) and #52479910603 (`2acdcd6`) both compiled and ran both C policy binaries successfully, then failed at the final checker assertion because `policy` points to `storage_service_stop_policy.h` while `storage_optware_stop_result_errno()` is correctly defined in `storage_optware_start_policy.h`. The checker now loads a separate `optware_policy` and verifies the helper in the correct header.
+- Exact Storage run #52480296380 on `27de9bd` confirmed the previous scope correction, and both GNU89 C policy binaries again passed. It then exposed the same header-scope mistake in the *second* Optware helper assertion: `storage_optware_start_command_errno()` was still checked against `policy`, not `optware_policy`. This commit switches that assertion too; no production source or C policy changed.
 - The `2c3ee` USB storage hotplug #52478968157, Process fail-closed #52478968037, Process inventory #52478967931, NVRAM audit #52478968146, Router mode #52478968136, WAN route #52478967808, workflow-size #52478967955, AI handoff #52478968081 and watchdog signal/lifecycle #52478968063 completed PASS. XY-C1 #52478967914 and Wireless DBDC #52478967895 were still running at last poll; no L3 claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Active task
 
-Validate the AP-client errno correction on exact SHA `764ffa4` using Wireless radio-state regression/source checker. Confirm the corrected Storage checker scope on the new exact-head Storage run and recheck USB hotplug; then continue another independently confirmed P1 source defect while other Actions are queued.
+Verify the corrected Optware checker on exact-head Storage run triggered by this commit. AP-client errno host regression on `764ffa4` already passed; inspect same-SHA DBDC/XY-C1 status where they complete. Then proceed with a WDS startup errno fix if exact callers still show errno lost after cleanup.
 
 ## Verification boundary
 
 - Optware stop implementation and policy tests passed on `2c3ee`, but its first dedicated checker attempt failed on compacted diagnostic strings. `9d4a070` repaired the second stop matcher; its exact run #52479413889 was still in progress at last poll.
-- The worker-start busy/command errno behavior was committed at `f0cf8f0` with policy assertions. Exact runs #52479766548 and #52479910603 failed only in the final Python checker: it looked for the Optware helper in the wrong header; both C policy binaries passed. This checker-scope repair is now committed; validate it on its triggered exact-head storage runs. AP-client errno change at `764ffa4` has exact Wireless radio-state run #52480126132 queued. Firmware L3 requires same-SHA build, TRX and artifact upload PASS; physical-router L4 remains NOT VERIFIED.
+- Optware worker-start change `f0cf8f0` compiled and its GNU89 policy passed on exact Storage attempts, but checker runs #52479766548 and #52479910603 failed on wrong-header lookup. The first lookup was fixed at `27de9bd`, then exact #52480296380 caught the second remaining assertion and this commit fixes it. Validate exact-head rerun. AP-client errno commit `764ffa4` passed exact Wireless radio-state #52480126132; DBDC #52480126200 and XY-C1 #52480126130 were still running at last poll. Firmware L3 requires same-SHA Build, TRX and artifact upload PASS; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; inspect exact-head Storage worker-start/stop plus Wireless radio-state #52480126132. Confirm the Optware helper assertion now reads the correct header and all source-contract checks pass. Inspect any exact failed-step logs; then continue a confirmed independent P1 defect. Startup recovery is complete; never touch the frozen backup.
+Fetch live `main`; inspect the new exact-head Storage run after the second Optware policy-header assertion fix. If PASS, continue the WDS startup errno correction in `start_wifi_wds_wl_internal()` and `start_wifi_wds_rt_internal()`, with policy tests and source ordering. Poll `764ffa4` DBDC/XY-C1. Startup recovery is complete; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
