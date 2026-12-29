@@ -337,7 +337,7 @@ def main() -> None:
             isolation_offset = fallback_at + 1
         require(
             "test_guest_isolation_failure_preserves_errno" in tests and
-            "test_guest_isolation_failure_preserves_errno();" in tests,
+            "test_guest_isolation_failure_preserves_errno() ||" in tests,
             "missing guest isolation errno test",
         )
 

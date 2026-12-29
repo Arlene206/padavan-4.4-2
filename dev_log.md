@@ -1,3 +1,11 @@
+## 2026-12-30 — Align guest-isolation invocation checker and restore verification boundary
+
+- Exact SHA `7b125f9492bdfd158e2d91b6583a25b40aba0a51` Wireless #52620838539 passed the inline guest/M2U checker and AP/802.1X source checks, then failed in `scripts/check_wireless_radio_control_error.py` at line 340. The C regression is invoked as `test_guest_isolation_failure_preserves_errno() ||` in the short-circuit test suite, not as a standalone semicolon-terminated statement. Updated the assertion to match the actual invocation; product C and test behavior are unchanged.
+- AI handoff #52620838501 on the same exact SHA failed because `SESSION_HANDOFF.md` lacked the required `## Verification boundary` section after a concurrent handoff rewrite. Rebuilt the live handoff with the current SHA-specific PASS/FAIL evidence, explicit validation limits and actionable next steps.
+- Same SHA PASS: 802.1x #52620838538, HTTPD #52620838563, MiniUPnP network/lease #52620838552, options #52620838526, UDP #52620838536, NFQUEUE #52620838529, select #52620838512 and SSDP #52620838744. Wireless and AI handoff require exact-head reruns after this commit.
+
+---
+
 ## 2026-12-30 06:33 UTC+8 — Align wireless errno checker with M2U test invocation
 
 - Exact SHA `d0d4b8be0228ff4512a77ab4f497724240b86b83` Wireless run #52620494513 passed the updated wireless-radio-state inline checker, then failed at workflow step 25 (`scripts/check_wireless_radio_control_error.py:304`). A second, independent source checker still required `test_m2u_operation_errno_is_preserved_by_startup_result();`, while the test suite actually invokes it as `() ||` in `main()`.
