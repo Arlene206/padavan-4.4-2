@@ -95,7 +95,7 @@ typedef struct {
 /*
  * The initial probe must be exactly LOADED (1) or ABSENT (0); unexpected
  * positive values are unknown and must not authorize an unload. The post-load
- * probe likewise accepts only the documented states.
+ * unload probe likewise accepts only the documented states.
  */
 static inline int
 rc_module_unload_verified(const char *module_name, int recurse_unload,

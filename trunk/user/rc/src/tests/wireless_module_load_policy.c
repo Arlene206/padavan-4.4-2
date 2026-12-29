@@ -313,6 +313,7 @@ static int unload_calls;
 static int unload_probe_calls;
 static int unload_probe_error_call;
 static int unload_probe_error;
+static int unload_post_override = -1;
 
 static int
 mock_module_unload(const char *module_name, int recurse_unload)
@@ -326,7 +327,9 @@ mock_module_unload(const char *module_name, int recurse_unload)
 	}
 	assert(i < unload_expected_count);
 	++unload_calls;
-	if (unload_remove_module[i])
+	if (unload_post_override >= 0)
+		unload_module_loaded[i] = unload_post_override;
+	else if (unload_remove_module[i])
 		unload_module_loaded[i] = 0;
 	return unload_command_results[i];
 }
@@ -365,6 +368,7 @@ reset_unload_case(const char *name, int loaded, int command_result,
 	unload_probe_calls = 0;
 	unload_probe_error_call = 0;
 	unload_probe_error = 0;
+	unload_post_override = -1;
 }
 
 static void
@@ -465,6 +469,18 @@ test_unload_unexpected_initial_probe_state_fails_closed(void)
 }
 
 static void
+test_unload_unexpected_post_probe_state_is_reported(void)
+{
+	reset_unload_case("nf_nat_pptp", 1, 0, 1);
+	unload_post_override = 2;
+	assert(rc_module_unload_verified("nf_nat_pptp", 1,
+					 &mock_unload_ops) == EIO);
+	assert(unload_calls == 1);
+	assert(unload_probe_calls == 2);
+	assert(unload_module_loaded[0] == 2);
+}
+
+static void
 test_unload_initial_probe_error_fails_closed(void)
 {
 	reset_unload_case("nf_nat_pptp", 1, 0, 1);
@@ -511,6 +527,7 @@ main(void)
 	test_unload_invalid_inputs_have_no_side_effects();
 	test_unload_requirement_set_attempts_all_and_keeps_first_failure();
 	test_unload_unexpected_initial_probe_state_fails_closed();
+	test_unload_unexpected_post_probe_state_is_reported();
 	test_unload_initial_probe_error_fails_closed();
 	test_unload_postcondition_probe_error_is_reported();
 	puts("RC module load/unload postcondition policies: PASS");

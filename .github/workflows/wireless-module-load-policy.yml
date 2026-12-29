@@ -91,6 +91,7 @@ jobs:
               "test_unexpected_initial_module_state_fails_closed",
               "test_required_module_set_probe_error_attempts_all_and_keeps_first_failure",
               "test_unload_unexpected_initial_probe_state_fails_closed",
+              "test_unload_unexpected_post_probe_state_is_reported",
           ):
               assert case in tests and case + "();" in tests
           print("RC module load/unload tri-state preflight contract: PASS")
