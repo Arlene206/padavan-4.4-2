@@ -2681,7 +2681,7 @@ wan_clear_failure_pos = wan_stop.index("if (stop_status != 0)", wan_clear_pos)
 assert usbnet_stop_pos < wan_ifdown_pos < wan_failure_pos < wan_failure_gate_pos < wan_clear_pos < wan_clear_failure_pos
 assert "stop_status, proto_status, ifdown_status, callback_cleanup_status" in wan_stop[wan_failure_pos:wan_failure_gate_pos]
 assert wan_clear_failure_pos < wan_stop.index("control_wan_led_isp_state(0, 0);", wan_clear_failure_pos)
-assert "callback_cleanup_status = remove_cb_links();" in wan_stop
+assert "callback_cleanup_status = remove_cb_links(" in wan_stop
 assert "goto abort_resume_detect;" in wan_stop[wan_failure_pos:]
 assert "goto abort_resume_detect;" in wan_stop[wan_clear_failure_pos:]
 print("USB modem stop-result propagation and WAN restart gate: PASS")

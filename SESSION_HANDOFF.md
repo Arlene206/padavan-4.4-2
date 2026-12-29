@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37 (`test(wan): verify selective callback cleanup contract`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 3fc33ec6ef37d3150da7dbbbe039543b0be3d62a (`fix(ci): restore WAN route workflow block indentation`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -52,23 +52,24 @@ Continue development on `main`, using one atomic main commit per logical source/
 - The WAN route-status inline source contract still assumed unconditional `remove_cb_links()` and the old `remove_cb_links(void)` signature. It now requires the status-aware `wan_teardown_wpacli_callback_remove_allowed(ifdown_status,eapol_stop_status)` call, the `remove_cb_links(int remove_wpacli)` helper, and both startup remove-all invocations.
 
 - The first WAN route workflow edit placed one new Python assertion at column 1 instead of inside the YAML `run: |` block. That made the workflow fail before creating any job on SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`; the assertion is now indented consistently with its surrounding block. The semantic callback-policy checks are unchanged.
+
+- The first process-integration checker adjustment left one second assertion in the same WAN teardown section requiring the old exact `callback_cleanup_status = remove_cb_links();` text. The exact-b098 Process lifecycle failure was at this line (2684); the final assertion now checks the status-aware call prefix while the earlier policy-helper assertion guards selective WPACLI retention.
 ## Verification boundary
 
-- WAN source SHA `44abbd0bd864418255310cb25947d364d825b57a` and checker-only SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`: WAN teardown #52590843560, Firewall #52590843633, HTTPD #52590843527, USB modem #52590843491 and several MiniUPnP regressions completed SUCCESS.
-- Exact b099 SHA: Process lifecycle #52590843628 failed at the stale no-argument callback cleanup in `check_process_lifecycle_integration.py`; fixed on `98d67df257f8eeed9f1a33762da1535360c619a3`.
-- Exact SHA `949f0d35b05d4cd78c03f90bfba9e51eb269b51f`: WAN DHCP callback #52591448434 completed SUCCESS. WAN route status #52591448416 failed at its stale inline cleanup call; source contract was corrected in `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`.
-- Exact SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`: the self-triggered WAN route workflow run #52592026587 failed before creating any job (0 jobs); the just-added policy assertion was at column 1 outside the YAML block scalar. The current commit restores indentation. AI handoff #52592029256 was queued at last inspection.
-- Exact SHA `98d67df...`: Process inventory run #52591689475 was IN_PROGRESS at last inspection. Exact b099 XY-C1 #52590843453 was IN_PROGRESS at last inspection.
-- Exact SHA `1b76d6f5f4707d3ad2d1467e7f391c9e0a092838`: MiniUPnP atomic configuration publication #52591025923 completed SUCCESS.
-- Older `fcf1d29...` process host/XY/DBDC PASS results do not validate later WAN source changes.
-- No local checkout/toolchain or physical hardware is available; local GNU89/ASAN, MIPS Build/TRX/artifact and router L4 are not claimed.
+- WAN checker SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d`: WAN teardown, Firewall, HTTPD security, USB modem and several MiniUPnP host checks completed SUCCESS. WAN DHCP and WAN route source-contract failures on b099 were corrected in `949f0d35...` and `7dc9e710...`; WAN DHCP passed on 949f, while WAN route needed one additional workflow indentation repair.
+- Exact SHA `98d67df257f8eeed9f1a33762da1535360c619a3`: Process inventory/lifecycle #52591689475 FAILED in `scripts/check_process_lifecycle_integration.py` line 2684 at a second stale expectation for the no-argument callback removal. The same job log shows preceding process scanner, service lifecycle, PID-bound cleanup and earlier WAN assertions PASS. This commit corrects that final stale token.
+- Exact SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37`: the route workflow self-run #52592026587 completed failure with zero jobs because an inserted Python assertion was not indented into its YAML block. Commit `3fc33ec6ef37d3150da7dbbbe039543b0be3d62a` repaired that line. AI handoff #52592029256 completed SUCCESS on 7dc9.
+- Exact SHA `3fc33ec6...`: selected MiniUPnP, HTTPD, AI and XY workflows were queued at last inspection; the WAN route self-run was not present in the first-page exact-SHA list and must be rechecked against Actions.
+- Exact b099 SHA: XY-C1 firmware validation #52590843453 remained IN_PROGRESS at last inspection; no firmware Build/TRX/artifact or router L4 is inferred.
+- Exact SHA `1b76d6f...`: MiniUPnP atomic configuration publication #52591025923 completed SUCCESS.
+- No local checkout/toolchain or physical-router hardware is available; local GNU89/ASAN, MIPS Build/TRX/artifacts and L4 are not claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect the WAN route status workflow on this commit; require it to create a job and pass the now-correctly-indented selective callback cleanup source contract.
-2. Inspect AI handoff validation #52592029256 from the previous SHA and the successor on this commit; confirm the mandatory checkpoint heading and rules are accepted.
-3. Inspect Process inventory #52591689475 on `98d67df...` and XY-C1 #52590843453 on `b0997cf...` to their final conclusions; diagnose first error logs if they fail.
-4. Continue the next caller-backed P1 lifecycle/network defect with atomic changes and exact-head tests; preserve backup unchanged.
+1. Inspect the Process inventory/lifecycle Action triggered by this checker fix; require all scanner, ASAN/UBSAN, lifecycle and WAN integration assertions to pass.
+2. Reconcile the WAN route status workflow after the YAML indentation repair. If no job is created on the next exact SHA, inspect workflow run metadata and YAML before treating it as a test result.
+3. Recheck XY-C1 #52590843453 on b099 to final status; diagnose the first compiler error if it fails, then require a current-source successor before claiming L3.
+4. Continue the next P1 service-lifecycle/network issue after these exact-head gates; preserve backup unchanged.
 
 ## Mandatory handoff checkpoint
 

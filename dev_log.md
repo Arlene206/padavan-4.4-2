@@ -1,3 +1,9 @@
+## 2026-12-30 — Finish process lifecycle WAN callback contract correction
+
+- Process inventory/lifecycle #52591689475 on exact SHA `98d67df257f8eeed9f1a33762da1535360c619a3` passed its preceding scanner, lifecycle, PID-bound cleanup and WAN startup integration checks, then failed at line 2684 of `check_process_lifecycle_integration.py` because one later assertion still demanded the old no-argument callback cleanup.
+- Updated that final assertion to match the status-aware callback-cleanup API. The separate assertion for `wan_teardown_wpacli_callback_remove_allowed()` remains, so the selective callback lifecycle contract is not relaxed.
+- No production source changed. Exact-head process lifecycle Actions must validate the corrected check.
+
 ## 2026-12-30 — Restore WAN route workflow YAML block indentation
 
 - The WAN route workflow run #52592026587 on exact SHA `7dc9e71073d3f0c9980f5de0a7af6d2eaef47c37` completed failure without creating any jobs. The source file showed the newly inserted `callback_cleanup_status != 0` assertion at column 1, outside the Python `run: |` scalar.
