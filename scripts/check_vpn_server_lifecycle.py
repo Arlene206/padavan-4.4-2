@@ -2079,8 +2079,8 @@ for callback, label in ((up, "up"), (down, "down")):
         f"VPN {label} callback must preserve validation/authentication errno after diagnostics",
     )
 require(
-    "test_callback_errno_survives_diagnostic_and_unlock" in callback_policy_test
-    and "test_callback_errno_survives_diagnostic_and_unlock();" in callback_policy_test,
+    "test_callback_errno_survives_diagnostic_and_unlock" in callback_test
+    and "test_callback_errno_survives_diagnostic_and_unlock();" in callback_test,
     "VPN callback errno regression missing",
 )
 peer_invalid = up.index("if (!vpn_server_lease_peer_name_valid(peer_name))")
