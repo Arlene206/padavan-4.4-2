@@ -1,3 +1,9 @@
+## 2026-12-29 — Align WAN teardown and modem contracts with L2TP errno handoff
+
+- The WAN route workflow sanitizer-backed policy tests passed, but the shared modem/WAN source checker still had one old function signature and a second old two-argument merge assertion. Updated both to the three-argument helper that consumes the saved WAN errno.
+- The WAN teardown workflow contained stale two-argument call assertions in full restart and deferred reconnect. Updated these to require immediate errno capture and propagation to the L2TP merge helper.
+- A concurrent checker-only commit already corrected the separate deferred-watchdog checker; this commit handles the remaining source/teardown contracts without altering production code.
+
 ## 2026-12-29 — Align deferred reconnect checker with L2TP errno handoff
 
 - The WAN route workflow on `5b9dfaa7c4318a9e0332efd875a008b6fd31c176` passed its ARP, MTU and earlier source checks, then `check_wan_deferred_watchdog_status.py` failed because it still required the old two-argument `merge_l2tp_server_start_status()` call.

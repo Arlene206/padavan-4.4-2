@@ -1299,7 +1299,7 @@ assert "modem_start_status" not in wan_start
 assert wan_start.index("set_passthrough_pppoe(1)") < wan_start.rindex("return wan_start_status;")
 
 l2tp_start_merge = compact(
-    body(WAN_SOURCE, "merge_l2tp_server_start_status(int wan_status, int remote_service_status)")
+    body(WAN_SOURCE, "merge_l2tp_server_start_status(int wan_status")
 )
 assert re.search(
     r'get_nvram_match_checked_status\s*\(\s*"l2tp_srv_t"\s*,\s*"1"\s*,\s*&l2tp_enabled\s*\)',
@@ -1715,7 +1715,7 @@ for signature in (
     else:
         assert "status = start_wan_with_remote_service_status(" in function
         assert "&wan_remote_service_status);" in function
-    assert "return merge_l2tp_server_start_status(status, wan_remote_service_status);" in function
+    assert "returnmerge_l2tp_server_start_status(status,wan_remote_service_status,wan_start_errno);" in function
 
 wan_stop = compact(body(WAN_SOURCE, "stop_wan_locked(void)"))
 assert "stop_status = wan_down_internal(man_ifname, unit, 1, 1);" in wan_stop
