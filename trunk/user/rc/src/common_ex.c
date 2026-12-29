@@ -1147,9 +1147,11 @@ int mount_rwfs_partition(void)
 		mount_nvram_result, mount_nvram_errno,
 		mount_nvram_value, &mount_enabled);
 	if (mount_status != 0) {
+		errno = mount_status;
 		logmessage(LOGNAME,
 			   "cannot read configured RWFS mount policy (status=%d)",
 			   mount_status);
+		errno = mount_status;
 		return mount_status;
 	}
 	if (!mount_enabled)
@@ -1165,6 +1167,7 @@ int mount_rwfs_partition(void)
 		logmessage(LOGNAME,
 			   "cannot identify configured RWFS MTD partition (status=%d)",
 			   mtd_lookup_status);
+		errno = mtd_lookup_status;
 		return mtd_lookup_status;
 	}
 	if (mtd_rwfs < 3)
@@ -1176,8 +1179,10 @@ int mount_rwfs_partition(void)
 			logmessage(LOGNAME, "cannot remove unused RWFS mountpoint %s (errno %d)",
 				   mp_rwfs, errno ? errno : EIO);
 		}
+		errno = mount_status;
 		logmessage(LOGNAME, "cannot mount configured RWFS at %s on MTD%d (status=%d)",
 			   mp_rwfs, mtd_rwfs, mount_status);
+		errno = mount_status;
 		return mount_status;
 	}
 	rwfs_mountpoint_created = 0;
@@ -1268,6 +1273,7 @@ int umount_rwfs_partition(void)
 		logmessage(LOGNAME,
 			   "cannot inspect RWFS mountpoint %s; refusing UBI detach (status=%d)",
 			   mp_rwfs, mountpoint_check_status);
+		errno = mountpoint_check_status;
 		return mountpoint_check_status;
 	}
 
@@ -1277,7 +1283,9 @@ int umount_rwfs_partition(void)
 		 * still owns it, preserve the mounted filesystem and UBI attachment.
 		 */
 		if (doSystem("/usr/bin/opt-umount.sh %s %s", "/dev/ubi", mp_rwfs) != 0) {
+			errno = EIO;
 			logmessage(LOGNAME, "refusing to unmount RWFS: Optware teardown did not complete");
+			errno = EIO;
 			return EIO;
 		}
 
@@ -1285,8 +1293,10 @@ int umount_rwfs_partition(void)
 			rmdir(mp_rwfs);
 		} else if (errno != EINVAL && errno != ENOENT) {
 			operation_status = errno ? errno : EIO;
+			errno = operation_status;
 			logmessage(LOGNAME, "cannot unmount RWFS at %s (errno %d); keeping UBI attached",
 				   mp_rwfs, operation_status);
+			errno = operation_status;
 			return operation_status;
 		}
 	}
@@ -1301,6 +1311,7 @@ int umount_rwfs_partition(void)
 		logmessage(LOGNAME,
 			   "cannot identify RWFS MTD partition; refusing storage persistence (status=%d)",
 			   mtd_lookup_status);
+		errno = mtd_lookup_status;
 		return mtd_lookup_status;
 	}
 	if (mtd_rwfs < 3)
@@ -1308,8 +1319,10 @@ int umount_rwfs_partition(void)
 
 	operation_status = rwfs_ubi_attachment_presence(mtd_rwfs, &ubi_before);
 	if (operation_status != 0) {
+		errno = operation_status;
 		logmessage(LOGNAME, "cannot verify RWFS UBI attachment on MTD%d (status=%d)",
 			   mtd_rwfs, operation_status);
+		errno = operation_status;
 		return operation_status;
 	}
 
@@ -1318,15 +1331,19 @@ int umount_rwfs_partition(void)
 		detach_command_status = doSystem("ubidetach -p /dev/mtd%d 2>/dev/null", mtd_rwfs);
 		operation_status = rwfs_ubi_attachment_presence(mtd_rwfs, &ubi_after);
 		if (operation_status != 0) {
+			errno = operation_status;
 			logmessage(LOGNAME, "cannot verify RWFS UBI detach postcondition on MTD%d (status=%d, command=%d)",
 				   mtd_rwfs, operation_status, detach_command_status);
+			errno = operation_status;
 			return operation_status;
 		}
 	}
 
 	if (!storage_optware_ubi_detach_complete(ubi_before, ubi_after)) {
+		errno = EIO;
 		logmessage(LOGNAME, "RWFS UBI remains attached or has unknown state on MTD%d (before=%d, after=%d, command=%d)",
 			   mtd_rwfs, ubi_before, ubi_after, detach_command_status);
+		errno = EIO;
 		return EIO;
 	}
 	return 0;

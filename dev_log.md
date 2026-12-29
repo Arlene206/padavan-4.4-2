@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve RWFS mount and teardown errno across diagnostics
+
+- `mount_rwfs_partition()` and `umount_rwfs_partition()` returned errno-style statuses after diagnostics or cleanup without restoring the original status. Affected paths included the RWFS mount-policy read, MTD lookup, UBIFS mount, mountpoint inspection, Optware teardown, filesystem unmount, UBI attachment checks and incomplete detach.
+- Restore the existing status after each log/cleanup operation before returning. Return values and the fail-closed storage-persistence gates are unchanged.
+- Extend `scripts/check_eeprom_mtd_read_policy.py` with source-order assertions for all ten failure exits. Existing EEPROM/MTD workflow already triggers on `common_ex.c` and executes this checker. Parent SHA `9c013a8b9ea3d6e95db2a14b21920c875a608622` wireless-auth #52471792381, Process #52471792454/#52471792674, XY-C1 #52471792370, watchdog #52471792424 and AI handoff #52471792613 were queued/pending.
+
 ## 2026-12-29 — Preserve errno across fail-closed wireless 802.1X gates
 
 - Both `start_8021x_wl()` and `start_8021x_rt()` explicitly assigned the primary readiness/read error to errno, logged it, then returned without restoring it. Syslog could overwrite the errno for PID 1's fail-closed startup caller.

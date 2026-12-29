@@ -445,6 +445,53 @@ def main() -> None:
         assert errno_before >= 0, diagnostic
         assert log_at < diagnostic_at < errno_after < return_at, diagnostic
 
+
+    # RWFS mount and teardown return errno-style statuses. Restore the primary
+    # cause after diagnostics and cleanup, before returning to PID 1/shutdown.
+    mount_body = function_body(source, "mount_rwfs_partition(void)")
+    for diagnostic, status_name in (
+        ("cannot read configured RWFS mount policy", "mount_status"),
+        ("cannot identify configured RWFS MTD partition", "mtd_lookup_status"),
+        ("cannot mount configured RWFS at %s on MTD%d", "mount_status"),
+    ):
+        diagnostic_at = mount_body.index(diagnostic)
+        log_at = mount_body.rfind("logmessage(", 0, diagnostic_at)
+        errno_before = mount_body.rfind("errno = " + status_name + ";", 0, log_at)
+        errno_after = mount_body.index("errno = " + status_name + ";", diagnostic_at)
+        return_at = mount_body.index("return " + status_name + ";", errno_after)
+        assert errno_before >= 0, diagnostic
+        assert log_at < diagnostic_at < errno_after < return_at, diagnostic
+
+    umount_body = function_body(source, "umount_rwfs_partition(void)")
+    for diagnostic, status_name in (
+        ("cannot inspect RWFS mountpoint", "mountpoint_check_status"),
+        ("cannot unmount RWFS at %s", "operation_status"),
+        ("cannot identify RWFS MTD partition; refusing storage persistence", "mtd_lookup_status"),
+        ("cannot verify RWFS UBI attachment on MTD%d", "operation_status"),
+        ("cannot verify RWFS UBI detach postcondition on MTD%d", "operation_status"),
+    ):
+        diagnostic_at = umount_body.index(diagnostic)
+        log_at = umount_body.rfind("logmessage(", 0, diagnostic_at)
+        errno_before = umount_body.rfind("errno = " + status_name + ";", 0, log_at)
+        errno_after = umount_body.index("errno = " + status_name + ";", diagnostic_at)
+        return_at = umount_body.index("return " + status_name + ";", errno_after)
+        assert errno_before >= 0, diagnostic
+        assert log_at < diagnostic_at < errno_after < return_at, diagnostic
+
+    optware_diag = umount_body.index("Optware teardown did not complete")
+    optware_log = umount_body.rfind("logmessage(", 0, optware_diag)
+    optware_after = umount_body.index("errno = EIO;", optware_diag)
+    optware_return = umount_body.index("return EIO;", optware_after)
+    assert umount_body.rfind("errno = EIO;", 0, optware_log) >= 0
+    assert optware_log < optware_diag < optware_after < optware_return
+
+    detach_diag = umount_body.index("RWFS UBI remains attached or has unknown state")
+    detach_log = umount_body.rfind("logmessage(", 0, detach_diag)
+    detach_after = umount_body.index("errno = EIO;", detach_diag)
+    detach_return = umount_body.index("return EIO;", detach_after)
+    assert umount_body.rfind("errno = EIO;", 0, detach_log) >= 0
+    assert detach_log < detach_diag < detach_after < detach_return
+
     print("shared MTD exact-read and NAND logical read/write bad-block mapping contracts: PASS")
 
 
