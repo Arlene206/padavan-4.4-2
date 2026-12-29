@@ -1,3 +1,40 @@
+## 2026-12-29 — Session checkpoint
+
+### Git state
+- `main`: `c1234f9287d7ddad181a036642649362ea708c8c`
+- `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`
+- Root `dev_log.md` blob: `a106c999b8d40aeb53e4727c6ad286d48ffe7175`; 37 dated entries.
+- All updates must continue to use complete trees, one logical commit, `force:false`, and `expected_sha` matching the live parent. Re-read after any lease rejection.
+
+### Exact-head Actions at checkpoint
+- AI handoff documentation contract (#52513566097): queued / PENDING
+
+### Confirmed regression outcomes from this work sequence
+- DHCPv6 IA regression on `973a5868e9446053a7aadda9df664a0ca1db20cf`: GNU89 sanitizer-backed policy tests passed.
+- WAN interface teardown regression on `c7a521918ffd6437b4a9554017922a7d53f2ed9f`: PASS.
+- Do not present results from superseded SHAs as a PASS for the current head.
+
+### Atomic implementation commits recorded in this session sequence
+- `411591c30ae09fac641f94c3234c51eb1adba0ac`: prevent a zero-delay locally-derived DHCPv6 Renew.
+- `973a5868e9446053a7aadda9df664a0ca1db20cf`: repair DHCPv6 checker declaration order.
+- `c7a521918ffd6437b4a9554017922a7d53f2ed9f`: preserve MAN IPTV proxy-lock errno; roll the 100 oldest dev-log entries into `docs/dev-log/2026/12/part-092.md`.
+- `4f8b719a424d45b74ddef7c079800b06285a0d31`: restore IPTV DHCP applet entrypoint signatures and guard them in the checker.
+- `49568e467b2ec75dee99eeb6c5083dc93f3cd0cf`: preserve the first negative errno in generic DHCP deconfig.
+- `9c3b19957ca85caa350839b0b128982a97de5ede` plus its corrective follow-ups: preserve IPTV DHCPv4/ZeroConf deconfig errno through diagnostics.
+- `69bf4d3fa0ad74270cd267369a306811c717210b`: align DHCP/WAN route source contracts and reduce HTTPD workflow size (comment-only size reduction).
+- Concurrent commits may be newer than the list; inspect the current main diff before editing.
+
+### First implementation task
+Continue the pending `launch_wanx()` static IPv4 startup/gateway-route error-propagation slice in `trunk/user/rc/src/net_wan.c`. Trace the static IPv4 snapshot and gateway route-add path, fix only a demonstrable lost/incorrect error, and add a focused regression plus exact-source checker. Then proceed to the independent NVRAM ioctl-close errno audit.
+
+### Next-pass procedure
+1. Do not repeat startup recovery; it was completed earlier in this development chain.
+2. Modify source, run the focused GNU89/policy and Python source checks, then commit atomically.
+3. Check Actions for the exact commit SHA; investigate failures by job log and continue other independent work while jobs are pending.
+4. No firmware image build or hardware-router validation is claimed unless the corresponding test actually ran.
+5. Refresh this file after the next code slice with commit SHA, test results, exact-head Actions state, and the next concrete task.
+
+
 ## 2026-12-29 — Session checkpoint (latest exact state)
 
 ### Git state
