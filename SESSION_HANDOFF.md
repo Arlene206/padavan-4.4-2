@@ -21,37 +21,36 @@ Continue development on `main`, one atomic main commit per logical source/test/c
 
 ## Active task
 
-- 当前 main 基线：`1251a0432f7ce100a3190374b705b33628975f38`；该提交标题：`test(wifi): fix APCLI workflow checker inputs`。在提交本接力记录前，以上是读取到的 main HEAD。
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`。该分支保持冻结，禁止写入。
-- 本轮已落地的主要源码修复：guest ebtables errno / unload 结果正规化（`a972f019`）；guest AP rollback DOWN 状态及首错保留（`9b398528`、`04d6e10e`）；guest AP scheduler/manual DOWN、UP 状态保留（`764ec9a4`、`35986fef`）；guest AP startup 状态保留（`8fceb5c5`）；5GHz/2.4GHz/APCLI 主接口启动错误保留（`1c8805ff`、`6c0826de`、`eeac0512`）。
-- 最近 APCLI 修复使用 raw `wif_control()`，清除并捕获 errno，调用 `wireless_radio_shutdown_operation_status()`，并把负 errno 交给 `wireless_apcli_start_fail()`；回归覆盖 raw -1 + errno、正 errno、缺失 errno和 cleanup 不覆盖 primary error。其 production checker 对应修正提交为 `fa857c88`，之后 main 由并行会话继续推进；请以当前 HEAD 为准，不要重放。
-- 这轮检查还发现 WDS 启动链路以 `wif_control_success()` 压缩接口错误，并把多个 WDS 接口失败聚合为泛化状态。该 WDS 修复尚未提交（此前编辑尝试未通过精确源码锚点，未产生 Git 写入）；它是下一项独立的候选源码任务。实施前重新读取两个 WDS internal 函数及 inline contract，逐个接口保留第一条 raw 状态和 bridge attach 错误。
+- 当前 main HEAD：`91dc065ea17bdb9388820510b24520a03b8f1a8b`；提交：`test(wifi): restore AP errno workflow contracts`。
+- frozen backup `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（本轮只读）。
+- APCLI / primary AP / iNIC / Guest AP 状态链路的 errno 保留提交均在 main 历史；不要重放已合并改动。
+- WDS 第一错误修复检测：接口 raw-status 覆盖 `not complete`；cleanup/bridge merge 检测 `not confirmed`。若未完成，WDS 的下一步是捕获每个 interface-UP 的 raw `wif_control()` + errno、normalize、first-error merge；桥接附加与未选中接口 cleanup 错误也须合并。
+- Wireless workflow 是否仍有旧 main-AP Boolean marker：`not detected`。
 
 ## Exact-SHA Actions at handoff
 
-- MiniUPnP options parser whitespace and pointer safety: completed / success (run 52556353171)
-- MiniUPnP NFQUEUE SSDP packet framing regression: completed / success (run 52556352974)
-- MiniUPnP network and lease text input safety: completed / success (run 52556353231)
-- MiniUPnP SSDP M-SEARCH header bounds regression: completed / success (run 52556353338)
-- HTTPD Authentication and Security Regression: completed / success (run 52556353030)
-- 802.1x event-loop, descriptor and RADIUS safety: completed / success (run 52556353185)
-- XY-C1 Firmware Validation: completed / success (run 52556352961)
-- MiniUPnP UDP datagram receive framing regression: completed / success (run 52556353163)
-- MiniUPnP select descriptor bounds regression: completed / success (run 52556353092)
-- GitHub Actions Workflow File Size Guard: completed / success (run 52556353209)
-- Wireless radio state regression: completed / failure (run 52556353328)
-- AI handoff documentation contract: completed / success (run 52556353133)
+- MiniUPnP select descriptor bounds regression: completed / success (run 52557755906)
+- MiniUPnP SSDP M-SEARCH header bounds regression: completed / success (run 52557755939)
+- XY-C1 Firmware Validation: completed / success (run 52557755937)
+- 802.1x event-loop, descriptor and RADIUS safety: completed / success (run 52557755627)
+- GitHub Actions Workflow File Size Guard: completed / success (run 52557755698)
+- MiniUPnP UDP datagram receive framing regression: completed / success (run 52557755874)
+- MiniUPnP options parser whitespace and pointer safety: completed / success (run 52557755717)
+- Wireless radio state regression: completed / failure (run 52557755872)
+- AI handoff documentation contract: completed / failure (run 52557755661)
+- MiniUPnP NFQUEUE SSDP packet framing regression: completed / success (run 52557755752)
+- MiniUPnP network and lease text input safety: completed / success (run 52557755782)
+- HTTPD Authentication and Security Regression: completed / success (run 52557755783)
 
-- APCLI 修复前的精确 SHA `eeac0512089d89d979d9f4726c7105c49e689dec` 的 Wireless radio state run `52555308797` 曾在 `scripts/check_guest_lan_isolation_status.py` 旧断言处失败；随后提交 `fa857c88` 更新该 checker。不要把前一个 SHA 的失败当作当前 SHA 结果。
-- DBDC / XY-C1 应按当前 SHA 重新读取；父 SHA 的 PENDING/旧结果不能替代当前提交的构建结果。
-- 本轮没有本地 checkout/build，也没有实体路由器或射频硬件验证；不得声称完成固件产物或物理设备 L4 验证。
+- 只把当前列出的 SHA/run 作为验证证据；父 SHA 的 PENDING/PASS/FAIL 不等于当前 SHA 结论。
+- 本轮未进行本地 checkout/target build，未生成固件产物，未做实体路由器 L4 验证。
 
 ## Exact first action for the next GPT
 
-1. 先读取当时最新的 `main` ref，并对该 SHA 检查 Wireless radio state、DBDC production cross-build、XY-C1 build 和其他受影响 Actions；失败时读取对应 job log 并只修复已证实的错误。
-2. 继续 WDS 启动错误传播切片：保存每个 WDS interface-up 的 raw status + errno，normalize 后用 first-error merge 保留首错；bridge membership 失败也纳入 status；清理未选中 WDS VIF 时保留 cleanup failure。更新 WDS policy regression 与 workflow inline checker，再 exact-SHA 验证。
-3. 若 Actions PENDING，继续其他独立任务，不要等待；每个逻辑任务单独 tree/commit，CAS 更新 main，禁止 force push。
-4. 完成后更新此文件与 `dev_log.md`，记录新 HEAD、对应 SHA 的 Actions 结论及未完成事项。
+1. 读取当前 `main` ref 与对应 Actions；先按具体失败 job log 修复真正的源代码或 checker 问题。
+2. 完成 WDS interface/bridge/cleanup first-error 切片，并补回归和 workflow source contract。
+3. 修复尚存的旧 inline AP-main checker marker（如 Actions 显示失败），然后 exact-SHA 验证 Wireless / DBDC / XY-C1。
+4. 每个逻辑变更单独创建完整 tree/commit，以 expected SHA 非强制更新 main；不写 backup、不 force push。
 
 ## Mandatory handoff checkpoint
 
