@@ -4096,6 +4096,8 @@ require("storage_safe_remove_snapshot_transfer_allowed(" in storage_stop_policy 
 # through their normal ADD handlers; avoid unrelated mdev coldplug actions.
 storage_restore_policy = read("trunk/user/rc/src/storage_hotplug_restore_policy.h")
 storage_restore_test = read("trunk/user/rc/src/tests/storage_hotplug_restore_policy.c")
+storage_notify_policy = read("trunk/user/rc/src/storage_hotplug_notify_policy.h")
+storage_notify_test = read("trunk/user/rc/src/tests/storage_hotplug_notify_policy.c")
 restore_one_device = body(hotplug_stor, "storage_hotplug_restore_one_device(")
 restore_inventory_disk = body(hotplug_stor, "storage_hotplug_restore_inventory_disk(")
 restore_inventory = body(hotplug_stor, "restore_storage_devices_after_firmware_update_abort(")
@@ -4144,6 +4146,17 @@ require("read_disk_data_checked(&disks_info)" in restore_inventory and
         "storage_hotplug_restore_inventory_disk(disk, snapshot_disks)" in restore_inventory and
         "free_disk_data(disks_info)" in restore_inventory,
         "firmware rollback must use and release a complete checked storage inventory")
+restore_notify = restore_inventory.index("storage_hotplug_notify_after_restore(")
+restore_inventory_release = restore_inventory.index("free_disk_data(disks_info);", restore_inventory.index("for (disk = disks_info;"))
+require(restore_inventory_release < restore_notify and
+        '"on_hotplug_mass_storage"' in restore_inventory[restore_notify:] and
+        "storage_hotplug_queue_restore_start" in restore_inventory[restore_notify:] and
+        "if (result == 0 && status != 0)" in restore_inventory[restore_notify:],
+        "successful firmware storage rollback must queue PID 1 app startup even when no mdev ADD was needed")
+require("storage_hotplug_notify_after_restore(" in storage_notify_policy and
+        "test_failed_restore_does_not_queue_storage_start_event();" in storage_notify_test and
+        "test_successful_restore_queues_storage_start_event_without_add();" in storage_notify_test,
+        "firmware rollback storage-start notification policy must cover success and failed-restore gating")
 require('"add"' in restore_one_device and
         "mdev_sd_main(3, argv)" in restore_one_device and
         "mdev_mmc_main(3, argv)" in restore_one_device and

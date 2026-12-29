@@ -49,4 +49,25 @@ storage_hotplug_notify_with_retry(const char *event_name,
 	return result->retry_status;
 }
 
+
+/*
+ * A completed firmware rollback must wake PID 1 to restart storage apps even
+ * if every original mount survived and no per-device ADD was replayed. Never
+ * queue that start event when mount restoration itself failed.
+ */
+static inline int
+storage_hotplug_notify_after_restore(int restore_status,
+				     const char *event_name,
+				     storage_hotplug_notify_fn notify,
+				     void *context)
+{
+	if (restore_status != 0)
+		return restore_status;
+	if (!event_name || !event_name[0] || !notify) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return notify(event_name, context);
+}
+
 #endif

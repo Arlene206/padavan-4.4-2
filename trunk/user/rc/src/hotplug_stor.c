@@ -87,6 +87,19 @@ queue_storage_hotplug_notification(const char *device_name, const char *event_na
 	return status;
 }
 
+/*
+ * Firmware-abort rollback may need to restart storage applications even when
+ * every pre-existing mount survived and no mdev ADD was required.
+ */
+static int
+storage_hotplug_queue_restore_start(const char *event_name, void *context)
+{
+	(void)context;
+	return queue_storage_hotplug_notification(
+		"firmware-update abort rollback", event_name);
+}
+
+
 
 static int
 report_device_swapoff(const char *device_name)
@@ -517,6 +530,23 @@ restore_storage_devices_after_firmware_update_abort(
 		}
 	}
 	free_disk_data(disks_info);
+
+	/*
+	 * Successful target restoration does not always execute mdev ADD:
+	 * partially-ejected devices can remain mounted/swapped and be skipped.
+	 * Queue the normal PID 1 start event once the full inventory is restored.
+	 */
+	errno = saved_errno;
+	status = storage_hotplug_notify_after_restore(
+		result, "on_hotplug_mass_storage",
+		storage_hotplug_queue_restore_start, NULL);
+	if (result == 0 && status != 0) {
+		saved_errno = errno > 0 ? errno : (status > 0 ? status : EIO);
+		result = -1;
+		logmessage("Storage",
+			   "firmware update abort restored mounts but could not queue storage application restart (status=%d, errno=%d)",
+			   status, saved_errno);
+	}
 	if (result != 0)
 		errno = saved_errno > 0 ? saved_errno : EIO;
 	else

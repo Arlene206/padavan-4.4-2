@@ -1,3 +1,9 @@
+## 2026-12-28 — Queue storage application startup after successful firmware rollback
+
+- A successful partial-eject rollback can legitimately skip every mdev ADD when all pre-eject mounts/swaps survived. The restore helper therefore returned success without emitting on_hotplug_mass_storage; PID 1 never set usb_hotplug_ms, so on_deferred_hotplug_dev()/try_start_stor_apps() was not awakened and storage daemons that safe-remove had stopped remained offline.
+- After the complete fresh inventory is restored, now queue the existing on_hotplug_mass_storage event through the same retry-capable notifier used by mdev ADD. PID 1 sets the normal deferred marker and schedules its alarm; try_start_stor_apps() then serializes startup under storage_operation_lock and handles Optware using the established path. Notification is gated on successful restoration; failed restoration preserves its original errno and does not start services against uncertain mounts.
+- Added GNU89/Werror/ASan/UBSan policy tests for both successful restore notification with no ADD and suppression after restore failure, plus an exact source contract. Exact-head Actions pending.
+
 ## 2026-12-28 — Correct storage safe-remove source contract after partial-eject fix
 
 - The exact-SHA USB storage workflow for `36056def7c492b9078d09584ef236ad66d891cff` passed the first 65 steps, including new snapshot-transfer and retained-target policy tests, then failed because an older source assertion still searched for the removed `if (snapshot_out && eject_status)` gate. Updated that original ordering assertion to require the verified stop/eject phase flags and the new unconditional-after-eject snapshot transfer. Product code was not implicated by this failure; rerun pending.

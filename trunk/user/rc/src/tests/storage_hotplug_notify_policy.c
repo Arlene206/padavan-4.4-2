@@ -106,6 +106,32 @@ test_retry_failure_is_reported(void)
 }
 
 static void
+test_failed_restore_does_not_queue_storage_start_event(void)
+{
+	notify_mock_t mock = { 0, 0, 0, 0, NULL };
+
+	errno = EBUSY;
+	assert(storage_hotplug_notify_after_restore(
+		-1, "on_hotplug_mass_storage", mock_notify_once, &mock) == -1);
+	assert(errno == EBUSY);
+	assert(mock.notify_calls == 0);
+	assert(mock.retry_calls == 0);
+}
+
+static void
+test_successful_restore_queues_storage_start_event_without_add(void)
+{
+	notify_mock_t mock = { 0, 0, 0, 0, NULL };
+
+	errno = 0;
+	assert(storage_hotplug_notify_after_restore(
+		0, "on_hotplug_mass_storage", mock_notify_once, &mock) == 0);
+	assert(mock.notify_calls == 1);
+	assert(mock.retry_calls == 0);
+	assert(strcmp(mock.last_event, "on_hotplug_mass_storage") == 0);
+}
+
+static void
 test_retry_rejects_invalid_inputs(void)
 {
 	notify_mock_t mock = { -EIO, 0, 0, 0, NULL };
@@ -131,6 +157,8 @@ main(void)
 	test_initial_queue_success_does_not_retry();
 	test_transient_queue_failure_is_retried_once();
 	test_retry_failure_is_reported();
+	test_failed_restore_does_not_queue_storage_start_event();
+	test_successful_restore_queues_storage_start_event_without_add();
 	test_retry_rejects_invalid_inputs();
 	puts("storage hotplug notification status policy: PASS");
 	return 0;
