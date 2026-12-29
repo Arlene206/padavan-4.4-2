@@ -1456,6 +1456,11 @@ jobs:
           assert 'status = route_status_accumulate(status, route_status);' in dns_loop
           assert "static int\nman_down_internal(" in wan
           assert "int status = 0, route_status, snapshot_status;" in man_down
+          man_down_compact = "".join(man_down.split())
+          assert 'errno=0;route_status=refresh_resolvconf_nonfatal("MANdown",0);' in man_down_compact
+          assert 'errno=0;route_status=queue_wan_firewall_restart("MANdown");' in man_down_compact
+          assert man_down_compact.count("first_failure_errno=rc_service_start_first_negative_errno(status,first_failure_errno,route_status,errno);") >= 2
+
           man_pause = man_down.index("route_status = notify_pause_detect_internet();")
           man_pause_accumulate = man_down.index("status = route_status_accumulate(status, route_status);", man_pause)
           man_pause_log = man_down.index("Internet monitor pause incomplete during MAN teardown", man_pause_accumulate)
@@ -1510,6 +1515,9 @@ jobs:
           assert "int wan_addr_status, wan_gate_status, wan_mask_status;" in wan_down
           assert "int route_snapshot_status;" in wan_down
           wan_down_compact = "".join(wan_down.split())
+          assert 'errno=0;route_status=refresh_resolvconf_nonfatal("WANdown",0);' in wan_down_compact
+          assert "first_failure_errno=rc_service_start_first_negative_errno(status,first_failure_errno,route_status,errno);" in wan_down_compact
+
           route_snapshot = body(wan, "wan_unit_route_snapshot(int unit,")
           route_snapshot_compact = "".join(route_snapshot.split())
           for token in ("wan%d_gateway", "wan%d_ipaddr", "wan%d_netmask",

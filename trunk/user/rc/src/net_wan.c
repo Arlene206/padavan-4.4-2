@@ -6329,9 +6329,15 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 		logmessage(LOGNAME, "MAN route teardown incomplete on %s (error=%d); preserving lease and route inventory", man_ifname, status);
 	}
 
+	errno = 0;
 	route_status = refresh_resolvconf_nonfatal("MAN down", 0);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
+	errno = 0;
 	route_status = queue_wan_firewall_restart("MAN down");
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 	errno = 0;
 	route_status = stop_igmpproxy(man_ifname);
@@ -7107,7 +7113,10 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	}
 
 	/* Resolver refresh failure must not block WAN teardown/cleanup. */
+	errno = 0;
 	route_status = refresh_resolvconf_nonfatal("WAN down", 0);
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, route_status, errno);
 	status = route_status_accumulate(status, route_status);
 
 	if (modem_status == 0 && !modem_unit_id && proto_status == 0 &&

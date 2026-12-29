@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve errno from MAN/WAN teardown resolver and firewall notifications
+
+- `man_down_internal()` already retained the first raw errno from proxy teardown but did not capture `queue_wan_firewall_restart("MAN down")`. That queue delegates to `notify_rc_status()`, which can return raw `-1` with errno; the later proxy capture is skipped because aggregate status is already negative, so a subsequent cleanup/log operation can overwrite the initiating errno.
+- Added immediate errno capture around MAN-down resolver refresh and firewall restart queue. Added matching capture around WAN-down resolver refresh so a raw resolver failure cannot be masked by later interface teardown.
+- Added GNU89 regression coverage for a WAN resolver failure followed by successful interface cleanup and a MAN firewall-queue failure followed by later proxy cleanup. Strengthened workflow source contracts for all three call sites.
+- WAN-up errno regression passed on `eeaebcc37b6464e2ea153bfcbda671f357551a28` via Actions run `52515480920`. This new teardown slice still requires exact-head Actions; no local firmware build or hardware test is claimed.
+
 ## 2026-12-29 — Finish migrating IPv6 capture arguments to WAN-wide errno state
 
 - Immediate post-commit source inspection found two IPv6 helper arguments still named `ipv6_failure_errno` after moving the declaration and final restore to `first_failure_errno`. Replaced both remaining references so IPv6 and IPv4/notification failures share the same declared first-failure slot; the checker already asserts the old identifier is absent.

@@ -454,6 +454,65 @@ test_wan_up_notification_errno_survives_followup_actions(void)
 }
 
 
+
+static void
+test_wan_teardown_resolver_and_queue_errno_survive_later_actions(void)
+{
+	int status = 0, first_failure_errno = 0;
+	int operation_status;
+
+	/* WAN resolver refresh may be the first raw failure before ifconfig. */
+	errno = 0;
+	operation_status = -1;
+	errno = EHOSTUNREACH;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	assert(first_failure_errno == EHOSTUNREACH);
+
+	/* A later successful address clear must not replace the resolver cause. */
+	errno = 0;
+	operation_status = 0;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	errno = EBADF;
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
+	assert(status == -1);
+	assert(errno == EHOSTUNREACH);
+
+	/* MAN firewall queue failure precedes proxy cleanup and diagnostics. */
+	status = 0;
+	first_failure_errno = 0;
+	errno = 0;
+	operation_status = 0;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	errno = 0;
+	operation_status = -1;
+	errno = ENOSPC;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	assert(status == -1);
+	assert(first_failure_errno == ENOSPC);
+
+	/* Later proxy success and log formatting may clobber errno before return. */
+	errno = 0;
+	operation_status = 0;
+	first_failure_errno = rc_service_start_first_negative_errno(
+		status, first_failure_errno, operation_status, errno);
+	status = route_status_accumulate(status, operation_status);
+	errno = EIO;
+	if (status < 0 && first_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(first_failure_errno);
+	assert(status == -1);
+	assert(errno == ENOSPC);
+}
+
+
 int
 main(void)
 {
@@ -462,6 +521,7 @@ main(void)
 	test_wan_post_down_script_failure_is_reported_and_later_steps_continue();
 	test_wan_vpn_start_notification_failure_is_reported_without_skipping_later_actions();
 	test_wan_up_notification_errno_survives_followup_actions();
+	test_wan_teardown_resolver_and_queue_errno_survive_later_actions();
 	test_wan_vpn_stop_notification_failure_is_reported_without_skipping_later_cleanup();
 	test_dhcp_down_monitor_pause_failure_is_reported_and_cleanup_continues();
 	test_wan_resolver_snapshot_clear_failures_are_reported_while_teardown_continues();
