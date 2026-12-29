@@ -1,9 +1,8 @@
-## 2026-12-29 — XY-C1 firmware tree verified after IPv6 LAN snapshot and storage restore fixes (CLOSED — L3 PASS)
+## 2026-12-29 — XY-C1 L3 firmware validation closed
 
-- Product tree at `f136062044c0036fb9c47c73511f474293c11923` includes the IPv6 LAN snapshot-before-global-flush fix (`427451dd978f811feeb4530c4e04b98cf59d290a`) and the whole-disk plus partition restore fix (`829844baef69806bf786dd87caf06c915cb2f96c`). The IPv6 service-type GNU89/Werror/ASan/UBSan suite and source-order contract passed on descendant `debc7b940bda81ab3761264a52476971739e4d48` (#52620670124).
-- Exact XY-C1 run #52621553025 on f136 SUCCESS: Build XY-C1 and TRX verification succeeded; artifact #18187921158 (`XY-C1-firmware-f136062044c0036fb9c47c73511f474293c11923`, 13,070,264 bytes, SHA-256 `eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b`) was uploaded and is not expired. This closes same-source L3 build/package evidence for the product tree.
-- Current main `870824e58fc564b4aa91f738094b1a521f78154f` is three commits ahead of f136, and compare shows only `SESSION_HANDOFF.md`, `dev_log.md` and `scripts/check_wireless_radio_control_error.py` changed. No product C/source tree changed after the successful firmware build.
-- Exact 870 push Actions: 10/10 workflows completed SUCCESS (Wireless radio state, AI handoff documentation, HTTPD security, 802.1x, and all six MiniUPnP regression workflows). Physical-router hardware validation L4 remains NOT VERIFIED.
+- Product tree `f136062044c0036fb9c47c73511f474293c11923` includes IPv6 LAN snapshot-before-flush (`427451dd978f811feeb4530c4e04b98cf59d290a`) and whole-disk storage restore (`829844baef69806bf786dd87caf06c915cb2f96c`).
+- XY-C1 #52621553025 SUCCESS: build, TRX verification and artifact upload. Artifact #18187921158 (`XY-C1-firmware-f136062044c0036fb9c47c73511f474293c11923`) is 13,070,264 bytes, not expired; SHA-256 `eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b`.
+- Main `870824e58fc564b4aa91f738094b1a521f78154f` differs from f136 only in handoff/log/roadmap and a wireless checker; no product source changed. Exact 870 Actions 10/10 PASS. L3 verified; hardware L4 NOT VERIFIED.
 
 ## 2026-12-28 — Firmware-abort storage restore includes independently active whole-disk nodes (CLOSED — XY-C1 L3 PASS)
 
@@ -31,32 +30,19 @@
 
 ## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
 
-
-- Production fix `4a76ac4ced37e667e73154d4a958b7e11c374e58` serializes PID 1 queue-marker validation/removal under the `DIR_RC_INCOMPLETE` producer flock, preventing a new enqueue from being coalesced into a marker just before PID 1 removes it. Lock is released before dispatch; failures fail closed.
-- Regression commit `95c3467f4baa491ac524aa4bcec8c10491865859` adds a forked enqueue/dequeue contention test and source-order contract. Queue #48692938427 PASS; HTTPD #48692938375, Process lifecycle #48692938319, Process inventory fail-closed #48692938228, NVRAM #48692938234, AI handoff #48692938298 and workflow-size guard #48692938278 PASS.
-- Production SHA `4a76ac4`: PID 1 queue #48692477971, HTTPD #48692477991, Process lifecycle #48692478096, NVRAM #48692478005, wireless-radio #48692478112 and AI handoff #48692478130 PASS. XY-C1 #48692477634 completed PASS on the same source SHA: Build, TRX verification and artifact upload all succeeded. Artifact #16477182677, 12,998,452 bytes, SHA-256 `00c6ec005a9ef75a12c93e476fae9491a9d0f54c7174af9766297f9d269993b2`; TRX size 13,045,423 bytes. L3 VERIFIED for `4a76ac4` only; physical-router L4 remains NOT VERIFIED.
-- The `95c3467` test-only XY-C1 #48692938456 had Build/TRX/artifact skipped and is not a separate firmware build. Documentation SHA `1be7c0d` passed AI handoff #48693521202, 802.1x #48693521153 and six MiniUPnP regressions (#48693521145, #48693521126, #48693521176, #48693521252, #48693521179, #48693521226). The next docs checkpoint `3f03ff2` also passed AI handoff #48693806703, 802.1x #48693806887 and the same six MiniUPnP suites (#48693806917, #48693806704, #48693806803, #48693806733, #48693806712, #48693806633).
-- The WDS/APCLI/DBDC startup and rollback review is closed without another reproducible defect. Next queue: verify this new documentation commit's exact-head checks, then pursue a distinct caller-backed process/service lifecycle or network/router-state defect.
-
----
+- Fix `4a76ac4` serializes queue-marker validation/removal under the producer flock, preventing a racing enqueue from being lost; the lock is released before dispatch. Regression `95c3467` adds forked contention and source-order checks; queue/HTTPD/process/inventory/NVRAM/AI/workflow-size checks PASS.
+- Exact production SHA `4a76ac4ced37e667e73154d4a958b7e11c374e58`: XY-C1 #48692477634 Build/TRX/artifact PASS; artifact #16477182677 (12,998,452 bytes, SHA-256 `00c6ec005a9ef75a12c93e476fae9491a9d0f54c7174af9766297f9d269993b2`), TRX 13,045,423 bytes. L3 applies to that SHA only; L4 NOT VERIFIED.
 
 ## 2026-12-10 — Validate WAN DHCP route cleanup and static next-hop safety
 
-- Product-source sequence on `main`: `6fac5c4` strict validation of persisted WAN gateways; `071abab` and `16c9de6` extend safe cleanup to IPTV and MAN; `8a1ed24` rejects invalid static-route next hops while retaining the exact direct-route sentinel; `0d9d709` scopes RFC3442 `0.0.0.0` direct-default cleanup/rollback to IPTV; `168482c` aligns the final WAN DHCP source contract.
-- The direct route was a real lifecycle defect: IPTV BOUND could install the RFC3442 on-link default route `0.0.0.0`, but teardown and route-transition rollback rejected that saved gateway as invalid and left the route behind. The direct-aware predicate is explicitly opt-in on the IPTV route context; normal WAN remains restricted to usable unicast gateways.
-- Static route validation now accepts either exact `0.0.0.0` (on-link route) or a canonical usable unicast next hop. Loopback, multicast, class-E/reserved, limited broadcast, malformed and abbreviated inet_aton aliases are rejected before route changes.
-- Exact-head host regression evidence: WAN DHCP callback #48508488370 PASS (33/33 steps) and HTTPD security #48508488343 PASS (59/59) on `168482c8d2d2cb48b990e4e0821887d81058850e`. WAN route #48508250280 and Firewall Startup #48508250252 PASS on `0d9d70931ea03231e5de1bb1163a92ba332989c0`. The WAN DHCP failure #48508250240 on that source SHA was a stale source-check assertion; corrected by `168482c` and its exact-head rerun passed.
-- Exact-source XY-C1 build #48508250287 and NVRAM audit #48508249889 were still in progress at the last poll; prior XY-C1 #48507416638 was also in progress. No physical-router L4 test was performed. A bounded follow-up review of classless DHCP route application and partial-failure cleanup around `control_dhcp_routes()`, `udhcpc_bound()` and `udhcpc_viptv_bound()` is complete on main `a025e2a35b449b9a6f91c1afe009a3bd7dbe0203`. Whole-list preflight, option precedence, ownership-manifest cleanup, callback error propagation and BusyBox renew retry behavior were traced; no additional reproducible defect was found, so no source change was warranted. Next queue: P1 wireless paired-radio rollback has since exposed and fixed an authenticator fail-open path: an unconfirmed stop no longer authorizes interface restoration; a DBDC peer-stop failure restores only the confirmed primary; and a failed primary-auth restart triggers another daemon-stop attempt plus radio cleanup. Exact wireless marker and radio-state workflows PASS on `b0013cc31e22584e8a49c5613c32e6e03aad3699`. Next queue: inspect WDS/APCLI startup cleanup and per-interface DBDC restoration; exact XY-C1 build on `b0013cc` is still pending.
+- Fixes `6fac5c4`/`071abab`/`16c9de6`/`8a1ed24`/`0d9d709`/`168482c` validate persisted gateways and static next hops, and preserve the RFC3442 IPTV on-link default-route sentinel `0.0.0.0` through teardown/rollback. Invalid aliases, multicast, loopback, reserved and broadcast next hops are rejected before route changes.
+- WAN DHCP callback #48508488370 and HTTPD #48508488343 PASS on `168482c8d2d2cb48b990e4e0821887d81058850e`; WAN route #48508250280 and firewall #48508250252 PASS on `0d9d70931ea03231e5de1bb1163a92ba332989c0`. The stale checker failure on that SHA was corrected by `168482c`.
+- Later caller review of DHCP route apply/rollback found no additional reproducible defect. Subsequent paired-radio startup rollback work is recorded in later entries; no hardware L4 claim here.
 
----
 ## 2026-12-10 — LPRng queue-owner lifecycle: exact firmware validation complete
 
-- Product source SHA `20926c9aafc79437132d727b2085e8251aee8f11` completes generation-aware LPRng ownership: job/destination generations are checked, live or UNKNOWN workers survive restart, done-job retention uses the shared probe, completion clears PID+generation atomically, malformed metadata fails closed, and only ESRCH proves disappearance.
-- Legacy `SERVER` parsing is strict decimal with full-string/range checks and errno preservation; leading-zero decimal remains compatible, while signs, whitespace, base aliases and malformed values are rejected.
-- Exact PASS: LPRng #48434791057; corrected SIGCHLD #48434967629 (initial checker TypeError fixed in `06becb8`); Process #48434791175; HTTPD #48434791099 and checker follow-up #48434967535; NVRAM #48434791025.
-- Exact-source XY-C1 #48434791046 passed Build, TRX verification and artifact upload for the same source SHA. Artifact ID `16350215915`, 12,989,019 bytes, SHA-256 `6eb53a90cf630ade155b488bf616fa689e9d1b71ab20bddf3625ed57215e37a6`. L3 is verified for this SHA only; physical-router L4 is not verified.
-- Next queue: P1 network/wireless/router-state consistency, starting with `trunk/user/rc/src/net_wifi.c` restart/reload and rollback paths. DHCPv6 `net_wan6.c` had a focused no-defect review and remains closed absent new evidence.
----
+- Product SHA `20926c9aafc79437132d727b2085e8251aee8f11` implements generation-aware job/destination ownership, UNKNOWN-worker preservation, atomic PID+generation completion and strict decimal SERVER parsing with errno preservation.
+- LPRng #48434791057, SIGCHLD #48434967629, Process #48434791175, HTTPD #48434791099/#48434967535 and NVRAM #48434791025 PASS. Same-source XY-C1 #48434791046 Build/TRX/artifact PASS; artifact #16350215915 (12,989,019 bytes, SHA-256 `6eb53a90cf630ade155b488bf616fa689e9d1b71ab20bddf3625ed57215e37a6`). L3 applies to this SHA only; L4 NOT VERIFIED.
 
 ## 2026-12-10 — BusyBox runsvdir signal and child lifecycle
 

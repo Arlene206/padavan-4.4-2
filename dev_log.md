@@ -1,3 +1,10 @@
+## 2026-12-29 — Repair handoff documentation size regression
+
+- Exact docs SHA `f16ad7e169515a28581093591fa07c23b4a0c826` AI handoff run #52624523005 failed at `scripts/check_ai_handoff_docs.py`: `REFACTOR_ROADMAP.md` was 132,556 bytes, above the 131,072-byte hard limit. This was a documentation-size regression, not a code/test failure. The other seven exact-head workflows (MiniUPnP SSDP/select/UDP/NFQUEUE/options, 802.1x and network/lease) passed.
+- Compacted three completed historical roadmap summaries while preserving their product SHA, regression and firmware evidence. No routine snapshot archive was created; no product source or tests changed. The new exact-head AI handoff result is required before closing this repair.
+
+---
+
 ## 2026-12-29 — Exact XY-C1 L3 build and current-main Actions verified
 
 - Current product tree SHA `f136062044c0036fb9c47c73511f474293c11923` passed XY-C1 run #52621553025: Build XY-C1, TRX verification and artifact upload all succeeded. Artifact #18187921158 is `XY-C1-firmware-f136062044c0036fb9c47c73511f474293c11923`, 13,070,264 bytes, not expired, digest `sha256:eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b`.
