@@ -1504,26 +1504,68 @@ jobs:
           # Guest VIFs intentionally use the opposite order from main APs:
           # keep each guest DOWN, attach its bridge port, publish isolation,
           # and only then allow the driver to bring the guest VIF UP.
+          guest_control = function_body(
+              source, "static int\nwireless_guest_interface_control_status("
+          )
+          guest_control_compact = "".join(guest_control.split())
+          guest_control_order = (
+              "errno=0;",
+              "operation_status=wif_control(ifname,is_up);",
+              "operation_errno=errno;",
+              "if(is_up)status=wireless_radio_shutdown_operation_status(operation_status,operation_errno);",
+              "elsestatus=wireless_radio_interface_rollback_down_status(0,operation_status,operation_errno);",
+              "if(status!=0)errno=-status;",
+              "returnstatus;",
+          )
+          assert all(marker in guest_control_compact for marker in guest_control_order)
+
+          # Guest VIF transitions preserve the driver's errno and do not mark
+          # scheduler/bridge state successful until the operation completes.
           wl_start = function_body(source, "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)")
           wl_start_compact = "".join(wl_start.split())
-          wl_down = wl_start_compact.index("wif_control_success(IFNAME_5G_GUEST,0)")
+          wl_down = wl_start_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_5G_GUEST,0)")
+          wl_down_gate = wl_start_compact.index("if(guest_control_status!=0){", wl_down)
+          wl_down_errno = wl_start_compact.index("guest_control_errno=errno;", wl_down_gate)
+          wl_down_reconcile = wl_start_compact.index("(void)restart_guest_lan_isolation();", wl_down_errno)
+          wl_down_restore = wl_start_compact.index("errno=guest_control_errno;", wl_down_reconcile)
+          wl_down_return = wl_start_compact.index("returnguest_control_status;", wl_down_restore)
           wl_attach = wl_start_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_5G_GUEST,1)")
           wl_stage = wl_start_compact.index("restart_guest_lan_isolation()", wl_attach)
-          wl_up = wl_start_compact.index("wif_control_success(IFNAME_5G_GUEST,1)")
-          assert wl_down < wl_attach < wl_stage < wl_up
+          wl_up = wl_start_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_5G_GUEST,1)")
+          wl_up_gate = wl_start_compact.index("if(guest_control_status!=0)returnguest_control_status;", wl_up)
+          assert wl_down < wl_down_gate < wl_down_errno < wl_down_reconcile < wl_down_restore < wl_down_return < wl_attach < wl_stage < wl_up < wl_up_gate
+          assert "wif_control_success(IFNAME_5G_GUEST,0)" not in wl_start_compact
+          assert "wif_control_success(IFNAME_5G_GUEST,1)" not in wl_start_compact
 
           rt_start = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
           rt_start_compact = "".join(rt_start.split())
-          rt_down = rt_start_compact.index("wif_control_success(IFNAME_2G_GUEST,0)")
+          rt_down = rt_start_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_2G_GUEST,0)")
+          rt_down_gate = rt_start_compact.index("if(guest_control_status!=0){", rt_down)
+          rt_down_errno = rt_start_compact.index("guest_control_errno=errno;", rt_down_gate)
+          rt_down_reconcile = rt_start_compact.index("(void)restart_guest_lan_isolation();", rt_down_errno)
+          rt_down_restore = rt_start_compact.index("errno=guest_control_errno;", rt_down_reconcile)
+          rt_down_return = rt_start_compact.index("returnguest_control_status;", rt_down_restore)
           rt_attach = rt_start_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_2G_GUEST,1)")
           rt_stage = rt_start_compact.index("restart_guest_lan_isolation()", rt_attach)
-          rt_up = rt_start_compact.index("wif_control_success(IFNAME_2G_GUEST,1)")
-          assert rt_down < rt_attach < rt_stage < rt_up
-          inic_down = rt_start_compact.index("wif_control_success(IFNAME_INIC_GUEST,0)")
+          rt_up = rt_start_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_2G_GUEST,1)")
+          rt_up_gate = rt_start_compact.index("if(guest_control_status!=0)returnguest_control_status;", rt_up)
+          assert rt_down < rt_down_gate < rt_down_errno < rt_down_reconcile < rt_down_restore < rt_down_return < rt_attach < rt_stage < rt_up < rt_up_gate
+          assert "wif_control_success(IFNAME_2G_GUEST,0)" not in rt_start_compact
+          assert "wif_control_success(IFNAME_2G_GUEST,1)" not in rt_start_compact
+
+          inic_down = rt_start_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_INIC_GUEST,0)")
+          inic_down_gate = rt_start_compact.index("if(guest_control_status!=0){", inic_down)
+          inic_down_errno = rt_start_compact.index("guest_control_errno=errno;", inic_down_gate)
+          inic_down_reconcile = rt_start_compact.index("(void)restart_guest_lan_isolation();", inic_down_errno)
+          inic_down_restore = rt_start_compact.index("errno=guest_control_errno;", inic_down_reconcile)
+          inic_down_return = rt_start_compact.index("returnguest_control_status;", inic_down_restore)
           inic_attach = rt_start_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_INIC_GUEST_VLAN,1)")
           inic_stage = rt_start_compact.index("restart_guest_lan_isolation()", inic_attach)
-          inic_up = rt_start_compact.index("wif_control_success(IFNAME_INIC_GUEST,1)")
-          assert inic_down < inic_attach < inic_stage < inic_up
+          inic_up = rt_start_compact.index("guest_control_status=wireless_guest_interface_control_status(IFNAME_INIC_GUEST,1)")
+          inic_up_gate = rt_start_compact.index("if(guest_control_status!=0)returnguest_control_status;", inic_up)
+          assert inic_down < inic_down_gate < inic_down_errno < inic_down_reconcile < inic_down_restore < inic_down_return < inic_attach < inic_stage < inic_up < inic_up_gate
+          assert "wif_control_success(IFNAME_INIC_GUEST,0)" not in rt_start_compact
+          assert "wif_control_success(IFNAME_INIC_GUEST,1)" not in rt_start_compact
 
           # A WISP AP-client is a WAN uplink in router mode. Unknown mode must
           # never be coerced to the legacy AP fallback for bridge membership.

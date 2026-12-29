@@ -1,3 +1,9 @@
+## 2026-12-29 — Align wireless restart workflow with guest VIF errno helper
+
+- Exact-SHA Wireless radio state run `52552514449` on `8fceb5c5e0755a3341a21f4ca94811724ccbfae9` passed the GNU89 wireless policy and guest-isolation tests plus prior source contracts, then failed in the workflow's duplicated guest-startup assertion: it still searched for the removed Boolean `wif_control_success()` calls.
+- Updated the embedded startup contract to validate the shared helper's errno-clear/capture/normalization/restore behavior and the DOWN → bridge attach → isolation stage → UP order for 5GHz, 2.4GHz, and iNIC guest VIFs. DOWN errors must be saved across isolation reconciliation before returning; UP errors must stop before successful publication.
+- Workflow/checker-only correction. Exact-head Actions on the new main SHA must rerun the wireless regression; no local target firmware build or physical-router test is claimed.
+
 ## 2026-12-29 — Align inline wireless workflow with guest AP status forwarding
 
 - Exact-SHA Wireless radio state run `52552203112` on `4b8a61e82f2ceee6b44aaff3087b863c504b42e9` passed the compiled wireless policy, guest isolation policy, and preceding source contracts, then failed in the workflow's duplicated inline checker because it still required the removed `wif_control_success()` up/down gates.
