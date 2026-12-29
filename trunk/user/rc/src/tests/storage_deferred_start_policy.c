@@ -132,6 +132,15 @@ test_external_app_start_defers_to_pid1(void)
 }
 
 static void
+test_failed_sync_rollback_start_queues_retry(void)
+{
+	assert(storage_stop_failure_rollback_retry_required(0, 0) == 0);
+	assert(storage_stop_failure_rollback_retry_required(0, -1) == 1);
+	assert(storage_stop_failure_rollback_retry_required(0, EIO) == 1);
+	assert(storage_stop_failure_rollback_retry_required(1, 0) == 1);
+}
+
+static void
 test_invalid_output_is_rejected(void)
 {
 	assert(storage_deferred_start_dispatch_status(0, 0, 0, 0,
@@ -152,6 +161,7 @@ main(void)
 	test_retry_marker_failure_uses_successful_queue_fallback();
 	test_retry_marker_and_queue_failures_preserve_marker_errno();
 	test_external_app_start_defers_to_pid1();
+	test_failed_sync_rollback_start_queues_retry();
 	test_invalid_output_is_rejected();
 	puts("deferred storage start and cleanup acknowledgement policy: PASS");
 	return 0;

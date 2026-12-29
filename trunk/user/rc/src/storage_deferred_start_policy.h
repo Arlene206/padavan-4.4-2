@@ -75,6 +75,14 @@ storage_deferred_retry_queue_status(int marker_result, int marker_errno,
 		(marker_result > 0 ? marker_result : EIO);
 }
 
+/* Queue a PID 1 retry when rollback was deferred or its synchronous start failed. */
+static inline int
+storage_stop_failure_rollback_retry_required(int deferred_to_pid1,
+					     int rollback_start_status)
+{
+	return deferred_to_pid1 || rollback_start_status != 0;
+}
+
 /*
  * Bridge-bound storage services depend on LAN readiness owned by PID 1.
  * Short-lived RC applets must defer both successful-eject restarts and

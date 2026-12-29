@@ -7729,10 +7729,13 @@ storage_rollback_stor_apps_after_stop_failure(const char *operation,
 	}
 
 	start_status = start_stor_apps();
+	if (retry_storage_start)
+		*retry_storage_start = storage_stop_failure_rollback_retry_required(
+			0, start_status);
 	result = storage_service_stop_status_merge(stop_status, start_status);
 	if (start_status != 0)
 		logmessage("Storage",
-			   "storage application rollback after %s was incomplete (stop=%d, restart=%d)",
+			   "storage application rollback after %s was incomplete; requesting a PID 1 retry (stop=%d, restart=%d)",
 			   operation ? operation : "failed stop", stop_status,
 			   start_status);
 	errno = saved_errno;

@@ -1143,6 +1143,17 @@ rollback_defer = rollback.index("if (storage_start_apps_defer_to_pid1((int)getpi
 rollback_queue_flag = rollback.index("*retry_storage_start = 1;", rollback_defer)
 rollback_defer_return = rollback.index("return stop_status;", rollback_queue_flag)
 rollback_start = rollback.index("start_status = start_stor_apps();")
+rollback_sync_retry = rollback.index(
+    "*retry_storage_start = storage_stop_failure_rollback_retry_required(0, start_status);",
+    rollback_start,
+)
+rollback_sync_failure = rollback.index("if (start_status != 0)", rollback_sync_retry)
+rollback_sync_log = rollback.index("logmessage(", rollback_sync_failure)
+require(rollback_start < rollback_sync_retry < rollback_sync_failure < rollback_sync_log and
+        "storage_stop_failure_rollback_retry_required" in deferred_storage_policy and
+        "test_failed_sync_rollback_start_queues_retry();" in deferred_storage_test,
+        "a failed synchronous storage rollback must queue a PID 1 retry after lock release")
+
 require("saved_errno = errno ? errno : EIO;" in rollback and
         rollback_defer < rollback_queue_flag < rollback_defer_return < rollback_start and
         "storage_service_stop_status_merge(stop_status, start_status)" in rollback and

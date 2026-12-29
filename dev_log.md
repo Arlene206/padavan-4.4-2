@@ -1,3 +1,9 @@
+## 2026-12-28 — Retry failed synchronous storage rollback starts
+
+- Found a transaction gap in `storage_rollback_stor_apps_after_stop_failure()`: external RC applets already requested a deferred PID 1 start, but PID 1's synchronous rollback path left the retry flag clear when `start_stor_apps()` itself failed. Safe-removal callers then released `storage.lock` without queueing another startup attempt.
+- Mark failed synchronous rollback starts for the same checked PID 1 retry path. Preserve the original stop errno, and keep queueing after the storage lock is released.
+- Added policy tests for successful synchronous recovery, failed synchronous recovery, and externally deferred startup; extended the safe-removal source checker to enforce the retry handoff.
+
 ## 2026-12-28 — Fix storage start errno checker normalization
 
 - Checker follow-up `194a5aede3286882c692c5429c81425d84ab986b` narrowed the `start_stor_apps()` source signature after the prior exact run showed it matched `try_start_stor_apps()`.
