@@ -648,12 +648,17 @@ init_loopback(void)
 		status = rc_service_start_failure_errno(status, operation_errno);
 		errno = status;
 		logmessage(LOGNAME, "loopback interface setup failed (status=%d)", status);
+		errno = status;
 		return status;
 	}
 
+	errno = 0;
 	status = route_add("lo", 0, "127.0.0.0", "0.0.0.0", "255.0.0.0");
-	if (status != 0)
+	if (status != 0) {
+		errno = status;
 		logmessage(LOGNAME, "loopback route installation failed (status=%d)", status);
+		errno = status;
+	}
 
 	return status;
 }

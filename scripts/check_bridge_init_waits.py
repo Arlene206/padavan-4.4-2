@@ -685,4 +685,30 @@ assert "multicast_to_unicast" in config_bridge_compact
 assert "hardware_igmp_snooping" in config_bridge_compact
 
 
+
+# PID 1 records init_loopback() as a boot-service status. Preserve the
+# original interface/route error through the diagnostic sent on that path.
+loopback = function_body(lan, "init_loopback(void)")
+ifconfig_call = loopback.index("status = ifconfig(")
+ifconfig_capture = loopback.index("operation_errno = errno;", ifconfig_call)
+ifconfig_gate = loopback.index("if (status != 0)", ifconfig_capture)
+ifconfig_log = loopback.index("loopback interface setup failed", ifconfig_gate)
+ifconfig_errno_before = loopback.rfind("errno = status;", 0, ifconfig_log)
+ifconfig_errno_after = loopback.index("errno = status;", ifconfig_log)
+ifconfig_return = loopback.index("return status;", ifconfig_errno_after)
+assert ifconfig_call < ifconfig_capture < ifconfig_gate < ifconfig_log
+assert ifconfig_errno_before >= 0
+assert ifconfig_log < ifconfig_errno_after < ifconfig_return
+
+route_reset = loopback.index("errno = 0;", ifconfig_return)
+route_call = loopback.index("status = route_add(", route_reset)
+route_gate = loopback.index("if (status != 0)", route_call)
+route_log = loopback.index("loopback route installation failed", route_gate)
+route_errno_before = loopback.rfind("errno = status;", 0, route_log)
+route_errno_after = loopback.index("errno = status;", route_log)
+return_at = loopback.index("return status;", route_errno_after)
+assert route_reset < route_call < route_gate < route_log
+assert route_errno_before >= 0
+assert route_log < route_errno_after < return_at
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")

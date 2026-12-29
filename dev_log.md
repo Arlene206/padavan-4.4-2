@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve PID 1 loopback setup errno after diagnostics
+
+- `init_router()` records `init_loopback()` failure in PID 1's boot-service status. The loopback ifconfig branch normalized the error and assigned errno before logging but returned without restoring it afterward. The route-add branch neither reset potentially stale errno nor restored the returned errno-style status after its diagnostic.
+- Restore the normalized ifconfig status after logging. Clear errno before `route_add()`, then preserve its positive errno-style return after logging without changing the status returned to PID 1.
+- Extend `scripts/check_bridge_init_waits.py` with source-order checks for both branches; `.github/workflows/lan-bridge-init-waits.yml` already triggers on `net_lan.c` and runs this checker. Parent `989a544c52fe8bca4d4a5a78109256d94852e80c` EEPROM #52472214365, XY-C1 #52472214139, Process #52472214185/#52472214449, watchdog #52472214851, AP/router-mode #52472214196/#52472214817, service lifecycle #52472214992, WAN route #52472214149 and AI handoff #52472214226 were queued/pending.
+
 ## 2026-12-29 — Preserve RWFS mount and teardown errno across diagnostics
 
 - `mount_rwfs_partition()` and `umount_rwfs_partition()` returned errno-style statuses after diagnostics or cleanup without restoring the original status. Affected paths included the RWFS mount-policy read, MTD lookup, UBIFS mount, mountpoint inspection, Optware teardown, filesystem unmount, UBI attachment checks and incomplete detach.
