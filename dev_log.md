@@ -1,3 +1,8 @@
+## 2026-12-28 — Align PID 1 boot source checker with tracked console supervision
+
+- Exact-head PID 1 mdev run #52461997338 on `0cbb62be40bd0002f5a5fc4305ef6b4ed6fe9d57` passed all compiled host regressions, including the new PID 1 policy test under GNU89/Werror/ASan/UBSan, then failed in `scripts/check_dev_init_boot.py` because its duplicated source-contract blocks still expected the old two-argument `run_shell()` signature and required the removed synchronous wait-mask fallback. This was a stale checker, not a compiler or runtime regression.
+- Updated all three repeated PID 1 contract blocks to verify the three-argument child-supervision interface, conditional SIGCHLD masking, asynchronous launch under normal-context polling, and tracked-PID handling after mask-restore failure. The four signature extraction sites and main/recovery launch assertions are now consistent. Exact-head rerun pending.
+
 ## 2026-12-29 14:12 BJT — Sync PID 1 and timezone source contracts with recovery-shell signature
 
 - Exact-head PID 1 emergency shutdown run #52461993649 and timezone environment run #52461993671 on `0cbb62be40bd0002f5a5fc4305ef6b4ed6fe9d57` both failed before reaching their substantive assertions: each checker searched for `run_shell(int timeout, int nowait)`, while the production function now accepts the third `sigchld_handler_status` argument. The failure was a stale source-extraction signature, not a compiler/runtime regression.
