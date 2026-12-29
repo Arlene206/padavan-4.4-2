@@ -1165,6 +1165,13 @@ test_m2u_operation_errno_is_preserved_by_startup_result(void)
 }
 
 static int
+test_guest_isolation_failure_preserves_errno(void)
+{
+	return wireless_radio_startup_result_with_status(0, -EACCES) != -EACCES ||
+	       wireless_radio_startup_failure_errno(0, -EACCES) != EACCES;
+}
+
+static int
 test_radio_rollback_error_status_is_negative_and_lossless(void)
 {
 	return wireless_radio_rollback_error_status(0) != 0 ||
@@ -2995,6 +3002,7 @@ main(void)
 	    test_ap_bridge_startup_result_preserves_errno() ||
 	    test_main_ap_m2u_failure_rolls_back_interface() ||
 	    test_m2u_operation_errno_is_preserved_by_startup_result() ||
+	    test_guest_isolation_failure_preserves_errno() ||
 	    test_radio_rollback_error_status_is_negative_and_lossless() ||
 	    test_shutdown_failure_is_sticky() ||
 	    test_shutdown_first_error_is_lossless() ||

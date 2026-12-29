@@ -3366,6 +3366,38 @@ jobs:
 
               # The main AP interface is brought UP with errno preservation.
               # A failed activation must roll back before bridge attach or M2U.
+              isolation_assignment = "isolation_status=restart_guest_lan_isolation();"
+              isolation_publish = (
+                  "all_started=wireless_radio_startup_status("
+                  "all_started,wireless_radio_status_success(isolation_status));"
+              )
+              isolation_count = ap_compact.count(isolation_assignment)
+              assert isolation_count == (1 if m2u_band else 2), signature
+              isolation_offset = 0
+              for _ in range(isolation_count):
+                  isolation_pos = ap_compact.index(isolation_assignment, isolation_offset)
+                  isolation_publish_pos = ap_compact.index(isolation_publish, isolation_pos)
+                  isolation_failure_pos = ap_compact.index("if(isolation_status!=0){", isolation_publish_pos)
+                  isolation_restore_pos = ap_compact.index(
+                      "rc_service_lifecycle_restore_errno(wireless_radio_startup_failure_errno(0,isolation_status));",
+                      isolation_failure_pos,
+                  )
+                  isolation_result_pos = ap_compact.index(
+                      "returnwireless_radio_startup_result_with_status(all_started,isolation_status);",
+                      isolation_restore_pos,
+                  )
+                  isolation_fallback_pos = ap_compact.index(
+                      "if(!all_started)returnwireless_radio_startup_result(all_started);",
+                      isolation_result_pos,
+                  )
+                  assert (
+                      isolation_pos < isolation_publish_pos < isolation_failure_pos <
+                      isolation_restore_pos < isolation_result_pos < isolation_fallback_pos
+                  ), signature
+                  isolation_offset = isolation_fallback_pos + 1
+              assert "test_guest_isolation_failure_preserves_errno" in tests
+              assert "test_guest_isolation_failure_preserves_errno();" in tests
+
               bringup_call = f"operation_status=wif_control({main_ifname},1);"
               bringup_pos = ap_compact.index(bringup_call)
               bringup_errno_clear = ap_compact.rfind("errno=0;", 0, bringup_pos)

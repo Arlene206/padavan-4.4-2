@@ -307,6 +307,40 @@ def main() -> None:
             "missing M2U errno normalization regression test",
         )
 
+        isolation_assignment = "isolation_status=restart_guest_lan_isolation();"
+        isolation_publish = (
+            "all_started=wireless_radio_startup_status("
+            "all_started,wireless_radio_status_success(isolation_status));"
+        )
+        isolation_count = body.count(isolation_assignment)
+        require(isolation_count == (1 if band else 2),
+                f"{signature}: every guest isolation update must be checked")
+        isolation_offset = 0
+        for _ in range(isolation_count):
+            isolation_at = body.index(isolation_assignment, isolation_offset)
+            publish_at = body.index(isolation_publish, isolation_at)
+            failure_at = body.index("if(isolation_status!=0){", publish_at)
+            restore_at = body.index(
+                "rc_service_lifecycle_restore_errno(wireless_radio_startup_failure_errno(0,isolation_status));",
+                failure_at,
+            )
+            result_at = body.index(
+                "returnwireless_radio_startup_result_with_status(all_started,isolation_status);",
+                restore_at,
+            )
+            fallback_at = body.index(
+                "if(!all_started)returnwireless_radio_startup_result(all_started);",
+                result_at,
+            )
+            require(isolation_at < publish_at < failure_at < restore_at < result_at < fallback_at,
+                    f"{signature}: preserve guest isolation errno before aggregate fallback")
+            isolation_offset = fallback_at + 1
+        require(
+            "test_guest_isolation_failure_preserves_errno" in tests and
+            "test_guest_isolation_failure_preserves_errno();" in tests,
+            "missing guest isolation errno test",
+        )
+
         main_up_call = f"operation_status=wif_control({main_ifname},1);"
         errno_capture = "operation_errno=errno;"
         normalize = (

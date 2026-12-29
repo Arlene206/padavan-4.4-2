@@ -2763,9 +2763,15 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 				return wireless_radio_startup_result_with_status(
 					all_started, bridge_status);
 			}
-			isolation_status = restart_guest_lan_isolation();
+isolation_status = restart_guest_lan_isolation();
 			all_started = wireless_radio_startup_status(
 				all_started, wireless_radio_status_success(isolation_status));
+			if (isolation_status != 0) {
+				rc_service_lifecycle_restore_errno(
+					wireless_radio_startup_failure_errno(0, isolation_status));
+				return wireless_radio_startup_result_with_status(
+					all_started, isolation_status);
+			}
 			if (!all_started)
 				return wireless_radio_startup_result(all_started);
 			guest_control_status = wireless_guest_interface_control_status(
@@ -3013,9 +3019,15 @@ if (mlme_status != 0)
 					all_started, bridge_status);
 			}
 		}
-		isolation_status = restart_guest_lan_isolation();
+isolation_status = restart_guest_lan_isolation();
 		all_started = wireless_radio_startup_status(
 			all_started, wireless_radio_status_success(isolation_status));
+		if (isolation_status != 0) {
+			rc_service_lifecycle_restore_errno(
+				wireless_radio_startup_failure_errno(0, isolation_status));
+			return wireless_radio_startup_result_with_status(
+				all_started, isolation_status);
+		}
 		if (!all_started)
 			return wireless_radio_startup_result(all_started);
 		guest_control_status = wireless_guest_interface_control_status(
@@ -3092,9 +3104,15 @@ if (mlme_status != 0)
 				return wireless_radio_startup_result_with_status(
 					all_started, bridge_status);
 			}
-			isolation_status = restart_guest_lan_isolation();
+isolation_status = restart_guest_lan_isolation();
 			all_started = wireless_radio_startup_status(
 				all_started, wireless_radio_status_success(isolation_status));
+			if (isolation_status != 0) {
+				rc_service_lifecycle_restore_errno(
+					wireless_radio_startup_failure_errno(0, isolation_status));
+				return wireless_radio_startup_result_with_status(
+					all_started, isolation_status);
+			}
 			if (!all_started)
 				return wireless_radio_startup_result(all_started);
 			guest_control_status = wireless_guest_interface_control_status(
