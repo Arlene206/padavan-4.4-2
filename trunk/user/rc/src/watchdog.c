@@ -849,6 +849,7 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 {
 	static int previous_radio_error[2] = { 0, 0 };
 	static int previous_reload_error[2] = { 0, 0 };
+	static int reload_reset_pending[2] = { 0, 0 };
 	static int previous_guest_error[2] = { 0, 0 };
 	int band_index = is_5g ? 1 : 0;
 	const char *band = is_5g ? "5GHz" : "2.4GHz";
@@ -904,6 +905,9 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 	status = watchdog_nvram_read_int_status(reload_key, 0, &reload_marker);
 	status = watchdog_wireless_reload_marker_status(
 		status, reload_marker, &reload_required);
+	reload_reset_pending[band_index] =
+		watchdog_wireless_reload_marker_reset_pending_after_read(
+			status, reload_marker, reload_reset_pending[band_index]);
 	if (status != 0) {
 		if (previous_reload_error[band_index] != status)
 			logmessage("watchdog",
@@ -916,28 +920,36 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 		logmessage("watchdog", "%s scheduler reload marker recovered", band);
 	previous_reload_error[band_index] = 0;
 
-	if (reload_required) {
-		int reset_status, reset_errno;
-		errno = 0;
-		reset_status = nvram_set_int_temp(reload_key, 0);
-		reset_errno = errno;
-		if (reset_status != 0) {
-			int readback_status, persisted_marker = -1;
+	if (reload_reset_pending[band_index]) {
+		/*
+		 * A previous clear may have committed even when its immediate
+		 * readback failed. A later successful marker read of zero confirms
+		 * that pending clear and must still invalidate both caches.
+		 */
+		if (reload_required) {
+			int reset_status, reset_errno;
+			errno = 0;
+			reset_status = nvram_set_int_temp(reload_key, 0);
+			reset_errno = errno;
+			if (reset_status != 0) {
+				int readback_status, persisted_marker = -1;
 
-			readback_status = watchdog_nvram_read_int_status(
-				reload_key, 0, &persisted_marker);
-			if (!watchdog_wireless_reload_marker_write_allows_cache_reset(
-				    reset_status, readback_status, persisted_marker)) {
+				readback_status = watchdog_nvram_read_int_status(
+					reload_key, 0, &persisted_marker);
+				if (!watchdog_wireless_reload_marker_write_allows_cache_reset(
+					    reset_status, readback_status, persisted_marker)) {
+					logmessage("watchdog",
+						   "%s scheduler cache reset failed; preserving previous state (write=%d errno=%d readback=%d marker=%d)",
+						   band, reset_status, reset_errno,
+						   readback_status, persisted_marker);
+					return;
+				}
 				logmessage("watchdog",
-					   "%s scheduler cache reset failed; preserving previous state (write=%d errno=%d readback=%d marker=%d)",
-					   band, reset_status, reset_errno,
-					   readback_status, persisted_marker);
-				return;
+					   "%s scheduler cache reset reported failure after zero readback; invalidating cached state (status=%d errno=%d)",
+					   band, reset_status, reset_errno);
 			}
-			logmessage("watchdog",
-				   "%s scheduler cache reset reported failure after zero readback; invalidating cached state (status=%d errno=%d)",
-				   band, reset_status, reset_errno);
 		}
+		reload_reset_pending[band_index] = 0;
 		svcStatus[radio_item] = -1;
 		svcStatus[guest_item] = -1;
 	}

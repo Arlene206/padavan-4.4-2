@@ -65,6 +65,17 @@ static void test_reload_marker_read_errors_are_not_treated_as_clear(void)
 	assert(watchdog_wireless_reload_marker_status(0, 1, &reload) == 0);
 	assert(reload == 1);
 }
+static void test_reload_marker_clear_pending_survives_failed_readback(void)
+{
+	assert(watchdog_wireless_reload_marker_reset_pending_after_read(0, 1, 0));
+	assert(watchdog_wireless_reload_marker_reset_pending_after_read(EIO, 0, 1));
+	assert(watchdog_wireless_reload_marker_reset_pending_after_read(0, 0, 1));
+	assert(!watchdog_wireless_reload_marker_reset_pending_after_read(0, 0, 0));
+	assert(!watchdog_wireless_reload_marker_reset_pending_after_read(EACCES, 1, 0));
+	assert(watchdog_wireless_reload_marker_reset_pending_after_read(0, 2, 1));
+	assert(!watchdog_wireless_reload_marker_reset_pending_after_read(0, 2, 0));
+}
+
 static void test_reload_marker_write_failure_requires_confirmed_clear(void)
 {
 	/* A successful setter is authoritative; no readback is needed. */
@@ -170,6 +181,7 @@ int main(void)
 	test_failed_guest_snapshot_preserves_cache_and_never_requests_on();
 	test_unknown_guest_value_preserves_cache();
 	test_reload_marker_read_errors_are_not_treated_as_clear();
+	test_reload_marker_clear_pending_survives_failed_readback();
 	test_reload_marker_write_failure_requires_confirmed_clear();
 	test_reload_marker_write_failure_gates_manual_cache_refresh();
 	test_reload_marker_rejects_non_boolean_values();

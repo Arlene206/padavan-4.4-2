@@ -35,6 +35,20 @@ watchdog_wireless_state_change(int read_status, int current_state,
 }
 
 /*
+ * Remember a previously observed reload marker until a successful later read
+ * confirms it is clear. This closes the gap where the write committed but
+ * the immediate readback also failed.
+ */
+static inline int
+watchdog_wireless_reload_marker_reset_pending_after_read(
+	int read_status, int marker, int previously_pending)
+{
+	if (read_status != 0 || (marker != 0 && marker != 1))
+		return !!previously_pending;
+	return !!previously_pending || !!marker;
+}
+
+/*
  * A failed temporary NVRAM setter may report a close/lock-release error after
  * the clear ioctl committed. Invalidate scheduler caches only when a fresh
  * checked read confirms that the reload marker is actually zero.

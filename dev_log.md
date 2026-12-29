@@ -1,3 +1,10 @@
+## 2026-12-29 — Retain scheduler reload invalidation after failed readback
+
+- The timer-side marker clear can fail and its immediate readback can also fail. The first checked-readback fix preserved caches safely in that tick, but could then lose invalidation if a later successful marker read returned zero.
+- Added a per-band pending latch set by a valid observed reload marker. It survives read errors and unconfirmed clears; a later checked zero read triggers cache invalidation, while a marker still set retries the clear.
+- Added GNU89 policy tests for pending-state retention and later zero confirmation, plus exact source-order workflow contracts. This follows the manual cache-refresh readback fix on the current main parent.
+- Exact-head watchdog, Process lifecycle and XY-C1 Actions are required; no local toolchain or router L4 is claimed.
+
 ## 2026-12-29 — Confirm reload-marker clearing before manual wireless cache publication
 
 - The scheduler timer path now handles an NVRAM setter that reports a late close/lock-release error after its SET ioctl committed: exact SHA `5ad6880c3991e114db2de9b285e3d911fe874c27` passed watchdog-signal-stability run #52593462967, including the GNU89/ASAN/UBSAN wireless-state regression and both startup-probe errno checks.

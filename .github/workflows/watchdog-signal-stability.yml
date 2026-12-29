@@ -319,6 +319,11 @@ jobs:
           assert "nvram_set_int_temp(reload_key,0)" in cache_compact
           assert "watchdog_wireless_reload_marker_write_allows_cache_reset(" in policy
           assert "test_reload_marker_write_failure_requires_confirmed_clear" in test
+          assert "test_reload_marker_clear_pending_survives_failed_readback" in test
+          assert "watchdog_wireless_reload_marker_reset_pending_after_read(" in policy
+          assert "static int reload_reset_pending[2] = { 0, 0 };" in scheduler
+          assert "reload_reset_pending[band_index]=watchdog_wireless_reload_marker_reset_pending_after_read(status,reload_marker,reload_reset_pending[band_index]);" in compact
+          assert "if(reload_reset_pending[band_index])" in compact
           reload_write = compact.index("nvram_set_int_temp(reload_key,0)")
           reload_readback = compact.index(
               "watchdog_nvram_read_int_status(reload_key,0,&persisted_marker)",
@@ -330,6 +335,8 @@ jobs:
           )
           reload_cache_reset = compact.index("svcStatus[radio_item]=-1;", reload_resolve)
           assert reload_write < reload_readback < reload_resolve < reload_cache_reset
+          assert compact.index("if(reload_reset_pending[band_index])") < reload_write
+          assert compact.index("reload_reset_pending[band_index]=0;") < reload_cache_reset
 
           refresh_write = cache_compact.index("nvram_set_int_temp(reload_key,0)")
           refresh_failure = cache_compact.index("if(status!=0)", refresh_write)
