@@ -477,7 +477,8 @@ result_errno = optware_stop.index(
     "saved_errno=storage_optware_stop_result_errno(result);", final_result
 )
 final_log = optware_stop.index(
-    'logmessage(LOGNAME,"MTD Optware startup worker stop incomplete', result_errno
+    "".join('logmessage(LOGNAME,"MTD Optware startup worker stop incomplete'.split()),
+    result_errno,
 )
 final_restore = optware_stop.index(
     "rc_service_lifecycle_restore_errno(saved_errno);", final_log

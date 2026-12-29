@@ -1,3 +1,9 @@
+## 2026-12-29 — Normalize final MTD Optware diagnostic matcher
+
+- The first repair (`5ce03b8`) normalized the early SIG_BLOCK diagnostic literal in `check_storage_service_stop_errno.py`, but the exact source-contract normalization removes all whitespace, including spaces inside C string literals. Static inspection found the subsequent final worker/group diagnostic prefix had the same mismatch and would fail next.
+- Normalize the expected final-log prefix through the identical whitespace removal before searching the compacted function body. No production code or C policy fixture changed.
+- The exact-head storage-stop run on `5ce03b8` was still in progress at inspection; the next exact SHA must pass the complete Python checker. This correction is not claimed PASS until its exact Actions result completes.
+
 ## 2026-12-29 — Fix compacted MTD Optware diagnostic matcher
 
 - Exact `2c3ee005c5ad1e7fddedeb4928b7195fe51773a1` Storage daemon start/stop errno run #52478968145 compiled and ran both C policy tests successfully, then the Python checker failed because `common_body(...).split()` removed spaces inside the C diagnostic literal while the expected matcher retained them. Normalize the expected SIG_BLOCK diagnostic using the same whitespace removal; production code and C tests need no change.
