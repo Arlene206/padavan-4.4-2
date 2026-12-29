@@ -1,3 +1,8 @@
+## 2026-12-29 — Restore required handoff checkpoint sections
+
+- The AI handoff documentation contract run #52429849850 on `6e48e3cfe329b0e8fff8abbf142552b6bb148773` failed only because the refreshed handoff omitted required exact headings for current repository state, active task, and exact first action, plus the mandatory end-of-session accuracy-checkpoint declaration.
+- Restored those contract sections and explicit cross-session execution mandate while preserving the current process/CI evidence and the LAN teardown task. No product source changed. Re-run the documentation workflow on the resulting exact SHA.
+
 ## 2026-12-29 — Fix whitespace-compacted IPTV rollback log matchers
 
 - Exact Process inventory/lifecycle run #52428302800 on `630d786761f1b75cd8c5992427e56763ba037d51` completed FAIL only in `scripts/check_process_lifecycle_integration.py` after the preceding process, PID-file, detached-start and IPTV checks passed. The traceback was a `ValueError: substring not found` at the confirmation-log matcher.

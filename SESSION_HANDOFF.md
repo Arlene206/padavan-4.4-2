@@ -1,11 +1,21 @@
 # Current authoritative handoff — 2026-12-29 (procfs identity and rollback validation)
 
+## Current repository state
+
+- Main parent at the start of this checkpoint: `6e48e3cfe329b0e8fff8abbf142552b6bb148773`; the current documentation-contract run on this exact SHA failed because required handoff checkpoint headings/wording were omitted. Correct that contract before treating documentation CI as green.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Startup recovery and one-time main/backup audit were already completed; do not repeat them.
+
 ## Newest authoritative override
 
 - Main at checkpoint: `693413f140e0e9c8abcd5dc56fe15f71870a79d4`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not write it or force-push.
 - Startup recovery, relay-record reading, and the one-time main/backup audit have already been completed in this development period. Do not repeat them.
 - The earlier handoff's first IPTV proxy rollback caller-audit task is complete. The callers in `net.c` were checked; the rollback helper preserves primary startup errno, stop status/errno, final process state, and scan error. No production defect was found in that caller slice.
+
+# Cross-session execution mandate
+
+Continue as the same developer across conversations. Recover once, then execute. Use one atomic main commit per logical slice; create the complete Git tree before committing. Before context exhaustion, leave an accurate handoff checkpoint with the first next task and exact verification boundary. Do not stop at analysis when a safe source fix and regression are clear.
 
 ## Completed work in this development period
 
@@ -38,6 +48,10 @@ All 12 Actions runs below completed `success` with `head_sha=693413f140e0e9c8abc
 - XY-C1 firmware workflow #52427786259 completed `success` on source SHA `8836bd783347317022a95e45ae674296e1d9b685`. The only later commits to current main (`630d...` and `693413...`) changed test/checker and dev-log content, not firmware source. Do not describe this as a build on the exact current SHA.
 - The earlier Process run on `630d...` failed only because of stale source-checker matchers. Those were repaired and the exact `693413...` Process workflow now passes. The old failure is not evidence of a current product failure.
 
+## Active task
+
+Complete the end-to-end teardown/rollback audit of `stop_lan_with_teardown_state()` and `full_restart_lan()` in `trunk/user/rc/src/net_lan.c`. The initial pass reviewed AP DHCP stop/monitor handling, route/conntrack/IPv6/bridge cleanup, router restoration gates, DNSMasq process postconditions, and DNSMasq lock release; the remaining callers and error/errno propagation need verification. Repair a confirmed defect with a focused regression and exact-SHA CI.
+
 ## Current source-audit boundaries
 
 - The PID 1 startup-result propagation, signal/reap polling, console recovery path, and `start_services_once()` error/rollback aggregation were reviewed in this period; no new production defect was confirmed. Do not repeat the completed PID 1 and optional-daemon rollback audit.
@@ -55,7 +69,13 @@ All 12 Actions runs below completed `success` with `head_sha=693413f140e0e9c8abc
 
 ## Mandatory handoff checkpoint
 
+The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect live repository state and the exact relevant CI result; change the file only when the recorded first action, SHA, CI state, or verification boundary needs correction.
+
 1. Fetch live `main` before any write. Build multi-file changes as complete blobs plus one Git tree and one commit; update `main` with `force=false` and `expected_sha=<live parent>`. Never force-push or create per-file partial commits.
 2. For every commit, inspect Actions for that exact SHA. PASS permits continuing; FAIL must be diagnosed and repaired; PENDING does not block independent work. Never infer status from a nearby commit.
 3. First next task: finish the end-to-end teardown/rollback review of `stop_lan_with_teardown_state()` and `full_restart_lan()` in `trunk/user/rc/src/net_lan.c`, using `lan_restart_policy.c` and `bridge_init_policy.c` as the regression baseline. Check each AP DHCP stop, monitor pause/resume, route/conntrack/IPv6/bridge failure, router-mode restoration, DNSMasq restart, and lock-release path. If a concrete state/errno defect is found, implement the source fix and targeted regression in the same atomic commit.
 4. Do not repeat the completed PID 1, start_lan readiness, procfs identity, or IPTV proxy caller audits unless new evidence appears. Keep each new slice small and update this file after its source change, tests, exact SHA and CI state are known.
+
+## Exact first action for the next GPT
+
+Fetch live `main`, then check the AI handoff documentation workflow triggered by the current handoff-contract repair SHA. After that, resume the LAN teardown/rollback audit from the `Active task` section without repeating startup recovery.
