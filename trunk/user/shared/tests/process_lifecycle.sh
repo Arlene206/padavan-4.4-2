@@ -234,6 +234,8 @@ echo "multi-PID procfs snapshots preserve and stop every PID: PASS"
 
 # When pidof reports no complete list, procfs fallback must collect every
 # matching PID/start-time pair twice before allowing PID-scoped signals.
+pl_test_write_process_stat 123 test-daemon 100
+pl_test_write_process_stat 456 test-daemon 200
 echo snapshot-fallback > "$state_file"
 pl_fallback_snapshot=$(pl_process_snapshot test-daemon) ||
     fail "stable procfs fallback snapshot was rejected"
