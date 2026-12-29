@@ -182,6 +182,7 @@ cat > "$tmp/mounts" <<'EOF'
 /dev/sdc1 /mnt/bad-pass ext4 rw 0 invalid
 EOF
 spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
+[ "$status" -eq 2 ]
 
 # A blank row also makes the complete mount inventory UNKNOWN.
 printf '/dev/sdb1 /mnt/other ext4 rw 0 0\n\n' > "$tmp/mounts"
