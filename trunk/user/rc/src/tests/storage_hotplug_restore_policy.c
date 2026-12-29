@@ -90,6 +90,7 @@ test_snapshot_disk_identity_fails_closed_without_metadata(void)
 	assert(storage_hotplug_snapshot_disk_identity_status(
 		&snapshot, &current) == 0);
 	snapshot.vendor = "ACME";
+	snapshot.model = "";
 	assert(storage_hotplug_snapshot_disk_identity_status(
 		&snapshot, &current) == 1);
 
