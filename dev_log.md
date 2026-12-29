@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve checked service-selector errno after diagnostics
+
+- The shared `service_enabled_mode_status()` helper translated checked NVRAM errors to a concrete status and assigned `errno = status`, but its rejection log could overwrite errno before return. This helper gates multiple optional-daemon starts/restarts, and downstream firmware-recovery/boot wrappers capture errno to preserve the primary configuration failure.
+- Restore errno with the shared `rc_service_lifecycle_restore_errno(status)` helper immediately after logging. Extended the process-lifecycle integration checker to require the initial errno assignment and log → restore → return order; its existing GNU89 regression exercises the errno-restoration helper.
+- On parent SHA `ba27ffd84538ff5c9f5d6cae4f159b5cb9976b0b`, Process inventory/lifecycle #52466515286, XY-C1 #52466514953, Infosvr #52466515134 and AI handoff #52466515168 were queued at last poll. New exact-head runs are required for this source fix. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-29 — Restore errno in all shared startup authorization gates
 
 - Follow-up review found the same syslog errno-clobbering defect in three common fail-closed authorization gates: protected-listener, remote VPN-listener and UPnP startup checks. Each deliberately set `errno = status`, logged a rejection, then returned without restoring the status, unlike the corrected LAN bridge readiness gate.

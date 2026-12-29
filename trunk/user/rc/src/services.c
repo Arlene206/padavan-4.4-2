@@ -734,6 +734,7 @@ service_enabled_mode_status(const char *service_name, const char *nvram_key,
 		logmessage(LOGNAME,
 			   "%s enable-setting read failed; preserving existing daemon state (status=%d)",
 			   service_name, status);
+		rc_service_lifecycle_restore_errno(status);
 	}
 	return status;
 }

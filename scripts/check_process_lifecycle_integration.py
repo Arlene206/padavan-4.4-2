@@ -4667,6 +4667,19 @@ for signature, daemon, stop_name, start_name, label in (
     assert "return stop_status;" in restart_body
     assert "complete process inventory confirms absence; continuing restart" in restart_body
 
+service_enabled_mode = c_function_body(
+    services_source, "service_enabled_mode_status("
+)
+service_enabled_log = service_enabled_mode.index("logmessage(")
+service_enabled_restore = service_enabled_mode.index(
+    "rc_service_lifecycle_restore_errno(status);", service_enabled_log
+)
+service_enabled_return = service_enabled_mode.index(
+    "return status;", service_enabled_restore
+)
+assert service_enabled_mode.index("errno = status;") < service_enabled_log
+assert service_enabled_log < service_enabled_restore < service_enabled_return
+
 service_status_header = (root / "trunk/user/rc/src/service_start_status.h").read_text()
 assert "rc_service_start_failure_errno" in service_status_header
 assert "test_service_start_failure_errno_is_captured_before_diagnostics" in service_status_test

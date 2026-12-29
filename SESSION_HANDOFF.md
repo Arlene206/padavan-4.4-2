@@ -2,30 +2,30 @@
 
 ## Current repository state
 
-- Main parent for this slice: `f8bdac52be4c810354d6869a6ebcbf206a051f65`; the change restores the primary errno after syslog diagnostics in the three shared listener/UPnP authorization gates. The prior LAN readiness errno fix is in `f8bdac52be4c810354d6869a6ebcbf206a051f65`.
+- Main parent for this slice: `ba27ffd84538ff5c9f5d6cae4f159b5cb9976b0b`; this change preserves checked NVRAM enable-selector errno after the shared helper logs the failure.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup recovery and backup audit are complete; do not repeat.
-- XUPnPD process-group isolation: `1b67d60e4831ad9b9b34d7f79c70a89f48707d1c`; exact XUPnPD #52465838636, Process inventory/lifecycle #52465838422, NVRAM transaction audit #52465838471 and AI handoff #52465838587 PASS.
+- XUPnPD process-group isolation fix: `1b67d60e4831ad9b9b34d7f79c70a89f48707d1c`; exact XUPnPD #52465838636, Process inventory/lifecycle #52465838422, NVRAM transaction audit #52465838471 and AI handoff #52465838587 PASS.
 - Infosvr restart stale-errno fix: `f131520b48de6ad5be5345cbdeeb550f5ad3dca8`; exact Infosvr packet/lifecycle #52465604210 and AI handoff #52465604266 PASS.
-- Prior LAN bridge readiness errno fix: `f8bdac52be4c810354d6869a6ebcbf206a051f65`; its Process, Infosvr and XY-C1 exact-SHA workflows were pending/queued at the last poll. Its AI handoff workflow was also queued.
-- XY-C1 #52465838584 on `1b67d60e4831ad9b9b34d7f79c70a89f48707d1c` had passed host regressions and was executing Build XY-C1 at the last poll; TRX verification and artifact upload remained pending. This is not evidence for later production source.
+- LAN readiness errno restoration: `f8bdac52be4c810354d6869a6ebcbf206a051f65`; three shared authorization errno restorations: `ba27ffd84538ff5c9f5d6cae4f159b5cb9976b0b`. At the latest exact-SHA poll for ba27, Process #52466515286, XY-C1 #52466514953, Infosvr #52466515134 and AI handoff #52466515168 were queued.
+- XY-C1 #52465838584 on `1b67d60e4831ad9b9b34d7f79c70a89f48707d1c` had passed host regressions and was executing Build XY-C1; TRX verification and artifact upload were pending at last poll. This is not evidence for later production source.
 - Frozen branch must not be changed. Main-only work uses a complete Git tree and one atomic main commit per logical task, then a non-forced expected-SHA ref update. Never force push or create a work branch/PR.
 
 ## Active task
 
-Restore errno after syslog in the common startup authorization gates.
+Preserve errno in the shared checked service-selector preflight.
 
-- `services_protected_listener_start_status()`, `services_remote_listener_start_status()` and `services_upnp_start_authorization_status()` set `errno = status` before logging, but did not restore it afterward. Syslog may alter errno, so callers lose the primary firewall/mode authorization rejection reason.
-- Restore the same status after `logmessage()`. The Process workflow source regression now checks exactly two status assignments and log → restore → return order for these three helpers plus the LAN bridge readiness helper fixed in the preceding commit.
+- `service_enabled_mode_status()` returns a concrete checked-NVRAM failure and sets errno, then calls `logmessage()` without restoring it. Syslog may overwrite errno, so callers lose the original enable-setting read failure.
+- Restore errno after the diagnostic via `rc_service_lifecycle_restore_errno(status)`. The process integration checker now verifies the required order, and the existing GNU89 helper regression covers errno restoration.
 
 ## Verification boundary
 
-- The preceding LAN helper change at `f8bdac52be4c810354d6869a6ebcbf206a051f65` had Infosvr packet/lifecycle #52466369419 IN_PROGRESS; Process #52466369788, XY-C1 #52466369874 and AI handoff #52466369833 were queued at last observation. Check any completed run, but these do not verify this follow-up SHA.
-- This slice changes firmware production source. Its exact-head Process workflow, Infosvr and XY-C1 must be inspected after commit. L3 requires Build XY-C1, TRX verification and artifact upload all PASS on one identical production SHA.
+- Exact-head Process, Infosvr and XY-C1 workflows for `ba27ffd84538ff5c9f5d6cae4f159b5cb9976b0b` were queued at the last poll; the AI handoff workflow was also queued. Recheck them, but none validate this newer source SHA.
+- This slice changes firmware production source. Its exact-head Process workflow and XY-C1 must be inspected after commit. L3 requires Build XY-C1, TRX verification and artifact upload all PASS on the same production SHA.
 - Physical-router L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Poll every push Action on the new main SHA, especially Process inventory/lifecycle and XY-C1. Verify that the source contract executes for all four errno-restoring authorization gates, and inspect exact-SHA Build XY-C1, TRX verification and artifact upload. Diagnose failures from logs. While independent Actions are pending, continue another separate caller-backed reliability defect. Do not repeat startup recovery or closed storage, wireless, firewall, IPv6, PPP and Optware audits.
+Poll the exact-SHA Actions for the new main commit, especially Process inventory/lifecycle and XY-C1. Confirm the integration checker exercises `service_enabled_mode_status()` and the existing status regression passes. Inspect same-SHA Build XY-C1, TRX verification and artifact upload; diagnose failures from logs. While unrelated Actions are pending, continue another concrete caller-backed lifecycle/status fix. Do not repeat startup recovery or closed storage, wireless, firewall, IPv6, PPP and Optware audits.
 
 ## Mandatory handoff checkpoint
 
