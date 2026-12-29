@@ -1,3 +1,8 @@
+## 2026-12-30 — Restore mandatory handoff checkpoint section
+
+- The checker-only handoff update on `1b76d6f5f4707d3ad2d1467e7f391c9e0a092838` inadvertently dropped the mandatory checkpoint and execution-rule sections while replacing the verification block.
+- Restored the required sections verbatim and updated the parent marker. No product source was changed. Exact-head AI handoff validation is required for this correction.
+
 ## 2026-12-30 — Normalize MiniUPnP LAN probe close source contract
 
 - MiniUPnP atomic configuration publication #52589773060 on source SHA `44abbd0bd864418255310cb25947d364d825b57a` failed because `check_miniupnpd_lan_interface_close.py` removed whitespace from the C function body but retained spaces inside the expected helper-call token.

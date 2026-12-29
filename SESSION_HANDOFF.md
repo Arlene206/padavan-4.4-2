@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: b0997cf8f87ab53bfa4122cfb964fd976081c10d (`test(wan): align dependent callback lifecycle contracts`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 1b76d6f5f4707d3ad2d1467e7f391c9e0a092838 (`test(miniupnpd): align compact close helper contract`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -60,3 +60,13 @@ Continue development on `main`, using one atomic main commit per logical source/
 3. Diagnose Process inventory/lifecycle #52589773150 on SHA `44abbd0...`: the C test step `Compile and run RC boot service status aggregation regression` failed after preceding process scanner/fault-injection checks passed. Read the exact job log and repair the underlying regression or test defect.
 4. Inspect XY-C1 cross-build failure #52589772890 on `44abbd0...` from the first compiler error; inspect a successor exact-SHA DBDC result if one is created. Continue the next P1 source defect once these gates are reconciled.
 
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. At each session end inspect the live repository state, exact-head Actions, blockers, and first actionable next step. A documentation edit is conditional on a material state change.
+
+## Required execution rules
+
+- Every logical fix is one atomic main commit assembled from a complete Git tree and advanced with a non-forced expected-SHA update.
+- Modify source, add a meaningful regression, test, commit atomically, and inspect Actions attached to that exact SHA. PENDING does not block independent work.
+- Never force-push, create a development branch/PR, or write the frozen backup branch.
+- Do not claim tests, commits, builds, firmware artifacts, or hardware checks that were not actually completed.
