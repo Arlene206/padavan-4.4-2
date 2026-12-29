@@ -1,3 +1,8 @@
+## 2026-12-29 — Select the DHCP NVRAM publisher definition, not its prototype
+
+- The WAN DHCP callback checker extracted `wan_dhcp_nvram_state_publish()` by searching forward from the restore helper. That selected the earlier forward declaration, so its brace matcher captured the next unrelated function body and the `publish_attempted` assertions failed even though the implementation contains the expected guarded rollback logic.
+- Change the source selector to `rindex()` so the checker anchors to the actual function definition. No production code changed. Verify with the exact-head WAN DHCP callback workflow.
+
 ## 2026-12-29 — Refresh WAN IPTV deconfig source contracts after errno fix
 
 - Exact-head WAN DHCP callback run `52509520506` and WAN route run `52509520272` on `9c3b19957ca85caa350839b0b128982a97de5ede` failed only in stale source assertions: the embedded DHCP workflow expected the old direct `return route_status_accumulate(...)`, while the VLAN checker expected the old ZeroConf aggregate expression. The IPTV deconfig implementation now accumulates into `status`, captures the first negative errno, restores it before return, and returns `status`.

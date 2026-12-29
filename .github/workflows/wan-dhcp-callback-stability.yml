@@ -993,7 +993,7 @@ jobs:
           ):
               assert marker not in wan_dhcp_renew
           publisher_anchor = source.index("static int\nwan_dhcp_nvram_restore_values(")
-          publisher_start = source.index("static int\nwan_dhcp_nvram_state_publish(", publisher_anchor)
+          publisher_start = source.rindex("static int\nwan_dhcp_nvram_state_publish(")
           publisher_signature = (
               "static int\nwan_dhcp_nvram_state_publish(\n"
               "\tconst struct dhcp_lease_nvram_value *values, size_t count,\n"
