@@ -1,3 +1,8 @@
+## 2026-12-29 — Align modem WAN checker with PID 1 errno normalization
+
+- The XY-C1 source checker still required the old `rc_first_service_start_status()` aggregation at the `init_router()` WAN call site. That was stale after commit `54041d01580cca09c55b0d37d92c354c272605f0`, which correctly captures `wan_start_errno` and normalizes through `rc_service_start_status_with_errno()`. Updated the checker to assert the immediate capture, errno-aware aggregation, and absence of the old path.
+- CI surfaced this checker-only failure; no WAN implementation failure was indicated by that assertion. Re-run the exact-head XY-C1 and WAN checks after this fix.
+
 ## 2026-12-29 — Preserve WAN startup errno at the PID 1 boot boundary
 
 - `start_wan_internal()` deliberately preserves the first negative-operation errno and returns raw `-1`; `start_wan_with_remote_service_status()` forwards that result unchanged. The `init_router()` WAN boot call previously aggregated it with `rc_first_service_start_status()`, leaving an uninformative `-1` in the boot result and allowing its diagnostic/later startup work to overwrite the cause. Clear and snapshot errno immediately at the call site, then normalize with `rc_service_start_status_with_errno()` while retaining any earlier boot failure.

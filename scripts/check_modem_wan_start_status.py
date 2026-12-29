@@ -1723,10 +1723,19 @@ assert "&wan_remote_service_status);" in init
 assert "firewall_startup_policy_vpn_boot_allowed(" in init
 assert "firewall_startup_policy_upnp_boot_allowed(" in init
 assert "wan_remote_service_status" in init
+assert "int wan_start_errno;" in init
 assert re.search(
+    r"errno\s*=\s*0\s*;\s*wan_start_status\s*=\s*start_wan_with_remote_service_status\s*\(\s*&wan_remote_service_status\s*\)\s*;\s*wan_start_errno\s*=\s*errno\s*;",
+    init,
+), "init_router must capture WAN startup errno before diagnostics"
+assert re.search(
+    r"boot_services_status\s*=\s*rc_service_start_status_with_errno\s*\(\s*boot_services_status\s*,\s*wan_start_status\s*,\s*wan_start_errno\s*\)\s*;",
+    init,
+), "init_router must normalize the first WAN startup errno"
+assert not re.search(
     r"boot_services_status\s*=\s*rc_first_service_start_status\s*\(\s*boot_services_status\s*,\s*wan_start_status\s*\)\s*;",
     init,
-)
+), "init_router must not discard the negative WAN startup errno"
 
 for call in (
     "full_restart_wan()",
