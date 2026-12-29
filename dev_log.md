@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix APCLI workflow checker variable shadowing
+
+- Exact-head Wireless run `52555677823` on `fa857c8851474c6b85d240f37f0569153cd9ff1b` passed the compiled wireless/guest policies and source scripts, then failed in the embedded APCLI contract with `TypeError: argument of type 'int' is not a container or iterable`.
+- The checker reused `radio_policy` for an integer source offset earlier in the same Python block, then later treated it as the policy-header string; `regression` was also not the loaded test-source variable. Switched the assertions to the block's stable `notification_policy` and `notification_test` inputs.
+- Workflow-only test correction; exact-head Wireless Actions must rerun. No production source changed in this commit.
+
 ## 2026-12-29 — Align WAN caller contract with APCLI errno propagation
 
 - Exact-head USB modem WAN status run `52555308939` on `eeac0512089d89d979d9f4726c7105c49e689dec` passed the compiled modem and WAN status policies plus other source checks, then failed at the APCLI startup consumer assertion because `scripts/check_modem_wan_start_status.py` still expected the removed `wif_control_success()` Boolean branch.

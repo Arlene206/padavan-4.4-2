@@ -1541,8 +1541,8 @@ jobs:
                   failure_pos,
               )
               assert normalize_pos < failure_gate_pos < failure_pos < bridge_pos, name
-              assert "wireless_apcli_start_failure_errno(" in radio_policy
-              assert "test_apcli_failure_errno_preserves_primary_and_cleanup_causes" in regression
+              assert "wireless_apcli_start_failure_errno(" in notification_policy
+              assert "test_apcli_failure_errno_preserves_primary_and_cleanup_causes" in notification_test
 
           for name, ifname in (
               ("start_wifi_ap_wl_internal", "IFNAME_5G_MAIN"),
