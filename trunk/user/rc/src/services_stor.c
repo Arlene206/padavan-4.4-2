@@ -607,11 +607,15 @@ static int
 storage_has_mounted_devices(const char *operation)
 {
 	int mount_count;
+	int mount_errno;
 
+	errno = 0;
 	mount_count = count_stor_mountpoint();
 	if (!storage_mount_inventory_is_complete(mount_count)) {
-		logmessage("Storage", "cannot determine mounted storage from %s while %s; refusing storage-dependent service start",
-			   PROC_MOUNTS_FILE, operation);
+		mount_errno = errno > 0 ? errno : EIO;
+		logmessage("Storage", "cannot determine mounted storage from %s while %s; refusing storage-dependent service start (errno=%d)",
+			   PROC_MOUNTS_FILE, operation, mount_errno);
+		rc_service_lifecycle_restore_errno(mount_errno);
 		return -1;
 	}
 
@@ -7980,6 +7984,7 @@ try_start_stor_apps(void)
 {
 	int storage_lock;
 	int mounted_devices;
+	int storage_errno;
 	int need_optware = 0, hotplug_enabled = 0;
 	int optware_status, optware_error;
 	int hotplug_status, hotplug_error;
@@ -7994,13 +7999,18 @@ try_start_stor_apps(void)
 	 */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock == -1) {
-		logmessage("Storage", "cannot acquire storage operation lock; deferring storage application startup");
+		storage_errno = errno > 0 ? errno : EIO;
+		logmessage("Storage", "cannot acquire storage operation lock; deferring storage application startup (errno=%d)",
+			   storage_errno);
+		rc_service_lifecycle_restore_errno(storage_errno);
 		return -1;
 	}
 
 	mounted_devices = storage_has_mounted_devices("starting storage applications");
 	if (mounted_devices < 0) {
+		storage_errno = errno > 0 ? errno : EIO;
 		file_unlock(storage_lock);
+		rc_service_lifecycle_restore_errno(storage_errno);
 		return -1;
 	}
 

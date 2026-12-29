@@ -542,4 +542,58 @@ for marker in (
 ):
     assert marker in optware_test
 
+# Deferred storage startup must preserve the first lock/inventory errno across
+# logging and storage-lock release. Both failures return -1, so errno is the
+# only way the PID 1 deferred retry path can retain the actual cause.
+mount_inventory = "".join(
+    body("storage_has_mounted_devices(const char *operation)").split()
+)
+mount_inventory_reset = mount_inventory.index("errno=0;mount_count=count_stor_mountpoint();")
+mount_inventory_failure = mount_inventory.index(
+    "if(!storage_mount_inventory_is_complete(mount_count)){"
+)
+mount_inventory_errno = mount_inventory.index(
+    "mount_errno=errno>0?errno:EIO;", mount_inventory_failure
+)
+mount_inventory_log = mount_inventory.index(
+    'logmessage("Storage",', mount_inventory_errno
+)
+mount_inventory_restore = mount_inventory.index(
+    "rc_service_lifecycle_restore_errno(mount_errno);", mount_inventory_log
+)
+mount_inventory_return = mount_inventory.index("return-1;", mount_inventory_restore)
+assert (
+    mount_inventory_reset < mount_inventory_failure < mount_inventory_errno
+    < mount_inventory_log < mount_inventory_restore < mount_inventory_return
+)
+
+deferred_start = "".join(body("try_start_stor_apps(void)").split())
+storage_lock = deferred_start.index(
+    "storage_lock=storage_operation_lock_acquire(file_lock);"
+)
+lock_failure = deferred_start.index("if(storage_lock==-1){", storage_lock)
+lock_errno = deferred_start.index("storage_errno=errno>0?errno:EIO;", lock_failure)
+lock_log = deferred_start.index('logmessage("Storage",', lock_errno)
+lock_restore = deferred_start.index(
+    "rc_service_lifecycle_restore_errno(storage_errno);", lock_log
+)
+lock_return = deferred_start.index("return-1;", lock_restore)
+mount_call = deferred_start.index(
+    'mounted_devices=storage_has_mounted_devices("starting storage applications");'
+)
+mount_failure = deferred_start.index("if(mounted_devices<0){", mount_call)
+mount_errno = deferred_start.index(
+    "storage_errno=errno>0?errno:EIO;", mount_failure
+)
+mount_unlock = deferred_start.index("file_unlock(storage_lock);", mount_errno)
+mount_restore = deferred_start.index(
+    "rc_service_lifecycle_restore_errno(storage_errno);", mount_unlock
+)
+mount_return = deferred_start.index("return-1;", mount_restore)
+assert (
+    storage_lock < lock_failure < lock_errno < lock_log < lock_restore
+    < lock_return < mount_call < mount_failure < mount_errno
+    < mount_unlock < mount_restore < mount_return
+)
+
 print("Storage daemon start/stop errno provenance and final-state regression: PASS")
