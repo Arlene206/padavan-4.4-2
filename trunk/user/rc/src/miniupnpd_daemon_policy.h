@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <process_inventory.h>
+#include "ether_addr_parse_policy.h"
 
 #define MINIUPNPD_START_WAIT_ATTEMPTS 4
 
@@ -43,6 +44,16 @@ miniupnpd_operation_errno(int operation_status, int operation_errno)
 	if (operation_status > 0)
 		return operation_status;
 	return operation_errno > 0 ? operation_errno : EIO;
+}
+
+/*
+ * The LAN address contributes to miniupnpd's SSDP UUID. Do not silently
+ * turn a malformed or missing NVRAM MAC into an all-zero device identity.
+ */
+static int
+miniupnpd_lan_hwaddr_status(const char *value, unsigned char address[6])
+{
+	return ether_addr_parse_policy(value, address) ? 0 : EINVAL;
 }
 
 /* A failed detached start must treat UNKNOWN as possibly still active. */

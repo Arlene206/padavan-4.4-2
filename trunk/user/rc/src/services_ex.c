@@ -65,6 +65,7 @@
 #include "manual_ddns_hostname_policy.h"
 #include "miniupnpd_config_file.h"
 #include "miniupnpd_daemon_policy.h"
+#include "ether_addr_parse_policy.h"
 #include "miniupnpd_firewall_restart_policy.h"
 #include "miniupnpd_presentation_url.h"
 #include "miniupnpd_lifecycle_lock.h"
@@ -3826,8 +3827,14 @@ start_upnp_locked(void)
 		return lan_identity_status;
 	}
 	ip2class(lan_addr, lan_mask, lan_class, sizeof(lan_class));
-	memset(lan_mac, 0, sizeof(lan_mac));
-	ether_atoe(lan_hwaddr, lan_mac);
+	lan_identity_status = miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac);
+	if (lan_identity_status != 0) {
+		errno = lan_identity_status;
+		logmessage(LOGNAME,
+			   "miniupnpd start aborted: LAN hardware address is not a valid six-octet MAC (status=%d)",
+			   lan_identity_status);
+		return lan_identity_status;
+	}
 
 	if (miniupnpd_format_lan_url(lan_addr, i_http_lanport, var, sizeof(var)) != 0) {
 		url_error = errno > 0 ? errno : EIO;

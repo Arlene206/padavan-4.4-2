@@ -103,10 +103,17 @@ jobs:
           snapshot = start.index('miniupnpd_copy_nvram_value(\n\t\t     "lan_ifname"')
           validate = start.index("!is_valid_ipv4(lan_addr)")
           live_check = start.index("miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)")
+          mac_check = start.index("miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)")
           publish = start.index('miniupnpd_config_publish("/etc/miniupnpd.conf"')
-          assert snapshot < validate < live_check < publish
-          assert "MINIUPNPD_LAN_INTERFACE_READY" in start[live_check:publish]
-          print("MiniUPnP live LAN identity gates configuration publication: PASS")
+          assert snapshot < validate < live_check < mac_check < publish
+          assert "MINIUPNPD_LAN_INTERFACE_READY" in start[live_check:mac_check]
+          assert "ether_atoe(lan_hwaddr, lan_mac)" not in start
+          policy = Path("trunk/user/rc/src/miniupnpd_daemon_policy.h").read_text()
+          assert '#include "ether_addr_parse_policy.h"' in policy
+          assert "return ether_addr_parse_policy(value, address) ? 0 : EINVAL;" in policy
+          lan_test = Path("trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c").read_text()
+          assert "test_miniupnpd_lan_hwaddr_status();" in lan_test
+          print("MiniUPnP live LAN identity and MAC parser gate configuration publication: PASS")
           PY
       - name: Verify MiniUPnP failed-start rollback waits for late daemon children
         run: |

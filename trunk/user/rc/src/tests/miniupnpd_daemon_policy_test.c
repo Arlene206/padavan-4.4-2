@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <signal.h>
+#include <string.h>
 
 #include "miniupnpd_daemon_policy.h"
 #include "miniupnpd_lan_interface_policy.h"
@@ -385,10 +386,36 @@ test_miniupnpd_lan_interface_readiness_policy(void)
 		MINIUPNPD_LAN_INTERFACE_INVALID);
 }
 
+static void
+test_miniupnpd_lan_hwaddr_status(void)
+{
+	static const unsigned char expected[6] = {
+		0x00, 0x11, 0x22, 0xaa, 0xbb, 0xcc
+	};
+	unsigned char actual[6];
+
+	memset(actual, 0, sizeof(actual));
+	assert(miniupnpd_lan_hwaddr_status("00:11:22:aa:bb:cc", actual) == 0);
+	assert(memcmp(actual, expected, sizeof(expected)) == 0);
+
+	memset(actual, 0xa5, sizeof(actual));
+	assert(miniupnpd_lan_hwaddr_status(NULL, actual) == EINVAL);
+	assert(actual[0] == 0xa5 && actual[5] == 0xa5);
+	assert(miniupnpd_lan_hwaddr_status("", actual) == EINVAL);
+	assert(actual[0] == 0xa5 && actual[5] == 0xa5);
+	assert(miniupnpd_lan_hwaddr_status("00:11:22", actual) == EINVAL);
+	assert(actual[0] == 0xa5 && actual[5] == 0xa5);
+	assert(miniupnpd_lan_hwaddr_status("00:11:22:aa:bb:cg", actual) == EINVAL);
+	assert(actual[0] == 0xa5 && actual[5] == 0xa5);
+	assert(miniupnpd_lan_hwaddr_status("00-11-22-aa-bb-cc", actual) == EINVAL);
+	assert(actual[0] == 0xa5 && actual[5] == 0xa5);
+}
+
 int
 main(void)
 {
 	test_miniupnpd_lan_interface_readiness_policy();
+	test_miniupnpd_lan_hwaddr_status();
 
 	miniupnpd_test_presence_policy();
 	miniupnpd_test_lifecycle_status_preserves_errno();
