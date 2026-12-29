@@ -277,6 +277,36 @@ jobs:
               wan_notify_capture_pos,
           )
           assert wan_notify_call_pos < wan_notify_capture_pos < wan_notify_status_pos
+          wan_igmp_stop_call = 'errno=0;route_status=stop_igmpproxy(wan_ifname);'
+          wan_igmp_stop_capture = (
+              "first_failure_errno=rc_service_start_first_negative_errno("
+              "status,first_failure_errno,route_status,errno);"
+          )
+          assert wan_igmp_stop_call in route_down_compact
+          wan_igmp_stop_pos = route_down_compact.index(wan_igmp_stop_call)
+          wan_igmp_capture_pos = route_down_compact.index(
+              wan_igmp_stop_capture, wan_igmp_stop_pos
+          )
+          wan_igmp_status_pos = route_down_compact.index(
+              "status=route_status_accumulate(status,route_status);",
+              wan_igmp_capture_pos,
+          )
+          assert wan_igmp_stop_pos < wan_igmp_capture_pos < wan_igmp_status_pos
+          wan_auth_stop_call = "errno=0;route_status=stop_auth_kabinet();"
+          wan_auth_stop_capture = (
+              "first_failure_errno=rc_service_start_first_negative_errno("
+              "status,first_failure_errno,route_status,errno);"
+          )
+          assert wan_auth_stop_call in route_down_compact
+          wan_auth_stop_pos = route_down_compact.index(wan_auth_stop_call)
+          wan_auth_capture_pos = route_down_compact.index(
+              wan_auth_stop_capture, wan_auth_stop_pos
+          )
+          wan_auth_status_pos = route_down_compact.index(
+              "status=route_status_accumulate(status,route_status);",
+              wan_auth_capture_pos,
+          )
+          assert wan_auth_stop_pos < wan_auth_capture_pos < wan_auth_status_pos
           assert wan_down_type_call in route_down_compact
           assert wan_down_type_capture in route_down_compact
           assert route_down_compact.index(wan_down_type_call) < route_down_compact.index(
@@ -306,6 +336,7 @@ jobs:
           assert wan_down_wrapper.index("logmessage(LOGNAME,") < wan_down_wrapper.index(
               "rc_service_lifecycle_restore_errno(saved_errno);"
           ) < wan_down_wrapper.index("returnstatus;")
+          assert "test_wan_down_igmp_lock_errno_survives_auth_and_later_cleanup" in teardown_test
           assert "test_wan_down_notification_errno_survives_ipv6_and_interface_cleanup" in teardown_test
           wan_address_clear_call = 'errno=0;route_status=ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL);'
           wan_address_clear_capture = (

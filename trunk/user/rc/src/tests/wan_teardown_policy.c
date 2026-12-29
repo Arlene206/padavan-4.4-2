@@ -230,6 +230,41 @@ test_full_wan_pause_failure_preserves_errno_across_logging(void)
 }
 
 static void
+test_wan_down_igmp_lock_errno_survives_auth_and_later_cleanup(void)
+{
+	int status = 0, failure_errno = 0, saved_errno;
+
+	/* Releasing the IPTV proxy lifecycle lock can fail with raw -1. */
+	errno = EBUSY;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	assert(status == -1);
+	assert(failure_errno == EBUSY);
+
+	/* Authenticator shutdown and IPv6 cleanup must not replace that errno. */
+	errno = EPERM;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	errno = EIO;
+	failure_errno = rc_service_start_first_negative_errno(
+		status, failure_errno, -1, errno);
+	status = rc_first_service_start_status(status, -1);
+	assert(failure_errno == EBUSY);
+
+	/* Preserve it through both the internal restore and public diagnostic. */
+	if (status < 0 && failure_errno > 0)
+		rc_service_lifecycle_restore_errno(failure_errno);
+	saved_errno = (status == -1) ? (errno > 0 ? errno : EIO) : 0;
+	errno = EBADF;
+	if (saved_errno > 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EBUSY);
+}
+
+
+static void
 test_wan_down_notification_errno_survives_ipv6_and_interface_cleanup(void)
 {
 	int status = 0, failure_errno = 0, saved_errno;
@@ -544,6 +579,7 @@ main(void)
 	test_gateway_host_route_rejects_invalid_address_and_netmask();
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
 	test_full_wan_pause_failure_preserves_errno_across_logging();
+	test_wan_down_igmp_lock_errno_survives_auth_and_later_cleanup();
 	test_wan_down_notification_errno_survives_ipv6_and_interface_cleanup();
 	test_wan_down_ipv6_errno_survives_followup_and_public_diagnostic();
 	test_protocol_error_survives_successful_independent_wan_teardown();

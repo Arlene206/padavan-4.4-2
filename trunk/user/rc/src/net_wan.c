@@ -6850,7 +6850,10 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 
 	/* Stop multicast router (for NDIS or IPoE) and retain its status. */
 	if (ppp_ifindex(wan_ifname) < 0) {
+		errno = 0;
 		route_status = stop_igmpproxy(wan_ifname);
+		first_failure_errno = rc_service_start_first_negative_errno(
+			status, first_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
 			logmessage(LOGNAME, "WAN multicast teardown incomplete on %s (error=%d)",
@@ -6880,7 +6883,10 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 		}
 		if (wan_teardown_route_authenticator_stop_allowed(
 				defer_authenticator_stop, auth_status != 0 || auth_mode == 1)) {
+			errno = 0;
 			route_status = stop_auth_kabinet();
+			first_failure_errno = rc_service_start_first_negative_errno(
+				status, first_failure_errno, route_status, errno);
 			status = route_status_accumulate(status, route_status);
 			if (route_status != 0)
 				logmessage(LOGNAME, "WAN kabinet authentication teardown incomplete (status=%d)", route_status);

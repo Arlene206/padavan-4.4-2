@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve raw errno from WAN-down daemon lifecycle stops
+
+- A follow-up audit found two more raw-negative teardown paths that the generic WAN-down accumulator still missed. `stop_igmpproxy()` can return `-1` when releasing the IPTV proxy lifecycle lock fails; `stop_auth_kabinet()` delegates to service lifecycle shutdown and must also preserve a raw `-1` errno if the stop fails.
+- Clear errno and capture each stop result immediately before status aggregation or logging. Keep the shared `first_failure_errno` so an earlier notification or daemon-stop failure remains primary over later teardown work.
+- Add regression coverage that models IPTV lock-release failure followed by authenticator and IPv6 failures, then checks errno across internal restoration and the public wrapper diagnostic. Extend the teardown workflow to assert both operation/capture/aggregate orderings and test registration.
+- `notify_pause_detect_internet()` is confirmed to normalize scan/signal failures to positive operation errors; it does not need the raw-`-1` accumulator. Local target firmware build not run; exact-head WAN teardown Actions are required.
+
 ## 2026-12-29 — Preserve static MAN errno across IPTV lifecycle-lock cleanup
 
 - `start_igmpproxy()` can return `-1` when releasing the IPTV proxy lifecycle lock fails, with `errno` set to the release error. `man_up_internal_with_route_status()` previously aggregated and logged this negative status without capturing the raw errno; `launch_wanx()` then logged/updated `wanx_err` and continued IPv6 probing, so the caller could receive `-1` paired with stale errno. Preserve the first negative errno across MAN route, resolver, firewall and multicast operations, restore it after MAN diagnostics, and snapshot it again in `launch_wanx()` before its follow-up work.
