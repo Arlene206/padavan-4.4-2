@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RC_DIR = ROOT / "trunk/user/rc/src"
 usb = (RC_DIR / "services_usb.c").read_text()
 rc = (RC_DIR / "rc.c").read_text()
+services = (RC_DIR / "services.c").read_text()
 rc_header = (RC_DIR / "rc.h").read_text()
 policy = (RC_DIR / "usb_printer_stop_rollback_policy.h").read_text()
 test = (RC_DIR / "tests/usb_printer_stop_rollback_policy.c").read_text()
@@ -131,10 +132,26 @@ firmware_abort_errno = firmware.index(
     firmware_stop_failure,
 )
 firmware_abort_return = firmware.index("return -1;", firmware_abort_errno)
-services_stop_at = firmware.index("service_stop_status = stop_services(0);")
+services_group = function_body(
+    services, "stop_services_internal(int stopall, int stop_usb_printer)"
+)
+generic_services = function_body(services, "stop_services(int stopall)")
+services_without_printer = function_body(
+    services, "stop_services_without_usb_printer(int stopall)"
+)
+assert "if (stop_usb_printer)" in services_group
+for hook in ("stop_p910nd()", "stop_lpd()", "stop_u2ec()"):
+    assert hook in services_group
+assert "return stop_services_internal(stopall, 1);" in generic_services
+assert "return stop_services_internal(stopall, 0);" in services_without_printer
+assert "int stop_services_without_usb_printer(int stopall);" in rc_header
+services_stop_at = firmware.index(
+    "service_stop_status = stop_services_without_usb_printer(0);"
+)
 storage_eject_at = firmware.index("safe_remove_all_stor_devices_with_snapshot(")
 assert firmware_stop_at < firmware_stop_failure < firmware_background_restore < firmware_abort_errno < firmware_abort_return
 assert firmware_stop_at < services_stop_at < storage_eject_at
+assert "service_stop_status = stop_services(0);" not in firmware
 assert firmware.count("stop_usb_printer_spoolers_with_rollback()") == 1
 assert "usb_stop_status = stop_usb_printer_spoolers();" not in firmware
 

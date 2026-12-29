@@ -5834,8 +5834,8 @@ stop_ralink_iappd_script(void)
 	return status;
 }
 
-int
-stop_services(int stopall)
+static int
+stop_services_internal(int stopall, int stop_usb_printer)
 {
 	int stop_status = 0;
 	int stop_errno = 0;
@@ -5849,13 +5849,17 @@ stop_services(int stopall)
 		RECORD_SERVICE_STOP(&stop_status, &stop_errno, "VPN server", stop_vpn_server());
 	}
 #if defined (USE_USB_SUPPORT)
-	RECORD_SERVICE_STOP(&stop_status, &stop_errno, "p910nd", stop_p910nd());
+	if (stop_usb_printer) {
+		RECORD_SERVICE_STOP(&stop_status, &stop_errno, "p910nd", stop_p910nd());
 #if defined (SRV_LPRD)
-	RECORD_SERVICE_STOP(&stop_status, &stop_errno, "lpd", stop_lpd());
+		RECORD_SERVICE_STOP(&stop_status, &stop_errno, "lpd", stop_lpd());
 #endif
 #if defined (SRV_U2EC)
-	RECORD_SERVICE_STOP(&stop_status, &stop_errno, "u2ec", stop_u2ec());
+		RECORD_SERVICE_STOP(&stop_status, &stop_errno, "u2ec", stop_u2ec());
 #endif
+	}
+#else
+	(void)stop_usb_printer;
 #endif
 #if defined(APP_SCUT)
 	RECORD_SERVICE_STOP(&stop_status, &stop_errno, "scutclient", stop_scutclient());
@@ -5922,6 +5926,23 @@ stop_services(int stopall)
 	if (stop_status != 0)
 		errno = stop_errno;
 	return stop_status;
+}
+
+int
+stop_services(int stopall)
+{
+	return stop_services_internal(stopall, 1);
+}
+
+/*
+ * Firmware preparation has already stopped USB printers with its own
+ * lifecycle-locked rollback transaction. Avoid calling individual printer
+ * stop hooks a second time while stopping the remaining services.
+ */
+int
+stop_services_without_usb_printer(int stopall)
+{
+	return stop_services_internal(stopall, 0);
 }
 
 int

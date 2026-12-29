@@ -653,6 +653,7 @@ int services_reconcile_protected_listener_boot_mode(void);
 int services_protected_listener_start_status(const char *service_name);
 int services_remote_listener_start_status(const char *service_name);
 int stop_services(int stopall);
+int stop_services_without_usb_printer(int stopall);
 int stop_services_lan_wan(void);
 int stop_misc(void);
 #if defined(APP_SCUT)

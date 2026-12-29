@@ -1,3 +1,9 @@
+## 2026-12-28 — Exclude duplicate printer hooks from generic firmware stop
+
+- The dedicated printer transaction runs before generic service teardown so it can snapshot the original daemon group. Avoid invoking the individual printer stop hooks again, which would create a second stop pass and a race for a concurrent restart: added `stop_services_without_usb_printer(0)` for firmware preparation.
+- The existing `stop_services(int)` API still stops printer daemons for every other caller. Both APIs share one internal stop implementation; firmware calls the no-printer variant only after the locked printer transaction succeeds.
+- Extended the source contract to verify both wrapper modes, preserve ordinary shutdown behavior, and require transaction → remaining service stop → storage eject ordering.
+
 ## 2026-12-28 — Run printer stop transaction before generic service teardown
 
 - Corrected an ordering defect in the firmware path: `stop_services(0)` already stops u2ec/lpd/p910nd before the later printer-specific block. That made the new locked snapshot observe an empty group, so it could not roll back printer members if generic teardown had partially stopped them.

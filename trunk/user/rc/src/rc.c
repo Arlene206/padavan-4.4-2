@@ -3463,7 +3463,7 @@ flash_firmware(void)
 #endif
 	/* Continue independent stop attempts, but retain the first failure. */
 	errno = 0;
-	service_stop_status = stop_services(0);
+	service_stop_status = stop_services_without_usb_printer(0);
 	saved_errno = firmware_update_stop_first_errno(
 		service_stop_status, errno, saved_errno);
 	if (upnp_stop_status != 0 || service_stop_status != 0) {
