@@ -625,12 +625,12 @@ assert "rc_notify_queue_lock_acquire(context->dir_fd, 0)" in retry_lock
 retry_create = c_function_body(
     lan, "lan_dhcp_networkmap_retry_marker_create("
 )
-assert "LAN_DHCP_NETWORKMAP_RETRY_MARKER" in retry_create
+assert "context->marker_name" in retry_create
 assert "rc_notify_queue_touch_at(" in retry_create
 retry_clear = c_function_body(
     lan, "lan_dhcp_networkmap_retry_marker_clear("
 )
-assert "LAN_DHCP_NETWORKMAP_RETRY_MARKER" in retry_clear
+assert "context->marker_name" in retry_clear
 assert "rc_notify_queue_unlinkat_retry(" in retry_clear
 retry_unlock = c_function_body(
     lan, "lan_dhcp_networkmap_retry_marker_unlock("
