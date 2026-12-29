@@ -1796,7 +1796,7 @@ jobs:
           for name in ("start_wifi_apcli_wl_internal", "start_wifi_apcli_rt_internal"):
               body = function_body(source, name + "(int radio_on, int *cleanup_failure_status_out)")
               if name == "start_wifi_apcli_rt_internal":
-                  cleanup_decl = body.index("int cleanup_status, autoconnect_status;")
+                  cleanup_decl = body.index("int cleanup_status = 0, autoconnect_status;")
                   output_reset = body.index("if (cleanup_failure_status_out)")
                   assert cleanup_decl < output_reset, (
                       "start_wifi_apcli_rt_internal: cleanup status must be declared before statements"

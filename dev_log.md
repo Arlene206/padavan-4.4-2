@@ -1,3 +1,9 @@
+## 2026-12-30 05:06 UTC+8 — Repair the remaining wireless APCLI declaration assertion
+
+- Exact main push SHA `61f824120cfc5d4890e3777ea83899bb69a9b6c5` Wireless radio state run #52613242310 failed in the inline Python source contract at the RT APCLI cleanup declaration check. The production code now initializes the first-error accumulator as `int cleanup_status = 0, autoconnect_status;`; the checker still searched for the prior uninitialized declaration and stopped before later compile/regression steps.
+- The follow-up main commit `a49f17fa623663365bf9817744d18ef0a6defb8c` corrected an adjacent APCLI cleanup contract but left this second stale declaration check. This commit updates it to the initialized declaration and retains the declaration-before-output-reset ordering check. Product source is unchanged.
+- Run #52613704166 for exact SHA `a49f17fa623663365bf9817744d18ef0a6defb8c` was QUEUED at inspection; this correction requires its own exact-head push Actions validation.
+
 ## 2026-12-29 — Repair IPv6 workflow push/pull_request coverage
 
 - Audited `.github/workflows/ipv6-service-type-stability.yml`: its push filter had 38 entries but only 36 unique paths (two duplicate DHCPv6 callback policy/test entries). The pull_request filter had 32 entries and omitted four tested dependencies: `wan6_dhcp_callback_snapshot_policy.h`, its regression test, `lan6_reset_snapshot_policy.h` and its regression test.
