@@ -1,12 +1,24 @@
-## 2026-12-28 continuation checkpoint
+## 2026-12-28 continuation checkpoint — current
 
-- Live `main` before this handoff commit: `ca459d78abefe991a475db715668162641b3b5bf`. Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains the previously read-only reference; do not move it.
-- Storage startup errno product fix: `8ce2f29e2b12b6ebce98326cab962fa2a842be05`. It captures the first failing daemon/firewall-start errno across all seven independent service starts and restores that errno on nonzero aggregate return. C policy regression passed in the exact Actions runs.
-- Checker-only follow-ups: `194a5aede3286882c692c5429c81425d84ab986b` fixed the ambiguous `start_stor_apps()` source signature; `e3fd4ce62436408675c0783050fdd5f0baa52e30` fixed whitespace normalization in the expected header signature. These do not change production C behavior. The next GPT must poll exact-head Actions for `e3fd4ce62436408675c0783050fdd5f0baa52e30` and record whether the source checker now reaches PASS; the prior exact runs failed only in the Python checker after the C policy regression passed.
-- Earlier Inadyn fix `fe69f3ee7f46b727352a0c017ef0feb4eda326f4`, Firefly PR path-filter fix `f59c204f2f2ab84c6426b1f19a66f02476b90548`, and DNSMasq/LAN regression checkpoint `78355a1c8a7f1d770ceadb211d204b49e7752c95` remain completed slices.
-- Active next task: continue reviewing `safe_remove_stor_device()` and `safe_remove_all_stor_devices_with_snapshot()` rollback, retry-marker, queued PID 1 restart and `storage.lock` release paths. Do not redo startup recovery or repeat the completed LAN DNSMasq / Inadyn / Firefly work.
+- Live `main` at source checkpoint: `8c065c16d6ae9375dbf7ffa0a2a87210b7c2ea71`. Read-only backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move it.
+- Storage daemon startup first-error fix: `8ce2f29e2b12b6ebce98326cab962fa2a842be05`. Safe eject errno-stage isolation: `ca459d78abefe991a475db715668162641b3b5bf`. PID 1 synchronous storage-app rollback start failures now request the existing deferred hotplug retry after the storage lock is released: `7ed7391418d919d8b4e7f2d24cd7a034f8698b07`.
+- Checker-only follow-ups: `194a5aede3286882c692c5429c81425d84ab986b` (exact startup function extraction), `e3fd4ce62436408675c0783050fdd5f0baa52e30` and `223cef92cc472a3e43b7c85a0d2481e44ea467f7` (newline/whitespace literals), `05c1f0ae51279c74bd102e44608f9e49a1525046` and `8c065c16d6ae9375dbf7ffa0a2a87210b7c2ea71` (consistent compact-source offsets). They changed validation only, not production C.
+- Exact-head Actions for `8c065c16d6ae9375dbf7ffa0a2a87210b7c2ea71`: 11/11 push workflows completed successfully. USB storage hotplug #52440527287 passed all 66/66 steps, including the whole storage caller graph, lock/retry ordering, eject gates and firmware persistence gates. XY-C1 host validation #52440527244 passed, but Build XY-C1, TRX verification and artifact upload were skipped; this is not L3 firmware verification. No physical-router L4 test is claimed.
+- Exact storage startup/stop errno run #52440126896 on `223cef92cc472a3e43b7c85a0d2481e44ea467f7` passed. The prior hotplug failures on earlier SHAs were source-checker assertion mismatches; the repaired checker and complete hotplug regression passed on the exact `8c065c16` head.
+- Safe-removal review closed: stop failure, failed synchronous restart, deferred PID 1 retry, retry marker, Optware/unmount failure and post-unlock queue ordering were traced across physical eject, targeted removal and eject-all callers. The one reproducible defect was fixed in `7ed7391`; no second production defect was found in this bounded review.
+- Previous checkpoint commit `85cf4b3baa07f91078ce7dd7d1083095d266f6e2` was a concurrent documentation update and is retained in ancestry. Startup recovery and main/backup comparison were already completed once; do not repeat them.
 
-# Current authoritative handoff — 2026-12-28
+## Active next task
+
+Review firmware-update preparation rollback in `trunk/user/rc/src/rc.c`, starting with `flash_firmware()`, `firmware_update_restore_background_services()` and `firmware_update_restore_storage_devices()`. Trace every pre-flash abort after VPN, MiniUPnP, services, PPPoE relay, custom shutdown script, storage eject, printer and IPTV stops; verify the saved snapshot only restarts previously-live services, preserves the primary failure, and does not strand services or storage. Find the storage-restoration implementation/call chain, add a focused policy/source regression only for a concrete defect, then commit and verify exact-SHA Actions. Do not claim firmware L3 unless Build, TRX verification and artifact upload all run and pass on the same source SHA.
+
+## Exact first action for the next GPT
+
+Fetch the implementation of `restore_storage_devices_after_firmware_update_abort()` (locate its actual translation unit; it is not in `services_stor.c`) and its callers/tests. Then map `flash_firmware()`'s abort branches against the snapshot slots and reverse restore order before editing.
+
+# Historical context — superseded by the current checkpoint above
+
+
 
 ## Current repository state
 
@@ -69,13 +81,9 @@ Continue as the same autonomous repository developer across conversations. Befor
 - Exact main SHA `f59c204f2f2ab84c6426b1f19a66f02476b90548`: all four push-triggered Actions passed (4 success, 0 failure/cancelled/active): Firefly configuration/identity #52437710356, HTTPD security #52437710351, AI handoff #52437710238, workflow file-size guard #52437710261. This validates the Firefly pull-request path-filter edit on push; actual PR path-filter matching is addressed by the workflow configuration itself.
 - No local firmware build, router boot, network interoperability test or physical-device verification is claimed.
 
-## Active task
+## Historical active task — completed at 8c065c16
 
-Review `safe_remove_stor_device()` / `safe_remove_all_stor_devices_with_snapshot()` rollback and error propagation after this start-errno fix. Trace stop failure, unmount failure, queued PID 1 restart, Optware retry-marker handling and `storage.lock` release. Compare rollback gating against existing storage eject/hotplug policies and callers; change source only for a reproducible transaction-state or errno defect, add a focused regression, and verify the exact SHA.
-
-## Exact first action for the next GPT
-
-Fetch exact-head Actions for the storage start/stop errno regression commit and inspect its test/checker steps. Verify all seven `start_stor_apps()` stages clear errno before invocation, capture the first failed stage before diagnostics/probes, and restore it on a nonzero aggregate return. The pending Process inventory run #52436858392 on `fe69f3e` is independent; it should not block work. Then inspect the safe-removal rollback paths and their retry/marker state.
+The safe-removal rollback review is closed; see the current checkpoint above. Do not repeat it without new evidence.
 
 ## Mandatory handoff checkpoint
 

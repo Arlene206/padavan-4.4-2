@@ -1,3 +1,12 @@
+## 2026-12-28 — Removable-storage rollback retry and safe-eject errno isolation (CLOSED — HOST CI PASS)
+
+- Fixed PID 1's missing deferred retry after a failed synchronous `start_stor_apps()` rollback. Added policy tests and a caller-source contract; all retry enqueue calls remain after `storage.lock` release.
+- Cleared stale errno at the eject-all stop preflight and stop-firewall refresh boundaries. Corrected exact-source checker extraction/whitespace assertions without changing production behavior.
+- Exact head `8c065c16d6ae9375dbf7ffa0a2a87210b7c2ea71`: 11/11 push workflows PASS; USB storage hotplug #52440527287 PASS (66/66), XY-C1 host validation #52440527244 PASS with Build/TRX/artifact steps skipped. No L3/L4 claim.
+- Bounded review of physical eject, targeted removal and eject-all found no additional concrete defect. Next P1 review: `rc.c::flash_firmware()` abort restoration, especially the storage restore implementation and cross-service snapshot/restart order.
+
+---
+
 ## 2026-12-27 — LAN bridge callback status and multicast selector validation
 
 - `rc_bridge_config_apply()` normalizes each callback's positive errno, negative errno below -1, or -1/errno result; it still attempts independent operations and restores the first failure. `-EPERM` is excluded from negative-errno tests because it collides with the `-1` sentinel.

@@ -1,3 +1,11 @@
+## 2026-12-28 — Storage stop rollback retry and safe-eject errno isolation (CLOSED — EXACT-SHA PASS)
+
+- `ca459d78abefe991a475db715668162641b3b5bf` clears stale errno before the eject-all storage-stop preflight and before the stop group's independent firewall refresh. The stop-errno source checker now verifies that each stage starts with a clean errno and captures the stage's own failure.
+- `7ed7391418d919d8b4e7f2d24cd7a034f8698b07` fixes a real rollback gap: when PID 1's synchronous `start_stor_apps()` attempt also failed after a storage-stop preflight failure, the caller previously did not queue another PID 1 start. The policy helper now sets the deferred retry flag for a failed synchronous recovery, the caller queues only after releasing `storage.lock`, and tests cover successful recovery, failed recovery, and external-process deferral.
+- Source-contract corrections on `194a5ae`, `e3fd4ce`, `223cef9`, `05c1f0a` and `8c065c1` repaired exact function extraction and whitespace-normalized statement-order assertions. They did not alter production C. Exact storage errno regression #52440126896 passed on `223cef92cc472a3e43b7c85a0d2481e44ea467f7`.
+- Exact `8c065c16d6ae9375dbf7ffa0a2a87210b7c2ea71` Actions: 11 push workflows succeeded, including USB storage hotplug #52440527287 (66/66 steps; full storage caller graph, retry/lock order and eject/persistence gates). XY-C1 host validation #52440527244 succeeded, but Build/TRX/artifact steps were skipped, so no firmware L3 result is claimed. No physical L4 test was performed.
+- Bounded review of targeted removal, eject-all and physical eject found no further reproducible production defect after the retry fix. Next task is firmware-update abort restoration in `rc.c`, beginning with the implementation of `restore_storage_devices_after_firmware_update_abort()`.
+
 ## 2026-12-28 — Keep rollback checker offsets in one coordinate system
 
 - The first checker correction normalized the multiline C assignment but reused compacted-string offsets in a later assertion that compared raw-source offsets. Keep all rollback-order positions on the same whitespace-compacted function body and normalize the associated token checks. Product code and policy tests are unchanged.
