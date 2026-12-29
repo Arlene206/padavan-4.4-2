@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: 0be61e60b33bb437e5a2cfa7a74b1a79a35b4ae6 (`test(httpd): align storage retry alarm source contract`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: 725939e76d4c9a3b05830e59b3367a8aea516281 (`fix(storage): use precise PID 1 alarm for Optware polling`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -66,11 +66,13 @@ Continue development on `main`, using one atomic main commit per logical source/
 - A call-graph follow-up found two additional raw `alarm(5)` calls below the same PID 1 dispatcher: `umount_ejected()` reaches `storage_schedule_ejected_cleanup_retry()` on lock/cleanup failure and `umount_ejected_locked()` after application restart failure. These execute from both SIGUSR1 notification handling and the SIGALRM hotplug dispatch. Both now use the same earliest-deadline helper, and the storage source contract verifies all three functions are free of raw timer resets.
 
 - Optware's asynchronous result-channel poll in `common_ex.c::rwfs_optware_schedule_result_poll()` also used a lossy `alarm(5)` / remaining-whole-seconds / restore sequence. This runs from PID 1's boot and retry paths and can briefly replace an already armed fractional deadline. Replaced it with `init_schedule_alarm_earliest(5U)`, which uses the existing precise `getitimer()/setitimer()` shared timer policy and bounded fallback. Removed the now-unused integer-second policy helper/test, extended the RWFS integration checker, and aligned the storage workflow plus safe-remove checker with the PID 1 helper in all changed storage retry paths.
+- The USB modem WDM/NDIS source contract also had two stale assertions: it omitted the leading `!` in the metadata parser's fail-closed missing-field predicate, then expected raw `alarm(5);` in PID 1 deferred hotplug. The new exact-SHA checker-only fix now requires `!have_pref || !have_devnum || !have_port_id` and exactly ten `init_schedule_alarm_earliest(5U)` calls with no raw alarm.
+
 ## Verification boundary
 
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: WAN route #52595970290, WAN DHCP #52595970161, Firewall Startup #52595970260, Process inventory/lifecycle #52595970153 and AI handoff #52595970191 completed SUCCESS.
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: HTTPD Authentication/Security #52595970090 FAILED at the storage safe-eject timer contract because it still expected raw `alarm(5);` in three helpers now using PID 1's earliest-deadline API. The current workflow-only correction checks `init_schedule_alarm_earliest(5U)` and rejects the old raw call in each path.
-- Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: USB modem WDM/NDIS identity #52595970169 FAILED at a source assertion for the metadata parser: production correctly requires `!have_pref || !have_devnum || !have_port_id`, but the workflow omitted the leading `!` before `have_pref`. A later assertion in that same workflow still expects raw `alarm(5);` in deferred hotplug; both stale expectations remain to fix separately.
+- Exact SHA `3d4b4f58d8f6cd45d137cda8e95a`: USB modem WDM/NDIS identity #52595970169 FAILED only in its source-contract step: the checker omitted the leading `!` in the preferred-field guard and still expected raw `alarm(5);` in deferred hotplug. Both stale assertions are corrected in the current checker-only follow-up.
 - Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`: XY-C1 firmware validation #52595970175 was IN_PROGRESS at the last inspection. No current-SHA Build/TRX/artifact conclusion is claimed.
 - Earlier exact SHA `286c8fe3a8b74af304801fea301de11782069bec`: Firewall startup was blocked by the obsolete alarm assertion before the checker-only correction in `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a`; no separate runtime failure was reported in that step.
 - Earlier exact SHA `c3167265e5332f29249b0862d6a2e807fc6cd5f4`: Watchdog signal lifecycle and process inventory host regressions completed SUCCESS.
@@ -82,9 +84,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head storage-hotplug, XY-C1, Process and NVRAM Actions for this Optware precise-alarm slice; resolve source-contract failures before claiming host PASS.
-2. Fix the independent USB modem WDM/NDIS checker failures reported on `0be61e60b33bb437e5a2cfa7a74b1a79a35b4ae6`: require the production `!have_pref || !have_devnum || !have_port_id` guard and align the deferred-storage alarm expectation.
-3. Reconcile the 0be HTTPD checker correction and continue through XY-C1 Build/TRX/artifact. Continue other independent P1 tasks while builds run; frozen backup remains immutable and physical-router L4 is NOT VERIFIED.
+1. Inspect exact-SHA USB modem identity #52597384568 successor and storage workflow #52597384819; confirm the preferred-field predicate and all ten earliest-alarm call sites.
+2. Inspect exact SHA `725939e76d4c9a3b05830e59b3367a8aea516281` storage, XY-C1, Process, NVRAM and DBDC Actions; confirm Optware uses the precise PID 1 scheduler and diagnose any failed assertion.
+3. Continue the next independent P1 lifecycle/network issue while builds run. Frozen backup remains immutable; physical-router L4 is NOT VERIFIED.
 
 
 

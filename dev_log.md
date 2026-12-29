@@ -1,3 +1,9 @@
+## 2026-12-29 — Correct USB modem identity source-contract predicates
+
+- Exact SHA `3d4b4f58d8f6cd45d137cda8e95a5fedabee342a` USB modem WDM/NDIS run #52595970169 reached the final source-contract step and failed at line 650: the production metadata parser correctly rejects any missing `preferred`, `devnum` or `port_id` field, but the checker accidentally omitted `!` before `have_pref`.
+- The same checker still required raw `alarm(5);` in `on_deferred_hotplug_dev()`, although the ten retry branches had already moved to PID 1's `init_schedule_alarm_earliest(5U)` API. Updated the workflow to assert the correct three-field fail-closed predicate, exactly ten shared-helper call sites and no raw alarm.
+- This is a workflow-only correction; the production parser and hotplug scheduler are unchanged. Exact-SHA USB modem identity Actions are required to verify the corrected contract.
+
 ## 2026-12-29 — Use PID 1 precise alarm scheduling for Optware result polling
 
 - `rwfs_optware_schedule_result_poll()` was still implementing its own "preserve earlier deadline" logic by calling `alarm(5)`, reading only whole seconds remaining, and restoring with a second `alarm()`. It is called from PID 1's startup and deferred Optware retry paths, so this duplicated, lossy timer manipulation could replace an already armed fractional ITIMER_REAL deadline and introduce a cancellation window.

@@ -647,7 +647,7 @@ jobs:
               body(metadata, "modem_node_file_read_devnum(")
           )
           metadata_parser = body(metadata, "modem_node_file_parse_identity_ex(")
-          assert "have_pref || !have_devnum || !have_port_id" in metadata_parser
+          assert "!have_pref || !have_devnum || !have_port_id" in metadata_parser
           assert "port_id[0] = '\\0';" in metadata_reader
           assert "port_id_out[0] = '\\0';" in metadata_parser
           assert "port_length >= port_id_size" in metadata_parser
@@ -1004,7 +1004,8 @@ jobs:
           assert modem_start_pos < plug_start.index("modem_plug_status != 0", modem_start_pos) < modem_ack_pos
           assert 'nvram_set_int_temp("usb_unplug_md", 1)' not in deferred_hotplug
           assert 'nvram_set_int_temp("usb_hotplug_md", 1)' not in deferred_hotplug
-          assert "alarm(5);" in deferred_hotplug
+          assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 10
+          assert "alarm(5);" not in deferred_hotplug
 
           for marker in (
               'modem_node_manual_index_matches(-1, 0)',
