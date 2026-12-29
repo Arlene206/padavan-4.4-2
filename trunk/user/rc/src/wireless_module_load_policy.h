@@ -13,6 +13,38 @@ typedef struct {
 typedef rc_module_load_ops_t rc_wireless_module_load_ops_t;
 
 /*
+ * Kernel module names use '-' and '_' interchangeably at the modprobe
+ * interface, but sysfs exposes the canonical underscore spelling.
+ */
+static inline int
+rc_module_name_sysfs_normalize(const char *module_name, char *normalized,
+			       size_t normalized_size)
+{
+	size_t i;
+
+	if (!normalized || normalized_size == 0)
+		return EINVAL;
+	normalized[0] = '\\0';
+	if (!module_name || !module_name[0])
+		return EINVAL;
+
+	for (i = 0; module_name[i] != '\\0'; ++i) {
+		unsigned char c = (unsigned char)module_name[i];
+
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+		      (c >= '0' && c <= '9') || c == '_' || c == '-'))
+			return EINVAL;
+	}
+	if (i >= normalized_size)
+		return ENAMETOOLONG;
+
+	for (i = 0; module_name[i] != '\\0'; ++i)
+		normalized[i] = module_name[i] == '-' ? '_' : module_name[i];
+	normalized[i] = '\\0';
+	return 0;
+}
+
+/*
  * Only a confirmed ABSENT (0) sysfs state permits a new modprobe request.
  * A loaded module (1) or an unreadable/unknown state (negative errno) must
  * not be collapsed into the legacy boolean "not loaded" result.

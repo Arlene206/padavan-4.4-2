@@ -863,13 +863,15 @@ static int
 module_parameter_path(char *path, size_t path_size,
 		      const char *module_name, const char *module_param)
 {
+	char normalized_module_name[64];
 	int path_len;
 
-	if (!is_safe_module_name(module_name) ||
-	    !is_safe_module_name(module_param))
+	if (!is_safe_module_name(module_param) ||
+	    rc_module_name_sysfs_normalize(module_name, normalized_module_name,
+				   sizeof(normalized_module_name)) != 0)
 		return -1;
 	path_len = snprintf(path, path_size, "/sys/module/%s/parameters/%s",
-			    module_name, module_param);
+			    normalized_module_name, module_param);
 	if (path_len < 0 || path_len >= (int)path_size)
 		return -1;
 	return 0;
@@ -879,12 +881,15 @@ int
 is_module_loaded_status(const char *module_name)
 {
 	DIR *dir_to_open;
-	char mod_path[64];
-	int path_len;
+	char mod_path[64], normalized_module_name[64];
+	int path_len, normalize_status;
 
-	if (!is_safe_module_name(module_name))
-		return -EINVAL;
-	path_len = snprintf(mod_path, sizeof(mod_path), "/sys/module/%s", module_name);
+	normalize_status = rc_module_name_sysfs_normalize(
+		module_name, normalized_module_name, sizeof(normalized_module_name));
+	if (normalize_status != 0)
+		return -normalize_status;
+	path_len = snprintf(mod_path, sizeof(mod_path), "/sys/module/%s",
+			    normalized_module_name);
 	if (path_len < 0)
 		return -EIO;
 	if (path_len >= (int)sizeof(mod_path))
@@ -916,11 +921,15 @@ get_module_refcount(const char *module_name)
 {
 	FILE *fp;
 	char mod_path[64], mod_refval[16], *newline;
+	char normalized_module_name[64];
 	int refcount, path_len, read_status = 0, trailing_char;
 
-	if (!is_safe_module_name(module_name))
+	if (rc_module_name_sysfs_normalize(
+		    module_name, normalized_module_name,
+		    sizeof(normalized_module_name)) != 0)
 		return -1;
-	path_len = snprintf(mod_path, sizeof(mod_path), "/sys/module/%s/refcnt", module_name);
+	path_len = snprintf(mod_path, sizeof(mod_path), "/sys/module/%s/refcnt",
+			    normalized_module_name);
 	if (path_len < 0 || path_len >= (int)sizeof(mod_path))
 		return -1;
 	fp = fopen(mod_path, "r");

@@ -64,6 +64,21 @@ jobs:
                           return text[brace + 1:index]
               raise AssertionError("unterminated function: " + signature)
 
+          normalizer = body(
+              header,
+              "rc_module_name_sysfs_normalize(const char *module_name, char *normalized,"
+          )
+          assert "c == '-'" in normalizer and "'_'" in normalizer
+          assert "ENAMETOOLONG" in normalizer and "EINVAL" in normalizer
+          for signature in (
+              "module_parameter_path(char *path",
+              "is_module_loaded_status(const char *module_name)",
+              "get_module_refcount(const char *module_name)",
+          ):
+              assert "rc_module_name_sysfs_normalize" in body(common, signature), (
+                  "sysfs module path must normalize modprobe aliases: " + signature
+              )
+
           loader = body(
               header,
               "rc_module_load_verified(const char *module_name, const char *module_param,"
@@ -119,6 +134,8 @@ jobs:
           assert "if (loaded != 1)\n\t\treturn EIO;" in unloader
           assert unloader.index("if (loaded != 1)") < unload_request
           for case in (
+              "test_sysfs_module_name_normalizes_hyphens",
+              "test_sysfs_module_name_rejects_invalid_or_truncated_input",
               "test_already_loaded_is_success",
               "test_load_probe_error_is_reported",
               "test_unexpected_initial_module_state_fails_closed",

@@ -61,6 +61,40 @@ reset_case(int loaded, int result, int visible)
 }
 
 static void
+test_sysfs_module_name_normalizes_hyphens(void)
+{
+	char normalized[64];
+
+	assert(rc_module_name_sysfs_normalize(
+		"sdhci-pltfm", normalized, sizeof(normalized)) == 0);
+	assert(strcmp(normalized, "sdhci_pltfm") == 0);
+	assert(rc_module_name_sysfs_normalize(
+		"mt7621-sd", normalized, sizeof(normalized)) == 0);
+	assert(strcmp(normalized, "mt7621_sd") == 0);
+	assert(rc_module_name_sysfs_normalize(
+		"mt_7615e", normalized, sizeof(normalized)) == 0);
+	assert(strcmp(normalized, "mt_7615e") == 0);
+}
+
+static void
+test_sysfs_module_name_rejects_invalid_or_truncated_input(void)
+{
+	char normalized[8];
+
+	strcpy(normalized, "stale");
+	assert(rc_module_name_sysfs_normalize(
+		"bad/name", normalized, sizeof(normalized)) == EINVAL);
+	assert(normalized[0] == '\\0');
+	assert(rc_module_name_sysfs_normalize(
+		"sdhci-pltfm", normalized, 4) == ENAMETOOLONG);
+	assert(normalized[0] == '\\0');
+	assert(rc_module_name_sysfs_normalize(
+		"", normalized, sizeof(normalized)) == EINVAL);
+	assert(rc_module_name_sysfs_normalize(
+		"sdhci", NULL, 0) == EINVAL);
+}
+
+static void
 test_load_preflight_requires_confirmed_absence(void)
 {
 	assert(rc_module_load_probe_allows_attempt(0) == 1);
@@ -524,6 +558,8 @@ test_unload_postcondition_probe_error_is_reported(void)
 int
 main(void)
 {
+	test_sysfs_module_name_normalizes_hyphens();
+	test_sysfs_module_name_rejects_invalid_or_truncated_input();
 	test_load_preflight_requires_confirmed_absence();
 	test_already_loaded_is_success();
 	test_newly_loaded_is_success();

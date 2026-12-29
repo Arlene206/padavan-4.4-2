@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize modprobe aliases before sysfs module probes
+
+- Found production callers loading "sdhci-pltfm" and "mt7621-sd". modprobe accepts hyphen/underscore aliases, while the kernel exposes the canonical underscore spelling below /sys/module. The verified loader previously probed the literal hyphenated path and could report EIO even after a successful load.
+- Added a bounded, validated module-name normalizer and applied it to module-presence, module-refcount and parameter sysfs paths. The modprobe argument remains unchanged. Added GNU89 regression cases for both real hyphenated boot modules, underscore preservation, invalid input and output truncation; the workflow source contract enforces use by all sysfs path builders.
+- Exact-head RC module regression and XY-C1 firmware Actions are required for validation; no runtime hardware claim is made.
+
+---
+
 ## 2026-12-29 — Verify halt-time hardware NAT module unload postconditions
 
 - The halt-only hardware NAT teardown previously called the legacy boolean unload helper and discarded its result. That helper treated unreadable module refcounts like absence, so PID 1 could not distinguish an already-absent module from an unverified unload or a still-loaded module.
