@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve VPN disconnect callback snapshot errno through cleanup
+
+- `ipdown_vpns_main()` recorded the errno from a failed checked NVRAM callback-mode snapshot, but then continued route, firewall, lease, hook, relay and lifecycle-lock cleanup and returned `-1` without restoring that saved errno. Diagnostics or later syscalls could replace the primary read failure.
+- Clear stale errno before the snapshot, retain the first meaningful errno with an EIO fallback, and restore it on the final failure return after all independent teardown has run. Existing cleanup ordering and fail-closed relay behavior are unchanged.
+- Added a GNU89 callback-policy regression for first-error retention across later cleanup errno changes and errno-less failures; strengthened `check_vpn_server_lifecycle.py` to require the production capture/restore ordering.
+- Focused GNU89/Werror/ASan/UBSan callback-policy test passed locally using the production policy/test source and the matching lifecycle errno helper. The full lifecycle source checker and integrated workflow must be confirmed on the exact pushed SHA; no firmware or device validation is claimed.
+
 ## 2026-12-29 — Align modem WAN source checker with shared first-errno state
 
 - The exact-head Process inventory run `52516159528` for `bbf1bf7a087cc9f336d7c75968ae258c6af2fb5f` failed in `scripts/check_modem_wan_start_status.py` at the WAN IPv6 source assertion. Production WAN-up now uses the shared `first_failure_errno` slot for IPv4 notifications and IPv6 type/tunnel failures, but the modem checker still required the removed `ipv6_failure_errno` identifier.

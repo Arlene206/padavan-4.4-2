@@ -50,4 +50,13 @@ vpn_server_callback_pids_match(pid_t callback_pid, pid_t parent_pid,
 	       parent_pid == pidfile_pid;
 }
 
+/* Preserve the errno from the first failed callback phase. */
+static inline int
+vpn_server_callback_first_errno(int saved_errno, int operation_errno)
+{
+	if (saved_errno > 0)
+		return saved_errno;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 #endif /* PADAVAN_VPN_SERVER_CALLBACK_POLICY_H */

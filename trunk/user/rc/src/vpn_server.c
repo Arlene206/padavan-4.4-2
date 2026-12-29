@@ -2759,7 +2759,7 @@ ipdown_vpns_main(int argc, char **argv)
 	int i_clients = 0, firewall_status = -1, lease_status = -1;
 	int cleanup_failed = 0, lock_fd, lifecycle_fd, callback_state;
 	int scan_error, stop_status, route_status, hook_status;
-	int i_vuse = 0, i_cast = 0, mode_status, saved_errno;
+	int i_vuse = 0, i_cast = 0, mode_status, saved_errno = 0;
 	struct process_snapshot snapshot;
 	enum process_presence presence;
 	enum process_presence_start_action relay_action;
@@ -2788,9 +2788,10 @@ ipdown_vpns_main(int argc, char **argv)
 		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
+	errno = 0;
 	mode_status = vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast);
 	if (mode_status != 0) {
-		saved_errno = errno ? errno : EIO;
+		saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
 		logmessage(VPNS_LOG_NAME,
 			   "cannot read VPN callback mode; skipping optional relay management (errno=%d)",
 			   saved_errno);
@@ -2877,6 +2878,11 @@ ipdown_vpns_main(int argc, char **argv)
 		logmessage(VPNS_LOG_NAME, "cannot release VPN lifecycle lock after disconnect callback (errno=%d)", errno);
 		cleanup_failed = 1;
 	}
-	return cleanup_failed ? -1 : 0;
+	if (cleanup_failed) {
+		if (saved_errno > 0)
+			rc_service_lifecycle_restore_errno(saved_errno);
+		return -1;
+	}
+	return 0;
 }
 

@@ -28,6 +28,22 @@ test_callback_errno_survives_diagnostic_and_unlock(void)
 	assert(errno == ENOSPC);
 }
 
+static void
+test_first_callback_errno_survives_followup_cleanup(void)
+{
+	int saved_errno;
+
+	saved_errno = vpn_server_callback_first_errno(0, EACCES);
+	errno = EBUSY; /* Later cleanup may overwrite the process-global errno. */
+	saved_errno = vpn_server_callback_first_errno(saved_errno, errno);
+	assert(saved_errno == EACCES);
+
+	errno = EIO; /* A final diagnostic/unlock must not replace the first cause. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == EACCES);
+	assert(vpn_server_callback_first_errno(0, 0) == EIO);
+}
+
 int
 main(void)
 {
@@ -35,6 +51,7 @@ main(void)
 	char overflow[64];
 
 	test_callback_errno_survives_diagnostic_and_unlock();
+	test_first_callback_errno_survives_followup_cleanup();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);
 	expect_invalid(NULL);

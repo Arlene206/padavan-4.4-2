@@ -2083,6 +2083,35 @@ require(
     and "test_callback_errno_survives_diagnostic_and_unlock();" in callback_test,
     "VPN callback errno regression missing",
 )
+require(
+    "vpn_server_callback_first_errno" in callback_policy
+    and "test_first_callback_errno_survives_followup_cleanup" in callback_test
+    and "test_first_callback_errno_survives_followup_cleanup();" in callback_test,
+    "VPN callback first-errno regression missing",
+)
+mode_read_reset = down.index("errno = 0;")
+mode_read_call = down.index(
+    "mode_status = vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast);",
+    mode_read_reset,
+)
+mode_read_failure = down.index("if (mode_status != 0) {", mode_read_call)
+mode_errno_capture = down.index(
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    mode_read_failure,
+)
+final_cleanup_failure = down.index("if (cleanup_failed) {", mode_errno_capture)
+final_errno_guard = down.index("if (saved_errno > 0)", final_cleanup_failure)
+final_errno_restore = down.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", final_errno_guard
+)
+final_failure_return = down.index("return -1;", final_errno_restore)
+final_success_return = down.index("return 0;", final_failure_return)
+require(
+    mode_read_reset < mode_read_call < mode_read_failure < mode_errno_capture
+    < final_cleanup_failure < final_errno_guard < final_errno_restore
+    < final_failure_return < final_success_return,
+    "VPN down callback must restore mode-snapshot errno after independent teardown",
+)
 peer_invalid = up.index("if (!vpn_server_lease_peer_name_valid(peer_name))")
 peer_log = up.index("rejecting VPN up event without a peer name", peer_invalid)
 peer_unlock = up.index("vpn_server_lifecycle_lock_release(lifecycle_fd);", peer_log)
