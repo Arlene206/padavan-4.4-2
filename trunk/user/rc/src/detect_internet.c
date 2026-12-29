@@ -325,7 +325,7 @@ di_load_settings(void)
 	const char *address_keys[DI_MAX_HOSTS], *port_keys[DI_MAX_HOSTS];
 	char address_snapshot[DI_MAX_HOSTS][16];
 	int port_snapshot[DI_MAX_HOSTS];
-	int i, i_items, poll_mode, ap_mode_value, ap_mode;
+	int i, i_items, poll_mode, ap_mode;
 	int status, previous_error;
 	in_addr_t address_value;
 
@@ -341,15 +341,16 @@ di_load_settings(void)
 	}
 
 	/*
-	 * Snapshot every host and poll mode under one NVRAM transaction so a
-	 * concurrent UI update cannot combine settings from different generations.
+	 * Snapshot endpoints, poll mode and Router/AP mode together so a
+	 * concurrent UI update cannot combine different configuration generations.
 	 */
 	status = detect_internet_read_probe_settings(
 		detect_internet_nvram_transaction_get,
 		detect_internet_nvram_transaction_begin,
 		detect_internet_nvram_transaction_end, &transaction,
 		address_keys, port_keys, DI_MAX_HOSTS, "di_poll_mode",
-		address_snapshot, port_snapshot, &poll_mode);
+		"wan_route_x", address_snapshot, port_snapshot,
+		&poll_mode, &ap_mode);
 	if (status != 0)
 		goto read_failed;
 
@@ -372,13 +373,6 @@ di_load_settings(void)
 		host_snapshot[0].sin_port = htons(53);
 		i_items = 1;
 	}
-
-	/* AP/router mode is part of this same all-or-nothing probe snapshot. */
-	ap_mode_value = 0;
-	status = get_ap_mode_status(&ap_mode_value);
-	status = detect_internet_ap_mode_status(status, ap_mode_value, &ap_mode);
-	if (status != 0)
-		goto read_failed;
 
 	/*
 	 * Commit the complete candidate only after every NVRAM read succeeds.

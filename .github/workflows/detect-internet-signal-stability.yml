@@ -11,6 +11,7 @@ on:
       - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/detect_internet_host_policy.h"
+      - "trunk/user/shared/src/ap_mode_read_policy.h"
       - "trunk/user/rc/src/tests/detect_internet_host_policy.c"
       - "scripts/check_detect_internet_connect_eintr.py"
       - "trunk/user/rc/src/detect_internet_signal_policy.h"
@@ -33,6 +34,7 @@ on:
       - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/detect_internet_host_policy.h"
+      - "trunk/user/shared/src/ap_mode_read_policy.h"
       - "trunk/user/rc/src/tests/detect_internet_host_policy.c"
       - "scripts/check_detect_internet_connect_eintr.py"
       - "trunk/user/rc/src/detect_internet_signal_policy.h"
@@ -67,7 +69,7 @@ jobs:
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
-            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
             trunk/user/rc/src/tests/detect_internet_host_policy.c \
             -o /tmp/detect-internet-host-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detect-internet-host-policy
@@ -168,8 +170,10 @@ jobs:
                          "test_port_backend_error_invalidates_entire_endpoint",
                          "test_oversized_address_fails_without_truncation"):
               assert marker in host_test and marker + "();" in host_test
-          for marker in ("test_probe_settings_share_one_generation_across_all_hosts_and_poll_mode",
+          for marker in ("test_probe_settings_share_one_generation_across_all_hosts_poll_mode_and_ap_mode",
                          "test_probe_settings_keep_legacy_port_and_poll_fallbacks",
+                         "test_probe_snapshot_ap_mode_failure_closes_and_invalidates_all_hosts",
+                         "test_probe_snapshot_missing_ap_mode_preserves_router_default",
                          "test_probe_snapshot_read_failure_closes_and_invalidates_all_hosts",
                          "test_probe_snapshot_close_failure_invalidates_complete_candidate",
                          "test_probe_snapshot_begin_failure_performs_no_reads",
@@ -197,9 +201,11 @@ jobs:
           assert "detect_internet_nvram_transaction_begin" in load_settings
           assert "detect_internet_nvram_transaction_get" in load_settings
           snapshot_policy = body(host_policy, "detect_internet_read_probe_settings(")
+          snapshot_policy_compact = "".join(snapshot_policy.split())
           assert "begin_transaction(context)" in snapshot_policy
           assert "end_transaction(context)" in snapshot_policy
           assert "detect_internet_read_endpoint(" in snapshot_policy
+          assert "rc_ap_mode_read_status(" in snapshot_policy
           assert "detect_internet_read_probe_settings(" in load_settings
           assert "detect_internet_read_probe_settings(" in load_settings_compact
           assert "detect_internet_ap_mode_status" in host_policy
@@ -208,16 +214,17 @@ jobs:
           snapshot_failure = load_settings_compact.index(
               "if(status!=0)gotoread_failed;", snapshot_read
           )
-          ap_mode_read = load_settings_compact.index("status=get_ap_mode_status(&ap_mode_value);")
-          ap_mode_policy = load_settings_compact.index(
-              "status=detect_internet_ap_mode_status(status,ap_mode_value,&ap_mode);",
-              ap_mode_read
-          )
-          ap_mode_failure = load_settings_compact.index(
-              "if(status!=0)gotoread_failed;", ap_mode_policy
-          )
           snapshot_commit = load_settings_compact.index("memcpy(di_host_sa,host_snapshot,sizeof(di_host_sa));")
-          assert snapshot_read < snapshot_failure < ap_mode_read < ap_mode_policy < ap_mode_failure < snapshot_commit
+          mode_read = snapshot_policy_compact.index("get_value(context,ap_mode_key,&ap_mode_text)")
+          mode_decode = snapshot_policy_compact.index(
+              "rc_ap_mode_read_status(ap_mode_read_result,ap_mode_read_errno,ap_mode_text,ap_mode)"
+          )
+          transaction_end = snapshot_policy_compact.index("api_result=end_transaction(context);")
+          assert mode_read < mode_decode < transaction_end
+          assert '"wan_route_x"' in load_settings
+          assert "ap_mode_key" in snapshot_policy
+          assert "get_ap_mode_status(" not in load_settings
+          assert "di_is_ap_mode=ap_mode;" in load_settings_compact
           assert "di_is_ap_mode=ap_mode;" in load_settings_compact
           assert "get_ap_mode()" not in load_settings
           assert "nvram_safe_get(" not in load_settings
@@ -690,6 +697,7 @@ jobs:
               "trunk/user/rc/src/service_wait_policy.h",
               "trunk/user/rc/src/tests/service_daemon_wait_policy.c",
               "trunk/user/rc/src/detect_internet_host_policy.h",
+              "trunk/user/shared/src/ap_mode_read_policy.h",
               "trunk/user/rc/src/tests/detect_internet_host_policy.c",
               "trunk/user/rc/src/detect_internet_signal_policy.h",
               "trunk/user/rc/src/detect_internet_nvram_policy.h",

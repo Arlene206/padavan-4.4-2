@@ -50,6 +50,26 @@ assert "connect_status < 0 && connect_errno == EINTR" in policy
 assert "!pause_received" in policy
 assert "test_connect_eintr_restarts_on_fresh_socket_with_budget" in test
 assert "test_connect_eintr_restarts_on_fresh_socket_with_budget();" in test
+
+snapshot = body(policy, "detect_internet_read_probe_settings(")
+snapshot_compact = "".join(snapshot.split())
+mode_read = snapshot_compact.index("get_value(context,ap_mode_key,&ap_mode_text)")
+mode_decode = snapshot_compact.index(
+    "rc_ap_mode_read_status(ap_mode_read_result,ap_mode_read_errno,ap_mode_text,ap_mode)"
+)
+transaction_end = snapshot_compact.index("api_result=end_transaction(context);")
+assert mode_read < mode_decode < transaction_end
+settings = body(detect, "di_load_settings(void)")
+settings_compact = "".join(settings.split())
+assert '"wan_route_x"' in settings
+assert "&poll_mode,&ap_mode" in settings_compact
+assert "get_ap_mode_status(" not in settings
+for marker in (
+    "test_probe_settings_share_one_generation_across_all_hosts_poll_mode_and_ap_mode",
+    "test_probe_snapshot_ap_mode_failure_closes_and_invalidates_all_hosts",
+    "test_probe_snapshot_missing_ap_mode_preserves_router_default",
+):
+    assert marker in test and marker + "();" in test
 assert workflow.count("scripts/check_detect_internet_connect_eintr.py") == 3
 assert "Check interrupted nonblocking connect retries use fresh sockets" in workflow
 

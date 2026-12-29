@@ -312,6 +312,8 @@ struct fake_probe_transaction {
 	int end_errno;
 	int malformed_port_index;
 	int poll_mode_value;
+	int ap_mode_value;
+	int ap_mode_missing;
 	char cache[128];
 };
 
@@ -364,6 +366,14 @@ fake_probe_get(void *context, const char *param_name, char **value)
 	} else if (strcmp(param_name, "di_poll_mode") == 0) {
 		snprintf(fake->cache, sizeof(fake->cache), "%d",
 			 fake->poll_mode_value);
+	} else if (strcmp(param_name, "wan_route_x") == 0) {
+		if (fake->ap_mode_missing) {
+			errno = ENOENT;
+			*value = NULL;
+			return 0;
+		}
+		snprintf(fake->cache, sizeof(fake->cache), "%s",
+			 fake->ap_mode_value ? "IP_Bridged" : "IP_Routed");
 	} else {
 		errno = ENOENT;
 		*value = NULL;
@@ -397,6 +407,7 @@ fake_probe_reset(struct fake_probe_transaction *fake)
 	fake->fail_get_call = -1;
 	fake->malformed_port_index = -1;
 	fake->poll_mode_value = 1;
+	fake->ap_mode_value = 0;
 }
 
 static void
@@ -414,26 +425,28 @@ build_probe_keys(char address_keys[6][16], char port_keys[6][16],
 }
 
 static void
-test_probe_settings_share_one_generation_across_all_hosts_and_poll_mode(void)
+test_probe_settings_share_one_generation_across_all_hosts_poll_mode_and_ap_mode(void)
 {
 	struct fake_probe_transaction fake;
 	char address_keys[6][16], port_keys[6][16];
 	const char *address_ptrs[6], *port_ptrs[6];
 	char addresses[6][16];
-	int ports[6], poll_mode;
+	int ports[6], poll_mode, ap_mode;
 	unsigned int i;
 
 	fake_probe_reset(&fake);
+	fake.ap_mode_value = 1;
 	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
 	assert(detect_internet_read_probe_settings(
 		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
-		address_ptrs, port_ptrs, 6U, "di_poll_mode",
-		addresses, ports, &poll_mode) == 0);
+		address_ptrs, port_ptrs, 6U, "di_poll_mode", "wan_route_x",
+		addresses, ports, &poll_mode, &ap_mode) == 0);
 	assert(fake.begin_calls == 1);
 	assert(fake.end_calls == 1);
-	assert(fake.get_calls == 13);
+	assert(fake.get_calls == 14);
 	assert(!fake.active);
 	assert(poll_mode == 1);
+	assert(ap_mode == 1);
 	for (i = 0; i < 6U; ++i) {
 		char expected_address[16];
 		snprintf(expected_address, sizeof(expected_address),
@@ -450,7 +463,7 @@ test_probe_settings_keep_legacy_port_and_poll_fallbacks(void)
 	char address_keys[6][16], port_keys[6][16];
 	const char *address_ptrs[6], *port_ptrs[6];
 	char addresses[6][16];
-	int ports[6], poll_mode;
+	int ports[6], poll_mode, ap_mode;
 
 	fake_probe_reset(&fake);
 	fake.malformed_port_index = 2;
@@ -458,10 +471,61 @@ test_probe_settings_keep_legacy_port_and_poll_fallbacks(void)
 	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
 	assert(detect_internet_read_probe_settings(
 		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
-		address_ptrs, port_ptrs, 6U, "di_poll_mode",
-		addresses, ports, &poll_mode) == 0);
+		address_ptrs, port_ptrs, 6U, "di_poll_mode", "wan_route_x",
+		addresses, ports, &poll_mode, &ap_mode) == 0);
 	assert(ports[2] == 53);
 	assert(poll_mode == 0);
+}
+
+static void
+test_probe_snapshot_ap_mode_failure_closes_and_invalidates_all_hosts(void)
+{
+	struct fake_probe_transaction fake;
+	char address_keys[6][16], port_keys[6][16];
+	const char *address_ptrs[6], *port_ptrs[6];
+	char addresses[6][16];
+	int ports[6], poll_mode, ap_mode;
+	unsigned int i;
+
+	fake_probe_reset(&fake);
+	fake.fail_get_call = 13; /* wan_route_x follows endpoints and poll mode. */
+	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
+	memset(addresses, 'x', sizeof(addresses));
+	memset(ports, 0x7f, sizeof(ports));
+	poll_mode = 1;
+	ap_mode = 1;
+	assert(detect_internet_read_probe_settings(
+		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
+		address_ptrs, port_ptrs, 6U, "di_poll_mode", "wan_route_x",
+		addresses, ports, &poll_mode, &ap_mode) == EIO);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1);
+	assert(fake.get_calls == 14 && !fake.active);
+	assert(poll_mode == 0 && ap_mode == 0);
+	for (i = 0; i < 6U; ++i) {
+		assert(addresses[i][0] == '\0');
+		assert(ports[i] == 0);
+	}
+}
+
+static void
+test_probe_snapshot_missing_ap_mode_preserves_router_default(void)
+{
+	struct fake_probe_transaction fake;
+	char address_keys[6][16], port_keys[6][16];
+	const char *address_ptrs[6], *port_ptrs[6];
+	char addresses[6][16];
+	int ports[6], poll_mode, ap_mode;
+
+	fake_probe_reset(&fake);
+	fake.ap_mode_missing = 1;
+	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
+	assert(detect_internet_read_probe_settings(
+		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
+		address_ptrs, port_ptrs, 6U, "di_poll_mode", "wan_route_x",
+		addresses, ports, &poll_mode, &ap_mode) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1);
+	assert(fake.get_calls == 14 && !fake.active);
+	assert(ap_mode == 0);
 }
 
 static void
@@ -471,7 +535,7 @@ test_probe_snapshot_read_failure_closes_and_invalidates_all_hosts(void)
 	char address_keys[6][16], port_keys[6][16];
 	const char *address_ptrs[6], *port_ptrs[6];
 	char addresses[6][16];
-	int ports[6], poll_mode;
+	int ports[6], poll_mode, ap_mode;
 	unsigned int i;
 
 	fake_probe_reset(&fake);
@@ -482,8 +546,8 @@ test_probe_snapshot_read_failure_closes_and_invalidates_all_hosts(void)
 	poll_mode = 1;
 	assert(detect_internet_read_probe_settings(
 		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
-		address_ptrs, port_ptrs, 6U, "di_poll_mode",
-		addresses, ports, &poll_mode) == EIO);
+		address_ptrs, port_ptrs, 6U, "di_poll_mode", "wan_route_x",
+		addresses, ports, &poll_mode, &ap_mode) == EIO);
 	assert(fake.begin_calls == 1);
 	assert(fake.end_calls == 1);
 	assert(fake.get_calls == 4);
@@ -502,7 +566,7 @@ test_probe_snapshot_close_failure_invalidates_complete_candidate(void)
 	char address_keys[6][16], port_keys[6][16];
 	const char *address_ptrs[6], *port_ptrs[6];
 	char addresses[6][16];
-	int ports[6], poll_mode;
+	int ports[6], poll_mode, ap_mode;
 	unsigned int i;
 
 	fake_probe_reset(&fake);
@@ -510,12 +574,13 @@ test_probe_snapshot_close_failure_invalidates_complete_candidate(void)
 	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
 	assert(detect_internet_read_probe_settings(
 		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
-		address_ptrs, port_ptrs, 6U, "di_poll_mode",
-		addresses, ports, &poll_mode) == EBUSY);
+		address_ptrs, port_ptrs, 6U, "di_poll_mode", "wan_route_x",
+		addresses, ports, &poll_mode, &ap_mode) == EBUSY);
 	assert(fake.begin_calls == 1);
 	assert(fake.end_calls == 1);
-	assert(fake.get_calls == 13);
+	assert(fake.get_calls == 14);
 	assert(poll_mode == 0);
+	assert(ap_mode == 0);
 	for (i = 0; i < 6U; ++i) {
 		assert(addresses[i][0] == '\0');
 		assert(ports[i] == 0);
@@ -529,19 +594,20 @@ test_probe_snapshot_begin_failure_performs_no_reads(void)
 	char address_keys[6][16], port_keys[6][16];
 	const char *address_ptrs[6], *port_ptrs[6];
 	char addresses[6][16];
-	int ports[6], poll_mode;
+	int ports[6], poll_mode, ap_mode;
 
 	fake_probe_reset(&fake);
 	fake.begin_errno = EACCES;
 	build_probe_keys(address_keys, port_keys, address_ptrs, port_ptrs);
 	assert(detect_internet_read_probe_settings(
 		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
-		address_ptrs, port_ptrs, 6U, "di_poll_mode",
-		addresses, ports, &poll_mode) == EACCES);
+		address_ptrs, port_ptrs, 6U, "di_poll_mode", "wan_route_x",
+		addresses, ports, &poll_mode, &ap_mode) == EACCES);
 	assert(fake.begin_calls == 1);
 	assert(fake.end_calls == 0);
 	assert(fake.get_calls == 0);
 	assert(poll_mode == 0);
+	assert(ap_mode == 0);
 }
 
 static void
@@ -551,7 +617,7 @@ test_probe_snapshot_invalid_key_clears_every_output(void)
 	char address_keys[6][16], port_keys[6][16];
 	const char *address_ptrs[6], *port_ptrs[6];
 	char addresses[6][16];
-	int ports[6], poll_mode;
+	int ports[6], poll_mode, ap_mode;
 	unsigned int i;
 
 	fake_probe_reset(&fake);
@@ -560,14 +626,16 @@ test_probe_snapshot_invalid_key_clears_every_output(void)
 	memset(addresses, 'x', sizeof(addresses));
 	memset(ports, 0x7f, sizeof(ports));
 	poll_mode = 1;
+	ap_mode = 1;
 	assert(detect_internet_read_probe_settings(
 		fake_probe_get, fake_probe_begin, fake_probe_end, &fake,
-		address_ptrs, port_ptrs, 6U, "di_poll_mode",
-		addresses, ports, &poll_mode) == EINVAL);
+		address_ptrs, port_ptrs, 6U, "di_poll_mode", "wan_route_x",
+		addresses, ports, &poll_mode, &ap_mode) == EINVAL);
 	assert(fake.begin_calls == 0);
 	assert(fake.end_calls == 0);
 	assert(fake.get_calls == 0);
 	assert(poll_mode == 0);
+	assert(ap_mode == 0);
 	for (i = 0; i < 6U; ++i) {
 		assert(addresses[i][0] == '\0');
 		assert(ports[i] == 0);
@@ -591,8 +659,10 @@ main(void)
 	test_connect_failure_errno_survives_socket_close();
 	test_ap_mode_backend_failure_defers_snapshot_commit();
 	test_invalid_policy_arguments_fail_closed();
-	test_probe_settings_share_one_generation_across_all_hosts_and_poll_mode();
+	test_probe_settings_share_one_generation_across_all_hosts_poll_mode_and_ap_mode();
 	test_probe_settings_keep_legacy_port_and_poll_fallbacks();
+	test_probe_snapshot_ap_mode_failure_closes_and_invalidates_all_hosts();
+	test_probe_snapshot_missing_ap_mode_preserves_router_default();
 	test_probe_snapshot_read_failure_closes_and_invalidates_all_hosts();
 	test_probe_snapshot_close_failure_invalidates_complete_candidate();
 	test_probe_snapshot_begin_failure_performs_no_reads();

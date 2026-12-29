@@ -1,3 +1,9 @@
+## 2026-12-29 14:06 BJT — Keep Internet endpoints and Router/AP mode in one NVRAM generation
+
+- Found a mixed-generation race in `detect_internet.c`: six probe endpoints and `di_poll_mode` were read in one NVRAM transaction, but `get_ap_mode_status()` read `wan_route_x` afterward under a separate lock. A concurrent Router/AP switch could combine endpoint settings from one generation with WAN-availability semantics from another.
+- Moved the checked `wan_route_x` read and canonical `rc_ap_mode_read_status()` decode into the same transaction as endpoint/poll-mode reads. A mode-read failure discards the complete candidate; a missing selector preserves the legacy router-mode default. Added host regressions for coherent AP-mode publication, failed mode-read cleanup and missing-key fallback, plus static source/workflow checks.
+- Exact-SHA Actions remain PENDING until observed. Host-only verification; no MIPS L3 build/TRX or physical-router L4 claim.
+
 ## 2026-12-28 — Align final storage phase-flag contract with combined declaration
 
 - Exact-head USB storage run #52455710419 on `b34cb6bd7de686895cc3e71203d5f0a20c2df802` completed all 67 steps; 66 passed and the last source contract failed at line 4189. Production correctly declares `int storage_apps_stopped = 0, storage_eject_attempted = 0;`, but a duplicate lower checker block still searched for two independent semicolon-terminated assignments. The earlier checker block already uses the correct whitespace-tolerant combined-declaration regex. Reused that semantic check against the extracted production eject body; call ordering and phase-gated snapshot-transfer assertions remain unchanged. No product/runtime source changed. Exact-new-head storage and docs Actions pending.

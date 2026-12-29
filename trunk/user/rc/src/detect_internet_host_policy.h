@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <stddef.h>
 
+#include "ap_mode_read_policy.h"
+
 #include "wan_nvram_status_policy.h"
 
 typedef int (*detect_internet_nvram_get_fn)(void *context,
@@ -63,9 +65,9 @@ detect_internet_read_endpoint(detect_internet_nvram_get_fn get_value,
 			      size_t address_size, int *port);
 
 /*
- * Read all probe endpoints and the poll selector under one NVRAM transaction.
- * Per-endpoint copies alone do not prevent a concurrent update from combining
- * an address from one configuration generation with a port from another.
+ * Read probe endpoints, polling mode and Router/AP mode under one NVRAM
+ * transaction. A concurrent mode switch must not combine settings from
+ * separate configuration generations.
  */
 static inline int
 detect_internet_read_probe_settings(
@@ -74,14 +76,18 @@ detect_internet_read_probe_settings(
 	rc_wan_nvram_transaction_fn end_transaction, void *context,
 	const char *const *address_keys, const char *const *port_keys,
 	unsigned int host_count, const char *poll_mode_key,
-	char addresses[][16], int ports[], int *poll_mode)
+	const char *ap_mode_key,
+	char addresses[][16], int ports[], int *poll_mode, int *ap_mode)
 {
+	char *ap_mode_text = NULL;
 	unsigned int i;
+	int ap_mode_read_result, ap_mode_read_errno;
 	int api_result, saved_errno, status, end_status;
 
-	if (!addresses || !ports || !poll_mode)
+	if (!addresses || !ports || !poll_mode || !ap_mode)
 		return EINVAL;
 	*poll_mode = 0;
+	*ap_mode = 0;
 	if (host_count == 0 || host_count > 6U)
 		return EINVAL;
 	for (i = 0; i < host_count; ++i) {
@@ -89,7 +95,8 @@ detect_internet_read_probe_settings(
 		ports[i] = 0;
 	}
 	if (!get_value || !begin_transaction || !end_transaction ||
-	    !address_keys || !port_keys || !poll_mode_key || !poll_mode_key[0])
+	    !address_keys || !port_keys || !poll_mode_key || !poll_mode_key[0] ||
+	    !ap_mode_key || !ap_mode_key[0])
 		return EINVAL;
 	for (i = 0; i < host_count; ++i) {
 		if (!address_keys[i] || !address_keys[i][0] ||
@@ -115,6 +122,15 @@ detect_internet_read_probe_settings(
 	if (status == 0)
 		status = detect_internet_read_int_setting(
 			get_value, context, poll_mode_key, 0, 1, 0, poll_mode);
+	if (status == 0) {
+		errno = 0;
+		ap_mode_read_result = get_value(context, ap_mode_key,
+						&ap_mode_text);
+		ap_mode_read_errno = errno;
+		status = rc_ap_mode_read_status(
+			ap_mode_read_result, ap_mode_read_errno,
+			ap_mode_text, ap_mode);
+	}
 
 	errno = 0;
 	api_result = end_transaction(context);
@@ -128,6 +144,7 @@ detect_internet_read_probe_settings(
 			ports[i] = 0;
 		}
 		*poll_mode = 0;
+		*ap_mode = 0;
 	}
 	return status;
 }
