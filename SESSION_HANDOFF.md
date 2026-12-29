@@ -2,28 +2,27 @@
 
 ## Current repository state
 
-- Source/test parent SHA: `7a546f6e1cbe8e25b359ffb315f84b4234a86f82`. This checkpoint fixes the regression test double for partitioned whole-disk rollback and performs the required rolling dev-log archive.
+- Source/test checkpoint: `983bb1dd78a3e2b91a3363e6a7809507cda8d20a` fixes the partitioned whole-disk rollback regression fixture on top of source baseline `7a546f6e1cbe8e25b359ffb315f84b4234a86f82`. The subsequent `27c16d62adc5155e194f22cbec7707a6990cb303` commit corrected the prior XY-C1 status record; it did not change production source or tests.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it. Startup recovery and backup-branch audit were already completed; do not repeat.
-- Main-only atomic workflow: create all blobs, one complete tree and one commit, then update `main` non-forced with `expected_sha`. Re-fetch live main before every write.
+- Main-only atomic workflow: create all blobs, one complete tree and one commit, then update `main` non-forced with `expected_sha`. Re-fetch live main before every ref update.
 
 ## Active task
 
-Close the partitioned whole-disk storage rollback regression.
+Repair and close the final USB storage exact-head CI blocker.
 
-- Exact-head USB storage run #52453255660 on `7a546f6e1cbe8e25b359ffb315f84b4234a86f82` failed at the ASan/UBSan policy binary. The test double for the whole-device callback incremented `fixture.calls` without consuming/checking the expected `sda` slot, so the next child callback compared against the wrong expected entry. The test double now validates the whole-device callback and the fixture expects `sda`, `sda1`, `sda2` in order. Product code did not cause this failure.
-- The test asserts that an mdev whole-disk ADD can return success while mounting nothing; the production fresh-inventory confirmation turns this no-op into `EIO`, while both active child partitions are still attempted and the whole restore remains failed.
-- The handoff-doc workflow #52453255729 failed because root `dev_log.md` had 123 entries, violating the 20–119 rolling window. Archived the oldest 100 complete records to `docs/dev-log/2026/12/part-091.md`, retained 23 newest records, and indexed the new shard in `docs/dev-log/INDEX.md`.
-- Exact-head XY-C1 firmware validation #52453255768 was IN_PROGRESS at last poll; target build/TRX/artifact success is not established. Other workflows on the parent SHA passed: HTTPD auth, MiniUPnP options parser, NFQUEUE/SSDP framing, AP/router checked consumer, network/lease safety, UDP framing, select bounds, 802.1x, process-lifecycle inventory, SSDP M-SEARCH, and NVRAM transaction audit. USB storage #52453255660 and handoff #52453255729 were the two failures addressed in this checkpoint.
+- On exact SHA `983bb1dd78a3e2b91a3363e6a7809507cda8d20a`, USB storage workflow #52453704389 passed all preceding build, sanitizer, ash and source-order regression steps, then failed at the final `python3 scripts/check_storage_safe_remove.py` invocation. Python reported `SyntaxError: unexpected character after line continuation character` at line 1161 in the snapshot-transfer assertion. This is a checker parse error, not a production or regression failure.
+- This correction replaces the malformed literal with a whitespace-tolerant regular expression for `if (snapshot_out && storage_safe_remove_snapshot_transfer_allowed(`; the production code and test fixture are unchanged.
+- Exact-head AI handoff documentation #52453704400 passed on `983bb1d`. Exact-head NVRAM transaction audit #52453704489 passed. Exact-head XY-C1 workflow #52453704416 completed successfully as host-only validation: its Build XY-C1, TRX verification and artifact-upload steps were skipped by the firmware-input detector. It is not L3 firmware evidence. Other exact-head push workflows reported success.
 
 ## Verification boundary
 
-- The updated storage policy test and documentation archive have not yet been run by Actions on the new head. Do not report them PASS until exact-head USB storage hotplug and AI handoff documentation workflows complete successfully.
-- XY-C1 workflow #52453255768 was still IN_PROGRESS at the last observed poll on the parent SHA; do not claim target build/TRX/artifact success or physical-router L4 validation until a later exact-head result confirms it.
-- Older SHA results do not validate the new checkpoint commit.
+- The checker syntax correction and this handoff/log refresh have not yet been run by Actions. Do not close the storage slice until the exact-new-head USB storage hotplug workflow and AI handoff documentation workflow pass.
+- The `983bb1d` XY-C1 run performed host checks only; firmware Build/TRX/artifact were skipped. No L3 firmware or physical-router L4 validation is claimed.
+- The earlier failed USB workflow #52453255660 was on parent `7a546f6`; its test-double bookkeeping defect was corrected in `983bb1d`. The current blocker is distinct and is confined to the final checker parse error.
 
 ## Exact first action for the next GPT
 
-Read live `main` and poll the exact-head USB storage hotplug, AI handoff docs, and XY-C1 workflows. Inspect any failed job log and repair the causal issue. If both storage and handoff pass, continue with a concrete next P1 defect supported by a production caller and regression; do not re-audit the completed startup or storage recovery work.
+Read live `main`, then inspect exact-head USB storage hotplug and AI handoff documentation Actions for the checker parse correction. If either fails, inspect the failed step log and fix the causal issue. Once both pass, continue a separate caller-backed P1 reliability defect; do not repeat the completed startup recovery or storage rollback audit.
 
 ## Mandatory handoff checkpoint
 
@@ -31,4 +30,4 @@ Every session MUST inspect the live repository state before ending. The checkpoi
 
 # Cross-session execution mandate
 
-Use one atomic main commit per logical source/test slice. Before context exhaustion, finish the current safe slice, run its tests, commit and check exact-SHA Actions, then leave a factual first action for the next GPT. Continue across conversations; recover once, then execute. Do not ask the user what to do next.
+Use one atomic main commit per logical source/test slice. This requires one complete tree and one atomic main commit, followed by a non-forced expected-SHA update; never expose partial multi-file states. Before context exhaustion, finish the current safe slice, commit and check exact-SHA Actions, then leave a factual first action for the next GPT. Continue across conversations; recover once, then execute. Do not ask the user what to do next.

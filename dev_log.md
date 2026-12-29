@@ -1,3 +1,7 @@
+## 2026-12-28 — Repair storage safe-remove checker Python syntax
+
+- Exact-head USB storage run #52453704389 on `983bb1dd78a3e2b91a3363e6a7809507cda8d20a` passed all preceding regression and lock-boundary steps, then failed before the final source contract could execute: `scripts/check_storage_safe_remove.py` contained a malformed literal at the snapshot-transfer assertion. Replaced the brittle multiline string check with a whitespace-tolerant regular expression matching the production `snapshot_out` gate. Production source is unchanged; exact-head rerun is pending.
+
 ## 2026-12-28 — Correct pending XY-C1 status in handoff
 
 - The prior checkpoint overstated XY-C1 run #52453255768 as PASS. The last observed exact-head result was `IN_PROGRESS`; target build/TRX/artifact completion was not verified. Corrected the handoff and verification boundary so the next session must poll the exact run rather than rely on an unsupported claim.
