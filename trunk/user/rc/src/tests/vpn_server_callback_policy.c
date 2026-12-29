@@ -87,6 +87,32 @@ test_down_lease_inventory_errno_survives_teardown(void)
 }
 
 static void
+test_up_callback_operation_errors_survive_cleanup(void)
+{
+	int saved_errno = 0;
+	int command_errno;
+
+	command_errno = vpn_server_callback_command_failure_errno(1, 0);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, command_errno);
+	assert(saved_errno == EIO);
+
+	saved_errno = vpn_server_callback_first_errno(saved_errno, ENETUNREACH);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBUSY);
+	saved_errno = vpn_server_callback_first_errno(
+		saved_errno, vpn_server_callback_command_failure_errno(127, 0));
+	assert(saved_errno == EIO);
+
+	saved_errno = vpn_server_callback_first_errno(0, ENETUNREACH);
+	saved_errno = vpn_server_callback_first_errno(
+		saved_errno, vpn_server_callback_command_failure_errno(2, ENOENT));
+	assert(saved_errno == ENETUNREACH);
+
+	saved_errno = vpn_server_callback_first_errno(0, EHOSTDOWN);
+	saved_errno = vpn_server_callback_first_errno(saved_errno, EBADF);
+	assert(saved_errno == EHOSTDOWN);
+}
+
+static void
 test_down_route_and_inventory_errno_survive_teardown(void)
 {
 	int saved_errno = 0;
@@ -147,6 +173,7 @@ main(void)
 	test_callback_gate_release_errno_precedence();
 	test_firewall_command_failure_errno_is_not_stale();
 	test_down_lease_inventory_errno_survives_teardown();
+	test_up_callback_operation_errors_survive_cleanup();
 	test_down_route_and_inventory_errno_survive_teardown();
 	assert(vpn_server_callback_pid_parse("12345", &parsed) == 0);
 	assert(parsed == (pid_t)12345);

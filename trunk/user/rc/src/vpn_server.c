@@ -2574,7 +2574,7 @@ ipup_vpns_main(int argc, char **argv)
 {
 	int i_cast, i_vuse, lock_fd, firewall_status, lifecycle_fd, callback_state;
 	int cleanup_failed = 0, saved_errno = 0, record_length;
-int bridge_readiness_status, bridge_start_error;
+int bridge_readiness_status, bridge_start_error, command_errno;
 	int firewall_added = 0, lease_status;
 	int scan_error, stop_status, relay_status, route_status, hook_status, ifconfig_status;
 	struct process_snapshot snapshot;
@@ -2682,8 +2682,13 @@ int bridge_readiness_status, bridge_start_error;
 
 	if (i_vuse) {
 		char *ifconfig_argv[] = { "ifconfig", argv[1], "-multicast", NULL };
+		errno = 0;
 		ifconfig_status = _eval(ifconfig_argv, NULL, 0, NULL);
 		if (ifconfig_status != 0) {
+			command_errno = vpn_server_callback_command_failure_errno(
+				ifconfig_status, errno);
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, command_errno);
 			logmessage(VPNS_LOG_NAME,
 				   "cannot disable multicast on VPN interface %s (status=%d)",
 				   argv[1], ifconfig_status);
@@ -2692,6 +2697,7 @@ int bridge_readiness_status, bridge_start_error;
 	}
 	route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 1);
 	if (route_status != 0) {
+		saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);
 		logmessage(VPNS_LOG_NAME, "cannot install remote-LAN route for peer %s (status=%d)",
 			   peer_name, route_status);
 		cleanup_failed = 1;
@@ -2716,11 +2722,14 @@ int bridge_readiness_status, bridge_start_error;
 			cleanup_failed = 1;
 		} else if (relay_action == PROCESS_PRESENCE_START_NOTIFY) {
 			if (i_cast == 0) {
+				errno = 0;
 				stop_status = kill_services(svcs, 3, 1);
 				if (stop_status != 0) {
+					saved_errno = vpn_server_callback_first_errno(
+						saved_errno, errno);
 					logmessage(VPNS_LOG_NAME,
-						   "cannot stop broadcast relay after VPN client connect (status=%d)",
-						   stop_status);
+						   "cannot stop broadcast relay after VPN client connect (status=%d, errno=%d)",
+						   stop_status, saved_errno);
 					cleanup_failed = 1;
 				}
 			}
@@ -2733,6 +2742,8 @@ int bridge_readiness_status, bridge_start_error;
 					    bridge_readiness_status)) {
 					bridge_start_error = bridge_readiness_status > 0 ?
 						bridge_readiness_status : EIO;
+					saved_errno = vpn_server_callback_first_errno(
+						saved_errno, bridge_start_error);
 					errno = bridge_start_error;
 					logmessage(VPNS_LOG_NAME,
 						   "skipping bcrelay startup because br0 readiness is not confirmed (status=%d)",
@@ -2740,14 +2751,32 @@ int bridge_readiness_status, bridge_start_error;
 					cleanup_failed = 1;
 				} else {
 					if (i_cast == 1 || i_cast == 3) {
+						errno = 0;
 						relay_status = eval("/usr/sbin/bcrelay", "-d", "-i", IFNAME_BR, "-o", "ppp[1-5][0-9]", "-n");
-						if (relay_status != 0)
+						if (relay_status != 0) {
+							command_errno = vpn_server_callback_command_failure_errno(
+								relay_status, errno);
+							saved_errno = vpn_server_callback_first_errno(
+								saved_errno, command_errno);
+							logmessage(VPNS_LOG_NAME,
+								   "cannot start bridge-to-client bcrelay after VPN client connect (status=%d)",
+								   relay_status);
 							cleanup_failed = 1;
+						}
 					}
 					if (i_cast == 2 || i_cast == 3) {
+						errno = 0;
 						relay_status = eval("/usr/sbin/bcrelay", "-d", "-i", "ppp[1-5][0-9]", "-o", IFNAME_BR, "-n");
-						if (relay_status != 0)
+						if (relay_status != 0) {
+							command_errno = vpn_server_callback_command_failure_errno(
+								relay_status, errno);
+							saved_errno = vpn_server_callback_first_errno(
+								saved_errno, command_errno);
+							logmessage(VPNS_LOG_NAME,
+								   "cannot start client-to-bridge bcrelay after VPN client connect (status=%d)",
+								   relay_status);
 							cleanup_failed = 1;
+						}
 					}
 				}
 			}
@@ -2757,8 +2786,13 @@ int bridge_readiness_status, bridge_start_error;
 		char *hook_argv[] = {
 			(char *)script_name, "up", argv[1], argv[5], argv[6], peer_name, NULL
 		};
+		errno = 0;
 		hook_status = _eval(hook_argv, NULL, 0, NULL);
 		if (hook_status != 0) {
+			command_errno = vpn_server_callback_command_failure_errno(
+				hook_status, errno);
+			saved_errno = vpn_server_callback_first_errno(
+				saved_errno, command_errno);
 			logmessage(VPNS_LOG_NAME, "VPN up hook failed for peer %s (status=%d)",
 				   peer_name, hook_status);
 			cleanup_failed = 1;

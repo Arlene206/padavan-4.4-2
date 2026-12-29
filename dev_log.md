@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve first error across VPN server PPP-up cleanup
+
+- Follow-up caller audit found multiple `ipup_vpns_main()` branches that set `cleanup_failed` but left `saved_errno` unset: multicast ifconfig, remote-LAN route installation, bcrelay stop/start, LAN bridge readiness rejection and optional up-hook failure.
+- Capture errno-style route/readiness/kill-services failures and normalize synchronous `_eval()`/command child status through `vpn_server_callback_command_failure_errno()`. Clear errno before command launches so normal child exit codes cannot inherit stale parent errno; preserve the first failure through later cleanup and logging.
+- Added a focused callback-policy regression and exact source-order assertions for every updated VPN-up operation.
+- Parent `b4882718f51bdc3a3448344c1e96cebc0cd83a03` VPN lifecycle run `52524099423` passed its firewall errno slice. This new source/test/checker slice requires its own exact-head Actions; no firmware/router validation is claimed.
+
 ## 2026-12-29 — Normalize VPN firewall command errno before callback cleanup
 
 - `_eval()` returns a child exit status for normally exited `/bin/iptables`; a normal nonzero exit does not set parent errno. The old helper could report stale caller errno as the firewall failure cause.

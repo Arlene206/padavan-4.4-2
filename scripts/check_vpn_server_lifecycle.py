@@ -2409,6 +2409,39 @@ ordered(down, [
     "cleanup_failed = 1;"
 ], "VPN down callback firewall failure errno retention")
 
+ordered(up, [
+    "errno = 0;",
+    "ifconfig_status = _eval(ifconfig_argv, NULL, 0, NULL);",
+    "if (ifconfig_status != 0) {",
+    "command_errno = vpn_server_callback_command_failure_errno(",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 1);",
+    "if (route_status != 0) {",
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, route_status);",
+    "stop_status = kill_services(svcs, 3, 1);",
+    "if (stop_status != 0) {",
+    "saved_errno = vpn_server_callback_first_errno(saved_errno, errno);",
+    "bridge_start_error = bridge_readiness_status > 0 ?",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "errno = 0;",
+    'relay_status = eval("/usr/sbin/bcrelay", "-d", "-i", IFNAME_BR, "-o", "ppp[1-5][0-9]", "-n");',
+    "command_errno = vpn_server_callback_command_failure_errno(",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "errno = 0;",
+    'relay_status = eval("/usr/sbin/bcrelay", "-d", "-i", "ppp[1-5][0-9]", "-o", IFNAME_BR, "-n");',
+    "command_errno = vpn_server_callback_command_failure_errno(",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "errno = 0;",
+    "hook_status = _eval(hook_argv, NULL, 0, NULL);",
+    "command_errno = vpn_server_callback_command_failure_errno(",
+    "saved_errno = vpn_server_callback_first_errno(",
+    "if (cleanup_failed && saved_errno > 0)",
+    "rc_service_lifecycle_restore_errno(saved_errno);",
+    "return cleanup_failed ? -1 : 0;"
+], "VPN up callback first-error propagation for all post-lease operations")
+require("test_up_callback_operation_errors_survive_cleanup" in callback_test and
+        "test_up_callback_operation_errors_survive_cleanup();" in callback_test,
+        "VPN up callback operation errno regression missing")
 ordered(up,[
             "vpns_callback_lifecycle_enter(argv[1], &lifecycle_fd)",
             "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
