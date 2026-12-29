@@ -2806,12 +2806,42 @@ for signature, band, need_router_mode in (
         if band == "1" else
         "returnwireless_apcli_start_fail(ifname_apcli,bridge_managed,-bridge_attach_status,cleanup_failure_status_out);"
     )
-    mode_ifup = "if(!wif_control_success(ifname_apcli,1))"
+    mode_ifup = "operation_status=wif_control(ifname_apcli,1);"
+    mode_ifup_errno_capture = "operation_errno=errno;"
+    mode_ifup_normalize = (
+        "operation_status=wireless_radio_shutdown_operation_status("
+        "operation_status,operation_errno);"
+    )
+    mode_ifup_failure_gate = "if(operation_status!=0){"
+    mode_ifup_failure_return = (
+        "returnwireless_apcli_start_fail(ifname_apcli,"
+        f"{need_router_mode},operation_status,cleanup_failure_status_out);"
+    )
     if band == "1" or need_router_mode == "bridge_managed":
         assert mode_resolve in apcli_start
         assert mode_error in apcli_start and mode_rollback in apcli_start
         assert apcli_start.index(mode_resolve) < apcli_start.index(mode_error)
-        assert apcli_start.index(mode_error) < apcli_start.index(mode_rollback) < apcli_start.index(mode_ifup)
+        rollback_at = apcli_start.index(mode_rollback)
+        mode_order = (
+            apcli_start.index(mode_error),
+            rollback_at,
+            apcli_start.index("errno=0;", rollback_at),
+            apcli_start.index(mode_ifup, rollback_at),
+            apcli_start.index(mode_ifup_errno_capture, apcli_start.index(mode_ifup, rollback_at)),
+            apcli_start.index(
+                mode_ifup_normalize,
+                apcli_start.index(mode_ifup_errno_capture, apcli_start.index(mode_ifup, rollback_at)),
+            ),
+            apcli_start.index(
+                mode_ifup_failure_gate,
+                apcli_start.index(mode_ifup_normalize, apcli_start.index(mode_ifup, rollback_at)),
+            ),
+            apcli_start.index(
+                mode_ifup_failure_return,
+                apcli_start.index(mode_ifup_failure_gate, apcli_start.index(mode_ifup, rollback_at)),
+            ),
+        )
+        assert mode_order == tuple(sorted(mode_order))
     else:
         assert mode_resolve not in apcli_start
 

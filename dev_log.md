@@ -1,3 +1,9 @@
+## 2026-12-29 — Align WAN caller contract with APCLI errno propagation
+
+- Exact-head USB modem WAN status run `52555308939` on `eeac0512089d89d979d9f4726c7105c49e689dec` passed the compiled modem and WAN status policies plus other source checks, then failed at the APCLI startup consumer assertion because `scripts/check_modem_wan_start_status.py` still expected the removed `wif_control_success()` Boolean branch.
+- Updated this independent WAN contract to require mode-resolution rollback before raw APCLI interface activation, immediate errno capture, status normalization, and failure return before bridge/publication work for both bands. The production fix and regression helper already exist; this commit only updates the stale checker.
+- Exact-head WAN Actions must rerun. No local firmware build or physical-router validation is claimed.
+
 ## 2026-12-29 — Anchor iNIC interface failure gate after status normalization
 
 - Exact-head iNIC signal run `52555502907` on `ddb73b7cb8c5718a228b456f1c5984e3db9062a7` passed all four compiled policy executables, then failed in the new source-order assertion: `start_inic_mii()` contains an earlier unrelated `if (operation_status != 0)` for reset settling before the AP radio-off transition.
