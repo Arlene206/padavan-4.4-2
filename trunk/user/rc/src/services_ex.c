@@ -384,7 +384,7 @@ fill_static_ethers(const char *lan_ip, const char *lan_mask)
 	struct nvram_transaction nvram_transaction;
 	int i, j, i_max_items, i_arp_bind;
 	int path_length, result = 0;
-	int directory_status;
+	int directory_status, close_status, close_errno;
 	char dh_fn[64] = {0}, dhcp_hosts_stage[96] = "";
 	char dhcp_hosts_backup[128] = "";
 	char ethers_stage[] = "/etc/ethers.XXXXXX";
@@ -601,8 +601,16 @@ failed:
 		result = errno ? errno : EIO;
 	for (i = 0; i < ARRAY_SIZE(fp); i++) {
 		if (fp[i]) {
-			(void)fclose(fp[i]);
+			close_status = fclose(fp[i]);
 			fp[i] = NULL;
+			if (close_status != 0) {
+				close_errno = errno > 0 ? errno : EIO;
+				result = dnsmasq_static_host_cleanup_errno(
+					result, close_status, close_errno);
+				logmessage(LOGNAME,
+					   "cannot close staged static DHCP file '%s' after preparation failure (errno=%d)",
+					   staged_paths[i], close_errno);
+			}
 		}
 		if (dnsmasq_file_discard(staged_paths[i]) != 0)
 			logmessage(LOGNAME, "cannot remove staged static DHCP file '%s' (errno=%d)",

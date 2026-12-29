@@ -1,3 +1,9 @@
+## 2026-12-29 — Report static DHCP staging stream-close failures
+
+- `fill_static_ethers()` silently ignored `fclose()` failures for staged DHCP-hosts, `/etc/ethers` and hosts-static files on the failed preparation path. That hid secondary I/O/close failures while the caller was refusing to publish the incomplete generation.
+- The error path now checks each close, normalizes and logs its errno, and merges it with the already captured preparation error through `dnsmasq_static_host_cleanup_errno()`. A close failure cannot overwrite the original NVRAM/validation/write/publish failure; the final function still restores the primary result errno.
+- Added a pure cleanup-error policy regression for primary precedence, cleanup-only errno and EIO fallback; extended `check_dnsmasq_start_rollback.py` to require the checked close and diagnostic. The DNSMasq lifecycle workflow already compiles this test and runs this checker.
+
 ## 2026-12-29 — Check USB modem credential-stream close failures
 
 - `write_pppd_ras_conf()` had the same unchecked `(void)fclose(fp)` error path when rejecting unsafe/oversized modem username or password text.

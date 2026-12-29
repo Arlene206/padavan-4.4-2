@@ -16,6 +16,8 @@ DNSMASQ_FILE_HEADER = (RC / "dnsmasq_file.h").read_text()
 LAN6 = (RC / "net_lan6.c").read_text()
 DNSMASQ_OPTION_POLICY = (RC / "dnsmasq_nvram_option_policy.h").read_text()
 DNSMASQ_OPTION_TEST = (RC / "tests/dnsmasq_nvram_option_policy.c").read_text()
+DNSMASQ_STATIC_HOST_POLICY = (RC / "dnsmasq_static_host_policy.h").read_text()
+DNSMASQ_STATIC_HOST_TEST = (RC / "tests/dnsmasq_static_host_policy.c").read_text()
 DNSMASQ_WORKFLOW = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
 
 
@@ -446,5 +448,30 @@ for event in ("push", "pull_request"):
     assert event_paths.count('"trunk/user/rc/src/services_ex.c"') == 1
     assert event_paths.count('"trunk/user/rc/src/rc.h"') == 1
     assert event_paths.count('"scripts/check_dnsmasq_start_rollback.py"') == 1
+
+static_hosts = body(SERVICES, "static int\\nfill_static_ethers(")
+static_hosts_failed = static_hosts[static_hosts.index("\\nfailed:"):]
+assert "(void)fclose(fp[i])" not in static_hosts_failed
+assert "close_status = fclose(fp[i]);" in static_hosts_failed
+assert "fp[i] = NULL;" in static_hosts_failed
+assert "close_errno = errno > 0 ? errno : EIO;" in static_hosts_failed
+assert "dnsmasq_static_host_cleanup_errno( result, close_status, close_errno)" in compact(static_hosts_failed)
+assert "cannot close staged static DHCP file '%s' after preparation failure" in static_hosts_failed
+assert static_hosts_failed.index("result = dnsmasq_static_host_cleanup_errno(") < static_hosts_failed.index(
+    "cannot close staged static DHCP file"
+)
+static_host_cleanup_policy = body(
+    DNSMASQ_STATIC_HOST_POLICY,
+    "dnsmasq_static_host_cleanup_errno(",
+)
+assert "if (primary_errno > 0) return primary_errno;" in compact(static_host_cleanup_policy)
+assert "return cleanup_errno > 0 ? cleanup_errno : EIO;" in compact(static_host_cleanup_policy)
+for marker in (
+    "test_static_host_cleanup_errno_preserves_primary_failure",
+    "dnsmasq_static_host_cleanup_errno(EINVAL, -1, EBADF) == EINVAL",
+    "dnsmasq_static_host_cleanup_errno(0, -1, EBADF) == EBADF",
+    "dnsmasq_static_host_cleanup_errno(0, -1, 0) == EIO",
+):
+    assert marker in DNSMASQ_STATIC_HOST_TEST, marker
 
 print("DNSMasq failed-start rollback and lifecycle-lock contract: PASS")

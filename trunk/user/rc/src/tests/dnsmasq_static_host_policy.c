@@ -470,6 +470,18 @@ test_static_arp_transaction_rejects_invalid_values_before_commands(void)
 
 
 static void
+test_static_host_cleanup_errno_preserves_primary_failure(void)
+{
+	assert(dnsmasq_static_host_cleanup_errno(EINVAL, -1, EBADF) == EINVAL);
+	assert(dnsmasq_static_host_cleanup_errno(ENOSPC, -1, EIO) == ENOSPC);
+
+	/* Close is the only failure: report it, or EIO if errno is unavailable. */
+	assert(dnsmasq_static_host_cleanup_errno(0, -1, EBADF) == EBADF);
+	assert(dnsmasq_static_host_cleanup_errno(0, -1, 0) == EIO);
+	assert(dnsmasq_static_host_cleanup_errno(0, 0, 0) == 0);
+}
+
+static void
 test_static_host_directory_preparation_rejects_untrusted_components(void)
 {
 	char root_template[] = "/tmp/dnsmasq-static-host-dir.XXXXXX";
@@ -529,6 +541,7 @@ test_static_host_directory_preparation_rejects_untrusted_components(void)
 int
 main(void)
 {
+	test_static_host_cleanup_errno_preserves_primary_failure();
 	test_static_host_directory_preparation_rejects_untrusted_components();
 	test_static_arp_header_parser();
 	test_static_arp_ipv4_text();

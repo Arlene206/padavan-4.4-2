@@ -54,6 +54,19 @@ dnsmasq_static_host_directory_prepare(const char *parent, const char *path,
 	return dnsmasq_static_host_directory_status(path, expected_owner, 0);
 }
 
+/* Preserve the original staging failure when best-effort stream cleanup fails.
+ * A close error is useful on its own only when no primary error is available. */
+static inline int
+dnsmasq_static_host_cleanup_errno(int primary_errno,
+                                  int cleanup_status, int cleanup_errno)
+{
+	if (primary_errno > 0)
+		return primary_errno;
+	if (cleanup_status == 0)
+		return 0;
+	return cleanup_errno > 0 ? cleanup_errno : EIO;
+}
+
 #define DNSMASQ_STATIC_ARP_MAX 64
 
 struct dnsmasq_static_arp_binding {
