@@ -64,6 +64,8 @@ ROUTE_FLUSH_POLICY_SOURCE = (RC / "wan_route_flush_policy.h").read_text()
 ROUTE_FLUSH_POLICY_TEST = (RC / "tests/wan_route_flush_policy.c").read_text()
 POLICY_SOURCE = (RC / "modem_wan_start_policy.h").read_text()
 WAN_TEST = (RC / "tests/modem_wan_start_policy.c").read_text()
+SERVICE_START_STATUS_SOURCE = (RC / "service_start_status.h").read_text()
+SERVICE_START_STATUS_TEST = (RC / "tests/service_start_status.c").read_text()
 PPP_VALUE_POLICY_SOURCE = (RC / "ppp_option_value_policy.h").read_text()
 PPP_VALUE_POLICY_TEST = (RC / "tests/ppp_option_value_policy.c").read_text()
 WAN_NVRAM_POLICY_SOURCE = (RC / "wan_nvram_status_policy.h").read_text()
@@ -673,7 +675,7 @@ ndis_launch_call = "vlan_result = launch_wan_usbnet(unit);"
 assert ndis_launch_call in wan_start
 ndis_launch_pos = wan_start.index(ndis_launch_call)
 ndis_errno_capture = (
-    "modem_start_errno = modem_wan_start_first_failure_errno("
+    "wan_start_failure_errno = rc_service_start_first_negative_errno("
     " wan_start_status, vlan_result, errno);"
 )
 ndis_errno_clear = wan_start.rfind("errno = 0;", 0, ndis_launch_pos)
@@ -683,12 +685,13 @@ ndis_status_merge = wan_start.index(
     ndis_launch_pos,
 )
 assert ndis_errno_clear < ndis_launch_pos < ndis_capture_pos < ndis_status_merge
-assert "int modem_start_errno = 0;" in wan_start
-assert "modem_wan_start_first_failure_errno" in POLICY_SOURCE
-assert "test_first_negative_modem_start_preserves_errno_at_wan_boundary" in WAN_TEST
+assert "int wan_start_failure_errno = 0;" in wan_start
+assert "rc_service_start_first_negative_errno" in SERVICE_START_STATUS_SOURCE
+assert "test_first_negative_start_errno_is_captured_only_for_first_failure" in SERVICE_START_STATUS_TEST
+assert "test_first_negative_start_errno_is_captured_only_for_first_failure();" in SERVICE_START_STATUS_TEST
 ndis_errno_restore = (
-    "if (wan_start_status < 0 && modem_start_errno > 0) "
-    "rc_service_lifecycle_restore_errno(modem_start_errno);"
+    "if (wan_start_status < 0 && wan_start_failure_errno > 0) "
+    "rc_service_lifecycle_restore_errno(wan_start_failure_errno);"
 )
 assert ndis_errno_restore in wan_start
 ndis_remote_status = wan_start.index("*remote_service_status_out =")
@@ -701,7 +704,7 @@ ras_launch_call = "vlan_result = launch_wan_modem_ras(unit);"
 assert ras_launch_call in wan_start
 ras_launch_pos = wan_start.index(ras_launch_call)
 ras_errno_capture = (
-    "modem_start_errno = modem_wan_start_first_failure_errno("
+    "wan_start_failure_errno = rc_service_start_first_negative_errno("
     " wan_start_status, vlan_result, errno);"
 )
 ras_errno_clear = wan_start.rfind("errno = 0;", 0, ras_launch_pos)
@@ -711,10 +714,43 @@ ras_status_merge = wan_start.index(
     ras_launch_pos,
 )
 assert ras_errno_clear < ras_launch_pos < ras_capture_pos < ras_status_merge
-assert "int modem_start_errno = 0;" in wan_start
-assert "if (wan_start_status < 0 && modem_start_errno > 0)" in wan_start
-assert "rc_service_lifecycle_restore_errno(modem_start_errno);" in wan_start
+assert "int wan_start_failure_errno = 0;" in wan_start
+assert "if (wan_start_status < 0 && wan_start_failure_errno > 0)" in wan_start
+assert "rc_service_lifecycle_restore_errno(wan_start_failure_errno);" in wan_start
 assert "test_first_negative_modem_start_preserves_errno_at_wan_boundary" in WAN_TEST
+
+# Ordinary PPP launchers use the same -1/errno contract as modem launchers.
+ppp_launch_call = "vlan_result = launch_wan_pppd(unit, wan_proto);"
+assert ppp_launch_call in wan_start
+ppp_launch_pos = wan_start.index(ppp_launch_call)
+ppp_errno_clear = wan_start.rfind("errno = 0;", 0, ppp_launch_pos)
+ppp_errno_capture = (
+    "wan_start_failure_errno = rc_service_start_first_negative_errno("
+    " wan_start_status, vlan_result, errno);"
+)
+ppp_capture_pos = wan_start.index(ppp_errno_capture, ppp_launch_pos)
+ppp_status_merge = wan_start.index(
+    "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);",
+    ppp_launch_pos,
+)
+assert ppp_errno_clear < ppp_launch_pos < ppp_capture_pos < ppp_status_merge
+assert "int wan_start_failure_errno = 0;" in wan_start
+assert "if (wan_start_status < 0 && wan_start_failure_errno > 0)" in wan_start
+assert "rc_service_lifecycle_restore_errno(wan_start_failure_errno);" in wan_start
+assert wan_start.index(
+    "rc_service_lifecycle_restore_errno(wan_start_failure_errno);"
+) < wan_start.rindex("return wan_start_status;")
+
+ppp_lock = compact(body(PPP_SOURCE, "launch_wan_pppd(int unit, int wan_proto)"))
+ppp_lock_call = ppp_lock.index("lock_fd = vpn_server_lifecycle_lock_acquire();")
+ppp_lock_failure = ppp_lock.index("if (lock_fd < 0)", ppp_lock_call)
+ppp_lock_errno = ppp_lock.index("saved_errno = errno ? errno : EIO;", ppp_lock_failure)
+ppp_lock_log = ppp_lock.index(
+    "cannot lock VPN server lifecycle for WAN PPP launch", ppp_lock_errno
+)
+ppp_lock_restore = ppp_lock.index("errno = saved_errno;", ppp_lock_log)
+ppp_lock_return = ppp_lock.index("return -1;", ppp_lock_restore)
+assert ppp_lock_call < ppp_lock_failure < ppp_lock_errno < ppp_lock_log < ppp_lock_restore < ppp_lock_return
 
 iptv_call = "vlan_result = launch_viptv_wan();"
 assert iptv_call in wan_start

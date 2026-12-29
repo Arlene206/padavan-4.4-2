@@ -3997,9 +3997,7 @@ start_wan_internal(int *remote_service_status_out)
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
 	int nvram_status, modem_type, ifname_status;
-#if defined (USE_USB_SUPPORT)
-	int modem_start_errno = 0;
-#endif
+int wan_start_failure_errno = 0;
 #if defined (USE_IPV6)
 	int ipv6_type_status, ipv6_is_sit;
 	int ipv6_if_status, ipv6_is_ppp;
@@ -4278,7 +4276,7 @@ start_wan_internal(int *remote_service_status_out)
 			{
 				errno = 0;
 				vlan_result = launch_wan_usbnet(unit);
-				modem_start_errno = modem_wan_start_first_failure_errno(
+				wan_start_failure_errno = rc_service_start_first_negative_errno(
 					wan_start_status, vlan_result, errno);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
@@ -4397,7 +4395,7 @@ start_wan_internal(int *remote_service_status_out)
 				
 				errno = 0;
 				vlan_result = launch_wan_modem_ras(unit);
-				modem_start_errno = modem_wan_start_first_failure_errno(
+				wan_start_failure_errno = rc_service_start_first_negative_errno(
 					wan_start_status, vlan_result, errno);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
@@ -4572,7 +4570,10 @@ start_wan_internal(int *remote_service_status_out)
 			}
 			
 			/* Launch the PPP client only after the options file is finalized. */
+			errno = 0;
 			vlan_result = launch_wan_pppd(unit, wan_proto);
+			wan_start_failure_errno = rc_service_start_first_negative_errno(
+				wan_start_status, vlan_result, errno);
 			if (vlan_result != 0) {
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
@@ -4917,10 +4918,8 @@ start_wan_internal(int *remote_service_status_out)
 			remote_service_status :
 			route_status_wan_remote_service_status(wan_start_status,
 							      wan_interface_configured);
-#if defined (USE_USB_SUPPORT)
-	if (wan_start_status < 0 && modem_start_errno > 0)
-		rc_service_lifecycle_restore_errno(modem_start_errno);
-#endif
+if (wan_start_status < 0 && wan_start_failure_errno > 0)
+		rc_service_lifecycle_restore_errno(wan_start_failure_errno);
 	return wan_start_status;
 }
 

@@ -38,6 +38,20 @@ rc_service_start_failure_errno(int status, int operation_errno)
 }
 
 /*
+ * Preserve errno only when this is the first failed start and the operation
+ * uses the -1/errno contract. Positive status-returning APIs already carry
+ * their failure cause in the return value.
+ */
+static inline int
+rc_service_start_first_negative_errno(int first_status, int operation_status,
+				      int operation_errno)
+{
+	if (first_status != 0 || operation_status >= 0)
+		return 0;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
+/*
  * system(3) returns a wait status for child failures, not an errno. Only a
  * return of -1 describes a system() execution/wait failure and carries errno.
  */

@@ -50,6 +50,22 @@ test_service_start_failure_errno_is_captured_before_diagnostics(void)
 }
 
 static void
+test_first_negative_start_errno_is_captured_only_for_first_failure(void)
+{
+	assert(rc_service_start_first_negative_errno(0, -1, ENOENT) == ENOENT);
+	assert(rc_service_start_first_negative_errno(0, -1, EACCES) == EACCES);
+	assert(rc_service_start_first_negative_errno(0, -1, 0) == EIO);
+
+	/* A prior failure stays authoritative and does not adopt a later errno. */
+	assert(rc_service_start_first_negative_errno(EBUSY, -1, ENOENT) == 0);
+	assert(rc_service_start_first_negative_errno(-1, -1, EACCES) == 0);
+
+	/* Positive statuses and successful operations carry no negative errno. */
+	assert(rc_service_start_first_negative_errno(0, EIO, EACCES) == 0);
+	assert(rc_service_start_first_negative_errno(0, 0, ENOENT) == 0);
+}
+
+static void
 test_system_command_wait_status_is_normalized_to_errno(void)
 {
 	assert(rc_service_system_command_status(0, EACCES) == 0);
@@ -1138,6 +1154,7 @@ main(void)
 {
 	test_service_stop_errno_is_scoped_to_each_operation();
 	test_service_start_failure_errno_is_captured_before_diagnostics();
+	test_first_negative_start_errno_is_captured_only_for_first_failure();
 	test_service_lifecycle_restore_errno_survives_diagnostics();
 	test_system_command_wait_status_is_normalized_to_errno();
 	test_service_stop_system_wait_status_is_normalized();

@@ -1998,9 +1998,11 @@ launch_wan_pppd(int unit, int wan_proto)
 	 */
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
+		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME,
 			   "cannot lock VPN server lifecycle for WAN PPP launch (errno=%d)",
-			   errno);
+			   saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 

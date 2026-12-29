@@ -444,20 +444,6 @@ modem_wan_start_ppp_physical_failure_is_fatal(int is_pppoe, int wanx_status)
 	return !is_pppoe && wanx_status != 0;
 }
 
-/*
- * A negative modem launcher result carries its cause only in errno. Capture
- * that errno at the first-failure boundary so later WAN diagnostics and
- * independent startup work cannot detach it from the returned -1.
- */
-static inline int
-modem_wan_start_first_failure_errno(int first_status, int operation_status,
-				    int operation_errno)
-{
-	if (first_status != 0 || operation_status >= 0)
-		return 0;
-	return operation_errno > 0 ? operation_errno : EIO;
-}
-
 /* Preserve the first failed transition; DHCP status matters only afterward. */
 static inline int
 modem_wan_start_status(int migration_status, int dhcp_status)
