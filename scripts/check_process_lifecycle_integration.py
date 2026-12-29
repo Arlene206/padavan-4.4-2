@@ -2496,7 +2496,7 @@ wan_ifdown = "ifdown_status = wan_teardown_ifdown_interfaces("
 wan_auth_gate = "if (wan_teardown_authenticator_stop_allowed(ifdown_status))"
 wan_eapol_stop = "eapol_stop_status = stop_auth_eapol();"
 wan_kabinet_stop = "kabinet_stop_status = stop_auth_kabinet();"
-wan_callback_cleanup = "callback_cleanup_status = remove_cb_links();"
+wan_callback_cleanup = "callback_cleanup_status = remove_cb_links("
 wan_relay_failure = wan_stop.split(wan_relay_stop, 1)[1].split(
     "if ((proto_status != 0", 1
 )[0]
@@ -2509,6 +2509,7 @@ wan_auth_cleanup = wan_stop.split(wan_auth_gate, 1)[1].split("} else {", 1)[0]
 assert wan_eapol_stop in wan_auth_cleanup
 assert wan_kabinet_stop in wan_auth_cleanup
 assert wan_stop.index(wan_eapol_stop) < wan_stop.index(wan_kabinet_stop)
+assert "wan_teardown_wpacli_callback_remove_allowed(" in wan_stop
 assert wan_stop.index(wan_kabinet_stop) < wan_stop.index(wan_callback_cleanup)
 assert "preserving WAN authentication daemons because WAN interface shutdown is unconfirmed" in wan_stop
 assert "wan_down(man_ifname, unit, 1)" not in wan_stop

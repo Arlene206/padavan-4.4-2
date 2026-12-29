@@ -1,3 +1,9 @@
+## 2026-12-30 — Correct process lifecycle callback source contract
+
+- Process lifecycle regression #52590843628 on exact b099 SHA failed at `scripts/check_process_lifecycle_integration.py` line 2512 because the integration checker still searched for the old zero-argument callback cleanup.
+- The checker now locates the status-aware callback-cleanup invocation and separately requires `wan_teardown_wpacli_callback_remove_allowed()`, retaining the ordering assertion after EAPOL/Kabinet stop.
+- This is a checker-only correction; no C source changed. Exact-head process lifecycle Actions must validate it.
+
 ## 2026-12-30 — Align WAN DHCP and VLAN startup-cleanup checks
 
 - WAN DHCP callback #52590843480 and WAN route status #52590843576 on exact checker SHA `b0997cf8f87ab53bfa4122cfb964fd976081c10d` failed at stale source contracts that still expected `remove_cb_links()` in startup rollback.
