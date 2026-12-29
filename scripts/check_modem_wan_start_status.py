@@ -2475,9 +2475,16 @@ module_loaders = (
     compact(body(RC_SOURCE, "load_wireless_module(const char *module_name)")),
     compact(body(NET_LAN_SOURCE, "init_bridge_load_module_verified(const char *module_name, const char *module_param)")),
 )
-for loader_body in module_loaders:
+for loader_body in (module_loaders[0], module_loaders[3]):
     assert "module_smart_load, is_module_loaded_status" in loader_body
     assert "module_smart_load, is_module_loaded)" not in loader_body
+for loader_body in module_loaders[1:3]:
+    assert "module_smart_load_verified(" in loader_body
+    assert "module_smart_load, is_module_loaded_status" not in loader_body
+shared_loader = compact(body(COMMON_EX_SOURCE, "module_smart_load_verified("))
+assert "rc_module_load_verified(module_name, module_param, &ops)" in shared_loader
+assert "module_smart_load," in shared_loader
+assert "is_module_loaded_status" in shared_loader
 assert "test_load_probe_error_is_reported" in MODULE_POLICY_TEST
 assert "test_required_module_set_probe_error_attempts_all_and_keeps_first_failure" in MODULE_POLICY_TEST
 assert "is_module_loaded_status(const char *module_name)" in COMMON_EX_SOURCE
@@ -2485,6 +2492,7 @@ assert "opendir(\"/sys/module\")" in COMMON_EX_SOURCE
 assert "return is_module_loaded_status(module_name) > 0;" in COMMON_EX_SOURCE
 assert "if (errno == ENOENT)" in COMMON_EX_SOURCE
 assert "int is_module_loaded_status(const char *module_name);" in HEADER
+assert "int module_smart_load_verified(const char *module_name, const char *module_param);" in HEADER
 assert "test_unload_busy_module_is_not_reported_as_removed" in MODULE_POLICY_TEST
 assert "test_unload_requirement_set_attempts_all_and_keeps_first_failure" in MODULE_POLICY_TEST
 assert "test_unload_initial_probe_error_fails_closed" in MODULE_POLICY_TEST
