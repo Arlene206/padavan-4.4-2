@@ -18,9 +18,9 @@ struct pid1_sync_child_wait_ops {
 /*
  * Poll while bounded sleep backoff succeeds. If the sleep is repeatedly
  * interrupted, switch to blocking waitpid for this exact child instead of
- * discarding the failure and spinning on WNOHANG. If an unrecoverable wait
- * error or shutdown request returns control to PID 1, schedule a reap pass so
- * the tracked child is not forgotten.
+ * discarding the failure and spinning on WNOHANG. An unexpected waitpid error
+ * is not retried indefinitely: return it to PID 1 and schedule another reap
+ * pass so a persistent kernel error cannot strand the main event loop.
  */
 static inline int
 pid1_sync_child_wait_with(
@@ -85,29 +85,14 @@ pid1_sync_child_wait_with(
 
 		wait_error = waited_pid < 0 ?
 			(wait_error > 0 ? wait_error : EIO) : EIO;
-		ops->report_wait_error_fn(context, wait_error);
-		if (blocking_wait) {
-			ops->record_reap_pending_fn(context);
-			errno = wait_error;
-			return -1;
-		}
-
-		errno = 0;
-		backoff_status = ops->backoff_fn(context);
-		if (backoff_status != 0) {
-			backoff_error = errno > 0 ? errno : EIO;
-			ops->report_backoff_error_fn(context, backoff_error);
-			/*
-			 * A shutdown signal may be the event that interrupted the
-			 * backoff. Do not enter blocking wait after consuming it.
-			 */
-			if (ops->shutdown_pending_fn(context)) {
-				ops->record_reap_pending_fn(context);
-				errno = EINTR;
-				return -1;
-			}
-			blocking_wait = 1;
-		}
+		/*
+		 * Only an empty poll or EINTR is safe to retry. Once waitpid
+		 * reports another error, return to PID 1 so the child stays
+		 * tracked and the main loop can continue servicing other work.
+		 */
+		ops->record_reap_pending_fn(context);
+		errno = wait_error;
+		return -1;
 	}
 }
 
