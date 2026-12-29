@@ -1,3 +1,11 @@
+## 2026-12-29 — Keep DBDC build triggers aligned with the module-probe policy
+
+- The INT_MIN module-probe hardening touches the shared RC wireless module policy header and regression source. XY-C1 already watches both paths, but DBDC watched only the boot-module checker, so a future policy-only change could skip the DBDC build.
+- Added the policy header and its regression test to both DBDC push and pull-request path filters. XY-C1 also watches the DBDC workflow definition, so these related workflow changes keep both target gates scheduled from the same commit SHA.
+- CI trigger-only update; it does not change firmware code.
+
+---
+
 ## 2026-12-29 — Guard module-probe errno conversion against INT_MIN
 
 - Both verified module load and unload policies converted any negative probe result with `-loaded`. A callback returning `INT_MIN` (outside the valid negative-errno range) triggers signed integer overflow, rather than failing closed. The adjacent watchdog module policy already guards this exact boundary.
