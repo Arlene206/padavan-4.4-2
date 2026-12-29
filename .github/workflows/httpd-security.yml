@@ -2944,8 +2944,9 @@ jobs:
           assert "return hosts_status;" not in lan_bound
           assert "lan_dhcp_hosts_refresh_required" in lan_callback_policy
           assert "test_ap_same_value_renew_always_refreshes_hosts" in lan_callback_test
-          assert "lan_dhcp_hosts_refresh_required(0, 1, 1) == 1" in lan_callback_test
-          assert "lan_dhcp_hosts_refresh_required(0, 1, 0) == 0" in lan_callback_test
+assert "test_router_same_value_renew_retries_failed_hosts_publication" in lan_callback_test
+          assert "lan_dhcp_hosts_refresh_required(0, 1, 1, 0) == 1" in lan_callback_test
+          assert "lan_dhcp_hosts_refresh_required(0, 1, 0, 0) == 0" in lan_callback_test
           assert "lan_dhcp_bound_callback_status" in lan_callback_policy
           assert "(void)ancillary_status;" in lan_callback_policy
           assert "return transaction_status;" in lan_callback_policy
