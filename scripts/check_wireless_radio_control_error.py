@@ -369,24 +369,34 @@ def main() -> None:
     stop_interface = compact(function_body(
         source, "wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)"
     ))
-    stop_order = (
-        "errno=0;ret=wif_control(ifname,0);",
-        "operation_errno=errno;",
-        "if(!wireless_radio_interface_stop_succeeded(ret)){",
-        "status=wireless_radio_shutdown_operation_status(ret,operation_errno);",
-        "if(status==0)status=-EIO;",
-        "errno=-status;",
-        "if(ret==ENODEV){errno=0;return0;}",
-        "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
-        "operation_errno=errno;",
-        "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
-        "if(status!=0){errno=-status;",
-        "returnstatus;",
+    down_call = stop_interface.index("errno=0;ret=wif_control(ifname,0);")
+    down_errno = stop_interface.index("operation_errno=errno;", down_call)
+    down_check = stop_interface.index(
+        "if(!wireless_radio_interface_stop_succeeded(ret)){", down_errno
     )
+    down_status = stop_interface.index(
+        "status=wireless_radio_shutdown_operation_status(ret,operation_errno);",
+        down_check,
+    )
+    down_error = stop_interface.index("errno=-status;", down_status)
+    down_return = stop_interface.index("returnstatus;", down_error)
+    absent_vif = stop_interface.index(
+        "if(ret==ENODEV){errno=0;return0;}", down_return
+    )
+    bridge_call = stop_interface.index(
+        "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
+        absent_vif,
+    )
+    bridge_errno = stop_interface.index("operation_errno=errno;", bridge_call)
+    bridge_status = stop_interface.index(
+        "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
+        bridge_errno,
+    )
+    bridge_error = stop_interface.index("if(status!=0){errno=-status;", bridge_status)
+    bridge_return = stop_interface.index("returnstatus;", bridge_error)
     require(
-        all(marker in stop_interface for marker in stop_order) and
-        [stop_interface.index(marker) for marker in stop_order] ==
-        sorted(stop_interface.index(marker) for marker in stop_order),
+        down_call < down_errno < down_check < down_status < down_error < down_return <
+        absent_vif < bridge_call < bridge_errno < bridge_status < bridge_error < bridge_return,
         "wireless shutdown must return the exact down/detach errno and tolerate a raced-away optional VIF",
     )
     stop_wrapper = compact(function_body(

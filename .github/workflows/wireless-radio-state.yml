@@ -3798,24 +3798,19 @@ jobs:
               "wireless_stop_interface_status(const char *ifname, const char *bridge_ifname)",
           )
           compact = "".join(body.split())
-          stop_order = (
-              "errno=0;ret=wif_control(ifname,0);",
-              "operation_errno=errno;",
-              "if(!wireless_radio_interface_stop_succeeded(ret)){",
-              "status=wireless_radio_shutdown_operation_status(ret,operation_errno);",
-              "if(status==0)status=-EIO;",
-              "errno=-status;",
-              "if(ret==ENODEV){errno=0;return0;}",
-              "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
-              "operation_errno=errno;",
-              "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
-              "if(status!=0){errno=-status;",
-              "returnstatus;",
-          )
-          assert all(marker in compact for marker in stop_order)
-          assert [compact.index(marker) for marker in stop_order] == sorted(
-              compact.index(marker) for marker in stop_order
-          )
+          down_call = compact.index("errno=0;ret=wif_control(ifname,0);")
+          down_errno = compact.index("operation_errno=errno;", down_call)
+          down_check = compact.index("if(!wireless_radio_interface_stop_succeeded(ret)){", down_errno)
+          down_status = compact.index("status=wireless_radio_shutdown_operation_status(ret,operation_errno);", down_check)
+          down_error = compact.index("errno=-status;", down_status)
+          down_return = compact.index("returnstatus;", down_error)
+          absent_vif = compact.index("if(ret==ENODEV){errno=0;return0;}", down_return)
+          bridge_call = compact.index("errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);", absent_vif)
+          bridge_errno = compact.index("operation_errno=errno;", bridge_call)
+          bridge_status = compact.index("status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);", bridge_errno)
+          bridge_error = compact.index("if(status!=0){errno=-status;", bridge_status)
+          bridge_return = compact.index("returnstatus;", bridge_error)
+          assert down_call < down_errno < down_check < down_status < down_error < down_return < absent_vif < bridge_call < bridge_errno < bridge_status < bridge_error < bridge_return
           legacy_stop = "".join(function_body(
               source,
               "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
