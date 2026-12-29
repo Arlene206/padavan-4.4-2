@@ -170,10 +170,19 @@ assert "if (should_stop)" in preflight
 assert "miniupnpd_process_presence(&scan_error)" in preflight
 assert "PROCESS_PRESENCE_ABSENT" in preflight
 assert "PROCESS_PRESENCE_RUNNING" in preflight
-assert "miniupnpd_copy_nvram_value(" in preflight
+assert "miniupnpd_lan_identity_snapshot(" in preflight
+assert "miniupnpd_lan_hwaddr_status(lan_hwaddr,lan_mac)" in preflight
 assert "ipv4_netmask_is_contiguous(lan_mask)" in preflight
 assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight
+assert preflight.index("miniupnpd_lan_identity_snapshot(") < preflight.index("miniupnpd_lan_hwaddr_status(") < preflight.index("miniupnpd_lan_interface_check_live(")
 assert "miniupnpd_lan_interface_status_error(lan_status)" in preflight
+assert "miniupnpd_copy_nvram_value(" not in SERVICES
+identity_snapshot = compact(body(SERVICES, "miniupnpd_lan_identity_snapshot("))
+assert "miniupnpd_lan_identity_snapshot_with(" in identity_snapshot
+assert "nvram_transaction_begin" in SERVICES
+assert "nvram_transaction_get" in SERVICES
+assert "nvram_transaction_end" in SERVICES
+assert "test_miniupnpd_lan_identity_snapshot_transaction();" in DAEMON_TEST
 preflight_policy = body(UPNP_RESTART_POLICY, "rc_upnp_restart_run_with_preflight(")
 assert "status = preflight();" in preflight_policy
 assert preflight_policy.index("status = preflight();") < preflight_policy.index("return rc_upnp_restart_run(stop, restart_firewall);")
