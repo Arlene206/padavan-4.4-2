@@ -605,6 +605,7 @@ jobs:
           assert "test_failed_refresh_blocks_stale_wan_side_effects" in test
           assert "test_failed_refresh_blocks_stale_wan_side_effects();" in test
           assert "wan_link_sample_attempted = 1;" in timer
+          assert "if (is_ap_mode && wan_link_result >= 0)" in timer
           assert timer.index("get_wan_ether_link_direct(is_ap_mode)") < timer.index("wan_link_sample_actions_allowed = detect_link_wan_sample_actions_allowed(")
           assert "if (wan_link_sample_actions_allowed)" in timer
           assert timer.index("wan_link_sample_actions_allowed = detect_link_wan_sample_actions_allowed(") < timer.index("dl_handle_link_wan();")

@@ -586,7 +586,7 @@ dl_on_timer(void)
 		if (lan_link_result == 0)
 			dl_status_lan = phy_link;
 
-		if (is_ap_mode)
+		if (is_ap_mode && wan_link_result >= 0)
 			dl_status_lan |= dl_status_wan;
 
 		dl_refresh_pending = switch_status_link_refresh_failed(
