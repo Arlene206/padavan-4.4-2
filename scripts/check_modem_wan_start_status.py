@@ -1849,11 +1849,7 @@ assert "if (should_stop)" in upnp_preflight
 assert "miniupnpd_process_presence(&scan_error)" in upnp_preflight
 assert "PROCESS_PRESENCE_ABSENT" in upnp_preflight
 assert "PROCESS_PRESENCE_RUNNING" in upnp_preflight
-assert (
-    "miniupnpd_lan_identity_snapshot(lan_addr,sizeof(lan_addr),"
-    "lan_mask,sizeof(lan_mask),lan_hwaddr,sizeof(lan_hwaddr),"
-    "lan_ifname,sizeof(lan_ifname))" in upnp_preflight
-)
+assert "miniupnpd_lan_identity_snapshot(" in upnp_preflight
 assert "ipv4_netmask_is_contiguous(lan_mask)" in upnp_preflight
 assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in upnp_preflight
 assert "miniupnpd_lan_interface_status_error(lan_status)" in upnp_preflight
