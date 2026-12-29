@@ -690,3 +690,29 @@ assert (
     < nfs_rename_log < nfs_rename_restore < nfs_rename_return
 ), "NFS exports publication must preserve the rename errno after staging cleanup and logging"
 
+
+# A failed private-passdb cleanup is often the secondary failure that replaces
+# the original provisioning error. Preserve the unlink errno across logging so
+# callers can distinguish an actual cleanup failure from logger side effects.
+samba_passdb_cleanup = "".join(
+    body("samba_remove_private_passdb(const char *staged_path)").split()
+)
+samba_cleanup_call = samba_passdb_cleanup.index(
+    "if(config_file_unlink_staged(staged_path)==0)return0;"
+)
+samba_cleanup_errno = samba_passdb_cleanup.index(
+    "saved_errno=errno>0?errno:EIO;", samba_cleanup_call
+)
+samba_cleanup_log = samba_passdb_cleanup.index(
+    'logmessage("SambaServer","unabletoremoveprivatepassdbstagingfile%s(errno%d)",staged_path?staged_path:"(null)",saved_errno);',
+    samba_cleanup_errno,
+)
+samba_cleanup_restore = samba_passdb_cleanup.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", samba_cleanup_log
+)
+samba_cleanup_return = samba_passdb_cleanup.index("return-1;", samba_cleanup_restore)
+assert (
+    samba_cleanup_call < samba_cleanup_errno < samba_cleanup_log
+    < samba_cleanup_restore < samba_cleanup_return
+), "Samba private passdb cleanup must preserve unlink errno after diagnostics"
+

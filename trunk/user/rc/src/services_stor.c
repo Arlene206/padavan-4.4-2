@@ -1838,11 +1838,15 @@ failed:
 static int
 samba_remove_private_passdb(const char *staged_path)
 {
+	int saved_errno;
+
 	if (config_file_unlink_staged(staged_path) == 0)
 		return 0;
+	saved_errno = errno > 0 ? errno : EIO;
 	logmessage("Samba Server",
 		   "unable to remove private passdb staging file %s (errno %d)",
-		   staged_path ? staged_path : "(null)", errno ? errno : EIO);
+		   staged_path ? staged_path : "(null)", saved_errno);
+	rc_service_lifecycle_restore_errno(saved_errno);
 	return -1;
 }
 
