@@ -8193,6 +8193,11 @@ try_start_stor_apps(void)
 void
 on_deferred_hotplug_dev(void)
 {
+	/*
+	 * PID 1 calls this after processing shared alarm work. Preserve any
+	 * earlier mdev, Optware or notification retry deadline already queued
+	 * during the same event-loop pass.
+	 */
 #if defined (USE_USB_SUPPORT)
 	int plug_modem = 0;
 	int unplug_modem = 0;
@@ -8260,7 +8265,7 @@ on_deferred_hotplug_dev(void)
 			storage_unplug_pending = 1;
 			logmessage("Storage", "deferred physical-unplug cleanup/ack retry failed (status=%d)",
 				   storage_unplug_status);
-			alarm(5);
+			init_schedule_alarm_earliest(5U);
 		}
 	}
 
@@ -8279,11 +8284,11 @@ on_deferred_hotplug_dev(void)
 		logmessage("Storage",
 			   "cannot read deferred storage event markers; preserving pending events for retry (status=%d)",
 			   storage_dispatch_error);
-		alarm(5);
+		init_schedule_alarm_earliest(5U);
 	} else if (storage_should_start) {
 		storage_start_result = try_start_stor_apps();
 		if (storage_start_result != 0)
-			alarm(5);
+			init_schedule_alarm_earliest(5U);
 	}
 #else
 	/*
@@ -8312,11 +8317,11 @@ on_deferred_hotplug_dev(void)
 		logmessage("Storage",
 			   "cannot read deferred Optware startup markers; preserving pending requests for retry (status=%d)",
 			   storage_dispatch_error);
-		alarm(5);
+		init_schedule_alarm_earliest(5U);
 	} else if (storage_should_start) {
 		storage_start_result = try_start_stor_apps();
 		if (storage_start_result != 0)
-			alarm(5);
+			init_schedule_alarm_earliest(5U);
 	}
 #endif
 
@@ -8335,7 +8340,7 @@ on_deferred_hotplug_dev(void)
 		logmessage("USB Printer",
 			   "cannot read deferred printer event markers; preserving pending events for retry (status=%d)",
 			   marker_read_error);
-		alarm(5);
+		init_schedule_alarm_earliest(5U);
 	} else {
 		if (!printer_unplug_pending)
 			printer_unplug_action_done = 0;
@@ -8366,7 +8371,7 @@ on_deferred_hotplug_dev(void)
 				logmessage("USB Printer",
 					   "printer spooler stop or unplug-event acknowledgement failed; keeping event queued for retry (status=%d)",
 					   printer_unplug_status);
-				alarm(5);
+				init_schedule_alarm_earliest(5U);
 			}
 		}
 		if (printer_hotplug_pending) {
@@ -8384,7 +8389,7 @@ on_deferred_hotplug_dev(void)
 				logmessage("USB Printer",
 					   "deferred printer startup/acknowledgement failed; keeping event queued for retry (status=%d)",
 					   printer_start_status);
-				alarm(5);
+				init_schedule_alarm_earliest(5U);
 			}
 		}
 	}
@@ -8403,7 +8408,7 @@ on_deferred_hotplug_dev(void)
 		logmessage("USB hotplug",
 			   "cannot read deferred modem event markers; preserving pending events for retry (status=%d)",
 			   marker_read_error);
-		alarm(5);
+		init_schedule_alarm_earliest(5U);
 	} else {
 		if (!modem_unplug_pending)
 			modem_unplug_action_done = 0;
@@ -8500,7 +8505,7 @@ on_deferred_hotplug_dev(void)
 		logmessage("USB hotplug",
 			   "deferring modem WAN hotplug transition for retry (mask=%u)",
 			   modem_retry_mask);
-		alarm(5);
+		init_schedule_alarm_earliest(5U);
 	}
 #endif
 }

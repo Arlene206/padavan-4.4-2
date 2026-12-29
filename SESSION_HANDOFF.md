@@ -5,7 +5,7 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: a432ed3f03c20c0e5f505823f61ff976d787039a (`fix(watchdog): verify manual wireless cache marker clear`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: c3167265e5332f29249b0862d6a2e807fc6cd5f4 (`fix(watchdog): retain pending reload cache reset`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
@@ -60,21 +60,22 @@ Continue development on `main`, using one atomic main commit per logical source/
 - The scheduled-path readback fix above is now verified by exact watchdog run #52593462967 on `5ad6880c3991e114db2de9b285e3d911fe874c27`. A second failure mode was then traced in the signal-driven `watchdog_update_wireless_cache()` caller: it did not confirm whether a failed temporary NVRAM clear had nevertheless committed before publishing the fresh radio/guest cache. The current follow-up reuses the same checked-zero gate for this caller and adds explicit no-cache-mutation cases for unreadable/nonzero readback. Its exact-head watchdog/XY-C1 results remain pending.
 
 - The scheduler-side failed-clear path now retains a per-band pending bit until a later checked marker read confirms zero. If both the initial write and immediate readback fail, a subsequent read of zero still triggers cache invalidation; a still-set marker retries the clear, and read errors retain the pending state. Added GNU89 policy tests and source-order contracts.
+
+- New P1 storage/PID 1 defect: `on_deferred_hotplug_dev()` runs only from the `SIGALRM` branch after PID 1 may already have armed an earlier mdev, Optware or notification retry deadline in that same event-loop pass. Ten raw `alarm(5)` calls reset that shared timer and can postpone the earlier deadline. The current source follow-up switches these ten paths to exported `init_schedule_alarm_earliest(5U)`; it also runs the existing precise PID 1 timer policy regression on the storage Actions SHA and checks all ten call sites in the storage caller-graph contract.
 ## Verification boundary
 
 - Exact SHA `5ad6880c3991e114db2de9b285e3d911fe874c27`: watchdog signal lifecycle #52593462967 completed SUCCESS, including GNU89/ASAN/UBSAN wireless tri-state tests and source-order contracts for the scheduled reload-marker readback.
 - Exact SHA `a432ed3f03c20c0e5f505823f61ff976d787039a`: manual wireless cache-refresh readback follow-up was committed; watchdog #52593985661 and XY-C1 #52593985743 were IN_PROGRESS at last inspection. A same-SHA NVRAM transaction audit and Process/DBDC workflows were also running.
 - Exact earlier SHA `b6828d75389b9f7147cc32f2d013598f0ac83776`: Process inventory/lifecycle #52592556771 and AI handoff #52592556884 completed SUCCESS; all 12 push Actions on that SHA completed SUCCESS.
 - WAN route status #52592349412 completed SUCCESS on `3fc33ec6ef37d3150da7dbbbe039543b0be3d62a`. XY-C1 Build/TRX/artifact #52590843453 completed SUCCESS on `b0997cf8f87ab53bfa4122cfb964fd976081c10d`, with a non-expired 13,070,026-byte artifact. Those production snapshots predate the current watchdog source changes.
-- The current pending-latch follow-up has not yet been committed or tested on its own SHA. Exact-head watchdog, Process lifecycle and XY-C1 checks are required.
+- Exact SHA `c3167265e5332f29249b0862d6a2e807fc6cd5f4`: watchdog signal lifecycle #52594542153 completed SUCCESS, including the per-band pending reload latch, GNU89/ASAN/UBSAN policy tests, scheduler ordering assertions and manual cache-refresh contract. Process inventory/lifecycle #52594541906 completed SUCCESS; the umbrella Process inventory #52594541920, XY-C1 #52594542100, NVRAM #52594541928 and Wireless DBDC #52594542065 were still in progress at last inspection.
 - No physical-router L4 test was run.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head watchdog signal lifecycle Actions for the per-band reload pending-latch change; require its GNU89/ASAN/UBSAN regression and source-order contract to pass.
-2. Reconcile manual-cache refresh, NVRAM transaction audit, Process lifecycle, XY-C1 and DBDC workflows on `a432ed3...`; investigate the first failing step if any.
-3. Do not treat older WAN/firmware snapshots as verification of the newer watchdog source. Require same-source firmware successors before claiming L3.
-4. Continue the next distinct P1 lifecycle/network issue after these gates; keep the frozen backup unchanged and L4 NOT VERIFIED.
+1. Inspect exact-head `storage-hotplug-stability` Actions for the deferred-hotplug earliest-alarm fix; require the PID 1 precise-deadline test and all ten source-order/call-site checks to pass.
+2. Inspect exact-head XY-C1 Build/TRX/artifact and Process/NVRAM/DBDC Actions independently; diagnose any failing step and do not wait idly on pending work.
+3. Continue the next distinct P1 lifecycle or network-state defect; keep the frozen backup unchanged and physical-router L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

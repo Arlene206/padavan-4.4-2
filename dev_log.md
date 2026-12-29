@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve PID 1 retry deadlines during deferred storage dispatch
+
+- `init_main_loop()` handles a delivered SIGALRM by attempting mdev recovery and deferred Optware/notification work before calling `on_deferred_hotplug_dev()`. Those earlier operations can arm a nearer deadline for the same shared PID 1 timer.
+- Ten retry/error branches in `on_deferred_hotplug_dev()` used raw `alarm(5)`, replacing that already scheduled deadline with five seconds. A storage marker/probe failure could therefore delay an unrelated earlier mdev or Optware retry.
+- Switched all ten branches to the exported `init_schedule_alarm_earliest(5U)`, which keeps the earlier ITIMER_REAL deadline and its bounded fallback behavior. Added the existing precise PID 1 timer-policy GNU89/ASAN/UBSAN regression to the storage workflow and a caller-graph assertion forbidding raw alarms in this dispatcher.
+- Parent watchdog pending-latch SHA `c3167265e5332f29249b0862d6a2e807fc6cd5f4` passed watchdog run #52594542153. The new storage/XY-C1 exact-SHA checks are pending; no local toolchain or physical-router L4 is claimed.
+
 ## 2026-12-29 — Retain scheduler reload invalidation after failed readback
 
 - The timer-side marker clear can fail and its immediate readback can also fail. The first checked-readback fix preserved caches safely in that tick, but could then lose invalidation if a later successful marker read returned zero.
