@@ -24,8 +24,33 @@ def body(source: str, signature: str) -> str:
 source = (RC / "rc.c").read_text()
 policy = (RC / "wireless_module_load_policy.h").read_text()
 common = (RC / "common_ex.c").read_text()
+rc_header = (RC / "rc.h").read_text()
 
-assert "rc_module_load_verified(module_name, module_param, &ops)" in source
+normalizer = body(
+    policy,
+    "rc_module_name_sysfs_normalize(const char *module_name, char *normalized,"
+)
+assert "module_name[i] == '-'" in normalizer
+assert "? '_' : module_name[i]" in normalizer
+assert "ENAMETOOLONG" in normalizer and "EINVAL" in normalizer
+
+for signature in (
+    "module_parameter_path(char *path",
+    "is_module_loaded_status(const char *module_name)",
+    "get_module_refcount(const char *module_name)",
+):
+    assert "rc_module_name_sysfs_normalize" in body(common, signature), signature
+
+shared_loader = body(
+    common,
+    "module_smart_load_verified(const char *module_name, const char *module_param)"
+)
+assert "rc_module_load_verified(module_name, module_param, &ops)" in shared_loader
+assert "module_smart_load," in shared_loader
+assert "is_module_loaded_status" in shared_loader
+assert "if (status != 0)\\n\\t\\terrno = status;" in shared_loader
+assert "module_smart_load_verified(const char *module_name, const char *module_param);" in rc_header
+
 assert "loaded = ops->is_loaded(module_name);" in policy
 assert "if (loaded < 0)" in policy
 assert "return -loaded;" in policy
@@ -34,13 +59,15 @@ assert '"/sys/module/%s"' in common and "opendir(mod_path)" in common
 assert "if (errno == ENOENT)" in common
 assert "return is_module_loaded_status(module_name) > 0;" in common
 
-for signature in (
-    "load_boot_module(const char *module_name, const char *module_param)",
-    "load_wireless_module(const char *module_name)",
+for signature, expected_call in (
+    ("load_boot_module(const char *module_name, const char *module_param)",
+     "module_smart_load_verified(module_name, module_param)"),
+    ("load_wireless_module(const char *module_name)",
+     "module_smart_load_verified(module_name, NULL)"),
 ):
     loader = " ".join(body(source, signature).split())
-    assert "module_smart_load, is_module_loaded_status" in loader, signature
-    assert "module_smart_load, is_module_loaded)" not in loader, signature
+    assert expected_call in loader, signature
+    assert "module_smart_load, is_module_loaded_status" not in loader, signature
 
 for signature, calls in (
     ("load_usb_modules(void)", (

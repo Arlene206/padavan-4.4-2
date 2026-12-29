@@ -1,3 +1,11 @@
+## 2026-12-29 — Align XY-C1 boot-module checker with shared verified loader
+
+- The exact-head XY-C1 run for 43ae1c6c failed at `scripts/check_rc_boot_module_loads.py`, before firmware compilation. Its first assertion still expected the old inline `rc_module_load_verified(...)` in `rc.c`; the implementation had already moved that adapter to `common_ex.c` and routes both boot and wireless callers through `module_smart_load_verified()`.
+- Updated the checker to follow the actual shared loader boundary, prototype and errno propagation; it now verifies hyphen-to-underscore normalization is applied to module-presence, refcount and parameter sysfs path builders, while preserving checks for checked boot-module callsites and result aggregation.
+- The firmware build did not run on 43ae1c6c because the host contract step failed. A new exact-head XY-C1 action is required; L3 is still not verified.
+
+---
+
 ## 2026-12-29 — Correct C null-character literals in module-name regression
 
 - The first exact-head module workflow exposed an over-escaped '\\0' in the new normalizer and its invalid-input assertions; GNU89 -Werror correctly rejected these as multi-character constants before tests ran.
