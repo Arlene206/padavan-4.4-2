@@ -314,7 +314,7 @@ jobs:
           inventory_diagnostic = chk_compact.index("Unabletoverifyudhcpcstate;refusinggatewayDHCPrenew(error%d)", inventory_failure)
           inventory_restore = chk_compact.index("rc_service_lifecycle_restore_errno(failure_errno);", inventory_diagnostic)
           signal_failure = chk_compact.index("failure_errno=detect_wan_udhcpc_failure_errno(renew_status,errno);", inventory_restore)
-          signal_diagnostic = chk_compact.index("Failedtorequestudhcprenewal(status%d,error%d)", signal_failure)
+          signal_diagnostic = chk_compact.index("Failedtorequestudhcpcrenewal(status%d,error%d)", signal_failure)
           signal_restore = chk_compact.index("rc_service_lifecycle_restore_errno(failure_errno);", signal_diagnostic)
           assert inventory_failure < inventory_diagnostic < inventory_restore < signal_failure < signal_diagnostic < signal_restore
           assert "test_udhcpc_failure_errno_survives_diagnostics" in udhcpc_test
