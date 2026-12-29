@@ -684,6 +684,15 @@ test_reap_polling_preserves_interactive_console_restart_path(void)
 }
 
 static void
+test_failed_recovery_shell_start_yields_to_child_reaper(void)
+{
+	assert(pid1_signal_reap_polling_after_shell_start_failure_should_yield(1, 0) == 1);
+	assert(pid1_signal_reap_polling_after_shell_start_failure_should_yield(1, -1) == 1);
+	assert(pid1_signal_reap_polling_after_shell_start_failure_should_yield(1, 1234) == 0);
+	assert(pid1_signal_reap_polling_after_shell_start_failure_should_yield(0, 0) == 0);
+}
+
+static void
 test_wait_mask_failure_keeps_interactive_console_recovery_available(void)
 {
 	assert(pid1_signal_console_shell_recovery_start_allowed(EIO, 0, 0, 0) == 1);
@@ -1304,6 +1313,7 @@ main(void)
 	test_pid1_mask_recovery_retries_before_normal_wait();
 	test_sigchld_failure_requires_persistent_reap_polling();
 	test_reap_polling_preserves_interactive_console_restart_path();
+	test_failed_recovery_shell_start_yields_to_child_reaper();
 	test_wait_mask_failure_keeps_interactive_console_recovery_available();
 	test_console_shell_async_mode_uses_handler_or_polling();
 	test_console_shell_sigchld_mask_is_required_only_with_handler();

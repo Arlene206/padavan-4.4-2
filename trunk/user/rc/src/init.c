@@ -1786,6 +1786,14 @@ init_main_loop(void)
 					} else {
 						sleep(1);
 					}
+					/*
+					 * If SIGCHLD delivery is unavailable and the recovery-shell
+					 * fork failed, let the outer loop drain unrelated children.
+					 */
+					if (pid1_signal_reap_polling_after_shell_start_failure_should_yield(
+						    pid1_sigchld_reap_polling,
+						    signal_state.console_shell_pid))
+						break;
 					continue;
 				}
 				mask_status = init_signal_mask_update(

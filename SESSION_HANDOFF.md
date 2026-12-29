@@ -5,12 +5,14 @@ Continue development on `main`, using one atomic main commit per logical source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent of this checkpoint: `6bf42f66d86865fdb8f5cbfb853b34ad784bae31` (`test(dnsmasq): allow multiline status publisher call`). Always fetch live `main`; never assume this parent is still HEAD.
+- Parent of this checkpoint: `22eb819298009718e4d689ac3b43ccae4bee6aad` (`test(dnsmasq): align status-aware publisher contracts`). Always fetch live `main`; never assume this parent is still HEAD.
 - Main is the only development branch. Build one complete Git tree/commit and advance with `force:false` plus the fetched SHA as `expected_sha`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it immutable.
 - PR #1 is closed; its CA trust-store change is present in main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
+
+- PID1 recovery-shell fallback defect: when queued-work signal-mask construction fails, SIGCHLD handler installation has also failed (so normal-context WNOHANG polling is active), and recovery-shell `fork()` fails, the fallback branch previously slept and unconditionally continued its inner wait loop. That skipped the outer loop's child reaper indefinitely while fork continued failing. The current source slice adds a policy gate that breaks to the bounded WNOHANG reaper only when polling is active and no console child was published, plus a GNU89 policy regression and source-order contract.
 
 - VPN server callback error paths have been hardened: `ipup_vpns_main()` checks lifecycle-lock release after peer validation, malformed lease identity, callback-mode snapshot and lease-lock acquisition errors; release errors are normalized/logged while preserving the primary errno. Firewall-add and lease-append cleanup also check lease/lifecycle lock releases.
 - VPN lease inventory cleanup now checks close/unlock failures in `clear_vpns_lease_file()` and append/rollback cleanup in `append_vpns_lease_record()`/`rollback_vpns_lease_append()`. The current commit extends the same rule to `vpns_prune_lease_file()`, including source/output stream closes, source/temp descriptor closes and staged temporary-file unlink. Cleanup-only failure is returned; a prior parse/I/O failure remains authoritative.
@@ -33,6 +35,9 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Verification boundary
 
+- On exact workflow SHA `22eb819298009718e4d689ac3b43ccae4bee6aad`, DNSMasq #52582817635, HTTPD security #52582817666, AI handoff docs #52582817695 and workflow file-size guard #52582817705 all completed SUCCESS. The same exact-SHA push set also passed MiniUPnP select/SSDP/NFQUEUE/UDP regressions, the 802.1x event-loop/RADIUS regression and MiniUPnP parser/text-input checks.
+- Production SHA `01dc717ced77ef65b647f67593d04caaac979add` has XY-C1 #52581674841 SUCCESS including Build, TRX and artifact upload. Wireless DBDC #52581674856 has both JCG-836PRO and JCG-Q10Pro jobs SUCCESS, each including Build, TRX and artifact upload.
+
 - The previous system-time cleanup commit had a file-path mapping error in its Git tree: its `rc.c` production fix is intact, but the policy header, C test, checker, workflow, handoff and dev log were displaced one path each. This recovery commit restores each file to its correct path and corrects the checker newline literal. No test result is inferred from the displaced tree.
 
 - Prune commit `035a64291377dd7db19af981971991903ea2ac55` had its VPN checker fail with a literal-newline delimiter `ValueError`; commit `0273ff06753904f886ee64b545ebb17752dd1211` corrected all three newline slicers. Exact-head VPN lifecycle #52573987518 then completed SUCCESS (including all C policy and Python integration checks).
@@ -42,10 +47,10 @@ Continue development on `main`, using one atomic main commit per logical source/
 
 ## Exact first action for the next GPT
 
-1. Complete the current checker-only repair in both `.github/workflows/dnsmasq-lifecycle.yml` and `.github/workflows/httpd-security.yml`: normalize the `fill_static_ethers()` body and assert the full `dnsmasq_file_publish_set_with_cleanup_status(..., &publish_cleanup_status)` call, not the legacy call/signature. DNSMasq #52582100363 and HTTPD #52582100372 on `d762e695` failed only at these stale source contracts after their preceding focused C regressions passed; a one-token DNS-only follow-up is already on `6bf42f6` but did not yet address the cleanup-status argument or HTTPD workflow.
-2. Inspect DNSMasq and HTTPD Actions on the corrected commit's exact SHA; repair any new failure using job logs. Do not count the d762 runs as PASS.
-3. Poll XY-C1 #52581674841 and Wireless DBDC #52581674856 on product-source SHA `01dc717ced77ef65b647f67593d04caaac979add`. Their host validation passed; XY-C1 and both DBDC board builds were still running with TRX/artifact pending at last poll. Firmware L3 remains unverified until Build/TRX/artifact all pass on that same production SHA.
-4. Continue independent P1 service-lifecycle, WAN, PPP and process-inventory review while unrelated Actions are pending; only implement caller-backed defects with focused regressions.
+1. Inspect the PID 1 emergency shutdown grace-wait workflow triggered by this checkpoint's exact commit. Verify the GNU89/ASAN/UBSAN signal-policy regression and `scripts/check_pid1_signal_contract.py`; use the exact job log to correct any failure. Do not treat queued or pending checks as PASS.
+2. Confirm the source-build evidence on production SHA `01dc717ced77ef65b647f67593d04caaac979add`: XY-C1 #52581674841 completed Build/TRX/artifact successfully; both DBDC board jobs in #52581674856 completed Build/TRX/artifact successfully.
+3. Continue independent P1 process-inventory, WAN and PPP review. No additional caller-backed defect was confirmed in the current inspection; do not manufacture a change without a reproducible failure.
+4. Always fetch live `main` before another atomic commit. Keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
 
 ## Mandatory handoff checkpoint
 

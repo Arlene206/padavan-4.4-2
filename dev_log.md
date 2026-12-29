@@ -1,3 +1,9 @@
+## 2026-12-29 — Yield PID1 wait-mask fallback to the child reaper after fork failure
+
+- Confirmed a liveness defect in `init_main_loop()`: when queued-work mask construction fails and SIGCHLD installation is unavailable, the recovery-shell path relies on normal-context WNOHANG polling. If `run_shell()` then fails to fork, the branch slept and unconditionally continued its inner wait loop. With no published console child and no SIGCHLD handler, unrelated exited children could remain zombies while repeated shell starts failed.
+- Added a narrow policy gate: when polling is active and no console child PID was published, break out of the wait loop so the outer loop performs its bounded child drain. Successful shell startup and handler-backed operation keep their existing paths.
+- Added GNU89 policy cases for active polling with no PID / failed PID, a tracked shell PID, and polling disabled. Extended the PID1 source checker to require the gate after the shell attempt and before the unconditional `continue`. Exact-head Actions are the required test result; no local cross-toolchain result is claimed.
+
 ## 2026-12-29 — Normalize DNSMasq cleanup-status publisher contracts in both workflows
 
 - DNSMasq #52582100363 and HTTPD #52582100372 on `d762e695200123eb6aa671e8e42b04555cb3f3a6` both passed their preceding focused C regression steps and then failed stale inline source contracts. Production `fill_static_ethers()` wraps the new publisher call after its opening parenthesis and now supplies `&publish_cleanup_status`; the former assertions expected the old one-line call / four-argument suffix.

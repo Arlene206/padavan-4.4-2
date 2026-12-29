@@ -244,6 +244,20 @@ wait_mask_retry_at = main_loop_compact.index("mask_status=init_signal_mask_updat
 wait_mask_failure_branch = main_loop_compact[wait_mask_failure_at:wait_mask_retry_at]
 assert "pid1_signal_console_shell_recovery_start_allowed(wait_mask_build_status,noconsole,signal_state.shutdown_pending,signal_state.console_shell_pid)" in wait_mask_failure_branch
 assert "run_shell(0,pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling),sigchld_handler_status)" in wait_mask_failure_branch
+reaper_yield = (
+    "if(pid1_signal_reap_polling_after_shell_start_failure_should_yield("
+    "pid1_sigchld_reap_polling,signal_state.console_shell_pid))break;"
+)
+assert reaper_yield in wait_mask_failure_branch
+assert wait_mask_failure_branch.index("run_shell(") < wait_mask_failure_branch.index(reaper_yield)
+assert wait_mask_failure_branch.index(reaper_yield) < wait_mask_failure_branch.index("continue;")
+reaper_yield_policy = body(
+    policy,
+    "pid1_signal_reap_polling_after_shell_start_failure_should_yield("
+)
+assert "return reap_polling != 0 && console_shell_pid <= 0;" in reaper_yield_policy
+assert "test_failed_recovery_shell_start_yields_to_child_reaper" in pid1_test
+assert "test_failed_recovery_shell_start_yields_to_child_reaper();" in pid1_test
 assert "if(pid1_sigchld_reap_polling)break;" in main_loop_compact
 assert "failed shell start must not starve the periodic child drain" in main_loop
 assert "pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling)" in main_loop_compact

@@ -627,6 +627,14 @@ pid1_signal_reap_polling_should_yield(int reap_polling, int noconsole,
 		(noconsole != 0 || console_shell_pid > 0);
 }
 
+/* A failed recovery-shell fork must yield to the normal-context child poller. */
+static inline int
+pid1_signal_reap_polling_after_shell_start_failure_should_yield(
+	int reap_polling, int console_shell_pid)
+{
+	return reap_polling != 0 && console_shell_pid <= 0;
+}
+
 /*
  * If the queued-work mask cannot be built, keep the interactive recovery
  * console alive while the normal-context child reaper remains active instead
