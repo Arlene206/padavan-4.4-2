@@ -2,35 +2,38 @@
 
 ## Current repository state
 
-- Main parent for this source slice: `5096111874d29ae23125e455494d30cbe7e29875`; the current slice clears stale errno before the ASUS infosvr restart stop operation and strengthens its source/runtime regression coverage.
+- Current `main` parent for this source slice: `f131520b48de6ad5be5345cbdeeb550f5ad3dca8`.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup recovery and backup audit were completed earlier; do not repeat.
-- The deferred MTD Optware startup/retry poll fix is committed at `8796efbbf8d3e7dcb45d1eacef8deb39732c645e`. Its exact-main Process inventory/lifecycle umbrella run #52464822282 PASSed on predecessor main SHA `5096111874d29ae23125e455494d30cbe7e29875`; the dedicated process inventory run #52464822297, HTTPD security #52464822520 and SQM lifecycle #52464822220 also PASSed on that SHA.
-- XY-C1 run #52464822190 on predecessor SHA `5096111874d29ae23125e455494d30cbe7e29875` had passed its host regressions, including the RWFS/Optware integration, and was still at `Build XY-C1`; TRX verification and artifact upload had not completed at the last observation. This does not validate a later production SHA.
-- The frozen backup branch is unchanged. Main-only work uses a complete Git tree and one atomic main commit per logical task, then a non-forced expected-SHA ref update. Never force push or create a work branch/PR.
+- PID 1 recovery-console global child-polling fix: `0cbb62be40bd0002f5a5fc4305ef6b4ed6fe9d57`; exact PID1 mdev run #52462359431 PASS on `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`. PID1 emergency shutdown, AI handoff docs, HTTPD security and 802.1x all PASS on exact SHA `b69f8322623c0ecb47d934504c5253205d761abc`.
+- Optware deferred retry polling fix: `8796efbbf8d3e7dcb45d1eacef8deb39732c645e`; process inventory/lifecycle #52463853383 PASS, inventory artifact #52463853628 PASS, NVRAM transaction audit #52463853739 PASS.
+- SQM active-state marker hardening: `542de590b8e3928dc010e162a2f387f442935622` and `5096111874d29ae23125e455494d30cbe7e29875`; exact SQM regression #52464822220 PASS on `5096111874d29ae23125e455494d30cbe7e29875`.
+- Concurrent Infosvr stale-errno cleanup fix is in `f131520b48de6ad5be5345cbdeeb550f5ad3dca8`; its exact-head Actions had not yet been observed at the time of this handoff update.
+- On predecessor `5096111874d29ae23125e455494d30cbe7e29875`: Process inventory/lifecycle #52464822282 PASS (156/156 steps); HTTPD #52464822520 PASS; SQM #52464822220 PASS; process inventory artifact #52464822297 PASS. XY-C1 #52464822190 was IN_PROGRESS at last poll; check Build, TRX and upload steps for final result.
+- XY-C1 run #52462359324 PASSed host checks, Build XY-C1, TRX verification and artifact upload on exact production SHA `21809c1a0d6c2b72981c3a9200c17fa7bbb76a9b`. This L3 evidence applies only to that old SHA; later production-source changes require a new same-SHA build. Physical-router L4 remains NOT VERIFIED.
+- Frozen branch must not be changed. Main-only work uses one complete Git tree and one atomic main commit per logical task, then a non-forced expected-SHA ref update. Never force push or create a work branch/PR.
 
 ## Active task
 
-Fix stale errno capture in `restart_infosvr_unlocked()`.
+Prevent XUPnPD from signalling unrelated services if session isolation fails.
 
-- The function captured `stop_errno = errno` immediately after `stop_infosvr_unlocked()` but did not clear errno first. Successful NVRAM/readiness work can leave an unrelated value; if the stop returns failure without setting errno, that earlier value is incorrectly attributed to the stop.
-- Clear errno immediately before the stop operation, preserving the existing full process inventory as the authority for restart safety.
-- The source checker now requires reset → stop → errno capture ordering; the GNU89 errno-policy regression models a pre-existing EACCES and confirms the missing operation errno normalizes to EIO.
+- `lua_core_mainloop()` ignored the return from `setsid()` but later unconditionally called `kill(0, SIGTERM)`. That signal targets every process in the caller's process group; if `setsid()` fails while the process is a group leader, the group may still include unrelated services.
+- The fix gates group shutdown on a positive session ID. Failure logs the error, runs shared Lua `atexit` callbacks plus SSDP/listener/timer cleanup, then returns before creating event-loop pipes or reaching `kill(0,SIGTERM)`. Normal return lets `xupnpd_main.lua` execute PID-file cleanup.
+- Added GNU++98 policy regression and source-contract checks for failed/successful session setup, cleanup ordering and the unreachable group-signal path on failure.
 
 ## Verification boundary
 
-- The predecessor SHA `5096111874d29ae23125e455494d30cbe7e29875` has exact Process inventory/lifecycle PASS (#52464822282), dedicated process inventory PASS (#52464822297), HTTPD security PASS (#52464822520) and SQM lifecycle PASS (#52464822220).
-- XY-C1 #52464822190 on that predecessor SHA was in progress at Build XY-C1 after host checks passed. Check its final result, but its result is not evidence for the new source SHA.
-- New exact-head Infosvr packet/lifecycle, Process, and XY-C1 Actions must be checked after this atomic commit. L3 requires Build XY-C1, TRX verification and artifact upload all PASS on the same production SHA.
+- Exact-head XUPnPD restart/PID-generation and XY-C1 Actions for the new source SHA must pass before this task is closed. The source change affects firmware; L3 remains PENDING until Build XY-C1, TRX verification and artifact upload all succeed on the same SHA.
+- On predecessor `5096111874d29ae23125e455494d30cbe7e29875`, Process inventory/lifecycle #52464822282, HTTPD #52464822520, SQM #52464822220 and inventory artifact #52464822297 PASS. XY-C1 #52464822190 remained in progress at last observation.
 - Physical-router L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Inspect every push Action attached to the new main SHA, especially `infosvr packet and signal lifecycle stability`, Process inventory/lifecycle and XY-C1. First poll the predecessor XY-C1 run #52464822190 to record whether its Build/TRX/artifact finished, then diagnose any failure from the new exact-SHA job logs. While firmware build or unrelated Actions remain pending, continue a distinct caller-backed reliability fix. Do not repeat startup recovery or closed backup/storage/wireless/firewall/IPv6/PPP reviews.
+Poll every Action on the new main SHA. Confirm the XUPnPD GNU++98/ASan/UBSan regression and source checker, Process inventory/lifecycle, Infosvr and XY-C1. Explicitly verify Build XY-C1, TRX output and artifact upload on that same SHA. Diagnose failures from logs; when independent jobs are pending, continue another caller-backed reliability fix rather than waiting. Do not repeat startup recovery or completed USB-storage/wireless/firewall/IPv6/PPP/Optware audits.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state before ending. If facts or the first action materially changed, update this handoff; otherwise leave it untouched and do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state before ending. Update only when facts materially change; otherwise do not create a no-op commit.
 
 # Cross-session execution mandate
 
-Before context exhaustion, finish the current safe slice, commit it atomically, and inspect the exact-SHA Actions results. Continue across GPT conversations: recover once, then execute without repeating completed audits. Use one atomic main commit for each logical source/test task: create all blobs, one complete tree, and one commit, then update `main` non-forced with `expected_sha`. Never force push or expose partial multi-file commits. Do not ask the user what to do next.
+Before context exhaustion, finish the current safe slice, commit it atomically, and inspect exact-SHA Actions. Continue across GPT conversations: recover once, then execute without repeating completed audits. Use one atomic main commit per logical source/test task: create all blobs, one complete tree and one commit, then update `main` non-forced with `expected_sha`. Never force push or expose partial multi-file commits. Do not ask the user what to do next.

@@ -166,8 +166,17 @@ static void test_restart_signal_requires_same_generation(void)
     assert(!xupnpd_restart_signal_allowed(1, EIO, 0));
 }
 
+static void test_session_shutdown_requires_isolated_session(void)
+{
+    assert(!xupnpd_session_group_shutdown_allowed(-1));
+    assert(!xupnpd_session_group_shutdown_allowed(0));
+    assert(xupnpd_session_group_shutdown_allowed(1));
+    assert(xupnpd_session_group_shutdown_allowed(4242));
+}
+
 int main(void)
 {
+    test_session_shutdown_requires_isolated_session();
     test_pidfile_identity_parser();
     test_proc_stat_start_time_parser();
     test_stale_restart_decision_requires_exact_generation();

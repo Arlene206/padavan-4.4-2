@@ -1179,16 +1179,64 @@ static int lua_core_sendevent(lua_State* L)
 }
 
 
+static void lua_core_run_atexit(lua_State* L)
+{
+    using namespace core;
+
+    lua_getglobal(L,"atexit");
+    lua_pushnil(L);
+    while(lua_next(L,-2))
+    {
+        if(lua_type(L,-1)==LUA_TFUNCTION)
+        {
+            if(lua_pcall(L,0,0,0))
+            {
+                if(!detached)
+                    fprintf(stderr,"%s\n",lua_tostring(L,-1));
+                else
+                    syslog(LOG_INFO,"%s",lua_tostring(L,-1));
+                lua_pop(L,1);
+            }
+        }else
+            lua_pop(L,1);
+    }
+    lua_pop(L,1);
+}
+
+
 static int lua_core_mainloop(lua_State* L)
 {
     using namespace core;
+    int session_status;
+    int session_error;
 
     start_time=time(0);
 
     if(__sig_quit)
         return 0;
 
-    setsid();
+    /*
+     * Shutdown signals the entire process group. This is safe only after
+     * the daemon owns a new session; otherwise unrelated services may be
+     * included in that group.
+     */
+    session_status = setsid();
+    if (!xupnpd_session_group_shutdown_allowed(session_status)) {
+        session_error = errno ? errno : EPERM;
+        if (!detached)
+            fprintf(stderr,
+                    "cannot isolate xupnpd process group; refusing group shutdown: %s\n",
+                    strerror(session_error));
+        else
+            syslog(LOG_ERR,
+                   "cannot isolate xupnpd process group; refusing group shutdown: %s",
+                   strerror(session_error));
+        lua_core_run_atexit(L);
+        ssdp_done();
+        listener_clear();
+        timer_clear();
+        return 0;
+    }
 
     if(socketpair(PF_LOCAL,SOCK_STREAM,0,__sig_pipe))
         return luaL_error(L,"socketpair fail, can't create signal pipe");
@@ -1272,24 +1320,7 @@ static int lua_core_mainloop(lua_State* L)
 
     sigprocmask(SIG_UNBLOCK,&full_sig_set,0);
 
-    lua_getglobal(L,"atexit");
-    lua_pushnil(L);
-    while(lua_next(L,-2))
-    {
-        if(lua_type(L,-1)==LUA_TFUNCTION)
-        {
-            if(lua_pcall(L,0,0,0))
-            {
-                if(!detached)
-                    fprintf(stderr,"%s\n",lua_tostring(L,-1));
-                else
-                    syslog(LOG_INFO,"%s",lua_tostring(L,-1));
-                lua_pop(L,1);
-            }
-        }else
-            lua_pop(L,1);
-    }
-    lua_pop(L,1);
+    lua_core_run_atexit(L);
 
     ssdp_done();
     listener_clear();

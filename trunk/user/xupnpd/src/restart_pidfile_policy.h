@@ -241,4 +241,11 @@ xupnpd_restart_signal_allowed(int generation_state, int pidfile_status,
     return pidfile_status == ENOENT;
 }
 
+/* Process-group shutdown is safe only after setsid() returns a valid session ID. */
+static inline int
+xupnpd_session_group_shutdown_allowed(int session_id)
+{
+    return session_id > 0;
+}
+
 #endif /* XUPNPD_RESTART_PIDFILE_POLICY_H */

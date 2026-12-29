@@ -1,3 +1,9 @@
+## 2026-12-29 — Fail closed when XUPnPD cannot isolate its process group
+
+- `lua_core_mainloop()` ignored `setsid()` failure but later unconditionally called `kill(0,SIGTERM)`. That syscall signals every process in the caller's process group; if session creation fails while the process is already a group leader, the group may include unrelated services.
+- Added a positive-session-ID guard before event-loop setup. On failure, XUPnPD logs and runs shared Lua atexit, SSDP, listener and timer cleanup, then returns normally before the group-wide signal. The Lua startup script can still remove its PID file.
+- Added GNU++98 policy regression and extended `scripts/check_xupnpd_restart_pidfile.py` to verify guard ordering, early cleanup and that failure cannot reach `kill(0,SIGTERM)`. Exact-head XUPnPD and XY-C1 Actions are pending.
+
 ## 2026-12-29 — Clear stale errno before the infosvr restart stop operation
 
 - Found an errno-attribution gap in `restart_infosvr_unlocked()`: unlike `stop_infosvr()` and the neighboring crond/rstats/networkmap lifecycle paths, it invoked `stop_infosvr_unlocked()` without first clearing errno, then captured errno as though it belonged to that stop. A successful configuration/readiness probe could therefore leave an unrelated errno to be reported as the stop failure when the stop operation did not set errno.
