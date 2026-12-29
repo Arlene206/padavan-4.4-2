@@ -1,3 +1,8 @@
+## 2026-12-28 — Migrate process-lifecycle service stop extractors
+
+- Exact e555 process-lifecycle Actions failed after the product regressions passed: check_process_lifecycle_integration.py still extracted four service stop groups from the public stop_services(int stopall) wrapper. The refactor moved the full checked sequence into stop_services_internal(int stopall, int stop_usb_printer), with the public wrapper only forwarding arguments.
+- Retargeted all four Ralink IAPP, AliDDNS, SQM and service-stop-order source checks to the shared implementation. This is a test-contract-only change; exact-head rerun pending.
+
 ## 2026-12-28 — Include transactional printer stop in XY-C1 firmware contract
 
 - The XY-C1 firmware notification checker had the remaining pre-flash stop list but did not include usb_stop_status = stop_usb_printer_spoolers_with_rollback(). The actual code captures its errno independently between MiniUPnPd and printer-excluded generic services; exact 4b00c4b XY-C1 failed the old count/list contract after the previous API migration.

@@ -1867,7 +1867,7 @@ for signature, errno_vars in (
         return_at = compact_body.find("return-1;", restore_at)
         assert return_at > restore_at
 print("Firmware-update background snapshot errno-preservation contract: PASS")
-iappd_stop_group = c_function_body(services_source, "stop_services(int stopall)")
+iappd_stop_group = c_function_body(services_source, "stop_services_internal(int stopall, int stop_usb_printer)")
 assert "stop_ralink_iappd_script()" in iappd_stop_group
 iappd_stop_helper = c_function_body(services_source, "stop_ralink_iappd_script(void)")
 iappd_stop_compact = "".join(iappd_stop_helper.split())
@@ -1886,7 +1886,7 @@ assert "int stop_wireguard(void)" in services_source
 assert 'eval("/usr/bin/wireguard.sh","stop")' in services_source
 assert "start_wireguard()" in rc_source
 
-aliddns_stop_group = c_function_body(services_source, "stop_services(int stopall)")
+aliddns_stop_group = c_function_body(services_source, "stop_services_internal(int stopall, int stop_usb_printer)")
 assert "stop_aliddns()" in aliddns_stop_group
 assert aliddns_stop_group.index("stop_smartdns()") < aliddns_stop_group.index("stop_aliddns()")
 assert aliddns_stop_group.index("stop_aliddns()") < aliddns_stop_group.index("stop_ttyd()")
@@ -1928,7 +1928,7 @@ assert aliddns_restore_compact.index("start_status=start_aliddns();") < aliddns_
 assert aliddns_restore_compact.index("presence=firmware_update_aliddns_process_presence(&scan_error);") < aliddns_restore_compact.index("firmware_update_service_restore_postcondition_status(")
 assert "errno=start_errno>0?start_errno:EIO;" in aliddns_restore_compact
 
-sqm_stop_group = c_function_body(services_source, "stop_services(int stopall)")
+sqm_stop_group = c_function_body(services_source, "stop_services_internal(int stopall, int stop_usb_printer)")
 assert sqm_stop_group.index("stop_ddnsto()") < sqm_stop_group.index("stop_sqm()")
 assert sqm_stop_group.index("stop_sqm()") < sqm_stop_group.index("stop_aldriver()")
 assert "firmware_update_snapshot_sqm_service(snapshot)" in firmware_snapshot
@@ -6255,7 +6255,7 @@ record_macro = "".join(services_stop_source[record_macro_start:record_macro_end]
 assert "RC_SERVICE_STOP_INVOKE(operation_status,operation)" in record_macro
 assert "record_service_stop_status(first_status,first_errno,service_name,operation_status)" in record_macro
 
-stop_services_body = c_function_body(services_stop_source, "stop_services(int stopall)")
+stop_services_body = c_function_body(services_stop_source, "stop_services_internal(int stopall, int stop_usb_printer)")
 stop_services_compact = "".join(stop_services_body.split())
 assert stop_services_compact.count("RECORD_SERVICE_STOP(&stop_status,&stop_errno,") >= 25
 assert "record_service_stop_status(&stop_status" not in stop_services_compact
