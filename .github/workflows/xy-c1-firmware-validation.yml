@@ -28,6 +28,7 @@ on:
       - "trunk/user/wireguard/**"
       - "trunk/user/wg-quick/**"
       - ".github/workflows/xy-c1-firmware-validation.yml"
+      - ".github/workflows/wireless-dbdc-build.yml"
       - "trunk/user/wpa_supplicant/src/wpa_supplicant/**"
       - "trunk/user/lldt/**"
       - "trunk/user/pppoe/Makefile"

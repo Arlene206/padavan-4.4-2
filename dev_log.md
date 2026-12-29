@@ -1,3 +1,11 @@
+## 2026-12-29 — Run both target firmware gates when boot-module checker changes
+
+- The XY-C1 workflow already includes `scripts/check_rc_boot_module_loads.py` in its push paths. The Wireless DBDC workflow did not, so a checker-only update could leave DBDC artifacts on an earlier commit even though the boot-module validation contract changed.
+- Added the checker to both DBDC push and pull-request path filters, and made the XY-C1 gate trigger when the DBDC workflow definition changes. This keeps the two target firmware validation gates aligned on the same source SHA when the checker/path contract is updated.
+- This is CI trigger wiring only; firmware build evidence must still be read from the resulting exact-head runs.
+
+---
+
 ## 2026-12-29 — Fix boot-module checker errno assertion escaping
 
 - Corrected the Python source-contract literal so it compares against the actual newline/tab sequence inside the verified-loader wrapper instead of a literal backslash sequence.
