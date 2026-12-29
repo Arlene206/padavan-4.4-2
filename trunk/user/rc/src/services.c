@@ -772,25 +772,26 @@ optional_daemon_rollback_failed_start(const char *service_name,
 				      int start_status, int start_errno)
 {
 	int stop_status = 0;
+	int stop_errno = 0;
 	int scan_error = 0;
 	int saved_errno;
 	int result;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
-	result = detached_daemon_start_rollback_with_grace_ops(
+	result = detached_daemon_start_rollback_with_grace_ops_and_errno(
 		start_status, start_errno, optional_daemon_rollback_stop,
 		optional_daemon_rollback_scan, optional_daemon_rollback_wait,
 		(void *)service_name, PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
-		3U, &stop_status, &final_state, &scan_error);
+		3U, &stop_status, &stop_errno, &final_state, &scan_error);
 	saved_errno = errno;
 	if (final_state == PROCESS_PRESENCE_ABSENT) {
 		logmessage(LOGNAME,
-			   "%s startup rollback confirmed process absent (stop_status=%d)",
-			   service_name, stop_status);
+			   "%s startup rollback confirmed process absent (stop_status=%d, stop_errno=%d)",
+			   service_name, stop_status, stop_errno);
 	} else {
 		logmessage(LOGNAME,
-			   "%s startup rollback incomplete (primary_status=%d, stop_status=%d, process_state=%d, scan_error=%d)",
-			   service_name, start_status, stop_status, final_state, scan_error);
+			   "%s startup rollback incomplete (primary_status=%d, stop_status=%d, stop_errno=%d, process_state=%d, scan_error=%d)",
+			   service_name, start_status, stop_status, stop_errno, final_state, scan_error);
 	}
 	errno = saved_errno;
 	return result;

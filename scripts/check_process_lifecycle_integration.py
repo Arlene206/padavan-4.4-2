@@ -4885,12 +4885,22 @@ optional_wait = c_function_body(
     services_source,
     "optional_daemon_rollback_wait(void *context, unsigned int seconds)",
 )
-assert "detached_daemon_start_rollback_with_grace_ops(" in optional_rollback
+assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in optional_rollback
+assert "&stop_status, &stop_errno, &final_state, &scan_error" in optional_rollback
+assert "stop_errno=%d" in optional_rollback
+assert "saved_errno = errno;" in optional_rollback
+assert "errno = saved_errno;" in optional_rollback
+assert "return result;" in optional_rollback
 assert "optional_daemon_rollback_wait" in optional_rollback
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in optional_rollback
 assert "3U" in optional_rollback
 assert "detached_daemon_start_rollback_with_ops(" not in optional_rollback
 assert "service_wait_seconds(seconds)" in optional_wait
+detached_daemon_policy_test = (
+    root / "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
+).read_text()
+assert "test_initial_stop_errno_survives_grace_inventory_scans(void)" in detached_daemon_policy_test
+assert "test_initial_stop_errno_survives_grace_inventory_scans();" in detached_daemon_policy_test
 
 optional_start_contracts = (
     ("start_infosvr_unlocked(void)", "adsc_enable"),
