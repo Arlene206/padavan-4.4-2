@@ -1,3 +1,9 @@
+## 2026-12-29 — Preserve interface errors when manually disabling guest APs
+
+- Both band-specific guest AP disable paths still passed interface-down results through Boolean `wif_control_success()` and replaced every failure with generic `-EIO`, discarding the real backend errno.
+- 5GHz and 2.4GHz paths now clear errno, capture the raw `wif_control()` result and errno immediately, and normalize through the same tested radio policy used by fail-closed rollback. Scheduler state publication remains gated on successful down confirmation.
+- Extended the production source checker to enforce the capture/normalization order in both band paths. Existing policy regressions cover backend errno, absent VIF and first-error precedence. No local build or hardware test is claimed; exact-SHA Actions remain the validation gate.
+
 ## 2026-12-29 — AP-client WAN coherent mode snapshot and status audit
 
 - Fixed the APCLI configuration-generation race: mode, WISP band and MAN interface are now captured in one NVRAM transaction. Existing snapshot API compatibility is retained.

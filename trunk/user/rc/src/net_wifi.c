@@ -5501,6 +5501,7 @@ control_guest_wl(int guest_on, int manual)
 	int operation_status;
 	int isolation_status;
 	int state_status;
+	int down_status, down_errno;
 	int activation_policy_status = 0;
 	int main_is_up = 0;
 	int guest_is_up = 0;
@@ -5628,13 +5629,15 @@ control_guest_wl(int guest_on, int manual)
 	} else {
 		/* Unknown state still triggers best-effort down and bridge detach. */
 		if (state_status != 0 || guest_is_up) {
-			if (!wif_control_success(ifname_ap, 0)) {
-				errno = EIO;
-				wireless_guest_isolation_status_record(&control_status,
-					"bring down 5GHz guest AP", -EIO);
-			} else if (guest_is_up) {
+			errno = 0;
+			down_status = wif_control(ifname_ap, 0);
+			down_errno = errno;
+			down_status = wireless_radio_interface_rollback_down_status(
+				state_status, down_status, down_errno);
+			wireless_guest_isolation_record(&control_status,
+				"bring down 5GHz guest AP", down_status);
+			if (down_status == 0 && guest_is_up)
 				is_ap_changed = 1;
-			}
 		}
 		operation_status = wireless_guest_bridge_membership_record(&control_status,
 			"detach 5GHz guest AP from LAN bridge", ifname_ap, 0);
@@ -5685,6 +5688,7 @@ control_guest_rt(int guest_on, int manual)
 	int operation_status;
 	int isolation_status;
 	int state_status;
+	int down_status, down_errno;
 	int main_is_up = 0;
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
@@ -5858,13 +5862,15 @@ control_guest_rt(int guest_on, int manual)
 	} else {
 		/* Unknown state still triggers best-effort down and bridge detach. */
 		if (state_status != 0 || guest_is_up) {
-			if (!wif_control_success(ifname_ap, 0)) {
-				errno = EIO;
-				wireless_guest_isolation_status_record(&control_status,
-					"bring down 2.4GHz guest AP", -EIO);
-			} else if (guest_is_up) {
+			errno = 0;
+			down_status = wif_control(ifname_ap, 0);
+			down_errno = errno;
+			down_status = wireless_radio_interface_rollback_down_status(
+				state_status, down_status, down_errno);
+			wireless_guest_isolation_record(&control_status,
+				"bring down 2.4GHz guest AP", down_status);
+			if (down_status == 0 && guest_is_up)
 				is_ap_changed = 1;
-			}
 		}
 #if defined(USE_RT3352_MII)
 		if (ap_mode_known) {

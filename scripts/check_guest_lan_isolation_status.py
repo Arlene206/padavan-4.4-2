@@ -437,6 +437,25 @@ assert "wireless_guest_interface_state_checked(rollback->ifname_ap," in bring_do
 assert "wireless_guest_interface_state_checked(rollback->ifname_ap," in verify_down
 assert "wireless_radio_interface_rollback_down_status" in radio_policy
 assert "test_guest_rollback_down_status_preserves_first_errno" in regression
+
+for signature, band in (
+    ("control_guest_wl(int guest_on, int manual)", "5GHz"),
+    ("control_guest_rt(int guest_on, int manual)", "2.4GHz"),
+):
+    control = function_body(wifi, signature)
+    control_compact = "".join(control.split())
+    down_status_order = (
+        "errno=0;",
+        "down_status=wif_control(ifname_ap,0);",
+        "down_errno=errno;",
+        "down_status=wireless_radio_interface_rollback_down_status(state_status,down_status,down_errno);",
+        f'wireless_guest_isolation_record(&control_status,"bring down {band} guest AP",down_status);',
+    )
+    assert all(marker in control_compact for marker in down_status_order), band
+    assert [control_compact.index(marker) for marker in down_status_order] == sorted(
+        control_compact.index(marker) for marker in down_status_order
+    ), band
+    assert "if(down_status==0&&guest_is_up)is_ap_changed=1;" in control_compact, band
 assert "if (status != 0)" in verify_down
 assert "is_interface_up(" not in bring_down
 assert "is_interface_up(" not in verify_down
