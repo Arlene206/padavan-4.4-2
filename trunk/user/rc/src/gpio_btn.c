@@ -15,6 +15,7 @@
 #include "rc.h"
 #include "gpio_pins.h"
 #include "gpio_btn_daemon_policy.h"
+#include "service_start_status.h"
 #include "detached_daemon_start_policy.h"
 #include "gpio_btn_signal_policy.h"
 #include "service_wait_policy.h"
@@ -377,6 +378,7 @@ int start_gpio_btn(void)
 	int attempt;
 	int scan_error;
 	int start_errno;
+	int launch_errno;
 	enum process_presence presence;
 
 	presence = gpio_btn_process_presence(&scan_error);
@@ -389,10 +391,11 @@ int start_gpio_btn(void)
 		return status;
 	}
 
+	errno = 0;
 	launch_status = eval("/sbin/gpio_btn");
+	launch_errno = errno;
 	if (launch_status != 0) {
-		start_errno = errno > 0 ? errno :
-			(launch_status > 0 ? launch_status : EIO);
+		start_errno = rc_service_eval_failure_errno(launch_status, launch_errno);
 		status = gpio_btn_start_policy_status(launch_status,
 					      PROCESS_PRESENCE_UNKNOWN);
 		status = gpio_btn_start_failure_recover(status, start_errno);

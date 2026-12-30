@@ -77,6 +77,7 @@ package_makefile = read("trunk/user/rc/Makefile")
 workflow = read(".github/workflows/gpio-btn-lifecycle.yml")
 
 assert '#include "gpio_btn_daemon_policy.h"' in gpio
+assert '#include "service_start_status.h"' in gpio
 assert '#include "gpio_btn_timing_policy.h"' in gpio
 assert "#include \"process_inventory.h\"" in policy
 assert "#define GPIO_BTN_START_WAIT_ATTEMPTS 4" in policy
@@ -96,7 +97,15 @@ existing = start.index("presence = gpio_btn_process_presence(&scan_error);")
 running_gate = start.index("presence == PROCESS_PRESENCE_RUNNING", existing)
 unknown_gate = start.index("presence == PROCESS_PRESENCE_UNKNOWN", running_gate)
 launch = start.index('launch_status = eval("/sbin/gpio_btn");')
+launch_errno_reset = start.rindex("errno = 0;", 0, launch)
+launch_errno_capture = start.index("launch_errno = errno;", launch)
 launch_error = start.index("if (launch_status != 0)", launch)
+launch_failure_errno = start.index(
+    "start_errno = rc_service_eval_failure_errno(launch_status, launch_errno);",
+    launch_error,
+)
+assert launch_errno_reset < launch < launch_errno_capture < launch_error < launch_failure_errno
+assert "(launch_status > 0 ? launch_status : EIO)" not in start
 service_wait = function_body(gpio, "static int\ngpio_btn_service_wait(void *context, unsigned int seconds)\n{")
 startup_wait = function_body(gpio, "gpio_btn_startup_wait(void)")
 assert '#include "service_wait_policy.h"' in gpio
@@ -122,6 +131,9 @@ assert failure_recover < failure_normalize < failure_log < failure_return
 assert "gpio_btn_start_failure_status" in policy
 assert "test_negative_launcher_failure_uses_saved_errno" in test
 assert "test_negative_launcher_failure_uses_saved_errno() == 0" in test
+assert "test_eval_launcher_exit_status_is_not_errno" in test
+assert "test_eval_launcher_exit_status_is_not_errno() == 0" in test
+assert "rc_service_eval_failure_errno(17, 0) == EIO" in test
 
 boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 boot_compact = "".join(boot_start.split())

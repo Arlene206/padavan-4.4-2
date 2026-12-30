@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "gpio_btn_daemon_policy.h"
+#include "service_start_status.h"
 #include "gpio_btn_signal_policy.h"
 
 #define CHECK(condition) do { \
@@ -51,6 +52,18 @@ test_negative_launcher_failure_uses_saved_errno(void)
 	CHECK(gpio_btn_start_failure_status(-1, ENOENT) == ENOENT);
 	CHECK(gpio_btn_start_failure_status(-1, EAGAIN) == EAGAIN);
 	CHECK(gpio_btn_start_failure_status(-1, 0) == EIO);
+	return 0;
+}
+
+static int
+test_eval_launcher_exit_status_is_not_errno(void)
+{
+	CHECK(rc_service_eval_failure_errno(0, EACCES) == 0);
+	CHECK(rc_service_eval_failure_errno(1, 0) == EIO);
+	CHECK(rc_service_eval_failure_errno(17, 0) == EIO);
+	CHECK(rc_service_eval_failure_errno(127, 0) == EIO);
+	CHECK(rc_service_eval_failure_errno(255, 0) == EIO);
+	CHECK(rc_service_eval_failure_errno(-1, ENOENT) == ENOENT);
 	return 0;
 }
 
@@ -200,6 +213,7 @@ main(void)
 	CHECK(test_missing_daemon_fails_start() == 0);
 	CHECK(test_launcher_error_is_preserved() == 0);
 	CHECK(test_negative_launcher_failure_uses_saved_errno() == 0);
+	CHECK(test_eval_launcher_exit_status_is_not_errno() == 0);
 	CHECK(test_unknown_inventory_fails_closed() == 0);
 	CHECK(test_startup_wait_status_preserves_interruption() == 0);
 	CHECK(test_signal_setup_runs_all_required_operations() == 0);
