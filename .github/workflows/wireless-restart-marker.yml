@@ -594,10 +594,12 @@ jobs:
           assert helper_signature in source
           assert "int wireless_restart_stop_band_with_retry(int is_5g);" in header
           startup = "".join(body(
-              services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+              services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,"
           ).split())
           assert "wl_radio_stop_status=wireless_restart_stop_band_with_retry(1);" in startup
           assert "rt_radio_stop_status=wireless_restart_stop_band_with_retry(0);" in startup
+          assert "*fatal_rollback_errno=0;" in startup
+          assert "wireless_auth_start_rollback_operation_errno" in startup
           assert "wl_radio_stop_status=stop_wifi_all_wl();" not in startup
           assert "rt_radio_stop_status=stop_wifi_all_rt();" not in startup
           assert "test_boot_auth_rollback_uses_confirmed_radio_stop_retry" in tests

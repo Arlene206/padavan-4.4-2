@@ -4073,14 +4073,21 @@ wireless_restart_recover_after_stop_failure(int is_5g, int radio_on)
 int
 wireless_restart_stop_band_with_retry(int is_5g)
 {
-    int first_status;
-    int retry_status;
+    int first_status, first_errno;
+    int retry_status, retry_errno;
+    int result_status;
 
+    errno = 0;
     first_status = is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
-    if (first_status == 0)
+    first_errno = errno;
+    if (first_status == 0) {
+        errno = 0;
         return 0;
+    }
 
+    errno = 0;
     retry_status = is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
+    retry_errno = errno;
     if (retry_status == 0)
         logmessage(LOGNAME,
                    "%s wireless startup rollback shutdown recovered on retry (first_status=%d)",
@@ -4090,7 +4097,11 @@ wireless_restart_stop_band_with_retry(int is_5g)
                    "%s wireless startup rollback shutdown remains incomplete (first_status=%d, retry_status=%d)",
                    is_5g ? "5GHz" : "2.4GHz", first_status, retry_status);
 
-    return wireless_restart_stop_retry_status(first_status, retry_status);
+    result_status = wireless_restart_stop_retry_status(first_status,
+                                                        retry_status);
+    errno = wireless_restart_stop_retry_errno(first_status, first_errno,
+                                              retry_status, retry_errno);
+    return result_status;
 }
 
 static void

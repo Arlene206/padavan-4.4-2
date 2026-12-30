@@ -124,22 +124,33 @@ retry = function_body(wireless,
                       "wireless_restart_stop_band_with_retry(int is_5g)")
 retry_compact = "".join(retry.split())
 first_stop = retry_compact.index(
-    "first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();"
+    "errno=0;first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();"
 )
-retry_gate = retry_compact.index("if(first_status==0)return0;", first_stop)
+first_errno = retry_compact.index("first_errno=errno;", first_stop)
+retry_gate = retry_compact.index("if(first_status==0)", first_errno)
 second_stop = retry_compact.index(
-    "retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();", retry_gate
+    "errno=0;retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();",
+    retry_gate
 )
+retry_errno = retry_compact.index("retry_errno=errno;", second_stop)
 retry_result = retry_compact.index(
-    "returnwireless_restart_stop_retry_status(first_status,retry_status);",
-    second_stop
+    "result_status=wireless_restart_stop_retry_status(first_status,retry_status);",
+    retry_errno
 )
-require(first_stop < retry_gate < second_stop < retry_result,
-        "whole-band shutdown must retry after the first failed stop")
+retry_restore = retry_compact.index(
+    "errno=wireless_restart_stop_retry_errno(first_status,first_errno,retry_status,retry_errno);",
+    retry_result
+)
+retry_return = retry_compact.index("returnresult_status;", retry_restore)
+require(first_stop < first_errno < retry_gate < second_stop < retry_errno <
+        retry_result < retry_restore < retry_return,
+        "whole-band retry must preserve errno for its selected stop failure")
 restart_compact = "".join(restart_policy.split())
 require("if(retry_status==0)return0;" in restart_compact and
-        "returnfirst_status!=0?first_status:retry_status;" in restart_compact,
-        "retry must accept confirmed recovery and preserve failure otherwise")
+        "returnfirst_status!=0?first_status:retry_status;" in restart_compact and
+        "wireless_restart_stop_retry_errno" in restart_compact and
+        "returnfirst_status!=0?first_errno:retry_errno;" in restart_compact,
+        "retry must select status and errno from the same stop attempt")
 
 init = function_body(router, "init_router(void)")
 init_compact = "".join(init.split())

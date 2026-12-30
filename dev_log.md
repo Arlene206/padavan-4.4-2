@@ -1,3 +1,9 @@
+## 2026-12-30 — Preserve the selected radio-stop errno across retry diagnostics
+
+- Follow-up inspection found that capturing errno around `wireless_restart_stop_band_with_retry()` was insufficient: the helper logs after the individual stop attempts, and `logmessage()` can overwrite errno. When both full-band stop attempts fail, the retry policy deliberately returns the first status; the helper must therefore restore the first attempt's errno after logging, rather than expose a diagnostic or second-attempt errno.
+- Capture errno immediately around both attempts, add `wireless_restart_stop_retry_errno()` alongside the existing status selector, and restore errno selected by the same policy before returning. A successful retry clears errno. Add GNU89 policy regression cases for first-failure selection, successful retry and retry-only fallback, and extend the 802.1X boot checker plus wireless restart workflow contract for the new out-parameter signature.
+- Production follow-up is on top of `4fcff551104595d6761800b858e8c8f13cf1a4c5`; exact Actions pending. Parent main SHA: `782f3ad7a80ec006edd49810022e56587fad7f75`.
+
 ## 2026-12-30 — Scope HTTPD DNSMasq snapshot assertion to the internal stop helper
 
 - Exact HTTPD run #52836453051 on `6d871cc25f37a750c98d1400cee1eabe640b92ca` passed all preceding DNSMasq file safety, restart policy, lock and WAN resolver checks, then failed at the assertion that searched for `arpbind_ethers_snapshot_read()` inside the public stop wrapper slice. Snapshot acquisition lives in `stop_dns_dhcpd_locked_internal()`, before the public wrapper, so that slice intentionally excludes it.

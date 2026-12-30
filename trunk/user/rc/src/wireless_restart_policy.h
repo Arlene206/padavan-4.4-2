@@ -368,6 +368,17 @@ wireless_restart_stop_retry_status(int first_status, int retry_status)
     return first_status != 0 ? first_status : retry_status;
 }
 
+/* Match errno to the stop status selected by wireless_restart_stop_retry_status. */
+static inline int
+wireless_restart_stop_retry_errno(int first_status, int first_errno,
+                                  int retry_status, int retry_errno)
+{
+    if (retry_status == 0)
+        return 0;
+
+    return first_status != 0 ? first_errno : retry_errno;
+}
+
 typedef int (*wireless_restart_peer_restore_step)(void *context);
 typedef void (*wireless_restart_peer_fail_closed_step)(
     void *context, int status);

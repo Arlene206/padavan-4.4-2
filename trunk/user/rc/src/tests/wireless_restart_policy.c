@@ -1133,6 +1133,17 @@ test_first_failure_errno_is_not_replaced_by_later_cleanup(void)
     return 0;
 }
 
+static int
+test_startup_retry_errno_follows_selected_stop(void)
+{
+    return wireless_restart_stop_retry_errno(
+               -EBUSY, ENODEV, -EIO, EACCES) == ENODEV &&
+           wireless_restart_stop_retry_errno(
+               -EBUSY, ENODEV, 0, EACCES) == 0 &&
+           wireless_restart_stop_retry_errno(
+               0, ENODEV, -EACCES, EIO) == EIO ? 0 : 1;
+}
+
 int
 main(void)
 {
@@ -1168,6 +1179,7 @@ main(void)
         test_auth_start_failure_cleanup_retries_orphaned_daemon() ||
         test_partial_stop_restore_failure_restarts_full_shutdown() ||
         test_startup_failure_stop_retry_requires_confirmed_shutdown() ||
+        test_startup_retry_errno_follows_selected_stop() ||
         test_boot_auth_rollback_uses_confirmed_radio_stop_retry()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
