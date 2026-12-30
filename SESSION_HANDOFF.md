@@ -7,13 +7,18 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Immediately before the handoff documentation commit `88bcfd834af594804d1b3b69f51191cc86bd0228`, `main` was `0a0c5ee703a0f26211a6048a208b7e736d2f56ca`; `88bcfd8...` is its direct documentation-only child. This correction is a direct child of `88bcfd8...`; fetch live `main` before every write and never assume a stale expected SHA.
+- Immediately before this checker-driven correction, live `main` was `7178eee04a6cbfcf71b68ff0aa8fce39a6ee0616` (a direct documentation-only child of `88bcfd834af594804d1b3b69f51191cc86bd0228`). This correction commit is its direct child. Fetch live `main` before every write and never assume a stale expected SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, handoff/relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
 - Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering, fail-closed process identity and rollback behavior.
 
-## Work completed in this development pass
+## Active task
+
+- First, complete the remaining exact-source firmware validation on `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`: XY-C1 run #52747938855 and Wireless DBDC run #52747938863.
+- While those builds are PENDING, continue a focused behavior audit of `net_wan6.c` teardown and IPv6 route ownership/rollback. Do not make formatting-only edits; fix only a demonstrated defect with a regression test.
+
+## Completed work in this development pass
 
 ### DNSMasq rollback checker
 
@@ -57,14 +62,16 @@ This repository is one continuing development stream across GPT conversations. R
 - Two firmware validations on exact product/source SHA `7164f862...` remain IN_PROGRESS at this checkpoint:
   - XY-C1 Firmware Validation #52747938855: preceding 57 steps PASS; step 58 `Build XY-C1` still running, TRX verification step 59 pending.
   - Wireless DBDC production cross-build #52747938863: both JCG-836PRO (MT7615 DBDC) and JCG-Q10Pro (MT7915 DBDC) jobs still in step 9 `Cross-build firmware`; binary/TRX verification and artifact upload pending.
-- Exact current main SHA `0a0c5ee...`: Watchdog #52748244072 PASS and HTTPD Authentication/Security #52748244006 PASS. These checker-focused triggers do not replace the pending firmware validation on source SHA `7164f862...`.
+- Exact checker-fix SHA `0a0c5ee...`: Watchdog #52748244072 PASS and HTTPD Authentication/Security #52748244006 PASS. These checker-focused triggers do not replace firmware validation on source SHA `7164f862...`.
+- The handoff validator failed on documentation SHAs `88bcfd8...` (#52748875767) and `7178eee...` (#52748991148), both at step 4 because `SESSION_HANDOFF.md` lacked the exact required heading `## Active task`. The required heading is restored in this checker-driven correction; the new exact-head AI handoff validation must be polled before claiming a pass.
+- On exact SHA `7178eee...`, the seven non-handoff regression workflows triggered alongside the handoff validator all PASS: MiniUPnP NFQUEUE #52748991354, UDP datagram #52748991244, 802.1x event-loop/RADIUS #52748991376, MiniUPnP network/lease #52748991146, select bounds #52748991130, M-SEARCH bounds #52748991242, and options parser #52748991213.
 - No local firmware build, MIPS/uClibc runtime test or physical-router test was performed. Target runtime and physical L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` first; immediately before the latest handoff correction it was `88bcfd834af594804d1b3b69f51191cc86bd0228`. Treat the newly committed handoff correction as the expected direct child only if the live ref confirms it.
-2. Poll the five handoff/documentation-triggered MiniUPnP runs on exact SHA `88bcfd834af594804d1b3b69f51191cc86bd0228`: #52748875816 (SSDP M-SEARCH header bounds), #52748875834 (select descriptor bounds), #52748875799 (network and lease text input safety), #52748875859 (options parser whitespace/pointer safety), and #52748875798 (NFQUEUE SSDP framing). Re-poll XY-C1 #52747938855 and Wireless DBDC #52747938863 on product/source SHA `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`; inspect TRX validation and artifacts. If any run fails, inspect its exact failing job log and repair only the demonstrated issue.
-3. While builds remain PENDING, continue independent focused review of `net_wan6.c` teardown and adjacent IPv6 route ownership/rollback callers. Change source only for a demonstrated defect, add a focused regression, commit one complete tree and inspect Actions for that exact SHA. The frozen backup remains read-only.
+1. Fetch live `main` first. Immediately before this correction it was `7178eee04a6cbfcf71b68ff0aa8fce39a6ee0616`; verify that the new correction is its direct child. Poll the AI handoff documentation contract for the correction SHA and repair any remaining exact-checker failure.
+2. Poll XY-C1 #52747938855 and Wireless DBDC #52747938863 on product/source SHA `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`; inspect TRX validation and artifacts. The seven other source-independent workflows on SHA `7178eee...` already passed; the handoff validator was the only failure.
+3. While firmware builds remain PENDING, continue independent focused review of `net_wan6.c` teardown and adjacent IPv6 route ownership/rollback callers. Change source only for a demonstrated defect, add a focused regression, commit one complete tree and inspect Actions for that exact SHA. The frozen backup remains read-only.
 
 ## Mandatory handoff checkpoint
 

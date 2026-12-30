@@ -1,3 +1,9 @@
+## 2026-12-30 — Restore required Active task handoff section
+
+- The AI handoff documentation contract failed on exact SHAs `88bcfd834af594804d1b3b69f51191cc86bd0228` (#52748875767) and `7178eee04a6cbfcf71b68ff0aa8fce39a6ee0616` (#52748991148). Both failed the same step 4 assertion: the live handoff lacked exact required heading `## Active task`; no archive-integrity or source test failure was reported.
+- Restored `## Active task` with the pending XY-C1/DBDC build checks and the independent net_wan6 teardown review, retaining completed work under its own section. This is a validator-driven correction, not routine handoff churn.
+- On exact `7178eee...`, seven sibling workflow checks PASS: MiniUPnP NFQUEUE #52748991354, UDP datagram #52748991244, 802.1x #52748991376, network/lease #52748991146, select bounds #52748991130, M-SEARCH bounds #52748991242, and options parser #52748991213. The repaired handoff validator for this new commit is still pending.
+- Firmware runs #52747938855 (XY-C1) and #52747938863 (Wireless DBDC) remain pending on product/source SHA `7164f862...`.
 ## 2026-12-30 — Correct the handoff head reference and add documentation-run queue
 
 - The first handoff refresh commit `88bcfd834af594804d1b3b69f51191cc86bd0228` was correctly created as a direct child of `0a0c5ee703a0f26211a6048a208b7e736d2f56ca`, but the handoff text itself still described the parent as current main. Corrected the wording to identify `88bcfd8...` as the preceding docs commit and explicitly require reading the live ref for the new head.
