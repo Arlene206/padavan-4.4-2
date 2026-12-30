@@ -8,6 +8,8 @@ identity_test_path = ROOT / "trunk/user/adguardhome/tests/adguardhome_process_id
 package_makefile_path = ROOT / "trunk/user/adguardhome/Makefile"
 user_makefile_path = ROOT / "trunk/user/Makefile"
 services_path = ROOT / "trunk/user/rc/src/services.c"
+service_status_path = ROOT / "trunk/user/rc/src/service_start_status.h"
+service_status_test_path = ROOT / "trunk/user/rc/src/tests/service_start_status.c"
 rc_header_path = ROOT / "trunk/user/rc/src/rc.h"
 rc_path = ROOT / "trunk/user/rc/src/rc.c"
 workflow_path = ROOT / ".github/workflows/adguardhome-config-security.yml"
@@ -27,6 +29,8 @@ identity_test = identity_test_path.read_text()
 package_makefile = package_makefile_path.read_text()
 user_makefile = user_makefile_path.read_text()
 services = services_path.read_text()
+service_status = service_status_path.read_text()
+service_status_test = service_status_test_path.read_text()
 rc_header = rc_header_path.read_text()
 rc = rc_path.read_text()
 workflow = workflow_path.read_text()
@@ -496,18 +500,25 @@ require('$(INSTALL_BIN) $(PKG_BUILD_DIR)/AdGuardHome $(ROMFSDIR)/usr/bin/AdGuard
 require('dir_$(CONFIG_FIRMWARE_INCLUDE_ADGUARDHOME)' in user_makefile and
         '+= adguardhome' in user_makefile,
         "user package graph must retain the firmware configuration gate")
-require('eval("/usr/bin/adguardhome.sh","stop")' in services and
-        'eval("/usr/bin/adguardhome.sh","start")' in services and
+require('return adguardhome_run_action("stop");' in adguard_stop and
+        'return adguardhome_run_action("start");' in adguard_start and
+        'return adguardhome_run_action("restart");' in adguard_restart and
         'int restart_adguardhome(void)' in services,
-        "RC service wrapper must call the ROMFS-installed launcher")
+        "RC stop/start/restart wrappers must use the ROMFS-installed launcher through the status adapter")
+action_runner = function_body(
+    services, "adguardhome_run_action(const char *action)"
+)
+adguard_stop = function_body(services, "int stop_adguardhome(void){")
 adguard_start = function_body(services, "start_adguardhome(void)")
+adguard_restart = function_body(services, "int restart_adguardhome(void){")
 boot_services = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 require('service_enabled_mode_status(' in adguard_start and
         '"AdGuardHome", "adg_enable", &adg_mode' in adguard_start and
         'if (config_status != 0)' in adguard_start and
         'return config_status;' in adguard_start and
         'if (adg_mode != 1)' in adguard_start and
-        'return eval("/usr/bin/adguardhome.sh","start");' in adguard_start,
+        'services_protected_listener_start_status("AdGuardHome")' in adguard_start and
+        'return adguardhome_run_action("start");' in adguard_start,
         "AdGuardHome boot wrapper must preserve checked enable-read and launcher status")
 require('#if defined(APP_ADGUARDHOME)' in boot_services and
         'int adguardhome_start_status, adguardhome_start_errno;' in boot_services and
@@ -561,10 +572,39 @@ require("#if defined(APP_ADGUARDHOME)" in protected_stop_group and
         preflight_call < preflight_errno < preflight_fatal < preflight_return < service_start,
         "AdGuardHome stop must run in the fatal pre-service firewall gate before any wildcard service startup")
 
-require('return eval("/usr/bin/adguardhome.sh","restart");' in services and
+action_runner_compact = "".join(action_runner.split())
+launch_at = action_runner_compact.index(
+    'launch_status=eval("/usr/bin/adguardhome.sh",action);'
+)
+errno_clear_at = action_runner_compact.rfind("errno=0;", 0, launch_at)
+errno_capture_at = action_runner_compact.index("launch_errno=errno;", launch_at)
+success_gate_at = action_runner_compact.index(
+    "if(launch_status==0)", errno_capture_at
+)
+normalize_at = action_runner_compact.index(
+    "failure_errno=rc_service_eval_failure_errno(", success_gate_at
+)
+log_at = action_runner_compact.index("logmessage(", normalize_at)
+errno_restore_at = action_runner_compact.index("errno=failure_errno;", log_at)
+failure_return_at = action_runner_compact.index(
+    "returnfailure_errno;", errno_restore_at
+)
+require(
+    errno_clear_at < launch_at < errno_capture_at < success_gate_at
+    < normalize_at < log_at < errno_restore_at < failure_return_at and
+    "returnlaunch_status;" not in action_runner_compact and
+    "rc_service_eval_failure_errno(int status, int operation_errno)" in service_status and
+    "test_eval_child_exit_status_is_not_errno" in service_status_test and
+    "rc_service_eval_failure_errno(1, 0) == EIO" in service_status_test and
+    "rc_service_eval_failure_errno(17, 0) == EIO" in service_status_test and
+    "rc_service_eval_failure_errno(127, 0) == EIO" in service_status_test and
+    "rc_service_eval_failure_errno(255, 0) == EIO" in service_status_test,
+    "AdGuardHome action adapter must normalize child wait statuses and preserve errno",
+)
+require('return adguardhome_run_action("restart");' in adguard_restart and
         'int start_adguardhome(void);' in rc_header and
         'int restart_adguardhome(void);' in rc_header,
-        "RC restart wrapper must return the atomic launcher restart status")
+        "RC restart wrapper must return normalized status from the atomic launcher action")
 require('{"adg_enable", "", NULL, EVM_RESTART_ADGUARDHOME}' in variables and
         '{"AdguardHomeConf",\t\tvariables_AdguardHomeConf}' in variables and
         'notify_rc(events_desc[i].notify_cmd)' in web_ex and
@@ -634,6 +674,8 @@ paths = [
     "trunk/user/adguardhome/Makefile",
     "trunk/user/Makefile",
     "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/service_start_status.h",
+    "trunk/user/rc/src/tests/service_start_status.c",
     "trunk/user/rc/src/rc.h",
     "trunk/user/rc/src/rc.c",
     "trunk/user/httpd/src/variables.c",

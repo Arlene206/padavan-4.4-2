@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize AdGuardHome lifecycle launcher wait statuses
+
+- Caller-backed review found `stop_adguardhome()`, `start_adguardhome()` and `restart_adguardhome()` returned raw `eval()` child wait statuses. Stop participates in the fatal pre-service firewall listener-containment group; start is collected by the boot status aggregator and firmware-restore callback; restart is merged into PID 1 notification results. Ordinary shell exits could therefore be misread as unrelated errno values.
+- Added one action adapter for all three operations. It clears/captures errno, maps failed wait statuses with `rc_service_eval_failure_errno()`, logs the raw status, restores normalized errno after diagnostics and returns errno-style status. Checked enable state, protected-listener preflight and the single shell-owned stop/start transaction remain unchanged.
+- Extended the AdGuardHome contract to validate normalization order, all wrapper routes and shared exit mappings (1, 17, 127, 255). The push/pull workflow now compiles and runs the shared GNU89 ASan/UBSan service-status regression.
+- Parent main: `53e16074bcc0b072c0b925ea8403581401d219d6`. Exact-SHA validation will be inspected after the atomic commit. No local full checkout, MIPS cross-build, firmware image or physical-router validation is claimed.
+
+---
+
 ## 2026-12-29 — Normalize AliDDNS lifecycle launcher wait statuses
 
 - Caller-backed review found `start_aliddns()` already calculated `rc_service_eval_failure_errno()` and restored errno after logging, but returned the raw positive `eval()` child wait status. Firmware-update restore passes this return value into `firmware_update_service_restore_postcondition_status()`, so an ordinary shell exit such as 1 or 17 could be mistaken for EPERM/EEXIST. The notification restart path likewise consumes its return through the RC result merger.
