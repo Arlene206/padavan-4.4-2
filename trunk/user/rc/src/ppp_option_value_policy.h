@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 /*
  * Escape values written into pppd's single-quoted option syntax.
@@ -256,6 +257,154 @@ ppp_option_text_reject_option(const char *value, const char *forbidden)
 	return 0;
 }
 
+/*
+ * PPPD's tty_channel has a wildcard "device name" option. In an xl2tpd
+ * userspace fallback, the command-line PTY is parsed before the generated
+ * WAN pppoptfile, but devnam_fixed is not set until parse_args() completes.
+ * Thus a character-device token in the later file can replace the PTY.
+ *
+ * Reject character-device references in WAN custom text rather than trying
+ * to duplicate pppd's full option-argument table here. Relative names are
+ * resolved under /dev/, exactly like tty.c:setdevname().
+ */
+static int
+ppp_option_text_reject_device_token(const char *token, size_t token_length)
+{
+	char *path;
+	struct stat st;
+	size_t prefix_length;
+	int result;
+
+	if (!token || token_length == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	prefix_length = token[0] == '/' ? 0 : sizeof("/dev/") - 1;
+	if (token_length > (size_t)-1 - prefix_length - 1) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	path = (char *)malloc(prefix_length + token_length + 1);
+	if (!path)
+		return -1;
+	if (prefix_length)
+		memcpy(path, "/dev/", prefix_length);
+	memcpy(path + prefix_length, token, token_length);
+	path[prefix_length + token_length] = '\0';
+
+	result = 0;
+	if (stat(path, &st) == 0) {
+		if (S_ISCHR(st.st_mode)) {
+			errno = EPERM;
+			result = -1;
+		}
+	} else if (errno != ENOENT) {
+		/* setdevname() treats non-ENOENT stat errors as a wildcard match. */
+		errno = EPERM;
+		result = -1;
+	}
+	free(path);
+	return result;
+}
+
+static int
+ppp_option_text_reject_tty_device_names(const char *value)
+{
+	const unsigned char *p;
+	char *token;
+	size_t value_length, token_length;
+	int quoted, nul_terminated;
+	unsigned char c, decoded;
+	int saved_errno;
+
+	if (!value) {
+		errno = EINVAL;
+		return -1;
+	}
+	value_length = strlen(value);
+	token = (char *)malloc(value_length + 1);
+	if (!token)
+		return -1;
+
+	p = (const unsigned char *)value;
+	while (*p) {
+		while (*p == ' ' || *p == '\t' || *p == '\n' ||
+		       *p == '\r' || *p == '\f' || *p == '\v')
+			++p;
+		if (*p == '#') {
+			while (*p && *p != '\n')
+				++p;
+			continue;
+		}
+		if (!*p)
+			break;
+
+		token_length = 0;
+		quoted = 0;
+		nul_terminated = 0;
+		while (*p) {
+			c = *p;
+			if (c == '\\') {
+				++p;
+				if (!*p)
+					break;
+				if (*p == '\n') {
+					++p;
+					continue;
+				}
+				if (ppp_option_text_decode_escape(&p, &decoded) != 0)
+					goto error;
+				if (decoded == '\0') {
+					nul_terminated = 1;
+					continue;
+				}
+				if (!nul_terminated)
+					token[token_length++] = (char)decoded;
+				continue;
+			}
+
+			if (quoted) {
+				if (c == (unsigned char)quoted) {
+					quoted = 0;
+					++p;
+					continue;
+				}
+			} else {
+				if (c == '"' || c == '\'') {
+					quoted = c;
+					++p;
+					continue;
+				}
+				if (c == ' ' || c == '\t' || c == '\n' ||
+				    c == '\r' || c == '\f' || c == '\v' ||
+				    c == '#' || c == '=')
+					break;
+			}
+			if (!nul_terminated)
+				token[token_length++] = (char)c;
+			++p;
+		}
+		if (token_length != 0) {
+			token[token_length] = '\0';
+			if (ppp_option_text_reject_device_token(token, token_length) != 0)
+				goto error;
+		}
+		if (*p == '=') {
+			while (*p && *p != ' ' && *p != '\t' && *p != '\n' &&
+			       *p != '\r' && *p != '\f' && *p != '\v')
+				++p;
+		}
+	}
+	free(token);
+	return 0;
+
+error:
+	saved_errno = errno ? errno : EPERM;
+	free(token);
+	errno = saved_errno;
+	return -1;
+}
+
 static int
 ppp_option_text_escape(const char *value, char *out, size_t out_size)
 {
@@ -271,8 +420,9 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	/*
 	 * This validator handles WAN custom text only; serial/USB modem option files
 	 * do not pass through it. xl2tpd can use kernel PPPoL2TP, but forced or
-	 * unavailable kernel mode falls back to pppd's tty_channel, where init,
-	 * connect, disconnect, welcome and pty run privileged commands.
+	 * unavailable kernel mode falls back to pppd's tty_channel. That fallback
+	 * exposes privileged TTY hooks and a wildcard device-name option, so block
+	 * both command options and character-device tokens in WAN custom text.
 	 * Keep RC-owned callbacks, their environment, and WAN identity authoritative.
 	 * Recursive includes, plugin loads and user set/unset directives bypass the
 	 * audited model or execute privileged code outside it.
@@ -310,6 +460,12 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "pty") != 0 ||
 	    ppp_option_text_reject_option(out, "notty") != 0 ||
 	    ppp_option_text_reject_option(out, "socket") != 0) {
+		saved_errno = errno ? errno : EPERM;
+		out[0] = '\0';
+		errno = saved_errno;
+		return -1;
+	}
+	if (ppp_option_text_reject_tty_device_names(out) != 0) {
 		saved_errno = errno ? errno : EPERM;
 		out[0] = '\0';
 		errno = saved_errno;

@@ -15,6 +15,7 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
@@ -35,6 +36,7 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
@@ -72,6 +74,7 @@ jobs:
           pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
           pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
           pppd_tty = read_source("trunk/user/pppd/ppp-2.4.7/pppd/tty.c")
+          pppd_header = read_source("trunk/user/pppd/ppp-2.4.7/pppd/pppd.h")
           ppp_policy_test = read_source("trunk/user/rc/src/tests/ppp_option_value_policy.c")
           pppd_linux = read_source("trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c")
           pppd_ipcp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c")
@@ -137,6 +140,17 @@ jobs:
           xl2tpd_control = read_source("trunk/user/xl2tpd/src/control.c")
           xl2tpd_file = read_source("trunk/user/xl2tpd/src/file.c")
           assert "the_channel = &tty_channel;" in pppd_tty
+          # xl2tpd puts the fallback PTY before its file option in argv.
+          # main() fixes device-name changes only after parse_args(), so a
+          # TTY wildcard can otherwise replace the PTY while reading pppoptfile.
+          assert '{ "device name", o_wild, (void *) &setdevname,' in pppd_tty
+          assert '#define OPT_DEVNAM' in pppd_header and 'OPT_DEVEQUIV' in pppd_header
+          assert 'strlcpy(devnam, cp, sizeof(devnam));' in pppd_tty
+          assert 'devnam_fixed = 1;' in pppd_main
+          assert pppd_main.index("parse_args(argc-1, argv+1)") < pppd_main.index("devnam_fixed = 1;")
+          assert "ppp_option_text_reject_tty_device_names(out)" in policy
+          assert "stat(path, &st)" in policy and "S_ISCHR(st.st_mode)" in policy
+          assert "test_custom_text_cannot_select_character_devices" in ppp_policy_test
           assert pppd_main.index("tty_init();") < pppd_main.index("options_from_file(_PATH_SYSOPTIONS")
           for option in ("init", "connect", "disconnect", "welcome", "pty"):
               assert f'{{ "{option}", o_string,' in pppd_tty

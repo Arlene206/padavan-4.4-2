@@ -373,6 +373,34 @@ test_custom_text_cannot_override_rc_ppp_callbacks(void)
 }
 
 static void
+test_custom_text_cannot_select_character_devices(void)
+{
+	char out[1024];
+	const char *const blocked[] = {
+		"/dev/null",
+		"null",
+		"/dev/zero",
+		"zero",
+		"\\"/dev/null\\"",
+		"\\"null\\""
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+
+	/* Character-device lookalikes in comments and regular files remain valid. */
+	assert(ppp_option_text_escape(
+		"# /dev/null is only an example\ndebug\nlogfile /tmp/ppp.log",
+		out, sizeof(out)) == 0);
+	assert(strcmp(out,
+		"# /dev/null is only an example\ndebug\nlogfile /tmp/ppp.log") == 0);
+}
+
+static void
 test_custom_text_cannot_install_tty_channel_commands(void)
 {
 	char out[1024];
@@ -573,6 +601,7 @@ test_custom_text_cannot_attach_to_unselected_pppoe_session();
 	test_custom_text_cannot_install_unowned_wan_routes_or_proxy_arp();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
 	test_custom_text_cannot_install_tty_channel_commands();
+	test_custom_text_cannot_select_character_devices();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);
 	assert(strcmp(out, "user\\'\\\\name") == 0);
