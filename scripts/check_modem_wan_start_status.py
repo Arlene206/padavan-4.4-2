@@ -2243,6 +2243,26 @@ usb_event_policy = (RC / "usb_hotplug_event_policy.h").read_text()
 usb_event_test = (RC / "tests/usb_hotplug_event_policy.c").read_text()
 assert "usb_hotplug_event_pair_status" in usb_event_policy
 assert "test_each_failed_marker_read_preserves_the_pair" in usb_event_test
+assert "usb_hotplug_event_restart_supersedes_unplug" in usb_event_policy
+assert "test_successful_current_replug_supersedes_only_failed_coalesced_unplug" in usb_event_test
+assert "test_successful_current_replug_supersedes_only_failed_coalesced_unplug();" in usb_event_test
+assert "printer_unplug_action_status=printer_unplug_status;" in deferred_code
+assert "printer_restart_completed=0;" in deferred_code
+printer_start_call = "printer_start_status=try_start_usb_printer_spoolers();"
+printer_restart_success = "if(printer_start_status==0)printer_restart_completed=1;"
+printer_supersede_gate = ("if(usb_hotplug_event_restart_supersedes_unplug("
+                         "printer_unplug_pending,printer_hotplug_pending,"
+                         "printer_unplug_action_status!=0,printer_restart_completed))")
+unplug_ack = 'storage_ack_event_marker_status("usb_unplug_lp")'
+assert printer_start_call in deferred_code
+assert printer_restart_success in deferred_code
+assert printer_supersede_gate in deferred_code
+printer_start_pos = deferred_code.index(printer_start_call)
+printer_success_pos = deferred_code.index(printer_restart_success, printer_start_pos)
+printer_gate_pos = deferred_code.index(printer_supersede_gate, printer_success_pos)
+superseded_unplug_ack_pos = deferred_code.index(unplug_ack, printer_gate_pos)
+assert printer_start_pos < printer_success_pos < printer_gate_pos < superseded_unplug_ack_pos
+assert "printer_unplug_pending=0;" in deferred_code[printer_gate_pos:]
 
 modem_test = (RC / "tests/modem_wan_start_policy.c").read_text()
 assert "test_modem_unplug_rule_read_fails_closed" in modem_test

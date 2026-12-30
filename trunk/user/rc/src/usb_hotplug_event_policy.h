@@ -34,6 +34,20 @@ usb_hotplug_event_ack_allowed(int event_pending, int action_status)
 }
 
 /*
+ * A successful replug start is a full stop/re-enumerate/start transaction.
+ * It subsumes a coalesced earlier unplug only when that unplug action failed;
+ * a marker-clear failure after an already-successful unplug is not superseded.
+ */
+static inline int
+usb_hotplug_event_restart_supersedes_unplug(int unplug_pending, int plug_pending,
+					    int unplug_action_failed,
+					    int restart_completed)
+{
+	return unplug_pending && plug_pending && unplug_action_failed &&
+		restart_completed;
+}
+
+/*
  * Latch a successful side effect until its NVRAM marker clear is confirmed.
  * This prevents replaying WAN reconnects and spooler starts on ack failures.
  */

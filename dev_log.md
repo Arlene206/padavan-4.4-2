@@ -1,3 +1,10 @@
+## 2026-12-30 — Supersede a failed coalesced printer unplug with a successful replug restart
+
+- Tracing `on_deferred_hotplug_dev()` showed that when both `usb_unplug_lp` and `usb_hotplug_lp` were pending, an unplug stop could fail, but the subsequent full replug transaction could successfully stop the partial old daemon group and rebuild it from the current `/dev/usb/lp*` inventory. The code then cleared only the plug marker; the stale unplug marker retried five seconds later and could stop the newly-started group.
+- The handler now snapshots the unplug action result separately from its marker-clear result. Only when the unplug action itself failed, both markers were coalesced, and a full replug transaction actually succeeds in this dispatch does it acknowledge the now-superseded unplug marker. A marker-clear retry after an already-successful unplug is deliberately not treated as superseded. The GNU89 policy regression covers the decision matrix and the Python source contract enforces production ordering.
+- Paths: `trunk/user/rc/src/services_stor.c`, `trunk/user/rc/src/usb_hotplug_event_policy.h`, `trunk/user/rc/src/tests/usb_hotplug_event_policy.c`, `scripts/check_modem_wan_start_status.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, and `dev_log.md`. Base main SHA `2fb35a7cb4c34dbcab3876d14ada853588e16353`; resulting commit is this source slice's commit.
+- The USB modem identity workflow compiles/runs the event-marker policy test and runs the full printer/modem source contract. No local checkout/toolchain was available here, so local compilation was not claimed. Exact-SHA Actions are pending publication; no physical printer or router L4 claim is made.
+
 ## 2026-12-31 00:25 UTC+8 — Fail closed on AdGuardHome lifecycle-lock backoff failure
 
 - Source review found that `adg_lifecycle_lock_execute()` ignored the return from its one-second contention backoff. A failed sleep could spin through the bounded lock loop and be misreported as a generic lock timeout instead of preserving the wait error.

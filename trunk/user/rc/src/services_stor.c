@@ -8242,6 +8242,8 @@ on_deferred_hotplug_dev(void)
 	int unplug_modem = 0;
 	int printer_start_status;
 	int printer_module_status, printer_module_error;
+	int printer_unplug_action_status = 0;
+	int printer_restart_completed = 0;
 	int modem_unplug_status = 0;
 	int modem_plug_status = 0;
 	int modem_rule_value = 0, modem_rule_status = 0;
@@ -8400,12 +8402,15 @@ on_deferred_hotplug_dev(void)
                     printer_unplug_status = stop_usb_printer_spoolers();
                 }
 			}
+			printer_unplug_action_status = printer_unplug_status;
 			printer_marker_status = 0;
 			if (printer_unplug_status == 0)
 				printer_marker_status = storage_ack_event_marker_status("usb_unplug_lp");
 			printer_unplug_status = usb_hotplug_event_ack_status(
 				printer_unplug_pending, printer_unplug_status, printer_marker_status,
 				&printer_unplug_action_done);
+			if (printer_unplug_status == 0)
+				printer_unplug_pending = 0;
 			if (printer_unplug_status != 0) {
 				logmessage("USB Printer",
 					   "printer spooler stop or unplug-event acknowledgement failed; keeping event queued for retry (status=%d)",
@@ -8416,8 +8421,11 @@ on_deferred_hotplug_dev(void)
 		if (printer_hotplug_pending) {
 			printer_start_status = 0;
 			if (usb_hotplug_event_action_should_run(printer_hotplug_pending,
-							 printer_hotplug_action_done))
+							 printer_hotplug_action_done)) {
 				printer_start_status = try_start_usb_printer_spoolers();
+				if (printer_start_status == 0)
+					printer_restart_completed = 1;
+			}
 			if (printer_start_status == 0) {
 				printer_marker_status = storage_ack_event_marker_status("usb_hotplug_lp");
 				printer_start_status = usb_hotplug_event_ack_status(
@@ -8429,6 +8437,23 @@ on_deferred_hotplug_dev(void)
 					   "deferred printer startup/acknowledgement failed; keeping event queued for retry (status=%d)",
 					   printer_start_status);
 				init_schedule_alarm_earliest(5U);
+			}
+			/* A successful full replug restart already stopped the old group. */
+			if (usb_hotplug_event_restart_supersedes_unplug(
+				    printer_unplug_pending, printer_hotplug_pending,
+				    printer_unplug_action_status != 0, printer_restart_completed)) {
+				printer_marker_status = storage_ack_event_marker_status("usb_unplug_lp");
+				printer_unplug_status = usb_hotplug_event_ack_status(
+					printer_unplug_pending, 0, printer_marker_status,
+					&printer_unplug_action_done);
+				if (printer_unplug_status == 0)
+					printer_unplug_pending = 0;
+				else {
+					logmessage("USB Printer",
+						   "successful replug restart superseded failed unplug stop but its marker acknowledgement failed (status=%d)",
+						   printer_unplug_status);
+					init_schedule_alarm_earliest(5U);
+				}
 			}
 		}
 	}
