@@ -55,29 +55,6 @@ test_errno_is_preserved_for_minus_one_route_results(void)
 }
 
 static void
-test_loopback_route_add_error_survives_pid1_status_normalization(void)
-{
-	int route_status, operation_errno;
-
-	/* init_loopback must capture the route API errno before diagnostics. */
-	errno = 0;
-	route_status = -1;
-	errno = EHOSTUNREACH;
-	operation_errno = errno;
-	route_status = manual_lan_resolver_route_failure_errno(
-		route_status, operation_errno);
-	assert(route_status == EHOSTUNREACH);
-	errno = route_status;
-	assert(errno == EHOSTUNREACH);
-
-	/* A positive route errno remains authoritative over stale errno. */
-	assert(manual_lan_resolver_route_failure_errno(
-		ENETUNREACH, EBUSY) == ENETUNREACH);
-	/* A missing errno on a negative route result must remain fail-closed. */
-	assert(manual_lan_resolver_route_failure_errno(-1, 0) == EIO);
-}
-
-static void
 test_missing_errno_fails_closed(void)
 {
 	assert(manual_lan_resolver_route_failure_errno(-1, 0) == EIO);
@@ -90,7 +67,6 @@ main(void)
 	test_manual_lan_gateway_rejects_non_unicast_and_legacy_aliases();
 	test_positive_route_status_is_authoritative();
 	test_errno_is_preserved_for_minus_one_route_results();
-	test_loopback_route_add_error_survives_pid1_status_normalization();
 	test_missing_errno_fails_closed();
 	puts("Manual LAN resolver route failure errno policy: PASS");
 	return 0;

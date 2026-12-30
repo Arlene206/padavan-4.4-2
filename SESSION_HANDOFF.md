@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the loopback route errno correction: `fb89ff56209b354f11835a32ba7ee0de13964f53`. Exact-head Actions on FB89: Network daemon startup wait #52717387921 **PASS**, Process lifecycle #52717387612 **PASS**, Process inventory #52717387632 **PASS**, and AI handoff #52717387642 **PASS**. XY-C1 #52717387718 completed successfully but skipped Build/TRX/artifact because FB89 changed only regression tests/docs; the last verified firmware L3 remains ca447. FB89 also added zero-remainder and zero-duration nanosleep errno regressions. This slice fixes `init_loopback()` losing `route_add()`'s `-1/errno` cause before PID 1 aggregates startup status. Frozen backup remains read-only.
+- Main parent for the review correction: `c3062b8f5e32f70692413dfd724632cba71c76d1`. Reinspection of `net.c::route_manip()` disproved the immediately preceding loopback errno hypothesis: `route_add()` returns zero or a positive errno (socket failure returns `errno`; ioctl/validation failures return a saved positive errno), not raw `-1`. The original `init_loopback()` `errno = status` was therefore correct. The next commit removes the unnecessary wrapper/test/workflow step from c306; no firmware behavior fix is claimed. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,8 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Fix `init_loopback()` losing the concrete errno when `route_add("lo", ...)` returns raw `-1`. The function already snapshots errno for the preceding `ifconfig()`, but the route branch overwrites errno with `-1` before logging and returns `-1` to PID 1. Capture the route operation errno immediately, normalize positive status and `-1/errno` through `manual_lan_resolver_route_failure_errno()`, and restore the normalized value around logging. Extend the focused GNU89 regression to cover the loopback route's EHOSTUNREACH case, retain positive-status precedence and EIO fallback, and compile/run it under ASan/UBSan in Process lifecycle Actions. Add a structural CI assertion that `init_loopback()` captures errno between `route_add()` and normalization. Fresh exact-head Network daemon wait is independent; Process lifecycle and XY-C1 must validate this product-source commit.
+Continue the P1 LAN/PID 1 startup status review from `init_loopback()` outward. The `route_add()` implementation in `net.c::route_manip()` returns zero or positive errno (socket failures return `errno`; ioctl and validation failures return saved positive errno), not raw `-1`; do not repeat the unsupported hypothesis. Trace LAN DHCP bound/deconfig callbacks and their callers, especially `lan_dhcp_bound_add_route()`, `lan_dhcp_bound_delete_route()`, and `lan_down_auto()`, for a concrete status/errno aggregation defect. Only change code when the API contract and caller path demonstrate a real bug; add a focused GNU89 regression and CI coverage.
+
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
 - SCUT/MentoHUST scripts retain shell-owned lifecycle locks and identity-bound process checks; RC wrappers return normalized action status.
@@ -32,15 +33,11 @@ The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms
 
 ## Verification boundary
 
-### Exact-head Actions — parent `fb89ff56209b354f11835a32ba7ee0de13964f53`
+### Exact-head Actions — speculative c306 source/test/workflow slice
 
-- Network daemon startup wait #52717387921: **PASS**.
-- Process lifecycle fail-closed regression #52717387612: **PASS**; 157-step job completed without failures.
-- Process lifecycle inventory #52717387632: **PASS**, including artifact upload.
-- AI handoff documentation #52717387642: **PASS**.
-- XY-C1 firmware validation #52717387718: workflow **SUCCESS**, but product Build/TRX/artifact steps were **SKIPPED** because FB89 was tests/docs-only. Do not upgrade firmware L3 from this run; last verified production L3 remains exact ca447.
-- These runs validate FB89 only. The loopback `route_add()` errno fix and its new direct regression/CI step require fresh exact-head Actions.
-
+- Commit `c3062b8f5e32f70692413dfd724632cba71c76d1` changed `init_loopback()` only by routing its already-positive `route_add()` status through a normalizer; the API review shows this does not correct a real defect.
+- The speculative regression and duplicate Process-workflow step are removed by the next corrective commit. Any c306 Actions are not evidence of a production bug fix.
+- The corrective commit requires fresh exact-head Process lifecycle, process inventory, manual LAN route regression, workflow-size guard and XY-C1 validation. Firmware L3 remains the previously verified exact ca447; physical-router L4 remains NOT VERIFIED.
 
 ### Exact-head Actions — parent `8212c9b0e647922e9ec15d6887e230ce8087590e`
 

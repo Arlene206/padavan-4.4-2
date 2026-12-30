@@ -1,3 +1,11 @@
+## 2026-12-30 — Correct the loopback route errno review; revert unsupported change
+
+- Rechecked the actual route API implementation after the previous commit. `route_add()` delegates to `route_manip()`, which returns `errno` directly when socket creation fails, returns a saved positive errno for validation/ioctl failures, and returns zero on success. It does not return raw `-1` on those paths.
+- Therefore the original `init_loopback()` handling (`errno = status` after a nonzero route status) was already correct. The immediately preceding commit's extra normalizer call, duplicate helper regression, and second CI compile/structural step were unsupported and are removed. No production bug fix is claimed for that hypothesis.
+- The existing Manual LAN resolver route policy test/workflow remains unchanged; it covers a more general helper contract but does not establish that `route_add()` itself returns `-1`.
+- Next review continues caller-backed through LAN DHCP bound/deconfig status and errno aggregation. Do not normalize a status until the exact producing API's return convention is established.
+- No local compile, firmware build or physical-router test was performed for the reverted speculative slice.
+
 ## 2026-12-30 — Preserve loopback route errno through PID 1 startup status
 
 - Review found that `init_loopback()` captured and normalized errno from `ifconfig()`, but its subsequent `route_add("lo", ...)` branch assigned raw `status` to errno. For route APIs returning `-1` with `errno=EHOSTUNREACH`, this replaced the real cause with invalid errno `-1` before PID 1's boot-status aggregation.
