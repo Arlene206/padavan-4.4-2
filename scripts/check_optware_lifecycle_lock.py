@@ -1138,6 +1138,8 @@ revoke_finish_worker = c_function_body(
 require(revoke_finish_worker.count("storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)") == 2,
         "both terminal and retrying process-group cleanup paths must restore SIGCHLD through the fallback")
 
+revoke_policy = REVOKE_POLICY.read_text()
+revoke_policy_test = REVOKE_TEST.read_text()
 revoke_retry = c_function_body(rc_storage, "static void storage_optware_revoke_retry(void)")
 revoke_retry_compact = "".join(revoke_retry.split())
 revoke_resume_gate = revoke_retry_compact.index("if(storage_optware_revoke_resume_allowed(")
@@ -1151,9 +1153,9 @@ revoke_resume_publish = revoke_retry_compact.index(
 )
 require(revoke_resume_gate < revoke_resume_now < revoke_resume_wait < revoke_resume_publish and
         "init_schedule_alarm_earliest(delay);" in revoke_retry_compact[revoke_resume_wait:revoke_resume_publish] and
-        "returnretry_at>0&&(now<0||now<retry_at);" in "".join(optware_revoke_policy.split()) and
-        "storage_optware_revoke_retry_wait_required(104, 105)" in optware_revoke_policy_test and
-        "storage_optware_revoke_retry_wait_required(-1, 105)" in optware_revoke_policy_test,
+        "returnretry_at>0&&(now<0||now<retry_at);" in "".join(revoke_policy.split()) and
+        "storage_optware_revoke_retry_wait_required(104, 105)" in revoke_policy_test and
+        "storage_optware_revoke_retry_wait_required(-1, 105)" in revoke_policy_test,
         "removable Optware restart-marker publication must respect its retry deadline after stop completion")
 
 # Runtime revocation of MTD Optware must be deferred and must not execute
