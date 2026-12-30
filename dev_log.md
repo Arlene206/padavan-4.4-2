@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize detect_wan and ZCIP eval launch statuses
+
+- Audit of remaining `net_wan.c` eval sites found `start_detect_wan_with_readiness()` recorded EIO in `startup_errno` but still returned the raw positive eval child status via `startup_status`; callers later interpret positive statuses as errno-style failures.
+- `start_zcip_wan()` and `start_zcip_viptv()` also directly returned positive eval wait statuses through WAN and IPTV start callers. All three entry points now clear errno, capture eval, and normalize via `rc_service_eval_failure_errno()` before returning.
+- `check_modem_wan_start_status.py` now asserts detect_wan capture/normalization and errno reset → eval → normalization for both ZCIP wrappers. Existing `service_start_status.c::test_eval_child_exit_status_is_not_errno` covers positive child exits and captured errno; no local binary was built.
+- Earlier WAN teardown/up hook corrections are in `550955f0aec6fd1d4c466b349388ba7ebf50d1cc` and `6f85d0036c99d3467c1026d83066133a929a9f84`. Exact-SHA Actions for this new commit are required.
+
+---
+
 ## 2026-12-29 — Normalize WAN-up optional hook eval statuses
 
 - The startup mirror of the teardown defect was confirmed by tracing `wan_up_internal_with_route_status()` into `start_wan_internal()`: post-up and PPPoE-MWAN `detect.sh` hook positive `eval()` statuses flowed into `wan_start_status`, then downstream errno normalization could misreport child exit 17 as errno 17.

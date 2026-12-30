@@ -175,9 +175,9 @@ start_detect_wan_with_readiness(void)
 	launch_status = eval("detect_wan");
 	launch_errno = errno;
 	if (launch_status != 0) {
-		/* A failed launcher cannot be converted into success by a racing PID. */
-		startup_status = launch_status;
-		startup_errno = launch_errno > 0 ? launch_errno : EIO;
+		/* A child wait status is not an errno; normalize before returning. */
+		startup_errno = rc_service_eval_failure_errno(launch_status, launch_errno);
+		startup_status = startup_errno;
 	} else {
 		startup_status = detect_wan_wait_for_ready();
 		startup_errno = errno > 0 ? errno : EIO;
@@ -12501,17 +12501,24 @@ int start_udhcpc_viptv(char *man_ifname)
 
 int start_zcip_wan(char *wan_ifname)
 {
-	return eval("/sbin/zcip", wan_ifname, SCRIPT_ZCIP_WAN);
+	int command_status;
+
+	errno = 0;
+	command_status = eval("/sbin/zcip", wan_ifname, SCRIPT_ZCIP_WAN);
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 int start_zcip_viptv(char *man_ifname)
 {
 	char log_prefix[32];
+	int command_status;
 
 	snprintf(log_prefix, sizeof(log_prefix), "%s %s Client", "ZeroConf", "IPTV");
 	logmessage(log_prefix, "starting on %s ...", man_ifname);
 
-	return eval("/sbin/zcip", "-q", "-i", man_ifname, SCRIPT_ZCIP_VIPTV);
+	errno = 0;
+	command_status = eval("/sbin/zcip", "-q", "-i", man_ifname, SCRIPT_ZCIP_VIPTV);
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 static int

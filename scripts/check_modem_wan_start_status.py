@@ -585,6 +585,28 @@ wan_start = compact(body(WAN_SOURCE, "start_wan_internal(int *remote_service_sta
 assert "modem_start_status" not in wan_start
 assert "return wan_start_status;" in wan_start
 
+detect_wan_launcher = "".join(
+    body(WAN_SOURCE, "start_detect_wan_with_readiness(void)").split()
+)
+detect_wan_eval = detect_wan_launcher.index('launch_status=eval("detect_wan");')
+detect_wan_errno_capture = detect_wan_launcher.index("launch_errno=errno;", detect_wan_eval)
+detect_wan_normalize = detect_wan_launcher.index(
+    "startup_errno=rc_service_eval_failure_errno(launch_status,launch_errno);",
+    detect_wan_errno_capture,
+)
+assert detect_wan_eval < detect_wan_errno_capture < detect_wan_normalize
+assert "startup_status=startup_errno;" in detect_wan_launcher
+
+for signature, command in (
+    ("int start_zcip_wan(char *wan_ifname)", 'eval("/sbin/zcip",wan_ifname,SCRIPT_ZCIP_WAN);'),
+    ("int start_zcip_viptv(char *man_ifname)", 'eval("/sbin/zcip","-q","-i",man_ifname,SCRIPT_ZCIP_VIPTV);'),
+):
+    zcip = "".join(body(WAN_SOURCE, signature).split())
+    zcip_eval = zcip.index(command)
+    zcip_errno_clear = zcip.rfind("errno=0;", 0, zcip_eval)
+    zcip_normalize = zcip.index("returnrc_service_eval_failure_errno(command_status,errno);", zcip_eval)
+    assert zcip_errno_clear < zcip_eval < zcip_normalize
+
 ipoe_auth_start = wan_start.index("/* Start eapol authenticator */")
 ipoe_auth_end = wan_start.index("/* We are done configuration */", ipoe_auth_start)
 ipoe_auth_branch = compact_tokens(wan_start[ipoe_auth_start:ipoe_auth_end])
