@@ -1,3 +1,11 @@
+## 2026-12-29 — Refresh the mandatory cross-session handoff checkpoint
+
+- Updated `SESSION_HANDOFF.md` after completing the PPP eval caller audit and landing its RPL2TP errno fix. Added the required cross-session mandate and exact next PID 1 / Optware first action.
+- Recorded the exact failure causes from the RPL2TP/PPP checker and process-lifecycle checker runs, plus their correction SHAs and observed Actions state. The process-lifecycle follow-up is still in progress; this documentation checkpoint does not upgrade it to PASS.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; no local firmware build, artifact validation, or router hardware test is claimed.
+
+---
+
 ## 2026-12-29 — Normalize 802.1X launcher wait status before errno mapping
 
 - Committed `40a28de5668ac16b192d354b9a4e384bd9dfcfaa` (`fix(wireless): normalize 802.1X eval wait status`).

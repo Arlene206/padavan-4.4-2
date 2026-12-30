@@ -1,36 +1,42 @@
 # Session Handoff
 
+# Cross-session execution mandate
+
+This repository is one continuous engineering effort across ChatGPT conversations. Continue from the exact live `main` state and the recorded active task; do not restart completed audits. Ship each logical change as one atomic main commit. Before context exhaustion, finish the current safe slice, record its commit and exact validation state, and leave the next GPT one concrete first action. Do not ask the user what to do next.
+
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; all active development and validation target `main`.
-- `main` parent before this handoff-only commit: `e38c383283f1e2835024e392427fe0127d6dcb49`.
+- Parent SHA before this checkpoint commit: `ff53aacba9384279ea6a682ad82d72f943c37221`.
 - Frozen archival backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains immutable; do not modify it.
-- Worktree-equivalent Git operations are performed through Git objects: create every changed blob, construct one complete tree, create one commit, then update `main` non-forcibly with `expected_sha` equal to the parent SHA.
-- Each logical source/test/checker task must ship as one atomic main commit. Never create per-file half-commits, force-push, or overwrite a concurrently advanced branch. Re-fetch `main` before each update.
-- Preserve GNU89, uClibc/MIPS, existing ABI, and runtime ordering. A source-level checker is not a substitute for compiling/running the relevant regression.
-- No local firmware checkout/build or physical-router verification was performed in this session.
+- Changes are published through Git data APIs: create all changed blobs, construct one complete tree, create one commit, then update `main` non-forcibly with `expected_sha` equal to the parent SHA.
+- Each logical source/test/checker task is one atomic main commit. Never create per-file half-commits, force-push, or overwrite a concurrently advanced branch. Re-fetch `main` before every update.
+- Preserve GNU89, uClibc/MIPS, existing ABI, and runtime ordering. Source contracts supplement—not replace—runtime regressions.
+- No local firmware checkout/build or physical-router verification was performed in this work segment.
 
 ## Active task
 
-- Latest completed production fix in this work stream: `40a28de5668ac16b192d354b9a4e384bd9dfcfaa` — `fix(wireless): normalize 802.1X eval wait status`.
-- In `trunk/user/rc/src/net_wifi.c`, the 5 GHz `start_8021x_wl` and 2.4 GHz `start_8021x_rt` paths captured `errno` after `eval()`, then passed the positive child exit status through `rc_service_start_status_with_errno()`. A normal child wait status is not an errno; it could therefore be reported as an unrelated positive errno.
-- Both callers now use `rc_service_eval_failure_errno(start_status, operation_errno)`. Positive child exit codes normalize to `EIO`; a captured syscall errno remains authoritative; success clears stale errno.
-- Added a regression to `trunk/user/rc/src/tests/wireless_radio_policy.c` covering child exit statuses 1, 17, 127 and 255, errno preservation, and the final `wireless_radio_startup_failure_errno()` mapping.
-- Extended `scripts/check_wireless_radio_control_error.py` to enforce launch → errno capture → eval-specific normalization ordering for both 802.1X callers. Added `service_start_status.h` to the wireless workflow path filters because the runtime test directly includes it.
+- Completed the bounded `trunk/user/rc/src/net_ppp.c` `eval()` caller/errno audit.
+- Production fix `751e1a1fdd54e2e88a9df21d87ba06716fc7a73c` normalized both RPL2TP launcher outcomes in `start_rpl2tp()` through `rc_service_eval_failure_errno(status, errno)`. A normal positive child exit is a wait status, not errno; absent a captured syscall errno it maps to EIO. The captured errno is restored after diagnostic logging and daemon rollback.
+- Audited the remaining direct calls: `safe_start_xl2tpd_locked_with_policy()` clears errno immediately before `eval()` and only stores captured errno/EIO; `launch_wan_pppd_locked()` retains launcher status separately and records only captured errno/EIO; the rollback `mwan.sh --cleanup` call returns a cleanup status to its rollback caller, not an errno side channel. No additional confirmed status-to-errno defect remained in this file.
+- RPL2TP checker correction `3c06af777eda34f79cad6b90180206e7029bb6bc` passed exact-head WAN route #52661804127, HTTPD #52661804095, and XY-C1 #52661804064. XY-C1 overall PASS is not counted as firmware L3 unless Build/TRX/artifact steps actually ran.
+- Checker commit `ff53aacba9384279ea6a682ad82d72f943c37221` updates the process-lifecycle rstats matcher from the obsolete positive-status-as-errno expression to `rc_service_eval_failure_errno()`.
+- The next development task is the caller-backed PID 1 / Optware result and retry state-machine audit in `trunk/user/rc/src/common_ex.c` and `trunk/user/rc/src/init.c`; trace complete callers and state transitions before making any source change.
 
 ## Verification boundary
 
-- Production-fix commit: `40a28de5668ac16b192d354b9a4e384bd9dfcfaa`.
-- Exact-head Actions attached to that SHA: `Wireless 802.1X boot rollback fail-closed regression` #52660683159: **completed/success**; `Wireless restart NVRAM marker failure regression` #52660683217: **completed/success**; `iNIC signal lifecycle stability regression` #52660683193: **completed/success**; `AP/router mode checked-consumer regression` #52660683106: **completed/success**; `Wireless DBDC production cross-build` #52660683236: **in_progress**; `Process inventory and lifecycle fail-closed regression` #52660683171: **completed/cancelled**; `GitHub Actions Workflow File Size Guard` #52660683298: **completed/success**; `Wireless radio state regression` #52660683209: **completed/success**; `watchdog signal lifecycle stability regression` #52660683183: **completed/success**; `AI handoff documentation contract` #52660683268: **completed/failure**; `Process lifecycle inventory - 40a28de5668ac16b192d354b9a4e384bd9dfcfaa` #52660683259: **completed/success**; `HTTPD Authentication and Security Regression` #52660683211: **completed/cancelled**; `USB modem WDM/NDIS physical identity stability` #52660683225: **completed/success**; `XY-C1 Firmware Validation` #52660683223: **completed/failure**; `NVRAM transaction boundary audit` #52660683266: **completed/success**
-- Recheck all runs still marked `queued` or `in_progress`; do not treat them as PASS. Inspect job logs for any failure before proceeding.
-- Host regression execution depends on the matching GitHub Actions workflow. No local compilation or router-level test is claimed.
-- Prior errno-domain fixes in this work stream include `services.c` daemon launchers, DNSMasq/Inadyn/MiniUPnP rollback callers, PPPoE-MWAN cleanup, GPIO button launch, watchdog launch, and OpenVPN server/client launch. Keep their caller-specific errno domains intact.
+- On production SHA `751e1a1fdd54e2e88a9df21d87ba06716fc7a73c`, VPNC attach #52661508223, Process lifecycle inventory #52661508221, HTTPD #52661508330, IPv6 service type #52661508326, PPP options #52661508301, WAN DHCP callback #52661508332, AP/router #52661508254, VPN server lifecycle #52661508230, NVRAM audit #52661508299, and Wireless DBDC #52661508158 completed successfully.
+- WAN route #52661508234 and XY-C1 #52661508188 failed before completion because that SHA's PPPoE-MWAN checker referenced undefined `source` instead of loaded snapshot `PPP`. The runtime checks preceding it passed, but XY-C1 firmware build was not reached. Commit `3c06af777eda34f79cad6b90180206e7029bb6bc` corrected the binding; its exact-head WAN route, HTTPD and XY-C1 runs completed successfully as listed above.
+- On parent SHA `025906f28de3684e59a8eed18d8e14bcec5001b4`, HTTPD #52662305637, service lifecycle ESRCH #52662305552, and LLTD lifecycle #52662305548 passed. Process lifecycle #52662305551 failed only at its final source-contract step: the rstats matcher still expected the old positive-status-as-errno expression, while production correctly calls `rc_service_eval_failure_errno()`. Earlier runtime and integration checks in that job passed.
+- Follow-up checker commit `ff53aacba9384279ea6a682ad82d72f943c37221`: Service lifecycle ESRCH #52663281795 completed SUCCESS; Process lifecycle #52663281785, LLTD #52663281857, and HTTPD #52663281775 were IN_PROGRESS at the last poll. Do not report them as PASS until rechecked.
+- AI handoff #52661026739 on `6c635ba482276fcee3f979c1c77d95d97ec40213` failed because the previous handoff lacked `# Cross-session execution mandate` and `Before context exhaustion`. This checkpoint adds both; the exact-head AI docs run is expected to be triggered and must be checked.
+- No local compilation, firmware artifact, or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the push-triggered Actions for the exact head SHA, including outstanding wireless-radio and cross-build runs. Resolve any failure before making dependent changes.
-2. Continue with a bounded caller audit of `trunk/user/rc/src/net_ppp.c`: inspect each `eval/_eval` result and its consumers to determine whether a positive result remains a child wait status or is incorrectly converted into errno. Only change confirmed errno-domain defects; add a caller-backed regression and checker.
-3. After each source slice, run the relevant host regression, create one atomic commit, re-read `main`, update with `force=false` and the expected parent SHA, and inspect Actions for that exact commit.
+1. Fetch the live `main` SHA and inspect all push-triggered Actions for the current checkpoint commit. Recheck Process lifecycle #52663281785, LLTD #52663281857 and HTTPD #52663281775, and inspect the AI handoff run created by this file change. Investigate any failed job at its first causal log.
+2. Continue the bounded caller-backed PID 1 / Optware state-machine audit in `trunk/user/rc/src/common_ex.c` and `trunk/user/rc/src/init.c`. Follow startup result propagation, deferred retry/deadline handling, child reaping, signal-mask restoration and teardown paths; implement a regression-backed fix only when a concrete defect is reproduced.
+3. Keep the sequence source change → targeted regression → one atomic main commit → exact-SHA Actions. PENDING does not block independent checks.
 
 ## Mandatory handoff checkpoint
 
@@ -45,4 +51,3 @@ If any next-session-critical fact is missing, stale, or changed, update this fil
 - One logical task, one atomic commit. Never create partial per-file commits, force-push, or modify the frozen backup.
 - Never claim tests, Actions, firmware artifacts, or hardware validation that were not directly observed.
 - Keep this handoff complete and update it before the next session ends.
-
