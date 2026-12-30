@@ -1583,8 +1583,18 @@ assert "int reload_lan_addr6(void);" in HEADER
 assert "void reload_lan_addr6(void);" not in HEADER
 lan_start = compact(body(NET_LAN_SOURCE, "start_lan(int is_ap_mode, int do_wait)"))
 assert "operation_status = reload_lan_addr6();" in NET_LAN_SOURCE
-assert "start_status = rc_first_service_start_status(start_status, operation_status);" in lan_start
-assert "LAN IPv6 address reload failed (status=%d)" in lan_start
+lan_reload_call = lan_start.index("operation_status = reload_lan_addr6();")
+lan_reload_record = lan_start.index(
+    "rc_service_start_record_first_failure(",
+    lan_reload_call,
+)
+lan_reload_diagnostic = lan_start.index(
+    "LAN IPv6 address reload failed (status=%d)",
+    lan_reload_record,
+)
+assert lan_reload_call < lan_reload_record < lan_reload_diagnostic
+assert "start_status = rc_first_service_start_status(start_status, operation_status);" not in lan_start
+assert "test_lan_start_first_errno_survives_later_diagnostics" in SERVICE_START_STATUS_TEST
 ipv6_restart = compact(body(NET6_SOURCE, "full_restart_ipv6(int ipv6_type_old)"))
 assert "operation_status = reload_lan_addr6();" in ipv6_restart
 assert "restart_status = rc_first_service_start_status(restart_status, operation_status);" in ipv6_restart

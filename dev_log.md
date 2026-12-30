@@ -1,3 +1,9 @@
+## 2026-12-30 — Align modem/WAN checker with LAN first-error recording
+
+- Exact-head XY-C1 run #52726722171 on 49242f9c2e4cd00c95ea07f00b8d3bfdec763f6f stopped before the firmware build at `scripts/check_modem_wan_start_status.py:1586`: its LAN IPv6 reload assertion still required the removed status-only aggregator. The same run's `service_start_status.c` regression had already compiled and executed successfully.
+- Updated the checker to require `reload_lan_addr6()` → first-failure errno recording → diagnostic ordering, explicitly reject the old aggregator, and tie the source check to the first-errno regression. The source already follows this order; no production code changed.
+- Re-run the exact-head XY-C1 workflow after this checker correction. Until Build XY-C1, TRX verification and artifact upload all pass on one SHA, firmware L3 remains unverified.
+
 ## 2026-12-30 — Align LAN first-error checker ordering
 
 - Exact-head WAN DHCP callback run #52726263184 on 95471ffce7b7a1be499db92e86ea9e9bce1153ad failed because the AP protocol selector's errno recorder is intentionally before the fail-closed branch, while the source checker incorrectly required the recorder inside that branch. Updated the contract to verify resolve → record → branch ordering.
