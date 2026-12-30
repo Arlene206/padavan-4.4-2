@@ -62,6 +62,7 @@ jobs:
           pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
           pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
           pppd_tty = read_source("trunk/user/pppd/ppp-2.4.7/pppd/tty.c")
+          ppp_policy_test = read_source("trunk/user/rc/src/tests/ppp_option_value_policy.c")
           pppd_linux = read_source("trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c")
           pppd_ipcp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c")
           pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
@@ -138,7 +139,7 @@ jobs:
           assert "plugin " not in launch[l2tp_start:l2tp_end]
           for option in ("init", "connect", "disconnect", "welcome", "pty", "notty", "socket"):
               assert f'ppp_option_text_reject_option(out, "{option}")' in policy
-          assert "test_custom_text_cannot_install_tty_channel_commands" in test
+          assert "test_custom_text_cannot_install_tty_channel_commands" in ppp_policy_test
 
 
           assert '"pppol2tp_ifname", o_string, &pppol2tp_ifname' in pppol2tp_plugin
