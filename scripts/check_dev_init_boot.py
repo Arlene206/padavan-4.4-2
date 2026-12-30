@@ -18,6 +18,7 @@ wan_nvram_policy = (root / "trunk/user/rc/src/wan_nvram_status_policy.h").read_t
 wan_nvram_test = (root / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 service_start_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
+storage_optware_start_test = (root / "trunk/user/rc/src/tests/storage_optware_start_policy.c").read_text()
 bridge_policy_test = (root / "trunk/user/rc/src/tests/bridge_init_policy.c").read_text()
 tcp_policy = (root / "trunk/user/rc/src/tcp_tweaks_policy.h").read_text()
 tcp_test = (root / "trunk/user/rc/src/tests/tcp_tweaks_policy.c").read_text()
@@ -1047,6 +1048,18 @@ assert "return start_status;" in optware_start_fn
 assert "saved_errno = errno > 0 ? errno : EIO;" in optware_worker_fn
 assert "errno = saved_errno;" in optware_worker_fn
 assert "return -1;" in optware_worker_fn
+
+# Keep the result-channel/child-reaper regression executable in the workflow;
+# path-filtering the test file alone does not actually exercise its policy.
+assert "test_result_pipe_read_errors_preserve_worker_ownership" in storage_optware_start_test
+assert "test_sigchld_reaper_clears_killed_group_zombies" in storage_optware_start_test
+assert "Compile and run Optware startup, result-channel and child-reaper regression" in workflow
+optware_test_step = workflow.split(
+    "- name: Compile and run Optware startup, result-channel and child-reaper regression",
+    1,
+)[1].split("\n      - name:", 1)[0]
+assert "trunk/user/rc/src/tests/storage_optware_start_policy.c" in optware_test_step
+assert '"$RUNNER_TEMP/storage-optware-start-policy"' in optware_test_step
 
 # The dedicated errno-aware contract below binds both optional script callers.
 assert "intled_notify_status,led_notify_errno,led_notify_error;" in router_compact
