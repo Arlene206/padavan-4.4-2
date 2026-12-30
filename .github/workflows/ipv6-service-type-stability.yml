@@ -40,6 +40,8 @@ on:
       - "trunk/user/rc/src/net_ppp.c"
       - "trunk/user/rc/src/ppp_wan_option_policy.h"
       - "trunk/user/rc/src/tests/ppp_wan_option_policy.c"
+      - "trunk/user/pppoe/mwan.sh"
+      - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
   pull_request:
     paths:
       - ".github/workflows/ipv6-service-type-stability.yml"
@@ -79,6 +81,8 @@ on:
       - "trunk/user/rc/src/net_ppp.c"
       - "trunk/user/rc/src/ppp_wan_option_policy.h"
       - "trunk/user/rc/src/tests/ppp_wan_option_policy.c"
+      - "trunk/user/pppoe/mwan.sh"
+      - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
 jobs:
   ipv6-service-type:
     runs-on: ubuntu-latest
@@ -159,5 +163,11 @@ jobs:
             -o /tmp/lan6-reset-snapshot-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/lan6-reset-snapshot-policy
+      - name: Verify checked IPv6CP propagation into PPPoE multi-WAN sessions
+        run: |
+          set -eu
+          sh -n trunk/user/pppoe/mwan.sh
+          bash -n trunk/user/pppoe/tests/mwan_lifecycle.sh
+          bash trunk/user/pppoe/tests/mwan_lifecycle.sh "$GITHUB_WORKSPACE"
       - name: Verify checked IPv6 service-type integration
         run: python3 scripts/check_ipv6_service_type_status.py

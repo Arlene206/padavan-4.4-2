@@ -70,6 +70,9 @@ net_wan = (ROOT / "trunk/user/rc/src/net_wan.c").read_text()
 net_ppp = (ROOT / "trunk/user/rc/src/net_ppp.c").read_text()
 ppp_policy = (ROOT / "trunk/user/rc/src/ppp_wan_option_policy.h").read_text()
 ppp_policy_test = (ROOT / "trunk/user/rc/src/tests/ppp_wan_option_policy.c").read_text()
+mwan = (ROOT / "trunk/user/pppoe/mwan.sh").read_text()
+mwan_test = (ROOT / "trunk/user/pppoe/tests/mwan_lifecycle.sh").read_text()
+
 openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
 
 
@@ -954,6 +957,16 @@ assert "is_wan_ipv6_if_ppp()" not in ppp_launch
 assert "if (ipv6cp_enabled)" in ppp_launch
 assert "ppp_wan_ipv6cp_option_resolve" in ppp_policy
 assert "test_ipv6cp_option_requires_checked_configuration" in ppp_policy_test
+mwan_launch = ppp_launch.index('eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked",')
+mwan_ipv6cp_argument = ppp_launch.index('ipv6cp_enabled ? "1" : "0"', mwan_launch)
+assert ppp_launch.index("int ipv6cp_enabled = 0;") < ppp_launch.index("#if defined (USE_IPV6)")
+assert ppp_launch.index("if (ipv6cp_enabled)", ppp_resolve) < mwan_launch < mwan_ipv6cp_argument
+assert 'MWAN_IPV6CP_ENABLED="$3"' in mwan
+assert 'case "$MWAN_IPV6CP_ENABLED" in' in mwan
+assert 'if [ "$MWAN_IPV6CP_ENABLED" = 1 ]; then' in mwan
+assert "PPPoE-MWAN omits IPv6CP when the checked WAN policy disables it: PASS" in mwan_test
+assert "PPPoE-MWAN validates IPv6CP selector before side effects: PASS" in mwan_test
+
 
 # The later IPv6CP callback also starts network state and must reject an
 # unreadable WAN interface selector; down keeps its compatibility fallback

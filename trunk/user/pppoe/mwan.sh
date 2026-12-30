@@ -4,10 +4,16 @@
 # lifecycle barrier and has already stopped PPPD with a checked postcondition.
 MWAN_CLEANUP_ONLY=0
 MWAN_CALLBACK_GENERATION=
+MWAN_IPV6CP_ENABLED=0
 if [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then
 	MWAN_CLEANUP_ONLY=1
-elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ]; then
+elif [ "$#" -eq 3 ] && [ "$1" = "--rc-lifecycle-locked" ]; then
 	MWAN_CALLBACK_GENERATION="$2"
+	MWAN_IPV6CP_ENABLED="$3"
+	case "$MWAN_IPV6CP_ENABLED" in
+		0|1) ;;
+		*) logger -t "MWAN" "refusing invalid IPv6CP mode"; exit 2;;
+	esac
 else
 	logger -t "MWAN" "refusing direct launch; use the RC WAN PPP lifecycle path"
 	exit 1
@@ -359,7 +365,10 @@ while [ "$i" -le "$PPP_COUNT" ]; do
 		fi
 		printf 'user %s\n' "$quoted_user" || exit 1
 		printf 'password %s\n' "$quoted_pass" || exit 1
-		printf '+ipv6\nrefuse-eap\nplugin rp-pppoe.so\n' || exit 1
+		if [ "$MWAN_IPV6CP_ENABLED" = 1 ]; then
+			printf '+ipv6\n' || exit 1
+		fi
+		printf 'refuse-eap\nplugin rp-pppoe.so\n' || exit 1
 		printf 'nic-%s\n' "$macvlan" || exit 1
 		printf 'persist\nmaxfail 0\nholdoff 10\n' || exit 1
 		printf 'ipcp-accept-remote\nipcp-accept-local\nnoipdefault\n' || exit 1

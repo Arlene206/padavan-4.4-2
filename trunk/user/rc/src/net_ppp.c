@@ -1477,9 +1477,10 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	int link_pidfile_length, mwan_collect_status, mwan_rollback_status;
 	struct ppp_wan_mwan_start_context mwan_start_context;
 	int wan_marker_published = 0, marker_rollback_status;
+	int ipv6cp_enabled = 0;
 #if defined (USE_IPV6)
 	int ipv6_service_status, ipv6_if_status = 0;
-	int ipv6_is_sit = -1, ipv6_is_ppp = 0, ipv6cp_enabled = 0;
+	int ipv6_is_sit = -1, ipv6_is_ppp = 0;
 	int ipv6_option_status;
 #endif
 	unsigned long callback_generation;
@@ -1860,7 +1861,8 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	} else {
 		if (launch_mode->multiwan_enabled)
 			launch_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked",
-				      callback_generation_text);
+				      callback_generation_text,
+				      ipv6cp_enabled ? "1" : "0");
 		else
 			launch_status = eval("/usr/sbin/pppd", "file", options);
 	}

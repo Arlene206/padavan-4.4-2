@@ -497,10 +497,19 @@ require(
 ppp_launch = function_body(PPP, "launch_wan_pppd_locked(int unit, int wan_proto,")
 ppp_launch_compact = "".join(ppp_launch.split())
 require(
-    'eval("/usr/bin/mwan.sh","--rc-lifecycle-locked",callback_generation_text)' in ppp_launch_compact
+    'eval("/usr/bin/mwan.sh","--rc-lifecycle-locked",callback_generation_text,ipv6cp_enabled?"1":"0")' in ppp_launch_compact
     and 'fprintf(fp, "ipparam %s\\n", callback_generation_text)' in ppp_launch,
     "multi-WAN launcher must pass the current callback generation into the shell helper",
 )
+require(
+    'MWAN_IPV6CP_ENABLED="$3"' in MWAN
+    and 'case "$MWAN_IPV6CP_ENABLED" in' in MWAN
+    and 'if [ "$MWAN_IPV6CP_ENABLED" = 1 ]; then' in MWAN
+    and "PPPoE-MWAN validates IPv6CP selector before side effects: PASS" in MWAN_TEST
+    and "PPPoE-MWAN omits IPv6CP when the checked WAN policy disables it: PASS" in MWAN_TEST,
+    "multi-WAN PPP options must honor checked IPv6CP mode instead of enabling it unconditionally",
+)
+
 require(
     'MWAN_CALLBACK_GENERATION="$2"' in MWAN
     and 'mwan_uint_normalize "$MWAN_CALLBACK_GENERATION" 20' in MWAN

@@ -77,14 +77,16 @@ reset() {
   printf 'aa:bb:cc:dd:ee:ff\n' > "$SYS_NET/eth3/address"
   : > "$LOG"; : > "$NVRAM_LOG"
   unset FAIL_NVRAM FAIL_NVRAM_STATUS FAIL_IP_ADD FAIL_IP_DELETE FAIL_IFCONFIG FAIL_PPPD_FILE || true
-  export TEST_SYNC=0 TEST_PPP_NUM=2 TEST_VLAN_ENABLE=0 TEST_VLAN_ID=35
+  export TEST_SYNC=0 TEST_PPP_NUM=2 TEST_VLAN_ENABLE=0 TEST_VLAN_ID=35 TEST_IPV6CP=1
   export TEST_USER=normal-user TEST_PASS=normal-pass TEST_MTU=1492 TEST_MRU=1492
 }
-run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 1; RC=$?; set -e; }
+run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 1 "$TEST_IPV6CP"; RC=$?; set -e; }
 run_cleanup() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked --cleanup; RC=$?; set -e; }
-run_with_path() { set +e; env PATH="$1" /bin/sh "$RUN_SCRIPT" --rc-lifecycle-locked 1; RC=$?; set -e; }
+run_with_path() { set +e; env PATH="$1" /bin/sh "$RUN_SCRIPT" --rc-lifecycle-locked 1 "$TEST_IPV6CP"; RC=$?; set -e; }
 run_missing_generation() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
-run_invalid_generation() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 01; RC=$?; set -e; }
+run_invalid_generation() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 01 1; RC=$?; set -e; }
+run_missing_ipv6cp() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 1; RC=$?; set -e; }
+run_invalid_ipv6cp() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 1 yes; RC=$?; set -e; }
 
 reset; run_missing_generation
 [ "$RC" -ne 0 ] || fail "startup accepted a missing PPP callback generation"
@@ -93,6 +95,14 @@ reset; run_invalid_generation
 [ "$RC" -eq 2 ] || fail "startup accepted a non-canonical callback generation"
 [ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "invalid callback generation reached side effects"
 echo 'PPPoE-MWAN enforces callback generation argument before side effects: PASS'
+reset; run_missing_ipv6cp
+[ "$RC" -ne 0 ] || fail "startup accepted a missing IPv6CP selector"
+[ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "missing IPv6CP selector reached side effects"
+reset; run_invalid_ipv6cp
+[ "$RC" -eq 2 ] || fail "startup accepted a non-canonical IPv6CP selector"
+[ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "invalid IPv6CP selector reached side effects"
+echo 'PPPoE-MWAN validates IPv6CP selector before side effects: PASS'
+
 
 reset; run
 [ "$RC" -eq 0 ] || fail "normal start status $RC"
@@ -102,11 +112,20 @@ reset; run
 [ "$(stat -c '%a' "$OPTIONS/options.wan1")" = 600 ] || fail "options.wan1 mode not 0600"
 grep -Fqx 'ipparam 1' "$OPTIONS/options.wan0" || fail "options.wan0 callback generation missing"
 grep -Fqx 'ipparam 1' "$OPTIONS/options.wan1" || fail "options.wan1 callback generation missing"
+grep -Fqx '+ipv6' "$OPTIONS/options.wan0" || fail "enabled IPv6CP option missing"
+grep -Fqx '+ipv6' "$OPTIONS/options.wan1" || fail "enabled IPv6CP option missing from second session"
+
 grep -Fqx 'linkname wan1' "$OPTIONS/options.wan1" || fail "second PPPoE-MWAN link identity missing"
 grep -Fqx "user 'normal-user'" "$OPTIONS/options.wan0" || fail "username quoting missing"
 grep -Fqx "password 'normal-pass'" "$OPTIONS/options.wan0" || fail "password quoting missing"
 [ "$(grep -c '^pppd file ' "$LOG")" -eq 2 ] || fail "expected two PPPD launches"
 echo 'PPPoE-MWAN writes private per-session option files: PASS'
+reset; export TEST_IPV6CP=0; run
+[ "$RC" -eq 0 ] || fail "IPv6CP-disabled start status $RC"
+! grep -Fqx '+ipv6' "$OPTIONS/options.wan0" || fail "disabled IPv6CP emitted in options.wan0"
+! grep -Fqx '+ipv6' "$OPTIONS/options.wan1" || fail "disabled IPv6CP emitted in options.wan1"
+echo 'PPPoE-MWAN omits IPv6CP when the checked WAN policy disables it: PASS'
+
 
 # Split PATH components individually even when a trailing empty entry exists.
 reset
