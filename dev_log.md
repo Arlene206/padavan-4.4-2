@@ -1,3 +1,10 @@
+## 2026-12-29 — Fix VPNC multiline errno-normalization source assertion
+
+- Exact SHA `205d0417b8de4e6e78c23c97494dca89b67aa3bf` VPNC xl2tpd workflow #52678505344 failed only in its embedded source checker: the new assertion searched for the full `rc_service_eval_failure_errno()` assignment on one line, while the production C call intentionally spans two lines. The earlier VPNC PPP rollback regression, sanitizer test, late PID-file publication test and shared xl2tpd attach tests passed.
+- Updated the checker to locate the function call and its two argument lines separately, keeping the required clear → eval → capture → normalize → failure gate → `return -1` ordering. No production source change in this follow-up; a fresh exact-head run must validate the corrected matcher.
+
+---
+
 ## 2026-12-29 — Normalize PPP VPN client pppd launch failure
 
 - Caller-backed audit found `start_vpn_client_locked()` returned the raw positive `eval("/usr/sbin/pppd")` child exit status on launch failure, although the same function uses positive status `1` for its non-error already-running/skip outcome and returns `-1` for other failures. A pppd child exit code of `1` could therefore masquerade as that non-error outcome to callers.

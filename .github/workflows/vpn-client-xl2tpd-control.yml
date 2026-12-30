@@ -109,10 +109,12 @@ jobs:
           pppd_errno_clear = pppd_source.rfind("errno = 0;", 0, launch_pppd)
           pppd_errno_capture = pppd_source.index("pppd_launch_errno = errno;", launch_pppd)
           pppd_errno_normalize = pppd_source.index(
-              "saved_errno = rc_service_eval_failure_errno(pppd_launch_status, pppd_launch_errno);",
-              pppd_errno_capture,
+              "saved_errno = rc_service_eval_failure_errno(", pppd_errno_capture
           )
-          pppd_failure_gate = pppd_source.index("if (pppd_launch_status != 0)", pppd_errno_normalize)
+          pppd_errno_normalize_args = pppd_source.index(
+              "pppd_launch_status, pppd_launch_errno);", pppd_errno_normalize
+          )
+          pppd_failure_gate = pppd_source.index("if (pppd_launch_status != 0)", pppd_errno_normalize_args)
           pppd_failure_return = pppd_source.index("return -1;", pppd_failure_gate)
           assert pppd_errno_clear >= 0
           assert pppd_errno_clear < launch_pppd < pppd_errno_capture < pppd_errno_normalize < pppd_failure_gate < pppd_failure_return
