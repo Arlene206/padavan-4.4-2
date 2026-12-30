@@ -209,24 +209,30 @@ test_partition_activity_requires_mount_or_swap_snapshot(void)
 }
 
 static void
-test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active(void)
+test_add_status_uses_confirmed_mount_or_swap_state(void)
 {
-	/* automount.sh exits 1 by design for swap, including successful swapon. */
-	errno = EBUSY;
-	assert(storage_hotplug_restore_add_status(1, 1, 1) == 0);
+	/*
+	 * A nonzero mdev result can be an ancillary PID 1 notification failure.
+	 * The aggregate restore notification is authoritative once a fresh
+	 * inventory proves that the requested filesystem or swap is active.
+	 */
+	assert(storage_hotplug_restore_attempt_status(1, 1, EBUSY) == 0);
 	assert(errno == 0);
-	/* A failed swapon must remain a restore failure. */
-	errno = EBUSY;
-	assert(storage_hotplug_restore_add_status(1, 1, 0) == -1);
-	assert(errno == EBUSY);
-	/* Filesystem ADD failures are not hidden by unrelated swap state. */
+	assert(storage_hotplug_restore_attempt_status(1, 1, EIO) == 0);
+	assert(errno == 0);
 	errno = 0;
-	assert(storage_hotplug_restore_add_status(1, 0, 1) == -1);
-	assert(errno == EIO);
-	/* Successful mdev operations remain successful for either device type. */
+	assert(storage_hotplug_restore_attempt_status(1, 0, EACCES) == -1);
+	assert(errno == EACCES);
 	errno = EBUSY;
-	assert(storage_hotplug_restore_add_status(0, 0, 0) == 0);
-	assert(errno == 0);
+	assert(storage_hotplug_restore_attempt_status(0, 0, 0) == -1);
+	assert(errno == EIO);
+	errno = 0;
+	assert(storage_hotplug_restore_attempt_status(1, 0, 0) == -1);
+	assert(errno == EIO);
+	assert(storage_hotplug_restore_attempt_status(1, -1, EACCES) == -1);
+	assert(errno == EINVAL);
+	assert(storage_hotplug_restore_attempt_status(1, 2, EACCES) == -1);
+	assert(errno == EINVAL);
 }
 
 static void
@@ -258,16 +264,6 @@ test_successful_add_requires_current_active_target_confirmation(void)
 	assert(storage_hotplug_restore_confirmed_add_status(-1) == -1);
 	assert(errno == EINVAL);
 	assert(storage_hotplug_restore_confirmed_add_status(2) == -1);
-	assert(errno == EINVAL);
-}
-
-static void
-test_swap_add_status_rejects_non_boolean_inventory(void)
-{
-	errno = 0;
-	assert(storage_hotplug_restore_add_status(1, -1, 1) == -1);
-	assert(errno == EINVAL);
-	assert(storage_hotplug_restore_add_status(1, 1, 2) == -1);
 	assert(errno == EINVAL);
 }
 
@@ -467,9 +463,8 @@ main(void)
 	test_unpartitioned_disk_uses_whole_device_node();
 	test_previously_inactive_disk_is_not_mounted_on_abort();
 	test_partition_activity_requires_mount_or_swap_snapshot();
-	test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active();
-	test_swap_add_status_rejects_non_boolean_inventory();
-	test_restore_target_needed_skips_targets_that_survived_partial_eject();
+	test_add_status_uses_confirmed_mount_or_swap_state();
+		test_restore_target_needed_skips_targets_that_survived_partial_eject();
 	test_successful_add_requires_current_active_target_confirmation();
 	test_restore_requires_all_snapshot_active_partitions_in_current_inventory();
 	test_partitioned_disk_restores_each_partition_only();

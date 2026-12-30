@@ -4288,13 +4288,16 @@ restore_one_compact = "".join(restore_one_device.split())
 restore_inventory_disk = body(hotplug_stor, "storage_hotplug_restore_inventory_disk(")
 restore_partition_present = body(hotplug_stor, "storage_hotplug_restore_partition_is_present(")
 restore_current_active = body(hotplug_stor, "storage_hotplug_current_device_is_active(")
-restore_current_swap = body(hotplug_stor, "storage_hotplug_current_device_is_swapon(")
 restore_inventory = body(hotplug_stor, "restore_storage_devices_after_firmware_update_abort(")
 restore_wrapper = body(rc, "firmware_update_restore_storage_devices(void *storage_snapshot)")
 flash_update = body(rc, "flash_firmware(void)")
-require("storage_hotplug_restore_add_status(" in restore_one_device and
-        "storage_hotplug_snapshot_device_was_swap(" in restore_one_device and
-        "storage_hotplug_current_device_is_swapon(" in restore_one_device and
+restore_post_add_active = restore_one_device.rindex("storage_hotplug_current_device_is_active(")
+restore_post_add_status = restore_one_device.index("storage_hotplug_restore_attempt_status(")
+restore_mdev = max(restore_one_device.index("mdev_mmc_main(3, argv)"),
+                   restore_one_device.index("mdev_sd_main(3, argv)"))
+require("storage_hotplug_restore_attempt_status(" in restore_one_device and
+        "storage_hotplug_snapshot_device_was_swap(" not in restore_one_device and
+        "storage_hotplug_current_device_is_swapon(" not in hotplug_stor and
         "storage_hotplug_current_device_is_active(restore_context->snapshot_disk,device_name)" in restore_one_compact and
         "storage_hotplug_restore_target_needed(" in restore_one_device and
         restore_one_device.index("storage_hotplug_restore_target_needed(") <
@@ -4302,10 +4305,10 @@ require("storage_hotplug_restore_add_status(" in restore_one_device and
         restore_one_device.index("storage_hotplug_restore_target_needed(") <
             restore_one_device.index("mdev_sd_main(3, argv)") and
         "if (errno == ENODEV)" in restore_one_device and
-        "storage_hotplug_restore_confirmed_add_status(target_is_active)" in restore_one_device and
-        "read_disk_data_checked(&disks_info)" in body(hotplug_stor, "storage_hotplug_current_device_is_swapon(") and
-        "storage_hotplug_partition_was_active(" in body(hotplug_stor, "storage_hotplug_current_device_is_active("),
-        "firmware restore must confirm successful ADD against fresh mount/swap inventory and reject silent no-op whole-disk ADD")
+        restore_mdev < restore_post_add_active < restore_post_add_status and
+        "storage_hotplug_partition_was_active(" in restore_current_active,
+        "firmware restore must confirm target state after every ADD and preserve only real operation/inventory errors")
+
 require(
     "storage_hotplug_restore_snapshot_partitions_present(" in restore_inventory_disk and
     "storage_hotplug_restore_snapshot_partitions_present(" in storage_restore_policy and
@@ -4314,9 +4317,7 @@ require(
 )
 require(
     "disk_found = 1;" in restore_current_active and
-    "errno = disk_found ? EIO : ENODEV;" in restore_current_active and
-    "disk_found = 1;" in restore_current_swap and
-    "errno = disk_found ? EIO : ENODEV;" in restore_current_swap,
+    "errno = disk_found ? EIO : ENODEV;" in restore_current_active,
     "a missing child on a still-present disk must not be mistaken for a physically removed disk",
 )
 require("storage_hotplug_restore_disk_devices(" in restore_inventory_disk and
@@ -4423,8 +4424,7 @@ for token in (
     "test_unpartitioned_disk_uses_whole_device_node",
     "test_previously_inactive_disk_is_not_mounted_on_abort",
     "test_partition_activity_requires_mount_or_swap_snapshot",
-    "test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active",
-    "test_swap_add_status_rejects_non_boolean_inventory",
+    "test_add_status_uses_confirmed_mount_or_swap_state",
     "test_partitioned_disk_restores_each_partition_only",
     "test_whole_device_and_partitions_are_restored_when_all_were_active",
     "test_all_restore_targets_are_attempted_and_first_error_is_preserved",

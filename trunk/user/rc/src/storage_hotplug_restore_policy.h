@@ -124,46 +124,35 @@ storage_hotplug_restore_target_needed(int snapshot_active, int current_active)
 }
 
 /*
- * A zero mdev ADD status is not proof that a previously active target was
- * restored: whole-disk ADD deliberately skips mounting when partitions exist.
- * Require the fresh inventory to confirm the mount or swap state.
+ * mdev's return also includes its per-device service notification result.
+ * A failed notification must not invalidate a mount/swap that is already
+ * active: firmware rollback sends one aggregate app-start event afterwards.
+ * Conversely, a zero mdev result is not proof that the requested target exists.
  */
 static inline int
-storage_hotplug_restore_confirmed_add_status(int target_is_active)
+storage_hotplug_restore_attempt_status(int add_status, int target_is_active,
+				       int add_errno)
 {
 	if (target_is_active != 0 && target_is_active != 1) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (!target_is_active) {
-		errno = EIO;
-		return -1;
-	}
-	errno = 0;
-	return 0;
-}
-
-/*
- * automount.sh deliberately returns nonzero for swap devices even when
- * swapon succeeded. Accept that mdev result only after a fresh inventory
- * confirms that a device marked as swap before eject is active again.
- */
-static inline int
-storage_hotplug_restore_add_status(int add_status, int was_active_swap,
-				   int swap_is_active)
-{
-	if ((was_active_swap != 0 && was_active_swap != 1) ||
-	    (swap_is_active != 0 && swap_is_active != 1)) {
-		errno = EINVAL;
-		return -1;
-	}
-	if (add_status == 0 || (was_active_swap && swap_is_active)) {
+	if (target_is_active) {
 		errno = 0;
 		return 0;
 	}
-	if (errno <= 0)
+	if (add_status == 0 || add_errno <= 0)
 		errno = EIO;
+	else
+		errno = add_errno;
 	return -1;
+}
+
+/* Keep the zero-status contract explicit for callers that only need it. */
+static inline int
+storage_hotplug_restore_confirmed_add_status(int target_is_active)
+{
+	return storage_hotplug_restore_attempt_status(0, target_is_active, 0);
 }
 
 /*

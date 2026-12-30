@@ -214,28 +214,6 @@ storage_hotplug_snapshot_device_was_active(const disk_info_t *snapshot_disk,
 }
 
 static int
-storage_hotplug_snapshot_device_was_swap(const disk_info_t *snapshot_disk,
-					 const char *device_name)
-{
-	const partition_info_t *partition;
-
-	if (!snapshot_disk || !device_name || !*device_name)
-		return 0;
-	for (partition = snapshot_disk->partitions; partition;
-	     partition = partition->next) {
-		if (!partition->device ||
-		    strcmp(partition->device, device_name) != 0)
-			continue;
-		if (partition->swapon != 0 && partition->swapon != 1) {
-			errno = EINVAL;
-			return -1;
-		}
-		return partition->swapon;
-	}
-	return 0;
-}
-
-static int
 storage_hotplug_current_disk_identity_confirmed(
 	const disk_info_t *snapshot_disk, const disk_info_t *current_disk)
 {
@@ -267,65 +245,6 @@ storage_hotplug_current_disk_identity_confirmed(
 
 	return storage_hotplug_restore_disk_identity_confirmed(
 		&snapshot_identity, &current_identity);
-}
-
-/* Return 1/0 for active/inactive swap; -1 means inventory or identity is unknown. */
-static int
-storage_hotplug_current_device_is_swapon(
-	const disk_info_t *snapshot_disk, const char *device_name)
-{
-	disk_info_t *disks_info = NULL, *disk;
-	partition_info_t *partition;
-	int active, saved_errno, disk_found = 0;
-
-	if (!snapshot_disk || !snapshot_disk->device ||
-	    !*snapshot_disk->device || !device_name || !*device_name) {
-		errno = EINVAL;
-		return -1;
-	}
-	if (read_disk_data_checked(&disks_info) != 0) {
-		if (errno <= 0)
-			errno = EIO;
-		return -1;
-	}
-
-	for (disk = disks_info; disk; disk = disk->next) {
-		if (!disk->device ||
-		    strcmp(disk->device, snapshot_disk->device) != 0)
-			continue;
-		if (storage_hotplug_current_disk_identity_confirmed(
-			    snapshot_disk, disk) != 0) {
-			saved_errno = errno > 0 ? errno : EIO;
-			free_disk_data(disks_info);
-			errno = saved_errno;
-			return -1;
-		}
-		disk_found = 1;
-		for (partition = disk->partitions; partition;
-		     partition = partition->next) {
-			if (!partition->device) {
-				free_disk_data(disks_info);
-				errno = EIO;
-				return -1;
-			}
-			if (strcmp(partition->device, device_name) != 0)
-				continue;
-			if (partition->swapon != 0 && partition->swapon != 1) {
-				free_disk_data(disks_info);
-				errno = EINVAL;
-				return -1;
-			}
-			active = partition->swapon;
-			free_disk_data(disks_info);
-			errno = 0;
-			return active;
-		}
-		break;
-	}
-
-	free_disk_data(disks_info);
-	errno = disk_found ? EIO : ENODEV;
-	return -1;
 }
 
 /*
@@ -406,7 +325,7 @@ storage_hotplug_restore_one_device(const char *device_name, void *context)
 {
 	struct storage_hotplug_restore_context *restore_context =
 		(struct storage_hotplug_restore_context *)context;
-	int status, was_active_swap, swap_is_active = 0, add_errno;
+	int status, add_errno;
 	int target_is_active, snapshot_was_active, restore_needed;
 
 	if (!device_name || !*device_name || !restore_context) {
@@ -459,27 +378,21 @@ storage_hotplug_restore_one_device(const char *device_name, void *context)
 		return -1;
 	}
 #endif
-	if (status == 0) {
-		target_is_active = storage_hotplug_current_device_is_active(
-		restore_context->snapshot_disk, device_name);
-		if (target_is_active < 0)
-			return -1;
-		return storage_hotplug_restore_confirmed_add_status(target_is_active);
-	}
+	/* Preserve mdev's error before the fresh inventory reader changes errno. */
 	add_errno = errno;
-	was_active_swap = storage_hotplug_snapshot_device_was_swap(
+	target_is_active = storage_hotplug_current_device_is_active(
 		restore_context->snapshot_disk, device_name);
-	if (was_active_swap < 0)
+	if (target_is_active < 0)
 		return -1;
-	if (was_active_swap) {
-		swap_is_active = storage_hotplug_current_device_is_swapon(
-			restore_context->snapshot_disk, device_name);
-		if (swap_is_active < 0)
-			return -1;
-	}
-	errno = add_errno;
-	return storage_hotplug_restore_add_status(status, was_active_swap,
-						  swap_is_active);
+
+	/*
+	 * mdev also reports per-device PID 1 notification failures. During
+	 * firmware rollback, the aggregate notification below is the authoritative
+	 * app-start signal, so a confirmed mount/swap must not be rejected merely
+	 * because that redundant per-device notification could not be queued.
+	 */
+	return storage_hotplug_restore_attempt_status(
+		status, target_is_active, add_errno);
 }
 
 /*

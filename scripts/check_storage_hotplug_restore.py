@@ -35,10 +35,8 @@ for field in (
 active = function_body(
     source, "storage_hotplug_current_device_is_active("
 )
-swapon = function_body(
-    source, "storage_hotplug_current_device_is_swapon("
-)
-for inventory in (active, swapon):
+assert "storage_hotplug_current_device_is_swapon(" not in source
+for inventory in (active,):
     assert "const disk_info_t *snapshot_disk" in inventory
     assert "read_disk_data_checked(&disks_info)" in inventory
     assert "storage_hotplug_current_disk_identity_confirmed(" in inventory
@@ -47,25 +45,23 @@ for inventory in (active, swapon):
 assert active.index("storage_hotplug_current_disk_identity_confirmed(") < active.index(
     "storage_hotplug_partition_was_active("
 )
-assert swapon.index("storage_hotplug_current_disk_identity_confirmed(") < swapon.index(
-    "partition->swapon"
-)
+
 
 restore = function_body(
     source, "storage_hotplug_restore_one_device("
 )
 active_check = "storage_hotplug_current_device_is_active(\n\t\trestore_context->snapshot_disk, device_name)"
-swap_check = "storage_hotplug_current_device_is_swapon(\n\t\t\trestore_context->snapshot_disk, device_name)"
 assert restore.count(active_check) == 2
-assert swap_check in restore
-add_success = restore.index("if (status == 0)")
-post_add_inventory = restore.index(active_check, add_success)
-confirmed = restore.index("storage_hotplug_restore_confirmed_add_status(", post_add_inventory)
-assert add_success < post_add_inventory < confirmed
+post_add_inventory = restore.rindex(active_check)
+mdev_add = max(restore.index("mdev_mmc_main(3, argv)"), restore.index("mdev_sd_main(3, argv)"))
+attempt_status = restore.index("storage_hotplug_restore_attempt_status(")
+assert mdev_add < post_add_inventory < attempt_status
+assert "storage_hotplug_snapshot_device_was_swap(" not in restore
 
 assert "storage_hotplug_restore_disk_identity_confirmed(" in policy
 assert "errno = ESTALE;" in policy
 assert "test_restore_rejects_replacement_disk_in_fresh_inventory" in test
 assert "assert(errno == ESTALE);" in test
 
-print("Firmware-abort storage restore revalidates disk identity on fresh mount/swap inventories: PASS")
+assert "test_add_status_uses_confirmed_mount_or_swap_state" in test
+print("Firmware-abort storage restore revalidates target state after every mdev ADD: PASS")
