@@ -167,6 +167,49 @@ storage_hotplug_restore_add_status(int add_status, int was_active_swap,
 }
 
 /*
+ * Once the same disk is matched to the snapshot, each pre-eject active child
+ * must remain visible in its checked current inventory.
+ */
+typedef int (*storage_hotplug_partition_present_fn)(const char *device_name,
+						    void *context);
+
+static inline int
+storage_hotplug_restore_snapshot_partitions_present(
+	const char *const *partition_devices, size_t partition_count,
+	storage_hotplug_partition_present_fn is_present, void *context)
+{
+	size_t i;
+	int status;
+
+	if ((partition_count && !partition_devices) || !is_present) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (i = 0; i < partition_count; ++i) {
+		if (!partition_devices[i] || !*partition_devices[i]) {
+			errno = EINVAL;
+			return -1;
+		}
+		status = is_present(partition_devices[i], context);
+		if (status < 0) {
+			if (!errno)
+				errno = EIO;
+			return -1;
+		}
+		if (!status) {
+			errno = EIO;
+			return -1;
+		}
+		if (status != 1) {
+			errno = EINVAL;
+			return -1;
+		}
+	}
+	errno = 0;
+	return 0;
+}
+
+/*
  * Reuse the normal mdev ADD path after a firmware-update abort. Child
  * partitions are restored only when their pre-eject snapshot was active.
  * The whole-device node is used only when it itself was active.

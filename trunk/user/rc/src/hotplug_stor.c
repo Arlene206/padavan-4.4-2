@@ -276,7 +276,7 @@ storage_hotplug_current_device_is_swapon(
 {
 	disk_info_t *disks_info = NULL, *disk;
 	partition_info_t *partition;
-	int active, saved_errno;
+	int active, saved_errno, disk_found = 0;
 
 	if (!snapshot_disk || !snapshot_disk->device ||
 	    !*snapshot_disk->device || !device_name || !*device_name) {
@@ -300,6 +300,7 @@ storage_hotplug_current_device_is_swapon(
 			errno = saved_errno;
 			return -1;
 		}
+		disk_found = 1;
 		for (partition = disk->partitions; partition;
 		     partition = partition->next) {
 			if (!partition->device) {
@@ -323,7 +324,7 @@ storage_hotplug_current_device_is_swapon(
 	}
 
 	free_disk_data(disks_info);
-	errno = ENODEV;
+	errno = disk_found ? EIO : ENODEV;
 	return -1;
 }
 
@@ -342,7 +343,7 @@ storage_hotplug_current_device_is_active(
 {
 	disk_info_t *disks_info = NULL, *disk;
 	partition_info_t *partition;
-	int whole_disk_found = 0, active, saved_errno;
+	int disk_found = 0, whole_disk_found = 0, active, saved_errno;
 
 	if (!snapshot_disk || !snapshot_disk->device ||
 	    !*snapshot_disk->device || !device_name || !*device_name) {
@@ -366,6 +367,7 @@ storage_hotplug_current_device_is_active(
 			errno = saved_errno;
 			return -1;
 		}
+		disk_found = 1;
 		whole_disk_found = strcmp(disk->device, device_name) == 0;
 		for (partition = disk->partitions; partition;
 		     partition = partition->next) {
@@ -395,7 +397,7 @@ storage_hotplug_current_device_is_active(
 		errno = 0;
 		return 0;
 	}
-	errno = ENODEV;
+	errno = disk_found ? EIO : ENODEV;
 	return -1;
 }
 
@@ -480,6 +482,35 @@ storage_hotplug_restore_one_device(const char *device_name, void *context)
 						  swap_is_active);
 }
 
+/*
+ * The parent disk has already been matched to the snapshot by stable identity.
+ * A missing child here is an incomplete current inventory.
+ */
+static int
+storage_hotplug_restore_partition_is_present(const char *device_name,
+					      void *context)
+{
+	const disk_info_t *disk = (const disk_info_t *)context;
+	const partition_info_t *partition;
+
+	if (!disk || !device_name || !*device_name) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (partition = disk->partitions; partition; partition = partition->next) {
+		if (!partition->device) {
+			errno = EIO;
+			return -1;
+		}
+		if (strcmp(partition->device, device_name) == 0) {
+			errno = 0;
+			return 1;
+		}
+	}
+	errno = 0;
+	return 0;
+}
+
 static int
 storage_hotplug_restore_inventory_disk(disk_info_t *disk,
 				       const disk_info_t *snapshot_disks)
@@ -508,19 +539,19 @@ storage_hotplug_restore_inventory_disk(disk_info_t *disk,
 		return -1;
 
 	/*
-	 * Re-scan current partitions to avoid replaying a device which was
-	 * physically removed during the failed update. Only retain partitions
-	 * whose mountpoint or swap state was active in the pre-eject snapshot.
+	 * Build the restore set from the pre-eject snapshot. A child that was
+	 * active then must not be silently omitted because it is absent now.
 	 */
-	for (partition = disk->partitions; partition; partition = partition->next) {
+	for (partition = snapshot_disk->partitions; partition;
+	     partition = partition->next) {
 		if (!partition->device) {
 			errno = EINVAL;
 			return -1;
 		}
-		if (strcmp(partition->device, disk->device) == 0)
+		if (!strcmp(partition->device, disk->device))
 			continue;
-		device_active = storage_hotplug_snapshot_device_was_active(
-			snapshot_disk, partition->device);
+		device_active = storage_hotplug_partition_was_active(
+			partition->mount_point, partition->swapon);
 		if (device_active < 0)
 			return -1;
 		if (device_active)
@@ -534,14 +565,28 @@ storage_hotplug_restore_inventory_disk(disk_info_t *disk,
 		partition_devices = malloc(partition_count * sizeof(*partition_devices));
 		if (!partition_devices)
 			return -1;
-		for (partition = disk->partitions; partition; partition = partition->next) {
-			if (strcmp(partition->device, disk->device) == 0)
+		for (partition = snapshot_disk->partitions; partition;
+		     partition = partition->next) {
+			if (!strcmp(partition->device, disk->device))
 				continue;
-			device_active = storage_hotplug_snapshot_device_was_active(
-				snapshot_disk, partition->device);
+			device_active = storage_hotplug_partition_was_active(
+				partition->mount_point, partition->swapon);
 			if (device_active > 0)
 				partition_devices[index++] = partition->device;
 		}
+	}
+	if (index != partition_count) {
+		free(partition_devices);
+		errno = EIO;
+		return -1;
+	}
+	if (storage_hotplug_restore_snapshot_partitions_present(
+		    partition_devices, partition_count,
+		    storage_hotplug_restore_partition_is_present, disk) != 0) {
+		saved_errno = errno ? errno : EIO;
+		free(partition_devices);
+		errno = saved_errno;
+		return -1;
 	}
 
 	context.is_mmc = (disk->port_root == MMC_VIRT_PORT_ID);

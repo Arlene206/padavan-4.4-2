@@ -4286,6 +4286,9 @@ storage_notify_test = read("trunk/user/rc/src/tests/storage_hotplug_notify_polic
 restore_one_device = body(hotplug_stor, "storage_hotplug_restore_one_device(")
 restore_one_compact = "".join(restore_one_device.split())
 restore_inventory_disk = body(hotplug_stor, "storage_hotplug_restore_inventory_disk(")
+restore_partition_present = body(hotplug_stor, "storage_hotplug_restore_partition_is_present(")
+restore_current_active = body(hotplug_stor, "storage_hotplug_current_device_is_active(")
+restore_current_swap = body(hotplug_stor, "storage_hotplug_current_device_is_swapon(")
 restore_inventory = body(hotplug_stor, "restore_storage_devices_after_firmware_update_abort(")
 restore_wrapper = body(rc, "firmware_update_restore_storage_devices(void *storage_snapshot)")
 flash_update = body(rc, "flash_firmware(void)")
@@ -4303,8 +4306,22 @@ require("storage_hotplug_restore_add_status(" in restore_one_device and
         "read_disk_data_checked(&disks_info)" in body(hotplug_stor, "storage_hotplug_current_device_is_swapon(") and
         "storage_hotplug_partition_was_active(" in body(hotplug_stor, "storage_hotplug_current_device_is_active("),
         "firmware restore must confirm successful ADD against fresh mount/swap inventory and reject silent no-op whole-disk ADD")
+require(
+    "storage_hotplug_restore_snapshot_partitions_present(" in restore_inventory_disk and
+    "storage_hotplug_restore_snapshot_partitions_present(" in storage_restore_policy and
+    "test_restore_requires_all_snapshot_active_partitions_in_current_inventory();" in storage_restore_test,
+    "firmware rollback must reject a matched disk with missing snapshot-active child partitions",
+)
+require(
+    "disk_found = 1;" in restore_current_active and
+    "errno = disk_found ? EIO : ENODEV;" in restore_current_active and
+    "disk_found = 1;" in restore_current_swap and
+    "errno = disk_found ? EIO : ENODEV;" in restore_current_swap,
+    "a missing child on a still-present disk must not be mistaken for a physically removed disk",
+)
 require("storage_hotplug_restore_disk_devices(" in restore_inventory_disk and
-        "disk->partitions" in restore_inventory_disk and
+        "snapshot_disk->partitions" in restore_inventory_disk and
+        "disk->partitions" in restore_partition_present and
         "snapshot_disks" in restore_inventory_disk and
         "storage_hotplug_find_snapshot_disk(" in restore_inventory_disk and
         "snapshot_disk_identity_status(" in hotplug_stor and

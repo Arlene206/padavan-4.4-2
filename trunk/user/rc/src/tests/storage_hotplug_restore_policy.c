@@ -271,6 +271,70 @@ test_swap_add_status_rejects_non_boolean_inventory(void)
 	assert(errno == EINVAL);
 }
 
+struct partition_presence_fixture {
+	const char *present[4];
+	size_t count;
+	int error;
+	int invalid_result;
+};
+
+static int
+partition_device_is_present(const char *device_name, void *context)
+{
+	struct partition_presence_fixture *fixture = context;
+	size_t i;
+
+	if (!fixture || !device_name || !*device_name) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (fixture->error) {
+		errno = fixture->error;
+		return -1;
+	}
+	if (fixture->invalid_result)
+		return fixture->invalid_result;
+	for (i = 0; i < fixture->count; ++i)
+		if (fixture->present[i] &&
+		    strcmp(fixture->present[i], device_name) == 0)
+			return 1;
+	return 0;
+}
+
+static void
+test_restore_requires_all_snapshot_active_partitions_in_current_inventory(void)
+{
+	const char *targets[] = { "sda1", "sda2" };
+	struct partition_presence_fixture fixture = {
+		{ "sda1", "sda2", NULL, NULL }, 2, 0, 0
+	};
+
+	assert(storage_hotplug_restore_snapshot_partitions_present(
+		targets, 2, partition_device_is_present, &fixture) == 0);
+	assert(errno == 0);
+	fixture.count = 1;
+	errno = 0;
+	assert(storage_hotplug_restore_snapshot_partitions_present(
+		targets, 2, partition_device_is_present, &fixture) == -1);
+	assert(errno == EIO);
+	fixture.count = 2;
+	fixture.error = EACCES;
+	errno = 0;
+	assert(storage_hotplug_restore_snapshot_partitions_present(
+		targets, 2, partition_device_is_present, &fixture) == -1);
+	assert(errno == EACCES);
+	fixture.error = 0;
+	fixture.invalid_result = 2;
+	errno = 0;
+	assert(storage_hotplug_restore_snapshot_partitions_present(
+		targets, 2, partition_device_is_present, &fixture) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(storage_hotplug_restore_snapshot_partitions_present(
+		targets, 2, NULL, &fixture) == -1);
+	assert(errno == EINVAL);
+}
+
 static void
 test_partitioned_disk_restores_each_partition_only(void)
 {
@@ -407,6 +471,7 @@ main(void)
 	test_swap_add_status_rejects_non_boolean_inventory();
 	test_restore_target_needed_skips_targets_that_survived_partial_eject();
 	test_successful_add_requires_current_active_target_confirmation();
+	test_restore_requires_all_snapshot_active_partitions_in_current_inventory();
 	test_partitioned_disk_restores_each_partition_only();
 	test_whole_device_and_partitions_are_restored_when_all_were_active();
 	test_partitioned_whole_disk_add_noop_fails_closed_after_partition_restore();
