@@ -1,3 +1,10 @@
+## 2026-12-30 — Align USB printer NVRAM source contract with shared rollback
+
+- On exact source SHA `7ce34409c4eb052917bfb575c57179c4f48e5f14`, USB storage rollback policy C regression and `check_usb_printer_firmware_stop.py` source contract passed. USB modem WDM/NDIS workflow #52802954444 then failed only at `scripts/check_usb_printer_nvram.py`: its legacy assertion searched for `stop_usb_printer_spoolers_unlocked()` in `usb_printer_spoolers_start_transaction()`, while the intentional source refactor calls `usb_printer_stop_spoolers_with_rollback_unlocked()`.
+- The checker now verifies lifecycle-lock acquisition → protected-listener authorization → shared rollback helper → failure abort → new group start, and rejects the old plain stop call in that transaction. No production behavior changed in this follow-up.
+- On parent SHA 7ce, AI docs #52802954331, Process inventory #52802954449, HTTPD #52802954526, AP/router mode #52802954502, 802.1x #52802954580, the MiniUPnP workflow set and ESRCH race #52802954286 passed. USB modem #52802954444 failed on the checker mismatch; USB storage #52802954306, Process fail-closed #52802954509, XY-C1 #52802954411 and DBDC #52802954402 were in progress at last poll. Exact-head reruns required. No firmware L3 or router L4 claim.
+- Paths: `scripts/check_usb_printer_nvram.py`, `SESSION_HANDOFF.md`, `dev_log.md`. Parent main SHA: `7ce34409c4eb052917bfb575c57179c4f48e5f14`. No local checkout/build was available.
+
 ## 2026-12-30 — Restore the prior USB printer group when a locked reconfigure stop fails
 
 - Caller review confirmed a rollback gap. Firmware update already snapshots all enabled printer members using executable-bound tri-state inventory, stops the group under the lifecycle lock, and restores only the pre-stop RUNNING set on any stop error. Hotplug/explicit reconfigure took the same lock but used the plain group stop; that helper attempts every daemon and preserves the first failure, so a partial stop could strand other previously-running members while the queued event retried.
