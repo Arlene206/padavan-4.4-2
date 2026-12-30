@@ -6,31 +6,38 @@ Continue as the same maintainer on live `main`. Use one atomic main commit per l
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Only writable branch: `main`. This checkpoint is based on parent `4877df0dd023f467cbfb2317208967040855eff8`; fetch the live `main` ref before the next write.
+- Repository: `Arlene206/padavan-4.4-2`. Current live `main`: `2736f74ccca330b063dd0090d3f8a10fc7411515` (`fix(infosvr): normalize restart stop errno`), parent `cab0f83567412f670335b1332bb798da12d0ffbe`. Fetch the live ref before every write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and must never be updated.
 - Startup protocol, bootstrap prompt, development protocol, handoff records, and branch states were restored once. Recovery is complete.
 - PR #1 remains closed/unmerged and stale. Do not use, advance, or delete legacy `work/*` refs.
 - Keep GNU89, MIPS/uClibc, ABI/board compatibility, startup order, protected-listener authorization, process identity, rollback, and fail-closed semantics intact.
-- `dev_log.md` was 40,674 characters with 37 dated headings before this checkpoint; the new entry below brings it to 38. It is below the 120-record / 384-KiB rotation guard. The existing archive index and archived parts through `part-096` remain unchanged; do not rotate now.
-- `REFACTOR_ROADMAP.md` and its whole-repository module status remain the canonical queue/dashboard. Do not change the dashboard unless implementation materially changes a task's status.
+- `dev_log.md` currently has 39 dated records and is 42,903 characters; the new entry below brings it to 40. It remains well below the 120-record / 384-KiB rotation guard. The existing archive index and archived parts through `part-096` remain unchanged; do not rotate.
+- `REFACTOR_ROADMAP.md` and its whole-repository module status remain the canonical queue/dashboard. The InfoSVR row was refreshed to current exact-SHA L2 evidence; do not broadly rewrite historical module rows.
 
 ## Active task
 
-- The previous IPv6 follow-up changed `trunk/user/rc/src/net6.c::full_restart_ipv6()` to preserve the first nonzero operation status and normalized errno across cleanup/restart calls, including DHCPv6-stop failure, lock release/reacquisition, WAN restart and later diagnostics. The C policy regression for first `-1/ENOSPC` preservation passed on the earlier exact-head run.
-- Follow-up commit `4877df0dd023f467cbfb2317208967040855eff8` corrected three cross-workflow consumers (DHCPv6 callback presence, IPv6 service-type, and modem/WAN checker). Two remaining stale contracts were exposed by exact-head WAN route and Process runs; this commit updates those two checks only. Product source is unchanged in this checker correction.
-- Do not re-open already corrected source paths or weaken checks: callers must continue to verify the recorder, restored errno, returned first status, and absence of the obsolete aggregate helper.
+- Latest current-main production change: `trunk/user/rc/src/services.c::restart_infosvr_unlocked()` now clears stale `errno` immediately before `stop_infosvr_unlocked()`, captures and normalizes the stop result through `infosvr_lifecycle_stop_errno()`, and keeps that primary cause available across process-inventory and diagnostic paths. It only launches a replacement when complete process inventory confirms the prior daemon is absent; an uncertain/running state remains fail-closed.
+- The change is accompanied by `trunk/user/rc/src/tests/infosvr_lifecycle_errno_policy.c` regression cases for errno surviving logging, EIO fallback when a stop failure has no errno, stop-status normalization, and preservation across later process scan/lock cleanup. `scripts/check_infosvr_lifecycle.py` checks the actual stop/reset/capture/restart ordering.
+- Earlier IPv6 follow-up `6a6a90a4907d241837a9244e63e0290804fa51d6` preserves the first status and errno through `full_restart_ipv6()`; subsequent commits `f5cfa898bd6812b2962dabdbc1e141acd69cc34e`, `4877df0dd023f467cbfb2317208967040855eff8`, `a6f4d72a97bc87432728f334d29dbef2667b089f`, and `cab0f83567412f670335b1332bb798da12d0ffbe` corrected related preflight and cross-workflow contracts. Do not reopen those closed paths without new reproducible evidence.
+- Continue the first distinct caller-backed P1 task in `REFACTOR_ROADMAP.md` (RC/PID 1 startup-result propagation, then service lifecycle/rollback). The previous broad source review did not establish another safe production defect; do not invent changes or make checker-only churn without a concrete failing contract.
 
 ## Verification boundary
 
-- Parent `4877df0dd023f467cbfb2317208967040855eff8` exact-head push Actions: **15 PASS, 2 FAIL, 1 PENDING** at the last check. The failures were:
-  - WAN route run #52736950492, step 70 `Verify route result propagation and cleanup ordering`: stale inline assertion expected `rc_first_service_start_status` in `full_restart_ipv6()`; the production code now records both status and errno through `rc_service_start_record_first_failure()`.
-  - Process lifecycle run #52736950767, step 52 `Compile and run PID 1 clock initialization policy regression`: `scripts/check_dev_init_boot.py` still expected at least two old aggregate-helper calls. The preceding compile/regression work in the job completed before this source-contract failure.
-- XY-C1 firmware validation run #52736950563 on `4877df0dd023f467cbfb2317208967040855eff8` was **IN_PROGRESS/PENDING** at this checkpoint. Do not claim a same-SHA firmware build/TRX/artifact pass until its final conclusion and steps are verified.
-- The corrected WAN route and Process workflows are expected to rerun on this commit; check their exact new SHA runs. Hardware/router L4 remains NOT VERIFIED. No local firmware build was performed.
+- Exact current-main SHA `2736f74ccca330b063dd0090d3f8a10fc7411515`: **46 push workflow runs total; 44 PASS, 0 FAIL, 2 IN_PROGRESS** at this checkpoint.
+- Relevant exact-head passes:
+  - InfoSVR packet/signal lifecycle #52738167205 — PASS.
+  - Process inventory and lifecycle fail-closed umbrella #52738167191 — PASS; its complete job includes all compiled PID 1, service-start aggregation, process-inventory, notification, watchdog-module, and lifecycle regressions.
+  - Repository process lifecycle inventory audit #52738167361 — PASS.
+  - WAN route operation status #52738166925 — PASS.
+- Exact-head pending workflows:
+  - XY-C1 Firmware Validation #52738167058, job #163224410268 — IN_PROGRESS at `Build XY-C1`; all preceding input/source checks completed successfully. Current-source L3 is not verified until the same SHA completes Build, TRX verification, and artifact upload successfully.
+  - Wireless DBDC production cross-build #52738167282 — JCG-Q10Pro / MT7915 job #163224410724 completed Build, TRX verification, and artifact upload successfully; JCG-836PRO / MT7615 job #163224411390 remains IN_PROGRESS at `Cross-build firmware`.
+- No current-head workflow failure was observed. Continue independent work while these runs are pending; if any finishes failed, inspect its exact job log and fix only the actual cause.
+- No local firmware build or physical-router test was performed in this connector-only pass. Hardware/router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and inspect exact-SHA Actions for this checker-correction commit, especially WAN route and Process lifecycle. If either fails, inspect the exact failing assertion/log and repair only the actual mismatch. Once both pass, continue the first still-open caller-backed P1 item in `REFACTOR_ROADMAP.md`, following source → GNU89 regression → atomic commit → exact-SHA Actions. Do not repeat startup recovery or the completed broad audit.
+Fetch the live `main` ref, then poll exact-SHA runs #52738167058 and #52738167282 (including their jobs) for state changes. Do not wait idle: continue the first still-open caller-backed P1 item in `REFACTOR_ROADMAP.md`, tracing the production caller, return/status aggregation, errno capture, and rollback before editing. Add a GNU89 regression for any proven defect, make one atomic main commit, and inspect Actions for that exact new SHA. Do not repeat startup recovery or the completed broad process audit.
 
 ## Mandatory handoff checkpoint — end-of-session accuracy
 
@@ -38,7 +45,7 @@ Every session MUST perform a handoff checkpoint before ending. Recheck live refs
 
 ## Before context exhaustion
 
-Finish the current safe slice, commit and verify it. Update this file and `dev_log.md` with the exact next task, parent/commit SHA, test commands and Actions states. Do not claim tests, firmware artifacts, or hardware validation that were not observed.
+Finish the current safe slice, commit and verify it. Update this file and `dev_log.md` with the exact next task, parent/commit SHA, test and Actions state. Do not claim tests, firmware artifacts, or hardware validation that were not observed.
 
 ## Execution constraints
 

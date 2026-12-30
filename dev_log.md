@@ -1,3 +1,11 @@
+## 2026-12-30 — Verify current InfoSVR stop-errno follow-up and refresh handoff
+
+- Current live `main` is `2736f74ccca330b063dd0090d3f8a10fc7411515` (parent `cab0f83567412f670335b1332bb798da12d0ffbe`), with frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
+- The InfoSVR restart stop-errno follow-up is validated on this exact production SHA: InfoSVR packet/signal lifecycle #52738167205 PASS; Process inventory/lifecycle umbrella #52738167191 PASS; repository process inventory audit #52738167361 PASS. The current source sequence clears errno before stop, captures the normalized stop error before inventory/logging, and retains the fail-closed process-absence gate.
+- Exact-head Actions snapshot: 46 runs, 44 PASS, 0 FAIL, 2 IN_PROGRESS. XY-C1 #52738167058 remains at Build XY-C1; DBDC #52738167282 has JCG-Q10Pro/MT7915 Build+TRX+artifact PASS while JCG-836PRO/MT7615 is still cross-building. Do not claim same-SHA L3 until XY-C1 completes Build, TRX verification and artifact upload.
+- Refreshed the InfoSVR roadmap row and session handoff to the current exact SHA and exact Actions boundary. The prior IPv6 first-status/errno follow-up and related checker repairs remain closed unless new reproducible evidence appears.
+- This pass did not run a local firmware build or physical-router test; MIPS/uClibc runtime and physical L4 are NOT VERIFIED.
+
 ## 2026-12-30 — Update XY-C1 IPv6 reset-result source contract
 
 - XY-C1 validation on `4877df0dd023f467cbfb2317208967040855eff8` exposed one more stale assertion in the inline `Verify WAN IPv6 runtime metadata reset errors propagate` step: it expected `rc_first_service_start_status()` in the disabled-mode branch of `full_restart_ipv6()`. That branch now uses the same first-status/errno recorder as the rest of the restart path.
