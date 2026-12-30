@@ -1776,8 +1776,8 @@ switch_config_vlan(int first_call)
 				logmessage(LOGNAME,
 					   "required iNIC isolation reset failed (status=%d); VLAN restart remains fail-closed",
 					   status);
-								rc_service_lifecycle_restore_errno(status);
-return status;
+				rc_service_lifecycle_restore_errno(status);
+				return status;
 			}
 		}
 	}
