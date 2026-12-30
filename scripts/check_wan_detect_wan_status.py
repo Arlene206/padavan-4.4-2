@@ -212,9 +212,10 @@ require("detect_wan_startup_presence(NULL, &scan_error)" in ready
         "new and already-running gateway monitors must pass the bounded PID-file readiness postcondition")
 require('launch_status = eval("detect_wan");' in startup
         and "if (launch_status != 0)" in startup
-        and "startup_status = detect_wan_wait_for_ready();" in startup
-        and "launch_errno > 0 ? launch_errno : EIO" in startup,
-        "failed detached launch must remain an error; only successful launches may wait for readiness")
+        and "startup_errno = rc_service_eval_failure_errno(launch_status, launch_errno);" in startup
+        and "startup_status = startup_errno;" in startup
+        and "startup_status = detect_wan_wait_for_ready();" in startup,
+        "failed detached launch must normalize its child wait status and remain an error; only successful launches may wait for readiness")
 require("test_delayed_daemon_appearance_is_accepted" in DETACHED_TEST
         and "test_absent_child_times_out" in DETACHED_TEST
         and "test_unknown_inventory_fails_closed" in DETACHED_TEST

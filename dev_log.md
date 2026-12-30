@@ -1,3 +1,11 @@
+## 2026-12-29 — Align detect_wan launcher source-contract regression
+
+- Exact-head WAN route run #52673442852 for `99fa0be5000cb87707c7cb98efd21464242c88b9` failed at `scripts/check_wan_detect_wan_status.py`. The source checker still required the removed `launch_errno > 0 ? launch_errno : EIO` conditional, but the production implementation now correctly calls `rc_service_eval_failure_errno(launch_status, launch_errno)` and assigns the normalized result to `startup_status`.
+- Updated the regression assertion to require the eval-specific normalizer and returned startup status. No production source changed in this checker-only correction.
+- Process lifecycle #52673443108 and AI handoff #52673442926 passed; XY-C1 #52673442826 remained in progress at the last query. The new SHA needs its own exact-head Actions.
+
+---
+
 ## 2026-12-29 — Normalize detect_wan and ZCIP eval launch statuses
 
 - Audit of remaining `net_wan.c` eval sites found `start_detect_wan_with_readiness()` recorded EIO in `startup_errno` but still returned the raw positive eval child status via `startup_status`; callers later interpret positive statuses as errno-style failures.
