@@ -62,9 +62,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process inventory and XY-C1 firmware validation Actions for the `auth.c` header dependency fix. On parent SHA d22f3a1, Process inventory #52688357531 was in progress at 93/157 with no failed steps; AI handoff #52688357583 passed.
-2. Confirm `check_service_start_errno_header.py` catches all helper callers and the XY-C1 MIPS link no longer reports an undefined `rc_service_eval_failure_errno` from `auth.o`. If compilation succeeds, inspect TRX verification and upload steps independently; neither is implied by a successful RC link.
-3. Continue the errno-style status audit only where caller semantics require it. Preserve protected-listener authorization, lifecycle locks, rollback postconditions and fail-closed process-state handling. Do not change void/fire-and-forget start_ddnsto().
+1. Inspect exact-head Process inventory and AI handoff Actions for the syslogd/klogd/rstats/LLTD normalized rollback-status fix. Confirm the new source contracts reach all four functions and the existing GNU89 child-exit-37-to-EIO unit regression runs.
+2. Verify the WireGuard stop checker alignment from `d22f3a1...` passes on current main; the preceding `14e915f...` failure was a stale direct-eval assertion, not a production behavior defect.
+3. Continue caller-backed review of raw shell wait statuses entering lifecycle lock-finish or firmware-restore aggregators. Preserve rollback order, locks, checked NVRAM, protected-listener authorization, process-presence checks and fail-closed teardown. Do not change void/fire-and-forget `start_ddnsto()`.
 
 ## Mandatory handoff checkpoint
 

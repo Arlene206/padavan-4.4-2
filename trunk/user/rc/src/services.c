@@ -907,7 +907,7 @@ start_syslogd_unlocked(void)
 		errno = start_errno;
 		logmessage(LOGNAME, "syslogd launcher failed (status=%d, errno=%d)",
 			   start_status, start_errno);
-		return optional_daemon_rollback_failed_start("syslogd", start_status, start_errno);
+		return optional_daemon_rollback_failed_start("syslogd", start_errno, start_errno);
 	}
 
 	start_status = service_start_probe_wait("syslogd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
@@ -973,8 +973,7 @@ start_klogd_unlocked(void)
 		if (start_status != 0) {
 			start_errno = rc_service_eval_failure_errno(start_status, errno);
 			logmessage(LOGNAME, "klogd launcher failed (status=%d, errno=%d)", start_status, start_errno);
-			return optional_daemon_rollback_failed_start(
-				"klogd", start_status, start_errno);
+			return optional_daemon_rollback_failed_start("klogd", start_errno, start_errno);
 		}
 	}
 
@@ -4587,8 +4586,7 @@ start_rstats_enabled_unlocked(void)
 		if (start_status != 0) {
 			start_errno = rc_service_eval_failure_errno(start_status, errno);
 			logmessage(LOGNAME, "rstats daemon launch failed (status=%d, errno=%d)", start_status, start_errno);
-			return optional_daemon_rollback_failed_start(
-				"rstats", start_status, start_errno);
+			return optional_daemon_rollback_failed_start("rstats", start_errno, start_errno);
 		}
 	}
 
@@ -4881,8 +4879,7 @@ start_lltd_enabled_unlocked(void)
 		if (start_status != 0) {
 			start_errno = rc_service_eval_failure_errno(start_status, errno);
 			logmessage(LOGNAME, "LLTD daemon launch failed (status=%d, errno=%d)", start_status, start_errno);
-			return optional_daemon_rollback_failed_start(
-				"lld2d", start_status, start_errno);
+			return optional_daemon_rollback_failed_start("lld2d", start_errno, start_errno);
 		}
 	}
 

@@ -2174,6 +2174,53 @@ def check_vlmcsd_iperf3_checked_enable_reads():
 
 
 
+def check_optional_daemon_launcher_status_normalization():
+    services = RC_SERVICES_SOURCE.read_text()
+    cases = (
+        ("start_syslogd_unlocked(", "syslogd", "_eval("),
+        ("start_klogd_unlocked(", "klogd", "eval("),
+        ("start_rstats_enabled_unlocked(", "rstats", "eval("),
+        ("start_lltd_enabled_unlocked(", "lld2d", "eval("),
+    )
+
+    for signature, service_name, launcher in cases:
+        body = extract_c_function_body(services, signature)
+        launch = body.index("start_status = " + launcher)
+        clear_errno = body.rfind("errno = 0;", 0, launch)
+        assert clear_errno >= 0, service_name + " launcher must clear stale errno"
+        normalize = body.index(
+            "start_errno = rc_service_eval_failure_errno(start_status, errno);",
+            launch,
+        )
+        rollback = body.index(
+            'optional_daemon_rollback_failed_start("' + service_name + '"',
+            normalize,
+        )
+        rollback_call = body[rollback:body.index(";", rollback) + 1]
+        compact_call = "".join(rollback_call.split())
+        assert compact_call == (
+            'optional_daemon_rollback_failed_start("' + service_name
+            + '",start_errno,start_errno);'
+        )
+        assert normalize < rollback
+        assert (
+            'optional_daemon_rollback_failed_start("' + service_name
+            + '",start_status,start_errno)'
+        ) not in "".join(body.split())
+
+    for signature in (
+        "logger_lifecycle_lock_finish(",
+        "rstats_lifecycle_lock_finish(",
+        "lltd_lifecycle_lock_finish(",
+    ):
+        finish = extract_c_function_body(services, signature)
+        assert "status > 0" in finish and "errno" in finish
+
+    print(
+        "syslogd/klogd/rstats/LLTD return normalized errno, not shell wait status: PASS"
+    )
+
+
 def check_optional_daemon_start_errno_preservation():
     services = RC_SERVICES_SOURCE.read_text()
     policy = OPTIONAL_DAEMON_POLICY.read_text()
@@ -2324,6 +2371,7 @@ if __name__ == "__main__":
     check_dropbear()
     check_aria2_reload()
     check_optional_daemon_start_errno_preservation()
+    check_optional_daemon_launcher_status_normalization()
     check_optional_daemon_stop_errno_preservation()
     check_shadowsocks_detached_worker_rollback_diagnostics()
     print("optional app launch/lifecycle status regressions: PASS")

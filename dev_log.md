@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize optional-daemon rollback status domains
+
+- Caller-backed audit found the same wait-status leak previously fixed in ttyd and FRP. syslogd, klogd, rstats and LLTD each captured errno and mapped failed shell `eval()` through `rc_service_eval_failure_errno()`, but passed raw positive `start_status` into `optional_daemon_rollback_failed_start()`. Their outer logger/rstats/LLTD lifecycle lock finish helpers prioritize positive status over saved errno, allowing shell exit 37 to escape as an errno.
+- Changed the four launch-failure rollback calls to pass normalized `start_errno` as both rollback status and errno. Cleanup/rollback sequencing and lock ownership are unchanged. Added source-contract checks for errno clear → eval → normalize → rollback, normalized status propagation and positive-status lock-finish behavior. The shared service-status test already covers exit 37 → EIO; its comment now refers to shell daemon launchers generally.
+- Exact parent `d22f3a1...` includes the WireGuard stop checker correction from the preceding pass; this change is independently tested by Process inventory and AI handoff Actions. No local full firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Fix missing status-helper header dependency in auth.c
 
 - Exact SHA 14e915f29b12fa9af0e5967d82796eec0ebfeef3 XY-C1 firmware validation run #52687528866 passed the firmware notification checker, then failed in `Build XY-C1` while linking `rc`: `auth.o` referenced undefined `rc_service_eval_failure_errno`. The helper is defined `static inline` in `service_start_status.h`, but `auth.c` called it without including that header, causing an external unresolved reference.
