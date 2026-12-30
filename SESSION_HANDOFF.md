@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Parent main SHA for this SCUT/MentoHUST and ZeroTier checker-contract repair: `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`. This atomic commit updates the two stale Python checkers, the newest-first development log and this handoff; fetch live `main` to resolve its exact SHA and verify its push Actions.
+- Parent main SHA for the SCUT/MentoHUST and ZeroTier checker-contract repair plus the FRP stop callback contract review is `f259cde19f95e696da971404aebe1284c1d18542`. Fetch live `main` to resolve the next atomic commit's exact SHA and verify its push Actions.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Close the newly discovered Process inventory and USB storage checker failures on the current main tip, then continue the caller-backed audit of RC service launcher status normalization and stop aggregation. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
+Verify the corrected Process inventory and USB storage workflows for main SHA `f259cde19f95e696da971404aebe1284c1d18542` while continuing the caller-backed audit of RC service launcher status normalization; the next source-contract slice pins FRP's separate raw stop status and normalized errno callback channels. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -27,8 +27,17 @@ Production integrations reviewed:
 
 The source-contract corrections do not change production C. On parent SHA `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`, Process inventory #52706667942 failed because whitespace compaction removed the meaningful space in the SCUT label literal; USB storage #52706667885 failed because the checker still expected raw ZeroTier `eval()` instead of the errno-normalizing helper. This commit fixes both stale assertions; no production defect was demonstrated.
 
+The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
+
 ## Verification boundary
 
+### Exact-head Actions — parent `f259cde19f95e696da971404aebe1284c1d18542`
+
+- Process inventory and lifecycle #52707631818: `in_progress` at last check; job #163121847955.
+- USB storage hotplug #52707631877: `in_progress` at last check; job #163121849077.
+- AI handoff docs #52707631960: `success`.
+- Eleven other exact-head push runs (service lifecycle ESRCH, LLTD, MiniUPnP parser/network/SSDP/UDP/NFQUEUE/select, HTTPD security and 802.1x): `success`.
+- XY-C1 firmware validation #52707631834 was `in_progress`; no Build/TRX/artifact outcome was available, so it is not L3 evidence.
 ### Newly discovered checker failures — parent SHA `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`
 
 - Process inventory #52706667942, job #163118645470, failed at the SCUT/MentoHUST source assertion. The checker used `"".join(body.split())`, which incorrectly removed whitespace inside C string literals; `"SCUT client"` became `"SCUTclient"`. The production wrapper and shell-owned lock contract are correct. The matcher now uses a whitespace-tolerant regex that preserves literal contents.
@@ -62,9 +71,9 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` to resolve the exact SHA of this checker-contract commit (its parent is `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`), then inspect exact-head push runs for Process inventory, USB storage and AI handoff docs. Inspect the first failing step/log if any remains red.
-2. Preserve the SCUTClient/MentoHUST literal labels while matching source calls; keep ZeroTier stop/restart routed through `services_eval_script_action_status()` and verify wait-status → errno conversion. Preserve the Telnetd normalized rollback phase and SS-tunnel fail-closed missing-helper process inventory.
-3. Continue an independent caller-backed review of service/daemon lifecycle and stop aggregation. FRP's raw operation status and normalized errno are separate callback values; change only with proof of a caller-contract defect.
+1. Fetch live `main` to resolve the exact SHA of the FRP checker/workflow commit (its parent is `f259cde19f95e696da971404aebe1284c1d18542`); inspect the FRP lifecycle workflow and the Process inventory/USB storage runs #52707631818 and #52707631877 for the parent commit. Inspect the first failing step/log if any remains red.
+2. Preserve the SCUTClient/MentoHUST literal labels; keep ZeroTier stop/restart routed through `services_eval_script_action_status()`; keep FRP `stop_frp()` and `services_stop_frps()` returning raw callback status with normalized errno in the side channel. The checker now pins that contract and its aggregation path.
+3. Continue the broader caller audit of direct `eval()` start/stop paths and rollback aggregation. Change production only when a concrete caller-contract defect is demonstrated.
 4. PR #1 remains closed/unmerged; inspect its remaining diff only for genuinely unported non-documentation changes. Do not reopen it or create branches.
 5. L3 firmware evidence still applies only to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289). A new L3 claim requires Build, TRX verification and artifact upload on the same production SHA. Physical-router L4 remains NOT VERIFIED.
 

@@ -1,3 +1,10 @@
+## 2026-12-29 — Pin FRP stop callback status and errno separation
+
+- Caller review confirmed two distinct FRP stop paths: `stop_frp()` participates in `stop_services_internal()` through `RECORD_SERVICE_STOP`; `services_stop_frps()` is the firewall-revocation callback for FRPS containment. Both intentionally preserve raw launcher status and separately normalize/restore errno.
+- `record_service_stop_status()` captures operation errno before logging, retains the first status+errno pair, and the shared invocation macro clears stale errno before each callback. This is a valid callback contract, not a production defect; changing FRP stop to return normalized errno would conflate the two channels.
+- Strengthened `scripts/check_frp_lifecycle.py` to pin both callback orderings, first-failure aggregation, zeroed errno invocation and EIO fallback. Added the referenced policy header to symmetric FRP workflow path filters.
+- Parent main SHA: `f259cde19f95e696da971404aebe1284c1d18542`. No production C/shell changes; no local Python/firmware build or physical-router test was performed. Exact-head Actions pending for the resulting checker/workflow commit.
+- Next: verify FRP lifecycle checker Actions, then resume the broader caller audit of direct `eval()` start/stop paths and service rollback aggregation.
 ## 2026-12-29 — Repair process-lifecycle and ZeroTier checker contracts
 
 - Exact push runs on main SHA `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`: Process inventory #52706667942 failed at the SCUT/MentoHUST stop-action assertion because the test removed all whitespace, including the meaningful space inside the C string literal `"SCUT client"`. The production wrapper correctly calls `services_eval_script_action_status()`.

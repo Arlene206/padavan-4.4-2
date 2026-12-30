@@ -29,6 +29,7 @@ shared_helper = (ROOT / "trunk/user/shared/scripts/process_lifecycle.sh").read_t
 shared_makefile = (ROOT / "trunk/user/shared/Makefile").read_text()
 test = (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text()
 services = (ROOT / "trunk/user/rc/src/services.c").read_text()
+service_status_policy = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
 rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
 rc_makefile = (ROOT / "trunk/user/rc/Makefile").read_text()
 stop_test = (ROOT / "trunk/user/frp/tests/frp_stop.sh").read_text()
@@ -693,6 +694,37 @@ frps_authorization = function_body(
 )
 require("status != 0" in stop and "FRP stop failed" in stop and "return status;" in stop,
         "RC stop wrapper must report FRP command failures")
+
+# FRP stop callbacks deliberately preserve raw command status and normalized errno separately.
+frps_containment_stop = function_body(services, "services_stop_frps(void)")
+stop_record = function_body(services, "record_service_stop_status(int *first_status, int *first_errno,")
+stop_group = function_body(services, "stop_services_internal(int stopall, int stop_usb_printer)")
+stop_errno_policy = function_body(service_status_policy, "rc_service_stop_failure_errno(int status, int operation_errno)")
+for callback, command, label in (
+    (frps_containment_stop, 'eval("/usr/bin/frp.sh", "stop-server")', "FRPS containment"),
+    (stop, 'eval("/usr/bin/frp.sh","stop")', "FRP aggregate shutdown"),
+):
+    command_at = callback.index(command)
+    errno_at = callback.index("operation_errno = errno;", command_at)
+    failure_at = callback.index("failure_errno = rc_service_stop_failure_errno(status, operation_errno);", errno_at)
+    restore_at = callback.index("errno = failure_errno;", failure_at)
+    return_at = callback.index("return status;", restore_at)
+    require(callback.index("errno = 0;") < command_at < errno_at < failure_at < restore_at < return_at,
+            f"{label} must preserve raw status and normalize errno in order")
+require("int operation_errno = errno;" in stop_record and
+        "*first_status = status;" in stop_record and
+        "*first_errno = rc_service_stop_failure_errno(status, operation_errno);" in stop_record and
+        "errno = *first_errno;" in stop_record,
+        "FRP stop aggregate must retain first raw status and matching errno")
+require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "FRP", stop_frp());' in stop_group,
+        "FRP shutdown must flow through the status-plus-errno stop aggregate")
+require("RC_SERVICE_STOP_INVOKE(operation_status, operation);" in services and
+        "errno = 0;" in service_status_policy and
+        "(status_lvalue) = (operation);" in service_status_policy and
+        "operation_errno > 0 ? operation_errno : EIO" in stop_errno_policy,
+        "stop callback invocation must clear stale errno and use a positive errno fallback")
+require("services_stop_frps," in services,
+        "FRPS firewall containment must use the raw-status/errno callback contract")
 require('service_enabled_mode_status("FRP server", "frps_enable",' in frps_authorization and
         'services_protected_listener_start_status("FRPS")' in frps_authorization and
         "services_stop_frps()" in frps_authorization and
