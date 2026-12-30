@@ -569,6 +569,7 @@ aliddns_start_keeper() {
 	# A saved numeric $! is not signal authority: the helper can exit and
 	# its PID can be reused before cleanup. Signal only while procfs still
 	# proves the exact keeper argv/UID/generation and its private session.
+	aliddns_start_grace_status=0
 	if aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root" &&
 	   aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then
 		kill -TERM "-$aliddns_start_pid" 2>/dev/null || :
