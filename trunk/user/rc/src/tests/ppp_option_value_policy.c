@@ -276,9 +276,23 @@ test_custom_text_cannot_load_pap_credentials_from_a_file(void)
 }
 
 static void
-test_custom_text_cannot_select_untrusted_chap_secrets_file(void)
+assert_custom_text_rejects_chap_secrets_option(const char *option)
 {
 	char out[256];
+
+	errno = 0;
+	if (ppp_option_text_escape(option, out, sizeof(out)) != -1 ||
+	    errno != EPERM || out[0] != '\0') {
+		fprintf(stderr,
+			"CHAP secrets option was not rejected: %s (errno=%d, output=%s)\n",
+			option, errno, out);
+		abort();
+	}
+}
+
+static void
+test_custom_text_cannot_select_untrusted_chap_secrets_file(void)
+{
 	const char *const blocked[] = {
 		"chap-secrets /etc/shadow",
 		"chap-secrets=/tmp/ppp/pap-secrets",
@@ -288,18 +302,18 @@ test_custom_text_cannot_select_untrusted_chap_secrets_file(void)
 	};
 	size_t i;
 
-	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
-		errno = 0;
-		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
-		assert(errno == EPERM && out[0] == '\0');
-	}
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i)
+		assert_custom_text_rejects_chap_secrets_option(blocked[i]);
 
 	/* Comments do not redirect the CHAP credentials file. */
-	assert(ppp_option_text_escape(
-		"debug # chap-secrets remains RC-owned\nlcp-echo-interval 15",
-		out, sizeof(out)) == 0);
-	assert(strcmp(out,
-		"debug # chap-secrets remains RC-owned\nlcp-echo-interval 15") == 0);
+	{
+		char out[256];
+		const char *comment =
+			"debug # chap-secrets remains RC-owned\nlcp-echo-interval 15";
+
+		assert(ppp_option_text_escape(comment, out, sizeof(out)) == 0);
+		assert(strcmp(out, comment) == 0);
+	}
 }
 
 static void
