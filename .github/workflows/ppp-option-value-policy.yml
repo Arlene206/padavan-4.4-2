@@ -63,6 +63,13 @@ jobs:
           pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
           pppd_pptp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c")
           pppoe_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c")
+          assert '"rp_pppoe_sess", o_string, &existingSession' in pppoe_plugin
+          assert "if (existingSession)" in pppoe_plugin
+          assert "conn->session = htons(ses);" in pppoe_plugin
+          assert "conn->peerEth[i]" in pppoe_plugin
+          assert "discovery(conn);" in pppoe_plugin
+          assert 'ppp_option_text_reject_option(out, "rp_pppoe_sess")' in policy
+
           pppol2tp_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pppol2tp/pppol2tp.c")
           for option in ("rp_pppoe_ac", "rp_pppoe_service"):
               assert f'{{ "{option}",' in pppoe_plugin
@@ -83,6 +90,7 @@ jobs:
           assert "test_custom_text_cannot_override_rc_ppp_callbacks" in test
           assert "test_custom_text_cannot_load_privileged_plugins" in test
           assert "test_custom_text_cannot_override_rc_selected_pptp_transport" in test
+          assert "test_custom_text_cannot_attach_to_unselected_pppoe_session" in test
           assert "test_custom_text_cannot_override_rc_selected_pppoe_peer" in test
           assert "test_custom_text_cannot_override_rc_selected_l2tp_identity" in test
           assert '{ "plugin", o_special, (void *)loadplugin,' in pppd_options

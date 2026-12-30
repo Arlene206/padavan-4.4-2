@@ -153,6 +153,36 @@ test_custom_text_cannot_override_rc_selected_l2tp_identity(void)
 	free(escaped);
 }
 
+
+static void
+test_custom_text_cannot_attach_to_unselected_pppoe_session(void)
+{
+	char *escaped = NULL;
+	const char *blocked_options[] = {
+		"rp_pppoe_sess 7:00:11:22:33:44:55:66",
+		"rp_pppoe_sess=7:00:11:22:33:44:55:66",
+		"debug rp_pppoe_se\"ss\" 7:00:11:22:33:44:55:66",
+		"debug \"rp_pppoe_sess\" 7:00:11:22:33:44:55:66"
+	};
+	size_t i;
+
+	/*
+	 * rp_pppoe_sess skips discovery and directly binds a supplied session
+	 * ID and peer MAC. That bypasses the RC-selected AC/service discovery.
+	 */
+	for (i = 0; i < sizeof(blocked_options) / sizeof(blocked_options[0]); ++i) {
+		assert(ppp_option_text_escape_alloc(blocked_options[i], &escaped) == -1);
+		assert(errno == EPERM && escaped == NULL);
+	}
+
+	assert(ppp_option_text_escape_alloc(
+		"debug # rp_pppoe_sess is disabled by policy\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # rp_pppoe_sess is disabled by policy\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
 static void
 test_custom_text_cannot_override_rc_selected_pppoe_peer(void)
 {
@@ -456,6 +486,7 @@ main(void)
 	test_custom_text_cannot_include_unchecked_option_files();
 	test_custom_text_cannot_load_privileged_plugins();
 	test_custom_text_cannot_override_rc_selected_pptp_transport();
+test_custom_text_cannot_attach_to_unselected_pppoe_session();
 	test_custom_text_cannot_override_rc_selected_pppoe_peer();
 	test_custom_text_cannot_override_rc_selected_l2tp_identity();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
