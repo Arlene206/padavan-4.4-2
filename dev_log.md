@@ -1,3 +1,9 @@
+## 2026-12-30 — Align HTTPD workflow DNSMasq caller contract with stop wrapper
+
+- The HTTPD authentication/security run #52835014972 (and prior #52834614872) stops in its embedded DNSMasq generated-file contract at line 90. The assertion still looked for the ARP ownership snapshot inside public `stop_dns_dhcpd_locked()`.
+- The implementation intentionally extracted snapshot acquisition into `stop_dns_dhcpd_locked_internal()`, with the public wrapper selecting compensation and the rollback adapter disabling duplicate compensation. Update the workflow contract to assert the public wrapper's selector and check snapshot read/selection on the internal helper.
+- No HTTPD or DNSMasq production behavior changes. This is the second workflow that held the pre-refactor stop-function shape. Exact current-head HTTPD and DNSMasq checks will be re-run. Parent main SHA: `d517f885ff0ea0296f91c8ca7a365de6533a600c`.
+
 ## 2026-12-30 — Follow DNSMasq stop snapshot ownership through the internal wrapper
 
 - The corrected DNSMasq run #52835015033 on `12c6dd4220ef72ab8b597c718e25de800aec6d00` passed its dedicated rollback source checker, then failed in the workflow's larger embedded RC caller contract at line 318.
