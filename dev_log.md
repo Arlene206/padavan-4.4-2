@@ -1,3 +1,10 @@
+## 2026-12-30 — Correct PPP rollback compact diagnostic matcher
+
+- Process inventory/lifecycle run #52692215418 reached the PPP stable callback-lock inline source checker after the PPP callback C regression and surrounding checks passed. The final assertion failed because the checker removes all whitespace before matching, but its expected diagnostic string still included a space between `Multi-WAN` and `cleanup`.
+- Updated the expected compact string to match the source's actual token sequence. This is a checker-only correction; the PPP rollback implementation is unchanged. The exact-head process workflow must rerun on the new descendant.
+
+---
+
 ## 2026-12-30 — Align deferred-WAN watchdog status contract
 
 - Exact-SHA WAN route regression #52692135997 on `e3a066352d10f1340e8d24a5ba9fbcc42def6519` reached its deferred-watchdog contract checker and failed because it still required `launch_status` as the rollback result. The production watchdog deliberately normalizes the eval wait status first and passes `launch_errno` to both rollback status and errno parameters.

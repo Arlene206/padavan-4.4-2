@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Main HEAD before this follow-up: `e2352b0226e91c59430df62ee2ba753e43bfa745` (`test(rc): align watchdog rollback errno matcher`). Startup recovery and branch verification are complete; the frozen backup remains read-only.
+- Main HEAD before this follow-up: `7c795fa2a7957199fe98f33f610c73b57e4e947d` (`test(wan): align deferred watchdog errno contract`). Startup recovery and branch verification are complete; the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -74,10 +74,13 @@ Earlier work:
 - Exact SHA `e2352b0226e91c59430df62ee2ba753e43bfa745`: watchdog signal lifecycle #52692311328 PASS; MiniUPnP UDP #52692311358 PASS; M-SEARCH #52692311342 PASS; 802.1x #52692311304 PASS; several MiniUPnP/HTTPD/AI handoff jobs were still active at the last poll. The e3 production SHA WAN-route workflow #52692135997 failed at step 59 because `check_wan_deferred_watchdog_status.py` still expected raw `launch_status` in the rollback call. This checker-only follow-up changes it to normalized `launch_errno`; the workflow already watches the checker in both event filters.
 - Process lifecycle run #52692215418 for SHA `3a3108e083df77397d72407af909333c4c221a80` was in progress at the last poll; recheck whether the PPP rollback source-slice and status-domain test passed.
 
+- The process-lifecycle run #52692215418 on `3a3108e083df77397d72407af909333c4c221a80` reached the PPP callback state test and passed its compiled callback-lock/atomic-generation regression plus the PPP rollback callback source slice up to the diagnostic assertion. It failed only because a compacted source matcher expected a space that whitespace-compaction had removed (`Multi-WANcleanup...`); this checker-only correction is included in the current descendant. Recheck the process-lifecycle workflow after this update.
+- The current WAN route checker correction is in commit `7c795fa2a7957199fe98f33f610c73b57e4e947d`; its exact-head run was pending at the last check.
+
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions on the current main descendant. Confirm the deferred WAN watchdog checker now recognizes normalized `launch_errno`; check the PPP lifecycle regression and watchdog workflow at the current descendant for any independent FAIL.
-2. Confirm the PPP Multi-WAN rollback source/test/workflow on the latest exact SHA, including the errno-normalized callback result and preserved raw wait-status diagnostic.
+1. Inspect exact-head Actions on the current main descendant. Confirm the deferred WAN watchdog checker recognizes normalized `launch_errno` and PPP's compact diagnostic assertion now passes; repair any remaining checker or production failures.
+2. Confirm the PPP Multi-WAN rollback source/test/workflow on the latest exact SHA, including the compiled status-domain case, errno-normalized callback result, and preserved raw wait-status diagnostic.
 3. Check XY-C1 firmware build/TRX status for production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` separately, then continue auditing raw wait statuses in other RC callers.
 3. Check XY-C1 image/TRX status on the latest production-source SHA separately; do not infer image validation from checker-only workflow passes.## Mandatory handoff checkpoint
 

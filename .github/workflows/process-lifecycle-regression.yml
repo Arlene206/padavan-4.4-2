@@ -2228,8 +2228,8 @@ jobs:
               "cleanup_errno=rc_service_eval_failure_errno(cleanup_status,errno);"
           )
           assert (
-              'logmessage(LOGNAME,"Multi-WAN cleanup command failed '
-              '(wait_status=%d, errno=%d)",cleanup_status,cleanup_errno);'
+              'logmessage(LOGNAME,"Multi-WANcleanupcommandfailed'
+              '(wait_status=%d,errno=%d)",cleanup_status,cleanup_errno);'
           ) in rollback_stop_compact
           assert rollback_stop_compact.index("errno=cleanup_errno;") < rollback_stop_compact.index(
               "returncleanup_errno;"
