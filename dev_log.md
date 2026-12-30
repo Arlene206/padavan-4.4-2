@@ -1,3 +1,9 @@
+## 2026-12-30 — Align optional-app source checker with the boot rollback ABI
+
+- Exact process-inventory/lifecycle run #52838677530 on `bbac5767eb323830b2d5c70ba689909eba2ef2bd` had passed SCUT credential parsing, ttyd lifecycle, and autostart checks, then failed in `scripts/check_optional_app_start_status.py`: four DNS Forwarder, Ralink IAPPD and ttyd source-body extractions still matched the removed two-output-argument `start_services_once()` signature.
+- Update all four function markers to the current three-argument signature; behavioral assertions remain unchanged. This is the last stale marker found in that checker. Exact process-lifecycle rerun is triggered by this checker path change.
+- Parent main SHA: `5bd070443968ea989b53cb74e2b8ec26d15153a7`.
+
 ## 2026-12-30 — Update firewall boot contract for rollback errno output
 
 - Exact current-head Firewall Startup Stability run #52839048620 on `9256b03e8ffeaee263ee0c95333a02dc57d532f7` reached the embedded init_router contract and failed at its stale `start_services_once()` call assertion (Python line 124). The production call now correctly passes both `wireless_auth_rollback_status` and `wireless_auth_rollback_errno`; the earlier header-only assertion fix did not update this second call-site expectation.
