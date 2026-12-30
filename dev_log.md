@@ -1,3 +1,11 @@
+## 2026-12-30 — Harden PPPoE-MWAN orphan cleanup against named route-table aliases
+
+- Follow-up source inspection of bundled iproute2 5.12 found that route and rule listings can print symbolic rt_tables names unless numeric mode is requested; rule listing defaults to IPv4 and route flush of a selected table is IPv4. The inventory now explicitly uses "ip -4 -N route show table all" and selector enumeration uses "ip -4 -N rule show".
+- Source commits: 071050683167d9d4673d1ed08ec4b0e4b07eec9f discovers/cleans orphan reserved PPPoE-MWAN tables after a failed rule-add/rollback flush; 9e60b50d7082fb38deac802aaeb61c9f00d3c1f5 forces numeric route output; d0a9a4525f385703c0510497a663bfbe08cae3b1 scopes route inventory to IPv4; 0c18150731cf2af3e609943fa987d40320aa8be4 forces numeric IPv4 policy-rule output and adds a fixture that simulates symbolic aliases. Checker-only 03f79a35334cac92e7a742ba5b86addf4b9433d8 enforces presence of the alias regression marker.
+- Exact 0c host Actions PASS: PPPoE-MWAN #52825454952, WAN route/source contract #52825454951, HTTPD #52825454829, WAN DHCP callback #52825454812 and Process inventory #52825454825. d0 host Actions also PASS: PPPoE-MWAN #52825033997, WAN route #52825034048, HTTPD #52825033934, WAN DHCP #52825034111 and Process #52825033888. The latest exact 0c XY-C1 run #52825454867 remains IN_PROGRESS in ccache setup; firmware Build/TRX/artifact pending. Checker-only 03f has no exact-SHA push run returned at this checkpoint.
+- Tests cover orphan retention after injected rollback failures, next-event recovery ordering, inventory failure fail-closed behavior, and numeric alias-independent policy-rule cleanup. No local tests/compiler/MIPS build were run; firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Paths: trunk/user/pppoe/detect.sh, trunk/user/pppoe/tests/detect_status.sh, scripts/check_pppoe_mwan_status.py. Current main at this documentation checkpoint: 03f79a35334cac92e7a742ba5b86addf4b9433d8.
+
 ## 2026-12-30 — Recover orphaned PPPoE-MWAN private route tables
 
 - Fixed the rollback gap where a private route table could survive after `ip rule add` and the rollback table flush both failed. Later cleanup previously enumerated only fwmark rules, so a table without a selector became undiscoverable.

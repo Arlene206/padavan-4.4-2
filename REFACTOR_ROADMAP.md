@@ -1,3 +1,9 @@
+## 2026-12-30 — PPPoE-MWAN orphan and numeric table cleanup (HOST ACTIONS PASS; XY-C1 PENDING)
+
+- Source commit chain: 071050683167d9d4673d1ed08ec4b0e4b07eec9f adds orphan private-table recovery; 9e60b50d7082fb38deac802aaeb61c9f00d3c1f5 forces numeric route inventory; d0a9a4525f385703c0510497a663bfbe08cae3b1 scopes it to IPv4; 0c18150731cf2af3e609943fa987d40320aa8be4 forces numeric IPv4 policy-rule inventory with a fixture simulating named rt_tables aliases; 03f79a35334cac92e7a742ba5b86addf4b9433d8 strengthens the source checker to require that regression marker.
+- Exact 0c host Actions PASS: PPPoE-MWAN #52825454952, WAN route #52825454951, HTTPD #52825454829, WAN DHCP #52825454812 and Process inventory #52825454825. XY-C1 #52825454867 remains IN_PROGRESS before Build; TRX/artifact pending. No firmware L3 or physical L4 claim.
+- Next: poll exact 0c XY-C1 Build/TRX/artifact; then resume independent source review. No local compile/build was run.
+
 ## 2026-12-30 — PPPoE-MWAN orphan private-table cleanup (HOST/ACTIONS PASS; XY-C1 PENDING)
 
 - Commit `071050683167d9d4673d1ed08ec4b0e4b07eec9f` recovers reserved per-peer route tables left behind when both rule creation and rollback flush fail. Normal reconciliation and rollback inventory all route tables before selector cleanup; inventory errors fail closed.

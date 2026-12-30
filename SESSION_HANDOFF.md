@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main: `071050683167d9d4673d1ed08ec4b0e4b07eec9f` — `fix(pppoe): recover orphaned multi-wan route tables`. Exact-SHA PPPoE-MWAN lifecycle #52824064258 PASS; WAN route/source-contract #52824064329 PASS; WAN DHCP callback #52824064294 PASS; HTTPD #52824064405 PASS; Process inventory #52824064315 PASS. XY-C1 firmware #52824068828 remains IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload have not started, so firmware L3 is NOT VERIFIED. No local compiler/build was run. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only; physical-router L4 NOT VERIFIED.
+- Main: `03f79a35334cac92e7a742ba5b86addf4b9433d8` — `test(pppoe): enforce numeric policy table regression`. Product source chain: `071050683167d9d4673d1ed08ec4b0e4b07eec9f` (orphan table recovery) → `9e60b50d7082fb38deac802aaeb61c9f00d3c1f5` (numeric route inventory) → `d0a9a4525f385703c0510497a663bfbe08cae3b1` (IPv4-only route scan) → `0c18150731cf2af3e609943fa987d40320aa8be4` (numeric policy-rule inventory); `03f79a35334cac92e7a742ba5b86addf4b9433d8` strengthens the Python checker to require the named-table alias regression marker. Exact 0c host Actions PASS: PPPoE-MWAN #52825454952, WAN route/source contract #52825454951, HTTPD #52825454829, WAN DHCP callback #52825454812, Process inventory #52825454825. XY-C1 firmware #52825454867 is IN_PROGRESS before Build XY-C1 (currently ccache setup); TRX and artifact are pending, so firmware L3 is NOT VERIFIED. The checker-only 03f commit has no push workflow run returned yet. No local compile/test was run. Frozen backup remains read-only; physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -15,17 +15,18 @@ This repository is one continuing development stream across GPT conversations. R
 - Product SHA `3e6074e...` has exact-source GitHub Actions PASS, including XY-C1 Build/TRX/artifact and both Wireless DBDC board builds (L3 verified). No local cross-build was run; physical-router L4 remains NOT VERIFIED.
 ## Active task
 
-### PPPoE-MWAN orphan private-table recovery — HOST/ACTIONS PASS; XY-C1 PENDING
+### PPPoE-MWAN rollback and numeric route/rule inventory — HOST ACTIONS PASS; XY-C1 PENDING
 
-- Defect: if a per-peer `ip route replace ... table 210` succeeded but the matching `ip rule add` failed, and rollback's table flush also failed, the next WAN event could not discover the orphan table because cleanup enumerated only policy rules.
-- Commit `071050683167d9d4673d1ed08ec4b0e4b07eec9f` adds strict reserved-table ID parsing and inventories `ip route show table all` before selector cleanup, both on ordinary reconciliation and rollback. Inventory/flush errors remain fail closed.
-- Regression injects rule-add and rollback-flush failures, verifies the orphan route remains without a selector, then verifies the next reconciliation discovers and flushes it before replacing the gateway. It also injects route-inventory failure and verifies no new firewall policy is published.
-- Exact SHA host Actions: PPPoE-MWAN lifecycle #52824064258 PASS; WAN route/source contract #52824064329 PASS; WAN DHCP callback #52824064294 PASS; HTTPD #52824064405 PASS; Process inventory #52824064315 PASS. XY-C1 #52824068828 is still building at `Build XY-C1`; no TRX/artifact/L3 claim yet.
-- Changed paths: `trunk/user/pppoe/detect.sh`, `trunk/user/pppoe/tests/detect_status.sh`, `scripts/check_pppoe_mwan_status.py`. No local test or MIPS build was run. Physical-router L4 NOT VERIFIED.
+- Confirmed failure mode: a per-peer private route may remain when "ip route replace ... table 210" succeeded, "ip rule add" failed, and rollback's table flush also failed. Earlier cleanup only walked fwmark rules, so a table without a selector became undiscoverable.
+- Commit 071050683167d9d4673d1ed08ec4b0e4b07eec9f adds strict reserved-table recognition and orphan route cleanup during both normal WAN reconciliation and rollback; inventory/flush errors fail closed.
+- Source inspection of bundled iproute2 5.12 found two output-format traps: rt_tables aliases can make route and rule listings print symbolic table names unless numeric mode is requested; route inventory also must be restricted to IPv4 to match the owned PPPoE policy tables. Commits 9e60b50d7082fb38deac802aaeb61c9f00d3c1f5 and d0a9a4525f385703c0510497a663bfbe08cae3b1 use "ip -4 -N route show table all". Commit 0c18150731cf2af3e609943fa987d40320aa8be4 uses "ip -4 -N rule show" and the fixture simulates named rt_tables aliases. Checker-only commit 03f79a35334cac92e7a742ba5b86addf4b9433d8 requires the alias-regression marker.
+- Regression matrix covers rule-add failure plus rollback flush failure, later orphan discovery and flush-before-new-gateway ordering, route-inventory failure fail-closed behavior, and numeric policy-rule inventory despite symbolic aliases.
+- Exact 0c source SHA Actions PASS: PPPoE-MWAN #52825454952, WAN route/source contract #52825454951, HTTPD #52825454829, WAN DHCP callback #52825454812, Process inventory #52825454825. Earlier d0 source SHA host runs also PASS: PPPoE-MWAN #52825033997, WAN route #52825034048, HTTPD #52825033934, WAN DHCP #52825034111 and Process #52825033888. The 9e SHA's five host workflows all PASS. The latest XY-C1 run #52825454867 for 0c is still IN_PROGRESS before the firmware build (ccache setup); Build, TRX verification and artifact upload are pending. Do not claim L3 until exact-source Build/TRX/artifact pass. The 03f checker-only commit has not produced a push run in the exact-SHA lookup.
+- Changed production/test paths: trunk/user/pppoe/detect.sh, trunk/user/pppoe/tests/detect_status.sh; checker path: scripts/check_pppoe_mwan_status.py. No local shell harness/compiler/MIPS build was run. Physical-router L4 NOT VERIFIED.
 
 ### Next first action
 
-Poll exact XY-C1 run #52824068828 for SHA `071050683167d9d4673d1ed08ec4b0e4b07eec9f`; verify Build, TRX and uploaded artifact. If any step fails, inspect its job log and repair before claiming firmware L3. Continue with an independent source/test task while the run is pending.
+Poll exact XY-C1 run #52825454867 for source SHA 0c18150731cf2af3e609943fa987d40320aa8be4. Verify Build, TRX and artifact; inspect logs and repair if any step fails. Continue a separate concrete source/test task while the firmware run is pending. The 03f checker-only change does not alter product firmware inputs.
 
 ### Dynamic DHCP remote-listener readiness — CLOSED
 
