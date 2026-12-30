@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "dhcp_wan_route_transition_policy.h"
+#include "route_status_policy.h"
 #include "service_start_status.h"
 #include <limits.h>
 
