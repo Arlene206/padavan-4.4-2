@@ -1,3 +1,12 @@
+## 2026-12-30 — Preserve errno across successful interrupted service waits
+
+- Audited `service_wait_seconds_with()`: when `sleep()` returns a nonzero unslept remainder, the helper retries correctly, but a sleep implementation built on `nanosleep()` may leave `errno=EINTR` set. If a later retry completes, the helper returned success while leaking that internal interruption into the caller's errno side channel.
+- Changed successful completion to restore the errno value present on entry. Failure behavior is unchanged: invalid callbacks return EINVAL, impossible remainders return EIO, and repeated interruptions remain bounded and return EINTR.
+- Added a deterministic fixture regression: the first partial sleep sets EINTR, the next completes without clearing it, and successful completion must restore the caller's original EACCES. The existing Process workflow compiles/runs this test under GNU89, -Wall/-Wextra/-Werror and ASan/UBSan.
+- Parent 3962 exact-head Process #52715342109, AI docs #52715342286, workflow-size guard #52715342207, HTTPD #52715342152, 802.1x #52715342153 and all listed MiniUPnP jobs completed **PASS**.
+- Firmware verification also closed on source SHA ca447: XY-C1 #52711521771 **PASS** with artifact #18225495500 (13,071,606 bytes, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`); Wireless DBDC #52711521851 **PASS** for both Q10Pro/MT7915 and 836PRO/MT7615.
+- No local compiler/test or physical-router validation was performed; the exact-head Process workflow is the required regression gate for this change.
+
 ## 2026-12-30 — Bound USB printer source assertions to actual test functions
 
 - Exact Process lifecycle run #52714645076 on parent `4cb179698eaf450a41a0f103027545e135f3f315` completed **PASS** across all 157 steps, validating the p910nd optional-hook source contract and existing USB printer lifecycle regressions.

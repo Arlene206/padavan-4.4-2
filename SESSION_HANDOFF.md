@@ -7,17 +7,17 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the USB-printer test-body matcher correction: `a130f0b36517540c263a637c2c6b7c92c697407c`. Exact Process #52714645076 on 4cb has since completed **PASS** across all 157 steps. The new a130 test-strengthening commit directly exercises `rc_service_start_record_first_failure()` and adds workflow checks, but review caught a double-escaped Python `\\n` delimiter that widened both extracted test bodies; this commit restores the actual newline boundary before the queued a130 workflows can be treated as proof. Frozen backup remains read-only.
+- Main parent SHA for the service-wait errno preservation regression: `3962e3947395248acf5c11539dcf81ed5b8f3fe3`. Exact Process lifecycle #52715342109 and all other exact-head push workflows completed **PASS** on 3962, including the GNU89/ASan/UBSan service-wait policy test suite. Source review then found that a successful `sleep()` retry could leave EINTR from the prior partial wait in errno; this slice restores the caller's entry errno after the wait completes and adds a deterministic regression. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
 - Roadmap's `## Whole-repository module status` dashboard remains the canonical module inventory. Keep it unchanged unless there is a material status or implementation change.
 - Preserve GNU89, MIPS/uClibc, ABI, board compatibility, startup ordering, protected-listener authorization and fail-closed lifecycle semantics.
-- Latest PHY-valid firmware L3 is exact production SHA `ca4475becc9a75be6e72e27806f7c2a02ce2708d`: XY-C1 #52711521771 passed Build, TRX verification and artifact upload. Artifact #18225495500 is 13,071,606 bytes with SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`. The exact-source Wireless DBDC run #52711521851 remains IN_PROGRESS for both board targets. The later main commits a920/e470/9025 changed only checker/workflow/docs files, not firmware product inputs. Physical-router L4 is NOT VERIFIED.
+- Latest PHY-valid firmware L3 is exact production SHA `ca4475becc9a75be6e72e27806f7c2a02ce2708d`: XY-C1 #52711521771 passed Build, TRX verification and artifact upload. Artifact #18225495500 is 13,071,606 bytes with SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`. Wireless DBDC #52711521851 also **PASS** on exact ca447 for both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615. Later main commits a920/e470/9025/4cb/a130/3962 are checker/workflow/test/docs-only and do not change firmware product inputs. Physical-router L4 is NOT VERIFIED.
 
 ## Active task
 
-Correct the workflow's USB-printer test-body extraction boundaries. The a130 workflow matcher used `split("\\n}", 1)`, a literal backslash-n string, instead of a newline delimiter, so it did not isolate the two test function bodies. The C regressions themselves now call `rc_service_start_record_first_failure()` and verify first status/errno preservation plus `system()` wait-status normalization; the checker must assert those calls occur inside the named functions. The previous exact Process run #52714645076 on 4cb passed all 157 steps. The a130 exact-head workflows were queued when this boundary defect was found; this correction needs fresh exact-head Process verification.
+Fix errno leakage from an interrupted-but-successful `service_wait_seconds_with()`. The helper retries the unslept remainder after `sleep()` returns early, but it did not restore the caller's entry errno after the retry eventually completed. Implementations based on `nanosleep()` may leave `EINTR` in errno after the first partial wait, so subsequent service-start code could observe that stale value even though the wait itself succeeded. Preserve entry errno on successful completion and add a GNU89 regression where the first fixture sleep sets `EINTR`, the second completes without clearing it, and the original `EACCES` is restored. The Process workflow already compiles/runs `service_wait_policy.c` with `-Wall -Wextra -Werror -fsanitize=address,undefined`; this child commit must be verified by its exact-head Actions.
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
 - SCUT/MentoHUST scripts retain shell-owned lifecycle locks and identity-bound process checks; RC wrappers return normalized action status.
@@ -31,6 +31,12 @@ That commit then exposed TTYD and script-launch errno multiline false positives,
 The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
 
 ## Verification boundary
+
+### Exact-head Actions — parent `3962e3947395248acf5c11539dcf81ed5b8f3fe3`
+
+- Process lifecycle #52715342109: **PASS** on exact 3962.
+- AI handoff documentation #52715342286, workflow-size guard #52715342207, HTTPD #52715342152, 802.1x #52715342153, and MiniUPnP options/NFQUEUE/select/UDP/SSDP/network/lease workflows #52715342085, #52715342155, #52715342123, #52715342241, #52715342139, #52715342137: **PASS** on exact 3962.
+- This wait-policy change is the first production-header/test change after 3962; it needs a new exact-head Process run.
 
 ### Exact-head Actions — current main parent `4cb179698eaf450a41a0f103027545e135f3f315`
 
@@ -72,12 +78,12 @@ The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms
 - NVRAM transaction boundary audit #52711521760: **PASS**.
 - Process lifecycle #52711521744: **FAIL**, job #163134729317 at the Aliddns multiline helper assertion; this was corrected in a5. The later Process a920 run failed only at the USB-printer optional-hook checker assertion, now being corrected.
 - XY-C1 #52711521771: **PASS** on exact ca447, including Build XY-C1, TRX verification and artifact upload. Artifact #18225495500 is 13,071,606 bytes, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`.
-- Wireless DBDC #52711521851: **IN_PROGRESS** at last query on the same exact production SHA; both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 board jobs were still building.
+- Wireless DBDC #52711521851: **PASS** on exact ca447 for both JCG-Q10Pro (BOARD_MT7915_DBDC) and JCG-836PRO (BOARD_MT7615_DBDC) build jobs.
 
 ### Confirmed PHY-valid firmware L3
 
 - Exact production SHA `ca4475becc9a75be6e72e27806f7c2a02ce2708d`: XY-C1 #52711521771 **PASS**, including Build XY-C1, TRX verification and artifact upload. Artifact #18225495500 (`XY-C1-firmware-ca4475becc9a75be6e72e27806f7c2a02ce2708d`) is 13,071,606 bytes, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`.
-- EAPoL config #52711521750 and NVRAM audit #52711521760 also passed on exact ca447. Wireless DBDC #52711521851 on the same exact SHA was still **IN_PROGRESS** for both board variants at last query.
+- EAPoL config #52711521750 and NVRAM audit #52711521760 also passed on exact ca447. Wireless DBDC #52711521851 **PASS** on this SHA for both board variants.
 - Later main commits a920/e470/9025 change no firmware product source; ca447 remains the effective product-source tree for this L3 evidence. Physical-router L4 remains **NOT VERIFIED**.
 
 ## Mandatory handoff checkpoint
@@ -86,11 +92,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve this test-body boundary correction's exact SHA from live `main`; inspect the exact-head Process lifecycle `push` run. Confirm the two extracted function bodies are correctly bounded and their direct helper calls are accepted.
-2. The preceding Process run #52714645076 on 4cb completed **PASS** across 157 steps. It validates the USB-printer optional-hook source contract but not the new a130 helper-side-channel test changes or the corrected extraction matcher.
-3. Recheck Wireless DBDC #52711521851 on exact production SHA ca447; Q10Pro board build passed and 836PRO was in progress at last query. ca447 XY-C1 #52711521771 is **PASS** with artifact #18225495500 and SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`.
-4. Continue caller-backed RC/PID 1 and service lifecycle review. Do not change production C without a demonstrated defect; the current USB-printer finding is test-contract coverage only.
-5. Latest production-source L3 remains ca447 (#52711521771, artifact #18225495500). Physical-router L4 remains NOT VERIFIED.
+1. Resolve the service-wait errno preservation commit SHA from live `main`; inspect its exact-head Process lifecycle `push` run. Confirm the GNU89/ASan/UBSan service-wait regression passes, especially restoration of pre-call errno after a partial sleep followed by success.
+2. Parent 3962 Process #52715342109 and all listed exact-head push workflows **PASS**; this establishes the preceding USB-printer matcher/test commit's CI result.
+3. Production L3 remains exact source ca447: XY-C1 #52711521771 **PASS**, artifact #18225495500 (13,071,606 bytes, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`). Wireless DBDC #52711521851 also **PASS** for both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615.
+4. Continue caller-backed RC/PID 1 and service lifecycle review. Preserve errno across successful interrupted waits; retain bounded EINTR retry behavior and the existing fail-closed daemon startup contracts.
+5. Physical-router L4 remains NOT VERIFIED. No MIPS router-hardware test was performed.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

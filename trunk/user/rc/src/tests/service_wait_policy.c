@@ -10,6 +10,7 @@ struct sleep_fixture {
 	unsigned int calls;
 	unsigned int requested[SERVICE_WAIT_MAX_INTERRUPTS + 1U];
 	unsigned int remaining[SERVICE_WAIT_MAX_INTERRUPTS + 1U];
+	int errors[SERVICE_WAIT_MAX_INTERRUPTS + 1U];
 };
 
 static unsigned int
@@ -20,6 +21,8 @@ fixture_sleep(unsigned int seconds, void *opaque)
 
 	assert(index < SERVICE_WAIT_MAX_INTERRUPTS + 1U);
 	fixture->requested[index] = seconds;
+	if (fixture->errors[index] != 0)
+		errno = fixture->errors[index];
 	return fixture->remaining[index];
 }
 
@@ -64,6 +67,25 @@ test_sleep_eintr_retries_use_unslept_remainder(void)
 	assert(fixture.requested[0] == 3U);
 	assert(fixture.requested[1] == 2U);
 	assert(fixture.requested[2] == 1U);
+}
+
+static void
+test_successful_sleep_retry_restores_entry_errno(void)
+{
+	struct sleep_fixture fixture;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.remaining[0] = 1U;
+	fixture.errors[0] = EINTR;
+	fixture.remaining[1] = 0U;
+
+	/* sleep() may leave EINTR set after returning a partial remainder. */
+	errno = EACCES;
+	assert(service_wait_seconds_with(2U, fixture_sleep, &fixture) == 0);
+	assert(fixture.calls == 2U);
+	assert(fixture.requested[0] == 2U);
+	assert(fixture.requested[1] == 1U);
+	assert(errno == EACCES);
 }
 
 static void
@@ -162,6 +184,7 @@ main(void)
 	assert(errno == EINVAL);
 
 	test_sleep_eintr_retries_use_unslept_remainder();
+	test_successful_sleep_retry_restores_entry_errno();
 	test_repeated_sleep_eintr_is_bounded();
 	puts("Service waits preserve EINTR remainders and bound repeated interruption: PASS");
 	return 0;

@@ -28,6 +28,7 @@ service_wait_seconds_with(unsigned int seconds,
 			  service_wait_sleep_fn sleep_fn, void *context)
 {
 	unsigned int interruptions = 0;
+	int saved_errno = errno;
 
 	if (!sleep_fn) {
 		errno = EINVAL;
@@ -49,6 +50,8 @@ service_wait_seconds_with(unsigned int seconds,
 		}
 		seconds = remaining;
 	}
+	/* A completed retry must not leak EINTR from an earlier interrupted sleep. */
+	errno = saved_errno;
 	return 0;
 }
 
