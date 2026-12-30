@@ -299,9 +299,9 @@ assert_failed()
 seed_nfs_recovery_state()
 {
 	mkdir -p "$tmp_dir/etc" "$tmp_dir/var/lib/nfs" || exit 1
-	printf '%s\\n' 'preserve-etab' > "$tmp_dir/var/lib/nfs/etab" || exit 1
-	printf '%s\\n' 'preserve-rmtab' > "$tmp_dir/var/lib/nfs/rmtab" || exit 1
-	printf '%s\\n' 'preserve-xtab' > "$tmp_dir/var/lib/nfs/xtab" || exit 1
+	printf '%s\n' 'preserve-etab' > "$tmp_dir/var/lib/nfs/etab" || exit 1
+	printf '%s\n' 'preserve-rmtab' > "$tmp_dir/var/lib/nfs/rmtab" || exit 1
+	printf '%s\n' 'preserve-xtab' > "$tmp_dir/var/lib/nfs/xtab" || exit 1
 }
 
 assert_nfs_recovery_state_preserved()

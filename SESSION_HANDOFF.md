@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this NFS kernel-preflight slice: `c2869c68703d04ac5c09415d3356b5ab65b12be6`. Exact-head USB storage #52805986190 PASS, Process fail-closed #52805986407 PASS, USB modem #52805986187 PASS, NVRAM transaction #52805986340 PASS, Process inventory #52805986139 PASS, AI docs #52805986185 PASS, HTTPD #52805986248 PASS, 802.1x #52805986127 PASS and all triggered MiniUPnP regressions PASS. XY-C1 #52805986286 was building with `Build XY-C1` active; Wireless DBDC #52805986254 had both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds active. These production checks are not yet complete, so no L3 claim on c286. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
+- Main before this NFS fixture correction: `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9`. NFS start/reload #52807790865 and USB storage hotplug #52807790939 both FAILED only in the new recovery-state preservation fixture: the sentinel `printf` format was double-escaped and wrote literal backslash-`n` bytes. The production NFS kernel preflight was moved before export/recovery-state mutation in `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9`; this follow-up fixes only its fixture. AI docs #52807790706, Process inventory #52807790782, 802.1x #52807790759 and all triggered MiniUPnP regressions PASS. XY-C1 #52807790800 is still running before the target Build/TRX/artifact stages; no current-tree L3 claim. On parent c286, USB storage #52805986190, Process fail-closed #52805986407 and Wireless DBDC #52805986254 PASS; XY-C1 #52805986286 remains separately pending. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -56,8 +56,8 @@ This repository is one continuing development stream across GPT conversations. R
 
 ### NFS startup kernel-prerequisite preflight — ACTIVE
 
-- `nfsd.sh:func_start()` currently resets `/var/lib/nfs/etab`, `rmtab` and `xtab` before it verifies `/proc/filesystems` and attempts `modprobe nfsd`. If procfs inspection fails or the module cannot load, startup returns failure only after destroying existing export/client recovery tables and possibly creating `/etc/exports`.
-- Move the kernel-support check ahead of all persistent export/recovery-state mutation. Regression seeds three recovery files, then injects both modprobe failure and an unreadable `/proc/filesystems` inventory; both paths must fail without touching `/etc/exports`, any recovery file, mounts or exportfs. Exact storage-hotplug Actions are pending for this commit. No local router or firmware validation claim.
+- Production commit `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9` moves the `/proc/filesystems` / `modprobe nfsd` prerequisite immediately after the start-mount inventory guard and before creating `/etc/exports` or resetting `etab`, `rmtab` and `xtab`. Process and existing non-destructive-state checks passed before the new assertions.
+- Exact parent NFS #52807790865 and storage-hotplug #52807790939 FAILED at the newly added `etab` sentinel comparison. Log inspection found the fixture's three `printf` formats contain two backslashes before `n`, so they write a literal backslash-n suffix. This commit corrects those three formats to the single newline escape; the next exact-head NFS and storage runs must prove both module-load failure and unreadable procfs preserve all three recovery files and do not create `/etc/exports`, mount or call exportfs. The failure is attributed to the test fixture, not yet a production regression. No local shell/router or firmware validation claim.
 
 ### USB modeswitch synchronous bulk-stall recovery — HOST REGRESSION PASS; TARGET BUILD RECHECK PENDING
 
@@ -66,7 +66,7 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Verification boundary
 
-- NFS startup preflight: source commit pending on parent `c2869c68703d04ac5c09415d3356b5ab65b12be6`. The existing storage-hotplug job already runs `nfsd_start_lifecycle.sh`; the new tests exercise modprobe failure and unreadable `/proc/filesystems` while checking all three recovery files and `/etc/exports) remain unchanged.
+- NFS startup preflight source is `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9`. NFS #52807790865 and storage #52807790939 both FAILED only at the new sentinel comparison because the fixture used a double-escaped printf newline; this commit corrects the fixture. Exact-head reruns are pending. All preceding NFS process/state-reset checks passed. XY-C1 #52807790800 remains in progress before Build/TRX/artifact; no L3 claim.
 - USB printer source: c286 fixes the duplicate declaration caught by the previous XY-C1 build #52804270278 on SHA 642. Exact c286 storage #52805986190 and Process fail-closed #52805986407 PASS; XY-C1 #52805986286 and Wireless DBDC #52805986254 remain IN_PROGRESS at last poll. No L3 claim until same-SHA Build/TRX/artifact succeeds.
 - USB-printer rollback: exact source SHA `642545b547a13aace14018bfec1c7b04a1a905f5` XY-C1 #52804270278 FAILED in RC compilation at `services_usb.c:1343:8` because a standalone `int` preceded the new `static int` helper. This commit fixes the syntax and adds a checker assertion. TRX and artifact steps were skipped after build failure.
 - Checker-only SHA `84aadcd7e44f6d577a90487c62b0d349f42fe617`: USB storage #52804857777 PASS; AI docs #52804857883, HTTPD #52804857717, 802.1x #52804857791 and six MiniUPnP workflows PASS. XY-C1 #52804857840 was host-only (Build/TRX/artifact SKIPPED), so it is not production firmware validation.
@@ -84,10 +84,10 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head storage-hotplug and AI handoff Actions for the NFS kernel-preflight SHA. Require both new NFS failure cases to preserve `etab`, `rmtab`, `xtab` and not create `/etc/exports`; keep existing NFS process/mount lifecycle cases green.
+1. Inspect exact-head NFS start/reload and USB storage-hotplug Actions for this sentinel-fixture correction. Require both modprobe-failure and unreadable-`/proc/filesystems` cases to preserve `etab`, `rmtab`, `xtab` and not create `/etc/exports`; keep existing NFS process/mount lifecycle cases green.
 2. Poll XY-C1 #52805986286 and Wireless DBDC #52805986254 for production SHA `c2869c6...`. Firmware L3 is verified only if Build, TRX verification and artifact upload pass on the same SHA; physical-router L4 remains NOT VERIFIED.
 3. Preserve NFS startup ordering: validate mount inventory and kernel support before touching exports/recovery state; mount and publish exports only after prerequisites pass. Do not weaken existing fail-closed process identity or rollback behavior.
-4. After the NFS preflight regression validates, continue another distinct caller-backed task without repeating the completed Aria2 or USB modeswitch audits.
+4. After the NFS preflight regression validates, continue Dogcom config parser hardening: bounded string copies and strict hex/MAC token validation with malformed DHCP/PPPoE ASan/UBSan regressions. Do not repeat the completed Aria2 or USB modeswitch audits.
 5. Keep each logical change atomic with one complete Git tree and one commit; update main only with `force:false` and `expected_sha`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
 
 ## Mandatory handoff checkpoint

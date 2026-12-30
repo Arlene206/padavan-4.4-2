@@ -1,3 +1,10 @@
+## 2026-12-31 02:00 UTC+8 — Correct NFS recovery-state sentinel fixture escaping
+
+- Exact parent main SHA `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9` exposed a regression-fixture defect, not a failure of the production preflight ordering: NFS start/reload #52807790865 and the embedded NFS check in storage hotplug #52807790939 both stopped at `failed NFS kernel preflight changed etab`. The preceding NFS process, state-reset hard-link/symlink and atomic-publication checks passed; AI docs #52807790706 and Process inventory #52807790782 passed. Later storage steps were skipped after the shared NFS failure.
+- The new sentinel seed helper used a double-escaped shell printf format (`%s\\\\n`), writing literal backslash-`n` characters. Its comparison expected the newline-stripped value. Corrected all three formats to a single printf newline escape (`%s\\n`); the production `nfsd.sh:func_start()` kernel check remains before `/etc/exports` and NFS recovery-table mutation.
+- No local shell execution was available. Exact-head NFS and storage Actions must rerun this fixture correction. XY-C1 #52807790800 is still in progress on the source parent; no firmware L3 claim. Physical-router L4 remains NOT VERIFIED.
+- Paths: `trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9`.
+
 ## 2026-12-30 — Check NFS kernel prerequisites before resetting persistent recovery state
 
 - Caller/lifecycle review found a destructive ordering defect in `trunk/user/nfs-utils/nfsd.sh:func_start()`: it created `/etc/exports` and reset `/var/lib/nfs/etab`, `rmtab` and `xtab` before reading `/proc/filesystems` and loading `nfsd`. If procfs inspection returned an error or `modprobe -q nfsd` failed, the service aborted after the persistent export/client recovery tables had already been cleared.
