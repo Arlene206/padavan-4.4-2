@@ -1,3 +1,10 @@
+## 2026-12-30 — Repair roadmap size overflow; retain concurrent AliDDNS cooldown fix
+
+- Exact checker follow-up `1e9dcac71ccf93e9af22499521356b895d16986e`: FRP #52788475069 PASS and all eight other non-documentation workflows PASS. AI handoff contract #52788475060 FAILED only because `REFACTOR_ROADMAP.md` measured 132,092 bytes, exceeding the 131,072-byte limit by 1,020 bytes.
+- The extra FRP roadmap subsection duplicated newer handoff/dev-log records. This checkpoint removes that subsection and retains one concise P1 summary; calculated UTF-8 roadmap size is 130818 bytes (under the 131,072-byte hard limit). No source or regression behavior changes are made in this repair.
+- While the doc correction was being prepared, main advanced to `d3c3f8cce0744c11d110d9ed2e8371ddff85a255` with the independent AliDDNS cooldown-wait fix: a failed 60-second retry sleep now preserves the retry lock and exact status rather than restarting early. Its AliDDNS #52788986681, Process #52788986669/#52788986620, HTTPD #52788986938 and XY-C1 #52788986608 runs were IN_PROGRESS/QUEUED at this checkpoint.
+- FRP #52788475069 remains PASS on `1e9dcac...`; its AI docs failure is addressed here. XY-C1 #52787754325 on source SHA `8626052...` was still IN_PROGRESS at the last poll; no L3 firmware claim is made. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## 2026-12-30 — Fail closed on FRP startup-wait errors; repair stale source checker
 
 - Commit `22f9a76026b3d1e1d06e0d913a0ed480dc8af7bf` makes `frp_lifecycle_lock_execute()` stop waiting if its one-second contention backoff fails: FD 9 is closed and the exact sleep status is returned. The lock fixture injects status 73 and verifies one attempt, no protected action and no leaked FD 9. Exact FRP run #52786896207 and Process lifecycle #52786895904 PASS; XY-C1 #52786896175 was still IN_PROGRESS at the last poll.
