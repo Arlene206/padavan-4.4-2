@@ -907,7 +907,7 @@ assert 'fopen("/tmp/static_ip.num", "w")' not in source
 for token in ("test_symlink_target_is_never_opened_or_truncated",
               "test_aborted_snapshot_preserves_previous_file",
               "test_failed_rename_removes_staging_file",
-              "networkmap static-IP snapshot symlink and atomic-publication policy: PASS"):
+              "networkmap static-IP snapshot locking, symlink and atomic-publication policy: PASS"):
     assert token in output_test, token
 
 
