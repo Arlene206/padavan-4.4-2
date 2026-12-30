@@ -182,6 +182,10 @@ jobs:
           assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_auth
           assert "OPT_PRIO | OPT_STATIC | OPT_HIDE" in pppd_auth
           assert "test_custom_text_cannot_override_rc_selected_authentication_credentials" in ppp_policy_test
+          assert '{ "usepeerdns", o_bool, &usepeerdns,' in pppd_ipcp
+          assert "if (option_values.dnsenable_x > 0)" in net
+          assert 'ppp_option_text_reject_option(out, "usepeerdns")' in policy
+          assert "test_custom_text_cannot_enable_unrequested_peer_dns" in ppp_policy_test
           ccp_options = (
               "noccp", "-ccp", "require-mppe", "+mppe", "nomppe", "-mppe",
               "require-mppe-40", "+mppe-40", "nomppe-40", "-mppe-40",

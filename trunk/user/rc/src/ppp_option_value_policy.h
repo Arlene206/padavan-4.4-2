@@ -452,6 +452,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "user") != 0 ||
 	    ppp_option_text_reject_option(out, "password") != 0 ||
 	    ppp_option_text_reject_option(out, "usehostname") != 0 ||
+	    ppp_option_text_reject_option(out, "usepeerdns") != 0 ||
 	    ppp_option_text_reject_option(out, "noccp") != 0 ||
 	    ppp_option_text_reject_option(out, "-ccp") != 0 ||
 	    ppp_option_text_reject_option(out, "require-mppe") != 0 ||
