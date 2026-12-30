@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `67c05f8195ccecb0a436c02921ca3fac13d8e6a1` aligns TTYD/SCUT/MentoHUST/Shadowsocks assertions with the shared adapter. This slice extends errno-normalized launcher handling to ZeroTier start/stop/restart while preserving the shell's operation-wide lock and checked enable gate. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
+- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `879b75118d132b26ce7c2b25cd5e975941087a89` extends errno-normalized shell-action handling to ZeroTier start/stop/restart. The next checker follow-up fixes a compacted USB RAS errno-return matcher exposed by Process run #52697880070. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -86,9 +86,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head ZeroTier lifecycle, WAN ZeroTier status, and Process inventory/fail-closed Actions after the new launcher adapter conversion. The focused ZeroTier checker now expects all three RC actions to call the shared errno normalizer; the WAN and shared process checkers include the extended `APP_ZEROTIER` helper guard.
-2. The current main SHA before this ZeroTier slice was `67c05f8195ccecb0a436c02921ca3fac13d8e6a1`; Process inventory/fail-closed run #52697880070 was still in progress when the ZeroTier slice began. Prior optional-app checker failures were stale assertions and were corrected in the current main ancestry; fetch exact run IDs/conclusions rather than infer a PASS.
-3. Continue the caller-backed raw `eval()` audit, prioritizing AliyunDrive WebDAV and SmartDNS service wrappers. Their shell launchers already own lifecycle locks; preserve protected-listener and checked enable gates. XY-C1 Build/TRX/artifact PASS remains established only for production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); physical-router L4 remains unverified.
+1. Check the exact-head ZeroTier lifecycle, WAN ZeroTier status, and Process inventory/fail-closed Actions after commit `879b75118d132b26ce7c2b25cd5e975941087a89` and this USB RAS matcher follow-up. ZeroTier/WAN/Process runs were queued or starting on the first poll; use the newest head's run IDs and inspect any failure logs.
+2. Process inventory/lifecycle #52697880070 on `67c05f8195ccecb0a436c02921ca3fac13d8e6a1` passed all earlier integration assertions, then failed only at step 132 because the expected compacted USB RAS return token retained an internal whitespace. This follow-up matches the actual compacted C body; the production USB RAS normalization remains unchanged.
+3. Continue the caller-backed raw `eval()` audit with AliyunDrive WebDAV and SmartDNS next. Both launchers have their own lifecycle locks; preserve protected-listener and checked enable gates. XY-C1 Build/TRX/artifact PASS remains established only for production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); physical-router L4 remains unverified.
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 

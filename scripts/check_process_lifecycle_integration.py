@@ -2757,7 +2757,7 @@ modem_ras_launch = 'launch_status=eval("/usr/sbin/pppd","call",call_file);'
 modem_ras_cleanup_gate = "if(!modem_wan_ras_peer_cleanup_required(launch_status))returnlaunch_status;"
 modem_ras_normalize = "saved_errno=rc_service_eval_failure_errno(launch_status,errno);"
 modem_ras_cleanup = "ppp_options_file_remove(call_path)"
-modem_ras_restore = "errno=saved_errno;return saved_errno;"
+modem_ras_restore = "errno=saved_errno;returnsaved_errno;"
 assert modem_ras_launch in modem_ras_compact
 assert modem_ras_cleanup_gate in modem_ras_compact
 assert modem_ras_normalize in modem_ras_compact

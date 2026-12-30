@@ -1,3 +1,10 @@
+## 2026-12-30 — Fix compacted USB RAS normalized-return matcher
+
+- Exact Process inventory/lifecycle run #52697880070 on `67c05f8195ccecb0a436c02921ca3fac13d8e6a1` passed preceding checks and failed only at step 132 because the checker removes all whitespace from the C function body but its expected token still included the space in `return saved_errno`. Production correctly restores `errno = saved_errno` and returns `saved_errno`.
+- Corrected the source matcher to compare the compact token `errno=saved_errno;returnsaved_errno;`. This is checker-only; no production C changed. The ZeroTier adapter slice was committed as `879b75118d132b26ce7c2b25cd5e975941087a89`; exact-head Actions for that commit were queued at the latest poll, and this follow-up should cause a fresh validation set.
+
+---
+
 ## 2026-12-30 — Normalize ZeroTier RC launcher wait statuses
 
 - Caller-backed review found `stop_zerotier()`, `start_zerotier()` and `restart_zerotier()` returned raw positive `eval("/usr/bin/zerotier.sh", action)` child wait statuses. Those values flow into service-stop aggregation, WAN startup status and firmware notification/restart results, where positive statuses are errno-style failures.
