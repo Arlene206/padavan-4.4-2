@@ -5072,17 +5072,24 @@ for body, operation, call, logger in (
     gate_at = body.index("status = services_frps_start_authorization_status();")
     clear_at = body.index("errno = 0;", gate_at)
     launch_clear_at = body.index("errno = 0;", call_at - 40)
-    normalize_at = body.index(
-        "failure_errno = rc_service_start_failure_errno(status, errno);", call_at
+    normalize_at = body.index("failure_errno = launch_attempted ?", call_at)
+    eval_normalize_at = body.index(
+        "rc_service_eval_failure_errno(status, errno)", normalize_at
     )
-    restore_for_log_at = body.index("errno = failure_errno;", normalize_at)
+    generic_normalize_at = body.index(
+        "rc_service_start_failure_errno(status, errno)", eval_normalize_at
+    )
+    restore_for_log_at = body.index("errno = failure_errno;", generic_normalize_at)
     log_at = body.index(logger, restore_for_log_at)
     restore_after_log_at = body.index(
         "rc_service_lifecycle_restore_errno(failure_errno);", log_at
     )
+    assert "int launch_attempted = 0;" in body
+    assert body.index("launch_attempted = 1;", call_at) > call_at
     assert gate_at < clear_at < call_at
     assert launch_clear_at < call_at < normalize_at
-    assert normalize_at < restore_for_log_at < log_at < restore_after_log_at
+    assert normalize_at < eval_normalize_at < generic_normalize_at
+    assert generic_normalize_at < restore_for_log_at < log_at < restore_after_log_at
     assert "status, failure_errno);" in body[log_at:restore_after_log_at]
 
 stop_call_at = frps_authorization.index("stop_status = services_stop_frps();")
