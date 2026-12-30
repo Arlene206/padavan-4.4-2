@@ -701,8 +701,9 @@ require('service_enabled_mode_status("FRP server", "frps_enable",' in frps_autho
 require("services_frps_start_authorization_status()" in start and
         'eval("/usr/bin/frp.sh","start")' in start and
         "status != 0" in start and "FRP start failed" in start and
-        "return status;" in start,
-        "RC FRP start must authorize FRPS and propagate launch failures")
+        "return failure_errno;" in start and "return status;" not in start and
+        "return 0;" in start,
+        "RC FRP start must authorize FRPS and return normalized launch failures")
 require("services_frps_start_authorization_status()" in restart and
         'eval("/usr/bin/frp.sh","restart")' in restart and
         "FRP restart failed" in restart and

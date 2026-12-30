@@ -52,11 +52,14 @@ Earlier work:
 - Exact SHA ce5cf53e7632e4d85e1fdf9a8da301cd4d60f162: Firewall Startup #52685518748 failed only at the inline source checker because it still required direct Shadowsocks firmware-restore eval; prior firewall security/policy and C regression steps passed. Telnetd lifecycle #52685518712 passed its lock regression then failed the same stale source assertion. Both checks now expect the errno-normalizing adapter. Process inventory #52685518722 remained queued and is superseded by this follow-up.
 
 
+- Exact SHA 5e19dbf6eace652bdd32da2771e1cddb3421cf40: Process inventory #52685856091 completed FAIL in the firmware-update service snapshot / selective rollback source check after the compiled snapshot policy regression printed PASS. The failing assertion was a stale direct-eval check for AdGuardHome; production `start_adguardhome()` correctly calls `adguardhome_run_action("start")`. Firewall Startup #52685856200, Telnetd lifecycle #52685856166 and AI handoff #52685856141 PASS.
+- Exact SHA d0d73a85f09a47eaa83e28945d6496ce44c70a32: FRP lifecycle #52686323213 passed shell syntax, archive download/retry, extraction, async startup, crontab, boot/config, exact process stop, lifecycle lock and persistent storage regressions; final `check_frp_lifecycle.py` failed because its legacy assertion still required `return status;` in `start_frp()` after the new normalized `return failure_errno;` fix. Process inventory #52686323293 was queued at last check.
+
 ## Exact first action for the next GPT
 
-1. Inspect exact-head FRP lifecycle Actions for the `start_frp()` / `restart_frp()` normalized-return fix and confirm the new source assertions pass.
-2. Recheck Process inventory #52685856091 for SHA 5e19dbf6eace652bdd32da2771e1cddb3421cf40; it was still executing Transmission PID-snapshot stop-signal validation without failed steps at the last query. Firewall Startup #52685856200, Telnetd lifecycle #52685856166 and AI handoff #52685856141 were PASS on that SHA.
-3. Continue caller-backed status-domain review only where the caller consumes an errno-style service result. Preserve FRP authorization, process tri-state, lifecycle locks, group postcondition and fail-closed stop semantics. Do not change void/fire-and-forget start_ddnsto().
+1. Inspect exact-head FRP lifecycle and Process inventory Actions for this source-check follow-up. The parent FRP failure was a stale `return status;` expectation after normalization; the parent Process failure was a stale direct AdGuardHome eval expectation after it moved behind `adguardhome_run_action()`.
+2. Confirm the FRP start/restart return contracts and AdGuardHome helper ordering assertions pass, then review the Process inventory run beyond the previous snapshot rollback checker.
+3. Continue caller-backed status-domain review only where a caller consumes errno-style results. Preserve FRP role authorization, protected-listener gates, firmware snapshot/postconditions, process tri-state, lifecycle locks and fail-closed teardown. Do not change void/fire-and-forget start_ddnsto().
 
 ## Mandatory handoff checkpoint
 

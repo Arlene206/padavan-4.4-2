@@ -1,3 +1,11 @@
+## 2026-12-29 — Align FRP and AdGuardHome rollback source contracts
+
+- Exact SHA d0d73a85f09a47eaa83e28945d6496ce44c70a32 FRP run #52686323213 passed all shell, archive, async startup, managed crontab, boot/config, exact process stop, lifecycle serialization and persistent-storage tests. It failed only in the final source checker because an earlier assertion still required `return status;` in `start_frp()` after the source fix correctly changed failure returns to `return failure_errno;`. Updated the check to require normalized failure and zero success returns.
+- The parent SHA 5e19dbf6eace652bdd32da2771e1cddb3421cf40 Process inventory run #52685856091 passed the compiled firmware-update service snapshot policy test, then failed a later inline source assertion that still expected direct AdGuardHome eval. Production `start_adguardhome()` delegates to `adguardhome_run_action("start")`; updated the workflow contract to require that route, forbid the obsolete direct eval, and verify the adapter's errno normalization sequence.
+- Checker/workflow/documentation-only follow-up. Fresh exact-SHA FRP and Process inventory Actions are pending after this commit. No local firmware image or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Normalize FRP launcher errors before firmware rollback aggregation
 
 - Caller review confirmed that `start_frp()` and `restart_frp()` already distinguish launcher wait-status failures from preflight authorization failures and map both through `rc_service_eval_failure_errno()` / `rc_service_start_failure_errno()`, then restore the errno side channel. However, both functions fell through and returned the original raw `status`. The firmware rollback callback `firmware_update_start_frp()` passes `start_frp()` into `firmware_update_service_restore_group_postcondition_status()`, which propagates a nonzero start status unchanged. Shell exit codes could therefore be exposed as the FRP rollback failure code instead of the normalized errno.
