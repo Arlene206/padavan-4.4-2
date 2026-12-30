@@ -27,7 +27,7 @@ def main() -> None:
     services_ex = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
     boot = region(
         source,
-        "start_services_once(int is_ap_mode, int *fatal_rollback_status)",
+        "start_services_once(int is_ap_mode, int *fatal_rollback_status,",
         "\nint\nstop_services(int stopall)",
     )
     upnp = region(

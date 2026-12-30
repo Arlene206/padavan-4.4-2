@@ -627,7 +627,7 @@ assert "if (!signalled)" in refresh_signal
 assert "errno = ESRCH;" in refresh_signal
 assert "start_networkmap(0);" not in restart
 assert "start_networkmap(1);" in services
-boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 networkmap_start_call = "networkmap_start_status = start_networkmap(1);"
 assert "int networkmap_start_status = 0, networkmap_start_errno = 0;" in boot_start
 assert "if (lan_bound_services_start_allowed) {" in boot_start

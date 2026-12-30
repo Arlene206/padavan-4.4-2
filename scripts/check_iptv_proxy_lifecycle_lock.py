@@ -159,7 +159,7 @@ primary_errno_restore = proxy_lock_finish.index("errno = saved_errno;", primary_
 primary_status_return = proxy_lock_finish.index("return status;", primary_errno_restore)
 assert lock_log < primary_log < primary_errno_restore < primary_status_return
 
-boot_start = body(SERVICES, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_start = body(SERVICES, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 boot_start_compact = "".join(boot_start.split())
 assert "intiptv_start_status,iptv_start_errno;" in boot_start_compact
 assert (

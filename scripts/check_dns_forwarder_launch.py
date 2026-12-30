@@ -135,7 +135,7 @@ assert 'return dns_forwarder_run_action("stop");' in stop
 assert 'return dns_forwarder_run_action("restart");' in restart
 assert "stop_dnsforwarder();" not in restart
 dns_boot = function_body(
-    services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+    services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,"
 )
 dns_boot_guard = dns_boot.index("#if defined(APP_DNSFORWARDER)")
 dns_boot_end = dns_boot.index("#endif", dns_boot_guard)

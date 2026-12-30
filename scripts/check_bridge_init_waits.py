@@ -152,7 +152,7 @@ assert "rc_lan_interface_failure_status(lan_interface_start_status, 0)" in lan_r
 # contract already used by LAN restart rollback paths.
 boot_start = function_body(
     boot_services,
-    "start_services_once(int is_ap_mode, int *fatal_rollback_status)",
+    "start_services_once(int is_ap_mode, int *fatal_rollback_status,",
 )
 boot_start_compact = "".join(boot_start.split())
 assert '#include "bridge_init_policy.h"' in boot_services

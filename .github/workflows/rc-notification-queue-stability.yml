@@ -609,7 +609,7 @@ jobs:
           service_start = boot_init.index("start_services_once(", containment_call)
           assert containment_call < containment_failure < containment_fatal < service_start
 
-          services_once = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+          services_once = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
           assert "int ttyd_start_status, ttyd_start_errno;" in services_once
           assert "if (protected_listeners_boot_start_allowed)" in services_once
           ttyd_start_call = "ttyd_start_status = start_ttyd();"
@@ -894,7 +894,7 @@ jobs:
               assert "stop_" + name + "()" not in restart_body
               assert "start_" + name + "()" not in restart_body
 
-          optional_boot = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+          optional_boot = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
           for daemon, process, script_path in (
               ("scutclient", "bin_scutclient", "/usr/bin/scutclient.sh"),
               ("mentohust", "bin_mentohust", "/usr/bin/mentohust.sh"),

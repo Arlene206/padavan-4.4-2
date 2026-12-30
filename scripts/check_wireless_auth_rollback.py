@@ -72,7 +72,7 @@ test = (RC / "tests/wireless_auth_start_rollback_policy.c").read_text()
 process = (ROOT / ".github/workflows/process-lifecycle-regression.yml").read_text()
 xy = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
-service_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+service_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 require('#include "wireless_auth_start_rollback_policy.h"' in services,
         "missing rollback policy include")
 require("if (!fatal_rollback_status)" in service_body and
@@ -197,7 +197,7 @@ for later in ("notify_leds_detect_link()", "start_rwfs_optware()",
               'system("/usr/bin/copyscripts.sh")'):
     require(fatal_return < compact_init.index(later),
             "boot continues after incomplete rollback: " + later)
-require("int start_services_once(int is_ap_mode, int *fatal_rollback_status);" in rc_header,
+require("int start_services_once(int is_ap_mode, int *fatal_rollback_status,;" in rc_header,
         "rc.h prototype mismatch")
 
 pull = process.index("\n  pull_request:")

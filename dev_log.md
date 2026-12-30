@@ -1,3 +1,10 @@
+## 2026-12-30 — Align lifecycle source contracts with the expanded boot rollback API
+
+- The new `start_services_once()` contract now has both `fatal_rollback_status` and `fatal_rollback_errno` outputs. Exact 4fc Actions exposed stale two-argument function-body markers in unrelated host source contracts; their production tests had reached those source checks without reporting C runtime regressions.
+- Update the old function marker in AdGuardHome, Shadowsocks, networkmap, MiniUPnP, SQM, LLTD, DNS forwarder, SkipDBv2, VPN server, bridge wait, firewall revocation, IPTV teardown, and process lifecycle checkers; also update the embedded PID 1 notification and watchdog workflow source contracts. Preserve the existing behavioral assertions and let the dedicated wireless rollback checker validate the new errno path.
+- Exact failing source-contract steps on 4fc: AdGuardHome #52836701487, Shadowsocks #52836701454, notification #52836701417, networkmap #52836701399, MiniUPnP #52836701380, SQM #52836701285, LLTD #52836698370, DNS Forwarder #52836698362, SkipDBv2 #52836698339, VPN server #52836698256, bridge waits #52836698245, process lifecycle #52836698233, firewall revocation #52836698217, WAN teardown #52836698158, watchdog #52836698016. These are compatibility assertion updates, not production changes.
+- Parent main SHA: `02115b8593417f4b33e65717e7db540c8c3408d0`; exact-head reruns pending.
+
 ## 2026-12-30 — Preserve the selected radio-stop errno across retry diagnostics
 
 - Follow-up inspection found that capturing errno around `wireless_restart_stop_band_with_retry()` was insufficient: the helper logs after the individual stop attempts, and `logmessage()` can overwrite errno. When both full-band stop attempts fail, the retry policy deliberately returns the first status; the helper must therefore restore the first attempt's errno after logging, rather than expose a diagnostic or second-attempt errno.

@@ -354,7 +354,7 @@ service_start = init_router.index("start_services_once(", preflight_call)
 assert preflight_call < errno_capture < fatal_gate < fatal_return < service_start
 
 start_services = body(
-    SERVICES, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+    SERVICES, "start_services_once(int is_ap_mode, int *fatal_rollback_status,"
 )
 for late_stop in (
     "stop_httpd()", "stop_telnetd()", "stop_sshd()", "stop_vpn_server()",

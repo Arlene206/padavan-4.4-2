@@ -796,7 +796,7 @@ jobs:
           ):
               assert marker in cpu_policy, marker
 
-          watchdog_boot = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+          watchdog_boot = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
           watchdog_boot_compact = "".join(watchdog_boot.split())
           watchdog_boot_contract = (
               "errno=0;watchdog_start_status=start_watchdog();watchdog_start_errno=errno;"

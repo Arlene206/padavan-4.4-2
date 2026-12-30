@@ -19,7 +19,7 @@ def main() -> None:
     source = (ROOT / "trunk/user/rc/src/services.c").read_text()
     service_status = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
     service_status_test = (ROOT / "trunk/user/rc/src/tests/service_start_status.c").read_text()
-    boot = region(source, "start_services_once(int is_ap_mode, int *fatal_rollback_status)",
+    boot = region(source, "start_services_once(int is_ap_mode, int *fatal_rollback_status,",
                   "\nint\nstop_services(int stopall)")
     launcher = region(source, "static int\nsqm_run_action(const char *action)",
                       "\nint stop_sqm(void){")

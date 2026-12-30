@@ -131,7 +131,7 @@ for public, private in (
     assert "status = " + private + "();" in wrapper
     assert "lltd_lifecycle_lock_finish(" in wrapper
 
-boot = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 boot_compact = "".join(boot.split())
 assert "errno=0;lltd_start_status=start_lltd();lltd_start_errno=errno;" in boot_compact
 assert "start_status=rc_service_start_status_with_errno(start_status,lltd_start_status,lltd_start_errno);" in boot_compact

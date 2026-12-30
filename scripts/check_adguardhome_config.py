@@ -510,7 +510,7 @@ action_runner = function_body(
 adguard_stop = function_body(services, "int stop_adguardhome(void){")
 adguard_start = function_body(services, "start_adguardhome(void)")
 adguard_restart = function_body(services, "int restart_adguardhome(void){")
-boot_services = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_services = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 require('return adguardhome_run_action("stop");' in adguard_stop and
         'return adguardhome_run_action("start");' in adguard_start and
         'return adguardhome_run_action("restart");' in adguard_restart and
