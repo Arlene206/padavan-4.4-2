@@ -76,7 +76,7 @@ rollback = compact(body(
 # ownership snapshot; restart and failed-start callers instead use the wider
 # generated-state rollback and must not duplicate that compensation.
 stop_cleanup = compact(body(SERVICES, "static int\nstop_dns_dhcpd_locked_with_snapshot("))
-assert "int snapshot_status, int restore_arp_on_cleanup_failure" in stop_cleanup
+assert "int snapshot_status, int restore_arp_on_cleanup_failure" in compact(SERVICES)
 restore_gate = stop_cleanup.index("if (restore_arp_on_cleanup_failure &&")
 assert stop_cleanup.index("arpbind_clear(previous_ethers)") < restore_gate
 assert "dnsmasq_stop_policy_should_restore_arp( stop_status, snapshot_status, arp_status)" in stop_cleanup

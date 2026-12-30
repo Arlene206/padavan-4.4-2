@@ -1,3 +1,9 @@
+## 2026-12-30 — Scope DNSMasq stop-signature contract to the full source
+
+- Exact source SHA `75eb681bb230f9fa6e8947250decce9eb7e5c9d9` passed the GNU89 DNSMasq restart policy regression and the earlier 8 lifecycle/rollback host steps, then failed the Python source contract at line 79.
+- The new checker incorrectly searched for the helper's parameter declaration inside `body()`, which intentionally returns only the function body. Move the signature assertion to the whitespace-normalized complete `SERVICES` source; keep body-scoped ordering assertions for clear → compensation → result aggregation unchanged.
+- This is a checker-only correction. Exact corrected-head DNSMasq lifecycle and documentation Actions are pending; production source was not altered. Parent main SHA: `75eb681bb230f9fa6e8947250decce9eb7e5c9d9`.
+
 ## 2026-12-30 — Restore static ARP generation after partial DNSMasq stop cleanup
 
 - Found a direct-stop rollback gap: `arpbind_clear()` deletes matching owned rows while scanning `/proc/net/arp`, so a later malformed row, read error, or failed delete can return an error after earlier entries were already removed. `stop_dns_dhcpd_locked()` previously propagated that failure without restoring the captured pre-stop ARP generation.
