@@ -606,7 +606,9 @@ restart_aldriver_body = function_body(services, "int restart_aldriver(void)")
 stop_all = function_body(services, "stop_services_internal(int stopall, int stop_usb_printer)")
 start_aldriver_body = function_body(services, "int start_aldriver(void)")
 require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver_body and
-        'return eval("/usr/bin/aliyundrive-webdav.sh","start");' in start_aldriver_body and
+        'errno = 0;' in start_aldriver_body and
+        'start_status = eval("/usr/bin/aliyundrive-webdav.sh","start");' in start_aldriver_body and
+        'return rc_service_eval_failure_errno(start_status, errno);' in start_aldriver_body and
         'int start_aldriver(void);' in rc_header and
         'service_enabled_mode_status(' in restart_aldriver_body and
         'if (config_status != 0)' in restart_aldriver_body and

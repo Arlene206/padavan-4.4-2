@@ -1,3 +1,12 @@
+## 2026-12-29 — Align LLTD and AliyunDrive launcher status contracts
+
+- Exact SHA `5e4c51598958786cc0ee8a88893ff14845615a64` AliyunDrive lifecycle #52674980835 failed at its final source/RC checker because the script still required raw `return eval(...,"start")`. The source correctly normalizes the captured eval result; the contract now requires errno clear → captured eval → `rc_service_eval_failure_errno()`.
+- Corrected the Process lifecycle LLTD tuple: `start_lltd_unlocked()` is a selector/config wrapper; `start_lltd_enabled_unlocked()` contains the actual `eval("/bin/lld2d")` and its eval-status errno normalizer.
+- On the 5e exact SHA, Process inventory/fail-closed #52674980785 was `in_progress` and Process inventory #52674980734 was `queued`; neither is claimed as PASS. New exact-head Actions are required.
+- No production C source changed in this checker correction. No local binary or firmware build is claimed.
+
+---
+
 ## 2026-12-29 — Normalize AliyunDrive WebDAV launch eval status
 
 - `firmware_update_start_aldriver()` converts a positive `start_aldriver()` result to `errno` when the callee has not set errno. The prior implementation returned raw `eval()` wait status, so child exit 17 could become errno 17 (EEXIST).
