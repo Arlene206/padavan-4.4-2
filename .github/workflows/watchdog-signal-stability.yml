@@ -345,7 +345,7 @@ jobs:
               refresh_failure,
           )
           refresh_resolve = cache_compact.index(
-              "watchdog_wireless_reload_marker_write_allows_cache_reset(status,readback_status,persisted_marker)",
+              "watchdog_wireless_reload_marker_retry_pending_after_write(status,readback_status,persisted_marker)",
               refresh_readback,
           )
           refresh_cache_commit = cache_compact.index(

@@ -1,3 +1,7 @@
+## 2026-12-29 — Align watchdog source-order checker with shared retry decision
+
+- Static review of the just-created shared pending-latch commit found one stale assertion in the inline watchdog workflow: the manual-refresh source check still searched for the previous `write_allows_cache_reset()` call after the source path had moved to `retry_pending_after_write()`.
+- Updated only that source-order matcher. The assertion still verifies the sequence from the temporary marker write through checked readback, retry-latch decision, and cache publication.
 ## 2026-12-29 — Share failed manual reload-marker clears with scheduler cache reconciliation
 
 - Found a remaining split-state bug after the timer-side pending latch was added: `watchdog_update_wireless_cache()` could fail both the NVRAM clear and its immediate readback, return with the old `svcStatus` cache, and leave the marker's committed state unknowable. Its pending latch was not shared with `watchdog_wireless_band_timecheck()`, so a later timer read of zero could miss the already-consumed marker and never invalidate stale radio/guest cache entries.
