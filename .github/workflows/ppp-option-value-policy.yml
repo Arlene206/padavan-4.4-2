@@ -169,6 +169,13 @@ jobs:
           assert "if (prio < mainopt->priority)" in pppd_options
           assert "if (seen_devnam[seen_idx])" in pppoe_plugin
           assert "seen_devnam[seen_idx] = 1;" in pppoe_plugin
+          assert "if (OldDevnameHook) return OldDevnameHook(cmd, argv, doit);" in pppoe_plugin
+          pppoe_plugin_line = 'fprintf(fp, "plugin rp-pppoe.so\\n");'
+          pppoe_device_line = 'fprintf(fp, "nic-%s\\n", pppoe_ifname);'
+          pppoe_custom_line = "ppp_options_write_text(fp, text_values.user_options"
+          assert pppoe_plugin_line in net and pppoe_device_line in net
+          assert net.index(pppoe_plugin_line) < net.index(pppoe_device_line) < net.index(pppoe_custom_line)
+          assert "ppp_option_text_reject_tty_device_names(out)" in policy
           assert "the_channel = &pppol2tp_channel;" in pppol2tp_plugin
           # xl2tpd has a runtime kernel PPPoL2TP path and a userspace PTY
           # fallback. The same WAN options file is parsed after either channel
