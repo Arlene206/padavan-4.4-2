@@ -4198,8 +4198,8 @@ jobs:
           # syslog can overwrite errno; restore failure status after logging
           # and after descriptor cleanup.
           postcondition = source.split(
-              "static int\\nusb_printer_daemon_postcondition", 1
-          )[1].split("static int\\nusb_printer_daemon_rollback_stop", 1)[0]
+              "static int\nusb_printer_daemon_postcondition", 1
+          )[1].split("static int\nusb_printer_daemon_rollback_stop", 1)[0]
           post_log = postcondition.index("logmessage(LOGNAME")
           post_errno = postcondition.index("errno = status;", post_log)
           post_return = postcondition.index("return status;", post_errno)
@@ -4220,7 +4220,7 @@ jobs:
               "if (pipe_flags < 0)",
               "if (fcntl(exec_pipe[1], F_SETFD",
           ):
-              failure = launcher.split(condition, 1)[1].split("\\n\\t}", 1)[0]
+              failure = launcher.split(condition, 1)[1].split("\n\t}", 1)[0]
               close_last = failure.rindex("close(exec_pipe[1]);")
               restore_errno = failure.index("errno = saved_error;", close_last)
               return_error = failure.index("return saved_error;", restore_errno)
