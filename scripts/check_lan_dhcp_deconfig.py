@@ -158,6 +158,25 @@ assert resolver_auto.index("if (!lan_dns) lan_dns = \"\";") < resolver_auto.inde
 # Verify LAN DHCP option-33/121/249 routes are validated and reconciled as one tuple.
 bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
 bound_compact = compact(bound)
+bound_apply = compact(c_function_body(policy, "dhcp_lease_bound_apply("))
+assert "operation_errno = status > 0 ? status : (errno > 0 ? errno : EIO);" in bound_apply
+assert "errno = operation_errno;" in bound_apply
+assert "test_dhcp_lease_bound_apply_preserves_primary_errno" in test
+bound_apply_call = bound.index("status = dhcp_lease_bound_apply(")
+bound_apply_failure = bound.index("if (status != 0)", bound_apply_call)
+bound_apply_errno = bound.index(
+    "transaction_errno = errno > 0 ? errno : (status > 0 ? status : EIO);",
+    bound_apply_failure,
+)
+bound_apply_log = bound.index(
+    "bound/renew transaction failed on %s", bound_apply_failure
+)
+bound_apply_restore_errno = bound.index("errno = transaction_errno;", bound_apply_log)
+bound_apply_return = bound.index("return status;", bound_apply_restore_errno)
+assert (
+    bound_apply_failure < bound_apply_errno < bound_apply_log
+    < bound_apply_restore_errno < bound_apply_return
+)
 renew = c_function_body(wan, "udhcpc_renew(char *wan_ifname)")
 renew_compact = "".join(renew.split())
 renew_modem_probe = renew_compact.index(

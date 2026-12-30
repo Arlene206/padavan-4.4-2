@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,6 +17,8 @@ struct dhcp_bound_fake {
 	int clear_status;
 	int set_old_status;
 	int set_new_status;
+	int set_old_errno;
+	int set_new_errno;
 	int publish_status;
 	char events[32];
 	size_t event_count;
@@ -60,9 +63,13 @@ dhcp_bound_fake_set(void *context, const char *ipaddr, const char *netmask)
 	(void)netmask;
 	if (strcmp(ipaddr, "192.0.2.10") == 0) {
 		dhcp_bound_fake_event(fake, 's');
+		if (fake->set_old_errno)
+			errno = fake->set_old_errno;
 		return fake->set_old_status;
 	}
 	dhcp_bound_fake_event(fake, 'S');
+	if (fake->set_new_errno)
+		errno = fake->set_new_errno;
 	return fake->set_new_status;
 }
 
@@ -1409,6 +1416,45 @@ test_dhcp_lease_resolver_refresh_retries_unchanged_lease(void)
 	assert(dhcp_lease_resolver_refresh_required(EIO, ENOSPC) == 0);
 }
 
+static void
+test_dhcp_lease_bound_apply_preserves_primary_errno(void)
+{
+	struct dhcp_bound_fake fake;
+	int rollback_status, transaction_status;
+
+	/* ifconfig() may return raw -1 with errno. Successful compensation must
+	 * not replace the first failure with its own errno side channel. */
+	memset(&fake, 0, sizeof(fake));
+	fake.set_new_status = -1;
+	fake.set_new_errno = EHOSTUNREACH;
+	fake.set_old_errno = EBUSY;
+	errno = 0;
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1",
+		"198.51.100.20", "255.255.255.128", "198.51.100.1",
+		1, 1, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == -1);
+	assert(rollback_status == 0);
+	assert(errno == EHOSTUNREACH);
+	assert(strcmp(fake.events, "dCSsa") == 0);
+
+	/* Positive errno statuses override a conflicting errno side channel. */
+	memset(&fake, 0, sizeof(fake));
+	fake.set_new_status = ENOSPC;
+	fake.set_new_errno = EIO;
+	fake.set_old_errno = EBUSY;
+	errno = 0;
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1",
+		"198.51.100.20", "255.255.255.128", "198.51.100.1",
+		1, 1, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == ENOSPC);
+	assert(rollback_status == 0);
+	assert(errno == ENOSPC);
+	assert(strcmp(fake.events, "dCSsa") == 0);
+}
+
+
 
 int
 main(void)
@@ -1426,6 +1472,7 @@ main(void)
 	test_dhcp_gateway_options_require_unicast_next_hops();
 	test_dhcp_route_destination_normalization();
 	test_dhcp_classless_default_route_ownership();
+	test_dhcp_lease_bound_apply_preserves_primary_errno();
 	assert(dhcp_lease_ipv4_is_valid("192.0.2.1"));
 	assert(!dhcp_lease_ipv4_is_valid("0.0.0.0"));
 	assert(!dhcp_lease_ipv4_list_is_valid("0.0.0.0 192.0.2.1", 255, 16, 1));

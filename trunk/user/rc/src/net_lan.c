@@ -4844,6 +4844,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int address_changed, apply_address, clear_address, apply_gateway;
 	int lease_dur = 0;
 	int status, rollback_status = 0, hosts_status = 0;
+	int transaction_errno;
 	int watchdog_status, monitor_status;
 	int has_routes_ms, has_routes_rfc, routes_changed;
 	int route_transition_required, route_cleanup_status = 0;
@@ -5107,13 +5108,16 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 			apply_address, clear_address, apply_gateway,
 			&lan_dhcp_bound_ops, &context, &rollback_status);
 		if (status != 0) {
+			transaction_errno = errno > 0 ? errno :
+				(status > 0 ? status : EIO);
 			logmessage("DHCP LAN Client",
-				"bound/renew transaction failed on %s (status=%d); keeping previous lease",
-				lan_ifname, status);
+			"bound/renew transaction failed on %s (status=%d); keeping previous lease",
+			lan_ifname, status);
 			if (rollback_status != 0)
 				logmessage("DHCP LAN Client",
-					"failed to roll back LAN DHCP bound transaction on %s (status=%d)",
-					lan_ifname, rollback_status);
+				"failed to roll back LAN DHCP bound transaction on %s (status=%d)",
+				lan_ifname, rollback_status);
+			errno = transaction_errno;
 			return status;
 		}
 		network_transaction_applied = 1;

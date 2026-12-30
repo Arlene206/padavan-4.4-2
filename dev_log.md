@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve the primary LAN DHCP BOUND failure errno
+
+- Traced the LAN callback path through the actual APIs. `ifconfig()` can return raw `-1` with errno when socket creation or interface-name copying fails, while ioctl failures are normalized to positive errno; route helpers also return positive errno values. `dhcp_lease_bound_apply()` returned its first failure status but then ran compensating callbacks without preserving that first errno, and `udhcpc_lan_bound()` logged before returning without restoring it.
+- Capture the first failed operation's errno before rollback, treat a positive status as the authoritative errno, restore the first cause after all compensating actions, and preserve it again across callback diagnostics.
+- Added GNU89 regression cases for raw `-1/EHOSTUNREACH` and a conflicting positive `ENOSPC`/errno pair, both followed by successful rollback that changes errno. Extended the LAN DHCP source-contract checker to pin the policy and caller ordering. The existing WAN DHCP workflow already compiles/runs this test with GNU89, `-Werror`, ASan/UBSan and executes the deconfig checker; no workflow trigger expansion was needed.
+- No local compiler or firmware build was available in this environment. Exact-head Actions on the source/test SHA are the required automated gate; no physical-router L4 test was performed.
+
 ## 2026-12-30 — Correct the loopback route errno review; revert unsupported change
 
 - Rechecked the actual route API implementation after the previous commit. `route_add()` delegates to `route_manip()`, which returns `errno` directly when socket creation fails, returns a saved positive errno for validation/ioctl failures, and returns zero on success. It does not return raw `-1` on those paths.

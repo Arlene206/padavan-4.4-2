@@ -435,6 +435,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 		       int *rollback_status)
 {
 	int status = 0, rollback = 0;
+	int operation_errno = 0;
 	int gateway_changed, old_route_deleted = 0;
 	int address_touched = 0, new_route_added = 0;
 
@@ -462,8 +463,12 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 	gateway_changed = strcmp(old_gateway, new_gateway) != 0;
 	if (gateway_changed && dhcp_lease_ipv4_is_valid(old_gateway)) {
 		status = ops->delete_route(context, old_gateway);
-		if (!dhcp_lease_route_delete_is_ok(status))
+		if (!dhcp_lease_route_delete_is_ok(status)) {
+			operation_errno = status > 0 ? status :
+				(errno > 0 ? errno : EIO);
+			errno = operation_errno;
 			return status;
+		}
 		old_route_deleted = (status == 0);
 	}
 
@@ -471,25 +476,37 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 		address_touched = 1;
 		if (clear_address) {
 			status = ops->clear_address(context);
-			if (status != 0)
+			if (status != 0) {
+				operation_errno = status > 0 ? status :
+					(errno > 0 ? errno : EIO);
 				goto rollback;
+			}
 		}
 		status = ops->set_address(context, new_ipaddr, new_netmask);
-		if (status != 0)
+		if (status != 0) {
+			operation_errno = status > 0 ? status :
+				(errno > 0 ? errno : EIO);
 			goto rollback;
+		}
 	}
 
 	if ((gateway_changed || apply_gateway) &&
 	    dhcp_lease_ipv4_gateway_is_valid(new_gateway)) {
 		status = ops->add_route(context, new_gateway);
-		if (!dhcp_lease_route_add_is_ok(status))
+		if (!dhcp_lease_route_add_is_ok(status)) {
+			operation_errno = status > 0 ? status :
+				(errno > 0 ? errno : EIO);
 			goto rollback;
+		}
 		new_route_added = (status == 0);
 	}
 
 	status = ops->publish_resolver(context);
-	if (status != 0)
+	if (status != 0) {
+		operation_errno = status > 0 ? status :
+			(errno > 0 ? errno : EIO);
 		goto rollback;
+	}
 
 	return 0;
 
@@ -515,6 +532,8 @@ rollback:
 	}
 	if (rollback_status)
 		*rollback_status = rollback;
+	/* Rollback callbacks may alter errno; return the original failure cause. */
+	errno = operation_errno;
 	return status;
 }
 
