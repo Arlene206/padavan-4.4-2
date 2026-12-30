@@ -230,9 +230,9 @@ mwan_policy_rule_index() {
 
 mwan_cleanup_policy_routes() {
 	local saved line index mark table rc
-	if saved=$(ip rule show); then :; else
+	if saved=$(ip -4 -N rule show); then :; else
 		rc=$?
-		mwan_flush_fail "$rc" "ip rule show"
+		mwan_flush_fail "$rc" "ip -4 -N rule show"
 		return 0
 	fi
 

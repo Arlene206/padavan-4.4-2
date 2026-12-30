@@ -285,7 +285,7 @@ require(
 )
 route_cleanup = DETECT[DETECT.index("mwan_cleanup_policy_routes()"):DETECT.index("# Preserve the shared")]
 require(
-    "ip rule show" in route_cleanup
+    "ip -4 -N rule show" in route_cleanup
     and 'ip rule del fwmark "$mark" table "$table"' in route_cleanup
     and 'ip route flush table "$table"' in route_cleanup
     and route_cleanup.index('ip route flush table "$table"')
@@ -297,7 +297,7 @@ require(
     "failed private-table cleanup must retain ownership and pass a later retry",
 )
 require(
-    "ip rule show" in route_cleanup
+    "ip -4 -N rule show" in route_cleanup
     and 'ip rule del fwmark "$mark" table "$table"' in route_cleanup
     and 'ip route flush table "$table"' in route_cleanup
     and "mwan_cleanup_policy_routes" in DETECT

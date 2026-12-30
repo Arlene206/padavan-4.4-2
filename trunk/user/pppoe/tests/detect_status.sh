@@ -75,16 +75,27 @@ case " $* " in *" ${FAIL_IP:-__never__} "*) exit 39;; esac
 case " $* " in *" ${FAIL_IP_EXTRA:-__never__} "*) exit 39;; esac
 # Match the production IPv4/numeric route inventory command. The global flags
 # are consumed before dispatching the mocked route subcommand.
-while [ "${1:-}" = -4 ] || [ "${1:-}" = -N ]; do shift; done
+numeric=0
+while [ "${1:-}" = -4 ] || [ "${1:-}" = -N ]; do
+	[ "${1:-}" != -N ] || numeric=1
+	shift
+done
 case "$1 $2" in
  "rule show")
 	while IFS=' ' read -r mark table protocol; do
 		[ -n "$mark" ] || continue
 		mark_number=$((10#$mark))
+		shown_table="$table"
+		if [ "$numeric" -eq 0 ]; then
+			case "$table" in
+				210) shown_table=pppoe_wan_1;;
+				220) shown_table=pppoe_wan_2;;
+			esac
+		fi
 		if [ -n "$protocol" ]; then
-			printf '32765: from all fwmark 0x%x lookup %s proto %s\n' "$mark_number" "$table" "$protocol"
+			printf '32765: from all fwmark 0x%x lookup %s proto %s\n' "$mark_number" "$shown_table" "$protocol"
 		else
-			printf '32765: from all fwmark 0x%x lookup %s\n' "$mark_number" "$table"
+			printf '32765: from all fwmark 0x%x lookup %s\n' "$mark_number" "$shown_table"
 		fi
 	done < "$RULES"
 	;;
@@ -242,6 +253,8 @@ flush_line=$(grep -nF $'ip\troute\tflush\ttable\t210' "$LOG" | head -n 1 | cut -
 delete_line=$(grep -nF $'ip\trule\tdel\tfwmark\t21\ttable\t210' "$LOG" | head -n 1 | cut -d: -f1)
 [ "$flush_line" -lt "$delete_line" ] || fail 'proto-tagged rule was deleted before its route table was flushed'
 echo 'PPPoE-MWAN recognizes iproute2 proto-tagged policy rules: PASS'
+grep -Fq $'ip\t-4\t-N\trule\tshow' "$LOG" || fail 'policy-rule inventory did not request IPv4 numeric table names'
+echo 'PPPoE-MWAN numeric rule inventory resolves configured table aliases: PASS'
 reset; printf '21 210\n' > "$RULES"; printf '210 198.51.100.2 ppp0\n' > "$ROUTES"; export FAIL_IP='rule del'; run; [ "$RC" = 39 ] || fail "policy rule cleanup status $RC"; assert_cleanup_failure_stops_policy
 echo 'PPPoE-MWAN policy-rule cleanup failure blocks new policy: PASS'
 reset; printf '21 210\n' > "$RULES"; printf '210 198.51.100.2 ppp0\n' > "$ROUTES"; export FAIL_IP='rule del'; run; [ "$RC" = 39 ] || fail "policy rule cleanup status $RC"; assert_cleanup_failure_stops_policy
