@@ -1,3 +1,12 @@
+## 2026-12-29 — Continued RC errno and WAN6 lifecycle hardening
+
+- Parent main SHA at this checkpoint: `453704673561110eaab2c8a3fc5110b8c990299f`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Source tasks carried forward include the MTD Optware revoke-worker timeout, launcher errno normalization (Telnetd/watchdog/OpenVPN/HTTPD/802.1X/RPL2TP), and LLTD/RStats source-checker reconciliation. Current branch recent commit list and exact-head Actions are captured in `SESSION_HANDOFF.md`.
+- WAN6 eval/wait-status work detection: SIT=not yet confirmed, native route=not yet confirmed, DHCPv6=not yet confirmed, runtime regression=not yet confirmed. Verify actual source and Actions before treating any pending part as complete.
+- No physical-router validation was performed; hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-29 — Refresh the mandatory cross-session handoff checkpoint
 
 - Updated `SESSION_HANDOFF.md` after completing the PPP eval caller audit and landing its RPL2TP errno fix. Added the required cross-session mandate and exact next PID 1 / Optware first action.
