@@ -6,34 +6,31 @@ Continue as the same maintainer on live `main`. Use one atomic main commit per l
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Only writable branch: `main`. This handoff commit is based on parent `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a`; because a commit cannot contain its own SHA, the next GPT must fetch the live `main` ref before doing anything write-related.
+- Repository: `Arlene206/padavan-4.4-2`. Only writable branch: `main`. This checkpoint is based on parent `4877df0dd023f467cbfb2317208967040855eff8`; fetch the live `main` ref before the next write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and must never be updated.
 - Startup protocol, bootstrap prompt, development protocol, handoff records, and branch states were restored once. Recovery is complete.
 - PR #1 remains closed/unmerged and stale. Do not use, advance, or delete legacy `work/*` refs.
 - Keep GNU89, MIPS/uClibc, ABI/board compatibility, startup order, protected-listener authorization, process identity, rollback, and fail-closed semantics intact.
-- `dev_log.md` was 33,813 characters with 31 dated headings before this checkpoint; the new entry below brings it to 32. It is below the 120-record / 384-KiB rotation guard. The existing archive index and archived parts through `part-096` remain unchanged; do not rotate now.
+- `dev_log.md` was 40,674 characters with 37 dated headings before this checkpoint; the new entry below brings it to 38. It is below the 120-record / 384-KiB rotation guard. The existing archive index and archived parts through `part-096` remain unchanged; do not rotate now.
 - `REFACTOR_ROADMAP.md` and its whole-repository module status remain the canonical queue/dashboard. Do not change the dashboard unless implementation materially changes a task's status.
 
 ## Active task
 
-- Production change `05c75080aeaef076152588b897f3b93432d2e46b` updates `trunk/user/rc/src/net_lan.c::start_lan()` to capture the first nonzero startup status and errno before subsequent diagnostics, then restore that errno before return. Regression `test_lan_start_first_errno_survives_later_diagnostics` was added to `trunk/user/rc/src/tests/service_start_status.c`.
-- This session's follow-up commits `49242f9c2e4cd00c95ea07f00b8d3bfdec763f6f`, `24f994f42d18c22c3ac9a5f6f32de4b07a753027`, and `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a` are checker/test-contract corrections only; they do not change firmware product sources:
-  - `49242f9`: align bridge-init, Internet-monitor, WAN-route, and LAN DHCP source assertions with first-failure errno recording and AP protocol resolve → record → fail-closed ordering.
-  - `24f994f`: fix the modem/WAN checker to require LAN IPv6 reload → first-error recorder → diagnostic order.
-  - `4ed07d2`: fix the process-lifecycle workflow's obsolete `start_lan()` status-aggregator count and `config_bridge()` ordering assertions.
-- The earlier Process workflow on `24f994f` (#52727338927) failed only at the final stale source-contract assertion, after the preceding regression steps. The corrected exact-head Process workflow on `4ed07d2` (#52728014025) is **PASS**. Do not revert the correction.
+- The previous IPv6 follow-up changed `trunk/user/rc/src/net6.c::full_restart_ipv6()` to preserve the first nonzero operation status and normalized errno across cleanup/restart calls, including DHCPv6-stop failure, lock release/reacquisition, WAN restart and later diagnostics. The C policy regression for first `-1/ENOSPC` preservation passed on the earlier exact-head run.
+- Follow-up commit `4877df0dd023f467cbfb2317208967040855eff8` corrected three cross-workflow consumers (DHCPv6 callback presence, IPv6 service-type, and modem/WAN checker). Two remaining stale contracts were exposed by exact-head WAN route and Process runs; this commit updates those two checks only. Product source is unchanged in this checker correction.
+- Do not re-open already corrected source paths or weaken checks: callers must continue to verify the recorder, restored errno, returned first status, and absence of the obsolete aggregate helper.
 
 ## Verification boundary
 
-- Parent `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a` exact-head push workflows: **11 PASS, 0 FAIL, 0 PENDING**. In particular, Process inventory/lifecycle run #52728014025 is **PASS**; HTTPD authentication, 802.1x, MiniUPnP regressions, workflow-size guard, AI handoff documentation, and the other triggered checks also passed.
-- XY-C1 firmware validation run #52727338985 on `24f994f42d18c22c3ac9a5f6f32de4b07a753027`: **PASS**. Build XY-C1 step 58 **PASS**, TRX output verification step 59 **PASS**, artifact upload step 60 **PASS**. Artifact: ID `18231673204`, name `XY-C1-firmware-24f994f42d18c22c3ac9a5f6f32de4b07a753027`, size 13,071,734 bytes, expires 2027-01-06T10:16:30Z.
-- Commit comparison `24f994f..4ed07d2` is exactly two files: `.github/workflows/process-lifecycle-regression.yml` and `dev_log.md`. No firmware product source changed between the XY-C1 tested SHA and the parent of this handoff. The current main therefore has the same firmware production-source inputs as the successful XY-C1 build; the workflow was not re-triggered by this checker/log-only change because those paths are outside the XY-C1 push filter.
-- The corrected Process run #52728014025 verifies the workflow change on `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a` itself. The AI handoff documentation workflow for the same parent, #52728014119, is **PASS**.
-- L3 XY-C1 build/TRX/artifact verification is complete for the unchanged production-source tree. No physical-router L4 validation has been performed. Do not claim hardware validation.
+- Parent `4877df0dd023f467cbfb2317208967040855eff8` exact-head push Actions: **15 PASS, 2 FAIL, 1 PENDING** at the last check. The failures were:
+  - WAN route run #52736950492, step 70 `Verify route result propagation and cleanup ordering`: stale inline assertion expected `rc_first_service_start_status` in `full_restart_ipv6()`; the production code now records both status and errno through `rc_service_start_record_first_failure()`.
+  - Process lifecycle run #52736950767, step 52 `Compile and run PID 1 clock initialization policy regression`: `scripts/check_dev_init_boot.py` still expected at least two old aggregate-helper calls. The preceding compile/regression work in the job completed before this source-contract failure.
+- XY-C1 firmware validation run #52736950563 on `4877df0dd023f467cbfb2317208967040855eff8` was **IN_PROGRESS/PENDING** at this checkpoint. Do not claim a same-SHA firmware build/TRX/artifact pass until its final conclusion and steps are verified.
+- The corrected WAN route and Process workflows are expected to rerun on this commit; check their exact new SHA runs. Hardware/router L4 remains NOT VERIFIED. No local firmware build was performed.
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and confirm the frozen backup ref; do not repeat the full startup audit. Recheck Actions only for any new run on the live head. Then continue the first still-open caller-backed P1 item in `REFACTOR_ROADMAP.md`: RC/PID1 startup-result propagation and process/service lifecycle identity/rollback. Implement a bounded production fix plus GNU89-compatible regression only when a concrete caller-backed defect is established; use source → test → atomic commit → exact-SHA Actions. Firmware L3 is verified for the current production-source tree; physical L4 remains outstanding.
+Fetch the live `main` ref and inspect exact-SHA Actions for this checker-correction commit, especially WAN route and Process lifecycle. If either fails, inspect the exact failing assertion/log and repair only the actual mismatch. Once both pass, continue the first still-open caller-backed P1 item in `REFACTOR_ROADMAP.md`, following source → GNU89 regression → atomic commit → exact-SHA Actions. Do not repeat startup recovery or the completed broad audit.
 
 ## Mandatory handoff checkpoint — end-of-session accuracy
 

@@ -1,3 +1,10 @@
+## 2026-12-30 — Align remaining IPv6 restart callers with errno recorder
+
+- On parent `4877df0dd023f467cbfb2317208967040855eff8`, exact-SHA push Actions reported 15 PASS, 2 FAIL, and one pending XY-C1 firmware validation. The two failures were stale source contracts, not failed product-code regressions: WAN route run #52736950492 still expected the previous `rc_first_service_start_status` aggregation; Process lifecycle run #52736950767 still counted the old aggregation in `scripts/check_dev_init_boot.py`.
+- Both failing steps reached their final source assertions after the preceding C policy/regression steps passed. Updated the inline WAN-route contract and all four repeated PID 1 boot-checker assertions to require `rc_service_start_record_first_failure()`, retained errno restoration, and absence of the obsolete aggregation.
+- No firmware product source changed in this correction. The production `full_restart_ipv6()` implementation was checked against the revised assertions: 33 first-failure recorder call sites, saved-errno restoration, status return, and no old first-status fold.
+- The corrected WAN-route and Process workflows will be triggered again on the new exact commit. No local firmware build or physical-router L4 validation was performed; XY-C1 on parent `4877df0dd023f467cbfb2317208967040855eff8` was still pending at this checkpoint.
+
 ## 2026-12-30 — Preserve first errno across IPv6 restart diagnostics
 
 - Fixed an error-provenance gap in `full_restart_ipv6()`: later stop, cleanup, restart, or lock failures were folded into `restart_status`, but their first errno side channel was not retained beyond the early DHCPv6-stop branch. Logging and subsequent operations could therefore overwrite the caller-visible cause.

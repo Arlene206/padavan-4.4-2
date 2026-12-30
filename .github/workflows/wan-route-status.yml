@@ -2133,8 +2133,11 @@ jobs:
           ):
               assert call in full_ipv6, call
           full_ipv6_compact = " ".join(full_ipv6.split())
-          assert "restart_status = rc_first_service_start_status(restart_status, dnsmasq_stop_status);" in full_ipv6_compact
-          assert "restart_status = rc_first_service_start_status(restart_status, operation_status);" in full_ipv6_compact
+          full_ipv6_tokens = "".join(full_ipv6.split())
+          assert "rc_service_start_record_first_failure(&restart_status,&restart_errno," in full_ipv6_tokens
+          assert "if(restart_errno!=0)" in full_ipv6_tokens
+          assert "rc_service_lifecycle_restore_errno(restart_errno);" in full_ipv6_tokens
+          assert "restart_status=rc_first_service_start_status(" not in full_ipv6_tokens
           assert "return restart_status;" in full_ipv6
           assert "if (lock_release_status != 0)" in full_ipv6
           assert "operation_status = full_restart_wan();" in full_ipv6

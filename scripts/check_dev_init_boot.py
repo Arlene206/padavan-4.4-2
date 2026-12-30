@@ -860,7 +860,11 @@ assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
 assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry
 assert "operation_status = set_libc_gai(1);" in ipv6_restart
 assert "operation_status = set_libc_gai(0);" in ipv6_restart
-assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
+ipv6_restart_compact = "".join(ipv6_restart.split())
+assert ipv6_restart_compact.count("rc_service_start_record_first_failure(&restart_status,&restart_errno,") >= 30
+assert "if(restart_errno!=0)" in ipv6_restart_compact
+assert "rc_service_lifecycle_restore_errno(restart_errno);" in ipv6_restart_compact
+assert "restart_status=rc_first_service_start_status(" not in ipv6_restart_compact
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
@@ -1605,7 +1609,11 @@ assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
 assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry
 assert "operation_status = set_libc_gai(1);" in ipv6_restart
 assert "operation_status = set_libc_gai(0);" in ipv6_restart
-assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
+ipv6_restart_compact = "".join(ipv6_restart.split())
+assert ipv6_restart_compact.count("rc_service_start_record_first_failure(&restart_status,&restart_errno,") >= 30
+assert "if(restart_errno!=0)" in ipv6_restart_compact
+assert "rc_service_lifecycle_restore_errno(restart_errno);" in ipv6_restart_compact
+assert "restart_status=rc_first_service_start_status(" not in ipv6_restart_compact
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
@@ -2028,7 +2036,11 @@ assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
 assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry
 assert "operation_status = set_libc_gai(1);" in ipv6_restart
 assert "operation_status = set_libc_gai(0);" in ipv6_restart
-assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
+ipv6_restart_compact = "".join(ipv6_restart.split())
+assert ipv6_restart_compact.count("rc_service_start_record_first_failure(&restart_status,&restart_errno,") >= 30
+assert "if(restart_errno!=0)" in ipv6_restart_compact
+assert "rc_service_lifecycle_restore_errno(restart_errno);" in ipv6_restart_compact
+assert "restart_status=rc_first_service_start_status(" not in ipv6_restart_compact
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
@@ -2586,7 +2598,11 @@ assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
 assert "return init_ipv6_with_type(ipv6_type);" in ipv6_entry
 assert "operation_status = set_libc_gai(1);" in ipv6_restart
 assert "operation_status = set_libc_gai(0);" in ipv6_restart
-assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
+ipv6_restart_compact = "".join(ipv6_restart.split())
+assert ipv6_restart_compact.count("rc_service_start_record_first_failure(&restart_status,&restart_errno,") >= 30
+assert "if(restart_errno!=0)" in ipv6_restart_compact
+assert "rc_service_lifecycle_restore_errno(restart_errno);" in ipv6_restart_compact
+assert "restart_status=rc_first_service_start_status(" not in ipv6_restart_compact
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
