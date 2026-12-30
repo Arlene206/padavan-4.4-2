@@ -31,6 +31,7 @@
 #include <net/if.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include "rc_io_retry_policy.h"
 #include "openvpn_client_secret_file.h"
 #include "openvpn_script_link.h"
@@ -2685,7 +2686,7 @@ start_openvpn_server(void)
 	int interface_status, script_link_created = 0, interface_created = 0;
 	int bridge_membership_created = 0;
 	struct openvpn_tapif_state_snapshot existing_tap_state;
-	int launch_status, launch_errno;
+	int launch_status, launcher_status, launch_errno;
 	char vpns_cfg[64], vpns_scr[64];
 	char *server_conf = "server.conf";
 	char *openvpn_argv[] = {
@@ -2772,9 +2773,10 @@ start_openvpn_server(void)
 	logmessage(LOGNAME, "starting %s...", SERVER_LOG_NAME);
 
 	errno = 0;
-	launch_status = _eval(openvpn_argv, NULL, 0, NULL);
+	launcher_status = _eval(openvpn_argv, NULL, 0, NULL);
 	launch_errno = errno;
-	if (launch_status == 0) {
+	launch_status = launcher_status;
+	if (launcher_status == 0) {
 		launch_status = detached_daemon_start_postcondition_with_ops(
 			0, openvpn_start_pidfile_presence, openvpn_start_probe_wait,
 			SERVER_PID_FILE, PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS,
@@ -2783,7 +2785,9 @@ start_openvpn_server(void)
 		launch_errno = errno;
 	}
 	if (launch_status != 0) {
-		if (launch_errno == 0)
+		if (launcher_status != 0)
+			launch_errno = rc_service_eval_failure_errno(launcher_status, launch_errno);
+		else if (launch_errno == 0)
 			launch_errno = launch_status > 0 ? launch_status : EIO;
 		logmessage(SERVER_LOG_NAME,
 			   "OpenVPN server daemon failed its startup identity check (status=%d, errno=%d)",
@@ -2809,7 +2813,7 @@ start_openvpn_client(void)
 	int script_link_created = 0, interface_created = 0;
 	int bridge_membership_created = 0;
 	struct openvpn_tapif_state_snapshot existing_tap_state;
-	int launch_status, launch_errno;
+	int launch_status, launcher_status, launch_errno;
 	char vpnc_cfg[64], vpnc_scr[64];
 	char *client_conf = "client.conf";
 	char *openvpn_argv[] = {
@@ -2903,9 +2907,10 @@ start_openvpn_client(void)
 	logmessage(LOGNAME, "starting %s...", CLIENT_LOG_NAME);
 
 	errno = 0;
-	launch_status = _eval(openvpn_argv, NULL, 0, NULL);
+	launcher_status = _eval(openvpn_argv, NULL, 0, NULL);
 	launch_errno = errno;
-	if (launch_status == 0) {
+	launch_status = launcher_status;
+	if (launcher_status == 0) {
 		launch_status = detached_daemon_start_postcondition_with_ops(
 			0, openvpn_start_pidfile_presence, openvpn_start_probe_wait,
 			CLIENT_PID_FILE, PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS,
@@ -2914,7 +2919,9 @@ start_openvpn_client(void)
 		launch_errno = errno;
 	}
 	if (launch_status != 0) {
-		if (launch_errno == 0)
+		if (launcher_status != 0)
+			launch_errno = rc_service_eval_failure_errno(launcher_status, launch_errno);
+		else if (launch_errno == 0)
 			launch_errno = launch_status > 0 ? launch_status : EIO;
 		logmessage(CLIENT_LOG_NAME,
 			   "OpenVPN client daemon failed its startup identity check (status=%d, errno=%d)",

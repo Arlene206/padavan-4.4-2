@@ -34,6 +34,7 @@
 #include <linux/limits.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include "rc_io_retry_policy.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
@@ -1859,9 +1860,9 @@ start_watchdog(void)
 		 */
 		errno = 0;
 		launch_status = eval("/sbin/watchdog");
+		launch_errno = errno;
 		if (launch_status != 0) {
-			launch_errno = errno > 0 ? errno :
-				(launch_status > 0 ? launch_status : EIO);
+			launch_errno = rc_service_eval_failure_errno(launch_status, launch_errno);
 			logmessage("watchdog", "watchdog launcher failed (status=%d)",
 				   launch_status);
 			return watchdog_rollback_failed_start(

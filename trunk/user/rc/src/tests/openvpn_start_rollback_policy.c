@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "openvpn_start_rollback_policy.h"
+#include "service_start_status.h"
 #include <string.h>
 
 struct fake_inventory {
@@ -396,6 +397,17 @@ test_bridge_membership_cleanup_requires_ownership_and_absence(void)
 }
 
 static void
+test_eval_launcher_wait_status_is_not_errno(void)
+{
+	assert(rc_service_eval_failure_errno(0, EBUSY) == 0);
+	assert(rc_service_eval_failure_errno(1, 0) == EIO);
+	assert(rc_service_eval_failure_errno(17, 0) == EIO);
+	assert(rc_service_eval_failure_errno(127, 0) == EIO);
+	assert(rc_service_eval_failure_errno(255, 0) == EIO);
+	assert(rc_service_eval_failure_errno(-1, ENOENT) == ENOENT);
+}
+
+static void
 test_openvpn_command_wait_status_uses_errno_domain(void)
 {
 	errno = EBUSY;
@@ -431,6 +443,7 @@ main(void)
 	test_cleanup_requires_absence_and_ownership();
 	test_existing_tap_state_restore_requires_absence_and_detached_bridge();
 	test_bridge_membership_cleanup_requires_ownership_and_absence();
+	test_eval_launcher_wait_status_is_not_errno();
 	test_openvpn_command_wait_status_uses_errno_domain();
 	puts("OpenVPN startup rollback inventory and ownership regression: PASS");
 	return 0;

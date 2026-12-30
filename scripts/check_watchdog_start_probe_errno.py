@@ -19,6 +19,22 @@ def body(source: str, signature: str) -> str:
 source = Path("trunk/user/rc/src/watchdog.c").read_text()
 probe_wait = body(source, "watchdog_start_probe_wait(unsigned int seconds)")
 start_watchdog = body(source, "start_watchdog(void)")
+assert '#include "service_start_status.h"' in source
+
+
+launch = start_watchdog.index('launch_status = eval("/sbin/watchdog");')
+launch_errno_capture = start_watchdog.index("launch_errno = errno;", launch)
+launch_error_gate = start_watchdog.index("if (launch_status != 0)", launch)
+launch_errno_normalize = start_watchdog.index(
+    "launch_errno = rc_service_eval_failure_errno(launch_status, launch_errno);",
+    launch_error_gate,
+)
+launch_rollback = start_watchdog.index(
+    'watchdog_rollback_failed_start(launch_status, launch_errno, "launcher")',
+    launch_errno_normalize,
+)
+assert launch < launch_errno_capture < launch_error_gate < launch_errno_normalize < launch_rollback
+assert "(launch_status > 0 ? launch_status : EIO)" not in start_watchdog
 
 diagnostic = 'logmessage("watchdog", "watchdog startup probe wait failed'
 log_at = probe_wait.index(diagnostic)
