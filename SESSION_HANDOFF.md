@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before the current USB modeswitch already-active-configuration follow-up: `724d620479ae9c5f6e5b0ea6211bf41867b42df7`. On that exact SHA USB #52812940699 PASS and Process inventory #52812940889 PASS; XY-C1 #52812940748 and NVRAM #52812940840 were IN_PROGRESS at the last poll. Its parent message-failure commit `424c753f49edc43a2358bc8f14c4b269c0e1eac3` has USB #52812583805 PASS, Process #52812583334 PASS, NVRAM #52812583425 CANCELLED and XY-C1 #52812583344 still IN_PROGRESS. The current follow-up has its own exact-SHA checks pending. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; firmware L3 / router L4 NOT VERIFIED.
+- Main before the current USB checker-regression correction: `3ad51d4049e9d67880d7efe2530b914eff092ecb`. USB #52813321805 FAILED only in the final Python source-contract step; GNU89 production compile, ASan/UBSan C decision-table regression and POSIX wrapper syntax all PASS. Process inventory #52813321725 and AI docs #52813321740 PASS; XY-C1 #52813321773 and NVRAM #52813321849 were IN_PROGRESS at the last poll. Parent `724d620479ae9c5f6e5b0ea6211bf41867b42df7`: USB #52812940699 PASS, Process #52812940889 PASS, NVRAM #52812940840 PASS, XY-C1 #52812940748 IN_PROGRESS. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; firmware L3 / router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -66,7 +66,7 @@ This repository is one continuing development stream across GPT conversations. R
 - Exact Dogcom workflow #52809468272 PASS on the dispatch-fix tree: the package build, C harness, valid config tests and malformed AUTH_VERSION/MAC/oversized-server/empty-PPPoE-hex cases under ASan/UBSan succeeded.
 - No local compiler run or MIPS firmware L3 / router L4 claim.
 
-### USB modeswitch transfer correctness — MESSAGE / CONFIGURATION / ALTSETTING FIXES; ALREADY-ACTIVE FOLLOW-UP PENDING
+### USB modeswitch transfer correctness — ALREADY-ACTIVE LOGIC IMPLEMENTED; CHECKER CORRECTION PENDING
 
 - `43868f2...` fixes synchronous PIPE handling: clear `ResponseEndpoint` and retry only the current CSW read, never replay earlier UFI command writes. Exact USB workflow #52810539229 PASS.
 - `a7caefb...` requires every bulk write to return exactly the requested byte count; `3221776...` requires all 13 CSW bytes before reading `ByteString[12]`.
@@ -74,22 +74,24 @@ This repository is one continuing development stream across GPT conversations. R
 - Failure-propagation change distinguishes status 2 only for actual `LIBUSB_ERROR_NO_DEVICE` from generic local/protocol failures (-1), captures all five main call sites and exits before configuration or success detection. It adds NULL-handle guards to configuration/AltSetting and main cleanup.
 - Additional concrete false-success path: `main()` ignored `switchConfiguration()` and `switchAltSetting()` return values. A failed configuration set or alternate setting could still reach `checkSuccess()`; when the device handle was closed as part of the configuration path, the no-target-ID heuristic could report success. `switchAltSetting()` also ignored `libusb_release_interface()` failure.
 - Commit `724d620479ae9c5f6e5b0ea6211bf41867b42df7` adds a post-switch status gate: verify the requested configuration after setting, propagate failure before AltSetting/reset/success detection, propagate AltSetting failure, and require interface release to succeed. Exact USB #52812940699 PASS and Process #52812940889 PASS; XY-C1 #52812940748 and NVRAM #52812940840 were IN_PROGRESS at the last poll. No local compiler/router test or current firmware L3 / physical L4 claim.
-- New caller-order defect: when `currentConfigVal == Configuration`, `main()` exited immediately even if the same invocation requested AltSetting, ResetUSB or CheckSuccess. The current atomic follow-up uses a tested policy gate so this early exit is allowed only when all three dependent actions are absent; otherwise execution continues through the requested operation(s).
+- New caller-order defect: when `currentConfigVal == Configuration`, `main()` exited immediately even if the same invocation requested AltSetting, ResetUSB or CheckSuccess. Commit `3ad51d4049e9d67880d7efe2530b914eff092ecb` adds a policy gate so this early exit is allowed only when all three dependent actions are absent; the C ASan/UBSan decision-table regression passed.
+- Exact USB #52813321805 on that commit failed only in the Python source contract: its new whitespace regex was double-escaped and matched literal backslashes. GNU89/libusb production syntax, the C sanitizer harness and shell syntax all passed. The checker correction replaces the fragile regex with whitespace-normalized matching; it has not yet had a new exact-SHA run.
 
 ## Verification boundary
 
 - Parent `3221776b23b4752623ce7c8086c56fbcb4c18274`: USB #52811481078 PASS, Process #52811481127 PASS, NVRAM #52811481098 PASS; XY-C1 #52811481341 IN_PROGRESS.
 - Message-failure propagation commit `424c753f49edc43a2358bc8f14c4b269c0e1eac3`: USB #52812583805 PASS, Process #52812583334 PASS, NVRAM #52812583425 CANCELLED, XY-C1 #52812583344 IN_PROGRESS at last poll.
 - Configuration/AltSetting status commit `724d620479ae9c5f6e5b0ea6211bf41867b42df7`: USB #52812940699 PASS, Process #52812940889 PASS, NVRAM #52812940840 and XY-C1 #52812940748 IN_PROGRESS at last poll.
-- The current already-active-configuration follow-up has not yet been committed or run through Actions. Do not claim exact-host PASS or firmware L3.
+- Already-active action-gate commit `3ad51d4049e9d67880d7efe2530b914eff092ecb`: USB #52813321805 FAIL (checker-only failure after GNU89 compile, ASan/UBSan and shell syntax PASS), Process #52813321725 PASS, AI docs #52813321740 PASS; XY-C1 #52813321773 and NVRAM #52813321849 IN_PROGRESS.
+- The current correction changes only the Python checker’s whitespace matching; its exact-head Actions are pending. Do not claim current exact-host PASS or firmware L3.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB modeswitch Actions for the already-active-configuration follow-up. Require GNU89/libusb syntax, the Python source contract and all ASan/UBSan policy cases to PASS; diagnose any failure from job logs.
-2. Poll parent SHA `724d620479ae9c5f6e5b0ea6211bf41867b42df7`: USB #52812940699 PASS, Process #52812940889 PASS; XY-C1 #52812940748 and NVRAM #52812940840 were IN_PROGRESS at last poll.
-3. Verify that an already-active configuration exits early only when AltSetting, ResetUSB and CheckSuccess are all absent; when any is requested, that action still runs. Confirm config/AltSetting failures still gate ResetUSB and `checkSuccess()`.
-4. On one exact current source SHA, require XY-C1 Build + TRX verification + artifact upload before firmware L3. Physical router L4 remains NOT VERIFIED.
-5. Continue independent caller-backed tasks while checks remain PENDING. Keep one complete tree/commit and CAS update (`force:false`, `expected_sha`); never modify the frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+1. Inspect exact-head USB modeswitch Actions for the checker correction. The prior SHA `3ad51d4049e9d67880d7efe2530b914eff092ecb` passed GNU89 production syntax, ASan/UBSan decision-table tests and POSIX shell syntax but USB #52813321805 failed in the Python checker because a regex was double-escaped. Confirm the corrected normalized-whitespace predicate passes.
+2. Poll parent SHA `3ad51d4049e9d67880d7efe2530b914eff092ecb`: Process #52813321725 PASS, AI docs #52813321740 PASS; XY-C1 #52813321773 and NVRAM #52813321849 were IN_PROGRESS at last poll.
+3. Confirm the already-active configuration path exits only when AltSetting, ResetUSB and CheckSuccess are absent, and still permits each requested follow-up action; keep the separate config/AltSetting failure gate before ResetUSB and `checkSuccess()`.
+4. Require XY-C1 Build + TRX verification + artifact upload on the same exact production SHA before firmware L3. Physical router L4 remains NOT VERIFIED.
+5. Continue independent caller-backed tasks while checks remain PENDING. Keep atomic tree/commit and CAS update (`force:false`, `expected_sha`); never modify frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint
 

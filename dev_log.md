@@ -1,3 +1,10 @@
+## 2026-12-31 02:21 UTC+8 — Fix whitespace matching in USB already-active source contract
+
+- Exact USB modeswitch run #52813321805 on `3ad51d4049e9d67880d7efe2530b914eff092ecb` FAILED only at the final Python source-contract step. GNU89/libusb production syntax, the ASan/UBSan policy harness (including the new already-active decision table) and POSIX wrapper syntax all PASS.
+- The source-contract failure was in the new checker itself: its raw Python regex contained double-escaped whitespace tokens and therefore looked for literal backslashes. Replace it with an assertion against a whitespace-normalized source slice; no production C behavior is changed by this correction.
+- On the same parent SHA, Process #52813321725 and AI docs #52813321740 PASS; XY-C1 #52813321773 and NVRAM #52813321849 remained IN_PROGRESS at last poll. The checker-only correction needs fresh exact-SHA Actions. No local Python/compiler run, firmware L3 or physical-router L4 claim.
+- Paths: `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `3ad51d4049e9d67880d7efe2530b914eff092ecb`.
+
 ## 2026-12-31 02:19 UTC+8 — Preserve requested USB actions when configuration is already active
 
 - Caller-order review found that `main()` exited immediately when `currentConfigVal == Configuration`. That skipped AltSetting, ResetUSB and CheckSuccess even when those options were requested in the same invocation; the configuration no-op was incorrectly treated as a whole-operation no-op.

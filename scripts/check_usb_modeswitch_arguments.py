@@ -587,13 +587,10 @@ terminal_decision = main_body.index(
 )
 alt_follow_up = main_body.index("if (post_switch_status == 0 && AltSetting != -1)", terminal_decision)
 already_active_body = main_body[already_active_marker:alt_follow_up]
-terminal_gate = re.compile(
-    r"if\\s*\\(\\s*usb_modeswitch_configuration_already_active_is_terminal\\s*"
-    r"\\(\\s*AltSetting\\s*!=\\s*-1\\s*,\\s*ResetUSB\\s*,\\s*CheckSuccess\\s*"
-    r"\\)\\s*\\)\\s*\\{\\s*close_all\\(\\)\\s*;\\s*exit\\(0\\)\\s*;\\s*\\}",
-    re.S,
-)
-if not terminal_gate.search(already_active_body):
+normalized_already_active = re.sub(r"\s+", " ", already_active_body)
+expected_terminal_gate = "if (usb_modeswitch_configuration_already_active_is_terminal( AltSetting != -1, ResetUSB, CheckSuccess)) { close_all(); exit(0); }"
+if expected_terminal_gate not in normalized_already_active:
+    fail("already-active configuration may exit only when AltSetting, ResetUSB and CheckSuccess are all absent")
     fail("already-active configuration may exit only when AltSetting, ResetUSB and CheckSuccess are all absent")
 if not already_active_marker < terminal_decision < alt_follow_up:
     fail("already-active configuration decision must precede, not bypass, requested follow-up actions")
