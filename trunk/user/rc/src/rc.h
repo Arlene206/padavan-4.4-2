@@ -644,6 +644,13 @@ int restart_watchdog_cpu(void);
 #if defined(APP_SKIPDBV2)
 int start_skipdbv2(void);
 #endif
+/*
+ * Returns the first boot-service start status. Both rollback outputs are
+ * mandatory: when failed 802.1X startup cannot be fully rolled back,
+ * fatal_rollback_status reports the primary cleanup failure and
+ * fatal_rollback_errno reports its normalized positive errno (EIO fallback).
+ * PID 1 must restore that errno before returning a fatal boot result.
+ */
 int start_services_once(int is_ap_mode, int *fatal_rollback_status,
                     int *fatal_rollback_errno);
 int services_prepare_boot_listener_policy(int allow_protected_listeners, int allow_remote_listeners, int allow_upnp);

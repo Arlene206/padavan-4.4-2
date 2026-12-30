@@ -1,3 +1,9 @@
+## 2026-12-30 — Document the boot rollback status/errno API contract
+
+- Add the missing `rc.h` contract for `start_services_once()`: its normal return is the first boot-service start status; both rollback outputs are mandatory; incomplete 802.1X cleanup reports the primary cleanup status and normalized positive errno (EIO fallback); PID 1 must restore that errno before returning fatal.
+- The header change also triggers the XY-C1 and DBDC firmware builds after the wireless rollback status/errno implementation and source-contract repairs. Earlier XY attempts stopped before Build/TRX on stale source assertions, so a fresh exact-head compile is required before marking this C path build-verified.
+- Parent main SHA: `f38e99a7779f7eae0c2daea2b8c7934996aceae5`.
+
 ## 2026-12-30 — Finish firewall workflow alignment with boot rollback errno API
 
 - Exact Firewall Startup Stability run #52839347169 on SHA `5bd070443968ea989b53cb74e2b8ec26d15153a7` passed the required NAT/DMZ, IPv4 source, and workflow path assertions before failing at the embedded `body()` extraction for `start_services_once()`: it still requested the removed two-argument signature. The current production declaration/definition and PID 1 call use both fatal rollback status and errno outputs.
