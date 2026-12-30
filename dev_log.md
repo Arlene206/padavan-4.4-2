@@ -1,3 +1,8 @@
+## 2026-12-30 — Repair handoff governance wording against documentation validator
+
+- AI handoff documentation run #52729499938 on `6ce4098b410937977d34be8853f8df4d91a5bf88` failed at the live handoff contract: it requires the literal rule `one atomic main commit`. The handoff described atomic commits but did not include that exact cross-session rule, and used `## Active implementation state` instead of the required `## Active task` heading.
+- Restated the existing policy with the explicit atomic-main-commit phrase and normalized the section heading. No repository behavior or production source changed; the AI documentation workflow will revalidate the complete handoff/roadmap/archive contract.
+
 ## 2026-12-30 — Align IPv6 checked-read integration with LAN first-errno startup
 
 - Exact-head IPv6 service-type run #52725826445 on `05c75080aeaef076152588b897f3b93432d2e46b` passed the compiled IPv6 service-type and LAN IPv6 snapshot regressions, then failed only in `scripts/check_ipv6_service_type_status.py:737`: it still searched for the removed status-only `rc_first_service_start_status()` aggregation inside `start_lan()`.

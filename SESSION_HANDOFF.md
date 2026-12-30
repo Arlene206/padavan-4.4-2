@@ -2,7 +2,7 @@
 
 # Cross-session execution mandate
 
-Continue as the same maintainer on live `main`. Startup recovery was completed once in this development stream; do not repeat the broad audit. Keep making bounded source/test changes, atomic commits, and exact-SHA Actions checks. A PENDING workflow is not a gate on independent work. Do not ask the user what to do next.
+Continue as the same maintainer on live `main`. Use one atomic main commit per logical source/test milestone. Startup recovery was completed once in this development stream; do not repeat the broad audit. Keep making bounded source/test changes, atomic commits, and exact-SHA Actions checks. A PENDING workflow is not a gate on independent work. Do not ask the user what to do next.
 
 ## Current repository state
 
@@ -14,7 +14,7 @@ Continue as the same maintainer on live `main`. Startup recovery was completed o
 - `dev_log.md` was 33,813 characters with 31 dated headings before this checkpoint; the new entry below brings it to 32. It is below the 120-record / 384-KiB rotation guard. The existing archive index and archived parts through `part-096` remain unchanged; do not rotate now.
 - `REFACTOR_ROADMAP.md` and its whole-repository module status remain the canonical queue/dashboard. Do not change the dashboard unless implementation materially changes a task's status.
 
-## Active implementation state
+## Active task
 
 - Production change `05c75080aeaef076152588b897f3b93432d2e46b` updates `trunk/user/rc/src/net_lan.c::start_lan()` to capture the first nonzero startup status and errno before subsequent diagnostics, then restore that errno before return. Regression `test_lan_start_first_errno_survives_later_diagnostics` was added to `trunk/user/rc/src/tests/service_start_status.c`.
 - This session's follow-up commits `49242f9c2e4cd00c95ea07f00b8d3bfdec763f6f`, `24f994f42d18c22c3ac9a5f6f32de4b07a753027`, and `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a` are checker/test-contract corrections only; they do not change firmware product sources:
