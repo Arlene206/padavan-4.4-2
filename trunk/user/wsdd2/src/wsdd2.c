@@ -26,6 +26,7 @@
 #include "wsd_signal_wait_policy.h"
 #include "wsd_hostname_policy.h"
 #include "wsd_netlink_recv_policy.h"
+#include "wsd_boot_info_policy.h"
 
 int debug_L, debug_W, debug_N;
 
@@ -581,12 +582,19 @@ int main(int argc, char **argv)
 		case 'W':
 			debug_W++;
 			break;
-		case 'b':
-			while (optarg)
-				if (set_getresp(optarg, (const char **)&optarg))
+		case 'b': {
+			const char *current = optarg;
+
+			while (wsd_boot_info_has_input(current)) {
+				const char *next;
+
+				if (set_getresp(current, &next))
 					help(prog, EXIT_FAILURE,
-						"bad key:val '%s'\n", optarg);
+						"bad key:val '%s'\n", current);
+				current = next;
+			}
 			break;
+		}
 		case 'd':
 			daemon = true;
 			break;

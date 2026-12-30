@@ -144,9 +144,18 @@ test_value_end_reports_empty_comma_value(void)
 	assert((size_t)(end - value) == 0);
 }
 
+static void
+test_boot_info_input_iteration_stops_at_end(void)
+{
+	assert(wsd_boot_info_has_input("vendor:NETGEAR"));
+	assert(!wsd_boot_info_has_input(""));
+	assert(!wsd_boot_info_has_input(NULL));
+}
+
 int
 main(void)
 {
+	test_boot_info_input_iteration_stops_at_end();
 	test_all_ascii_whitespace_is_recognized();
 	test_high_bit_bytes_are_not_whitespace();
 	test_other_ascii_bytes_are_not_whitespace();

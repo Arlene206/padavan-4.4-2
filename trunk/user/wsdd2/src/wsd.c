@@ -154,7 +154,7 @@ void printBootInfoKeys(FILE *fp, int sp)
 int set_getresp(const char *str, const char **next)
 {
 	int i;
-	const char *p, *val;
+	const char *p, *val, *next_value;
 	size_t keylen, vallen;
 
 	/* Trim leading space. */
@@ -185,26 +185,27 @@ int set_getresp(const char *str, const char **next)
 		goto exit;
 
 	vallen = p - val;
-	if (next)
-		*next = *p ? ++p : NULL;;
+	next_value = *p ? p + 1 : NULL;
 
 	/* Look for key in lookup table. */
 	for (i = 0; bootinfo[i].key; i++)
 		if (wsd_boot_info_key_matches(bootinfo[i].key, str, keylen))
 			break;
 	if (!bootinfo[i].key)
-		return -1;
+		goto exit;
 
 	if (!bootinfo[i].value) {
 		bootinfo[i].value = wsd_boot_info_duplicate_value(val, vallen);
 		if (!bootinfo[i].value)
-			return -1;
+			goto exit;
 	}
+	if (next)
+		*next = next_value;
 	return 0;
 
 exit:
 	if (next)
-		*next = p;
+		*next = str;
 	return -1;
 }
 

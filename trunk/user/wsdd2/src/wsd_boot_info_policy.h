@@ -8,6 +8,17 @@
 #include <strings.h>
 
 /*
+ * getopt() may provide an empty -b argument or a continuation pointer at its
+ * terminating NUL. Use the pointed-to content, not pointer non-NULLness, as
+ * the loop condition.
+ */
+static inline int
+wsd_boot_info_has_input(const char *input)
+{
+	return input && *input != '\0';
+}
+
+/*
  * Boot-info delimiters are ASCII. Never pass a possibly signed char from
  * UTF-8 metadata to ctype isspace(), whose argument must be unsigned char
  * (or EOF).

@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/wsdd2/src/wsd.c").read_text()
 BOOT_INFO_POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_boot_info_policy.h").read_text()
 BOOT_INFO_TEST = (ROOT / "trunk/user/wsdd2/src/tests/wsd_boot_info_policy_test.c").read_text()
+CLI_SOURCE = (ROOT / "trunk/user/wsdd2/src/wsdd2.c").read_text()
 POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_xml_text_policy.h").read_text()
 REQUEST_POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_xml_request_policy.h").read_text()
 REQUEST_TEST = (ROOT / "trunk/user/wsdd2/src/tests/wsd_xml_request_policy_test.c").read_text()
@@ -45,6 +46,18 @@ boot_info_parser = SOURCE[boot_info_start:boot_info_end]
 assert boot_info_parser.count("wsd_boot_info_is_space((unsigned char)*str)") == 1
 assert boot_info_parser.count("wsd_boot_info_is_space((unsigned char)*p)") == 3
 assert "isspace(" not in boot_info_parser
+assert "const char *p, *val, *next_value;" in boot_info_parser
+assert "next_value = *p ? p + 1 : NULL;" in boot_info_parser
+assert "*next = next_value;" in boot_info_parser
+assert "*next = str;" in boot_info_parser
+assert "if (!bootinfo[i].key)" in boot_info_parser
+assert "if (!bootinfo[i].value)" in boot_info_parser
+assert '#include "wsd_boot_info_policy.h"' in CLI_SOURCE
+assert "while (wsd_boot_info_has_input(current))" in CLI_SOURCE
+assert "set_getresp(current, &next)" in CLI_SOURCE
+assert "bad key:val '%s'" in CLI_SOURCE
+assert "while (optarg)" not in CLI_SOURCE
+assert "test_boot_info_input_iteration_stops_at_end" in BOOT_INFO_TEST
 assert "wsd_boot_info_is_space" in BOOT_INFO_POLICY
 assert "wsd_boot_info_empty_line_result" in BOOT_INFO_POLICY
 assert "wsd_boot_info_duplicate_value" in BOOT_INFO_POLICY
