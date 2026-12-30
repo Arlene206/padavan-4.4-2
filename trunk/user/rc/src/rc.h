@@ -644,7 +644,8 @@ int restart_watchdog_cpu(void);
 #if defined(APP_SKIPDBV2)
 int start_skipdbv2(void);
 #endif
-int start_services_once(int is_ap_mode, int *fatal_rollback_status);
+int start_services_once(int is_ap_mode, int *fatal_rollback_status,
+                    int *fatal_rollback_errno);
 int services_prepare_boot_listener_policy(int allow_protected_listeners, int allow_remote_listeners, int allow_upnp);
 void services_set_upnp_boot_start_allowed(int allow_upnp_start);
 void services_set_upnp_runtime_start_allowed(int allow_upnp_start);

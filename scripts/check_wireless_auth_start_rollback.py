@@ -41,38 +41,46 @@ services = (RC / "services.c").read_text()
 router = (RC / "rc.c").read_text()
 wireless = (RC / "net_wifi.c").read_text()
 rollback_policy = (RC / "wireless_auth_start_rollback_policy.h").read_text()
+rc_header = (RC / "rc.h").read_text()
 restart_policy = (RC / "wireless_restart_policy.h").read_text()
 policy_tests = (RC / "tests/wireless_auth_start_rollback_policy.c").read_text()
 
 require('#include "wireless_auth_start_rollback_policy.h"' in services,
         "services.c must include the tested rollback policy")
 require("wireless_auth_start_rollback_status" in rollback_policy and
+        "wireless_auth_start_rollback_operation_errno" in rollback_policy and
         "wireless_auth_cleanup_authenticator_allowed" in rollback_policy and
         "wireless_auth_start_next_band_allowed" in rollback_policy,
         "rollback policy API is incomplete")
 
 boot = function_body(services,
-                     "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+                     "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 compact = "".join(boot.split())
-require("if(!fatal_rollback_status)" in compact and
-        "*fatal_rollback_status=0;" in compact,
-        "fatal rollback output must be validated and initialized")
+require("if(!fatal_rollback_status||!fatal_rollback_errno){errno=EINVAL;returnEINVAL;}" in compact and
+        "*fatal_rollback_status=0;*fatal_rollback_errno=0;" in compact,
+        "fatal rollback status and errno outputs must be validated and initialized")
+require("start_services_once(int is_ap_mode, int *fatal_rollback_status," in rc_header and
+        "int *fatal_rollback_errno);" in rc_header,
+        "rc.h must expose both fatal rollback outputs")
 
 for prefix, band, whole_band in (("wl", "5GHz", 1), ("rt", "2.4GHz", 0)):
     markers = (
         f"{prefix}_auth_start_status=start_8021x_{prefix}();",
         f"{prefix}_auth_start_errno=errno;",
         f"if({prefix}_auth_start_status!=0){{",
-        f"{prefix}_radio_stop_status=wireless_restart_stop_band_with_retry({whole_band});",
+        f"errno=0;{prefix}_radio_stop_status=wireless_restart_stop_band_with_retry({whole_band});",
+        f"{prefix}_radio_stop_errno=errno;",
         "if(wireless_auth_cleanup_authenticator_allowed("
         f"{prefix}_radio_stop_status)){{",
-        f"{prefix}_auth_stop_status=stop_8021x_{prefix}();",
+        f"errno=0;{prefix}_auth_stop_status=stop_8021x_{prefix}();",
+        f"{prefix}_auth_stop_errno=errno;",
         f"}}else{{{prefix}_auth_stop_status=-ECANCELED;",
         f"{prefix}_rollback_status=wireless_auth_start_rollback_status("
         f"{prefix}_auth_start_status,{prefix}_auth_stop_status,"
         f"{prefix}_radio_stop_status);",
         f"if({prefix}_rollback_status!=0){{",
-        f"if(*fatal_rollback_status==0)*fatal_rollback_status={prefix}_rollback_status;",
+        f"if(*fatal_rollback_status==0){{*fatal_rollback_status={prefix}_rollback_status;",
+        f"*fatal_rollback_errno=rc_service_start_status_errno({prefix}_rollback_status,wireless_auth_start_rollback_operation_errno({prefix}_radio_stop_status,{prefix}_radio_stop_errno,{prefix}_auth_stop_errno));}}",
         "start_status=rc_service_start_status_with_errno("
         f"start_status,{prefix}_auth_start_status,{prefix}_auth_start_errno);",
     )
@@ -136,16 +144,18 @@ require("if(retry_status==0)return0;" in restart_compact and
 init = function_body(router, "init_router(void)")
 init_compact = "".join(init.split())
 start_call = init_compact.index(
-    "intservice_start_status=start_services_once(is_ap_mode,&wireless_auth_rollback_status);"
+    "intservice_start_status=start_services_once(is_ap_mode,&wireless_auth_rollback_status,&wireless_auth_rollback_errno);"
 )
 aggregate = init_compact.index(
     "boot_services_status=rc_first_service_start_status(boot_services_status,service_start_status);",
     start_call
 )
 fatal = init_compact.index("if(wireless_auth_rollback_status!=0)", aggregate)
-fatal_return = init_compact.index("returnINIT_ROUTER_RESULT_FATAL;", fatal)
+fatal_errno = init_compact.index("rc_service_lifecycle_restore_errno(wireless_auth_rollback_errno);", fatal)
+fatal_return = init_compact.index("returnINIT_ROUTER_RESULT_FATAL;", fatal_errno)
 later_service = init_compact.index("notify_leds_detect_link();", fatal_return)
-require(start_call < aggregate < fatal < fatal_return < later_service,
+require(start_call < aggregate < fatal < fatal_errno < fatal_return < later_service and
+        "wireless_auth_rollback_errno" in init_compact[fatal:fatal_return],
         "PID 1 must abort before later services after failed wireless rollback")
 
 
@@ -181,6 +191,7 @@ cases = (
     "test_positive_radio_shutdown_failure_is_fatal",
     "test_radio_error_precedes_skipped_authenticator_cleanup",
     "test_first_cleanup_error_is_preserved",
+    "test_rollback_errno_follows_the_primary_cleanup_failure",
     "test_next_band_allowed_after_complete_rollback",
     "test_next_band_blocked_after_incomplete_rollback",
 )

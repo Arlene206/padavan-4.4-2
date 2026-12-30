@@ -30,6 +30,18 @@ wireless_auth_start_rollback_status(int start_status,
     return auth_stop_status;
 }
 
+/*
+ * The rollback status gives an unconfirmed radio stop precedence over an
+ * authenticator-stop failure. Select errno from that same primary operation.
+ */
+static inline int
+wireless_auth_start_rollback_operation_errno(int radio_stop_status,
+                                             int radio_stop_errno,
+                                             int auth_stop_errno)
+{
+    return radio_stop_status != 0 ? radio_stop_errno : auth_stop_errno;
+}
+
 /* Do not launch another radio's authenticator after an unverified rollback. */
 static inline int
 wireless_auth_start_next_band_allowed(int fatal_rollback_status)

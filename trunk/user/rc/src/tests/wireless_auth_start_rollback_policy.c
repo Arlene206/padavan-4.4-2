@@ -78,6 +78,15 @@ test_first_cleanup_error_is_preserved(void)
 }
 
 static int
+test_rollback_errno_follows_the_primary_cleanup_failure(void)
+{
+    return wireless_auth_start_rollback_operation_errno(
+               -EIO, ENODEV, EBUSY) == ENODEV &&
+           wireless_auth_start_rollback_operation_errno(
+               0, ENODEV, EBUSY) == EBUSY ? 0 : 1;
+}
+
+static int
 test_next_band_allowed_after_complete_rollback(void)
 {
     return wireless_auth_start_next_band_allowed(0) ? 0 : 1;
@@ -110,6 +119,8 @@ main(void)
     if (test_radio_error_precedes_skipped_authenticator_cleanup() != 0)
         return 1;
     if (test_first_cleanup_error_is_preserved() != 0)
+        return 1;
+    if (test_rollback_errno_follows_the_primary_cleanup_failure() != 0)
         return 1;
     if (test_next_band_allowed_after_complete_rollback() != 0)
         return 1;

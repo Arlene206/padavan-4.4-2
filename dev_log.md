@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve the primary wireless rollback errno through PID 1
+
+- Traced the 802.1X boot rollback from `services.c:start_services_once()` through `rc.c:init_router()` into PID 1. The out-parameter propagated rollback status but not its associated errno. The fatal caller logged the status and returned `INIT_ROUTER_RESULT_FATAL` without restoring errno; radio/authenticator stop helpers and diagnostics can overwrite errno, so callers could observe an unrelated or stale cause. Other fatal boot gates already restore their captured errno.
+- Add a second validated output for fatal rollback errno. Capture errno immediately around each radio-stop retry and authenticator-stop hook; select the errno belonging to the policy's primary failure (radio shutdown takes precedence over skipped authenticator cleanup), normalize with `rc_service_start_status_errno()`, and retain the first incomplete rollback. PID 1 now logs and restores that errno before returning fatal.
+- Add a policy decision-table regression for radio-vs-auth errno selection and extend the dedicated GNU89/ASan/UBSan workflow/source contract to cover both outputs and caller errno restoration. Parent main SHA: `6d871cc25f37a750c98d1400cee1eabe640b92ca`.
+- No local compiler, firmware cross-build or router-hardware test was run; exact-head Actions pending.
+
 ## 2026-12-30 — Align Dnsmasq restart source contracts with three-argument stop helper
 
 - Exact current-main DNSMasq run #52835708114 and HTTPD run #52835708046 both reached their source-contract checks and failed only because assertions still expected the pre-refactor two-argument call `stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0)`.

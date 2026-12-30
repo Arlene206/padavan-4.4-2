@@ -5504,7 +5504,8 @@ start_skipdbv2(void)
  * launch failures remain in the function's aggregate return status.
  */
 int
-start_services_once(int is_ap_mode, int *fatal_rollback_status)
+start_services_once(int is_ap_mode, int *fatal_rollback_status,
+                    int *fatal_rollback_errno)
 {
 	int start_status = 0;
 	int bridge_stp_status, bridge_stp_errno;
@@ -5513,16 +5514,17 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	int lan_readiness_status, lan_readiness_error;
 	int lan_bound_services_start_allowed;
 
-	if (!fatal_rollback_status) {
+	if (!fatal_rollback_status || !fatal_rollback_errno) {
 		errno = EINVAL;
 		return EINVAL;
 	}
 	*fatal_rollback_status = 0;
+	*fatal_rollback_errno = 0;
 
 	{
 		int wl_auth_start_status, wl_auth_start_errno;
-		int wl_auth_stop_status = 0;
-		int wl_radio_stop_status = 0;
+		int wl_auth_stop_status = 0, wl_auth_stop_errno = 0;
+		int wl_radio_stop_status = 0, wl_radio_stop_errno = 0;
 		int wl_rollback_status = 0;
 
 		errno = 0;
@@ -5533,10 +5535,14 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				   "5GHz boot startup aborted: 802.1X startup failed (status=%d, errno=%d)",
 				   wl_auth_start_status,
 				   rc_service_start_failure_errno(wl_auth_start_status, wl_auth_start_errno));
+			errno = 0;
 			wl_radio_stop_status = wireless_restart_stop_band_with_retry(1);
+			wl_radio_stop_errno = errno;
 			if (wireless_auth_cleanup_authenticator_allowed(
 					wl_radio_stop_status)) {
+				errno = 0;
 				wl_auth_stop_status = stop_8021x_wl();
+				wl_auth_stop_errno = errno;
 				if (wl_auth_stop_status != 0)
 					logmessage(LOGNAME,
 						   "5GHz boot rollback could not stop 802.1X authenticator (status=%d)",
@@ -5554,8 +5560,14 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			wl_rollback_status = wireless_auth_start_rollback_status(
 				wl_auth_start_status, wl_auth_stop_status, wl_radio_stop_status);
 			if (wl_rollback_status != 0) {
-				if (*fatal_rollback_status == 0)
+				if (*fatal_rollback_status == 0) {
 					*fatal_rollback_status = wl_rollback_status;
+					*fatal_rollback_errno = rc_service_start_status_errno(
+						wl_rollback_status,
+						wireless_auth_start_rollback_operation_errno(
+							wl_radio_stop_status, wl_radio_stop_errno,
+							wl_auth_stop_errno));
+				}
 				logmessage(LOGNAME,
 					   "5GHz wireless security rollback incomplete; router startup must remain blocked (status=%d)",
 					   wl_rollback_status);
@@ -5572,8 +5584,8 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	}
 	{
 		int rt_auth_start_status, rt_auth_start_errno;
-		int rt_auth_stop_status = 0;
-		int rt_radio_stop_status = 0;
+		int rt_auth_stop_status = 0, rt_auth_stop_errno = 0;
+		int rt_radio_stop_status = 0, rt_radio_stop_errno = 0;
 		int rt_rollback_status = 0;
 
 		errno = 0;
@@ -5584,10 +5596,14 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				   "2.4GHz boot startup aborted: 802.1X startup failed (status=%d, errno=%d)",
 				   rt_auth_start_status,
 				   rc_service_start_failure_errno(rt_auth_start_status, rt_auth_start_errno));
+			errno = 0;
 			rt_radio_stop_status = wireless_restart_stop_band_with_retry(0);
+			rt_radio_stop_errno = errno;
 			if (wireless_auth_cleanup_authenticator_allowed(
 					rt_radio_stop_status)) {
+				errno = 0;
 				rt_auth_stop_status = stop_8021x_rt();
+				rt_auth_stop_errno = errno;
 				if (rt_auth_stop_status != 0)
 					logmessage(LOGNAME,
 						   "2.4GHz boot rollback could not stop 802.1X authenticator (status=%d)",
@@ -5605,8 +5621,14 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			rt_rollback_status = wireless_auth_start_rollback_status(
 				rt_auth_start_status, rt_auth_stop_status, rt_radio_stop_status);
 			if (rt_rollback_status != 0) {
-				if (*fatal_rollback_status == 0)
+				if (*fatal_rollback_status == 0) {
 					*fatal_rollback_status = rt_rollback_status;
+					*fatal_rollback_errno = rc_service_start_status_errno(
+						rt_rollback_status,
+						wireless_auth_start_rollback_operation_errno(
+							rt_radio_stop_status, rt_radio_stop_errno,
+							rt_auth_stop_errno));
+				}
 				logmessage(LOGNAME,
 					   "2.4GHz wireless security rollback incomplete; router startup must remain blocked (status=%d)",
 					   rt_rollback_status);
