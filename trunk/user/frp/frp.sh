@@ -1033,7 +1033,7 @@ frp_lifecycle_locked_action()
 		else
 			frp_stop_username_status=$?
 			http_username=
-			logger -t "frp" "无法读取FRP crontab用户名(status=$frp_stop_username)，仍将停止已识别的守护进程。"
+			logger -t "frp" "无法读取FRP crontab用户名(status=$frp_stop_username_status)，仍将停止已识别的守护进程。"
 		fi
 		frp_close
 		return $?
