@@ -854,6 +854,69 @@ grep -Fq 'invalid aliddns_renum retry counter; forcing bounded cooldown' "$RELOC
 	exit 1
 }
 echo "AliDDNS corrupt retry counter enters the authoritative cooldown: PASS"
+
+# A failed minute-long cooldown wait must preserve the retry lock and must not
+# reset the retry counter or launch a replacement keeper early.
+ALIDDNS_RELOCK_PATH="$TEST_DIR/retry lock sleep failure"
+rm -f "$ALIDDNS_RELOCK_PATH"
+RELOCK_LOGGER_LOG="$TEST_DIR/relock-sleep-logger.log"
+: > "$RELOCK_LOGGER_LOG"
+: > "$NVRAM_RENUM_WRITES"
+: > "$NVRAM_STATUS_WRITES"
+aliddns_renum=2
+NVRAM_RENUM_WRITE_STATUS=0
+TEST_COOLDOWN_SLEEP_CALLS=0
+nvram() {
+	if [ "$1" = "set" ] && [ "$2" = "aliddns_renum=3" ]; then
+		printf '%s\n' "$*" >> "$NVRAM_RENUM_WRITES"
+		return "$NVRAM_RENUM_WRITE_STATUS"
+	fi
+	if [ "$1" = "set" ] && [ "$2" = "aliddns_renum=0" ]; then
+		printf '%s\n' "$*" >> "$NVRAM_RENUM_WRITES"
+		return 0
+	fi
+	if [ "$1" = "set" ] && [ "$2" = "aliddns_status=0" ]; then
+		printf '%s\n' "$*" >> "$NVRAM_STATUS_WRITES"
+		return 0
+	fi
+	return 2
+}
+if (
+	sleep() {
+		TEST_COOLDOWN_SLEEP_CALLS=$((TEST_COOLDOWN_SLEEP_CALLS + 1))
+		return 73
+	}
+	aliddns_restart_cancel_requested() { return 1; }
+	logger() { printf '%s\n' "$*" >> "$RELOCK_LOGGER_LOG"; }
+	aliddns_restart x
+); then
+	echo "AliDDNS cooldown continued after sleep failure" >&2
+	exit 1
+else
+	cooldown_sleep_status=$?
+fi
+[ "$cooldown_sleep_status" -eq 73 ] || {
+	echo "AliDDNS cooldown sleep failure status changed to $cooldown_sleep_status" >&2
+	exit 1
+}
+[ "$(command cat "$ALIDDNS_RELOCK_PATH")" = "18" ] || {
+	echo "AliDDNS cooldown sleep failure removed or advanced the retry lock" >&2
+	exit 1
+}
+[ "$(command cat "$NVRAM_RENUM_WRITES")" = "set aliddns_renum=3" ] || {
+	echo "AliDDNS cooldown sleep failure reset or changed retry count" >&2
+	exit 1
+}
+[ ! -s "$NVRAM_STATUS_WRITES" ] || {
+	echo "AliDDNS cooldown sleep failure proceeded to launch replacement keeper" >&2
+	exit 1
+}
+grep -Fq '重启冷却等待sleep失败(status=73)' "$RELOCK_LOGGER_LOG" || {
+	echo "AliDDNS cooldown sleep failure was not diagnosed" >&2
+	exit 1
+}
+echo "AliDDNS retry cooldown sleep failure preserves lock and blocks early restart: PASS"
+
 cat() { command cat "$@"; }
 nvram() { return 2; }
 logger() { :; }

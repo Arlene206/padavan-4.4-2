@@ -299,7 +299,13 @@ if [ "$1" = "x" ] ; then
 		while [ $I -gt 0 ]; do
 			I=$(($I - 1))
 			aliddns_restart_lock_write "$relock" "$I" || return $?
-			sleep 60
+			if sleep 60; then
+				:
+			else
+				aliddns_cooldown_sleep_status=$?
+				logger -t "AliDDNS" "重启冷却等待sleep失败(status=$aliddns_cooldown_sleep_status)，保留重试锁并拒绝提前重启"
+				return "$aliddns_cooldown_sleep_status"
+			fi
 			if aliddns_restart_cancel_requested; then
 				exit 0
 			fi
