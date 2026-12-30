@@ -5468,10 +5468,12 @@ assert 'eval("/usr/bin/shadowsocks.sh"' not in ss_start + ss_stop + ss_restart
 
 ss_tunnel_stop = c_function_body(services_source, "stop_ss_tunnel(void)")
 ss_tunnel_start = c_function_body(services_source, "start_ss_tunnel_with_mode(int ss_tunnel_mode)")
-ss_tunnel_stop_compact = "".join(ss_tunnel_stop.split())
-ss_tunnel_start_compact = "".join(ss_tunnel_start.split())
-assert 'returnservices_eval_script_action_status("Shadowsocks tunnel","/usr/bin/ss-tunnel.sh","stop");' in ss_tunnel_stop_compact
-assert 'returnservices_eval_script_action_status("Shadowsocks tunnel","/usr/bin/ss-tunnel.sh","start");' in ss_tunnel_start_compact
+assert has_script_action_status(
+    ss_tunnel_stop, "Shadowsocks tunnel", "/usr/bin/ss-tunnel.sh", r'"stop"'
+)
+assert has_script_action_status(
+    ss_tunnel_start, "Shadowsocks tunnel", "/usr/bin/ss-tunnel.sh", r'"start"'
+)
 assert 'eval("/usr/bin/ss-tunnel.sh"' not in ss_tunnel_stop + ss_tunnel_start
 assert "ss_tunnel_script_status(&available)" in ss_tunnel_stop + ss_tunnel_start
 assert "ss_tunnel_missing_helper_stop_status(presence, scan_error)" in ss_tunnel_stop

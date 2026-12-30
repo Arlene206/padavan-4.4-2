@@ -15,6 +15,20 @@ def require(condition, message):
         raise AssertionError(message)
 
 
+def has_script_action_status(source, service_label, script_path, action_pattern):
+    """Match a C script-action call without stripping whitespace in literals."""
+    pattern = (
+        r"\breturn\s+services_eval_script_action_status\s*\(\s*"
+        + re.escape('"' + service_label + '"')
+        + r"\s*,\s*"
+        + re.escape('"' + script_path + '"')
+        + r"\s*,\s*"
+        + action_pattern
+        + r"\s*\)\s*;"
+    )
+    return re.search(pattern, source) is not None
+
+
 def body(source, signature):
     start = source.find(signature)
     while start >= 0:
@@ -2228,11 +2242,13 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                     restart_body.index('return eval("/usr/bin/ttyd.sh", "restart");'),
                     "ttyd must stop when disabled and delegate enabled restart as one script action")
         else:
-            restart_dispatch = 'return eval("' + script_path + '", enabled ? "restart" : "stop");'
-            require(restart_dispatch in restart_body and
+            require(has_script_action_status(
+                        restart_body, display_name, script_path,
+                        r'enabled\s*\?\s*"restart"\s*:\s*"stop"'
+                    ) and
                     "stop_" + name + "();" not in restart_body and
                     "start_" + name + "_with_mode(" not in restart_body,
-                    "restart must delegate one serialized transaction to the " + name + " script")
+                    "restart must delegate one normalized serialized transaction to the " + name + " script")
         dispatch_at = shell_source.rfind('case "$1" in')
         dispatch = shell_source[dispatch_at:]
         restart_at = dispatch.index("restart)")

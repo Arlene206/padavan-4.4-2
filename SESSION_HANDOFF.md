@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the current multiline checker repair: `5ca18aaca9c2439fbd6c41f21661e85e22d04264`. Main-only Git Data commit updates the two stale assertions, newest-first development log and this handoff in one complete tree. Frozen backup remains read-only.
+- Main parent SHA for the current Shadowsocks-tunnel/SCUT checker repair: `ffd69f3446f8889470c98f0692d7b4bba725f9e5`. This main-only atomic Git Data commit updates both checkers, the newest-first development log and this handoff in one complete tree. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Repair the remaining Process inventory and USB storage checker false positives found on main parent `f259cde19f95e696da971404aebe1284c1d18542`: match TTYD's multiline restart call with the existing safe regex helper and allow whitespace in the script-launch errno helper assertion. FRP raw-status/errno separation is now pinned by a PASSing exact-head workflow. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
+Repair the remaining Process inventory and USB storage checker false positives found on main parent `ffd69f3446f8889470c98f0692d7b4bba725f9e5`: preserve the `Shadowsocks tunnel` literal while matching stop/start calls, and update SCUT/MentoHUST restart assertions to recognize the shared normalized `services_eval_script_action_status()` dispatch. TTYD and script-launch errno multiline assertions were already corrected in the preceding commit. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -27,11 +27,20 @@ Production integrations reviewed:
 
 The source-contract corrections do not change production C. On SHA `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`, Process inventory #52706667942 and USB storage #52706667885 exposed stale SCUT string-compaction and ZeroTier raw-`eval()` assertions; commit `f259cde19f95e696da971404aebe1284c1d18542` corrected those.
 
-That correction commit then exposed two further formatting-only false positives: Process inventory #52707631818, job #163121847955, rejected the multiline TTYD restart call; USB storage #52707631877, job #163121849077, rejected the line break inside `rc_service_eval_failure_errno()`. The current checker-only patch fixes both without changing production C or shell. Commit `5ca18aaca9c2439fbd6c41f21661e85e22d04264` also pinned FRP raw stop status versus normalized errno in the caller aggregate and firewall containment path.
+That commit then exposed TTYD and script-launch errno multiline false positives, addressed by `ffd69f3446f8889470c98f0692d7b4bba725f9e5`. Exact-head testing on ffd exposed two further stale assertions: Process inventory #52708771373 rejected the SS-tunnel `"Shadowsocks tunnel"` literal because its matcher stripped whitespace inside string literals; USB storage #52708771342 still expected raw `eval()` for SCUT restart instead of the normalized helper. The current checker-only slice corrects both while retaining the production status-normalization contract.
 
 The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
 
 ## Verification boundary
+
+### Exact-head Actions — parent `ffd69f3446f8889470c98f0692d7b4bba725f9e5`
+
+- Process inventory and lifecycle #52708771373: **FAIL**, job #163125558317, final assertion in `Verify shared-library and RC integration boundaries`; the SS-tunnel stop matcher removed spaces inside the C string literal `"Shadowsocks tunnel"`. The production wrapper is valid; this checker slice uses the literal-safe matcher for stop and start.
+- USB storage hotplug #52708771342: **FAIL**, job #163125556908, assertion in `Verify checked storage eject and firmware persistence gates`; checker expected direct `eval()` for SCUT restart, but production uses the shared status-normalizing script-action helper. The checker now pins that current dispatch.
+- XY-C1 firmware validation #52708771388: **SUCCESS** for host checks; `Build XY-C1`, `Verify TRX output` and artifact upload were **SKIPPED**. This is not a firmware build or new L3 proof.
+- Service lifecycle ESRCH #52708771306 and AI handoff documentation #52708771426: **PASS**. The other nine returned exact-head push workflows also completed **SUCCESS**.
+- The new Process inventory and USB storage exact-head Actions will be triggered by the current checker commit; inspect their first failing step/log if either remains red.
+
 
 ### Exact-head Actions — parent `f259cde19f95e696da971404aebe1284c1d18542`
 
@@ -79,11 +88,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` to resolve the exact SHA of the TTYD/errno matcher repair, then inspect its exact-head Process inventory and USB storage runs. Both previous failures were isolated to multiline source-text assertions; inspect complete job logs if either remains red.
-2. Confirm FRP lifecycle #52708391885 and AI handoff docs #52708391844 remain PASS on parent `5ca18aaca9c2439fbd6c41f21661e85e22d04264`; preserve FRP raw stop status plus errno side channel, SCUT/MentoHUST literal labels and ZeroTier normalized launcher path.
-3. Continue the broader caller audit of direct `eval()` start/stop paths and rollback aggregation. Change production only when a concrete caller-contract defect is demonstrated.
-4. PR #1 remains closed/unmerged; inspect its remaining diff only for genuinely unported non-documentation changes. Do not reopen it or create branches.
-5. L3 firmware evidence still applies only to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289). The latest XY-C1 run skipped Build, TRX and artifact upload. Physical-router L4 remains NOT VERIFIED.
+1. Fetch live `main` to resolve the exact SHA of this SS-tunnel/SCUT checker repair and inspect exact-head Process inventory and USB storage Actions. If either remains red, read the job log and fix the first real failing assertion/defect.
+2. Preserve the literal-safe matching rule: do not strip whitespace inside C string literals; SCUT/MentoHUST restart must continue through `services_eval_script_action_status()`; ZeroTier remains on the normalized wrapper; FRP stop remains raw status plus errno side channel.
+3. Continue the broader caller audit of direct `eval()` start/stop paths and rollback aggregation, only changing production when a caller-backed defect is demonstrated.
+4. PR #1 remains closed/unmerged. Do not create branches or touch legacy `work/*` refs.
+5. L3 evidence remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289). The ffd XY-C1 run passed host checks but skipped Build/TRX/artifact upload. Physical-router L4 remains NOT VERIFIED.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

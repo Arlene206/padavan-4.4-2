@@ -1,3 +1,12 @@
+## 2026-12-29 — Repair Shadowsocks-tunnel and SCUT restart checker contracts
+
+- Exact-head Process inventory/lifecycle #52708771373 FAILED in job #163125558317 at `Verify shared-library and RC integration boundaries`: its final SS-tunnel action matcher stripped all whitespace from C source, turning the valid literal `"Shadowsocks tunnel"` into `"ShadowsSockstunnel"`/a whitespace-corrupted token and rejecting the existing `services_eval_script_action_status()` calls. The checker now uses the established literal-safe regex helper for both stop and start.
+- Exact-head USB storage hotplug #52708771342 FAILED in job #163125556908 at `Verify checked storage eject and firmware persistence gates`: the SCUT/MentoHUST restart contract still expected raw `eval()`, but production deliberately dispatches through `services_eval_script_action_status()` to normalize the child wait status. The checker now matches the helper call and preserves the ternary restart/stop action.
+- These were stale source-contract assertions; no production C or shell defect was demonstrated. Updated only the two checker scripts, this log and the handoff. The previous ffd69f commit already fixed TTYD and the errno-helper multiline matcher, but these additional adjacent stale checks remained.
+- On parent `ffd69f3446f8889470c98f0692d7b4bba725f9e5`, XY-C1 validation #52708771388 completed SUCCESS with host checks green; firmware build, TRX verification and artifact upload were skipped, so this is not new L3 evidence. Service lifecycle ESRCH #52708771306 and AI handoff docs #52708771426 passed, as did the other 9 returned push workflows.
+- Exact-head Process inventory and USB storage Actions for the new checker commit are pending. No local full test suite, MIPS firmware build or router hardware test was performed.
+- Next: verify the two corrected workflows, then continue independent caller-backed lifecycle auditing while any long Actions remain pending.
+
 ## 2026-12-29 — Fix remaining multiline source-contract false positives
 
 - Exact-head Actions for parent `f259cde19f95e696da971404aebe1284c1d18542` completed: Process inventory #52707631818 FAILED (job #163121847955) only at the TTYD restart source matcher, which required a single-line `services_eval_script_action_status()` call although production formats the arguments across lines. Reused the whitespace-tolerant, string-literal-safe matcher.
