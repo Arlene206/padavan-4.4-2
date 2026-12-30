@@ -2749,6 +2749,25 @@ assert "if (stop_status != 0)" in modem_remove
 assert modem_remove.index("return stop_status;") < modem_remove.index("set_usb_modem_dev_wan(0, 0)")
 assert "return 0;" in modem_remove
 
+# USB RAS pppd eval() wait statuses are not errno values. Preserve credentials
+# cleanup, but return the normalized operation errno to start_wan() callers.
+modem_ras_start = c_function_body(usb_modem, "launch_wan_modem_ras(int unit)")
+modem_ras_compact = "".join(modem_ras_start.split())
+modem_ras_launch = 'launch_status=eval("/usr/sbin/pppd","call",call_file);'
+modem_ras_cleanup_gate = "if(!modem_wan_ras_peer_cleanup_required(launch_status))returnlaunch_status;"
+modem_ras_normalize = "saved_errno=rc_service_eval_failure_errno(launch_status,errno);"
+modem_ras_cleanup = "ppp_options_file_remove(call_path)"
+modem_ras_restore = "errno=saved_errno;return saved_errno;"
+assert modem_ras_launch in modem_ras_compact
+assert modem_ras_cleanup_gate in modem_ras_compact
+assert modem_ras_normalize in modem_ras_compact
+assert modem_ras_cleanup in modem_ras_compact
+assert modem_ras_restore in modem_ras_compact
+assert modem_ras_compact.index(modem_ras_launch) < modem_ras_compact.index(modem_ras_cleanup_gate)
+assert modem_ras_compact.index(modem_ras_cleanup_gate) < modem_ras_compact.index(modem_ras_normalize)
+assert modem_ras_compact.index(modem_ras_normalize) < modem_ras_compact.index(modem_ras_cleanup)
+assert modem_ras_compact.index(modem_ras_cleanup) < modem_ras_compact.index(modem_ras_restore)
+
 usb_modem_policy = (root / "trunk/user/shared/src/usb_modem_wan_policy.h").read_text()
 assert '#include "usb_modem_wan_policy.h"' in netutils_source
 assert "usb_modem_wan_devnum_matches_status(" in usb_modem_policy

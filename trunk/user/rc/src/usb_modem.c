@@ -1991,13 +1991,13 @@ launch_wan_modem_ras(int unit)
 				return launch_status;
 
 			/* Never leave credentials in a peer file after a failed launch. */
-			saved_errno = errno;
+			saved_errno = rc_service_eval_failure_errno(launch_status, errno);
 			if (ppp_options_file_remove(call_path) != 0)
 				logmessage(LOGNAME,
 					   "cannot remove failed USB modem RAS peer file (status=%d, errno=%d)",
 					   launch_status, errno);
 			errno = saved_errno;
-			return launch_status;
+			return saved_errno;
 		}
 	}
 

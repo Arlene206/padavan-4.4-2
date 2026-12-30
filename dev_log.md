@@ -1,3 +1,11 @@
+## 2026-12-30 — Normalize USB modem RAS pppd launcher wait status
+
+- Caller tracing confirmed `launch_wan_modem_ras()` is invoked by `start_wan_internal()` in `net_wan.c`; its result enters first-service status aggregation, where positive values represent errno-style failures. The function previously returned raw positive `eval("/usr/sbin/pppd", "call", call_file)` child exit statuses after failed launch, conflating wait status with errno (for example, shell exit 37 instead of EIO).
+- On the failed-launch path, capture `rc_service_eval_failure_errno(launch_status, errno)` before credential-bearing peer-file cleanup, preserve that cause across cleanup diagnostics, and return the normalized error. Successful launch and fail-closed peer-path/directory checks remain unchanged.
+- Added source-order regression assertions to `check_process_lifecycle_integration.py`. The shared service-status C regression already exercises the underlying wait-status-to-EIO mapping; exact-head Actions must compile/execute that test and run the new call-site checker.
+
+---
+
 ## 2026-12-30 — Align telnetd and SSH launcher rollback matchers
 
 - On exact SHA `c0dd1f8b1bc3b0892563d860f4c5784ad94ee6e7`, Telnetd lifecycle run #52696238011 failed step 4 because its checker expected `telnetd_start_failure_recover(start_status, failure_errno, "launcher")`; production already normalizes the launcher wait status and passes `failure_errno` in both status/errno slots. SSH detached-start rollback run #52696237861 failed step 8 because its checker expected raw `start_status`; production correctly passes normalized `start_errno` to `sshd_start_failure_recover()`.

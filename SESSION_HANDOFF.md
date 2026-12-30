@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main now includes optional shell-action status normalization in `c0dd1f8b1bc3b0892563d860f4c5784ad94ee6e7`. Latest focused failures are checker-only telnetd/SSH launcher matcher drift; this follow-up corrects both. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
+- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; current main parent `c895ab0d91e94549bca1a08f5cd28de7dbb5f4f1` includes optional shell-action errno normalization and telnetd/SSH matcher corrections. This source slice normalizes the USB RAS PPP launcher wait status before returning it to `start_wan()`. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -86,9 +86,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Recheck Process inventory/lifecycle run #52696238251 and Shadowsocks action regression #52696238153 against current main. Investigate the first failure if either is red; both were queued on the previous source SHA and their code-path coverage includes the shared script-action adapter changes.
-2. Telnetd run #52696238011 and SSH rollback run #52696237861 on `c0dd1f8b1bc3b0892563d860f4c5784ad94ee6e7` each failed only because their matchers expected raw launcher status; the current checker-only commit changes them to the production errno-normalized callback arguments. Verify both on the new exact SHA.
-3. Continue tracing `launch_wan_modem_ras()` from its actual caller before changing return semantics; do not infer the caller contract from the exported declaration alone. XY-C1 Build/TRX/artifact PASS remains specific to production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
+1. Verify the exact-head Process inventory/lifecycle run triggered by this USB RAS fix. It must execute the existing GNU89/Werror/ASan/UBSan service-status regression and the new `launch_wan_modem_ras()` source contract; inspect the first failing step rather than inferring coverage.
+2. Recheck Telnetd #52696238011 and SSH rollback #52696237861 after matcher-only correction `c895ab0d91e94549bca1a08f5cd28de7dbb5f4f1`; inspect their new exact-head run statuses and fix any remaining concrete assertion drift.
+3. Continue the caller-backed audit of other `eval()` wait-status return paths in USB/modem and network code, preserving each API's status domain and cleanup ordering. XY-C1 Build/TRX/artifact PASS remains specific to production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 
