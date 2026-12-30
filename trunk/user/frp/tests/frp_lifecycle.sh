@@ -434,7 +434,7 @@ frp_service_running frps || fail "valid restart did not relaunch FRPS"
 	awk '$0 ~ /^-TERM:/ { stopped = NR } $0 == "launch" { launched = NR } END { exit !(stopped && launched && stopped < launched) }' "$ACTION_LOG" || fail "restart launched before stopping old daemons"
 grep -Eq '^-TERM:' "$ACTION_LOG" || fail "restart launch occurred without stopping old daemon generations"
 
-# A full stop must not be blocked by unreadable enable selectors. It may only
+# A full stop must not be blocked by unreadable enable selectors.
 # fail when the crontab username is unavailable, but exact owned daemon cleanup
 # must still complete in that case.
 for key in frpc_enable frps_enable; do
@@ -451,10 +451,7 @@ for key in frpc_enable frps_enable; do
 	[ "$(cat "$TEST_NVRAM_READ_LOG")" = http_username ] ||
 		fail "full stop read role selectors despite not needing them"
 	[ "$WATCHDOG_REMOVES" -eq 1 ] || fail "full stop skipped watchdog cleanup with readable username"
-	grep -Eq '^-TERM:(301|302)
-echo "FRP watchdog detects missing roles and queues one PID1 notification: PASS"
-echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
- "$ACTION_LOG" ||
+	grep -Eq '^-TERM:(301|302)$' "$ACTION_LOG" ||
 		fail "full stop did not signal the exact owned daemon generation"
 done
 
@@ -474,10 +471,7 @@ fi
 [ ! -d "$FRP_PROC_ROOT/301" ] && [ ! -d "$FRP_PROC_ROOT/302" ] ||
 	fail "unreadable crontab username prevented exact daemon cleanup"
 [ "$WATCHDOG_REMOVES" -eq 1 ] || fail "failed username read did not report the watchdog removal attempt"
-grep -Eq '^-TERM:(301|302)
-echo "FRP watchdog detects missing roles and queues one PID1 notification: PASS"
-echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
- "$ACTION_LOG" ||
+grep -Eq '^-TERM:(301|302)$' "$ACTION_LOG" ||
 	fail "unreadable username prevented daemon stop"
 
 TEST_NVRAM_FAIL_KEY=
