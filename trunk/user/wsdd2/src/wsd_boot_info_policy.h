@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 /*
  * Boot-info delimiters are ASCII. Never pass a possibly signed char from
@@ -17,6 +18,26 @@ wsd_boot_info_is_space(unsigned char value)
 	return value == ' ' || (value >= '\t' && value <= '\r');
 }
 
+
+/*
+ * The configured key includes its trailing colon; the input span excludes
+ * it. Require an exact key length before the case-insensitive comparison so
+ * empty or abbreviated names cannot alias the first matching boot-info key.
+ */
+static inline int
+wsd_boot_info_key_matches(const char *configured, const char *input,
+                          size_t input_length)
+{
+	size_t configured_length;
+
+	if (!configured || !input || input_length == 0)
+		return 0;
+	configured_length = strlen(configured);
+	if (configured_length < 2 || configured[configured_length - 1] != ':')
+		return 0;
+	return configured_length - 1 == input_length &&
+	       strncasecmp(configured, input, input_length) == 0;
+}
 
 /*
  * Duplicate exactly the parsed value span. The end delimiter (usually a

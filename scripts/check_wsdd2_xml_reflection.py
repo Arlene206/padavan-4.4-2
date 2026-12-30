@@ -48,6 +48,9 @@ assert "isspace(" not in boot_info_parser
 assert "wsd_boot_info_is_space" in BOOT_INFO_POLICY
 assert "wsd_boot_info_empty_line_result" in BOOT_INFO_POLICY
 assert "wsd_boot_info_duplicate_value" in BOOT_INFO_POLICY
+assert "wsd_boot_info_key_matches" in BOOT_INFO_POLICY
+assert "wsd_boot_info_key_matches(bootinfo[i].key, str, keylen)" in boot_info_parser
+assert "test_boot_info_key_matching_requires_exact_length" in BOOT_INFO_TEST
 assert "wsd_boot_info_duplicate_value(val, vallen)" in boot_info_parser
 assert "strndup(val, vallen + 1)" not in boot_info_parser
 assert "test_duplicate_value_excludes_comma_delimiter" in BOOT_INFO_TEST

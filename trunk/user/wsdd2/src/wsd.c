@@ -192,7 +192,7 @@ int set_getresp(const char *str, const char **next)
 
 	/* Look for key in lookup table. */
 	for (i = 0; bootinfo[i].key; i++)
-		if (!strncasecmp(bootinfo[i].key, str, keylen))
+		if (wsd_boot_info_key_matches(bootinfo[i].key, str, keylen))
 			break;
 	if (!bootinfo[i].key)
 		return -1;

@@ -92,6 +92,19 @@ test_duplicate_value_rejects_null(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_boot_info_key_matching_requires_exact_length(void)
+{
+	assert(wsd_boot_info_key_matches("vendor:", "vendor", 6));
+	assert(wsd_boot_info_key_matches("MODEL:", "model", 5));
+	assert(!wsd_boot_info_key_matches("vendor:", "ven", 3));
+	assert(!wsd_boot_info_key_matches("vendor:", "vendorx", 7));
+	assert(!wsd_boot_info_key_matches("vendor:", "", 0));
+	assert(!wsd_boot_info_key_matches("vendor", "vendor", 6));
+	assert(!wsd_boot_info_key_matches(NULL, "vendor", 6));
+	assert(!wsd_boot_info_key_matches("vendor:", NULL, 6));
+}
+
 int
 main(void)
 {
@@ -102,5 +115,6 @@ main(void)
 	test_duplicate_value_excludes_comma_delimiter();
 	test_duplicate_value_preserves_terminal_value();
 	test_duplicate_value_rejects_null();
+	test_boot_info_key_matching_requires_exact_length();
 	return 0;
 }
