@@ -166,6 +166,13 @@ jobs:
           assert 'ppp_option_text_reject_option(out, "chap-secrets")' in policy
           assert "test_custom_text_cannot_select_untrusted_chap_secrets_file" in ppp_policy_test
           assert '{ "remotename", o_string, remote_name,' in pppd_auth
+          for option, kind in (("name", "string"), ("user", "string"),
+                               ("password", "string"), ("usehostname", "bool")):
+              assert re.search(r'\{\s*"' + option + r'"\s*,\s*o_' + kind + r'\s*,', pppd_auth)
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_auth
+          assert "OPT_PRIO | OPT_STATIC | OPT_HIDE" in pppd_auth
+          assert "test_custom_text_cannot_override_rc_selected_authentication_credentials" in ppp_policy_test
           assert "if (explicit_remote || (remote_name[0] != 0 && rname[0] == 0))" in pppd_chap
           assert "get_secret(0, cs->name, rname, secret, &secret_len, 0)" in pppd_chap
           assert "if (explicit_remote ||" in pppd_eap
@@ -296,6 +303,12 @@ jobs:
 
           generated_minunit = launch.index('fprintf(fp, "minunit %d' + chr(92) + 'n", unit)')
           custom_options = launch.index("ppp_options_write_text(fp, text_values.user_options")
+          generated_user = launch.index('ppp_options_write_quoted(fp, "user"')
+          generated_password = launch.index('ppp_options_write_quoted(fp, "password"')
+          assert generated_user < generated_password < custom_options
+          # Both occurrences share options-file priority; PPPD rejects only
+          # strictly lower-priority replacements, so equal-priority text wins.
+          assert "if (prio < mainopt->priority)" in pppd_options
           assert generated_minunit < custom_options
           c_escape = chr(92)
           canonical_linkname = launch.index(

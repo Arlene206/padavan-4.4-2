@@ -343,6 +343,40 @@ test_custom_text_cannot_override_rc_selected_remote_auth_identity(void)
 }
 
 static void
+test_custom_text_cannot_override_rc_selected_authentication_credentials(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"name attacker-local",
+		"name=attacker-local",
+		"debug na\"me\" attacker-local",
+		"user attacker",
+		"user=attacker",
+		"debug us\"er\" attacker",
+		"password attacker-secret",
+		"password=attacker-secret",
+		"debug pass\"word\" attacker-secret",
+		"usehostname"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+
+	/* Comments and ordinary link tuning remain available. */
+	assert(ppp_option_text_escape(
+		"debug # user/password/name are RC-owned\nlcp-echo-interval 15",
+		out, sizeof(out)) == 0);
+	assert(strcmp(out,
+		"debug # user/password/name are RC-owned\nlcp-echo-interval 15") == 0);
+	assert(ppp_option_text_escape("lcp-echo-interval 15", out, sizeof(out)) == 0);
+	assert(strcmp(out, "lcp-echo-interval 15") == 0);
+}
+
+static void
 test_custom_text_keeps_backslash_escapes_inert(void)
 {
 	char out[256];
@@ -740,6 +774,7 @@ main(void)
 	test_custom_text_cannot_load_privileged_plugins();
 	test_custom_text_cannot_load_pap_credentials_from_a_file();
 	test_custom_text_cannot_select_untrusted_chap_secrets_file();
+	test_custom_text_cannot_override_rc_selected_authentication_credentials();
 	test_custom_text_cannot_override_rc_selected_remote_auth_identity();
 	test_custom_text_keeps_backslash_escapes_inert();
 	test_custom_text_cannot_expose_pap_passwords();
