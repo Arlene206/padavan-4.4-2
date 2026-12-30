@@ -1,3 +1,11 @@
+## 2026-12-29 — Preserve the first errno from WAN startup sysctls
+
+- `set_tcp_syncookies()`, `set_nf_conntrack()`, and `set_igmp_mld_version()` can propagate raw `-1` failures from low-level sysctl writers. WAN startup previously folded those statuses into its aggregate only after logging, so a diagnostic or later operation could overwrite the initiating errno before the final status was returned.
+- Clear stale errno before each operation and snapshot its first negative errno immediately on return. The mandatory SYN-cookie abort path now restores that saved errno after error-state publication. Added a focused regression and source-order assertions; exact-SHA CI validation follows the atomic commit.
+- No hardware/device test was available through the repository connector.
+  
+---
+
 ## 2026-12-29 — Align Optware workflow contracts with checked mount inventory
 
 - The exact-main USB storage run `#52641826903` passed the earlier automount assertion but failed in the embedded source-contract test at its stale `mountpoint -q /opt` token lookup.

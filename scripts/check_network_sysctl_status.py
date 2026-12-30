@@ -172,6 +172,31 @@ require("return start_wan_internal(NULL);" in legacy_wan_wrapper,
 for name in ("set_nf_conntrack","set_igmp_mld_version"):
     require(name+"();" in wan_start and "= "+name+"();" in wan_start,
             "WAN startup must capture "+name+" result")
+
+def require_wan_first_errno_capture(call, diagnostic):
+    call_pos = wan_start.index(call)
+    clear_pos = wan_start.rfind("errno = 0;", 0, call_pos)
+    capture_pos = wan_start.index(
+        "wan_start_failure_errno = rc_service_start_first_negative_errno(",
+        call_pos,
+    )
+    diagnostic_pos = wan_start.index(diagnostic, call_pos)
+    aggregate_pos = wan_start.index(
+        "wan_start_status = rc_first_service_start_status", call_pos
+    )
+    require(clear_pos < call_pos < capture_pos < diagnostic_pos < aggregate_pos,
+            "WAN startup must snapshot raw -1 errno before diagnostics and aggregation: "+call)
+
+for call in (
+    "sysctl_status = set_tcp_syncookies(tcp_syncookies_enabled, &tcp_syncookies_status);",
+    "sysctl_status = set_nf_conntrack();",
+    "sysctl_status = set_igmp_mld_version();",
+):
+    require_wan_first_errno_capture(call, "if (sysctl_status != 0)")
+
+require("test_wan_start_sysctl_errno_survives_diagnostics" in
+        (RC / "tests/service_start_status.c").read_text(),
+        "WAN sysctl first-errno preservation needs a caller-specific regression")
 wan_start_compact = "".join(wan_start.split())
 syncookie_read = 'nvram_status=get_nvram_int_checked_status("fw_syn_cook",&tcp_syncookies_enabled);'
 syncookie_write = "sysctl_status=set_tcp_syncookies(tcp_syncookies_enabled,&tcp_syncookies_status);"

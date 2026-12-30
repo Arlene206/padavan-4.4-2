@@ -4122,7 +4122,10 @@ start_wan_internal(int *remote_service_status_out)
 		return wan_start_abort_with_remote_service_status(nvram_status, remote_service_status_out);
 	}
 	tcp_syncookies_enabled = tcp_syncookies_enabled ? 1 : 0;
+	errno = 0;
 	sysctl_status = set_tcp_syncookies(tcp_syncookies_enabled, &tcp_syncookies_status);
+	wan_start_failure_errno = rc_service_start_first_negative_errno(
+		wan_start_status, wan_start_failure_errno, sysctl_status, errno);
 	if (sysctl_status != 0)
 		logmessage(LOGNAME, "WAN TCP/ICMP security sysctl configuration failed (status=%d)",
 			   sysctl_status);
@@ -4132,9 +4135,12 @@ start_wan_internal(int *remote_service_status_out)
 		logmessage(LOGNAME,
 			   "aborting WAN startup: configured TCP SYN cookies could not be applied (status=%d)",
 			   tcp_syncookies_status);
-		return wan_start_abort_with_remote_service_status(
+		abort_status = wan_start_abort_with_remote_service_status(
 			rc_first_service_start_status(wan_start_status, tcp_syncookies_status),
 			remote_service_status_out);
+		if (wan_start_status < 0 && wan_start_failure_errno > 0)
+			rc_service_lifecycle_restore_errno(wan_start_failure_errno);
+		return abort_status;
 	}
 
 	/* Secure PPP callback/peer storage before publishing callback links. */
@@ -4207,14 +4213,20 @@ start_wan_internal(int *remote_service_status_out)
 	wan_start_status = rc_first_service_start_status(
 		wan_start_status, resolver_refresh_status);
 
+	errno = 0;
 	sysctl_status = set_nf_conntrack();
+	wan_start_failure_errno = rc_service_start_first_negative_errno(
+		wan_start_status, wan_start_failure_errno, sysctl_status, errno);
 	if (sysctl_status != 0)
 		logmessage(LOGNAME, "WAN conntrack limit configuration failed (status=%d)",
 			   sysctl_status);
 	wan_start_status = rc_first_service_start_status(wan_start_status, sysctl_status);
 
 
+	errno = 0;
 	sysctl_status = set_igmp_mld_version();
+	wan_start_failure_errno = rc_service_start_first_negative_errno(
+		wan_start_status, wan_start_failure_errno, sysctl_status, errno);
 	if (sysctl_status != 0)
 		logmessage(LOGNAME, "WAN IGMP/MLD version sysctl configuration failed (status=%d)",
 			   sysctl_status);

@@ -1276,6 +1276,55 @@ test_pid1_wan_start_errno_reaches_boot_status(void)
 	assert(rc_service_start_status_with_errno(EBUSY, -1, EACCES) == EBUSY);
 }
 
+static int
+wan_start_sysctl_failure_with_errno(int failure_errno)
+{
+	errno = failure_errno;
+	return -1;
+}
+
+static void
+test_wan_start_sysctl_errno_survives_diagnostics(void)
+{
+	int status = 0, first_errno = 0, operation_status;
+
+	/* set_nf_conntrack() and set_igmp_mld_version() can forward raw -1. */
+	errno = 0;
+	operation_status = wan_start_sysctl_failure_with_errno(ENOSPC);
+	first_errno = rc_service_start_first_negative_errno(
+		status, first_errno, operation_status, errno);
+	status = rc_first_service_start_status(status, operation_status);
+	assert(status == -1);
+	assert(first_errno == ENOSPC);
+
+	/* The first sysctl diagnostic must not replace the saved operation errno. */
+	errno = EBADF;
+	assert(errno == EBADF);
+
+	/* A later raw -1 must not replace the original conntrack failure. */
+	errno = 0;
+	operation_status = wan_start_sysctl_failure_with_errno(EPERM);
+	first_errno = rc_service_start_first_negative_errno(
+		status, first_errno, operation_status, errno);
+	status = rc_first_service_start_status(status, operation_status);
+	assert(status == -1);
+	assert(first_errno == ENOSPC);
+
+	/* A successful later sysctl plus more logging still returns the first cause. */
+	errno = EIO;
+	first_errno = rc_service_start_first_negative_errno(
+		status, first_errno, 0, errno);
+	status = rc_first_service_start_status(status, 0);
+	if (status < 0 && first_errno > 0)
+		rc_service_lifecycle_restore_errno(first_errno);
+	assert(status == -1);
+	assert(errno == ENOSPC);
+
+	/* A positive earlier status remains authoritative over a later raw -1. */
+	assert(rc_service_start_first_negative_errno(
+		EACCES, 0, -1, ENOENT) == 0);
+}
+
 int
 main(void)
 {
@@ -1302,6 +1351,7 @@ main(void)
 	test_pid1_optware_start_errno_reaches_boot_status();
 	test_pid1_logger_start_errno_reaches_boot_status();
 	test_pid1_wan_start_errno_reaches_boot_status();
+	test_wan_start_sysctl_errno_survives_diagnostics();
 	assert(rc_first_service_start_status(0, 0) == 0);
 	assert(rc_first_service_start_status(0, -1) == -1);
 	assert(rc_first_service_start_status(0, 17) == 17);
