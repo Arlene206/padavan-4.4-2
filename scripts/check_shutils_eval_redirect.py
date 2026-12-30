@@ -46,11 +46,17 @@ try:
     assert "exit(errno);" not in compact
     assert "return shutils_eval_wait_status_result(status);" in compact
     wait_policy = " ".join((shared / "shutils_eval_wait_status_policy.h").read_text().split())
-    assert "if (WIFEXITED(wait_status)) return WEXITSTATUS(wait_status);" in wait_policy
+    assert "if (WIFEXITED(wait_status)) {" in wait_policy
+    assert "errno = 0;" in wait_policy
+    assert wait_policy.index("errno = 0;") < wait_policy.index(
+        "return WEXITSTATUS(wait_status);"
+    )
     assert "errno = EIO; return EIO;" in wait_policy
     wait_test = (shared / "tests/shutils_eval_wait_status_policy.c").read_text()
     for marker in (
         "test_normal_exit_codes_are_preserved",
+        "errno = EBUSY;",
+        "errno = EINTR;",
         "test_signal_termination_maps_to_errno",
         "WIFSIGNALED(wait_status)",
         "_eval child wait-status normalization regression: PASS",
