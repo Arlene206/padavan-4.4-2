@@ -111,13 +111,18 @@ jobs:
           pppd_errno_normalize = pppd_source.index(
               "saved_errno = rc_service_eval_failure_errno(", pppd_errno_capture
           )
+          pppd_failure_gate = pppd_source.index(
+              "if (pppd_launch_status != 0)", launch_pppd
+          )
+          pppd_errno_normalize = pppd_source.index(
+              "saved_errno = rc_service_eval_failure_errno(", pppd_failure_gate
+          )
           pppd_errno_normalize_args = pppd_source.index(
               "pppd_launch_status, pppd_launch_errno);", pppd_errno_normalize
           )
-          pppd_failure_gate = pppd_source.index("if (pppd_launch_status != 0)", pppd_errno_normalize_args)
-          pppd_failure_return = pppd_source.index("return -1;", pppd_failure_gate)
+          pppd_failure_return = pppd_source.index("return -1;", pppd_errno_normalize_args)
           assert pppd_errno_clear >= 0
-          assert pppd_errno_clear < launch_pppd < pppd_errno_capture < pppd_errno_normalize < pppd_failure_gate < pppd_failure_return
+          assert pppd_errno_clear < launch_pppd < pppd_errno_capture < pppd_failure_gate < pppd_errno_normalize < pppd_errno_normalize_args < pppd_failure_return
           assert "return pppd_launch_status;" not in pppd_source[pppd_failure_gate:pppd_failure_return]
           rollback_call = pppd_source.index("vpn_client_pppd_start_rollback_with_grace,")
           assert launch_pppd < rollback_call

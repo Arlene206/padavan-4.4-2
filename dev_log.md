@@ -1,3 +1,10 @@
+## 2026-12-29 — Correct VPNC pppd failure-gate assertion order
+
+- Exact `c871c629ef09b1490f55c2c898119691881dc6fd` VPNC workflow #52678757554 still failed at the final static source checker. The previous multiline-matcher correction found the call and its argument lines, but incorrectly required the failure gate to occur after errno normalization. Production correctly checks `if (pppd_launch_status != 0)` first, then normalizes that failed wait status inside the branch before returning `-1`.
+- Reordered the checker to enforce clear → eval → capture → failure gate → errno normalization → both call arguments → negative return. Confirmed the order against the fetched production `vpn_client.c`; no production source changed in this follow-up. The earlier rollback/sanitizer and late PID-file publication tests passed; fresh exact-head workflow run is required.
+
+---
+
 ## 2026-12-29 — Fix VPNC multiline errno-normalization source assertion
 
 - Exact SHA `205d0417b8de4e6e78c23c97494dca89b67aa3bf` VPNC xl2tpd workflow #52678505344 failed only in its embedded source checker: the new assertion searched for the full `rc_service_eval_failure_errno()` assignment on one line, while the production C call intentionally spans two lines. The earlier VPNC PPP rollback regression, sanitizer test, late PID-file publication test and shared xl2tpd attach tests passed.
