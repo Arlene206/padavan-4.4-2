@@ -1,3 +1,11 @@
+## 2026-12-29 — Align Optware workflow contracts with checked mount inventory
+
+- The exact-main USB storage run `#52641826903` passed the earlier automount assertion but failed in the embedded source-contract test at its stale `mountpoint -q /opt` token lookup.
+- `opt-start.sh`, `opt-umount.sh`, and the internal MTD branch of `opt-mount.sh` already use the shared complete-`/proc/mounts` reader under the Optware lifecycle lock. The source checks now assert that lock ordering, the explicit mounted/absent split, unmounted host-link recovery, and checked service-hook ordering instead of requiring the removed boolean mount probe.
+- Verified the updated contract against the current three shell sources before committing. The rerun result for this correction is pending.
+
+---
+
 ## 2026-12-29 — Align storage workflow's mount-inventory assertion with expanded regression
 
 - The USB storage hotplug workflow's full caller-graph check still expected the old test success message `Automount mount ownership inventory rejects unterminated rows: PASS`.

@@ -2211,8 +2211,13 @@ jobs:
           assert "flock 9" in opt_lock and "flock -n 9" in opt_lock
           assert 'exec 9>>"$optware_lock_file"' in opt_lock
           assert "optware_lifecycle_lock_try_acquire" in opt_lock_test
-          assert opt_start.index("optware_lifecycle_lock_acquire") < opt_start.index("mountpoint -q /opt")
-          assert opt_start.index("mountpoint -q /opt") < opt_start.index("optware_lifecycle_run_services_checked")
+          start_mount_state = 'optware_lifecycle_mount_state "/opt" "/proc/mounts"'
+          start_mount_state_gate = opt_start.index("if optware_mount_state=$(" + start_mount_state + "); then")
+          assert opt_start.index("optware_lifecycle_lock_acquire") < start_mount_state_gate
+          assert start_mount_state_gate < opt_start.index('case "$optware_mount_state" in', start_mount_state_gate)
+          assert start_mount_state_gate < opt_start.index("optware_lifecycle_run_services_checked")
+          assert 'mounted)' in opt_start[start_mount_state_gate:]
+          assert 'absent)' in opt_start[start_mount_state_gate:]
           assert opt_start.index("optware_lifecycle_run_services_checked") < opt_start.rindex("optware_lifecycle_lock_release")
 
           start_gate = "if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d start; then"
@@ -2236,12 +2241,18 @@ jobs:
           assert "S02 with space" in opt_startup_test
           assert "partial-start rollback" in opt_startup_test
           assert "startup hook inherited lifecycle lock fd 9" in opt_startup_test
-          assert opt_umount.index("optware_lifecycle_lock_try_acquire") < opt_umount.index("mountpoint -q /opt")
-          unmounted_gate = opt_umount.index("if ! mountpoint -q /opt")
-          unmounted_end = opt_umount.index("\nfi", unmounted_gate)
-          unmounted_branch = opt_umount[unmounted_gate:unmounted_end]
+          unmount_mount_state = "optware_lifecycle_mount_state /opt /proc/mounts"
+          assert opt_umount.index("optware_lifecycle_lock_try_acquire") < opt_umount.index(unmount_mount_state)
+          unmounted_gate = opt_umount.index("if optware_mount_state=$(" + unmount_mount_state + "); then")
+          unmounted_case = opt_umount.index('case "$optware_mount_state" in', unmounted_gate)
+          unmounted_absent = opt_umount.index("absent)", unmounted_case)
+          unmounted_mounted = opt_umount.index("mounted)", unmounted_absent)
+          unmounted_end = opt_umount.index("*)", unmounted_mounted)
+          unmounted_branch = opt_umount[unmounted_absent:unmounted_mounted]
           assert "if ! optware_recover_unmounted_host_links; then" in unmounted_branch
           assert unmounted_branch.index("optware_recover_unmounted_host_links") < unmounted_branch.index("optware_lifecycle_lock_release")
+          assert "exit 0" in unmounted_branch
+          assert "cannot read a complete /proc/mounts inventory" in opt_umount[unmounted_gate:unmounted_end]
           assert "optware_lifecycle_mount_matches()" in opt_lock
           assert "NF != 6" in opt_lock and "found > 1" in opt_lock
           assert 'if optware_lifecycle_mount_matches "$1" "$2" /proc/mounts; then' in opt_umount
@@ -2561,8 +2572,11 @@ jobs:
           # lock before binding /opt and use the same failure-aware supervisor.
           mtd_branch = opt_mount.index("# Internal MTD/UBI startup is not covered by the removable-storage caller.")
           assert opt_mount.index(". /sbin/optware_lifecycle_lock.sh", mtd_branch) < opt_mount.index("optware_lifecycle_lock_acquire", mtd_branch)
-          assert opt_mount.index("optware_lifecycle_lock_acquire", mtd_branch) < opt_mount.index("mountpoint -q /opt")
-          assert opt_mount.index("optware_lifecycle_lock_acquire", mtd_branch) < opt_mount.index('mount -o bind "$2/opt" /opt')
+          mtd_mount_state = 'optware_lifecycle_mount_state "/opt" "/proc/mounts"'
+          mtd_mount_state_gate = opt_mount.index("if optware_mount_state=$(" + mtd_mount_state + "); then", mtd_branch)
+          assert opt_mount.index("optware_lifecycle_lock_acquire", mtd_branch) < mtd_mount_state_gate
+          assert mtd_mount_state_gate < opt_mount.index('mount -o bind "$2/opt" /opt')
+          assert 'mounted)' in opt_mount[mtd_mount_state_gate:] and 'absent)' in opt_mount[mtd_mount_state_gate:]
           assert "optware_lifecycle_run_services_checked /opt /opt/etc/init.d start" in opt_mount
           assert "for i in `ls /opt/etc/init.d/S??* 2>/dev/null`" not in opt_mount
           assert "${i} start" not in opt_mount
