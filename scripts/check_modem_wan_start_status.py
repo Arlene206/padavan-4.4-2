@@ -1504,9 +1504,9 @@ assert "configured LAN address recovery after reload failure was incomplete" in 
 assert "test_nvram_read_failure_preserves_live_address_without_clear_or_add" in LAN_ADDR6_RELOAD_POLICY_TEST
 clear_reload = compact(body(NET_LAN6_SOURCE, "clear_lan_addr6_for_reload(void)"))
 assert "return clear_if_addr6(IFNAME_BR);" in clear_reload
-add_reload = compact(body(NET_LAN6_SOURCE, "add_lan_addr6_for_reload(void *context)"))
+add_reload = compact_tokens(body(NET_LAN6_SOURCE, "add_lan_addr6_for_reload(void *context)"))
 assert 'errno=0;command_status=eval("ip","-6","addr","add",lan_addr6,"dev",IFNAME_BR);returnrc_service_eval_failure_errno(command_status,errno);' in add_reload
-restore_reload = compact(body(
+restore_reload = compact_tokens(body(
     NET_LAN6_SOURCE, "restore_lan_addr6_for_reload(void *context)"))
 assert 'errno=0;command_status=eval("ip","-6","addr","replace",lan_addr6,"dev",IFNAME_BR);returnrc_service_eval_failure_errno(command_status,errno);' in restore_reload
 assert "doSystem(" not in add_reload and "doSystem(" not in restore_reload

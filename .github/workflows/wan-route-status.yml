@@ -2132,8 +2132,10 @@ jobs:
           should_publish = body(ipv6_policy, "ipv6_restart_should_publish_type(")
           assert "return restart_status == 0;" in should_publish
           clear_neigh = body(net6, "clear_if_neigh6(char *ifname)")
+          clear_neigh_tokens = "".join(clear_neigh.split())
           assert "if (!ifname || !ifname[0])" in clear_neigh
-          assert 'return eval("ip", "-6", "neigh", "flush", "dev", ifname);' in clear_neigh
+          assert ('errno=0;command_status=eval("ip","-6","neigh","flush","dev",ifname);'
+                  "returnrc_service_eval_failure_errno(command_status,errno);") in clear_neigh_tokens
           net6_compact = "".join(net6.split())
           for signature, command in (
               ("intclear_all_addr6(void)", "ip -6 addr flush scope global"),
