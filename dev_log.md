@@ -1,3 +1,10 @@
+## 2026-12-30 — Bridge marker errno source-contract correction and handoff checkpoint
+
+- Main source/test slice `f4e1ffd2ba56404cb7b5aa8bf7627614d13d2481` normalizes both final LAN bridge reload-marker NVRAM write errors before recording them. Its first exact-SHA callback workflow failure was the stale source assertion in `check_lan_dhcp_deconfig.py`, not a production or bridge regression binary failure.
+- Child `ede7b5ae6e7ee6ec03e114d2873cc8ac1a95e78c` updates that checker to assert the actual capture macro at both call sites and strengthens the GNU89 regression's later `EIO` simulation. Its Actions snapshot at this checkpoint: 18 push runs; 18 success, 0 failure, 0 in progress, 0 queued/waiting.
+- Continued boot-path inspection through `init_router()`, loopback, DNSMasq, SMP affinity, detector startup, bridge initialization and RWFS mount setup. No second concrete defect was established in those inspected paths. The first focused next lead is to inspect the actual `router_runtime_nvram_reset_apply()` policy and verify first-error errno behavior across multiple callbacks; do not change it until the policy proves a mismatch.
+- No local MIPS firmware build or physical-router test was performed. Hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-30 — Repair the remaining LAN bridge marker source contract
 
 - Exact-SHA push run #52741648954 (`WAN DHCP callback state stability regression`) failed only at `scripts/check_lan_dhcp_deconfig.py:1385`: its source contract still required the two old raw `operation_status = nvram_set_int_temp(...)` assignments. The preceding DHCP, LAN callback and bridge C policy binaries passed; the failure was a stale textual contract after the intentional errno-capture macro conversion.
