@@ -1636,7 +1636,7 @@ restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)
 {
 	int dependency_status, saved_errno = 0;
 	int wan_l2tp_enabled = 0, vpnc_l2tp_enabled = 0;
-	int restore_status;
+	int restore_status, restore_errno = 0;
 
 	if (allow_server_listener != 0 && allow_server_listener != 1) {
 		errno = EINVAL;
@@ -1661,12 +1661,19 @@ restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)
 	 * A plain VPN stop and a restart whose core firewall/start failed may
 	 * restore WAN/VPNC clients, but must not re-publish the VPN server LNS.
 	 */
+	/* The dependency-read error is already saved separately above. Clear errno
+	 * so a failed start cannot inherit a stale value from that read. */
+	errno = 0;
 	restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :
 		safe_start_xl2tpd_clients_locked();
-	if (restore_status < 0)
+	if (restore_status < 0) {
+		restore_errno = vpn_server_restart_restore_failure_errno(
+			restore_status, errno);
 		logmessage(VPNS_LOG_NAME,
 			   "cannot restore shared xl2tpd daemon %s (status=%d, errno=%d)",
-			   phase, restore_status, errno ? errno : EIO);
+			   phase, restore_status, restore_errno);
+		rc_service_lifecycle_restore_errno(restore_errno);
+	}
 	if (dependency_status != 0) {
 		logmessage(VPNS_LOG_NAME,
 			   "cannot verify shared xl2tpd dependencies %s; restoration was attempted (errno=%d)",

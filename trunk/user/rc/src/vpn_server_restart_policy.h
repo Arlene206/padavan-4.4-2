@@ -33,6 +33,17 @@ vpn_server_restart_read_failure_errno(int read_status, int read_errno)
     return read_errno > 0 ? read_errno : EIO;
 }
 
+/* Capture a real restore failure before diagnostics can overwrite errno.
+ * Positive process-presence results are successful and carry no failure errno.
+ */
+static inline int
+vpn_server_restart_restore_failure_errno(int restore_status, int restore_errno)
+{
+    if (restore_status >= 0)
+        return 0;
+    return restore_errno > 0 ? restore_errno : EIO;
+}
+
 /* Unverified WAN remote-service readiness must not expose a VPN listener. */
 static inline int
 vpn_server_restart_wan_allows_start(int remote_service_status)

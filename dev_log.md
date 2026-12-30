@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve shared xl2tpd restore errno across diagnostics
+
+- Fixed a caller-backed VPN-server lifecycle defect in `restore_shared_xl2tpd_locked()`: a failed shared-daemon restart was logged before returning, but the logger could overwrite `errno`; `vpn_server_stop_restore_restore()` then copied that clobbered value into `state->restore_errno`. Also prevented a successful dependency read from leaving stale errno to be mistaken for the restore failure.
+- The restore result is now normalized by `vpn_server_restart_restore_failure_errno()`, captured before the diagnostic, and restored with `rc_service_lifecycle_restore_errno()` after logging. A dependency-read failure remains higher priority and continues to restore its separately saved errno. Positive process-presence success statuses remain successful.
+- Added GNU89-compatible policy regression coverage for saved errno, errno-less failure fallback, and nonnegative success statuses. Extended `scripts/check_vpn_server_lifecycle.py` to assert reset → restore → capture → diagnostic → errno restore → dependency handling → return ordering.
+- Local firmware build/hardware tests were not run in this connector-only environment; exact-SHA VPN Server Stability and other triggered Actions are the authoritative verification.
+
 ## 2026-12-30 — Repair handoff governance wording against documentation validator
 
 - AI handoff documentation run #52729499938 on `6ce4098b410937977d34be8853f8df4d91a5bf88` failed at the live handoff contract: it requires the literal rule `one atomic main commit`. The handoff described atomic commits but did not include that exact cross-session rule, and used `## Active implementation state` instead of the required `## Active task` heading.

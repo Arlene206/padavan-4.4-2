@@ -84,6 +84,24 @@ test_restart_policy_read_failure_errno_is_preserved(void)
 }
 
 static void
+test_shared_restore_failure_errno_is_preserved_after_diagnostic(void)
+{
+    int saved_errno;
+    int diagnostic_errno;
+
+    saved_errno = vpn_server_restart_restore_failure_errno(-1, ENOSPC);
+    diagnostic_errno = EBUSY; /* logmessage() may replace errno. */
+    assert(diagnostic_errno != saved_errno);
+    diagnostic_errno = vpn_server_restart_restore_failure_errno(-1,
+                                                                saved_errno);
+    assert(diagnostic_errno == ENOSPC);
+    assert(vpn_server_restart_restore_failure_errno(-1, 0) == EIO);
+    assert(vpn_server_restart_restore_failure_errno(-EIO, EACCES) == EACCES);
+    assert(vpn_server_restart_restore_failure_errno(0, EBUSY) == 0);
+    assert(vpn_server_restart_restore_failure_errno(1, EBUSY) == 0);
+}
+
+static void
 test_unlock_failure_is_returned_after_successful_operations(void)
 {
     assert(vpn_server_restart_first_error(0, -1) == -1);
@@ -358,6 +376,7 @@ main(void)
     test_first_failure_survives_later_restore_and_unlock_errors();
     test_first_errno_preserves_chronological_failure();
     test_restart_policy_read_failure_errno_is_preserved();
+    test_shared_restore_failure_errno_is_preserved_after_diagnostic();
     test_unlock_failure_is_returned_after_successful_operations();
     test_positive_wait_status_is_not_lost();
     test_wan_restart_failure_blocks_vpn_server_start();
