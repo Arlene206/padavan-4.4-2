@@ -1,3 +1,11 @@
+## 2026-12-29 — Restore handoff schema required by AI documentation gate
+
+- PID1 queue #52681091822 on `252186e9e6780a59ea9d37adc3b0018196257c5e` passed. Firewall Startup #52681091757 was still in progress at the prior check. AI handoff #52681091834 failed because the new handoff omitted validator-required headings and the exact conditional-checkpoint sentence; the checker reported `current handoff does not require an end-of-session accuracy checkpoint`.
+- Rebuilt `SESSION_HANDOFF.md` with the required Current repository state, Active task, Verification boundary and Exact first action sections; restored the continuous-execution and mandatory-checkpoint wording. The checkpoint is mandatory, while a document edit remains conditional on materiality.
+- The Adbyby checker correction from `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd` is already present and now expects `adbyby_run_action("restart")`. This commit fixes only the handoff validator blocker and records the exact observed gate state.
+
+---
+
 ## 2026-12-29 — Update Adbyby restart contract for normalized adapter
 
 - Exact-SHA Adbyby run #52680557059 on `9fc47d934f27a885da6bad5978d4036225db38a3` confirmed the new shared GNU89 ASan/UBSan regression and the extensive Adbyby shell regressions all PASS, but the final source contract still searched `restart_adbyby()` for the removed direct `eval()` call and failed at line 835.
