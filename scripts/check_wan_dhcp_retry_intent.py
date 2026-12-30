@@ -558,4 +558,49 @@ require(
     'returnEXIT_FAILURE;' in zcip_compact,
     "BusyBox zcip still aborts conflict recovery when address deconfiguration fails",
 )
+
+# A DHCP ACK callback can complete the lease transaction while retaining a
+# nonzero route/MTU or retry-marker status. Diagnostics and snapshot release
+# must not overwrite that selected primary status in errno.
+for callback_body, callback_label, retry_log_token in (
+    (
+        wan_bound,
+        "WAN",
+        'logmessage(log_prefix,"cannotpublishcompleteDHCPretry-markertupleon%s(status=%d)",',
+    ),
+    (
+        viptv_bound,
+        "IPTV",
+        'logmessage(log_prefix,"cannotpublishcompleteIPTVDHCPretry-markertuple(status=%d)",',
+    ),
+):
+    compact_body = callback_compact(callback_body)
+    callback_status_call = compact_body.index(
+        "callback_status=dhcp_bound_callback_status(route_setup_status,mtu_status);"
+    )
+    retry_publish = compact_body.index(
+        "publish_status=dhcp_wan_bound_retry_markers_publish(",
+        callback_status_call,
+    )
+    retry_accumulate = compact_body.index(
+        "callback_status=route_status_accumulate(callback_status,publish_status);",
+        retry_publish,
+    )
+    retry_log = compact_body.index(retry_log_token, retry_accumulate)
+    snapshot_release = compact_body.index(
+        "wan_dhcp_route_transition_snapshot_release(&route_context);",
+        retry_log,
+    )
+    errno_restore = compact_body.index(
+        "errno=callback_status;", snapshot_release
+    )
+    callback_return = compact_body.index(
+        "returncallback_status;", errno_restore
+    )
+    require(
+        callback_status_call < retry_publish < retry_accumulate < retry_log
+        < snapshot_release < errno_restore < callback_return,
+        f"{callback_label} DHCP callback restores accumulated primary errno after diagnostics and snapshot release",
+    )
+
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")

@@ -10619,6 +10619,8 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 			   wan_ifname, publish_status);
 
 	wan_dhcp_route_transition_snapshot_release(&route_context);
+	if (callback_status != 0)
+		errno = callback_status;
 	return callback_status;
 
 snapshot_publication_failed:
@@ -11064,6 +11066,8 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 			   publish_status);
 
 	wan_dhcp_route_transition_snapshot_release(&route_context);
+	if (callback_status != 0)
+		errno = callback_status;
 	return callback_status;
 
 snapshot_publication_failed:
