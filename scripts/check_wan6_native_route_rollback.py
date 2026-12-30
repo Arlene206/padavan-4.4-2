@@ -183,7 +183,7 @@ def main() -> None:
     assert "test_eval_wait_status_is_not_an_errno" in route_test
     assert "test_eval_wait_status_is_not_an_errno();" in route_test_main
 
-    dhcp_start_at = source.rindex("static int\\nstart_dhcp6c_with_settings(")
+    dhcp_start_at = source.rindex("static int" + chr(10) + "start_dhcp6c_with_settings(")
     dhcp_definition = source[dhcp_start_at:]
     dhcp_start = function_body(dhcp_definition, "start_dhcp6c_with_settings(")
     dhcp_compact = "".join(dhcp_start.split())
