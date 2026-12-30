@@ -1,3 +1,8 @@
+## 2026-12-30 — Match mandatory handoff checkpoint heading exactly
+
+- Exact-head AI handoff run #52723905181 on `9a73be6e304b5c64aa62ead6f4069b10281b21a1` still failed the checkpoint contract. The updated section contained the correct sentence, but its heading said `Mandatory end-of-session handoff checkpoint`; the validator requires the exact contiguous heading text `Mandatory handoff checkpoint`.
+- Corrected the heading without changing the accuracy-checkpoint rule or any source code.
+
 ## 2026-12-30 — Restore mandatory handoff accuracy checkpoint contract
 
 - Exact-head AI handoff run #52723581245 on `20a214ae0547f00050423a3b6daf4eeba77b7d27` rejected the refreshed handoff because it did not explicitly state the end-of-session accuracy checkpoint and conditional-document-edit rule. The prior handoff validator requires both `Mandatory handoff checkpoint` and the exact sentence `The checkpoint is mandatory; a document edit is conditional.`.
