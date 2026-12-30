@@ -246,13 +246,15 @@ assert "test_router_boot_listener_runtime_mode_reconciliation" in (
 
 wireguard_gate = body(SERVICES, "wireguard_start_authorization_status(void)")
 assert 'services_remote_listener_start_status("WireGuard")' in wireguard_gate
+wireguard_action = compact(body(SERVICES, "wireguard_run_action(const char *action)"))
+assert 'eval("/usr/bin/wireguard.sh",action)' in wireguard_action
 for signature, action in (("int start_wireguard(void)", "start"), ("int restart_wireguard(void)", "restart")):
     source = compact(body(SERVICES, signature))
     gate = "wireguard_start_authorization_status()"
+    dispatch = 'wireguard_run_action("' + action + '")'
     assert gate in source
-    assert source.index(gate) < source.index(
-        'eval("/usr/bin/wireguard.sh","' + action + '")'
-    )
+    assert dispatch in source
+    assert source.index(gate) < source.index(dispatch)
 
 vpn_start_body = body(VPN, "start_vpn_server_locked(void)")
 vpn_start = compact(vpn_start_body)

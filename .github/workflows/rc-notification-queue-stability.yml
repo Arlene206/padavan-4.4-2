@@ -737,6 +737,10 @@ jobs:
                           aldriver_listener < aldriver_listener_check < aldriver_errno_clear <
                           aldriver_eval < aldriver_normalize
                       )
+                  elif name == "sqm":
+                      assert 'return sqm_run_action("start");' in start_body
+                  elif name == "wireguard":
+                      assert 'return wireguard_run_action("start");' in start_body
                   else:
                       assert " != 1)" in start_body
                       assert "return 0;" in start_body
@@ -750,7 +754,7 @@ jobs:
                       assert 'service_enabled_mode_status("WireGuard","wireguard_enable",&wireguard_enable);' in compact_restart
                       assert "if(config_status!=0)returnconfig_status;" in compact_restart
                       assert "if(wireguard_enable!=1)returnstop_wireguard();" in compact_restart
-                      assert 'returneval("/usr/bin/wireguard.sh","restart");' in compact_restart
+                      assert 'returnwireguard_run_action("restart");' in compact_restart
                       assert "returnstart_wireguard();" not in compact_restart
                   elif name == "zerotier":
                       compact_restart = "".join(restart_body.split())
@@ -761,7 +765,7 @@ jobs:
                       assert 'service_enabled_mode_status("SQM","sqm_enable",&sqm_mode);' in compact_restart
                       assert "if(config_status!=0)returnconfig_status;" in compact_restart
                       assert "if(sqm_mode!=1)returnstop_sqm();" in compact_restart
-                      assert 'returneval("/usr/lib/sqm/run.sh","restart");' in compact_restart
+                      assert 'returnsqm_run_action("restart");' in compact_restart
                       assert "returnstart_sqm();" not in compact_restart
                   elif name == "aldriver":
                       compact_restart = "".join(restart_body.split())

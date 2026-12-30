@@ -1,3 +1,11 @@
+## 2026-12-29 — Align dependent source contracts with normalized launch adapters
+
+- Exact-SHA Actions review found two stale source-contract assertions after SQM/WireGuard adapter refactors: Firewall Startup Stability #52680098455 on `c763b770659abec178c8567b10864a3f85ddc09d` expected direct WireGuard `eval()`; PID 1 notification queue #52679956585 on `794fa26afff8af1137a7ac99d9d65b8a47370ebb` expected direct SQM/WireGuard launch expressions. Both failed before runtime regression steps.
+- Updated the firewall checker to verify the remote authorization gate precedes `wireguard_run_action()` and the helper owns `eval()`. Updated PID 1 embedded assertions to expect `sqm_run_action()` and `wireguard_run_action()` for start/restart. Production source is unchanged in this repair.
+- Parent main: `9fc47d934f27a885da6bad5978d4036225db38a3`. Fresh exact-head runs are required to validate these checker changes; older failures remain historical failures until a later SHA passes.
+
+---
+
 ## 2026-12-29 — Normalize Adbyby lifecycle launcher wait statuses
 
 - Caller-backed review found the RC stop/start/restart/update wrappers returned raw positive `eval()` child wait statuses. Firmware rollback calls `start_adbyby()` through an errno-style service callback, and the other wrappers feed the notification/action result contract; shell exits such as 1 or 17 could therefore leak as unrelated errno values.
