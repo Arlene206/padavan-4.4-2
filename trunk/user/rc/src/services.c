@@ -1237,7 +1237,7 @@ restart_infosvr_unlocked(void)
 	/* Do not attribute a stale configuration/readiness errno to this stop. */
 	errno = 0;
 	stop_status = stop_infosvr_unlocked();
-	stop_errno = errno;
+	stop_errno = infosvr_lifecycle_stop_errno(stop_status, errno);
 	process_state = process_inventory_scan("infosvr", &snapshot);
 	scan_error = snapshot.error;
 	if (!infosvr_restart_can_start(stop_status, process_state)) {

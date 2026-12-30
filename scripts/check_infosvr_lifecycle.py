@@ -174,7 +174,9 @@ config_read = restart.index('"adsc_enable", "1", 0, &enabled')
 config_failure = restart.index("if (config_status != 0)", config_read)
 stop_errno_reset = restart.rindex("errno = 0;", 0, restart.index("stop_status = stop_infosvr_unlocked();"))
 stop_call = restart.index("stop_status = stop_infosvr_unlocked();")
-stop_errno_capture = restart.index("stop_errno = errno;", stop_call)
+stop_errno_capture = restart.index(
+    "stop_errno = infosvr_lifecycle_stop_errno(stop_status, errno);", stop_call
+)
 presence_check = restart.index('process_state = process_inventory_scan("infosvr", &snapshot);')
 gate = restart.index("infosvr_restart_can_start(stop_status, process_state)")
 stop_error = restart.index("if (stop_status != 0)", gate)
@@ -192,6 +194,10 @@ launch = restart.index("return start_infosvr_enabled_unlocked();", disabled_retu
 assert config_read < config_failure < stop_errno_reset < stop_call < stop_errno_capture < presence_check < gate < stop_error < stop_return < busy_errno < failure < snapshot_release < stop_diagnostic < disabled < disabled_return < launch
 assert restart[stop_errno_reset:stop_call].strip() == "errno = 0;"
 assert "stop_errno > 0" in restart
+assert "stop_errno = errno;" not in restart
+assert "infosvr_lifecycle_stop_errno(stop_status, errno)" in restart
+assert "test_restart_stop_failure_restores_normalized_errno" in errno_test
+assert "test_restart_stop_failure_restores_normalized_errno();" in errno_test
 assert "complete process inventory confirms absence" in restart
 assert "return start_infosvr_unlocked();" not in restart
 assert "refusing infosvr restart: previous daemon absence is unconfirmed" in restart

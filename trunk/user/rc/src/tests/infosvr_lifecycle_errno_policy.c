@@ -54,15 +54,20 @@ test_stop_failure_errno_capture_and_fallback(void)
 }
 
 static void
-test_restart_stop_capture_ignores_prior_errno(void)
+test_restart_stop_failure_restores_normalized_errno(void)
 {
 	int stop_errno;
 
-	/* restart_infosvr_unlocked clears errno before invoking the stop. */
+	/* A stale readiness errno must not hide a stop failure without errno. */
 	errno = EACCES;
 	errno = 0;
 	stop_errno = infosvr_lifecycle_stop_errno(-1, errno);
 	assert(stop_errno == EIO);
+
+	/* The subsequent process scan/logging path must not overwrite this cause. */
+	errno = EBADF;
+	infosvr_lifecycle_restore_errno(stop_errno);
+	assert(errno == EIO);
 }
 
 int
@@ -71,7 +76,7 @@ main(void)
 	test_original_errno_survives_logging();
 	test_missing_errno_is_normalized();
 	test_stop_failure_errno_capture_and_fallback();
-	test_restart_stop_capture_ignores_prior_errno();
+	test_restart_stop_failure_restores_normalized_errno();
 	puts("infosvr lifecycle errno preservation policy: PASS");
 	return 0;
 }
