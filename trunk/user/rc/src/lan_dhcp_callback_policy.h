@@ -188,11 +188,35 @@ lan_dhcp_hosts_publish_with_retry_markers(
 		return EINVAL;
 	}
 
-	/* Pre-latch both records before any filesystem publication side effect. */
+	/*
+	 * Pre-latch both independent records before filesystem publication.
+	 * Either durable record is sufficient, but if both fail there is no
+	 * recovery signal after a process exit during a partial host-file update.
+	 */
 	errno = 0;
-	(void)queue_marker_operation(context, 1);
-	errno = 0;
-	(void)fallback_marker_operation(context, 1);
+	operation_status = queue_marker_operation(context, 1);
+	operation_errno = errno;
+	{
+		int queue_latch_error = lan_dhcp_hosts_retry_fallback_update_status(
+			operation_status, operation_errno);
+		int fallback_latch_status, fallback_latch_errno;
+		int fallback_latch_error;
+
+		errno = 0;
+		fallback_latch_status = fallback_marker_operation(context, 1);
+		fallback_latch_errno = errno;
+		fallback_latch_error = lan_dhcp_hosts_retry_fallback_update_status(
+			fallback_latch_status, fallback_latch_errno);
+
+		if (operation_status != 0 && fallback_latch_status != 0) {
+			first_marker_status = queue_latch_error ?
+				queue_latch_error : fallback_latch_error;
+			if (marker_status)
+				*marker_status = first_marker_status;
+			errno = first_marker_status;
+			return first_marker_status;
+		}
+	}
 
 	errno = 0;
 	publish_status = publish_operation(context);

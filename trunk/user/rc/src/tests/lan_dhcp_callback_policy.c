@@ -233,6 +233,59 @@ test_hosts_retry_marker_failure_keeps_fallback(void)
 	assert(lan_dhcp_hosts_retry_fallback_update_status(EIO, 0) == EIO);
 	assert(lan_dhcp_hosts_retry_fallback_update_status(-1, 0) == EIO);
 
+	/*
+	 * One durable retry record is enough to protect a partial publication.
+	 * A transient failure to latch the other record can be reconciled by the
+	 * post-publication update and must not suppress the host-file refresh.
+	 */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.queue_status[0] = -1;
+	fixture.queue_errno[0] = EBUSY;
+	assert(lan_dhcp_hosts_publish_with_retry_markers(
+		lan_dhcp_hosts_retry_test_publish,
+		lan_dhcp_hosts_retry_test_queue_marker,
+		lan_dhcp_hosts_retry_test_fallback_marker,
+		&fixture, &marker_status) == 0);
+	assert(strcmp(fixture.events, "QFPqf") == 0);
+	assert(fixture.publish_calls == 1);
+	assert(!fixture.queue_pending && !fixture.fallback_pending);
+	assert(marker_status == 0 && errno == 0);
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fallback_status[0] = -1;
+	fixture.fallback_errno[0] = ENOSPC;
+	assert(lan_dhcp_hosts_publish_with_retry_markers(
+		lan_dhcp_hosts_retry_test_publish,
+		lan_dhcp_hosts_retry_test_queue_marker,
+		lan_dhcp_hosts_retry_test_fallback_marker,
+		&fixture, &marker_status) == 0);
+	assert(strcmp(fixture.events, "QFPqf") == 0);
+	assert(fixture.publish_calls == 1);
+	assert(!fixture.queue_pending && !fixture.fallback_pending);
+	assert(marker_status == 0 && errno == 0);
+
+	/*
+	 * If neither persistent mechanism can latch the retry before publication,
+	 * fail closed: a partial hosts update must never start without recovery.
+	 */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.queue_status[0] = -1;
+	fixture.queue_errno[0] = EBUSY;
+	fixture.fallback_status[0] = -1;
+	fixture.fallback_errno[0] = ENOSPC;
+	marker_status = 0;
+	errno = 0;
+	assert(lan_dhcp_hosts_publish_with_retry_markers(
+		lan_dhcp_hosts_retry_test_publish,
+		lan_dhcp_hosts_retry_test_queue_marker,
+		lan_dhcp_hosts_retry_test_fallback_marker,
+		&fixture, &marker_status) == EBUSY);
+	assert(strcmp(fixture.events, "QF") == 0);
+	assert(fixture.queue_calls == 1 && fixture.fallback_calls == 1);
+	assert(fixture.publish_calls == 0);
+	assert(!fixture.queue_pending && !fixture.fallback_pending);
+	assert(marker_status == EBUSY && errno == EBUSY);
+
 	memset(&fixture, 0, sizeof(fixture));
 	fixture.publish_status = EIO;
 	fixture.publish_errno = EIO;
