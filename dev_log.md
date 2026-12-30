@@ -1,3 +1,10 @@
+## 2026-12-30 — Align watchdog launcher rollback contract matcher
+
+- The watchdog workflow's main inline source contract passed after it was updated to expect normalized `launch_errno`, but the next standalone checker still asserted that raw `launch_status` was passed as the rollback callback status. Exact-head run #52692020397 failed only at step 17 on that obsolete expectation.
+- Updated `check_watchdog_start_probe_errno.py` to require the normalized errno value for both rollback status and errno arguments. Production watchdog behavior is unchanged; raw launcher status remains available for diagnostics and postcondition handling.
+
+---
+
 ## 2026-12-30 — Fix PPP rollback source-slice regression matcher
 
 - The PPP rollback implementation and its status-domain C case are in place, but review of the new workflow checker found the Python source-slice boundary had been emitted with a double-escaped newline. That would search for literal backslash-n text instead of the next function declaration.
