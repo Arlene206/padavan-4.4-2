@@ -20,6 +20,23 @@ wsd_boot_info_is_space(unsigned char value)
 
 
 /*
+ * Values are comma-delimited by the -b boot-info syntax. Colons are ordinary
+ * value data (notably in URL schemes, IPv6 literals, and port numbers).
+ */
+static inline const char *
+wsd_boot_info_value_end(const char *value)
+{
+	const char *delimiter;
+
+	if (!value) {
+		errno = EINVAL;
+		return NULL;
+	}
+	delimiter = strchr(value, ',');
+	return delimiter ? delimiter : value + strlen(value);
+}
+
+/*
  * The configured key includes its trailing colon; the input span excludes
  * it. Require an exact key length before the case-insensitive comparison so
  * empty or abbreviated names cannot alias the first matching boot-info key.

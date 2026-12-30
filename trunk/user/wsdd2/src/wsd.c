@@ -180,10 +180,9 @@ int set_getresp(const char *str, const char **next)
 		goto exit;
 	val = p;
 
-	/* Look for end of value. */
-	while (*p && *p != ':' && *p != ',')
-		p++;
-	if (*p && *p != ',')
+	/* A value may itself contain colons, e.g. an HTTP/HTTPS URL. */
+	p = (char *)wsd_boot_info_value_end(val);
+	if (!p)
 		goto exit;
 
 	vallen = p - val;

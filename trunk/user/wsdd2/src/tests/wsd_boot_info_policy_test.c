@@ -105,6 +105,35 @@ test_boot_info_key_matching_requires_exact_length(void)
 	assert(!wsd_boot_info_key_matches("vendor:", NULL, 6));
 }
 
+static void
+test_value_end_preserves_colons_until_comma(void)
+{
+	static const char value[] =
+		"https://router.example:8443/path,model:ReadyNAS";
+	const char *end = wsd_boot_info_value_end(value);
+
+	assert(end == strchr(value, ','));
+	assert((size_t)(end - value) ==
+	       strlen("https://router.example:8443/path"));
+	assert(strncmp(value, "https://router.example:8443/path",
+	                (size_t)(end - value)) == 0);
+}
+
+static void
+test_value_end_uses_nul_when_no_comma(void)
+{
+	static const char value[] = "https://router.example:8443/path";
+	assert(wsd_boot_info_value_end(value) == value + strlen(value));
+}
+
+static void
+test_value_end_rejects_null(void)
+{
+	errno = 0;
+	assert(wsd_boot_info_value_end(NULL) == NULL);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -116,5 +145,8 @@ main(void)
 	test_duplicate_value_preserves_terminal_value();
 	test_duplicate_value_rejects_null();
 	test_boot_info_key_matching_requires_exact_length();
+	test_value_end_preserves_colons_until_comma();
+	test_value_end_uses_nul_when_no_comma();
+	test_value_end_rejects_null();
 	return 0;
 }
