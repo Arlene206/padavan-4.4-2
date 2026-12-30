@@ -1,3 +1,8 @@
+## 2026-12-30 — Update XY-C1 IPv6 reset-result source contract
+
+- XY-C1 validation on `4877df0dd023f467cbfb2317208967040855eff8` exposed one more stale assertion in the inline `Verify WAN IPv6 runtime metadata reset errors propagate` step: it expected `rc_first_service_start_status()` in the disabled-mode branch of `full_restart_ipv6()`. That branch now uses the same first-status/errno recorder as the rest of the restart path.
+- Updated the XY-C1 assertion to require the recorded `reset_wan6_vars()` result and its immediately captured errno, without weakening the existing wrapper/header and metadata-clear regression checks. No firmware production source changed.
+- The corrected XY-C1 workflow must be checked on its exact successor SHA for source-contract, cross-build, TRX verification, and artifact results. No physical router L4 validation is implied.
 ## 2026-12-30 — Align remaining IPv6 restart callers with errno recorder
 
 - On parent `4877df0dd023f467cbfb2317208967040855eff8`, exact-SHA push Actions reported 15 PASS, 2 FAIL, and one pending XY-C1 firmware validation. The two failures were stale source contracts, not failed product-code regressions: WAN route run #52736950492 still expected the previous `rc_first_service_start_status` aggregation; Process lifecycle run #52736950767 still counted the old aggregation in `scripts/check_dev_init_boot.py`.

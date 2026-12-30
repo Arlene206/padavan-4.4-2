@@ -1497,7 +1497,7 @@ jobs:
           assert "int reset_wan6_vars(void);" in header
           disable = net6.split("if (ipv6_type == IPV6_DISABLED)", 1)[1].split("} else {", 1)[0]
           assert "operation_status = reset_wan6_vars();" in disable
-          assert "restart_status = rc_first_service_start_status(restart_status" in disable
+          assert "rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);" in disable
           assert "test_metadata_clear_attempts_both_fields_and_preserves_first_error" in tests
           print("WAN IPv6 reset status reaches the IPv6 restart result; partial metadata clear remains tested: PASS")
           PY
