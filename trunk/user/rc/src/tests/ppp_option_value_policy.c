@@ -259,7 +259,8 @@ test_custom_text_cannot_load_pap_credentials_from_a_file(void)
 	const char *const blocked[] = {
 		"+ua /etc/shadow",
 		"+ua=/etc/shadow",
-		"+ua /tmp/attacker.credentials"
+		"+ua /tmp/attacker.credentials",
+		"+u\"a\" /etc/shadow"
 	};
 	size_t i;
 

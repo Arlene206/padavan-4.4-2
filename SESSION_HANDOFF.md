@@ -1,15 +1,15 @@
 ## Latest checkpoint — 2026-12-30
 
-- Live `main`: `1ab0b02101f6afc3e9b6e03b57ac13d22ab84fe4` (`fix(ppp): keep PAP credentials out of debug logs`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Exact-head PPP run `52861273647` for this SHA: C tokenization/ASan/UBSan regression step PASS and Python source-contract step PASS; the job was still in post-checkout cleanup at last poll. Workflow-size guard `52861273492` size-check step PASS. AI handoff contract and other sibling Actions were still running.
-- The previous commits block WAN-custom PPPD TTY command execution, wildcard character-device replacement, privileged log redirection (`logfile/logfd/nolog/nologfd`), and PAP `show-password` disclosure. Serial/USB modem options remain outside this WAN-only policy.
-- New source-audit finding: PPPD's `+ua <file>` handler reads the first two lines of a local file as PAP username/password, then sends the values to the peer. It opens the path after dropping only to `getuid()`; with pppd launched as root this remains root, so custom WAN text can turn local files into outbound PAP credentials. The next slice denies `+ua`, with regression/source-contract checks against `auth.c`'s `setupapfile()`.
-- L2TP is mode-dependent: kernel PPPoL2TP if available, otherwise a PTY with `tty_channel`; the LAC appends `file <pppoptfile>` after channel selection.
+- Source checkpoint: `a99ba706b15edd1a3a85f90cbf62ae9611ec3b0e` (`fix(ppp): block credential file exfiltration via +ua`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Exact-head PPP run state for this SHA: no run record was returned at the last poll. Previous SHA `5f457134885a023dddf20fb278fb4985ebff1598` PPP run `52861521283` PASS (C/ASan/UBSan regression, Python source contract); workflow-size guard `52861521372` PASS; AI handoff contract `52861521326` PASS.
+- WAN custom PPP options now reject TTY execution hooks, TTY wildcard character-device replacement, privileged logging controls (`logfile/logfd/nolog/nologfd`), PAP password logging (`show-password`), and the `+ua <file>` credential loader. The `+ua` path reads the first two lines of a local file as PAP username/password and sends those values to the peer; its `check_access()` only warns about loose permissions, and the real-UID drop does not isolate it when PPPD is launched as root.
+- This test-only follow-up covers quote-fragment tokenization (`+u"a"`) in addition to bare and equals forms, preventing obfuscated `+ua` from bypassing the deny rule.
+- L2TP is mode-dependent: kernel PPPoL2TP if available, otherwise a PTY with `tty_channel`; the LAC appends `file <pppoptfile>` after channel selection. WAN validator scope excludes serial/USB modem options.
 - No firmware cross-build or physical-router verification is claimed.
 
 ### First task for the next session
 
-Verify exact-head PPP Actions for the `+ua` file-to-PAP restriction and continue reviewing file-backed PPP options. Do not repeat startup recovery or reopen completed TTY/logging/PAP debug checks.
+Verify the exact-head PPP regression/source-contract run for `a99ba706b15edd1a3a85f90cbf62ae9611ec3b0e` and quoted `+ua` coverage; then continue review of file-backed PPP authentication options. Do not repeat startup recovery or reopen completed TTY/logging/PAP checks.
 
 # Session Handoff
 
