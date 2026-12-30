@@ -1,3 +1,9 @@
+## 2026-12-30 — Refresh cross-session handoff after LAN DHCP and bridge errno fixes
+
+- Replaced the stale BOUND-only handoff with the current exact state: BOUND/deconfig errno fixes and guest-isolation bridge status normalization are implemented; WAN DHCP, LAN bridge, Wireless radio state and Process inventory gates are PASS on their recorded SHAs.
+- Recorded the dev-log part-096 rolling rotation and the exact pending follow-ups: AI handoff docs on 7f30, XY-C1 and Wireless DBDC on c5abc. These remain pending at the time of this checkpoint; no firmware L3 or physical-router L4 result is inferred.
+- First action for the next GPT is to recheck these exact run IDs, inspect failed job logs, then continue the first still-open source-backed roadmap item.
+
 ## 2026-12-30 — Rotate development log after exact-head checker threshold
 
 - The exact-head AI handoff documentation run #52722776291 on `96ea89a8905e9b7005fab92e4232979aba490533` failed only because root `dev_log.md` had grown to 123 dated entries. Applied the repository's rolling-window policy: preserved the oldest 103 complete records verbatim in chronological order in `docs/dev-log/2026/12/part-096.md`, retained the newest 20 complete records at root, and updated the archive index. The pre-rotation source blob was `150fe8b6264ba9f6037e9ef09cefb6bcd9651d68`; archive blob is `3c94b0a07cc5e66f4a3d6ceaec48d49fc2ab3dbd`.
