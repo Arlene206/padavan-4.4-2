@@ -377,6 +377,38 @@ test_custom_text_cannot_override_rc_selected_authentication_credentials(void)
 }
 
 static void
+test_custom_text_cannot_override_rc_selected_ccp_encryption(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"noccp", "-ccp", "require-mppe", "+mppe", "nomppe", "-mppe",
+		"require-mppe-40", "+mppe-40", "nomppe-40", "-mppe-40",
+		"require-mppe-56", "+mppe-56", "nomppe-56", "-mppe-56",
+		"require-mppe-128", "+mppe-128", "nomppe-128", "-mppe-128",
+		"nomppe-stateful", "mppe-stateful",
+		"mppc", "+mppc", "nomppc", "-mppc",
+		"debug +mppe-\"128\"",
+		"debug nomppe-state\"ful\"",
+		"debug no\"ccp\"",
+		"debug -mpp\"c\""
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+
+	/* Comments and ordinary link tuning remain available. */
+	assert(ppp_option_text_escape(
+		"debug # MPPE/CCP settings remain RC-owned\nlcp-echo-interval 15",
+		out, sizeof(out)) == 0);
+	assert(strcmp(out,
+		"debug # MPPE/CCP settings remain RC-owned\nlcp-echo-interval 15") == 0);
+}
+
+static void
 test_custom_text_keeps_backslash_escapes_inert(void)
 {
 	char out[256];
@@ -775,6 +807,7 @@ main(void)
 	test_custom_text_cannot_load_pap_credentials_from_a_file();
 	test_custom_text_cannot_select_untrusted_chap_secrets_file();
 	test_custom_text_cannot_override_rc_selected_authentication_credentials();
+	test_custom_text_cannot_override_rc_selected_ccp_encryption();
 	test_custom_text_cannot_override_rc_selected_remote_auth_identity();
 	test_custom_text_keeps_backslash_escapes_inert();
 	test_custom_text_cannot_expose_pap_passwords();

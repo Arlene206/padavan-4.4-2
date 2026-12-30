@@ -14,6 +14,8 @@ on:
       - "trunk/user/xl2tpd/src/control.c"
       - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ccp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/Makefile"
       - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/chap-new.c"
@@ -40,6 +42,8 @@ on:
       - "trunk/user/xl2tpd/src/control.c"
       - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ccp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/Makefile"
       - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
@@ -83,6 +87,8 @@ jobs:
           pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
           pppd_upap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/upap.c")
           pppd_auth = read_source("trunk/user/pppd/ppp-2.4.7/pppd/auth.c")
+          pppd_ccp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ccp.c")
+          pppd_makefile = read_source("trunk/user/pppd/ppp-2.4.7/pppd/Makefile")
           pppd_chap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/chap-new.c")
           pppd_eap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/eap.c")
           pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
@@ -176,6 +182,18 @@ jobs:
           assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_auth
           assert "OPT_PRIO | OPT_STATIC | OPT_HIDE" in pppd_auth
           assert "test_custom_text_cannot_override_rc_selected_authentication_credentials" in ppp_policy_test
+          ccp_options = (
+              "noccp", "-ccp", "require-mppe", "+mppe", "nomppe", "-mppe",
+              "require-mppe-40", "+mppe-40", "nomppe-40", "-mppe-40",
+              "require-mppe-56", "+mppe-56", "nomppe-56", "-mppe-56",
+              "require-mppe-128", "+mppe-128", "nomppe-128", "-mppe-128",
+              "nomppe-stateful", "mppe-stateful", "mppc", "+mppc", "nomppc", "-mppc",
+          )
+          assert "MPPE=y" in pppd_makefile
+          for option in ccp_options:
+              assert re.search(r'\{\s*"' + re.escape(option) + r'"\s*,\s*o_bool\s*,', pppd_ccp)
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_override_rc_selected_ccp_encryption" in ppp_policy_test
           assert "if (explicit_remote || (remote_name[0] != 0 && rname[0] == 0))" in pppd_chap
           assert "get_secret(0, cs->name, rname, secret, &secret_len, 0)" in pppd_chap
           assert "if (explicit_remote ||" in pppd_eap
