@@ -737,8 +737,28 @@ try_wan_restart = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_
 require("status = rc_first_service_start_status(detect_link_status, wan_start_status);" in full_wan_restart and
         "status = rc_first_service_start_status(detect_link_status, status);" in try_wan_restart,
         "full and manual/automatic WAN reconnects must report detect_link reset failures after completing safe WAN startup")
-require("start_status = rc_first_service_start_status(start_status, operation_status);" in switch_restart,
-        "runtime VLAN restart must retain detect_link reset errors while continuing topology reconciliation")
+switch_restart_compact = " ".join(switch_restart.split())
+restart_detect_link = switch_restart_compact.index(
+    "operation_status = notify_reset_detect_link();"
+)
+restart_detect_errno = switch_restart_compact.index(
+    "operation_errno = errno;", restart_detect_link
+)
+restart_detect_record = switch_restart_compact.index(
+    "rc_service_start_record_first_failure(&start_status, &start_errno, operation_status, operation_errno);",
+    restart_detect_errno,
+)
+restart_vlan_apply_after_notify = switch_restart_compact.index(
+    "RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(0));",
+    restart_detect_record,
+)
+require(
+    restart_detect_link < restart_detect_errno < restart_detect_record <
+    restart_vlan_apply_after_notify and
+    "rc_service_lifecycle_restore_errno(start_errno);" in switch_restart_compact and
+    "return start_status;" in switch_restart_compact,
+    "runtime VLAN restart must retain detect_link reset errors and their errno while continuing topology reconciliation"
+)
 
 storm = body(lan, "switch_config_storm(void)")
 storm_code = " ".join(storm.split())
