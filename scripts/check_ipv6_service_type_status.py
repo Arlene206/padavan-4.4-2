@@ -280,7 +280,7 @@ assert "errno=0;status=(operation);" in native_macro_compact
 assert "failure_errno=status>0?status:(errno>0?errno:EIO);" in native_macro_compact
 
 native_address_eval = up_compact.index(
-    'errno=0;status=eval("ip","-6","addr","add",addr6_text,"dev",wan_ifname);'
+    'errno=0;status=WAN6_EVAL_STATUS(eval("ip","-6","addr","add",addr6_text,"dev",wan_ifname));'
 )
 native_address_failure = up_compact.index("if(status!=0){", native_address_eval)
 native_address_capture = up_compact.index(
@@ -1005,9 +1005,9 @@ assert "return wan6_down(wan_ifname, unit);" in disabled_start
 # tunnel; when no tunnel exists, orphaned route cleanup remains permitted.
 sit_start = function_body(wan6, "start_sit_tunnel_with_snapshot(")
 assert "start_sit_tunnel(int ipv6_type" in wan6  # exported compatibility ABI remains present
-sit_delete = sit_start.index('WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT)')
+sit_delete = sit_start.index('WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT)')
 sit_route_cleanup = sit_start.index("wan6_sit_route4_cleanup(unit)")
-sit_create = sit_start.index('WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT')
+sit_create = sit_start.index('WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT')
 assert sit_start.count("wan6_sit_route4_cleanup(unit);") == 1
 assert sit_delete < sit_route_cleanup < sit_create
 
@@ -1320,7 +1320,7 @@ for call in (
     "control_if_ipv6_autoconf(wan_ifname,0)",
     "control_if_ipv6_radv(wan6_ifname,0)",
     "control_if_ipv6_autoconf(wan6_ifname,0)",
-    'eval("ip","link","set","dev",IFNAME_SIT,"down")',
+    'WAN6_EVAL_STATUS(eval("ip","link","set","dev",IFNAME_SIT,"down"))',
     "clear_if_route6(wan6_ifname)",
     "clear_if_neigh6(wan6_ifname)",
     "clear_if_addr6(wan6_ifname)",

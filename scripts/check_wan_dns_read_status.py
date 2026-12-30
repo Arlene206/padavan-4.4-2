@@ -1532,9 +1532,9 @@ require("#define WAN6_SIT_READ_CHECK" in wan6_source and "errno = status;" in wa
         "SIT checked-read macro must preserve the original failure code")
 sit_compact = "".join(sit_body.split())
 presence_probe = sit_compact.index("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)")
-tunnel_delete = sit_compact.index('if(sit_if_exists){WAN6_SIT_CHECK(eval("ip","tunnel","del",IFNAME_SIT)')
+tunnel_delete = sit_compact.index('if(sit_if_exists){WAN6_SIT_EVAL_CHECK(eval("ip","tunnel","del",IFNAME_SIT)')
 route_cleanup = sit_compact.index("wan6_sit_route4_cleanup(unit)", tunnel_delete)
-tunnel_create = sit_compact.index('WAN6_SIT_CHECK(eval("ip","tunnel","add",IFNAME_SIT')
+tunnel_create = sit_compact.index('WAN6_SIT_EVAL_CHECK(eval("ip","tunnel","add",IFNAME_SIT')
 require(presence_probe < tunnel_delete < route_cleanup < tunnel_create,
         "SIT presence must be checked before replacement; retain the owned route until deletion succeeds")
 require("is_interface_exist(" not in sit_body,

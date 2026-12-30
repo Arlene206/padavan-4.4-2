@@ -1290,7 +1290,7 @@ jobs:
           assert "test_start_errno_uses_cleanup_error_after_successful_launch" in dhcp6_callback_test
           assert "static int\ndhcp6c_callback_start_errno(" in dhcp6_callback_policy
           assert "saved_errno = dhcp6c_callback_start_errno(start_status, start_errno," in dhcp6_start
-          assert dhcp6_start.index('eval("/sbin/dhcp6c"') < dhcp6_start.index("start_errno = errno;") < dhcp6_start.index("dhcp6c_callback_environment_clear(") < dhcp6_start.index("saved_errno = dhcp6c_callback_start_errno(")
+          assert (dhcp6_start.index("errno = 0;") < dhcp6_start.index('launch_status = eval("/sbin/dhcp6c"') < dhcp6_start.index("start_errno = rc_service_eval_failure_errno(launch_status, errno);") < dhcp6_start.index("start_status = launch_status == 0 ? 0 : start_errno;") < dhcp6_start.index("dhcp6c_callback_environment_clear(") < dhcp6_start.index("saved_errno = dhcp6c_callback_start_errno("))
           assert "static int\ndhcp6c_callback_environment_clear(" in dhcp6_callback_policy
           assert "cannot clear temporary callback environment during startup rollback" in dhcp6_start
           assert '#include "dhcp6c_config_file.h"' in wan6_source
@@ -1753,7 +1753,7 @@ jobs:
           assert "wan6_interface_presence_read(IFNAME_SIT,&interface_present)" in stop_tunnel_compact
           assert "if(status!=0)" in stop_tunnel_compact
           assert "if(!interface_present)return0;" in stop_tunnel_compact
-          assert 'returneval("ip","tunnel","del",IFNAME_SIT);' in stop_tunnel_compact
+          assert 'returnWAN6_EVAL_STATUS(eval("ip","tunnel","del",IFNAME_SIT));' in stop_tunnel_compact
           assert "is_interface_exist(" not in stop_tunnel
           assert "int stop_sit_tunnel(void)" in wan6_source
           assert "int control_if_ipv6_radv(const char *ifname, int enable);" in rc_header
@@ -1765,7 +1765,7 @@ jobs:
           teardown_ops = (
               "operation_status=control_if_ipv6_radv(wan_ifname,0);",
               "operation_status=control_if_ipv6_autoconf(wan_ifname,0);",
-              'operation_status=eval("ip","link","set","dev",IFNAME_SIT,"down");',
+              'operation_status=WAN6_EVAL_STATUS(eval("ip","link","set","dev",IFNAME_SIT,"down"));',
               "operation_status=clear_if_route6(wan6_ifname);",
               "operation_status=clear_if_neigh6(wan6_ifname);",
               "operation_status=clear_if_addr6(wan6_ifname);",
@@ -1776,7 +1776,7 @@ jobs:
           sit_link_down_guard = 'if(strcmp(wan6_ifname,IFNAME_SIT)==0&&sit_if_exists){'
           assert sit_link_down_guard in wan6_down_compact
           sit_link_down_body = wan6_down_compact[wan6_down_compact.index(sit_link_down_guard):]
-          sit_link_down_eval = 'operation_status=eval("ip","link","set","dev",IFNAME_SIT,"down");'
+          sit_link_down_eval = 'operation_status=WAN6_EVAL_STATUS(eval("ip","link","set","dev",IFNAME_SIT,"down"));'
           assert sit_link_down_body.index("errno=0;") < sit_link_down_body.index(sit_link_down_eval)
           # Presence probes complete before any interface mutation; the checked
           # SIT stop helper distinguishes absence from an indeterminate lookup.
@@ -1973,13 +1973,13 @@ jobs:
 
           assert 'doSystem("ip -6 addr add %s dev %s"' not in wan6_source
           assert wan6_source.count('eval("ip", "-6", "addr", "add",') == 4
-          assert 'return eval("ip", "-6", "addr", "add", address_arg, "dev", IFNAME_BR);' in wan6_source
+          assert 'return WAN6_EVAL_STATUS(eval("ip", "-6", "addr", "add", address_arg, "dev", IFNAME_BR));' in wan6_source
           sit_start = body(wan6_source, "start_sit_tunnel_with_snapshot(")
           sit_start_compact = "".join(sit_start.split())
           sit_presence_probe = "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)"
           sit_route_cleanup = "wan6_sit_route4_cleanup(unit)"
-          sit_existing_delete = 'if(sit_if_exists){WAN6_SIT_CHECK(eval("ip","tunnel","del",IFNAME_SIT)'
-          sit_new_tunnel = 'WAN6_SIT_CHECK(eval("ip","tunnel","add",IFNAME_SIT'
+          sit_existing_delete = 'if(sit_if_exists){WAN6_SIT_EVAL_CHECK(eval("ip","tunnel","del",IFNAME_SIT)'
+          sit_new_tunnel = 'WAN6_SIT_EVAL_CHECK(eval("ip","tunnel","add",IFNAME_SIT'
           assert sit_presence_probe in sit_start_compact
           assert sit_route_cleanup in sit_start_compact
           assert sit_existing_delete in sit_start_compact
@@ -2112,17 +2112,17 @@ jobs:
           # Require each high-risk side effect to be inside the status-gating
           # macro, not merely present somewhere in a function body.
           for marker in (
-              'WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT)',
-              'WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit"',
-              'WAN6_SIT_CHECK(eval("ip", "tunnel", "6rd", "dev", IFNAME_SIT',
+              'WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT)',
+              'WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit"',
+              'WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "6rd", "dev", IFNAME_SIT',
               "wan6_sit_endpoint_route_add_status(",
               "WAN6_SIT_CHECK(control_if_ipv6_radv(IFNAME_SIT, 0)",
-              'WAN6_SIT_CHECK(eval("ip", "link", "set", "mtu", sit_mtu_text',
+              'WAN6_SIT_EVAL_CHECK(eval("ip", "link", "set", "mtu", sit_mtu_text',
               "WAN6_SIT_CHECK(control_if_ipv6(IFNAME_SIT, 1)",
               "WAN6_SIT_CHECK(clear_if_addr6(IFNAME_SIT)",
-              'WAN6_SIT_CHECK(eval("ip", "-6", "addr", "add", addr6s',
-              'WAN6_SIT_CHECK(eval("ip", "-6", "route", "add", "default", "dev", IFNAME_SIT, "metric", "2048")',
-              'WAN6_SIT_CHECK(eval("ip", "-6", "route", "add", "default", "via", wan_gate6, "dev", IFNAME_SIT, "metric", "1")',
+              'WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "addr", "add", addr6s',
+              'WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "route", "add", "default", "dev", IFNAME_SIT, "metric", "2048")',
+              'WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "route", "add", "default", "via", wan_gate6, "dev", IFNAME_SIT, "metric", "1")',
           ):
               assert marker in sit_start, f"SIT operation not status-gated: {marker}"
           assert "doSystem(" not in wan6_source
@@ -2149,7 +2149,7 @@ jobs:
               assert marker in native_start, f"native IPv6 operation not status-gated: {marker}"
           native_start_compact = "".join(native_start.split())
           static_addr_call = native_start_compact.index(
-              'status=eval("ip","-6","addr","add",addr6_text,"dev",wan_ifname);'
+              'status=WAN6_EVAL_STATUS(eval("ip","-6","addr","add",addr6_text,"dev",wan_ifname));'
           )
           static_addr_success = native_start_compact.index(
               "if(status==0)address_added=1;", static_addr_call
