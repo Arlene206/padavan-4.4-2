@@ -391,11 +391,153 @@ wsd_http_host_unreserved(unsigned char value)
 static inline int
 wsd_http_host_sub_delimiter(unsigned char value)
 {
-	return value == '!' || value == ' HTTP/1.0 is
- * supported, and RFC 9110 §2.5 requires a recipient to process a higher
- * minor version of a supported major version as its highest supported
- * minor version. Other major versions are syntactically valid but unsupported.
- * Return zero for supported versions or an HTTP error status for rejection.
+	return value == '!' || value == '$' || value == '&' ||
+	       value == 0x27 || value == '(' || value == ')' ||
+	       value == '*' || value == '+' || value == ',' ||
+	       value == ';' || value == '=';
+}
+
+static inline int
+wsd_http_host_hex_digit(unsigned char value)
+{
+	return (value >= '0' && value <= '9') ||
+	       (value >= 'A' && value <= 'F') ||
+	       (value >= 'a' && value <= 'f');
+}
+
+/* Validate the bracketed IPvFuture alternative from RFC 3986. */
+static inline int
+wsd_http_host_ipvfuture_is_valid(const unsigned char *value, size_t length)
+{
+	size_t index = 1, version_digits = 0, address_chars = 0;
+
+	if (!value || length < 4 || (value[0] != 'v' && value[0] != 'V'))
+		return 0;
+	while (index < length && wsd_http_host_hex_digit(value[index])) {
+		++index;
+		++version_digits;
+	}
+	if (version_digits == 0 || index >= length || value[index++] != '.')
+		return 0;
+	for (; index < length; ++index) {
+		if (!wsd_http_host_unreserved(value[index]) &&
+		    !wsd_http_host_sub_delimiter(value[index]) &&
+		    value[index] != ':')
+			return 0;
+		++address_chars;
+	}
+	return address_chars != 0;
+}
+
+/* A Host field is one URI authority, not an unparsed header extension. */
+static inline int
+wsd_http_host_value_is_valid(const char *value)
+{
+	const unsigned char *start, *end, *host_end, *cursor, *port;
+	size_t host_length;
+
+	if (!value)
+		return 0;
+	start = (const unsigned char *)value;
+	while (*start == ' ' || *start == '\t')
+		++start;
+	end = start + strlen((const char *)start);
+	while (end > start && (end[-1] == ' ' || end[-1] == '\t'))
+		--end;
+	if (start == end)
+		return 0;
+
+	if (*start == '[') {
+		const unsigned char *close;
+		char address[INET6_ADDRSTRLEN];
+		struct in6_addr parsed_address;
+
+		close = memchr(start + 1, ']', (size_t)(end - start - 1));
+		if (!close || close == start + 1)
+			return 0;
+		host_length = (size_t)(close - start - 1);
+		if (!wsd_http_host_ipvfuture_is_valid(start + 1, host_length)) {
+			if (host_length >= sizeof(address))
+				return 0;
+			memcpy(address, start + 1, host_length);
+			address[host_length] = '\0';
+			if (inet_pton(AF_INET6, address, &parsed_address) != 1)
+				return 0;
+		}
+		cursor = close + 1;
+		if (cursor == end)
+			return 1;
+		if (*cursor++ != ':')
+			return 0;
+		port = cursor;
+	} else {
+		host_end = memchr(start, ':', (size_t)(end - start));
+		if (host_end) {
+			/* Unbracketed IPv6 literals are not valid URI authorities. */
+			if (memchr(host_end + 1, ':', (size_t)(end - host_end - 1)))
+				return 0;
+			port = host_end + 1;
+		} else {
+			host_end = end;
+			port = end;
+		}
+		if (host_end == start)
+			return 0;
+		for (cursor = start; cursor < host_end; ++cursor) {
+			if (wsd_http_host_unreserved(*cursor) ||
+			    wsd_http_host_sub_delimiter(*cursor))
+				continue;
+			if (*cursor == '%' && host_end - cursor >= 3 &&
+			    wsd_http_host_hex_digit(cursor[1]) &&
+			    wsd_http_host_hex_digit(cursor[2])) {
+				cursor += 2;
+				continue;
+			}
+			return 0;
+		}
+	}
+	for (cursor = port; cursor < end; ++cursor) {
+		if (*cursor < '0' || *cursor > '9')
+			return 0;
+	}
+	return 1;
+}
+
+/*
+ * Recognize Host without accepting malformed field-name lookalikes. The
+ * parser separately rejects duplicate occurrences for every HTTP version.
+ */
+static inline int
+wsd_http_host_header_value(const char *line, const char **value)
+{
+	static const char field[] = "Host";
+	const char *cursor;
+
+	if (!line || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (strncasecmp(line, field, sizeof(field) - 1) != 0)
+		return 0;
+	cursor = line + sizeof(field) - 1;
+	if (*cursor != ':') {
+		if (*cursor == '\0' || *cursor == ' ' || *cursor == '\t') {
+			errno = EINVAL;
+			return -1;
+		}
+		return 0;
+	}
+	++cursor;
+	while (*cursor == ' ' || *cursor == '\t')
+		++cursor;
+	*value = cursor;
+	return 1;
+}
+
+/*
+ * HTTP/1.0 is supported. HTTP/1.1 semantics also apply to higher minor
+ * versions of HTTP/1.x. The caller validates the exact HTTP/DIGIT.DIGIT
+ * grammar first; other major versions are rejected with status 505.
  */
 static inline int
 wsd_http_request_version_status(const char *version)

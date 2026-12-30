@@ -419,7 +419,7 @@ test_idle_client_deadline(void)
 int
 main(void)
 {
-test_http_request_requires_host_for_http11_semantics();
+	test_http_request_requires_host_for_http11_semantics();
 	test_host_header_field_recognition();
 	test_host_authority_validation();
 	test_http_request_version_validation();
