@@ -86,9 +86,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Check the new exact-head Process lifecycle push run for the SQM adapter matcher correction. If it fails, inspect the first causal assertion in the job log and fix only the stale contract or a proven production defect.
-2. The service-status regression is already confirmed compiled and executed on run #52692609893 (step 45); `test_multiwan_cleanup_eval_wait_status_is_errno_normalized` is called from its `main()`. The PPP callback lock/state regression and compact rollback source assertion also passed on that run (step 81 / source-contract block).
-3. XY-C1 Build, TRX verification and artifact upload are already PASS on production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); do not repeat that build for checker-only changes. Continue the caller-backed audit of remaining raw `eval()` wait-status returns in RC callers, preserving the errno-style callback contracts.## Mandatory handoff checkpoint
+1. Check the new exact-head Process inventory/lifecycle push run for the watchdog marker correction. If it fails, inspect the first causal assertion in the job log; production `start_watchdog()` already normalizes the launcher wait status and this checker now expects `launch_errno` for both rollback status and errno.
+2. The service-status regression is confirmed compiled and executed on run #52692609893 (step 45), including the Multi-WAN exit-37-to-EIO case; the PPP callback lock/state regression and compact PPP source contract also passed there (step 81 / source block).
+3. XY-C1 Build, TRX verification and artifact upload are PASS on production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289). Continue the caller-backed audit of remaining raw `eval()` wait-status returns in RC services while preserving authorization gates and lifecycle locks.## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 

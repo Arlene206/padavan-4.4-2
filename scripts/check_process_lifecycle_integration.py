@@ -4337,7 +4337,7 @@ assert "kill_services(" not in watchdog_start_stop
 assert "watchdog_process_scan(&snapshot, scan_error)" in watchdog_start_scan
 assert "process_snapshot_release(&snapshot)" in watchdog_start_scan
 for marker in (
-    'launch_status, launch_errno, "launcher"',
+    'launch_errno, launch_errno, "launcher"',
     'wait_status, wait_errno, "initial readiness wait"',
     '-1, scan_error, "process inventory"',
     '-1, EIO, "invalid process inventory state"',

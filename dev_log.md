@@ -1,3 +1,10 @@
+## 2026-12-30 — Align watchdog rollback matcher with normalized errno status
+
+- Exact Process inventory/lifecycle run #52695216496 on SHA `1d40ee8fcabfb44e63aa1f7dacc14f06088b022f` passed the preceding service-status, PPP rollback, SQM adapter, and broad RC integration checks, then failed only at the watchdog start rollback marker. The checker expected raw `launch_status` plus `launch_errno`, while `start_watchdog()` correctly normalizes the wait status with `rc_service_eval_failure_errno()` and passes `launch_errno` as both rollback status and errno.
+- Updated the stale source matcher to require the normalized errno-style callback arguments. No production C changed. Exact-head Process lifecycle Actions must rerun this checker.
+
+---
+
 ## 2026-12-30 — Align SQM lifecycle source contract with errno-normalizing adapter
 
 - Exact Process lifecycle run #52692609893 on checker SHA `0a50027fa3eb45f6a5735f11634dcb58d1ff323f` passed the GNU89/Werror/ASan/UBSan `service_start_status.c` compile-and-run step (#45), including the Multi-WAN child-wait-status-to-EIO case; the PPP callback lock/state regression and compact rollback source contract also passed. It failed only at the final shared integration checker because an older SQM assertion still required direct `eval("/usr/lib/sqm/run.sh")` inside `start_sqm()`.
