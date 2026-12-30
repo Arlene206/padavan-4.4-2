@@ -1,3 +1,10 @@
+## 2026-12-29 catch-up rolling-window rotation — part-095
+
+- [part-095.md](2026/12/part-095.md) — 144 complete records preserved verbatim in chronological order, from **2026-12-30 — Generalize wireless MLME early-failure source contract** through **2026-12-29 — Refresh the mandatory cross-session handoff checkpoint**; 115544 UTF-8 bytes; Git blob `4e92246e29dac4a335b78dc709de9d1d2c8d3b3f`.
+- The pre-rotation root `dev_log.md` contained 164 dated records (source blob `74d9b201b39c12282a3906274e7838edccb27e65`). To recover after crossing the 120-record threshold, the oldest 144 complete records are preserved in part-095 and the newest 20 remain at root.
+
+| `docs/dev-log/2026/12/part-095.md` | 144 | 2026-12-30 — Generalize wireless MLME early-failure source contract → 2026-12-29 — Refresh the mandatory cross-session handoff checkpoint | 115544 | `4e92246e29dac4a335b78dc709de9d1d2c8d3b3f` |
+
 ## 2026-12-29 rolling-window rotation — part-094
 
 - [part-094.md](2026/12/part-094.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-29 — Align main AP source checker with raw errno path** through **2026-12-30 07:02 UTC+8 — Update downstream IPv6 integration contracts for ordered flush**; 89193 UTF-8 bytes; Git blob `5a5b1ea80e6bee5a930ab74c26208ea2cef27dd7`.
