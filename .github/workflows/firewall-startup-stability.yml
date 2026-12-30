@@ -759,7 +759,7 @@ jobs:
           assert "static int vpn_server_boot_start_allowed;" in services
           assert "services_set_upnp_boot_start_allowed(int allow_upnp_start)" in services
           assert "services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)" in services
-          service_start = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+          service_start = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
           assert "if (upnp_boot_start_allowed)" in service_start
           assert "start_upnp()" in service_start
           assert "if (vpn_server_boot_start_allowed)" in service_start

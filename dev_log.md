@@ -1,3 +1,10 @@
+## 2026-12-30 — Finish firewall workflow alignment with boot rollback errno API
+
+- Exact Firewall Startup Stability run #52839347169 on SHA `5bd070443968ea989b53cb74e2b8ec26d15153a7` passed the required NAT/DMZ, IPv4 source, and workflow path assertions before failing at the embedded `body()` extraction for `start_services_once()`: it still requested the removed two-argument signature. The current production declaration/definition and PID 1 call use both fatal rollback status and errno outputs.
+- Prior corrections had updated the `rc.h` prototype assertion (#9256) and the PID 1 call-site assertion (#5bd), but this separate function-body marker remained stale. Update its exact three-argument signature; no production source changes.
+- The optional-app lifecycle checker was repaired in parallel by exact main SHA `d3161fde1e6272a54d7be126ef68d4329cf53109` (four markers); its Process lifecycle run #52839488739 was IN_PROGRESS at checkpoint. AI handoff documentation and workflow-size checks on #5bd passed; current exact-head runs remain to be reconciled.
+- Wireless production builds #52838677387 (XY-C1 Build) and #52838677548 (both DBDC boards) were still running on the unchanged production-source tree. No firmware L3 or router L4 claim; no local compile/build or hardware test was performed.
+
 ## 2026-12-30 — Align optional-app source checker with the boot rollback ABI
 
 - Exact process-inventory/lifecycle run #52838677530 on `bbac5767eb323830b2d5c70ba689909eba2ef2bd` had passed SCUT credential parsing, ttyd lifecycle, and autostart checks, then failed in `scripts/check_optional_app_start_status.py`: four DNS Forwarder, Ralink IAPPD and ttyd source-body extractions still matched the removed two-output-argument `start_services_once()` signature.

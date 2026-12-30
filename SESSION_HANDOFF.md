@@ -6,17 +6,23 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `1923756b9d393aa23e37479c61475bb232f66b3e` — `test(httpd): track protected PPP option names`. The production source changes are in `e25249e838509d183f277b4eb98d14a0a8cecbd9` (authoritative IPv6CP setting after custom PPP options) and `985235d2ea926ffbc0ae8de53e10a0ad283e03e7` (protect RC-owned PPP callback link identity); subsequent `1d4b4b9656d9442b081db092929e54b7c026fc59` and current `main` are checker/handoff updates only.
-- Exact-source host verification: e252 IPv6 service-type regression #52829123358 PASS and PPP options file #52829123332 PASS. On production source SHA 985, IPv6 service-type #52829856302, PPP options file #52829856360, process inventory/lifecycle #52829856693 and #52829856991, and NVRAM transaction audit #52829856374 PASS. PPP token workflow initially failed at its Python source contract; corrected contract is exact #52830079605 PASS. HTTPD initially failed at a stale old helper-name assertion; updated broad contract is exact #52830297926 PASS. Current-main #192 exact Actions: HTTPD, AI handoff docs #52830297940, workflow-size guard #52830297904, 802.1x and all triggered MiniUPnP checks PASS.
-- Exact production-source firmware validation for SHA `985235d2ea926ffbc0ae8de53e10a0ad283e03e7` remains pending: XY-C1 #52829856415 is at `Build XY-C1`; Wireless DBDC #52829856508 has both JCG-836PRO/MT7615 and JCG-Q10Pro/MT7915 cross-build jobs in progress. Do not claim L3 until XY Build + TRX + artifact and both DBDC board outputs pass. No local compiler or cross-build was run in this environment.
-- Earlier PPPoE-MWAN orphan route/rule cleanup source SHA `0c18150731cf2af3e609943fa987d40320aa8be4` is now L3 verified: exact XY-C1 run #52825454867 completed SUCCESS, including Build XY-C1, TRX verification and artifact upload. This closes that earlier task; newer PPP source SHA 985 still needs its own firmware check.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
-- Startup protocol, relay records and branch recovery were completed once. Do not repeat broad startup recovery. PR #1 remains closed/unmerged and stale; do not advance or delete legacy `work/*` refs.
-- Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering, fail-closed behavior and rollback semantics. Physical-router L4 remains NOT VERIFIED.
-- Product SHA `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` has its own exact-source XY-C1 and both DBDC Actions PASS (L3 verified). No router hardware run was performed.
+- Repository: `Arlene206/padavan-4.4-2`; current parent main is `d3161fde1e6272a54d7be126ef68d4329cf53109`. The next atomic checkpoint is based on this exact SHA; its resulting revision is the live main head after expected-SHA CAS.
+- Production baseline includes `4fcff551104595d6761800b858e8c8f13cf1a4c5` (wireless 802.1X failed-start rollback status/errno through PID 1) and `02115b8593417f4b33e65717e7db540c8c3408d0` (preserve selected radio-stop errno across retry diagnostics). Recent commits `9256b03e8ffeaee263ee0c95333a02dc57d532f7`, `5bd070443968ea989b53cb74e2b8ec26d15153a7`, and `d3161fde1e6272a54d7be126ef68d4329cf53109` are workflow/checker/devlog alignment only; current checkpoint is also workflow/handoff/log only.
+- The RC module-load inline contract passed on #9256 exact run #52839048636. The optional-app lifecycle checker has four 3-argument marker repairs on d316; Process lifecycle run #52839488739 was IN_PROGRESS at last observation.
+- Firewall Startup Stability failed on #5bd exact run #52839347169 at one remaining inline body marker for `start_services_once()`. Its earlier #9256 failure #52839048620 was the stale PID 1 call-site assertion. The present checkpoint updates the remaining function-body marker; validate the exact resulting SHA.
+- On exact #5bd: AI handoff docs #52839347207 PASS; workflow-size guard #52839347195 PASS; Firewall #52839347169 FAIL only at the stale function-body marker; other triggered tests were partly PASS / partly IN_PROGRESS. On d316, Process #52839488739 and AI docs #52839488820 were IN_PROGRESS.
+- Production cross-builds #52838677387 (XY-C1, Build step still IN_PROGRESS) and #52838677548 (JCG-Q10Pro/MT7915 plus JCG-836PRO/MT7615) were IN_PROGRESS on the unchanged production-source tree. Do not claim firmware L3 until XY Build/TRX/artifact and both DBDC jobs PASS.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and read-only. Legacy `work/*` refs and stale PR #1 are not development targets.
+- Startup protocol, relay records and branch recovery were already completed once. Do not repeat broad startup recovery. Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering and fail-closed behavior. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
+
+### Firewall Startup Stability and optional-app lifecycle source-contract alignment
+
+- The production `start_services_once()` API is now three-argument: `fatal_rollback_status` plus `fatal_rollback_errno`, propagated through PID 1.
+- The RC module-load embedded workflow marker was fixed in `9256b03e8ffeaee263ee0c95333a02dc57d532f7`; exact run #52839048636 PASS. The firewall workflow's stale header assertion was fixed on 9256, and its stale PID 1 call-site assertion was fixed in `5bd070443968ea989b53cb74e2b8ec26d15153a7`; the same firewall run on 5bd then exposed one remaining stale body-extraction marker. This checkpoint fixes that last known two-argument firewall marker.
+- The optional-app checker had four stale body markers for DNS Forwarder, Ralink IAPPD, SCUT/MentoHUST and ttyd. They were corrected in `d3161fde1e6272a54d7be126ef68d4329cf53109`; Process lifecycle #52839488739 is the exact-head run and was IN_PROGRESS at last observation. Its full test sequence may surface further failures; inspect each actual failed step/log.
+- This checkpoint changes the firewall workflow marker and updates handoff/log only. It does not modify production C.
 
 ### PPP WAN custom-option policy ownership — HOST ACTIONS PASS; TARGET BUILDS PENDING
 
@@ -105,22 +111,23 @@ Poll the two exact production-source builds for `985235d2ea926ffbc0ae8de53e10a0a
 
 ## Verification boundary
 
-- Latest production source SHA `985235d2ea926ffbc0ae8de53e10a0ad283e03e7`: PPP token source regression passes on corrected exact workflow #52830079605; IPv6 service-type #52829856302, PPP options file #52829856360, process inventory/lifecycle #52829856693 and #52829856991, and NVRAM #52829856374 PASS. XY-C1 #52829856415 and DBDC #52829856508 remain IN_PROGRESS.
-- Current main SHA `1923756b9d393aa23e37479c61475bb232f66b3e`: HTTPD #52830297926, AI handoff docs #52830297940, workflow-size guard #52830297904, 802.1x #52830297932 and all triggered MiniUPnP runs #52830297807, #52830297954, #52830297990, #52830297957, #52830297836 and #52830297865 PASS.
-- PPP policy checker repair SHA `1d4b4b9656d9442b081db092929e54b7c026fc59`: exact PPP option-value workflow #52830079605 PASS, including GNU89 ASan/UBSan token tests and RC-owned link identity source contract. Earlier failure was the test's escaped function-boundary delimiter, not production C.
-- HTTPD broad contract repair SHA `1923756b9d393aa23e37479c61475bb232f66b3e`: exact run #52830297926 PASS. Earlier #52829856204 / #52830079900 failures were stale checks for the old `ppp_option_text_reject_ipparam` name after generalizing the scanner; the current checker now verifies both `ipparam` and `linkname`.
-- PPPoE-MWAN numeric private table source SHA `0c18150731cf2af3e609943fa987d40320aa8be4`: exact XY-C1 #52825454867 completed SUCCESS including firmware build, TRX verification and artifact upload. This earlier source chain is L3 verified. No physical-router L4 has been performed.
-- No local compiler, board cross-build, shell harness or firmware build was run in this session; all stated host and target results are from exact GitHub Actions runs. No router hardware test result is claimed.
+- Production C remains unchanged by the recent workflow/checker patches. The relevant implementation baselines are `4fcff551104595d6761800b858e8c8f13cf1a4c5` and `02115b8593417f4b33e65717e7db540c8c3408d0`.
+- Exact #9256 run #52839048636 (RC module load) PASS. #5bd AI docs #52839347207 and workflow-size #52839347195 PASS. #5bd Firewall #52839347169 FAIL at its last stale body extractor: log traceback reaches `body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")` after NAT/DMZ and IPv4 contract assertions pass. The previous #9256 Firewall #52839048620 failed one earlier stale call-site assertion; that was fixed on #5bd. Current checkpoint fixes the remaining body marker.
+- Exact d316 Process run #52839488739 and AI docs #52839488820 were IN_PROGRESS. The process checker now contains four updated three-argument body markers; require the complete Process lifecycle job to pass before closing the slice.
+- XY-C1 #52838677387: all host checks completed successfully; `Build XY-C1` still IN_PROGRESS, TRX/artifact not yet run. DBDC #52838677548: both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds IN_PROGRESS. These use the unchanged production-source tree. L3 remains NOT VERIFIED until every required step passes.
+- No local compiler, cross-build, firmware artifact or router hardware test was run in this slice. Physical-router L4 remains NOT VERIFIED.
+
 
 ### Historical verification records
 
 ## Exact first action for the next GPT
 
-1. Continue polling exact production source SHA `985235d2ea926ffbc0ae8de53e10a0ad283e03e7`: XY-C1 run #52829856415 and Wireless DBDC run #52829856508. Require Build + TRX + artifact PASS on XY-C1 and on both JCG-836PRO/MT7615 and JCG-Q10Pro/MT7915 jobs before marking current PPP source L3 verified.
-2. Treat PPP token regression #52830079605, broad HTTPD #52830297926, AI docs #52830297940 and workflow-size guard #52830297904 as PASS. Do not repeat those completed checks unless source/path changes.
-3. Earlier PPPoE-MWAN cleanup SHA `0c18150731cf2af3e609943fa987d40320aa8be4` already has exact XY Build/TRX/artifact PASS (#52825454867), so that task is closed.
-4. While builds are pending, continue an independent concrete source/test task. Keep one logical change per atomic full-tree commit and update main only with non-forced expected-SHA CAS.
-5. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` is read-only. Physical-router L4 is NOT VERIFIED.
+1. Fetch live `main` and inspect the exact push run for Firewall Startup Stability triggered by this workflow marker repair. Require the entire `Verify required NAT restore gates WAN startup` step and job to PASS; repair any newly exposed stale assertion, using its exact traceback.
+2. Reconcile exact d316 Process lifecycle #52839488739 and AI docs #52839488820. Process has four updated optional-app boot markers; if it fails later, fix the next concrete checker or production defect, then rerun.
+3. Reconcile the parent #5bd AI docs/workflow-size PASS and current commit's full exact-SHA runs; do not attribute old SHA failure to corrected source unless the path is unchanged.
+4. Continue XY-C1 #52838677387 and DBDC #52838677548: require Build + TRX + artifact for XY-C1 and both DBDC board outputs before claiming L3. Pending firmware checks do not block other independent source tasks.
+5. Keep one logical slice per full-tree commit, update main only with non-forced expected-SHA CAS, preserve the immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 is NOT VERIFIED.
+
 
 ## Mandatory handoff checkpoint
 
