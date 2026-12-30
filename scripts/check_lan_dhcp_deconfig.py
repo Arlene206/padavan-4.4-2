@@ -1249,13 +1249,13 @@ assert "test_lan_start_first_errno_survives_later_diagnostics" in open(
 ).read()
 for operation, diagnostic in (
     ("operation_status=start_udhcpc_lan(lan_ifname);",
-     'logmessage(LOGNAME,"LAN DHCP client launch failed'),
+     'logmessage(LOGNAME,"LANDHCPclientlaunchfailed'),
     ("operation_status=notify_run_detect_internet(60);",
-     'logmessage(LOGNAME,"LAN Internet monitor startup incomplete'),
+     'logmessage(LOGNAME,"LANInternetmonitorstartupincomplete'),
     ("operation_status=lan_up_manual(lan_ifname,lan_dname);",
-     'logmessage(LOGNAME,"manual LAN gateway/resolver setup failed'),
+     'logmessage(LOGNAME,"manualLANgateway/resolversetupfailed'),
     ("operation_status=add_static_lan_routes(lan_ifname);",
-     'logmessage(LOGNAME,"LAN static route installation failed'),
+     'logmessage(LOGNAME,"LANstaticrouteinstallationfailed'),
 ):
     call_at = lan_start_tight.index(operation)
     record_at = lan_start_tight.index(

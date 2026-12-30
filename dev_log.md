@@ -1,3 +1,8 @@
+## 2026-12-30 — Match compact LAN startup diagnostic strings
+
+- Exact-head WAN DHCP run #52725826404 on `05c75080aeaef076152588b897f3b93432d2e46b` failed in the new source-order checker because it compared whitespace-compacted source against diagnostic strings that still contained spaces. Independently rechecked the four call/record/log sequences in the current `start_lan()`; all have first-failure capture between the failing operation and its log.
+- Updated the checker needles to the whitespace-compacted strings. This is checker-only; no production behavior changed.
+
 ## 2026-12-30 — Align LAN DHCP checker with first-errno policy
 
 - The 05c750 source commit replaced `start_lan()`'s status-only aggregation with the shared first-failure recorder, but the older LAN DHCP checker still required the previous `rc_first_service_start_status()` call in the AP protocol-failure branch. Updated that one source-contract expectation to require the errno-aware recorder. Existing assertions already require no legacy aggregation and capture-before-diagnostic ordering for DHCP, monitor, manual and static-route failures.
