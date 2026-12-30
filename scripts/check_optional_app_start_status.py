@@ -166,7 +166,31 @@ def check_dns_forwarder_rc_shutdown_registration():
     assert stop_body.index("return stop_status;") > stop_guard
 
     stop_wrapper = extract_c_function_body(services, "stop_dnsforwarder(void)")
-    assert 'eval("/usr/bin/dns-forwarder.sh","stop")' in stop_wrapper
+    start_wrapper = extract_c_function_body(services, "start_dnsforwarder(void)")
+    restart_wrapper = extract_c_function_body(services, "restart_dnsforwarder(void)")
+    action_helper = extract_c_function_body(
+        services, "dns_forwarder_run_action(const char *action)"
+    )
+
+    for wrapper, action in (
+        (stop_wrapper, "stop"),
+        (start_wrapper, "start"),
+        (restart_wrapper, "restart"),
+    ):
+        assert f'return dns_forwarder_run_action("{action}");' in wrapper
+
+    launch_call = 'launch_status = eval("/usr/bin/dns-forwarder.sh", action);'
+    errno_clear = action_helper.index("errno = 0;")
+    launch_at = action_helper.index(launch_call)
+    errno_capture = action_helper.index("launch_errno = errno;", launch_at)
+    success_gate = action_helper.index("if (launch_status == 0)", errno_capture)
+    normalize = action_helper.index("failure_errno = rc_service_eval_failure_errno(", success_gate)
+    diagnostic = action_helper.index("logmessage(LOGNAME,", normalize)
+    errno_restore = action_helper.index("errno = failure_errno;", diagnostic)
+    failure_return = action_helper.index("return failure_errno;", errno_restore)
+    assert errno_clear < launch_at < errno_capture < success_gate < normalize
+    assert normalize < diagnostic < errno_restore < failure_return
+    assert "return launch_status;" not in action_helper
 
     rc_source = RC_SOURCE.read_text()
     shutdown_body = extract_c_function_body(rc_source, "shutdown_router(int level)")

@@ -1,3 +1,11 @@
+## 2026-12-29 — Repair optional-app and AI handoff exact-head checks
+
+- Exact SHA `8a5d65bc2af21f1919a6a73b17ea8e94f2fb5a51` Process lifecycle run #52682659102 failed at the optional-app source checker because it expected a direct DNS Forwarder `eval()` in `stop_dnsforwarder()`. The production wrapper correctly routes through `dns_forwarder_run_action()`; updated the checker to validate stop/start/restart routing and the adapter's clear → eval → capture → normalize → log → errno-restore sequence.
+- Exact SHA `8a5d65bc2af21f1919a6a73b17ea8e94f2fb5a51` AI handoff docs run #52682659176 failed because the handoff heading lacked the required literal `the`. Restored the exact schema heading and recorded both failures plus the next caller-backed audit action.
+- Checker and handoff governance repair only; no product source changed. Fresh exact-SHA Actions validation is pending after the atomic commit. No local full checkout, MIPS build, firmware artifact or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Correct optional daemon source-checker newline marker
 
 - Review of `23c6f49564f0e03fa14eebce20c0bc9e2971ce1b` found the new `extract_c_function_body()` signature in `check_optional_app_start_status.py` had a doubled backslash before `n`, so it searched for literal backslash+n rather than the line break before the helper body.
