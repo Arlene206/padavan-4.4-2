@@ -733,14 +733,32 @@ assert "get_ipv6_type()" not in lan_hosts
 lan_start = function_body(net_lan, "start_lan(int is_ap_mode")
 start_read = lan_start.index("get_ipv6_type_status(&ipv6_type)")
 start_error = lan_start.index("if (ipv6_type_status != 0)", start_read)
-start_reload = lan_start.index("reload_lan_addr6()", start_error)
-start_aggregate = lan_start.index(
-    "start_status = rc_first_service_start_status(start_status, operation_status);",
+type_record = lan_start.index(
+    "rc_service_start_record_first_failure(",
+    lan_start.index("operation_status = ipv6_type_status;", start_error),
+)
+start_reload = lan_start.index("operation_status = reload_lan_addr6();", start_error)
+reload_record = lan_start.index(
+    "rc_service_start_record_first_failure(",
     start_reload,
 )
-start_bridge = lan_start.index("config_bridge(is_ap_mode)", start_aggregate)
-assert start_read < start_error < start_reload < start_aggregate < start_bridge
-assert "operation_status = ipv6_type_status;" in lan_start[start_error:start_reload]
+reload_diagnostic = lan_start.index(
+    "LAN IPv6 address reload failed (status=%d)",
+    reload_record,
+)
+start_bridge = lan_start.index("operation_status = config_bridge(is_ap_mode);")
+bridge_record = lan_start.index(
+    "rc_service_start_record_first_failure(",
+    start_bridge,
+)
+errno_restore = lan_start.index(
+    "rc_service_lifecycle_restore_errno(start_errno);",
+    bridge_record,
+)
+assert start_read < start_error < type_record < start_reload
+assert start_reload < reload_record < reload_diagnostic
+assert reload_diagnostic < start_bridge < bridge_record < errno_restore
+assert "start_status = rc_first_service_start_status(" not in lan_start
 assert "get_ipv6_type()" not in lan_start
 
 

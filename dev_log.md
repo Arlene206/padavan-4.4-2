@@ -1,3 +1,9 @@
+## 2026-12-30 — Align IPv6 checked-read integration with LAN first-errno startup
+
+- Exact-head IPv6 service-type run #52725826445 on `05c75080aeaef076152588b897f3b93432d2e46b` passed the compiled IPv6 service-type and LAN IPv6 snapshot regressions, then failed only in `scripts/check_ipv6_service_type_status.py:737`: it still searched for the removed status-only `rc_first_service_start_status()` aggregation inside `start_lan()`.
+- Updated the source contract to verify checked IPv6 type read → first-failure capture on read error → IPv6 reload → first-failure capture before diagnostics → bridge startup capture → final saved-errno restoration, and to reject the old aggregator. No production source changed.
+- The exact-head workflow for this checker correction will be the test gate; no hardware validation is inferred.
+
 ## 2026-12-30 — Verify LAN first-errno propagation and close the XY-C1 L3 gate
 
 - Latest production-source fix in this sequence is `05c75080aeaef076152588b897f3b93432d2e46b`: `start_lan()` captures the first failure's status/errno before later diagnostics and restores errno on return; `service_start_status.c` adds `test_lan_start_first_errno_survives_later_diagnostics`.
