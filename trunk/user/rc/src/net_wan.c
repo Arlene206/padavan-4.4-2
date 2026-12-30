@@ -11094,7 +11094,8 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 
 	wan_dhcp_route_transition_snapshot_release(&route_context);
 	if (callback_status != 0)
-		errno = callback_status;
+		rc_service_lifecycle_restore_errno(rc_service_start_status_errno(
+			callback_status, callback_failure_errno));
 	return callback_status;
 
 snapshot_publication_failed:
