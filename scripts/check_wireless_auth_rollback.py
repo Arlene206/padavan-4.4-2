@@ -75,10 +75,14 @@ xy = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 service_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 require('#include "wireless_auth_start_rollback_policy.h"' in services,
         "missing rollback policy include")
-require("if (!fatal_rollback_status)" in service_body and
-        "*fatal_rollback_status = 0;" in service_body,
-        "fatal output pointer not validated and initialized")
+service_compact = "".join(service_body.split())
+require("if(!fatal_rollback_status||!fatal_rollback_errno)" in service_compact and
+        "*fatal_rollback_status=0;*fatal_rollback_errno=0;" in service_compact,
+        "fatal rollback status and errno outputs not validated and initialized")
+require("wireless_auth_start_rollback_operation_errno" in policy,
+        "missing primary rollback errno selector")
 
+service_compact = "".join(service_body.split())
 for band, start, stop, radio, rollback, stop_auth, stop_radio in (
     ("5GHz", "wl_auth_start_status", "wl_auth_stop_status", "wl_radio_stop_status",
      "wl_rollback_status", "stop_8021x_wl()", "wireless_restart_stop_band_with_retry(1)"),
@@ -92,19 +96,42 @@ for band, start, stop, radio, rollback, stop_auth, stop_radio in (
             band + " rollback policy not invoked")
     require(f"*fatal_rollback_status = {rollback};" in service_body,
             band + " fatal result not propagated")
+    radio_errno = radio.replace("_status", "_errno")
+    auth_errno = stop.replace("_status", "_errno")
+    require(f"{radio_errno} = errno;" in service_body,
+            band + " radio-stop errno not captured")
+    require(f"{auth_errno} = errno;" in service_body,
+            band + " authenticator-stop errno not captured")
+    require(f"*fatal_rollback_errno=rc_service_start_status_errno({rollback},"
+            f"wireless_auth_start_rollback_operation_errno({radio},{radio_errno},{auth_errno}));"
+            in service_compact,
+            band + " primary rollback errno not propagated")
 
+require("test_startup_retry_errno_follows_selected_stop" in
+        (RC / "tests/wireless_restart_policy.c").read_text(),
+        "missing stop-retry errno decision-table regression")
 wifi_stop = body(wifi_source, "wireless_restart_stop_band_with_retry(int is_5g)")
 wifi_stop_compact = "".join(wifi_stop.split())
-require("first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();" in wifi_stop_compact and
-        "retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();" in wifi_stop_compact,
-        "wireless rollback stop helper must retry a complete band shutdown")
-require("returnwireless_restart_stop_retry_status(first_status,retry_status);" in wifi_stop_compact,
-        "wireless rollback stop helper must propagate the final retry result")
+require("errno=0;first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();" in wifi_stop_compact and
+        "first_errno=errno;" in wifi_stop_compact and
+        "errno=0;retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();" in wifi_stop_compact and
+        "retry_errno=errno;" in wifi_stop_compact,
+        "wireless rollback stop helper must capture both stop errnos")
+require("if(first_status==0){errno=0;return0;}" in wifi_stop_compact and
+        "result_status=wireless_restart_stop_retry_status(first_status,retry_status);" in wifi_stop_compact and
+        "errno=wireless_restart_stop_retry_errno(first_status,first_errno,retry_status,retry_errno);" in wifi_stop_compact and
+        "returnresult_status;" in wifi_stop_compact,
+        "wireless rollback stop helper must restore errno selected by the status policy")
 retry_policy = body(restart_policy, "wireless_restart_stop_retry_status(")
 require("if (retry_status == 0)" in retry_policy and
         "return 0;" in retry_policy and
         "return first_status != 0 ? first_status : retry_status;" in retry_policy,
         "wireless retry policy must accept successful recovery and preserve the first failure otherwise")
+retry_errno_policy = body(restart_policy, "wireless_restart_stop_retry_errno(")
+require("if (retry_status == 0)" in retry_errno_policy and
+        "return 0;" in retry_errno_policy and
+        "return first_status != 0 ? first_errno : retry_errno;" in retry_errno_policy,
+        "wireless retry errno policy must match the selected status")
 
 compact = "".join(service_body.split())
 next_band_gate = "if(!wireless_auth_start_next_band_allowed(*fatal_rollback_status))"
@@ -144,6 +171,7 @@ for case in (
     "test_positive_radio_shutdown_failure_is_fatal",
     "test_radio_error_precedes_skipped_authenticator_cleanup",
     "test_first_cleanup_error_is_preserved",
+    "test_rollback_errno_follows_the_primary_cleanup_failure",
     "test_next_band_allowed_after_complete_rollback",
     "test_next_band_blocked_after_incomplete_rollback",
     "Wireless 802.1X failed-start rollback policy: PASS",
@@ -183,22 +211,30 @@ require("return radio_stop_status == 0;" in cleanup_body,
 
 init_body = body(rc_source, "init_router(void)")
 compact_init = "".join(init_body.split())
-require("intwireless_auth_rollback_status=0;" in compact_init,
-        "PID 1 rollback status not initialized")
-require("start_services_once(is_ap_mode,&wireless_auth_rollback_status)" in compact_init,
-        "PID 1 does not receive rollback status")
+require("intwireless_auth_rollback_status=0;" in compact_init and
+        "intwireless_auth_rollback_errno=0;" in compact_init,
+        "PID 1 rollback status/errno outputs not initialized")
+require("start_services_once(is_ap_mode,&wireless_auth_rollback_status,&wireless_auth_rollback_errno)" in compact_init,
+        "PID 1 does not receive both rollback outputs")
 require("if(wireless_auth_rollback_status!=0)" in compact_init,
         "PID 1 is not fail-closed")
-fatal_return = compact_init.index(
-    "returnINIT_ROUTER_RESULT_FATAL;",
-    compact_init.index("if(wireless_auth_rollback_status!=0)")
+rollback_gate = compact_init.index("if(wireless_auth_rollback_status!=0)")
+diagnostic = compact_init.index("errno=%d", rollback_gate)
+errno_restore = compact_init.index(
+    "rc_service_lifecycle_restore_errno(wireless_auth_rollback_errno);",
+    diagnostic
 )
+fatal_return = compact_init.index("returnINIT_ROUTER_RESULT_FATAL;", errno_restore)
+require(rollback_gate < diagnostic < errno_restore < fatal_return,
+        "PID 1 must log and restore rollback errno before returning fatal")
 for later in ("notify_leds_detect_link()", "start_rwfs_optware()",
               'system("/usr/bin/copyscripts.sh")'):
     require(fatal_return < compact_init.index(later),
             "boot continues after incomplete rollback: " + later)
-require("int start_services_once(int is_ap_mode, int *fatal_rollback_status,;" in rc_header,
-        "rc.h prototype mismatch")
+rc_header_compact = "".join(rc_header.split())
+require("intstart_services_once(intis_ap_mode,int*fatal_rollback_status,int*fatal_rollback_errno);" in
+        rc_header_compact,
+        "rc.h must declare both rollback status and errno outputs")
 
 pull = process.index("\n  pull_request:")
 jobs = process.index("\njobs:")

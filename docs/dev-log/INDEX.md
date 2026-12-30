@@ -1,3 +1,10 @@
+## 2026-12-30 rolling-window rotation — part-097
+
+- [part-097.md](2026/12/part-097.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-30 — Correct AliyunDrive storage checker dispatch assertion** through **2026-12-30 — Harden PPPoE-MWAN orphan cleanup against named route-table aliases**; 137258 UTF-8 bytes; Git blob `4fe362b2f9fc22dd1217717f634c62383aaad967`.
+- The pre-rotation root `dev_log.md` contained 123 dated records (source blob `c1d0f6db666b081703073523521b02be90a74ffb`). The oldest 100 complete records were archived without rewriting; the newest 23 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-097.md` | 100 | 2026-12-30 — Correct AliyunDrive storage checker dispatch assertion → 2026-12-30 — Harden PPPoE-MWAN orphan cleanup against named route-table aliases | 137258 | `4fe362b2f9fc22dd1217717f634c62383aaad967` |
+
 ## 2026-12-30 rolling-window rotation — part-096
 
 - [part-096.md](2026/12/part-096.md) — 103 complete records preserved verbatim in chronological order, from **2026-12-29 — Continued RC errno and WAN6 lifecycle hardening** through **2026-12-30 — Make Aliddns launcher checker whitespace tolerant**; 114943 UTF-8 bytes; Git blob `3c94b0a07cc5e66f4a3d6ceaec48d49fc2ab3dbd`.

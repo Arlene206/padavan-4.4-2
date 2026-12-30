@@ -192,9 +192,10 @@ assert "boot_services_status, wan_start_status);" not in normalized_init
 
 assert "one or more boot service startup operations failed" in init
 assert "int wireless_auth_rollback_status = 0;" in init
+assert "int wireless_auth_rollback_errno = 0;" in normalized_init
 service_call = (
     "int service_start_status = start_services_once( is_ap_mode, "
-    "&wireless_auth_rollback_status);"
+    "&wireless_auth_rollback_status, &wireless_auth_rollback_errno);"
 )
 assert service_call in normalized_init
 assert (

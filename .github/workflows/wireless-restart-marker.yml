@@ -531,20 +531,39 @@ jobs:
           assert "if(retry_status==0)return0;" in policy_retry
           assert "returnfirst_status!=0?first_status:retry_status;" in policy_retry
 
+          policy_retry_errno = "".join(body(
+              policy, "wireless_restart_stop_retry_errno("
+          ).split())
+          assert "if(retry_status==0)return0;" in policy_retry_errno
+          assert "returnfirst_status!=0?first_errno:retry_errno;" in policy_retry_errno
+
           stop_retry = "".join(body(
               source, "wireless_restart_stop_band_with_retry(int is_5g)"
           ).split())
           assert stop_retry.count("stop_wifi_all_wl()") == 2
           assert stop_retry.count("stop_wifi_all_rt()") == 2
           first_stop = stop_retry.index(
-              "first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();"
+              "errno=0;first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();"
           )
-          early_return = stop_retry.index("if(first_status==0)return0;")
+          first_errno = stop_retry.index("first_errno=errno;", first_stop)
+          early_return = stop_retry.index("if(first_status==0){errno=0;return0;}", first_errno)
           retry_stop = stop_retry.index(
-              "retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();"
+              "errno=0;retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();",
+              early_return
           )
-          assert first_stop < early_return < retry_stop
-          assert "wireless_restart_stop_retry_status(first_status,retry_status)" in stop_retry
+          retry_errno = stop_retry.index("retry_errno=errno;", retry_stop)
+          log_finish = stop_retry.index("logmessage(", retry_errno)
+          retry_result = stop_retry.index(
+              "result_status=wireless_restart_stop_retry_status(first_status,retry_status);",
+              log_finish
+          )
+          errno_restore = stop_retry.index(
+              "errno=wireless_restart_stop_retry_errno(first_status,first_errno,retry_status,retry_errno);",
+              retry_result
+          )
+          return_status = stop_retry.index("returnresult_status;", errno_restore)
+          assert first_stop < first_errno < early_return < retry_stop < retry_errno < log_finish < retry_result < errno_restore < return_status
+          assert "test_startup_retry_errno_follows_selected_stop" in tests
 
           for signature in (
               "restart_wifi_wl(int radio_on, int need_reload_conf)",
