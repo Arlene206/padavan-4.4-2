@@ -1,3 +1,12 @@
+## 2026-12-29 — Watchdog shared-latch regression and checkpoint
+
+- Current head: `2bd0c9f30200ab6c8ad52f186d7265e02409669c`; frozen backup unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Production fix `84ac015368e512f1b7ad8ccd74225bba7330bf5a` shares the per-band wireless reload-marker retry latch between manual cache refresh and timer reconciliation. Added a regression for failed manual clear/readback followed by timer invalidation.
+- Checker follow-ups: `74271e19ae7c93bda75662e5d890e288c0f5a196` fixed the manual retry-gate matcher; `65da645089ac53b323eb5d108426b461b7f43cbb` fixed the two remaining scheduler assertions that referenced the old local latch. Current test extension `2bd0c9f30200ab6c8ad52f186d7265e02409669c` covers successful-write/readback-error and invalid-marker cases.
+- Exact current-head Actions observed PASS: watchdog #52654244654, process lifecycle #52654244655, AI handoff #52654244832, 802.1x #52654244826, HTTPD #52654244776, AP/router #52654244693, and the listed MiniUPnP regressions. NVRAM transaction audit #52654244741 was still in progress; XY-C1 #52654244951 was host-only with Build/TRX/artifact steps skipped.
+- Product-source XY-C1 #52653785000 on `84ac015` was still building; TRX verification and artifact upload were pending. Hardware L4 remains unverified. See `SESSION_HANDOFF.md` for exact next actions and prior checker-failure history.
+
+---
 ## 2026-12-29 — Cover malformed readback values in the shared wireless retry latch
 
 - Extended the watchdog GNU89 regression around `watchdog_wireless_reload_marker_retry_pending_after_write()`: a successful write must not leave deferred work even when readback would fail, while an invalid checked marker (2 or -1) must remain UNKNOWN and retain the retry latch.
