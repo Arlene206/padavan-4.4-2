@@ -6797,6 +6797,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 			} else {
 				errno = 0;
 				route_status = eval(script_postw, "up", wan_ifname, wan_addr);
+				route_status = rc_service_eval_failure_errno(route_status, errno);
 				first_failure_errno = rc_service_start_first_negative_errno(
 					status, first_failure_errno, route_status, errno);
 				status = route_status_accumulate(status, route_status);
@@ -6831,6 +6832,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 	} else if (pppoemwan_enabled) {
 		errno = 0;
 		route_status = eval("/usr/bin/detect.sh");
+		route_status = rc_service_eval_failure_errno(route_status, errno);
 		first_failure_errno = rc_service_start_first_negative_errno(
 			status, first_failure_errno, route_status, errno);
 		status = route_status_accumulate(status, route_status);

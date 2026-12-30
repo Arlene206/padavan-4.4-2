@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize WAN-up optional hook eval statuses
+
+- The startup mirror of the teardown defect was confirmed by tracing `wan_up_internal_with_route_status()` into `start_wan_internal()`: post-up and PPPoE-MWAN `detect.sh` hook positive `eval()` statuses flowed into `wan_start_status`, then downstream errno normalization could misreport child exit 17 as errno 17.
+- Added errno reset / eval-specific normalization before startup status aggregation for both optional hooks. Extended `check_modem_wan_start_status.py` to enforce the reset → eval → `rc_service_eval_failure_errno()` ordering. The existing shared helper regression covers positive exit-code and captured-errno mappings.
+- New source/checker SHA needs exact-head Actions; the preceding WAN-down slice is in commit `550955f0aec6fd1d4c466b349388ba7ebf50d1cc`. Process lifecycle's prior stale launcher matcher was corrected in `7dfebbed884da9d3b56ad77e9ce269d64905e92d`.
+
+---
+
 ## 2026-12-29 — Align telnetd launcher integration contract
 
 - Exact-head Process inventory/lifecycle Action #52672196957 failed at `scripts/check_process_lifecycle_integration.py:5132`. Its assertion searched for `rc_service_start_failure_errno()` after `eval("telnetd")`, but production correctly normalized the eval return through `rc_service_eval_failure_errno()`; the generic start helper belongs to later readiness waits.

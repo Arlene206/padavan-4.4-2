@@ -1619,6 +1619,19 @@ wan_up_internal = body(WAN_SOURCE, "wan_up_internal_with_route_status(char *wan_
 assert "char script_postw[] = SCRIPT_POST_WAN;" in wan_up_internal
 assert "const char *script_postw" not in wan_up_internal
 assert 'eval(script_postw, "up", wan_ifname, wan_addr);' in wan_up_internal
+wan_up_compact = "".join(wan_up_internal.split())
+post_up_eval = wan_up_compact.index('route_status=eval(script_postw,"up",wan_ifname,wan_addr);')
+post_up_errno_clear = wan_up_compact.rfind("errno=0;", 0, post_up_eval)
+post_up_normalize = wan_up_compact.index(
+    "route_status=rc_service_eval_failure_errno(route_status,errno);", post_up_eval
+)
+assert post_up_errno_clear < post_up_eval < post_up_normalize
+mwan_up_eval = wan_up_compact.index('route_status=eval("/usr/bin/detect.sh");')
+mwan_up_errno_clear = wan_up_compact.rfind("errno=0;", 0, mwan_up_eval)
+mwan_up_normalize = wan_up_compact.index(
+    "route_status=rc_service_eval_failure_errno(route_status,errno);", mwan_up_eval
+)
+assert mwan_up_errno_clear < mwan_up_eval < mwan_up_normalize
 assert 'doSystem("%s %s %s %s", script_postw, "up"' not in wan_up_internal
 wan_down_internal = body(WAN_SOURCE, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
 assert "char script_postw[] = SCRIPT_POST_WAN;" in wan_down_internal
