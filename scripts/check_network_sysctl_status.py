@@ -228,8 +228,23 @@ require("rc_network_sysctl_tcp_syncookies_allows_wan( tcp_syncookies_enabled, tc
         "configured SYN-cookie failure must block WAN")
 require(wan_start.index("sysctl_status = set_tcp_syncookies") < wan_start.index("if (create_cb_links() != 0)"),
         "SYN-cookie admission must run before callback links and WAN side effects")
-require("return wan_start_abort_with_remote_service_status(\n\t\t\trc_first_service_start_status(wan_start_status, tcp_syncookies_status),\n\t\t\tremote_service_status_out);" in wan_start,
-        "WAN rejection must preserve exact SYN-cookie error and publish remote-service status")
+tcp_abort_pos = wan_start.index("if (!rc_network_sysctl_tcp_syncookies_allows_wan(")
+tcp_abort_publish = wan_start.index(
+    "abort_status = wan_start_abort_with_remote_service_status(",
+    tcp_abort_pos,
+)
+tcp_abort_errno_restore = wan_start.index(
+    "rc_service_lifecycle_restore_errno(wan_start_failure_errno);",
+    tcp_abort_publish,
+)
+tcp_abort_return = wan_start.index("return abort_status;", tcp_abort_errno_restore)
+require(
+    "rc_first_service_start_status(wan_start_status, tcp_syncookies_status)" in
+    wan_start[tcp_abort_publish:tcp_abort_errno_restore] and
+    "if (wan_start_status < 0 && wan_start_failure_errno > 0)" in
+    wan_start[tcp_abort_publish:tcp_abort_errno_restore] and
+    tcp_abort_pos < tcp_abort_publish < tcp_abort_errno_restore < tcp_abort_return,
+    "WAN rejection must preserve exact SYN-cookie error, publish remote-service status, then restore errno")
 require(wan_start.count("set_tcp_syncookies(")==1,
         "WAN startup must not duplicate or defer SYN-cookie setting")
 require(wan_start.count("rc_first_service_start_status(")>=3,

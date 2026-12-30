@@ -1,3 +1,10 @@
+## 2026-12-29 — Align network-sysctl checker with saved-error abort publication
+
+- The WAN route Actions run passed the updated VLAN/bridge abort contract and reached `check_network_sysctl_status.py`, where one remaining assertion still required the TCP SYN-cookie error publisher to be returned directly.
+- The runtime now stores the publisher result, restores the first raw-sysctl errno only after remote-service error publication, and returns the stored status. Updated the checker to enforce this sequence; no firmware source changed in this follow-up.
+  
+---
+
 ## 2026-12-29 — Keep NDIS final-errno assertion anchored at the WAN return boundary
 
 - The Process lifecycle run compiled and executed `service_start_status.c` successfully, then failed in `check_modem_wan_start_status.py`: it used the first occurrence of the WAN errno-restore statement. The SYN-cookie fail-closed branch now has an earlier, correctly scoped restore after its error-marker publication, so the old checker compared that branch against the later NDIS status publication.
