@@ -1,3 +1,11 @@
+## 2026-12-29 — Make SCUT/MentoHUST adapter contracts whitespace-insensitive
+
+- Exact SHA 4238421b2adc39b7ba82c88ca60c9ec101824317: Shadowsocks run #52684758651 and AI handoff run #52684758600 PASS. Process lifecycle run #52684758844 was still progressing through the earlier SCUT crontab test and had not reached the optional-app source checks.
+- Source review found the new SCUT/MentoHUST helper checker would reject the actual multiline C calls: it compared a contiguous string (and retained spaces inside the "SCUT client" literal) against raw source. Updated all four start/restart dispatch checks to compact the C function bodies and use the corresponding compacted tokens; simplified the config-error-before-launch ordering assertion for both start and restart wrappers.
+- Checker-only follow-up. A fresh exact-head Process lifecycle and AI handoff run is required; no product source changed and no local firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Fix two whitespace-sensitive lifecycle source assertions and restore handoff structure
 
 - Exact SHA 2a01f64aff444269d80a924b62f223b990b31dc3 Process lifecycle run #52684334276 passed the preceding shared process, checked-NVRAM, credential-file and ttyd tests, then failed only at the optional-app checker assertion for vlmcsd/iperf3. The code compared a whitespace-compacted function body against a matcher retaining a space after return; corrected the expected token.

@@ -48,8 +48,8 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle, Shadowsocks lifecycle and AI handoff Actions for this checker repair. Read failure logs; the previous Process failure was a whitespace mismatch in the optional-daemon helper call, and the previous Shadowsocks failure was a multiline-call matcher.
-2. Confirm optional-app source contracts pass for AliDDNS, SCUT/MentoHUST and vlmcsd/iperf3; confirm the Shadowsocks firmware-restore status adapter passes its source contract and the shared GNU89 ASAN/UBSAN status tests.
+1. Inspect exact-head Process lifecycle and AI handoff Actions for the SCUT/MentoHUST checker normalization. The Shadowsocks matcher and handoff structure already passed on parent SHA 4238421b (#52684758651 and #52684758600).
+2. Confirm optional-app source contracts pass for AliDDNS, SCUT/MentoHUST and vlmcsd/iperf3; the helper check now compacts the multiline C dispatch before matching. The Process run #52684758844 was still in progress before reaching those checks.
 3. Continue the caller-backed audit for remaining return values that feed errno-style boot or firmware-restore aggregators. Preserve checked NVRAM, protected-listener authorization, process-presence tri-state, lifecycle locks and fail-closed stop policy. Do not change void/fire-and-forget start_ddnsto().
 
 ## Mandatory handoff checkpoint

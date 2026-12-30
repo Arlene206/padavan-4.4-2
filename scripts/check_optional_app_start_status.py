@@ -1079,17 +1079,18 @@ def check_services_eval_script_action_status():
 
     wrappers = (
         ("start_scutclient_with_mode(int enabled)",
-         'services_eval_script_action_status("SCUT client", "/usr/bin/scutclient.sh", "start")'),
+         'services_eval_script_action_status("SCUTclient","/usr/bin/scutclient.sh","start")'),
         ("restart_scutclient(void)",
-         'services_eval_script_action_status("SCUT client", "/usr/bin/scutclient.sh",'),
+         'services_eval_script_action_status("SCUTclient","/usr/bin/scutclient.sh",enabled?"restart":"stop");'),
         ("start_mentohust_with_mode(int enabled)",
-         'services_eval_script_action_status("MentoHUST", "/usr/bin/mentohust.sh", "start")'),
+         'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh","start")'),
         ("restart_mentohust(void)",
-         'services_eval_script_action_status("MentoHUST", "/usr/bin/mentohust.sh",'),
+         'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh",enabled?"restart":"stop");'),
     )
     for signature, dispatch in wrappers:
         body = extract_c_function_body(services, signature)
-        assert dispatch in body, signature + " bypasses errno-style eval normalization"
+        compact_body = "".join(body.split())
+        assert dispatch in compact_body, signature + " bypasses errno-style eval normalization"
 
     for signature, setting in (
         ("start_scutclient(void)", "scutclient_enable"),
@@ -1100,10 +1101,16 @@ def check_services_eval_script_action_status():
         body = extract_c_function_body(services, signature)
         config_read = body.index("service_enabled_mode_status(")
         config_gate = body.index("if (config_status != 0)", config_read)
-        assert body.index("return config_status;", config_gate) < body.index(
-            "start_scutclient_with_mode(" if "scutclient" in signature else "start_mentohust_with_mode(",
-            config_gate,
-        ) if signature.startswith("start_") else True
+        config_return = body.index("return config_status;", config_gate)
+        if signature.startswith("start_"):
+            next_action = body.index(
+                "start_scutclient_with_mode(" if "scutclient" in signature
+                else "start_mentohust_with_mode(",
+                config_gate,
+            )
+        else:
+            next_action = body.index("services_eval_script_action_status(", config_gate)
+        assert config_return < next_action
         assert setting in body
 
     rc = RC_SOURCE.read_text()
