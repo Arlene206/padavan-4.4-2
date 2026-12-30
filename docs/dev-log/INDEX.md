@@ -1,3 +1,10 @@
+## 2026-12-30 rolling-window rotation — part-096
+
+- [part-096.md](2026/12/part-096.md) — 103 complete records preserved verbatim in chronological order, from **2026-12-29 — Continued RC errno and WAN6 lifecycle hardening** through **2026-12-30 — Make Aliddns launcher checker whitespace tolerant**; 114943 UTF-8 bytes; Git blob `3c94b0a07cc5e66f4a3d6ceaec48d49fc2ab3dbd`.
+- The pre-rotation root `dev_log.md` contained 123 dated records (source blob `150fe8b6264ba9f6037e9ef09cefb6bcd9651d68`). The oldest 103 complete records are preserved without rewriting; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-096.md` | 103 | 2026-12-29 — Continued RC errno and WAN6 lifecycle hardening → 2026-12-30 — Make Aliddns launcher checker whitespace tolerant | 114943 | `3c94b0a07cc5e66f4a3d6ceaec48d49fc2ab3dbd` |
+
 ## 2026-12-29 catch-up rolling-window rotation — part-095
 
 - [part-095.md](2026/12/part-095.md) — 144 complete records preserved verbatim in chronological order, from **2026-12-30 — Generalize wireless MLME early-failure source contract** through **2026-12-29 — Refresh the mandatory cross-session handoff checkpoint**; 115544 UTF-8 bytes; Git blob `4e92246e29dac4a335b78dc709de9d1d2c8d3b3f`.
