@@ -1703,7 +1703,8 @@ def check_ttyd_start_errno_contract():
     assert protected_gate < action_dispatch
     assert 'returnservices_eval_script_action_status("ttyd","/usr/bin/ttyd.sh","start");' in compact_start
     assert "eval(" not in start
-    assert "return start_status;" not in start
+    protected_return = start.index("return start_status;", protected_gate)
+    assert protected_gate < protected_return < action_dispatch
     shared_action = extract_c_function_body(
         services, "services_eval_script_action_status(const char *service_name,"
     )

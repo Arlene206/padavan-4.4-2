@@ -1,3 +1,10 @@
+## 2026-12-30 — Keep TTYD protected-listener status in adapter regression
+
+- Final pre-run review found the migrated TTYD contract still rejected every `return start_status;`, but `start_ttyd_with_mode()` legitimately returns the result of `services_protected_listener_start_status("ttyd")` before calling the script-action adapter. That status is already errno-style authorization state, not a child wait status.
+- Tightened the checker to assert the protected-listener return occurs between the authorization probe and the normalized shell-action dispatch. This distinguishes the safe early return from any raw `eval()` result; production source is unchanged.
+
+---
+
 ## 2026-12-30 — Correct compacted SCUT stop label in adapter test
 
 - While reviewing the updated optional-app checker before its next run, found one expectation still compared the un-compacted label `"SCUT client"` against `compact_body`, which removes whitespace from the entire C body including string literals. The expected compact source token must therefore be `"SCUTclient"`. This affects only the checker; production label remains `"SCUT client"`.
