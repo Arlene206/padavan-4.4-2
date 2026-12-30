@@ -5470,7 +5470,7 @@ for signature, launch_call, errno_helper in (
     ("start_frp(void)", "eval(\"/usr/bin/frp.sh\",\"start\")", "rc_service_eval_failure_errno(status, errno)"),
     ("restart_frp(void)", "eval(\"/usr/bin/frp.sh\",\"restart\")", "rc_service_eval_failure_errno(status, errno)"),
     ("start_httpd_locked(int restart_fw)", "_eval(httpd_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(launch_status, errno)"),
-    ("start_rstats_unlocked(void)", "eval(\"/sbin/rstats\")", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_rstats_enabled_unlocked(void)", "eval(\"/sbin/rstats\")", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_lltd_unlocked(void)", "eval(\"/bin/lld2d\", IFNAME_BR)", "rc_service_eval_failure_errno(start_status, errno)"),
 ):
     launcher = c_function_body(services_source, signature)

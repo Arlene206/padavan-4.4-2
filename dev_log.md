@@ -1,3 +1,11 @@
+## 2026-12-29 — Align ZCIP and rstats launch source contracts
+
+- Exact SHA `3705372561034da3193b75244f2f54299ea5edc2` WAN DHCP callback #52674132662 failed at the inline source contract that still required raw eval returns from `start_zcip_viptv()` and `start_zcip_wan()`. Those wrappers were already normalized in `99fa0be5000cb87707c7cb98efd21464242c88b9`; updated the workflow to verify errno clear → captured eval → `rc_service_eval_failure_errno()`.
+- Process inventory/fail-closed #52674132644 was still running when inspected. Its source checker tuple searched for `eval("/sbin/rstats")` in `start_rstats_unlocked()`, which is only a wrapper; the actual eval resides in `start_rstats_enabled_unlocked()` and uses `rc_service_eval_failure_errno()`. Corrected the checked function boundary; no production source changes in this slice.
+- Exact SHA 370 WAN route #52674132676, AI handoff #52674132705, and WAN teardown #52674132785 were PASS. Process and DHCP regressions require new exact-SHA runs to verify the two stale matcher corrections.
+
+---
+
 ## 2026-12-29 — Normalize detached IPTV and PPPoE launcher statuses
 
 - Caller audit found raw eval child-exit statuses from msd_lite/udpxy, XUPnP, IGMP proxy and PPPoE relay launchers flowed into detached-daemon confirmation helpers. Those helpers preserve a failed launcher status; callers use errno-style positive codes, so child exit 17 could be reported as EEXIST instead of EIO.

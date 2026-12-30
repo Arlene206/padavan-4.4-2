@@ -2192,8 +2192,27 @@ jobs:
           assert "stop_udhcpc_viptv()" in dynamic_stop
           assert '"zcip-viptv"' in dynamic_stop and '"zcip"' not in dynamic_stop
           assert "kill_services(services, 3, 1)" in dynamic_stop
-          assert 'return eval("/sbin/zcip", "-q", "-i", man_ifname, SCRIPT_ZCIP_VIPTV);' in source
-          assert 'return eval("/sbin/zcip", wan_ifname, SCRIPT_ZCIP_WAN);' in source
+          zcip_viptv_start = body(source, "int start_zcip_viptv(char *man_ifname)")
+          zcip_viptv_compact = "".join(zcip_viptv_start.split())
+          zcip_viptv_eval = zcip_viptv_compact.index(
+              'command_status=eval("/sbin/zcip","-q","-i",man_ifname,SCRIPT_ZCIP_VIPTV);'
+          )
+          zcip_viptv_errno_clear = zcip_viptv_compact.rfind("errno=0;", 0, zcip_viptv_eval)
+          zcip_viptv_normalize = zcip_viptv_compact.index(
+              "returnrc_service_eval_failure_errno(command_status,errno);", zcip_viptv_eval
+          )
+          assert zcip_viptv_errno_clear < zcip_viptv_eval < zcip_viptv_normalize
+
+          zcip_wan_start = body(source, "int start_zcip_wan(char *wan_ifname)")
+          zcip_wan_compact = "".join(zcip_wan_start.split())
+          zcip_wan_eval = zcip_wan_compact.index(
+              'command_status=eval("/sbin/zcip",wan_ifname,SCRIPT_ZCIP_WAN);'
+          )
+          zcip_wan_errno_clear = zcip_wan_compact.rfind("errno=0;", 0, zcip_wan_eval)
+          zcip_wan_normalize = zcip_wan_compact.index(
+              "returnrc_service_eval_failure_errno(command_status,errno);", zcip_wan_eval
+          )
+          assert zcip_wan_errno_clear < zcip_wan_eval < zcip_wan_normalize
           assert dynamic_launch in viptv_start
           dynamic_return = viptv_start.rindex("return ret;")
           assert viptv_start.index(dynamic_launch) < dynamic_return
