@@ -78,6 +78,45 @@ test_custom_text_cannot_override_rc_ppp_unit_floor(void)
 }
 
 static void
+test_custom_text_cannot_include_unchecked_option_files(void)
+{
+	char *escaped = NULL;
+
+	/*
+	 * pppd's file/call directives recursively parse another options file.
+	 * That file would bypass this scanner and could set unit/minunit.
+	 */
+	assert(ppp_option_text_escape_alloc("file /tmp/ppp-options", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc("call wan1", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc("file=/tmp/ppp-options", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc("call=wan1", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	/* pppd concatenates quoted fragments before option lookup. */
+	assert(ppp_option_text_escape_alloc(
+		"debug fi\"le\" /tmp/ppp-options", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug ca\"ll\" wan1", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	/* Comments are not parsed as recursive option-file directives. */
+	assert(ppp_option_text_escape_alloc(
+		"debug # file and call are disabled for custom text\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # file and call are disabled for custom text\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
+static void
 test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 {
 	char *escaped = NULL;
@@ -225,6 +264,7 @@ main(void)
 
 	test_custom_text_cannot_override_rc_linkname();
 	test_custom_text_cannot_override_rc_ppp_unit_floor();
+	test_custom_text_cannot_include_unchecked_option_files();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);
 	assert(strcmp(out, "user\\'\\\\name") == 0);

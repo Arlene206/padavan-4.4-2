@@ -1,3 +1,11 @@
+## 2026-12-30 — Close PPP custom nested-option-file unit override
+
+- Follow-up source review found a bypass of the new PPP `unit/minunit` scanner: pppd's `file` and `call` directives recursively parse another options file at the point the directive is processed. A custom `ppp_pppd` value could therefore include a separate file containing `unit N`, which is not visible to the outer text scanner and overrides the generated `minunit <wan-index>` because Linux pppd prefers `req_unit`.
+- Reject `file` and `call` directives in user-supplied PPP option text, including equals and quote-fragment spellings. The RC-generated options file remains unaffected; unrelated custom options continue to be accepted. This deliberately closes recursive file inclusion at the untrusted custom-text boundary because all protected PPP selectors must remain auditable.
+- Added GNU89/ASan/UBSan token regression cases and extended the focused PPP and broad HTTPD security contracts to verify pppd's recursive directive table entries and the new deny rules.
+- Exact-head Actions and target builds are pending publication. No local compiler or firmware build was run; no router hardware result is claimed.
+- Paths: `trunk/user/rc/src/ppp_option_value_policy.h`, `trunk/user/rc/src/tests/ppp_option_value_policy.c`, `.github/workflows/ppp-option-value-policy.yml`, `.github/workflows/httpd-security.yml`. Parent main SHA: `ae7c7ff86f162788415ddca9e76ff75366f07bf1`.
+
 ## 2026-12-30 — Correct PPP unit-floor regression C string escaping
 
 - During post-commit source review of `ee43bf43422269e2e06ba31ef1b6eec7f447b598`, caught malformed C quote escaping in the newly added quoted-fragment test before accepting its Actions result. The test is rewritten with the exact pppd token spelling `u\"nit` / `min\"unit`, and the comment fixture now contains a real newline escape so the second option line is parsed.

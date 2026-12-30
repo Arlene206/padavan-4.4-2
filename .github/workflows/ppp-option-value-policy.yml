@@ -53,9 +53,14 @@ jobs:
           assert 'ppp_option_text_reject_option(out, "linkname")' in policy
           assert 'ppp_option_text_reject_option(out, "unit")' in policy
           assert 'ppp_option_text_reject_option(out, "minunit")' in policy
+          assert 'ppp_option_text_reject_option(out, "file")' in policy
+          assert 'ppp_option_text_reject_option(out, "call")' in policy
           assert "test_custom_text_cannot_override_rc_linkname" in test
           assert "test_custom_text_cannot_override_rc_ppp_unit_floor" in test
+          assert "test_custom_text_cannot_include_unchecked_option_files" in test
           assert '{ "linkname", o_string, linkname,' in pppd_options
+          assert '{ "file", o_special, (void *)readfile,' in pppd_options
+          assert '{ "call", o_special, (void *)callfile,' in pppd_options
           assert '{ "unit", o_int, &req_unit,' in pppd_options
           assert '{ "minunit", o_int, &req_minunit,' in pppd_options
           assert 'ifunit = (req_unit >= 0) ? req_unit : req_minunit;' in pppd_linux

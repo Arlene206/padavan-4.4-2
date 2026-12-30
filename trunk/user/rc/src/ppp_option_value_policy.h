@@ -272,10 +272,16 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 * The RC owns both callback-generation delivery and the link identity
 	 * consumed by PPP lifecycle callbacks; custom text must not replace them.
 	 */
+	/*
+	 * Do not allow recursive option-file directives here: their contents
+	 * bypass this token audit and could override the RC-owned PPP unit floor.
+	 */
 	if (ppp_option_text_reject_option(out, "ipparam") != 0 ||
 	    ppp_option_text_reject_option(out, "linkname") != 0 ||
 	    ppp_option_text_reject_option(out, "unit") != 0 ||
-	    ppp_option_text_reject_option(out, "minunit") != 0) {
+	    ppp_option_text_reject_option(out, "minunit") != 0 ||
+	    ppp_option_text_reject_option(out, "file") != 0 ||
+	    ppp_option_text_reject_option(out, "call") != 0) {
 		saved_errno = errno ? errno : EPERM;
 		out[0] = '\0';
 		errno = saved_errno;
