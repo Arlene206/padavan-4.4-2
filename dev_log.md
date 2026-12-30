@@ -1,3 +1,9 @@
+## 2026-12-29 — Match handoff contract section names and commit rule
+
+- The corrected checkpoint wording passed its first required check but the next exact AI handoff run #52648000740 exposed further required literal markers: lowercase `one atomic main commit` and the canonical `Active task` / `Exact first action for the next GPT` headings. Updated the handoff without changing repository execution policy or product code.
+  
+---
+
 ## 2026-12-29 — Restore mandatory handoff accuracy checkpoint
 
 - The exact-head AI handoff contract run #52647831336 rejected the refreshed handoff because it omitted the mandatory end-of-session accuracy checkpoint statement. Restored the contract-required checkpoint wording; no source/runtime behavior changed.

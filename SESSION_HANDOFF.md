@@ -1,6 +1,6 @@
 # Cross-session execution mandate
 
-Continue autonomous development on `main`. Recover the repository once per handoff, then execute. One atomic main commit per logical source/test/checker slice. Before context exhaustion, finish the current safe slice and leave an accurate checkpoint. The frozen backup branch is immutable.
+Continue autonomous development on `main`. Recover the repository once per handoff, then execute. Use one atomic main commit per logical source/test/checker slice. Before context exhaustion, finish the current safe slice and leave an accurate checkpoint. The frozen backup branch is immutable.
 
 ## Current repository state
 
@@ -11,7 +11,7 @@ Continue autonomous development on `main`. Recover the repository once per hando
 - Preserve GNU89, uClibc/MIPS and legacy ABI constraints. Tests must exercise real caller-backed behavior; do not weaken existing checks to make CI green.
 - The previous handoff's `shutdown_router()`/storage-persistence follow-up was inspected in the prior session and no new missed failure gate was found. Do not repeat that review as an endpoint.
 
-## Active source work completed
+## Active task
 
 - `8658b6cf20506379a587b8f45b3567142c41eb35` — `fix(wan): preserve startup sysctl errno`.
   - `start_wan_internal()` now clears stale errno and captures the first raw `-1` errno immediately after `set_tcp_syncookies()`, `set_nf_conntrack()`, and `set_igmp_mld_version()`, before diagnostics and later work can overwrite it.
@@ -44,7 +44,7 @@ Continue autonomous development on `main`. Recover the repository once per hando
   - The exact-head WAN route run #52647402890 after the checker corrections is PASS.
 - No local firmware checkout/build or physical-router testing was performed through the repository connector. Do not claim local compilation, a flashed artifact, or hardware L4 unless separately observed. Hardware L4 remains NOT VERIFIED.
 
-## First task for the next GPT
+## Exact first action for the next GPT
 
 1. Recheck live `main`, the frozen backup ref, and exact Actions on current head `dcca82c04b0571aa3a8a4abfd0f6f6b951353556`; in particular finish checking XY-C1 run #52647286704 on its exact source SHA. If it completes, inspect Build, TRX verification, and artifact upload results before recording L3.
 2. Continue with a fresh unclosed P1 network/service call path from `REFACTOR_ROADMAP.md`. The WAN startup sysctl path and its errno chain are closed by the commits above; do not re-audit them. Trace real callers and failure/rollback ordering, then add a narrowly scoped regression only for a reproducible defect.
