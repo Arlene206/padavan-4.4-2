@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this USB modeswitch failure-propagation follow-up: `3221776b23b4752623ce7c8086c56fbcb4c18274`. Exact USB #52811481078 PASS, Process #52811481127 PASS and NVRAM #52811481098 PASS; XY-C1 #52811481341 IN_PROGRESS. The current local-failure versus physical-detach change is newer and needs fresh exact-SHA Actions. NFS/storage/Dogcom regressions previously PASS. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only; current firmware L3 and physical-router L4 NOT VERIFIED.
+- Main before this USB modeswitch config/AltSetting result follow-up: `424c753f49edc43a2358bc8f14c4b269c0e1eac3`. Its exact USB #52812583805, XY-C1 #52812583344, NVRAM #52812583425 were IN_PROGRESS at last poll; Process inventory #52812583334 PASS and all triggered MiniUPnP, HTTPD, 802.1x and AI docs checks PASS. The new config/AltSetting status propagation is a separate follow-up and needs its own exact-SHA Actions. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; firmware L3 / router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -66,26 +66,28 @@ This repository is one continuing development stream across GPT conversations. R
 - Exact Dogcom workflow #52809468272 PASS on the dispatch-fix tree: the package build, C harness, valid config tests and malformed AUTH_VERSION/MAC/oversized-server/empty-PPPoE-hex cases under ASan/UBSan succeeded.
 - No local compiler run or MIPS firmware L3 / router L4 claim.
 
-### USB modeswitch transfer correctness — RETRY / WRITE / CSW HOST PASS; FAILURE PROPAGATION PENDING
+### USB modeswitch transfer correctness — MESSAGE FAILURE HOST CHECK PENDING; CONFIG/ALT RESULT FIX NEXT
 
 - `43868f2...` fixes synchronous PIPE handling: clear `ResponseEndpoint` and retry only the current CSW read, never replay earlier UFI command writes. Exact USB workflow #52810539229 PASS.
-- `a7caefb...` requires every bulk write to return exactly the requested byte count; negative and short writes fail. `3221776...` requires all 13 CSW bytes before reading `ByteString[12]`. Exact USB modeswitch Actions on `3221776b23b4752623ce7c8086c56fbcb4c18274` #52811481078 PASS (GNU89/libusb syntax, source checker and ASan/UBSan policy suite); Process inventory #52811481127 PASS and NVRAM transaction audit #52811481098 PASS. XY-C1 firmware #52811481341 remains IN_PROGRESS on that parent; no L3 claim.
-- New defect: `switchSendMessage()` collapsed generic local/protocol failures into the same return code as physical device disappearance, and all five main call sites ignored its result. Since `checkSuccess()` treats a vanished device handle as expected detach when no explicit target IDs were requested, invalid message hex, short writes, interface errors and short CSW reads could be reported as successful switches. After the handle was closed, the later configuration/alternate-setting path and cleanup could also attempt operations on a NULL handle.
-- Current follow-up distinguishes status 2 only for `LIBUSB_ERROR_NO_DEVICE`/actual detach, returns -1 for generic failures, captures all five call results and exits failure before configuration or success detection. Configuration/AltSetting functions guard missing handles, and main cleanup only closes a non-NULL handle. The Python source contract checks all five call paths and the failure gate.
-- Exact Actions for this error-propagation follow-up are pending; no local compiler/router test. Firmware L3 requires exact-SHA Build + TRX verification + artifact upload; physical-router L4 NOT VERIFIED.
+- `a7caefb...` requires every bulk write to return exactly the requested byte count; `3221776...` requires all 13 CSW bytes before reading `ByteString[12]`.
+- On parent `3221776b23b4752623ce7c8086c56fbcb4c18274`, USB modeswitch #52811481078 PASS, Process inventory #52811481127 PASS, NVRAM audit #52811481098 PASS, XY-C1 firmware #52811481341 was IN_PROGRESS. The failure-propagation change was committed as `424c753f49edc43a2358bc8f14c4b269c0e1eac3`; exact USB #52812583805, XY-C1 #52812583344, and NVRAM #52812583425 were IN_PROGRESS at the last poll; Process inventory #52812583334 and triggered MiniUPnP/HTTPD/802.1x/AI docs workflows PASS.
+- Failure-propagation change distinguishes status 2 only for actual `LIBUSB_ERROR_NO_DEVICE` from generic local/protocol failures (-1), captures all five main call sites and exits before configuration or success detection. It adds NULL-handle guards to configuration/AltSetting and main cleanup.
+- Additional concrete false-success path: `main()` ignored `switchConfiguration()` and `switchAltSetting()` return values. A failed configuration set or alternate setting could still reach `checkSuccess()`; when the device handle was closed as part of the configuration path, the no-target-ID heuristic could report success. `switchAltSetting()` also ignored `libusb_release_interface()` failure.
+- Current follow-up adds a post-switch status gate: verify the requested configuration after setting, propagate failure before AltSetting/reset/success detection, propagate AltSetting failure, and require interface release to succeed. Exact Actions pending; no local compiler/router test or current firmware L3 / physical L4 claim.
 
 ## Verification boundary
 
-- Parent `3221776b23b4752623ce7c8086c56fbcb4c18274`: USB modeswitch #52811481078 PASS, Process inventory #52811481127 PASS, NVRAM audit #52811481098 PASS; XY-C1 firmware #52811481341 IN_PROGRESS. These runs predate the current message-failure propagation changes.
-- Current task adds return-code distinction and all five main call-site checks. It has not yet been committed or run through Actions. Do not claim its host PASS or firmware L3.
+- Parent `3221776b23b4752623ce7c8086c56fbcb4c18274`: USB #52811481078 PASS, Process #52811481127 PASS, NVRAM #52811481098 PASS; XY-C1 #52811481341 IN_PROGRESS.
+- Message-failure propagation commit `424c753f49edc43a2358bc8f14c4b269c0e1eac3`: USB #52812583805, XY-C1 #52812583344 and NVRAM #52812583425 IN_PROGRESS at last poll; Process #52812583334 and triggered MiniUPnP/HTTPD/802.1x/AI handoff workflows PASS. These runs predate the config/AltSetting result propagation currently prepared.
+- The current config/AltSetting follow-up has not yet been committed or tested by Actions. Do not claim exact-host PASS or firmware L3.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB modeswitch Actions for message-failure propagation. Require GNU89/libusb syntax, Python source-checker contracts and ASan/UBSan transfer-policy tests to PASS; investigate any failure from job logs.
-2. Poll XY-C1 Build/TRX/artifact on the same source SHA. Only same-SHA firmware build, TRX verification and artifact upload can support L3; physical-router L4 remains NOT VERIFIED.
-3. Verify all five `switchSendMessage()` call sites propagate generic -1 failures before configuration or `checkSuccess()`; only actual `LIBUSB_ERROR_NO_DEVICE` may take the detach/success path. Ensure configuration/AltSetting and cleanup never call libusb with NULL `devh`.
-4. Preserve the already host-verified response-only PIPE retry, exact-length writes and 13-byte CSW guard. Do not regress to outer-loop command replay, short-write acceptance or stale status reads.
-5. Continue another independent caller-backed defect while Actions are pending. Keep commits atomic with one complete tree and CAS update (`force:false`, `expected_sha`); frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+1. Inspect exact-head USB modeswitch Actions for the config/AltSetting outcome propagation. Require GNU89/libusb syntax, Python source contracts and all ASan/UBSan transfer-policy cases to PASS; inspect logs and repair failures.
+2. Poll the parent failure-propagation SHA `424c753...`: USB #52812583805, XY-C1 #52812583344 and NVRAM #52812583425. These do not validate the newer config/AltSetting result gate.
+3. Confirm failed `switchConfiguration()`, failed post-change verification, failed `switchAltSetting()` or failed interface release all terminate before ResetUSB/`checkSuccess()`; verify actual `LIBUSB_ERROR_NO_DEVICE` is still kept distinct from generic message failure.
+4. On the exact current SHA, require XY-C1 Build + TRX verification + artifact upload before firmware L3. Physical router L4 remains NOT VERIFIED.
+5. Continue a separate caller-backed task if Actions remain PENDING. Keep atomic tree/commit and use `force:false` with `expected_sha`; do not modify frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 
 ## Mandatory handoff checkpoint

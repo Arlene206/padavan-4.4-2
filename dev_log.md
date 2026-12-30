@@ -1,3 +1,12 @@
+## 2026-12-31 02:26 UTC+8 — Propagate configuration and alternate-setting failures
+
+- Further review found another false-success path: main ignored the 0/1 result from `switchConfiguration()` and `switchAltSetting()`. A failed `libusb_set_configuration()`, failed post-change verification or failed `libusb_set_interface_alt_setting()` could still proceed to `checkSuccess()`; the later configuration cleanup closes the device handle, and the no-target-ID success heuristic can treat the NULL handle as successful detach.
+- `switchAltSetting()` also discarded the result of `libusb_release_interface()`, reporting success even if it could not release the claimed interface.
+- Add a separate post-switch status accumulator. Main now verifies the active configuration equals the requested value, marks failed/mismatched config changes, propagates AltSetting failures and exits through the system-mode failure result before USB reset or success detection. AltSetting now checks both set-alt and interface-release results.
+- Added Python source-contract checks for the accumulator, requested-config recheck, ordering of config/alt failure gate before ResetUSB, and required release handling. Existing ASan/UBSan transfer-policy harness remains unchanged.
+- Parent failure-propagation SHA `424c753...`: USB #52812583805, XY-C1 #52812583344 and NVRAM #52812583425 were IN_PROGRESS at last poll; Process inventory #52812583334 and triggered MiniUPnP/HTTPD/802.1x/AI handoff jobs PASS. No local compiler/router test or L3/L4 claim.
+- Paths: `trunk/user/usb-modeswitch/usb_modeswitch.c`, `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `424c753f49edc43a2358bc8f14c4b269c0e1eac3`.
+
 ## 2026-12-31 02:24 UTC+8 — Propagate USB message failures without false switch success
 
 - Review found that `switchSendMessage()` used one return code/cleanup path for generic message-exchange failures and physical device disappearance; its five callers in `main()` ignored the return value. `checkSuccess()` intentionally treats `devh == NULL` as an expected detach when no explicit target ID is configured, so malformed hex, short writes, failed interface claims, failed halt recovery or short CSW reads could be mistaken for a successful switch.

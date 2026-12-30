@@ -554,6 +554,28 @@ if not (alt_body.index("if (!devh)") < alt_body.index("libusb_claim_interface"))
 
 if "if (devh != NULL && (Configuration > 0 || AltSetting > -1) && !ResetUSB)" not in main_body:
     fail("post-switch cleanup must not close a NULL libusb device handle")
+if "int post_switch_status = 0;" not in main_body:
+    fail("configuration and alternate-setting outcomes need a main status accumulator")
+configuration_result = main_body.index("if (switchConfiguration())")
+configuration_failure = main_body.index("post_switch_status = -1;", configuration_result)
+alt_result = main_body.index("if (!switchAltSetting())")
+alt_failure = main_body.index("post_switch_status = -1;", alt_result)
+post_switch_gate = main_body.index("if (post_switch_status < 0)")
+reset_start = main_body.index("if (ResetUSB)")
+if not configuration_result < configuration_failure < alt_result < alt_failure < post_switch_gate < reset_start:
+    fail("configuration/alternate-setting failures must abort before reset and success detection")
+if "currentConfigVal == Configuration" not in main_body[configuration_result:configuration_failure]:
+    fail("configuration must be verified after the switch before reporting success")
+alt_start = source.index("int switchAltSetting ()")
+alt_end = source.index("void switchHuaweiMode", alt_start)
+alt_body = source[alt_start:alt_end]
+set_alt = alt_body.index("libusb_set_interface_alt_setting")
+release_alt = alt_body.index("release_ret = libusb_release_interface", set_alt)
+release_check = alt_body.index("if (release_ret < 0)", release_alt)
+if not set_alt < release_alt < release_check:
+    fail("alternate-setting success requires a successful interface release")
+if "return 0;" not in alt_body[release_check:] or "return 1;" not in alt_body[release_check:]:
+    fail("alternate-setting result must fail closed on release errors")
 
 action_start = source.index("void switchActionMode ()")
 action_end = source.index("void switchSequansMode()", action_start)

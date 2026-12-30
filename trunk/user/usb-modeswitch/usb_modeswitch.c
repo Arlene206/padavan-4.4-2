@@ -540,6 +540,7 @@ int main(int argc, char **argv)
 	int ret=0, numDefaults=0, sonySuccess=0, i;
 	int defaultClass=0, interfaceClass=0, currentConfigVal=0;
 	int message_status = 0;
+	int post_switch_status = 0;
 	struct libusb_device_descriptor descriptor;
 	enum libusb_error libusbError;
 
@@ -937,7 +938,11 @@ int main(int argc, char **argv)
 					SHOW_PROGRESS(output,"The configuration was set successfully\n");
 				} else {
 					SHOW_PROGRESS(output,"Changing the configuration has failed\n");
+					post_switch_status = -1;
 				}
+			} else {
+				SHOW_PROGRESS(output,"Changing the configuration has failed\n");
+				post_switch_status = -1;
 			}
 		} else {
 			SHOW_PROGRESS(output,"Target configuration %d already active. Nothing to do. Bye!\n\n", currentConfigVal);
@@ -946,8 +951,18 @@ int main(int argc, char **argv)
 		}
 	}
 
-	if (AltSetting != -1) {
-		switchAltSetting();
+	if (post_switch_status == 0 && AltSetting != -1) {
+		if (!switchAltSetting()) {
+			SHOW_PROGRESS(output,"Changing the alternate setting has failed\n");
+			post_switch_status = -1;
+		}
+	}
+
+	if (post_switch_status < 0) {
+		if (sysmode)
+			printf("fail:\n");
+		close_all();
+		return EXIT_FAILURE;
 	}
 
 	/* No "removal" check if these are set */
@@ -1408,7 +1423,7 @@ int switchConfiguration ()
 
 int switchAltSetting ()
 {
-	int ret;
+	int ret, release_ret;
 	if (!devh) {
 		SHOW_PROGRESS(output," Cannot change alternate setting without an active device handle. Skip\n");
 		return 0;
@@ -1420,12 +1435,16 @@ int switchAltSetting ()
 		return 0;
 	}
 	ret = libusb_set_interface_alt_setting(devh, Interface, AltSetting);
-	libusb_release_interface(devh, Interface);
+	release_ret = libusb_release_interface(devh, Interface);
 	if (ret < 0) {
-		SHOW_PROGRESS(output," Change to alt setting returned error %d. Try to continue\n", ret);
+		SHOW_PROGRESS(output," Change to alt setting returned error %d. Abort\n", ret);
 		return 0;
-	} else
-		return 1;
+	}
+	if (release_ret < 0) {
+		SHOW_PROGRESS(output," Releasing the interface after the alternate-setting change failed (error %d). Abort\n", release_ret);
+		return 0;
+	}
+	return 1;
 }
 
 
