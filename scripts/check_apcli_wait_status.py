@@ -72,27 +72,37 @@ require("rc_wan_apcli_wait_status(wait_apcli_connected(ifname, 3))" in apcli_wai
         "AP-client helper must normalize timeout and wait errors")
 
 wan_start = body(WAN, "start_wan_internal(int *remote_service_status_out)")
-reconnect_call = "vlan_result = reconnect_apcli(wan_ifname, 0);"
+wan_start_compact = "".join(wan_start.split())
+reconnect_call = "vlan_result=reconnect_apcli(wan_ifname,0);"
 reconnect_capture = (
-    "wan_start_failure_errno = rc_service_start_first_negative_errno(\\n"
-    "\\t\\t\\twan_start_status, wan_start_failure_errno, vlan_result, errno);"
+    "wan_start_failure_errno=rc_service_start_first_failure_errno("
+    "wan_start_status,wan_start_failure_errno,vlan_result,errno);"
 )
-reconnect_pos = wan_start.index(reconnect_call)
-reconnect_capture_pos = wan_start.index(reconnect_capture, reconnect_pos)
-reconnect_failure_pos = wan_start.index("if (vlan_result != 0)", reconnect_capture_pos)
+reconnect_pos = wan_start_compact.index(reconnect_call)
+reconnect_capture_pos = wan_start_compact.index(reconnect_capture, reconnect_pos)
+reconnect_failure_pos = wan_start_compact.index("if(vlan_result!=0)", reconnect_capture_pos)
 require(reconnect_pos < reconnect_capture_pos < reconnect_failure_pos,
         "AP-client reconnect must snapshot a negative errno before diagnostics or later startup work")
 
 start_status_header = (RC / "service_start_status.h").read_text()
 start_status_test = (RC / "tests/service_start_status.c").read_text()
 first_errno_helper = body(
+    start_status_header, "rc_service_start_first_failure_errno("
+)
+require("operation_status>=0" in "".join(first_errno_helper.split()) and
+        "returnrc_service_start_status_errno(operation_status,operation_errno);" in
+        "".join(first_errno_helper.split()),
+        "first-failure errno helper must decode both -errno and -1/errno conventions")
+negative_helper = body(
     start_status_header, "rc_service_start_first_negative_errno("
 )
-require("operation_status >= 0" in first_errno_helper and
-        "return rc_service_start_status_errno(operation_status, operation_errno);" in first_errno_helper,
-        "first-negative errno helper must decode both -errno and -1/errno conventions")
-require("test_first_negative_errno_preserves_normalized_network_error" in start_status_test,
-        "negative network errno preservation needs a regression")
+require("operation_status!=-1" in "".join(negative_helper.split()) and
+        "returnoperation_errno>0?operation_errno:EIO;" in "".join(negative_helper.split()),
+        "the existing raw -1-only helper contract must remain unchanged")
+require("test_first_failure_errno_preserves_normalized_network_error" in start_status_test and
+        "rc_service_start_first_negative_errno(0,0,-EINVAL,EACCES)==0" in
+        "".join(start_status_test.split()),
+        "negative network errno needs a regression without changing existing callers' helper semantics")
 ipoe_wait = "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
 require(wan_start.count(ipoe_wait) == 3,
         "USB RAS, regular PPP and IPoE startup must all check AP-client association")

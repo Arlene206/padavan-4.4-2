@@ -26,7 +26,7 @@ Continue autonomous development on `main`. Recover the repository once per hando
   - `dcca82c04b0571aa3a8a4abfd0f6f6b951353556` updates the network-sysctl checker for the saved-error abort publication sequence.
 - The current head's changes after the WAN source/policy edits are checker/development-log/handoff only. Do not attribute the checker-only follow-ups to additional firmware behavior changes.
 
-## Exact-SHA verification boundary
+## Verification boundary
 
 - Exact current head `dcca82c04b0571aa3a8a4abfd0f6f6b951353556`:
   - WAN route operation status regression #52647402890: PASS.

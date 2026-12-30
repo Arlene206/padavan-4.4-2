@@ -1326,14 +1326,14 @@ test_wan_start_sysctl_errno_survives_diagnostics(void)
 }
 
 static void
-test_first_negative_errno_preserves_normalized_network_error(void)
+test_first_failure_errno_preserves_normalized_network_error(void)
 {
 	int status = 0;
 	int first_errno = 0;
 
-	/* The negative status carries EACCES; a later errno value is stale. */
+	/* The negative status carries EACCES; do not trust unrelated stale errno. */
 	errno = EBUSY;
-	first_errno = rc_service_start_first_negative_errno(
+	first_errno = rc_service_start_first_failure_errno(
 		status, first_errno, -EACCES, errno);
 	status = rc_first_service_start_status(status, -EACCES);
 	assert(status == -EACCES);
@@ -1346,14 +1346,18 @@ test_first_negative_errno_preserves_normalized_network_error(void)
 	assert(errno == EACCES);
 
 	/* Do not replace an earlier positive failure or an already saved errno. */
-	assert(rc_service_start_first_negative_errno(
+	assert(rc_service_start_first_failure_errno(
 		ETIMEDOUT, 0, -EPERM, EPERM) == 0);
-	assert(rc_service_start_first_negative_errno(
+	assert(rc_service_start_first_failure_errno(
 		0, EACCES, -EPERM, EPERM) == EACCES);
 
-	/* Preserve the raw -1/errno convention and normalize a missing errno. */
+	/* Raw -1/errno is decoded identically, including the missing-errno fallback. */
+	assert(rc_service_start_first_failure_errno(0, 0, -1, ENOSPC) == ENOSPC);
+	assert(rc_service_start_first_failure_errno(0, 0, -1, 0) == EIO);
+
+	/* Keep the older helper's raw -1-only contract intact for its callers. */
+	assert(rc_service_start_first_negative_errno(0, 0, -EINVAL, EACCES) == 0);
 	assert(rc_service_start_first_negative_errno(0, 0, -1, ENOSPC) == ENOSPC);
-	assert(rc_service_start_first_negative_errno(0, 0, -1, 0) == EIO);
 }
 
 int
@@ -1383,7 +1387,7 @@ main(void)
 	test_pid1_logger_start_errno_reaches_boot_status();
 	test_pid1_wan_start_errno_reaches_boot_status();
 	test_wan_start_sysctl_errno_survives_diagnostics();
-	test_first_negative_errno_preserves_normalized_network_error();
+	test_first_failure_errno_preserves_normalized_network_error();
 	assert(rc_first_service_start_status(0, 0) == 0);
 	assert(rc_first_service_start_status(0, -1) == -1);
 	assert(rc_first_service_start_status(0, 17) == 17);

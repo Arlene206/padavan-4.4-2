@@ -1,3 +1,10 @@
+## 2026-12-29 — Separate normalized-error errno capture from raw -1 helper contract
+
+- The first AP-client caller update passed its dedicated AP-client regression, but exact-SHA Process lifecycle testing exposed an existing compatibility contract: `rc_service_start_first_negative_errno()` is deliberately raw `-1/errno`-only because negative `-errno` results already carry their cause in the returned status. Its existing regression correctly rejected broadening that helper.
+- Restored that established helper behavior and added a separate `rc_service_start_first_failure_errno()` for APIs that use either `-errno` or `-1/errno`. AP-client reconnect uses the new helper; tests exercise normalized errors, raw `-1`, positive-first precedence, stale errno and missing-errno fallback. Fixed the AP-client source checker to compare whitespace-normalized source and aligned the handoff's verification heading with the documentation contract.
+  
+---
+
 ## 2026-12-29 — Preserve AP-client reconnect negative errno at WAN startup boundary
 
 - `reconnect_apcli()` can return normalized `-errno` from an AP-client interface probe or mode snapshot. `start_wan_internal()` previously aggregated that negative result without saving its cause before logging and continuing later WAN setup, so the final errno side channel could be stale.
