@@ -31,6 +31,22 @@ test_deadline_and_process_group_ownership(void)
 }
 
 static void
+test_mtd_revoke_worker_timeout_gate(void)
+{
+        /* Only a live revoke worker with an unread result is subject to it. */
+        assert(!storage_optware_revoke_worker_timeout_required(0, 1, 200, 100));
+        assert(!storage_optware_revoke_worker_timeout_required(1, 0, 200, 100));
+        assert(!storage_optware_revoke_worker_timeout_required(1, 1, 99, 100));
+        assert(storage_optware_revoke_worker_timeout_required(1, 1, 100, 100));
+        assert(storage_optware_revoke_worker_timeout_required(1, 1, 101, 100));
+
+        /* A failed uptime read or missing/overflowed deadline fails closed. */
+        assert(storage_optware_revoke_worker_timeout_required(1, 1, -1, 100));
+        assert(storage_optware_revoke_worker_timeout_required(1, 1, 99, 0));
+        assert(storage_optware_revoke_worker_timeout_required(1, 1, 99, -1));
+}
+
+static void
 test_mtd_revoke_worker_completion(void)
 {
         assert(storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_SUCCESS, 0));
@@ -103,6 +119,7 @@ main(void)
         test_deadline_and_process_group_ownership();
         test_kill_request_is_not_process_group_cleanup_completion();
         test_retry_and_resume_gates();
+        test_mtd_revoke_worker_timeout_gate();
         test_mtd_revoke_worker_completion();
         test_mtd_lookup_errors_are_not_optional_absence();
         puts("Removable Optware revoke ownership, deadline, retry and resume gates: PASS");

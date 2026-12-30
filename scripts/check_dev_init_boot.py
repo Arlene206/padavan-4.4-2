@@ -19,6 +19,7 @@ wan_nvram_test = (root / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").re
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 service_start_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
 storage_optware_start_test = (root / "trunk/user/rc/src/tests/storage_optware_start_policy.c").read_text()
+storage_optware_revoke_test = (root / "trunk/user/rc/src/tests/storage_optware_revoke_policy.c").read_text()
 bridge_policy_test = (root / "trunk/user/rc/src/tests/bridge_init_policy.c").read_text()
 tcp_policy = (root / "trunk/user/rc/src/tcp_tweaks_policy.h").read_text()
 tcp_test = (root / "trunk/user/rc/src/tests/tcp_tweaks_policy.c").read_text()
@@ -1048,6 +1049,21 @@ assert "return start_status;" in optware_start_fn
 assert "saved_errno = errno > 0 ? errno : EIO;" in optware_worker_fn
 assert "errno = saved_errno;" in optware_worker_fn
 assert "return -1;" in optware_worker_fn
+assert '#include "storage_optware_revoke_policy.h"' in common_ex
+assert "rwfs_optware_revoke_worker_deadline" in optware_worker_fn
+assert "revoke_started_at = uptime();" in optware_worker_fn
+assert "STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS" in optware_worker_fn
+optware_retry_fn = c_function(common_ex, "int\nretry_rwfs_optware(void)")
+result_read_at = optware_retry_fn.index("child_result = rwfs_optware_start_result_read();")
+timeout_gate_at = optware_retry_fn.index("storage_optware_revoke_worker_timeout_required(")
+timeout_failure_at = optware_retry_fn.index("STORAGE_OPTWARE_START_CHILD_FAILURE;", timeout_gate_at)
+worker_retire_at = optware_retry_fn.index(
+    "stop_status = stop_rwfs_optware();", timeout_failure_at
+)
+assert result_read_at < timeout_gate_at < timeout_failure_at < worker_retire_at
+assert "rwfs_optware_revoke_worker_deadline = 0;" in optware_retry_fn
+assert "test_mtd_revoke_worker_timeout_gate" in storage_optware_revoke_test
+assert "test_mtd_revoke_worker_timeout_gate();" in storage_optware_revoke_test
 
 # Keep the result-channel/child-reaper regression executable in the workflow;
 # path-filtering the test file alone does not actually exercise its policy.

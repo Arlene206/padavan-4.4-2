@@ -12,6 +12,19 @@ static inline int storage_optware_revoke_timed_out(long now,long deadline)
 {
  return deadline > 0 && now >= deadline;
 }
+
+/*
+ * A running MTD revoke worker must not hold a denied listener indefinitely.
+ * Unknown clock/deadline state is treated as expired so PID 1 starts cleanup.
+ */
+static inline int
+storage_optware_revoke_worker_timeout_required(int worker_active,
+                                               int result_pending,
+                                               long now, long deadline)
+{
+ return worker_active && result_pending &&
+        (now < 0 || deadline <= 0 || now >= deadline);
+}
 static inline int storage_optware_revoke_group_signal_allowed(long wait_result,int group_ready)
 {
  return wait_result == 0 && group_ready;

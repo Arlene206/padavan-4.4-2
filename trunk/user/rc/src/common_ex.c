@@ -36,6 +36,7 @@
 #include <sys/wait.h>
 
 #include "storage_optware_start_policy.h"
+#include "storage_optware_revoke_policy.h"
 #include "hotplug_action_policy.h"
 #include "storage_rwfs_mount_policy.h"
 #include "service_start_status.h"
@@ -1435,6 +1436,7 @@ static int rwfs_optware_revoke_pending = 0;
 static int rwfs_optware_revoke_restart_pending = 0;
 static int rwfs_optware_revoke_worker_active = 0;
 static int rwfs_optware_revoke_worker_result = STORAGE_OPTWARE_START_CHILD_NONE;
+static long rwfs_optware_revoke_worker_deadline = 0;
 static int rwfs_optware_revoke_retry_backoff = 0;
 static pid_t rwfs_optware_worker_pid = -1;
 static unsigned int rwfs_optware_retry_delay =
@@ -1575,6 +1577,7 @@ rwfs_optware_start_worker(int revoke_mode)
 	ssize_t written;
 	unsigned int interruptions = 0;
 	pid_t child;
+	long revoke_started_at;
 	sigset_t child_mask, old_mask;
 
 	/* Do not overwrite either pipe or an unretired process-group identity. */
@@ -1700,6 +1703,14 @@ child_wait_for_release:
 	if (revoke_mode) {
 		rwfs_optware_revoke_worker_active = 1;
 		rwfs_optware_revoke_worker_result = STORAGE_OPTWARE_START_CHILD_RUNNING;
+		revoke_started_at = uptime();
+		if (revoke_started_at < 0 ||
+		    revoke_started_at > LONG_MAX -
+			(long)STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS)
+			rwfs_optware_revoke_worker_deadline = 0;
+		else
+			rwfs_optware_revoke_worker_deadline = revoke_started_at +
+				(long)STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS;
 	}
 
 	if (sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0) {
@@ -1824,24 +1835,37 @@ retry_rwfs_optware(void)
 
 		if (rwfs_optware_revoke_worker_result == STORAGE_OPTWARE_START_CHILD_RUNNING) {
 			child_result = rwfs_optware_start_result_read();
-			if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING) {
-				rwfs_optware_schedule_result_poll();
-				return 1;
+			if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING ||
+			    child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
+				now = uptime();
+				if (storage_optware_revoke_worker_timeout_required(
+					    rwfs_optware_revoke_worker_active, 1, now,
+					    rwfs_optware_revoke_worker_deadline)) {
+					rwfs_optware_revoke_worker_result =
+						STORAGE_OPTWARE_START_CHILD_FAILURE;
+					logmessage(LOGNAME,
+						   "MTD Optware firewall-revocation hooks exceeded %u seconds or lost their deadline; terminating private process group",
+						   STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS);
+				} else if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING) {
+					rwfs_optware_schedule_result_poll();
+					return 1;
+				} else {
+					saved_errno = errno > 0 ? errno : EIO;
+					logmessage(LOGNAME,
+						   "MTD Optware firewall-revocation result is unreadable; retaining worker identity (status=%d)",
+						   saved_errno);
+					rwfs_optware_schedule_retry();
+					rwfs_optware_schedule_result_poll();
+					errno = saved_errno;
+					return 1;
+				}
+			} else {
+				rwfs_optware_revoke_worker_deadline = 0;
+				rwfs_optware_revoke_worker_result =
+					child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS ?
+					STORAGE_OPTWARE_START_CHILD_SUCCESS :
+					STORAGE_OPTWARE_START_CHILD_FAILURE;
 			}
-			if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
-				saved_errno = errno > 0 ? errno : EIO;
-				logmessage(LOGNAME,
-					   "MTD Optware firewall-revocation result is unreadable; retaining worker identity (status=%d)",
-					   saved_errno);
-				rwfs_optware_schedule_retry();
-				rwfs_optware_schedule_result_poll();
-				errno = saved_errno;
-				return 1;
-			}
-			rwfs_optware_revoke_worker_result =
-				child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS ?
-				STORAGE_OPTWARE_START_CHILD_SUCCESS :
-				STORAGE_OPTWARE_START_CHILD_FAILURE;
 		}
 
 		/* Hook execution ended; retire the private worker group as well. */
@@ -1854,6 +1878,7 @@ retry_rwfs_optware(void)
 			rwfs_optware_schedule_result_poll();
 			return 1;
 		}
+		rwfs_optware_revoke_worker_deadline = 0;
 		if (!storage_optware_revoke_hooks_complete(
 			    rwfs_optware_revoke_worker_result, stop_status)) {
 			logmessage(LOGNAME,
