@@ -705,6 +705,38 @@ jobs:
                       assert 'returneval("/usr/bin/zerotier.sh","start");' in compact_start
                       assert "nvram_match(" not in start_body
                       assert "nvram_get_int(" not in start_body
+                  elif name == "aldriver":
+                      compact_start = "".join(start_body.split())
+                      aldriver_selector = compact_start.index(
+                          'config_status=service_enabled_mode_status("AliyunDrive WebDAV","aliyundrive_enable",&aldriver_enable);'
+                      )
+                      aldriver_config_check = compact_start.index(
+                          "if(config_status!=0)returnconfig_status;", aldriver_selector
+                      )
+                      aldriver_disabled = compact_start.index(
+                          "if(aldriver_enable!=1)return0;", aldriver_config_check
+                      )
+                      aldriver_listener = compact_start.index(
+                          'config_status=services_protected_listener_start_status("AliyunDrive WebDAV");',
+                          aldriver_disabled,
+                      )
+                      aldriver_listener_check = compact_start.index(
+                          "if(config_status!=0)returnconfig_status;", aldriver_listener
+                      )
+                      aldriver_eval = compact_start.index(
+                          'start_status=eval("/usr/bin/aliyundrive-webdav.sh","start");',
+                          aldriver_listener_check,
+                      )
+                      aldriver_errno_clear = compact_start.rfind("errno=0;", 0, aldriver_eval)
+                      aldriver_normalize = compact_start.index(
+                          "returnrc_service_eval_failure_errno(start_status,errno);",
+                          aldriver_eval,
+                      )
+                      assert (
+                          aldriver_selector < aldriver_config_check < aldriver_disabled <
+                          aldriver_listener < aldriver_listener_check < aldriver_errno_clear <
+                          aldriver_eval < aldriver_normalize
+                      )
                   else:
                       assert " != 1)" in start_body
                       assert "return 0;" in start_body

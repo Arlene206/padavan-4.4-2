@@ -16,11 +16,13 @@ This repository is one continuous engineering effort across ChatGPT conversation
 
 ## Active task
 
-### Align LLTD and AliyunDrive launcher status contracts
+### Align LLTD, AliyunDrive and PID 1 launcher status contracts
 
 - Commit `5e4c51598958786cc0ee8a88893ff14845615a64` fixed `services.c::start_aldriver()`: clear errno, capture `eval("/usr/bin/aliyundrive-webdav.sh","start")`, and return `rc_service_eval_failure_errno()`. This prevents the firmware-update caller from treating positive child wait status 17 as errno 17. The existing `tests/service_start_status.c::test_eval_child_exit_status_is_not_errno` covers positive eval exits → EIO and captured ENOENT.
-- Exact-head AliyunDrive run #52674980835 failed only at `scripts/check_aliyundrive_webdav_lifecycle.py` because its source contract still required raw `return eval(...,"start")`. The production function already uses errno reset → captured eval → `rc_service_eval_failure_errno()`; this commit aligns the contract. Its earlier shell syntax, QEMU binary CLI, lifecycle shell regression and dev_init boot-gate steps passed.
-- Exact-head Process inventory/fail-closed run #52674980785 was `in_progress` at last inspection (job `163015007808`); the separate Process inventory run #52674980734 was `queued`. An older exact SHA #52674480278 failed at a stale LLTD matcher: `start_lltd_unlocked()` is a configuration wrapper, while the eval and normalization are inside `start_lltd_enabled_unlocked()`. This commit corrects the checker to inspect the actual launch function.
+- Exact-head AliyunDrive run #52674980835 had a stale raw-eval contract; the aligned checker passed on SHA `05e23c53013a4c570e44fd7758fb8d1bfe56c5b0` as run #52675333592. The PID 1 workflow failure on SHA 5e was likewise a stale generic raw-eval expectation for `start_aldriver()`; this workflow correction requires its own push-triggered Actions.
+- The LLTD source-contract correction changes the process checker to inspect `start_lltd_enabled_unlocked()`, the actual `/bin/lld2d` eval implementation, rather than the `start_lltd_unlocked()` selector wrapper.
+- On SHA `05e23c53013a4c570e44fd7758fb8d1bfe56c5b0`, AliyunDrive lifecycle #52675333592, HTTPD #52675333513, AI handoff #52675333567, Service ESRCH #52675333638, and the listed MiniUPnP/802.1x checks completed PASS. Process inventory/fail-closed #52675333538 was still `in_progress` at last inspection.
+- The PID 1 notification-queue workflow on SHA `5e4c51598958786cc0ee8a88893ff14845615a64` exposed a stale generic assertion requiring `return eval(...)` from `start_aldriver()`. The production change correctly captures and normalizes the eval result. This commit adds an AliyunDrive-specific assertion for selector read → disabled gate → protected-listener gate → errno clear → captured eval → shared eval-status normalization.
 - Recent production slices already normalized caller-proven raw eval/system child statuses in LAN route cleanup, WAN route-cache cleanup, WAN optional up/down hooks, detect_wan/ZCIP wrappers, detached IPTV/XUPnP/IGMP/PPPoE launchers, and AliyunDrive WebDAV. Do not repeat completed caller audits.
 - This correction changes only test contracts plus this handoff/log. No new C behavior is claimed.
 
@@ -33,7 +35,7 @@ This repository is one continuous engineering effort across ChatGPT conversation
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact push-triggered Actions for the checker-correction SHA. Confirm AliyunDrive lifecycle, Process inventory/fail-closed and Process inventory. For any failure, read the first failed job step and its log before deciding whether it is another stale source contract or a real defect.
+1. Inspect exact-SHA Actions for the PID 1 launcher contract correction. Confirm the notification-queue workflow and Process inventory/fail-closed run; read the first causal job log for any failure. Recheck the current process job before accepting its status.
 2. Continue caller-backed review only for optional-service launchers where a positive `eval()`/`system()` wait status is demonstrably converted by the caller into errno. Do not normalize fire-and-forget or status-domain-safe calls.
 3. Continue source → targeted regression → one atomic commit → exact-SHA Actions. Pending workflows do not block independent work.
 

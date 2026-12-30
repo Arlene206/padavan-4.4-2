@@ -1,3 +1,12 @@
+## 2026-12-29 — Align PID 1 AliyunDrive launcher source contract
+
+- PID 1 notification-queue run #52674980875 on SHA `5e4c51598958786cc0ee8a88893ff14845615a64` failed its final embedded Python contract: the generic service-launcher branch expected `return eval(...)` from `start_aldriver()`. Production correctly captures eval and maps the child wait status through `rc_service_eval_failure_errno()`.
+- Added a dedicated AliyunDrive branch asserting selector/config read → disabled gate → protected-listener check → errno clear → captured eval → shared eval-status normalization. Other service launchers retain their existing direct-return contract.
+- On exact SHA `05e23c53013a4c570e44fd7758fb8d1bfe56c5b0`, AliyunDrive lifecycle #52675333592, HTTPD #52675333513, AI handoff #52675333567, Service ESRCH #52675333638, and the listed MiniUPnP/802.1x checks passed. Process inventory/fail-closed #52675333538 was in progress at last inspection.
+- This is a workflow-contract-only correction. No production source changed; a fresh exact-head notification-queue run must verify it.
+
+---
+
 ## 2026-12-29 — Align LLTD and AliyunDrive launcher status contracts
 
 - Exact SHA `5e4c51598958786cc0ee8a88893ff14845615a64` AliyunDrive lifecycle #52674980835 failed at its final source/RC checker because the script still required raw `return eval(...,"start")`. The source correctly normalizes the captured eval result; the contract now requires errno clear → captured eval → `rc_service_eval_failure_errno()`.
