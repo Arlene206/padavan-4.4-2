@@ -952,6 +952,7 @@ def main() -> None:
             "wireless_radio_startup_failure_errno(0,start_status));"
         )
 
+        restore_at = start_auth.rindex(restore)
         launch_at = start_auth.index("start_status=eval(")
         errno_capture_at = start_auth.index("operation_errno=errno;", launch_at)
         normalize_at = start_auth.index(
@@ -967,7 +968,6 @@ def main() -> None:
             not in start_auth,
             f"{signature}: an eval child exit must not be treated as a positive errno",
         )
-        restore_at = start_auth.rindex(restore)
         final_return = start_auth.rindex("returnstart_status;")
         require(
             restore_at < final_return,
