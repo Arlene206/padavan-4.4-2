@@ -182,34 +182,34 @@ assert "test_dhcp_lease_status_errno_prefers_positive_status" in test
 
 # Preserve the LAN route-manifest cleanup failure's errno across the diagnostic
 # and best-effort network/route rollback operations before returning to udhcpc.
-bound_compact = "".join(bound.split())
-route_cleanup_call = bound_compact.index(
+route_cleanup_compact = "".join(bound.split())
+route_cleanup_call = route_cleanup_compact.index(
     "route_cleanup_status=del_dhcp_routes_by_prefix_snapshot("
 )
-route_cleanup_errno_reset = bound_compact.rfind("errno=0;", 0, route_cleanup_call)
-route_cleanup_failure = bound_compact.index(
+route_cleanup_errno_reset = route_cleanup_compact.rfind("errno=0;", 0, route_cleanup_call)
+route_cleanup_failure = route_cleanup_compact.index(
     "if(route_cleanup_status!=0)", route_cleanup_call
 )
-route_cleanup_errno_capture = bound_compact.index(
+route_cleanup_errno_capture = route_cleanup_compact.index(
     "transaction_errno=dhcp_lease_status_errno(route_cleanup_status,errno);",
     route_cleanup_failure,
 )
-route_cleanup_log = bound_compact.index(
+route_cleanup_log = route_cleanup_compact.index(
     "cannotremovepreviousLANDHCProuteinventory",
     route_cleanup_errno_capture,
 )
-route_restore = bound_compact.index(
+route_restore = route_cleanup_compact.index(
     "route_restore_status=restore_dhcp_routes_from_ownership_snapshot(",
     route_cleanup_log,
 )
-route_restore_log = bound_compact.index(
+route_restore_log = route_cleanup_compact.index(
     "failedtorestoreoldLANDHCProuteinventory",
     route_restore,
 )
-route_cleanup_errno_restore = bound_compact.index(
+route_cleanup_errno_restore = route_cleanup_compact.index(
     "errno=transaction_errno;", route_restore_log
 )
-route_cleanup_return = bound_compact.index(
+route_cleanup_return = route_cleanup_compact.index(
     "returnroute_cleanup_status;", route_cleanup_errno_restore
 )
 assert (
