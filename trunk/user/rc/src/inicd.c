@@ -139,7 +139,7 @@ start_inicd_unlocked(void)
 	struct process_identity identity;
 	enum process_presence presence;
 	size_t process_count;
-	int scan_error, status, launch_status;
+	int scan_error, status, launch_status, launch_errno;
 	unsigned int inventory_attempt, attempt;
 
 	/*
@@ -202,9 +202,17 @@ start_inicd_unlocked(void)
 		return status;
 	}
 
+	errno = 0;
 	launch_status = eval("/sbin/inicd");
-	if (launch_status != 0)
-		return launch_status;
+	launch_errno = errno;
+	if (launch_status != 0) {
+		status = rc_service_eval_failure_errno(launch_status, launch_errno);
+		errno = status;
+		logmessage("inicd",
+			   "Startup launcher failed (status=%d, errno=%d)",
+			   launch_status, status);
+		return status;
+	}
 
 	for (attempt = 0; attempt < INICD_START_PROBE_ATTEMPTS; ++attempt) {
 		int saved_errno;

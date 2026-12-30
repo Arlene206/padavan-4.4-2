@@ -56,6 +56,7 @@ source = read("trunk/user/rc/src/inicd.c")
 policy = read("trunk/user/rc/src/inicd_signal_policy.h")
 start_policy = read("trunk/user/rc/src/inicd_start_policy.h")
 start_test = read("trunk/user/rc/src/tests/inicd_start_policy.c")
+service_status_test = read("trunk/user/rc/src/tests/service_start_status.c")
 lock_header = read("trunk/user/rc/src/inicd_lifecycle_lock.h")
 lock_test = read("trunk/user/rc/src/tests/inicd_lifecycle_lock.c")
 test = read("trunk/user/rc/src/tests/inicd_signal_policy.c")
@@ -79,6 +80,24 @@ for forbidden in (
     "inicd_alarmtimer(", "remove(", "exit(",
 ):
     assert forbidden not in handler, forbidden
+
+inicd_start = function_body(source, "start_inicd_unlocked(void)")
+inicd_launch = inicd_start.index('launch_status = eval("/sbin/inicd")')
+inicd_errno_clear = inicd_start.rfind("errno = 0;", 0, inicd_launch)
+inicd_errno_capture = inicd_start.index("launch_errno = errno;", inicd_launch)
+inicd_failure_gate = inicd_start.index("if (launch_status != 0)", inicd_errno_capture)
+inicd_errno_normalize = inicd_start.index(
+    "status = rc_service_eval_failure_errno(launch_status, launch_errno);",
+    inicd_failure_gate,
+)
+inicd_failure_return = inicd_start.index("return status;", inicd_errno_normalize)
+assert inicd_errno_clear >= 0
+assert (
+    inicd_errno_clear < inicd_launch < inicd_errno_capture
+    < inicd_failure_gate < inicd_errno_normalize < inicd_failure_return
+)
+assert "return launch_status;" not in inicd_start[inicd_failure_gate:inicd_failure_return]
+assert "test_eval_child_exit_status_is_not_errno" in service_status_test
 
 main = function_body(source, "inicd_main(int argc, char *argv[])")
 block = main.index("sigprocmask(SIG_BLOCK, &managed_signals, &previous_mask)")
@@ -548,6 +567,8 @@ paths = (
     ".github/workflows/inicd-signal-stability.yml",
     "scripts/check_inicd_signals.py",
     "trunk/user/rc/src/inicd.c",
+    "trunk/user/rc/src/service_start_status.h",
+    "trunk/user/rc/src/tests/service_start_status.c",
     "trunk/user/rc/src/inicd_lifecycle_lock.h",
     "trunk/user/rc/src/tests/inicd_lifecycle_lock.c",
     "trunk/user/rc/src/inicd_signal_policy.h",

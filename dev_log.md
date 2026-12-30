@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize iNIC detached-daemon launcher wait status
+
+- Caller-backed review found `start_inicd_unlocked()` returned raw positive `eval("/sbin/inicd")` child wait status. The public lifecycle wrapper treats positive returns as errno values, so child exit codes such as 1 or 17 could be misreported as `EPERM`/`EEXIST` rather than a generic launcher failure.
+- The launcher now clears errno before eval, captures it immediately afterward, normalizes a nonzero wait status through `rc_service_eval_failure_errno()`, sets the normalized errno and returns the error status. Existing shared regression `test_eval_child_exit_status_is_not_errno` covers child exits 1, 17, 127 and 255 mapping to `EIO`.
+- Extended the iNIC signal/lifecycle workflow to compile and run the shared GNU89 ASan/UBSan service-status regression and added a source contract for clear → eval → capture → failure gate → normalize → return. No firmware cross-build or hardware test is claimed.
+
+---
+
 ## 2026-12-29 — Correct VPNC pppd failure-gate assertion order
 
 - Exact `c871c629ef09b1490f55c2c898119691881dc6fd` VPNC workflow #52678757554 still failed at the final static source checker. The previous multiline-matcher correction found the call and its argument lines, but incorrectly required the failure gate to occur after errno normalization. Production correctly checks `if (pppd_launch_status != 0)` first, then normalizes that failed wait status inside the branch before returning `-1`.
