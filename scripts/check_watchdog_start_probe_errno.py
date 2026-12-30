@@ -30,8 +30,14 @@ launch_errno_normalize = start_watchdog.index(
     launch_error_gate,
 )
 launch_rollback = start_watchdog.index(
-    'watchdog_rollback_failed_start(launch_status, launch_errno, "launcher")',
-    launch_errno_normalize,
+    "watchdog_rollback_failed_start", launch_errno_normalize
+)
+launch_rollback_end = start_watchdog.index(";", launch_rollback)
+launch_rollback_call = "".join(
+    start_watchdog[launch_rollback:launch_rollback_end].split()
+)
+assert launch_rollback_call == (
+    'watchdog_rollback_failed_start(launch_status,launch_errno,"launcher")'
 )
 assert launch < launch_errno_capture < launch_error_gate < launch_errno_normalize < launch_rollback
 assert "(launch_status > 0 ? launch_status : EIO)" not in start_watchdog
