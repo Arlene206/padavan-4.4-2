@@ -2784,7 +2784,7 @@ restart_sshd(void)
 }
 #endif
 
-#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS)
+#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD)
 static int
 services_eval_script_action_status(const char *service_name,
                                     const char *script_path,
@@ -2818,7 +2818,8 @@ int is_scutclient_run(void)
 int stop_scutclient(void)
 {
 	/* The script owns process checks and stop under its lifecycle lock. */
-	return eval("/usr/bin/scutclient.sh", "stop");
+	return services_eval_script_action_status(
+		"SCUT client", "/usr/bin/scutclient.sh", "stop");
 }
 
 static int
@@ -2871,7 +2872,8 @@ int is_mentohust_run(void)
 int stop_mentohust(void)
 {
 	/* The script owns process checks and stop under its lifecycle lock. */
-	return eval("/usr/bin/mentohust.sh", "stop");
+	return services_eval_script_action_status(
+		"MentoHUST", "/usr/bin/mentohust.sh", "stop");
 }
 
 static int
@@ -2915,14 +2917,16 @@ int restart_mentohust(void)
 #endif
 
 #if defined(APP_TTYD)
-int stop_ttyd(void){
-	return eval("/usr/bin/ttyd.sh","stop");
+int stop_ttyd(void)
+{
+	return services_eval_script_action_status(
+		"ttyd", "/usr/bin/ttyd.sh", "stop");
 }
 
 static int
 start_ttyd_with_mode(int ttyd_mode)
 {
-	int start_status, start_errno;
+	int start_status;
 
 	if (ttyd_mode != 1)
 		return 0;
@@ -2935,17 +2939,8 @@ start_ttyd_with_mode(int ttyd_mode)
 	 * ttyd.sh owns the process probe, detached-child readiness wait and
 	 * targeted rollback while holding the ttyd lifecycle lock.
 	 */
-	errno = 0;
-	start_status = eval("/usr/bin/ttyd.sh", "start");
-	if (start_status != 0) {
-		start_errno = rc_service_eval_failure_errno(start_status, errno);
-		errno = start_errno;
-		logmessage(LOGNAME, "ttyd startup transaction failed (status=%d, errno=%d)",
-			   start_status, start_errno);
-		rc_service_lifecycle_restore_errno(start_errno);
-		return start_errno;
-	}
-	return 0;
+	return services_eval_script_action_status(
+		"ttyd", "/usr/bin/ttyd.sh", "start");
 }
 
 int start_ttyd(void)
@@ -2983,7 +2978,8 @@ int restart_ttyd(void)
 	/* The script's restart action performs stop + start under one lock. */
 	if (ttyd_mode != 1)
 		return stop_ttyd();
-	return eval("/usr/bin/ttyd.sh", "restart");
+	return services_eval_script_action_status(
+		"ttyd", "/usr/bin/ttyd.sh", "restart");
 }
 #endif
 
@@ -3022,8 +3018,10 @@ start_detached_ss_worker(const char *script_path, char *const argv[])
 	return result_status;
 }
 
-int stop_ss(void){
-	return eval("/usr/bin/shadowsocks.sh","stop");
+int stop_ss(void)
+{
+	return services_eval_script_action_status(
+		"Shadowsocks", "/usr/bin/shadowsocks.sh", "stop");
 }
 
 int start_ss(void)
@@ -3033,7 +3031,8 @@ int start_ss(void)
 	if (status != 0)
 		return status;
 	/* The shell launcher checks ss_enable and serializes the complete start. */
-	return eval("/usr/bin/shadowsocks.sh", "start");
+	return services_eval_script_action_status(
+		"Shadowsocks", "/usr/bin/shadowsocks.sh", "start");
 }
 
 /* Firmware rollback's local-only success mapping lives in the locked launcher. */
@@ -3055,7 +3054,8 @@ int restart_ss(void)
 	if (status != 0)
 		return status;
 	/* One launcher owns selector read, stop and conditional start under one lock. */
-	return eval("/usr/bin/shadowsocks.sh", "restart");
+	return services_eval_script_action_status(
+		"Shadowsocks", "/usr/bin/shadowsocks.sh", "restart");
 }
 
 /*
@@ -3119,7 +3119,8 @@ int stop_ss_tunnel(void)
 			   "Shadowsocks tunnel helper is not installed and no legacy daemon is running");
 		return 0;
 	}
-	return eval("/usr/bin/ss-tunnel.sh", "stop");
+	return services_eval_script_action_status(
+		"Shadowsocks tunnel", "/usr/bin/ss-tunnel.sh", "stop");
 }
 
 static int
@@ -3143,7 +3144,8 @@ start_ss_tunnel_with_mode(int ss_tunnel_mode)
 			   "Shadowsocks tunnel helper is not installed; legacy tunnel is inactive");
 		return 0;
 	}
-	return eval("/usr/bin/ss-tunnel.sh", "start");
+	return services_eval_script_action_status(
+		"Shadowsocks tunnel", "/usr/bin/ss-tunnel.sh", "start");
 }
 
 int start_ss_tunnel(void)

@@ -1,3 +1,11 @@
+## 2026-12-30 — Normalize optional app shell lifecycle action status domains
+
+- Caller-backed review found remaining RC wrappers returning raw `eval()` wait statuses: SCUT/MentoHUST stop, TTYD stop/restart (start already normalized separately), Shadowsocks start/stop/restart, and Shadowsocks tunnel start/stop. A positive shell exit code can escape as a service status instead of an errno-style failure.
+- Routed these lifecycle actions through the shared `services_eval_script_action_status()` adapter. Preserved protected-listener authorization for TTYD/Shadowsocks starts and restarts, NVRAM enable-mode gates, the missing ss-tunnel helper/legacy-process policy, restart post-stop absence checks, and the scripts' own lifecycle locks. Extended the helper compile guard to `APP_TTYD`.
+- Updated the process-lifecycle source regression to enforce errno clear → eval → errno capture → wait-status normalization → errno restoration, and to verify each action dispatch. The existing GNU89 service-status test covers child wait status 37 → EIO; exact-head Process Actions are required to validate the new call-site contracts.
+
+---
+
 ## 2026-12-30 — Align watchdog rollback matcher with normalized errno status
 
 - Exact Process inventory/lifecycle run #52695216496 on SHA `1d40ee8fcabfb44e63aa1f7dacc14f06088b022f` passed the preceding service-status, PPP rollback, SQM adapter, and broad RC integration checks, then failed only at the watchdog start rollback marker. The checker expected raw `launch_status` plus `launch_errno`, while `start_watchdog()` correctly normalizes the wait status with `rc_service_eval_failure_errno()` and passes `launch_errno` as both rollback status and errno.

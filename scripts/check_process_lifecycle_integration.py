@@ -5302,13 +5302,17 @@ for name, stop_body, start_body, restart_body, script in (
     script_source = script.read_text()
     script_name = "scutclient" if name == "SCUTClient" else "mentohust"
     script_path = "/usr/bin/" + script_name + ".sh"
-    assert 'eval("' + script_path + '", "stop")' in stop_body
+    service_label = "SCUT client" if name == "SCUTClient" else "MentoHUST"
+    stop_compact = "".join(stop_body.split())
+    start_compact = "".join(start_body.split())
+    restart_compact = "".join(restart_body.split())
+    assert ('returnservices_eval_script_action_status("' + service_label + '","' + script_path + '","stop");') in stop_compact
     assert "optional_daemon_stop_status(" not in stop_body
-    assert 'eval("' + script_path + '", "start")' in start_body
+    assert ('returnservices_eval_script_action_status("' + service_label + '","' + script_path + '","start");') in start_compact
     assert "if (!enabled)" in start_body and "return 0;" in start_body
     assert "optional_daemon_start_status(" not in start_body
     assert "optional_daemon_presence(" not in start_body
-    assert 'return eval("' + script_path + '", enabled ? "restart" : "stop");' in restart_body
+    assert ('returnservices_eval_script_action_status("' + service_label + '","' + script_path + '",enabled?"restart":"stop");') in restart_compact
     assert "stop_" + script_name + "()" not in restart_body
     assert "start_" + script_name + "_with_mode(" not in restart_body
     assert "pl_lifecycle_lock_acquire " + script_name in script_source
@@ -5329,21 +5333,18 @@ ttyd_start = c_function_body(services_source, "start_ttyd_with_mode(int ttyd_mod
 ttyd_start_wrapper = c_function_body(services_source, "start_ttyd(void)")
 ttyd_restart_wrapper = c_function_body(services_source, "restart_ttyd(void)")
 ttyd_shell = (root / "trunk/user/ttyd/ttyd.sh").read_text()
+ttyd_stop_wrapper = c_function_body(services_source, "stop_ttyd(void)")
 assert "if (ttyd_mode != 1)" in ttyd_start and "return 0;" in ttyd_start
-assert 'start_status = eval("/usr/bin/ttyd.sh", "start");' in ttyd_start
+assert 'services_protected_listener_start_status("ttyd")' in ttyd_start
+ttyd_start_compact = "".join(ttyd_start.split())
+ttyd_stop_compact = "".join(ttyd_stop_wrapper.split())
+assert 'returnservices_eval_script_action_status("ttyd","/usr/bin/ttyd.sh","start");' in ttyd_start_compact
+assert 'returnservices_eval_script_action_status("ttyd","/usr/bin/ttyd.sh","stop");' in ttyd_stop_compact
+assert "eval(" not in ttyd_start and "eval(" not in ttyd_stop_wrapper
 assert "service_start_probe_wait(" not in ttyd_start
 assert "optional_daemon_presence(" not in ttyd_start
 assert "optional_daemon_start_status(" not in ttyd_start
 assert "optional_daemon_rollback_failed_start(" not in ttyd_start
-assert "errno = start_errno;" in ttyd_start
-ttyd_errno_capture = ttyd_start.index("errno = start_errno;")
-ttyd_log = ttyd_start.index("logmessage(", ttyd_errno_capture)
-ttyd_restore = ttyd_start.index(
-    "rc_service_lifecycle_restore_errno(start_errno);", ttyd_log
-)
-ttyd_return = ttyd_start.index("return start_status;", ttyd_restore)
-assert ttyd_errno_capture < ttyd_log < ttyd_restore < ttyd_return
-assert "return start_status;" in ttyd_start
 ttyd_start_wrapper_compact = " ".join(ttyd_start_wrapper.split())
 assert 'service_enabled_mode_status( "ttyd", "ttyd_enable", &ttyd_mode);' in ttyd_start_wrapper_compact
 assert "return start_ttyd_with_mode(ttyd_mode);" in ttyd_start_wrapper
@@ -5364,7 +5365,7 @@ assert (
     < ttyd_restart_config_restore
     < ttyd_restart_config_return
 )
-assert 'return eval("/usr/bin/ttyd.sh", "restart");' in ttyd_restart_wrapper
+assert 'return services_eval_script_action_status("ttyd", "/usr/bin/ttyd.sh", "restart");' in ttyd_restart_wrapper
 assert "if (ttyd_mode != 1)" in ttyd_restart_wrapper
 assert "return stop_ttyd();" in ttyd_restart_wrapper
 assert "stop_status" not in ttyd_restart_wrapper
@@ -5383,6 +5384,49 @@ ttyd_restart_arm = ttyd_dispatch.split("restart)", 1)[1].split("\n\t;;", 1)[0]
 assert ttyd_restart_arm.index("func_stop") < ttyd_restart_arm.index("func_start")
 assert "if func_stop; then" in ttyd_restart_arm
 assert ttyd_dispatch.rfind("pl_lifecycle_lock_release") > ttyd_dispatch.index("restart)")
+
+assert '#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD)' in services_source
+script_action = c_function_body(
+    services_source, "services_eval_script_action_status(const char *service_name,"
+)
+script_action_compact = "".join(script_action.split())
+script_launch = "launch_status=eval(script_path,action);"
+script_normalize = "failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);"
+script_restore = "errno=failure_errno;returnfailure_errno;"
+assert "errno=0;" in script_action_compact
+assert script_launch in script_action_compact
+assert "launch_errno=errno;" in script_action_compact
+assert "if(launch_status==0)return0;" in script_action_compact
+assert script_normalize in script_action_compact
+assert script_restore in script_action_compact
+assert script_action_compact.index("errno=0;") < script_action_compact.index(script_launch)
+assert script_action_compact.index(script_launch) < script_action_compact.index("launch_errno=errno;")
+assert script_action_compact.index("launch_errno=errno;") < script_action_compact.index(script_normalize)
+assert script_action_compact.index(script_normalize) < script_action_compact.index(script_restore)
+
+ss_stop = c_function_body(services_source, "stop_ss(void)")
+ss_start = c_function_body(services_source, "start_ss(void)")
+ss_restart = c_function_body(services_source, "restart_ss(void)")
+ss_stop_compact = "".join(ss_stop.split())
+ss_start_compact = "".join(ss_start.split())
+ss_restart_compact = "".join(ss_restart.split())
+assert 'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","stop");' in ss_stop_compact
+assert 'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","start");' in ss_start_compact
+assert 'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","restart");' in ss_restart_compact
+assert ss_start.index('services_protected_listener_start_status("Shadowsocks")') < ss_start.index("services_eval_script_action_status(")
+assert ss_restart.index('services_protected_listener_start_status("Shadowsocks")') < ss_restart.index("services_eval_script_action_status(")
+assert 'eval("/usr/bin/shadowsocks.sh"' not in ss_start + ss_stop + ss_restart
+
+ss_tunnel_stop = c_function_body(services_source, "stop_ss_tunnel(void)")
+ss_tunnel_start = c_function_body(services_source, "start_ss_tunnel_with_mode(int ss_tunnel_mode)")
+ss_tunnel_stop_compact = "".join(ss_tunnel_stop.split())
+ss_tunnel_start_compact = "".join(ss_tunnel_start.split())
+assert 'returnservices_eval_script_action_status("Shadowsocks tunnel","/usr/bin/ss-tunnel.sh","stop");' in ss_tunnel_stop_compact
+assert 'returnservices_eval_script_action_status("Shadowsocks tunnel","/usr/bin/ss-tunnel.sh","start");' in ss_tunnel_start_compact
+assert 'eval("/usr/bin/ss-tunnel.sh"' not in ss_tunnel_stop + ss_tunnel_start
+assert "ss_tunnel_script_status(&available)" in ss_tunnel_stop + ss_tunnel_start
+assert "ss_tunnel_missing_helper_stop_status(presence, scan_error)" in ss_tunnel_stop
+
 print("SCUT/MentoHUST/ttyd shell-owned lifecycle transactions and locked detached readiness: PASS")
 
 optional_rollback = c_function_body(

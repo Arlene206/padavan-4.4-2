@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- The relevant product-source baseline is `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; later main descendants through `d2050062f6a5e38b958aa648ce22928c151fc18e` contain checker/handoff corrections for this errno-status slice. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
+- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; subsequent main descendants through `c42cc41629b7da462cb480074a282db25715f818` carried errno-status checker corrections. This session adds the optional shell-action status normalization slice directly to main. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -86,9 +86,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Check the new exact-head Process inventory/lifecycle push run for the watchdog marker correction. If it fails, inspect the first causal assertion in the job log; production `start_watchdog()` already normalizes the launcher wait status and this checker now expects `launch_errno` for both rollback status and errno.
-2. The service-status regression is confirmed compiled and executed on run #52692609893 (step 45), including the Multi-WAN exit-37-to-EIO case; the PPP callback lock/state regression and compact PPP source contract also passed there (step 81 / source block).
-3. XY-C1 Build, TRX verification and artifact upload are PASS on production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289). Continue the caller-backed audit of remaining raw `eval()` wait-status returns in RC services while preserving authorization gates and lifecycle locks.## Mandatory handoff checkpoint
+1. Check the exact-head Process inventory/lifecycle push run for the SCUT/MentoHUST, TTYD, Shadowsocks and ss-tunnel action-status normalization. If it fails, inspect and fix the first specific source-contract or compile/test failure.
+2. The shared helper's wait-status mapping is covered by the executed GNU89/Werror/ASan/UBSan service-status regression (run #52692609893 step 45; exit 37 maps to EIO); PPP lock/state and Multi-WAN rollback contracts also passed on that earlier exact run.
+3. Continue the caller-backed RC audit beyond these service wrappers, starting with USB modem RAS PPP launcher return propagation only after tracing its caller and status contract. XY-C1 Build/TRX/artifact PASS remains specific to production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 
