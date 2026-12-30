@@ -177,6 +177,41 @@ assert (
     bound_apply_failure < bound_apply_errno < bound_apply_log
     < bound_apply_restore_errno < bound_apply_return
 )
+assert "dhcp_lease_status_errno(int status, int operation_errno)" in policy
+assert "test_dhcp_lease_status_errno_prefers_positive_status" in test
+
+deconfig = c_function_body(lan, "lan_down_auto(char *lan_ifname)")
+ifconfig_call = deconfig.index("ifconfig_status = ifconfig(")
+ifconfig_errno = deconfig.index("operation_errno = errno;", ifconfig_call)
+ifconfig_failure = deconfig.index("if (status != 0)", ifconfig_errno)
+ifconfig_normalize = deconfig.index(
+    "operation_errno = dhcp_lease_status_errno(status, operation_errno);",
+    ifconfig_failure,
+)
+ifconfig_log = deconfig.index(
+    "failed to restore static LAN address", ifconfig_normalize
+)
+ifconfig_restore = deconfig.index("errno = operation_errno;", ifconfig_log)
+ifconfig_return = deconfig.index("return status;", ifconfig_restore)
+assert (
+    ifconfig_call < ifconfig_errno < ifconfig_failure < ifconfig_normalize
+    < ifconfig_log < ifconfig_restore < ifconfig_return
+)
+
+deconfig_callback = c_function_body(lan, "udhcpc_lan_deconfig(char *lan_ifname)")
+callback_failure = deconfig_callback.index("if (status != 0)")
+callback_errno = deconfig_callback.index(
+    "status_errno = dhcp_lease_status_errno(status, errno);", callback_failure
+)
+callback_log = deconfig_callback.index(
+    "deconfig incomplete on %s", callback_errno
+)
+callback_restore = deconfig_callback.index("errno = status_errno;", callback_log)
+callback_return = deconfig_callback.index("return status;", callback_restore)
+assert (
+    callback_failure < callback_errno < callback_log
+    < callback_restore < callback_return
+)
 renew = c_function_body(wan, "udhcpc_renew(char *wan_ifname)")
 renew_compact = "".join(renew.split())
 renew_modem_probe = renew_compact.index(

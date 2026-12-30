@@ -1455,6 +1455,14 @@ test_dhcp_lease_bound_apply_preserves_primary_errno(void)
 }
 
 
+static void
+test_dhcp_lease_status_errno_prefers_positive_status(void)
+{
+	assert(dhcp_lease_status_errno(-1, EHOSTUNREACH) == EHOSTUNREACH);
+	assert(dhcp_lease_status_errno(ENOSPC, EIO) == ENOSPC);
+	assert(dhcp_lease_status_errno(-1, 0) == EIO);
+}
+
 
 int
 main(void)
@@ -1473,6 +1481,7 @@ main(void)
 	test_dhcp_route_destination_normalization();
 	test_dhcp_classless_default_route_ownership();
 	test_dhcp_lease_bound_apply_preserves_primary_errno();
+	test_dhcp_lease_status_errno_prefers_positive_status();
 	assert(dhcp_lease_ipv4_is_valid("192.0.2.1"));
 	assert(!dhcp_lease_ipv4_is_valid("0.0.0.0"));
 	assert(!dhcp_lease_ipv4_list_is_valid("0.0.0.0 192.0.2.1", 255, 16, 1));

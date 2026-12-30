@@ -364,6 +364,16 @@ dhcp_lease_deconfig_resolver_ready(int route_status, int ifconfig_status,
 /* Deconfig may publish static LAN state only after the old DHCP route is
  * absent, the static interface and gateway are restored, and resolver
  * cleanup has completed. */
+/* Convert a callback status into its errno side channel without losing raw
+ * -1/errno failures or allowing a stale errno to override positive statuses. */
+static inline int
+dhcp_lease_status_errno(int status, int operation_errno)
+{
+	if (status > 0)
+		return status;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 static inline int
 dhcp_lease_deconfig_status(int route_status, int ifconfig_status,
 			   int static_gateway_status, int resolver_status)

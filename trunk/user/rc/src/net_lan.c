@@ -3944,7 +3944,7 @@ lan_down_auto(char *lan_ifname)
 	struct dhcp_lease_nvram_value metadata[LAN_DHCP_DECONFIG_METADATA_COUNT];
 	char resolv_temp[] = "/etc/resolv.conf.XXXXXX";
 	int snapshot_status, route_status = 0, ifconfig_status, resolver_status = 0;
-	int static_gateway_status = 0;
+	int static_gateway_status = 0, operation_errno;
 	int lock, status, hosts_status = 0;
 	int metadata_status, metadata_rollback_status = 0;
 	int static_dns_mode, use_static_dns;
@@ -4023,11 +4023,14 @@ lan_down_auto(char *lan_ifname)
 
 	ifconfig_status = ifconfig(lan_ifname, IFUP,
 				   snapshot.static_address, snapshot.static_netmask);
+	operation_errno = errno;
 	status = dhcp_lease_deconfig_status(route_status, ifconfig_status, 0, 0);
 	if (status != 0) {
+		operation_errno = dhcp_lease_status_errno(status, operation_errno);
 		logmessage("DHCP LAN Client",
 			   "failed to restore static LAN address on %s during deconfig (status=%d); retaining lease state",
 			   lan_ifname, status);
+		errno = operation_errno;
 		return status;
 	}
 
@@ -4331,13 +4334,15 @@ update_lan_status(int is_auto)
 static int
 udhcpc_lan_deconfig(char *lan_ifname)
 {
-	int status;
+	int status, status_errno;
 
 	status = lan_down_auto(lan_ifname);
 	if (status != 0) {
+		status_errno = dhcp_lease_status_errno(status, errno);
 		logmessage("DHCP LAN Client",
 			   "%s: deconfig incomplete on %s (status=%d); preserving previous lease identity",
 			   udhcpc_lan_state, lan_ifname, status);
+		errno = status_errno;
 		return status;
 	}
 
@@ -5108,8 +5113,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 			apply_address, clear_address, apply_gateway,
 			&lan_dhcp_bound_ops, &context, &rollback_status);
 		if (status != 0) {
-			transaction_errno = errno > 0 ? errno :
-				(status > 0 ? status : EIO);
+			transaction_errno = dhcp_lease_status_errno(status, errno);
 			logmessage("DHCP LAN Client",
 			"bound/renew transaction failed on %s (status=%d); keeping previous lease",
 			lan_ifname, status);

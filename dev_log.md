@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve LAN DHCP deconfig errno through diagnostics
+
+- Continued the same API-backed review into `lan_down_auto()`. Its static-address restore can fail through `ifconfig()` with raw `-1` plus errno, then log and return that negative status; `udhcpc_lan_deconfig()` adds a second diagnostic before returning. Without snapshots/restores, both layers can discard the original cause.
+- Added `dhcp_lease_status_errno()`: positive status codes outrank stale errno, raw negative failures use the captured errno, and missing errno falls back to EIO. Applied it to the BOUND callback return boundary as well, so early positive validation results cannot inherit unrelated errno.
+- Captured/restored the ifconfig failure errno in `lan_down_auto()` and preserved the resulting side channel across the outer deconfig log. Added direct precedence/fallback regression cases and extended the existing LAN deconfig source-contract checker. The WAN DHCP workflow already compiles the policy test and runs that checker.
+- Parent commit `b13765b3b10f8afd51ec35477771525fe80e64dd`: WAN DHCP callback workflow #52720857033 was queued at last inspection; exact-head Process inventory #52720856906 was in progress; XY-C1 #52720856953 was in progress. No results for this child SHA exist yet. No local compile/firmware build or physical-router test was performed.
+
 ## 2026-12-30 — Preserve the primary LAN DHCP BOUND failure errno
 
 - Traced the LAN callback path through the actual APIs. `ifconfig()` can return raw `-1` with errno when socket creation or interface-name copying fails, while ioctl failures are normalized to positive errno; route helpers also return positive errno values. `dhcp_lease_bound_apply()` returned its first failure status but then ran compensating callbacks without preserving that first errno, and `udhcpc_lan_bound()` logged before returning without restoring it.
