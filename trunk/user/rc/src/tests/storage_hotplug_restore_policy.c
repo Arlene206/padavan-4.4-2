@@ -28,13 +28,43 @@ restore_device(const char *device_name, void *context)
 }
 
 static void
+test_snapshot_disk_identity_rejects_replacement_serial(void)
+{
+	storage_hotplug_disk_identity_t snapshot = {
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL, "SERIAL-001"
+	};
+	storage_hotplug_disk_identity_t current = {
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL, "SERIAL-001"
+	};
+
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 1);
+
+	current.identity = "SERIAL-REPLACEMENT";
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 0);
+
+	current.identity = NULL;
+	errno = 0;
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == -1);
+	assert(errno == EIO);
+
+	/* Legacy devices with no exposed unique ID retain model-based matching. */
+	snapshot.identity = "";
+	current.identity = "";
+	assert(storage_hotplug_snapshot_disk_identity_status(
+		&snapshot, &current) == 1);
+}
+
+static void
 test_snapshot_disk_identity_requires_same_device_and_model(void)
 {
 	storage_hotplug_disk_identity_t snapshot = {
-		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL, "SERIAL-001"
 	};
 	storage_hotplug_disk_identity_t current = {
-		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL, "SERIAL-001"
 	};
 
 	assert(storage_hotplug_snapshot_disk_identity_status(
@@ -70,10 +100,10 @@ static void
 test_snapshot_disk_identity_fails_closed_without_metadata(void)
 {
 	storage_hotplug_disk_identity_t snapshot = {
-		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL, "SERIAL-001"
 	};
 	storage_hotplug_disk_identity_t current = {
-		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL, "SERIAL-001"
 	};
 
 	/* Some MMC vendors are not in the current manufacturer-ID map. */
@@ -114,10 +144,10 @@ static void
 test_restore_rejects_replacement_disk_in_fresh_inventory(void)
 {
 	storage_hotplug_disk_identity_t snapshot = {
-		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL, "SERIAL-001"
 	};
 	storage_hotplug_disk_identity_t current = {
-		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL, "SERIAL-001"
 	};
 
 	assert(storage_hotplug_restore_disk_identity_confirmed(
@@ -367,6 +397,7 @@ int
 main(void)
 {
 	test_snapshot_disk_identity_requires_same_device_and_model();
+	test_snapshot_disk_identity_rejects_replacement_serial();
 	test_snapshot_disk_identity_fails_closed_without_metadata();
 	test_restore_rejects_replacement_disk_in_fresh_inventory();
 	test_unpartitioned_disk_uses_whole_device_node();

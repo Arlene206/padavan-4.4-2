@@ -24,6 +24,7 @@ typedef struct storage_hotplug_disk_identity {
 	unsigned int major;
 	unsigned int minor;
 	unsigned long long size_in_kilobytes;
+	const char *identity;
 } storage_hotplug_disk_identity_t;
 
 static inline int
@@ -43,6 +44,23 @@ storage_hotplug_snapshot_disk_identity_status(
 	    snapshot->minor != current->minor ||
 	    snapshot->size_in_kilobytes != current->size_in_kilobytes)
 		return 0;
+
+	/*
+	 * A matching path, slot, capacity and model cannot distinguish two
+	 * identical replacement disks. If either inventory exposes a stable
+	 * serial/CID/WWID, require the other inventory to expose the same value.
+	 */
+	{
+		const char *snapshot_identity = snapshot->identity ? snapshot->identity : "";
+		const char *current_identity = current->identity ? current->identity : "";
+
+		if (!!*snapshot_identity != !!*current_identity) {
+			errno = EIO;
+			return -1;
+		}
+		if (*snapshot_identity && strcmp(snapshot_identity, current_identity) != 0)
+			return 0;
+	}
 
 	{
 		const char *snapshot_vendor = snapshot->vendor ? snapshot->vendor : "";

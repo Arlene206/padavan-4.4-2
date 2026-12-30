@@ -4318,6 +4318,19 @@ require(
     "test_snapshot_disk_identity_fails_closed_without_metadata();" in storage_restore_test,
     "firmware rollback must reject same-slot replacement disks and incomplete snapshot identity",
 )
+
+require(
+    "char *identity;" in disk_header and
+    "free(follow_disk->identity);" in libdisk and
+    "get_disk_stable_identity(dev_name, dev_type," in libdisk and
+    "get_usb_serial(usb_port, buf, (int)buf_size)" in libdisk and
+    'read_disk_identity_attribute(dev_name, "cid"' in libdisk and
+    "follow_disk_info->identity = strdup(identity_buf);" in libdisk and
+    hotplug_stor.count("snapshot_identity.identity = snapshot_disk->identity;") == 2 and
+    hotplug_stor.count("current_identity.identity = current_disk->identity;") == 2 and
+    "test_snapshot_disk_identity_rejects_replacement_serial();" in storage_restore_test,
+    "firmware rollback must compare USB serial/CID/WWID to reject identical replacement media",
+)
 require(
     "storage_hotplug_restore_target_needed(" in storage_restore_policy and
     "test_restore_target_needed_skips_targets_that_survived_partial_eject();" in storage_restore_test,

@@ -163,6 +163,7 @@ storage_hotplug_find_snapshot_disk(const disk_info_t *snapshot_disks,
 	current_identity.device = current_disk->device;
 	current_identity.vendor = current_disk->vendor;
 	current_identity.model = current_disk->model;
+	current_identity.identity = current_disk->identity;
 	current_identity.port_root = current_disk->port_root;
 	current_identity.major = current_disk->major;
 	current_identity.minor = current_disk->minor;
@@ -173,6 +174,7 @@ storage_hotplug_find_snapshot_disk(const disk_info_t *snapshot_disks,
 		snapshot_identity.device = snapshot_disk->device;
 		snapshot_identity.vendor = snapshot_disk->vendor;
 		snapshot_identity.model = snapshot_disk->model;
+		snapshot_identity.identity = snapshot_disk->identity;
 		snapshot_identity.port_root = snapshot_disk->port_root;
 		snapshot_identity.major = snapshot_disk->major;
 		snapshot_identity.minor = snapshot_disk->minor;
@@ -248,6 +250,7 @@ storage_hotplug_current_disk_identity_confirmed(
 	snapshot_identity.device = snapshot_disk->device;
 	snapshot_identity.vendor = snapshot_disk->vendor;
 	snapshot_identity.model = snapshot_disk->model;
+	snapshot_identity.identity = snapshot_disk->identity;
 	snapshot_identity.port_root = snapshot_disk->port_root;
 	snapshot_identity.major = snapshot_disk->major;
 	snapshot_identity.minor = snapshot_disk->minor;
@@ -256,6 +259,7 @@ storage_hotplug_current_disk_identity_confirmed(
 	current_identity.device = current_disk->device;
 	current_identity.vendor = current_disk->vendor;
 	current_identity.model = current_disk->model;
+	current_identity.identity = current_disk->identity;
 	current_identity.port_root = current_disk->port_root;
 	current_identity.major = current_disk->major;
 	current_identity.minor = current_disk->minor;

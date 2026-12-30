@@ -50,6 +50,8 @@ struct disk_info_t {
 	u64 size_in_kilobytes;
 	partition_info_t *partitions;
 	disk_info_t *next;
+	/* Optional stable serial/CID/WWID used for rollback identity. */
+	char *identity;
 };
 
 struct partition_info_t {

@@ -243,6 +243,159 @@ get_disk_dev_attrib(const char *disk_name, const char *attrib, char *buf, size_t
 	return buf;
 }
 
+/*
+ * Read an optional sysfs identity attribute. Missing attributes are normal
+ * on some storage transports; truncated or unreadable attributes are not.
+ * Returns 1 when a non-empty value is read, 0 when absent/empty, and -1 on
+ * an incomplete read.
+ */
+static int
+read_disk_identity_attribute(const char *dev_name, const char *attrib,
+			     char *buf, size_t buf_size)
+{
+	FILE *fp;
+	char target_file[128], *ptr;
+	int path_len, ch, read_error = 0, saved_errno = 0;
+	int close_status, close_errno;
+
+	if (!dev_name || !*dev_name || !attrib || !*attrib ||
+	    !buf || buf_size < 2) {
+		errno = EINVAL;
+		return -1;
+	}
+	buf[0] = '\0';
+
+	path_len = snprintf(target_file, sizeof(target_file),
+			    "%s/%s/device/%s", SYS_BLOCK, dev_name, attrib);
+	if (path_len < 0 || path_len >= (int)sizeof(target_file)) {
+		errno = path_len < 0 ? EIO : ENAMETOOLONG;
+		return -1;
+	}
+
+	errno = 0;
+	fp = fopen(target_file, "r");
+	if (!fp) {
+		if (errno == ENOENT || errno == ENOTDIR) {
+			errno = 0;
+			return 0;
+		}
+		if (!errno)
+			errno = EIO;
+		return -1;
+	}
+
+	errno = 0;
+	ptr = fgets(buf, (int)buf_size, fp);
+	if (!ptr) {
+		if (ferror(fp)) {
+			read_error = 1;
+			saved_errno = errno ? errno : EIO;
+		}
+	} else if (!strchr(buf, '\n')) {
+		errno = 0;
+		ch = fgetc(fp);
+		if (ch != EOF) {
+			read_error = 1;
+			saved_errno = EOVERFLOW;
+		} else if (ferror(fp)) {
+			read_error = 1;
+			saved_errno = errno ? errno : EIO;
+		}
+	}
+	if (ferror(fp) && !read_error) {
+		read_error = 1;
+		saved_errno = errno ? errno : EIO;
+	}
+
+	errno = 0;
+	close_status = fclose(fp);
+	close_errno = errno;
+	if (close_status != 0 && !read_error) {
+		read_error = 1;
+		saved_errno = close_errno ? close_errno : EIO;
+	}
+	if (read_error) {
+		buf[0] = '\0';
+		errno = saved_errno ? saved_errno : EIO;
+		return -1;
+	}
+
+	if (ptr)
+		strntrim(buf);
+	if (!buf[0]) {
+		errno = 0;
+		return 0;
+	}
+	errno = 0;
+	return 1;
+}
+
+/*
+ * Prefer the parent USB device serial, then transport-specific sysfs IDs.
+ * MMC CID, SCSI serial and WWID are stable across a remove/re-add of the
+ * same physical device, unlike /dev names or USB port numbers.
+ */
+static int
+get_disk_stable_identity(const char *dev_name, int dev_type,
+			 char *buf, size_t buf_size)
+{
+	static const char *const scsi_attributes[] = { "serial", "wwid", NULL };
+#if defined(USE_MMC_SUPPORT)
+	static const char *const mmc_attributes[] = { "cid", "serial", "wwid", NULL };
+#endif
+	const char *const *attribute;
+	char usb_port[64];
+	int status;
+
+	if (!dev_name || !buf || buf_size < 2) {
+		errno = EINVAL;
+		return -1;
+	}
+	buf[0] = '\0';
+
+#if defined(USE_USB_SUPPORT)
+	if (dev_type == DEVICE_TYPE_SCSI_DISK) {
+		errno = 0;
+		if (get_usb_port_by_device(dev_name, usb_port, sizeof(usb_port))) {
+			errno = 0;
+			if (get_usb_serial(usb_port, buf, (int)buf_size)) {
+				strntrim(buf);
+				if (buf[0]) {
+					errno = 0;
+					return 1;
+				}
+			} else if (errno != ENOENT && errno != ENOTDIR &&
+				   errno != ENODEV) {
+				if (!errno)
+					errno = EIO;
+				return -1;
+			}
+			buf[0] = '\0';
+		}
+	}
+#endif
+
+	if (dev_type == DEVICE_TYPE_SCSI_DISK)
+		attribute = scsi_attributes;
+#if defined(USE_MMC_SUPPORT)
+	else if (dev_type == DEVICE_TYPE_MMC)
+		attribute = mmc_attributes;
+#endif
+	else {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (; *attribute; ++attribute) {
+		status = read_disk_identity_attribute(dev_name, *attribute,
+						     buf, buf_size);
+		if (status != 0)
+			return status;
+	}
+	errno = 0;
+	return 0;
+}
+
 static int
 is_device_swapon(const char *dev_name)
 {
@@ -931,6 +1084,8 @@ free_disk_data(disk_info_t *disk_info_list)
 			free(follow_disk->vendor);
 		if(follow_disk->model)
 			free(follow_disk->model);
+		if(follow_disk->identity)
+			free(follow_disk->identity);
 		if(follow_disk->device)
 			free(follow_disk->device);
 		
@@ -945,9 +1100,10 @@ free_disk_data(disk_info_t *disk_info_list)
 static disk_info_t *
 create_disk(const char *dev_name, int dev_type, u32 major, u32 minor, disk_info_t **new_disk_info)
 {
-	char buf[128];
+	char buf[128], identity_buf[256];
 	disk_info_t *follow_disk_info;
 	partition_info_t **follow_partition_list;
+	int identity_status;
 
 	if (!new_disk_info)
 		return NULL;
@@ -1042,6 +1198,18 @@ create_disk(const char *dev_name, int dev_type, u32 major, u32 minor, disk_info_
 	}
 	follow_disk_info->model = strdup(buf);
 	if (!follow_disk_info->model) {
+		free_disk_data(follow_disk_info);
+		return NULL;
+	}
+
+	identity_status = get_disk_stable_identity(dev_name, dev_type,
+						   identity_buf, sizeof(identity_buf));
+	if (identity_status < 0) {
+		free_disk_data(follow_disk_info);
+		return NULL;
+	}
+	follow_disk_info->identity = strdup(identity_buf);
+	if (!follow_disk_info->identity) {
 		free_disk_data(follow_disk_info);
 		return NULL;
 	}
