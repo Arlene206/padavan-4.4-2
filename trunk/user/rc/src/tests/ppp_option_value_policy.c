@@ -345,6 +345,7 @@ test_custom_text_cannot_override_rc_selected_remote_auth_identity(void)
 	assert(strcmp(out,
 		"debug # remotename remains RC-owned\nlcp-echo-interval 15") == 0);
 	/* IPv6CP's comma-delimited identifier argument is not an IP-pair option. */
+	assert(ppp_option_text_escape("ipv6 ::1", out, sizeof(out)) == 0);
 	assert(ppp_option_text_escape("ipv6 ::1,::2", out, sizeof(out)) == 0);
 }
 

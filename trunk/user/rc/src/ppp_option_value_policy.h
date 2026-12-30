@@ -307,6 +307,12 @@ ppp_option_text_reject_device_token(const char *token, size_t token_length)
 	return result;
 }
 
+/*
+ * Scan decoded pppd tokens for both tty-channel device overrides and IPCP's
+ * wildcard IP-address form. setipaddr() can copy a remote hostname into
+ * remote_name, bypassing the explicit remotename denylist. IPv6CP's explicit
+ * ipv6 option is the only custom token allowed to consume a colon value.
+ */
 static int
 ppp_option_text_reject_unsafe_tokens(const char *value)
 {
@@ -394,8 +400,7 @@ ppp_option_text_reject_unsafe_tokens(const char *value)
 			 * Preserve colon/comma IPv6CP arguments to the explicit ipv6
 			 * option; reject other wildcard address tokens.
 			 */
-			if (strchr(token, ':') &&
-			    !(ipv6_argument_pending && strchr(token, ','))) {
+			if (strchr(token, ':') && !ipv6_argument_pending) {
 				errno = EPERM;
 				goto error;
 			}
