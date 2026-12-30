@@ -1458,6 +1458,17 @@ jobs:
           assert "usb_printer_p910nd_process_name(" in p910nd
           assert 'start_status = eval("/usr/sbin/p910nd", "-b", "-f", devlp, port);' in p910nd
           assert 'start_status = eval("/usr/sbin/p910nd", "-f", devlp, port);' in p910nd
+          p910nd_eval = p910nd.index('start_status = eval("/usr/sbin/p910nd"')
+          p910nd_errno_clear = p910nd.rfind("errno = 0;", 0, p910nd_eval)
+          p910nd_errno_capture = p910nd.index("launch_errno = errno;", p910nd_eval)
+          p910nd_errno_normalize = p910nd.index(
+              "start_status = rc_service_eval_failure_errno(start_status, launch_errno);",
+              p910nd_errno_capture,
+          )
+          p910nd_failure_gate = p910nd.index("if (start_status != 0)", p910nd_errno_normalize)
+          assert p910nd_errno_clear >= 0
+          assert p910nd_errno_clear < p910nd_eval < p910nd_errno_capture < p910nd_errno_normalize < p910nd_failure_gate
+          assert "errno = start_status;" in p910nd[p910nd_errno_normalize:p910nd_failure_gate]
           readiness = p910nd.index("start_status = usb_printer_daemon_postcondition(process_name);")
           failure_gate = p910nd.index("if (start_status != 0)", readiness)
           rollback = p910nd.index("usb_printer_daemon_start_failure_recover(", failure_gate)
@@ -1473,7 +1484,14 @@ jobs:
           assert "start_status = start_p910nd(dev_lp);" in printer_start
           assert "start_status = start_u2ec();" in printer_start
           assert "start_status = start_lpd();" in printer_start
-          assert printer_start.count("rc_first_service_start_status(") == 6
+          printer_start_recorder = function_body(
+              usb, "record_usb_printer_start_status(int *first_status, int *first_errno,"
+          )
+          assert "rc_service_start_status_errno(status, errno)" in printer_start_recorder
+          assert "*first_status == 0" in printer_start_recorder
+          assert "first_errno = operation_errno;" in printer_start_recorder
+          assert printer_start.count("record_usb_printer_start_status(") == 6
+          assert "errno = first_status != 0 ? first_errno : 0;" in printer_start
           hook_launch = printer_start[printer_start.index('hook_wait_status = doSystem("%s %s", opt_printer_script, dev_lp);'):printer_start.index("start_status = start_p910nd(dev_lp);")]
           assert "int hook_wait_status, hook_errno;" in usb
           hook_command_at = printer_start.index("hook_wait_status = doSystem(")
@@ -1487,7 +1505,7 @@ jobs:
           hook_launch_compact = "".join(hook_launch.split())
           assert "start_status=rc_service_system_command_status(hook_wait_status,hook_errno);" in hook_launch_compact
           assert "errno = start_status;" in hook_launch
-          assert "first_status = rc_first_service_start_status(first_status, start_status);" in hook_launch
+          assert "record_usb_printer_start_status(" in hook_launch
           assert (
               hook_errno_clear_at
               < hook_command_at

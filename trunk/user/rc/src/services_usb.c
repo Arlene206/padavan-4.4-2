@@ -893,6 +893,7 @@ int
 start_p910nd(char *devlp)
 {
 	int start_status, setting_status, enable_mode, scan_error = 0;
+	int launch_errno;
 	char setting[16], port[2], process_name[sizeof("p9100d")];
 	enum process_presence presence;
 	enum process_presence_start_action start_action;
@@ -956,14 +957,19 @@ start_p910nd(char *devlp)
 		return 0;
 	}
 
+	errno = 0;
 	if (enable_mode == 2)
 		start_status = eval("/usr/sbin/p910nd", "-b", "-f", devlp, port);
 	else
 		start_status = eval("/usr/sbin/p910nd", "-f", devlp, port);
+	launch_errno = errno;
 
 	if (start_status != 0) {
-		logmessage("USB Printer", "p910nd launcher failed for %s (status=%d)",
-			   devlp, start_status);
+		start_status = rc_service_eval_failure_errno(start_status, launch_errno);
+		errno = start_status;
+		logmessage("USB Printer",
+			   "p910nd launcher failed for %s (status=%d, launch_errno=%d)",
+			   devlp, start_status, launch_errno);
 		return start_status;
 	}
 
@@ -997,11 +1003,26 @@ stop_p910nd(void)
 	return usb_printer_kill_services(svcs, 3, 1);
 }
 
+static void
+record_usb_printer_start_status(int *first_status, int *first_errno,
+				int status)
+{
+	int operation_errno;
+
+	if (status == 0)
+		return;
+	operation_errno = rc_service_start_status_errno(status, errno);
+	if (*first_status == 0) {
+		*first_status = status;
+		*first_errno = operation_errno;
+	}
+}
+
 static int
 exec_printer_daemons(int call_fw)
 {
 	int i, has_printer = 0;
-	int start_status, first_status = 0;
+	int start_status, first_status = 0, first_errno = 0;
 	int script_check_status, script_exists = 0;
 	int device_check_status, device_exists = 0;
 	char *opt_printer_script = "/opt/bin/on_hotplug_printer.sh";
@@ -1016,8 +1037,8 @@ exec_printer_daemons(int call_fw)
 			logmessage("USB Printer",
 				   "cannot inspect printer device %s (status=%d); deferring device start",
 				   dev_lp, device_check_status);
-			first_status = rc_first_service_start_status(
-				first_status, device_check_status);
+			record_usb_printer_start_status(
+				&first_status, &first_errno, device_check_status);
 			continue;
 		}
 		if (device_exists) {
@@ -1031,8 +1052,8 @@ exec_printer_daemons(int call_fw)
 					logmessage("USB Printer",
 						   "cannot inspect optional printer hook for %s (status=%d)",
 						   dev_lp, script_check_status);
-					first_status = rc_first_service_start_status(
-						first_status, script_check_status);
+					record_usb_printer_start_status(
+				&first_status, &first_errno, script_check_status);
 				} else if (script_exists) {
 					int hook_wait_status, hook_errno;
 
@@ -1047,25 +1068,30 @@ exec_printer_daemons(int call_fw)
 							   "optional printer hook failed for %s (status=%d, wait_status=%d, errno=%d)",
 							   dev_lp, start_status, hook_wait_status, hook_errno);
 					}
-					first_status = rc_first_service_start_status(first_status, start_status);
+					record_usb_printer_start_status(
+				&first_status, &first_errno, start_status);
 				}
 			}
 			start_status = start_p910nd(dev_lp);
-			first_status = rc_first_service_start_status(first_status, start_status);
+			record_usb_printer_start_status(
+				&first_status, &first_errno, start_status);
 		}
 	}
 
 	if (has_printer) {
 #if defined(SRV_U2EC)
 		start_status = start_u2ec();
-		first_status = rc_first_service_start_status(first_status, start_status);
+		record_usb_printer_start_status(
+				&first_status, &first_errno, start_status);
 #endif
 #if defined(SRV_LPRD)
 		start_status = start_lpd();
-		first_status = rc_first_service_start_status(first_status, start_status);
+		record_usb_printer_start_status(
+				&first_status, &first_errno, start_status);
 #endif
 	}
 
+	errno = first_status != 0 ? first_errno : 0;
 	return first_status;
 }
 
