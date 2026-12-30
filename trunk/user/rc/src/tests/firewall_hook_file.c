@@ -12,6 +12,8 @@ static unsigned int open_eintr_remaining, open_eintr_seen;
 static unsigned int mkstemp_eintr_remaining, mkstemp_eintr_seen;
 static int mkstemp_verify_template, mkstemp_template_captured;
 static char mkstemp_original_template[512];
+static unsigned int fchmod_eintr_remaining, fchmod_eintr_seen;
+static int fchmod_fail_errno;
 static int open_fail_errno;
 static unsigned int read_eintr_remaining, read_eintr_seen;
 static unsigned int write_eintr_remaining, write_eintr_seen;
@@ -47,6 +49,22 @@ test_hook_mkstemp(char *path)
     if (mkstemp_verify_template)
         assert(strcmp(path, mkstemp_original_template) == 0);
     return mkstemp(path);
+}
+
+static int
+test_hook_fchmod(int fd, mode_t mode)
+{
+    ++fchmod_eintr_seen;
+    if (fchmod_eintr_remaining) {
+        --fchmod_eintr_remaining;
+        errno = EINTR;
+        return -1;
+    }
+    if (fchmod_fail_errno) {
+        errno = fchmod_fail_errno;
+        return -1;
+    }
+    return fchmod(fd, mode);
 }
 
 static int
@@ -100,6 +118,7 @@ test_hook_write(int fd, const void *buffer, size_t size)
 
 #define FIREWALL_HOOK_FILE_OPEN test_hook_open
 #define FIREWALL_HOOK_FILE_MKSTEMP test_hook_mkstemp
+#define FIREWALL_HOOK_FILE_FCHMOD test_hook_fchmod
 #define FIREWALL_HOOK_FILE_READ test_hook_read
 #define FIREWALL_HOOK_FILE_WRITE test_hook_write
 #define FIREWALL_HOOK_FILE_UNLINK test_unlink_once
@@ -286,6 +305,29 @@ test_bounded_io_retries(const char *src, const char *dir,
 
  read_eintr_remaining = write_eintr_remaining = 0;
  read_eintr_seen = write_eintr_seen = 0;
+
+ fchmod_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+ fchmod_eintr_seen = 0;
+ fchmod_fail_errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-fchmod-retry-",staged,staged_size) == 0);
+ assert(fchmod_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+ assert(firewall_hook_file_remove(staged) == 0);
+
+ fchmod_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+ fchmod_eintr_seen = 0;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-fchmod-exhaust-",staged,staged_size) == -1);
+ assert(errno == EINTR && fchmod_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+ assert(staged[0] == '\0' && test_directory_entry_count(dir) == 0);
+ fchmod_eintr_remaining = 0;
+
+ fchmod_eintr_seen = 0;
+ fchmod_fail_errno = EACCES;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-fchmod-error-",staged,staged_size) == -1);
+ assert(errno == EACCES && fchmod_eintr_seen == 1);
+ assert(staged[0] == '\0' && test_directory_entry_count(dir) == 0);
+ fchmod_fail_errno = 0;
 
  mkstemp_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
  mkstemp_eintr_seen = 0;

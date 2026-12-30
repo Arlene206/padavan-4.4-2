@@ -10,11 +10,14 @@ static int test_rule_file_unlink(const char *path);
 static int test_rule_file_mkstemp(char *path);
 #define FIREWALL_RULE_FILE_UNLINK test_rule_file_unlink
 #define FIREWALL_RULE_FILE_MKSTEMP test_rule_file_mkstemp
+#define FIREWALL_RULE_FILE_FCHMOD test_rule_file_fchmod
 #include "../firewall_rule_file.h"
 
 static unsigned int mkstemp_eintr_remaining, mkstemp_eintr_seen;
 static int mkstemp_verify_template, mkstemp_template_captured;
 static char mkstemp_original_template[512];
+static unsigned int fchmod_eintr_remaining, fchmod_eintr_seen;
+static int fchmod_fail_errno;
 static int unlink_failures;
 static unsigned int unlink_eintr_remaining;
 static unsigned int unlink_calls;
@@ -45,6 +48,22 @@ test_rule_file_mkstemp(char *path)
 	if (mkstemp_verify_template)
 		assert(strcmp(path, mkstemp_original_template) == 0);
 	return mkstemp(path);
+}
+
+static int
+test_rule_file_fchmod(int fd, mode_t mode)
+{
+	++fchmod_eintr_seen;
+	if (fchmod_eintr_remaining) {
+		--fchmod_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (fchmod_fail_errno) {
+		errno = fchmod_fail_errno;
+		return -1;
+	}
+	return fchmod(fd, mode);
 }
 
 static int
@@ -276,6 +295,47 @@ main(void)
 		assert(retry_mkstemp_template[0] == '\0');
 		mkstemp_verify_template = 0;
 		mkstemp_eintr_remaining = 0;
+		assert(test_directory_entry_count(directory) == 0);
+	}
+
+	{
+		char fchmod_retry_template[256];
+		FILE *fchmod_retry_fp;
+
+		assert(snprintf(fchmod_retry_template, sizeof(fchmod_retry_template),
+			"%s/ipt_filter-fchmod-retry.XXXXXX", directory) > 0);
+		fchmod_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+		fchmod_eintr_seen = 0;
+		fchmod_fail_errno = 0;
+		fchmod_retry_fp = firewall_rule_file_open(fchmod_retry_template);
+		assert(fchmod_retry_fp != NULL);
+		assert(fchmod_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+		assert(fputs("retryable mode", fchmod_retry_fp) >= 0);
+		assert(firewall_rule_file_finish(fchmod_retry_fp, fchmod_retry_template) == 0);
+		assert(firewall_rule_file_remove(fchmod_retry_template) == 0);
+		assert(test_directory_entry_count(directory) == 0);
+
+		assert(snprintf(fchmod_retry_template, sizeof(fchmod_retry_template),
+			"%s/ipt_filter-fchmod-exhaust.XXXXXX", directory) > 0);
+		fchmod_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+		fchmod_eintr_seen = 0;
+		errno = 0;
+		assert(firewall_rule_file_open(fchmod_retry_template) == NULL);
+		assert(errno == EINTR);
+		assert(fchmod_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+		assert(fchmod_retry_template[0] == '\0');
+		fchmod_eintr_remaining = 0;
+		assert(test_directory_entry_count(directory) == 0);
+
+		assert(snprintf(fchmod_retry_template, sizeof(fchmod_retry_template),
+			"%s/ipt_filter-fchmod-error.XXXXXX", directory) > 0);
+		fchmod_eintr_seen = 0;
+		fchmod_fail_errno = EACCES;
+		errno = 0;
+		assert(firewall_rule_file_open(fchmod_retry_template) == NULL);
+		assert(errno == EACCES && fchmod_eintr_seen == 1);
+		assert(fchmod_retry_template[0] == '\0');
+		fchmod_fail_errno = 0;
 		assert(test_directory_entry_count(directory) == 0);
 	}
 

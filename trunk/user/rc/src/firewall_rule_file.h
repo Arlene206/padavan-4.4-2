@@ -13,8 +13,12 @@
 #ifndef FIREWALL_RULE_FILE_MKSTEMP
 #define FIREWALL_RULE_FILE_MKSTEMP mkstemp
 #endif
+#ifndef FIREWALL_RULE_FILE_FCHMOD
+#define FIREWALL_RULE_FILE_FCHMOD fchmod
+#endif
 
 typedef int (*firewall_rule_file_mkstemp_fn)(char *);
+typedef int (*firewall_rule_file_fchmod_fn)(int, mode_t);
 typedef int (*firewall_rule_file_unlink_fn)(const char *);
 
 /*
@@ -52,6 +56,31 @@ firewall_rule_file_create_fd_with_retry(
         saved_errno = errno ? errno : EIO;
         if (!rc_io_retry_on_eintr(saved_errno, &interruptions)) {
             memcpy(path, original, path_length + 1);
+            errno = saved_errno;
+            return -1;
+        }
+    }
+}
+
+static int
+firewall_rule_file_fchmod_with_retry(int fd, mode_t mode,
+                                     firewall_rule_file_fchmod_fn fchmod_fn)
+{
+    unsigned int interruptions = 0;
+
+    if (fd < 0 || !fchmod_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+    for (;;) {
+        int status, saved_errno;
+
+        errno = 0;
+        status = fchmod_fn(fd, mode);
+        if (status == 0)
+            return 0;
+        saved_errno = errno ? errno : EIO;
+        if (!rc_io_retry_on_eintr(saved_errno, &interruptions)) {
             errno = saved_errno;
             return -1;
         }
@@ -114,7 +143,8 @@ firewall_rule_file_open(char *path)
 		path[0] = '\0';
 		return NULL;
 	}
-	if (fchmod(fd, S_IRUSR | S_IWUSR) != 0) {
+	if (firewall_rule_file_fchmod_with_retry(
+            fd, S_IRUSR | S_IWUSR, FIREWALL_RULE_FILE_FCHMOD) != 0) {
 		int saved_errno = errno ? errno : EIO;
 		close(fd);
 		(void)firewall_rule_file_remove(path);

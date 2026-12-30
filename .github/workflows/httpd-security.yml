@@ -5938,7 +5938,10 @@ jobs:
           assert "path, FIREWALL_RULE_FILE_MKSTEMP" in firewall_rule_file
           assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in firewall_rule_file
           assert 'fdopen(fd, "w")' in firewall_rule_file
-          assert "fchmod(fd, S_IRUSR | S_IWUSR)" in firewall_rule_file
+          assert "#define FIREWALL_RULE_FILE_FCHMOD fchmod" in firewall_rule_file
+          assert "firewall_rule_file_fchmod_with_retry(" in firewall_rule_file
+          assert "FIREWALL_RULE_FILE_FCHMOD" in firewall_rule_file
+          assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in firewall_rule_file
           assert "fflush(fp)" in firewall_rule_file and "ferror(fp)" in firewall_rule_file
           assert "fclose(fp)" in firewall_rule_file and "unlink_fn(path)" in firewall_rule_file
           assert firewall.count("firewall_open_rule_file(ipt_file,") == 10

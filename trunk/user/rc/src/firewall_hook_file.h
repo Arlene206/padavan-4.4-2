@@ -18,7 +18,11 @@
 #ifndef FIREWALL_HOOK_FILE_MKSTEMP
 #define FIREWALL_HOOK_FILE_MKSTEMP mkstemp
 #endif
+#ifndef FIREWALL_HOOK_FILE_FCHMOD
+#define FIREWALL_HOOK_FILE_FCHMOD fchmod
+#endif
 typedef int (*firewall_hook_file_mkstemp_fn)(char *path);
+typedef int (*firewall_hook_file_fchmod_fn)(int fd, mode_t mode);
 typedef int (*firewall_hook_file_unlink_fn)(const char *path);
 static int firewall_hook_file_remove_with(
     char *staged_path, firewall_hook_file_unlink_fn unlink_fn);
@@ -42,6 +46,31 @@ firewall_hook_file_prefix_is_safe(const char *prefix)
             return 0;
     }
     return 1;
+}
+
+static int
+firewall_hook_file_fchmod_with_retry(int fd, mode_t mode,
+                                     firewall_hook_file_fchmod_fn fchmod_fn)
+{
+    unsigned int interruptions = 0;
+
+    if (fd < 0 || !fchmod_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+    for (;;) {
+        int status, saved_errno;
+
+        errno = 0;
+        status = fchmod_fn(fd, mode);
+        if (status == 0)
+            return 0;
+        saved_errno = errno ? errno : EIO;
+        if (!rc_io_retry_on_eintr(saved_errno, &interruptions)) {
+            errno = saved_errno;
+            return -1;
+        }
+    }
 }
 
 /*
@@ -156,8 +185,10 @@ firewall_hook_file_stage(const char *source_path, const char *private_dir,
         goto fail;
     created = 1;
     /* Keep the owner's execute intent for scripts while never copying group/other bits. */
-    if (fchmod(staged_fd, S_IRUSR | S_IWUSR |
-               ((source_stat.st_mode & S_IXUSR) ? S_IXUSR : 0)) != 0)
+    if (firewall_hook_file_fchmod_with_retry(
+            staged_fd, S_IRUSR | S_IWUSR |
+            ((source_stat.st_mode & S_IXUSR) ? S_IXUSR : 0),
+            FIREWALL_HOOK_FILE_FCHMOD) != 0)
         goto fail;
     for (;;) {
         amount = FIREWALL_HOOK_FILE_READ(source_fd, buffer, sizeof(buffer));
