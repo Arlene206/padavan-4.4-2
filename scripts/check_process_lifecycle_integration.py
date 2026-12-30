@@ -5835,7 +5835,7 @@ mwan_cleanup = c_function_body(
 )
 mwan_cleanup_compact = "".join(mwan_cleanup.split())
 assert "saved_errno=rc_service_eval_failure_errno(cleanup_status,errno);" in mwan_cleanup_compact
-assert "return saved_errno;" in mwan_cleanup_compact
+assert "returnsaved_errno;" in mwan_cleanup_compact
 assert "return cleanup_status>0?cleanup_status:-1;" not in mwan_cleanup_compact
 assert "rc_service_eval_failure_errno(37, 0)" in service_status_test
 print("errno-style rollback status normalization for eval() launchers: PASS")

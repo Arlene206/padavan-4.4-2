@@ -1,3 +1,11 @@
+## 2026-12-30 — Fix compact-source assertion for PPPoE-MWAN errno propagation
+
+- Process lifecycle #52712821582 on exact SHA `a5f1490e90436e0907d2e77a843b165ab2526c7b` now passes the previously failing Aliddns multiline helper assertion, then fails at the PPPoE-MWAN checker assertion.
+- `mwan_cleanup_compact` is produced by removing all whitespace, but the next assertion still searched for the spaced token `return saved_errno;`. The production `stop_pppoe_mwan_interfaces()` body correctly does `saved_errno = rc_service_eval_failure_errno(cleanup_status, errno)`, restores `errno = saved_errno`, and returns `saved_errno`.
+- Changed only the checker token to its compact form `returnsaved_errno;`. A fetched-source pre-write regression confirmed the normalized wait-status/error path and absence of the obsolete raw-status return. No product C changed.
+- On parent e470, USB storage #52713068403 was in progress and AI handoff #52713068438 passed; XY-C1 #52713068340 completed successfully. Exact e470 firmware relevance is not inferred from the workflow's overall conclusion.
+- No local full test suite, MIPS/uClibc firmware build or router hardware test was performed.
+
 ## 2026-12-30 — Correct AliyunDrive storage checker dispatch assertion
 
 - USB storage hotplug #52712178119 on exact parent `a1e8be20d977735945eea6b3dc4b6c4c03bbfe00` failed at step 67, `Verify checked storage eject and firmware persistence gates`, after the first 66 steps passed.
