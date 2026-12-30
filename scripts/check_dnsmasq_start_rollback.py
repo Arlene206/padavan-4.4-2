@@ -72,6 +72,25 @@ rollback = compact(body(
     SERVICES,
     "static int\ndnsmasq_rollback_failed_start(",
 ))
+# A public stop must compensate a partial ARP cleanup from its captured
+# ownership snapshot; restart and failed-start callers instead use the wider
+# generated-state rollback and must not duplicate that compensation.
+stop_cleanup = compact(body(SERVICES, "static int\nstop_dns_dhcpd_locked_with_snapshot("))
+assert "int snapshot_status, int restore_arp_on_cleanup_failure" in stop_cleanup
+restore_gate = stop_cleanup.index("if (restore_arp_on_cleanup_failure &&")
+assert stop_cleanup.index("arpbind_clear(previous_ethers)") < restore_gate
+assert "dnsmasq_stop_policy_should_restore_arp( stop_status, snapshot_status, arp_status)" in stop_cleanup
+assert "arpbind_restore_ethers_snapshot(previous_ethers)" in stop_cleanup
+assert stop_cleanup.index("arpbind_restore_ethers_snapshot(previous_ethers)") < stop_cleanup.index(
+    "dnsmasq_stop_policy_cleanup_status(status, arp_status)"
+)
+stop_internal = compact(body(SERVICES, "static int\nstop_dns_dhcpd_locked_internal("))
+assert "stop_dns_dhcpd_locked_with_snapshot( snapshot_status == 0 ? &previous_ethers : NULL, snapshot_status, restore_arp_on_cleanup_failure)" in stop_internal
+direct_stop = compact(body(SERVICES, "int\nstop_dns_dhcpd_locked(void)"))
+assert "return stop_dns_dhcpd_locked_internal(1);" in direct_stop
+rollback_stop_call = compact(body(SERVICES, "dnsmasq_rollback_stop(void *context)"))
+assert "return stop_dns_dhcpd_locked_internal(0);" in rollback_stop_call
+
 confirm_started = body(SERVICES, "static int\ndnsmasq_confirm_started(int launch_status)")
 assert "process_presence_start_retryable_unknown(presence, scan_error)" in confirm_started
 assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in confirm_started
@@ -84,7 +103,7 @@ assert "errno = start_errno;" in rollback
 rollback_stop = compact(body(SERVICES, "dnsmasq_rollback_stop(void *context)"))
 rollback_scan = compact(body(SERVICES, "dnsmasq_rollback_scan(void *context, int *scan_error)"))
 rollback_wait = compact(body(SERVICES, "dnsmasq_rollback_wait(void *context, unsigned int seconds)"))
-assert "return stop_dns_dhcpd_locked();" in rollback_stop
+assert "return stop_dns_dhcpd_locked_internal(0);" in rollback_stop
 assert "return dnsmasq_process_presence(scan_error);" in rollback_scan
 assert "service_wait_seconds(seconds)" in rollback_wait
 assert "wait_errno = errno > 0 ? errno : EIO;" in rollback_wait
@@ -249,7 +268,7 @@ assert restart.index("arpbind_ethers_snapshot_read(&previous_ethers)") < restart
     "prepare_dns_dhcpd(is_ap_mode, &service_enabled)"
 )
 assert restart.index(
-    "stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0)"
+    "stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0, 0)"
 ) < restart.index('eval("/usr/sbin/dnsmasq")')
 assert restart.index("errno = 0;") < restart.index('eval("/usr/sbin/dnsmasq")')
 assert "start_status = dnsmasq_confirm_started(launch_status)" in restart

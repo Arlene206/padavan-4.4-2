@@ -1,3 +1,11 @@
+## 2026-12-30 — Restore static ARP generation after partial DNSMasq stop cleanup
+
+- Found a direct-stop rollback gap: `arpbind_clear()` deletes matching owned rows while scanning `/proc/net/arp`, so a later malformed row, read error, or failed delete can return an error after earlier entries were already removed. `stop_dns_dhcpd_locked()` previously propagated that failure without restoring the captured pre-stop ARP generation.
+- Add a checked compensation gate requiring a successful daemon stop, a complete `/etc/ethers` ownership snapshot, and a nonzero ARP cleanup result. The public direct-stop path restores the captured set on partial cleanup and preserves the original cleanup error; restart and failed-start rollback paths keep their existing broader transaction and disable the duplicate local compensation.
+- Add a GNU89 decision-table regression and extend the DNSMasq lifecycle source contract to verify the direct-stop compensation wiring and the separate no-duplicate-rollback callers.
+- Exact-head Actions pending publication; no local compiler or firmware build was run. Parent main SHA: `2a1f224044372844a7910ca204ec6958158e573a`.
+- Paths: `trunk/user/rc/src/services_ex.c`, `trunk/user/rc/src/dnsmasq_restart_policy.h`, `trunk/user/rc/src/tests/dnsmasq_restart_policy.c`, `scripts/check_dnsmasq_start_rollback.py`.
+
 ## 2026-12-30 — Read legacy pppd sources using their repository encoding
 
 - Exact PPP option-value run #52833946171 compiled and passed all GNU89/ASan/UBSan token regressions, including the new RC-owned callback and environment tests, but the Python source-contract step failed while decoding bundled `ipv6cp.c`: byte 0xe9 is legacy Latin-1, not valid UTF-8.

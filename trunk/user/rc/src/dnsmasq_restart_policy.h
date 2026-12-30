@@ -58,6 +58,16 @@ dnsmasq_stop_policy_cleanup_status(int stop_status, int arp_cleanup_status)
 	return stop_status != 0 ? stop_status : arp_cleanup_status;
 }
 
+/* Restore a captured ARP generation only after a confirmed daemon stop and
+ * only when the complete pre-stop ownership snapshot was available. */
+static int
+dnsmasq_stop_policy_should_restore_arp(int stop_status, int snapshot_status,
+				       int arp_cleanup_status)
+{
+	return stop_status == 0 && snapshot_status == 0 &&
+	       arp_cleanup_status != 0;
+}
+
 /* Preserve the daemon-stop error ahead of any secondary ARP cleanup failure. */
 static int
 dnsmasq_stop_result_errno(int stop_status, int stop_errno,

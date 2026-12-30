@@ -2028,11 +2028,12 @@ start_dns_dhcpd(int is_ap_mode)
 static int
 stop_dns_dhcpd_locked_with_snapshot(
 	const struct dnsmasq_static_arp_snapshot *previous_ethers,
-	int snapshot_status)
+	int snapshot_status, int restore_arp_on_cleanup_failure)
 {
 	char* svcs[] = { "dnsmasq", NULL };
 	int status, stop_status, stop_errno;
 	int arp_status = 0, arp_errno = 0, operation_errno;
+	int arp_restore_status = 0, arp_restore_errno = 0;
 
 	/* kill_services() can return a negative lifecycle result with errno. */
 	errno = 0;
@@ -2047,10 +2048,32 @@ stop_dns_dhcpd_locked_with_snapshot(
 			arp_status = arpbind_clear(previous_ethers);
 			arp_errno = errno;
 		}
-		if (arp_status != 0)
+		if (arp_status != 0) {
 			logmessage(LOGNAME,
 				   "DNSMasq stopped but owned static ARP cleanup was incomplete (errno=%d)",
 				   arp_status);
+			/*
+			 * A direct stop has no higher-level generated-state rollback.
+			 * If cleanup partially removed the saved set, restore it so a
+			 * failed stop cannot leave a partially dismantled ARP generation.
+			 * Restart and failed-start callers perform their own broader
+			 * rollback and explicitly disable this local compensation.
+			 */
+			if (restore_arp_on_cleanup_failure &&
+			    dnsmasq_stop_policy_should_restore_arp(
+				    stop_status, snapshot_status, arp_status)) {
+				errno = 0;
+				arp_restore_status =
+					arpbind_restore_ethers_snapshot(previous_ethers);
+				if (arp_restore_status != 0) {
+					arp_restore_errno = dnsmasq_primary_error_errno(
+						arp_restore_status, errno);
+					logmessage(LOGNAME,
+						   "DNSMasq stop could not restore the previous static ARP set after partial cleanup (status=%d errno=%d)",
+						   arp_restore_status, arp_restore_errno);
+				}
+			}
+		}
 		status = dnsmasq_stop_policy_cleanup_status(status, arp_status);
 	} else {
 		logmessage(LOGNAME, "DNSMasq did not stop cleanly; retaining static ARP bindings");
@@ -2064,8 +2087,8 @@ stop_dns_dhcpd_locked_with_snapshot(
 	return status;
 }
 
-int
-stop_dns_dhcpd_locked(void)
+static int
+stop_dns_dhcpd_locked_internal(int restore_arp_on_cleanup_failure)
 {
 	struct dnsmasq_static_arp_snapshot previous_ethers;
 	int snapshot_status;
@@ -2077,14 +2100,21 @@ stop_dns_dhcpd_locked(void)
 			   "cannot read DNSMasq-owned /etc/ethers snapshot; preserving permanent ARP entries (errno=%d)",
 			   snapshot_status);
 	return stop_dns_dhcpd_locked_with_snapshot(
-		snapshot_status == 0 ? &previous_ethers : NULL, snapshot_status);
+		snapshot_status == 0 ? &previous_ethers : NULL, snapshot_status,
+		restore_arp_on_cleanup_failure);
+}
+
+int
+stop_dns_dhcpd_locked(void)
+{
+	return stop_dns_dhcpd_locked_internal(1);
 }
 
 static int
 dnsmasq_rollback_stop(void *context)
 {
 	(void)context;
-	return stop_dns_dhcpd_locked();
+	return stop_dns_dhcpd_locked_internal(0);
 }
 
 static enum process_presence
@@ -2249,7 +2279,7 @@ restart_dhcpd_locked(void)
 				&static_hosts_snapshot, arp_status, "restart ARP snapshot");
 	}
 
-	stop_status = stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0);
+	stop_status = stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0, 0);
 	stop_errno = stop_status != 0 ?
 		dnsmasq_primary_error_errno(stop_status, errno) : 0;
 	final_presence = dnsmasq_process_presence(&scan_error);

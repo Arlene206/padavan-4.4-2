@@ -77,6 +77,11 @@ main(void)
 	assert(dnsmasq_stop_policy_cleanup_status(0, EIO) == EIO);
 	assert(dnsmasq_stop_policy_cleanup_status(EBUSY, 0) == EBUSY);
 	assert(dnsmasq_stop_policy_cleanup_status(EBUSY, EIO) == EBUSY);
+	assert(dnsmasq_stop_policy_should_restore_arp(0, 0, EIO));
+	assert(dnsmasq_stop_policy_should_restore_arp(0, 0, -1));
+	assert(!dnsmasq_stop_policy_should_restore_arp(0, 0, 0));
+	assert(!dnsmasq_stop_policy_should_restore_arp(EBUSY, 0, EIO));
+	assert(!dnsmasq_stop_policy_should_restore_arp(0, EIO, EIO));
 
 	assert(dnsmasq_ddns_cache_purge_action_for_presence(PROCESS_PRESENCE_RUNNING) ==
 	       DNSMASQ_DDNS_CACHE_PURGE_RESTART);
