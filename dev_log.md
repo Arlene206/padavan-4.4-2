@@ -1,3 +1,11 @@
+## 2026-12-30 — Keep checked WAN IPv6CP policy authoritative over custom PPP options
+
+- Found a single-WAN policy bypass: generated PPP options previously wrote the checked IPv6CP decision before the user-controlled `ppp_pppd` text. That text accepts both `+ipv6` and `noipv6`; bundled pppd processes equal-priority options in file order, so the later custom option could override the checked WAN service/interface decision in either direction.
+- Move the authoritative IPv6CP setting after custom option serialization and explicitly emit `+ipv6` or `noipv6` for every checked result. Invalid selector values fail closed. Multi-WAN already validates the selector and emits only the selected option in its private files.
+- Add GNU89 policy tests for the final option mapping and extend the IPv6 source contract to require custom options before the final checked setting and callback `ipparam` after it.
+- Exact source commit Actions are pending at publication. No local compiler/test run or firmware build was performed in this environment; do not claim firmware L3 or physical-router L4.
+- Paths: `trunk/user/rc/src/net_ppp.c`, `trunk/user/rc/src/ppp_wan_option_policy.h`, `trunk/user/rc/src/tests/ppp_wan_option_policy.c`, `scripts/check_ipv6_service_type_status.py`. Parent main SHA: `b051540708c651a699d69a64dce939d57c44a855`.
+
 ## 2026-12-30 — Repair handoff guard after roadmap-size failure
 
 - The docs-only checkpoint 4d465208211e8ddcf3479d53b90eea07f597de8a failed AI handoff workflow #52825895884: REFACTOR_ROADMAP.md measured 131405 bytes against its 131072-byte hard limit. The log showed no other failure.

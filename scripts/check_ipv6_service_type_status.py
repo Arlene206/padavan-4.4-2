@@ -954,13 +954,30 @@ assert ppp_service_read < ppp_interface_gate < ppp_interface_read < ppp_resolve 
 assert ppp_error_gate < ppp_stop < ppp_generation < ppp_file_open
 assert "is_wan_ipv6_type_sit()" not in ppp_launch
 assert "is_wan_ipv6_if_ppp()" not in ppp_launch
-assert "if (ipv6cp_enabled)" in ppp_launch
 assert "ppp_wan_ipv6cp_option_resolve" in ppp_policy
+assert "ppp_wan_ipv6cp_option_name" in ppp_policy
+assert 'return "+ipv6";' in ppp_policy
+assert 'return "noipv6";' in ppp_policy
 assert "test_ipv6cp_option_requires_checked_configuration" in ppp_policy_test
+assert "test_ipv6cp_option_name_enforces_checked_policy" in ppp_policy_test
+# The root-owned custom options are serialized before a final explicit
+# +ipv6/noipv6. pppd accepts later same-priority boolean options, so this
+# ordering is part of the checked WAN policy's security/correctness boundary.
+ppp_custom_options = ppp_launch.index(
+    "ppp_options_write_text(fp, text_values.user_options", ppp_file_open
+)
+ppp_ipv6cp_policy = ppp_launch.index(
+    "ppp_wan_ipv6cp_option_name(ipv6cp_enabled)", ppp_custom_options
+)
+ppp_ipv6cp_write = ppp_launch.index(
+    'fprintf(fp, "%s\\n", ipv6cp_option)', ppp_ipv6cp_policy
+)
+ppp_ipparam = ppp_launch.index('fprintf(fp, "ipparam %s\\n"', ppp_ipv6cp_write)
+assert ppp_custom_options < ppp_ipv6cp_policy < ppp_ipv6cp_write < ppp_ipparam
 mwan_launch = ppp_launch.index('eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked",')
 mwan_ipv6cp_argument = ppp_launch.index('ipv6cp_enabled ? "1" : "0"', mwan_launch)
 assert ppp_launch.index("int ipv6cp_enabled = 0;") < ppp_launch.index("#if defined (USE_IPV6)")
-assert ppp_launch.index("if (ipv6cp_enabled)", ppp_resolve) < mwan_launch < mwan_ipv6cp_argument
+assert ppp_ipv6cp_write < mwan_launch < mwan_ipv6cp_argument
 assert 'MWAN_IPV6CP_ENABLED="$3"' in mwan
 assert 'case "$MWAN_IPV6CP_ENABLED" in' in mwan
 assert 'if [ "$MWAN_IPV6CP_ENABLED" = 1 ]; then' in mwan

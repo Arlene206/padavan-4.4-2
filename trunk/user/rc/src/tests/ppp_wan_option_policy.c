@@ -374,6 +374,15 @@ test_ipv6cp_option_requires_checked_configuration(void)
 	assert(ppp_wan_ipv6cp_option_resolve(0, 0, 0, 1, 0) == EINVAL);
 }
 
+static void
+test_ipv6cp_option_name_enforces_checked_policy(void)
+{
+	assert(strcmp(ppp_wan_ipv6cp_option_name(1), "+ipv6") == 0);
+	assert(strcmp(ppp_wan_ipv6cp_option_name(0), "noipv6") == 0);
+	assert(ppp_wan_ipv6cp_option_name(-1) == NULL);
+	assert(ppp_wan_ipv6cp_option_name(2) == NULL);
+}
+
 #define SNAPSHOT_INT_READS 9
 #define SNAPSHOT_TEXT_READS 6
 struct fake_joint_snapshot {
@@ -610,6 +619,7 @@ int main(void)
 	test_launch_mode_snapshot_errors_fail_closed();
 	test_launch_mode_invalid_arguments_fail_closed();
 	test_ipv6cp_option_requires_checked_configuration();
+	test_ipv6cp_option_name_enforces_checked_policy();
 	test_joint_snapshot_keeps_integer_and_text_options_in_one_generation();
 	test_joint_snapshot_read_and_close_failures_clear_both_groups();
 	test_joint_snapshot_begin_failure_and_invalid_mode_do_not_read();

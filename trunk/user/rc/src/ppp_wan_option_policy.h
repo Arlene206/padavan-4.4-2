@@ -265,4 +265,19 @@ ppp_wan_ipv6cp_option_resolve(int service_read_status, int is_sit,
 	return 0;
 }
 
+/*
+ * Return the authoritative option to append after user-supplied ppp_pppd
+ * text. pppd processes same-priority options in file order, so a final
+ * explicit setting prevents custom text from bypassing the checked policy.
+ */
+static inline const char *
+ppp_wan_ipv6cp_option_name(int enable_ipv6cp)
+{
+	if (enable_ipv6cp == 1)
+		return "+ipv6";
+	if (enable_ipv6cp == 0)
+		return "noipv6";
+	return NULL;
+}
+
 #endif /* PADAVAN_PPP_WAN_OPTION_POLICY_H */

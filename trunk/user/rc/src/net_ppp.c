@@ -1798,16 +1798,31 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	fprintf(fp, "linkname wan%d\n", unit);
 	fprintf(fp, "ktune\n");
 
-#if defined (USE_IPV6)
-	/* Enable IPv6CP only for a verified native-IPv6 PPP WAN. */
-	if (ipv6cp_enabled)
-		fprintf(fp, "+ipv6\n");
-#endif
-
 	/* user specific options */
 	failed_option = "ppp_pppd";
 	if (ppp_options_write_text(fp, text_values.user_options, tmp, sizeof(tmp)) != 0)
 		goto invalid_options;
+#if defined (USE_IPV6)
+	/*
+	 * Custom ppp_pppd text is parsed at the same pppd priority as generated
+	 * options and may contain +ipv6/noipv6. Append the checked policy after
+	 * that text so its last same-priority setting remains authoritative.
+	 */
+	{
+		const char *ipv6cp_option =
+			ppp_wan_ipv6cp_option_name(ipv6cp_enabled);
+
+		if (!ipv6cp_option) {
+			errno = EINVAL;
+			goto invalid_options;
+		}
+		if (fprintf(fp, "%s\n", ipv6cp_option) < 0) {
+			if (!errno)
+				errno = EIO;
+			goto invalid_options;
+		}
+	}
+#endif
 	if (fprintf(fp, "ipparam %s\n", callback_generation_text) < 0) {
 		if (!errno)
 			errno = EIO;
