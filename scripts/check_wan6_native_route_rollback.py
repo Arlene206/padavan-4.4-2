@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import re
 """Guard native WAN IPv6 startup rollback against broad route/address flushes."""
 from pathlib import Path
 
@@ -63,6 +62,8 @@ def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     identity = (ROOT / "trunk/user/rc/src/wan6_identity_policy.h").read_text(encoding="utf-8")
     route_policy = (ROOT / "trunk/user/rc/src/wan6_native_route_policy.h").read_text(encoding="utf-8")
+    assert '#include "service_start_status.h"' in route_policy
+    assert "rc_service_start_status_errno(status, errno)" in route_policy
     route_test = (ROOT / "trunk/user/rc/src/tests/wan6_native_route_policy.c").read_text(encoding="utf-8")
     identity_test = (ROOT / "trunk/user/rc/src/tests/wan6_identity_policy.c").read_text(encoding="utf-8")
     format_record = function_body(identity, "wan6_sit_route4_record_format(")
@@ -149,7 +150,7 @@ def main() -> None:
     route_loop_call = route_compact.index("errno=0;status=delete_route(context,kind);")
     route_first_failure = route_compact.index("elseif(first_status==0){", route_loop_call)
     route_first_capture = route_compact.index(
-        "first_errno=status>0?status:(errno>0?errno:EIO);",
+        "first_errno=rc_service_start_status_errno(status,errno);",
         route_first_failure,
     )
     route_rollback_status = route_compact.index(
@@ -170,6 +171,7 @@ def main() -> None:
         "test_rollback_preserves_first_negative_errno_across_later_deletes",
         "test_rollback_positive_first_status_controls_errno",
         "test_rollback_last_delete_failure_preserves_its_errno",
+        "test_negative_errno_style_status_normalization",
     ):
         assert regression in route_test
         assert regression + "();" in route_test_main
@@ -183,6 +185,7 @@ def main() -> None:
     assert '#include "service_start_status.h"' in route_test
     assert "test_eval_wait_status_is_not_an_errno" in route_test
     assert "test_eval_wait_status_is_not_an_errno();" in route_test_main
+    assert "test_negative_errno_style_status_normalization();" in route_test_main
 
     dhcp_start_at = source.rindex("static int" + chr(10) + "start_dhcp6c_with_settings(")
     dhcp_definition = source[dhcp_start_at:]
@@ -212,9 +215,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-policy_source = (Path(__file__).resolve().parents[1] / "trunk/user/rc/src/wan6_native_route_policy.h").read_text()
-assert "rc_service_start_status_errno(status, errno)" in policy_source
-rollback_start = policy_source.index("wan6_native_route_rollback(")
-rollback_source = policy_source[rollback_start:]
-assert re.search(r"errno\s*=\s*0\s*;\s*[^;]*delete_route\s*\(", rollback_source, re.S)
