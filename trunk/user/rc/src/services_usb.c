@@ -1335,30 +1335,28 @@ usb_printer_stop_rollback_restore_unlocked(unsigned int running_mask)
 }
 
 int
-stop_usb_printer_spoolers_with_rollback(void)
+/*
+ * The caller holds the shared printer lifecycle lock across this snapshot,
+ * stop and any compensating restart. Share the same transaction with firmware
+ * shutdown and reconfigure/restart so a partial stop cannot strand the group.
+ */
+static int
+usb_printer_stop_spoolers_with_rollback_unlocked(void)
 {
-	int lock_fd, status, stop_status, stop_errno;
+	int snapshot_status, stop_status, stop_errno;
 	int rollback_status = 0, rollback_errno = 0, saved_errno;
 	unsigned int running_mask = 0;
 
-	lock_fd = usb_printer_lifecycle_lock_acquire();
-	if (lock_fd < 0)
-		return errno > 0 ? errno : EIO;
-
-	/*
-	 * Capture each daemon's executable-bound state before changing any
-	 * member. An incomplete inventory must abort before the group is stopped.
-	 */
-	status = usb_printer_stop_rollback_snapshot(&running_mask);
-	if (status != 0) {
-		errno = status;
-		return usb_printer_lifecycle_finish(lock_fd, status);
+	snapshot_status = usb_printer_stop_rollback_snapshot(&running_mask);
+	if (snapshot_status != 0) {
+		errno = snapshot_status;
+		return snapshot_status;
 	}
 
 	errno = 0;
 	stop_status = stop_usb_printer_spoolers_unlocked();
 	stop_errno = errno;
-	if (stop_status != 0) {
+	if (usb_printer_stop_rollback_required(snapshot_status, stop_status)) {
 		rollback_status = usb_printer_stop_rollback_restore_unlocked(
 			running_mask);
 		rollback_errno = errno;
@@ -1370,8 +1368,23 @@ stop_usb_printer_spoolers_with_rollback(void)
 				   stop_status, stop_errno, rollback_status,
 				   rollback_errno);
 		errno = saved_errno;
+	} else {
+		errno = 0;
 	}
 
+	return stop_status;
+}
+
+int
+stop_usb_printer_spoolers_with_rollback(void)
+{
+	int lock_fd, stop_status;
+
+	lock_fd = usb_printer_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+
+	stop_status = usb_printer_stop_spoolers_with_rollback_unlocked();
 	return usb_printer_lifecycle_finish(lock_fd, stop_status);
 }
 static int
@@ -1395,11 +1408,11 @@ usb_printer_spoolers_start_transaction(int call_fw)
 		return usb_printer_lifecycle_finish(lock_fd, authorization_status);
 
 	errno = 0;
-	stop_status = stop_usb_printer_spoolers_unlocked();
+	stop_status = usb_printer_stop_spoolers_with_rollback_unlocked();
 	if (stop_status != 0) {
 		stop_errno = service_lifecycle_result_errno(stop_status, errno);
 		logmessage("USB Printer",
-			   "printer start aborted because an existing daemon did not stop (status=%d, errno=%d)",
+			   "printer start aborted because an existing daemon did not stop; prior group restored where possible (status=%d, errno=%d)",
 			   stop_status, stop_errno);
 		errno = stop_errno;
 		return usb_printer_lifecycle_finish(lock_fd, stop_status);

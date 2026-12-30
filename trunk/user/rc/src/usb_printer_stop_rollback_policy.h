@@ -32,6 +32,16 @@ usb_printer_stop_rollback_snapshot_record(unsigned int *running_mask,
 }
 
 /*
+ * A partial group stop must restore its pre-stop members only when the
+ * ownership snapshot completed. Never attempt rollback from UNKNOWN state.
+ */
+static inline int
+usb_printer_stop_rollback_required(int snapshot_status, int stop_status)
+{
+	return snapshot_status == 0 && stop_status != 0;
+}
+
+/*
  * An aborted stop transaction must return its primary stop error even when
  * restoring a previously-running daemon also fails.
  */

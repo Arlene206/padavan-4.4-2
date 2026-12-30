@@ -52,6 +52,15 @@ test_invalid_snapshot_arguments_fail_closed(void)
 }
 
 static void
+test_failed_group_stop_requires_a_complete_snapshot_before_restore(void)
+{
+	assert(usb_printer_stop_rollback_required(0, EBUSY));
+	assert(usb_printer_stop_rollback_required(0, -1));
+	assert(!usb_printer_stop_rollback_required(EACCES, EBUSY));
+	assert(!usb_printer_stop_rollback_required(0, 0));
+}
+
+static void
 test_original_stop_errno_wins_over_rollback_failure(void)
 {
 	assert(usb_printer_stop_rollback_result_errno(
@@ -79,6 +88,7 @@ main(void)
 	test_snapshot_records_only_verified_running_daemons();
 	test_unknown_inventory_aborts_snapshot_without_mutating_mask();
 	test_invalid_snapshot_arguments_fail_closed();
+	test_failed_group_stop_requires_a_complete_snapshot_before_restore();
 	test_original_stop_errno_wins_over_rollback_failure();
 	test_rollback_errno_is_reported_when_no_stop_failed();
 	puts("USB printer firmware-stop rollback policy: PASS");

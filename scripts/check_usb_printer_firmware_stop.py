@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source-contract checks for transactional USB printer firmware shutdown."""
+"""Source-contract checks for transactional USB printer group-stop rollback."""
 
 from pathlib import Path
 
@@ -68,8 +68,14 @@ snapshot = function_body(
 restore = function_body(
     usb, "usb_printer_stop_rollback_restore_unlocked(unsigned int running_mask)"
 )
+rollback_helper = function_body(
+    usb, "usb_printer_stop_spoolers_with_rollback_unlocked(void)"
+)
 transaction = function_body(
     usb, "stop_usb_printer_spoolers_with_rollback(void)"
+)
+start_transaction = function_body(
+    usb, "usb_printer_spoolers_start_transaction(int call_fw)"
 )
 generic_stop = function_body(usb, "stop_usb_printer_spoolers(void)")
 firmware = function_body(rc, "flash_firmware(void)")
@@ -86,18 +92,40 @@ assert 'char process_name[] = "p9100d";' in snapshot
 assert "process_name[4] = (char)('0' + port);" in snapshot
 assert "port < 10" in snapshot
 
-# Snapshot every enabled daemon while holding the common lock, before any stop.
+# Snapshot every enabled daemon while the caller holds the common lock.
+snapshot_at = rollback_helper.index(
+    "usb_printer_stop_rollback_snapshot(&running_mask)"
+)
+snapshot_abort = rollback_helper.index("if (snapshot_status != 0)", snapshot_at)
+stop_at = rollback_helper.index("stop_usb_printer_spoolers_unlocked()", snapshot_abort)
+stop_errno_at = rollback_helper.index("stop_errno = errno;", stop_at)
+rollback_gate = rollback_helper.index(
+    "usb_printer_stop_rollback_required(snapshot_status, stop_status)",
+    stop_errno_at,
+)
+rollback_at = rollback_helper.index(
+    "usb_printer_stop_rollback_restore_unlocked(", rollback_gate
+)
+rollback_errno_at = rollback_helper.index("rollback_errno = errno;", rollback_at)
+primary_errno_at = rollback_helper.index(
+    "usb_printer_stop_rollback_result_errno(", rollback_errno_at
+)
+assert snapshot_at < snapshot_abort < stop_at < stop_errno_at < rollback_gate < rollback_at < rollback_errno_at < primary_errno_at
+assert "errno = snapshot_status;" in rollback_helper[snapshot_abort:stop_at]
+assert "errno = saved_errno;" in rollback_helper[primary_errno_at:]
+assert "errno = 0;" in rollback_helper[rollback_at:]
+# Firmware and reconfigure callers use the same helper while holding the lock.
 lock_at = transaction.index("usb_printer_lifecycle_lock_acquire()")
-snapshot_at = transaction.index("usb_printer_stop_rollback_snapshot(&running_mask)")
-stop_at = transaction.index("stop_usb_printer_spoolers_unlocked()")
-stop_errno_at = transaction.index("stop_errno = errno;", stop_at)
-rollback_at = transaction.index("usb_printer_stop_rollback_restore_unlocked(", stop_errno_at)
-rollback_errno_at = transaction.index("rollback_errno = errno;", rollback_at)
-primary_errno_at = transaction.index("usb_printer_stop_rollback_result_errno(", rollback_errno_at)
-finish_at = transaction.rindex("usb_printer_lifecycle_finish(lock_fd, stop_status)")
-assert lock_at < snapshot_at < stop_at < stop_errno_at < rollback_at < rollback_errno_at < primary_errno_at < finish_at
-assert "if (stop_status != 0)" in transaction[stop_errno_at:rollback_at]
-assert "errno = saved_errno;" in transaction[primary_errno_at:finish_at]
+helper_at = transaction.index("usb_printer_stop_spoolers_with_rollback_unlocked()")
+finish_at = transaction.index("usb_printer_lifecycle_finish(lock_fd, stop_status)")
+assert lock_at < helper_at < finish_at
+start_lock = start_transaction.index("usb_printer_lifecycle_lock_acquire()")
+authorization = start_transaction.index("services_protected_listener_start_status(")
+start_helper = start_transaction.index("usb_printer_stop_spoolers_with_rollback_unlocked()")
+start_abort = start_transaction.index("if (stop_status != 0)", start_helper)
+start_exec = start_transaction.index("exec_printer_daemons(call_fw)", start_abort)
+assert start_lock < authorization < start_helper < start_abort < start_exec
+assert "prior group restored where possible" in start_transaction
 assert "stop_usb_printer_spoolers_with_rollback()" not in generic_stop
 
 # Roll back only members confirmed RUNNING before the stop. Keep attempting
@@ -156,11 +184,13 @@ assert firmware.count("stop_usb_printer_spoolers_with_rollback()") == 1
 assert "usb_stop_status = stop_usb_printer_spoolers();" not in firmware
 
 assert "usb_printer_stop_rollback_snapshot_record(" in policy
+assert "usb_printer_stop_rollback_required(" in policy
 assert "usb_printer_stop_rollback_result_errno(" in policy
 for marker in (
     "test_snapshot_records_only_verified_running_daemons",
     "test_unknown_inventory_aborts_snapshot_without_mutating_mask",
     "test_invalid_snapshot_arguments_fail_closed",
+    "test_failed_group_stop_requires_a_complete_snapshot_before_restore",
     "test_original_stop_errno_wins_over_rollback_failure",
 ):
     assert marker + "();" in test
