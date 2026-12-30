@@ -65,7 +65,7 @@ firewall_hook_file_create_fd_with_retry(
         errno = ENAMETOOLONG;
         return -1;
     }
-    while (path_length < path_size && path[path_length] != '\\0')
+    while (path_length < path_size && path[path_length] != '\0')
         ++path_length;
     if (path_length == 0) {
         errno = EINVAL;

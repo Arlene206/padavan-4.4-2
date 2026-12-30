@@ -306,7 +306,7 @@ test_bounded_io_retries(const char *src, const char *dir,
  assert(mkstemp_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
  mkstemp_verify_template = 0;
  mkstemp_eintr_remaining = 0;
- assert(staged[0] == '\\0' && test_directory_entry_count(dir) == 0);
+ assert(staged[0] == '\0' && test_directory_entry_count(dir) == 0);
 }
 
 int main(void){
