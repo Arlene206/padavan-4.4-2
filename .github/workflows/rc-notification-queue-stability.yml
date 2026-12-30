@@ -843,8 +843,17 @@ jobs:
           # its serialized shell launcher; it intentionally has no C with_mode helper.
           ss_start = function_body(services, "int start_ss(void)")
           ss_restart = function_body(services, "int restart_ss(void)")
-          assert 'return eval("/usr/bin/shadowsocks.sh", "start");' in ss_start
-          assert 'return eval("/usr/bin/shadowsocks.sh", "restart");' in ss_restart
+          for ss_body, ss_action in ((ss_start, "start"), (ss_restart, "restart")):
+              compact_ss = "".join(ss_body.split())
+              ss_listener = compact_ss.index(
+                  'services_protected_listener_start_status("Shadowsocks")'
+              )
+              ss_dispatch = compact_ss.index(
+                  'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","'
+                  + ss_action + '");'
+              )
+              assert ss_listener < ss_dispatch
+              assert "eval(" not in ss_body
 
           # SCUT client and MentoHUST serialize start/stop in their shell launchers.
           script_action_helper = function_body(
@@ -908,8 +917,12 @@ jobs:
               ):
                   assert token not in start_helper
               stop_body = function_body(services, "int stop_" + daemon + "(void)")
-              assert ('returneval("' + script_path + '","stop");'
-                      in "".join(stop_body.split()))
+              compact_stop = "".join(stop_body.split())
+              service_name = "SCUTclient" if daemon == "scutclient" else "MentoHUST"
+              assert (
+                  'returnservices_eval_script_action_status("' + service_name + '","'
+                  + script_path + '","stop");'
+              ) in compact_stop
               restart_body = function_body(services, "int restart_" + daemon + "(void)")
               compact_restart = "".join(restart_body.split())
               assert "services_eval_script_action_status(" in compact_restart

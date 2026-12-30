@@ -1,3 +1,12 @@
+## 2026-12-30 15:49 CST — Align Telnetd, optional-stop and PID 1 adapter contracts
+
+- Parent SHA `50bd281bb237aa19f283d70f933b7f45fa87938`. SmartDNS checker commit `e74f05d4485fc558a58a8efee780c8664ec33438` produced 10/11 SUCCESS; PID 1 #52704478218 still failed because Shadowsocks start/restart had been converted to `services_eval_script_action_status()` but the inline assertion expected raw `eval()`.
+- Also closed two confirmed exact-head failures from `a3be12d9b9d874a01632ff77bc4f084a19053324`: Process lifecycle #52704041455 expected Telnetd to pass raw child wait status to rollback instead of normalized errno; storage #52704041367 expected raw stop evals for ttyd and helper-backed optional services.
+- Updated PID 1 checks for Shadowsocks listener-gate → single normalized start/restart action and SCUT/MentoHUST normalized stop adapters. Updated Telnetd rollback assertions to require errno normalization before passing normalized status/errno. Updated storage optional-stop checks for shared script-action wrappers and per-daemon lifecycle helpers. No production C files were changed.
+- GitHub compare confirms `50bd281bb237aa19f283d70f933b7f45fa87938` is an accidental empty follow-up commit after `e74f05d4485fc558a58a8efee780c8664ec33438` (zero changed files); recorded here so history is not misrepresented. Avoid duplicate writes/no-op commits going forward.
+- No local tests, full firmware build or hardware validation performed. New exact-head push Actions are the verification gate; L3 Build/TRX evidence remains scoped to older production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; L4 NOT VERIFIED.
+- Next: verify exact-SHA PID1/process/storage Actions, then continue source-backed review of unrelated daemon and firewall lifecycle callers.
+
 ## 2026-12-30 15:36 CST — Fix PID 1 SmartDNS launcher contract
 
 - Exact parent SHA `a3be12d9b9d874a01632ff77bc4f084a19053324`: PID 1 notification queue #52704041489 failed at the optional-app assertion that still expected SmartDNS's raw `eval()` start return. The production wrapper already uses checked `sdns_enable`, a disabled no-op, protected-listener authorization, and `services_eval_script_action_status()`; restart similarly uses the shared adapter under one shell lifecycle lock.

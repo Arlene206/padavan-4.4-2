@@ -2068,10 +2068,25 @@ for name, script in (
                 "return 0;" in stop_body and
                 'return eval("/usr/bin/ss-tunnel.sh", "stop");' in stop_body,
                 "legacy optional tunnel stop must ignore only a missing helper and preserve installed-helper status")
-    elif name == "adbyby":
+    elif name in ("ttyd", "ss", "ddnsto", "aldriver", "smartdns"):
+        service_name = {
+            "ttyd": "ttyd",
+            "ss": "Shadowsocks",
+            "ddnsto": "DDNS.to",
+            "aldriver": "AliyunDrive WebDAV",
+            "smartdns": "SmartDNS",
+        }[name]
         normalized = "".join(stop_body.split())
-        require(('returneval("' + script + '","stop");') in normalized,
-                "Adbyby stop must propagate its launcher status")
+        expected_action = (
+            'returnservices_eval_script_action_status("' + service_name.replace(" ", "") + '","'
+            + script + '","stop");'
+        )
+        require(expected_action in normalized and "eval(" not in stop_body,
+                "optional stop must use the normalized script-action adapter: " + name)
+    elif name in ("adguardhome", "sqm", "wireguard", "adbyby", "aliddns"):
+        normalized = "".join(stop_body.split())
+        require(("return" + name + '_run_action("stop");') in normalized,
+                "optional stop must use its normalized lifecycle helper: " + name)
     else:
         require('return eval("' + script + '","stop");' in stop_body,
                 "optional service stop must propagate its shell status: " + name)

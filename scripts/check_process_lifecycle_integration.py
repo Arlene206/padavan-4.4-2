@@ -5268,12 +5268,17 @@ assert "errno = 0;" in telnetd_start
 assert 'start_status = eval("telnetd");' in telnetd_start
 assert telnetd_start.index("errno = 0;") < telnetd_start.index('start_status = eval("telnetd");')
 assert "rc_service_start_failure_errno(start_status, errno)" in telnetd_start
-assert 'telnetd_start_failure_recover(start_status, failure_errno, "launcher")' in telnetd_start
+assert 'telnetd_start_failure_recover(failure_errno, failure_errno, "launcher")' in telnetd_start
 assert 'logmessage(LOGNAME, "telnetd launcher failed (status=%d, errno=%d)", start_status, failure_errno);' in telnetd_start
 launch_index = telnetd_start.index('start_status = eval("telnetd");')
 launch_error_capture = telnetd_start.index("failure_errno = rc_service_eval_failure_errno(start_status, errno);", launch_index)
 launch_error_log = telnetd_start.index('logmessage(LOGNAME, "telnetd launcher failed', launch_index)
-assert launch_index < launch_error_capture < launch_error_log
+launch_recovery = telnetd_start.index(
+    'telnetd_start_failure_recover(failure_errno, failure_errno, "launcher")',
+    launch_error_log,
+)
+assert launch_index < launch_error_capture < launch_error_log < launch_recovery
+assert "failure_errno, failure_errno);" in telnetd_start[launch_error_log:launch_recovery]
 assert "start_status, failure_errno);" in telnetd_start[launch_error_log:]
 recovery_signature = "telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)"
 assert recovery_signature in services_source

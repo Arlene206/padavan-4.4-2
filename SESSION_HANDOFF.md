@@ -7,22 +7,22 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Parent main SHA at this checkpoint: `a3be12d9b9d874a01632ff77bc4f084a19053324`; this SmartDNS PID 1 checker follow-up is the next atomic commit. Current main includes ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO errno-normalizing launcher adapters, with checked selectors, protected-listener authorization and shell-owned lifecycle transactions. The last verified Build/TRX baseline remains production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; it does not certify later code. Startup recovery and branch verification are complete; the frozen backup remains read-only.
+- Parent main SHA at this checkpoint: `50bd281bb237aa19f283d70f933b7f45fa87938`. The SmartDNS PID 1 workflow correction is in parent commit `e74f05d4485fc558a58a8efee780c8664ec33438`. A subsequent tree-unchanged commit `50bd281bb237aa19f283d70f933b7f45fa87938` was created by a repeated write call; GitHub compare confirms zero changed files. Do not treat it as a code change. The next logical commit aligns Telnetd and optional-service checker assertions with current errno adapters. Current production includes ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO errno-normalizing launcher adapters, checked selectors, protected-listener authorization and shell-owned lifecycle transactions. Latest proven Build/TRX remains only `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; it does not certify later code. Startup recovery is complete; frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
 
 ## Active task
 
-Caller-backed audit of errno-style service launcher returns. The production contract is that shell child wait statuses must be normalized to errno-style service results before RC aggregation, notifications, firmware rollback or lifecycle finish. Shared adapter: `services_eval_script_action_status()`.
+Caller-backed audit of errno-style service launcher returns and corresponding source-contract tests. Shell wait statuses must be normalized to errno-style results before RC aggregation, notifications, firmware rollback or lifecycle finish. Shared adapter: `services_eval_script_action_status()`.
 
-Production integrations now present on `main`:
-- SQM, WireGuard, DNS Forwarder, Adbyby, AliDDNS, AdGuardHome and FRP lifecycle status handling.
-- Optional daemons including ttyd, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO; checked selectors, disabled no-ops, protected-listener authorization and shell-owned lifecycle locks remain in place.
-- SCUT/MentoHUST stop/restart wrappers delegate to the shell lifecycle lock and shared errno adapter.
-- Inadyn normalizes `/bin/inadyn` wait failure with `rc_service_eval_failure_errno()` before passing the normalized status and errno to failed-start rollback.
+The production source already has these integrations:
+- Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO preserve checked selectors, disabled no-ops and protected-listener authorization.
+- SCUT/MentoHUST stop/start/restart stay inside shell lifecycle locks and use the RC status adapter.
+- Inadyn and Telnetd convert launcher wait statuses to errno before failed-start rollback.
+- FRP start/restart normalize launcher errors. FRP stop callbacks deliberately preserve raw operation status while separately capturing/restoring normalized stop errno; stop aggregation consumes those as separate fields, so this audit did not change that contract.
 
-Current source-contract follow-up is checker/workflow-only; no production C change is indicated by the seven failed exact-head checks on parent SHA `c648ae434b5170a1609e89d9797a87c1b9e94fcb`. The adapters were reviewed directly: the red assertions still expected older raw-`eval()` call forms or whitespace that the compacted source removed. Exact-head outcomes are itemized in Verification boundary.
+Recent checker failures are stale assertions only; they are being updated to verify the current adapters and rollback ordering without weakening security or lifecycle invariants. No production C change has yet been indicated by these failures.
 
 Earlier work:
 - USB/printer/shared helper: `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` through `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`.
@@ -31,10 +31,13 @@ Earlier work:
 
 ## Exact-head parent checkpoint
 
-- Parent `main` SHA: `a3be12d9b9d874a01632ff77bc4f084a19053324`.
-- First checker follow-up results: ZeroTier #52704041391 SUCCESS; Inadyn #52704041283 SUCCESS; AI handoff docs #52704041272 SUCCESS; Workflow File Size Guard #52704041411 SUCCESS; XY-C1 Firmware Validation #52704041355 SUCCESS. PID 1 queue #52704041489 FAILED at its optional-app start assertion: SmartDNS had migrated from raw `eval()` to the shared errno-normalizing adapter, but this inline PID 1 contract still expected the old launcher return form.
-- At last poll Process inventory #52704041455 and USB storage #52704041367 were still IN_PROGRESS. Do not infer PASS for still-running jobs.
-- PID 1 failure job #163110063944; exact traceback is the inline Python assertion corresponding to the SmartDNS start adapter. Production source is correct: checked `sdns_enable`, disabled no-op, protected-listener authorization, then one helper invocation; restart keeps the same authorization gate inside one shell-locked restart action. No product C change is needed.
+- Parent main SHA: `50bd281bb237aa19f283d70f933b7f45fa87938`. The preceding SmartDNS contract commit `e74f05d4485fc558a58a8efee780c8664ec33438` triggered 11 push runs: 10 SUCCESS and PID 1 queue #52704478218 FAILED in inline source assertion line 715 because the Shadowsocks start/restart contract still expected raw `eval()` although both wrappers dispatch through the normalized adapter after protected-listener authorization.
+- Earlier parent `a3be12d9b9d874a01632ff77bc4f084a19053324` had two additional exact-head checker failures:
+  - Process inventory/lifecycle #52704041455, job #163110067625, failed in `check_process_lifecycle_integration.py` because the Telnetd rollback assertion expected raw `start_status` while production deliberately normalizes first and passes `failure_errno` twice.
+  - USB storage #52704041367, job #163110066547, failed in `check_storage_safe_remove.py` because optional-stop checks expected raw `eval()` returns for ttyd and other daemons whose wrappers now use normalized shared action/helper APIs.
+- PID1 #52704041489 and #52704478218 therefore both FAILED on stale assertions; the latter failure's exact line is the Shadowsocks wrapper contract. ZeroTier #52704041391, Inadyn #52704041283, AI docs #52704041272, Workflow File Size Guard #52704041411, XY-C1 Firmware Validation #52704041355 and the other e74 MiniUPnP/802.1x/HTTPD runs all SUCCESS. Process inventory and USB storage failures above are confirmed.
+- Tree comparison of `e74f05d4485fc558a58a8efee780c8664ec33438` → `50bd281bb237aa19f283d70f933b7f45fa87938` returned zero changed files; the latter is an accidental empty follow-up commit from a repeated Git write call, not an implementation change.
+- The production C adapters were inspected directly; no source defect was identified in these failures. This follow-up is checker-only and preserves selector, no-op, firewall authorization, shell lock, errno normalization and rollback-order expectations.
 
 ## Verification boundary
 
@@ -88,12 +91,17 @@ Every session must inspect live `main`, the frozen backup ref, relevant exact-he
 
 Every session must inspect live `main`, the frozen backup ref, relevant exact-head Actions, the validation boundary and the exact next source/test task before ending. The checkpoint is mandatory; a document edit is conditional. If the recorded facts and first action remain accurate, do not create a no-op commit.
 
+## Mandatory handoff checkpoint
+
+Every session must inspect live `main`, the frozen backup ref, exact-head Actions, validation boundary and first concrete source/test task before ending. The checkpoint is mandatory; a document edit is conditional. If all recorded facts and first action remain accurate, do not create a no-op commit.
+
 ## Exact first action for the next GPT
 
-1. Fetch current `main` and check exact-head Actions from the SmartDNS PID 1 matcher correction. The parent SHA `a3be12d9b9d874a01632ff77bc4f084a19053324` had PID1 #52704041489 fail only because its optional-app contract still expected SmartDNS raw `eval()`; ZeroTier #52704041391, Inadyn #52704041283, AI docs #52704041272 and XY-C1 validation #52704041355 passed. Recheck Process inventory #52704041455 and USB storage #52704041367 before claiming their results.
-2. Preserve SmartDNS gates: checked `sdns_enable`, disabled no-op, protected-listener authorization before start, and one shell lifecycle-lock restart call; test the shared adapter rather than raw eval.
-3. Continue caller-backed RC audit. FRP start/restart already normalize launcher errors; inspect stop callbacks and the distinction between operation errno and raw stop status before changing their API. Prior L3 Build/TRX evidence remains scoped only to `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; L4 remains NOT VERIFIED.
-4. PR #1 remains closed/unmerged and its HMAC helper, ROMFS install and CA trust-store bootstrap are present on current main. Inspect the remaining 13-file diff for any real unported change, without creating a branch or reopening the PR.
+1. Fetch exact-head Actions for the current Telnetd/storage/SmartDNS PID1 checker correction. The parent `e74f05d4485fc558a58a8efee780c8664ec33438` had 10/11 SUCCESS and PID1 #52704478218 FAILED at the Shadowsocks raw-`eval()` assertion. Earlier `a3be12d9b9d874a01632ff77bc4f084a19053324` had process lifecycle #52704041455 and USB storage #52704041367 fail at stale Telnetd rollback and optional service stop assertions. Confirm the new exact-SHA results; do not report parent failures as fixed before new runs prove it.
+2. Preserve SmartDNS and Shadowsocks checked enable/status gates, disabled behavior, protected-listener authorization before launch, and one shell-owned restart transaction. For SCUT/MentoHUST keep lifecycle locks and identity-bound process absence checks; for Telnetd keep errno-normalize-before-rollback order.
+3. Continue other independent RC integration and source audit. FRP stop callbacks intentionally carry raw operation status plus normalized errno as separate fields; do not change without proving a caller-contract defect.
+4. PR #1 remains closed/unmerged; its HMAC helper source, ROMFS install and CA trust-store copy logic are present on current main. Inspect the remaining 13-file diff for real unported deltas. No branches or PRs.
+5. Build/TRX L3 evidence still applies only to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); it does not certify current main. Physical-router L4 remains NOT VERIFIED.
 
 ## Before context exhaustion
 
