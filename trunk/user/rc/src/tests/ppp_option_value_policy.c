@@ -381,8 +381,8 @@ test_custom_text_cannot_select_character_devices(void)
 		"null",
 		"/dev/zero",
 		"zero",
-		"\\"/dev/null\\"",
-		"\\"null\\""
+		"\"/dev/null\"",
+		"\"null\""
 	};
 	size_t i;
 

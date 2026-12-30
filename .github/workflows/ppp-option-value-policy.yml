@@ -170,7 +170,8 @@ jobs:
           assert "socket(AF_PPPOX, SOCK_DGRAM, PX_PROTO_OL2TP)" in xl2tpd_network
           assert "Using l2tp kernel support." in xl2tpd_network
           assert "L2TP kernel support not detected." in xl2tpd_network
-          assert "gconfig.forceuserspace" in xl2tpd_file
+          assert "((struct global *) item)->forceuserspace" in xl2tpd_file
+          assert "g->forceuserspace = 1;" in xl2tpd_file
           assert "set_userspace" in xl2tpd_file
 
           start_pppd = pppd_xl2tpd[pppd_xl2tpd.index("int start_pppd ("):]
