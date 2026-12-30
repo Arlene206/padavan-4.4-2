@@ -2,85 +2,81 @@
 
 # Cross-session execution mandate
 
-This repository is one continuing development stream across GPT conversations. Resume from live Git history and this checkpoint; do not restart completed audits or ask the user to choose the next task. Use one atomic main commit per logical source/test slice. For multi-file work, create all blobs, one complete Git tree, and one commit, then update main with a non-forced expected-SHA compare-and-swap. Before context exhaustion, finish a safe slice, validate its exact commit SHA as far as Actions permit, and leave an accurate handoff.
+This repository is one continuing development stream across GPT conversations. Resume from live Git history and this checkpoint; do not restart completed audits or ask the user to choose the next task. Use one atomic main commit per logical source/test slice. For multi-file work, use Git data APIs to create all blobs, one tree, one commit, then move main with a non-forced expected-SHA compare-and-swap. Before context exhaustion, finish the current safe slice, validate its exact SHA as far as Actions permit, and leave an accurate handoff. Do not ask the user what to do next.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Immediately before this validator-driven heading correction, live `main` was `917dc3f2b95f964cc9d2cf48576a230d1a15972a` (a direct child of the prior handoff correction). This heading correction commit is its direct child. Fetch live `main` before every write and never assume a stale expected SHA.
+- Immediately before this documentation checkpoint, live `main` was `6875ded11889b9c0960f939977ddf82ef9c0f165`. This two-file documentation commit is intended as its direct child; fetch the live ref before any subsequent write and never reuse a stale expected SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
-- Startup protocol, handoff/relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
+- Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
-- Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering, fail-closed process identity and rollback behavior.
+- Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering, fail-closed behavior and rollback semantics.
+- No local firmware build, target MIPS/uClibc runtime test or physical-router test was performed.
 
 ## Active task
 
-- First, complete the remaining exact-source firmware validation on `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`: XY-C1 run #52747938855 and Wireless DBDC run #52747938863.
-- While those builds are PENDING, continue a focused behavior audit of `net_wan6.c` teardown and IPv6 route ownership/rollback. Do not make formatting-only edits; fix only a demonstrated defect with a regression test.
+- Source work in this pass addressed DHCP error propagation: callbacks now preserve separate errno snapshots for route setup, MTU application and retry-marker publication, and the selected errno follows the same precedence as the returned callback status (route > MTU > publish).
+- The implementation is in `147c2154f6e4f0a240769885b97d778dbdbd228a`; later commits on main only adjusted source checkers and documentation/log state. The C regression explicitly covers an earlier MTU failure followed by a higher-priority route failure.
+- Exact-source firmware validation remains open on source SHA `147c2154f6e4f0a240769885b97d778dbdbd228a`: XY-C1 run #52762037953 is still in `Build XY-C1`; Wireless DBDC run #52762038056 has both JCG-836PRO and JCG-Q10Pro `Cross-build firmware` steps in progress.
+- The later XY-C1 run #52762623207 on `6875ded11889b9c0960f939977ddf82ef9c0f165` completed its host-only checks successfully but skipped both firmware build and TRX verification because its own changed-file detector found no production firmware input changes. Do not describe that run as a firmware build pass.
+- A PENDING run is not a gate on independent work. Continue another safe, testable source slice while a separate build runs; inspect failures promptly and do not wait idly.
 
 ## Completed work in this development pass
 
-### DNSMasq rollback checker
+### WAN DHCP and ZeroConf errno preservation
 
-- `811a11b5c09e01ce505a32a7bf25e5c0c6c9a168` corrects whitespace expectations in `scripts/check_dnsmasq_start_rollback.py`. The checker was comparing compacted source against tokens with all spaces removed; the actual normalizer collapses whitespace to single spaces.
-- Exact push run DNSMasq lifecycle #52747037292 on this checker commit: PASS.
+- `7a8b68ac53418a4affdf7ca7c8f03228b55ef55b` fixes stale errno handling while reading the fallback WAN netmask.
+- `14cf48d328c205a185f8425491fdcf756fbace42` preserves the primary WAN/IPTV interface-apply or address-clear errno across diagnostics and rollback; the source checker and regression test were extended.
+- `aece67d6c30585d31044fd54feb7611755e51a45` applies the same primary-errno preservation to ZeroConf WAN/IPTV address application.
+- Follow-up checker corrections `9c0c35edcdb2884ce4621fe2138a6f76c10346e1`, `fab5950ab6ebe33d5768844377ebde951f7d98c4`, and `d9f59a9b29a91cf019751c43698026b9820870ac` align diagnostic-order assertions with the actual callback flow and retain the primary error from retry-marker writes.
+- `8800af46589fae59c4c30770c17ac27cc653a77d` captures raw negative route/MTU/marker errno before diagnostics; `1369cab823ceb339ef66f19f39fe87f9d1d8a1ef` fixes the IPTV callback-local declaration; `fad33d628ebc9f8f7c61da42a936f5f74d3b17d8` adds the missing route-status policy include to the C regression test.
+- `f73ec291b5d0e28549096696c2e5a9ff9d365b9c` ensures the second DHCP callback restores its saved errno after releasing the route-transition snapshot.
+- `147c2154f6e4f0a240769885b97d778dbdbd228a` fixes the important status/errno precedence mismatch: separate `route_failure_errno`, `mtu_failure_errno` and `publish_failure_errno` side channels feed `dhcp_bound_callback_errno()`, preserving route > MTU > publish priority instead of accidentally reusing whichever error happened chronologically first. The policy regression covers route-over-MTU, MTU-over-publish, negative errno-style statuses and INT_MIN normalization.
 
-### WAN hook and detector status contracts
+### LAN DHCP route-cleanup rollback
 
-- `1321dd88d700d6c7bdbad968f247406507d7fddb` extends `scripts/check_wan_detect_wan_status.py` to require an immediate `errno = 0` before each WAN up/down `script_postw` hook and `/usr/bin/detect.sh` eval, followed by `rc_service_eval_failure_errno()` before first-error aggregation.
-- Live `net_wan.c` was inspected at the four call sites before commit; all four production boundaries already met the required contract, so this slice strengthened regression coverage rather than changing production C.
-- Exact push runs: WAN route operation status #52747159887 PASS; HTTPD Authentication and Security #52747160041 PASS.
+- `c27c5c2c60ed4bd14c3dd7757c5ccc0ae6d0f680` captures the original LAN DHCP route-manifest cleanup errno before logging and best-effort rollback, then restores it before returning. Added a regression case in `lan_dhcp_callback_policy.c` and a source-order contract in `check_lan_dhcp_deconfig.py`.
+- `b8ed9dad19128a8f6df5b00723d695b5fa5f49e5` fixes the checker to compare whitespace-normalized source rather than a multi-line spelling.
+- `6875ded11889b9c0960f939977ddf82ef9c0f165` avoids shadowing the checker's existing spaced source snapshot with a second compact representation.
 
-### Watchdog one-shot NTP stale-errno fix
+### Bridge errno normalization and route-checker follow-ups
 
-- `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5` changes `trunk/user/rc/src/watchdog.c::refresh_ntp()`: clear `errno` immediately before `eval("/usr/sbin/ntpd", ...)`, then capture that command's errno. Previously NVRAM snapshot/transaction cleanup or the preceding ntpd stop could leave stale errno, which the one-shot launch path then captured and restored as though it came from this eval.
-- The same commit adds a source-contract assertion in `scripts/check_watchdog_ntp_lifecycle.py` for the reset immediately before eval and errno capture after it.
-- The first watchdog run #52747938903 on `7164f862...` failed only because the new checker used Python `str.rfind(sub, launch)`; the second argument is a starting offset, so that search excluded the reset before launch. This was a checker bug, not a failed production assertion.
-- `0a0c5ee703a0f26211a6048a208b7e736d2f56ca` fixes the checker call to `refresh.rfind("errno = 0;", 0, launch)`, searching the prefix before the launch as intended. The source fix itself is unchanged.
-- Exact push runs on the checker-fix SHA `0a0c5ee...`: watchdog signal lifecycle #52748244072 PASS; HTTPD Authentication and Security #52748244006 PASS.
-
-### Additional caller review
-
-- Reviewed WAN IPv4 hook/detector call paths, PPPoE/MWAN launch status, detect_link launcher rollback, VPN server callbacks, and WAN IPv6 eval wrappers/teardown status aggregation.
-- Confirmed WAN IPv6 eval operations route through `WAN6_EVAL_STATUS`, which clears errno and normalizes child wait status; detect_link clears errno before launch and maps a normal child failure to EIO before rollback.
-- No further source change was justified by these reviews. In particular, do not change formatting-only oddities in `net_wan6.c` without a proven behavior defect and regression test.
+- `b0bd0608f6d916bc872333807a4387fdc20de19b` guards bridge status normalization against INT_MIN signed overflow and adds regression assertions for bridge setup and guest-isolation paths.
+- `94cfa3b8dd6ddfd5406441d3156224ac3167b19c` and `a82c83404f6b99ec8c2f223d2988159e2ba0922d` align WAN manual-gateway route assertions with intentional errno capture around idempotent route-add normalization.
+- No formatting-only or unverified runtime change was made.
 
 ## Verification boundary
 
-- SHA `811a11b...`: DNSMasq lifecycle #52747037292 PASS.
-- SHA `1321dd8...`: WAN route operation status #52747159887 PASS and HTTPD Authentication/Security #52747160041 PASS.
-- Product/source SHA `7164f862...` completed these relevant push workflows successfully:
-  - Process inventory and lifecycle fail-closed #52747938788 PASS (job completed all 158/158 steps).
-  - NVRAM transaction boundary audit #52747938860 PASS.
-  - DNSMasq lifecycle #52747938946 PASS.
-  - Process lifecycle inventory #52747939095 PASS.
-  - HTTPD Authentication and Security #52747938792 PASS.
-  - HTTPD daemon lifecycle #52747938952 PASS.
-  - RC timezone environment NVRAM failure #52747938895 PASS.
-  - AP/router mode regression #52747938854 PASS.
-  - Watchdog signal lifecycle #52747938903 initially FAIL due solely to the checker `rfind` offset bug described above; corrected checker was verified on exact child SHA `0a0c5ee...` by #52748244072 PASS.
-- Two firmware validations on exact product/source SHA `7164f862...` remain IN_PROGRESS at this checkpoint:
-  - XY-C1 Firmware Validation #52747938855: preceding 57 steps PASS; step 58 `Build XY-C1` still running, TRX verification step 59 pending.
-  - Wireless DBDC production cross-build #52747938863: both JCG-836PRO (MT7615 DBDC) and JCG-Q10Pro (MT7915 DBDC) jobs still in step 9 `Cross-build firmware`; binary/TRX verification and artifact upload pending.
-- Exact checker-fix SHA `0a0c5ee...`: Watchdog #52748244072 PASS and HTTPD Authentication/Security #52748244006 PASS. These checker-focused triggers do not replace firmware validation on source SHA `7164f862...`.
-- The handoff validator failed on documentation SHAs `88bcfd8...` (#52748875767) and `7178eee...` (#52748991148), both at step 4 because `SESSION_HANDOFF.md` lacked the exact required heading `## Active task`. The required heading is restored in this checker-driven correction; the new exact-head AI handoff validation must be polled before claiming a pass.
-- On exact SHA `7178eee...`, the seven non-handoff regression workflows triggered alongside the handoff validator all PASS: MiniUPnP NFQUEUE #52748991354, UDP datagram #52748991244, 802.1x event-loop/RADIUS #52748991376, MiniUPnP network/lease #52748991146, select bounds #52748991130, M-SEARCH bounds #52748991242, and options parser #52748991213.
-- No local firmware build, MIPS/uClibc runtime test or physical-router test was performed. Target runtime and physical L4 remain NOT VERIFIED.
+- Exact SHA `6875ded11889b9c0960f939977ddf82ef9c0f165`:
+  - WAN DHCP callback workflow #52762623168: PASS (the policy C regression and the updated DHCP source checker completed successfully).
+  - HTTPD authentication/disclosure workflow #52762623173: PASS.
+  - XY-C1 workflow #52762623207: host-only job SUCCESS, but `Build XY-C1` and TRX verification were SKIPPED by its production-input detector. This is not a firmware build pass.
+- Exact SHA `a82c83404f6b99ec8c2f223d2988159e2ba0922d`:
+  - WAN route status #52762436337: PASS.
+  - WAN interface teardown #52762436448: PASS.
+  - The later commits through `6875ded11889b9c0960f939977ddf82ef9c0f165` did not change the production files exercised by those two checks.
+- Exact SHA `c27c5c2c60ed4bd14c3dd7757c5ccc0ae6d0f680`: manual LAN resolver route-failure workflow #52761324411: PASS.
+- Earlier failures were real checker defects and were fixed in follow-up commits: the LAN checker initially searched a single-line errno-capture expression although production used a wrapped call; it then shadowed the checker's spaced source snapshot. The fixes are included on current main, and current-head WAN DHCP callback #52762623168 passes.
+- Firmware runs still pending on source SHA `147c2154f6e4f0a240769885b97d778dbdbd228a`:
+  - XY-C1 #52762037953: `Build XY-C1` in progress; TRX verification pending.
+  - Wireless DBDC #52762038056: JCG-836PRO and JCG-Q10Pro `Cross-build firmware` both in progress; RC binary/TRX checks and artifact steps pending.
+- Physical WAN/LAN behavior and on-device rollback remain NOT VERIFIED. Never infer hardware success from host or cross-build jobs.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` first. Immediately before this exact-heading correction it was `917dc3f2b95f964cc9d2cf48576a230d1a15972a`; verify that this correction is its direct child. Poll the AI handoff documentation contract for the new exact head; the checker requires the literal heading `## Verification boundary`.
-2. Poll XY-C1 #52747938855 and Wireless DBDC #52747938863 on product/source SHA `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`; inspect TRX validation and artifacts. The seven other source-independent workflows on SHA `7178eee...` already passed; the handoff validator was the only failure.
-3. While firmware builds remain PENDING, continue independent focused review of `net_wan6.c` teardown and adjacent IPv6 route ownership/rollback callers. Change source only for a demonstrated defect, add a focused regression, commit one complete tree and inspect Actions for that exact SHA. The frozen backup remains read-only.
+1. Fetch live `main` and confirm this handoff/log commit is the expected direct child of `6875ded11889b9c0960f939977ddf82ef9c0f165`; confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not repeat the completed startup audit.
+2. Poll XY-C1 #52762037953 and Wireless DBDC #52762038056 on source SHA `147c2154f6e4f0a240769885b97d778dbdbd228a`. Inspect the exact failed step/logs or final TRX/artifact verification; repair a real failure with a small source/test commit.
+3. Poll the AI handoff documentation workflow for this new docs commit. If those checks or cross-builds remain PENDING, continue an independent safe code slice rather than waiting.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository and branch state, re-poll Actions for the latest source SHA, and reconcile relevant PENDING-to-PASS/FAIL transitions. Confirm that the handoff's current main SHA, verification boundary, and first next action are accurate. If all checkpoint facts and the first action already remain accurate, explicitly conclude the check with no file change and no no-op commit; otherwise update this handoff and `dev_log.md` with verified facts.
+The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile any relevant PENDING-to-PASS/FAIL transition and keep the first action accurate. If all checkpoint facts and the first action remain accurate, explicitly conclude the check with no file change and no no-op commit; otherwise update this handoff and `dev_log.md` with verified facts.
 
 ## Execution rules
 
-- One logical source/test task per atomic commit. For multi-file work, create every blob, one complete tree, one commit, then a non-forced expected-SHA main update.
-- Never fabricate test, commit, build, firmware artifact or hardware results.
-- A PENDING run is not a gate on independent work; continue a separate safe task while it proceeds.
-- Do not create documentation-only churn unless the live state, verification boundary or first next action materially changed.
-- Keep `dev_log.md` below its 120-record / 384-KiB rotation guard; do not rotate archives before reaching the guard.
+- One logical source/test task per atomic commit. For multi-file work, create all blobs, one complete tree and one commit, then update main using `force:false` and `expected_sha`.
+- Never force-push or alter the frozen backup. Do not create commits file-by-file for a multi-file change.
+- Never fabricate tests, commits, builds, firmware artifacts or hardware results.
+- Continue safe, independent work while CI is PENDING; a pending check is not a stop condition.
+- Do not create a no-op commit or documentation-only churn when the live state, verification boundary and first next action are already accurate.

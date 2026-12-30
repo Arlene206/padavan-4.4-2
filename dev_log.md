@@ -1,3 +1,15 @@
+## 2026-12-30 — Preserve selected DHCP callback errno precedence and checkpoint LAN rollback work
+
+- Source commit `147c2154f6e4f0a240769885b97d778dbdbd228a` splits the DHCP bound callback errno side channel by result class. The selected callback status orders route setup before MTU before retry-marker publication; the saved errno now follows that same precedence, fixing an earlier MTU `-1/EACCES` masking a later route `-1/ENETUNREACH`.
+- Added `dhcp_bound_callback_errno()` to `dhcp_wan_route_transition_policy.h`, wired both WAN/IPTV callbacks to route/MTU/publish errno snapshots, expanded the C policy regression for precedence, and updated `check_wan_dhcp_retry_intent.py` to enforce staged captures and final restore order.
+- LAN DHCP route-manifest cleanup in `c27c5c2c60ed4bd14c3dd7757c5ccc0ae6d0f680` preserves the original cleanup errno across diagnostics and rollback. Follow-up checker fixes `b8ed9dad19128a8f6df5b00723d695b5fa5f49e5` and `6875ded11889b9c0960f939977ddf82ef9c0f165` corrected whitespace normalization and avoided shadowing the spaced source snapshot.
+- WAN manual-gateway checker commits `94cfa3b8dd6ddfd5406441d3156224ac3167b19c` and `a82c83404f6b99ec8c2f223d2988159e2ba0922d` recognize the route errno-capture contract. Bridge INT_MIN overflow protection and regression are in `b0bd0608f6d916bc872333807a4387fdc20de19b`.
+- Exact SHA `6875ded11889b9c0960f939977ddf82ef9c0f165`: WAN DHCP callback #52762623168 PASS; HTTPD authentication/disclosure #52762623173 PASS. XY-C1 host-only workflow #52762623207 completed successfully but skipped its firmware build and TRX steps because the detector found no production firmware inputs changed in that checker-only descendant.
+- Exact SHA `a82c83404f6b99ec8c2f223d2988159e2ba0922d`: WAN route status #52762436337 PASS and WAN interface teardown #52762436448 PASS. Exact SHA `c27c5c2c60ed4bd14c3dd7757c5ccc0ae6d0f680`: manual LAN resolver route-failure regression #52761324411 PASS.
+- Exact source SHA `147c2154f6e4f0a240769885b97d778dbdbd228a`: XY-C1 #52762037953 still building; Wireless DBDC #52762038056 has both JCG-836PRO and JCG-Q10Pro cross-builds in progress. Do not report firmware PASS until those exact jobs and TRX checks finish.
+- Startup/recovery audit remains completed once. Frozen backup remains read-only. No local firmware build, MIPS runtime or physical-router test was performed.
+- Next first action: poll #52762037953 and #52762038056 on source SHA `147c2154f6e4f0a240769885b97d778dbdbd228a`, inspect exact failure logs or TRX outputs, and continue independent fixes while either job remains PENDING.
+
 ## 2026-12-30 — Restore exact verification-boundary heading required by validator
 
 - AI handoff contract #52749260132 on exact SHA `917dc3f2b95f964cc9d2cf48576a230d1a15972a` found one remaining exact-heading mismatch: the handoff used `## Exact-SHA verification boundary`, while `scripts/check_ai_handoff_docs.py` requires literal `## Verification boundary`.
