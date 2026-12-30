@@ -35,6 +35,29 @@ retry_latch = bound_compact.index("dhcp_wan_bound_retry_markers_prepare(")
 interface_apply = bound_compact.index("dhcp_wan_interface_apply(")
 assert lease_read < lease_resolve < retry_latch < interface_apply
 assert "lease_dur=(int)parsed_value;" in bound_compact
+
+netmask_error_gate = bound_compact.index(
+    "if(netmask_read_status!=0){"
+)
+netmask_error_log = bound_compact.index(
+    'logmessage(log_prefix,"cannotreadfallbackDHCPnetmaskon%s(status=%d)",'
+    , netmask_error_gate
+)
+netmask_error_restore = bound_compact.index(
+    "errno=netmask_read_status;", netmask_error_log
+)
+netmask_error_return = bound_compact.index(
+    "returnnetmask_read_status;", netmask_error_restore
+)
+assert (
+    netmask_error_gate < netmask_error_log
+    < netmask_error_restore < netmask_error_return
+)
+assert (
+    "errno=netmask_read_status;"
+    not in bound_compact[netmask_error_gate:netmask_error_log]
+)
+
 assert 'snprintf(lease_text,sizeof(lease_text),"%d",lease_dur);' in bound_compact
 lease_publish = bound_compact.index(
     "bound_names[WAN_DHCP_BOUND_LEASE],lease_text,"

@@ -10155,10 +10155,10 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 			strcat_r(prefix, "netmask", tmp),
 			lease_netmask_storage, sizeof(lease_netmask_storage));
 		if (netmask_read_status != 0) {
-			errno = netmask_read_status;
 			logmessage(log_prefix,
 				   "cannot read fallback DHCP netmask on %s (status=%d)",
 				   wan_ifname, netmask_read_status);
+			errno = netmask_read_status;
 			return netmask_read_status;
 		}
 		lease_netmask = lease_netmask_storage;
