@@ -1,7 +1,7 @@
-## 2026-12-30 — PPPoE-MWAN route/rule cleanup (HOST PASS; XY-C1 PENDING)
+## 2026-12-30 — PPPoE-MWAN route/rule cleanup (CLOSED — XY-C1 L3 PASS)
 
-- Fixed orphan private-table rollback and numeric IPv4 route/rule inventory; regressions cover failed rollback, recovery ordering and named rt_tables aliases. Commits: 0710506, 9e60b50, d0a9a45, 0c18150; checker: 03f79a3.
-- Exact 0c host Actions PASS. XY-C1 #52825454867 and #52825669484 remain IN_PROGRESS; TRX/artifacts pending. Firmware L3 and router L4 NOT VERIFIED.
+- Fixed orphan private-table rollback and numeric IPv4 route/rule inventory; regressions cover failed rollback, recovery ordering and named `rt_tables` aliases. Commits: 0710506, 9e60b50, d0a9a45, 0c18150; checker: 03f79a3.
+- Exact production SHA `0c18150731cf2af3e609943fa987d40320aa8be4`: XY-C1 #52825454867 PASS, including Build XY-C1, TRX verification and artifact upload. Artifact #18271049400, 13,074,628 bytes, SHA-256 `bcb0e5e58c93aadab6806c2107dfe01277cc725f0356f00039b3d91f8d864624`. Checker descendant `03f79a35334cac92e7a742ba5b86addf4b9433d8` XY-C1 #52825669484 also PASS. PPPoE-MWAN firmware L3 VERIFIED for that source slice; physical-router L4 NOT VERIFIED.
 
 ## 2026-12-30 — Dynamic DHCP remote-listener readiness (CLOSED — exact-source L3 PASS)
 

@@ -1,3 +1,9 @@
+## 2026-12-30 — Close PPPoE-MWAN route/rule cleanup with exact XY-C1 firmware evidence
+
+- Production slice `0c18150731cf2af3e609943fa987d40320aa8be4` passed XY-C1 #52825454867: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18271049400 is 13,074,628 bytes with digest `sha256:bcb0e5e58c93aadab6806c2107dfe01277cc725f0356f00039b3d91f8d864624`.
+- Checker descendant `03f79a35334cac92e7a742ba5b86addf4b9433d8` passed XY-C1 #52825669484. The roadmap entry is now closed for firmware L3; no router L4 claim. These results validate the PPPoE-MWAN product slice only, not the newer wireless rollback tree.
+
+
 ## 2026-12-30 — Align remaining RC boot source checkers with three-output startup API
 
 - Exact ccb4 main push runs exposed three stale consumers of the now three-argument `start_services_once()`: Crond #52839764499 failed at `scripts/check_crond_lifecycle.py:255` after both crontab shell regressions passed; GPIO #52839764550 failed at `scripts/check_gpio_btn_lifecycle.py:138` after its ASan/UBSan policy test passed; AliyunDrive WebDAV #52839764099 failed at `scripts/check_aliyundrive_webdav_lifecycle.py:632` after the detached-script launch/errno checks passed. All three tracebacks are exact missing-substring errors for the removed two-argument marker.
