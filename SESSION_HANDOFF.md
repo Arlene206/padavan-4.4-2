@@ -2,76 +2,70 @@
 
 # Cross-session execution mandate
 
-This repository is one continuing development stream across GPT conversations. Resume from live Git history and this checkpoint; do not restart completed audits or ask the user to choose the next task. Use one atomic main commit per logical source/test slice. For multi-file work, use Git data APIs to create all blobs, one tree, one commit, then move main with a non-forced expected-SHA compare-and-swap. Before context exhaustion, finish the current safe slice, validate its exact SHA as far as Actions permit, and leave an accurate handoff. Do not ask the user what to do next.
+This repository is one continuing development stream across GPT conversations. Resume from live Git history and this checkpoint; do not restart completed audits or ask the user to choose the next task. Use one atomic main commit per logical source/test slice. For multi-file work, create all blobs, one complete Git tree and one commit, then move main with a non-forced expected-SHA compare-and-swap. Before context exhaustion, finish the current safe slice, validate its exact SHA as far as Actions permit, and leave an accurate handoff. Do not ask the user what to do next.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Immediately before this documentation checkpoint, live `main` was `6875ded11889b9c0960f939977ddf82ef9c0f165`. This two-file documentation commit is intended as its direct child; fetch the live ref before any subsequent write and never reuse a stale expected SHA.
+- Source HEAD before this documentation checkpoint: `dd07563fb85546e0b6980fc74aa4f07e8add1f91`. This handoff and log update is a single documentation commit directly on that parent; fetch live `main` before any subsequent write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
 - Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering, fail-closed behavior and rollback semantics.
-- No local firmware build, target MIPS/uClibc runtime test or physical-router test was performed.
+- GitHub Actions verified XY-C1 firmware/TRX artifacts for source SHAs `6dcad100cd9535ee3032779c43e957a966039590` and `7db759f8eea858acb279e7da6fd35261348ba32e`. No local firmware build, target MIPS/uClibc runtime test or physical-router test was performed.
 
 ## Active task
 
-- Source work in this pass addressed DHCP error propagation: callbacks now preserve separate errno snapshots for route setup, MTU application and retry-marker publication, and the selected errno follows the same precedence as the returned callback status (route > MTU > publish).
-- The implementation is in `147c2154f6e4f0a240769885b97d778dbdbd228a`; later commits on main only adjusted source checkers and documentation/log state. The C regression explicitly covers an earlier MTU failure followed by a higher-priority route failure.
-- Exact-source firmware validation remains open on source SHA `147c2154f6e4f0a240769885b97d778dbdbd228a`: XY-C1 run #52762037953 is still in `Build XY-C1`; Wireless DBDC run #52762038056 has both JCG-836PRO and JCG-Q10Pro `Cross-build firmware` steps in progress.
-- The later XY-C1 run #52762623207 on `6875ded11889b9c0960f939977ddf82ef9c0f165` completed its host-only checks successfully but skipped both firmware build and TRX verification because its own changed-file detector found no production firmware input changes. Do not describe that run as a firmware build pass.
-- A PENDING run is not a gate on independent work. Continue another safe, testable source slice while a separate build runs; inspect failures promptly and do not wait idly.
+### Networkmap correctness work completed
 
-## Completed work in this development pass
+- `40111328395381b41c074a4dfc058d8bf9c36c42` fixes snapshot-lock failure handling. `net_clients_reset()` and `net_clients_update()` reject a negative `file_lock("networkmap")` result before mutating client state or writing either static-IP snapshot. The helper treats descriptor 0 as valid and supplies EIO when a failed lock has no errno.
+- `cd34ab6c8564f6e2d1a28adddb0c33fcc6e684b4` fixes full-scan progress after a failed ARP probe. The RFC3021 /31 peer and ordinary scan paths now propagate failed sends instead of advancing as though a packet had been transmitted; the send errno survives diagnostics.
+- `7db759f8eea858acb279e7da6fd35261348ba32e` fixes lost static-IP snapshot updates. Failed publication remains pending and is retried at a bounded receive cadence; success restores the appropriate normal or active-small-scan timeout. The complete `networkmap.c` tail, including `nmap_iterate()` and `main()`, was preserved in this repaired commit.
+- `6dcad100cd9535ee3032779c43e957a966039590` extracts retry-pending and receive-timeout decisions into pure policy helpers and adds C regression coverage for failure-pending semantics and timeout restoration.
+- `dd07563fb85546e0b6980fc74aa4f07e8add1f91` makes the large-subnet `/proc/net/arp` inventory fail closed: open, header, read and close errors are surfaced rather than treated as an empty client inventory. It adds a pure result policy and C regression cases. The reset/publish step now occurs only after inventory read succeeds.
+- Checker follow-ups `b2e84059918eb6c8a338590f73a25ce9d60f0c44`, `acc181b4d07caa7cee086d6a18ef87d38bab16c6`, `da7dd20025f4f21481b6c87f28dc2c1ba4c39c7b`, and `35cd213a708ac752a38270215e6b41dbd9f660e6` align source-contract assertions with reset/update call sites, regression markers and publication retry result handling.
+- Important recovery note: intermediate commit `7c7d6e6cf3a570079f0cdc1580a96ec4fe77f458` accidentally truncated `networkmap.c`. This was caught by Actions and repaired in `7db759f8...` by reapplying the fix to the complete parent source. Do not treat `7c7d6e6...` as a valid source checkpoint; later commits contain the restored full file.
 
-### WAN DHCP and ZeroConf errno preservation
+### WAN6/SIT checker alignment
 
-- `7a8b68ac53418a4affdf7ca7c8f03228b55ef55b` fixes stale errno handling while reading the fallback WAN netmask.
-- `14cf48d328c205a185f8425491fdcf756fbace42` preserves the primary WAN/IPTV interface-apply or address-clear errno across diagnostics and rollback; the source checker and regression test were extended.
-- `aece67d6c30585d31044fd54feb7611755e51a45` applies the same primary-errno preservation to ZeroConf WAN/IPTV address application.
-- Follow-up checker corrections `9c0c35edcdb2884ce4621fe2138a6f76c10346e1`, `fab5950ab6ebe33d5768844377ebde951f7d98c4`, and `d9f59a9b29a91cf019751c43698026b9820870ac` align diagnostic-order assertions with the actual callback flow and retain the primary error from retry-marker writes.
-- `8800af46589fae59c4c30770c17ac27cc653a77d` captures raw negative route/MTU/marker errno before diagnostics; `1369cab823ceb339ef66f19f39fe87f9d1d8a1ef` fixes the IPTV callback-local declaration; `fad33d628ebc9f8f7c61da42a936f5f74d3b17d8` adds the missing route-status policy include to the C regression test.
-- `f73ec291b5d0e28549096696c2e5a9ff9d365b9c` ensures the second DHCP callback restores its saved errno after releasing the route-transition snapshot.
-- `147c2154f6e4f0a240769885b97d778dbdbd228a` fixes the important status/errno precedence mismatch: separate `route_failure_errno`, `mtu_failure_errno` and `publish_failure_errno` side channels feed `dhcp_bound_callback_errno()`, preserving route > MTU > publish priority instead of accidentally reusing whichever error happened chronologically first. The policy regression covers route-over-MTU, MTU-over-publish, negative errno-style statuses and INT_MIN normalization.
+- `e6be289b74a0a6ba890cb0b7f579ef7fa7f3fe29`, `cabee788623f8c5dee53438c0c7850130af15a2d`, and `e7c753a05f7e0bdd2d9e207ea816f04c8767c980` align rollback-checker assertions with the actual errno/status wrappers for native route rollback and SIT cleanup/deletion. These are checker-only changes, not new WAN6 production behavior.
 
-### LAN DHCP route-cleanup rollback
+### Next source investigation
 
-- `c27c5c2c60ed4bd14c3dd7757c5ccc0ae6d0f680` captures the original LAN DHCP route-manifest cleanup errno before logging and best-effort rollback, then restores it before returning. Added a regression case in `lan_dhcp_callback_policy.c` and a source-order contract in `check_lan_dhcp_deconfig.py`.
-- `b8ed9dad19128a8f6df5b00723d695b5fa5f49e5` fixes the checker to compare whitespace-normalized source rather than a multi-line spelling.
-- `6875ded11889b9c0960f939977ddf82ef9c0f165` avoids shadowing the checker's existing spaced source snapshot with a second compact representation.
-
-### Bridge errno normalization and route-checker follow-ups
-
-- `b0bd0608f6d916bc872333807a4387fdc20de19b` guards bridge status normalization against INT_MIN signed overflow and adds regression assertions for bridge setup and guest-isolation paths.
-- `94cfa3b8dd6ddfd5406441d3156224ac3167b19c` and `a82c83404f6b99ec8c2f223d2988159e2ba0922d` align WAN manual-gateway route assertions with intentional errno capture around idempotent route-add normalization.
-- No formatting-only or unverified runtime change was made.
+- Continue P1 RC/service-lifecycle and rollback work from `REFACTOR_ROADMAP.md`; do not repeat completed Networkmap or startup audits.
+- A concrete review lead is the NFS stop-status contract in `trunk/user/rc/src/services_stor.c`: `stop_nfsd_locked()` preserves a normalized errno side channel but returns the raw `eval()` status. Trace that status through public `stop_nfsd()`, `restart_nfsd()`, the storage-removal group stop path and its callers before changing anything. Confirm whether all callers interpret nonzero status consistently and preserve PID 1's negative-action-result contract. Only change code if this trace proves a real behavior defect; add a focused C regression and source checker in the same atomic slice.
 
 ## Verification boundary
 
-- Exact SHA `6875ded11889b9c0960f939977ddf82ef9c0f165`:
-  - WAN DHCP callback workflow #52762623168: PASS (the policy C regression and the updated DHCP source checker completed successfully).
-  - HTTPD authentication/disclosure workflow #52762623173: PASS.
-  - XY-C1 workflow #52762623207: host-only job SUCCESS, but `Build XY-C1` and TRX verification were SKIPPED by its production-input detector. This is not a firmware build pass.
-- Exact SHA `a82c83404f6b99ec8c2f223d2988159e2ba0922d`:
-  - WAN route status #52762436337: PASS.
-  - WAN interface teardown #52762436448: PASS.
-  - The later commits through `6875ded11889b9c0960f939977ddf82ef9c0f165` did not change the production files exercised by those two checks.
-- Exact SHA `c27c5c2c60ed4bd14c3dd7757c5ccc0ae6d0f680`: manual LAN resolver route-failure workflow #52761324411: PASS.
-- Earlier failures were real checker defects and were fixed in follow-up commits: the LAN checker initially searched a single-line errno-capture expression although production used a wrapped call; it then shadowed the checker's spaced source snapshot. The fixes are included on current main, and current-head WAN DHCP callback #52762623168 passes.
-- Firmware runs still pending on source SHA `147c2154f6e4f0a240769885b97d778dbdbd228a`:
-  - XY-C1 #52762037953: `Build XY-C1` in progress; TRX verification pending.
-  - Wireless DBDC #52762038056: JCG-836PRO and JCG-Q10Pro `Cross-build firmware` both in progress; RC binary/TRX checks and artifact steps pending.
-- Physical WAN/LAN behavior and on-device rollback remain NOT VERIFIED. Never infer hardware success from host or cross-build jobs.
+- Exact SHA `dd07563fb85546e0b6980fc74aa4f07e8add1f91`:
+  - Networkmap signal lifecycle regression #52773192035: PASS.
+  - Process lifecycle inventory #52773192066: PASS.
+  - HTTPD authentication/security #52773192051: PASS.
+  - NVRAM transaction boundary #52773192045: PENDING at last poll (audit step 23 in progress).
+  - XY-C1 firmware validation #52773192122: PENDING at last poll (Build XY-C1 step 58 in progress).
+- Exact SHA `35cd213a708ac752a38270215e6b41dbd9f660e6`:
+  - Networkmap regression #52771711570: PASS.
+  - HTTPD authentication/security #52771711467: PASS.
+- Exact SHA `6dcad100cd9535ee3032779c43e957a966039590`:
+  - XY-C1 firmware validation #52771079982: SUCCESS. Build XY-C1 (step 58), TRX verification (step 59), and artifact upload (step 60) all succeeded.
+  - Artifact #18250067495: `XY-C1-firmware-6dcad100cd9535ee3032779c43e957a966039590`, 13,072,415 bytes, not expired at last check.
+  - Process lifecycle inventory #52771079892, NVRAM transaction boundary #52771079966, and HTTPD authentication/security #52771079864: PASS.
+  - Networkmap #52771079946 initially failed on obsolete checker assertions. Checker-only follow-ups `da7dd200...` and `35cd213...` corrected them; exact `35cd213...` Networkmap run #52771711570 passed.
+- Exact SHA `7db759f8eea858acb279e7da6fd35261348ba32e`:
+  - Networkmap #52770159611, Process lifecycle #52770159537, NVRAM #52770159531, HTTPD #52770159549, and XY-C1 #52770159494: PASS, including XY-C1 Build/TRX/artifact steps.
+- Earlier Networkmap/HTTPD/Process/NVRAM checks on `cd34ab6c...` and WAN6/SIT checks on `e7c753a...` passed in their exact push runs. Keep source SHA and workflow SHA distinct.
+- No physical-router L4 behavior, WAN/LAN hardware rollback or on-device runtime test has been verified. Do not infer hardware success from host tests or cross-build artifacts.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and confirm this handoff/log commit is the expected direct child of `6875ded11889b9c0960f939977ddf82ef9c0f165`; confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not repeat the completed startup audit.
-2. Poll XY-C1 #52762037953 and Wireless DBDC #52762038056 on source SHA `147c2154f6e4f0a240769885b97d778dbdbd228a`. Inspect the exact failed step/logs or final TRX/artifact verification; repair a real failure with a small source/test commit.
-3. Poll the AI handoff documentation workflow for this new docs commit. If those checks or cross-builds remain PENDING, continue an independent safe code slice rather than waiting.
+1. Fetch live `main` and confirm it is this handoff/log commit's direct child of `dd07563fb85546e0b6980fc74aa4f07e8add1f91`; confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not repeat startup recovery.
+2. Poll NVRAM audit #52773192045 and XY-C1 #52773192122 on exact SHA `dd07563...`; inspect exact failed-step logs or final TRX/artifact verification. Continue independent source work while either remains PENDING.
+3. Trace all callers and return-value contracts for `stop_nfsd_locked()` in `services_stor.c`, including public stop, NFS restart and storage-removal group stop. Verify status polarity against PID 1's negative-action-result contract before deciding whether a code change is warranted.
+4. Poll the AI handoff documentation workflow for this checkpoint commit.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile any relevant PENDING-to-PASS/FAIL transition and keep the first action accurate. If all checkpoint facts and the first action remain accurate, explicitly conclude the check with no file change and no no-op commit; otherwise update this handoff and `dev_log.md` with verified facts.
+The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile any relevant PENDING-to-PASS/FAIL transition and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.
 
 ## Execution rules
 

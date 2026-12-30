@@ -1,3 +1,16 @@
+## 2026-12-30 — Make large-subnet ARP inventory fail closed; checkpoint Networkmap and XY-C1
+
+- Concurrent source commit `dd07563fb85546e0b6980fc74aa4f07e8add1f91` closes a large-subnet Networkmap gap: `arp_proc_fetch()` now reports `/proc/net/arp` open, header, read and close failures instead of silently accepting an empty or partial inventory. The pure `networkmap_arp_proc_table_result()` policy is covered for open failure, absent header, read failure, close failure and success; the Networkmap checker verifies the failure path returns before snapshot reset/publication.
+- Earlier Networkmap fixes in `40111328395381b41c074a4dfc058d8bf9c36c42`, `cd34ab6c8564f6e2d1a28adddb0c33fcc6e684b4`, `7db759f8eea858acb279e7da6fd35261348ba32e`, and `6dcad100cd9535ee3032779c43e957a966039590` respectively prevent unlocked snapshot writes, stop fullscan progress after failed ARP sends, retry failed snapshot publication, and add regression-tested dirty-state/timeout policies.
+- Exact SHA `dd07563...`: Networkmap #52773192035, Process lifecycle #52773192066 and HTTPD auth/security #52773192051 PASS. NVRAM audit #52773192045 (audit step 23) and XY-C1 #52773192122 (Build XY-C1 step 58) were still IN_PROGRESS at the last poll.
+- Exact SHA `6dcad100...`: XY-C1 #52771079982 SUCCESS; build step 58, TRX verification step 59 and artifact upload step 60 all passed. Artifact #18250067495 is 13,072,415 bytes. Process lifecycle #52771079892, NVRAM #52771079966 and HTTPD #52771079864 PASS.
+- Exact SHA `35cd213...`: Networkmap #52771711570 and HTTPD #52771711467 PASS. The earlier Networkmap run #52771079946 failed only because the checker retained two obsolete source assertions; commits `da7dd200...` and `35cd213...` aligned those assertions and the exact current checker passed.
+- Exact SHA `7db759f8...`: Networkmap #52770159611, Process lifecycle #52770159537, NVRAM #52770159531, HTTPD #52770159549 and XY-C1 #52770159494 PASS, including Build/TRX/artifact.
+- Checker-only WAN6/SIT alignment landed in `e6be289...`, `cabee788...` and `e7c753a...`. These changes align assertions to existing errno wrappers; no new WAN6 production behavior is claimed.
+- The earlier intermediate commit `7c7d6e6...` truncated `networkmap.c`; the failed run exposed it and `7db759f8...` restored the full source before subsequent source validation.
+- Startup/recovery and frozen-backup inspection were performed once. Frozen backup remains `72f4f157...`. No local MIPS/uClibc build, target runtime or physical-router test was performed.
+- Next source task: trace the raw `eval()` wait status and errno contract of `stop_nfsd_locked()` through public stop, restart and storage-removal callers; verify status polarity against PID 1 before making any change.
+
 ## 2026-12-30 — Preserve selected DHCP callback errno precedence and checkpoint LAN rollback work
 
 - Source commit `147c2154f6e4f0a240769885b97d778dbdbd228a` splits the DHCP bound callback errno side channel by result class. The selected callback status orders route setup before MTU before retry-marker publication; the saved errno now follows that same precedence, fixing an earlier MTU `-1/EACCES` masking a later route `-1/ENETUNREACH`.
