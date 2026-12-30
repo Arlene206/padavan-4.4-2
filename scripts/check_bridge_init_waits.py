@@ -834,4 +834,52 @@ for diagnostic, restore, ret in (
     return_at = hosts_publish.index(ret, restore_at)
     assert log_at < restore_at < return_at
 
+
+manual_resolver = function_body(lan, "lan_up_manual(char *lan_ifname, char *lan_dname)")
+for diagnostic, restore, returned in (
+    ("refusing unsafe manual LAN resolver domain",
+     "rc_service_lifecycle_restore_errno(EINVAL);", "return EINVAL;"),
+    ("cannot snapshot manual LAN resolver inputs before configuration",
+     "rc_service_lifecycle_restore_errno(gateway_status);", "return gateway_status;"),
+    ("refusing non-unicast or malformed manual LAN gateway",
+     "rc_service_lifecycle_restore_errno(gateway_status);", "return gateway_status;"),
+):
+    log_at = manual_resolver.index(diagnostic)
+    restore_at = manual_resolver.index(restore, log_at)
+    return_at = manual_resolver.index(returned, restore_at)
+    assert log_at < restore_at < return_at
+manual_final = manual_resolver.rfind("rc_service_lifecycle_restore_errno(status);")
+manual_return = manual_resolver.rfind("return status;")
+assert 0 <= manual_final < manual_return
+
+runtime_status = function_body(lan, "update_lan_status(int is_auto)")
+for diagnostic, restore, returned in (
+    ("AP/router mode cannot be verified", "rc_service_lifecycle_restore_errno(ap_mode_status);", "return ap_mode_status;"),
+    ("DHCP server state cannot be read", "rc_service_lifecycle_restore_errno(dhcpd_read_status);", "return dhcpd_read_status;"),
+    ("cannot snapshot LAN runtime metadata", "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("cannot select the runtime gateway", "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("cannot atomically publish LAN runtime metadata", "rc_service_lifecycle_restore_errno(status);", "return status;"),
+):
+    log_at = runtime_status.index(diagnostic)
+    restore_at = runtime_status.index(restore, log_at)
+    return_at = runtime_status.index(returned, restore_at)
+    assert log_at < restore_at < return_at
+
+deconfig = function_body(lan, "lan_down_auto(char *lan_ifname)")
+for diagnostic, restore, returned in (
+    ("cannot snapshot LAN deconfig settings", "rc_service_lifecycle_restore_errno(snapshot_status);", "return snapshot_status;"),
+    ("cannot parse LAN DNS mode during deconfig", "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("invalid LAN DNS mode during deconfig", "rc_service_lifecycle_restore_errno(EINVAL);", "return EINVAL;"),
+    ("failed to remove previous LAN DHCP classless routes", "rc_service_lifecycle_restore_errno(route_status);", "return route_status;"),
+    ("failed to remove previous gateway route", "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("deferring static resolver publication", "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("LAN DHCP deconfig incomplete", "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("failed to publish static LAN DHCP metadata", "rc_service_lifecycle_restore_errno(metadata_status);", "return metadata_status;"),
+    ("failed to publish static LAN hostname/hosts", "rc_service_lifecycle_restore_errno(hosts_status);", "return hosts_status;"),
+):
+    log_at = deconfig.index(diagnostic)
+    restore_at = deconfig.index(restore, log_at)
+    return_at = deconfig.index(returned, restore_at)
+    assert log_at < restore_at < return_at
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")

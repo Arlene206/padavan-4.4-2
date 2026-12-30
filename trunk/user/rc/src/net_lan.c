@@ -3521,6 +3521,7 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 	    (*lan_dname && !dnsmasq_valid_server_domain(lan_dname))) {
 		errno = EINVAL;
 		logmessage(LOGNAME, "refusing unsafe manual LAN resolver domain");
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return EINVAL;
 	}
 
@@ -3547,6 +3548,7 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 		logmessage(LOGNAME,
 			   "cannot snapshot manual LAN resolver inputs before configuration (status=%d)",
 			   gateway_status);
+		rc_service_lifecycle_restore_errno(gateway_status);
 		return gateway_status;
 	}
 
@@ -3556,6 +3558,7 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 		errno = gateway_status;
 		logmessage(LOGNAME,
 			   "refusing non-unicast or malformed manual LAN gateway");
+		rc_service_lifecycle_restore_errno(gateway_status);
 		return gateway_status;
 	}
 
@@ -3656,6 +3659,8 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 			   "manual LAN runtime metadata publication failed (status=%d)",
 			   metadata_status);
 	status = rc_first_service_start_status(status, metadata_status);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status);
 	return status;
 }
 
@@ -4003,6 +4008,7 @@ lan_down_auto(char *lan_ifname)
 		logmessage("DHCP LAN Client",
 			   "cannot snapshot LAN deconfig settings on %s (status=%d); retaining lease state",
 			   lan_ifname, snapshot_status);
+		rc_service_lifecycle_restore_errno(snapshot_status);
 		return snapshot_status;
 	}
 
@@ -4016,6 +4022,7 @@ lan_down_auto(char *lan_ifname)
 		logmessage("DHCP LAN Client",
 			   "cannot parse LAN DNS mode during deconfig on %s (status=%d); retaining lease state",
 			   lan_ifname, status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 	if (!dhcp_lease_binary_selector_is_valid(static_dns_mode)) {
@@ -4023,6 +4030,7 @@ lan_down_auto(char *lan_ifname)
 		logmessage("DHCP LAN Client",
 			   "invalid LAN DNS mode during deconfig on %s (value=%d); retaining lease state",
 			   lan_ifname, static_dns_mode);
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return EINVAL;
 	}
 	use_static_dns = (static_dns_mode == 0);
@@ -4036,6 +4044,7 @@ lan_down_auto(char *lan_ifname)
 		logmessage("DHCP LAN Client",
 			   "failed to remove previous LAN DHCP classless routes on %s during deconfig (status=%d); retaining lease state",
 			   lan_ifname, route_status);
+		rc_service_lifecycle_restore_errno(route_status);
 		return route_status;
 	}
 
@@ -4059,6 +4068,7 @@ lan_down_auto(char *lan_ifname)
 			logmessage("DHCP LAN Client",
 				   "failed to remove previous gateway route on %s during deconfig (status=%d); retaining lease state",
 				   lan_ifname, status);
+			rc_service_lifecycle_restore_errno(status);
 			return status;
 		}
 	}
@@ -4098,6 +4108,7 @@ lan_down_auto(char *lan_ifname)
 		logmessage("DHCP LAN Client",
 			   "deferring static resolver publication on %s until the gateway route is restored (status=%d)",
 			   lan_ifname, status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
@@ -4184,6 +4195,7 @@ lan_down_auto(char *lan_ifname)
 		logmessage("DHCP LAN Client",
 			   "LAN DHCP deconfig incomplete (status=%d); retaining lease identity for retry",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
@@ -4212,6 +4224,7 @@ lan_down_auto(char *lan_ifname)
 			logmessage("DHCP LAN Client",
 				   "LAN DHCP deconfig metadata rollback incomplete on %s (status=%d)",
 				   lan_ifname, metadata_rollback_status);
+		rc_service_lifecycle_restore_errno(metadata_status);
 		return metadata_status;
 	}
 
@@ -4225,6 +4238,7 @@ lan_down_auto(char *lan_ifname)
 		logmessage("DHCP LAN Client",
 			   "failed to publish static LAN hostname/hosts after deconfig on %s (status=%d); retaining callback for retry",
 			   lan_ifname, hosts_status);
+		rc_service_lifecycle_restore_errno(hosts_status);
 		return hosts_status;
 	}
 
@@ -4314,6 +4328,7 @@ update_lan_status(int is_auto)
 		logmessage(LOGNAME,
 			   "LAN status update aborted because AP/router mode cannot be verified (status=%d)",
 			   ap_mode_status);
+		rc_service_lifecycle_restore_errno(ap_mode_status);
 		return ap_mode_status;
 	}
 	/*
@@ -4329,6 +4344,7 @@ update_lan_status(int is_auto)
 			logmessage(LOGNAME,
 				   "LAN status update aborted because DHCP server state cannot be read (status=%d)",
 				   dhcpd_read_status);
+			rc_service_lifecycle_restore_errno(dhcpd_read_status);
 			return dhcpd_read_status;
 		}
 	}
@@ -4338,6 +4354,7 @@ update_lan_status(int is_auto)
 		logmessage(LOGNAME,
 			   "cannot snapshot LAN runtime metadata (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
@@ -4350,6 +4367,7 @@ update_lan_status(int is_auto)
 		logmessage(LOGNAME,
 			   "LAN status update cannot select the runtime gateway (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
@@ -4368,6 +4386,7 @@ update_lan_status(int is_auto)
 			logmessage(LOGNAME,
 				   "LAN runtime metadata rollback incomplete (status=%d)",
 				   rollback_status);
+		rc_service_lifecycle_restore_errno(status);
 	}
 
 	return status;
