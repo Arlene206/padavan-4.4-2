@@ -641,6 +641,16 @@ require('if [ "$1" = "stop-server" ]' in locked_action and
         "frp_signal_all TERM frps" in function_body(source, "frp_stop_server_daemon()") and
         "frp_signal_all KILL frps" in function_body(source, "frp_stop_server_daemon()"),
         "FRPS selective stop must be locked, role-scoped and NVRAM-independent")
+full_stop = locked_action[locked_action.index('if [ "$1" = "stop" ]'):locked_action.index("frp_refresh_nvram_state")]
+require('http_username=$(nvram get_checked http_username)' in full_stop and
+        'http_username=' in full_stop and
+        'frp_close' in full_stop and
+        'return $?' in full_stop and
+        full_stop.index('if [ "$1" = "stop" ]') == 0,
+        "full FRP stop must bypass unreadable role selectors and still stop exact owned daemons")
+require("FRP explicit stop cleans owned daemons despite unreadable NVRAM selectors: PASS" in
+        (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text(),
+        "FRP lifecycle regression must cover NVRAM-independent full daemon stop")
 require("start|stop|restart|C|status" in lock_run and
         'frp_lifecycle_locked_action status' in lock_run and
         'frp_lifecycle_lock_execute "$frp_lock_file" 30' in lock_run and

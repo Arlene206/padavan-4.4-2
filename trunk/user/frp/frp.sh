@@ -1024,6 +1024,21 @@ frp_lifecycle_locked_action()
 		return $?
 	fi
 
+	# A full stop is a containment action, not a configuration-dependent start.
+	# Read only the account needed to remove its watchdog entry; unreadable role
+	# selectors must never prevent exact-identity cleanup of owned daemons.
+	if [ "$1" = "stop" ]; then
+		if http_username=$(nvram get_checked http_username); then
+			:
+		else
+			frp_stop_username_status=$?
+			http_username=
+			logger -t "frp" "无法读取FRP crontab用户名(status=$frp_stop_username)，仍将停止已识别的守护进程。"
+		fi
+		frp_close
+		return $?
+	fi
+
 	frp_refresh_nvram_state || {
 		logger -t "frp" "无法读取有效的FRP角色配置，拒绝执行生命周期操作。"
 		return 1
