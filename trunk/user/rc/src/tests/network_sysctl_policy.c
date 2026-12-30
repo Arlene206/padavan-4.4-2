@@ -5,20 +5,28 @@
 #include "wan_ifname_policy.h"
 
 static int mock_status[5];
+static int mock_errno[5];
 static unsigned int mock_calls;
 static int mock_operation(void *context, unsigned int operation)
 {
+	unsigned int index = mock_calls;
+
 	(void)context;
-	assert(operation == mock_calls);
-	assert(operation < sizeof(mock_status) / sizeof(mock_status[0]));
-	return mock_status[mock_calls++];
+	assert(operation == index);
+	assert(index < sizeof(mock_status) / sizeof(mock_status[0]));
+	mock_calls++;
+	errno = mock_errno[index];
+	return mock_status[index];
 }
 static void reset_mock(void)
 {
 	unsigned int i;
 	mock_calls = 0;
-	for (i = 0; i < sizeof(mock_status) / sizeof(mock_status[0]); ++i)
+	for (i = 0; i < sizeof(mock_status) / sizeof(mock_status[0]); ++i) {
 		mock_status[i] = 0;
+		mock_errno[i] = 0;
+	}
+	errno = 0;
 }
 static void
 test_multicast_interface_name_validation(void)
@@ -73,11 +81,33 @@ static void test_later_failure(void)
 	assert(rc_network_sysctl_apply(4, mock_operation, NULL) == EROFS);
 	assert(mock_calls == 4);
 }
-static void test_negative_status(void)
+static void test_negative_status_preserves_first_errno(void)
 {
-	reset_mock(); mock_status[0] = -1; mock_status[1] = EIO;
+	reset_mock();
+	mock_status[0] = -1;
+	mock_errno[0] = ENOSPC;
+	mock_status[1] = EACCES;
+	mock_errno[1] = EPERM;
 	assert(rc_network_sysctl_apply(2, mock_operation, NULL) == -1);
 	assert(mock_calls == 2);
+	assert(errno == ENOSPC);
+
+	/* A missing errno on the first raw -1 is normalized, not borrowed later. */
+	reset_mock();
+	mock_status[0] = -1;
+	mock_status[1] = -1;
+	mock_errno[1] = EPERM;
+	assert(rc_network_sysctl_apply(2, mock_operation, NULL) == -1);
+	assert(mock_calls == 2);
+	assert(errno == EIO);
+
+	/* A successful later callback cannot overwrite the first failure cause. */
+	reset_mock();
+	mock_status[0] = -1;
+	mock_errno[0] = ENOENT;
+	mock_errno[1] = EBUSY;
+	assert(rc_network_sysctl_apply(2, mock_operation, NULL) == -1);
+	assert(errno == ENOENT);
 }
 static void test_success_and_empty(void)
 {
@@ -203,7 +233,7 @@ static void test_syncookies_checked_read_failure_does_not_disable_policy(void)
 
 int main(void)
 {
-	test_all_attempted_first_error(); test_later_failure(); test_negative_status();
+	test_all_attempted_first_error(); test_later_failure(); test_negative_status_preserves_first_errno();
 	test_multicast_interface_name_validation();
 	test_checked_interface_snapshot_preserves_read_status();
 	test_multicast_values_preserve_legacy_ranges();

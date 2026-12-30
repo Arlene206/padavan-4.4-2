@@ -110,6 +110,19 @@ for token in ('set_interface_conf_int("ipv4", "all"',
     require(token in igmp_writer,"missing multicast sysctl write: "+token)
 require("first failure" in POLICY,"policy must document first-error semantics")
 require("return first_status;" in POLICY,"policy must preserve first failure")
+apply_policy = body(POLICY, "rc_network_sysctl_apply(")
+require("int first_errno = 0;" in apply_policy and
+        "errno = 0;" in apply_policy and
+        "operation_errno = errno;" in apply_policy and
+        "first_errno = operation_errno > 0 ? operation_errno : EIO;" in apply_policy and
+        "if (first_status == -1)" in apply_policy and
+        "errno = first_errno;" in apply_policy,
+        "multi-write sysctl policy must preserve errno paired with its first raw -1")
+require("test_negative_status_preserves_first_errno" in TEST and
+        "assert(errno == ENOSPC);" in TEST and
+        "assert(errno == EIO);" in TEST and
+        "assert(errno == ENOENT);" in TEST,
+        "sysctl regression must cover first errno, missing errno fallback and later callbacks")
 require("read_result < 0" in POLICY and "read_result > 1" in POLICY,
         "SYN-cookie policy parsing must reject failed/invalid NVRAM read results")
 require("strtol(value, &end, 10)" in POLICY and

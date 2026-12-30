@@ -1,3 +1,11 @@
+## 2026-12-29 — Preserve the first errno across independent sysctl writes
+
+- The WAN startup caller can only snapshot errno after `set_igmp_mld_version()` / `set_tcp_syncookies()` returns, but those helpers attempt multiple independent sysctl writes and preserve only the first status. A later failed write could overwrite errno from the first raw `-1`, so caller-side capture alone was insufficient.
+- `rc_network_sysctl_apply()` now clears stale errno for each callback and restores the errno paired with the first `-1` after all independent writes have been attempted. A missing errno becomes `EIO`; a prior positive status remains authoritative. Added regression coverage and source-checker assertions.
+- Exact-SHA WAN route CI is running for the preceding caller-side capture commit; this follow-up will trigger the same suite against the policy change.
+  
+---
+
 ## 2026-12-29 — Preserve the first errno from WAN startup sysctls
 
 - `set_tcp_syncookies()`, `set_nf_conntrack()`, and `set_igmp_mld_version()` can propagate raw `-1` failures from low-level sysctl writers. WAN startup previously folded those statuses into its aggregate only after logging, so a diagnostic or later operation could overwrite the initiating errno before the final status was returned.

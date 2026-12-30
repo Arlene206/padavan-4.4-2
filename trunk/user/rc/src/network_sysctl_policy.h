@@ -12,15 +12,27 @@ rc_network_sysctl_apply(unsigned int operation_count,
 {
 	unsigned int i;
 	int first_status = 0;
+	int first_errno = 0;
 	if (operation_count == 0)
 		return 0;
 	if (!operation)
 		return EINVAL;
 	for (i = 0; i < operation_count; ++i) {
-		int status = operation(context, i);
-		if (first_status == 0 && status != 0)
+		int status, operation_errno;
+
+		/* Capture each callback's errno before attempting the next write. */
+		errno = 0;
+		status = operation(context, i);
+		operation_errno = errno;
+		if (first_status == 0 && status != 0) {
 			first_status = status;
+			if (status == -1)
+				first_errno = operation_errno > 0 ? operation_errno : EIO;
+		}
 	}
+	/* Preserve the cause paired with the first errno-style failure. */
+	if (first_status == -1)
+		errno = first_errno;
 	return first_status;
 }
 
