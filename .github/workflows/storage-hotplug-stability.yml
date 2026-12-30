@@ -1634,7 +1634,7 @@ jobs:
           assert "mount_inventory=${mount_inventory%.}" in mount_owner
           assert "records == 0" in mount_owner
           assert "An empty procfs snapshot cannot prove that the mountpoint is absent." in mount_owner_test
-          assert "Automount mount ownership inventory rejects unterminated rows: PASS" in mount_owner_test
+          assert "Automount mount ownership rejects malformed, blank and unterminated rows: PASS" in mount_owner_test
           assert "return 1" in mount_owner and "return 2" in mount_owner and "return 3" in mount_owner
           assert "mount_state=$(printf" in mount_owner
           assert "mount_status" in automount

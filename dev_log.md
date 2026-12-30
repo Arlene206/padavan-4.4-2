@@ -1,3 +1,11 @@
+## 2026-12-29 — Align storage workflow's mount-inventory assertion with expanded regression
+
+- The USB storage hotplug workflow's full caller-graph check still expected the old test success message `Automount mount ownership inventory rejects unterminated rows: PASS`.
+- The automount regression had already been expanded to cover malformed six-field metadata, genuine blank rows and unterminated snapshots, and its success message changed to `Automount mount ownership rejects malformed, blank and unterminated rows: PASS`. Updated the embedded workflow assertion to match the actual test contract; no production script behavior changed.
+- The exact-main USB storage run `#52641007660` failed at this stale message assertion after the preceding storage test steps. The source/test parser fix remains in place; rerun the storage workflow on this checker-only correction.
+
+---
+
 ## 2026-12-29 — Reject blank rows in the automount swap inventory
 
 - The automount `automount_swap_status()` parser also skipped zero-field rows in `/proc/swaps`. On a malformed snapshot, this could leave an unrelated valid row intact while treating the target swap device as absent and allowing `swapon`.
