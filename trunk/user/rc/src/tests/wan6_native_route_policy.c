@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "wan6_native_route_policy.h"
+#include "service_start_status.h"
 
 struct fake_route_backend {
 	int status[WAN6_NATIVE_ROUTE_COUNT];
@@ -26,6 +27,18 @@ fake_delete_route(void *opaque, enum wan6_native_route_kind kind)
 	if (fake->delete_errno[kind] > 0)
 		errno = fake->delete_errno[kind];
 	return fake->status[kind];
+}
+
+static void
+test_eval_wait_status_is_not_an_errno(void)
+{
+	assert(rc_service_eval_failure_errno(0, EBUSY) == 0);
+	assert(rc_service_eval_failure_errno(1, 0) == EIO);
+	assert(rc_service_eval_failure_errno(256, 0) == EIO);
+	assert(rc_service_eval_failure_errno(512, 0) == EIO);
+	assert(rc_service_eval_failure_errno(256, ENOENT) == ENOENT);
+	assert(rc_service_eval_failure_errno(-1, EACCES) == EACCES);
+	assert(rc_service_eval_failure_errno(-1, 0) == EIO);
 }
 
 static void
@@ -220,6 +233,7 @@ test_invalid_arguments_fail_closed(void)
 int
 main(void)
 {
+	test_eval_wait_status_is_not_an_errno();
 	test_failed_adds_do_not_claim_preexisting_routes();
 	test_rollback_deletes_only_successfully_added_routes_in_reverse_order();
 	test_rollback_attempts_all_routes_and_keeps_failed_deletes_retryable();

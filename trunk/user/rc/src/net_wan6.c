@@ -58,6 +58,19 @@
 
 #if defined (USE_IPV6)
 
+/*
+ * Convert eval()'s child wait status into an errno-style operation result.
+ * Positive child exit codes are not errno values; only a captured syscall
+ * errno is retained, otherwise use EIO.
+ */
+static int
+wan6_eval_result_status(int status)
+{
+	return rc_service_eval_failure_errno(status, errno);
+}
+
+#define WAN6_EVAL_STATUS(operation) (errno = 0, wan6_eval_result_status(operation))
+
 #define DHCP6C_CALLBACK_STATE_FILE "/tmp/dhcp6c-callback.state"
 #define DHCP6C_CALLBACK_GENERATION_ENV "DHCP6C_CALLBACK_GENERATION"
 #define DHCP6C_CALLBACK_IFNAME_ENV "DHCP6C_CALLBACK_IFNAME"
@@ -1283,7 +1296,7 @@ wan6_sit_add_lan_addr6(void *context, const char *address)
 		errno = EINVAL;
 		return -1;
 	}
-	return eval("ip", "-6", "addr", "add", address_arg, "dev", IFNAME_BR);
+	return WAN6_EVAL_STATUS(eval("ip", "-6", "addr", "add", address_arg, "dev", IFNAME_BR));
 }
 
 static int
@@ -1329,6 +1342,16 @@ wan6_interface_presence_read(const char *ifname, int *present)
 	status = (operation); \
 	if (status != 0) { \
 		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO); \
+		failure = (description); \
+		goto failed; \
+	} \
+} while (0)
+
+/* eval() wait statuses must never be promoted to errno. */
+#define WAN6_SIT_EVAL_CHECK(operation, description) do { \
+	status = WAN6_EVAL_STATUS(operation); \
+	if (status != 0) { \
+		failure_errno = status; \
 		failure = (description); \
 		goto failed; \
 	} \
@@ -1602,7 +1625,7 @@ start_sit_tunnel_with_snapshot(
 		strcmp(previous_ifname6, IFNAME_SIT) == 0;
 
 	if (sit_if_exists) {
-		WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT),
+		WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT),
 			       "remove previous SIT tunnel");
 		/* On later failure, stop any partial replacement and clear stale SIT identity. */
 		tunnel_cleanup_required = 1;
@@ -1621,12 +1644,12 @@ start_sit_tunnel_with_snapshot(
 	if (previous_identity_is_sit)
 		tunnel_cleanup_required = 1;
 	tunnel_cleanup_required = 1;
-	WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit", "remote", sit_remote, "local", wan_addr4_text, "ttl", sit_ttl_text),
+	WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit", "remote", sit_remote, "local", wan_addr4_text, "ttl", sit_ttl_text),
 		       "create SIT tunnel");
 	tunnel_created = 1;
 
 	if (ipv6_type == IPV6_6RD)
-		WAN6_SIT_CHECK(eval("ip", "tunnel", "6rd", "dev", IFNAME_SIT, "6rd-prefix", sit_6rd_prefix, "6rd-relay_prefix", sit_6rd_relay_prefix),
+		WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "6rd", "dev", IFNAME_SIT, "6rd-prefix", sit_6rd_prefix, "6rd-relay_prefix", sit_6rd_relay_prefix),
 			       "configure 6rd tunnel");
 
 	/* Route the IPv4 tunnel endpoint through the physical WAN first. */
@@ -1674,20 +1697,20 @@ start_sit_tunnel_with_snapshot(
 
 	WAN6_SIT_CHECK(control_if_ipv6_radv(IFNAME_SIT, 0),
 		       "disable SIT router advertisements");
-	WAN6_SIT_CHECK(eval("ip", "link", "set", "mtu", sit_mtu_text, "dev", IFNAME_SIT, "up"),
+	WAN6_SIT_EVAL_CHECK(eval("ip", "link", "set", "mtu", sit_mtu_text, "dev", IFNAME_SIT, "up"),
 		       "bring SIT interface up");
 	WAN6_SIT_CHECK(control_if_ipv6(IFNAME_SIT, 1),
 		       "enable IPv6 on SIT interface");
 	WAN6_SIT_CHECK(clear_if_addr6(IFNAME_SIT),
 		       "clear stale SIT IPv6 addresses");
-	WAN6_SIT_CHECK(eval("ip", "-6", "addr", "add", addr6s, "dev", IFNAME_SIT),
+	WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "addr", "add", addr6s, "dev", IFNAME_SIT),
 		       "add SIT WAN IPv6 address");
 
 	if (ipv6_type == IPV6_6TO4 || ipv6_type == IPV6_6RD)
-		WAN6_SIT_CHECK(eval("ip", "-6", "route", "add", "default", "dev", IFNAME_SIT, "metric", "2048"), "add SIT fallback default route");
+		WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "route", "add", "default", "dev", IFNAME_SIT, "metric", "2048"), "add SIT fallback default route");
 
 	if (*wan_gate6)
-		WAN6_SIT_CHECK(eval("ip", "-6", "route", "add", "default", "via", wan_gate6, "dev", IFNAME_SIT, "metric", "1"), "add SIT IPv6 default gateway");
+		WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "route", "add", "default", "via", wan_gate6, "dev", IFNAME_SIT, "metric", "1"), "add SIT IPv6 default gateway");
 
 	/* Publish a derived LAN address only after tunnel and routes are ready. */
 	if (*lan_addr6s) {
@@ -1697,7 +1720,7 @@ start_sit_tunnel_with_snapshot(
 		lan_address_touched = 1;
 		WAN6_SIT_CHECK(clear_if_addr6(IFNAME_BR),
 			       "clear previous LAN IPv6 address");
-		WAN6_SIT_CHECK(eval("ip", "-6", "addr", "add", lan_addr6s, "dev", IFNAME_BR),
+		WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "addr", "add", lan_addr6s, "dev", IFNAME_BR),
 			       "add derived LAN IPv6 address");
 		errno = 0;
 		if (store_lan_addr6(lan_addr6s) < 0) {
@@ -1788,7 +1811,7 @@ failed:
 	}
 	if (tunnel_created) {
 		errno = 0;
-		cleanup_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
+		cleanup_status = WAN6_EVAL_STATUS(eval("ip", "link", "set", "dev", IFNAME_SIT, "down"));
 		cleanup_error_errno = cleanup_status != 0 ?
 			(cleanup_status > 0 ? cleanup_status :
 			 (errno > 0 ? errno : EIO)) : 0;
@@ -1877,7 +1900,7 @@ int stop_sit_tunnel(void)
 	if (!interface_present)
 		return 0;
 	errno = 0;
-	return eval("ip", "tunnel", "del", IFNAME_SIT);
+	return WAN6_EVAL_STATUS(eval("ip", "tunnel", "del", IFNAME_SIT));
 }
 
 static int
@@ -1920,21 +1943,21 @@ wan6_native_route_delete(void *opaque, enum wan6_native_route_kind kind)
 			errno = EINVAL;
 			return EINVAL;
 		}
-		status = eval("ip", "-6", "route", "del",
-			      context->gateway, "dev", context->ifname);
+		status = WAN6_EVAL_STATUS(eval("ip", "-6", "route", "del",
+			      context->gateway, "dev", context->ifname));
 		break;
 	case WAN6_NATIVE_ROUTE_STATIC_DEFAULT:
 		if (!context->gateway || !context->gateway[0]) {
 			errno = EINVAL;
 			return EINVAL;
 		}
-		status = eval("ip", "-6", "route", "del", "default",
+		status = WAN6_EVAL_STATUS(eval("ip", "-6", "route", "del", "default",
 			      "via", context->gateway, "dev",
-			      context->ifname, "metric", "1");
+			      context->ifname, "metric", "1"));
 		break;
 	case WAN6_NATIVE_ROUTE_DHCP_FALLBACK:
-		status = eval("ip", "-6", "route", "del", "default",
-			      "dev", context->ifname, "metric", "2048");
+		status = WAN6_EVAL_STATUS(eval("ip", "-6", "route", "del", "default",
+			      "dev", context->ifname, "metric", "2048"));
 		break;
 	default:
 		errno = EINVAL;
@@ -2164,7 +2187,7 @@ int wan6_up(char *wan_ifname, int unit)
 		WAN6_NATIVE_CHECK(clear_if_addr6(wan_ifname),
 				  "clear previous native static IPv6 addresses");
 		errno = 0;
-		status = eval("ip", "-6", "addr", "add", addr6_text, "dev", wan_ifname);
+		status = WAN6_EVAL_STATUS(eval("ip", "-6", "addr", "add", addr6_text, "dev", wan_ifname));
 		if (status == 0)
 			address_added = 1;
 		if (status != 0) {
@@ -2177,23 +2200,23 @@ int wan6_up(char *wan_ifname, int unit)
 			WAN6_NATIVE_CHECK(wan6_native_route_note_add(
 					  &native_routes,
 					  WAN6_NATIVE_ROUTE_STATIC_GATEWAY,
-					  eval("ip", "-6", "route", "add",
-					       gate6_text, "dev", wan_ifname)),
+					  WAN6_EVAL_STATUS(eval("ip", "-6", "route", "add",
+					       gate6_text, "dev", wan_ifname))),
 					  "add native static on-link gateway route");
 			WAN6_NATIVE_CHECK(wan6_native_route_note_add(
 					  &native_routes,
 					  WAN6_NATIVE_ROUTE_STATIC_DEFAULT,
-					  eval("ip", "-6", "route", "add", "default",
+					  WAN6_EVAL_STATUS(eval("ip", "-6", "route", "add", "default",
 					       "via", gate6_text, "dev", wan_ifname,
-					       "metric", "1")),
+					       "metric", "1"))),
 					  "add native static default route");
 		}
 	} else if (ipv6_type == IPV6_NATIVE_DHCP6) {
 		WAN6_NATIVE_CHECK(wan6_native_route_note_add(
 				  &native_routes,
 				  WAN6_NATIVE_ROUTE_DHCP_FALLBACK,
-				  eval("ip", "-6", "route", "add", "default",
-				       "dev", wan_ifname, "metric", "2048")),
+				  WAN6_EVAL_STATUS(eval("ip", "-6", "route", "add", "default",
+				       "dev", wan_ifname, "metric", "2048"))),
 				  "add native DHCPv6 fallback default route");
 		privacy_touched = 1;
 		WAN6_NATIVE_CHECK(control_if_ipv6_privacy(wan_ifname, privacy_enabled),
@@ -2292,8 +2315,8 @@ native_failed:
 			   "native route rollback incomplete on %s (status=%d)",
 			   wan_ifname, operation_status);
 	if (address_added) {
-		operation_status = eval("ip", "-6", "addr", "del",
-					addr6_text, "dev", wan_ifname);
+		operation_status = WAN6_EVAL_STATUS(eval("ip", "-6", "addr", "del",
+					addr6_text, "dev", wan_ifname));
 		rollback_status = route_status_accumulate(rollback_status, operation_status);
 		if (operation_status != 0)
 			logmessage("WAN IPv6",
@@ -2471,7 +2494,7 @@ int wan6_down(char *wan_ifname, int unit)
 
 	if (strcmp(wan6_ifname, IFNAME_SIT) == 0 && sit_if_exists) {
 		errno = 0;
-	operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
+	operation_status = WAN6_EVAL_STATUS(eval("ip", "link", "set", "dev", IFNAME_SIT, "down"));
 	if (status == 0 && operation_status != 0)
 		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 		status = route_status_accumulate(status, operation_status);
@@ -3181,9 +3204,10 @@ start_dhcp6c_with_settings(
 		goto session_failed;
 
 	logmessage("DHCPv6 WAN Client", "starting on wan (%s) ...", wan_ifname);
+	errno = 0;
 	launch_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname);
-	start_status = launch_status;
-	start_errno = errno;
+	start_errno = rc_service_eval_failure_errno(launch_status, errno);
+	start_status = launch_status == 0 ? 0 : start_errno;
 	env_cleanup_status = dhcp6c_callback_environment_clear(
 		DHCP6C_CALLBACK_IFNAME_ENV, DHCP6C_CALLBACK_GENERATION_ENV, unsetenv);
 	cleanup_errno = env_cleanup_status != 0 ? (errno ? errno : EIO) : 0;

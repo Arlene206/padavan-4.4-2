@@ -224,6 +224,18 @@ def main() -> None:
     assert set(test_invocations) == set(test_definitions), (
         "SIT identity main() must invoke every defined test exactly once"
     )
+    eval_helper = function_body(SOURCE, "wan6_eval_result_status(int status)")
+    assert "return rc_service_eval_failure_errno(status, errno);" in eval_helper
+    assert '#define WAN6_EVAL_STATUS(operation) (errno = 0, wan6_eval_result_status(operation))' in SOURCE
+    assert sit.count("WAN6_SIT_EVAL_CHECK(eval(") == 8
+    assert "WAN6_SIT_CHECK(eval(" not in sit
+    lan_add = function_body(SOURCE, "wan6_sit_add_lan_addr6(")
+    assert "return WAN6_EVAL_STATUS(eval(" in lan_add
+    assert "cleanup_status=WAN6_EVAL_STATUS(eval(" in sit_compact
+    stop_sit_eval = function_body(SOURCE, "int stop_sit_tunnel(void)")
+    assert "return WAN6_EVAL_STATUS(eval(" in stop_sit_eval
+    wan_down = function_body(SOURCE, "int wan6_down(")
+    assert "operation_status = WAN6_EVAL_STATUS(eval(" in wan_down
     print("WAN SIT rollback integration and unique test registration: PASS")
 
 

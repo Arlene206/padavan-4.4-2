@@ -172,6 +172,40 @@ def main() -> None:
     ):
         assert regression in route_test
         assert regression + "();" in route_test_main
+    eval_helper = function_body(source, "wan6_eval_result_status(int status)")
+    assert "return rc_service_eval_failure_errno(status, errno);" in eval_helper
+    assert '#define WAN6_EVAL_STATUS(operation) (errno = 0, wan6_eval_result_status(operation))' in source
+    assert delete_body.count("WAN6_EVAL_STATUS(eval(") == 3
+    assert body.count("WAN6_EVAL_STATUS(eval(") == 5
+    assert "status = WAN6_EVAL_STATUS(eval(" in body
+    assert "operation_status = WAN6_EVAL_STATUS(eval(" in rollback_body
+    assert '#include "service_start_status.h"' in route_test
+    assert "test_eval_wait_status_is_not_an_errno" in route_test
+    assert "test_eval_wait_status_is_not_an_errno();" in route_test_main
+
+    dhcp_start_at = source.rindex("static int\\nstart_dhcp6c_with_settings(")
+    dhcp_definition = source[dhcp_start_at:]
+    dhcp_start = function_body(dhcp_definition, "start_dhcp6c_with_settings(")
+    dhcp_compact = "".join(dhcp_start.split())
+    dhcp_launch = dhcp_compact.index(
+        'errno=0;launch_status=eval("/sbin/dhcp6c","-D","LL",wan_ifname);'
+    )
+    dhcp_normalize = dhcp_compact.index(
+        "start_errno=rc_service_eval_failure_errno(launch_status,errno);",
+        dhcp_launch,
+    )
+    dhcp_status = dhcp_compact.index(
+        "start_status=launch_status==0?0:start_errno;", dhcp_normalize
+    )
+    dhcp_saved_errno = dhcp_compact.index(
+        "saved_errno=dhcp6c_callback_start_errno(start_status,start_errno,",
+        dhcp_status,
+    )
+    dhcp_ownership = dhcp_compact.index(
+        "dhcp6c_callback_start_requires_stop(launch_status,env_cleanup_status)",
+        dhcp_saved_errno,
+    )
+    assert dhcp_launch < dhcp_normalize < dhcp_status < dhcp_saved_errno < dhcp_ownership
     print("WAN6 native rollback retains a teardown identity when DHCPv6 may remain active or kernel rollback is incomplete")
 
 
