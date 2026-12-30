@@ -574,7 +574,11 @@ configuration_failure = main_body.index("post_switch_status = -1;", configuratio
 alt_result = main_body.index("if (!switchAltSetting())")
 alt_failure = main_body.index("post_switch_status = -1;", alt_result)
 post_switch_gate = main_body.index("if (post_switch_status < 0)")
-reset_start = main_body.index("if (ResetUSB)")
+reset_start = main_body.index("if (ResetUSB && resetUSB() != 0)")
+reset_failure_return = main_body.index("return EXIT_FAILURE;", reset_start)
+reset_success_check = main_body.rindex("if (CheckSuccess)")
+if not reset_start < reset_failure_return < reset_success_check:
+    fail("requested USB reset failure must abort before success detection")
 if not configuration_result < configuration_failure < alt_result < alt_failure < post_switch_gate < reset_start:
     fail("configuration/alternate-setting failures must abort before reset and success detection")
 if "currentConfigVal == Configuration" not in main_body[configuration_result:configuration_failure]:

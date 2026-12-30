@@ -1,3 +1,10 @@
+## 2026-12-31 02:42 UTC+8 — Update reset failure-gate source contract
+
+- Exact USB run #52815012034 on `84942db5edc3de83d849e811c6cc327537bfae09` compiled the production usb_modeswitch program against libusb successfully. The C ASan/UBSan regression passed every decision table, including reset terminal-error and reset outcome policy, and the POSIX udev wrapper syntax check passed.
+- The only failure was the final Python source contract at line 577: the old assertion still called `main_body.index("if (ResetUSB)")`, while the correct status-returning gate is now `if (ResetUSB && resetUSB() != 0)`. Update the contract to require the subsequent `return EXIT_FAILURE;` before the final `if (CheckSuccess)` check.
+- The same SHA's AI handoff workflow #52815012382 PASS; Process #52815011999, XY-C1 #52815012144, NVRAM #52815011967 and 802.1x #52815012051 were IN_PROGRESS at last poll. The checker-only correction has not yet run at an exact new SHA. No firmware L3 or router L4 claim.
+- Path: `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `84942db5edc3de83d849e811c6cc327537bfae09`.
+
 ## 2026-12-31 02:40 UTC+8 — Synchronize resetUSB public declaration with return status
 
 - Exact USB run #52814530657 on `76d516c8f6b2187e3e3e0ae26c859638b331a15c` FAILED at the GNU89 production compile. The compiler reported both `void value not ignored` at the new `resetUSB() != 0` main guard and conflicting types: the C definition returned `int`, while `usb_modeswitch.h:67` still declared `void resetUSB()`. Dispatcher compile passed; C sanitizer, POSIX shell and source-contract steps were skipped.
