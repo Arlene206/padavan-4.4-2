@@ -1724,7 +1724,10 @@ restore_call = shared_restore.find(
     "restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :"
 )
 restore_errno_capture = shared_restore.find(
-    "restore_errno = vpn_server_restart_restore_failure_errno(restore_status, errno);"
+    "restore_errno = vpn_server_restart_restore_failure_errno("
+)
+restore_errno_capture_end = shared_restore.find(
+    "restore_status, errno);", restore_errno_capture
 )
 restore_diagnostic = shared_restore.find(
     "logmessage(VPNS_LOG_NAME,", restore_errno_capture
@@ -1747,7 +1750,8 @@ require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and
         restore_errno_reset >= 0 and
         restore_call > restore_errno_reset and
         restore_errno_capture > restore_call and
-        restore_diagnostic > restore_errno_capture and
+        restore_errno_capture_end > restore_errno_capture and
+        restore_diagnostic > restore_errno_capture_end and
         restore_errno_restore > restore_diagnostic and
         dependency_failure > restore_errno_restore and
         final_restore_return > dependency_failure,

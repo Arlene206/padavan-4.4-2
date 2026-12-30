@@ -1,3 +1,8 @@
+## 2026-12-30 — Correct VPN lifecycle checker for wrapped errno capture
+
+- VPN Server Stability run #52733653821 on `ce47d6df7e71e29e3ed973f8ffbd44eaceeedbf0` compiled and ran the expanded `vpn_server_restart_policy.c` regression successfully (step 29), then failed at the final source checker. The implementation deliberately wraps `vpn_server_restart_failure_errno(` across lines, while the new checker searched for an unwrapped one-line expression.
+- Corrected the checker to assert the wrapped call prefix and its continuation separately, retaining the full ordering requirement: reset errno → restore attempt → capture failure errno → diagnostic → restore errno → dependency error precedence → return. No production source or regression test changed in this checker-only correction.
+
 ## 2026-12-30 — Preserve shared xl2tpd restore errno across diagnostics
 
 - Fixed a caller-backed VPN-server lifecycle defect in `restore_shared_xl2tpd_locked()`: a failed shared-daemon restart was logged before returning, but the logger could overwrite `errno`; `vpn_server_stop_restore_restore()` then copied that clobbered value into `state->restore_errno`. Also prevented a successful dependency read from leaving stale errno to be mistaken for the restore failure.
