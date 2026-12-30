@@ -1,3 +1,10 @@
+## 2026-12-30 — Fix final Process lifecycle workflow boot API marker
+
+- Exact aa2 Process lifecycle #52840539976 completed FAIL after 157 job steps. Its 150+ preceding lifecycle, GNU89, ASan/UBSan and integration checks passed; the final embedded `Verify LAN startup error propagation through PID 1 and LAN restart` source check raised `ValueError: substring not found` at `.github/workflows/process-lifecycle-regression.yml:3530`.
+- The inline checker still extracted `start_services_once()` using the removed two-argument marker. The standalone checker migration in `aa2baccfc2140a430fe4a0b8327b296eb6847fac` was correct; this workflow had a separate final marker. Update it to the current three-argument prefix with `fatal_rollback_errno`. Production C and test behavior are unchanged.
+- The Process job had reached the final LAN/PID 1 aggregation check; all preceding listed steps passed, including optional-app, OpenSSH/Dropbear, IAPPD, PPP/L2TP, process inventory and many GNU89/ASan/UBSan regressions. Exact corrected-head Process run is pending.
+- PPPoE-MWAN remains separately L3 VERIFIED on `0c18150731cf2af3e609943fa987d40320aa8be4` (#52825454867 Build/TRX/artifact PASS); this does not validate wireless rollback. Wireless XY-C1/DBDC L3 still pending.
+
 ## 2026-12-30 — Close PPPoE-MWAN route/rule cleanup with exact XY-C1 firmware evidence
 
 - Production slice `0c18150731cf2af3e609943fa987d40320aa8be4` passed XY-C1 #52825454867: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18271049400 is 13,074,628 bytes with digest `sha256:bcb0e5e58c93aadab6806c2107dfe01277cc725f0356f00039b3d91f8d864624`.

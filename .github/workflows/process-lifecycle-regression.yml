@@ -3527,7 +3527,7 @@ jobs:
           assert "return status;" in loopback
 
           init_body = body(init, "init_router(void)")
-          services_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+          services_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
           skipdb_body = body(services, "start_skipdbv2(void)")
           skipdb_compact = "".join(skipdb_body.split())
           assert "process_presence_start_probe_required(preflight_status)" in skipdb_compact
