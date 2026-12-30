@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this USB modeswitch response-only retry fix: `05c3523439ce4a150bc9b66d23abf696dde23e77`. Exact NFS start/reload #52809635196 PASS, embedded USB storage hotplug #52809635309 PASS, AI handoff docs #52809635236 PASS and Dogcom CLI/parser ASan/UBSan #52809468272 PASS. The NFS procfs fault-injection fixture now restores the regular mock file after the service exits. XY-C1 #52808866623 and Wireless DBDC #52808866481 were still IN_PROGRESS on the prior production source; they do not validate the pending response-only retry change. No current-tree L3 claim; physical-router L4 NOT VERIFIED. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+- Main before this USB modeswitch complete-write follow-up: `43868f2fcccd8924c372c9faeceadbce86dc1468`. Exact USB modeswitch argument-bounds workflow #52810539229 PASS (11/11 steps), Process inventory #52810539121 PASS, AI docs #52810539167 PASS, and all triggered MiniUPnP/HTTPD/802.1x checks PASS. XY-C1 #52810539110 and NVRAM audit #52810539104 were still IN_PROGRESS. NFS/storage/Dogcom regressions all PASS on their exact trees. Frozen backup remains read-only; no L3/L4 claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -66,13 +66,17 @@ This repository is one continuing development stream across GPT conversations. R
 - Exact Dogcom workflow #52809468272 PASS on the dispatch-fix tree: the package build, C harness, valid config tests and malformed AUTH_VERSION/MAC/oversized-server/empty-PPPoE-hex cases under ASan/UBSan succeeded.
 - No local compiler run or MIPS firmware L3 / router L4 claim.
 
-### USB modeswitch synchronous bulk-stall recovery — RESPONSE-ONLY RETRY HARDENING PENDING
+### USB modeswitch transfer correctness — RESPONSE-ONLY RETRY HOST PASS; COMPLETE-WRITE FIX PENDING
 
-- `usb_bulk_io()` uses synchronous `libusb_bulk_transfer()`; endpoint halt is `LIBUSB_ERROR_PIPE` (-9), not async `LIBUSB_TRANSFER_STALL` (4). The earlier fix cleared the correct `ResponseEndpoint` but its `goto retry` jumped to the outer message loop, replaying all earlier UFI writes when a later response read stalled.
-- The current follow-up adds a single retry-budget helper and scopes recovery to the response-read block: clear `ResponseEndpoint`, then repeat only the current `read_bulk()` call. If the clear fails, the retry budget is exhausted, or another transfer error occurs, abort through existing handle cleanup. Non-UFI messages no longer evaluate stale `ret` as a read error.
-- GNU89 host regression now covers exactly one PIPE retry and proves async STALL, no-device, timeout, success and NULL retry state do not consume the budget. The Python checker rejects the old outer-loop retry label/goto and requires the read-only retry ordering. Exact USB modeswitch Actions pending on current commit; no local compiler/router test. No L3/L4 claim.
+- `usb_bulk_io()` wraps synchronous `libusb_bulk_transfer()`; endpoint halt is `LIBUSB_ERROR_PIPE` (-9), not async `LIBUSB_TRANSFER_STALL` (4). Commit `43868f2fcccd8924c372c9faeceadbce86dc1468` scopes a one-time PIPE retry to the current response read: clear `ResponseEndpoint`, then re-read only that response. It never restarts the outer message loop and replays prior UFI writes.
+- Exact USB modeswitch workflow #52810539229 PASS on `43868f2...` (GNU89/libusb syntax, source checker and ASan/UBSan retry-budget regression). Process inventory #52810539121 and AI handoff docs #52810539167 also PASS; XY-C1 #52810539110 and NVRAM #52810539104 were IN_PROGRESS at last poll.
+- A separate defect remains in the write path: `write_bulk()` reported every nonnegative byte count as complete, and `sendMessage()` ignored negative transfer errors other than `LIBUSB_ERROR_NO_DEVICE`. Thus a partial message or another libusb failure could proceed to read the response and send later commands. This follow-up requires the returned byte count to equal the requested message length, rejects all negative/short results and uses a generic message-exchange failure cleanup diagnostic. The new sanitizer policy test covers exact, zero, short, oversized and negative results.
+- Exact Actions for this complete-write follow-up are pending; no local compiler/router test. Firmware L3 requires same-SHA Build/TRX/artifact; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
+
+- Latest exact-source host state on parent `43868f2fcccd8924c372c9faeceadbce86dc1468`: USB modeswitch argument-bounds #52810539229 PASS (all 11 steps), Process inventory #52810539121 PASS, AI docs #52810539167 PASS, MiniUPnP/HTTPD/802.1x checks PASS. XY-C1 Build #52810539110 and NVRAM audit #52810539104 were still running. The write-completion change below is a later independent source slice and requires its own exact-SHA Actions.
+
 
 - Latest complete host verification before the current USB modeswitch source change: NFS #52809635196 PASS, USB storage #52809635309 PASS, AI docs #52809635236 PASS, Dogcom CLI/parser #52809468272 PASS. These all ran on the parent/test tree at or before `05c3523439ce4a150bc9b66d23abf696dde23e77`; none exercises the new response-only retry code being prepared in this commit.
 - Current USB response-only retry change has not yet been committed or run through Actions. Do not claim its host PASS, nor current-tree firmware L3. Exact-source XY-C1 Build/TRX/artifact and both DBDC board builds must complete on one commit SHA before making any firmware L3 claim.
@@ -95,11 +99,11 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head `USB modeswitch argument bounds regression` for the response-only retry commit. Require GNU89/libusb syntax, the Python source contract, and the ASan/UBSan retry-budget harness to pass; inspect job logs and repair any failure.
-2. Poll XY-C1 firmware and Wireless DBDC jobs for that same commit SHA. Require Build + TRX verification + artifact upload, plus both DBDC board builds, before claiming firmware L3. The older #52808866623 / #52808866481 runs are pre-change and cannot validate this source.
-3. Preserve the NFS fixture correction already verified by #52809635196 and #52809635309; do not rerun or rewrite it absent a new failure.
-4. Continue another distinct caller-backed defect while Actions are pending. Candidate follow-up: inspect `sendMessage()` / `write_bulk()` error propagation; verify whether non-disconnect write failures and short writes are silently accepted, then add focused regression if confirmed.
-5. Keep each logical change atomic with one complete Git tree and one commit; update main only with `force:false` and `expected_sha`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+1. Inspect exact-head USB modeswitch argument-bounds Actions for the complete-write follow-up. Require GNU89/libusb syntax, Python source-contract checks and ASan/UBSan full-length/short/error policy tests to PASS; diagnose any failure from job logs.
+2. Poll XY-C1 firmware and NVRAM checks for the same new source SHA. Firmware L3 requires Build + TRX verification + artifact upload on that exact SHA; never substitute the parent #52810539110, which predates this write-path change.
+3. Preserve the response-only PIPE retry fixed at `43868f2...` and host-verified by #52810539229; do not regress to outer-loop replay or repeat earlier UFI writes.
+4. Continue another independent caller-backed defect while Actions are pending; NFS fixture and Dogcom parser slices already have exact host PASS.
+5. Keep changes atomic with one complete Git tree and one commit; update main only with `force:false` and `expected_sha`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
 
 
 ## Mandatory handoff checkpoint

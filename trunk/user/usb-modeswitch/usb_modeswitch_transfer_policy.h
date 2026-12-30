@@ -38,4 +38,16 @@ usb_modeswitch_bulk_read_retry_available(int error, int pipe_error,
     return 1;
 }
 
+
+/*
+ * A successful libusb bulk write must consume the entire requested message.
+ * Negative errors and non-negative short writes are both incomplete.
+ */
+static int
+usb_modeswitch_bulk_write_is_complete(int transfer_result,
+                                      int requested_length)
+{
+    return requested_length > 0 && transfer_result == requested_length;
+}
+
 #endif

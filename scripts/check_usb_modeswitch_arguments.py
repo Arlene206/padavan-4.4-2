@@ -472,6 +472,27 @@ if "usb_modeswitch_bulk_read_error_is_stall" not in transfer_policy or \
    "usb_modeswitch_bulk_read_retry_available" not in transfer_policy or \
    "test_bulk_read_stall_retry_budget_policy" not in test:
     fail("synchronous bulk response-stall retry-budget regression is missing")
+
+if "usb_modeswitch_bulk_write_is_complete" not in transfer_policy or \
+   "test_bulk_write_completion_policy" not in test:
+    fail("complete bulk-write policy regression is missing")
+write_bulk_start = source.index("int write_bulk(")
+write_bulk_end = source.index("int read_bulk(", write_bulk_start)
+write_bulk = source[write_bulk_start:write_bulk_end]
+if "usb_modeswitch_bulk_write_is_complete(ret, length)" not in write_bulk:
+    fail("write_bulk must report success only when the complete message was transferred")
+send_message_start = source.index("int sendMessage(char* message, int count)")
+send_message_end = source.index("int checkSuccess()", send_message_start)
+send_message = source[send_message_start:send_message_end]
+write_call = send_message.index("ret = write_bulk(MessageEndpoint, ByteString, message_length);")
+device_guard = send_message.index("if (ret == LIBUSB_ERROR_NO_DEVICE)", write_call)
+complete_guard = send_message.index("usb_modeswitch_bulk_write_is_complete(ret, message_length)", device_guard)
+failure_return = send_message.index("return 1;", complete_guard)
+success_return = send_message.index("return 0;", failure_return)
+if not write_call < device_guard < complete_guard < failure_return < success_return:
+    fail("sendMessage must reject every failed or short bulk write before reporting success")
+if "Message exchange failed; skip any further commands" not in source:
+    fail("failed message writes must not be reported as successful device disappearance")
 switch_send_start = source.index("int switchSendMessage ()")
 switch_send_end = source.index("int switchConfiguration", switch_send_start)
 switch_send = source[switch_send_start:switch_send_end]

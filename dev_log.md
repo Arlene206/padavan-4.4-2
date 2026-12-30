@@ -1,3 +1,11 @@
+## 2026-12-31 02:16 UTC+8 — Require complete USB bulk-message writes
+
+- `write_bulk()` previously considered all nonnegative byte counts successful, while `sendMessage()` only rejected `LIBUSB_ERROR_NO_DEVICE`. A short bulk write or other negative libusb result could be treated as a transmitted command, followed by a response read or later message.
+- Added a shared exact-length policy: the transferred byte count must equal the requested message length. `write_bulk()` reports short transfers distinctly; `sendMessage()` aborts the sequence on every negative or incomplete result before returning success. The shared cleanup text no longer claims all failures mean the device is gone.
+- Added ASan/UBSan policy cases for exact, zero, short, oversized, negative, zero-request and invalid-request results, plus Python source-contract checks for both call sites.
+- Parent commit `43868f2...` exact USB modeswitch #52810539229 PASS (all 11 steps); Process inventory #52810539121 and AI docs #52810539167 PASS. XY-C1 #52810539110 and NVRAM #52810539104 were still IN_PROGRESS before this follow-up. No local compiler/router test or L3/L4 claim.
+- Paths: `trunk/user/usb-modeswitch/usb_modeswitch.c`, `trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h`, `trunk/user/usb-modeswitch/tests/argument_bounds.c`, `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `43868f2fcccd8924c372c9faeceadbce86dc1468`.
+
 ## 2026-12-31 02:16 UTC+8 — CI checkpoint: NFS/storage and Dogcom follow-ups pass
 
 - Exact NFS start/reload #52809635196 PASS and embedded storage-hotplug #52809635309 PASS on the corrected NFS fixture tree; AI handoff docs #52809635236 PASS.

@@ -508,6 +508,37 @@ test_bulk_read_stall_retry_budget_policy(void)
 
 
 static int
+test_bulk_write_completion_policy(void)
+{
+    enum {
+        TEST_LIBUSB_ERROR_NO_DEVICE = -4,
+        TEST_LIBUSB_ERROR_PIPE = -9,
+        TEST_LIBUSB_ERROR_TIMEOUT = -7
+    };
+
+    if (!usb_modeswitch_bulk_write_is_complete(64, 64) ||
+        !usb_modeswitch_bulk_write_is_complete(1, 1))
+        return fail("a full-length bulk write was rejected");
+    if (usb_modeswitch_bulk_write_is_complete(0, 64) ||
+        usb_modeswitch_bulk_write_is_complete(63, 64) ||
+        usb_modeswitch_bulk_write_is_complete(65, 64))
+        return fail("a zero, short or oversized bulk write was accepted");
+    if (usb_modeswitch_bulk_write_is_complete(
+            TEST_LIBUSB_ERROR_NO_DEVICE, 64) ||
+        usb_modeswitch_bulk_write_is_complete(
+            TEST_LIBUSB_ERROR_PIPE, 64) ||
+        usb_modeswitch_bulk_write_is_complete(
+            TEST_LIBUSB_ERROR_TIMEOUT, 64))
+        return fail("a negative bulk write error was accepted");
+    if (usb_modeswitch_bulk_write_is_complete(0, 0) ||
+        usb_modeswitch_bulk_write_is_complete(1, -1))
+        return fail("a zero or negative requested write length was accepted");
+
+    return 0;
+}
+
+
+static int
 test_config_parameter_capacity_policy(void)
 {
     if (!usb_modeswitch_config_parameter_slot_available(0U, 50U) ||
@@ -1085,6 +1116,9 @@ main(void)
     if (test_bulk_read_stall_retry_budget_policy() != 0)
         return 1;
     puts("USB modeswitch synchronous bulk endpoint-stall policy: PASS");
+    if (test_bulk_write_completion_policy() != 0)
+        return 1;
+    puts("USB modeswitch complete bulk-write policy: PASS");
     if (test_config_parameter_capacity_policy() != 0)
         return 1;
     puts("USB modeswitch config parameter capacity policy: PASS");

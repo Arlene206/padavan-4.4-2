@@ -1335,7 +1335,7 @@ retry_response:
 	return 1;
 
 skip:
-	SHOW_PROGRESS(output," Device is gone, skip any further commands\n");
+	SHOW_PROGRESS(output," Message exchange failed; skip any further commands\n");
 	libusb_close(devh);
 	devh = NULL;
 	return 2;
@@ -1893,6 +1893,12 @@ int sendMessage(char* message, int count)
 	ret = write_bulk(MessageEndpoint, ByteString, message_length);
 	if (ret == LIBUSB_ERROR_NO_DEVICE)
 		return 1;
+	if (!usb_modeswitch_bulk_write_is_complete(ret, message_length)) {
+		fprintf(stderr,
+			"Error: MessageContent %d write incomplete (result %d, expected %d bytes). Abort\n",
+			count, ret, message_length);
+		return 1;
+	}
 
 	return 0;
 }
@@ -2043,13 +2049,15 @@ int checkSuccess()
 int write_bulk(int endpoint, unsigned char *message, int length)
 {
 	int ret = usb_bulk_io(devh, endpoint, message, length, 3000);
-	if (ret >= 0 ) {
+	if (usb_modeswitch_bulk_write_is_complete(ret, length)) {
 		SHOW_PROGRESS(output," OK, message successfully sent\n");
-	} else
-		if (ret == LIBUSB_ERROR_NO_DEVICE) {
-			SHOW_PROGRESS(output," Device seems to have vanished right after sending. Good.\n");
-		} else
-			SHOW_PROGRESS(output," Sending the message returned error %d. Try to continue\n", ret);
+	} else if (ret == LIBUSB_ERROR_NO_DEVICE) {
+		SHOW_PROGRESS(output," Device seems to have vanished right after sending. Good.\n");
+	} else if (ret >= 0) {
+		SHOW_PROGRESS(output," Sending the message was short (%d of %d bytes)\n", ret, length);
+	} else {
+		SHOW_PROGRESS(output," Sending the message returned error %d\n", ret);
+	}
 	return ret;
 }
 
