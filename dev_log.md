@@ -1,3 +1,10 @@
+## 2026-12-29 — Update wireless CI contract for errno-preserving AP-client reconnect
+
+- Exact-head Wireless radio state regression #52650115450 reached the embedded AP-client reconnect source assertions after the wireless policy binary, CLI, config, bridge and guest-isolation checks had passed. It still required the old direct `doSystem()` / `wireless_radio_restart_status()` pattern and old wait-status merge.
+- Updated the workflow contract to require the new errno-snapshotting command wrapper, all six platform-specific command call sites, first-error wait merge, and unconditional re-enable ordering. No firmware logic changed in this checker-only follow-up.
+  
+---
+
 ## 2026-12-29 — Keep AP-client command wrapper declarations explicit
 
 - A source review immediately after the AP-client command errno patch found that extracting the reconnect body had retained the original function's return-type token ahead of the new helper and omitted the reconnect function's own explicit `int`. Corrected both declarations and added a source-contract check so the GNU89 cross-build fails at the checker boundary if either type is lost.
