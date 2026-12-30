@@ -49,6 +49,7 @@ static volatile int scan_block = 0;
 static int networkmap_fullscan = 1;
 static volatile sig_atomic_t daemon_exit = 0;
 static volatile sig_atomic_t networkmap_refresh_requested = 0;
+static int networkmap_snapshot_update_pending = 0;
 static struct networkmap_pid_file_identity networkmap_pid_identity;
 
 /******** Build ARP Socket Function *********/
@@ -365,7 +366,7 @@ networkmap_write_client_table(unsigned int *valid_count)
 static int
 net_clients_reset(void)
 {
-	int lock, lock_errno, status;
+	int lock, lock_errno, status, saved_errno = 0;
 
 	errno = 0;
 	lock = file_lock("networkmap");
@@ -373,7 +374,7 @@ net_clients_reset(void)
 	status = networkmap_output_file_lock_status(lock, lock_errno);
 	if (status != 0) {
 		errno = status;
-		NMP_DEBUG("networkmap snapshot lock acquisition failed during reset: %d\n",
+		NMP_DEBUG("networkmap snapshot lock acquisition failed during reset: %d\\n",
 			  status);
 		return -1;
 	}
@@ -382,17 +383,22 @@ net_clients_reset(void)
 	status = networkmap_write_text_file("/tmp/static_ip.inf", "");
 	if (status == 0)
 		status = networkmap_write_text_file("/tmp/static_ip.num", "0");
-	if (status != 0)
-		NMP_DEBUG("networkmap reset snapshot publication failed: %d\n", errno);
+	if (status != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		NMP_DEBUG("networkmap reset snapshot publication failed: %d\\n",
+			  saved_errno);
+	}
+	networkmap_snapshot_update_pending = (status != 0);
 	file_unlock(lock);
 	nvram_set_int_temp("networkmap_fullscan", 1);
+	if (saved_errno != 0)
+		errno = saved_errno;
 	return 0;
 }
-
 static int
 net_clients_update(void)
 {
-	int lock, lock_errno, status;
+	int lock, lock_errno, status, saved_errno = 0;
 	char count_text[16];
 	int count_length;
 	unsigned int valid_count;
@@ -403,7 +409,7 @@ net_clients_update(void)
 	status = networkmap_output_file_lock_status(lock, lock_errno);
 	if (status != 0) {
 		errno = status;
-		NMP_DEBUG("networkmap snapshot lock acquisition failed during update: %d\n",
+		NMP_DEBUG("networkmap snapshot lock acquisition failed during update: %d\\n",
 			  status);
 		return -1;
 	}
@@ -421,12 +427,18 @@ net_clients_update(void)
 						    count_text);
 		}
 	}
-	if (status != 0)
-		NMP_DEBUG("networkmap snapshot publication failed: %d\n", errno);
+	if (status != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		NMP_DEBUG("networkmap snapshot publication failed: %d\\n",
+			  saved_errno);
+	}
 	file_unlock(lock);
+	if (status != 0) {
+		errno = saved_errno;
+		return -1;
+	}
 	return 0;
-}
-static int
+}static int
 is_same_subnet(struct in_addr *ip1, struct in_addr *ip2, struct in_addr *msk)
 {
 	unsigned int mask = ntohl(msk->s_addr);
@@ -644,6 +656,22 @@ networkmap_set_receive_timeout(const struct timeval *timeout)
 	return 0;
 }
 
+/*
+ * Retry snapshot publication without permanently slowing ARP discovery.
+ * Small-subnet full scans use their original short receive interval.
+ */
+static int
+networkmap_restore_receive_timeout(void)
+{
+	struct timeval timeout = {2, 0};
+
+	if (networkmap_fullscan && !scan_block) {
+		timeout.tv_sec = 0;
+		timeout.tv_usec = 60000;
+	}
+	return networkmap_set_receive_timeout(&timeout);
+}
+
 static int
 nmap_init(void)
 {
@@ -744,11 +772,12 @@ nmap_receive_arp(void)
 	struct in_addr src_addr;
 	int arp_count, nmap_changed, need_update_file;
 	int receive_error = 0;
+	struct timeval retry_timeout = {2, 0};
 	NET_CLIENT *item;
 	ARP_HEADER *arp_ptr;
 
 	arp_count = 0;
-	need_update_file = 0;
+	need_update_file = networkmap_snapshot_update_pending;
 
 	while (!daemon_exit)
 	{
@@ -899,9 +928,23 @@ nmap_receive_arp(void)
 	if (!daemon_exit && !networkmap_fullscan)
 		need_update_file |= nmap_ping_hosts_again();
 
-	if (!daemon_exit && need_update_file &&
-	    net_clients_update() < 0)
-		return -1;
+	if (!daemon_exit && need_update_file) {
+		int update_error;
+
+		if (net_clients_update() < 0) {
+			update_error = errno > 0 ? errno : EIO;
+			networkmap_snapshot_update_pending = 1;
+			NMP_DEBUG("networkmap snapshot publication deferred: %d\\n",
+				  update_error);
+			if (networkmap_set_receive_timeout(&retry_timeout) < 0)
+				return -1;
+			errno = update_error;
+		} else {
+			networkmap_snapshot_update_pending = 0;
+			if (networkmap_restore_receive_timeout() < 0)
+				return -1;
+		}
+	}
 
 	if (receive_error != 0) {
 		errno = receive_error;
@@ -909,163 +952,3 @@ nmap_receive_arp(void)
 	}
 	return 0;
 }
-
-static int
-nmap_iterate(void)
-{
-	if (networkmap_fullscan) {
-		unsigned int scan_addr;
-		
-		if (scan_now == 0) {
-			if (nmap_init() < 0)
-				return -1;
-			if (net_clients_reset() < 0)
-				return -1;
-			if (scan_block)
-				arp_proc_fetch();
-		}
-		
-		if (scan_rfc3021_peer_valid) {
-			if (scan_now == 0) {
-				struct in_addr peer;
-				scan_now = 1;
-				peer.s_addr = htonl(scan_rfc3021_peer);
-				if (networkmap_send_scan_probe(&peer) < 0)
-					return -1;
-			} else {
-				struct timeval arp_timeout = {2, 0};
-				scan_now = 2;
-				if (networkmap_set_receive_timeout(&arp_timeout) < 0)
-					return -1;
-				networkmap_fullscan = 0;
-				nvram_set_int_temp("networkmap_fullscan", 0);
-				NMP_DEBUG("fullscan complete!\n");
-			}
-		} else {
-			scan_now++;
-			scan_addr = scan_net | scan_now;
-			
-			// Skip our address
-			if (scan_addr == ntohl(my_ipaddr.s_addr)) {
-				scan_now++;
-				scan_addr = scan_net | scan_now;
-			}
-			
-			if (scan_now < scan_max && !scan_block) {
-				struct in_addr in;
-				
-				in.s_addr = htonl(scan_addr);
-				if (networkmap_send_scan_probe(&in) < 0)
-					return -1;
-			} else {
-				struct timeval arp_timeout = {2, 0};
-				if (networkmap_set_receive_timeout(&arp_timeout) < 0)
-					return -1;
-				
-				networkmap_fullscan = 0;
-				
-				nvram_set_int_temp("networkmap_fullscan", 0);
-				
-				if (!scan_block) {
-					NMP_DEBUG("fullscan complete!\n");
-				}
-			}
-		}
-	}
-
-	return nmap_receive_arp();
-}
-
-/******************************************/
-
-int main(int argc, char *argv[])
-{
-	int c, no_daemon = 0, do_wait = 0, exit_status = 0;
-
-	SLIST_INIT(&net_clients.head);
-	net_clients.count = 0;
-
-	// usage: networkmap [-w] [-b]
-	if (argc) {
-		while ((c = getopt(argc, argv, "bw")) != -1) {
-			switch (c) {
-			case 'b':
-				no_daemon = 1;
-				break;
-			case 'w':
-				do_wait = 1;
-				break;
-			}
-		}
-	}
-
-	// create UDP socket and bind to "br0" to get ARP packet//
-	arp_sockfd = create_socket(IFNAME_BR);
-	if (arp_sockfd < 0) {
-		clear_resources();
-		exit(errno);
-	}
-
-	if (networkmap_signal_install_handlers(sig_refresh, sig_exit) < 0) {
-		exit_status = errno ? errno : EIO;
-		perror("networkmap signal setup");
-		clear_resources();
-		return exit_status;
-	}
-
-	if (!no_daemon) {
-		if (daemon(0, 0) < 0) {
-			perror("daemon");
-			clear_resources();
-			exit(errno);
-		}
-	}
-
-	if (networkmap_pid_file_publish("/var/run/networkmap.pid", getpid(),
-					 &networkmap_pid_identity) < 0) {
-		exit_status = networkmap_pid_file_publish_error(errno);
-		errno = exit_status;
-		perror("networkmap PID file publication");
-		clear_resources();
-		return exit_status;
-	}
-
-	scan_now = 0;
-	networkmap_fullscan = 1;
-
-	if (do_wait)
-		sleep(5);
-
-	if (nmap_init() < 0) {
-		exit_status = errno ? errno : EIO;
-		perror("networkmap receive timeout");
-		clear_resources();
-		return exit_status;
-	}
-
-	while (!daemon_exit) {
-		int refresh = networkmap_signal_take_refresh(&networkmap_refresh_requested);
-
-		if (refresh < 0) {
-			perror("networkmap signal mask");
-			exit_status = 1;
-			break;
-		}
-
-		if (refresh) {
-			networkmap_fullscan = 1;
-			scan_now = 0;
-		}
-
-		if (!daemon_exit && nmap_iterate() < 0) {
-			exit_status = errno ? errno : EIO;
-			perror("networkmap ARP receive");
-			break;
-		}
-	}
-
-	clear_resources();
-
-	return exit_status;
-}
-
