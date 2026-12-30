@@ -1,3 +1,10 @@
+## 2026-12-31 00:25 UTC+8 — Fail closed on AdGuardHome lifecycle-lock backoff failure
+
+- Source review found that `adg_lifecycle_lock_execute()` ignored the return from its one-second contention backoff. A failed sleep could spin through the bounded lock loop and be misreported as a generic lock timeout instead of preserving the wait error.
+- The launcher now captures the failed sleep status, closes reserved FD 9 before logging, and returns the original status immediately. The lifecycle host regression holds the lock in another process, injects backoff status 73, and asserts one wait attempt, no protected action, exact status propagation, and FD 9 closure. The source contract requires the same cleanup and status path.
+- Paths: `trunk/user/adguardhome/adguardhome.sh`, `trunk/user/adguardhome/tests/adguardhome_config_security.sh`, `scripts/check_adguardhome_config.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, and `dev_log.md`. Base main SHA `9d0a1dfc1fc6cfecb3b956597b8374be01caa042`; resulting commit is THIS COMMIT.
+- Local shell/host execution was not available because this environment has no repository checkout and cannot resolve GitHub. The existing AdGuardHome config-security workflow runs shell syntax, the complete lifecycle/config regression, GNU89 sanitizer checks and Python source contracts; exact-head push Actions are PENDING until this commit is published. No L3 or L4 firmware claim is made.
+
 ## 2026-12-30 — AliDDNS retry and keeper-grace contracts green on exact SHA
 
 - Commit `36fef8379458f97999c75f84456aae1783c8f2d6` fixes only the AliDDNS source-checker mismatch: the assertion now matches the real quoted TERM-grace guards, confirms the grace-count guard precedes SIGKILL, and requires exact propagation of the startup-wait status.

@@ -387,6 +387,7 @@ require('echo /tmp/.adguardhome.lifecycle.lock' in lock_path and
         '[ "$2" != 600 ]' in lock_prepare and
         '[ "$3" != 1 ]' in lock_prepare,
         "lifecycle lock must use a private stable inode and reject symlink, mode and hardlink attacks")
+lock_backoff_failure = lock_execute.split("if sleep 1; then", 1)[1].split("\n    fi", 1)[0]
 require('flock -n 9' in lock_execute and
         'exec 9>>"$adg_lock_file"' in lock_execute and
         'while :; do' in lock_execute and
@@ -394,8 +395,11 @@ require('flock -n 9' in lock_execute and
         '127)' in lock_execute and
         'return 127' in lock_execute and
         '[ "$adg_lock_attempt" -ge "$adg_wait_seconds" ]' in lock_execute and
-        'exec 9>&-' in lock_execute,
-        "lifecycle operations must distinguish lock contention from a missing flock applet and release FD 9 on every failure")
+        'adg_sleep_status=$?' in lock_backoff_failure and
+        'exec 9>&-' in lock_backoff_failure and
+        'return "$adg_sleep_status"' in lock_backoff_failure and
+        'AdGuardHome lifecycle lock backoff failure preserves status and releases FD 9: PASS' in test,
+        "lifecycle lock contention backoff must fail closed, preserve the sleep status, release FD 9 and have a focused regression")
 require('nvram get_checked adg_enable' in enable_reader and
         "''|0|1)" in enable_reader and
         'AdGuardHome enable selector is invalid; refusing to change process state' in enable_reader and

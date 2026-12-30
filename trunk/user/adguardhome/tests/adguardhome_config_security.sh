@@ -487,6 +487,29 @@ echo "AdGuardHome DNS resolver staging succeeds when BusyBox mktemp is unavailab
   done
   [ -e "$TEST_ADG_LOCK_READY" ] || exit 1
   if adg_lifecycle_lock_execute "$TEST_ADG_LOCK" 0 adg_test_ok_action; then exit 1; fi
+
+  # A failed contention backoff must preserve its status and release FD 9.
+  TEST_ADG_LOCK_BACKOFF_LOG="$TEST_TMP/adguardhome.lifecycle.backoff.log"
+  TEST_ADG_LOCK_BACKOFF_ACTION="$TEST_TMP/adguardhome.lifecycle.backoff.action"
+  : > "$TEST_ADG_LOCK_BACKOFF_LOG"
+  rm -f "$TEST_ADG_LOCK_BACKOFF_ACTION"
+  adg_test_backoff_action() { : > "$TEST_ADG_LOCK_BACKOFF_ACTION"; }
+  (
+    sleep() {
+      printf '%s\n' "$*" >> "$TEST_ADG_LOCK_BACKOFF_LOG"
+      return 73
+    }
+    if adg_lifecycle_lock_execute "$TEST_ADG_LOCK" 10 adg_test_backoff_action; then
+      exit 1
+    else
+      TEST_ADG_LOCK_BACKOFF_STATUS=$?
+    fi
+    [ "$TEST_ADG_LOCK_BACKOFF_STATUS" -eq 73 ] || exit 1
+    [ "$(cat "$TEST_ADG_LOCK_BACKOFF_LOG")" = 1 ] || exit 1
+    [ ! -e "$TEST_ADG_LOCK_BACKOFF_ACTION" ] || exit 1
+    if ( : <&9 ) 2>/dev/null || ( : >&9 ) 2>/dev/null; then exit 1; fi
+  ) || exit 1
+
   kill -9 "$TEST_ADG_LOCK_OWNER" 2>/dev/null || exit 1
   wait "$TEST_ADG_LOCK_OWNER" 2>/dev/null || :
   adg_lifecycle_lock_execute "$TEST_ADG_LOCK" 0 adg_test_ok_action || exit 1
@@ -495,6 +518,7 @@ echo "AdGuardHome DNS resolver staging succeeds when BusyBox mktemp is unavailab
 
 echo "AdGuardHome lifecycle lock stable inode, permissions and stale-owner recovery: PASS"
 echo "AdGuardHome lifecycle lock excludes concurrent transitions and releases after failed actions: PASS"
+echo "AdGuardHome lifecycle lock backoff failure preserves status and releases FD 9: PASS"
 
 # Verify restart is serialized as one stop + conditional start operation.
 (

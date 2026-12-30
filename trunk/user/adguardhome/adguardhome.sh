@@ -114,7 +114,14 @@ adg_lifecycle_lock_execute() {
       return 1
     fi
     adg_lock_attempt=$((adg_lock_attempt + 1))
-    sleep 1
+    if sleep 1; then
+      :
+    else
+      adg_sleep_status=$?
+      exec 9>&-
+      logger -t "AdGuardHome" "等待生命周期锁退避失败(status=$adg_sleep_status)"
+      return "$adg_sleep_status"
+    fi
   done
 
   if "$@"; then
