@@ -1678,6 +1678,43 @@ TTYD_SCRIPT = ROOT / "trunk/user/ttyd/ttyd.sh"
 TTYD_TEST = ROOT / "trunk/user/ttyd/tests/ttyd_lifecycle.sh"
 
 
+def check_ttyd_start_errno_contract():
+    services = RC_SERVICES_SOURCE.read_text()
+    start = extract_c_function_body(
+        services, "start_ttyd_with_mode(int ttyd_mode)"
+    )
+
+    launch = start.index('start_status = eval("/usr/bin/ttyd.sh", "start");')
+    failure_gate = start.index("if (start_status != 0)", launch)
+    capture_errno = start.index(
+        "start_errno = rc_service_eval_failure_errno(start_status, errno);",
+        failure_gate,
+    )
+    restore_errno = start.index(
+        "rc_service_lifecycle_restore_errno(start_errno);", capture_errno
+    )
+    normalized_return = start.index("return start_errno;", restore_errno)
+    success_return = start.rindex("return 0;")
+    assert (
+        launch < failure_gate < capture_errno < restore_errno
+        < normalized_return < success_return
+    )
+    assert "return start_status;" not in start[launch:]
+
+    # PID1 treats positive service returns as errno-style statuses, not
+    # as shell child exit codes; the errno side channel is captured as well.
+    boot = extract_c_function_body(
+        services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+    )
+    boot_launch = boot.index("ttyd_start_status = start_ttyd();")
+    boot_errno = boot.index("ttyd_start_errno = errno;", boot_launch)
+    boot_aggregate = boot.index(
+        "rc_service_start_status_with_errno(", boot_errno
+    )
+    assert boot_launch < boot_errno < boot_aggregate
+    print("ttyd startup wait-status normalization before PID1 aggregation: PASS")
+
+
 def check_ttyd():
     for path in (TTYD_SCRIPT, TTYD_TEST):
         syntax_check = run(["/bin/sh", "-n", str(path)], os.environ.copy())
@@ -2282,6 +2319,7 @@ if __name__ == "__main__":
     check_vlmcsd()
     check_iperf3()
     check_mentohust()
+    check_ttyd_start_errno_contract()
     check_ttyd()
     check_sshd()
     check_dropbear()

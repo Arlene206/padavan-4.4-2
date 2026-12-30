@@ -56,6 +56,8 @@ test_eval_child_exit_status_is_not_errno(void)
 	assert(rc_service_eval_failure_errno(0, EACCES) == 0);
 	assert(rc_service_eval_failure_errno(1, 0) == EIO);
 	assert(rc_service_eval_failure_errno(17, 0) == EIO);
+	/* ttyd's shell launcher returns ordinary child exit codes unchanged. */
+	assert(rc_service_eval_failure_errno(37, 0) == EIO);
 	assert(rc_service_eval_failure_errno(127, 0) == EIO);
 	assert(rc_service_eval_failure_errno(255, 0) == EIO);
 

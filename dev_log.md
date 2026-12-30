@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize ttyd launcher failure status before boot aggregation
+
+- Caller-backed review found a real status-domain mismatch in `start_ttyd_with_mode()`: after `eval("/usr/bin/ttyd.sh","start")` failed, the code mapped the child wait status and captured errno to `start_errno`, restored errno after logging, but then returned the original positive `start_status`. PID1's `rc_service_start_status_with_errno()` deliberately trusts positive status values before consulting saved errno, so an ordinary shell exit (for example 37) was being surfaced as an unrelated errno instead of EIO.
+- Changed the failure branch to return `start_errno` and success to return 0. Added a source regression proving launch → errno capture/normalization → errno restoration → normalized return ordering and that the boot caller captures errno before aggregation. Added an explicit GNU89 unit assertion that child exit 37 maps to EIO.
+- No changes to ttyd shell startup/rollback, listener gates, process identity or locks. Exact-SHA Process lifecycle validation is pending after the atomic commit; no local firmware build or hardware test is claimed.
+
+---
+
 ## 2026-12-29 — Make SCUT/MentoHUST adapter contracts whitespace-insensitive
 
 - Exact SHA 4238421b2adc39b7ba82c88ca60c9ec101824317: Shadowsocks run #52684758651 and AI handoff run #52684758600 PASS. Process lifecycle run #52684758844 was still progressing through the earlier SCUT crontab test and had not reached the optional-app source checks.

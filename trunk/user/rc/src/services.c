@@ -2944,8 +2944,9 @@ start_ttyd_with_mode(int ttyd_mode)
 		logmessage(LOGNAME, "ttyd startup transaction failed (status=%d, errno=%d)",
 			   start_status, start_errno);
 		rc_service_lifecycle_restore_errno(start_errno);
+		return start_errno;
 	}
-	return start_status;
+	return 0;
 }
 
 int start_ttyd(void)
