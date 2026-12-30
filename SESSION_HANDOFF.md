@@ -1,14 +1,15 @@
 ## Latest checkpoint — 2026-12-30
 
-- Live `main`: `407de8cb424afacfdb52dd13c8da53203f1091b5` (`test(ppp): repair device-name regression contract`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- WAN custom PPP policy blocks TTY execution hooks, TTY transport replacement, and character-device wildcard tokens. Exact-head PPP Actions for this SHA: run `52860444978` PASS (GNU89 `-Wall -Wextra -Werror`, ASan/UBSan C regression and Python source-contract check). Workflow-size guard `52860444851` PASS; AI handoff docs `52860444925` PASS; AP/router checked-consumer `52860444918` PASS. Other exact-head actions at last poll were still in progress.
-- New source-audit finding: PPPD's `logfile` handler opens arbitrary paths as `O_WRONLY|O_APPEND`, falling back to an ordinary append-open for existing files. The options file is loaded via command-line `file` and inherits `privileged_option=privileged`, so WAN custom PPP text can bypass `setlogfile()`'s effective-UID drop and redirect root logging. `logfd`, `nolog`, and `nologfd` also redirect/disable inherited log descriptors. Current slice blocks all four and adds a C regression/source contract; exact-head Actions will be checked after commit.
-- L2TP transport is mode-dependent: xl2tpd uses kernel PPPoL2TP when kernel support is available, and a PTY with `tty_channel` when forced or unavailable. The LAC appends `file <pppoptfile>` after channel selection. The WAN validator is scoped only to WAN custom options; serial/USB modem option files do not pass through it.
+- Live `main`: `5b55f26e137aad14a0c48cb5ab494ade84ba915a` (`fix(ppp): protect privileged logging sinks from custom options`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Previous SHA `407de8cb424afacfdb52dd13c8da53203f1091b5` exact-head PPP policy workflow `52860444978` PASS (GNU89 warnings-as-errors plus ASan/UBSan C regressions and Python source-contract checks).
+- Current change blocks WAN-custom PPPD `logfile`, `logfd`, `nolog`, and `nologfd`. Finding: `file <pppoptfile>` inherits `privileged_option=privileged`; `setlogfile()` therefore skips its euid drop and can append root log output to an arbitrary existing path. Current SHA `5b55f26e137aad14a0c48cb5ab494ade84ba915a` PPP workflow `52860843229` FAILED in C regression at the comment-preservation assertion: the new test accidentally supplied a literal backslash-n instead of a newline, so its expected serializer output was wrong. The policy and workflow source-contract step were not reached.
+- The fix changes only those C test literals to an actual newline; exact-head CI for the resulting commit is pending. Workflow file-size guard `52860843282` PASS at `5b55f26e137aad14a0c48cb5ab494ade84ba915a`. Other exact-head jobs were still running at last check.
+- L2TP transport is mode-dependent: xl2tpd uses kernel PPPoL2TP when available and a PTY with `tty_channel` when userspace mode is forced or kernel support is absent. The LAC appends `file <pppoptfile>` after channel selection. WAN validator scope excludes serial/USB modem option files.
 - No firmware cross-build or physical-router verification is claimed.
 
 ### First task for the next session
 
-Check the exact-head PPP option policy run for the logging-sink restriction, fix any failed source contract or C regression, and continue the remaining PPPD custom-option audit. Do not repeat the startup audit or reopen the already passing TTY command/device-name checks.
+Verify exact-head PPP run for the newline-literal fix, then continue auditing privileged PPP options and sinks. Do not repeat startup recovery or re-audit completed TTY denylist/device-name work.
 
 # Session Handoff
 

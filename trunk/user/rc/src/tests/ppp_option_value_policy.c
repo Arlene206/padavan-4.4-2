@@ -272,9 +272,9 @@ test_custom_text_cannot_redirect_pppd_logging(void)
 		assert(errno == EPERM && out[0] == '\0');
 	}
 
-	assert(ppp_option_text_escape("debug\\n# logfile /tmp/attacker.log",
+	assert(ppp_option_text_escape("debug\n# logfile /tmp/attacker.log",
 				      out, sizeof(out)) == 0);
-	assert(strcmp(out, "debug\\n# logfile /tmp/attacker.log") == 0);
+	assert(strcmp(out, "debug\n# logfile /tmp/attacker.log") == 0);
 }
  
 static void
