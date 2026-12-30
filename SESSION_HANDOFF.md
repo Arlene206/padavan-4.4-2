@@ -44,6 +44,10 @@ Exact-head Actions observed:
 
 Fetch the live `main` ref and recheck exact SHA Actions first: AI handoff docs #52723375642 on `7f30ce770f064bd80d1a78a991659d05ee7d320c`, XY-C1 #52722419763 and Wireless DBDC #52722419949 on `c5abc18b3cd73fb931ff46f34a74f36403be4c93`. For any failure, inspect the failing job and logs before changing code; do not wait on pending work. Then take the first still-open source-backed item from the roadmap/dashboard and implement a bounded production fix plus regression, atomic commit and exact-SHA verification.
 
+## Mandatory end-of-session handoff checkpoint
+
+Every session MUST perform a handoff checkpoint before ending. Recheck live refs and relevant exact-head Actions, including PENDING-to-PASS/FAIL changes, and write down the first exact action for the next GPT. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not manufacture documentation churn or no-op commits.
+
 ## Before context exhaustion
 
 Finish the current safe slice, commit and verify it. Update this file and `dev_log.md` with the exact next task, parent/commit SHA, test commands and Actions states. Do not claim tests, firmware artifacts or hardware validation that were not observed.

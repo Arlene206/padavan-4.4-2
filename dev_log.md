@@ -1,3 +1,8 @@
+## 2026-12-30 — Restore mandatory handoff accuracy checkpoint contract
+
+- Exact-head AI handoff run #52723581245 on `20a214ae0547f00050423a3b6daf4eeba77b7d27` rejected the refreshed handoff because it did not explicitly state the end-of-session accuracy checkpoint and conditional-document-edit rule. The prior handoff validator requires both `Mandatory handoff checkpoint` and the exact sentence `The checkpoint is mandatory; a document edit is conditional.`.
+- Restored that checkpoint language in `SESSION_HANDOFF.md`: every session rechecks live refs and exact-SHA Actions, while an unchanged accurate handoff must be left untouched without a no-op commit. No production code changed.
+
 ## 2026-12-30 — Refresh cross-session handoff after LAN DHCP and bridge errno fixes
 
 - Replaced the stale BOUND-only handoff with the current exact state: BOUND/deconfig errno fixes and guest-isolation bridge status normalization are implemented; WAN DHCP, LAN bridge, Wireless radio state and Process inventory gates are PASS on their recorded SHAs.
