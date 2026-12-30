@@ -5278,7 +5278,8 @@ launch_recovery = telnetd_start.index(
     launch_error_log,
 )
 assert launch_index < launch_error_capture < launch_error_log < launch_recovery
-assert 'failure_errno, failure_errno, "launcher");' in telnetd_start[launch_error_log:launch_recovery]
+launcher_recovery_call = 'telnetd_start_failure_recover(failure_errno, failure_errno, "launcher");'
+assert telnetd_start.startswith(launcher_recovery_call, launch_recovery)
 assert "start_status, failure_errno);" in telnetd_start[launch_error_log:]
 recovery_signature = "telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)"
 assert recovery_signature in services_source

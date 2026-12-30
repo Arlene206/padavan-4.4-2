@@ -2061,6 +2061,7 @@ for name, script in (
         require(expected in normalized,
                 "identity-managed stop must preserve command status and verify daemon absence: " + name)
     elif name == "ss_tunnel":
+        normalized_stop = " ".join(stop_body.split())
         require("ss_tunnel_script_status(&available)" in stop_body and
                 "if (status != 0)" in stop_body and
                 "rc_service_lifecycle_restore_errno(status)" in stop_body and
@@ -2068,8 +2069,8 @@ for name, script in (
                 'optional_daemon_presence("ss-tunnel", &scan_error)' in stop_body and
                 "ss_tunnel_missing_helper_stop_status(presence, scan_error)" in stop_body and
                 "return 0;" in stop_body and
-                ('return services_eval_script_action_status('
-                 '"Shadowsocks tunnel", "/usr/bin/ss-tunnel.sh", "stop");') in stop_body and
+                ('return services_eval_script_action_status( "Shadowsocks tunnel", '
+                 '"/usr/bin/ss-tunnel.sh", "stop");') in normalized_stop and
                 "eval(" not in stop_body,
                 "optional tunnel stop must fail closed without a helper and normalize installed-helper status")
     elif name in ("ttyd", "ss", "ddnsto", "aldriver", "smartdns"):

@@ -1,3 +1,11 @@
+## 2026-12-29 — Correct Telnetd recovery-boundary and SS-tunnel whitespace matchers
+
+- Parent main SHA: `f1bc39d97e52c225dde1c58eb6879dc98382fcf5`. Process-inventory run #52705728713 failed at `check_process_lifecycle_integration.py:5281`: the test searched a half-open source slice ending at the recovery-call offset, so it excluded the call arguments it attempted to find. Production invokes `telnetd_start_failure_recover(failure_errno, failure_errno, "launcher")` after wait-status errno normalization and diagnostic logging; the assertion now checks the call at its exact offset.
+- USB storage run #52705728700 failed at the SS-tunnel installed-helper assertion. Production has a line break after `services_eval_script_action_status(`; adjacent expected strings did not account for source whitespace. The checker now normalizes the function body before matching while retaining helper lookup, legacy-process inventory, fail-closed missing-helper behavior and no raw eval.
+- AI handoff docs #52706191603 and the other seven exact-parent workflows passed after reconstructing the required handoff sections. This correction is checker/documentation-only; no production C changed.
+- No local tests, full MIPS/uClibc build or router hardware validation were run. The new exact-head process/storage Actions are the verification gate. L3 remains limited to historical SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; L4 NOT VERIFIED.
+- Next: inspect exact-SHA process/storage outcomes, then continue independent source-backed lifecycle review.
+
 ## 2026-12-29 — Restore required handoff verification boundary and remove duplicated checkpoints
 
 - Parent main SHA: `5bc1fafce25b7718fb4ce16e4dd9c1e97fc5df32`. AI handoff documentation Action #52705728688 failed because the prior handoff editing pass accidentally duplicated checkpoint headings and displaced the required `## Verification boundary` section. Rebuilt `SESSION_HANDOFF.md` with the validator's complete required section structure, one mandatory checkpoint and an accurate current exact-SHA status table.
