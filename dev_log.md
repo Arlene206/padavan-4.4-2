@@ -1,3 +1,11 @@
+## 2026-12-30 — Check NFS kernel prerequisites before resetting persistent recovery state
+
+- Caller/lifecycle review found a destructive ordering defect in `trunk/user/nfs-utils/nfsd.sh:func_start()`: it created `/etc/exports` and reset `/var/lib/nfs/etab`, `rmtab` and `xtab` before reading `/proc/filesystems` and loading `nfsd`. If procfs inspection returned an error or `modprobe -q nfsd` failed, the service aborted after the persistent export/client recovery tables had already been cleared.
+- Moved the kernel filesystem/module prerequisite check immediately after the initial mount-inventory guard and before the first exports or NFS state mutation. Existing guards before each individual state-table reset remain in place; mount and export publication order is unchanged.
+- Extended `nfsd_start_lifecycle.sh` to seed sentinel contents in etab/rmtab/xtab and prove they survive both injected modprobe failure and an unreadable `/proc/filesystems` inventory. Both cases also assert no touch of `/etc/exports`, no mount and no exportfs. Exact-head storage Actions are pending; no local router test was run.
+- Parent exact main SHA: `c2869c68703d04ac5c09415d3356b5ab65b12be6`. On that parent, USB storage #52805986190 and Process fail-closed #52805986407 PASS; AI docs #52805986185 PASS. XY-C1 #52805986286 and Wireless DBDC #52805986254 were still building, so no firmware L3 claim. Physical-router L4 remains NOT VERIFIED.
+- Paths: `trunk/user/nfs-utils/nfsd.sh`, `trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh`, `SESSION_HANDOFF.md`, `dev_log.md`.
+
 ## 2026-12-30 — Fix duplicate return-type token in USB printer rollback helper
 
 - Exact production XY-C1 run #52804270278 for source SHA `642545b547a13aace14018bfec1c7b04a1a905f5` FAILED while compiling the RC component. The causal diagnostic was `services_usb.c:1343:8: error: two or more data types in declaration specifiers` at the new helper's `static int`.

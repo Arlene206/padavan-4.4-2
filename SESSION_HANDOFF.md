@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this USB-printer declaration fix: `84aadcd7e44f6d577a90487c62b0d349f42fe617`. Exact-head USB storage hotplug #52804857777 PASS; AI docs #52804857883, HTTPD #52804857717, 802.1x #52804857791 and all six triggered MiniUPnP workflows PASS. XY-C1 #52804857840 completed host-only: firmware Build/TRX/artifact were SKIPPED because this checker/docs-only SHA did not change production firmware inputs. The production-source XY-C1 run #52804270278 for SHA `642545b...` FAILED during the RC compile at `services_usb.c:1343:8` with `error: two or more data types in declaration specifiers`; the prior printer rollback refactor had left a standalone `int` before the new `static int` helper. This commit removes that token and adds a source-checker regression. No firmware L3 claim; physical-router L4 NOT VERIFIED.
+- Main before this NFS kernel-preflight slice: `c2869c68703d04ac5c09415d3356b5ab65b12be6`. Exact-head USB storage #52805986190 PASS, Process fail-closed #52805986407 PASS, USB modem #52805986187 PASS, NVRAM transaction #52805986340 PASS, Process inventory #52805986139 PASS, AI docs #52805986185 PASS, HTTPD #52805986248 PASS, 802.1x #52805986127 PASS and all triggered MiniUPnP regressions PASS. XY-C1 #52805986286 was building with `Build XY-C1` active; Wireless DBDC #52805986254 had both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds active. These production checks are not yet complete, so no L3 claim on c286. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -44,19 +44,30 @@ This repository is one continuing development stream across GPT conversations. R
 - Production identity requires exactly one IPv4 and one IPv6 DHT state argument beneath inherited fd 7. Commit `5200e7ab4fc8f4ad499839c83289eaef1f10addb` fixed byte-aligned hex argv counting; `82dabc8a99e77cbc0039ed5f975536e8ad3d0a72` corrected the source-checker extraction range; `fffa63ab278d89fe6fc526b756c7911b69758f7c` aligned the secondary storage-app fake-procfs argv and added positive combined-count=2 / IPv6-count=1 assertions.
 - On exact SHA `fffa63a...`, dedicated Aria2 identity #52801749216 and USB storage #52801749241 PASS. Process fail-closed #52801749355 failed only because the shared Python checker imposed a 10-second limit on the full Aria2 fixture; `c68890b...` raises only that invocation to 30 seconds, but its exact-head rerun had not appeared at the last poll. Aria2 package path-confinement #52801749191 remained IN_PROGRESS. XY-C1 #52801749346 skipped Build/TRX/artifact because no production firmware input changed. No local MIPS build or router L4 claim.
 
-### USB printer locked group-stop rollback — TARGET COMPILE FIX FOLLOW-UP
+### USB printer locked group-stop rollback — TARGET COMPILE RECHECK PENDING
+
+
+- Commit `7ce34409c4eb052917bfb575c57179c4f48e5f14` shares one lock-held pre-stop snapshot → group stop → conditional restore helper between firmware shutdown and hotplug/explicit reconfigure. Rollback occurs only after a complete tri-state inventory and a nonzero stop result; only captured RUNNING members are restarted, and primary stop errno wins. Physical unplug keeps its independent plain stop/marker-ack retry path.
+- The duplicate `int` before the new `static int` helper was removed in source commit `c2869c68703d04ac5c09415d3356b5ab65b12be6` after XY-C1 #52804270278 caught the compile error on prior SHA 642. The c286 XY-C1 target build #52805986286 is now active and storage #52805986190 / Process fail-closed #52805986407 PASS. Recheck exact-SHA target Build/TRX/artifact before calling firmware L3 verified. No physical-router L4 claim.
 
 - Commit `7ce34409c4eb052917bfb575c57179c4f48e5f14` shares one lock-held pre-stop snapshot → group stop → conditional restore helper between firmware shutdown and hotplug/explicit reconfigure. Rollback occurs only after a complete tri-state inventory and a nonzero stop result; only captured RUNNING members are restarted, and primary stop errno wins. Physical unplug keeps its independent plain stop/marker-ack retry path.
 - Production build #52804270278 for source SHA `642545b547a13aace14018bfec1c7b04a1a905f5` exposed a compile error in `services_usb.c:1343`: a legacy standalone `int` remained before the new `static int` helper declaration. This follow-up removes that duplicate type and adds an exact declaration-shape assertion to `check_usb_printer_firmware_stop.py`.
 - The checker-only follow-up SHA `84aadcd7e44f6d577a90487c62b0d349f42fe617` had USB storage #52804857777 PASS and AI docs #52804857883 PASS; XY-C1 #52804857840 was host-only with Build/TRX/artifact SKIPPED. The source correction now needs a new exact-head XY-C1 build plus storage/Process source-contract validation. No physical-router L4 claim.
 
-### USB modeswitch synchronous bulk-stall recovery — HOST REGRESSION PASS; TARGET BUILD BLOCKED BY RC DECLARATION
+### NFS startup kernel-prerequisite preflight — ACTIVE
+
+- `nfsd.sh:func_start()` currently resets `/var/lib/nfs/etab`, `rmtab` and `xtab` before it verifies `/proc/filesystems` and attempts `modprobe nfsd`. If procfs inspection fails or the module cannot load, startup returns failure only after destroying existing export/client recovery tables and possibly creating `/etc/exports`.
+- Move the kernel-support check ahead of all persistent export/recovery-state mutation. Regression seeds three recovery files, then injects both modprobe failure and an unreadable `/proc/filesystems` inventory; both paths must fail without touching `/etc/exports`, any recovery file, mounts or exportfs. Exact storage-hotplug Actions are pending for this commit. No local router or firmware validation claim.
+
+### USB modeswitch synchronous bulk-stall recovery — HOST REGRESSION PASS; TARGET BUILD RECHECK PENDING
 
 - `usb_bulk_io()` uses synchronous `libusb_bulk_transfer()`; endpoint halt is `LIBUSB_ERROR_PIPE` (-9), not async `LIBUSB_TRANSFER_STALL` (4). The response path clears `ResponseEndpoint`, retries once only after successful clear, and aborts through device-handle cleanup if clear fails.
-- Exact SHA `642545b547a13aace14018bfec1c7b04a1a905f5`: USB modeswitch arguments #52804270092 PASS (GNU89/libusb compile harness, argument-boundary regression, Python source checker and POSIX wrapper syntax). The full XY-C1 target build on that SHA did not complete: it reached the RC compile and failed at the separate USB-printer declaration error fixed in this follow-up. No firmware L3 or physical modem/router claim.
+- Exact SHA `642545b547a13aace14018bfec1c7b04a1a905f5`: USB modeswitch arguments #52804270092 PASS (GNU89/libusb compile harness, argument-boundary regression, Python source checker and POSIX wrapper syntax). The full XY-C1 target build on that SHA did not complete because of the USB-printer declaration error fixed in c286; exact-head XY-C1 #52805986286 is now rechecking the combined source. No firmware L3 or physical modem/router claim until that build, TRX and artifact pass together.
 
 ## Verification boundary
 
+- NFS startup preflight: source commit pending on parent `c2869c68703d04ac5c09415d3356b5ab65b12be6`. The existing storage-hotplug job already runs `nfsd_start_lifecycle.sh`; the new tests exercise modprobe failure and unreadable `/proc/filesystems` while checking all three recovery files and `/etc/exports) remain unchanged.
+- USB printer source: c286 fixes the duplicate declaration caught by the previous XY-C1 build #52804270278 on SHA 642. Exact c286 storage #52805986190 and Process fail-closed #52805986407 PASS; XY-C1 #52805986286 and Wireless DBDC #52805986254 remain IN_PROGRESS at last poll. No L3 claim until same-SHA Build/TRX/artifact succeeds.
 - USB-printer rollback: exact source SHA `642545b547a13aace14018bfec1c7b04a1a905f5` XY-C1 #52804270278 FAILED in RC compilation at `services_usb.c:1343:8` because a standalone `int` preceded the new `static int` helper. This commit fixes the syntax and adds a checker assertion. TRX and artifact steps were skipped after build failure.
 - Checker-only SHA `84aadcd7e44f6d577a90487c62b0d349f42fe617`: USB storage #52804857777 PASS; AI docs #52804857883, HTTPD #52804857717, 802.1x #52804857791 and six MiniUPnP workflows PASS. XY-C1 #52804857840 was host-only (Build/TRX/artifact SKIPPED), so it is not production firmware validation.
 - USB modeswitch host/source checks #52804270092 PASS on SHA 642; the combined target build remained blocked by the independent USB-printer C declaration error above.
@@ -73,11 +84,11 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head XY-C1 target build and USB storage/Process fail-closed Actions for the compile-fix SHA. Require `services_usb.c` to compile, the declaration-shape guard and `check_usb_printer_firmware_stop.py` to pass, and the full storage caller graph to remain green.
-2. Only claim firmware L3 if Build, TRX verification and artifact upload all pass on the same production source SHA. The earlier 84 SHA was host-only; the earlier 642 target build failed before TRX/artifact. Physical-router L4 remains NOT VERIFIED.
-3. Preserve the printer rollback invariants: complete tri-state snapshot before stop; restore only pre-stop RUNNING daemons on failure; keep the primary stop errno; leave physical unplug on its independent plain stop/marker retry path.
-4. After this compile/checker slice passes, continue another distinct caller-backed P1 defect. Keep completed Aria2 identity and USB modeswitch host checks closed absent new evidence.
-5. Make one complete Git tree and one atomic commit per logical task; update main only with `force:false` and `expected_sha`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+1. Inspect exact-head storage-hotplug and AI handoff Actions for the NFS kernel-preflight SHA. Require both new NFS failure cases to preserve `etab`, `rmtab`, `xtab` and not create `/etc/exports`; keep existing NFS process/mount lifecycle cases green.
+2. Poll XY-C1 #52805986286 and Wireless DBDC #52805986254 for production SHA `c2869c6...`. Firmware L3 is verified only if Build, TRX verification and artifact upload pass on the same SHA; physical-router L4 remains NOT VERIFIED.
+3. Preserve NFS startup ordering: validate mount inventory and kernel support before touching exports/recovery state; mount and publish exports only after prerequisites pass. Do not weaken existing fail-closed process identity or rollback behavior.
+4. After the NFS preflight regression validates, continue another distinct caller-backed task without repeating the completed Aria2 or USB modeswitch audits.
+5. Keep each logical change atomic with one complete Git tree and one commit; update main only with `force:false` and `expected_sha`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
 
 ## Mandatory handoff checkpoint
 

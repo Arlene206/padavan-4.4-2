@@ -577,6 +577,22 @@ func_start()
 		logger -t "NFS server" "reserved mountpoints changed before startup state setup; refusing to reset NFS state"
 		return 1
 	}
+
+	# Confirm the kernel NFS server support before touching persistent exports
+	# or recovery tables. A missing/unreadable procfs entry must be non-destructive.
+	grep -q nfsd /proc/filesystems
+	filesystem_status=$?
+	if [ "$filesystem_status" -eq 1 ] ; then
+		modprobe -q nfsd || {
+			logger -t "NFS server" "cannot load the nfsd kernel module"
+			return 1
+		}
+	elif [ "$filesystem_status" -ne 0 ] ; then
+		logger -t "NFS server" "cannot inspect /proc/filesystems"
+		return 1
+	fi
+
+	# The module can remain loaded after its control filesystem was unmounted.
 	if ! touch /etc/exports ; then
 		logger -t "NFS server" "cannot create /etc/exports"
 		return 1
@@ -612,19 +628,7 @@ func_start()
 		return 1
 	}
 
-	grep -q nfsd /proc/filesystems
-	filesystem_status=$?
-	if [ "$filesystem_status" -eq 1 ] ; then
-		modprobe -q nfsd || {
-			logger -t "NFS server" "cannot load the nfsd kernel module"
-			return 1
-		}
-	elif [ "$filesystem_status" -ne 0 ] ; then
-		logger -t "NFS server" "cannot inspect /proc/filesystems"
-		return 1
-	fi
 
-	# The module can remain loaded after its control filesystem was unmounted.
 	func_mount_if_needed /proc/fs/nfsd nfsd nfsd || {
 		logger -t "NFS server" "cannot mount the nfsd control filesystem"
 		func_stop || logger -t "NFS server" "NFS startup cleanup after nfsd control mount failure was incomplete"

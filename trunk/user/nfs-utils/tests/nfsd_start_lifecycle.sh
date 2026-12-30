@@ -296,6 +296,37 @@ assert_failed()
 	}
 }
 
+seed_nfs_recovery_state()
+{
+	mkdir -p "$tmp_dir/etc" "$tmp_dir/var/lib/nfs" || exit 1
+	printf '%s\\n' 'preserve-etab' > "$tmp_dir/var/lib/nfs/etab" || exit 1
+	printf '%s\\n' 'preserve-rmtab' > "$tmp_dir/var/lib/nfs/rmtab" || exit 1
+	printf '%s\\n' 'preserve-xtab' > "$tmp_dir/var/lib/nfs/xtab" || exit 1
+}
+
+assert_nfs_recovery_state_preserved()
+{
+	[ -f "$tmp_dir/var/lib/nfs/etab" ] &&
+		[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "preserve-etab" ] || {
+		echo "failed NFS kernel preflight changed etab" >&2
+		exit 1
+	}
+	[ -f "$tmp_dir/var/lib/nfs/rmtab" ] &&
+		[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "preserve-rmtab" ] || {
+		echo "failed NFS kernel preflight changed rmtab" >&2
+		exit 1
+	}
+	[ -f "$tmp_dir/var/lib/nfs/xtab" ] &&
+		[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "preserve-xtab" ] || {
+		echo "failed NFS kernel preflight changed xtab" >&2
+		exit 1
+	}
+	[ ! -e "$tmp_dir/etc/exports" ] || {
+		echo "failed NFS kernel preflight created /etc/exports" >&2
+		exit 1
+	}
+}
+
 # Reusing a PID between its comm and stat observations is UNKNOWN.
 # The FIFO releases the stale daemon name only after publishing a replacement
 # stat record, forcing the two procfs reads to straddle different generations.
@@ -719,12 +750,27 @@ assert_command rpcbind
 assert_no_command exportfs
 
 reset_fixture
+seed_nfs_recovery_state
 : > "$tmp_dir/proc/filesystems"
 status=$(run_command modprobe "" start)
 assert_failed "$status" "nfsd module failure"
 assert_command modprobe
+assert_no_command touch
 assert_no_command mount
 assert_no_command exportfs
+assert_nfs_recovery_state_preserved
+
+reset_fixture
+seed_nfs_recovery_state
+rm -f "$tmp_dir/proc/filesystems"
+mkdir -p "$tmp_dir/proc/filesystems"
+status=$(run_command "" "" start)
+assert_failed "$status" "unreadable nfsd filesystem inventory"
+assert_no_command modprobe
+assert_no_command touch
+assert_no_command mount
+assert_no_command exportfs
+assert_nfs_recovery_state_preserved
 
 reset_fixture
 status=$(run_command mount "" start)
