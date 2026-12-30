@@ -256,7 +256,7 @@ main(void)
 		assert(retry_mkstemp_fp != NULL);
 		assert(mkstemp_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
 		mkstemp_verify_template = 0;
-		assert(fputs("retryable rules\\n", retry_mkstemp_fp) >= 0);
+		assert(fputs("retryable rules", retry_mkstemp_fp) >= 0);
 		assert(firewall_rule_file_finish(
 			retry_mkstemp_fp, retry_mkstemp_template) == 0);
 		assert(snprintf(retry_mkstemp_path, sizeof(retry_mkstemp_path),
@@ -273,7 +273,7 @@ main(void)
 		assert(firewall_rule_file_open(retry_mkstemp_template) == NULL);
 		assert(errno == EINTR);
 		assert(mkstemp_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
-		assert(retry_mkstemp_template[0] == '\\0');
+		assert(retry_mkstemp_template[0] == '\0');
 		mkstemp_verify_template = 0;
 		mkstemp_eintr_remaining = 0;
 		assert(test_directory_entry_count(directory) == 0);
