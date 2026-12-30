@@ -122,6 +122,15 @@ jobs:
           assert "test_custom_text_cannot_override_rc_selected_pppoe_peer" in test
           assert "test_custom_text_cannot_override_rc_selected_l2tp_identity" in test
           assert '{ "plugin", o_special, (void *)loadplugin,' in pppd_options
+          for option in ("logfile", "logfd", "nolog", "nologfd"):
+              assert re.search(r'\{\s*"' + option + r'"\s*,\s*o_(?:special|int)\s*,', pppd_options)
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "open(*argv, O_WRONLY | O_APPEND | O_CREAT | O_EXCL, 0644)" in pppd_options
+          assert "fd = open(*argv, O_WRONLY | O_APPEND);" in pppd_options
+          assert "if (!privileged_option && seteuid(getuid()) == -1)" in pppd_options
+          assert "privileged_option = privileged;" in pppd_options
+          assert "return options_from_file(*argv, 1, 1, privileged_option);" in pppd_options
+          assert "test_custom_text_cannot_redirect_pppd_logging" in ppp_policy_test
           assert "(*init)();" in pppd_options
           assert "the_channel = &pptp_channel;" in pppd_pptp
           for option in ("pptp_server", "pptp_client", "pptp_sock", "pptp_phone", "route_rdgw"):

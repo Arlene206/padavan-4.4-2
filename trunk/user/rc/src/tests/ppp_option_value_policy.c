@@ -31,10 +31,10 @@ test_custom_text_cannot_override_rc_linkname(void)
 
 	/* A comment mentioning linkname is not an active PPP option. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # linkname is RC-owned\nlogfile /tmp/ppp.log",
+		"debug # linkname is RC-owned\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # linkname is RC-owned\nlogfile /tmp/ppp.log") == 0);
+		"debug # linkname is RC-owned\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -70,10 +70,10 @@ test_custom_text_cannot_override_rc_ppp_unit_floor(void)
 
 	/* Mentioning the options in comments is harmless. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # unit and minunit are RC-owned\nlogfile /tmp/ppp.log",
+		"debug # unit and minunit are RC-owned\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # unit and minunit are RC-owned\nlogfile /tmp/ppp.log") == 0);
+		"debug # unit and minunit are RC-owned\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -109,10 +109,10 @@ test_custom_text_cannot_include_unchecked_option_files(void)
 
 	/* Comments are not parsed as recursive option-file directives. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # file and call are disabled for custom text\nlogfile /tmp/ppp.log",
+		"debug # file and call are disabled for custom text\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # file and call are disabled for custom text\nlogfile /tmp/ppp.log") == 0);
+		"debug # file and call are disabled for custom text\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -146,10 +146,10 @@ test_custom_text_cannot_override_rc_selected_l2tp_identity(void)
 
 	/* These names in comments are not active L2TP plugin directives. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # pppol2tp_ifname and pppol2tp_lns_mode are RC-owned\nlogfile /tmp/ppp.log",
+		"debug # pppol2tp_ifname and pppol2tp_lns_mode are RC-owned\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # pppol2tp_ifname and pppol2tp_lns_mode are RC-owned\nlogfile /tmp/ppp.log") == 0);
+		"debug # pppol2tp_ifname and pppol2tp_lns_mode are RC-owned\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -176,10 +176,10 @@ test_custom_text_cannot_attach_to_unselected_pppoe_session(void)
 	}
 
 	assert(ppp_option_text_escape_alloc(
-		"debug # rp_pppoe_sess is disabled by policy\nlogfile /tmp/ppp.log",
+		"debug # rp_pppoe_sess is disabled by policy\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # rp_pppoe_sess is disabled by policy\nlogfile /tmp/ppp.log") == 0);
+		"debug # rp_pppoe_sess is disabled by policy\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -209,10 +209,10 @@ test_custom_text_cannot_override_rc_selected_pppoe_peer(void)
 
 	/* Comments do not set PPPoE peer selectors. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # rp_pppoe_ac and rp_pppoe_service are RC-owned\nlogfile /tmp/ppp.log",
+		"debug # rp_pppoe_ac and rp_pppoe_service are RC-owned\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # rp_pppoe_ac and rp_pppoe_service are RC-owned\nlogfile /tmp/ppp.log") == 0);
+		"debug # rp_pppoe_ac and rp_pppoe_service are RC-owned\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -245,13 +245,38 @@ test_custom_text_cannot_override_rc_selected_pptp_transport(void)
 
 	/* A comment may describe the reserved transport keys harmlessly. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # pptp_server and route_rdgw are RC-owned\nlogfile /tmp/ppp.log",
+		"debug # pptp_server and route_rdgw are RC-owned\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # pptp_server and route_rdgw are RC-owned\nlogfile /tmp/ppp.log") == 0);
+		"debug # pptp_server and route_rdgw are RC-owned\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
+static void
+test_custom_text_cannot_redirect_pppd_logging(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"logfile /tmp/attacker.log",
+		"logfile=/tmp/attacker.log",
+		"logfd 3",
+		"logfd=3",
+		"nolog",
+		"nologfd"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+
+	assert(ppp_option_text_escape("debug\\n# logfile /tmp/attacker.log",
+				      out, sizeof(out)) == 0);
+	assert(strcmp(out, "debug\\n# logfile /tmp/attacker.log") == 0);
+}
+ 
 static void
 test_custom_text_cannot_load_privileged_plugins(void)
 {
@@ -284,10 +309,10 @@ test_custom_text_cannot_load_privileged_plugins(void)
 
 	/* Comments may mention the blocked directive without activating it. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # plugin /tmp/attacker.so is disabled\nlogfile /tmp/ppp.log",
+		"debug # plugin /tmp/attacker.so is disabled\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # plugin /tmp/attacker.so is disabled\nlogfile /tmp/ppp.log") == 0);
+		"debug # plugin /tmp/attacker.so is disabled\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -321,10 +346,10 @@ test_custom_text_cannot_install_unowned_wan_routes_or_proxy_arp(void)
 
 	/* Documentation and unrelated options remain valid. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # defaultroute and proxyarp are managed by rc\nlogfile /tmp/ppp.log",
+		"debug # defaultroute and proxyarp are managed by rc\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # defaultroute and proxyarp are managed by rc\nlogfile /tmp/ppp.log") == 0);
+		"debug # defaultroute and proxyarp are managed by rc\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -365,10 +390,10 @@ test_custom_text_cannot_override_rc_ppp_callbacks(void)
 
 	/* The directives may be mentioned safely in comments. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # set/unset and ip-up-script are RC-owned\nlogfile /tmp/ppp.log",
+		"debug # set/unset and ip-up-script are RC-owned\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # set/unset and ip-up-script are RC-owned\nlogfile /tmp/ppp.log") == 0);
+		"debug # set/unset and ip-up-script are RC-owned\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 
@@ -394,10 +419,10 @@ test_custom_text_cannot_select_character_devices(void)
 
 	/* Character-device lookalikes in comments and regular files remain valid. */
 	assert(ppp_option_text_escape(
-		"# /dev/null is only an example\ndebug\nlogfile /tmp/ppp.log",
+		"# /dev/null is only an example\ndebug\nlcp-echo-interval 15",
 		out, sizeof(out)) == 0);
 	assert(strcmp(out,
-		"# /dev/null is only an example\ndebug\nlogfile /tmp/ppp.log") == 0);
+		"# /dev/null is only an example\ndebug\nlcp-echo-interval 15") == 0);
 }
 
 static void
@@ -450,8 +475,8 @@ test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 	char *escaped = NULL;
 
 	assert(ppp_option_text_escape_alloc(
-		"debug\nlogfile /tmp/a\tfoo", &escaped) == 0);
-	assert(strcmp(escaped, "debug\nlogfile /tmp/a\tfoo") == 0);
+		"debug\nlcp-echo-interval 15", &escaped) == 0);
+	assert(strcmp(escaped, "debug\nlcp-echo-interval 15") == 0);
 	free(escaped);
 
 	escaped = NULL;
@@ -568,10 +593,10 @@ test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 	escaped = NULL;
 
 	assert(ppp_option_text_escape_alloc(
-		"debug # ipparam is only a comment\nlogfile /tmp/ppp.log",
+		"debug # ipparam is only a comment\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # ipparam is only a comment\nlogfile /tmp/ppp.log") == 0);
+		"debug # ipparam is only a comment\nlcp-echo-interval 15") == 0);
 	free(escaped);
 
 	assert(ppp_option_text_escape_alloc(NULL, &escaped) == -1);
@@ -594,6 +619,7 @@ main(void)
 	test_custom_text_cannot_override_rc_ppp_unit_floor();
 	test_custom_text_cannot_include_unchecked_option_files();
 	test_custom_text_cannot_load_privileged_plugins();
+	test_custom_text_cannot_redirect_pppd_logging();
 	test_custom_text_cannot_override_rc_selected_pptp_transport();
 test_custom_text_cannot_attach_to_unselected_pppoe_session();
 	test_custom_text_cannot_override_rc_selected_pppoe_peer();
@@ -636,8 +662,8 @@ test_custom_text_cannot_attach_to_unselected_pppoe_session();
 	assert(errno == EINVAL);
 
 	/* The explicitly multiline user-options field preserves LF/TAB only. */
-	assert(ppp_option_text_escape("debug\nlogfile /tmp/a\tfoo", out, sizeof(out)) == 0);
-	assert(strcmp(out, "debug\nlogfile /tmp/a\tfoo") == 0);
+	assert(ppp_option_text_escape("debug\nlcp-echo-interval 15", out, sizeof(out)) == 0);
+	assert(strcmp(out, "debug\nlcp-echo-interval 15") == 0);
 	assert(ppp_option_text_escape("option 'quoted'\\value", out, sizeof(out)) == 0);
 	assert(strcmp(out, "option \\'quoted\\'\\\\value") == 0);
 	assert(ppp_option_text_escape("bad\rline", out, sizeof(out)) == -1);
