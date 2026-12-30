@@ -3,6 +3,7 @@
 - Exact-head investigation on `ed36bc14d0229329c82194efab99a76e088c6e4e` identified stale source matchers as the common cause of five failures: USB modem #52670825724, firewall #52670825766, process lifecycle #52670825769, XY-C1 #52670825688, and HTTPD #52670825737. The C/runtime policy regressions reached before these assertions passed; the old checks still required `return eval(...)` after `clear_if_route4()` had been correctly normalized.
 - Updated `scripts/check_modem_wan_start_status.py` and the inline source contract in `.github/workflows/httpd-security.yml` to assert errno clear → captured eval → shared errno normalization ordering and reject raw eval returns.
 - Restored the validator-required `## Active task` handoff section. Exact `ef33686847d10c751955ff38992ba21aae2f1770` AI handoff run #52671243300 had failed because the preceding handoff edit removed that literal heading.
+- Immediate post-commit diff review caught that the expanded HTTPD inline Python assertions had lost the surrounding YAML heredoc indentation. Corrected the block indentation in this follow-up; the exact-SHA workflow must still validate it.
 - No production C source changed in this checker/documentation correction. No local tests or firmware build were available; exact-SHA Actions for the resulting commit must confirm all corrections.
 
 ---
