@@ -500,11 +500,6 @@ require('$(INSTALL_BIN) $(PKG_BUILD_DIR)/AdGuardHome $(ROMFSDIR)/usr/bin/AdGuard
 require('dir_$(CONFIG_FIRMWARE_INCLUDE_ADGUARDHOME)' in user_makefile and
         '+= adguardhome' in user_makefile,
         "user package graph must retain the firmware configuration gate")
-require('return adguardhome_run_action("stop");' in adguard_stop and
-        'return adguardhome_run_action("start");' in adguard_start and
-        'return adguardhome_run_action("restart");' in adguard_restart and
-        'int restart_adguardhome(void)' in services,
-        "RC stop/start/restart wrappers must use the ROMFS-installed launcher through the status adapter")
 action_runner = function_body(
     services, "adguardhome_run_action(const char *action)"
 )
@@ -512,6 +507,11 @@ adguard_stop = function_body(services, "int stop_adguardhome(void){")
 adguard_start = function_body(services, "start_adguardhome(void)")
 adguard_restart = function_body(services, "int restart_adguardhome(void){")
 boot_services = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+require('return adguardhome_run_action("stop");' in adguard_stop and
+        'return adguardhome_run_action("start");' in adguard_start and
+        'return adguardhome_run_action("restart");' in adguard_restart and
+        'int restart_adguardhome(void)' in services,
+        "RC stop/start/restart wrappers must use the ROMFS-installed launcher through the status adapter")
 require('service_enabled_mode_status(' in adguard_start and
         '"AdGuardHome", "adg_enable", &adg_mode' in adguard_start and
         'if (config_status != 0)' in adguard_start and

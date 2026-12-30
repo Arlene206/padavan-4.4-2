@@ -1,3 +1,11 @@
+## 2026-12-29 — Fix AdGuardHome checker declaration order
+
+- Exact SHA `3366a371d801ef10493496244349c5734eeb4443`, AdGuardHome config/security #52682016206 passed shell syntax, AdGuardHome secret/config publication regression, and the shared GNU89 ASan/UBSan child-wait-status regression. It then failed the final Python source checker with `NameError: adguard_stop is not defined`.
+- The checker had placed the new wrapper assertions before creating `adguard_stop`, `adguard_start` and `adguard_restart` function-body variables. Moved extraction above the assertions; no product source changed.
+- Parent main: `9c7e4199fb83081d29d3360da2e70af61bc8d49b`. Fresh exact-SHA AdGuardHome validation is required.
+
+---
+
 ## 2026-12-29 — Fix compacted AliDDNS start-dispatch assertion
 
 - Exact SHA `53e16074bcc0b072c0b925ea8403581401d219d6` AliDDNS workflow #52681766313 passed shell syntax, signed API transport, public IPv4 lookup, WAN IPv6 discovery, DNS/custom-script/lifecycle-lock tests, configuration fingerprint, CA bootstrap/default-script boot, HMAC privacy, and the shared GNU89 ASan/UBSan service-status regression. Its last source-contract step failed because it removed whitespace from `start_service` then searched for a string that still contained spaces.
