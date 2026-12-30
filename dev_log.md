@@ -1,3 +1,13 @@
+## 2026-12-30 — Fix one-shot NTP stale errno and verify the checker
+
+- Source commit `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5` clears errno immediately before `refresh_ntp()` launches one-shot ntpd, so the captured errno cannot leak from NVRAM transaction teardown or the previous ntpd stop operation. The checker asserts reset-before-eval and capture-after-eval.
+- Watchdog run #52747938903 initially failed because the new Python checker used `str.rfind(sub, launch)`; the second argument is the starting offset, so it searched after launch and missed the preceding reset. This was a test-checker defect.
+- Checker correction commit `0a0c5ee703a0f26211a6048a208b7e736d2f56ca` changes this to `refresh.rfind("errno = 0;", 0, launch)`. Exact current-SHA runs Watchdog #52748244072 and HTTPD Authentication/Security #52748244006 both PASS.
+- On exact source SHA `7164f862...`, Process inventory #52747938788 (158/158 steps), NVRAM boundary #52747938860, DNSMasq #52747938946, process lifecycle #52747939095, HTTPD Authentication #52747938792, HTTPD daemon lifecycle #52747938952, timezone NVRAM #52747938895 and AP/router mode #52747938854 all PASS.
+- Exact source SHA `7164f862...` firmware validation remained in progress at checkpoint: XY-C1 #52747938855 was building (TRX check pending); Wireless DBDC #52747938863 was building both JCG-836PRO/MT7615 and JCG-Q10Pro/MT7915 images (TRX checks/artifacts pending). Poll these before claiming firmware validation.
+- Added regression coverage on separate checker commits: WAN up/down hook/detect status boundaries `1321dd88d700d6c7bdbad968f247406507d7fddb` (WAN route run #52747159887 PASS; HTTPD auth #52747160041 PASS) and DNSMasq rollback checker whitespace contract `811a11b5c09e01ce505a32a7bf25e5c0c6c9a168` (DNSMasq #52747037292 PASS).
+- Reviewed WAN IPv4, WAN IPv6, PPPoE/MWAN, detect_link and VPN server status/rollback boundaries; no further production change was justified. WAN IPv6 eval uses the errno-resetting `WAN6_EVAL_STATUS` wrapper.
+- No local firmware build, MIPS/uClibc runtime test or physical-router test was performed. `dev_log.md` remains well below the 120-record / 384-KiB rotation guard.
 ## 2026-12-30 — Exact-SHA optional daemon and handoff validation completed
 
 - Confirmed all three exact push workflows for `4c3fd6383645d5a8f77849a254e43ad103a8686d` PASS: Process inventory/lifecycle #52744291046, HTTPD Authentication/Security #52744291244, and LLTD lifecycle #52744291025. The Process job's optional-daemon policy compile/run step 86 and combined vlmcsd/iperf3 status-propagation source check step 91 passed; the complete job finished successfully.

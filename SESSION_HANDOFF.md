@@ -7,40 +7,68 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- This checkpoint is based on main `b19f25b1cc07ad8a77217ff05a402cc9c8664d63`; the resulting documentation commit is its direct child. Fetch live `main` before any next write.
+- Current main: `0a0c5ee703a0f26211a6048a208b7e736d2f56ca` (this handoff update must be a direct child). Fetch live `main` before every write and never reuse a stale expected SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, handoff/relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
 - Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering, fail-closed process identity and rollback behavior.
 
-## Active task
+## Work completed in this development pass
 
-### Source fix completed
+### DNSMasq rollback checker
 
-- `b931e82dce57577f511be2d007091c2d0eaa9478` fixes `stop_vlmcsd()` and `stop_iperf3()` in `trunk/user/rc/src/services.c`. Each now captures errno immediately after `eval()`, normalizes the child wait/exit result through `rc_service_eval_failure_errno()`, restores the errno-style result, then invokes `optional_daemon_stop_status()`.
-- Previously, a nonzero child exit code (for example 37 or 127) could escape as a service status while errno was EIO. That leaked a non-errno wait status into the shared stop aggregation.
-- The same commit extends `tests/optional_daemon_policy.c`: child exit statuses 1/37/127/255 map to EIO; a true launcher execution error preserves ENOENT; success stays zero despite stale errno. The checker verifies capture → normalize → restore → process postcondition ordering.
-- `4c3fd6383645d5a8f77849a254e43ad103a8686d` corrects the checker-only token expectations to match the regression's array/loop form. It does not change production source or test semantics.
-- The preceding runtime NVRAM reset investigation is closed without a source change: `router_runtime_nvram_reset_apply()` validates the complete batch, attempts all resets and preserves the first failure's status/errno. Existing regressions cover a later independent failure and a first failure with zero errno; no defect was demonstrated.
+- `811a11b5c09e01ce505a32a7bf25e5c0c6c9a168` corrects whitespace expectations in `scripts/check_dnsmasq_start_rollback.py`. The checker was comparing compacted source against tokens with all spaces removed; the actual normalizer collapses whitespace to single spaces.
+- Exact push run DNSMasq lifecycle #52747037292 on this checker commit: PASS.
 
-## Verification boundary
+### WAN hook and detector status contracts
 
-- Exact source/test SHA `4c3fd6383645d5a8f77849a254e43ad103a8686d`: all three triggered push workflows PASS — Process inventory and lifecycle fail-closed #52744291046, HTTPD Authentication and Security #52744291244, and LLTD daemon lifecycle #52744291025.
-- Process inventory job #52744291046 completed successfully. Its optional-daemon policy compile/run step #86 and combined SCUT/vlmcsd/iperf3/mentohust/ttyd/OpenSSH/Dropbear status-propagation source check step #91 both PASS; the complete job finished with all numbered validation steps successful.
-- Exact documentation checkpoint SHA `b19f25b1cc07ad8a77217ff05a402cc9c8664d63`: 8/8 triggered Actions PASS. This includes AI handoff documentation contract #52744976089, MiniUPnP regressions #52744975956/#52744976003/#52744976034/#52744976040/#52744976064/#52744976124, and 802.1x event-loop/RADIUS safety #52744976029.
-- Parent source SHA `b931e82dce57577f511be2d007091c2d0eaa9478`: 42/46 runs completed successfully; two overlapping runs were cancelled and replaced by the passing exact-`4c3fd638...` Process/HTTPD checks. Two production verification jobs remain IN_PROGRESS: XY-C1 Firmware Validation #52744198145 and Wireless DBDC production cross-build #52744198148. Re-poll these before claiming firmware-build validation.
-- Earlier AI handoff failures were diagnosed from exact logs: #52743696197 found a missing mandatory accuracy checkpoint; #52744103060 then found missing cross-session mandate/structured handoff headings. The required text and sections were added; the latest exact handoff validator #52744976089 is PASS.
+- `1321dd88d700d6c7bdbad968f247406507d7fddb` extends `scripts/check_wan_detect_wan_status.py` to require an immediate `errno = 0` before each WAN up/down `script_postw` hook and `/usr/bin/detect.sh` eval, followed by `rc_service_eval_failure_errno()` before first-error aggregation.
+- Live `net_wan.c` was inspected at the four call sites before commit; all four production boundaries already met the required contract, so this slice strengthened regression coverage rather than changing production C.
+- Exact push runs: WAN route operation status #52747159887 PASS; HTTPD Authentication and Security #52747160041 PASS.
+
+### Watchdog one-shot NTP stale-errno fix
+
+- `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5` changes `trunk/user/rc/src/watchdog.c::refresh_ntp()`: clear `errno` immediately before `eval("/usr/sbin/ntpd", ...)`, then capture that command's errno. Previously NVRAM snapshot/transaction cleanup or the preceding ntpd stop could leave stale errno, which the one-shot launch path then captured and restored as though it came from this eval.
+- The same commit adds a source-contract assertion in `scripts/check_watchdog_ntp_lifecycle.py` for the reset immediately before eval and errno capture after it.
+- The first watchdog run #52747938903 on `7164f862...` failed only because the new checker used Python `str.rfind(sub, launch)`; the second argument is a starting offset, so that search excluded the reset before launch. This was a checker bug, not a failed production assertion.
+- `0a0c5ee703a0f26211a6048a208b7e736d2f56ca` fixes the checker call to `refresh.rfind("errno = 0;", 0, launch)`, searching the prefix before the launch as intended. The source fix itself is unchanged.
+- Exact push runs on the checker-fix SHA `0a0c5ee...`: watchdog signal lifecycle #52748244072 PASS; HTTPD Authentication and Security #52748244006 PASS.
+
+### Additional caller review
+
+- Reviewed WAN IPv4 hook/detector call paths, PPPoE/MWAN launch status, detect_link launcher rollback, VPN server callbacks, and WAN IPv6 eval wrappers/teardown status aggregation.
+- Confirmed WAN IPv6 eval operations route through `WAN6_EVAL_STATUS`, which clears errno and normalizes child wait status; detect_link clears errno before launch and maps a normal child failure to EIO before rollback.
+- No further source change was justified by these reviews. In particular, do not change formatting-only oddities in `net_wan6.c` without a proven behavior defect and regression test.
+
+## Exact-SHA verification boundary
+
+- SHA `811a11b...`: DNSMasq lifecycle #52747037292 PASS.
+- SHA `1321dd8...`: WAN route operation status #52747159887 PASS and HTTPD Authentication/Security #52747160041 PASS.
+- Product/source SHA `7164f862...` completed these relevant push workflows successfully:
+  - Process inventory and lifecycle fail-closed #52747938788 PASS (job completed all 158/158 steps).
+  - NVRAM transaction boundary audit #52747938860 PASS.
+  - DNSMasq lifecycle #52747938946 PASS.
+  - Process lifecycle inventory #52747939095 PASS.
+  - HTTPD Authentication and Security #52747938792 PASS.
+  - HTTPD daemon lifecycle #52747938952 PASS.
+  - RC timezone environment NVRAM failure #52747938895 PASS.
+  - AP/router mode regression #52747938854 PASS.
+  - Watchdog signal lifecycle #52747938903 initially FAIL due solely to the checker `rfind` offset bug described above; corrected checker was verified on exact child SHA `0a0c5ee...` by #52748244072 PASS.
+- Two firmware validations on exact product/source SHA `7164f862...` remain IN_PROGRESS at this checkpoint:
+  - XY-C1 Firmware Validation #52747938855: preceding 57 steps PASS; step 58 `Build XY-C1` still running, TRX verification step 59 pending.
+  - Wireless DBDC production cross-build #52747938863: both JCG-836PRO (MT7615 DBDC) and JCG-Q10Pro (MT7915 DBDC) jobs still in step 9 `Cross-build firmware`; binary/TRX verification and artifact upload pending.
+- Exact current main SHA `0a0c5ee...`: Watchdog #52748244072 PASS and HTTPD Authentication/Security #52748244006 PASS. These checker-focused triggers do not replace the pending firmware validation on source SHA `7164f862...`.
 - No local firmware build, MIPS/uClibc runtime test or physical-router test was performed. Target runtime and physical L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; confirm it is the direct child of `b19f25b1cc07ad8a77217ff05a402cc9c8664d63` unless another GPT has advanced it. Never reuse a stale expected SHA.
-2. Re-poll the two still-running exact-source checks: XY-C1 #52744198145 and Wireless DBDC #52744198148 on source SHA `b931e82...`. Inspect job-level build/TRX/artifact outcomes; do not imply they validate the later checker-only commit.
-3. Continue focused caller-backed status review in `net_wan.c`: trace the `script_postw` up/down eval results and subsequent `detect.sh` paths to their API/aggregation boundaries. The VPN server callbacks reviewed in this pass normalize child failures and expose -1 plus errno; do not alter them without a demonstrated leak. Fix only a proven status leak with a regression and an exact-SHA Actions check.
+1. Poll XY-C1 run #52747938855 and Wireless DBDC run #52747938863, both tied to product/source SHA `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`. Inspect the complete build result, TRX validation steps and uploaded artifacts. If either fails, inspect its failing job log and fix that specific issue; do not infer results from workflow status alone.
+2. While either build remains PENDING, continue independent focused review of `net_wan6.c` teardown and adjacent IPv6 route ownership/rollback callers. Change source only for a demonstrated status/rollback defect, add a focused regression, commit one complete tree and inspect Actions for that exact SHA.
+3. Fetch live `main` before any write; current expected base after this handoff commit will be its resulting direct child of `0a0c5ee703a0f26211a6048a208b7e736d2f56ca`. The frozen backup remains read-only.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository and branch state, re-poll Actions for the latest source SHA, and reconcile any relevant PENDING-to-PASS/FAIL transitions. Confirm that the handoff's current main SHA, verification boundary, and first next task are accurate. If all checkpoint facts and the first action already remain accurate, explicitly conclude the check with no file change and no no-op commit; otherwise update this handoff and `dev_log.md` with the verified facts.
+The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository and branch state, re-poll Actions for the latest source SHA, and reconcile relevant PENDING-to-PASS/FAIL transitions. Confirm that the handoff's current main SHA, verification boundary, and first next action are accurate. If all checkpoint facts and the first action already remain accurate, explicitly conclude the check with no file change and no no-op commit; otherwise update this handoff and `dev_log.md` with verified facts.
 
 ## Execution rules
 
