@@ -339,13 +339,22 @@ networkmap_write_client_table(unsigned int *valid_count)
 					      "/tmp/static_ip.inf");
 }
 
-static void
+static int
 net_clients_reset(void)
 {
-	int lock;
-	int status;
+	int lock, lock_errno, status;
 
+	errno = 0;
 	lock = file_lock("networkmap");
+	lock_errno = errno;
+	status = networkmap_output_file_lock_status(lock, lock_errno);
+	if (status != 0) {
+		errno = status;
+		NMP_DEBUG("networkmap snapshot lock acquisition failed during reset: %d\n",
+			  status);
+		return -1;
+	}
+
 	net_clients_release();
 	status = networkmap_write_text_file("/tmp/static_ip.inf", "");
 	if (status == 0)
@@ -354,18 +363,28 @@ net_clients_reset(void)
 		NMP_DEBUG("networkmap reset snapshot publication failed: %d\n", errno);
 	file_unlock(lock);
 	nvram_set_int_temp("networkmap_fullscan", 1);
+	return 0;
 }
 
-static void
+static int
 net_clients_update(void)
 {
-	int lock;
-	int status;
+	int lock, lock_errno, status;
 	char count_text[16];
 	int count_length;
 	unsigned int valid_count;
 
+	errno = 0;
 	lock = file_lock("networkmap");
+	lock_errno = errno;
+	status = networkmap_output_file_lock_status(lock, lock_errno);
+	if (status != 0) {
+		errno = status;
+		NMP_DEBUG("networkmap snapshot lock acquisition failed during update: %d\n",
+			  status);
+		return -1;
+	}
+
 	status = networkmap_write_client_table(&valid_count);
 	if (status == 0) {
 		count_length = snprintf(count_text, sizeof(count_text), "%u",
@@ -382,8 +401,8 @@ net_clients_update(void)
 	if (status != 0)
 		NMP_DEBUG("networkmap snapshot publication failed: %d\n", errno);
 	file_unlock(lock);
+	return 0;
 }
-
 static int
 is_same_subnet(struct in_addr *ip1, struct in_addr *ip2, struct in_addr *msk)
 {
@@ -857,8 +876,9 @@ nmap_receive_arp(void)
 	if (!daemon_exit && !networkmap_fullscan)
 		need_update_file |= nmap_ping_hosts_again();
 
-	if (!daemon_exit && need_update_file)
-		net_clients_update();
+	if (!daemon_exit && need_update_file &&
+	    net_clients_update() < 0)
+		return -1;
 
 	if (receive_error != 0) {
 		errno = receive_error;
@@ -876,7 +896,8 @@ nmap_iterate(void)
 		if (scan_now == 0) {
 			if (nmap_init() < 0)
 				return -1;
-			net_clients_reset();
+			if (net_clients_reset() < 0)
+				return -1;
 			if (scan_block)
 				arp_proc_fetch();
 		}

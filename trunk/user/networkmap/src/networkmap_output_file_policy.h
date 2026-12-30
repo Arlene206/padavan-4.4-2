@@ -7,6 +7,15 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+/* A failed file lock must never authorize an unlocked snapshot write. */
+static inline int
+networkmap_output_file_lock_status(int lock_fd, int saved_errno)
+{
+	if (lock_fd >= 0)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
 static inline int
 networkmap_output_file_open(const char *destination, char *temp_path,
 			    size_t temp_path_size, mode_t mode, FILE **stream)

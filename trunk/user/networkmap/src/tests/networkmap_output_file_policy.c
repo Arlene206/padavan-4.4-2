@@ -80,6 +80,16 @@ static void test_temp_path_bounds_are_checked(const char *dir)
 	assert(networkmap_output_file_open(dst, tmp, sizeof(tmp), 0644, &fp) == -1);
 	assert(errno == ENAMETOOLONG && fp == NULL);
 }
+static void test_snapshot_lock_status_rejects_unlocked_writes(void)
+{
+	/* Descriptor zero is valid; only negative descriptors mean lock failure. */
+	assert(networkmap_output_file_lock_status(0, 0) == 0);
+	assert(networkmap_output_file_lock_status(3, EBUSY) == 0);
+	assert(networkmap_output_file_lock_status(-1, EACCES) == EACCES);
+	assert(networkmap_output_file_lock_status(-1, 0) == EIO);
+	assert(networkmap_output_file_lock_status(-2, -1) == EIO);
+}
+
 int main(void)
 {
 	char dir_template[] = "/tmp/networkmap-output.XXXXXX";
@@ -90,10 +100,11 @@ int main(void)
 	test_aborted_snapshot_preserves_previous_file(dir);
 	test_failed_rename_removes_staging_file(dir);
 	test_temp_path_bounds_are_checked(dir);
+	test_snapshot_lock_status_rejects_unlocked_writes();
 	snprintf(path, sizeof(path), "%s/static_ip.inf", dir); unlink(path);
 	snprintf(path, sizeof(path), "%s/static_ip.num", dir); unlink(path);
 	snprintf(path, sizeof(path), "%s/sentinel", dir); unlink(path);
 	assert(rmdir(dir) == 0);
-	puts("networkmap static-IP snapshot symlink and atomic-publication policy: PASS");
+	puts("networkmap static-IP snapshot locking, symlink and atomic-publication policy: PASS");
 	return 0;
 }

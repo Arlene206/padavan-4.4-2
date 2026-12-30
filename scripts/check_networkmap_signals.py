@@ -861,6 +861,39 @@ for token in (
 ):
     assert token in lease_file_test, token
 
+lock_status_policy = function_body(
+    output_policy, "networkmap_output_file_lock_status(")
+assert "if (lock_fd >= 0)" in lock_status_policy
+assert "saved_errno > 0 ? saved_errno : EIO" in lock_status_policy
+assert "networkmap_output_file_lock_status(0, 0) == 0" in output_test
+assert "networkmap_output_file_lock_status(-1, EACCES) == EACCES" in output_test
+assert "networkmap_output_file_lock_status(-1, 0) == EIO" in output_test
+for signature in (
+    "net_clients_reset(void)",
+    "net_clients_update(void)",
+):
+    snapshot_writer = function_body(source, signature)
+    lock_call = snapshot_writer.index('lock = file_lock("networkmap");')
+    lock_capture = snapshot_writer.index("lock_errno = errno;", lock_call)
+    lock_check = snapshot_writer.index(
+        "networkmap_output_file_lock_status(lock, lock_errno)", lock_capture)
+    reject = snapshot_writer.index("if (status != 0)", lock_check)
+    unlocked_return = snapshot_writer.index("return -1;", reject)
+    first_write = min(
+        index for index in (
+            snapshot_writer.find("networkmap_write_text_file("),
+            snapshot_writer.find("networkmap_write_client_table("),
+        ) if index >= 0
+    )
+    assert lock_call < lock_capture < lock_check < reject < unlocked_return < first_write
+    assert "errno = 0;" in snapshot_writer[:lock_call]
+    assert "file_unlock(lock);" in snapshot_writer
+assert "if (net_clients_reset() < 0)" in function_body(source, "nmap_iterate(void)")
+assert "net_clients_update() < 0" in function_body(source, "nmap_receive_arp(void)")
+assert "networkmap snapshot lock acquisition failed during reset" in source
+assert "networkmap snapshot lock acquisition failed during update" in source
+assert "networkmap static-IP snapshot locking, symlink and atomic-publication policy: PASS" in output_test
+
 table_writer = function_body(source, "networkmap_write_client_table(")
 assert 'networkmap_output_file_open("/tmp/static_ip.inf"' in table_writer
 assert 'networkmap_output_file_publish(fp, temp_path,' in table_writer
