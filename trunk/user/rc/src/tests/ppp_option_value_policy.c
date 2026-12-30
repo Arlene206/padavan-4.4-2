@@ -253,6 +253,24 @@ test_custom_text_cannot_override_rc_selected_pptp_transport(void)
 }
 
 static void
+test_custom_text_cannot_load_pap_credentials_from_a_file(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"+ua /etc/shadow",
+		"+ua=/etc/shadow",
+		"+ua /tmp/attacker.credentials"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+}
+
+static void
 test_custom_text_cannot_expose_pap_passwords(void)
 {
 	char out[128];
@@ -636,6 +654,7 @@ main(void)
 	test_custom_text_cannot_override_rc_ppp_unit_floor();
 	test_custom_text_cannot_include_unchecked_option_files();
 	test_custom_text_cannot_load_privileged_plugins();
+	test_custom_text_cannot_load_pap_credentials_from_a_file();
 	test_custom_text_cannot_expose_pap_passwords();
 	test_custom_text_cannot_redirect_pppd_logging();
 	test_custom_text_cannot_override_rc_selected_pptp_transport();

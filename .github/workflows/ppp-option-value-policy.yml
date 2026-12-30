@@ -14,6 +14,7 @@ on:
       - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
@@ -36,6 +37,7 @@ on:
       - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
@@ -75,6 +77,7 @@ jobs:
           net = read_source("trunk/user/rc/src/net_ppp.c")
           pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
           pppd_upap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/upap.c")
+          pppd_auth = read_source("trunk/user/pppd/ppp-2.4.7/pppd/auth.c")
           pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
           pppd_tty = read_source("trunk/user/pppd/ppp-2.4.7/pppd/tty.c")
           pppd_header = read_source("trunk/user/pppd/ppp-2.4.7/pppd/pppd.h")
@@ -139,6 +142,13 @@ jobs:
           assert "if (!hide_password)" in pppd_upap
           assert 'ppp_option_text_reject_option(out, "show-password")' in policy
           assert "test_custom_text_cannot_expose_pap_passwords" in ppp_policy_test
+          assert '{ "+ua", o_special, (void *)setupapfile,' in pppd_auth
+          assert 'ufile = fopen(fname, "r");' in pppd_auth
+          assert 'fgets(u, MAXNAMELEN - 1, ufile)' in pppd_auth
+          assert 'fgets(p, MAXSECRETLEN - 1, ufile)' in pppd_auth
+          assert 'strlcpy(passwd, p, sizeof(passwd));' in pppd_auth
+          assert 'ppp_option_text_reject_option(out, "+ua")' in policy
+          assert "test_custom_text_cannot_load_pap_credentials_from_a_file" in ppp_policy_test
           assert "(*init)();" in pppd_options
           assert "the_channel = &pptp_channel;" in pppd_pptp
           for option in ("pptp_server", "pptp_client", "pptp_sock", "pptp_phone", "route_rdgw"):
