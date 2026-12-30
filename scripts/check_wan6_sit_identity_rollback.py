@@ -567,7 +567,7 @@ assert (
 # A successful interface-presence probe must not leave stale errno attached to
 # the subsequent tunnel-delete operation.
 stop_delete = stop_sit_compact.index(
-    'errno=0;returneval("ip","tunnel","del",IFNAME_SIT);'
+    'errno=0;returnWAN6_EVAL_STATUS(eval("ip","tunnel","del",IFNAME_SIT));'
 )
 stop_absent = stop_sit_compact.index("if(!interface_present)return0;")
 assert stop_absent < stop_delete
