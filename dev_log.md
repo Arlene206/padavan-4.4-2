@@ -1,3 +1,9 @@
+## 2026-12-30 — Fail closed on AliDDNS provider-query retry backoff failure
+
+- The AliDDNS retry loop in `arDdnsUpdate()` made up to three `query_recordid` attempts, but ignored failure of the one-second backoff. A failed sleep therefore proceeded immediately to another provider request, bypassing the intended request pacing.
+- The retry loop now records the original sleep status, logs the failed pacing wait, records the ordinary update-failure state, and returns before any subsequent provider request. A focused lifecycle regression injects status 73 and asserts exactly one API query, exactly one failed sleep, one failure-state update, and exact status propagation. The Python source contract requires the same fail-closed behavior.
+- No network call is made by the test; Actions for the resulting exact commit SHA must validate the shell and source contracts.
+
 ## 2026-12-30 — Repair roadmap size overflow; retain concurrent AliDDNS cooldown fix
 
 - Exact checker follow-up `1e9dcac71ccf93e9af22499521356b895d16986e`: FRP #52788475069 PASS and all eight other non-documentation workflows PASS. AI handoff contract #52788475060 FAILED only because `REFACTOR_ROADMAP.md` measured 132,092 bytes, exceeding the 131,072-byte limit by 1,020 bytes.

@@ -1933,7 +1933,16 @@ arDdnsUpdate() {
 		else
 			logger -t "【AliDDNS动态域名】" "查询记录失败，拒绝在查询错误时添加新记录"
 		fi
-		[ "$I" -gt 0 ] && sleep 1
+		if [ "$I" -gt 0 ]; then
+			if sleep 1; then
+				:
+			else
+				aliddns_retry_sleep_status=$?
+				logger -t "AliDDNS" "查询重试间隔sleep失败(status=$aliddns_retry_sleep_status)，终止重试以避免连续请求"
+				aliddns_update_failed || :
+				return "$aliddns_retry_sleep_status"
+			fi
+		fi
 	done
 
 	timestamp=$(date -u "+%Y-%m-%dT%H%%3A%M%%3A%SZ")

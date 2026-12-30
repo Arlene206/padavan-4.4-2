@@ -1178,6 +1178,13 @@ require('aliddns_restart x' in restart_dispatch and
         '&& aliddns_restart x' in restart_keep and
         not re.search(r"(?m)&&\s+aliddns_restart\s*$", restart_keep),
         "missing-keeper and missing-curl recovery must enter the explicit bounded retry/cooldown mode")
+update_body = function_body(source, "arDdnsUpdate() {")
+require('if sleep 1; then' in update_body and
+        'aliddns_retry_sleep_status=$?' in update_body and
+        'return "$aliddns_retry_sleep_status"' in update_body and
+        "查询重试间隔sleep失败" in update_body and
+        "AliDDNS query retry backoff failure aborts before another provider request: PASS" in lifecycle_test,
+        "AliDDNS query retries must abort and persist a failure when the rate-limit backoff sleep fails")
 restart_cancel = function_body(source, "aliddns_restart_cancel_requested() {")
 restart_loop = function_body(source, "aliddns_restart () {")
 nvram_writer = function_body(source, "aliddns_nvram_write_checked() {")

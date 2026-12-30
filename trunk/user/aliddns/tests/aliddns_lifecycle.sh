@@ -49,6 +49,7 @@ extract_function "aliddns_lifecycle_control_start() {"
 extract_function "aliddns_start_keeper() {"
 extract_function "aliddns_check () {"
 extract_function "aliddns_keep () {"
+extract_function "arDdnsUpdate() {"
 extract_function "aliddns_lifecycle_locked_action() {"
 extract_function "aliddns_lifecycle_lock_run() {"
 extract_function "aliddns_keeper_read_start_time() {"
@@ -64,6 +65,58 @@ extract_function "aliddns_find_keeper_pids() {"
 extract_function "aliddns_stop_keeper() {"
 extract_function "aliddns_close () {"
 . "$FUNCTIONS"
+
+# A failed provider-query backoff must stop retries instead of immediately
+# issuing another request and bypassing the intended rate-limit interval.
+(
+	UPDATE_QUERY_LOG="$TEST_DIR/update-retry-query.log"
+	UPDATE_FAILURE_LOG="$TEST_DIR/update-retry-failure.log"
+	: > "$UPDATE_QUERY_LOG"
+	: > "$UPDATE_FAILURE_LOG"
+	UPDATE_SLEEP_CALLS=0
+	query_recordid() {
+		printf 'query\n' >> "$UPDATE_QUERY_LOG"
+		printf '%s\n' '{"Code":"InvalidAccessKeyId"}'
+		return 0
+	}
+	aliddns_response_ok() { return 1; }
+	aliddns_ipv4_valid() { return 0; }
+	aliddns_update_failed() {
+		printf 'failed\n' >> "$UPDATE_FAILURE_LOG"
+		return 1
+	}
+	logger() { :; }
+	sleep() {
+		UPDATE_SLEEP_CALLS=$((UPDATE_SLEEP_CALLS + 1))
+		return 73
+	}
+	IPv6=0
+	hostIP=203.0.113.7
+	update_status=0
+	if arDdnsUpdate; then
+		echo "AliDDNS query retry continued after backoff sleep failed" >&2
+		exit 1
+	else
+		update_status=$?
+	fi
+	[ "$update_status" -eq 73 ] || {
+		echo "AliDDNS retry sleep failure status changed to $update_status" >&2
+		exit 1
+	}
+	[ "$(wc -l < "$UPDATE_QUERY_LOG" | tr -d ' ')" -eq 1 ] || {
+		echo "AliDDNS issued another provider query after retry backoff failed" >&2
+		exit 1
+	}
+	[ "$UPDATE_SLEEP_CALLS" -eq 1 ] || {
+		echo "AliDDNS retried after a failed retry backoff sleep" >&2
+		exit 1
+	}
+	[ "$(wc -l < "$UPDATE_FAILURE_LOG" | tr -d ' ')" -eq 1 ] || {
+		echo "AliDDNS retry sleep failure did not persist the ordinary update-failure state" >&2
+		exit 1
+	}
+)
+echo "AliDDNS query retry backoff failure aborts before another provider request: PASS"
 
 # A numeric zero is not a Linux process start_time generation. The keeper
 # identity reader must preserve UNKNOWN so this record cannot reach signal gates.
