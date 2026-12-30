@@ -396,7 +396,6 @@ full_restart_ipv6(int ipv6_type_old)
 		lltd_config_status = ipv6_lltd_restart_enabled_status(
 			&lltd_configured_enabled);
 		operation_errno = errno;
-		errno = 0;
 		lltd_config_status = wan6_lltd_restart_config_status(
 			lltd_config_status, lltd_configured_enabled,
 			&lltd_restart_enabled);
