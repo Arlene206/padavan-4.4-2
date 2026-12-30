@@ -1,3 +1,11 @@
+## 2026-12-30 — Fix duplicate return-type token in USB printer rollback helper
+
+- Exact production XY-C1 run #52804270278 for source SHA `642545b547a13aace14018bfec1c7b04a1a905f5` FAILED while compiling the RC component. The causal diagnostic was `services_usb.c:1343:8: error: two or more data types in declaration specifiers` at the new helper's `static int`.
+- Inspection showed the earlier source replacement began at the old function name, leaving its preceding standalone `int` in place before the new comment and `static int` declaration. The resulting `int /* comment */ static int` is invalid C. Removed only that stale return-type token; the helper and public wrapper retain their intended signatures.
+- Extended `check_usb_printer_firmware_stop.py` to assert the complete documented `static int usb_printer_stop_spoolers_with_rollback_unlocked(void)` declaration and reject a preceding standalone `int`, preventing a source-only contract from overlooking this compile-time boundary error.
+- The preceding checker/docs SHA `84aadcd7e44f6d577a90487c62b0d349f42fe617` had USB storage #52804857777 PASS; AI docs #52804857883, HTTPD #52804857717, 802.1x #52804857791 and six MiniUPnP workflows PASS. Its XY-C1 workflow #52804857840 was host-only and skipped Build/TRX/artifact because no production firmware input changed. This source fix requires a fresh exact-head target build. No local checkout or cross-toolchain was available; no firmware L3 or router L4 claim.
+- Paths: `trunk/user/rc/src/services_usb.c`, `scripts/check_usb_printer_firmware_stop.py`, `SESSION_HANDOFF.md`, `dev_log.md`. Parent main SHA: `84aadcd7e44f6d577a90487c62b0d349f42fe617`.
+
 ## 2026-12-30 — Align safe-remove source contract with USB printer rollback
 
 - Exact parent SHA `d4cc2e5daaa66116951cea5048eab89482331ec5`: Process fail-closed #52803846029 PASS; USB storage hotplug #52803846090 failed at the final `scripts/check_storage_safe_remove.py` check. The log shows the preceding embedded full caller graph printed PASS, including printer reconfigure transaction ordering. The failing assertion still required `stop_usb_printer_spoolers_unlocked()` inside `usb_printer_spoolers_start_transaction()`, while production correctly calls `usb_printer_stop_spoolers_with_rollback_unlocked()`.

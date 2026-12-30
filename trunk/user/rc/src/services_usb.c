@@ -1334,7 +1334,6 @@ usb_printer_stop_rollback_restore_unlocked(unsigned int running_mask)
 	return first_status;
 }
 
-int
 /*
  * The caller holds the shared printer lifecycle lock across this snapshot,
  * stop and any compensating restart. Share the same transaction with firmware

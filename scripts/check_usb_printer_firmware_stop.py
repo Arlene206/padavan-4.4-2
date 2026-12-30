@@ -68,6 +68,15 @@ snapshot = function_body(
 restore = function_body(
     usb, "usb_printer_stop_rollback_restore_unlocked(unsigned int running_mask)"
 )
+rollback_declaration = """/*
+ * The caller holds the shared printer lifecycle lock across this snapshot,
+ * stop and any compensating restart. Share the same transaction with firmware
+ * shutdown and reconfigure/restart so a partial stop cannot strand the group.
+ */
+static int
+usb_printer_stop_spoolers_with_rollback_unlocked(void)"""
+assert rollback_declaration in usb
+assert "\nint\n" + rollback_declaration not in usb
 rollback_helper = function_body(
     usb, "usb_printer_stop_spoolers_with_rollback_unlocked(void)"
 )
