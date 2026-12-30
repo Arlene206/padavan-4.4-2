@@ -5981,6 +5981,39 @@ dnsmasq_restart = c_function_body(services_source, "restart_dhcpd_locked(void)")
 assert "get_ap_mode_status(&is_ap_mode)" in dnsmasq_restart
 assert "prepare_dns_dhcpd(is_ap_mode, &service_enabled)" in dnsmasq_restart
 assert "DNSMasq restart aborted because AP/router mode cannot be verified" in dnsmasq_restart
+
+dnsmasq_start = c_function_body(
+    services_source, "start_dns_dhcpd_locked(int is_ap_mode)"
+)
+dnsmasq_restart = c_function_body(services_source, "restart_dhcpd_locked(void)")
+for dnsmasq_body, result_name, rollback_call in (
+    (dnsmasq_start, "status", 'dnsmasq_rollback_failed_start(\n\t\t\tstatus, start_errno, 0, "start"'),
+    (dnsmasq_restart, "start_status", 'dnsmasq_rollback_failed_start(\n\t\t\tstart_status, start_errno, was_running, "restart"'),
+):
+    launch_at = dnsmasq_body.index('launch_status = eval("/usr/sbin/dnsmasq");')
+    launch_errno_at = dnsmasq_body.index("launch_errno = errno;", launch_at)
+    confirm_at = dnsmasq_body.index("dnsmasq_confirm_started(launch_status)", launch_errno_at)
+    failure_at = dnsmasq_body.index("if (" + result_name + " != 0)", confirm_at)
+    classify_at = dnsmasq_body.index(
+        "rc_service_eval_failure_errno(launch_status, launch_errno)", failure_at
+    )
+    readiness_errno_at = dnsmasq_body.index(
+        "rc_service_start_failure_errno(" + result_name + ", errno)", classify_at
+    )
+    rollback_at = dnsmasq_body.index(rollback_call, readiness_errno_at)
+    assert launch_at < launch_errno_at < confirm_at < failure_at < classify_at < readiness_errno_at < rollback_at
+    assert "start_errno = launch_status != 0 ?" in dnsmasq_body[failure_at:rollback_at]
+
+dnsmasq_rollback_source = services_source[
+    services_source.rindex("static int\ndnsmasq_rollback_failed_start("):
+]
+dnsmasq_rollback_body = c_function_body(
+    dnsmasq_rollback_source, "dnsmasq_rollback_failed_start("
+)
+assert "int start_status, int start_errno, int was_running" in dnsmasq_rollback_source
+assert "start_status > 0 ? start_status" not in dnsmasq_rollback_body
+assert "start_status, start_errno, dnsmasq_rollback_stop" in dnsmasq_rollback_body
+
 samba_header = c_function_body(services_source, "write_smb_conf_header(FILE *fp)")
 assert "get_ap_mode_status(&is_ap_mode)" in samba_header
 assert "is_dhcpd_enabled_status(is_ap_mode, &dhcp_enabled)" in samba_header

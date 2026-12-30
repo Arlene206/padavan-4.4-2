@@ -5129,8 +5129,7 @@ stop_pppoe_mwan_interfaces(void)
 	cleanup_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup");
 	if (cleanup_status == 0)
 		return 0;
-	saved_errno = errno > 0 ? errno :
-		(cleanup_status > 0 ? cleanup_status : EIO);
+	saved_errno = rc_service_eval_failure_errno(cleanup_status, errno);
 	logmessage(LOGNAME,
 		   "multi-WAN macvlan cleanup failed (status=%d, errno=%d)",
 		   cleanup_status, saved_errno);

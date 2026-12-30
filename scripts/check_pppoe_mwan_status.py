@@ -403,6 +403,21 @@ require(
     "multi-WAN regression must cover credential escaping/injection, partial launch and symlink paths",
 )
 
+
+mwan_cleanup = function_body(WAN, "stop_pppoe_mwan_interfaces(void)")
+mwan_eval = mwan_cleanup.index('cleanup_status = eval("/usr/bin/mwan.sh"')
+mwan_errno = mwan_cleanup.index(
+    "saved_errno = rc_service_eval_failure_errno(cleanup_status, errno);",
+    mwan_eval,
+)
+mwan_log = mwan_cleanup.index("logmessage(", mwan_errno)
+mwan_restore = mwan_cleanup.index("errno = saved_errno;", mwan_log)
+require(
+    mwan_eval < mwan_errno < mwan_log < mwan_restore
+    and "(cleanup_status > 0 ? cleanup_status : EIO)" not in mwan_cleanup,
+    "PPPoE-MWAN cleanup must not treat the wait status as errno",
+)
+
 rpl2tp_start = function_body(PPP, "start_rpl2tp(int unit)")
 session_start = 'status = eval("/usr/sbin/l2tp-control", "start-session 0.0.0.0");'
 session_gate = rpl2tp_start.index(session_start)

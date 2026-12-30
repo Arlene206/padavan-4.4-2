@@ -1900,7 +1900,7 @@ dnsmasq_restore_previous_daemon_if_stopped(
 }
 
 static int dnsmasq_rollback_failed_start(
-	int start_status, int was_running, const char *operation,
+	int start_status, int start_errno, int was_running, const char *operation,
 	struct dnsmasq_generated_files_snapshot *files,
 	const struct dnsmasq_static_arp_snapshot *previous,
 	const struct dnsmasq_static_arp_snapshot *current);
@@ -1909,7 +1909,7 @@ int
 start_dns_dhcpd_locked(int is_ap_mode)
 {
 	int service_enabled = 0;
-	int status, arp_status, rollback_status, launch_status, lan_status;
+	int status, arp_status, rollback_status, launch_status, launch_errno, start_errno, lan_status;
 	struct dnsmasq_static_arp_snapshot previous_ethers, current_ethers;
 	struct dnsmasq_generated_files_snapshot static_hosts_snapshot;
 
@@ -1978,15 +1978,19 @@ start_dns_dhcpd_locked(int is_ap_mode)
 	}
 	errno = 0;
 	launch_status = eval("/usr/sbin/dnsmasq");
+	launch_errno = errno;
 	status = dnsmasq_confirm_started(launch_status);
 	if (status != 0) {
+		start_errno = launch_status != 0 ?
+			rc_service_eval_failure_errno(launch_status, launch_errno) :
+			rc_service_start_failure_errno(status, errno);
 		if (launch_status != 0)
 			logmessage(LOGNAME, "cannot launch DNSMasq after configuration publication (status=%d)", launch_status);
 		else
 			logmessage(LOGNAME, "DNSMasq launch returned success but no running process appeared within %d seconds",
 				   DNSMASQ_START_WAIT_ATTEMPTS - 1);
 		status = dnsmasq_rollback_failed_start(
-			status, 0, "start", &static_hosts_snapshot,
+			status, start_errno, 0, "start", &static_hosts_snapshot,
 			&previous_ethers, &current_ethers);
 		return status;
 	}
@@ -2096,18 +2100,15 @@ dnsmasq_rollback_wait(void *context, unsigned int seconds)
 
 static int
 dnsmasq_rollback_failed_start(
-	int start_status, int was_running, const char *operation,
+	int start_status, int start_errno, int was_running, const char *operation,
 	struct dnsmasq_generated_files_snapshot *files,
 	const struct dnsmasq_static_arp_snapshot *previous,
 	const struct dnsmasq_static_arp_snapshot *current)
 {
-	int start_errno;
 	int stop_status = 0, snapshot_status, restore_daemon_status;
 	int scan_error = 0;
 	enum process_presence presence = PROCESS_PRESENCE_UNKNOWN;
 
-	start_errno = start_status > 0 ? start_status :
-		(errno > 0 ? errno : EIO);
 	(void)detached_daemon_start_rollback_with_grace_ops(
 		start_status, start_errno, dnsmasq_rollback_stop,
 		dnsmasq_rollback_scan, dnsmasq_rollback_wait, NULL, 1U, 3U,
@@ -2193,7 +2194,7 @@ restart_dhcpd_locked(void)
 	int is_ap_mode, ap_mode_status, prepare_status;
 	int stop_status, stop_errno, stop_postcondition, arp_status;
 	int rollback_status, restore_daemon_status;
-	int scan_error = 0, launch_status, start_status;
+	int scan_error = 0, launch_status, launch_errno, start_status, start_errno;
 	struct dnsmasq_static_arp_snapshot previous_ethers, current_ethers;
 	struct dnsmasq_generated_files_snapshot static_hosts_snapshot;
 	enum process_presence initial_presence, final_presence;
@@ -2288,15 +2289,19 @@ restart_dhcpd_locked(void)
 	}
 	errno = 0;
 	launch_status = eval("/usr/sbin/dnsmasq");
+	launch_errno = errno;
 	start_status = dnsmasq_confirm_started(launch_status);
 	if (start_status != 0) {
+		start_errno = launch_status != 0 ?
+			rc_service_eval_failure_errno(launch_status, launch_errno) :
+			rc_service_start_failure_errno(start_status, errno);
 		if (launch_status != 0)
 			logmessage(LOGNAME, "DNSMasq restart launch failed (status=%d); no unvalidated fallback attempted", launch_status);
 		else
 			logmessage(LOGNAME, "DNSMasq restart returned success but no running process appeared within %d seconds",
 				   DNSMASQ_START_WAIT_ATTEMPTS - 1);
 		start_status = dnsmasq_rollback_failed_start(
-			start_status, was_running, "restart", &static_hosts_snapshot,
+			start_status, start_errno, was_running, "restart", &static_hosts_snapshot,
 			&previous_ethers, &current_ethers);
 		return start_status;
 	}
@@ -3774,7 +3779,7 @@ miniupnpd_rollback_wait(void *context, unsigned int seconds)
 static int
 start_upnp_locked(void)
 {
-	int ret, launch_status, start_status, start_errno, read_status;
+	int ret, launch_status, launch_errno, start_status, start_errno, read_status;
 	int lan_identity_status;
 	int rollback_status, rollback_scan_error = 0;
 	int i_proto_use, i_upnp_secure, i_http_lanport;
@@ -3979,6 +3984,7 @@ start_upnp_locked(void)
 
 	errno = 0;
 	launch_status = eval("/usr/bin/miniupnpd");
+	launch_errno = errno;
 	start_status = miniupnpd_confirm_started(launch_status);
 	if (start_status != 0) {
 		/*
@@ -3986,8 +3992,9 @@ start_upnp_locked(void)
 		 * already be active even when the startup wait/inventory fails.
 		 * Roll it back under the already-held MiniUPnP lifecycle lock.
 		 */
-		start_errno = errno > 0 ? errno :
-			(start_status > 0 ? start_status : EIO);
+		start_errno = launch_status != 0 ?
+			rc_service_eval_failure_errno(launch_status, launch_errno) :
+			rc_service_start_failure_errno(start_status, errno);
 		/*
 		 * The launcher can leave a child that becomes visible after the first
 		 * stop/ABSENT sample. Keep the lifecycle lock across a bounded grace
@@ -5668,8 +5675,7 @@ start_ddns_locked(int clear_cache)
 		"--exec-mode", "compat");
 	launch_errno = errno;
 	if (launch_status != 0) {
-		start_errno = launch_errno > 0 ? launch_errno :
-			(launch_status > 0 ? launch_status : EIO);
+		start_errno = rc_service_eval_failure_errno(launch_status, launch_errno);
 		logmessage(LOGNAME, "Inadyn launcher failed (status=%d)", launch_status);
 		return inadyn_rollback_failed_start(
 			launch_status, start_errno, "launcher",

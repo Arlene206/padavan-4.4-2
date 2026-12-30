@@ -194,6 +194,23 @@ require("rc_wan_nvram_copy_snapshot(" in NVRAM_POLICY and
         "NVRAM snapshot helper must clear partial tuple data on error")
 require("inadyn_ddns_enabled_status" in DDNS_ENABLE_POLICY,
         "DDNS enable-state parser must preserve backend errors")
+
+inadyn_start = function_body(SERVICES_SOURCE, "start_ddns_locked(int clear_cache)")
+inadyn_launch = inadyn_start.index('launch_status = eval("/bin/inadyn"')
+inadyn_launch_errno = inadyn_start.index("launch_errno = errno;", inadyn_launch)
+inadyn_launch_failure = inadyn_start.index("if (launch_status != 0)", inadyn_launch_errno)
+inadyn_errno_decode = inadyn_start.index(
+    "start_errno = rc_service_eval_failure_errno(launch_status, launch_errno);",
+    inadyn_launch_failure,
+)
+inadyn_rollback = inadyn_start.index("inadyn_rollback_failed_start(", inadyn_errno_decode)
+require(
+    inadyn_launch < inadyn_launch_errno < inadyn_launch_failure
+    < inadyn_errno_decode < inadyn_rollback
+    and "(launch_status > 0 ? launch_status : EIO)" not in inadyn_start,
+    "Inadyn launcher must not reuse a child exit status as errno",
+)
+
 ddns_restart = function_body(SERVICES_SOURCE, "restart_ddns(void)")
 restart_lock = ddns_restart.index('inadyn_lifecycle_lock_acquire_status("restart", &lock_fd)')
 restart_checked = ddns_restart.index("rc_ddns_restart_checked(")

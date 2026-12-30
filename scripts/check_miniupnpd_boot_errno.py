@@ -24,6 +24,7 @@ def region(source: str, start: str, end: str) -> str:
 
 def main() -> None:
     source = (ROOT / "trunk/user/rc/src/services.c").read_text()
+    services_ex = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
     boot = region(
         source,
         "start_services_once(int is_ap_mode, int *fatal_rollback_status)",
@@ -100,6 +101,20 @@ def main() -> None:
         '"UPnP pre-service containment failed (status=%d errno=%d)"' in preflight
         and "upnp_result.status, upnp_result.saved_errno" in preflight,
         "UPnP pre-service stop failure must be logged with its saved errno",
+    )
+
+
+    launch_region = region(
+        services_ex,
+        'launch_status = eval("/usr/bin/miniupnpd");',
+        "if (miniupnpd_failed_start_may_leave_daemon(rollback_presence))",
+    )
+    launch_compact = "".join(launch_region.split())
+    require(
+        "launch_errno=errno;" in launch_compact
+        and "start_errno=launch_status!=0?rc_service_eval_failure_errno(launch_status,launch_errno):rc_service_start_failure_errno(start_status,errno);" in launch_compact
+        and "(start_status>0?start_status:EIO)" not in launch_compact,
+        "MiniUPnP startup must distinguish launcher wait status from readiness status",
     )
 
     print("MiniUPnP PID 1 boot errno and pre-service containment contract: PASS")
