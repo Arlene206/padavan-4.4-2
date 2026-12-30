@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize Adbyby lifecycle launcher wait statuses
+
+- Caller-backed review found the RC stop/start/restart/update wrappers returned raw positive `eval()` child wait statuses. Firmware rollback calls `start_adbyby()` through an errno-style service callback, and the other wrappers feed the notification/action result contract; shell exits such as 1 or 17 could therefore leak as unrelated errno values.
+- Added one Adbyby action adapter for all four operations. It clears/captures operation errno, maps failed child wait status through `rc_service_eval_failure_errno()`, logs the raw status, restores normalized errno after diagnostics, and returns the errno-style status. Protected-listener authorization and the launcher's serialized action boundary remain unchanged.
+- Extended the existing Adbyby source contract to pin normalization order and each wrapper's routing. Added the shared GNU89 ASan/UBSan status regression to the Adbyby workflow and its push/pull path filters, covering child statuses 1, 17, 127 and 255 as `EIO`.
+- Parent main: `9847301c17aa441233439cdaf0c1ff38f5b07148`. Exact-head Actions validation is pending at commit creation. No local full checkout, MIPS firmware build or physical-router validation is claimed.
+
+---
+
 ## 2026-12-29 — Repair DNS Forwarder source-checker newline marker
 
 - Post-commit review of `f91c05a3849d6574f8105112c9525836da5a2020` found that the new `function_body()` signature in `check_dns_forwarder_launch.py` contained a doubled backslash, so Python searched for the literal characters `\\n` rather than the newline between the C return type and function name. The DNS workflow would fail its source-contract lookup before exercising the regression suite.

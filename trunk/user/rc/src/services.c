@@ -3691,9 +3691,30 @@ int restart_wireguard(void){
 #endif
 
 #if defined(APP_ADBYBY)
+static int
+adbyby_run_action(const char *action)
+{
+	int launch_status, launch_errno, failure_errno;
+
+	/* eval() reports a child wait status, not an errno-style service result. */
+	errno = 0;
+	launch_status = eval("/usr/bin/adbyby.sh", action);
+	launch_errno = errno;
+	if (launch_status == 0)
+		return 0;
+
+	failure_errno = rc_service_eval_failure_errno(
+		launch_status, launch_errno);
+	logmessage(LOGNAME,
+		   "Adbyby %s launcher failed (status=%d, errno=%d)",
+		   action, launch_status, failure_errno);
+	errno = failure_errno;
+	return failure_errno;
+}
+
 int stop_adbyby(void)
 {
-	return eval("/usr/bin/adbyby.sh", "stop");
+	return adbyby_run_action("stop");
 }
 
 /*
@@ -3723,7 +3744,6 @@ adbyby_start_authorization_status(void)
 int
 start_adbyby(void)
 {
-	int start_status;
 	int adbyby_mode;
 	int config_status = service_enabled_mode_status(
 		"Adbyby", "adbyby_enable", &adbyby_mode);
@@ -3737,10 +3757,7 @@ start_adbyby(void)
 	if (config_status != 0)
 		return config_status;
 
-	start_status = eval("/usr/bin/adbyby.sh", "start");
-	if (start_status != 0)
-		logmessage(LOGNAME, "Adbyby launcher failed (status=%d)", start_status);
-	return start_status;
+	return adbyby_run_action("start");
 }
 
 int
@@ -3751,7 +3768,7 @@ restart_adbyby(void)
 
 	if (status != 0)
 		return status;
-	return eval("/usr/bin/adbyby.sh", "restart");
+	return adbyby_run_action("restart");
 }
 
 int
@@ -3762,7 +3779,7 @@ update_adb(void)
 
 	if (status != 0)
 		return status;
-	return eval("/usr/bin/adbyby.sh", "updateadb");
+	return adbyby_run_action("updateadb");
 }
 #endif
 

@@ -12,6 +12,8 @@ FIREWALL_TEST = ROOT / "trunk/user/adbyby/tests/firewall_snapshot.sh"
 IP_RULE_TEST = ROOT / "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh"
 WORKFLOW = ROOT / ".github/workflows/adbyby-config-stability.yml"
 SERVICE = ROOT / "trunk/user/rc/src/services.c"
+SERVICE_STATUS = ROOT / "trunk/user/rc/src/service_start_status.h"
+SERVICE_STATUS_TEST = ROOT / "trunk/user/rc/src/tests/service_start_status.c"
 LIFECYCLE_TEST = ROOT / "trunk/user/adbyby/tests/lifecycle_lock.sh"
 STOP_TEST = ROOT / "trunk/user/adbyby/tests/adbyby_stop_postcondition.sh"
 START_TEST = ROOT / "trunk/user/adbyby/tests/adbyby_start_postcondition.sh"
@@ -53,6 +55,8 @@ firewall_test = FIREWALL_TEST.read_text(encoding="utf-8")
 ip_rule_test = IP_RULE_TEST.read_text(encoding="utf-8")
 workflow = WORKFLOW.read_text(encoding="utf-8")
 service = SERVICE.read_text(encoding="utf-8")
+service_status = SERVICE_STATUS.read_text(encoding="utf-8")
+service_status_test = SERVICE_STATUS_TEST.read_text(encoding="utf-8")
 lifecycle_test = LIFECYCLE_TEST.read_text(encoding="utf-8")
 stop_test = STOP_TEST.read_text(encoding="utf-8")
 start_test = START_TEST.read_text(encoding="utf-8")
@@ -120,10 +124,60 @@ if not refresh_match:
 refresh_rules = refresh_match.group(1)
 recovery = function_body(source, "adbyby_recover_managed_rules")
 restore_rule_file = function_body(source, "adbyby_restore_managed_rule_file")
+action_runner_match = re.search(
+    r"(?ms)^static int\s+adbyby_run_action\s*\(\s*const char \*action\s*\)\s*\{(.*?)^\}",
+    service,
+)
+if not action_runner_match:
+    fail("missing C function adbyby_run_action(const char *action)")
+action_runner = action_runner_match.group(1)
+stop_match = re.search(r"(?ms)int\s+stop_adbyby\s*\(\s*void\s*\)\s*\{(.*?)^\}", service)
+start_match = re.search(r"(?ms)int\s+start_adbyby\s*\(\s*void\s*\)\s*\{(.*?)^\}", service)
 restart_match = re.search(r"(?ms)int\s+restart_adbyby\s*\(\s*void\s*\)\s*\{(.*?)^\}", service)
-if not restart_match:
-    fail("missing C function int restart_adbyby(void)")
+update_match = re.search(r"(?ms)int\s+update_adb\s*\(\s*void\s*\)\s*\{(.*?)^\}", service)
+if not all((stop_match, start_match, restart_match, update_match)):
+    fail("missing an Adbyby RC lifecycle wrapper")
+stop_adbyby = stop_match.group(1)
+start_adbyby = start_match.group(1)
 restart_adbyby = restart_match.group(1)
+update_adb = update_match.group(1)
+
+launch_at = action_runner.index('launch_status = eval("/usr/bin/adbyby.sh", action);')
+errno_clear_at = action_runner.rfind("errno = 0;", 0, launch_at)
+errno_capture_at = action_runner.index("launch_errno = errno;", launch_at)
+success_gate_at = action_runner.index("if (launch_status == 0)", errno_capture_at)
+normalize_at = action_runner.index(
+    "failure_errno = rc_service_eval_failure_errno(", success_gate_at
+)
+log_at = action_runner.index("logmessage(", normalize_at)
+errno_restore_at = action_runner.index("errno = failure_errno;", log_at)
+failure_return_at = action_runner.index("return failure_errno;", errno_restore_at)
+require(
+    errno_clear_at < launch_at < errno_capture_at < success_gate_at
+    < normalize_at < log_at < errno_restore_at < failure_return_at
+    and "return launch_status;" not in action_runner,
+    "Adbyby launch adapter must normalize wait status and restore errno after diagnostics",
+)
+require(
+    "rc_service_eval_failure_errno(int status, int operation_errno)" in service_status
+    and "test_eval_child_exit_status_is_not_errno" in service_status_test
+    and "rc_service_eval_failure_errno(1, 0) == EIO" in service_status_test
+    and "rc_service_eval_failure_errno(17, 0) == EIO" in service_status_test
+    and "rc_service_eval_failure_errno(127, 0) == EIO" in service_status_test
+    and "rc_service_eval_failure_errno(255, 0) == EIO" in service_status_test,
+    "shared GNU89 service-status regression must cover launcher child exit mapping",
+)
+require('return adbyby_run_action("stop");' in stop_adbyby,
+        "Adbyby stop must normalize launcher wait status")
+require(
+    start_adbyby.index("adbyby_start_authorization_status();")
+    < start_adbyby.index('return adbyby_run_action("start");'),
+    "Adbyby start must retain protected-listener authorization before launch",
+)
+require('return adbyby_run_action("restart");' in restart_adbyby,
+        "Adbyby restart must normalize launcher wait status")
+require('return adbyby_run_action("updateadb");' in update_adb,
+        "Adbyby update must normalize launcher wait status")
 
 require("adbyby_prepare_custom_config_files" in active_add_rules and "grep -v" not in active_add_rules and
         "return 1" in add_rules,
@@ -823,6 +877,8 @@ paths = (
     "trunk/user/adbyby/tests/firewall_snapshot.sh",
     "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh",
     "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/service_start_status.h",
+    "trunk/user/rc/src/tests/service_start_status.c",
     "scripts/check_adbyby_hosts_config.py",
 )
 filters = workflow.split("jobs:", 1)[0]
