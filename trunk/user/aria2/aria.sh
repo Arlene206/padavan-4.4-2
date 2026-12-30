@@ -144,21 +144,26 @@ aria_process_download_dir_identity()
 # shell text that may contain spaces, newlines or option-looking values.
 aria_cmdline_count_option_prefix()
 {
-	aria_cmdline_option_prefix="00$1"
 	aria_cmdline_option_rest="$aria_identity_cmdline_hex"
+	aria_cmdline_option_token=
 	aria_cmdline_option_count=0
-	while :; do
-		case "$aria_cmdline_option_rest" in
-			*"$aria_cmdline_option_prefix"*) ;;
-			*) break ;;
-		esac
-		aria_cmdline_option_rest=${aria_cmdline_option_rest#*"$aria_cmdline_option_prefix"}
-		aria_cmdline_option_count=$((aria_cmdline_option_count + 1))
-		case "$aria_cmdline_option_rest" in
-			*00*) aria_cmdline_option_rest=${aria_cmdline_option_rest#*00} ;;
-			*) break ;;
-		esac
+	# Scan complete hex byte pairs. Searching for "00" as plain text can
+	# overlap the low nibble of an adjacent byte and split a token mid-byte.
+	while [ -n "$aria_cmdline_option_rest" ]; do
+		aria_cmdline_option_byte=${aria_cmdline_option_rest%"${aria_cmdline_option_rest#??}"}
+		aria_cmdline_option_rest=${aria_cmdline_option_rest#??}
+		if [ "$aria_cmdline_option_byte" = "00" ]; then
+			case "$aria_cmdline_option_token" in
+				"$1"*) aria_cmdline_option_count=$((aria_cmdline_option_count + 1)) ;;
+			esac
+			aria_cmdline_option_token=
+		else
+			aria_cmdline_option_token="${aria_cmdline_option_token}${aria_cmdline_option_byte}"
+		fi
 	done
+	case "$aria_cmdline_option_token" in
+		"$1"*) aria_cmdline_option_count=$((aria_cmdline_option_count + 1)) ;;
+	esac
 }
 
 # Verify the daemon's fixed launch contract, including uniqueness of every

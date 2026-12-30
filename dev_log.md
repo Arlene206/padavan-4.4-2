@@ -1,3 +1,11 @@
+## 2026-12-30 — Count NUL-delimited Aria2 argv options on byte boundaries
+
+- Exact-head Aria2 workflow #52800262272 on `b70f3491a785e1f381d74a5db05f5903c784ce3e` passed shell syntax, source-contract checks and the shared Optware lifecycle-lock regression, then failed its process identity suite at the pre-existing baseline `installed aria2c executable was not inventoried (1)` before reaching the new DHT cases.
+- Root cause: `aria_cmdline_count_option_prefix()` searched the raw hex string for text `00`. A byte whose low hex nibble is zero overlaps the following NUL delimiter, so shell substring removal could leave half a byte and misalign subsequent argv-token scans. That made required options/counts dependent on adjacent byte values.
+- The counter now walks exactly two hex characters at a time, closes a token only on the complete byte `00`, and counts option prefixes per complete argument. The source checker enforces byte alignment; this also hardens existing duplicate checks for `--dir`, `--input-file`, and config/session arguments.
+- Paths: `trunk/user/aria2/aria.sh`, `scripts/check_aria2_process_identity.py`, `REFACTOR_ROADMAP.md`, `SESSION_HANDOFF.md`, `dev_log.md`. Base SHA `b70f3491a785e1f381d74a5db05f5903c784ce3e`; this is a focused correction to the immediately preceding Aria2 DHT identity slice.
+- No local shell test, MIPS build or hardware test is claimed. Exact-head Aria2 Actions must rerun the complete regression suite on this correction SHA.
+
 ## 2026-12-30 — Bind Aria2 DHT state paths into managed process identity
 
 - The launcher always supplies `--dht-file-path` and `--dht-file-path6` below the fd-7-pinned config root, but `aria_process_cmdline_matches()` did not validate either option. Its fake-procfs fixture also omitted them, so a process with the correct executable, fd 7/fd 9 and core session argv could pass identity matching while redirecting DHT state outside the managed config tree.
