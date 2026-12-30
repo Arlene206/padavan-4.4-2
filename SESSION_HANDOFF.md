@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Immediately before this checker-driven correction, live `main` was `7178eee04a6cbfcf71b68ff0aa8fce39a6ee0616` (a direct documentation-only child of `88bcfd834af594804d1b3b69f51191cc86bd0228`). This correction commit is its direct child. Fetch live `main` before every write and never assume a stale expected SHA.
+- Immediately before this validator-driven heading correction, live `main` was `917dc3f2b95f964cc9d2cf48576a230d1a15972a` (a direct child of the prior handoff correction). This heading correction commit is its direct child. Fetch live `main` before every write and never assume a stale expected SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, handoff/relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -45,7 +45,7 @@ This repository is one continuing development stream across GPT conversations. R
 - Confirmed WAN IPv6 eval operations route through `WAN6_EVAL_STATUS`, which clears errno and normalizes child wait status; detect_link clears errno before launch and maps a normal child failure to EIO before rollback.
 - No further source change was justified by these reviews. In particular, do not change formatting-only oddities in `net_wan6.c` without a proven behavior defect and regression test.
 
-## Exact-SHA verification boundary
+## Verification boundary
 
 - SHA `811a11b...`: DNSMasq lifecycle #52747037292 PASS.
 - SHA `1321dd8...`: WAN route operation status #52747159887 PASS and HTTPD Authentication/Security #52747160041 PASS.
@@ -69,7 +69,7 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` first. Immediately before this correction it was `7178eee04a6cbfcf71b68ff0aa8fce39a6ee0616`; verify that the new correction is its direct child. Poll the AI handoff documentation contract for the correction SHA and repair any remaining exact-checker failure.
+1. Fetch live `main` first. Immediately before this exact-heading correction it was `917dc3f2b95f964cc9d2cf48576a230d1a15972a`; verify that this correction is its direct child. Poll the AI handoff documentation contract for the new exact head; the checker requires the literal heading `## Verification boundary`.
 2. Poll XY-C1 #52747938855 and Wireless DBDC #52747938863 on product/source SHA `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`; inspect TRX validation and artifacts. The seven other source-independent workflows on SHA `7178eee...` already passed; the handoff validator was the only failure.
 3. While firmware builds remain PENDING, continue independent focused review of `net_wan6.c` teardown and adjacent IPv6 route ownership/rollback callers. Change source only for a demonstrated defect, add a focused regression, commit one complete tree and inspect Actions for that exact SHA. The frozen backup remains read-only.
 

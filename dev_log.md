@@ -1,3 +1,8 @@
+## 2026-12-30 — Restore exact verification-boundary heading required by validator
+
+- AI handoff contract #52749260132 on exact SHA `917dc3f2b95f964cc9d2cf48576a230d1a15972a` found one remaining exact-heading mismatch: the handoff used `## Exact-SHA verification boundary`, while `scripts/check_ai_handoff_docs.py` requires literal `## Verification boundary`.
+- Renamed the heading without changing the underlying verified CI facts. The prior failure was documentation structure only; the seven sibling MiniUPnP/802.1x workflows on `917dc3f...` passed, and the new exact-head handoff validation must be polled.
+- This follows the prior fix for the same checker’s exact `## Active task` requirement; both required headings are now present alongside `## Current repository state` and `## Exact first action for the next GPT`.
 ## 2026-12-30 — Restore required Active task handoff section
 
 - The AI handoff documentation contract failed on exact SHAs `88bcfd834af594804d1b3b69f51191cc86bd0228` (#52748875767) and `7178eee04a6cbfcf71b68ff0aa8fce39a6ee0616` (#52748991148). Both failed the same step 4 assertion: the live handoff lacked exact required heading `## Active task`; no archive-integrity or source test failure was reported.
