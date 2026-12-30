@@ -68,9 +68,8 @@ static char wsd_sequence[UUIDLEN], wsd_endpoint[UUIDLEN];
 static void set_seed(void)
 {
 	FILE *fp = fopen("/etc/machine-id", "r");
-	unsigned long seed;
-
-	time((time_t *)&seed);
+	time_t now = time(NULL);
+	unsigned long seed = (unsigned long)now;
 
 	if (fp) {
 		unsigned long s;

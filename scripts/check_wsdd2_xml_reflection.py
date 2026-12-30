@@ -48,6 +48,12 @@ assert "isspace(" not in boot_info_parser
 assert "wsd_boot_info_is_space" in BOOT_INFO_POLICY
 assert "wsd_boot_info_empty_line_result" in BOOT_INFO_POLICY
 assert "wsd_boot_info_duplicate_value" in BOOT_INFO_POLICY
+seed_start = SOURCE.index("static void set_seed(void)")
+seed_end = SOURCE.index("static void uuid_random(", seed_start)
+seed_initializer = SOURCE[seed_start:seed_end]
+assert "time_t now = time(NULL);" in seed_initializer
+assert "unsigned long seed = (unsigned long)now;" in seed_initializer
+assert "time((time_t *)&seed)" not in seed_initializer
 assert "wsd_boot_info_key_matches" in BOOT_INFO_POLICY
 assert "wsd_boot_info_key_matches(bootinfo[i].key, str, keylen)" in boot_info_parser
 assert "test_boot_info_key_matching_requires_exact_length" in BOOT_INFO_TEST
