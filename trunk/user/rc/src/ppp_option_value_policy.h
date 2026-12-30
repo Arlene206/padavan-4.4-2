@@ -270,8 +270,9 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 		return -1;
 	/*
 	 * This validator handles WAN custom text only; serial/USB modem option files
-	 * do not pass through it. The xl2tpd WAN path leaves pppd on tty_channel,
-	 * where init/connect/disconnect/welcome/pty run privileged commands.
+	 * do not pass through it. xl2tpd can use kernel PPPoL2TP, but forced or
+	 * unavailable kernel mode falls back to pppd's tty_channel, where init,
+	 * connect, disconnect, welcome and pty run privileged commands.
 	 * Keep RC-owned callbacks, their environment, and WAN identity authoritative.
 	 * Recursive includes, plugin loads and user set/unset directives bypass the
 	 * audited model or execute privileged code outside it.

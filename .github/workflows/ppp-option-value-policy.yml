@@ -7,6 +7,11 @@ on:
       - "trunk/user/rc/src/ppp_option_value_policy.h"
       - "trunk/user/rc/src/tests/ppp_option_value_policy.c"
       - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/xl2tpd/src/xl2tpd.c"
+      - "trunk/user/xl2tpd/src/network.c"
+      - "trunk/user/xl2tpd/src/Makefile"
+      - "trunk/user/xl2tpd/src/control.c"
+      - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
@@ -22,6 +27,11 @@ on:
       - "trunk/user/rc/src/ppp_option_value_policy.h"
       - "trunk/user/rc/src/tests/ppp_option_value_policy.c"
       - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/xl2tpd/src/xl2tpd.c"
+      - "trunk/user/xl2tpd/src/network.c"
+      - "trunk/user/xl2tpd/src/Makefile"
+      - "trunk/user/xl2tpd/src/control.c"
+      - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
@@ -118,8 +128,14 @@ jobs:
           assert "if (seen_devnam[seen_idx])" in pppoe_plugin
           assert "seen_devnam[seen_idx] = 1;" in pppoe_plugin
           assert "the_channel = &pppol2tp_channel;" in pppol2tp_plugin
-          # L2TP's xl2tpd pppoptfile points at the WAN options file. Unlike
-          # PPPoE/PPTP, this launch path keeps pppd on tty_channel.
+          # xl2tpd has a runtime kernel PPPoL2TP path and a userspace PTY
+          # fallback. The same WAN options file is parsed after either channel
+          # is selected, so privileged TTY hooks are blocked for both modes.
+          pppd_xl2tpd = read_source("trunk/user/xl2tpd/src/xl2tpd.c")
+          xl2tpd_network = read_source("trunk/user/xl2tpd/src/network.c")
+          xl2tpd_makefile = read_source("trunk/user/xl2tpd/src/Makefile")
+          xl2tpd_control = read_source("trunk/user/xl2tpd/src/control.c")
+          xl2tpd_file = read_source("trunk/user/xl2tpd/src/file.c")
           assert "the_channel = &tty_channel;" in pppd_tty
           assert pppd_main.index("tty_init();") < pppd_main.index("options_from_file(_PATH_SYSOPTIONS")
           for option in ("init", "connect", "disconnect", "welcome", "pty"):
@@ -128,13 +144,43 @@ jobs:
           assert '{ "socket", o_string,' in pppd_tty
           for hook in ("initializer", "connector", "disconnect_script", "welcomer", "ptycommand"):
               assert f"device_script({hook}," in pppd_tty
+          for option in ("init", "connect", "disconnect", "welcome", "pty", "notty", "socket"):
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_install_tty_channel_commands" in ppp_policy_test
+
+          # The shipped xl2tpd build enables kernel support; runtime checks
+          # forceuserspace and AF_PPPOX availability before choosing a channel.
+          assert "OSFLAGS+= -DUSE_KERNEL" in xl2tpd_makefile
+          assert "if (gconfig.forceuserspace)" in xl2tpd_network
+          assert "kernel_support = 0;" in xl2tpd_network
+          assert "socket(AF_PPPOX, SOCK_DGRAM, PX_PROTO_OL2TP)" in xl2tpd_network
+          assert "Using l2tp kernel support." in xl2tpd_network
+          assert "L2TP kernel support not detected." in xl2tpd_network
+          assert "gconfig.forceuserspace" in xl2tpd_file
+          assert "set_userspace" in xl2tpd_file
+
+          start_pppd = pppd_xl2tpd[pppd_xl2tpd.index("int start_pppd ("):]
+          kernel_plugin = start_pppd.index('stropt[pos++] = strdup ("plugin")')
+          kernel_plugin_so = start_pppd.index('stropt[pos++] = strdup ("pppol2tp.so")', kernel_plugin)
+          kernel_channel = start_pppd.index('stropt[pos++] = strdup ("pppol2tp")', kernel_plugin_so)
+          userspace_fallback = start_pppd.index('if ((c->fd = getPtyMaster (tty, sizeof(tty)))')
+          tty_argument = start_pppd.index('stropt[pos++] = strdup(tty)', userspace_fallback)
+          appended_options = start_pppd.index("struct ppp_opts *p = opts")
+          assert "if (kernel_support)" in start_pppd
+          assert kernel_plugin < kernel_plugin_so < kernel_channel < userspace_fallback
+          assert userspace_fallback < tty_argument < appended_options
+          assert "execv (PPPD, stropt);" in start_pppd
+          # The LAC appends the generated WAN options file after channel setup.
+          assert 'po = add_opt (po, "file");' in xl2tpd_control
+          assert 'po = add_opt (po, c->lac->pppoptfile);' in xl2tpd_control
+          assert "start_pppd (c, po);" in xl2tpd_control
           assert "pppoptfile = %s" in net
           assert '"/tmp/ppp/options.wan%d"' in net
           launch_start = net.index("launch_wan_pppd_locked(")
           launch_end = net.index("ppp_options_file_finish(fp, options)", launch_start)
           launch = net[launch_start:launch_end]
-          pppoe_start = launch.index("if (wan_proto == IPV4_WAN_PROTO_PPPOE)")
-          l2tp_start = launch.rindex("if (wan_proto == IPV4_WAN_PROTO_L2TP)", 0, pppoe_start)
+          l2tp_start = launch.rindex("if (wan_proto == IPV4_WAN_PROTO_L2TP)")
+          pppoe_start = launch.index("if (wan_proto == IPV4_WAN_PROTO_PPPOE)", l2tp_start)
           l2tp_end = pppoe_start
           assert "plugin " not in launch[l2tp_start:l2tp_end]
           for option in ("init", "connect", "disconnect", "welcome", "pty", "notty", "socket"):
