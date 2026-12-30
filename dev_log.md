@@ -1,3 +1,11 @@
+## 2026-12-29 — Align USB printer NVRAM checker with shared first-error recorder
+
+- Exact SHA `526ff36f5ac00f39235c88875b592a158cc91555` USB modem WDM/NDIS physical-identity run #52677620635 failed in `scripts/check_usb_printer_nvram.py` at line 236. The checker still searched for `rc_first_service_start_status()` at the optional-hook/device error merge after the USB printer implementation moved to the tested `rc_service_start_record_first_failure()` helper.
+- Updated both source-order assertions, required exactly six production calls, and tied the checker to the shared helper and its errno-retention unit test. The failure was a stale static checker; the preceding modem/WAN/firewall contracts passed. Storage launch-status regression #52677620541 and AI handoff docs #52677620339 PASS; USB storage #52677620570 and XY-C1 #52677620492 were in progress.
+- This is checker-only; no product source behavior changed. A fresh exact-SHA modem/USB Actions run must validate the corrected check.
+
+---
+
 ## 2026-12-29 — Unit-test USB printer first-failure errno retention
 
 - The p910nd launch path now normalizes wait status, and `exec_printer_daemons()` captures the errno belonging to its first failure. Replaced the USB-local, untested first-error recorder with reusable `rc_service_start_record_first_failure()` in the shared service-status policy.

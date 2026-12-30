@@ -15,6 +15,8 @@ EXE_POLICY=(RC/"usb_printer_executable_policy.h").read_text()
 EXE_TEST=(RC/"tests/usb_printer_executable_policy.c").read_text()
 START_POLICY=(RC/"usb_printer_start_policy.h").read_text()
 START_TEST=(RC/"tests/usb_printer_start_policy.c").read_text()
+SERVICE_START=(RC/"service_start_status.h").read_text()
+SERVICE_START_TEST=(RC/"tests/service_start_status.c").read_text()
 LOCK_POLICY=(RC/"usb_printer_lifecycle_lock.h").read_text()
 LOCK_TEST=(RC/"tests/usb_printer_lifecycle_lock.c").read_text()
 SYNC_HELPER=(RC/"config_file_sync.h").read_text()
@@ -234,7 +236,7 @@ printer_start_compact = "".join(printer_start.split())
 printer_inspect = printer_start.index("check_if_file_exist_status(")
 printer_error = printer_start.index("if (script_check_status != 0)", printer_inspect)
 printer_error_merge = printer_start.index(
-    "first_status = rc_first_service_start_status(", printer_error)
+    "rc_service_start_record_first_failure(", printer_error)
 printer_exists = printer_start.index("else if (script_exists)", printer_error)
 printer_core = printer_start.index("start_status = start_p910nd(dev_lp);", printer_exists)
 assert "check_if_file_exist_status(opt_printer_script,&script_exists)" in printer_start_compact
@@ -255,8 +257,11 @@ for marker in ("test_character_and_block_device_nodes_are_present", "test_non_de
     assert marker in FILE_TEST and marker + "();" in FILE_TEST
 printer_device_inspect = printer_start.index("check_if_dev_exist_status(dev_lp, &device_exists)")
 printer_device_error = printer_start.index("if (device_check_status != 0)", printer_device_inspect)
-printer_device_merge = printer_start.index("first_status = rc_first_service_start_status(", printer_device_error)
+printer_device_merge = printer_start.index("rc_service_start_record_first_failure(", printer_device_error)
 printer_device_continue = printer_start.index("continue;", printer_device_merge)
+assert printer_start.count("rc_service_start_record_first_failure(") == 6
+assert "rc_service_start_record_first_failure" in SERVICE_START
+assert "test_start_failure_recorder_preserves_first_status_and_errno" in SERVICE_START_TEST
 printer_device_hook = printer_start.index("if (call_fw)", printer_device_continue)
 assert "check_if_dev_exist(dev_lp)" not in printer_start
 assert "cannot inspect printer device" in printer_start
