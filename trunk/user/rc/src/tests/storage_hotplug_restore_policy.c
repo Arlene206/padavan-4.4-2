@@ -111,6 +111,36 @@ test_snapshot_disk_identity_fails_closed_without_metadata(void)
 }
 
 static void
+test_restore_rejects_replacement_disk_in_fresh_inventory(void)
+{
+	storage_hotplug_disk_identity_t snapshot = {
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+	};
+	storage_hotplug_disk_identity_t current = {
+		"sda", "ACME", "USB Disk", 1, 8, 0, 1000000ULL
+	};
+
+	assert(storage_hotplug_restore_disk_identity_confirmed(
+		&snapshot, &current) == 0);
+	assert(errno == 0);
+
+	/* The kernel may reuse the same /dev node and USB port for a new disk. */
+	current.vendor = "OTHER";
+	errno = 0;
+	assert(storage_hotplug_restore_disk_identity_confirmed(
+		&snapshot, &current) == -1);
+	assert(errno == ESTALE);
+
+	/* Missing identity metadata is UNKNOWN, never a match. */
+	current.vendor = "";
+	current.model = "";
+	errno = 0;
+	assert(storage_hotplug_restore_disk_identity_confirmed(
+		&snapshot, &current) == -1);
+	assert(errno == EIO);
+}
+
+static void
 test_unpartitioned_disk_uses_whole_device_node(void)
 {
 	struct restore_fixture fixture = {
@@ -338,6 +368,7 @@ main(void)
 {
 	test_snapshot_disk_identity_requires_same_device_and_model();
 	test_snapshot_disk_identity_fails_closed_without_metadata();
+	test_restore_rejects_replacement_disk_in_fresh_inventory();
 	test_unpartitioned_disk_uses_whole_device_node();
 	test_previously_inactive_disk_is_not_mounted_on_abort();
 	test_partition_activity_requires_mount_or_swap_snapshot();

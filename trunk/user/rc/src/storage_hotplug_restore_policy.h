@@ -61,6 +61,27 @@ storage_hotplug_snapshot_disk_identity_status(
 	}
 }
 
+/*
+ * A fresh inventory used during rollback must still describe the disk from
+ * the pre-eject snapshot. A reused /dev name is not proof of device identity.
+ */
+static inline int
+storage_hotplug_restore_disk_identity_confirmed(
+	const storage_hotplug_disk_identity_t *snapshot,
+	const storage_hotplug_disk_identity_t *current)
+{
+	int status = storage_hotplug_snapshot_disk_identity_status(
+		snapshot, current);
+
+	if (status > 0) {
+		errno = 0;
+		return 0;
+	}
+	if (status == 0)
+		errno = ESTALE;
+	return -1;
+}
+
 /* Only restore a partition which was mounted or active as swap pre-eject. */
 static inline int
 storage_hotplug_partition_was_active(const char *mount_point, int swapon)

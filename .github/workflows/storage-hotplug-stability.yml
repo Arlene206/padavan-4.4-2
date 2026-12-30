@@ -87,7 +87,8 @@ on:
       - "trunk/user/rc/src/storage_hotplug_notify_policy.h"
       - "trunk/user/rc/src/tests/storage_hotplug_notify_policy.c"
       - "trunk/user/rc/src/storage_hotplug_restore_policy.h"
-      - "trunk/user/rc/src/tests/storage_hotplug_restore_policy.c"
+      - "trunk/user/rc/src/tests/storage_hotplug_restore_policy.c
+      - "scripts/check_storage_hotplug_restore.py""
       - "trunk/user/rc/src/storage_operation_lock.h"
       - "trunk/user/shared/src/bin_sem_asus.c"
       - "trunk/user/shared/src/file_lock_directory_policy.h"
@@ -264,7 +265,8 @@ on:
       - "trunk/user/rc/src/storage_hotplug_notify_policy.h"
       - "trunk/user/rc/src/tests/storage_hotplug_notify_policy.c"
       - "trunk/user/rc/src/storage_hotplug_restore_policy.h"
-      - "trunk/user/rc/src/tests/storage_hotplug_restore_policy.c"
+      - "trunk/user/rc/src/tests/storage_hotplug_restore_policy.c
+      - "scripts/check_storage_hotplug_restore.py""
       - "trunk/user/rc/src/storage_operation_lock.h"
       - "trunk/user/rc/src/storage_partition_probe.h"
       - "trunk/user/rc/src/tests/storage_partition_probe.c"
@@ -435,6 +437,8 @@ jobs:
             trunk/user/rc/src/tests/storage_hotplug_restore_policy.c \
             -o /tmp/storage-hotplug-restore-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/storage-hotplug-restore-policy
+      - name: Verify firmware-abort storage restore identity against fresh inventory
+        run: python3 scripts/check_storage_hotplug_restore.py
       - name: Compile and run strict storage partition inventory regression
         run: |
           set -eu

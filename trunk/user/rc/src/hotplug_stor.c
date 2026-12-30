@@ -233,67 +233,49 @@ storage_hotplug_snapshot_device_was_swap(const disk_info_t *snapshot_disk,
 	return 0;
 }
 
-/* Return 1/0 for active/inactive swap; -1 means the checked inventory failed. */
 static int
-storage_hotplug_current_device_is_swapon(const char *device_name)
+storage_hotplug_current_disk_identity_confirmed(
+	const disk_info_t *snapshot_disk, const disk_info_t *current_disk)
 {
-	disk_info_t *disks_info = NULL, *disk;
-	partition_info_t *partition;
-	int active = -1;
+	storage_hotplug_disk_identity_t snapshot_identity;
+	storage_hotplug_disk_identity_t current_identity;
 
-	if (!device_name || !*device_name) {
+	if (!snapshot_disk || !current_disk) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (read_disk_data_checked(&disks_info) != 0) {
-		if (errno <= 0)
-			errno = EIO;
-		return -1;
-	}
-	for (disk = disks_info; disk && active < 0; disk = disk->next) {
-		for (partition = disk->partitions; partition;
-		     partition = partition->next) {
-			if (!partition->device ||
-			    strcmp(partition->device, device_name) != 0)
-				continue;
-			if (partition->swapon != 0 && partition->swapon != 1) {
-				errno = EINVAL;
-				active = -2;
-				break;
-			}
-			active = partition->swapon;
-			break;
-		}
-	}
-	free_disk_data(disks_info);
-	if (active == -2)
-		return -1;
-	if (active < 0) {
-		errno = ENODEV;
-		return -1;
-	}
-	errno = 0;
-	return active;
+
+	snapshot_identity.device = snapshot_disk->device;
+	snapshot_identity.vendor = snapshot_disk->vendor;
+	snapshot_identity.model = snapshot_disk->model;
+	snapshot_identity.port_root = snapshot_disk->port_root;
+	snapshot_identity.major = snapshot_disk->major;
+	snapshot_identity.minor = snapshot_disk->minor;
+	snapshot_identity.size_in_kilobytes = snapshot_disk->size_in_kilobytes;
+
+	current_identity.device = current_disk->device;
+	current_identity.vendor = current_disk->vendor;
+	current_identity.model = current_disk->model;
+	current_identity.port_root = current_disk->port_root;
+	current_identity.major = current_disk->major;
+	current_identity.minor = current_disk->minor;
+	current_identity.size_in_kilobytes = current_disk->size_in_kilobytes;
+
+	return storage_hotplug_restore_disk_identity_confirmed(
+		&snapshot_identity, &current_identity);
 }
 
-/*
- * Verify the effect of a successful mdev ADD against a fresh checked
- * inventory. A whole-disk ADD can intentionally be a no-op when a partition
- * table exists; its zero exit status alone does not prove the pre-eject
- * mount/swap target has been restored.
- *
- * An unmounted whole-disk node is omitted from disk_info->partitions by
- * create_partition(), so a present disk with no matching whole-device row
- * is an inactive target, not an unknown inventory.
- */
+/* Return 1/0 for active/inactive swap; -1 means inventory or identity is unknown. */
 static int
-storage_hotplug_current_device_is_active(const char *device_name)
+storage_hotplug_current_device_is_swapon(
+	const disk_info_t *snapshot_disk, const char *device_name)
 {
 	disk_info_t *disks_info = NULL, *disk;
 	partition_info_t *partition;
-	int whole_disk_found = 0, active, saved_errno;
+	int active, saved_errno;
 
-	if (!device_name || !*device_name) {
+	if (!snapshot_disk || !snapshot_disk->device ||
+	    !*snapshot_disk->device || !device_name || !*device_name) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -304,8 +286,83 @@ storage_hotplug_current_device_is_active(const char *device_name)
 	}
 
 	for (disk = disks_info; disk; disk = disk->next) {
-		if (disk->device && strcmp(disk->device, device_name) == 0)
-			whole_disk_found = 1;
+		if (!disk->device ||
+		    strcmp(disk->device, snapshot_disk->device) != 0)
+			continue;
+		if (storage_hotplug_current_disk_identity_confirmed(
+			    snapshot_disk, disk) != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			free_disk_data(disks_info);
+			errno = saved_errno;
+			return -1;
+		}
+		for (partition = disk->partitions; partition;
+		     partition = partition->next) {
+			if (!partition->device) {
+				free_disk_data(disks_info);
+				errno = EIO;
+				return -1;
+			}
+			if (strcmp(partition->device, device_name) != 0)
+				continue;
+			if (partition->swapon != 0 && partition->swapon != 1) {
+				free_disk_data(disks_info);
+				errno = EINVAL;
+				return -1;
+			}
+			active = partition->swapon;
+			free_disk_data(disks_info);
+			errno = 0;
+			return active;
+		}
+		break;
+	}
+
+	free_disk_data(disks_info);
+	errno = ENODEV;
+	return -1;
+}
+
+/*
+ * Verify the effect of a successful mdev ADD against a fresh checked
+ * inventory and the complete pre-eject disk identity. A reused /dev name
+ * must not let a replacement disk satisfy the old mount/swap snapshot.
+ *
+ * An unmounted whole-disk node is omitted from disk_info->partitions by
+ * create_partition(), so a present matching disk with no whole-device row
+ * is an inactive target, not an unknown inventory.
+ */
+static int
+storage_hotplug_current_device_is_active(
+	const disk_info_t *snapshot_disk, const char *device_name)
+{
+	disk_info_t *disks_info = NULL, *disk;
+	partition_info_t *partition;
+	int whole_disk_found = 0, active, saved_errno;
+
+	if (!snapshot_disk || !snapshot_disk->device ||
+	    !*snapshot_disk->device || !device_name || !*device_name) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (read_disk_data_checked(&disks_info) != 0) {
+		if (errno <= 0)
+			errno = EIO;
+		return -1;
+	}
+
+	for (disk = disks_info; disk; disk = disk->next) {
+		if (!disk->device ||
+		    strcmp(disk->device, snapshot_disk->device) != 0)
+			continue;
+		if (storage_hotplug_current_disk_identity_confirmed(
+			    snapshot_disk, disk) != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			free_disk_data(disks_info);
+			errno = saved_errno;
+			return -1;
+		}
+		whole_disk_found = strcmp(disk->device, device_name) == 0;
 		for (partition = disk->partitions; partition;
 		     partition = partition->next) {
 			if (!partition->device) {
@@ -326,14 +383,14 @@ storage_hotplug_current_device_is_active(const char *device_name)
 			errno = 0;
 			return active;
 		}
-		if (whole_disk_found) {
-			free_disk_data(disks_info);
-			errno = 0;
-			return 0;
-		}
+		break;
 	}
 
 	free_disk_data(disks_info);
+	if (whole_disk_found) {
+		errno = 0;
+		return 0;
+	}
 	errno = ENODEV;
 	return -1;
 }
@@ -359,7 +416,8 @@ storage_hotplug_restore_one_device(const char *device_name, void *context)
 	/* A partial eject may have left this target mounted/swapped already.
 	 * Do not replay ADD: automount intentionally unmounts an owned target
 	 * before mounting it, which would otherwise tear down a retained mount. */
-	target_is_active = storage_hotplug_current_device_is_active(device_name);
+	target_is_active = storage_hotplug_current_device_is_active(
+		restore_context->snapshot_disk, device_name);
 	if (target_is_active < 0) {
 		/* A complete inventory can prove the removable target disappeared. */
 		if (errno == ENODEV) {
@@ -396,7 +454,8 @@ storage_hotplug_restore_one_device(const char *device_name, void *context)
 	}
 #endif
 	if (status == 0) {
-		target_is_active = storage_hotplug_current_device_is_active(device_name);
+		target_is_active = storage_hotplug_current_device_is_active(
+		restore_context->snapshot_disk, device_name);
 		if (target_is_active < 0)
 			return -1;
 		return storage_hotplug_restore_confirmed_add_status(target_is_active);
@@ -407,7 +466,8 @@ storage_hotplug_restore_one_device(const char *device_name, void *context)
 	if (was_active_swap < 0)
 		return -1;
 	if (was_active_swap) {
-		swap_is_active = storage_hotplug_current_device_is_swapon(device_name);
+		swap_is_active = storage_hotplug_current_device_is_swapon(
+			restore_context->snapshot_disk, device_name);
 		if (swap_is_active < 0)
 			return -1;
 	}
