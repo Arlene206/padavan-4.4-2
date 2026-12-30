@@ -33,6 +33,18 @@ static inline int storage_optware_revoke_retry_allowed(int revoke_pending,unsign
 {
  return revoke_pending && attempts < STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS;
 }
+
+/*
+ * A completed stop may still be waiting to republish usb_opt_start after
+ * transient NVRAM failure. Unrelated PID 1 events must respect that deadline.
+ * A failed uptime read remains fail-closed while a retry deadline is active.
+ */
+static inline int
+storage_optware_revoke_retry_wait_required(long now,long retry_at)
+{
+ return retry_at > 0 && (now < 0 || now < retry_at);
+}
+
 static inline int
 storage_optware_revoke_resume_allowed(int restart_pending,
                                      int auth_status,

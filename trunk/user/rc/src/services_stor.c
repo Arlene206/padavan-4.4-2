@@ -562,6 +562,15 @@ static void storage_optware_revoke_retry(void)
  if(storage_optware_revoke_resume_allowed(
      storage_optware_revoke_restart_pending,auth_status,
      storage_optware_revoke_pid>0,storage_optware_revoke_complete)) {
+  now=uptime();
+  if(storage_optware_revoke_retry_wait_required(
+       now,storage_optware_revoke_retry_at)) {
+   delay=now>=0?
+    (unsigned int)(storage_optware_revoke_retry_at-now):
+    STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;
+   init_schedule_alarm_earliest(delay);
+   return;
+  }
   (void)storage_optware_revoke_publish_restart();
   return;
  }
