@@ -5,7 +5,7 @@ Continue autonomous development on `main`. Recover the repository once per hando
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `789975f0211c51f1250d4dd4d8350a9c5a626a1c`.
+- Live `main`: `04b2ecbcd8c07e247bce0513bc1a5430c979275d`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged at this checkpoint. Never modify it.
 - PR #1 is closed.
 - No force-pushes, development branches, or partial file commits. For multi-file changes, create all blobs and one complete tree, create one commit, then advance `main` with `force=false` and `expected_sha` equal to the immediately re-read parent.
