@@ -163,4 +163,23 @@ route_status_static_wan_remote_service_status(int pre_route_status,
 	return route_status_accumulate(status, route_status);
 }
 
+/*
+ * Dynamic IPoE starts udhcpc in the background before a lease is available.
+ * Once the configured interface, firewall and EAPOL prerequisites have passed,
+ * a verified DHCP-client launch is sufficient for deferred WAN listener
+ * startup. Do not copy aggregate WAN diagnostics here: best-effort IPTV, NAT,
+ * resolver, conntrack, IGMP and monitor failures do not invalidate this path.
+ */
+static inline int
+route_status_dynamic_wan_remote_service_status(int wan_interface_configured,
+                                               int wan_error,
+                                               int dhcp_client_status)
+{
+	if (!wan_interface_configured)
+		return ENODEV;
+	if (dhcp_client_status != 0)
+		return dhcp_client_status;
+	return wan_error ? EIO : 0;
+}
+
 #endif

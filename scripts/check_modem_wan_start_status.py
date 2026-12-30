@@ -686,6 +686,26 @@ wan_route_call = "wan_up_status = wan_up_internal_with_route_status("
 assert "int static_wan_pre_route_status = 0;" in wan_start
 assert "int static_wan_pre_route_status = wan_start_status;" not in wan_start
 
+# Dynamic IPoE may remain lease-pending after its background DHCP client is
+# verified. Gate remote listeners on that specific launch/configuration result,
+# not the aggregate status that also contains best-effort WAN diagnostics.
+dynamic_dhcp_call = "dhcp_status = start_udhcpc_wan(wan_ifname, unit, 0);"
+dynamic_remote_call = "remote_service_status = route_status_dynamic_wan_remote_service_status("
+dynamic_remote_ready = "remote_service_status_ready = 1;"
+dynamic_dhcp_pos = wan_start.index(dynamic_dhcp_call)
+dynamic_remote_pos = wan_start.index(dynamic_remote_call, dynamic_dhcp_pos)
+dynamic_ready_pos = wan_start.index(dynamic_remote_ready, dynamic_remote_pos)
+dynamic_ipv6_pos = wan_start.index("#if defined (USE_IPV6)", dynamic_ready_pos)
+assert dynamic_dhcp_pos < dynamic_remote_pos < dynamic_ready_pos < dynamic_ipv6_pos
+assert wan_start.index("if (!rc_wan_firewall_start_allows_protocol(vlan_result))") < dynamic_dhcp_pos
+assert wan_start.index("if (auth_status != 0)") < dynamic_dhcp_pos
+dynamic_gate = compact(body(ROUTE_STATUS_POLICY_SOURCE, "route_status_dynamic_wan_remote_service_status("))
+assert "if (!wan_interface_configured) return ENODEV;" in dynamic_gate
+assert "if (dhcp_client_status != 0) return dhcp_client_status;" in dynamic_gate
+assert "return wan_error ? EIO : 0;" in dynamic_gate
+assert "test_dynamic_wan_remote_gate_ignores_best_effort_startup_failures" in ROUTE_STATUS_TEST
+assert "test_dynamic_wan_remote_gate_ignores_best_effort_startup_failures();" in ROUTE_STATUS_TEST
+
 wan_route_flag = "if (route_status_static_wan_error(wan_err, wan_route_status))"
 wan_route_marker = "vlan_result = set_wan_unit_error_status(unit, wan_err);"
 assert "&wan_route_status" in wan_start

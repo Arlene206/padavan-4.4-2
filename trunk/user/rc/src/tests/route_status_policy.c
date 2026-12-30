@@ -365,6 +365,25 @@ test_static_wan_remote_service_gate_ignores_optional_startup_failures(void)
 }
 
 static void
+test_dynamic_wan_remote_gate_ignores_best_effort_startup_failures(void)
+{
+	int aggregate_wan_status = EIO; /* e.g. a best-effort resolver/NAT failure. */
+	int remote_service_status =
+		route_status_dynamic_wan_remote_service_status(1, 0, 0);
+
+	/* A running DHCP client remains eligible while the first lease is pending. */
+	assert(aggregate_wan_status != 0);
+	assert(remote_service_status == 0);
+
+	/* Missing interface, DHCP launch failure and a marked WAN error deny. */
+	assert(route_status_dynamic_wan_remote_service_status(0, 0, 0) == ENODEV);
+	assert(route_status_dynamic_wan_remote_service_status(1, 1, 0) == EIO);
+	assert(route_status_dynamic_wan_remote_service_status(
+		1, 0, EHOSTUNREACH) == EHOSTUNREACH);
+	assert(route_status_dynamic_wan_remote_service_status(1, 1, -1) == -1);
+}
+
+static void
 test_unconfigured_wan_does_not_authorize_remote_services(void)
 {
 	int remote_service_status;
@@ -533,6 +552,7 @@ main(void)
 	test_static_wan_error_flag_tracks_core_route_phase_only();
 	test_static_wan_upnp_start_uses_core_route_status_only();
 	test_static_wan_remote_service_gate_ignores_optional_startup_failures();
+	test_dynamic_wan_remote_gate_ignores_best_effort_startup_failures();
 	test_unconfigured_wan_does_not_authorize_remote_services();
 	test_vpn_server_restart_uses_remote_wan_readiness();
 	test_vpn_route_idempotence_does_not_hide_real_failures();

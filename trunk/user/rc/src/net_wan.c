@@ -5030,6 +5030,10 @@ start_wan_internal(int *remote_service_status_out)
 				vlan_result = set_wan_unit_error_status(unit, wan_err);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
+				remote_service_status =
+					route_status_dynamic_wan_remote_service_status(
+						wan_interface_configured, wan_err, dhcp_status);
+				remote_service_status_ready = 1;
 			}
 #if defined (USE_IPV6)
 			ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
