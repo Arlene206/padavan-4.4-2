@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/wsdd2/src/wsdd2.c").read_text()
 POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_netlink_recv_policy.h").read_text()
 TEST = (ROOT / "trunk/user/wsdd2/src/tests/wsd_netlink_recv_policy_test.c").read_text()
+IFADDR_POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_ifaddr_policy.h").read_text()
+IFADDR_TEST = (ROOT / "trunk/user/wsdd2/src/tests/wsd_ifaddr_policy_test.c").read_text()
 RUNNER = (ROOT / "scripts/test_wsdd2_netlink_recv.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/wsdd2-netlink-recv-regression.yml").read_text()
 XY_WORKFLOW = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
@@ -32,6 +34,17 @@ def function_body(source, signature):
 
 
 assert '#include "wsd_netlink_recv_policy.h"' in SOURCE
+assert '#include "wsd_ifaddr_policy.h"' in SOURCE
+connected = function_body(SOURCE, "int connected_if(")
+assert "memset(ci, 0, sizeof(*ci))" in connected
+assert "wsd_ifaddr_has_compatible_netmask(ifa, sa->ss.ss_family)" in compact(connected)
+assert connected.index("wsd_ifaddr_has_compatible_netmask") < connected.index("ifa->ifa_netmask->sa_family")
+assert "ifa->ifa_addr->sa_family == family" in IFADDR_POLICY
+assert "ifa->ifa_netmask->sa_family == family" in IFADDR_POLICY
+assert "test_ipv4_entry_requires_matching_netmask" in IFADDR_TEST
+assert "test_ipv6_entry_requires_matching_netmask" in IFADDR_TEST
+assert "test_missing_ifaddr_fields_are_rejected" in IFADDR_TEST
+assert "wsd_ifaddr_policy_test.c" in RUNNER
 receiver = function_body(SOURCE, "static int netlink_recv(struct endpoint *ep)\n{")
 assert "recvmsg(ep->sock, &msg, 0)" in receiver
 assert "wsd_netlink_sender_is_kernel(&sa, msg.msg_namelen)" in compact(receiver)

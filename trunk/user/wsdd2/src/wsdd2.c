@@ -26,6 +26,7 @@
 #include "wsd_signal_wait_policy.h"
 #include "wsd_hostname_policy.h"
 #include "wsd_netlink_recv_policy.h"
+#include "wsd_ifaddr_policy.h"
 #include "wsd_boot_info_policy.h"
 
 int debug_L, debug_W, debug_N;
@@ -133,6 +134,7 @@ int connected_if(const _saddr_t *sa, _saddr_t *ci)
 	if (getifaddrs(&ifaddr))
 		return -1;
 
+	memset(ci, 0, sizeof(*ci));
 	ci->ss.ss_family = sa->ss.ss_family;
 
 	for (ifa = ifaddr; ifa; ifa = ifa->ifa_next) {
@@ -140,7 +142,8 @@ int connected_if(const _saddr_t *sa, _saddr_t *ci)
 		uint8_t *_ca;
 		size_t alen;
 
-		if (!ifa->ifa_addr || sa->ss.ss_family != ifa->ifa_addr->sa_family)
+		if (!wsd_ifaddr_has_compatible_netmask(ifa,
+						      sa->ss.ss_family))
 			continue;
 
 		if (debug_W >= 5) {
