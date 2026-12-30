@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize global IPv4 route-cache eval status
+
+- Caller audit found `flush_route_caches()` was the only remaining raw IPv4 route cleanup `eval()` callback in the RC source. The WAN restart route policy preserves the positive child exit status, then `wan_start_abort_with_error_state()` passed that value to `rc_service_start_status_errno()` as though it were an errno.
+- Updated `flush_route_caches()` to clear errno, capture the eval result, and return `rc_service_eval_failure_errno(command_status, errno)`.
+- Extended `wan_route_flush_policy.c` with a cache-callback regression for positive child exit 17 → EIO, captured ENOENT preservation, continued cache cleanup, and first-error precedence. Extended `check_modem_wan_start_status.py` to enforce the source ordering. The shared helper's existing unit test covers its positive exit / syscall errno mapping.
+- Exact parent `2585c7ad00ec250ce78dfea643163b689166e565` had ten selected push Actions completed PASS. The new source/test/checker commit still requires exact-SHA Actions. No local test binary, firmware build, artifact or hardware test is claimed.
+
+---
+
 ## 2026-12-29 — Align IPv4 route cleanup checker contracts
 
 - Exact-head investigation on `ed36bc14d0229329c82194efab99a76e088c6e4e` identified stale source matchers as the common cause of five failures: USB modem #52670825724, firewall #52670825766, process lifecycle #52670825769, XY-C1 #52670825688, and HTTPD #52670825737. The C/runtime policy regressions reached before these assertions passed; the old checks still required `return eval(...)` after `clear_if_route4()` had been correctly normalized.

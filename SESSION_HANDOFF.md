@@ -7,41 +7,36 @@ This repository is one continuous engineering effort across ChatGPT conversation
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development and validation target `main`.
-- Live `main` before this correction: `ef33686847d10c751955ff38992ba21aae2f1770` (documentation-only descendant of the latest product-source fix).
-- Latest relevant production/source baseline: `ed36bc14d0229329c82194efab99a76e088c6e4e` — normalize the `clear_if_route4()` eval result before returning it to the LAN restart caller.
+- Main immediately before the current route-cache source slice: `2585c7ad00ec250ce78dfea643163b689166e565`.
 - Frozen archival backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, rename, delete, reset, or use it for development or validation.
 - PR #1 is closed and unmerged. It is not a development or validation target.
-- Use complete Git trees and one commit for multi-file logical changes; advance `main` only with a non-forced compare-and-swap using the exact parent SHA.
+- Multi-file logical changes use all blobs, one complete Git tree and one commit; update `main` only non-forced with `expected_sha` equal to the exact parent SHA.
 - Preserve GNU89, uClibc/MIPS, existing ABI, device compatibility, and runtime ordering. Source-contract checks supplement runtime regressions.
-- No local checkout or local firmware build was available in this session. No new firmware artifact or physical-router validation is claimed.
+- No local checkout or firmware cross-build was available in this work segment. No new firmware artifact or physical-router validation is claimed.
 
 ## Active task
 
-### LAN IPv4 route cleanup status contract and exact-head checker repair
+### Global IPv4 route-cache flush eval status normalization
 
-- Production fix `ed36bc14d0229329c82194efab99a76e088c6e4e` changed `trunk/user/rc/src/net.c::clear_if_route4()`: clear errno, capture `eval("ip", "route", "flush", ...)` into `command_status`, then return `rc_service_eval_failure_errno(command_status, errno)`. LAN restart consumes this result through `lan_restart_stop_errno()`; raw child wait statuses must not be interpreted as errno values.
-- The shared eval-failure helper regression already covers success, positive child wait statuses, captured syscall errno, and the EIO fallback. The source-order assertion in `scripts/check_ipv6_service_type_status.py` was updated with the production fix.
-- Investigation of the exact push runs on source SHA `ed36bc14d0229329c82194efab99a76e088c6e4e` found a repeated stale matcher, not evidence of a new runtime defect:
-  - #52670825724 USB modem WDM/NDIS — failed at “Verify WAN startup and firewall result propagation”; `scripts/check_modem_wan_start_status.py:1421` still expected the old raw `return eval(...)` expression.
-  - #52670825766 Firewall Startup — failed at the UPnP/firewall result step when it invoked the same checker; the terminal assertion was the same stale route matcher.
-  - #52670825769 Process inventory/lifecycle — failed in the RC boot service status aggregation step when the shared checker reached that assertion.
-  - #52670825688 XY-C1 firmware validation — LAN restart first-error policy regression passed; the subsequent checker failed on that same stale assertion. This failed run is not an L3 success.
-  - #52670825737 HTTPD Authentication/Security — the inline source contract in `.github/workflows/httpd-security.yml` independently expected the old raw eval expression. The switch policy runtime regression and WAN route flush runtime regression passed before the inline Python assertion failed.
-- Commit `d13b426aa4f16df9762c799e54d3a6e13fcfe83f` changed both stale source contracts to require the actual ordered pattern: `errno = 0` → captured `eval()` → `rc_service_eval_failure_errno()`, and prohibits returning raw `eval()` from `clear_if_route4()`. Review of its committed diff caught a missing indentation level in the expanded HTTPD heredoc block; this follow-up fixes that workflow syntax. No product C source or runtime behavior changes.
-- The live documentation-only tip `ef33686847d10c751955ff38992ba21aae2f1770` also triggered AI handoff validation run #52671243300, which failed because this handoff lacked the required literal `## Active task` heading. Restore that heading while recording the exact investigation and correction state.
+- Earlier production fix `ed36bc14d0229329c82194efab99a76e088c6e4e` normalized the per-interface `clear_if_route4()` eval result. Its stale source matchers were corrected in `d13b426aa4f16df9762c799e54d3a6e13fcfe83f`; the follow-up `2585c7ad00ec250ce78dfea643163b689166e565` repaired the HTTPD heredoc indentation.
+- Exact SHA `2585c7ad00ec250ce78dfea643163b689166e565` push Actions observed PASS: HTTPD #52671674093, AI handoff #52671674157, 802.1x #52671674078, workflow file-size guard #52671674228, and the six MiniUPnP parser/network/SSDP/UDP/select regression workflows #52671674027/#52671674104/#52671674113/#52671674098/#52671674125/#52671674128. All ten runs returned `completed/success`.
+- On `d13b426aa4f16df9762c799e54d3a6e13fcfe83f`, WAN route status #52671580817, USB modem #52671580874, firewall startup #52671580919, AI handoff #52671580894, WAN DHCP callback #52671580908, and the listed MiniUPnP/802.1x/workflow-size checks passed. Process lifecycle #52671580841 and XY-C1 #52671580883 were still `in_progress` at the last query. HTTPD #52671578163 failed because of an indentation defect in the inline YAML Python block; the corrected descendant's HTTPD run #52671674093 passed. The five earlier source-SHA failures on `ed36bc1` were stale raw-`eval()` matcher assertions, not failures in the relevant C runtime regression steps.
+- The caller audit found a second real defect in `trunk/user/rc/src/net.c::flush_route_caches()`: it returned raw `eval("ip", "route", "flush", "cache")`. All 36 `*.c` translation units under `trunk/user/rc/src` were checked; the only consumer is the `flush_cache` callback passed by `net_wan.c::full_restart_wan_with_start_status()` into `rc_wan_route_flush_and_cache_apply()`.
+- Failure propagation is caller-backed: the route policy preserves the first callback status; `full_restart_wan_with_start_status()` forwards a failed flush through `wan_start_abort_with_error_state()`; that helper calls `rc_service_start_status_errno(failure_status, errno)`, which treats a positive callback result as an errno. A normal positive `eval()` child exit (for example 17) can therefore be misreported as errno 17 instead of EIO. The new change must clear errno, capture the eval result, and use `rc_service_eval_failure_errno()`, matching `clear_if_route4()`.
+- The shared C regression `tests/service_start_status.c::test_eval_child_exit_status_is_not_errno` already covers positive child exit codes and captured syscall errno. The route-policy C regression is extended to ensure a normalized cache callback error is propagated, still attempts cache cleanup after interface failures, and preserves the first error. `scripts/check_modem_wan_start_status.py` enforces the production call order.
+- Exact-SHA Actions for the current route-cache source/test/checker change must be inspected after publication. No new hardware test is claimed.
 
 ## Verification boundary
 
-- The exact-head failures listed above are observed on `ed36bc14d0229329c82194efab99a76e088c6e4e`; they do not indicate that the source fix itself failed its shared runtime regression. The checker/handoff correction is committed as `d13b426aa4f16df9762c799e54d3a6e13fcfe83f`; its HTTPD inline block indentation was corrected in the current follow-up. Exact-SHA push Actions for the corrected head remain required.
-- Exact-head run #52671243300 on `ef33686847d10c751955ff38992ba21aae2f1770` failed only with: `handoff missing required section: ## Active task`. Restore the section and validate the corrected handoff on its new main SHA.
-- Other `ef33686847d10c751955ff38992ba21aae2f1770` push workflows observed pending at the last inspection: #52671243281 MiniUPnP select descriptor bounds, #52671243399 UDP datagram receive framing, #52671243375 options parser whitespace/pointer safety, #52671243333 NFQUEUE SSDP packet framing, and #52671243326 802.1x event-loop/descriptor/RADIUS safety. #52671243391 MiniUPnP SSDP M-SEARCH header bounds was PASS. Pending jobs are not PASS and do not block independent engineering.
-- Do not claim local host builds, firmware L3, image artifacts, or hardware L4 without direct evidence. Physical-router L4 remains NOT VERIFIED.
+- The ten exact-head Actions on `2585c7ad00ec250ce78dfea643163b689166e565` were all `completed/success`; this verifies the corrected checker/handoff follow-up, not the new route-cache change.
+- No local GNU89 test binary, firmware build, image artifact, or physical-router validation was produced in this environment. Hardware L4 remains NOT VERIFIED.
+- Pending results from older SHA `d13b426` must not be counted as validation of later commits; recheck only against the exact current `main` SHA.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once and inspect the push-triggered Actions for the exact SHA produced by the checker/handoff correction. For each failure, read the first causal failed step and job log; do not count older-SHA or PR results.
-2. Continue the caller-backed route-cleanup audit in `trunk/user/rc/src/net.c` and `trunk/user/rc/src/net_lan.c`: trace every `flush_route_caches()` caller and confirm whether a raw `eval()` result reaches an errno/status-domain consumer before making any change. Do not normalize an unrelated path without caller evidence.
-3. Continue bounded production work as source → meaningful regression → one atomic commit → exact-SHA Actions. A pending run does not stop independent tasks.
+1. Fetch live `main` once and inspect every push-triggered Action for the exact route-cache correction SHA. Read the first causal failed step and its log for each failure; distinguish PENDING from PASS.
+2. Continue the bounded caller-backed audit of other `eval()` cleanup callbacks in `net.c`, `net_lan.c`, and `net_wan.c`. Trace the status consumer before modifying any return path.
+3. Continue source → targeted regression → atomic commit → exact-SHA Actions. Pending checks do not block independent work.
 
 ## Mandatory handoff checkpoint
 

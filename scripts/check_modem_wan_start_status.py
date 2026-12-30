@@ -1424,6 +1424,15 @@ route_normalize = route_flush.index("return rc_service_eval_failure_errno(comman
 assert route_errno_clear < route_eval < route_normalize
 assert "return eval(" not in route_flush
 assert "doSystem" not in route_flush
+
+route_cache_flush = compact(body(NET_SOURCE, "flush_route_caches(void)"))
+cache_errno_clear = route_cache_flush.index("errno = 0;")
+cache_eval = route_cache_flush.index('command_status = eval("ip", "route", "flush", "cache");')
+cache_normalize = route_cache_flush.index("return rc_service_eval_failure_errno(command_status, errno);")
+assert cache_errno_clear < cache_eval < cache_normalize
+assert "return eval(" not in route_cache_flush
+assert "int flush_route_caches(void);" in HEADER
+
 assert "int clear_if_route4(char *ifname);" in HEADER
 route_policy = compact(ROUTE_FLUSH_POLICY_SOURCE)
 assert "rc_first_service_start_status(first_status, status)" in route_policy

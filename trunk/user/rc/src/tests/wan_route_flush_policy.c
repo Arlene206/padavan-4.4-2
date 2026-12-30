@@ -10,6 +10,8 @@ static int mock_calls;
 static char *mock_ifnames[2];
 static int mock_cache_status;
 static int mock_cache_calls;
+static int mock_cache_eval_status;
+static int mock_cache_eval_errno;
 static int mock_route_restore_status;
 static int mock_route_restore_sequence[2];
 static unsigned int mock_route_restore_sequence_count;
@@ -33,6 +35,14 @@ mock_flush_route_cache(void)
 }
 
 static int
+mock_flush_route_cache_eval(void)
+{
+	++mock_cache_calls;
+	return rc_service_eval_failure_errno(
+		mock_cache_eval_status, mock_cache_eval_errno);
+}
+
+static int
 mock_restore_static_lan_routes(char *lan_ifname)
 {
 	int call = mock_route_restore_calls++;
@@ -51,6 +61,8 @@ reset_case(int first_status, int second_status)
 	mock_calls = 0;
 	mock_cache_status = 0;
 	mock_cache_calls = 0;
+	mock_cache_eval_status = 0;
+	mock_cache_eval_errno = 0;
 	mock_route_restore_status = 0;
 	mock_route_restore_sequence[0] = 0;
 	mock_route_restore_sequence[1] = 0;
@@ -182,6 +194,37 @@ test_global_cache_flush_is_attempted_and_errors_are_preserved(void)
 		ifnames, 2, mock_flush_route, NULL) == EINVAL);
 	assert(mock_calls == 2);
 	assert(mock_cache_calls == 0);
+}
+
+static void
+test_global_cache_eval_child_exit_is_normalized_and_aggregated(void)
+{
+	char *ifnames[] = { "eth3", "br0" };
+
+	/* A positive eval() child exit is not a positive errno such as EEXIST. */
+	reset_case(0, 0);
+	mock_cache_eval_status = 17;
+	assert(rc_wan_route_flush_and_cache_apply(
+		ifnames, 2, mock_flush_route, mock_flush_route_cache_eval) == EIO);
+	assert(mock_calls == 2);
+	assert(mock_cache_calls == 1);
+
+	/* Preserve the earlier interface error while still attempting cache cleanup. */
+	reset_case(EACCES, 0);
+	mock_cache_eval_status = 17;
+	assert(rc_wan_route_flush_and_cache_apply(
+		ifnames, 2, mock_flush_route, mock_flush_route_cache_eval) == EACCES);
+	assert(mock_calls == 2);
+	assert(mock_cache_calls == 1);
+
+	/* An actual eval/exec failure retains its captured syscall errno. */
+	reset_case(0, 0);
+	mock_cache_eval_status = -1;
+	mock_cache_eval_errno = ENOENT;
+	assert(rc_wan_route_flush_and_cache_apply(
+		ifnames, 2, mock_flush_route, mock_flush_route_cache_eval) == ENOENT);
+	assert(mock_calls == 2);
+	assert(mock_cache_calls == 1);
 }
 
 static void
@@ -408,6 +451,7 @@ main(void)
 	test_successful_flush_returns_zero();
 	test_invalid_interface_does_not_skip_other_cleanup();
 	test_global_cache_flush_is_attempted_and_errors_are_preserved();
+	test_global_cache_eval_child_exit_is_normalized_and_aggregated();
 	test_transient_route_restore_failure_is_retried();
 	test_persistent_route_restore_failure_preserves_primary_error();
 	test_failed_reset_restores_lan_routes_and_preserves_first_error();

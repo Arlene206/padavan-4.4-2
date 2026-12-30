@@ -2301,7 +2301,11 @@ flush_conntrack_table(char *ip)
 int
 flush_route_caches(void)
 {
-	return eval("ip", "route", "flush", "cache");
+	int command_status;
+
+	errno = 0;
+	command_status = eval("ip", "route", "flush", "cache");
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 int
