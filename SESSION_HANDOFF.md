@@ -1,3 +1,18 @@
+## Latest checkpoint — 2026-12-30
+
+- Main at this checkpoint: `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Latest production source chain under review: `4fcff551104595d6761800b858e8c8f13cf1a4c5` (preserve wireless-auth rollback errno through boot init) and `02115b8593417f4b33e65717e7db540c8c3408d0` (preserve first radio-stop errno across retry). Later main commits have included checker/documentation changes; do not confuse the current main SHA with the firmware source SHA.
+- Earlier verified source chain: PPP protected custom-option policy and IPv6CP ordering host regressions passed; DNSMasq partial-stop ARP rollback has its host/source checks; PPPoE-MWAN orphan-route cleanup SHA `0c18150731cf2af3e609943fa987d40320aa8be4` has exact XY-C1 Build/TRX/artifact PASS, but this does not cover the newer wireless source.
+- Wireless source SHA `02115b8593417f4b33e65717e7db540c8c3408d0`: last observed XY-C1 run #52837254044 failed in a stale boot source-contract assertion; DBDC run #52837254080 was still pending at last observation. Checker changes landed afterward, including the optional-app start checker update; rerun/verify against the new current head before claiming success. Do not report this source as L3-verified until its matching XY-C1 build/TRX/artifact and both DBDC board outputs pass.
+- At the previous inspection, `scripts/check_optional_app_start_status.py` no longer contained the old two-argument `start_services_once` signature. The boot/module source checker and embedded workflow contracts still need exact-head review. Treat any unpolled Actions as PENDING/UNKNOWN, not PASS.
+- The log rotation had already reduced root `dev_log.md` to a small current window (23 dated records at the last count); do not repeat the archive operation without rechecking the current count and `docs/dev-log/INDEX.md`.
+- No local firmware build or physical-router run was performed in this pass. Firmware L3 for the wireless chain and physical-router L4 remain NOT VERIFIED.
+
+### Next first action
+
+Poll Actions for this checkpoint SHA `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710` and the exact wireless source SHA `02115b8593417f4b33e65717e7db540c8c3408d0`. Inspect any failed job log before changing code. Confirm the boot/module checker, optional-app checker and embedded workflow contracts all match the current three-argument `start_services_once(is_ap_mode, fatal_rollback_status, fatal_rollback_errno)` contract. Then continue one independent source/test slice while any board builds are pending.
+
+
 # Session Handoff
 
 # Cross-session execution mandate

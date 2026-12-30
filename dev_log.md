@@ -1,3 +1,11 @@
+## 2026-12-30 — Refresh wireless rollback source/CI handoff
+
+- Recorded the current branch SHA `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710` and frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The latest wireless production source chain remains `4fcff551104595d6761800b858e8c8f13cf1a4c5` → `02115b8593417f4b33e65717e7db540c8c3408d0`. Its earlier exact XY-C1 run #52837254044 failed at a stale source-contract assertion; DBDC #52837254080 was pending at last observation. Later checker updates require a fresh exact-head run before any L3 claim.
+- Root log rotation had already left a 23-entry current window at the prior inspection. No archive rotation repeated here.
+- No local cross-build or router hardware validation was performed.
+- Paths: `SESSION_HANDOFF.md`, `dev_log.md`.
+
 ## 2026-12-30 — Document the boot rollback status/errno API contract
 
 - Add the missing `rc.h` contract for `start_services_once()`: its normal return is the first boot-service start status; both rollback outputs are mandatory; incomplete 802.1X cleanup reports the primary cleanup status and normalized positive errno (EIO fallback); PID 1 must restore that errno before returning fatal.
