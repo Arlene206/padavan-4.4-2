@@ -2327,7 +2327,8 @@ def check_optional_daemon_stop_errno_preservation():
         "test_stop_launcher_wait_status_is_normalized_before_postcondition",
         "EPERM,PROCESS_PRESENCE_UNKNOWN,EACCES",
         "PROCESS_PRESENCE_RUNNING,0)==EBUSY",
-        "rc_service_eval_failure_errno(127,0)==EIO",
+        "constintchild_exit_statuses[]={1,37,127,255};",
+        "command_status=rc_service_eval_failure_errno(child_exit_statuses[i],errno);",
         "optional_daemon_stop_complete(command_status,PROCESS_PRESENCE_ABSENT)==EIO",
     ):
         assert token in compact_test, token
