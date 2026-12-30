@@ -1,3 +1,12 @@
+## 2026-12-30 — Make Aliddns launcher checker whitespace tolerant
+
+- Process lifecycle run #52711521744 on exact production/checker SHA `ca4475becc9a75be6e72e27806f7c2a02ce2708d` failed in `Verify shared-library and RC integration boundaries` at the Aliddns helper assertion. All preceding process inventory, identity, lifecycle and source checks passed.
+- The checker required `rc_service_eval_failure_errno(launch_status, launch_errno)` on one line. Production `aliddns_run_action()` correctly wraps the call across lines after capturing the launch errno; no product C defect was demonstrated.
+- Replaced line-sensitive matching with whitespace-normalized, ordered assertions for errno clearing, launcher invocation, immediate errno capture, success branch, failure normalization, errno restoration and return. Existing start/stop/restart wrapper checks remain.
+- Exact a1e Actions: AI handoff #52712178171 PASS; USB storage #52712178119 still in progress; XY-C1 #52712178015 completed host-only with Build/TRX/artifact skipped. The exact-source ca447 XY-C1 #52711521771 and Wireless DBDC #52711521851 were in progress; NVRAM audit #52711521760 PASS.
+- Firmware evidence advanced: the PHY/SIGHUP source tree `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` now has exact XY-C1 Build/TRX/artifact PASS #52628349185 and DBDC two-board PASS #52628349283. Artifact #18189144707 is 13,070,338 bytes, SHA-256 `6fca7fd0ce766acbe634af67a4a8df38bc29d006a3ddf6b5449872ae7b92924d`. The subsequent EAPoL production change at ca447 still needs its own exact-source firmware proof.
+- No local clone/full test suite, target firmware build or physical-router test was executed here; CI evidence is recorded by exact SHA/run only.
+
 ## 2026-12-30 — Correct SQM checker regex escaping
 
 - Review of the SQM matcher added on `148a3d4d2319cb297ff73ead8d844e6bed5b4ffc` found its raw regex had doubled backslashes (`\\s`, `\\(`), so it matched literal backslash sequences rather than whitespace and could not recognize the production helper call.

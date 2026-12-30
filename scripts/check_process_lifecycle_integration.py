@@ -5651,10 +5651,22 @@ for signature, launch_call, errno_helper in (
     assert "".join(errno_helper.split()) in compact_launcher, signature
 
 aliddns_action = c_function_body(services_source, "aliddns_run_action(const char *action)")
-assert 'launch_status = eval("/usr/bin/aliddns.sh", action);' in aliddns_action
-assert "launch_errno = errno;" in aliddns_action
-assert "rc_service_eval_failure_errno(launch_status, launch_errno)" in aliddns_action
-assert "errno = failure_errno;" in aliddns_action
+# The helper's argument list is intentionally wrapped across source lines;
+# compare its compact form so formatting cannot break the semantic contract.
+compact_aliddns_action = "".join(aliddns_action.split())
+assert 'launch_status=eval("/usr/bin/aliddns.sh",action);' in compact_aliddns_action
+assert "launch_errno=errno;" in compact_aliddns_action
+assert "if(launch_status==0)return0;" in compact_aliddns_action
+assert "failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);" in compact_aliddns_action
+assert "errno=failure_errno;" in compact_aliddns_action
+assert "returnfailure_errno;" in compact_aliddns_action
+assert (compact_aliddns_action.index("errno=0;") <
+        compact_aliddns_action.index('launch_status=eval("/usr/bin/aliddns.sh",action);') <
+        compact_aliddns_action.index("launch_errno=errno;") <
+        compact_aliddns_action.index("if(launch_status==0)return0;") <
+        compact_aliddns_action.index("failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);") <
+        compact_aliddns_action.index("errno=failure_errno;") <
+        compact_aliddns_action.index("returnfailure_errno;"))
 for signature, action in (
     ("start_aliddns(void)", "start"),
     ("stop_aliddns(void)", "stop"),
