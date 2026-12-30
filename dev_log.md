@@ -1,3 +1,11 @@
+## 2026-12-30 15:55 CST — Align Telnetd and legacy SS-tunnel stop contracts
+
+- Parent main SHA `1d2fdd5ccf0a3dcc23d45a353f5d7e5d9fb49fa2` exact push Actions: 14 SUCCESS, 2 FAILED. Process inventory #52705129920 failed at a checker substring that omitted Telnetd rollback's explicit `"launcher"` phase argument; production normalizes the wait status to errno before logging and rollback. USB storage #52705129833 failed at a stale raw-eval check for SS tunnel stop; production intentionally probes helper availability, checks legacy daemon presence when the helper is absent, and uses the normalized action adapter when installed.
+- Updated `check_process_lifecycle_integration.py` to assert the actual normalized rollback call including its phase. Updated `check_storage_safe_remove.py` to retain helper-lookup, live-process fail-closed and missing-helper no-op checks while expecting the installed-helper normalized stop adapter. No production C changed.
+- The other 14 workflows on `1d2f...` passed, including PID1, AI handoff and XY-C1 host validation. XY-C1's Build/TRX steps were skipped; this is not a fresh firmware build.
+- New exact-head Actions are the verification gate. No local checkout/tests, firmware build or hardware checks were run. L3 evidence is still only for `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; L4 is NOT VERIFIED.
+- Next: verify the new exact SHA, then continue independent source-backed lifecycle audit and only fix real defects.
+
 ## 2026-12-30 15:49 CST — Align Telnetd, optional-stop and PID 1 adapter contracts
 
 - Parent SHA `50bd281bb237aa19f283d70f933b7f45fa87938`. SmartDNS checker commit `e74f05d4485fc558a58a8efee780c8664ec33438` produced 10/11 SUCCESS; PID 1 #52704478218 still failed because Shadowsocks start/restart had been converted to `services_eval_script_action_status()` but the inline assertion expected raw `eval()`.
