@@ -1,3 +1,12 @@
+## 2026-12-30 — Exercise USB printer first-status and errno aggregation
+
+- Review of the USB printer status tests found a coverage gap: the two tests named for printer first-failure/optional-hook behavior only called `rc_first_service_start_status()`; they did not exercise the production `rc_service_start_record_first_failure()` helper or verify the saved errno side channel.
+- Reworked both tests to call the actual helper. Coverage now proves first positive per-device status wins over later errors, positive status remains authoritative over a stale errno, a shared-spooler-only error is returned with its errno, and a failing `system()` child wait status is normalized to EIO before later core daemon starts are allowed to continue.
+- Strengthened the USB printer source-contract step to inspect these test bodies and require real helper calls plus shell-status normalization. The existing workflow compiles/runs `service_start_status.c` under the configured GNU89/ASan/UBSan gate.
+- Parent 4cb Process run #52714645076 had completed 94/157 steps with no failures at the last query; its p910nd source-contract failure was resolved. This new test commit requires a fresh exact-head run.
+- Exact 4cb AI handoff, HTTPD, MiniUPnP and 802.1x workflows had passed. ca447 exact XY-C1 firmware L3 remains PASS; DBDC's 836PRO board build remained in progress.
+- No product C changed. No local MIPS build or physical-router validation was performed.
+
 ## 2026-12-30 — Align USB printer optional-hook first-error checker
 
 - Process lifecycle #52713562338 on exact parent `a92019005a5900775e0525497ad0a758fbca8ff0` failed at `Verify USB printer daemons require confirmed post-exec readiness`, after the Aliddns and PPPoE-MWAN source assertions passed.

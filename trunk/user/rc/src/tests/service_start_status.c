@@ -928,47 +928,66 @@ test_loopback_start_preserves_first_required_failure(void)
 static void
 test_usb_printer_launchers_preserve_first_failure_and_continue(void)
 {
-	int status = 0;
+	int first_status = 0, first_errno = 0;
 	int attempts = 0;
 
 	/* A failed per-device launcher must not prevent shared spoolers starting. */
 	attempts++;
-	status = rc_first_service_start_status(status, EIO);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, EIO, EBADF);
 	attempts++;
-	status = rc_first_service_start_status(status, EACCES);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, EACCES, EACCES);
 	attempts++;
-	status = rc_first_service_start_status(status, 0);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, 0, 0);
 	assert(attempts == 3);
-	assert(status == EIO);
+	assert(first_status == EIO);
+	/* A positive service status is authoritative over unrelated errno. */
+	assert(first_errno == EIO);
 
 	/* A shared-spooler-only failure must also reach the caller. */
-	status = 0;
+	first_status = 0;
+	first_errno = 0;
 	attempts = 0;
 	attempts++;
-	status = rc_first_service_start_status(status, 0);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, 0, 0);
 	attempts++;
-	status = rc_first_service_start_status(status, EBUSY);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, EBUSY, EBUSY);
 	assert(attempts == 2);
-	assert(status == EBUSY);
+	assert(first_status == EBUSY);
+	assert(first_errno == EBUSY);
 }
 
 static void
 test_usb_printer_optional_hook_failure_is_reported_and_core_launches_continue(void)
 {
-	int status = 0;
+	int first_status = 0, first_errno = 0;
 	int attempts = 0;
+	int hook_status;
 
-	/* An optional hook failure is reported while core spooler launches continue. */
+	/* system() child failure is normalized before the errno side channel is saved. */
+	hook_status = rc_service_system_command_status(256, 0);
+	assert(hook_status == EIO);
+
+	/* The optional hook failure is first, but core daemon launches still run. */
 	attempts++;
-	status = rc_first_service_start_status(status, EACCES);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, hook_status, hook_status);
 	attempts++;
-	status = rc_first_service_start_status(status, EIO);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, EACCES, EACCES);
 	attempts++;
-	status = rc_first_service_start_status(status, 0);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, 0, 0);
 	attempts++;
-	status = rc_first_service_start_status(status, 0);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, 0, 0);
 	assert(attempts == 4);
-	assert(status == EACCES);
+	assert(first_status == EIO);
+	assert(first_errno == EIO);
 }
 
 static void

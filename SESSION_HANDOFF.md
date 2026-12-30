@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the USB-printer first-error checker correction: `9025c7e93c4eb08cc9b9981fac2761fb27bb3123`. Exact Process run #52713562338 on parent `a92019005a5900775e0525497ad0a758fbca8ff0` passed the Aliddns and PPPoE-MWAN assertions, then failed at a stale USB printer optional-hook aggregation assertion. Production uses `rc_service_start_record_first_failure()` to preserve first status and errno; only the source-contract assertion needs correction. Frozen backup remains read-only.
+- Main parent SHA for the USB-printer first-error regression-strengthening slice: `4cb179698eaf450a41a0f103027545e135f3f315`. The source assertion was corrected at the preceding commit, and the exact-head Process run #52714645076 has passed its first 94 steps so far, including the existing RC status aggregation test and later optional-daemon/lifecycle checks; the full 157-step job remains IN_PROGRESS. This slice replaces status-only USB-printer fixtures with direct tests of the production first-status/errno helper and pins those test calls in the workflow. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Repair the Process lifecycle workflow's USB-printer optional-hook assertion. Exact run #52713562338 on parent `a92019005a5900775e0525497ad0a758fbca8ff0` failed at `Verify USB printer daemons require confirmed post-exec readiness`, after the Aliddns and PPPoE-MWAN checker corrections passed. The workflow strips whitespace from `exec_printer_daemons()` but still expects `rc_first_service_start_status()`; production correctly calls `rc_service_start_record_first_failure(&first_status, &first_errno, start_status, errno)`, retaining both the earliest nonzero status and its errno. The existing GNU89/ASan/UBSan service-status test covers per-device failure continuation and optional-hook failure aggregation. Fix the source assertion and pin those test names; do not modify production C.
+Strengthen the USB-printer status regression to test the production `rc_service_start_record_first_failure()` helper, not merely the older status-only `rc_first_service_start_status()` helper. The just-completed checker repair at `4cb179698eaf450a41a0f103027545e135f3f315` aligns the source contract with the production `exec_printer_daemons()` path. Review found the two pre-existing tests named for USB printer first failure only exercised raw first-status aggregation and never checked the saved errno side channel. The current child commit makes those tests call the real status+errno helper and verifies that positive operation status remains authoritative, the first error is not overwritten by later starts, and an optional shell wait failure is normalized before saving. No production C change.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -32,6 +32,12 @@ That commit then exposed TTYD and script-launch errno multiline false positives,
 The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
 
 ## Verification boundary
+
+### Exact-head Actions — current main parent `4cb179698eaf450a41a0f103027545e135f3f315`
+
+- Process lifecycle #52714645076: **IN_PROGRESS** at last query, job #163145094718, 94/157 steps completed with no failed steps. The earlier p910nd checker assertion was passed; USB printer-specific source assertion and child-reap/stop/retry regressions were still pending.
+- AI handoff documentation #52714644864, HTTPD #52714644982, MiniUPnP options/NFQUEUE/select/UDP/SSDP/network/lease workflows #52714644833, #52714645029, #52714644858, #52714644936, #52714644905, #52714645039, and 802.1x #52714644869: **PASS** on exact 4cb.
+- The direct errno-side-channel test strengthening below is a new child commit and requires its own Process workflow run.
 
 ### Exact-head Actions — current main parent `9025c7e93c4eb08cc9b9981fac2761fb27bb3123`
 
@@ -81,11 +87,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve the USB-printer checker correction's new SHA from live `main`; inspect the exact-head Process lifecycle `push` run. Confirm the optional-hook source assertion now matches `rc_service_start_record_first_failure()` and that the service-status regression step passes. Repair only the next causal failure shown by that run.
-2. Recheck current-main USB storage #52713725897 (**PASS**), AI docs #52713725823 (**PASS**) and XY-C1 #52713725876 (host-only, firmware steps skipped) on parent 9025; do not overstate the XY run.
-3. Recheck Wireless DBDC #52711521851 on exact production SHA ca447; it was still building both board targets. Exact ca447 XY-C1 #52711521771 is now **PASS** with artifact #18225495500 and digest `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`.
-4. Continue caller-backed RC/PID 1 startup and lifecycle review from roadmap P1 after reconciling the exact Process result. The current p910nd finding is checker-only: production and existing service-status tests already use first status + errno aggregation; do not modify C without a demonstrated defect.
-5. Latest production-source L3 is exact ca447 (#52711521771, artifact #18225495500). Physical-router L4 remains NOT VERIFIED.
+1. Resolve the direct USB-printer errno-side-channel test commit SHA from live `main`; inspect its exact-head Process lifecycle `push` run. Confirm RC boot service-status GNU89/ASan/UBSan regression and the USB printer source contract both pass.
+2. Continue checking Process #52714645076 on parent 4cb: it was IN_PROGRESS at 94/157 steps with no failures, and the USB-printer source assertion had already passed. Its result does not certify the new child test commit.
+3. Recheck Wireless DBDC #52711521851 on exact production SHA ca447; Q10Pro board build passed, 836PRO build was still in progress. ca447 XY-C1 #52711521771 remains PASS with artifact #18225495500 and digest `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`.
+4. Continue caller-backed RC/PID 1 and service lifecycle work while Actions are pending. Preserve no-console bounded reaping, interactive-console shell recovery, first-error errno and fail-closed listener authorization. No production C change is justified by the current USB printer finding.
+5. Latest production-source L3 remains ca447 (#52711521771, artifact #18225495500). Physical-router L4 remains NOT VERIFIED.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.
