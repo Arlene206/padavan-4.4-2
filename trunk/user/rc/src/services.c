@@ -3200,6 +3200,29 @@ int reset_dlink(void)
 }
 #endif
 
+#if defined(APP_VLMCSD) || defined(APP_IPERF3)
+static int
+optional_daemon_start_launcher_status(const char *service_name, const char *script_path)
+{
+	int launch_status, launch_errno, failure_errno;
+
+	/* eval() reports a child wait status, not an errno-style service result. */
+	errno = 0;
+	launch_status = eval(script_path, "start");
+	launch_errno = errno;
+	if (launch_status == 0)
+		return 0;
+
+	failure_errno = rc_service_eval_failure_errno(
+		launch_status, launch_errno);
+	logmessage(LOGNAME,
+		   "%s launcher failed (status=%d, errno=%d)",
+		   service_name, launch_status, failure_errno);
+	errno = failure_errno;
+	return failure_errno;
+}
+#endif
+
 #if defined(APP_VLMCSD)
 int is_vlmcsd_run(void)
 {
@@ -3230,7 +3253,8 @@ start_vlmcsd_with_mode(int enabled)
 		return 0;
 	if (start_status < 0)
 		return start_status;
-	return eval("/usr/bin/vlmcsd.sh", "start");
+	return optional_daemon_start_launcher_status(
+		"vlmcsd", "/usr/bin/vlmcsd.sh");
 }
 
 int start_vlmcsd(void)
@@ -3322,7 +3346,8 @@ start_iperf3_with_mode(int enabled)
 		return 0;
 	if (start_status < 0)
 		return start_status;
-	return eval("/usr/bin/iperf3.sh", "start");
+	return optional_daemon_start_launcher_status(
+		"iperf3", "/usr/bin/iperf3.sh");
 }
 
 int start_iperf3(void)

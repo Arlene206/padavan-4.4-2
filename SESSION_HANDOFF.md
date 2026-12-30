@@ -2,44 +2,49 @@
 
 # Cross-session execution mandate
 
-Continue as the same maintainer on live `main`. Startup recovery is complete; do not repeat completed audits. Use one atomic main commit per logical source/test/workflow milestone, with a complete Git tree and non-forced compare-and-swap update against the exact parent SHA. Work source → regression → commit → exact-SHA Actions. Continue independent work while CI is pending. Do not ask the user what to do next.
+Continue as the same maintainer on live `main`. Startup recovery is complete; do not repeat completed audits. Use one atomic main commit per logical source/test/workflow milestone, with a complete Git tree and non-forced compare-and-swap against the exact parent SHA. Work source → regression → commit → exact-SHA Actions. Continue independent work while CI is pending. Do not ask the user what to do next.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Parent before this AdGuardHome checker correction: `9c7e4199fb83081d29d3360da2e70af61bc8d49b`; read resulting main SHA after update.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
-- PR #1 remains closed/unmerged.
-- Preserve GNU89, uClibc/MIPS, ABI, board compatibility and firewall/listener safety. No local full checkout, full firmware build, image or router validation is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
+- Parent before the optional-daemon launcher fix: `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`; resolve resulting SHA from live main.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- PR #1 closed/unmerged.
+- Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, MIPS firmware build or hardware validation is claimed.
 
 ## Active task
 
-Caller-backed audit of errno-style launcher status propagation. `rc_service_eval_failure_errno()` maps child wait failures to errno-style service errors (exit 1, 17, 127 and 255 → EIO when no real operation errno is captured).
+Caller-backed audit of errno-style service launcher returns. `rc_service_eval_failure_errno()` converts child wait failures to errno-style errors (ordinary exits 1/17/127/255 map to EIO unless a real operation errno was captured).
 
-Production fixes:
-- `794fa26afff8af1137a7ac99d9d65b8a47370ebb`: SQM.
-- `c763b770659abec178c8567b10864a3f85ddc09d`: WireGuard, preserving enable/authorization gates.
-- `f91c05a3849d6574f8105112c9525836da5a2020`: DNS Forwarder.
-- `9fc47d934f27a885da6bad5978d4036225db38a3`: Adbyby.
-- `53e16074bcc0b072c0b925ea8403581401d219d6`: AliDDNS.
-- `3366a371d801ef10493496244349c5734eeb4443`: AdGuardHome, preserving firewall stop hook, checked enable gate, protected-listener preflight, and atomic launcher restart.
-- Checker/documentation commits: `9847301c17aa441233439cdaf0c1ff38f5b07148`, `252186e9e6780a59ea9d37adc3b0018196257c5e`, `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`, `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`, `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`.
-- Current change only fixes checker definition order after the AdGuardHome workflow reported a NameError.
+Production fixes completed:
+- `794fa26afff8af1137a7ac99d9d65b8a47370ebb`: SQM lifecycle.
+- `c763b770659abec178c8567b10864a3f85ddc09d`: WireGuard lifecycle with authorization gates.
+- `f91c05a3849d6574f8105112c9525836da5a2020`: DNS Forwarder lifecycle.
+- `9fc47d934f27a885da6bad5978d4036225db38a3`: Adbyby lifecycle.
+- `53e16074bcc0b072c0b925ea8403581401d219d6`: AliDDNS lifecycle; corrected a path that restored errno but returned raw start status.
+- `3366a371d801ef10493496244349c5734eeb4443`: AdGuardHome stop/start/restart preserving firewall containment, config gate, protected listener authorization and atomic script restart.
+- Current optional-daemon fix normalizes vlmcsd/iperf3 start action statuses while preserving process-presence and stop/restart fail-closed policies.
+- Checker-only follow-ups: `9847301c17aa441233439cdaf0c1ff38f5b07148`, `252186e9e6780a59ea9d37adc3b0018196257c5e`, `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`, `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`, `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`, `9c7e4199fb83081d29d3360da2e70af61bc8d49b`, `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`.
+
+Earlier work:
+- USB/printer/shared helper: `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` through `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`.
+- VPN client `205d0417b8de4e6e78c23c97494dca89b67aa3bf`, follow-ups `c871c629ef09b1490f55c2c898119691881dc6fd`, `50d577e096a6cc39fcbf8ba6bd249635f65a72e6`.
+- iNIC `3351295e1b996eabfc27478383a9c8421afa9564`; LAN-auth `bd03ef9871e3ac7e988c5860726cf6b5bd16a95d`.
 
 ## Verification boundary
 
-- Earlier exact-SHA PASS: SQM #52679955825; WireGuard #52680098519; SQM on WG SHA #52680098047; process inventory #52680098251; workflow-size #52679955847/#52680098236.
-- Checker recoveries confirmed: PID1 #52681091822 PASS; Adbyby #52681203274 PASS; AI handoff #52681354944/#52681444782 PASS; Firewall Startup #52681444822 PASS.
-- AliDDNS SHA `53e16074bcc0b072c0b925ea8403581401d219d6`, #52681766313 failed at final source assertion only; all preceding shell/API/CA/HMAC checks and shared GNU89 ASan/UBSan regression passed. Corrected compacted matcher in `9c7e4199fb83081d29d3360da2e70af61bc8d49b`; new run #52682129796 was QUEUED at last query.
-- AdGuardHome SHA `3366a371d801ef10493496244349c5734eeb4443`, #52682016206 failed after shared status regression PASSED; cause was checker NameError because wrapper body variables were referenced before declaration. Corrected here; exact-SHA rerun required.
-- On SHA `3366a371...`, Firewall #52682016376 queued; SQM #52682016477 in progress; AliDDNS #52682016431 cancelled when superseded; AI handoff #52682016373 cancelled; workflow-size #52682016483 success; WireGuard #52682016447 success.
-- No local MIPS full build, firmware image validation or physical-router L3/L4 is claimed. All stated shared sanitizer results are GitHub Actions results.
+- Prior exact-SHA PASS: SQM #52679955825; WireGuard #52680098519; SQM-on-WG SHA #52680098047; process inventory #52680098251; size checks #52679955847/#52680098236.
+- Recovery PASS: PID1 #52681091822; Adbyby #52681203274; AI handoff #52681354944/#52681444782; Firewall Startup #52681444822.
+- AliDDNS #52681766313 on `53e1607...` failed the final source checker only after API/shell tests and shared GNU89 ASAN/UBSAN test passed; cause was spaces in a matcher against whitespace-compacted source. Fixed in `9c7e419...`; latest AliDDNS run #52682129796 was queued at last query.
+- AdGuardHome #52682016206 on `3366a37...` passed shared status regression, then failed due checker `NameError` (new wrapper vars declared below assertion). Fixed in `ff45dca...`; exact-head rerun required.
+- On `3366a37...`: Firewall #52682016376 queued, SQM #52682016477 in progress, WireGuard #52682016447 PASS, workflow-size #52682016483 PASS; AI handoff #52682016373 and AliDDNS #52682016431 cancelled when superseded.
+- Current optional-daemon change needs process-lifecycle Actions on its exact SHA; no local full firmware build or hardware test is claimed. Tests in prior bullets were run by GitHub Actions, not locally.
 
-## Exact first action for the next GPT
+## Exact first action for next GPT
 
-1. Fetch live main and inspect exact-SHA AdGuardHome config/security, AliDDNS transport, AI handoff and workflow-size. Read the first failure logs if any.
-2. Continue caller-backed direct `eval()` review where consumers expect errno-style results. Next promising candidates: vlmcsd/iperf3 protected-listener starts and SCUT/MentoHUST notification restarts. Preserve process-presence and fail-closed stop/restart semantics; do not change void/fire-and-forget APIs such as `start_ddnsto()`.
-3. Keep source → targeted regression → atomic commit → exact-SHA Actions.
+1. Fetch live main and inspect process-lifecycle inventory/fail-closed, optional-app status, AdGuardHome, AliDDNS, AI handoff and workflow-size runs for exact current SHA. Read logs for any FAIL.
+2. Continue caller-backed direct `eval()` review only where boot/restore/notification callers demonstrably expect errno-style status. Next candidates: SCUT/MentoHUST notification restarts and Shadowsocks firmware-restore start path; preserve process-presence and fail-closed stop semantics.
+3. Do not change void/fire-and-forget API `start_ddnsto()`. Continue source → focused test → one atomic commit → exact-SHA Actions.
 
 ## Mandatory handoff checkpoint
 
@@ -47,8 +52,8 @@ Every session must verify live main, frozen backup, relevant exact-head Actions,
 
 ## Before context exhaustion
 
-Finish current safe slice and commit atomically. Record pending run IDs and exact SHAs, and continue independent work. Never claim unobserved tests, builds, firmware artifacts or hardware validation.
+Finish the current safe slice and commit atomically. Record pending run IDs and exact SHAs, continue independent work. Never claim unobserved tests, builds, firmware artifacts or hardware validation.
 
 ## Execution constraints
 
-No feature branches, no PR-based development, no force-push, no partial multi-file commits and no writes to frozen backup. Re-fetch main before every write and reject stale expected SHA. Preserve all architecture, safety, ABI and compatibility requirements.
+No feature branches, no PR-based development, no force-push, no partial multi-file commits, no frozen-backup writes. Re-fetch main before every write and reject stale expected SHA. Preserve architecture, safety, ABI and compatibility.

@@ -1930,6 +1930,31 @@ def check_shared_process_lifecycle():
 
 def check_vlmcsd_iperf3_checked_enable_reads():
     services = RC_SERVICES_SOURCE.read_text()
+    launch_helper = extract_c_function_body(
+        services,
+        "optional_daemon_start_launcher_status(const char *service_name, const char *script_path)\\n{",
+    )
+    compact_launch_helper = "".join(launch_helper.split())
+    launch_at = compact_launch_helper.index('launch_status=eval(script_path,"start");')
+    errno_clear_at = compact_launch_helper.rfind("errno=0;", 0, launch_at)
+    errno_capture_at = compact_launch_helper.index("launch_errno=errno;", launch_at)
+    success_gate_at = compact_launch_helper.index(
+        "if(launch_status==0)", errno_capture_at
+    )
+    normalize_at = compact_launch_helper.index(
+        "failure_errno=rc_service_eval_failure_errno(", success_gate_at
+    )
+    log_at = compact_launch_helper.index("logmessage(", normalize_at)
+    errno_restore_at = compact_launch_helper.index("errno=failure_errno;", log_at)
+    failure_return_at = compact_launch_helper.index(
+        "returnfailure_errno;", errno_restore_at
+    )
+    assert (
+        errno_clear_at < launch_at < errno_capture_at < success_gate_at
+        < normalize_at < log_at < errno_restore_at < failure_return_at
+        and "returnlaunch_status;" not in compact_launch_helper
+    )
+
     for name, key, stop_call in (
         ("vlmcsd", "vlmcsd_enable", "stop_vlmcsd()"),
         ("iperf3", "iperf3_enable", "stop_iperf3()"),
@@ -1960,6 +1985,17 @@ def check_vlmcsd_iperf3_checked_enable_reads():
         assert "if(enabled!=1)" in compact_helper
         assert "return0;" in compact_helper
         assert 'optional_daemon_start_status("' + name + '", "' + name + '")' in helper_body
+        adapter_call = (
+            'return optional_daemon_start_launcher_status("' + name +
+            '","/usr/bin/' + name + '.sh");'
+        )
+        assert adapter_call in compact_helper
+        assert "eval(" not in compact_helper
+        assert compact_helper.index("services_protected_listener_start_status(") < compact_helper.index(
+            'optional_daemon_start_status("' + name + '","' + name + '")'
+        ) < compact_helper.index("if(start_status>0)return0;") < compact_helper.index(
+            "if(start_status<0)returnstart_status;"
+        ) < compact_helper.index(adapter_call)
         assert "nvram_get_int(" not in start_body
         assert "nvram_safe_get(" not in start_body
         assert "nvram_get_int(" not in restart_body

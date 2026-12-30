@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize vlmcsd and iperf3 start launcher statuses
+
+- Caller-backed review found `start_vlmcsd_with_mode()` and `start_iperf3_with_mode()` returned raw `eval()` child wait statuses after protected-listener authorization and optional-daemon process-presence checks. The boot aggregator treats positive start results as errno-style failures, and notification restart paths return through these start helpers; shell exits such as 1 or 17 could be misreported as EPERM/EEXIST.
+- Added one feature-guarded optional-daemon start adapter shared by vlmcsd/iperf3. It clears/captures errno, normalizes nonzero wait statuses with `rc_service_eval_failure_errno()`, logs the raw status, restores errno after logging and returns an errno-style failure. Existing enable, listener, RUNNING/ABSENT/UNKNOWN presence checks and restart stop-failure gates are unchanged; stop wrappers remain under their existing presence-aware policy.
+- Extended the optional-app lifecycle checker to verify normalization order and both start-helper call paths. The existing process-lifecycle workflow already compiles/runs the shared GNU89 ASan/UBSan regression and watches the helper/test source paths.
+- Parent main: `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`. Exact-SHA process-lifecycle Actions validation is pending at commit creation. No local full MIPS build or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Fix AdGuardHome checker declaration order
 
 - Exact SHA `3366a371d801ef10493496244349c5734eeb4443`, AdGuardHome config/security #52682016206 passed shell syntax, AdGuardHome secret/config publication regression, and the shared GNU89 ASan/UBSan child-wait-status regression. It then failed the final Python source checker with `NameError: adguard_stop is not defined`.
