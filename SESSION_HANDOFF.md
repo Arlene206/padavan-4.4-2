@@ -47,11 +47,12 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Fetch live main and verify the exact-head checker correction in this commit. USB modem identity and XY-C1 on parent `608e0bc...` both failed at a single false-negative source-contract match; the production statement is declared as `int marker_status = ...`, and compact source is `intmarker_status=...`. Do not edit product source for this matcher defect.
-2. Poll corrected-head USB modem identity and XY-C1. Confirm the independent `360604e...` XY-C1 run #52794869119 before making any firmware validation claim; its prior storage run #52794869189 was CANCELLED and needs an exact current-head run.
-3. The notification queue audit is complete and found no lost-enqueue window: duplicate-before-dequeue coalesces to current device-state reconciliation; enqueue-after-dequeue serializes behind the consumer lock and leaves a second marker. Existing concurrent-enqueue GNU89 regression and queue workflow #52795048772 PASS. Do not add queue counters/generations.
-4. Next P1: inspect another concrete partial roadmap subsystem for a caller-backed source defect; avoid re-auditing completed USB event ordering, AdGuardHome lock, PID1 queue, SSH lifecycle, Networkmap/NFS/Optware/watchdog or DHCP work.
+1. Fetch live main and verify this exact-head checker follow-up: use `compact_tokens()` for the C marker-writer token assertions. The preceding follow-up incorrectly assumed `compact()` removed all whitespace; it only normalizes whitespace to single spaces.
+2. Poll USB modem identity, Firewall Startup, Process inventory and XY-C1 for this correction SHA. The parent `eb776d7...` identity #52795959129 and Firewall Startup #52795959187 failed only at the same marker-writer matcher; Process inventory #52795959056 and XY-C1 #52795959154 were pending at last poll.
+3. The notification queue audit remains closed with no code change: duplicates before dequeue coalesce to state reconciliation; arrivals after dequeue serialize and persist a second marker. Existing concurrent-enqueue GNU89 regression and queue workflow #52795048772 PASS.
+4. Once the checker chain is green, continue with a distinct concrete partial roadmap subsystem; avoid repeating completed USB event, AdGuardHome lock, PID1 queue, SSH lifecycle, Networkmap/NFS/Optware/watchdog or DHCP audits.
 5. Keep one atomic Git tree/commit per logical task and fast-forward main with `force:false` plus `expected_sha`. Frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 
 ## Mandatory handoff checkpoint
 

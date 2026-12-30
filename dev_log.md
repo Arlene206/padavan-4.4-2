@@ -1,3 +1,8 @@
+## 2026-12-30 — Use token compaction for the fresh USB event marker contract
+
+- The first checker follow-up still failed: `compact()` normalizes whitespace to single spaces, so neither a no-space declaration nor `intmarker_status` can match its output. The correct helper for exact C token-order assertions is the already-defined `compact_tokens()`, which removes formatting whitespace. The marker-writer contract now uses it consistently and checks the full declared assignment before the fresh-event latch reset.
+- Exact `eb776d7...` USB modem identity #52795959129 and Firewall Startup #52795959187 still failed only at this matcher; XY-C1 #52795959154 and Process inventory #52795959056 were still running at last poll. Earlier `608e0bc...` queue #52795048772, storage #52795049326 and AI docs #52795048715 passed; the identity, XY and firewall failures on that parent were also the same source-check assertion. This correction must be verified on its own exact SHA.
+- Files: `scripts/check_modem_wan_start_status.py`, `dev_log.md`, `SESSION_HANDOFF.md`. Parent `eb776d700635934e5bfb87f2f2604bdbff57cf48`. No production C change, no local compilation, and no firmware L3/L4 claim.
 ## 2026-12-30 — Repair fresh USB event latch source-contract matcher
 
 - Exact-head USB modem identity #52795049602 and XY-C1 #52795049543 both reached the new fresh-event assertions and failed at the same source-checker string: `compact()` strips whitespace, but the expected statement omitted the declaration token `int`. The production code was `int marker_status = nvram_set_int_temp(...)`; the correct compact form is `intmarker_status=...`.
