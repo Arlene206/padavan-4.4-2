@@ -1446,6 +1446,7 @@ try_start_usb_modem_to_wan(void)
 		logmessage("USB hotplug",
 			   "cannot determine router/AP mode; preserving event for retry (status=%d)",
 			   ap_mode_status);
+		errno = ap_mode_status;
 		return ap_mode_status;
 	}
 	if (!should_start)
@@ -1486,6 +1487,7 @@ try_start_usb_modem_to_wan(void)
 			logmessage("USB hotplug",
 				   "refusing modem auto-start because AP-client WISP configuration is unavailable (status=%d)",
 				   wisp_status);
+			errno = wisp_status;
 			return wisp_status;
 		}
 		if (wisp_ifname)
@@ -1499,6 +1501,7 @@ try_start_usb_modem_to_wan(void)
 			logmessage("USB hotplug",
 				   "refusing modem auto-start because WAN Ethernet link state is unknown (status=%d)",
 				   link_status);
+			errno = link_status;
 			return link_status;
 		}
 
