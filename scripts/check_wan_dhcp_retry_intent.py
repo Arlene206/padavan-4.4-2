@@ -409,6 +409,37 @@ require(
 )
 zero_conf_wan = function_region("zcip_bound")
 zero_conf_iptv = function_region("zcip_viptv_bound")
+
+def require_interface_apply_failure_errno(callback_body: str, callback_label: str) -> None:
+    compact_body = callback_compact(callback_body)
+    call = compact_body.index("interface_status=dhcp_wan_interface_apply(")
+    reset = compact_body.rfind("errno=0;", 0, call)
+    require(
+        reset >= 0 and compact_body[reset + len("errno=0;"):call] == "",
+        f"{callback_label} clears stale errno immediately before interface apply",
+    )
+    statement_end = compact_body.index(";", call)
+    capture = (
+        "interface_failure_errno=rc_service_start_first_negative_errno("
+        "0,0,interface_status,errno);"
+    )
+    require(
+        compact_body[statement_end + 1:].startswith(capture),
+        f"{callback_label} captures errno immediately after interface apply",
+    )
+    failure_gate = compact_body.index("if(interface_status!=0){", statement_end)
+    failure_return = compact_body.index("returninterface_status;", failure_gate)
+    restore = compact_body.rfind(
+        "errno=interface_failure_errno;", failure_gate, failure_return
+    )
+    last_log = compact_body.rfind("logmessage(", failure_gate, failure_return)
+    require(
+        last_log >= 0 and last_log < restore < failure_return,
+        f"{callback_label} restores primary interface errno after failure diagnostics",
+    )
+
+require_interface_apply_failure_errno(zero_conf_wan, "ZeroConf WAN")
+require_interface_apply_failure_errno(zero_conf_iptv, "ZeroConf IPTV")
 require(
     "dhcp_wan_route_transition_zero_conf_previous_state_status(" in zero_conf_wan and
     "WAN_ZCIP_SNAPSHOT_ROUTES" in zero_conf_wan and

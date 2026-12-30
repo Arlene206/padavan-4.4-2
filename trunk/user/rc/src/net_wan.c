@@ -11098,6 +11098,7 @@ zcip_bound(char *man_ifname)
 	char *zeroconf_mask = "255.255.0.0";
 	size_t i, snapshot_count, previous_snapshot_count;
 	int unit, interface_status, rollback_status, route_setup_status;
+	int interface_failure_errno = 0;
 	int snapshot_status, snapshot_rollback_status, interface_rollback_status;
 	struct dhcp_lease_nvram_value snapshot_values[WAN_ZCIP_SNAPSHOT_COUNT];
 	struct nvram_transaction previous_transaction;
@@ -11165,12 +11166,17 @@ zcip_bound(char *man_ifname)
 	}
 
 	interface_context.ifname = man_ifname;
+	errno = 0;
 	interface_status = dhcp_wan_interface_apply(old_ip, old_mask, ip, zeroconf_mask, 1,
 		&wan_dhcp_interface_ops, &interface_context, &rollback_status);
+	interface_failure_errno = rc_service_start_first_negative_errno(
+		0, 0, interface_status, errno);
 	if (interface_status != 0) {
 		logmessage(LOGNAME, "failed to apply ZeroConf address on %s (error=%d)", man_ifname, interface_status);
 		if (rollback_status != 0)
 			logmessage(LOGNAME, "failed to restore previous ZeroConf WAN address on %s (error=%d)", man_ifname, rollback_status);
+		if (interface_failure_errno > 0)
+			errno = interface_failure_errno;
 		return interface_status;
 	}
 
@@ -11235,6 +11241,7 @@ zcip_viptv_bound(char *man_ifname)
 	char *zeroconf_mask = "255.255.0.0";
 	size_t i, snapshot_count, previous_snapshot_count;
 	int interface_status, rollback_status;
+	int interface_failure_errno = 0;
 	int snapshot_status, snapshot_rollback_status, interface_rollback_status;
 	int multicast_status;
 	struct dhcp_lease_nvram_value snapshot_values[WAN_ZCIP_VIPTV_SNAPSHOT_COUNT];
@@ -11301,12 +11308,17 @@ zcip_viptv_bound(char *man_ifname)
 	}
 
 	interface_context.ifname = man_ifname;
+	errno = 0;
 	interface_status = dhcp_wan_interface_apply(old_ip, old_mask, ip, zeroconf_mask, 1,
 		&wan_dhcp_interface_ops, &interface_context, &rollback_status);
+	interface_failure_errno = rc_service_start_first_negative_errno(
+		0, 0, interface_status, errno);
 	if (interface_status != 0) {
 		logmessage(LOGNAME, "failed to apply ZeroConf IPTV address on %s (error=%d)", man_ifname, interface_status);
 		if (rollback_status != 0)
 			logmessage(LOGNAME, "failed to restore previous ZeroConf IPTV address on %s (error=%d)", man_ifname, rollback_status);
+		if (interface_failure_errno > 0)
+			errno = interface_failure_errno;
 		return interface_status;
 	}
 
