@@ -9,12 +9,45 @@
 #include <unistd.h>
 
 static unsigned int open_eintr_remaining, open_eintr_seen;
+static unsigned int mkstemp_eintr_remaining, mkstemp_eintr_seen;
+static int mkstemp_verify_template, mkstemp_template_captured;
+static char mkstemp_original_template[512];
 static int open_fail_errno;
 static unsigned int read_eintr_remaining, read_eintr_seen;
 static unsigned int write_eintr_remaining, write_eintr_seen;
 static int read_fail_errno, fail_unlink_count;
 static unsigned int unlink_eintr_remaining, unlink_calls;
 static int test_unlink_once(const char *path);
+
+static int
+test_hook_mkstemp(char *path)
+{
+    size_t length;
+
+    if (mkstemp_verify_template) {
+        if (!mkstemp_template_captured) {
+            length = strlen(path);
+            assert(length < sizeof(mkstemp_original_template));
+            memcpy(mkstemp_original_template, path, length + 1);
+            mkstemp_template_captured = 1;
+        } else {
+            assert(strcmp(path, mkstemp_original_template) == 0);
+        }
+    }
+    if (mkstemp_eintr_remaining) {
+        --mkstemp_eintr_remaining;
+        ++mkstemp_eintr_seen;
+        length = strlen(path);
+        assert(length >= 6);
+        /* Simulate a failed implementation that dirties the mutable template. */
+        path[length - 1] = 'Z';
+        errno = EINTR;
+        return -1;
+    }
+    if (mkstemp_verify_template)
+        assert(strcmp(path, mkstemp_original_template) == 0);
+    return mkstemp(path);
+}
 
 static int
 test_hook_open(const char *path, int flags, void *context)
@@ -66,6 +99,7 @@ test_hook_write(int fd, const void *buffer, size_t size)
 }
 
 #define FIREWALL_HOOK_FILE_OPEN test_hook_open
+#define FIREWALL_HOOK_FILE_MKSTEMP test_hook_mkstemp
 #define FIREWALL_HOOK_FILE_READ test_hook_read
 #define FIREWALL_HOOK_FILE_WRITE test_hook_write
 #define FIREWALL_HOOK_FILE_UNLINK test_unlink_once
@@ -252,6 +286,27 @@ test_bounded_io_retries(const char *src, const char *dir,
 
  read_eintr_remaining = write_eintr_remaining = 0;
  read_eintr_seen = write_eintr_seen = 0;
+
+ mkstemp_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+ mkstemp_eintr_seen = 0;
+ mkstemp_template_captured = 0;
+ mkstemp_verify_template = 1;
+ assert(firewall_hook_file_stage(src,dir,".hook-mkstemp-retry-",staged,staged_size) == 0);
+ assert(mkstemp_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
+ mkstemp_verify_template = 0;
+ assert(firewall_hook_file_remove(staged) == 0);
+
+ mkstemp_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+ mkstemp_eintr_seen = 0;
+ mkstemp_template_captured = 0;
+ mkstemp_verify_template = 1;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-mkstemp-exhaust-",staged,staged_size) == -1);
+ assert(errno == EINTR);
+ assert(mkstemp_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+ mkstemp_verify_template = 0;
+ mkstemp_eintr_remaining = 0;
+ assert(staged[0] == '\\0' && test_directory_entry_count(dir) == 0);
 }
 
 int main(void){

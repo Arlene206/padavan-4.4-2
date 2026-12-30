@@ -15,6 +15,10 @@
 #ifndef FIREWALL_HOOK_FILE_UNLINK
 #define FIREWALL_HOOK_FILE_UNLINK unlink
 #endif
+#ifndef FIREWALL_HOOK_FILE_MKSTEMP
+#define FIREWALL_HOOK_FILE_MKSTEMP mkstemp
+#endif
+typedef int (*firewall_hook_file_mkstemp_fn)(char *path);
 typedef int (*firewall_hook_file_unlink_fn)(const char *path);
 static int firewall_hook_file_remove_with(
     char *staged_path, firewall_hook_file_unlink_fn unlink_fn);
@@ -38,6 +42,57 @@ firewall_hook_file_prefix_is_safe(const char *prefix)
             return 0;
     }
     return 1;
+}
+
+/*
+ * mkstemp mutates its template on success. Restore the original XXXXXX string
+ * before each bounded EINTR retry so an interrupted attempt cannot corrupt
+ * the next attempt's template or escape the intended private directory.
+ */
+static int
+firewall_hook_file_create_fd_with_retry(
+    char *path, size_t path_size, firewall_hook_file_mkstemp_fn create_fn)
+{
+    char original[512];
+    size_t path_length = 0;
+    unsigned int interruptions = 0;
+
+    if (!path || path_size == 0 || !create_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (path_size > sizeof(original)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    while (path_length < path_size && path[path_length] != '\\0')
+        ++path_length;
+    if (path_length == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (path_length == path_size) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memcpy(original, path, path_length + 1);
+
+    for (;;) {
+        int fd, saved_errno;
+
+        memcpy(path, original, path_length + 1);
+        errno = 0;
+        fd = create_fn(path);
+        if (fd >= 0)
+            return fd;
+
+        saved_errno = errno ? errno : EIO;
+        if (!rc_io_retry_on_eintr(saved_errno, &interruptions)) {
+            memcpy(path, original, path_length + 1);
+            errno = saved_errno;
+            return -1;
+        }
+    }
 }
 
 /* Validate the opened inode, then copy it into a private directory before
@@ -95,7 +150,8 @@ firewall_hook_file_stage(const char *source_path, const char *private_dir,
         errno = EINVAL;
         goto fail;
     }
-    staged_fd = mkstemp(template_path);
+    staged_fd = firewall_hook_file_create_fd_with_retry(
+        template_path, sizeof(template_path), FIREWALL_HOOK_FILE_MKSTEMP);
     if (staged_fd < 0)
         goto fail;
     created = 1;
