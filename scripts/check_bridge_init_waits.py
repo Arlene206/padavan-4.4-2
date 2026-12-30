@@ -882,4 +882,29 @@ for diagnostic, restore, returned in (
     return_at = deconfig.index(returned, restore_at)
     assert log_at < restore_at < return_at
 
+
+ap_hostname_update = function_body(lan, "update_hosts_ap(void)")
+lock_diag = ap_hostname_update.index("cannot acquire AP hostname publication lock")
+lock_restore = ap_hostname_update.index(
+    "rc_service_lifecycle_restore_errno(status);", lock_diag
+)
+lock_return = ap_hostname_update.index("return status;", lock_restore)
+assert lock_diag < lock_restore < lock_return
+
+automatic_resolver = function_body(
+    lan, "lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)"
+)
+for diagnostic, restore, returned in (
+    ("cannot snapshot LAN DHCP resolver settings",
+     "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("cannot parse LAN DHCP resolver mode",
+     "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("invalid LAN DHCP resolver mode",
+     "rc_service_lifecycle_restore_errno(EINVAL);", "return EINVAL;"),
+):
+    log_at = automatic_resolver.index(diagnostic)
+    restore_at = automatic_resolver.index(restore, log_at)
+    return_at = automatic_resolver.index(returned, restore_at)
+    assert log_at < restore_at < return_at
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")

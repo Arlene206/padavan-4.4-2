@@ -2396,6 +2396,7 @@ update_hosts_ap(void)
 		logmessage(LOGNAME,
 			   "cannot acquire AP hostname publication lock (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
@@ -3700,6 +3701,7 @@ lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)
 		logmessage(LOGNAME,
 			   "cannot snapshot LAN DHCP resolver settings (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 	status = rc_wan_nvram_parse_int_value(dns_mode_text, &dns_mode);
@@ -3708,6 +3710,7 @@ lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)
 		logmessage(LOGNAME,
 			   "cannot parse LAN DHCP resolver mode (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
@@ -3716,6 +3719,7 @@ lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)
 		logmessage(LOGNAME,
 			   "invalid LAN DHCP resolver mode (%d); refusing resolver publication",
 			   dns_mode);
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return EINVAL;
 	}
 
