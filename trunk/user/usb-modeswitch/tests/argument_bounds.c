@@ -455,6 +455,32 @@ test_transfer_disconnect_error_policy(void)
 
 
 static int
+test_bulk_read_stall_error_policy(void)
+{
+    enum {
+        TEST_LIBUSB_TRANSFER_STALL = 4,
+        TEST_LIBUSB_ERROR_NO_DEVICE = -4,
+        TEST_LIBUSB_ERROR_PIPE = -9,
+        TEST_LIBUSB_ERROR_TIMEOUT = -7
+    };
+
+    if (!usb_modeswitch_bulk_read_error_is_stall(
+            TEST_LIBUSB_ERROR_PIPE, TEST_LIBUSB_ERROR_PIPE) ||
+        usb_modeswitch_bulk_read_error_is_stall(
+            TEST_LIBUSB_TRANSFER_STALL, TEST_LIBUSB_ERROR_PIPE) ||
+        usb_modeswitch_bulk_read_error_is_stall(
+            TEST_LIBUSB_ERROR_NO_DEVICE, TEST_LIBUSB_ERROR_PIPE) ||
+        usb_modeswitch_bulk_read_error_is_stall(
+            TEST_LIBUSB_ERROR_TIMEOUT, TEST_LIBUSB_ERROR_PIPE) ||
+        usb_modeswitch_bulk_read_error_is_stall(
+            0, TEST_LIBUSB_ERROR_PIPE))
+        return fail("synchronous bulk stalls must be recognized only as LIBUSB_ERROR_PIPE");
+
+    return 0;
+}
+
+
+static int
 test_config_parameter_capacity_policy(void)
 {
     if (!usb_modeswitch_config_parameter_slot_available(0U, 50U) ||
@@ -1029,6 +1055,9 @@ main(void)
     if (test_transfer_disconnect_error_policy() != 0)
         return 1;
     puts("USB modeswitch transfer disconnect error policy: PASS");
+    if (test_bulk_read_stall_error_policy() != 0)
+        return 1;
+    puts("USB modeswitch synchronous bulk endpoint-stall policy: PASS");
     if (test_config_parameter_capacity_policy() != 0)
         return 1;
     puts("USB modeswitch config parameter capacity policy: PASS");

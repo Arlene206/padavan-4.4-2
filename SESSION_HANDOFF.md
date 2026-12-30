@@ -49,6 +49,12 @@ This repository is one continuing development stream across GPT conversations. R
 - Commit `7ce34409c4eb052917bfb575c57179c4f48e5f14` shares one lock-held pre-stop snapshot → group stop → conditional restore helper between firmware shutdown and hotplug/explicit reconfigure. Rollback occurs only after a complete tri-state inventory and a nonzero stop result; only the captured RUNNING members are restarted, and primary stop errno wins. Physical unplug keeps its independent plain stop/marker-ack retry path.
 - Checker follow-ups: `6c1dae0ca430f7013844154dfb1e6c855df53d29` fixes the stale NVRAM checker; USB modem #52803407351 PASS on exact SHA 6c. The earlier 7ce Process run #52802954509 then exposed a stale diagnostic/stop-call contract in `check_process_lifecycle_integration.py`; USB storage #52802954306 exposed a stale plain-stop contract in its workflow-embedded caller graph. This commit fixes those assertions. The 7ce storage rollback policy C regression and `check_usb_printer_firmware_stop.py` passed. XY-C1 #52802954411 and DBDC #52802954402 remain the production build gate for SHA 7ce; no router L4 claim.
 
+### USB modeswitch synchronous bulk-stall recovery — SOURCE FIXED; EXACT-HEAD ACTIONS PENDING
+
+- `usb_bulk_io()` calls synchronous `libusb_bulk_transfer()`; an endpoint halt returns `LIBUSB_ERROR_PIPE` (-9). `LIBUSB_TRANSFER_STALL` (positive status 4) is for the asynchronous transfer API. `switchSendMessage()` previously compared the synchronous read result with the async value, then attempted to clear `MessageEndpoint` despite reading from `ResponseEndpoint`.
+- The response path now recognizes synchronous PIPE, clears `ResponseEndpoint`, and retries once only when clearing succeeds. If halt clearing fails, it aborts through the existing device-handle cleanup path rather than reissuing the UFI command against a stalled endpoint.
+- Added GNU89 policy regression for PIPE versus async STALL, disconnect, timeout and success. The production source checker validates the endpoint, retry order and failure abort. Parent main SHA: `d4cc2e5daaa66116951cea5048eab89482331ec5`; exact-head source syntax, source checker and ASan/UBSan host test are pending. No physical modem/router test is claimed.
+
 ## Verification boundary
 
 - Aria2 DHT identity/cross-caller: exact SHA `fffa63ab278d89fe6fc526b756c7911b69758f7c` dedicated Aria2 #52801749216 and USB storage #52801749241 PASS. Process fail-closed #52801749355 failed due the 10-second wrapper timeout; c688 commit `c68890bb40d9d8bb984750f1a986c2cc0db71ac6` extended only the full Aria2 fixture call to 30 seconds. That timeout path passed as later 7ce Process execution advanced past the Aria2 checks. XY-C1 #52801749346 skipped Build/TRX/artifact; no firmware L3 evidence for fffa/c688.
@@ -64,11 +70,12 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process fail-closed and USB storage-hotplug runs for this checker-alignment SHA. Require both the process lifecycle contract and embedded storage caller graph to accept the shared rollback helper, and ensure the rollback policy/source checker remains green.
-2. Poll XY-C1 #52802954411 and Wireless DBDC #52802954402 for production SHA `7ce3440...`. Claim firmware L3 only if Build, TRX verification and artifact upload all pass on that exact SHA; physical-router L4 remains NOT VERIFIED.
-3. USB modem WDM/NDIS checker alignment has already passed on `6c1dae0...` (#52803407351); retain its NVRAM order and process identity assertions.
-4. After the rollback slice and production build checks close, continue another distinct caller-backed P1 defect without repeating completed audits.
-5. Keep changes atomic with one complete Git tree and one commit; update main only by non-forced expected-SHA compare-and-swap. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+1. Inspect the exact-head USB modeswitch argument-bounds workflow triggered by the synchronous bulk-stall fix. Require production GNU89/libusb syntax, the Python source-contract checker and the ASan/UBSan `argument_bounds.c` suite to pass; diagnose any failed job from its log.
+2. Poll Process inventory #52803846029 and USB storage hotplug #52803846090 on SHA `d4cc2e5daaa66116951cea5048eab89482331ec5`. Storage workflow syntax #52803846061 already PASS; both end-to-end jobs were still running at last poll.
+3. Preserve the USB printer stop/rollback contract: complete tri-state snapshot before stop, restore only prior RUNNING members after an error, preserve the primary stop errno, and keep physical unplug's plain stop/marker retry path independent.
+4. Preserve Aria2's exactly-one fd-7-pinned IPv4 and IPv6 DHT state paths in production argv and every synthetic managed-daemon fixture.
+5. Keep each logical change atomic with one complete Git tree and one commit; update main only by non-forced expected-SHA compare-and-swap. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+
 
 ## Mandatory handoff checkpoint
 

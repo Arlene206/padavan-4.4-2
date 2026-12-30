@@ -1306,9 +1306,18 @@ retry:
 			ret = read_bulk(ResponseEndpoint, ByteString, strlen(Messages[i])/2 );
 		}*/
 		SHOW_PROGRESS(output,"\n");
-		if (ret == LIBUSB_TRANSFER_STALL && retries--) {
-			SHOW_PROGRESS(output,"Endpoint stalled. Resetting ...\n");
-			libusb_clear_halt(devh, MessageEndpoint);
+		if (usb_modeswitch_bulk_read_error_is_stall(
+			    ret, LIBUSB_ERROR_PIPE) && retries--) {
+			int clear_status;
+
+			SHOW_PROGRESS(output,"Response endpoint stalled. Resetting ...\n");
+			clear_status = libusb_clear_halt(devh, ResponseEndpoint);
+			if (clear_status != 0) {
+				SHOW_PROGRESS(output,
+					      " Could not clear response endpoint halt (error %d)\n",
+					      clear_status);
+				goto skip;
+			}
 			goto retry;
 		}
 		if (ret < 0)

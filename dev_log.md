@@ -1,3 +1,10 @@
+## 2026-12-30 — Recover synchronous USB bulk endpoint stalls on the response pipe
+
+- `usb_bulk_io()` uses synchronous `libusb_bulk_transfer()`; a halted bulk pipe reports `LIBUSB_ERROR_PIPE` (-9), not asynchronous `LIBUSB_TRANSFER_STALL` (4). `switchSendMessage()` checked the wrong error value and attempted to clear `MessageEndpoint` although the failing read used `ResponseEndpoint`.
+- The retry branch now detects synchronous PIPE, clears `ResponseEndpoint`, and retries once only after a successful clear. Failed halt recovery aborts through the existing `skip` cleanup path.
+- Added GNU89 policy regression distinguishing PIPE from async STALL, no-device, timeout and success; the Python checker enforces response endpoint selection and clear-failure abort. Files: `trunk/user/usb-modeswitch/usb_modeswitch.c`, `trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h`, `trunk/user/usb-modeswitch/tests/argument_bounds.c`, `scripts/check_usb_modeswitch_arguments.py`, `REFACTOR_ROADMAP.md`, `SESSION_HANDOFF.md`.
+- Parent main SHA: `d4cc2e5daaa66116951cea5048eab89482331ec5`. Local toolchain/router testing is not claimed. Exact-head Actions must pass before treating the patch as verified.
+
 ## 2026-12-30 — Synchronize Process and storage caller contracts with USB printer rollback
 
 - Exact production SHA `7ce34409c4eb052917bfb575c57179c4f48e5f14` completed USB printer rollback policy C and `check_usb_printer_firmware_stop.py` successfully. The Process fail-closed workflow #52802954509 progressed through all 131 preceding checks (including the Aria2 30-second fixture) and failed at `check_process_lifecycle_integration.py` line 7190 because it still expected the old stop diagnostic and `stop_usb_printer_spoolers_unlocked()` call inside the reconfigure transaction. The production transaction now invokes the shared rollback helper and reports “prior group restored where possible”.

@@ -468,6 +468,23 @@ if '#include "usb_modeswitch_transfer_policy.h"' not in source or \
    "usb_modeswitch_transfer_error_is_disconnect" not in transfer_policy or \
    "test_transfer_disconnect_error_policy" not in test:
     fail("transfer disconnect policy must be shared by production and regression tests")
+if "usb_modeswitch_bulk_read_error_is_stall" not in transfer_policy or \
+   "test_bulk_read_stall_error_policy" not in test:
+    fail("synchronous bulk endpoint-stall policy regression is missing")
+switch_send_start = source.index("int switchSendMessage ()")
+switch_send_end = source.index("int switchConfiguration", switch_send_start)
+switch_send = source[switch_send_start:switch_send_end]
+stall_branch = switch_send.index("usb_modeswitch_bulk_read_error_is_stall(")
+clear_response = switch_send.index("libusb_clear_halt(devh, ResponseEndpoint)", stall_branch)
+clear_failure = switch_send.index("if (clear_status != 0)", clear_response)
+retry_after_clear = switch_send.index("goto retry;", clear_failure)
+if not stall_branch < clear_response < clear_failure < retry_after_clear:
+    fail("synchronous bulk PIPE stall must clear the response endpoint before its one retry")
+stall_block = switch_send[stall_branch:retry_after_clear]
+if "LIBUSB_ERROR_PIPE" not in stall_block or "MessageEndpoint" in stall_block:
+    fail("bulk-read stall detection must use LIBUSB_ERROR_PIPE and clear ResponseEndpoint")
+if "LIBUSB_TRANSFER_STALL" in stall_block or "goto skip;" not in stall_block:
+    fail("failed response endpoint halt recovery must abort without retrying")
 action_start = source.index("void switchActionMode ()")
 action_end = source.index("void switchSequansMode()", action_start)
 action_mode = source[action_start:action_end]
