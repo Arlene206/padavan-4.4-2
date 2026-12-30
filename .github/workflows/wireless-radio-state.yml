@@ -644,11 +644,7 @@ jobs:
               "status = wireless_radio_wait_status_merge(status, wait_status, wait_errno);",
               wait_errno,
           )
-          enable_pos = reconnect.index(
-              'status = wireless_apcli_reconnect_command_status(\\n'
-              '\\t\\t\\tstatus, ifname_apcli, "ApCliEnable", 1);',
-              wait_status_merge,
-          )
+          enable_pos = reconnect.index('"ApCliEnable", 1', wait_status_merge)
           assert disable_pos < wait_pos < wait_failure < wait_errno < wait_status_merge < enable_pos
           assert "usleep(300000);" not in reconnect
           assert "return" not in reconnect[wait_pos:enable_pos]

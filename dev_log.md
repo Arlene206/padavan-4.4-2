@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix AP-client re-enable source matcher escaping
+
+- The corrected wireless CI block reached the new re-enable assertion, then failed because its Python literal searched for backslash-plus-`n` and backslash-plus-`t` text instead of actual source newlines and tabs. Replaced the brittle multi-line literal with a search for the unique `"ApCliEnable", 1` operation after the wait-status merge. The runtime ordering assertion remains unchanged.
+  
+---
+
 ## 2026-12-29 — Update wireless CI contract for errno-preserving AP-client reconnect
 
 - Exact-head Wireless radio state regression #52650115450 reached the embedded AP-client reconnect source assertions after the wireless policy binary, CLI, config, bridge and guest-isolation checks had passed. It still required the old direct `doSystem()` / `wireless_radio_restart_status()` pattern and old wait-status merge.
