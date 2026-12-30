@@ -1139,18 +1139,19 @@ require(revoke_finish_worker.count("storage_optware_revoke_restore_sigchld_mask(
         "both terminal and retrying process-group cleanup paths must restore SIGCHLD through the fallback")
 
 revoke_retry = c_function_body(rc_storage, "static void storage_optware_revoke_retry(void)")
-revoke_resume_gate = revoke_retry.index("if(storage_optware_revoke_resume_allowed(")
-revoke_resume_now = revoke_retry.index("now=uptime();", revoke_resume_gate)
-revoke_resume_wait = revoke_retry.index(
+revoke_retry_compact = "".join(revoke_retry.split())
+revoke_resume_gate = revoke_retry_compact.index("if(storage_optware_revoke_resume_allowed(")
+revoke_resume_now = revoke_retry_compact.index("now=uptime();", revoke_resume_gate)
+revoke_resume_wait = revoke_retry_compact.index(
     "storage_optware_revoke_retry_wait_required(now,storage_optware_revoke_retry_at)",
     revoke_resume_now,
 )
-revoke_resume_publish = revoke_retry.index(
+revoke_resume_publish = revoke_retry_compact.index(
     "(void)storage_optware_revoke_publish_restart();", revoke_resume_wait
 )
 require(revoke_resume_gate < revoke_resume_now < revoke_resume_wait < revoke_resume_publish and
-        "init_schedule_alarm_earliest(delay);" in revoke_retry[revoke_resume_wait:revoke_resume_publish] and
-        "return retry_at > 0 && (now < 0 || now < retry_at);" in optware_revoke_policy and
+        "init_schedule_alarm_earliest(delay);" in revoke_retry_compact[revoke_resume_wait:revoke_resume_publish] and
+        "returnretry_at>0&&(now<0||now<retry_at);" in "".join(optware_revoke_policy.split()) and
         "storage_optware_revoke_retry_wait_required(104, 105)" in optware_revoke_policy_test and
         "storage_optware_revoke_retry_wait_required(-1, 105)" in optware_revoke_policy_test,
         "removable Optware restart-marker publication must respect its retry deadline after stop completion")
