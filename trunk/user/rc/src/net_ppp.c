@@ -1795,13 +1795,22 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		fprintf(fp, "lcp-echo-adaptive\n");
 
 	fprintf(fp, "minunit %d\n", unit);
-	fprintf(fp, "linkname wan%d\n", unit);
+	
 	fprintf(fp, "ktune\n");
 
 	/* user specific options */
 	failed_option = "ppp_pppd";
 	if (ppp_options_write_text(fp, text_values.user_options, tmp, sizeof(tmp)) != 0)
 		goto invalid_options;
+	/*
+	 * PPP callbacks and link pidfiles consume LINKNAME. Keep the RC-selected
+	 * WAN identity authoritative even when custom text includes nested files.
+	 */
+	if (fprintf(fp, "linkname wan%d\n", unit) < 0) {
+		if (!errno)
+			errno = EIO;
+		goto invalid_options;
+	}
 #if defined (USE_IPV6)
 	/*
 	 * Custom ppp_pppd text is parsed at the same pppd priority as generated

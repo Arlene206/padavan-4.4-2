@@ -8,6 +8,37 @@
 
 
 static void
+test_custom_text_cannot_override_rc_linkname(void)
+{
+	char *escaped = NULL;
+
+	assert(ppp_option_text_escape_alloc(
+		"debug linkname wan1", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"linkname=wan1", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	/* PPPD concatenates quoted fragments in an option name before lookup. */
+	assert(ppp_option_text_escape_alloc(
+		"debug li\"nk\"name wan1", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug \"linkname\" wan1", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	/* A comment mentioning linkname is not an active PPP option. */
+	assert(ppp_option_text_escape_alloc(
+		"debug # linkname is RC-owned\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # linkname is RC-owned\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
+static void
 test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 {
 	char *escaped = NULL;
@@ -153,6 +184,7 @@ main(void)
 	char long_value[301];
 	char expanded[11];
 
+	test_custom_text_cannot_override_rc_linkname();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);
 	assert(strcmp(out, "user\\'\\\\name") == 0);

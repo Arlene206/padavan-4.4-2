@@ -147,18 +147,18 @@ ppp_option_text_decode_escape(const unsigned char **source,
 }
 
 static int
-ppp_option_text_reject_ipparam(const char *value)
+ppp_option_text_reject_option(const char *value, const char *forbidden)
 {
-	static const char forbidden[] = "ipparam";
 	const unsigned char *p;
-	size_t key_length;
+	size_t key_length, forbidden_length;
 	int quoted, matches;
 	unsigned char decoded, c;
 
-	if (!value) {
+	if (!value || !forbidden || !forbidden[0]) {
 		errno = EINVAL;
 		return -1;
 	}
+	forbidden_length = strlen(forbidden);
 
 	p = (const unsigned char *)value;
 	while (*p) {
@@ -198,7 +198,7 @@ ppp_option_text_reject_ipparam(const char *value)
 				 * find_option(); reject an exact protected prefix.
 				 */
 				if (decoded == '\0') {
-					if (matches && key_length == sizeof(forbidden) - 1) {
+					if (matches && key_length == forbidden_length) {
 						errno = EPERM;
 						return -1;
 					}
@@ -207,7 +207,7 @@ ppp_option_text_reject_ipparam(const char *value)
 					continue;
 				}
 
-				if (key_length >= sizeof(forbidden) - 1 ||
+				if (key_length >= forbidden_length ||
 				    forbidden[key_length] != decoded)
 					matches = 0;
 				++key_length;
@@ -234,14 +234,14 @@ ppp_option_text_reject_ipparam(const char *value)
 					break;
 			}
 
-			if (key_length >= sizeof(forbidden) - 1 ||
+			if (key_length >= forbidden_length ||
 			    forbidden[key_length] != c)
 				matches = 0;
 			++key_length;
 			++p;
 		}
 
-		if (matches && key_length == sizeof(forbidden) - 1) {
+		if (matches && key_length == forbidden_length) {
 			errno = EPERM;
 			return -1;
 		}
@@ -268,7 +268,12 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 */
 	if (ppp_option_escape_internal(value, out, out_size, 1) != 0)
 		return -1;
-	if (ppp_option_text_reject_ipparam(out) != 0) {
+	/*
+	 * The RC owns both callback-generation delivery and the link identity
+	 * consumed by PPP lifecycle callbacks; custom text must not replace them.
+	 */
+	if (ppp_option_text_reject_option(out, "ipparam") != 0 ||
+	    ppp_option_text_reject_option(out, "linkname") != 0) {
 		saved_errno = errno ? errno : EPERM;
 		out[0] = '\0';
 		errno = saved_errno;

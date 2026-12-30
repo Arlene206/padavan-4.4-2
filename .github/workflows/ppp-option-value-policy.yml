@@ -6,11 +6,17 @@ on:
       - ".github/workflows/ppp-option-value-policy.yml"
       - "trunk/user/rc/src/ppp_option_value_policy.h"
       - "trunk/user/rc/src/tests/ppp_option_value_policy.c"
+      - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
   pull_request:
     paths:
       - ".github/workflows/ppp-option-value-policy.yml"
       - "trunk/user/rc/src/ppp_option_value_policy.h"
       - "trunk/user/rc/src/tests/ppp_option_value_policy.c"
+      - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
 
 permissions:
   contents: read
@@ -28,3 +34,33 @@ jobs:
             trunk/user/rc/src/tests/ppp_option_value_policy.c \
             -o /tmp/ppp-option-value-policy-test
           /tmp/ppp-option-value-policy-test
+      - name: Verify RC-owned PPP link identity cannot be overridden
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path(".")
+          policy = (root / "trunk/user/rc/src/ppp_option_value_policy.h").read_text()
+          test = (root / "trunk/user/rc/src/tests/ppp_option_value_policy.c").read_text()
+          net = (root / "trunk/user/rc/src/net_ppp.c").read_text()
+          pppd_options = (root / "trunk/user/pppd/ppp-2.4.7/pppd/options.c").read_text()
+          pppd_main = (root / "trunk/user/pppd/ppp-2.4.7/pppd/main.c").read_text()
+
+          assert 'ppp_option_text_reject_option(out, "ipparam")' in policy
+          assert 'ppp_option_text_reject_option(out, "linkname")' in policy
+          assert "test_custom_text_cannot_override_rc_linkname" in test
+          assert '{ "linkname", o_string, linkname,' in pppd_options
+          assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_options
+          assert 'script_setenv("LINKNAME", linkname, 1);' in pppd_main
+          assert 'safe_getenv("LINKNAME")' in net
+          assert "ppp_wan_unit(ppp_linkname)" in net
+
+          launch_start = net.index("launch_wan_pppd_locked(")
+          launch = net[launch_start:net.index("\\n}", launch_start)]
+          custom_options = launch.index("ppp_options_write_text(fp, text_values.user_options")
+          canonical_linkname = launch.index('fprintf(fp, "linkname wan%d\\\\n", unit)', custom_options)
+          generation = launch.index('fprintf(fp, "ipparam %s\\\\n", callback_generation_text)', canonical_linkname)
+          assert custom_options < canonical_linkname < generation
+          assert launch.count('fprintf(fp, "linkname wan%d\\\\n", unit)') == 1
+          print("PPP RC-owned link identity source contract: PASS")
+          PY

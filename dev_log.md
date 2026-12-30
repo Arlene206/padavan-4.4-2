@@ -1,3 +1,10 @@
+## 2026-12-30 — Keep PPP callback link identity RC-owned
+
+- Found another custom-option override in the single-WAN PPP path: `ppp_pppd` was serialized after the generated `linkname wanN`. pppd exports that value as `LINKNAME` and uses it for link PID-file identity; RC's ip-up/down and IPv6 callbacks parse `LINKNAME` back into the logical WAN unit. A custom `linkname wanM` could therefore redirect a PPP interface's callbacks and PID identity to another WAN.
+- Generalize the PPP custom-text token scanner to reject RC-owned `linkname` alongside `ipparam`, including pppd quote-fragment tokenization. Also write the canonical `linkname wanN` after custom text so a nested `call`/file cannot replace it.
+- Add GNU89/ASan/UBSan token regressions and a production source contract tying the RC-owned line to pppd's LINKNAME export and RC callback consumers. Exact Actions pending at publication; no local compile or firmware build was run.
+- Paths: `trunk/user/rc/src/ppp_option_value_policy.h`, `trunk/user/rc/src/tests/ppp_option_value_policy.c`, `trunk/user/rc/src/net_ppp.c`, `.github/workflows/ppp-option-value-policy.yml`. Parent main SHA: `e25249e838509d183f277b4eb98d14a0a8cecbd9`.
+
 ## 2026-12-30 — Keep checked WAN IPv6CP policy authoritative over custom PPP options
 
 - Found a single-WAN policy bypass: generated PPP options previously wrote the checked IPv6CP decision before the user-controlled `ppp_pppd` text. That text accepts both `+ipv6` and `noipv6`; bundled pppd processes equal-priority options in file order, so the later custom option could override the checked WAN service/interface decision in either direction.
