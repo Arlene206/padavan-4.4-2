@@ -43,6 +43,8 @@ assert "Malformed Content-Length header" in parser
 assert "Transfer-Encoding is unsupported" in parser
 assert parser.index("wsd_http_is_transfer_encoding_header(p)") < parser.index("wsd_http_parse_content_length(val, &contentlength)")
 assert "wsd_http_is_transfer_encoding_header" in POLICY
+assert "Transfer-Encoding : chunked" in TEST
+assert "Transfer-EncodingX: chunked" in TEST
 assert "wsd_http_content_length_header_value" in POLICY
 assert "Content-Length" in POLICY
 assert "Invalid or duplicate Content-Length" in parser

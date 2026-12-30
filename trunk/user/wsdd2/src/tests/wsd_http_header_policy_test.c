@@ -181,7 +181,12 @@ test_transfer_encoding_is_rejected(void)
 	assert(wsd_http_is_transfer_encoding_header("Transfer-Encoding: chunked"));
 	assert(wsd_http_is_transfer_encoding_header("transfer-encoding: gzip"));
 	assert(wsd_http_is_transfer_encoding_header("TRANSFER-ENCODING: chunked"));
+	/* Malformed field-name whitespace must not bypass the 400 rejection. */
+	assert(wsd_http_is_transfer_encoding_header("Transfer-Encoding : chunked"));
+	assert(wsd_http_is_transfer_encoding_header("transfer-encoding\t: chunked"));
+	assert(wsd_http_is_transfer_encoding_header("Transfer-Encoding"));
 	assert(!wsd_http_is_transfer_encoding_header("Transfer-EncodingX: chunked"));
+	assert(!wsd_http_is_transfer_encoding_header("X-Transfer-Encoding: chunked"));
 	assert(!wsd_http_is_transfer_encoding_header("Content-Length: 10"));
 	assert(!wsd_http_is_transfer_encoding_header(""));
 	assert(!wsd_http_is_transfer_encoding_header(NULL));

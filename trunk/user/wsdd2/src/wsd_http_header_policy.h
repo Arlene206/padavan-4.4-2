@@ -495,13 +495,22 @@ wsd_http_content_type_is_soap(const char *value)
 	return wsd_http_content_type_parameters_valid(value);
 }
 
-/* This endpoint accepts bounded Content-Length bodies, not transfer coding. */
+/*
+ * This endpoint accepts bounded Content-Length bodies, not transfer coding.
+ * Also flag whitespace/no-colon lookalikes: RFC 9112 requires a server to
+ * reject whitespace between a field name and colon rather than ignore it.
+ */
 static inline int
 wsd_http_is_transfer_encoding_header(const char *line)
 {
-	static const char field[] = "Transfer-Encoding:";
+	static const char field[] = "Transfer-Encoding";
+	const char *cursor;
 
-	return line && strncasecmp(line, field, sizeof(field) - 1) == 0;
+	if (!line || strncasecmp(line, field, sizeof(field) - 1) != 0)
+		return 0;
+	cursor = line + sizeof(field) - 1;
+	return *cursor == ':' || *cursor == '\0' ||
+	       *cursor == ' ' || *cursor == '\t';
 }
 
 #endif
