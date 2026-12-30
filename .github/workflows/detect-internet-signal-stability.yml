@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/detect-internet-signal-stability.yml"
       - "trunk/user/rc/src/detect_internet.c"
+      - "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
+      - "trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c"
       - "trunk/user/rc/src/rc_integer_parse_policy.h"
       - "trunk/user/rc/src/service_daemon_wait_policy.h"
       - "trunk/user/rc/src/service_wait_policy.h"
@@ -29,6 +31,8 @@ on:
     paths:
       - ".github/workflows/detect-internet-signal-stability.yml"
       - "trunk/user/rc/src/detect_internet.c"
+      - "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
+      - "trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c"
       - "trunk/user/rc/src/service_daemon_wait_policy.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/detached_daemon_start_policy.h"
@@ -443,6 +447,9 @@ jobs:
           ready_at = start_compact.index("status=detect_internet_wait_for_ready();", recover_launch)
           recover_ready = start_compact.index('detect_internet_start_failure_recover(status,start_errno,"readiness")', ready_at)
           assert launch_at < launch_gate < recover_launch < ready_at < recover_ready
+          # _eval returns the normal child exit code separately from errno.
+          assert "start_errno=errno>0?errno:EIO;" in start_compact
+          assert "(status>0?status:EIO)" not in start_compact
           ready_test = (rc / "tests/service_daemon_wait_policy.c").read_text()
           for marker in ("test_detect_internet_daemon_reaches_stable_pidfile_readiness",
                          'fake.expected_daemon = "detect_internet"',
@@ -693,6 +700,8 @@ jobs:
           paths = (
               ".github/workflows/detect-internet-signal-stability.yml",
               "trunk/user/rc/src/detect_internet.c",
+              "trunk/user/shared/src/shutils_eval_wait_status_policy.h",
+              "trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c",
               "trunk/user/rc/src/service_daemon_wait_policy.h",
               "trunk/user/rc/src/service_wait_policy.h",
               "trunk/user/rc/src/tests/service_daemon_wait_policy.c",

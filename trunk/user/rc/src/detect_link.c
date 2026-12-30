@@ -875,8 +875,8 @@ start_detect_link(void)
 	errno = 0;
 	status = eval("/sbin/detect_link");
 	if (status != 0) {
-		start_errno = errno > 0 ? errno :
-			(status > 0 ? status : EIO);
+		/* A positive status is the child's exit code, not an errno. */
+		start_errno = errno > 0 ? errno : EIO;
 		return detect_link_start_failure_recover(status, start_errno,
 						 "launcher");
 	}

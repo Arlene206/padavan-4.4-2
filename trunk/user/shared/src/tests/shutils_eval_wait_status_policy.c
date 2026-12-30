@@ -60,12 +60,15 @@ test_normal_exit_codes_are_preserved(void)
 	errno = 0;
 	CHECK(collect_exit_status(0, &wait_status) == 0);
 	CHECK(WIFEXITED(wait_status) && WEXITSTATUS(wait_status) == 0);
+	/* Simulate errno left by an interrupted/retried wait before success. */
+	errno = EBUSY;
 	CHECK(shutils_eval_wait_status_result(wait_status) == 0);
 	CHECK(errno == 0);
 
 	errno = 0;
 	CHECK(collect_exit_status(7, &wait_status) == 0);
 	CHECK(WIFEXITED(wait_status) && WEXITSTATUS(wait_status) == 7);
+	errno = EINTR;
 	CHECK(shutils_eval_wait_status_result(wait_status) == 7);
 	CHECK(errno == 0);
 	return 0;

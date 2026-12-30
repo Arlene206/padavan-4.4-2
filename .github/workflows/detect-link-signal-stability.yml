@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/detect-link-signal-stability.yml"
       - "trunk/user/rc/src/detect_link.c"
+      - "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
+      - "trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c"
       - "trunk/user/rc/src/usb_modem.c"
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/process_inventory.c"
@@ -38,6 +40,8 @@ on:
     paths:
       - ".github/workflows/detect-link-signal-stability.yml"
       - "trunk/user/rc/src/detect_link.c"
+      - "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
+      - "trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c"
       - "trunk/user/rc/src/usb_modem.c"
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/process_inventory.c"
@@ -264,6 +268,10 @@ jobs:
           assert 'eval("/sbin/detect_link")' in start_detect
           assert "detect_link_wait_for_ready()" in start_detect
           assert start_detect.count("detect_link_start_failure_recover") == 2
+          start_detect_compact = "".join(start_detect.split())
+          # _eval returns the normal child exit code separately from errno.
+          assert "start_errno=errno>0?errno:EIO;" in start_detect_compact
+          assert "(status>0?status:EIO)" not in start_detect_compact
           assert '"launcher"' in start_detect and '"readiness"' in start_detect
           reset_notify = body(detect, "notify_reset_detect_link(void)")
           # ENOENT/readiness retry is encapsulated in the shared signal policy.
@@ -477,6 +485,8 @@ jobs:
           paths = (
               ".github/workflows/detect-link-signal-stability.yml",
               "trunk/user/rc/src/detect_link.c",
+              "trunk/user/shared/src/shutils_eval_wait_status_policy.h",
+              "trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c",
               "trunk/user/shared/src/process_pidfile.c",
               "trunk/user/shared/src/process_pidfile.h",
               "trunk/user/shared/src/process_inventory.c",

@@ -842,8 +842,8 @@ start_detect_internet(int autorun_time)
 	errno = 0;
 	status = _eval(di_argv, NULL, 0, NULL);
 	if (status != 0) {
-		start_errno = errno > 0 ? errno :
-			(status > 0 ? status : EIO);
+		/* A positive status is the child's exit code, not an errno. */
+		start_errno = errno > 0 ? errno : EIO;
 		return detect_internet_start_failure_recover(status, start_errno,
 						     "launcher");
 	}

@@ -12,8 +12,11 @@
 static inline int
 shutils_eval_wait_status_result(int wait_status)
 {
-	if (WIFEXITED(wait_status))
+	if (WIFEXITED(wait_status)) {
+		/* A normal child exit carries an exit code, never an errno. */
+		errno = 0;
 		return WEXITSTATUS(wait_status);
+	}
 
 	errno = EIO;
 	return EIO;
