@@ -5127,7 +5127,7 @@ assert "rc_service_start_failure_errno(start_status, errno)" in telnetd_start
 assert 'telnetd_start_failure_recover(start_status, failure_errno, "launcher")' in telnetd_start
 assert 'logmessage(LOGNAME, "telnetd launcher failed (status=%d, errno=%d)", start_status, failure_errno);' in telnetd_start
 launch_index = telnetd_start.index('start_status = eval("telnetd");')
-launch_error_capture = telnetd_start.index("failure_errno = rc_service_start_failure_errno(start_status, errno);", launch_index)
+launch_error_capture = telnetd_start.index("failure_errno = rc_service_eval_failure_errno(start_status, errno);", launch_index)
 launch_error_log = telnetd_start.index('logmessage(LOGNAME, "telnetd launcher failed', launch_index)
 assert launch_index < launch_error_capture < launch_error_log
 assert "start_status, failure_errno);" in telnetd_start[launch_error_log:]

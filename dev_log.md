@@ -1,3 +1,10 @@
+## 2026-12-29 — Align telnetd launcher integration contract
+
+- Exact-head Process inventory/lifecycle Action #52672196957 failed at `scripts/check_process_lifecycle_integration.py:5132`. Its assertion searched for `rc_service_start_failure_errno()` after `eval("telnetd")`, but production correctly normalized the eval return through `rc_service_eval_failure_errno()`; the generic start helper belongs to later readiness waits.
+- Corrected the checker to require the eval-specific normalizer at the launch site. This changes only the test contract; source behavior is unchanged. Exact-head Process lifecycle Actions must confirm the correction.
+
+---
+
 ## 2026-12-29 — Normalize WAN-down optional hook eval statuses
 
 - Caller trace confirmed two raw `eval()` calls in `wan_down_internal()` (custom post-WAN down hook and PPPoE-MWAN `detect.sh`) flow into status aggregation; `stop_wan_locked()` passes the returned positive status to `wan_teardown_first_error_errno()`, which treats positive values as errno. A normal child exit 17 can be surfaced incorrectly as errno 17.
