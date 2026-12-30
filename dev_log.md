@@ -1,3 +1,10 @@
+## 2026-12-29 — Repair storage-hotplug shared-helper source contract
+
+- Exact SHA `526ff36f5ac00f39235c88875b592a158cc91555` storage hotplug run #52677620570 failed at its final embedded source contract: the new helper assertions referenced undefined `ROOT` instead of the already-defined `rc_dir`. The subsequent hook-order assertion also still searched for the removed USB-local `record_usb_printer_start_status()` name.
+- Replaced both file reads with `rc_dir` paths and changed the hook-order matcher to `rc_service_start_record_first_failure()`. This corrects workflow-only validation; production helper and six call sites are unchanged. The earlier f189 storage run #52677084558 passed before this shared-helper refactor. A fresh exact-head storage run is required.
+
+---
+
 ## 2026-12-29 — Align USB printer NVRAM checker with shared first-error recorder
 
 - Exact SHA `526ff36f5ac00f39235c88875b592a158cc91555` USB modem WDM/NDIS physical-identity run #52677620635 failed in `scripts/check_usb_printer_nvram.py` at line 236. The checker still searched for `rc_first_service_start_status()` at the optional-hook/device error merge after the USB printer implementation moved to the tested `rc_service_start_record_first_failure()` helper.

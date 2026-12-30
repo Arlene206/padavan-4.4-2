@@ -1484,7 +1484,7 @@ jobs:
           assert "start_status = start_p910nd(dev_lp);" in printer_start
           assert "start_status = start_u2ec();" in printer_start
           assert "start_status = start_lpd();" in printer_start
-          service_start_header = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
+          service_start_header = (rc_dir / "service_start_status.h").read_text()
           recorder = function_body(
               service_start_header,
               "rc_service_start_record_first_failure(int *first_status, int *first_errno,"
@@ -1495,7 +1495,7 @@ jobs:
           assert "*first_errno = rc_service_start_status_errno(" in recorder
           assert printer_start.count("rc_service_start_record_first_failure(") == 6
           assert "errno = first_status != 0 ? first_errno : 0;" in printer_start
-          first_failure_test = (ROOT / "trunk/user/rc/src/tests/service_start_status.c").read_text()
+          first_failure_test = (rc_dir / "tests/service_start_status.c").read_text()
           assert "test_start_failure_recorder_preserves_first_status_and_errno" in first_failure_test
           hook_launch = printer_start[printer_start.index('hook_wait_status = doSystem("%s %s", opt_printer_script, dev_lp);'):printer_start.index("start_status = start_p910nd(dev_lp);")]
           assert "int hook_wait_status, hook_errno;" in usb
@@ -1504,7 +1504,7 @@ jobs:
           hook_errno_capture_at = printer_start.index("hook_errno = errno;", hook_command_at)
           hook_normalize_at = printer_start.index("rc_service_system_command_status(", hook_errno_capture_at)
           hook_failure_gate_at = printer_start.index("if (start_status != 0)", hook_normalize_at)
-          hook_aggregate_at = printer_start.index("record_usb_printer_start_status(", hook_failure_gate_at)
+          hook_aggregate_at = printer_start.index("rc_service_start_record_first_failure(", hook_failure_gate_at)
           assert hook_errno_clear_at >= 0
           assert "hook_errno = errno;" in hook_launch
           hook_launch_compact = "".join(hook_launch.split())
