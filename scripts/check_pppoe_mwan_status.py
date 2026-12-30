@@ -314,7 +314,7 @@ require(
 require(
     "mwan_policy_table_index()" in DETECT
     and "mwan_cleanup_orphan_policy_tables()" in DETECT
-    and "ip route show table all" in DETECT
+    and "ip -N route show table all" in DETECT
     and 'mwan_policy_table_index "$table"' in DETECT
     and 'mwan_flush_fail "$rc" "ip route show table all"' in DETECT
     and "PPPoE-MWAN route-table inventory failure blocks new policy: PASS" in DETECT_TEST
