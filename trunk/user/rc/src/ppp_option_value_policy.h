@@ -178,15 +178,6 @@ ppp_option_text_reject_ipparam(const char *value)
 		matches = 1;
 		quoted = 0;
 
-		/*
-		 * PPPD recognizes a quote only at the beginning of a word.
-		 * Quotes embedded in an unquoted word are ordinary characters.
-		 */
-		if (*p == '"' || *p == '\'') {
-			quoted = *p;
-			++p;
-		}
-
 		while (*p) {
 			c = *p;
 			if (c == '\\') {
@@ -225,18 +216,22 @@ ppp_option_text_reject_ipparam(const char *value)
 
 			if (quoted) {
 				if (c == (unsigned char)quoted) {
-					/*
-					 * getword() returns at the closing quote.
-					 * An immediately adjacent suffix is a new
-					 * word and must not be concatenated here.
-					 */
+					/* Closing quotes do not end the getword() token. */
+					quoted = 0;
 					++p;
-					break;
+					continue;
 				}
-			} else if (c == ' ' || c == '\t' || c == '\n' ||
-				   c == '\r' || c == '\f' || c == '\v' ||
-				   c == '#' || c == '=') {
-				break;
+			} else {
+				if (c == '"' || c == '\'') {
+					/* Quote segments may start in the middle of a word. */
+					quoted = c;
+					++p;
+					continue;
+				}
+				if (c == ' ' || c == '\t' || c == '\n' ||
+				    c == '\r' || c == '\f' || c == '\v' ||
+				    c == '#' || c == '=')
+					break;
 			}
 
 			if (key_length >= sizeof(forbidden) - 1 ||

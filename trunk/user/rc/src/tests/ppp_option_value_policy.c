@@ -98,17 +98,31 @@ test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 	assert(errno == EPERM);
 	assert(escaped == NULL);
 
-	/* Quotes inside an unquoted token are literal to pppd getword(). */
+	/*
+	 * PPPD getword() permits quote segments anywhere in a word and
+	 * concatenates every segment before option lookup.
+	 */
 	assert(ppp_option_text_escape_alloc(
-		"debug ip\"param\" attacker", &escaped) == 0);
-	free(escaped);
-	escaped = NULL;
-
-	/* The closing quote terminates the token even without whitespace. */
-	assert(ppp_option_text_escape_alloc(
-		"debug \"ipparam\"attacker", &escaped) == -1);
+		"debug ip\"param\" attacker", &escaped) == -1);
 	assert(errno == EPERM);
 	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug i\"pparam\" attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug \"ip\"param attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	/* A suffix after a closing quote is still part of the same word. */
+	assert(ppp_option_text_escape_alloc(
+		"debug \"ipparam\"attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug \"ipparam\"attacker") == 0);
+	free(escaped);
+	escaped = NULL;
 
 	/* Single quotes are escaped by our serializer and remain literal. */
 	assert(ppp_option_text_escape_alloc(
@@ -181,6 +195,9 @@ main(void)
 	assert(errno == EINVAL);
 	assert(ppp_option_text_escape("ipparam attacker", out, sizeof(out)) == -1);
 	assert(errno == EPERM);
+	assert(ppp_option_text_escape("debug ip\"param\" attacker", out, sizeof(out)) == -1);
+	assert(errno == EPERM);
+	assert(out[0] == '\0');
 	assert(ppp_option_text_escape("debug\nipparam=attacker", out, sizeof(out)) == -1);
 	assert(errno == EPERM);
 	assert(ppp_option_text_escape("# ipparam is documented\ndebug", out, sizeof(out)) == 0);

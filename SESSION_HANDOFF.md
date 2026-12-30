@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this checker follow-up: `608e0bc7be1d12d71b6d07ff76575c70bd647bc2`. On that exact SHA, USB storage hotplug #52795049326 PASS, PID 1 notification queue #52795048772 PASS and AI handoff docs #52795048715 PASS. USB identity #52795049602 and XY-C1 #52795049543 failed only because the new source contract omitted the `int` token when matching the compact declaration `intmarker_status=...`; corrected here for exact-head rerun. Retry-count correction SHA `360604e...`: identity #52794869236 PASS, storage #52794869189 CANCELLED, XY-C1 #52794869119 still IN_PROGRESS at last poll.
+- Main checkpoint before this PPP tokenizer slice: `c07ce08fad8da404989df69b4e0d30692fc1aa13`. Fourteen of fifteen exact-head push workflows completed SUCCESS, including USB identity #52796268327, Firewall Startup #52796268428, WAN DHCP callback #52796268746, WAN route #52796268712, HTTPD #52796268307, Process lifecycle #52796268699 and AI docs #52796268400. XY-C1 #52796268360 remained IN_PROGRESS at last poll. No local MIPS build or router L4 claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -34,6 +34,11 @@ This repository is one continuing development stream across GPT conversations. R
 - AdGuardHome lifecycle-lock backoff fix is source commit `2fb35a7...`: a failed `sleep 1` now returns its exact status after closing FD 9; the held-lock regression injects status 73 and proves one wait, no protected action and descriptor closure. Exact config-security #52792265391, process identity #52792265600 and AI docs #52792265485 PASS. Twelve of thirteen push workflows on the SHA are green; XY-C1 #52792265357 remains IN_PROGRESS at last poll. No local shell run or firmware L3/L4 claim.
 - USB printer deferred-marker trace found a concrete coalesced-event bug: after an unplug action fails, a successful full replug restart can stop the partial old group and reconstruct the current `/dev/usb/lp*` inventory, but the old unplug marker remained queued and could stop the rebuilt group on the next timer. The source fix acknowledges that marker only when the unplug action failed, both markers were coalesced, and a full replug transaction actually completed in this same dispatch. Ack-only retries are excluded. A GNU89 policy decision-table regression and the USB modem source checker enforce the gate; exact-SHA Actions are pending at publication and local compilation was unavailable.
 
+### PPP custom-option tokenization — ACTIVE
+
+- The RC-owned PPP `ipparam` guard had a real parser differential: its serialized custom-option text keeps double quotes active, while the scanner treated a mid-token quote as literal and ended a token at the closing quote. PPPD 2.4.7 joins quoted/unquoted segments anywhere in a word, so `ip"param"` becomes the exact protected `ipparam` token.
+- This source slice updates the scanner to match PPPD token boundaries, adds mixed-quote bypass and post-quote-suffix regressions, and introduces a GNU89/ASan/UBSan Actions workflow. Exact-head workflow and XY-C1 results must be checked after publication. No local compile has been performed.
+
 ## Verification boundary
 
 - Source commit `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` (`fix(wan): preserve dynamic DHCP remote readiness`): local GNU89/`-Wall -Wextra -Werror` ASan/UBSan helper harness PASS. All 29 push workflow runs associated with this exact SHA completed with conclusion `success`; no exact-source workflow remains pending or failed.
@@ -47,11 +52,11 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Fetch live main and verify this exact-head checker follow-up: use `compact_tokens()` for the C marker-writer token assertions. The preceding follow-up incorrectly assumed `compact()` removed all whitespace; it only normalizes whitespace to single spaces.
-2. Poll USB modem identity, Firewall Startup, Process inventory and XY-C1 for this correction SHA. The parent `eb776d7...` identity #52795959129 and Firewall Startup #52795959187 failed only at the same marker-writer matcher; Process inventory #52795959056 and XY-C1 #52795959154 were pending at last poll.
-3. The notification queue audit remains closed with no code change: duplicates before dequeue coalesce to state reconciliation; arrivals after dequeue serialize and persist a second marker. Existing concurrent-enqueue GNU89 regression and queue workflow #52795048772 PASS.
-4. Once the checker chain is green, continue with a distinct concrete partial roadmap subsystem; avoid repeating completed USB event, AdGuardHome lock, PID1 queue, SSH lifecycle, Networkmap/NFS/Optware/watchdog or DHCP audits.
-5. Keep one atomic Git tree/commit per logical task and fast-forward main with `force:false` plus `expected_sha`. Frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+1. Fetch live main and inspect the exact-head `PPP option value policy` workflow for this tokenizer fix. It must compile and run the GNU89 regression with ASan/UBSan; diagnose any failed job from its logs.
+2. Repoll XY-C1 #52796268360 for parent `c07ce08...`; it was IN_PROGRESS at last poll. Do not confuse that prior SHA's result with this PPP source slice. No firmware L3/L4 claim until exact-head build/artifact validation.
+3. The PPP parser contract is now: quote segments may start anywhere in a word; closing quote does not end the word; adjacent fragments concatenate. The bypass patterns `ip"param"`, `i"pparam"`, and `"ip"param` must fail closed. Keep this behavior covered if the scanner is extended.
+4. After verification, select another concrete incomplete roadmap subsystem with a caller-backed defect; do not repeat completed USB marker/queue, AdGuardHome lock, SSH, Networkmap/NFS/Optware/watchdog or DHCP audits.
+5. Keep each logical change atomic: complete Git tree and one commit, then update main with `force:false` and `expected_sha`. Frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 
 ## Mandatory handoff checkpoint
