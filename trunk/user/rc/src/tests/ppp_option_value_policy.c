@@ -260,7 +260,10 @@ test_custom_text_cannot_load_pap_credentials_from_a_file(void)
 		"+ua /etc/shadow",
 		"+ua=/etc/shadow",
 		"+ua /tmp/attacker.credentials",
-		"+u\"a\" /etc/shadow"
+		"+u\"a\" /etc/shadow",
+		"\\x2bua /etc/shadow",
+		"\\053ua /etc/shadow",
+		"+u\\141 /etc/shadow"
 	};
 	size_t i;
 

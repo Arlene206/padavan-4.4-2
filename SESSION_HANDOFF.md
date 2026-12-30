@@ -3,7 +3,7 @@
 - Source checkpoint: `a99ba706b15edd1a3a85f90cbf62ae9611ec3b0e` (`fix(ppp): block credential file exfiltration via +ua`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Exact-head PPP run state for this SHA: no run record was returned at the last poll. Previous SHA `5f457134885a023dddf20fb278fb4985ebff1598` PPP run `52861521283` PASS (C/ASan/UBSan regression, Python source contract); workflow-size guard `52861521372` PASS; AI handoff contract `52861521326` PASS.
 - WAN custom PPP options now reject TTY execution hooks, TTY wildcard character-device replacement, privileged logging controls (`logfile/logfd/nolog/nologfd`), PAP password logging (`show-password`), and the `+ua <file>` credential loader. The `+ua` path reads the first two lines of a local file as PAP username/password and sends those values to the peer; its `check_access()` only warns about loose permissions, and the real-UID drop does not isolate it when PPPD is launched as root.
-- This test-only follow-up covers quote-fragment tokenization (`+u"a"`) in addition to bare and equals forms, preventing obfuscated `+ua` from bypassing the deny rule.
+- This test-only follow-up covers quote-fragment (`+u"a"`), hex-escaped (`\\x2bua`), octal-escaped (`\\053ua`), and escaped-letter (`+u\\141`) forms in addition to bare and equals forms, preventing obfuscated `+ua` from bypassing the deny rule.
 - L2TP is mode-dependent: kernel PPPoL2TP if available, otherwise a PTY with `tty_channel`; the LAC appends `file <pppoptfile>` after channel selection. WAN validator scope excludes serial/USB modem options.
 - No firmware cross-build or physical-router verification is claimed.
 
