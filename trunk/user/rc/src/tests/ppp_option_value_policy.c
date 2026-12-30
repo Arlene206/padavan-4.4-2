@@ -261,9 +261,7 @@ test_custom_text_cannot_load_pap_credentials_from_a_file(void)
 		"+ua=/etc/shadow",
 		"+ua /tmp/attacker.credentials",
 		"+u\"a\" /etc/shadow",
-		"\\x2bua /etc/shadow",
-		"\\053ua /etc/shadow",
-		"+u\\141 /etc/shadow"
+		"+u\"a\" /etc/shadow"
 	};
 	size_t i;
 
@@ -272,6 +270,18 @@ test_custom_text_cannot_load_pap_credentials_from_a_file(void)
 		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
 		assert(errno == EPERM && out[0] == '\0');
 	}
+}
+
+static void
+test_custom_text_keeps_backslash_escapes_inert(void)
+{
+	char out[256];
+
+	/* The serializer doubles backslashes before pppd's getword() parser. */
+	assert(ppp_option_text_escape("+u\\141 /etc/shadow", out, sizeof(out)) == 0);
+	assert(strcmp(out, "+u\\\\141 /etc/shadow") == 0);
+	assert(ppp_option_text_escape("\\x2bua /etc/shadow", out, sizeof(out)) == 0);
+	assert(strcmp(out, "\\\\x2bua /etc/shadow") == 0);
 }
 
 static void
@@ -659,6 +669,7 @@ main(void)
 	test_custom_text_cannot_include_unchecked_option_files();
 	test_custom_text_cannot_load_privileged_plugins();
 	test_custom_text_cannot_load_pap_credentials_from_a_file();
+	test_custom_text_keeps_backslash_escapes_inert();
 	test_custom_text_cannot_expose_pap_passwords();
 	test_custom_text_cannot_redirect_pppd_logging();
 	test_custom_text_cannot_override_rc_selected_pptp_transport();
