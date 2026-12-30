@@ -1591,7 +1591,7 @@ assert "IPv6 enable could not apply global sysctls (status=%d)" in NET6_SOURCE
 # Dynamic WAN IPv6 addresses are passed directly as argv, not through a shell.
 assert 'doSystem("ip -6 addr add %s dev %s"' not in NET_WAN6_SOURCE
 assert NET_WAN6_SOURCE.count('eval("ip", "-6", "addr", "add",') == 4
-assert 'return eval("ip", "-6", "addr", "add", address_arg, "dev", IFNAME_BR);' in NET_WAN6_SOURCE
+assert 'return WAN6_EVAL_STATUS(eval("ip", "-6", "addr", "add", address_arg, "dev", IFNAME_BR));' in NET_WAN6_SOURCE
 assert 'inet_ntop(AF_INET6, &addr6, addr6s, INET6_ADDRSTRLEN)' in NET_WAN6_SOURCE
 assert 'inet_ntop(AF_INET6, &lan_addr6, lan_addr6s, INET6_ADDRSTRLEN)' in NET_WAN6_SOURCE
 assert 'format_ipv6_literal(wan_addr6, addr6_text,' in NET_WAN6_SOURCE
@@ -1634,12 +1634,12 @@ wan6_down = body(NET_WAN6_SOURCE, "int wan6_down(char *wan_ifname, int unit)")
 stop_sit = body(NET_WAN6_SOURCE, "int stop_sit_tunnel(void)")
 assert "doSystem(" not in NET_WAN6_SOURCE
 for marker in (
-    'WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT)',
-    'WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit"',
-    'WAN6_SIT_CHECK(eval("ip", "tunnel", "6rd", "dev", IFNAME_SIT',
-    'WAN6_SIT_CHECK(eval("ip", "link", "set", "mtu", sit_mtu_text',
-    'WAN6_SIT_CHECK(eval("ip", "-6", "route", "add", "default", "dev", IFNAME_SIT, "metric", "2048")',
-    'WAN6_SIT_CHECK(eval("ip", "-6", "route", "add", "default", "via", wan_gate6, "dev", IFNAME_SIT, "metric", "1")',
+    'WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT)',
+    'WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit"',
+    'WAN6_SIT_EVAL_CHECK(eval("ip", "tunnel", "6rd", "dev", IFNAME_SIT',
+    'WAN6_SIT_EVAL_CHECK(eval("ip", "link", "set", "mtu", sit_mtu_text',
+    'WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "route", "add", "default", "dev", IFNAME_SIT, "metric", "2048")',
+    'WAN6_SIT_EVAL_CHECK(eval("ip", "-6", "route", "add", "default", "via", wan_gate6, "dev", IFNAME_SIT, "metric", "1")',
 ):
     assert marker in sit_start, f"missing status-gated SIT argv command: {marker}"
 for marker in (
@@ -1655,7 +1655,7 @@ assert native_start.count('eval("ip", "-6", "route", "add"') == 3
 assert 'char sit_mtu_text[12], sit_ttl_text[4];' in NET_WAN6_SOURCE
 assert 'snprintf(sit_mtu_text, sizeof(sit_mtu_text), "%d", sit_mtu)' in sit_start
 assert 'snprintf(sit_ttl_text, sizeof(sit_ttl_text), "%d", sit_ttl)' in sit_start
-assert sit_start.index("snprintf(sit_mtu_text") < sit_start.index("WAN6_SIT_CHECK(")
+assert sit_start.index("snprintf(sit_mtu_text") < sit_start.index("WAN6_SIT_EVAL_CHECK(")
 assert sit_start.index("snprintf(sit_ttl_text") < sit_start.index("WAN6_SIT_CHECK(")
 assert 'cleanup_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");' in sit_start
 assert 'operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");' in wan6_down
