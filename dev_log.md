@@ -1,3 +1,11 @@
+## 2026-12-29 — Fix two whitespace-sensitive lifecycle source assertions and restore handoff structure
+
+- Exact SHA 2a01f64aff444269d80a924b62f223b990b31dc3 Process lifecycle run #52684334276 passed the preceding shared process, checked-NVRAM, credential-file and ttyd tests, then failed only at the optional-app checker assertion for vlmcsd/iperf3. The code compared a whitespace-compacted function body against a matcher retaining a space after return; corrected the expected token.
+- Exact SHA daf2a2f2ac730c250457795ee63c2a7c15557a87 Shadowsocks run #52684069350 passed all shell/process/lock regressions, then failed its final source checker because the firmware-restore helper call spans multiple C lines. The checker now compacts the wrapper and helper before checking the complete call and errno contract.
+- Rebuilt the malformed SESSION_HANDOFF.md verification bullet into separate complete CI-history bullets and restored a real top-level “Exact first action for the next GPT” section. No product source changed. Fresh exact-head Process, Shadowsocks and AI handoff Actions are required. No local full checkout, MIPS build or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Align optional-app checker with AliDDNS and shared launcher adapters
 
 - Exact parent-SHA Process lifecycle run #52683759148 on ad9ade9adacc7e3be162bc1bba3979ee41a5ef1d completed FAIL after preceding lifecycle and policy tests passed. The checker reached AliDDNS after the DNS Forwarder assertion passed, then raised ValueError because it still expected direct eval("/usr/bin/aliddns.sh","start"); production now delegates start/stop/restart through aliddns_run_action().

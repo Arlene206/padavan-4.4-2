@@ -2114,7 +2114,7 @@ def check_vlmcsd_iperf3_checked_enable_reads():
         assert "return0;" in compact_helper
         assert 'optional_daemon_start_status("' + name + '", "' + name + '")' in helper_body
         adapter_call = (
-            'return optional_daemon_start_launcher_status("' + name +
+            'returnoptional_daemon_start_launcher_status("' + name +
             '","/usr/bin/' + name + '.sh");'
         )
         assert adapter_call in compact_helper

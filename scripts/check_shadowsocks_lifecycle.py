@@ -1238,14 +1238,15 @@ ss_restart_c = c_function(services_source, "restart_ss(void)")
 ss_eval_action = c_function(
     services_source, "services_eval_script_action_status(const char *service_name,"
 )
+ss_restore_compact = "".join(ss_restore_start_c.split())
+ss_eval_action_compact = "".join(ss_eval_action.split())
 require('eval("/usr/bin/shadowsocks.sh", "start")' in ss_start_c and
-        'services_eval_script_action_status("Shadowsocks", "/usr/bin/shadowsocks.sh",' in ss_restore_start_c and
-        '"start-for-firmware-restore");' in ss_restore_start_c and
+        'services_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","start-for-firmware-restore");' in ss_restore_compact and
         'eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore")' not in ss_restore_start_c and
         'eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore")' not in ss_eval_action and
-        "eval(script_path, action)" in ss_eval_action and
-        "rc_service_eval_failure_errno(" in ss_eval_action and
-        "errno = failure_errno;" in ss_eval_action and
+        "eval(script_path,action)" in ss_eval_action_compact and
+        "rc_service_eval_failure_errno(" in ss_eval_action_compact and
+        "errno=failure_errno;" in ss_eval_action_compact and
         'eval("/usr/bin/shadowsocks.sh", "restart")' in ss_restart_c and
         "stop_ss()" not in ss_restart_c and "start_ss_with_mode" not in ss_restart_c,
         "firmware-restore Shadowsocks start must normalize the lock-owning launcher result")
