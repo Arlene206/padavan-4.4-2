@@ -29,13 +29,21 @@ def require_idempotent_route_add(body: str, call: str, result: str = "route_stat
     assert offset >= 0, f"route add missing: {call}"
     tail = compact[offset + len(add_statement):]
 
-    # Some callers must capture raw -1/errno before normalizing EEXIST.
-    errno_capture = (
-        "callback_failure_errno=rc_service_start_first_failure_errno("
-        f"0,callback_failure_errno,{result},errno);"
+    # Callbacks capture the raw route errno before normalizing EEXIST.
+    errno_captures = (
+        (
+            "callback_failure_errno=rc_service_start_first_failure_errno("
+            f"0,callback_failure_errno,{result},errno);"
+        ),
+        (
+            "route_failure_errno=rc_service_start_first_negative_errno("
+            f"0,route_failure_errno,{result},errno);"
+        ),
     )
-    if tail.startswith(errno_capture):
-        tail = tail[len(errno_capture):]
+    for errno_capture in errno_captures:
+        if tail.startswith(errno_capture):
+            tail = tail[len(errno_capture):]
+            break
 
     normalize_statement = f"{result}=route_status_idempotent_add({result});"
     assert tail.startswith(normalize_statement), (
