@@ -1,3 +1,11 @@
+## 2026-12-29 — Fix compacted AliDDNS start-dispatch assertion
+
+- Exact SHA `53e16074bcc0b072c0b925ea8403581401d219d6` AliDDNS workflow #52681766313 passed shell syntax, signed API transport, public IPv4 lookup, WAN IPv6 discovery, DNS/custom-script/lifecycle-lock tests, configuration fingerprint, CA bootstrap/default-script boot, HMAC privacy, and the shared GNU89 ASan/UBSan service-status regression. Its last source-contract step failed because it removed whitespace from `start_service` then searched for a string that still contained spaces.
+- Corrected the compacted matcher to `returnaliddns_run_action("start");`. This is checker-only; production fix remains `53e1607...`.
+- Parent main: `3366a371d801ef10493496244349c5734eeb4443`. The AliDDNS workflow on a fresh exact SHA must now rerun to validate the corrected checker.
+
+---
+
 ## 2026-12-29 — Normalize AdGuardHome lifecycle launcher wait statuses
 
 - Caller-backed review found `stop_adguardhome()`, `start_adguardhome()` and `restart_adguardhome()` returned raw `eval()` child wait statuses. Stop participates in the fatal pre-service firewall listener-containment group; start is collected by the boot status aggregator and firmware-restore callback; restart is merged into PID 1 notification results. Ordinary shell exits could therefore be misread as unrelated errno values.

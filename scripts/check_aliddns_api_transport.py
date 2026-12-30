@@ -507,7 +507,7 @@ enable_check = start_compact.index(
     'service_enabled_mode_status("AliDDNS","aliddns_enable",&aliddns_mode);'
 )
 disabled_return = start_compact.index("if(aliddns_mode!=1)return0;")
-start_dispatch = start_compact.index('return aliddns_run_action("start");')
+start_dispatch = start_compact.index('returnaliddns_run_action("start");')
 require(enable_check < disabled_return < start_dispatch,
         "AliDDNS start must preserve checked NVRAM gating before launch")
 require('return aliddns_run_action("restart");' in restart_service and
