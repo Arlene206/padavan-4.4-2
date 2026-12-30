@@ -1,3 +1,11 @@
+## 2026-12-29 — Align WireGuard stop contract with lifecycle action adapter
+
+- Exact SHA 14e915f29b12fa9af0e5967d82796eec0ebfeef3 Process inventory run #52687528865 completed with one failure at step 132, `Verify shared-library and RC integration boundaries`. The source contract still required the direct `eval("/usr/bin/wireguard.sh","stop")` text, while production `stop_wireguard()` correctly delegates to `wireguard_run_action("stop")`. The adapter clears stale errno, captures the launcher errno, converts child wait-status failures through `rc_service_eval_failure_errno()`, logs and restores the normalized error.
+- Updated `check_process_lifecycle_integration.py` to inspect the adapter's full clear/eval/capture/success/normalize/log/errno-restore/return ordering and confirm stop, start and restart dispatch through it. This is a checker-only repair; WireGuard production code and its authorization/lifecycle gates are unchanged.
+- On the same SHA, Process inventory's earlier firmware-update notification checker step 129 passed, as did all preceding regressions; only the final stale source assertion failed. AI handoff run #52687528870 passed. XY-C1 firmware validation run #52687528866 had passed notification checker step 27 and was still building at step 58; TRX verification and artifact upload had not completed at the last check. No final firmware/TRX artifact or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Align AdGuardHome firmware restore source contract
 
 - Exact SHA 48836fe6a5d5b6f4932a50d8498d8e435fd62ac9 XY-C1 firmware validation run #52687084319 completed the firmware compilation, then failed in `scripts/check_firmware_update_notification.py:561`: the source checker still expected direct `eval("/usr/bin/adguardhome.sh","start")`, but `start_adguardhome()` now correctly dispatches through `adguardhome_run_action("start")`. The preceding firmware-update stop-policy C regression passed.

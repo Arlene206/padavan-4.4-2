@@ -1981,7 +1981,37 @@ assert "firmware_update_snapshot_wireguard_service(snapshot)" in firmware_snapsh
 assert "firmware_update_restore_wireguard_service(snapshot)" in firmware_restore
 assert 'system("/usr/bin/wireguard.sh status")' in rc_source
 assert "int stop_wireguard(void)" in services_source
-assert 'eval("/usr/bin/wireguard.sh","stop")' in services_source
+wireguard_action = c_function_body(
+    services_source, "wireguard_run_action(const char *action)"
+)
+wireguard_action_order = (
+    "errno = 0;",
+    'launch_status = eval("/usr/bin/wireguard.sh", action);',
+    "launch_errno = errno;",
+    "if (launch_status == 0)",
+    "failure_errno = rc_service_eval_failure_errno(",
+    "logmessage(LOGNAME,",
+    "errno = failure_errno;",
+    "return failure_errno;",
+)
+wireguard_action_positions = [
+    wireguard_action.index(marker) for marker in wireguard_action_order
+]
+assert all(position >= 0 for position in wireguard_action_positions)
+assert wireguard_action_positions == sorted(wireguard_action_positions)
+assert "return launch_status;" not in wireguard_action
+wireguard_stop = c_function_body(services_source, "stop_wireguard(void)")
+wireguard_stop_compact = "".join(wireguard_stop.split())
+assert 'returnwireguard_run_action("stop");' in wireguard_stop_compact
+assert 'eval("/usr/bin/wireguard.sh","stop")' not in wireguard_stop_compact
+wireguard_start = c_function_body(services_source, "start_wireguard(void)")
+wireguard_start_compact = "".join(wireguard_start.split())
+assert "wireguard_start_authorization_status()" in wireguard_start_compact
+assert 'returnwireguard_run_action("start");' in wireguard_start_compact
+wireguard_restart = c_function_body(services_source, "restart_wireguard(void)")
+wireguard_restart_compact = "".join(wireguard_restart.split())
+assert "wireguard_start_authorization_status()" in wireguard_restart_compact
+assert 'returnwireguard_run_action("restart");' in wireguard_restart_compact
 assert "start_wireguard()" in rc_source
 
 aliddns_stop_group = c_function_body(services_source, "stop_services_internal(int stopall, int stop_usb_printer)")
