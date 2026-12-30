@@ -1,3 +1,10 @@
+## 2026-12-30 — Align safe-remove source contract with USB printer rollback
+
+- Exact parent SHA `d4cc2e5daaa66116951cea5048eab89482331ec5`: Process fail-closed #52803846029 PASS; USB storage hotplug #52803846090 failed at the final `scripts/check_storage_safe_remove.py` check. The log shows the preceding embedded full caller graph printed PASS, including printer reconfigure transaction ordering. The failing assertion still required `stop_usb_printer_spoolers_unlocked()` inside `usb_printer_spoolers_start_transaction()`, while production correctly calls `usb_printer_stop_spoolers_with_rollback_unlocked()`.
+- Updated the last stale assertion to require lifecycle-lock acquisition, protected-listener authorization, the shared rollback helper and lock-held failure/launch order; it explicitly rejects the plain unlocked group stop in the restart transaction. The public stop wrapper keeps its plain stop under its own lock, and physical unplug remains unchanged.
+- Concurrent USB modeswitch fix on exact SHA `642545b547a13aace14018bfec1c7b04a1a905f5` has USB modeswitch arguments #52804270092 PASS for GNU89/libusb compile, C boundary regression, Python checker and shell syntax. NVRAM transaction #52804270263 and XY-C1 #52804270278 were still running at last poll.
+- Paths: `scripts/check_storage_safe_remove.py`, `SESSION_HANDOFF.md`, `dev_log.md`. Parent main SHA: `642545b547a13aace14018bfec1c7b04a1a905f5`. No local checkout/build or physical-router test was performed.
+
 ## 2026-12-30 — Recover synchronous USB bulk endpoint stalls on the response pipe
 
 - `usb_bulk_io()` uses synchronous `libusb_bulk_transfer()`; a halted bulk pipe reports `LIBUSB_ERROR_PIPE` (-9), not asynchronous `LIBUSB_TRANSFER_STALL` (4). `switchSendMessage()` checked the wrong error value and attempted to clear `MessageEndpoint` although the failing read used `ResponseEndpoint`.

@@ -1974,20 +1974,27 @@ require("usb_printer_lifecycle_lock_acquire()" in printer_stop and
         "usb_printer_lifecycle_finish(" in printer_stop,
         "public printer stop must hold the lifecycle lock")
 require("usb_printer_lifecycle_lock_acquire()" in printer_transaction and
-        "stop_usb_printer_spoolers_unlocked()" in printer_transaction and
+        "services_protected_listener_start_status(" in printer_transaction and
+        "usb_printer_stop_spoolers_with_rollback_unlocked()" in printer_transaction and
+        "stop_usb_printer_spoolers_unlocked()" not in printer_transaction and
         "usb_printer_lifecycle_finish(" in printer_transaction,
-        "printer start transaction must hold the lifecycle lock")
+        "printer start transaction must use locked group-stop rollback")
 transaction_lock = printer_transaction.index("usb_printer_lifecycle_lock_acquire()")
-transaction_stop = printer_transaction.index("stop_usb_printer_spoolers_unlocked()")
+transaction_authorization = printer_transaction.index(
+    "services_protected_listener_start_status("
+)
+transaction_stop = printer_transaction.index(
+    "usb_printer_stop_spoolers_with_rollback_unlocked()"
+)
 transaction_abort_gate = printer_transaction.index("if (stop_status != 0)", transaction_stop)
 transaction_abort = printer_transaction.index(
     "return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_abort_gate)
 transaction_exec = printer_transaction.index("exec_printer_daemons(call_fw)", transaction_abort)
 transaction_finish = printer_transaction.index(
     "return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_exec)
-require(transaction_lock < transaction_stop < transaction_abort_gate <
-        transaction_abort < transaction_exec < transaction_finish,
-        "printer start must keep the lock across stop, failure handling and launch")
+require(transaction_lock < transaction_authorization < transaction_stop <
+        transaction_abort_gate < transaction_abort < transaction_exec < transaction_finish,
+        "printer start must keep authorization, rollback, failure handling and launch under one lock")
 require("stop_usb_printer_spoolers()" not in printer_transaction,
         "printer start transaction must not recursively acquire the public stop lock")
 for signature, call_fw in (("restart_usb_printer_spoolers(void)", "0"),
