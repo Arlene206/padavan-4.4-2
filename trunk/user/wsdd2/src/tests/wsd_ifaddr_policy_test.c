@@ -55,9 +55,23 @@ test_missing_ifaddr_fields_are_rejected(void)
 	assert(!wsd_ifaddr_has_compatible_netmask(NULL, AF_INET));
 }
 
+static void
+test_ipv6_scope_id_selects_matching_interface(void)
+{
+	unsigned int loopback_index = if_nametoindex("lo");
+
+	assert(loopback_index != 0);
+	assert(wsd_ifaddr_matches_scope(0, NULL));
+	assert(wsd_ifaddr_matches_scope(loopback_index, "lo"));
+	assert(!wsd_ifaddr_matches_scope(loopback_index + 1U, "lo"));
+	assert(!wsd_ifaddr_matches_scope(loopback_index, NULL));
+	assert(!wsd_ifaddr_matches_scope(loopback_index, "interface-that-does-not-exist"));
+}
+
 int
 main(void)
 {
+	test_ipv6_scope_id_selects_matching_interface();
 	test_ipv4_entry_requires_matching_netmask();
 	test_ipv6_entry_requires_matching_netmask();
 	test_missing_ifaddr_fields_are_rejected();

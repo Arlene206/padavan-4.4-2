@@ -38,6 +38,11 @@ assert '#include "wsd_ifaddr_policy.h"' in SOURCE
 connected = function_body(SOURCE, "int connected_if(")
 assert "memset(ci, 0, sizeof(*ci))" in connected
 assert "wsd_ifaddr_has_compatible_netmask(ifa, sa->ss.ss_family)" in compact(connected)
+assert "wsd_ifaddr_matches_scope(sa->in6.sin6_scope_id, ifa->ifa_name)" in compact(connected)
+assert connected.index("wsd_ifaddr_matches_scope") < connected.index("if (debug_W >= 5)")
+assert "sin6_scope_id" in IFADDR_POLICY or "sin6_scope_id" in connected
+assert "if_nametoindex(interface_name) == scope_id" in IFADDR_POLICY
+assert "test_ipv6_scope_id_selects_matching_interface" in IFADDR_TEST
 assert connected.index("wsd_ifaddr_has_compatible_netmask") < connected.index("ifa->ifa_netmask->sa_family")
 assert "ifa->ifa_addr->sa_family == family" in IFADDR_POLICY
 assert "ifa->ifa_netmask->sa_family == family" in IFADDR_POLICY

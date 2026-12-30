@@ -145,6 +145,10 @@ int connected_if(const _saddr_t *sa, _saddr_t *ci)
 		if (!wsd_ifaddr_has_compatible_netmask(ifa,
 						      sa->ss.ss_family))
 			continue;
+		if (sa->ss.ss_family == AF_INET6 &&
+		    !wsd_ifaddr_matches_scope(sa->in6.sin6_scope_id,
+					      ifa->ifa_name))
+			continue;
 
 		if (debug_W >= 5) {
 			char name[_ADDRSTRLEN];
