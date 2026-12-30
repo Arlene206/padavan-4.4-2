@@ -155,6 +155,12 @@ jobs:
           assert 'strlcpy(passwd, p, sizeof(passwd));' in pppd_auth
           assert 'ppp_option_text_reject_option(out, "+ua")' in policy
           assert "test_custom_text_cannot_load_pap_credentials_from_a_file" in ppp_policy_test
+          assert '{ "chap-secrets", o_string, &path_chapfile,' in pppd_auth
+          assert "filename = path_chapfile;" in pppd_auth
+          assert "word[0] == '@' && word[1] == '/'" in pppd_auth
+          assert 'fopen(atfile, "r")' in pppd_auth
+          assert 'ppp_option_text_reject_option(out, "chap-secrets")' in policy
+          assert "test_custom_text_cannot_select_untrusted_chap_secrets_file" in ppp_policy_test
           assert "(*init)();" in pppd_options
           assert "the_channel = &pptp_channel;" in pppd_pptp
           for option in ("pptp_server", "pptp_client", "pptp_sock", "pptp_phone", "route_rdgw"):

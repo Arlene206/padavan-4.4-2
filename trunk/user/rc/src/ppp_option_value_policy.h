@@ -424,6 +424,8 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 * exposes privileged TTY hooks and a wildcard device-name option. PPPD's
 	 * configurable logfile/logfd options can redirect privileged logging,
 	 * show-password can print PAP credentials into debug logs, and +ua reads a
+	 * chap-secrets changes the file opened for CHAP credentials; its parser also
+	 * supports @/path indirection. Do not let WAN custom text redirect that read.
 	 * local file into PAP credentials sent to the peer. Block these alongside
 	 * character-device tokens and keep RC-owned callbacks/WAN identity safe.
 	 * Recursive includes, plugin loads and user set/unset directives bypass the
@@ -442,6 +444,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "nologfd") != 0 ||
 	    ppp_option_text_reject_option(out, "show-password") != 0 ||
 	    ppp_option_text_reject_option(out, "+ua") != 0 ||
+	    ppp_option_text_reject_option(out, "chap-secrets") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_server") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_client") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_sock") != 0 ||
