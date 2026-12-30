@@ -271,7 +271,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	/*
 	 * Custom pppd text is parsed as privileged. Keep RC-owned callbacks,
 	 * their environment, and the WAN interface identity authoritative.
-	 * Recursive includes and user set/unset directives bypass this audit.
+	 * Recursive includes, plugin loads and user set/unset directives bypass the audited model or execute privileged code outside it.
 	 */
 	if (ppp_option_text_reject_option(out, "ipparam") != 0 ||
 	    ppp_option_text_reject_option(out, "linkname") != 0 ||
@@ -279,6 +279,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "minunit") != 0 ||
 	    ppp_option_text_reject_option(out, "file") != 0 ||
 	    ppp_option_text_reject_option(out, "call") != 0 ||
+	    ppp_option_text_reject_option(out, "plugin") != 0 ||
 	    ppp_option_text_reject_option(out, "set") != 0 ||
 	    ppp_option_text_reject_option(out, "unset") != 0 ||
 	    ppp_option_text_reject_option(out, "ip-up-script") != 0 ||

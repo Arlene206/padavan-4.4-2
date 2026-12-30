@@ -116,6 +116,46 @@ test_custom_text_cannot_include_unchecked_option_files(void)
 	free(escaped);
 }
 
+
+static void
+test_custom_text_cannot_load_privileged_plugins(void)
+{
+	char *escaped = NULL;
+	const char *blocked_options[] = {
+		"plugin /tmp/attacker.so",
+		"plugin=/tmp/attacker.so",
+		"debug pl\"ug\"in /tmp/attacker.so",
+		"debug \"plugin\" /tmp/attacker.so"
+	};
+	size_t i;
+
+	/*
+	 * pppd's plugin option calls plugin_init() in the privileged daemon.
+	 * User text must not load arbitrary shared objects after the RC's
+	 * protocol plugin has already been selected.
+	 */
+	for (i = 0; i < sizeof(blocked_options) / sizeof(blocked_options[0]); ++i) {
+		assert(ppp_option_text_escape_alloc(blocked_options[i], &escaped) == -1);
+		assert(errno == EPERM && escaped == NULL);
+	}
+
+	/* A backslash escape remains literal after serialization. */
+	assert(ppp_option_text_escape_alloc(
+		"debug pl\\165gin /tmp/ordinary-value", &escaped) == 0);
+	assert(strcmp(escaped,
+		"debug pl\\\\165gin /tmp/ordinary-value") == 0);
+	free(escaped);
+	escaped = NULL;
+
+	/* Comments may mention the blocked directive without activating it. */
+	assert(ppp_option_text_escape_alloc(
+		"debug # plugin /tmp/attacker.so is disabled\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # plugin /tmp/attacker.so is disabled\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
 static void
 test_custom_text_cannot_override_rc_ppp_callbacks(void)
 {
@@ -309,6 +349,7 @@ main(void)
 	test_custom_text_cannot_override_rc_linkname();
 	test_custom_text_cannot_override_rc_ppp_unit_floor();
 	test_custom_text_cannot_include_unchecked_option_files();
+	test_custom_text_cannot_load_privileged_plugins();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);
