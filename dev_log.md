@@ -1,3 +1,11 @@
+## 2026-12-30 — Align Shadowsocks tunnel source matcher with shared action adapter
+
+- Process inventory/lifecycle run #52696238251 on `c0dd1f8b1bc3b0892563d860f4c5784ad94ee6e7` completed PASS, validating the shared integration checker after the optional shell-action changes. The dedicated Shadowsocks lifecycle run #52696238153 on that same SHA failed only at its final shutdown/ROMFS source assertion: it still required raw `eval("/usr/bin/ss-tunnel.sh", "stop")`, while production now calls `services_eval_script_action_status()` after the existing helper availability and legacy-process safety checks.
+- Updated the focused checker for normalized ss-tunnel stop/start dispatch while retaining its missing-helper, process-presence, errno-restoration and stop-before-start assertions. This is checker-only; no production code changed.
+- Telnetd run #52696477705 and SSH rollback run #52696477618 on `c895ab0d91e94549bca1a08f5cd28de7dbb5f4f1` both passed after their errno-normalized matcher corrections; AI handoff contract #52696477652 also passed. No exact-head Actions runs were visible yet for USB RAS source commit `a87199c4d6c986074580df547d005232c5628134` at its first poll; recheck.
+
+---
+
 ## 2026-12-30 — Normalize USB modem RAS pppd launcher wait status
 
 - Caller tracing confirmed `launch_wan_modem_ras()` is invoked by `start_wan_internal()` in `net_wan.c`; its result enters first-service status aggregation, where positive values represent errno-style failures. The function previously returned raw positive `eval("/usr/sbin/pppd", "call", call_file)` child exit statuses after failed launch, conflating wait status with errno (for example, shell exit 37 instead of EIO).

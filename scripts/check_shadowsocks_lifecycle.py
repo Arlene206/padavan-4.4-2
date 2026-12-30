@@ -1119,13 +1119,14 @@ require('access("/usr/bin/ss-tunnel.sh", X_OK)' in ss_tunnel_probe and
         "errno = 0;" in ss_tunnel_probe and
         "return errno > 0 ? errno : EIO;" in ss_tunnel_probe,
         "legacy tunnel helper lookup must clear expected ENOENT while rejecting other inspection failures")
+ss_tunnel_stop_compact = "".join(ss_tunnel_stop.split())
 require("ss_tunnel_script_status(&available)" in ss_tunnel_stop and
         "if (!available)" in ss_tunnel_stop and
         'optional_daemon_presence("ss-tunnel", &scan_error)' in ss_tunnel_stop and
         "ss_tunnel_missing_helper_stop_status(presence, scan_error)" in ss_tunnel_stop and
         "legacy daemon cannot be stopped safely" in ss_tunnel_stop and
         "no legacy daemon is running" in ss_tunnel_stop and
-        'eval("/usr/bin/ss-tunnel.sh", "stop")' in ss_tunnel_stop,
+        'returnservices_eval_script_action_status("Shadowsocks tunnel","/usr/bin/ss-tunnel.sh","stop");' in ss_tunnel_stop_compact,
         "missing legacy helper must not hide a running or unobservable ss-tunnel process")
 
 ss_start_log = ss_tunnel_start.index("logmessage(")
@@ -1156,10 +1157,11 @@ ss_stop_missing_return = ss_tunnel_stop.index(
 )
 require(ss_stop_missing_log < ss_stop_missing_restore < ss_stop_missing_return,
         "missing-helper unsafe-stop errno must survive logging")
+ss_tunnel_start_compact = "".join(ss_tunnel_start.split())
 require("if (ss_tunnel_mode != 1)" in ss_tunnel_start and
         "ss_tunnel_script_status(&available)" in ss_tunnel_start and
         "if (!available)" in ss_tunnel_start and
-        'eval("/usr/bin/ss-tunnel.sh", "start")' in ss_tunnel_start,
+        'returnservices_eval_script_action_status("Shadowsocks tunnel","/usr/bin/ss-tunnel.sh","start");' in ss_tunnel_start_compact,
         "legacy tunnel restart must preserve its NVRAM gate and avoid launching an absent helper")
 require("stop_ss_tunnel()" in ss_tunnel_restart and
         "start_ss_tunnel_with_mode(ss_tunnel_mode)" in ss_tunnel_restart,
