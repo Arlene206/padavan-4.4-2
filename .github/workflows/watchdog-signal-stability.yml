@@ -883,7 +883,7 @@ jobs:
               'launch_status = eval("/sbin/watchdog")'
           ) < watchdog_start.index("if (launch_status != 0)")
           for marker in (
-              'launch_status, launch_errno, "launcher"',
+              'launch_errno, launch_errno, "launcher"',
               'wait_status, wait_errno, "initial readiness wait"',
               '-1, scan_error, "process inventory"',
               '-1, EIO, "invalid process inventory state"',

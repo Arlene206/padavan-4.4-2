@@ -7,10 +7,10 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Main HEAD before this follow-up: `606aba9c9d4ce1c24e446747b3bcda5f6b83a939` (`fix(rc): normalize launcher wait statuses before rollback`). This checker-only follow-up removes an overbroad whole-function negative assertion that rejected valid errno-style probe statuses after the launcher path had already been checked.
+- Main HEAD before this follow-up: `08d7f97731e46c4f7f1be46a066a8b32f30c500a` (`test(rc): align launcher normalization integration checks`). Startup recovery and branch verification are complete; the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
-- Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, MIPS firmware build or hardware validation is claimed.
+- Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
 
 ## Active task
 
@@ -60,10 +60,14 @@ Earlier work:
 - Exact SHA 5e19dbf6eace652bdd32da2771e1cddb3421cf40: Process inventory #52685856091 completed FAIL in the firmware-update service snapshot / selective rollback source check after the compiled snapshot policy regression printed PASS. The failing assertion was a stale direct-eval check for AdGuardHome; production `start_adguardhome()` correctly calls `adguardhome_run_action("start")`. Firewall Startup #52685856200, Telnetd lifecycle #52685856166 and AI handoff #52685856141 PASS.
 - Exact SHA d0d73a85f09a47eaa83e28945d6496ce44c70a32: FRP lifecycle #52686323213 passed shell syntax, archive download/retry, extraction, async startup, crontab, boot/config, exact process stop, lifecycle lock and persistent storage regressions; final `check_frp_lifecycle.py` failed because its legacy assertion still required `return status;` in `start_frp()` after the new normalized `return failure_errno;` fix. Process inventory #52686323293 was queued at last check.
 
+- Exact SHA `08d7f97731e46c4f7f1be46a066a8b32f30c500a` Actions completed: 13 related workflows passed. Three source-contract checks failed only because they expected obsolete call forms: Process inventory/lifecycle #52691391385 at step 91 expected raw telnetd `start_status`; watchdog #52691391423 at step 16 expected raw `launch_status`; PID1 notification queue #52691391404 at step 10 expected direct SCUT/MentoHUST eval. The current checker follow-up changes these expectations to normalized errno adapters; exact-head reruns are pending.
+- A further caller-backed audit found a separate real PPP issue for the next implementation slice: `ppp_wan_multiwan_start_rollback_stop()` returns the positive `eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")` child wait status directly to `vpn_client_pppd_start_policy_rollback_after_fence()`, whose callback contract interprets positive results as errno. Normalize it with `rc_service_eval_failure_errno()`, restore errno after diagnostics, and add a source-contract regression plus an explicit status-domain unit case.
+
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process inventory/lifecycle, watchdog, MiniUPnP, HTTPD and PID1 notification-queue Actions for the latest checker-only commit. Confirm the normalized launcher rollback expectations pass and the SCUT/MentoHUST wrappers are checked through their shared action helper.
-2. Continue the caller-backed audit for raw shell wait statuses passed to rollback, lock-finish or top-level result aggregation. Keep diagnostic raw status separate from errno-style service status, and retain actual probe errno for errno-valued failures.
+1. Inspect exact-head Actions for this checker follow-up, especially Process inventory/lifecycle, watchdog signal lifecycle and PID1 notification queue. Confirm the three stale assertions now pass; investigate and repair any remaining FAIL before advancing.
+2. Implement the identified PPP Multi-WAN rollback fix: normalize the `mwan.sh --cleanup` eval result before returning through the errno-style rollback callback; add the C status-domain case and assert the production callback wiring.
+3. Continue the caller-backed audit for raw shell wait statuses passed to rollback, lock-finish or top-level result aggregation. Preserve raw diagnostic status separately from errno-style status and retain actual probe errno.
 3. Check XY-C1 image/TRX status on the latest production-source SHA separately; do not infer image validation from checker-only workflow passes.## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.

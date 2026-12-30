@@ -1,3 +1,11 @@
+## 2026-12-30 — Align exact-head lifecycle checks with normalized status contracts
+
+- The exact-SHA Actions for parent `08d7f97731e46c4f7f1be46a066a8b32f30c500a` completed with 13 related workflows passing and three checker failures: Process inventory/lifecycle #52691391385 (step 91), watchdog signal lifecycle #52691391423 (step 16), and PID 1 notification queue #52691391404 (step 10).
+- All three failures were stale integration expectations, not production regressions. The telnetd launcher now correctly supplies its normalized `failure_errno` to rollback; watchdog does the same with `launch_errno`; SCUT/MentoHUST start/restart already use `services_eval_script_action_status()` to normalize the shell wait status. Updated only the matching source contracts.
+- No production source changed in this checker-only follow-up. Exact-head Actions for this follow-up are pending; no local checkout/build is claimed.
+
+---
+
 ## 2026-12-29 — Align lifecycle integration checks with normalized launcher errors
 
 - Exact SHA `606aba9c9d4ce1c24e446747b3bcda5f6b83a939` triggered five source-contract failures after the launcher wait-status normalization. SSHD expected raw `start_status`; watchdog expected `launch_status`; MiniUPnP expected raw `start_status`; HTTPD expected raw `launch_status`. Those production call sites now correctly pass normalized errno-style values while preserving the original wait status for diagnostics and successful-start postcondition checks.

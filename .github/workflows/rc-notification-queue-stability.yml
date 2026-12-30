@@ -840,8 +840,8 @@ jobs:
               start_helper = function_body(services, "start_" + daemon + "_with_mode(int enabled)")
               compact_helper = "".join(start_helper.split())
               assert "if(!enabled)return0;" in compact_helper
-              assert ('returneval("' + script_path + '","start");'
-                      in compact_helper)
+              assert "returnservices_eval_script_action_status(" in compact_helper
+              assert ('"' + script_path + '","start");' in compact_helper)
               for token in (
                   "optional_daemon_start_status(",
                   "optional_daemon_presence(",
@@ -853,7 +853,8 @@ jobs:
                       in "".join(stop_body.split()))
               restart_body = function_body(services, "int restart_" + daemon + "(void)")
               compact_restart = "".join(restart_body.split())
-              assert ('returneval("' + script_path + '",enabled?"restart":"stop");'
+              assert "services_eval_script_action_status(" in compact_restart
+              assert ('"' + script_path + '",enabled?"restart":"stop");'
                       in compact_restart)
               assert "optional_daemon_stop_status(" not in stop_body
               assert "optional_daemon_start_status(" not in restart_body

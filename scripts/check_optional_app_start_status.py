@@ -809,7 +809,7 @@ def check_rc_optional_daemon_enable_reads():
 
     telnetd_start = extract_c_function_body(services, "start_telnetd_unlocked(void)\n{")
     for recovery_call in (
-        'telnetd_start_failure_recover(start_status, failure_errno, "launcher")',
+        'telnetd_start_failure_recover(failure_errno, failure_errno, "launcher")',
         'telnetd_start_failure_recover(start_status, failure_errno, "initial startup")',
         'telnetd_start_failure_recover(-1, failure_errno, "process inventory")',
         'telnetd_start_failure_recover(start_status, failure_errno, "retry")',
