@@ -84,20 +84,30 @@ int init_ipv6_with_type(int ipv6_type)
 			   ipv6_type_status);
 		return ipv6_type_status;
 	}
+	errno = 0;
 	conf_status = control_if_ipv6_all(ipv6_enabled);
-
+	conf_status = rc_ipv6_conf_operation_status(conf_status, errno);
 	if (conf_status != 0)
 		logmessage(LOGNAME, "IPv6 global sysctl initialization incomplete (status=%d)", conf_status);
+
+	errno = 0;
 	gai_status = set_libc_gai(!ipv6_enabled);
+	gai_status = rc_ipv6_conf_operation_status(gai_status, errno);
 	if (gai_status != 0)
 		logmessage(LOGNAME, "IPv6 address-selection policy initialization failed (status=%d)", gai_status);
 	conf_status = rc_first_service_start_status(conf_status, gai_status);
+
+	errno = 0;
 	operation_status = reset_lan6_vars();
+	operation_status = rc_ipv6_conf_operation_status(operation_status, errno);
 	if (operation_status != 0)
 		logmessage(LOGNAME,
 			   "IPv6 initialization could not publish LAN address state (status=%d)",
 			   operation_status);
 	conf_status = rc_first_service_start_status(conf_status, operation_status);
+
+	/* Later successful initialization steps must not erase the first cause. */
+	errno = conf_status;
 	return conf_status;
 }
 
@@ -181,11 +191,16 @@ int control_if_ipv6_all(int enable)
 	int path_len, status, bridge_present, probe_status;
 
 	if (enable) {
+		errno = 0;
 		status = rc_ipv6_conf_apply(enable_ops,
 					    sizeof(enable_ops) / sizeof(enable_ops[0]),
 					    write_ipv6_conf_operation, NULL);
+		status = rc_ipv6_conf_operation_status(status, errno);
+
+		errno = 0;
 		probe_status = ipv6_interface_presence_read(IFNAME_BR,
 							     &bridge_present);
+		probe_status = rc_ipv6_conf_operation_status(probe_status, errno);
 		if (probe_status != 0) {
 			status = rc_first_service_start_status(status, probe_status);
 		} else if (bridge_present) {
@@ -193,21 +208,28 @@ int control_if_ipv6_all(int enable)
 					    "/proc/sys/net/ipv6/neigh/%s/gc_stale_time",
 					    IFNAME_BR);
 			if (path_len < 0) {
-				errno = EIO;
 				status = rc_first_service_start_status(status, EIO);
 			} else if (path_len >= (int)sizeof(path)) {
-				errno = ENAMETOOLONG;
 				status = rc_first_service_start_status(status, ENAMETOOLONG);
 			} else {
-				int write_status = fput_int(path, 900);
+				int write_status, write_errno;
+
+				errno = 0;
+				write_status = fput_int(path, 900);
+				write_errno = errno;
+				write_status = rc_ipv6_conf_operation_status(
+					write_status, write_errno);
 				status = rc_first_service_start_status(status, write_status);
 			}
 		}
 	} else {
+		errno = 0;
 		status = rc_ipv6_conf_apply(disable_ops,
 					    sizeof(disable_ops) / sizeof(disable_ops[0]),
 					    write_ipv6_conf_operation, NULL);
+		status = rc_ipv6_conf_operation_status(status, errno);
 	}
+	errno = status;
 	return status;
 }
 
