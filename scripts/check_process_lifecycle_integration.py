@@ -5376,7 +5376,7 @@ infosvr_failure = infosvr_start.index("if (start_status != 0)", infosvr_launch)
 infosvr_failure_branch = infosvr_start[infosvr_failure:].split("\n\t}", 1)[0]
 infosvr_failure_branch_compact = "".join(infosvr_failure_branch.split())
 infosvr_errno_capture = infosvr_failure_branch_compact.index(
-    "start_errno=start_status>0?EIO:rc_service_start_failure_errno(start_status,errno);"
+    "start_errno=rc_service_eval_failure_errno(start_status,errno);"
 )
 infosvr_failure_log = infosvr_failure_branch.index("logmessage(")
 infosvr_failure_rollback = infosvr_failure_branch.index(
@@ -5390,7 +5390,7 @@ crond_launch = crond_start.index("launch_status = _eval(crond_argv, NULL, 0, NUL
 crond_failure = crond_start.index("if (launch_status != 0)", crond_launch)
 crond_failure_branch = crond_start[crond_failure:].split("\n\t}", 1)[0]
 crond_errno_capture = crond_failure_branch.index(
-    "launch_errno = rc_service_start_failure_errno(launch_status, errno);"
+    "launch_errno = rc_service_eval_failure_errno(launch_status, errno);"
 )
 crond_failure_log = crond_failure_branch.index('logmessage(LOGNAME, "crond launcher failed (status=%d, errno=%d)", launch_status, launch_errno);')
 crond_failure_rollback = crond_failure_branch.index(
@@ -5402,11 +5402,35 @@ assert "launch_status, launch_errno);" in crond_failure_branch[crond_failure_log
 networkmap_start = c_function_body(services_source, "start_networkmap_unlocked(int first_call)")
 networkmap_launch_call = 'launch_status = eval("/usr/sbin/networkmap", (first_call) ? "-w" : "");'
 networkmap_launch_at = networkmap_start.index(networkmap_launch_call)
-networkmap_errno_at = networkmap_start.index("launch_errno = rc_service_start_failure_errno(launch_status, errno);", networkmap_launch_at)
+networkmap_errno_at = networkmap_start.index("launch_errno = rc_service_eval_failure_errno(launch_status, errno);", networkmap_launch_at)
 networkmap_log_at = networkmap_start.index('"networkmap launch failed (status=%d, errno=%d)"', networkmap_errno_at)
 networkmap_rollback_at = networkmap_start.index('optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno)', networkmap_log_at)
 assert networkmap_launch_at < networkmap_errno_at < networkmap_log_at < networkmap_rollback_at
 assert "launch_status, launch_errno);" in networkmap_start[networkmap_log_at:networkmap_rollback_at]
+
+
+# A normal eval/_eval child exit code is not errno. Check the full caller path
+# at each daemon launcher that captures a failure cause for PID 1/rollback.
+for signature, launch_call, errno_helper in (
+    ("start_syslogd_unlocked(void)", "_eval(syslogd_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_klogd_unlocked(void)", "eval(\"/sbin/klogd\")", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_infosvr_enabled_unlocked(void)", "eval(\"/usr/sbin/infosvr\", IFNAME_BR)", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_crond_enabled_unlocked(int timezone_prepared)", "_eval(crond_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(launch_status, errno)"),
+    ("start_networkmap_unlocked(int first_call)", "eval(\"/usr/sbin/networkmap\", (first_call) ? \"-w\" : \"\")", "rc_service_eval_failure_errno(launch_status, errno)"),
+    ("start_telnetd_unlocked(void)", "eval(\"telnetd\")", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_sshd_with_mode(int sshd_mode)", "eval(\"/usr/bin/sshd.sh\", \"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_ttyd_with_mode(int ttyd_mode)", "eval(\"/usr/bin/ttyd.sh\", \"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_aliddns(void)", "eval(\"/usr/bin/aliddns.sh\",\"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_frp(void)", "eval(\"/usr/bin/frp.sh\",\"start\")", "rc_service_eval_failure_errno(status, errno)"),
+    ("restart_frp(void)", "eval(\"/usr/bin/frp.sh\",\"restart\")", "rc_service_eval_failure_errno(status, errno)"),
+    ("start_httpd_locked(int restart_fw)", "_eval(httpd_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(launch_status, errno)"),
+    ("start_rstats_unlocked(void)", "eval(\"/sbin/rstats\")", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_lltd_unlocked(void)", "eval(\"/bin/lld2d\", IFNAME_BR)", "rc_service_eval_failure_errno(start_status, errno)"),
+):
+    launcher = c_function_body(services_source, signature)
+    compact_launcher = "".join(launcher.split())
+    assert "".join(launch_call.split()) in compact_launcher, signature
+    assert "".join(errno_helper.split()) in compact_launcher, signature
 
 infosvr_restart = c_function_body(services_source, "restart_infosvr_unlocked(void)")
 infosvr_restart_compact = "".join(infosvr_restart.split())
@@ -6643,6 +6667,12 @@ service_stop_policy = Path("trunk/user/rc/src/service_start_status.h").read_text
 service_stop_policy_test = Path("trunk/user/rc/src/tests/service_start_status.c").read_text()
 assert "errno=0;" in "".join(service_stop_policy.split("RC_SERVICE_STOP_INVOKE", 1)[1].split("}", 1)[0].split())
 assert "returnoperation_errno>0?operation_errno:EIO;" in "".join(service_stop_policy.split())
+service_start_policy_compact = "".join(service_stop_policy.split())
+assert "staticinlineintrc_service_eval_failure_errno(intstatus,intoperation_errno)" in service_start_policy_compact
+for marker in ("test_eval_child_exit_status_is_not_errno",
+               "rc_service_eval_failure_errno(17, 0) == EIO",
+               "rc_service_eval_failure_errno(127, 0) == EIO"):
+    assert marker in service_stop_policy_test
 for marker in ("test_service_stop_errno_is_scoped_to_each_operation",
                "service_stop_failure_without_errno",
                "rc_service_stop_failure_errno(-1, 0) == EIO"):

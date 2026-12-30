@@ -50,6 +50,22 @@ test_service_start_failure_errno_is_captured_before_diagnostics(void)
 }
 
 static void
+test_eval_child_exit_status_is_not_errno(void)
+{
+	/* Normal child exits carry a status, not an errno. */
+	assert(rc_service_eval_failure_errno(0, EACCES) == 0);
+	assert(rc_service_eval_failure_errno(1, 0) == EIO);
+	assert(rc_service_eval_failure_errno(17, 0) == EIO);
+	assert(rc_service_eval_failure_errno(127, 0) == EIO);
+	assert(rc_service_eval_failure_errno(255, 0) == EIO);
+
+	/* Only an operation-side errno survives, including launcher failures. */
+	assert(rc_service_eval_failure_errno(-1, ENOENT) == ENOENT);
+	assert(rc_service_eval_failure_errno(EIO, EBUSY) == EBUSY);
+	assert(rc_service_eval_failure_errno(-1, 0) == EIO);
+}
+
+static void
 test_start_status_errno_normalizes_both_encoded_conventions(void)
 {
 	assert(rc_service_start_status_errno(-EINVAL, 0) == EINVAL);
@@ -1365,6 +1381,7 @@ main(void)
 {
 	test_service_stop_errno_is_scoped_to_each_operation();
 	test_service_start_failure_errno_is_captured_before_diagnostics();
+	test_eval_child_exit_status_is_not_errno();
 	test_start_status_errno_normalizes_both_encoded_conventions();
 	test_first_negative_start_errno_is_captured_only_for_first_failure();
 	test_service_lifecycle_restore_errno_survives_diagnostics();

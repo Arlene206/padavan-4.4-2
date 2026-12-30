@@ -903,7 +903,7 @@ start_syslogd_unlocked(void)
 	errno = 0;
 	start_status = _eval(syslogd_argv, NULL, 0, NULL);
 	if (start_status != 0) {
-		start_errno = rc_service_start_failure_errno(start_status, errno);
+		start_errno = rc_service_eval_failure_errno(start_status, errno);
 		errno = start_errno;
 		logmessage(LOGNAME, "syslogd launcher failed (status=%d, errno=%d)",
 			   start_status, start_errno);
@@ -971,8 +971,7 @@ start_klogd_unlocked(void)
 		errno = 0;
 		start_status = eval("/sbin/klogd");
 		if (start_status != 0) {
-			start_errno = errno > 0 ? errno :
-				(start_status > 0 ? start_status : EIO);
+			start_errno = rc_service_eval_failure_errno(start_status, errno);
 			logmessage(LOGNAME, "klogd launcher failed (status=%d, errno=%d)", start_status, start_errno);
 			return optional_daemon_rollback_failed_start(
 				"klogd", start_status, start_errno);
@@ -1162,8 +1161,7 @@ start_infosvr_enabled_unlocked(void)
 	errno = 0;
 	start_status = eval("/usr/sbin/infosvr", IFNAME_BR);
 	if (start_status != 0) {
-		start_errno = start_status > 0 ? EIO :
-			rc_service_start_failure_errno(start_status, errno);
+		start_errno = rc_service_eval_failure_errno(start_status, errno);
 		logmessage("infosvr", "infosvr launch failed (status=%d, errno=%d)",
 			   start_status, start_errno);
 		return optional_daemon_rollback_failed_start("infosvr", -1, start_errno);
@@ -1455,7 +1453,7 @@ start_crond_enabled_unlocked(int timezone_prepared)
 	errno = 0;
 	launch_status = _eval(crond_argv, NULL, 0, NULL);
 	if (launch_status != 0) {
-		launch_errno = rc_service_start_failure_errno(launch_status, errno);
+		launch_errno = rc_service_eval_failure_errno(launch_status, errno);
 		logmessage(LOGNAME, "crond launcher failed (status=%d, errno=%d)", launch_status, launch_errno);
 		return optional_daemon_rollback_failed_start("crond", -1, launch_errno);
 	}
@@ -1714,7 +1712,7 @@ start_networkmap_unlocked(int first_call)
 	errno = 0;
 	launch_status = eval("/usr/sbin/networkmap", (first_call) ? "-w" : "");
 	if (launch_status != 0) {
-		launch_errno = rc_service_start_failure_errno(launch_status, errno);
+		launch_errno = rc_service_eval_failure_errno(launch_status, errno);
 		logmessage(LOGNAME, "networkmap launch failed (status=%d, errno=%d)", launch_status, launch_errno);
 		return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);
 	}
@@ -2051,7 +2049,7 @@ start_telnetd_unlocked(void)
 	errno = 0;
 	start_status = eval("telnetd");
 	if (start_status != 0) {
-		failure_errno = rc_service_start_failure_errno(start_status, errno);
+		failure_errno = rc_service_eval_failure_errno(start_status, errno);
 		errno = failure_errno;
 		logmessage(LOGNAME, "telnetd launcher failed (status=%d, errno=%d)", start_status, failure_errno);
 		errno = failure_errno;
@@ -2521,7 +2519,7 @@ start_sshd_with_mode(int sshd_mode)
 	else
 		start_status = eval("/usr/bin/sshd.sh", "start");
 	if (start_status != 0) {
-		start_errno = rc_service_start_failure_errno(start_status, errno);
+		start_errno = rc_service_eval_failure_errno(start_status, errno);
 		errno = start_errno;
 		logmessage(LOGNAME, "SSH launcher failed (status=%d, errno=%d)",
 			   start_status, start_errno);
@@ -2910,8 +2908,7 @@ start_ttyd_with_mode(int ttyd_mode)
 	errno = 0;
 	start_status = eval("/usr/bin/ttyd.sh", "start");
 	if (start_status != 0) {
-		start_errno = errno > 0 ? errno :
-			(start_status > 0 ? start_status : EIO);
+		start_errno = rc_service_eval_failure_errno(start_status, errno);
 		errno = start_errno;
 		logmessage(LOGNAME, "ttyd startup transaction failed (status=%d, errno=%d)",
 			   start_status, start_errno);
@@ -3764,7 +3761,7 @@ int start_aliddns(void){
 	errno = 0;
 	start_status = eval("/usr/bin/aliddns.sh","start");
 	if (start_status != 0) {
-		start_errno = rc_service_start_failure_errno(start_status, errno);
+		start_errno = rc_service_eval_failure_errno(start_status, errno);
 		errno = start_errno;
 		logmessage(LOGNAME,
 			   "AliDDNS launcher failed (status=%d, errno=%d)",
@@ -3847,15 +3844,19 @@ int stop_frp(void){
 
 int start_frp(void){
 	int status, failure_errno;
+	int launch_attempted = 0;
 
 	errno = 0;
 	status = services_frps_start_authorization_status();
 	if (status == 0) {
 		errno = 0;
 		status = eval("/usr/bin/frp.sh","start");
+		launch_attempted = 1;
 	}
 	if (status != 0) {
-		failure_errno = rc_service_start_failure_errno(status, errno);
+		failure_errno = launch_attempted ?
+			rc_service_eval_failure_errno(status, errno) :
+			rc_service_start_failure_errno(status, errno);
 		errno = failure_errno;
 		logmessage(LOGNAME, "FRP start failed (status=%d, errno=%d)",
 			   status, failure_errno);
@@ -3866,15 +3867,19 @@ int start_frp(void){
 
 int restart_frp(void){
 	int status, failure_errno;
+	int launch_attempted = 0;
 
 	errno = 0;
 	status = services_frps_start_authorization_status();
 	if (status == 0) {
 		errno = 0;
 		status = eval("/usr/bin/frp.sh","restart");
+		launch_attempted = 1;
 	}
 	if (status != 0) {
-		failure_errno = rc_service_start_failure_errno(status, errno);
+		failure_errno = launch_attempted ?
+			rc_service_eval_failure_errno(status, errno) :
+			rc_service_start_failure_errno(status, errno);
 		errno = failure_errno;
 		logmessage(LOGNAME, "FRP restart failed (status=%d, errno=%d)",
 			   status, failure_errno);
@@ -4155,7 +4160,7 @@ start_httpd_locked(int restart_fw)
 	errno = 0;
 	launch_status = _eval(httpd_argv, NULL, 0, NULL);
 	if (launch_status != 0) {
-		launch_errno = rc_service_start_failure_errno(launch_status, errno);
+		launch_errno = rc_service_eval_failure_errno(launch_status, errno);
 		errno = launch_errno;
 		logmessage(LOGNAME,
 			   "HTTPD launcher failed (status=%d, errno=%d)",
@@ -4406,8 +4411,7 @@ start_rstats_enabled_unlocked(void)
 		errno = 0;
 		start_status = eval("/sbin/rstats");
 		if (start_status != 0) {
-			start_errno = errno > 0 ? errno :
-				(start_status > 0 ? start_status : EIO);
+			start_errno = rc_service_eval_failure_errno(start_status, errno);
 			logmessage(LOGNAME, "rstats daemon launch failed (status=%d, errno=%d)", start_status, start_errno);
 			return optional_daemon_rollback_failed_start(
 				"rstats", start_status, start_errno);
@@ -4701,8 +4705,7 @@ start_lltd_enabled_unlocked(void)
 		errno = 0;
 		start_status = eval("/bin/lld2d", IFNAME_BR);
 		if (start_status != 0) {
-			start_errno = errno > 0 ? errno :
-				(start_status > 0 ? start_status : EIO);
+			start_errno = rc_service_eval_failure_errno(start_status, errno);
 			logmessage(LOGNAME, "LLTD daemon launch failed (status=%d, errno=%d)", start_status, start_errno);
 			return optional_daemon_rollback_failed_start(
 				"lld2d", start_status, start_errno);

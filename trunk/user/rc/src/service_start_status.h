@@ -38,6 +38,18 @@ rc_service_start_failure_errno(int status, int operation_errno)
 }
 
 /*
+ * eval() and _eval() return a normal child's exit code as a positive status.
+ * That wait status is not errno; only a captured syscall errno is a cause.
+ */
+static inline int
+rc_service_eval_failure_errno(int status, int operation_errno)
+{
+	if (status == 0)
+		return 0;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
+/*
  * Network helpers may return -errno, while daemon wrappers use -1 with errno.
  * Resolve either convention before caller-side cleanup/logging can overwrite
  * the original failure. A bare -1 without errno is reported as EIO.
