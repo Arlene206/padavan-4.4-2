@@ -3525,7 +3525,7 @@ for band, function_body, daemon, interface_name in (
     fallback_return = compact_fallback.index("return-EIO;", fallback_restore)
     assert fallback_log < fallback_restore < fallback_return
 services_source = (root / "trunk/user/rc/src/services.c").read_text()
-boot_services = services_source.split("start_services_once(int is_ap_mode, int *fatal_rollback_status)", 1)[1].split("\n}", 1)[0]
+boot_services = services_source.split("start_services_once(int is_ap_mode, int *fatal_rollback_status,", 1)[1].split("\n}", 1)[0]
 wl_boot = boot_services.split("int wl_auth_start_status, wl_auth_start_errno;", 1)[1].split(
     "int rt_auth_start_status, rt_auth_start_errno;", 1
 )[0]
@@ -4877,7 +4877,7 @@ print("LLTD/rstats detached startup postconditions and daemonization contracts: 
 # Use the complete definition signature: the preceding comment mentions the same name.
 iappd_boot = c_function_body(
     services_source,
-    "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+    "start_services_once(int is_ap_mode, int *fatal_rollback_status,"
 )
 iappd_boot_compact = "".join(iappd_boot.split())
 iappd_restart_at = iappd_boot.index(
@@ -5707,7 +5707,7 @@ infosvr_postcondition = c_function_body(infosvr_policy, "infosvr_start_postcondi
 assert "return -1;" in infosvr_postcondition
 assert "return launch_status;" not in infosvr_postcondition
 assert "test_start_normalizes_launcher_failure_for_pid1" in infosvr_test
-boot_services = c_function_body(services_source, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_services = c_function_body(services_source, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 for call in ("start_infosvr()", "start_lltd()", "start_rstats()", "start_crond()", "start_watchdog()"):
     assert call in boot_services, "missing optional daemon startup: " + call
 boot_services_compact = "".join(boot_services.split())

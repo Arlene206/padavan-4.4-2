@@ -135,7 +135,7 @@ assert "test_eval_launcher_exit_status_is_not_errno" in test
 assert "test_eval_launcher_exit_status_is_not_errno() == 0" in test
 assert "rc_service_eval_failure_errno(17, 0) == EIO" in test
 
-boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 boot_compact = "".join(boot_start.split())
 assert "intgpio_btn_start_status,gpio_btn_start_errno;" in boot_compact
 assert "errno=0;gpio_btn_start_status=start_gpio_btn();gpio_btn_start_errno=errno;" in boot_compact
@@ -227,7 +227,7 @@ assert "return WEXITSTATUS(wait_status);" in wait_status_body
 assert "errno = EIO;" in wait_status_body and "return EIO;" in wait_status_body
 assert "daemon(0, 0)" in main
 
-services_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+services_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 gpio_btn_start_call = "gpio_btn_start_status = start_gpio_btn();"
 gpio_btn_start_at = services_start.index(gpio_btn_start_call)
 gpio_btn_start_clear = services_start.rfind("errno = 0;", 0, gpio_btn_start_at)

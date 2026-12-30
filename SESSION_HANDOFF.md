@@ -1,17 +1,15 @@
 ## Latest checkpoint — 2026-12-30
 
-- Main at this checkpoint: `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Latest production source chain under review: `4fcff551104595d6761800b858e8c8f13cf1a4c5` (preserve wireless-auth rollback errno through boot init) and `02115b8593417f4b33e65717e7db540c8c3408d0` (preserve first radio-stop errno across retry). Later main commits have included checker/documentation changes; do not confuse the current main SHA with the firmware source SHA.
-- Earlier verified source chain: PPP protected custom-option policy and IPv6CP ordering host regressions passed; DNSMasq partial-stop ARP rollback has its host/source checks; PPPoE-MWAN orphan-route cleanup SHA `0c18150731cf2af3e609943fa987d40320aa8be4` has exact XY-C1 Build/TRX/artifact PASS, but this does not cover the newer wireless source.
-- Wireless source SHA `02115b8593417f4b33e65717e7db540c8c3408d0`: last observed XY-C1 run #52837254044 failed in a stale boot source-contract assertion; DBDC run #52837254080 was still pending at last observation. Checker changes landed afterward, including the optional-app start checker update; rerun/verify against the new current head before claiming success. Do not report this source as L3-verified until its matching XY-C1 build/TRX/artifact and both DBDC board outputs pass.
-- At the previous inspection, `scripts/check_optional_app_start_status.py` no longer contained the old two-argument `start_services_once` signature. The boot/module source checker and embedded workflow contracts still need exact-head review. Treat any unpolled Actions as PENDING/UNKNOWN, not PASS.
-- The log rotation had already reduced root `dev_log.md` to a small current window (23 dated records at the last count); do not repeat the archive operation without rechecking the current count and `docs/dev-log/INDEX.md`.
-- No local firmware build or physical-router run was performed in this pass. Firmware L3 for the wireless chain and physical-router L4 remain NOT VERIFIED.
+- Parent main SHA for this atomic checker update: `5431be60b862f5b24a51edccc52607a2107588d7`; resulting `main` is the new commit after non-forced expected-SHA CAS. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Production rollback implementation remains `4fcff551104595d6761800b858e8c8f13cf1a4c5` and `02115b8593417f4b33e65717e7db540c8c3408d0`; subsequent changes through ccb4/5431 have focused on workflow/checker/API documentation. This checkpoint updates only host source-checker signature markers, the dev log and handoff.
+- Exact ccb4 failures: Crond #52839764499, GPIO #52839764550 and AliyunDrive WebDAV #52839764099 each stopped at a stale two-argument `start_services_once()` source marker; their preceding shell/policy/optional launch checks passed. Eight markers in five checkers are aligned here, including the three process-integration markers and the WireGuard boot marker found by targeted scan.
+- Exact ccb4 Wireless 802.1X boot rollback regression #52839764219 PASS; process source inventory #52839764279 PASS; full Process lifecycle #52839764296 was IN_PROGRESS at last observation. The previous f38 Firewall Startup Stability run #52839658370 PASS after the workflow body marker repair; ccb4's new Firewall run #52839764301 was queued.
+- Exact ccb4 XY-C1 #52839764074 and DBDC #52839764308 were IN_PROGRESS. Do not report wireless firmware L3 until XY Build/TRX/artifact and both DBDC board builds pass. No router hardware L4 run has been performed.
+- Root `dev_log.md` contained 29 dated entries before this update; the new entry leaves 30. No archive rotation is needed.
 
 ### Next first action
 
-Poll Actions for this checkpoint SHA `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710` and the exact wireless source SHA `02115b8593417f4b33e65717e7db540c8c3408d0`. Inspect any failed job log before changing code. Confirm the boot/module checker, optional-app checker and embedded workflow contracts all match the current three-argument `start_services_once(is_ap_mode, fatal_rollback_status, fatal_rollback_errno)` contract. Then continue one independent source/test slice while any board builds are pending.
-
+Inspect exact push Actions for the resulting commit, prioritizing Crond, GPIO, AliyunDrive WebDAV, WireGuard and Process lifecycle. Confirm the signature marker updates run through all remaining assertions. Reconcile ccb4 Process #52839764296, Firewall #52839764301, XY-C1 #52839764074 and DBDC #52839764308; continue unrelated code work while builds are pending.
 
 # Session Handoff
 
@@ -21,16 +19,22 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current parent main is `d3161fde1e6272a54d7be126ef68d4329cf53109`. The next atomic checkpoint is based on this exact SHA; its resulting revision is the live main head after expected-SHA CAS.
-- Production baseline includes `4fcff551104595d6761800b858e8c8f13cf1a4c5` (wireless 802.1X failed-start rollback status/errno through PID 1) and `02115b8593417f4b33e65717e7db540c8c3408d0` (preserve selected radio-stop errno across retry diagnostics). Recent commits `9256b03e8ffeaee263ee0c95333a02dc57d532f7`, `5bd070443968ea989b53cb74e2b8ec26d15153a7`, and `d3161fde1e6272a54d7be126ef68d4329cf53109` are workflow/checker/devlog alignment only; current checkpoint is also workflow/handoff/log only.
-- The RC module-load inline contract passed on #9256 exact run #52839048636. The optional-app lifecycle checker has four 3-argument marker repairs on d316; Process lifecycle run #52839488739 was IN_PROGRESS at last observation.
-- Firewall Startup Stability failed on #5bd exact run #52839347169 at one remaining inline body marker for `start_services_once()`. Its earlier #9256 failure #52839048620 was the stale PID 1 call-site assertion. The present checkpoint updates the remaining function-body marker; validate the exact resulting SHA.
-- On exact #5bd: AI handoff docs #52839347207 PASS; workflow-size guard #52839347195 PASS; Firewall #52839347169 FAIL only at the stale function-body marker; other triggered tests were partly PASS / partly IN_PROGRESS. On d316, Process #52839488739 and AI docs #52839488820 were IN_PROGRESS.
-- Production cross-builds #52838677387 (XY-C1, Build step still IN_PROGRESS) and #52838677548 (JCG-Q10Pro/MT7915 plus JCG-836PRO/MT7615) were IN_PROGRESS on the unchanged production-source tree. Do not claim firmware L3 until XY Build/TRX/artifact and both DBDC jobs PASS.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and read-only. Legacy `work/*` refs and stale PR #1 are not development targets.
-- Startup protocol, relay records and branch recovery were already completed once. Do not repeat broad startup recovery. Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering and fail-closed behavior. Physical-router L4 remains NOT VERIFIED.
+- Repository: `Arlene206/padavan-4.4-2`; parent main is `5431be60b862f5b24a51edccc52607a2107588d7`. This checkpoint is based on that exact SHA and is published by a non-forced expected-SHA update to `main`.
+- Production implementation chain for the present wireless rollback task: `4fcff551104595d6761800b858e8c8f13cf1a4c5` (fatal rollback status/errno propagation through PID 1) and `02115b8593417f4b33e65717e7db540c8c3408d0` (selected radio-stop errno preservation across retry diagnostics). Later commits mainly aligned checkers, workflows and API documentation.
+- Checker integration already fixed: Firewall body marker on `f38e99a7779f7eae0c2daea2b8c7934996aceae5` (exact Firewall run #52839658370 PASS); optional-app start checker's four markers on d316 (full Process run cancelled by newer main; ccb4 full Process #52839764296 was queued); module-load embedded marker on 9256 (exact #52839048636 PASS); header/call assertions on 9256/5bd.
+- Exact ccb4 failures #52839764499 (Crond), #52839764550 (GPIO), #52839764099 (AliyunDrive WebDAV) are stale checker markers, not C regressions. This checkpoint updates those three checkers, `check_process_lifecycle_integration.py` (three markers) and `check_wireguard_boot_start.py` (one marker) to the current third argument. The actual new push Actions must verify the correction.
+- Exact ccb4: Wireless 802.1X fail-closed regression #52839764219 PASS; process lifecycle source inventory #52839764279 PASS. Full Process lifecycle #52839764296 was IN_PROGRESS at last observation; Firewall #52839764301 was QUEUED. XY-C1 #52839764074 and DBDC #52839764308 remained IN_PROGRESS. Only matching exact-source board jobs can support L3; physical-router L4 remains NOT VERIFIED.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only. Legacy `work/*` refs and PR #1 are not development targets.
+- Startup protocol/relay/branch recovery was already completed once. Do not repeat broad startup audits. Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering and fail-closed semantics.
+
 
 ## Active task
+
+### Finish the three-argument startup API checker migration
+
+- Production `start_services_once(int is_ap_mode, int *fatal_rollback_status, int *fatal_rollback_errno)` is already implemented and validated by the dedicated rollback policy regression on ccb4.
+- Exact ccb4 Crond #52839764499, GPIO #52839764550 and AliyunDrive WebDAV #52839764099 failed only because their Python source checkers searched the removed two-argument signature. Static targeted scan also found three stale markers in `check_process_lifecycle_integration.py` and one in `check_wireguard_boot_start.py`.
+- This checkpoint changes exactly eight markers across five checkers; all downstream service lifecycle assertions and production code are unchanged. Validate the exact new push runs; if they fail after extraction, repair the specific next contract revealed by its traceback.
 
 ### Firewall Startup Stability and optional-app lifecycle source-contract alignment
 
@@ -126,22 +130,20 @@ Poll the two exact production-source builds for `985235d2ea926ffbc0ae8de53e10a0a
 
 ## Verification boundary
 
-- Production C remains unchanged by the recent workflow/checker patches. The relevant implementation baselines are `4fcff551104595d6761800b858e8c8f13cf1a4c5` and `02115b8593417f4b33e65717e7db540c8c3408d0`.
-- Exact #9256 run #52839048636 (RC module load) PASS. #5bd AI docs #52839347207 and workflow-size #52839347195 PASS. #5bd Firewall #52839347169 FAIL at its last stale body extractor: log traceback reaches `body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")` after NAT/DMZ and IPv4 contract assertions pass. The previous #9256 Firewall #52839048620 failed one earlier stale call-site assertion; that was fixed on #5bd. Current checkpoint fixes the remaining body marker.
-- Exact d316 Process run #52839488739 and AI docs #52839488820 were IN_PROGRESS. The process checker now contains four updated three-argument body markers; require the complete Process lifecycle job to pass before closing the slice.
-- XY-C1 #52838677387: all host checks completed successfully; `Build XY-C1` still IN_PROGRESS, TRX/artifact not yet run. DBDC #52838677548: both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds IN_PROGRESS. These use the unchanged production-source tree. L3 remains NOT VERIFIED until every required step passes.
-- No local compiler, cross-build, firmware artifact or router hardware test was run in this slice. Physical-router L4 remains NOT VERIFIED.
+- No production C changed in this slice. Source under test remains the wireless rollback implementation in `4fcff551104595d6761800b858e8c8f13cf1a4c5` plus retry errno propagation in `02115b8593417f4b33e65717e7db540c8c3408d0`.
+- Exact ccb4 run #52839764219 Wireless 802.1X boot rollback fail-closed regression PASS; #52839764279 process lifecycle source inventory PASS. Exact Crond #52839764499 FAIL at stale checker marker line 255; GPIO #52839764550 FAIL at marker line 138; AliyunDrive #52839764099 FAIL at marker line 632. Their failed Python steps were the first stale function-body/substring extraction; preceding C/shell tests shown in logs passed. This checkpoint aligns all eight found markers across five scripts.
+- Exact f38 Firewall Startup Stability #52839658370 PASS after its last body marker fix. ccb4 new Firewall #52839764301 queued; ccb4 Process #52839764296 in progress at last observation. The new exact-head test runs are pending.
+- ccb4 XY-C1 #52839764074 and Wireless DBDC #52839764308 were IN_PROGRESS. Require XY Build + TRX + artifact and both DBDC board jobs before any wireless L3 claim. No local cross-compiler/firmware build or physical-router test was performed; L4 is NOT VERIFIED.
 
 
 ### Historical verification records
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact push run for Firewall Startup Stability triggered by this workflow marker repair. Require the entire `Verify required NAT restore gates WAN startup` step and job to PASS; repair any newly exposed stale assertion, using its exact traceback.
-2. Reconcile exact d316 Process lifecycle #52839488739 and AI docs #52839488820. Process has four updated optional-app boot markers; if it fails later, fix the next concrete checker or production defect, then rerun.
-3. Reconcile the parent #5bd AI docs/workflow-size PASS and current commit's full exact-SHA runs; do not attribute old SHA failure to corrected source unless the path is unchanged.
-4. Continue XY-C1 #52838677387 and DBDC #52838677548: require Build + TRX + artifact for XY-C1 and both DBDC board outputs before claiming L3. Pending firmware checks do not block other independent source tasks.
-5. Keep one logical slice per full-tree commit, update main only with non-forced expected-SHA CAS, preserve the immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 is NOT VERIFIED.
+1. Fetch the live `main` SHA and inspect exact push runs for this checker update. Prioritize Crond, GPIO, AliyunDrive WebDAV, WireGuard and Process lifecycle; confirm each old marker is gone and later assertions pass.
+2. Inspect ccb4 Process lifecycle #52839764296 and Firewall #52839764301; record final PASS/FAIL and inspect any remaining failed step/log.
+3. Continue exact ccb4 XY-C1 #52839764074 and DBDC #52839764308. Require XY Build/TRX/artifact and both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds PASS before claiming L3; pending runs do not block independent source work.
+4. Keep atomic multi-file Git tree/commit writes and non-forced expected-SHA CAS. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` stays read-only. Physical-router L4 is NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

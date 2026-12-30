@@ -1,3 +1,10 @@
+## 2026-12-30 — Align remaining RC boot source checkers with three-output startup API
+
+- Exact ccb4 main push runs exposed three stale consumers of the now three-argument `start_services_once()`: Crond #52839764499 failed at `scripts/check_crond_lifecycle.py:255` after both crontab shell regressions passed; GPIO #52839764550 failed at `scripts/check_gpio_btn_lifecycle.py:138` after its ASan/UBSan policy test passed; AliyunDrive WebDAV #52839764099 failed at `scripts/check_aliyundrive_webdav_lifecycle.py:632` after the detached-script launch/errno checks passed. All three tracebacks are exact missing-substring errors for the removed two-argument marker.
+- A targeted sweep found eight old function markers across five scripts: Crond (1), process lifecycle integration (3), AliyunDrive WebDAV (1), GPIO button (2), and WireGuard boot (1). Update all to the current signature including the third `fatal_rollback_errno` argument. No production C or behavior assertions change.
+- Exact ccb4 Wireless 802.1X boot rollback regression #52839764219 PASS and process lifecycle inventory #52839764279 PASS; the full Process lifecycle regression #52839764296 was IN_PROGRESS at last observation. The previous Firewall Startup Stability run #52839658370 on f38 PASS after the workflow body marker was fixed; ccb4's fresh run #52839764301 was queued.
+- Exact ccb4 XY-C1 #52839764074 and Wireless DBDC #52839764308 remained IN_PROGRESS on the updated documented API tree. No local compiler, firmware cross-build, TRX artifact or router hardware test was run here; firmware L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-30 — Refresh wireless rollback source/CI handoff
 
 - Recorded the current branch SHA `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710` and frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

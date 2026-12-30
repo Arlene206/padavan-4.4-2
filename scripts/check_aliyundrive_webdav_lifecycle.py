@@ -629,7 +629,7 @@ require('#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSO
         "int stop_aldriver(void);" in rc_header,
         "RC service wrapper must propagate checked stop status through restart, public declaration and shutdown aggregate")
 
-boot_start = services.index("start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_start = services.index("start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 boot_end = services.index("\nstatic int\nstop_services_internal(int stopall, int stop_usb_printer)", boot_start)
 boot_services = services[boot_start:boot_end]
 # AliyunDrive shares the fatal pre-service containment phase with every

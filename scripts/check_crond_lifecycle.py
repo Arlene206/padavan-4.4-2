@@ -252,7 +252,7 @@ restart_public = function_body(services, "restart_crond(void)")
 assert "crond_lifecycle_lock_acquire()" in restart_public
 assert "restart_crond_unlocked()" in restart_public
 
-boot = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status,")
 boot_compact = "".join(boot.split())
 assert "errno=0;crond_start_status=start_crond();crond_start_errno=errno;" in boot_compact
 assert "start_status=rc_service_start_status_with_errno(start_status,crond_start_status,crond_start_errno);" in boot_compact
