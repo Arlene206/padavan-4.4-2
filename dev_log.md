@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve first errno across LAN startup aggregation
+
+- `start_lan()` accumulated only the first nonzero status with `rc_first_service_start_status()`. The PID1 caller snapshots errno after return, but later startup diagnostics/operations could overwrite the errno belonging to the first LAN failure. A raw `-1` from DHCP launch, monitor notification, manual setup or static-route installation could therefore be reported with the wrong cause.
+- Replaced status-only aggregation with `rc_service_start_record_first_failure()` at each required operation boundary, before its diagnostic log. Cleared errno before raw errno-capable operations, retained first status and normalized errno independently, and restore that errno immediately before returning. Existing shared policy handles negative `-errno`, raw `-1`, positive statuses, missing errno and `INT_MIN`.
+- Added a GNU89 regression proving a later ETIMEDOUT/EBUSY result and diagnostic errno cannot replace the first raw `-1/ENOSPC` cause. Extended the LAN DHCP source checker to require first-failure capture before logging and final errno restoration.
+- No local compiler, full firmware build or physical-router test was available. The WAN DHCP workflow runs the updated source checker; the storage errno workflow runs `service_start_status.c` with GNU89, `-Werror`, ASan and UBSan.
+
 ## 2026-12-30 — Guard service-start errno normalization against INT_MIN
 
 - Reviewed the shared RC startup-error contract after DHCP/bridge error propagation. `rc_service_start_status_errno()` decodes negative errno-style statuses with `-status` but did not guard `INT_MIN`; negating it is signed-overflow undefined behavior. The helper is used by first-failure recorders, and the adjacent wireless-module probe helper already guards the same edge.

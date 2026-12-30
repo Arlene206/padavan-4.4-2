@@ -1239,6 +1239,32 @@ assert metadata_update < dhcp_launch
 assert "metadata_status == 0" in lan_start
 assert lan_start.count("metadata_status = update_lan_status(0)") == 2
 
+lan_start_tight = "".join(lan_start.split())
+assert "intstart_errno=0;" in lan_start_tight
+assert "rc_first_service_start_status" not in lan_start
+assert "rc_service_lifecycle_restore_errno(start_errno);" in lan_start_tight
+assert "returnstart_status;" in lan_start_tight
+assert "test_lan_start_first_errno_survives_later_diagnostics" in open(
+    "trunk/user/rc/src/tests/service_start_status.c", encoding="utf-8"
+).read()
+for operation, diagnostic in (
+    ("operation_status=start_udhcpc_lan(lan_ifname);",
+     'logmessage(LOGNAME,"LAN DHCP client launch failed'),
+    ("operation_status=notify_run_detect_internet(60);",
+     'logmessage(LOGNAME,"LAN Internet monitor startup incomplete'),
+    ("operation_status=lan_up_manual(lan_ifname,lan_dname);",
+     'logmessage(LOGNAME,"manual LAN gateway/resolver setup failed'),
+    ("operation_status=add_static_lan_routes(lan_ifname);",
+     'logmessage(LOGNAME,"LAN static route installation failed'),
+):
+    call_at = lan_start_tight.index(operation)
+    record_at = lan_start_tight.index(
+        "rc_service_start_record_first_failure(&start_status,&start_errno,operation_status,errno);",
+        call_at,
+    )
+    log_at = lan_start_tight.index(diagnostic, call_at)
+    assert call_at < record_at < log_at
+
 lan_start_compact = "".join(lan_start.split())
 protocol_read = 'lan_proto_status=lan_nvram_get_match_status("lan_proto_x","1",&lan_proto_dhcp);'
 protocol_resolve = 'lan_proto_status=lan_dhcp_ap_mode_resolve(lan_proto_status,lan_proto_dhcp,&lan_proto_dhcp);'

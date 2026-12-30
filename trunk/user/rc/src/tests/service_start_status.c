@@ -1467,6 +1467,28 @@ test_first_failure_errno_preserves_normalized_network_error(void)
 	assert(rc_service_start_first_negative_errno(0, 0, -1, ENOSPC) == ENOSPC);
 }
 
+static void
+test_lan_start_first_errno_survives_later_diagnostics(void)
+{
+	int start_status = 0;
+	int start_errno = 0;
+
+	errno = 0;
+	rc_service_start_record_first_failure(
+		&start_status, &start_errno, -1, ENOSPC);
+	assert(start_status == -1);
+	assert(start_errno == ENOSPC);
+
+	rc_service_start_record_first_failure(
+		&start_status, &start_errno, ETIMEDOUT, EBUSY);
+	errno = EBUSY;
+	rc_service_lifecycle_restore_errno(start_errno);
+	assert(start_status == -1);
+	assert(start_errno == ENOSPC);
+	assert(errno == ENOSPC);
+}
+
+
 int
 main(void)
 {
@@ -1529,6 +1551,7 @@ main(void)
 	test_storage_event_remains_pending_after_failure();
 	test_loopback_start_preserves_first_required_failure();
 	test_lan_start_preserves_first_required_failure();
+	test_lan_start_first_errno_survives_later_diagnostics();
 	puts("RC boot, WAN error-state publication, firewall, static IPoE and LAN first-failure policy: PASS");
 	return 0;
 }

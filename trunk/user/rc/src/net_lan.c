@@ -2433,6 +2433,7 @@ start_lan(int is_ap_mode, int do_wait)
 	unsigned int identity_count = 2;
 	char *lan_ifname = IFNAME_BR;
 	int start_status = 0;
+	int start_errno = 0;
 	int operation_status;
 	int phy_wait_status = 0;
 	int metadata_status = 0;
@@ -2500,7 +2501,6 @@ start_lan(int is_ap_mode, int do_wait)
 		return lan_interface_start_status;
 	}
 	lan_interface_start_status = 0;
-	start_status = rc_first_service_start_status(start_status, operation_status);
 
 	/*
 	* Configure DHCP connection. The DHCP client will run
@@ -2516,122 +2516,148 @@ start_lan(int is_ap_mode, int do_wait)
 					   hosts_status);
 		}
 
+		errno = 0;
 		lan_proto_status = lan_nvram_get_match_status("lan_proto_x", "1",
 						   &lan_proto_dhcp);
 		lan_proto_status = lan_dhcp_ap_mode_resolve(
 			lan_proto_status, lan_proto_dhcp, &lan_proto_dhcp);
+		rc_service_start_record_first_failure(
+			&start_status, &start_errno, lan_proto_status, errno);
 		if (lan_proto_status != 0) {
 			logmessage(LOGNAME,
 				   "cannot verify AP LAN protocol mode; refusing DHCP/manual setup (status=%d)",
 				   lan_proto_status);
-			start_status = rc_first_service_start_status(
-				start_status, lan_proto_status);
 		} else if (lan_proto_dhcp) {
 
 			/* The callback script is required for bound/renew/deconfig events. */
+			errno = 0;
 			operation_status = rc_udhcpc_script_link_ensure(
 				SCRIPT_UDHCPC_LAN, "/sbin/rc", &udhcpc_lan_script_link_ops);
+			rc_service_start_record_first_failure(
+				&start_status, &start_errno, operation_status, errno);
 			if (operation_status != 0)
 				logmessage(LOGNAME,
 					   "LAN DHCP event-handler link setup failed; refusing client launch (status=%d)",
 					   operation_status);
-			start_status = rc_first_service_start_status(start_status, operation_status);
-
 			if (operation_status == 0) {
 				/* early fill XXX_t fields */
+				errno = 0;
 				metadata_status = update_lan_status(0);
+				rc_service_start_record_first_failure(
+					&start_status, &start_errno, metadata_status, errno);
 				if (metadata_status != 0)
 					logmessage(LOGNAME,
 						   "LAN runtime metadata refresh failed; refusing DHCP client launch (status=%d)",
 						   metadata_status);
-				start_status = rc_first_service_start_status(
-					start_status, metadata_status);
 
 				/* Complete the PHY link-settling interval despite signal interruptions. */
 				if (do_wait) {
+					errno = 0;
 					phy_wait_status = service_wait_seconds(1);
 					if (phy_wait_status != 0) {
 						phy_wait_status = errno > 0 ? errno : EIO;
+						rc_service_start_record_first_failure(
+							&start_status, &start_errno,
+							phy_wait_status, phy_wait_status);
 						errno = phy_wait_status;
 						logmessage(LOGNAME,
 							   "LAN PHY link readiness wait failed; refusing DHCP client launch (status=%d)",
 							   phy_wait_status);
 					}
 				}
-				start_status = rc_first_service_start_status(start_status, phy_wait_status);
 
 				/* The monitor notification is independent of the mandatory PHY wait. */
+				errno = 0;
 				operation_status = notify_run_detect_internet(60);
+				rc_service_start_record_first_failure(
+					&start_status, &start_errno, operation_status, errno);
 				if (operation_status != 0)
 					logmessage(LOGNAME, "LAN Internet monitor startup incomplete (status=%d)", operation_status);
-				start_status = rc_first_service_start_status(start_status, operation_status);
 
 				/* A monitor notification failure must not bypass or suppress the PHY gate. */
 				if (rc_lan_ap_dhcp_start_allowed_after_phy_wait(phy_wait_status) &&
 				    metadata_status == 0) {
 					/* start DHCP daemon only when its event handler is verified */
+					errno = 0;
 					operation_status = start_udhcpc_lan(lan_ifname);
+					rc_service_start_record_first_failure(
+						&start_status, &start_errno, operation_status, errno);
 					if (operation_status != 0)
 						logmessage(LOGNAME, "LAN DHCP client launch failed (status=%d)",
 							   operation_status);
 				}
-				start_status = rc_first_service_start_status(start_status, operation_status);
 			}
 		} else {
 
 			/* manual config lan gateway and dns */
+			errno = 0;
 			operation_status = lan_up_manual(lan_ifname, lan_dname);
+			rc_service_start_record_first_failure(
+				&start_status, &start_errno, operation_status, errno);
 			if (operation_status != 0)
 				logmessage(LOGNAME, "manual LAN gateway/resolver setup failed (status=%d)",
 					   operation_status);
-			start_status = rc_first_service_start_status(start_status, operation_status);
 
 			/* DI wakeup after 2 secs; retain launch/inventory/signal errors. */
+			errno = 0;
 			operation_status = notify_run_detect_internet(2);
+			rc_service_start_record_first_failure(
+				&start_status, &start_errno, operation_status, errno);
 			if (operation_status != 0)
 				logmessage(LOGNAME, "LAN Internet monitor notification incomplete (status=%d)", operation_status);
-			start_status = rc_first_service_start_status(start_status, operation_status);
 		}
 	} else {
 
 		/* install lan specific static routes */
+		errno = 0;
 		operation_status = add_static_lan_routes(lan_ifname);
+		rc_service_start_record_first_failure(
+			&start_status, &start_errno, operation_status, errno);
 		if (operation_status != 0)
 			logmessage(LOGNAME, "LAN static route installation failed (status=%d)",
 				   operation_status);
-		start_status = rc_first_service_start_status(start_status, operation_status);
 
 		/* Publish all runtime identity fields as one rollback-capable tuple. */
+		errno = 0;
 		metadata_status = update_lan_status(0);
+		rc_service_start_record_first_failure(
+			&start_status, &start_errno, metadata_status, errno);
 		if (metadata_status != 0)
 			logmessage(LOGNAME,
 				   "LAN runtime metadata refresh failed (status=%d)",
 				   metadata_status);
-		start_status = rc_first_service_start_status(
-			start_status, metadata_status);
 	}
 
 #if defined (USE_IPV6)
+	errno = 0;
 	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
 	if (ipv6_type_status != 0) {
+		operation_status = ipv6_type_status;
+		rc_service_start_record_first_failure(
+			&start_status, &start_errno, operation_status, ipv6_type_status);
 		errno = ipv6_type_status;
 		logmessage(LOGNAME,
 			   "cannot reload LAN IPv6 address without verified service state (status=%d)",
 			   ipv6_type_status);
-		operation_status = ipv6_type_status;
 	} else if (ipv6_type != IPV6_DISABLED) {
+		errno = 0;
 		operation_status = reload_lan_addr6();
+		rc_service_start_record_first_failure(
+			&start_status, &start_errno, operation_status, errno);
 		if (operation_status != 0)
 			logmessage(LOGNAME, "LAN IPv6 address reload failed (status=%d)",
 				   operation_status);
 	} else {
 		operation_status = 0;
 	}
-	start_status = rc_first_service_start_status(start_status, operation_status);
 #endif
 
+	errno = 0;
 	operation_status = config_bridge(is_ap_mode);
-	start_status = rc_first_service_start_status(start_status, operation_status);
+	rc_service_start_record_first_failure(
+		&start_status, &start_errno, operation_status, errno);
+	if (start_status != 0)
+		rc_service_lifecycle_restore_errno(start_errno);
 	return start_status;
 }
 
