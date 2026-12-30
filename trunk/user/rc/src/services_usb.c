@@ -498,6 +498,7 @@ usb_printer_daemon_postcondition(const char *process_name)
 		logmessage(LOGNAME,
 			   "%s exec succeeded but daemon readiness was not confirmed (status=%d)",
 			   process_name, status);
+		errno = status;
 	}
 	return status;
 }
@@ -581,6 +582,7 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		logmessage(LOGNAME,
 			   "%s process inventory did not stabilize; refusing duplicate-safe startup (status=%d, scan_error=%d)",
 			   process_name, start_status, scan_error);
+		errno = start_status;
 		return start_status;
 	}
 	start_action = process_presence_start_action_for_state(presence);
@@ -591,6 +593,7 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		logmessage(LOGNAME,
 			   "%s process inventory returned an invalid startup state (status=%d, scan_error=%d)",
 			   process_name, start_status, scan_error);
+		errno = start_status;
 		return start_status;
 	}
 	if (start_action == PROCESS_PRESENCE_START_NOTIFY) {
@@ -605,6 +608,7 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		logmessage(LOGNAME,
 			   "cannot remove stale %s PID file %s (status=%d)",
 			   process_name, pid_file, saved_error);
+		errno = saved_error;
 		return saved_error;
 	}
 	if (pipe(exec_pipe) < 0)
@@ -615,12 +619,14 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		saved_error = errno;
 		close(exec_pipe[0]);
 		close(exec_pipe[1]);
+		errno = saved_error;
 		return saved_error;
 	}
 	if (fcntl(exec_pipe[1], F_SETFD, pipe_flags | FD_CLOEXEC) < 0) {
 		saved_error = errno;
 		close(exec_pipe[0]);
 		close(exec_pipe[1]);
+		errno = saved_error;
 		return saved_error;
 	}
 

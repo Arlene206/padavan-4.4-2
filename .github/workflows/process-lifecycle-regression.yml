@@ -4195,6 +4195,37 @@ jobs:
               assert marker in reap_test
           assert "return exec_error;" not in launcher
 
+          # syslog can overwrite errno; restore failure status after logging
+          # and after descriptor cleanup.
+          postcondition = source.split(
+              "static int\\nusb_printer_daemon_postcondition", 1
+          )[1].split("static int\\nusb_printer_daemon_rollback_stop", 1)[0]
+          post_log = postcondition.index("logmessage(LOGNAME")
+          post_errno = postcondition.index("errno = status;", post_log)
+          post_return = postcondition.index("return status;", post_errno)
+          assert post_log < post_errno < post_return
+
+          for message, status_name in (
+              ("process inventory did not stabilize", "start_status"),
+              ("process inventory returned an invalid startup state", "start_status"),
+              ("cannot remove stale", "saved_error"),
+          ):
+              message_at = launcher.index(message)
+              log_at = launcher.rfind("logmessage(LOGNAME", 0, message_at)
+              restore_at = launcher.index("errno = " + status_name + ";", message_at)
+              return_at = launcher.index("return " + status_name + ";", restore_at)
+              assert log_at >= 0 and log_at < message_at < restore_at < return_at
+
+          for condition in (
+              "if (pipe_flags < 0)",
+              "if (fcntl(exec_pipe[1], F_SETFD",
+          ):
+              failure = launcher.split(condition, 1)[1].split("\\n\\t}", 1)[0]
+              close_last = failure.rindex("close(exec_pipe[1]);")
+              restore_errno = failure.index("errno = saved_error;", close_last)
+              return_error = failure.index("return saved_error;", restore_errno)
+              assert close_last < restore_errno < return_error
+
           optional_hook = source.split(
               "exec_printer_daemons(int call_fw)", 1
           )[1].split("\n}", 1)[0]
