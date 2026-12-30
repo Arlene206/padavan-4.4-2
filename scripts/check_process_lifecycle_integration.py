@@ -3329,13 +3329,13 @@ for band, function_body, daemon, interface_name in (
     launch = (
         f'errno=0;start_status=eval("{daemon}","-i",{interface_name});'
         "operation_errno=errno;"
-        "start_status=rc_service_start_status_with_errno(0,start_status,operation_errno);"
+        "start_status=rc_service_eval_failure_errno(start_status,operation_errno);"
     )
     assert launch in compact, f"{band} authenticator launch must preserve errno before diagnostics"
     launch_at = compact.index(f'start_status=eval("{daemon}"')
     errno_at = compact.index("operation_errno=errno;", launch_at)
     normalize_at = compact.index(
-        "start_status=rc_service_start_status_with_errno(0,start_status,operation_errno);",
+        "start_status=rc_service_eval_failure_errno(start_status,operation_errno);",
         errno_at,
     )
     log_at = compact.index(f"802.1X{band}authenticatorlaunchfailed(status=%d)", normalize_at)
