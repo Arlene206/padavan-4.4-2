@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize FRP launcher errors before firmware rollback aggregation
+
+- Caller review confirmed that `start_frp()` and `restart_frp()` already distinguish launcher wait-status failures from preflight authorization failures and map both through `rc_service_eval_failure_errno()` / `rc_service_start_failure_errno()`, then restore the errno side channel. However, both functions fell through and returned the original raw `status`. The firmware rollback callback `firmware_update_start_frp()` passes `start_frp()` into `firmware_update_service_restore_group_postcondition_status()`, which propagates a nonzero start status unchanged. Shell exit codes could therefore be exposed as the FRP rollback failure code instead of the normalized errno.
+- Changed both FRP service entrypoints to return `failure_errno` directly on failure and 0 on success. Lifecycle locking, role NVRAM gates, protected-listener authorization, launch rollback and FRP process-group postcondition remain unchanged.
+- Extended `check_frp_lifecycle.py` to assert start/restart wait-status mapping, preflight mapping, errno restoration, normalized error return and zero success return. The FRP workflow already watches both `services.c` and this checker, so this source change triggers exact-SHA validation.
+- Parent SHA 5e19dbf: AI handoff #52685856141 PASS, Firewall Startup #52685856200 PASS and Telnetd lifecycle #52685856166 PASS. Process inventory #52685856091 was still at the Transmission stop-signal PID-snapshot regression without failed steps at the latest query. No local full firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Repair source-checker drift after adapter extraction
 
 - Exact SHA ce5cf53e7632e4d85e1fdf9a8da301cd4d60f162 exposed three checker defects. Process lifecycle #52685518722 was queued at the time of this repair; its predecessor #52685017376 failed because `check_services_eval_script_action_status()` tried to extract `start_services_once()` from `RC_SOURCE` (rc.c), although PID1 startup aggregation is implemented in services.c. Corrected it to use the already loaded `services` content.

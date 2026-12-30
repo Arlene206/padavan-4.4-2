@@ -236,8 +236,28 @@ require('service_enabled_mode_status("FRP server", "frps_enable",' in frps_autho
         "services_frps_start_authorization_status()" in restart_services and
         "services_stop_frps," in services,
         "FRPS start/restart must be gated and stopped on firewall revocation")
-require('return status;' in restart_services and
-        'eval("/usr/bin/frp.sh","restart")' in restart_services and
+for service_name, action in (("start_frp", "start"), ("restart_frp", "restart")):
+    service_body = function_body(services, f"int {service_name}(void)")
+    launch = service_body.index(f'eval("/usr/bin/frp.sh","{action}")')
+    failure_gate = service_body.index("if (status != 0)", launch)
+    normalize = service_body.index("failure_errno = launch_attempted ?", failure_gate)
+    launch_errno = service_body.index(
+        "rc_service_eval_failure_errno(status, errno)", normalize
+    )
+    authorization_errno = service_body.index(
+        "rc_service_start_failure_errno(status, errno)", launch_errno
+    )
+    restore_errno = service_body.index(
+        "rc_service_lifecycle_restore_errno(failure_errno);", authorization_errno
+    )
+    normalized_return = service_body.index("return failure_errno;", restore_errno)
+    success_return = service_body.index("return 0;", normalized_return)
+    require(launch < failure_gate < normalize < launch_errno <
+            authorization_errno < restore_errno < normalized_return < success_return,
+            f"{service_name} must return an errno-style failure")
+    require("return status;" not in service_body,
+            f"{service_name} must not leak a raw eval wait status")
+require('eval("/usr/bin/frp.sh","restart")' in restart_services and
         "FRP restart failed" in restart_services and
         'eval("/usr/bin/frp.sh","stop")' not in restart_services and
         'eval("/usr/bin/frp.sh","start")' not in restart_services,

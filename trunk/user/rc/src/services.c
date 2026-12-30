@@ -4033,8 +4033,9 @@ int start_frp(void){
 		logmessage(LOGNAME, "FRP start failed (status=%d, errno=%d)",
 			   status, failure_errno);
 		rc_service_lifecycle_restore_errno(failure_errno);
+		return failure_errno;
 	}
-	return status;
+	return 0;
 }
 
 int restart_frp(void){
@@ -4056,8 +4057,9 @@ int restart_frp(void){
 		logmessage(LOGNAME, "FRP restart failed (status=%d, errno=%d)",
 			   status, failure_errno);
 		rc_service_lifecycle_restore_errno(failure_errno);
+		return failure_errno;
 	}
-	return status;
+	return 0;
 }
 #endif
 

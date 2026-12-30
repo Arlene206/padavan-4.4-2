@@ -26,6 +26,7 @@ Production fixes completed:
 - Current optional-daemon fix normalizes vlmcsd/iperf3 start action statuses while preserving process-presence and stop/restart fail-closed policies.
 - Current source slice normalizes SCUT and MentoHUST start/restart shell wait statuses through `services_eval_script_action_status()` before boot aggregation or notification handling. It also normalizes the Shadowsocks firmware-restore launcher result while preserving the local-only shell success mapping and the subsequent process-presence postcondition check.
 - Caller-backed review found `start_ttyd_with_mode()` normalized `errno` after a failed `eval()` but returned the raw positive shell exit status. Since `start_services_once()` passes positive statuses through `rc_service_start_status_with_errno()` before consulting the captured errno, a shell exit such as 37 was misreported instead of EIO. The current slice returns the normalized errno-style status.
+- FRP audit found `start_frp()` and `restart_frp()` mapped and restored `failure_errno` after a launch/authorization failure, but still returned raw `status`. `firmware_update_start_frp()` feeds the start result into `firmware_update_service_restore_group_postcondition_status()`, so shell exit codes could leak into the FRP rollback status. Both functions now return normalized errno-style failures and zero on success.
 - The DNS Forwarder checker now validates the action adapter instead of requiring direct eval in stop_dnsforwarder(). Exact-head AI handoff run #52683759219 on parent ad9ade9... PASS. Process lifecycle run #52683759148 completed FAIL later in the same shared checker: after the DNS assertion passed, it still expected direct AliDDNS eval although start_aliddns() correctly delegates to aliddns_run_action().
 - Checker-only follow-ups: `9847301c17aa441233439cdaf0c1ff38f5b07148`, `252186e9e6780a59ea9d37adc3b0018196257c5e`, `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`, `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`, `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`, `9c7e4199fb83081d29d3360da2e70af61bc8d49b`, `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`.
 
@@ -53,9 +54,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process inventory, Firewall Startup, Telnetd lifecycle and AI handoff Actions for this follow-up. The parent failures were source-contract drift: the SCUT checker looked for start_services_once() in rc.c instead of services.c, and two Shadowsocks checks still expected a direct firmware-restore eval after the launcher had moved to services_eval_script_action_status().
-2. Confirm the ttyd normalized-status source contract and exit-37-to-EIO unit test run in Process inventory; verify the refreshed Shadowsocks helper assertions pass in both Firewall Startup and Telnetd lifecycle jobs.
-3. Continue caller-backed review only where raw child statuses reach callers that require errno-style service results. Preserve listener authorization, process-presence tri-state, lifecycle locks and fail-closed stop behavior. Do not change void/fire-and-forget start_ddnsto().
+1. Inspect exact-head FRP lifecycle Actions for the `start_frp()` / `restart_frp()` normalized-return fix and confirm the new source assertions pass.
+2. Recheck Process inventory #52685856091 for SHA 5e19dbf6eace652bdd32da2771e1cddb3421cf40; it was still executing Transmission PID-snapshot stop-signal validation without failed steps at the last query. Firewall Startup #52685856200, Telnetd lifecycle #52685856166 and AI handoff #52685856141 were PASS on that SHA.
+3. Continue caller-backed status-domain review only where the caller consumes an errno-style service result. Preserve FRP authorization, process tri-state, lifecycle locks, group postcondition and fail-closed stop semantics. Do not change void/fire-and-forget start_ddnsto().
 
 ## Mandatory handoff checkpoint
 
