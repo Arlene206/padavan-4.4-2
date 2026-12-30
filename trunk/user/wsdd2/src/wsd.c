@@ -751,6 +751,9 @@ static int send_http_resp_header(int fd, struct endpoint *ep,
 	case 413:
 		status_str = "413 Payload Too Large";
 		break;
+	case 505:
+		status_str = "505 HTTP Version Not Supported";
+		break;
 	case 405:
 		status_str = "405 Method Not Allowed";
 		break;
@@ -941,9 +944,24 @@ static int wsd_parse_http_header(int fd, struct endpoint *ep,
 		ep->errstr = __FUNCTION__ ": Invalid endpoint UUID";
 		return 404;
 	}
-	if (strncmp(p + 6 + endpointlen, " HTTP/", 6)) {
-		ep->errstr = __FUNCTION__ ": Must be HTTP/1.0 and up";
-		return 405;
+	{
+		const char *version_separator = p + 6 + endpointlen;
+		int version_status;
+
+		if (*version_separator != ' ') {
+			ep->errstr = __FUNCTION__ ": Invalid HTTP request version";
+			return 400;
+		}
+		version_status =
+			wsd_http_request_version_status(version_separator + 1);
+		if (version_status == 400) {
+			ep->errstr = __FUNCTION__ ": Malformed HTTP request version";
+			return 400;
+		}
+		if (version_status == 505) {
+			ep->errstr = __FUNCTION__ ": HTTP major version not supported";
+			return 505;
+		}
 	}
 
 	p = eol + 2;

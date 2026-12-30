@@ -12,6 +12,24 @@
 #include "wsd_http_header_policy.h"
 
 static void
+test_http_request_version_validation(void)
+{
+	assert(wsd_http_request_version_status("HTTP/1.0") == 0);
+	assert(wsd_http_request_version_status("HTTP/1.1") == 0);
+	assert(wsd_http_request_version_status("HTTP/1.9") == 0);
+	assert(wsd_http_request_version_status("HTTP/2.0") == 505);
+	assert(wsd_http_request_version_status("HTTP/0.9") == 505);
+
+	assert(wsd_http_request_version_status(NULL) == 400);
+	assert(wsd_http_request_version_status("HTTP/") == 400);
+	assert(wsd_http_request_version_status("http/1.1") == 400);
+	assert(wsd_http_request_version_status("HTTP/1.") == 400);
+	assert(wsd_http_request_version_status("HTTP/1.10") == 400);
+	assert(wsd_http_request_version_status("HTTP/1.1X") == 400);
+	assert(wsd_http_request_version_status("HTTP/x.1") == 400);
+}
+
+static void
 test_find_crlf_bounds(void)
 {
 	char raw[] = {'a', 'b', '\r', '\n', 'x'};
@@ -347,6 +365,7 @@ test_idle_client_deadline(void)
 int
 main(void)
 {
+	test_http_request_version_validation();
 	test_find_crlf_bounds();
 	test_http_lines_reject_embedded_nul();
 	test_content_length();

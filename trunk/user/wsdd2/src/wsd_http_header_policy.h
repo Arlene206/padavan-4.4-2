@@ -367,6 +367,26 @@ wsd_http_content_type_header_value(const char *line, const char **value)
 }
 
 /*
+ * HTTP/1.x versions use the exact HTTP/DIGIT.DIGIT grammar. HTTP/1.0 is
+ * supported, and RFC 9110 §2.5 requires a recipient to process a higher
+ * minor version of a supported major version as its highest supported
+ * minor version. Other major versions are syntactically valid but unsupported.
+ * Return zero for supported versions or an HTTP error status for rejection.
+ */
+static inline int
+wsd_http_request_version_status(const char *version)
+{
+	if (!version || strlen(version) != 8 ||
+	    memcmp(version, "HTTP/", 5) != 0 ||
+	    version[5] < '0' || version[5] > '9' ||
+	    version[6] != '.' ||
+	    version[7] < '0' || version[7] > '9')
+		return 400;
+
+	return version[5] == '1' ? 0 : 505;
+}
+
+/*
  * HTTP token characters (RFC 9110 tchar). Parameter names and unquoted
  * parameter values use this grammar; explicit ASCII checks avoid locale
  * dependent ctype behavior on arbitrary header bytes.

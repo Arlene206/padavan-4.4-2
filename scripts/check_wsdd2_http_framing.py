@@ -32,6 +32,14 @@ assert "while (*p &&" not in parser
 assert "char *eol = strstr(p" not in parser
 assert parser.count("wsd_http_line_contains_nul(p, (size_t)(eol - p))") == 2
 assert "Embedded NUL in HTTP request line" in parser
+assert "wsd_http_request_version_status(version_separator + 1)" in parser
+assert "Invalid HTTP request version" in parser
+assert "Malformed HTTP request version" in parser
+assert "HTTP major version not supported" in parser
+assert "wsd_http_request_version_status" in POLICY
+assert "test_http_request_version_validation" in TEST
+assert 'case 505:' in SOURCE
+assert '"505 HTTP Version Not Supported"' in SOURCE
 assert "Embedded NUL in HTTP header" in parser
 assert "wsd_http_content_length_header_value(p, &val)" in parser
 assert "int contentlength_seen = 0;" in parser
