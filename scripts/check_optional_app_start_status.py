@@ -1932,7 +1932,7 @@ def check_vlmcsd_iperf3_checked_enable_reads():
     services = RC_SERVICES_SOURCE.read_text()
     launch_helper = extract_c_function_body(
         services,
-        "optional_daemon_start_launcher_status(const char *service_name, const char *script_path)\\n{",
+        "optional_daemon_start_launcher_status(const char *service_name, const char *script_path)\n{",
     )
     compact_launch_helper = "".join(launch_helper.split())
     launch_at = compact_launch_helper.index('launch_status=eval(script_path,"start");')

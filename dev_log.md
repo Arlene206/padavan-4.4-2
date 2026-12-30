@@ -1,3 +1,10 @@
+## 2026-12-29 — Correct optional daemon source-checker newline marker
+
+- Review of `23c6f49564f0e03fa14eebce20c0bc9e2971ce1b` found the new `extract_c_function_body()` signature in `check_optional_app_start_status.py` had a doubled backslash before `n`, so it searched for literal backslash+n rather than the line break before the helper body.
+- Corrected the marker to a single Python newline escape. Production C remains unchanged. Exact-head process-lifecycle validation is required for the corrected checker and optional daemon adapter.
+
+---
+
 ## 2026-12-29 — Normalize vlmcsd and iperf3 start launcher statuses
 
 - Caller-backed review found `start_vlmcsd_with_mode()` and `start_iperf3_with_mode()` returned raw `eval()` child wait statuses after protected-listener authorization and optional-daemon process-presence checks. The boot aggregator treats positive start results as errno-style failures, and notification restart paths return through these start helpers; shell exits such as 1 or 17 could be misreported as EPERM/EEXIST.
