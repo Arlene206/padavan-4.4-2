@@ -748,7 +748,7 @@ jobs:
           startup_compact_for_services = " ".join(startup.split())
           assert (
               "int service_start_status = start_services_once( is_ap_mode, "
-              "&wireless_auth_rollback_status);"
+              "&wireless_auth_rollback_status, &wireless_auth_rollback_errno);"
           ) in startup_compact_for_services
           assert "if (wireless_auth_rollback_status != 0)" in startup
           assert startup.index("if (wireless_auth_rollback_status != 0)") < startup.index(

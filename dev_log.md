@@ -1,3 +1,9 @@
+## 2026-12-30 — Update firewall boot contract for rollback errno output
+
+- Exact current-head Firewall Startup Stability run #52839048620 on `9256b03e8ffeaee263ee0c95333a02dc57d532f7` reached the embedded init_router contract and failed at its stale `start_services_once()` call assertion (Python line 124). The production call now correctly passes both `wireless_auth_rollback_status` and `wireless_auth_rollback_errno`; the earlier header-only assertion fix did not update this second call-site expectation.
+- Require the third argument in the firewall startup contract. The same SHA's RC hardware module-load preflight, HTTPD, AI handoff docs, 802.1x event-loop, MiniUPnP suite, and workflow-size guard passed. This is a workflow-contract correction only; no production code change.
+- Parent main SHA: `9256b03e8ffeaee263ee0c95333a02dc57d532f7`; exact-head firewall rerun pending.
+
 ## 2026-12-30 — Correct remaining embedded module-load and firewall API contracts
 
 - Exact bbac SHA 52838677547 RC hardware module-load run failed because its embedded .github/workflows/wireless-module-load-policy.yml source-contract step independently extracted start_services_once() using the old two-output-argument function marker. Update that embedded body marker to the current three-argument ABI.
