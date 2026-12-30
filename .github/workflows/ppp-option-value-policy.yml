@@ -93,6 +93,11 @@ jobs:
           assert "conn->peerEth[i]" in pppoe_plugin
           assert "discovery(conn);" in pppoe_plugin
           assert 'ppp_option_text_reject_option(out, "rp_pppoe_sess")' in policy
+          assert re.search(r'\{\s*"rp_pppoe_mac"\s*,\s*o_string\s*,\s*&pppoe_reqd_mac', pppoe_plugin)
+          assert "if (pppoe_reqd_mac != NULL)" in pppoe_plugin
+          assert "conn->req_peer_mac[i] = mac[i];" in pppoe_plugin
+          assert "conn->req_peer = 1;" in pppoe_plugin
+          assert 'ppp_option_text_reject_option(out, "rp_pppoe_mac")' in policy
 
           pppol2tp_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pppol2tp/pppol2tp.c")
           for option in ("rp_pppoe_ac", "rp_pppoe_service"):
@@ -100,6 +105,7 @@ jobs:
               assert f'ppp_option_text_reject_option(out, "{option}")' in policy
           assert "conn->acName = acName;" in pppoe_plugin
           assert "conn->serviceName = pppd_pppoe_service;" in pppoe_plugin
+          assert "test_custom_text_cannot_override_rc_selected_pppoe_peer" in ppp_policy_test
 
 
           assert 'ppp_option_text_reject_option(out, "ipparam")' in policy

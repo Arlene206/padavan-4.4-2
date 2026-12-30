@@ -192,15 +192,18 @@ test_custom_text_cannot_override_rc_selected_pppoe_peer(void)
 		"rp_pppoe_ac=attacker",
 		"rp_pppoe_service attacker",
 		"rp_pppoe_service=attacker",
+		"rp_pppoe_mac 00:11:22:33:44:55",
+		"rp_pppoe_mac=00:11:22:33:44:55",
 		"debug rp_pppoe_a\"c\" attacker",
-		"debug \"rp_pppoe_service\" attacker"
+		"debug \"rp_pppoe_service\" attacker",
+		"debug rp_pppoe_m\"ac\" 00:11:22:33:44:55"
 	};
 	size_t i;
 
 	/*
 	 * The RC snapshots and serializes the configured PPPoE access
-	 * concentrator and service before custom text in this same options
-	 * file. Do not let a later value silently replace that peer selection.
+	 * concentrator, service and peer/session selection before custom text
+	 * in this same options file. Do not let later values replace the peer.
 	 */
 	for (i = 0; i < sizeof(blocked_options) / sizeof(blocked_options[0]); ++i) {
 		assert(ppp_option_text_escape_alloc(blocked_options[i], &escaped) == -1);
@@ -209,10 +212,10 @@ test_custom_text_cannot_override_rc_selected_pppoe_peer(void)
 
 	/* Comments do not set PPPoE peer selectors. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # rp_pppoe_ac and rp_pppoe_service are RC-owned\nlcp-echo-interval 15",
+		"debug # rp_pppoe_ac, rp_pppoe_service and rp_pppoe_mac are RC-owned\nlcp-echo-interval 15",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # rp_pppoe_ac and rp_pppoe_service are RC-owned\nlcp-echo-interval 15") == 0);
+		"debug # rp_pppoe_ac, rp_pppoe_service and rp_pppoe_mac are RC-owned\nlcp-echo-interval 15") == 0);
 	free(escaped);
 }
 

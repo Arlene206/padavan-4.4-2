@@ -1,16 +1,14 @@
 ## Latest checkpoint — 2026-12-30
 
-- Source checkpoint: `a99ba706b15edd1a3a85f90cbf62ae9611ec3b0e` (`fix(ppp): block credential file exfiltration via +ua`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Exact-head PPP run state for this SHA: no run record was returned at the last poll.
-- Newest follow-up SHA `e90f008fc01dda3ef665a2adab0386b80a7c0161` PPP run `52862255955` FAIL: C regression expected the hex/octal backslash strings to be active option aliases, but `ppp_option_escape_internal()` doubles backslashes and makes them literal. The source-contract step was skipped. VPN/WAN/HTTPD sibling jobs on this SHA also failed in separate steps; those need their own failure logs before attribution. Previous SHA `5f457134885a023dddf20fb278fb4985ebff1598` PPP run `52861521283` PASS (C/ASan/UBSan regression, Python source contract); workflow-size guard `52861521372` PASS; AI handoff contract `52861521326` PASS.
-- WAN custom PPP options now reject TTY execution hooks, TTY wildcard character-device replacement, privileged logging controls (`logfile/logfd/nolog/nologfd`), PAP password logging (`show-password`), and the `+ua <file>` credential loader. The `+ua` path reads the first two lines of a local file as PAP username/password and sends those values to the peer; its `check_access()` only warns about loose permissions, and the real-UID drop does not isolate it when PPPD is launched as root.
-- Quote-fragment form (`+u"a"`) is covered as an active parser alias. Hex/octal-looking backslash sequences are instead verified as inert literals because the serializer doubles backslashes before PPPD parses them; treating those strings as active `+ua` aliases was an incorrect test assumption and caused the subsequent C regression failure.
-- L2TP is mode-dependent: kernel PPPoL2TP if available, otherwise a PTY with `tty_channel`; the LAC appends `file <pppoptfile>` after channel selection. WAN validator scope excludes serial/USB modem options.
-- No firmware cross-build or physical-router verification is claimed.
+- Live `main`: `7a14b010ec97465e30ca33554db93b49b2b20d29` (`test(ppp): treat escaped backslashes as literal option text`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Exact-head Actions for `7a14b010ec97465e30ca33554db93b49b2b20d29`: PPP option value policy `52862801144` PASS; WAN route status `52862800994` PASS; HTTPD auth/security `52862801085` PASS; VPN lifecycle `52862801130` PASS; AI handoff `52862801090` PASS; AP/router checked-consumer `52862801093` PASS; process lifecycle inventory `52862800995` PASS. NVRAM transaction boundary `52862801074`, XY-C1 firmware validation `52862801097`, and process inventory fail-closed `52862801142` were still in progress at last poll.
+- WAN/custom PPP option validation already blocks TTY command hooks, TTY wildcard character-device replacement, privileged logging controls (`logfile/logfd/nolog/nologfd`), PAP clear-password debug output (`show-password`), and PAP credential-file exfiltration (`+ua`). Earlier backslash-looking test strings were corrected to reflect the serializer doubling backslashes; quote-fragment alias `+u"a` remains covered and exact-head PPP CI now passes.
+- New audit finding: PPPoE plugin option `rp_pppoe_mac` binds the session to a configured peer MAC (`conn->req_peer_mac[]`, `conn->req_peer=1`). Custom PPP text already cannot override AC name, service, or session ID, but this MAC selector was missing from the denylist. Current slice adds it to the policy, tests bare/equals/quoted-fragment forms, and adds a source contract for the plugin handler.
+- L2TP remains mode-dependent: kernel PPPoL2TP where available, otherwise a PTY with `tty_channel`; the LAC appends `file <pppoptfile>` after channel selection. No firmware cross-build or physical-router verification is claimed.
 
 ### First task for the next session
 
-Verify the exact-head PPP regression/source-contract run for `a99ba706b15edd1a3a85f90cbf62ae9611ec3b0e` and quoted `+ua` coverage; then continue review of file-backed PPP authentication options. Do not repeat startup recovery or reopen completed TTY/logging/PAP checks.
+Verify the exact-head PPP workflow for `rp_pppoe_mac` and check sibling workflows sharing the PPP policy test. Then continue the PPPoE device-hook and remaining peer-selection audit without repeating startup recovery or reopening completed TTY/logging/PAP checks.
 
 # Session Handoff
 

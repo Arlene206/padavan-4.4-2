@@ -450,6 +450,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "rp_pppoe_ac") != 0 ||
 	    ppp_option_text_reject_option(out, "rp_pppoe_service") != 0 ||
 	    ppp_option_text_reject_option(out, "rp_pppoe_sess") != 0 ||
+	    ppp_option_text_reject_option(out, "rp_pppoe_mac") != 0 ||
 	    ppp_option_text_reject_option(out, "pppol2tp_ifname") != 0 ||
 	    ppp_option_text_reject_option(out, "pppol2tp_lns_mode") != 0 ||
 	    ppp_option_text_reject_option(out, "defaultroute") != 0 ||
