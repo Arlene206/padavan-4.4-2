@@ -335,6 +335,12 @@ read_disk_identity_attribute(const char *dev_name, const char *attrib,
  * MMC CID, SCSI serial and WWID are stable across a remove/re-add of the
  * same physical device, unlike /dev names or USB port numbers.
  */
+/*
+ * Prefer a SCSI disk's own serial/WWID before the parent USB bridge serial.
+ * A multi-bay enclosure can have one USB serial for several independent disks;
+ * using that value first could mistake a replacement drive for the old one.
+ * MMC CID, SCSI serial and WWID are stable across remove/re-add operations.
+ */
 static int
 get_disk_stable_identity(const char *dev_name, int dev_type,
 			 char *buf, size_t buf_size)
@@ -353,8 +359,20 @@ get_disk_stable_identity(const char *dev_name, int dev_type,
 	}
 	buf[0] = '\0';
 
-#if defined(USE_USB_SUPPORT)
 	if (dev_type == DEVICE_TYPE_SCSI_DISK) {
+		attribute = scsi_attributes;
+		for (; *attribute; ++attribute) {
+			status = read_disk_identity_attribute(dev_name, *attribute,
+							     buf, buf_size);
+			if (status != 0)
+				return status;
+		}
+
+#if defined(USE_USB_SUPPORT)
+		/*
+		 * This is a fallback for USB bridges that do not pass through the
+		 * disk's own SCSI serial or WWID.
+		 */
 		errno = 0;
 		if (get_usb_port_by_device(dev_name, usb_port, sizeof(usb_port))) {
 			errno = 0;
@@ -372,28 +390,25 @@ get_disk_stable_identity(const char *dev_name, int dev_type,
 			}
 			buf[0] = '\0';
 		}
-	}
 #endif
+		return 0;
+	}
 
-	if (dev_type == DEVICE_TYPE_SCSI_DISK)
-		attribute = scsi_attributes;
 #if defined(USE_MMC_SUPPORT)
-	else if (dev_type == DEVICE_TYPE_MMC)
+	if (dev_type == DEVICE_TYPE_MMC) {
 		attribute = mmc_attributes;
+		for (; *attribute; ++attribute) {
+			status = read_disk_identity_attribute(dev_name, *attribute,
+							     buf, buf_size);
+			if (status != 0)
+				return status;
+		}
+		return 0;
+	}
 #endif
-	else {
-		errno = EINVAL;
-		return -1;
-	}
 
-	for (; *attribute; ++attribute) {
-		status = read_disk_identity_attribute(dev_name, *attribute,
-						     buf, buf_size);
-		if (status != 0)
-			return status;
-	}
-	errno = 0;
-	return 0;
+	errno = EINVAL;
+	return -1;
 }
 
 static int

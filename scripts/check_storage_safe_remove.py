@@ -4325,6 +4325,8 @@ require(
     "free(follow_disk->identity);" in libdisk and
     "get_disk_stable_identity(dev_name, dev_type," in libdisk and
     "get_usb_serial(usb_port, buf, (int)buf_size)" in libdisk and
+    libdisk.index("for (; *attribute; ++attribute)") <
+        libdisk.index("get_usb_port_by_device(dev_name, usb_port, sizeof(usb_port))") and
     'mmc_attributes[] = { "cid", "serial", "wwid", NULL }' in libdisk and
     "follow_disk_info->identity = strdup(identity_buf);" in libdisk and
     hotplug_stor.count("snapshot_identity.identity = snapshot_disk->identity;") == 2 and
