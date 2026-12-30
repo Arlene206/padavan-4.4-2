@@ -1,3 +1,10 @@
+## 2026-12-30 — AliDDNS retry and keeper-grace contracts green on exact SHA
+
+- Commit `36fef8379458f97999c75f84456aae1783c8f2d6` fixes only the AliDDNS source-checker mismatch: the assertion now matches the real quoted TERM-grace guards, confirms the grace-count guard precedes SIGKILL, and requires exact propagation of the startup-wait status.
+- On exact SHA `36fef837...`, AliDDNS workflow #52790799572 PASS and AI handoff documentation workflow #52790799555 PASS. The other eight workflows on this SHA also PASS: 802.1x event-loop, MiniUPnP NFQUEUE/select/network-and-lease/M-SEARCH/options/UDP, and HTTPD security regressions.
+- Process fail-closed #52790174851 on source SHA `83f4177...` subsequently completed PASS. XY-C1 firmware workflow #52790174975 for the same source SHA remained IN_PROGRESS at the latest poll; do not claim L3 for the new AliDDNS retry/keeper changes until that exact build result and artifact are verified.
+- USB printer deferred plug/unplug and group restart handling is the next independent P1 review target. The reviewed usb_printer_spoolers_start_transaction() currently aborts after a stop failure; no rollback change is justified without confirming hotplug/unplug semantics and a reproducible inconsistent-state case.
+
 ## 2026-12-30 — Repair AliDDNS keeper TERM-grace source contract
 
 - Exact source SHA `83f4177ef69a2461e7e85bad704b085936df506d` completed every AliDDNS shell regression successfully, including the new query-retry backoff case. The AliDDNS workflow #52790174918 failed only in `scripts/check_aliddns_api_transport.py`; syntax, API transport, lifecycle, cooldown, process identity, cleanup, CA, HMAC and GNU89 service-status steps all passed.
