@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#include "service_start_status.h"
 #include "xl2tpd_start_policy.h"
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); return 1; } } while (0)
 
@@ -390,10 +391,36 @@ test_vpnc_connect_runs_after_fresh_or_shared_daemon_start(void)
 	return 0;
 }
 
+static int
+test_rpl2tp_eval_wait_status_is_not_errno(void)
+{
+	int failure_errno;
+
+	/* Positive eval() child exits are wait statuses, never errno values. */
+	errno = 0;
+	failure_errno = rc_service_eval_failure_errno(1, errno);
+	CHECK(failure_errno == EIO);
+	errno = 0;
+	failure_errno = rc_service_eval_failure_errno(17, errno);
+	CHECK(failure_errno == EIO);
+	errno = 0;
+	failure_errno = rc_service_eval_failure_errno(127, errno);
+	CHECK(failure_errno == EIO);
+
+	/* A real eval/fork/wait syscall failure retains its captured errno. */
+	failure_errno = rc_service_eval_failure_errno(-1, ENOENT);
+	CHECK(failure_errno == ENOENT);
+
+	/* Success remains success regardless of an unrelated errno argument. */
+	CHECK(rc_service_eval_failure_errno(0, EBUSY) == 0);
+	return 0;
+}
+
 int
 main(void)
 {
 	CHECK(test_runtime_marker_write_status() == 0);
+	CHECK(test_rpl2tp_eval_wait_status_is_not_errno() == 0);
 	CHECK(test_wait_full_delay_resumes_remaining_seconds() == 0);
 	CHECK(test_wait_full_delay_bounds_repeated_interruptions() == 0);
 	CHECK(test_detached_xl2tpd_retries_transient_eagain_until_running() == 0);

@@ -419,17 +419,48 @@ require(
 )
 
 rpl2tp_start = function_body(PPP, "start_rpl2tp(int unit)")
+daemon_start = 'status = eval("/usr/sbin/l2tpd");'
+daemon_errno_clear = rpl2tp_start.index("errno = 0;", rpl2tp_start.index("l2tp_config_file_publish("))
+daemon_start_at = rpl2tp_start.index(daemon_start)
+daemon_errno_capture = rpl2tp_start.index(
+    "saved_errno = rc_service_eval_failure_errno(status, errno);",
+    daemon_start_at,
+)
+daemon_log = rpl2tp_start.index("rp-l2tp daemon launch failed", daemon_errno_capture)
+daemon_errno_restore = rpl2tp_start.index("errno = saved_errno;", daemon_log)
+daemon_return = rpl2tp_start.index("return status;", daemon_errno_restore)
+require(
+    daemon_errno_clear < daemon_start_at < daemon_errno_capture
+    < daemon_log < daemon_errno_restore < daemon_return,
+    "RPL2TP daemon eval must clear stale errno, normalize wait failure and restore errno after diagnostics",
+)
 session_start = 'status = eval("/usr/sbin/l2tp-control", "start-session 0.0.0.0");'
+session_errno_clear = rpl2tp_start.rindex("errno = 0;", 0, rpl2tp_start.index(session_start))
 session_gate = rpl2tp_start.index(session_start)
+session_errno_capture = rpl2tp_start.index(
+    "saved_errno = rc_service_eval_failure_errno(status, errno);",
+    session_gate,
+)
 cleanup_gate = rpl2tp_start.index("if (xl2tpd_start_policy_rpl2tp_failure_requires_cleanup(status))", session_gate)
 cleanup_call = rpl2tp_start.index("stop_status = kill_services(svcs_l2tp, 5, 1);", cleanup_gate)
 cleanup_result = rpl2tp_start.index("xl2tpd_start_policy_rpl2tp_failure_status(status, stop_status)", cleanup_call)
 restore_errno = rpl2tp_start.index("errno = saved_errno;", cleanup_result)
+session_log = rpl2tp_start.index("rp-l2tp start-session failed", session_errno_capture)
 require(
-    session_gate < cleanup_gate < cleanup_call < cleanup_result < restore_errno
+    session_errno_clear < session_gate < cleanup_gate < session_errno_capture
+    < session_log < cleanup_call < cleanup_result < restore_errno
     and "if (stop_status != 0)" in rpl2tp_start[cleanup_call:cleanup_result]
     and "rp-l2tp daemon rollback after session failure was incomplete" in rpl2tp_start,
-    "RPL2TP session-start failure must stop its newly launched l2tpd, report rollback errors and preserve the primary errno",
+    "RPL2TP session eval must clear stale errno and preserve its normalized failure across daemon cleanup",
+)
+require(
+    '#include "service_start_status.h"' in source
+    and '#include "service_start_status.h"' in XL2TP_TEST
+    and "test_rpl2tp_eval_wait_status_is_not_errno" in XL2TP_TEST
+    and "test_rpl2tp_eval_wait_status_is_not_errno() == 0" in XL2TP_TEST
+    and "rc_service_eval_failure_errno(17, errno)" in XL2TP_TEST
+    and "rc_service_eval_failure_errno(-1, ENOENT)" in XL2TP_TEST,
+    "RPL2TP eval errno regression must compile and cover child wait and syscall failures",
 )
 require(
     "xl2tpd_start_policy_rpl2tp_failure_requires_cleanup(1)" in XL2TP_TEST

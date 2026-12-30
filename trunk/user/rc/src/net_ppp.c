@@ -33,6 +33,7 @@
 #include <ctype.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include <nvram_linux.h>
 #include "vpn_server_lifecycle_lock.h"
 #include "route_status_policy.h"
@@ -1004,9 +1005,14 @@ start_rpl2tp(int unit)
 	}
 
 	/* Launch rp-l2tp only after the complete config is atomically published. */
+	errno = 0;
 	status = eval("/usr/sbin/l2tpd");
 	if (status != 0) {
-		logmessage(LOGNAME, "rp-l2tp daemon launch failed (status=%d)", status);
+		saved_errno = rc_service_eval_failure_errno(status, errno);
+		logmessage(LOGNAME,
+			   "rp-l2tp daemon launch failed (status=%d, errno=%d)",
+			   status, saved_errno);
+		errno = saved_errno;
 		return status;
 	}
 
@@ -1030,14 +1036,16 @@ start_rpl2tp(int unit)
 		errno = saved_errno;
 		return -1;
 	}
+	errno = 0;
 	status = eval("/usr/sbin/l2tp-control", "start-session 0.0.0.0");
 	if (xl2tpd_start_policy_rpl2tp_failure_requires_cleanup(status)) {
 		char *svcs_l2tp[] = { "l2tpd", NULL };
 		int stop_status;
 
-		saved_errno = errno ? errno : EIO;
-		logmessage(LOGNAME, "rp-l2tp start-session failed (status=%d); stopping newly launched daemon",
-			   status);
+		saved_errno = rc_service_eval_failure_errno(status, errno);
+		logmessage(LOGNAME,
+			   "rp-l2tp start-session failed (status=%d, errno=%d); stopping newly launched daemon",
+			   status, saved_errno);
 		stop_status = kill_services(svcs_l2tp, 5, 1);
 		if (stop_status != 0)
 			logmessage(LOGNAME,
