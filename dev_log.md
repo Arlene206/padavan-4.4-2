@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize detached IPTV and PPPoE launcher statuses
+
+- Caller audit found raw eval child-exit statuses from msd_lite/udpxy, XUPnP, IGMP proxy and PPPoE relay launchers flowed into detached-daemon confirmation helpers. Those helpers preserve a failed launcher status; callers use errno-style positive codes, so child exit 17 could be reported as EEXIST instead of EIO.
+- Normalized eval results at each launch boundary with `rc_service_eval_failure_errno()`. XUPnP's alternate `system("/usr/bin/xupnpd &")` path now uses `rc_service_system_command_status()` rather than returning the shell wait status as an errno.
+- Extended `check_process_lifecycle_integration.py` to assert normalize-before-confirm ordering for both IPTV proxy variants, IGMP proxy, both XUPnP launch branches, and PPPoE relay. Existing `service_start_status.c` regressions cover positive eval/system wait statuses and captured syscall errno.
+- The preceding detect_wan checker correction `8249eecbbf90d4c0f2203452909e4f0d96002846` had nine exact-SHA Actions queued/in-progress at last inspection. No new local test binary or firmware build is claimed.
+
+---
+
 ## 2026-12-29 — Align detect_wan launcher source-contract regression
 
 - Exact-head WAN route run #52673442852 for `99fa0be5000cb87707c7cb98efd21464242c88b9` failed at `scripts/check_wan_detect_wan_status.py`. The source checker still required the removed `launch_errno > 0 ? launch_errno : EIO` conditional, but the production implementation now correctly calls `rc_service_eval_failure_errno(launch_status, launch_errno)` and assigns the normalized result to `startup_status`.

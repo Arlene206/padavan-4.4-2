@@ -992,6 +992,7 @@ start_udpxy_locked(char *wan_ifname)
 		);
 #endif
 
+	launch_status = rc_service_eval_failure_errno(launch_status, errno);
 	launch_status = iptv_proxy_confirm_started(process_name, launch_status);
 	if (launch_status != 0) {
 		launch_errno = errno;
@@ -1763,10 +1764,13 @@ start_xupnpd_locked(char *wan_ifname)
 	}
 
 	errno = 0;
-	if (has_daemon)
+	if (has_daemon) {
 		launch_status = eval("/usr/bin/xupnpd");
-	else
+		launch_status = rc_service_eval_failure_errno(launch_status, errno);
+	} else {
 		launch_status = system("/usr/bin/xupnpd &");
+		launch_status = rc_service_system_command_status(launch_status, errno);
+	}
 	launch_status = xupnpd_confirm_started(launch_status);
 	if (launch_status != 0) {
 		launch_errno = errno;
@@ -2123,6 +2127,7 @@ start_igmpproxy_with_settings_locked(char *wan_ifname,
 	}
 	errno = 0;
 	launch_status = eval("/bin/igmpproxy", igmpproxy_conf);
+	launch_status = rc_service_eval_failure_errno(launch_status, errno);
 	launch_status = iptv_proxy_confirm_started("igmpproxy", launch_status);
 	if (launch_status != 0) {
 		launch_errno = errno;
@@ -3173,6 +3178,7 @@ set_passthrough_pppoe(int is_on)
 			start_status = eval("/usr/sbin/pppoe-relay", "-C", IFNAME_BR,
 					    "-S", relay_ifname);
 			launch_errno = errno;
+			start_status = rc_service_eval_failure_errno(start_status, launch_errno);
 			start_status = pppoe_relay_confirm_started(start_status,
 								 launch_errno);
 			if (start_status != 0)

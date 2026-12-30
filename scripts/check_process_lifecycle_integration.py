@@ -873,6 +873,14 @@ marker_publish_call = udpxy_start.index("iptv_proxy_msd_lite_marker_publish(1)")
 assert marker_publish_call < udpxy_start.index("msd_lite_config_publish(")
 assert marker_publish_call < udpxy_start.index('eval("/usr/bin/msd_lite"')
 assert marker_publish_call < udpxy_start.index('eval("/usr/sbin/udpxy"')
+udpxy_eval_call = udpxy_start.index("launch_status = eval(")
+udpxy_eval_normalize = udpxy_start.index(
+    "launch_status = rc_service_eval_failure_errno(launch_status, errno);"
+)
+udpxy_confirm_call = udpxy_start.index(
+    "launch_status = iptv_proxy_confirm_started(process_name, launch_status);"
+)
+assert udpxy_eval_call < udpxy_eval_normalize < udpxy_confirm_call
 assert "launch_status = iptv_proxy_confirm_started(process_name, launch_status);" in udpxy_start
 assert '"%s launch/readiness failed (status=%d errno=%d)"' in udpxy_start
 assert udpxy_start.count("if (launch_status != 0)") == 1
@@ -914,6 +922,15 @@ igmpproxy_start_compact = "".join(igmpproxy_start.split())
 igmpproxy_wrapper_compact = "".join(igmpproxy_wrapper.split())
 assert "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())" in igmpproxy_start_compact
 assert "if(bridge_readiness_status!=0)" in igmpproxy_start_compact
+igmpproxy_eval = igmpproxy_start.index('launch_status = eval("/bin/igmpproxy"')
+igmpproxy_normalize = igmpproxy_start.index(
+    "launch_status = rc_service_eval_failure_errno(launch_status, errno);",
+    igmpproxy_eval,
+)
+igmpproxy_confirm = igmpproxy_start.index(
+    'iptv_proxy_confirm_started("igmpproxy", launch_status)', igmpproxy_normalize
+)
+assert igmpproxy_eval < igmpproxy_normalize < igmpproxy_confirm
 assert 'iptv_proxy_confirm_started("igmpproxy", launch_status)' in igmpproxy_start
 assert "iptv_proxy_rollback_failed_start(" in igmpproxy_start
 assert '"igmpproxy"' in igmpproxy_start
@@ -956,6 +973,18 @@ assert "configured port is out of range" in xupnpd_start
 assert "int i, xport = 0, xport_status, xport_enabled, has_daemon, launch_status;" in xupnpd_start
 assert 'launch_status = eval("/usr/bin/xupnpd");' in xupnpd_start
 assert 'launch_status = system("/usr/bin/xupnpd &");' in xupnpd_start
+xupnpd_eval = xupnpd_start.index('launch_status = eval("/usr/bin/xupnpd");')
+xupnpd_eval_normalize = xupnpd_start.index(
+    "launch_status = rc_service_eval_failure_errno(launch_status, errno);",
+    xupnpd_eval,
+)
+xupnpd_system = xupnpd_start.index('launch_status = system("/usr/bin/xupnpd &");')
+xupnpd_system_normalize = xupnpd_start.index(
+    "launch_status = rc_service_system_command_status(launch_status, errno);",
+    xupnpd_system,
+)
+xupnpd_confirm = xupnpd_start.index("launch_status = xupnpd_confirm_started(launch_status);")
+assert xupnpd_eval < xupnpd_eval_normalize < xupnpd_system < xupnpd_system_normalize < xupnpd_confirm
 assert "launch_status = xupnpd_confirm_started(launch_status);" in xupnpd_start
 assert '"xupnpd launch/readiness failed (status=%d errno=%d)"' in xupnpd_start
 assert xupnpd_start.index('launch_status = eval("/usr/bin/xupnpd");') < xupnpd_start.index("xupnpd_confirm_started(launch_status);")
@@ -1142,6 +1171,16 @@ assert "pppoe_relay_process_presence(&scan_error)" in pppoe_start
 assert pppoe_start.index("pppoe_relay_process_presence(&scan_error)") < pppoe_start.index("pppoe_relay_should_start(presence)")
 assert "if (pppoe_relay_should_start(presence))" in pppoe_start
 assert "return start_status;" in pppoe_start
+pppoe_eval = pppoe_start.index('start_status = eval("/usr/sbin/pppoe-relay"')
+pppoe_errno_capture = pppoe_start.index("launch_errno = errno;", pppoe_eval)
+pppoe_normalize = pppoe_start.index(
+    "start_status = rc_service_eval_failure_errno(start_status, launch_errno);",
+    pppoe_errno_capture,
+)
+pppoe_confirm = pppoe_start.index(
+    "start_status = pppoe_relay_confirm_started(start_status,", pppoe_normalize
+)
+assert pppoe_eval < pppoe_errno_capture < pppoe_normalize < pppoe_confirm
 assert re.search(
     r"start_status\s*=\s*pppoe_relay_confirm_started\s*\(\s*start_status\s*,\s*launch_errno\s*\)\s*;",
     pppoe_start,
