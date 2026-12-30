@@ -2005,6 +2005,39 @@ assert "if(modem_config_status!=0)" in modem_start_tokens
 assert "returnmodem_config_status;" in modem_start_tokens
 assert modem_start_tokens.index("modem_config_status=get_modem_wan_start_config_status(") < modem_start_tokens.index("if(modem_config_status!=0)") < modem_start_tokens.index("returnmodem_config_status;") < modem_start_tokens.index("if(modem_prio<1)")
 assert modem_start_tokens.index("if(modem_prio<1)") < modem_start_tokens.index("get_usb_modem_wan_status(")
+
+# Keep errno aligned with each checked selector status after diagnostics.
+config_error_gate = modem_start_tokens.index("if(modem_config_status!=0){")
+config_error_log = modem_start_tokens.index(
+    'logmessage("USBhotplug","cannotreadmodemWANstartupconfiguration;',
+    config_error_gate,
+)
+config_error_restore = modem_start_tokens.index(
+    "errno=modem_config_status;", config_error_log
+)
+config_error_return = modem_start_tokens.index(
+    "returnmodem_config_status;", config_error_restore
+)
+assert config_error_gate < config_error_log < config_error_restore < config_error_return
+
+identity_error_gate = modem_start_tokens.index(
+    "if(modem_identity_status!=0){"
+)
+identity_error_log = modem_start_tokens.index(
+    'logmessage("USBhotplug","refusingmodemauto-startbecauseWANmodemidentity',
+    identity_error_gate,
+)
+identity_error_restore = modem_start_tokens.index(
+    "errno=modem_identity_status;", identity_error_log
+)
+identity_error_return = modem_start_tokens.index(
+    "returnmodem_identity_status;", identity_error_restore
+)
+assert (
+    identity_error_gate < identity_error_log
+    < identity_error_restore < identity_error_return
+)
+
 assert "modem_wan_link_probe_error(has_link,errno)" in modem_start_tokens
 link_probe = "errno=0;has_link=get_wan_ether_link_direct(0);link_status=modem_wan_link_probe_error(has_link,errno);"
 link_error_gate = "if(link_status!=0){errno=link_status;"

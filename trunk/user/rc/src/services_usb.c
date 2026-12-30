@@ -1456,9 +1456,11 @@ try_start_usb_modem_to_wan(void)
 	modem_config_status = get_modem_wan_start_config_status(
 		&modem_prio, &modem_devnum);
 	if (modem_config_status != 0) {
+		errno = modem_config_status;
 		logmessage("USB hotplug",
 			   "cannot read modem WAN startup configuration; preserving event for retry (status=%d)",
 			   modem_config_status);
+		errno = modem_config_status;
 		return modem_config_status;
 	}
 	if (modem_prio < 1)
@@ -1468,9 +1470,11 @@ try_start_usb_modem_to_wan(void)
 	modem_identity_status = get_usb_modem_wan_status(0, &is_modem_wan);
 	if (!modem_wan_auto_start_allowed(modem_identity_status, is_modem_wan)) {
 		if (modem_identity_status != 0) {
+			errno = modem_identity_status;
 			logmessage("USB hotplug",
 				   "refusing modem auto-start because WAN modem identity cannot be read (status=%d)",
 				   modem_identity_status);
+			errno = modem_identity_status;
 			return modem_identity_status;
 		}
 		return 0;
