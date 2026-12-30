@@ -1,3 +1,8 @@
+## 2026-12-30 — Repair deferred-hotplug retry-count CI expectations
+
+- The prior printer marker-ack safety change adds one bounded retry schedule when acknowledging a superseded unplug marker fails. The resulting deferred handler therefore contains 11 calls to init_schedule_alarm_earliest(5U), not the older expected 10.
+- Exact-head CI for e1610ac97165db821ce06b1aa7244ff22781eb00 exposed only stale source-contract constants: USB modem identity #52793909603 failed at its inline assertion (workflow line 1007), XY-C1 firmware #52793909635 failed at scripts/check_modem_wan_start_status.py:2234, and USB storage hotplug #52793909672 failed at its inline assertion (workflow line 4054). All three are being updated from 10 to 11; the relevant C policy test steps had passed before the source-contract failure. AI handoff docs #52793909524 passed. The earlier AdGuardHome XY-C1 run #52792265357 for source SHA 2fb35a7... completed SUCCESS.
+- This is a test-contract correction, not a runtime source change. Exact-head Actions for this correction commit must rerun the affected checks; no new firmware or hardware claim is made.
 ## 2026-12-30 — Supersede a failed coalesced printer unplug with a successful replug restart
 
 - Tracing `on_deferred_hotplug_dev()` showed that when both `usb_unplug_lp` and `usb_hotplug_lp` were pending, an unplug stop could fail, but the subsequent full replug transaction could successfully stop the partial old daemon group and rebuild it from the current `/dev/usb/lp*` inventory. The code then cleared only the plug marker; the stale unplug marker retried five seconds later and could stop the newly-started group.

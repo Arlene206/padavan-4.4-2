@@ -4051,7 +4051,7 @@ jobs:
           ejected_retry = function_body(storage, "storage_schedule_ejected_cleanup_retry(void)")
           ejected_locked = function_body(storage, "umount_ejected_locked(")
           assert "alarm(" not in deferred_hotplug
-          assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 10
+          assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 11
           # SIGUSR1 notification handling and SIGALRM deferred processing both
           # reach umount_ejected(); its rollback helpers must preserve the
           # same shared PID 1 deadline instead of replacing it with alarm(5).

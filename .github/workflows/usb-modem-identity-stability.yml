@@ -1004,7 +1004,7 @@ jobs:
           assert modem_start_pos < plug_start.index("modem_plug_status != 0", modem_start_pos) < modem_ack_pos
           assert 'nvram_set_int_temp("usb_unplug_md", 1)' not in deferred_hotplug
           assert 'nvram_set_int_temp("usb_hotplug_md", 1)' not in deferred_hotplug
-          assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 10
+          assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 11
           assert "alarm(5);" not in deferred_hotplug
 
           for marker in (

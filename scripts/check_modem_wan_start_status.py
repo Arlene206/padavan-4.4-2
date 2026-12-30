@@ -2231,7 +2231,7 @@ assert "modem_wan_hotplug_retry_mask(" in deferred_code
 ejected_retry = compact(body(STORAGE_SOURCE, "storage_schedule_ejected_cleanup_retry(void)"))
 ejected_locked = compact(body(STORAGE_SOURCE, "umount_ejected_locked("))
 assert "alarm(" not in deferred_hotplug
-assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 10
+assert deferred_hotplug.count("init_schedule_alarm_earliest(5U);") == 11
 # Both notification delivery and SIGALRM storage dispatch can reach these
 # eject helpers inside PID 1; they must preserve the same earliest deadline.
 assert "alarm(" not in ejected_retry
