@@ -4572,7 +4572,7 @@ assert 'cannot verify rstats readiness (errno=%d)' in rstats_start_impl
 assert "start_errno);" in rstats_start_impl[ rstats_start_impl.index("cannot verify rstats readiness"): ]
 rstats_launch_call = 'start_status = eval("/sbin/rstats");'
 rstats_launch_compact = "".join(rstats_launch_call.split())
-rstats_errno_compact = "start_errno=errno>0?errno:(start_status>0?start_status:EIO);"
+rstats_errno_compact = "start_errno=rc_service_eval_failure_errno(start_status,errno);"
 rstats_log_compact = 'logmessage(LOGNAME,"rstatsdaemonlaunchfailed(status=%d,errno=%d)",start_status,start_errno);'
 rstats_rollback_compact = 'returnoptional_daemon_rollback_failed_start("rstats",start_status,start_errno);'
 rstats_launch_at = compact_rstats_start_impl.index(rstats_launch_compact)
