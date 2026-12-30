@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize 802.1X launcher wait status before errno mapping
+
+- Committed `40a28de5668ac16b192d354b9a4e384bd9dfcfaa` (`fix(wireless): normalize 802.1X eval wait status`).
+- Fixed both `start_8021x_wl` and `start_8021x_rt`: `eval()` child exit statuses no longer flow through the generic status/errno normalizer; the shared eval-specific helper maps positive child exits to `EIO` and preserves captured syscall errno.
+- Added a wireless runtime regression for exit statuses 1/17/127/255, success with stale errno, and preservation of `ENOENT`; the source checker now enforces call ordering for both callers.
+- Exact-head Actions state is recorded in `SESSION_HANDOFF.md`. Pending jobs must be rechecked; no local firmware build or physical-router test is claimed.
+
+---
+
 ## 2026-12-29 — Mandatory checkpoint contract and active validation refresh
 
 - The AI handoff validator requires the `Mandatory handoff checkpoint` heading and the exact sentence `The checkpoint is mandatory; a document edit is conditional.` The current handoff lacked both, so added the mandatory verification/materiality rule.
