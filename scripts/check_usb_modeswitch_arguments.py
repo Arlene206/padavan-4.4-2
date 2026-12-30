@@ -442,7 +442,9 @@ if '#include "usb_modeswitch_reset_policy.h"' not in source or \
    "usb_modeswitch_reset_error_is_terminal" not in reset_policy or \
    "test_reset_terminal_error_policy" not in test:
     fail("USB reset retry policy must be shared by production and regression tests")
-reset_start = source.index("int resetUSB ()")
+if "int resetUSB(void);" not in header or "int resetUSB(void)" not in source:
+    fail("USB reset status-returning definition and public declaration must agree")
+reset_start = source.index("int resetUSB(void)")
 reset_end = source.index("wait_for_release_delay", reset_start)
 reset = source[reset_start:reset_end]
 reset_call = reset.index("success = libusb_reset_device(devh);")

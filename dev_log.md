@@ -1,3 +1,10 @@
+## 2026-12-31 02:40 UTC+8 — Synchronize resetUSB public declaration with return status
+
+- Exact USB run #52814530657 on `76d516c8f6b2187e3e3e0ae26c859638b331a15c` FAILED at the GNU89 production compile. The compiler reported both `void value not ignored` at the new `resetUSB() != 0` main guard and conflicting types: the C definition returned `int`, while `usb_modeswitch.h:67` still declared `void resetUSB()`. Dispatcher compile passed; C sanitizer, POSIX shell and source-contract steps were skipped.
+- Correct the interface contract in `usb_modeswitch.h` and the definition to explicit `int resetUSB(void)`. Extend the Python source checker to require the shared declaration and implementation signatures to match so this integration regression cannot recur.
+- On exact SHA 76d, Process #52814530730, AI docs #52814530667, 802.1x #52814530607, HTTPD #52814530612 and six triggered MiniUPnP workflows PASS. XY-C1 #52814530595 and NVRAM #52814530718 were IN_PROGRESS at last poll. No sanitizer result exists for the reset implementation on 76d; no L3/L4 claim.
+- Paths: `trunk/user/usb-modeswitch/usb_modeswitch.h`, `trunk/user/usb-modeswitch/usb_modeswitch.c`, `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `76d516c8f6b2187e3e3e0ae26c859638b331a15c`.
+
 ## 2026-12-31 02:34 UTC+8 — Propagate USB reset failure to the caller
 
 - Review found `resetUSB()` returned `void`: `LIBUSB_ERROR_NOT_SUPPORTED` stopped retries and closed the handle without failing the command, and retry exhaustion replaced the last negative error with positive 1 before leaving the loop. `main()` therefore continued through success handling after a requested reset had not occurred.

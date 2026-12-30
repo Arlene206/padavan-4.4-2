@@ -64,7 +64,7 @@ void close_all();
 void abortExit();
 int readArguments(int argc, char **argv);
 void deviceDescription();
-void resetUSB();
+int resetUSB(void);
 void release_usb_device(int dummy);
 int findMBIMConfig(int vendor, int product, int mode);
 

@@ -1221,7 +1221,7 @@ int findMBIMConfig(int vendor, int product, int mode)
 	return matched_device ? -1 : 0;
 }
 
-int resetUSB ()
+int resetUSB(void)
 {
 	int success;
 	int reset_status;

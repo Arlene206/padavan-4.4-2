@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before the current USB reset-result propagation follow-up: `bd189ae1cfb983ea4c5922d9a8f1b25ef7c5452c`. Exact USB #52813736152 PASS, AI docs #52813735817 PASS, HTTPD #52813735738 PASS, 802.1x #52813735933 PASS, and all seven triggered MiniUPnP tests PASS. The prior 3ad source SHA had Process #52813321725 PASS, NVRAM #52813321849 PASS, AI docs #52813321740 PASS; XY-C1 #52813321773 remains IN_PROGRESS. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; firmware L3 / router L4 NOT VERIFIED.
+- Main before the current USB reset declaration correction: `76d516c8f6b2187e3e3e0ae26c859638b331a15c`. USB #52814530657 FAILED at production GNU89 compile before sanitizer/source-contract steps: the implementation changed `resetUSB()` to return `int`, but `usb_modeswitch.h` still declared it `void`. Dispatcher compile PASS. On the same SHA Process #52814530730 PASS, AI docs #52814530667 PASS, 802.1x #52814530607 PASS, HTTPD #52814530612 PASS and all six triggered MiniUPnP workflows PASS; XY-C1 #52814530595 and NVRAM #52814530718 were IN_PROGRESS at last poll. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; firmware L3 / router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -66,7 +66,7 @@ This repository is one continuing development stream across GPT conversations. R
 - Exact Dogcom workflow #52809468272 PASS on the dispatch-fix tree: the package build, C harness, valid config tests and malformed AUTH_VERSION/MAC/oversized-server/empty-PPPoE-hex cases under ASan/UBSan succeeded.
 - No local compiler run or MIPS firmware L3 / router L4 claim.
 
-### USB modeswitch transfer correctness — ALREADY-ACTIVE POLICY HOST PASS; RESET RESULT PROPAGATION PENDING
+### USB modeswitch transfer correctness — RESET RESULT API DECLARATION FIX PENDING
 
 - `43868f2...` fixes synchronous PIPE handling: clear `ResponseEndpoint` and retry only the current CSW read, never replay earlier UFI command writes. Exact USB workflow #52810539229 PASS.
 - `a7caefb...` requires every bulk write to return exactly the requested byte count; `3221776...` requires all 13 CSW bytes before reading `ByteString[12]`.
@@ -76,6 +76,7 @@ This repository is one continuing development stream across GPT conversations. R
 - Commit `724d620479ae9c5f6e5b0ea6211bf41867b42df7` adds a post-switch status gate: verify the requested configuration after setting, propagate failure before AltSetting/reset/success detection, propagate AltSetting failure, and require interface release to succeed. Exact USB #52812940699 PASS and Process #52812940889 PASS; XY-C1 #52812940748 and NVRAM #52812940840 were IN_PROGRESS at the last poll. No local compiler/router test or current firmware L3 / physical L4 claim.
 - New caller-order defect: when `currentConfigVal == Configuration`, `main()` exited immediately even if the same invocation requested AltSetting, ResetUSB or CheckSuccess. Commit `3ad51d4049e9d67880d7efe2530b914eff092ecb` adds a policy gate so this early exit is allowed only when all three dependent actions are absent; the C ASan/UBSan decision-table regression passed.
 - New reset-result defect: `resetUSB()` treated `LIBUSB_ERROR_NOT_SUPPORTED` and retry exhaustion as terminal but returned no status; `main()` continued and could report success although a requested reset never occurred. It now treats only libusb success or actual device disappearance/re-enumeration (`NOT_FOUND` / `NO_DEVICE`) as acceptable, returns failure for unsupported/other errors, and gates success detection on that result.
+- Exact run #52814530657 exposed an integration omission in that change: the implementation's return type changed to `int`, but the shared public header retained `void resetUSB();`. The compiler stopped at that conflicting declaration. This correction synchronizes the header and uses an explicit `(void)` prototype/definition; the checker now protects the declaration contract too.
 - Exact USB #52813321805 on `3ad51d4049e9d67880d7efe2530b914eff092ecb` failed only in the Python source contract due a double-escaped whitespace regex. Checker correction commit `bd189ae1cfb983ea4c5922d9a8f1b25ef7c5452c` passed exact USB #52813736152; GNU89/libusb production compile, ASan/UBSan decision table, wrapper syntax and source contract all PASS. All triggered MiniUPnP, 802.1x, HTTPD and AI docs workflows on bd189 PASS.
 
 ## Verification boundary
@@ -85,15 +86,16 @@ This repository is one continuing development stream across GPT conversations. R
 - Configuration/AltSetting status commit `724d620479ae9c5f6e5b0ea6211bf41867b42df7`: USB #52812940699 PASS, Process #52812940889 PASS, NVRAM #52812940840 and XY-C1 #52812940748 IN_PROGRESS at last poll.
 - Already-active action-gate commit `3ad51d4049e9d67880d7efe2530b914eff092ecb`: USB #52813321805 FAIL (checker-only failure after GNU89 compile, ASan/UBSan and shell syntax PASS), Process #52813321725 PASS, AI docs #52813321740 PASS; XY-C1 #52813321773 and NVRAM #52813321849 IN_PROGRESS.
 - Checker correction commit `bd189ae1cfb983ea4c5922d9a8f1b25ef7c5452c`: USB #52813736152 PASS; AI docs #52813735817, HTTPD #52813735738, 802.1x #52813735933 and all seven triggered MiniUPnP checks PASS. Parent 3ad XY-C1 #52813321773 still IN_PROGRESS at last poll; firmware L3 not verified.
-- Current reset-result propagation follow-up has not yet been committed or tested by Actions. No exact-head PASS or L3 claim for that change.
+- Reset-result implementation commit `76d516c8f6b2187e3e3e0ae26c859638b331a15c`: USB #52814530657 FAIL at GNU89 production compile because `usb_modeswitch.h` still exposed the old `void resetUSB()` declaration. Dispatcher compile passed; ASan/UBSan and later checker steps were skipped. Process #52814530730, AI docs #52814530667, 802.1x #52814530607, HTTPD #52814530612 and all six MiniUPnP checks PASS; XY-C1 #52814530595 and NVRAM #52814530718 were in progress.
+- Current follow-up synchronizes the header prototype and adds a checker assertion for the public declaration; its exact-head Actions are pending. No current L3 or L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA USB modeswitch Actions for reset-result propagation. Require GNU89/libusb compile, ASan/UBSan policy tests and Python source contract to PASS; diagnose any failure.
-2. Parent checker-correction SHA `bd189ae1cfb983ea4c5922d9a8f1b25ef7c5452c` passed USB #52813736152, AI docs #52813735817, HTTPD #52813735738, 802.1x #52813735933 and all seven triggered MiniUPnP workflows. On earlier source SHA `3ad51d4...`, Process #52813321725 and NVRAM #52813321849 PASS; XY-C1 #52813321773 remained IN_PROGRESS.
-3. Confirm `resetUSB()` returns failure for `LIBUSB_ERROR_NOT_SUPPORTED` and retry exhaustion, accepts only success/actual detach-reenumeration, and main exits failure before `checkSuccess()` when reset fails.
-4. Exact-source XY-C1 Build + TRX verification + artifact upload is required before firmware L3; physical router L4 remains NOT VERIFIED.
-5. Continue another independent caller-backed defect while Actions are pending. Keep complete tree/commit and use `force:false` with `expected_sha`; frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` stays read-only.
+1. Inspect exact-SHA USB modeswitch Actions for the reset API declaration correction. The prior SHA `76d516c8f6b2187e3e3e0ae26c859638b331a15c` failed at GNU89 production compile: `resetUSB()` definition became `int` but `usb_modeswitch.h` still declared `void`; sanitizer/source-contract steps were skipped.
+2. Confirm the corrected header and implementation both declare `int resetUSB(void)`, then require production compile, ASan/UBSan reset outcome table, wrapper syntax and Python source contract to PASS.
+3. Parent 76d exact checks: Process #52814530730 PASS, AI docs #52814530667 PASS, 802.1x #52814530607 PASS, HTTPD #52814530612 PASS and MiniUPnP #52814530702/#52814530758/#52814530670/#52814530611/#52814530784/#52814530605 PASS. XY-C1 #52814530595 and NVRAM #52814530718 were IN_PROGRESS at last poll.
+4. Same exact-source XY-C1 Build + TRX verification + artifact upload are required before firmware L3; physical router L4 remains NOT VERIFIED.
+5. Continue an independent caller-backed defect while Actions are pending. Keep complete tree/commit and use `force:false` + `expected_sha`; frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` stays read-only.
 
 ## Mandatory handoff checkpoint
 
