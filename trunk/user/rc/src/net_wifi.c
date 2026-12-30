@@ -28,6 +28,7 @@
 #include <time.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include "bridge_init_policy.h"
 #include "process_inventory.h"
 #include "wireless_restart_policy.h"
@@ -5243,8 +5244,7 @@ start_8021x_wl(void)
 			errno = 0;
 			start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);
 			operation_errno = errno;
-			start_status = rc_service_start_status_with_errno(
-				0, start_status, operation_errno);
+			start_status = rc_service_eval_failure_errno(start_status, operation_errno);
 			if (start_status != 0)
 				logmessage(LOGNAME, "802.1X 5GHz authenticator launch failed (status=%d)", start_status);
 		}
@@ -5415,8 +5415,7 @@ start_8021x_rt(void)
 			errno = 0;
 			start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);
 			operation_errno = errno;
-			start_status = rc_service_start_status_with_errno(
-				0, start_status, operation_errno);
+			start_status = rc_service_eval_failure_errno(start_status, operation_errno);
 			if (start_status != 0)
 				logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);
 		}

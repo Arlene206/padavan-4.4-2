@@ -951,6 +951,22 @@ def main() -> None:
             "rc_service_lifecycle_restore_errno("
             "wireless_radio_startup_failure_errno(0,start_status));"
         )
+
+        launch_at = start_auth.index("start_status=eval(")
+        errno_capture_at = start_auth.index("operation_errno=errno;", launch_at)
+        normalize_at = start_auth.index(
+            "start_status=rc_service_eval_failure_errno(start_status,operation_errno);",
+            errno_capture_at,
+        )
+        require(
+            launch_at < errno_capture_at < normalize_at < restore_at,
+            f"{signature}: normalize eval wait status before the aggregated errno is restored",
+        )
+        require(
+            "start_status=rc_service_start_status_with_errno(0,start_status,operation_errno);"
+            not in start_auth,
+            f"{signature}: an eval child exit must not be treated as a positive errno",
+        )
         restore_at = start_auth.rindex(restore)
         final_return = start_auth.rindex("returnstart_status;")
         require(
@@ -962,6 +978,21 @@ def main() -> None:
             < restore_at,
             f"{signature}: all per-radio startup commands must finish before errno restore",
         )
+
+
+    require(
+        '#include "service_start_status.h"' in tests
+        and "test_8021x_eval_child_exit_status_is_normalized_before_radio_errno" in tests
+        and "test_8021x_eval_child_exit_status_is_normalized_before_radio_errno()" in tests,
+        "missing 802.1X eval wait-status runtime regression",
+    )
+    for marker in (
+        "rc_service_eval_failure_errno(17, 0)",
+        "rc_service_eval_failure_errno(127, 0)",
+        "wireless_radio_startup_failure_errno(0, result_status)",
+        "rc_service_eval_failure_errno(-1, ENOENT)",
+    ):
+        require(marker in tests, "missing 802.1X wait-status regression case: " + marker)
 
     # The errno-style interface shutdown helper logs after setting errno.
     # Restore the negative status' positive errno after each diagnostic.

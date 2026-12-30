@@ -1,4 +1,5 @@
 #include "wireless_radio_policy.h"
+#include "service_start_status.h"
 #include "wireless_restart_policy.h"
 
 #include <limits.h>
@@ -1954,6 +1955,37 @@ test_radio_command_wait_status_is_not_misreported_as_errno(void)
 }
 
 static int
+test_8021x_eval_child_exit_status_is_normalized_before_radio_errno(void)
+{
+	int result_status;
+
+	result_status = rc_service_eval_failure_errno(1, 0);
+	if (result_status != EIO ||
+	    wireless_radio_startup_failure_errno(0, result_status) != EIO)
+		return 1;
+	result_status = rc_service_eval_failure_errno(17, 0);
+	if (result_status != EIO ||
+	    wireless_radio_startup_failure_errno(0, result_status) != EIO)
+		return 1;
+	result_status = rc_service_eval_failure_errno(127, 0);
+	if (result_status != EIO ||
+	    wireless_radio_startup_failure_errno(0, result_status) != EIO)
+		return 1;
+	result_status = rc_service_eval_failure_errno(255, 0);
+	if (result_status != EIO ||
+	    wireless_radio_startup_failure_errno(0, result_status) != EIO)
+		return 1;
+
+	/* A captured syscall errno remains authoritative; success clears stale errno. */
+	result_status = rc_service_eval_failure_errno(-1, ENOENT);
+	if (result_status != ENOENT ||
+	    wireless_radio_startup_failure_errno(0, result_status) != ENOENT ||
+	    rc_service_eval_failure_errno(0, EBUSY) != 0)
+		return 1;
+	return 0;
+}
+
+static int
 test_apcli_command_and_wait_errors_preserve_first_errno(void)
 {
 	return wireless_radio_command_status_merge(0, 0, EACCES) != 0 ||
@@ -3058,6 +3090,7 @@ main(void)
 	    test_inic_start_cleanup_failure_is_separate_from_primary() ||
 	    test_inic_force_disable_failure_is_reported_to_bridge() ||
 	    test_radio_command_wait_status_is_not_misreported_as_errno() ||
+	    test_8021x_eval_child_exit_status_is_normalized_before_radio_errno() ||
 	    test_apcli_command_and_wait_errors_preserve_first_errno() ||
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
 	    test_inic_radio_initial_isolation_rollback_failure_is_reported_separately() ||
