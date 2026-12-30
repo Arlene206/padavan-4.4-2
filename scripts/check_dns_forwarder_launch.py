@@ -60,6 +60,8 @@ def function_body(source: str, signature: str) -> str:
 
 
 services = read("trunk/user/rc/src/services.c")
+service_status = read("trunk/user/rc/src/service_start_status.h")
+service_status_test = read("trunk/user/rc/src/tests/service_start_status.c")
 rc = read("trunk/user/rc/src/rc.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 init = read("trunk/user/rc/src/init.c")
@@ -98,12 +100,39 @@ assert "CONFIG_PIDOF=y" in busybox_config
 assert "CONFIG_KILLALL=y" in busybox_config
 assert "CONFIG_START_STOP_DAEMON=y" in busybox_config
 
+action_runner = function_body(
+    services, "static int\\ndns_forwarder_run_action(const char *action)"
+)
 start = function_body(services, "int start_dnsforwarder(void)")
 stop = function_body(services, "int stop_dnsforwarder(void)")
 restart = function_body(services, "int restart_dnsforwarder(void)")
-assert 'return eval("/usr/bin/dns-forwarder.sh","start");' in start
-assert 'return eval("/usr/bin/dns-forwarder.sh","stop");' in stop
-assert 'return eval("/usr/bin/dns-forwarder.sh","restart");' in restart
+launch_at = action_runner.index('launch_status = eval("/usr/bin/dns-forwarder.sh", action);')
+errno_clear_at = action_runner.rfind("errno = 0;", 0, launch_at)
+errno_capture_at = action_runner.index("launch_errno = errno;", launch_at)
+success_gate_at = action_runner.index("if (launch_status == 0)", errno_capture_at)
+normalize_at = action_runner.index(
+    "failure_errno = rc_service_eval_failure_errno(", success_gate_at
+)
+log_at = action_runner.index("logmessage(", normalize_at)
+errno_restore_at = action_runner.index("errno = failure_errno;", log_at)
+failure_return_at = action_runner.index("return failure_errno;", errno_restore_at)
+assert (
+    errno_clear_at < launch_at < errno_capture_at < success_gate_at
+    < normalize_at < log_at < errno_restore_at < failure_return_at
+)
+assert "return launch_status;" not in action_runner
+assert "rc_service_eval_failure_errno(int status, int operation_errno)" in service_status
+for marker in (
+    "test_eval_child_exit_status_is_not_errno",
+    "rc_service_eval_failure_errno(1, 0) == EIO",
+    "rc_service_eval_failure_errno(17, 0) == EIO",
+    "rc_service_eval_failure_errno(127, 0) == EIO",
+    "rc_service_eval_failure_errno(-1, 0) == EIO",
+):
+    assert marker in service_status_test, marker
+assert 'return dns_forwarder_run_action("start");' in start
+assert 'return dns_forwarder_run_action("stop");' in stop
+assert 'return dns_forwarder_run_action("restart");' in restart
 assert "stop_dnsforwarder();" not in restart
 dns_boot = function_body(
     services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
@@ -397,6 +426,8 @@ print("DNS Forwarder service, installer and execvp source contracts: PASS")
 paths = (
     ".github/workflows/dns-forwarder-launch-path.yml",
     "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/service_start_status.h",
+    "trunk/user/rc/src/tests/service_start_status.c",
     "trunk/user/rc/src/rc.c",
     "trunk/user/rc/src/rc.h",
     "trunk/user/rc/src/init.c",

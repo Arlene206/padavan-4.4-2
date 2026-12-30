@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize DNS Forwarder launcher wait statuses
+
+- Caller-backed review found the DNS Forwarder stop/start/restart RC wrappers returned raw positive `eval()` child wait statuses. The normal boot aggregator interprets positive wrapper results as errno-style service failures, so shell exit codes could be misreported as unrelated errno values.
+- Added a shared action adapter that clears/captures operation errno, normalizes failed child wait statuses through `rc_service_eval_failure_errno()`, logs the original wait result, restores the normalized errno after diagnostics, and returns the errno-style status. Protected-listener authorization and the shell launcher's NVRAM/lifecycle-lock behavior remain unchanged.
+- Extended the existing DNS Forwarder source contract and push/pull workflow dependency set. The workflow compiles and executes the shared GNU89 ASan/UBSan service-status tests, including exit statuses 1, 17, 127 and 255 mapping to `EIO`.
+- Parent main: `c763b770659abec178c8567b10864a3f85ddc09d`. WireGuard lifecycle run #52680098519 on preceding exact SHA `c763b770659abec178c8567b10864a3f85ddc09d` was queued at last check; SQM lifecycle run #52679955825 on `794fa26afff8af1137a7ac99d9d65b8a47370ebb` completed PASS. No local full checkout, full MIPS firmware build or physical-router validation is claimed.
+
+---
+
 ## 2026-12-29 — Normalize WireGuard lifecycle launcher wait statuses
 
 - Caller-backed review found `stop_wireguard()`, `start_wireguard()` and `restart_wireguard()` returned raw positive `eval()` child wait statuses. Boot aggregation and firmware-restore callers use errno-style positive service results, so shell exits such as 1 or 17 could be confused with `EPERM` or `EEXIST`.
