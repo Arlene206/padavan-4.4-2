@@ -61,19 +61,19 @@ test_custom_text_cannot_override_rc_ppp_unit_floor(void)
 
 	/* pppd concatenates quoted fragments before option lookup. */
 	assert(ppp_option_text_escape_alloc(
-		"debug u\\"nit\\" 0", &escaped) == -1);
+		"debug u\"nit\" 0", &escaped) == -1);
 	assert(errno == EPERM && escaped == NULL);
 
 	assert(ppp_option_text_escape_alloc(
-		"debug min\\"unit\\" 0", &escaped) == -1);
+		"debug min\"unit\" 0", &escaped) == -1);
 	assert(errno == EPERM && escaped == NULL);
 
 	/* Mentioning the options in comments is harmless. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # unit and minunit are RC-owned\\nlogfile /tmp/ppp.log",
+		"debug # unit and minunit are RC-owned\nlogfile /tmp/ppp.log",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # unit and minunit are RC-owned\\nlogfile /tmp/ppp.log") == 0);
+		"debug # unit and minunit are RC-owned\nlogfile /tmp/ppp.log") == 0);
 	free(escaped);
 }
 

@@ -1,3 +1,9 @@
+## 2026-12-30 — Correct PPP unit-floor regression C string escaping
+
+- During post-commit source review of `ee43bf43422269e2e06ba31ef1b6eec7f447b598`, caught malformed C quote escaping in the newly added quoted-fragment test before accepting its Actions result. The test is rewritten with the exact pppd token spelling `u\"nit` / `min\"unit`, and the comment fixture now contains a real newline escape so the second option line is parsed.
+- Production policy, workflow contracts and generated config remain unchanged; this is a test-source correction. The original exact-head workflow was queued but is superseded by the corrected head.
+- Paths: `trunk/user/rc/src/tests/ppp_option_value_policy.c`. Parent SHA: `ee43bf43422269e2e06ba31ef1b6eec7f447b598`.
+
 ## 2026-12-30 — Protect RC-owned PPP interface-unit allocation from custom options
 
 - Found an additional single-WAN PPP option-order bypass: generated `minunit <wan-index>` was written before user-controlled `ppp_pppd` text, but custom text could set `unit N`. Bundled Linux pppd's allocator uses `req_unit` whenever nonnegative and only consults `req_minunit` otherwise, so `unit` bypasses the RC-generated minimum completely. That can force the wrong `pppN` interface or make a WAN fail when the requested unit is occupied.
