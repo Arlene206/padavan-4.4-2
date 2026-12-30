@@ -256,7 +256,7 @@ for (
         "previousDHCPNVRAMtuple",
         "rejectedmalformedstoredDHCPgateway",
         "cannotsnapshotLANsubnetbeforeWANDHCPoverlapcheck",
-        "cannotlatchWANDHCPretrystatebeforeapplyinglease",
+        "cannotlatchDHCPretrystatebeforeapplyinglease",
     ),
     (
         viptv_bound,
