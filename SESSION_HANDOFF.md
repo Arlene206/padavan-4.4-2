@@ -1,6 +1,6 @@
 ## Latest checkpoint — 2026-12-30
 
-- Parent main SHA for this verification checkpoint: `960097a495c706288330f185bc73978c44cb199e`; the resulting docs commit is published by one full Git tree, one commit and non-forced expected-SHA update. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Parent main SHA for this documentation-contract repair: `57346166cb38ccb02c11e56346e253e8268b27b9`. Exact push run #52842209809 failed only because the roadmap measured 132,217 bytes against the 131,072-byte hard limit; this commit compacts duplicated closed-history evidence. Corrected-head Actions are pending. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 - Wireless 802.1X failed-start rollback production chain: `4fcff551104595d6761800b858e8c8f13cf1a4c5` + `02115b8593417f4b33e65717e7db540c8c3408d0`. Exact-source XY-C1 #52839764074 on ccb4 passed Build, TRX and artifact upload (#18278166813, 13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`); exact-source DBDC #52839764308 passed both MT7915 and MT7615 boards. The four relevant production files are byte-identical between 02115 and the ccb4 build SHA; current main 960097 adds no production C changes. Wireless rollback L3 is VERIFIED; router L4 remains NOT VERIFIED.
 - Checker migration exact main `960097a495c706288330f185bc73978c44cb199e`: Process lifecycle #52841313267 PASS (158/158 steps); all 11/11 exact-head push Actions PASS, no failure or pending runs.
 - PPPoE-MWAN remains a separate L3-verified source slice on `0c18150731cf2af3e609943fa987d40320aa8be4` (XY-C1 #52825454867, artifact #18271049400); it is not the wireless rollback firmware SHA.
@@ -18,9 +18,9 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; parent main `960097a495c706288330f185bc73978c44cb199e`. This checkpoint only updates roadmap, root dev log and handoff; one atomic Git tree/commit plus non-forced expected-SHA CAS.
+- Repository: `Arlene206/padavan-4.4-2`; parent main `57346166cb38ccb02c11e56346e253e8268b27b9`. This checkpoint updates only roadmap, root dev log and handoff in one atomic Git tree/commit with non-forced expected-SHA CAS.
 - Wireless 802.1X rollback production chain `4fcff551104595d6761800b858e8c8f13cf1a4c5` + `02115b8593417f4b33e65717e7db540c8c3408d0` is L3 VERIFIED: exact-source XY-C1 #52839764074 passed Build/TRX/artifact on ccb4 (artifact #18278166813, 13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`); DBDC #52839764308 passed both MT7915 and MT7615. Relevant production blob SHAs match 02115↔ccb4; current main 960097 is checker/workflow/docs only.
-- Exact current main Process lifecycle #52841313267 PASS, 158/158 job steps. All 11/11 push Actions attached to 960097 PASS with no failures or pending runs.
+- Main 960097 Process lifecycle #52841313267 PASS (158/158 steps); its 11/11 push Actions passed. On later docs-only main 5734616, exact AI handoff run #52842209809 failed solely on the roadmap byte limit; the other seven listed exact-head push workflows passed. The current repair reduces the roadmap below the hard limit; corrected-head validation is pending.
 - PPPoE-MWAN route/rule cleanup remains separately L3 VERIFIED on source `0c18150731cf2af3e609943fa987d40320aa8be4`; do not conflate its artifact with wireless rollback.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, immutable/read-only. Startup protocol, relay recovery and branch audit were completed once. Do not repeat.
 - Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering and fail-closed semantics. Physical-router L4 remains NOT VERIFIED.
@@ -41,7 +41,7 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Verification boundary
 
-- Wireless rollback current exact main `960097a495c706288330f185bc73978c44cb199e`: Process inventory/lifecycle #52841313267 PASS (158 job steps); exact-head push workflow set 11/11 PASS, 0 failed, 0 pending.
+- Wireless rollback source baseline remains unchanged. Main `960097a495c706288330f185bc73978c44cb199e`: Process inventory/lifecycle #52841313267 PASS (158 steps), 11/11 push workflows PASS. Later docs-only main `57346166cb38ccb02c11e56346e253e8268b27b9`: AI handoff docs #52842209809 FAIL solely because roadmap was 132,217 bytes (>131,072); seven other listed exact-head workflows PASS. This checkpoint compacts duplicated roadmap history and awaits exact-head revalidation.
 - Wireless exact production source tree at ccb4 `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`: XY-C1 #52839764074 PASS for Build XY-C1, TRX verification and artifact upload; artifact #18278166813, 13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`. Wireless DBDC #52839764308 PASS for both JCG-Q10Pro/BOARD_MT7915_DBDC and JCG-836PRO/BOARD_MT7615_DBDC. Exact blob SHA comparison shows services.c, rc.c, net_wifi.c and wireless_auth_start_rollback_policy.h unchanged between 02115 production baseline and ccb4 build SHA; intervening rc.h change is documentation-only. L3 VERIFIED on the wireless rollback production tree.
 - PPPoE-MWAN separate source `0c18150731cf2af3e609943fa987d40320aa8be4` XY-C1 #52825454867 PASS (artifact #18271049400); this is a separate L3 validation.
 - No local compiler or physical router test was run in this pass. L4 NOT VERIFIED.

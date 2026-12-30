@@ -20,18 +20,16 @@
 
 ## 2026-12-29 — Prevent WAN side effects from stale PHY samples, including SIGHUP LED refresh
 
-- Product commits `3bb0fd4`, `caf9f0c`, `a0a45a6` and `fb7e875` gate WAN callbacks/LEDs, AP aggregation and mode-1/mode-3 LAN LEDs on a valid current PHY sample. The latest validity state survives SIGHUP refresh; AP/router mode changes force a fresh sample. GNU89/Werror/ASan/UBSan helper harnesses pass.
-- Exact fb detect-link #52628349328 and HTTPD #52628349146, USB storage #52628349236, NVRAM #52628349230, process inventory #52628349148, WAN IPv4 #52628349225 and AP/router #52628349235 PASS. Exact a603 RC LED #52628951769, workflow-size #52628951729, AI handoff #52628951876 and HTTPD #52628951813 PASS. XY-C1 #52628349185 PASS on exact product SHA `fb7e875bb4496f1ce25a3c05655c0d304ba4784b`, including Build/TRX/artifact #18189144707 (13,070,338 bytes, SHA-256 `6fca7fd0ce766acbe634af67a4a8df38bc29d006a3ddf6b5449872ae7b92924d`). Wireless DBDC #52628349283 also PASS on both board targets. PHY-sample/SIGHUP source tree L3 VERIFIED; later EAPoL `auth.c` production change `ca4475becc9a75be6e72e27806f7c2a02ce2708d` now has exact-source XY-C1 #52711521771 Build/TRX/artifact PASS (artifact #18225495500, 13,071,606 bytes, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`). Wireless DBDC #52711521851 on the same source SHA PASSes both JCG-Q10Pro/MT7915 (BOARD_MT7915_DBDC) and JCG-836PRO/MT7615 (BOARD_MT7615_DBDC) build jobs. Physical L4 NOT VERIFIED.
+- Commits 3bb0fd4/caf9f0c/a0a45a6/fb7e875 gate WAN/AP callbacks and LEDs on a valid PHY sample; SIGHUP preserves validity and AP/router mode changes force a fresh sample. GNU89/Werror/ASan/UBSan regressions pass.
+- PHY SHA fb7e875bb4496f1ce25a3c05655c0d304ba4784b: XY-C1 #52628349185 Build/TRX/artifact PASS (#18189144707, 13,070,338 bytes, SHA-256 6fca7fd0ce766acbe634af67a4a8df38bc29d006a3ddf6b5449872ae7b92924d); DBDC #52628349283 both boards PASS. Later EAPoL auth.c SHA ca4475becc9a75be6e72e27806f7c2a02ce2708d: XY-C1 #52711521771 Build/TRX/artifact PASS (#18225495500, 13,071,606 bytes, SHA-256 4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae); DBDC #52711521851 both boards PASS. Physical L4 NOT VERIFIED.
 
 ## 2026-12-29 — XY-C1 L3 firmware validation closed
 
-- Product tree `f136062044c0036fb9c47c73511f474293c11923` includes IPv6 LAN snapshot-before-flush (`427451dd978f811feeb4530c4e04b98cf59d290a`) and whole-disk storage restore (`829844baef69806bf786dd87caf06c915cb2f96c`).
-- XY-C1 #52621553025 SUCCESS: build, TRX verification and artifact upload. Artifact #18187921158 (`XY-C1-firmware-f136062044c0036fb9c47c73511f474293c11923`) is 13,070,264 bytes, not expired; SHA-256 `eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b`.
-- Main `870824e58fc564b4aa91f738094b1a521f78154f` differs from f136 only in handoff/log/roadmap and a wireless checker; no product source changed. Exact 870 Actions 10/10 PASS. L3 verified; hardware L4 NOT VERIFIED.
+- Product tree f136062044c0036fb9c47c73511f474293c11923 (IPv6 LAN snapshot 427451dd978f811feeb4530c4e04b98cf59d290a; whole-disk restore 829844baef69806bf786dd87caf06c915cb2f96c) passed XY-C1 #52621553025 Build/TRX/artifact (#18187921158, 13,070,264 bytes, SHA-256 eda837c434607e7a1430b4c8868c971d0943319cded2b390f23572374069df6b). L3 verified for f136; L4 NOT VERIFIED.
 
 ## 2026-12-28 — Firmware-abort storage restore includes independently active whole-disk nodes (CLOSED — XY-C1 L3 PASS)
 
-- Product SHA `829844baef69806bf786dd87caf06c915cb2f96c` restores active whole-device nodes as well as each active child partition; the regression covers success and first-error aggregation. The exact descendant f136 XY-C1 Build/TRX/artifact passed (#52621553025); see the 2026-12-29 record above for artifact identity and current product-tree equivalence. Physical-router L4 remains unverified.
+- Product SHA 829844baef69806bf786dd87caf06c915cb2f96c restores active whole-disk nodes plus child partitions; regression covers success and first-error aggregation. Exact descendant f136 XY-C1 #52621553025 Build/TRX/artifact PASS; L4 NOT VERIFIED.
 
 ## 2026-12-28 — Removable-storage rollback retry and safe-eject errno isolation (CLOSED — HOST CI PASS)
 
@@ -211,17 +209,11 @@
 
 ## 2026-12-05 — Preserve primary errno across firewall restore rollback
 
-- `firewall_restore_transaction_apply()` previously called rollback and snapshot cleanup directly on invalid input, snapshot callback failure/invalid output, duplicate snapshot paths, capacity exhaustion and command/apply failure. Those secondary callbacks can overwrite `errno`, although the transaction layer already provides `firewall_restore_transaction_abort_preserving_errno()`.
-- Route all apply-path aborts through the preserving helper. Set deterministic EINVAL/ENOSPC/EEXIST statuses for invalid arguments, capacity exhaustion and duplicate paths; clear errno before callbacks and map callback failures without errno to EIO. Preserve callback-provided primary errno across rollback and unlink.
-- Add fault-injection tests for apply and snapshot errno precedence when rollback/cleanup callbacks overwrite errno, plus deterministic EINVAL for malformed successful snapshot output. Extend the firewall workflow source contract to require the helper calls and regression tests.
-- Source fix commit: `5d9a228f172d769151965d73b24b096c8b14866c`; XY-C1 #47427259062 PASS on that exact source SHA. FULLCONENAT lifecycle #47427664214 PASS on checker-only descendant `82d63b7aabd54011570bf82475b1e304f287846d`. The descendant comparison changes only the workflow and continuity docs; no production source changed. Hardware L4 remains NOT VERIFIED.
+- Fix 5d9a228f172d769151965d73b24b096c8b14866c routes invalid input, snapshot/apply errors, rollback and unlink failures through errno-preserving abort; deterministic EINVAL/ENOSPC/EEXIST and injected precedence tests added. Exact XY-C1 #47427259062 PASS. See firewall matrix and dev_log for detailed coverage; L4 NOT VERIFIED.
 
 ## 2026-12-05 — Scope Ralink SKU transaction activation to the 5 GHz band
 
-- `gen_ralink_config_2g()` calls the shared generator with `is_aband=0`. The 5 GHz block had an unbraced `if (is_aband)`: only `symlink_sku_file()` was conditional, while `sku_transaction_active = 1` ran for 2.4 GHz as well. The 2.4 GHz path then attempted to commit a zeroed/inactive transaction, received EINVAL, and returned failure after publishing its .dat file.
-- Added braces around the complete 5 GHz operation and extended the Ralink source checker to parse both band gates and require each SKU selection and activation flag to remain inside the matching branch.
-- The Ralink workflow already runs the checker and GNU89/ASan/UBSan publication regression; the XY-C1 path filter already includes `ralink.c`. Exact-head Ralink #47424161244 and XY-C1 #47424161206 Build/TRX/artifact passed on source SHA `b9f423797a2b76471b2415fe80c9b3ec95795673`; physical wireless hardware L4 remains NOT VERIFIED.
-- Parent main SHA: `7c43a763f0d3b7f3e462497aeb87bc98b7a4be19`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; hardware/router L4 NOT VERIFIED.
+- Fix b9f423797a2b76471b2415fe80c9b3ec95795673 scopes SKU transaction activation to the 5 GHz generator; Ralink #47424161244 and XY-C1 #47424161206 Build/TRX/artifact PASS. See wireless matrix; hardware L4 NOT VERIFIED.
 
 ## 2026-12-04 — Entware bootstrap optional ash builtin compatibility
 

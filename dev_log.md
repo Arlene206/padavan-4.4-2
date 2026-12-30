@@ -1,3 +1,9 @@
+## 2026-12-31 — Restore roadmap headroom after exact-head documentation guard failure
+
+- Base main SHA: 57346166cb38ccb02c11e56346e253e8268b27b9. Exact push AI handoff run #52842209809 failed because REFACTOR_ROADMAP.md was 132,217 bytes, 1,145 bytes above the 128 KiB hard limit; checkout and setup succeeded.
+- Compact five historical entries whose exact-source evidence is retained in dev_log.md and the module matrix, preserving source SHAs, build/run IDs, artifact hashes and L3/L4 boundaries. The dashboard and active P1 queue are unchanged.
+- No product source changed. Local validator NOT RUN (no local checkout); exact corrected-main documentation Actions are PENDING at publication. Next task remains USB-printer coalesced deferred-marker investigation.
+
 ## 2026-12-30 — Close wireless 802.1X boot rollback with exact XY-C1/DBDC evidence
 
 - Production source chain: `4fcff551104595d6761800b858e8c8f13cf1a4c5` (fatal rollback status/errno propagated to PID 1) and `02115b8593417f4b33e65717e7db540c8c3408d0` (errno preserved for the selected radio-stop retry result). The four relevant production files have identical blob SHAs at 02115 and exact firmware build source SHA `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`; subsequent 960097 changes are workflow/checker/docs only.
