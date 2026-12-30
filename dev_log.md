@@ -1,3 +1,9 @@
+## 2026-12-30 — Align Dnsmasq restart source contracts with three-argument stop helper
+
+- Exact current-main DNSMasq run #52835708114 and HTTPD run #52835708046 both reached their source-contract checks and failed only because assertions still expected the pre-refactor two-argument call `stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0)`.
+- The production helper now takes the explicit `restore_arp_on_cleanup_failure` policy flag, and restart correctly calls `stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0, 0)` so its wider generated-state rollback remains the sole compensation path. Update both workflows' direct-call and ordering assertions to match the actual three-argument call; no production behavior changes.
+- Exact-head DNSMasq, HTTPD and workflow-size verification pending. Parent main SHA: `10115b09f104e12c2b6f88d8dd18de532e2fb54d`.
+
 ## 2026-12-30 — Align both broad source contracts with the internal DNSMasq stop helper
 
 - Exact DNSMasq run #52835318654 on `d517f885ff0ea0296f91c8ca7a365de6533a600c` passed the updated caller-status checks and then failed later in the same embedded contract at line 604: it still expected the ARP ownership snapshot to be inside the public stop wrapper. Correct that second extraction to inspect `stop_dns_dhcpd_locked_internal()`.

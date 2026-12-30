@@ -1202,7 +1202,7 @@ jobs:
                   "errno = lock_errno;") < lock_failure.index("return lock_errno;")
           assert "arpbind_clear(&previous_ethers)" in function_body(
               services, "start_dns_dhcpd_locked(int is_ap_mode)")
-          assert "stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0)" in function_body(
+          assert "stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0, 0)" in function_body(
               services, "restart_dhcpd_locked(void)")
           assert "cannot snapshot previous DNSMasq static ARP ownership" in services
           safe_read = function_body(dnsmasq_safe_read_helper, "dnsmasq_file_open_safe_read(const char *path)")
@@ -1271,7 +1271,7 @@ jobs:
           restart_keep = restart_locked.index("if (action == DNSMASQ_RESTART_KEEP_RUNNING)")
           restart_abort = restart_locked.index("if (action == DNSMASQ_RESTART_ABORT)")
           restart_current = restart_locked.index("arpbind_ethers_snapshot_read(&current_ethers)")
-          restart_stop = restart_locked.index("stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0)")
+          restart_stop = restart_locked.index("stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0, 0)")
           restart_absent = restart_locked.index("dnsmasq_restart_policy_stop_status(", restart_stop)
           restart_stop_rollback = restart_locked.index("dnsmasq_generated_state_restore_previous(", restart_absent)
           restart_apply = restart_locked.index("arpbind_apply_ethers_snapshot(&current_ethers)", restart_stop_rollback)
