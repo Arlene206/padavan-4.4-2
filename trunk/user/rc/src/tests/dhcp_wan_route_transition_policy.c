@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "dhcp_wan_route_transition_policy.h"
+#include "service_start_status.h"
+#include <limits.h>
 
 
 
@@ -424,6 +426,30 @@ test_bound_callback_status_ignores_auxiliary_service_failures(void)
 }
 
 static void
+test_bound_callback_errno_survives_later_diagnostics(void)
+{
+	int callback_failure_errno = 0;
+	int callback_status;
+
+	errno = EHOSTUNREACH;
+	callback_failure_errno = rc_service_start_first_failure_errno(
+		0, callback_failure_errno, -1, errno);
+	assert(callback_failure_errno == EHOSTUNREACH);
+
+	/* A later route/marker operation and diagnostic may overwrite errno. */
+	errno = EBADF;
+	callback_status = route_status_accumulate(-1, EIO);
+	assert(callback_status == -1);
+	rc_service_lifecycle_restore_errno(rc_service_start_status_errno(
+		callback_status, callback_failure_errno));
+	assert(errno == EHOSTUNREACH);
+
+	assert(rc_service_start_status_errno(-EINTR, EACCES) == EINTR);
+	assert(rc_service_start_status_errno(EIO, EBADF) == EIO);
+	assert(rc_service_start_status_errno(INT_MIN, EACCES) == EIO);
+}
+
+static void
 test_lease_error_forces_renew_rebind(void)
 {
 	assert(!dhcp_wan_bound_retry_required(0, 0, 0));
@@ -658,6 +684,7 @@ main(void)
 	test_transition_replays_the_captured_old_route_strings();
 	test_route_transition_rejects_invalid_requests_before_mutation();
 	test_bound_callback_status_ignores_auxiliary_service_failures();
+	test_bound_callback_errno_survives_later_diagnostics();
 	test_lease_error_forces_renew_rebind();
 	test_retry_decision_fails_closed_on_each_status_read_error();
 	test_retry_decision_requires_a_complete_checked_tuple();

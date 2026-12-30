@@ -560,8 +560,8 @@ require(
 )
 
 # A DHCP ACK callback can complete the lease transaction while retaining a
-# nonzero route/MTU or retry-marker status. Diagnostics and snapshot release
-# must not overwrite that selected primary status in errno.
+# nonzero route/MTU or retry-marker status. Preserve raw negative-status errno
+# before diagnostics and normalize the selected callback result after release.
 for callback_body, callback_label, retry_log_token in (
     (
         wan_bound,
@@ -575,16 +575,71 @@ for callback_body, callback_label, retry_log_token in (
     ),
 ):
     compact_body = callback_compact(callback_body)
+    failure_capture = (
+        "callback_failure_errno=rc_service_start_first_failure_errno("
+        "0,callback_failure_errno,"
+    )
+    mtu_call = compact_body.index("errno=0;mtu_status=set_interface_mtu(")
+    mtu_capture = compact_body.index(
+        failure_capture + "mtu_status,errno);", mtu_call
+    )
+    require(
+        mtu_call < mtu_capture < compact_body.index("logmessage(", mtu_capture),
+        f"{callback_label} DHCP callback captures MTU errno before diagnostics",
+    )
+
+    if callback_label == "WAN":
+        route_call = compact_body.index(
+            "errno=0;if(is_man)(void)man_up_internal_with_route_status("
+        )
+        route_capture = compact_body.index(
+            failure_capture + "route_setup_status,errno);", route_call
+        )
+        route_log = compact_body.index("if(route_setup_status!=0)", route_capture)
+        require(
+            route_call < route_capture < route_log,
+            "WAN DHCP callback captures route setup errno before diagnostics",
+        )
+    else:
+        route_call = compact_body.index(
+            "errno=0;route_result=add_dhcp_routes("
+        )
+        route_capture = compact_body.index(
+            failure_capture + "route_result,errno);", route_call
+        )
+        route_accumulate = compact_body.index(
+            "route_setup_status=route_status_accumulate(route_setup_status,route_result);",
+            route_capture,
+        )
+        require(
+            route_call < route_capture < route_accumulate,
+            "IPTV DHCP callback captures DHCP route errno before accumulation",
+        )
+        default_route = compact_body.index(
+            "errno=0;route_result=route_add(man_ifname,10,", route_accumulate
+        )
+        default_capture = compact_body.index(
+            failure_capture + "route_result,errno);", default_route
+        )
+        require(
+            default_route < default_capture
+            < compact_body.index("route_result=route_status_idempotent_add(route_result);", default_capture),
+            "IPTV DHCP callback captures default route errno before normalization",
+        )
+
     callback_status_call = compact_body.index(
         "callback_status=dhcp_bound_callback_status(route_setup_status,mtu_status);"
     )
     retry_publish = compact_body.index(
-        "publish_status=dhcp_wan_bound_retry_markers_publish(",
+        "errno=0;publish_status=dhcp_wan_bound_retry_markers_publish(",
         callback_status_call,
+    )
+    retry_capture = compact_body.index(
+        failure_capture + "publish_status,errno);", retry_publish
     )
     retry_accumulate = compact_body.index(
         "callback_status=route_status_accumulate(callback_status,publish_status);",
-        retry_publish,
+        retry_capture,
     )
     retry_log = compact_body.index(retry_log_token, retry_accumulate)
     snapshot_release = compact_body.index(
@@ -592,16 +647,19 @@ for callback_body, callback_label, retry_log_token in (
         retry_log,
     )
     errno_restore = compact_body.index(
-        "errno=callback_status;", snapshot_release
+        "rc_service_lifecycle_restore_errno(rc_service_start_status_errno("
+        "callback_status,callback_failure_errno));",
+        snapshot_release,
     )
     callback_return = compact_body.index(
         "returncallback_status;", errno_restore
     )
     require(
-        callback_status_call < retry_publish < retry_accumulate < retry_log
-        < snapshot_release < errno_restore < callback_return,
-        f"{callback_label} DHCP callback restores accumulated primary errno after diagnostics and snapshot release",
+        callback_status_call < retry_publish < retry_capture < retry_accumulate
+        < retry_log < snapshot_release < errno_restore < callback_return,
+        f"{callback_label} DHCP callback preserves the first accumulated errno through cleanup",
     )
+
 
 
 # The marker callback converts NVRAM failures to positive errno-style
