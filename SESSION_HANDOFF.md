@@ -7,17 +7,17 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Parent main SHA for this checker correction: `f1bc39d97e52c225dde1c58eb6879dc98382fcf5`. The resulting code/test commit is the current atomic slice; verify its Actions before claiming closure.
+- Parent main SHA for this SCUT/MentoHUST and ZeroTier checker-contract repair: `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`. This atomic commit updates the two stale Python checkers, the newest-first development log and this handoff; fetch live `main` to resolve its exact SHA and verify its push Actions.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
-- PR #1 is closed/unmerged and stale/diverged. It is not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. No branches or PRs.
+- PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
 - Roadmap's `## Whole-repository module status` dashboard remains the canonical module inventory. Keep it unchanged unless there is a material status or implementation change.
 - Preserve GNU89, MIPS/uClibc, ABI, board compatibility, startup ordering, protected-listener authorization and fail-closed lifecycle semantics.
 - Latest proven firmware L3 Build/TRX/artifact remains production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`, run #52692136022, artifact #18216552289. This does not certify current main. Physical-router L4 is NOT VERIFIED.
 
 ## Active task
 
-Continue the caller-backed audit of RC service launcher status normalization and matching source-contract regressions. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
+Close the newly discovered Process inventory and USB storage checker failures on the current main tip, then continue the caller-backed audit of RC service launcher status normalization and stop aggregation. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -25,9 +25,15 @@ Production integrations reviewed:
 - Inadyn and Telnetd normalize launcher wait status before failed-start rollback.
 - FRP start/restart normalize launch errors. FRP stop callbacks intentionally carry raw operation status and normalized errno separately for aggregate stop reporting; leave that contract unchanged unless a caller-backed defect is demonstrated.
 
-The active source-contract corrections do not change production C. The latest failures were caused by assertion boundaries/whitespace that did not match valid production source, not by a proven product defect.
+The source-contract corrections do not change production C. On parent SHA `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`, Process inventory #52706667942 failed because whitespace compaction removed the meaningful space in the SCUT label literal; USB storage #52706667885 failed because the checker still expected raw ZeroTier `eval()` instead of the errno-normalizing helper. This commit fixes both stale assertions; no production defect was demonstrated.
 
 ## Verification boundary
+
+### Newly discovered checker failures — parent SHA `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`
+
+- Process inventory #52706667942, job #163118645470, failed at the SCUT/MentoHUST source assertion. The checker used `"".join(body.split())`, which incorrectly removed whitespace inside C string literals; `"SCUT client"` became `"SCUTclient"`. The production wrapper and shell-owned lock contract are correct. The matcher now uses a whitespace-tolerant regex that preserves literal contents.
+- USB storage #52706667885, job #163118645773, failed at the ZeroTier stop matcher. Production `stop_zerotier()` and `restart_zerotier()` correctly use `services_eval_script_action_status()`; the stale checker expected direct raw `eval()`. The updated checker asserts the normalized wrapper and verifies its child wait-status → errno conversion.
+- This atomic checker/log/handoff commit contains no production C or shell change. Its exact-head Process inventory, USB storage and AI handoff-doc Actions must be inspected on the resulting live main SHA. No local full test suite, MIPS firmware build or router hardware test was performed.
 
 ### Exact-head Actions — parent SHA `f1bc39d97e52c225dde1c58eb6879dc98382fcf5`
 
@@ -56,8 +62,8 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head push runs for this Telnetd/SS-tunnel checker correction. Confirm the process inventory and USB storage workflows; inspect the first failing step/log if either remains red.
-2. Preserve the Telnetd contract: normalize launcher wait status to errno before diagnostic/rollback and pass the normalized value twice plus the explicit `"launcher"` phase. Preserve SS-tunnel's fail-closed missing-helper process inventory path and normalized installed-helper action.
+1. Fetch live `main` to resolve the exact SHA of this checker-contract commit (its parent is `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`), then inspect exact-head push runs for Process inventory, USB storage and AI handoff docs. Inspect the first failing step/log if any remains red.
+2. Preserve the SCUTClient/MentoHUST literal labels while matching source calls; keep ZeroTier stop/restart routed through `services_eval_script_action_status()` and verify wait-status → errno conversion. Preserve the Telnetd normalized rollback phase and SS-tunnel fail-closed missing-helper process inventory.
 3. Continue an independent caller-backed review of service/daemon lifecycle and stop aggregation. FRP's raw operation status and normalized errno are separate callback values; change only with proof of a caller-contract defect.
 4. PR #1 remains closed/unmerged; inspect its remaining diff only for genuinely unported non-documentation changes. Do not reopen it or create branches.
 5. L3 firmware evidence still applies only to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289). A new L3 claim requires Build, TRX verification and artifact upload on the same production SHA. Physical-router L4 remains NOT VERIFIED.

@@ -56,6 +56,20 @@ def c_function_body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
+def has_script_action_status(source, service_label, script_path, action_pattern):
+    """Match the C call without deleting whitespace inside string literals."""
+    pattern = (
+        r"\breturn\s+services_eval_script_action_status\s*\(\s*"
+        + re.escape('"' + service_label + '"')
+        + r"\s*,\s*"
+        + re.escape('"' + script_path + '"')
+        + r"\s*,\s*"
+        + action_pattern
+        + r"\s*\)\s*;"
+    )
+    return re.search(pattern, source) is not None
+
+
 
 root = Path(__file__).resolve().parents[1]
 
@@ -5336,16 +5350,16 @@ for name, stop_body, start_body, restart_body, script in (
     script_name = "scutclient" if name == "SCUTClient" else "mentohust"
     script_path = "/usr/bin/" + script_name + ".sh"
     service_label = "SCUT client" if name == "SCUTClient" else "MentoHUST"
-    stop_compact = "".join(stop_body.split())
-    start_compact = "".join(start_body.split())
-    restart_compact = "".join(restart_body.split())
-    assert ('returnservices_eval_script_action_status("' + service_label + '","' + script_path + '","stop");') in stop_compact
+    assert has_script_action_status(stop_body, service_label, script_path, r'"stop"')
     assert "optional_daemon_stop_status(" not in stop_body
-    assert ('returnservices_eval_script_action_status("' + service_label + '","' + script_path + '","start");') in start_compact
+    assert has_script_action_status(start_body, service_label, script_path, r'"start"')
     assert "if (!enabled)" in start_body and "return 0;" in start_body
     assert "optional_daemon_start_status(" not in start_body
     assert "optional_daemon_presence(" not in start_body
-    assert ('returnservices_eval_script_action_status("' + service_label + '","' + script_path + '",enabled?"restart":"stop");') in restart_compact
+    assert has_script_action_status(
+        restart_body, service_label, script_path,
+        r'enabled\s*\?\s*"restart"\s*:\s*"stop"'
+    )
     assert "stop_" + script_name + "()" not in restart_body
     assert "start_" + script_name + "_with_mode(" not in restart_body
     assert "pl_lifecycle_lock_acquire " + script_name in script_source

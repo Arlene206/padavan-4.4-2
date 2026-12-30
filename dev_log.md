@@ -1,3 +1,10 @@
+## 2026-12-29 — Repair process-lifecycle and ZeroTier checker contracts
+
+- Exact push runs on main SHA `176a6be501d9efc9b95abc4a12f5bea96cb7b6b2`: Process inventory #52706667942 failed at the SCUT/MentoHUST stop-action assertion because the test removed all whitespace, including the meaningful space inside the C string literal `"SCUT client"`. The production wrapper correctly calls `services_eval_script_action_status()`.
+- USB storage #52706667885 failed because its ZeroTier checks still expected direct `eval()`, while production has already migrated stop/restart through the shared wait-status-to-errno wrapper. The checker now verifies the normalized wrapper and pins that helper's errno conversion.
+- Updated only the two stale Python source-contract checks. No production C or shell code changed. New exact-head Actions are pending; no local repository checkout/tests, MIPS/uClibc firmware build or router hardware validation was performed. L3 remains limited to the separately recorded historical firmware SHA; L4 NOT VERIFIED.
+- Next: verify the exact-SHA Process inventory and USB storage Actions, then resume the caller-backed service lifecycle/stop aggregation review.
+
 ## 2026-12-29 — Correct Telnetd recovery-boundary and SS-tunnel whitespace matchers
 
 - Parent main SHA: `f1bc39d97e52c225dde1c58eb6879dc98382fcf5`. Process-inventory run #52705728713 failed at `check_process_lifecycle_integration.py:5281`: the test searched a half-open source slice ending at the recovery-call offset, so it excluded the call arguments it attempted to find. Production invokes `telnetd_start_failure_recover(failure_errno, failure_errno, "launcher")` after wait-status errno normalization and diagnostic logging; the assertion now checks the call at its exact offset.

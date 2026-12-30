@@ -2114,12 +2114,27 @@ require("if (command_status != 0)" in stop_policy and
         "state == PROCESS_PRESENCE_ABSENT ? 0 : -1" in stop_policy,
         "optional daemon stop policy must preserve command errors and require confirmed ABSENT")
 
+script_action_status = body(
+    services, "services_eval_script_action_status(const char *service_name,"
+)
+require("launch_status = eval(script_path, action);" in script_action_status and
+        "launch_errno = errno;" in script_action_status and
+        "rc_service_eval_failure_errno(launch_status, launch_errno)" in script_action_status and
+        "errno = failure_errno;" in script_action_status,
+        "script service wrapper must normalize child wait status to errno-style failure")
+
 zerotier_stop = body(services, "int stop_zerotier(void)")
-require('return eval("/usr/bin/zerotier.sh","stop");' in zerotier_stop and
+require(re.search(
+            r'\breturn\s+services_eval_script_action_status\s*\(\s*"ZeroTier"'
+            r'\s*,\s*"/usr/bin/zerotier\.sh"\s*,\s*"stop"\s*\)\s*;',
+            zerotier_stop) is not None and
         "int stop_zerotier(void);" in rc_header,
-        "ZeroTier stop must propagate launcher status")
-zerotier_restart = " ".join(body(services, "int restart_zerotier(void)").split())
-require('return eval("/usr/bin/zerotier.sh","restart");' in zerotier_restart and
+        "ZeroTier stop must propagate normalized launcher status")
+zerotier_restart = body(services, "int restart_zerotier(void)")
+require(re.search(
+            r'\breturn\s+services_eval_script_action_status\s*\(\s*"ZeroTier"'
+            r'\s*,\s*"/usr/bin/zerotier\.sh"\s*,\s*"restart"\s*\)\s*;',
+            zerotier_restart) is not None and
         "stop_zerotier()" not in zerotier_restart and
         "start_zerotier()" not in zerotier_restart and
         "int restart_zerotier(void);" in rc_header,
