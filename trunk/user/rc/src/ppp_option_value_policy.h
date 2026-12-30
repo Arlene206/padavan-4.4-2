@@ -269,19 +269,23 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	if (ppp_option_escape_internal(value, out, out_size, 1) != 0)
 		return -1;
 	/*
-	 * The RC owns both callback-generation delivery and the link identity
-	 * consumed by PPP lifecycle callbacks; custom text must not replace them.
-	 */
-	/*
-	 * Do not allow recursive option-file directives here: their contents
-	 * bypass this token audit and could override the RC-owned PPP unit floor.
+	 * Custom pppd text is parsed as privileged. Keep RC-owned callbacks,
+	 * their environment, and the WAN interface identity authoritative.
+	 * Recursive includes and user set/unset directives bypass this audit.
 	 */
 	if (ppp_option_text_reject_option(out, "ipparam") != 0 ||
 	    ppp_option_text_reject_option(out, "linkname") != 0 ||
 	    ppp_option_text_reject_option(out, "unit") != 0 ||
 	    ppp_option_text_reject_option(out, "minunit") != 0 ||
 	    ppp_option_text_reject_option(out, "file") != 0 ||
-	    ppp_option_text_reject_option(out, "call") != 0) {
+	    ppp_option_text_reject_option(out, "call") != 0 ||
+	    ppp_option_text_reject_option(out, "set") != 0 ||
+	    ppp_option_text_reject_option(out, "unset") != 0 ||
+	    ppp_option_text_reject_option(out, "ip-up-script") != 0 ||
+	    ppp_option_text_reject_option(out, "ip-down-script") != 0 ||
+	    ppp_option_text_reject_option(out, "ip-pre-up-script") != 0 ||
+	    ppp_option_text_reject_option(out, "ipv6-up-script") != 0 ||
+	    ppp_option_text_reject_option(out, "ipv6-down-script") != 0) {
 		saved_errno = errno ? errno : EPERM;
 		out[0] = '\0';
 		errno = saved_errno;

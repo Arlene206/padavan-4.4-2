@@ -1,3 +1,11 @@
+## 2026-12-30 — Protect RC-owned PPP hook paths and callback environment
+
+- Follow-up review found two further pppd override paths in the root-owned generated options file. Protocol options `ip-up-script`, `ip-down-script`, `ip-pre-up-script`, `ipv6-up-script` and `ipv6-down-script` are all accepted as privileged options and can redirect the RC's required lifecycle callbacks. In addition, pppd's `set`/`unset` options are applied by `update_script_environment()` immediately before script execution, after pppd has published `IFNAME` and `LINKNAME`; a custom `set LINKNAME=wan7` or `unset IFNAME` can therefore misroute or suppress RC callback handling. The same mechanism can forge `IPLOCAL`, `IPREMOTE`, `DNS1` and `DNS2` consumed by the WAN ip-up callback.
+- Extend the user-option token denylist to cover all five RC-owned IP/IPv6 script path options plus pppd `set`/`unset`. These directives are intentionally unavailable in the custom `ppp_pppd` string so callback paths and environment remain RC-owned; ordinary PPP transport/authentication options remain supported.
+- Add GNU89/ASan/UBSan regressions for each script override and environment mutation, plus exact source contracts tying the protected names to pppd's option tables and the environment variables actually consumed by RC callbacks. Trigger the PPP regression when `ipcp.c` or `ipv6cp.c` changes.
+- Exact-head Actions and target builds are pending publication. No local compiler or firmware build was run; no physical-router test result is claimed.
+- Paths: `trunk/user/rc/src/ppp_option_value_policy.h`, `trunk/user/rc/src/tests/ppp_option_value_policy.c`, `.github/workflows/ppp-option-value-policy.yml`. Parent main SHA: `1b97a9e56e74f26a3a2abe9381fc3942a9658d8f`.
+
 ## 2026-12-30 — Restore HTTPD workflow size guard headroom
 
 - Exact workflow-size guard #52832775086 failed because the broad HTTPD workflow reached 486,622 bytes, 222 bytes over its 486,400-byte safety budget. This was caused by the expanded PPP protected-option assertions, not by production source or host regressions.
