@@ -1,3 +1,12 @@
+## 2026-12-29 — WAN6 / RC launcher validation checkpoint
+
+- Parent main SHA: `b7d205e548b8944d46a1b33bed69d5d6b73f8905`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Live source markers: SIT eval sites=8, native route eval sites=0, DHCPv6 normalized=false, runtime regression invoked=false, helper header count=1. These are source observations, not CI PASS.
+- Exact-head Actions and current first task are recorded in `SESSION_HANDOFF.md`; re-query any pending run.
+- Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-29 — RC errno / WAN6 exact-head checkpoint
 
 - Parent main SHA: `b43757f4ba640fe8d1d5f1270f99908be65c7d57`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
