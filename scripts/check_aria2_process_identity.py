@@ -19,6 +19,7 @@ busybox_config = (root / "trunk/configs/boards/busybox.config").read_text(
 )
 lifecycle_helper = (root / "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh").read_text(encoding="utf-8")
 lifecycle_test = (root / "trunk/user/scripts/tests/optware_lifecycle_lock.sh").read_text(encoding="utf-8")
+storage_start_test = (root / "trunk/user/scripts/tests/storage_app_start_status.sh").read_text(encoding="utf-8")
 
 start = source.index("aria_process_identity_matches()")
 end = source.index("\n}\n\naria_process_state_once", start)
@@ -158,6 +159,11 @@ assert 'aria_cmdline_count_option_prefix "2d2d6468742d66696c652d7061746836"' in 
 assert '[ "$aria_cmdline_dht_path_count" -eq 2 ] || return 3' in cmdline_reader
 assert '*"002d2d6468742d66696c652d706174683d2f70726f632f73656c662f66642f372f2e2f2e63616368652f61726961322f6468742e64617400"*' in source
 assert '*"002d2d6468742d66696c652d70617468363d2f70726f632f73656c662f66642f372f2e2f2e63616368652f61726961322f646874362e64617400"*' in source
+assert '"--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat"' in storage_start_test
+assert '"--dht-file-path6=/proc/self/fd/7/./.cache/aria2/dht6.dat"' in storage_start_test
+assert 'aria_cmdline_count_option_prefix "2d2d6468742d66696c652d70617468"' in test
+assert '[ "$aria_cmdline_option_count" -eq 2 ]' in test
+assert "Aria2 byte-aligned option counter counts both DHT argv entries: PASS" in test
 assert "Aria2 rejects missing or redirected DHT state path arguments: PASS" in test
 assert "Aria2 excludes same-binary/config instances with different launch arguments: PASS" in test
 assert "Aria2 unreadable cmdline fails closed: PASS" in test

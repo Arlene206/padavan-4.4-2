@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main checkpoint before this Aria2 identity slice: `07db6a50ae28cd20e635a513cc6cb1185fe3c89b`. On that exact SHA, 17 push workflows completed SUCCESS; Wireless DBDC #52797879221 and XY-C1 #52797879238 remained IN_PROGRESS at last poll. PPP option-value policy #52797879453, WAN route #52797879328, HTTPD #52797879209, NVRAM audit #52797879277, Process inventory #52797879386 and AI docs #52797879354 passed. No local MIPS build or router L4 claim.
+- Main before this Aria2 caller-fixture follow-up: `82dabc8a99e77cbc0039ed5f975536e8ad3d0a72`. Exact-head Aria2 identity #52801296902 PASS (shell syntax, Python source contract, Optware lock and full procfs/PID-reuse/DHT regression); AI handoff #52801296968, HTTPD #52801296881, 802.1x #52801296989 and all seven MiniUPnP workflows PASS. Process fail-closed #52801296977 remains IN_PROGRESS. On parent `5200e7a...`, USB storage #52801047376 failed only because its secondary storage caller fixture omitted the new DHT path argv; Aria2 identity #52801047047's checker-scope failure was corrected by `82dabc8...`. XY-C1 #52801047026 and Aria2 path build #52801047154 on `5200e7a...` remained IN_PROGRESS. No new firmware L3 or router L4 claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -39,10 +39,10 @@ This repository is one continuing development stream across GPT conversations. R
 - The RC-owned PPP `ipparam` scanner now matches PPPD quote-segment tokenization: quotes may begin mid-word, closing quotes do not end the word, and adjacent fragments concatenate. Regressions reject `ip"param"`, `i"pparam"` and `"ip"param`; non-exact concatenated words remain accepted.
 - On main SHA `07db6a50ae28cd20e635a513cc6cb1185fe3c89b`, PPP option-value policy #52797879453 PASS. XY-C1 #52797879238 and Wireless DBDC #52797879221 were still IN_PROGRESS at the last poll; do not make a firmware L3 claim until both exact builds/artifacts pass.
 
-### Aria2 DHT state path identity — ACTIVE
+### Aria2 DHT state path identity and cross-caller fixture — ACTIVE
 
-- The launcher always passes `--dht-file-path` and `--dht-file-path6` under the fd-7-pinned config directory, but process identity did not check either argument. Its fake-procfs fixture likewise omitted them, so the same executable, fd 7/fd 9 and core session argv could pass while using a different DHT state location.
-- Aria2 run #52800262272 on b70 failed at the baseline fixture because the old `00` text scan split aligned hex argv tokens; commit 5200 adds a byte-by-byte counter. Its exact-head run #52801047047 passed shell syntax but the Python source checker then failed because the new counter assertions were mistakenly searched in `cmdline_reader`, while the helper is defined immediately before that function. The checker now extracts the helper's actual source region; rerun the exact-head suite. No local shell run/toolchain, MIPS build or router L4 claim.
+- Production identity now requires exactly one IPv4 and one IPv6 DHT state argument beneath inherited fd 7. Commit `5200e7ab4fc8f4ad499839c83289eaef1f10addb` fixed the byte-aligned hex token counter; follow-up `82dabc8a99e77cbc0039ed5f975536e8ad3d0a72` fixed the source-checker's helper extraction range. On exact SHA `82dabc8...`, Aria2 identity #52801296902 PASSed every step, including source contract, shared Optware lifecycle lock and full process identity/PID-reuse/DHT tests.
+- The remaining failure is cross-caller test drift: USB storage #52801047376's `storage_app_start_status.sh` fixture constructs a synthetic aria2 cmdline but omitted both DHT path arguments. The strict production matcher correctly rejects that fake daemon. The follow-up adds the matching argv values to the fixture and a positive regression asserting the combined DHT prefix count is two and the IPv6 prefix is one. New exact-head USB storage and Process fail-closed Actions are pending. XY-C1 #52801047026 and Aria2 path build #52801047154 for source SHA `5200e7a...` were still IN_PROGRESS; do not use them as validation of this test-only follow-up. No physical-router L4 claim.
 
 ## Verification boundary
 
@@ -57,10 +57,10 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head `Aria2 executable identity lifecycle regression` run after correcting the source-checker's helper-region extraction. Require shell syntax, Python source contract, shared Optware lifecycle-lock and the full Aria2 procfs/PID-reuse/DHT override suite to pass.
-2. Check the XY-C1 and Wireless DBDC runs triggered by the newest Aria2 production SHA. No firmware L3 claim until Build, TRX verification and artifact upload pass on one exact source SHA; router L4 remains NOT VERIFIED.
-3. Preserve the managed Aria2 argv contract: exactly one `--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat` and one `--dht-file-path6=/proc/self/fd/7/./.cache/aria2/dht6.dat`. Keep missing/duplicate/redirected-option regressions.
-4. Continue with a distinct caller-backed defect from an incomplete roadmap subsystem; do not repeat completed GPIO, RStats, crond, MTD storage, DNS Forwarder, iNIC, WAN sysctl, PPP or prior lifecycle audits.
+1. Fetch the live main SHA and inspect exact-head USB storage hotplug and Process lifecycle fail-closed runs for the DHT caller-fixture update. Require `storage_app_start_status.sh` and the positive Aria2 token-count regression to pass; diagnose any failure from its job log.
+2. Separately poll XY-C1 #52801047026 and Aria2 path-confinement #52801047154 attached to production SHA `5200e7a...`. Do not claim firmware L3 unless Build, TRX verification and artifact upload all pass on that same SHA; physical-router L4 remains NOT VERIFIED.
+3. Preserve exactly one `--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat` and one `--dht-file-path6=/proc/self/fd/7/./.cache/aria2/dht6.dat` in both production and every synthetic managed-daemon fixture. Keep missing/duplicate/redirected-option cases.
+4. Once caller integration is green, continue with a distinct caller-backed defect from an incomplete roadmap subsystem; do not repeat completed GPIO, RStats, crond, MTD storage, DNS Forwarder, iNIC, WAN sysctl, PPP or prior lifecycle audits.
 5. Keep each logical change atomic: complete Git tree and one commit, then update main with `force:false` and `expected_sha`. Frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint

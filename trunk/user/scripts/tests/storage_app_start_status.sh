@@ -337,7 +337,9 @@ if [ -e "$STORAGE_TEST_PENDING_FILE" ]; then
 					printf '%s\000' "$STORAGE_TEST_DAEMON_EXE" "-D" "--enable-rpc=true" \
 						"--conf-path=/proc/self/fd/3" "--dir=/proc/self/fd/9/." \
 						"--input-file=/proc/self/fd/4" \
-						"--save-session=/proc/self/fd/7/incomplete.lst" > "$STORAGE_TEST_PROC_ROOT/123/cmdline"
+						"--save-session=/proc/self/fd/7/incomplete.lst" \
+						"--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat" \
+						"--dht-file-path6=/proc/self/fd/7/./.cache/aria2/dht6.dat" > "$STORAGE_TEST_PROC_ROOT/123/cmdline"
 					;;
 				transmission-daemon)
 					printf '%s\000' "$STORAGE_TEST_DAEMON_EXE" "-g" "/proc/self/fd/5/." \

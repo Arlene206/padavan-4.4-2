@@ -1,3 +1,11 @@
+## 2026-12-30 — Align the storage-caller Aria2 fixture with the DHT identity contract
+
+- On source SHA `5200e7ab4fc8f4ad499839c83289eaef1f10addb`, Aria2 process-identity #52801047047 initially failed only because the checker scoped the counter assertions to the wrong source region; this was fixed by `82dabc8a99e77cbc0039ed5f975536e8ad3d0a72`. The corrected exact-head Aria2 workflow #52801296902 passed syntax, source contract, shared Optware lifecycle-lock and the full procfs/PID-reuse/DHT override suite.
+- USB storage workflow #52801047376 on `5200e7a...` then ran the dedicated Aria2 suite successfully but failed its shared `storage_app_start_status.sh` launcher fixture: that second synthetic procfs `cmdline` still omitted both newly required DHT path arguments, so readiness correctly classified the fake daemon as unmanaged and rolled it back. This is a stale test fixture, not a production launcher failure.
+- Added the exact IPv4/IPv6 fd-7 DHT arguments to that fixture, plus a positive two-token / one-IPv6 token assertion for the byte-aligned option counter. The Aria2 source checker now enforces both integration-fixture argv strings and the positive count assertion. Exact-head USB storage and Process fail-closed Actions are pending after this commit.
+- XY-C1 #52801047026 and Aria2 path-confinement build #52801047154 on `5200e7a...` were still IN_PROGRESS at last inspection; they do not validate this test-only follow-up. No MIPS build or router L4 claim.
+- Paths: `trunk/user/scripts/tests/storage_app_start_status.sh`, `trunk/user/aria2/tests/aria2_process_identity.sh`, `scripts/check_aria2_process_identity.py`, `REFACTOR_ROADMAP.md`, `SESSION_HANDOFF.md`, `dev_log.md`. Parent main SHA: `82dabc8a99e77cbc0039ed5f975536e8ad3d0a72`.
+
 ## 2026-12-30 — Correct Aria2 argv scanner source-checker scope
 
 - Exact-head workflow #52801047047 for `5200e7ab4fc8f4ad499839c83289eaef1f10addb` passed all shell syntax checks but failed the Python source-contract step. The new byte-aligned `aria_cmdline_count_option_prefix()` helper is defined before `aria_process_cmdline_matches()`, while the checker had looked for its implementation lines inside the narrower `cmdline_reader` slice (which intentionally begins at the latter function).

@@ -211,6 +211,13 @@ make_proc 456 aria2c "$TEST_SPOOF_BIN" 2002
 if aria_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 0 ] || fail "installed aria2c executable was not inventoried ($state)"
 [ "$aria_process_pids" = "123:2001" ] || fail "spoofed executable entered snapshot: $aria_process_pids"
+aria_cmdline_count_option_prefix "2d2d6468742d66696c652d70617468"
+[ "$aria_cmdline_option_count" -eq 2 ] ||
+  fail "combined DHT argv prefix was not counted twice ($aria_cmdline_option_count)"
+aria_cmdline_count_option_prefix "2d2d6468742d66696c652d7061746836"
+[ "$aria_cmdline_option_count" -eq 1 ] ||
+  fail "IPv6 DHT argv prefix was not counted exactly once ($aria_cmdline_option_count)"
+echo "Aria2 byte-aligned option counter counts both DHT argv entries: PASS"
 [ -s "$TEST_HEXDUMP_CALLS" ] || fail "cmdline identity did not invoke the firmware-enabled hexdump applet"
 grep -F -- '-v -e 1/1 "%02x"' "$TEST_HEXDUMP_CALLS" >/dev/null ||
   fail "cmdline identity did not request NUL-safe two-digit byte output"
