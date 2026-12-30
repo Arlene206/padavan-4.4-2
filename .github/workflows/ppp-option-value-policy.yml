@@ -33,6 +33,7 @@ on:
       - "trunk/user/rc/src/ppp_option_value_policy.h"
       - "trunk/user/rc/src/tests/ppp_option_value_policy.c"
       - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/rc/src/vpn_client.c"
       - "trunk/user/xl2tpd/src/xl2tpd.c"
       - "trunk/user/xl2tpd/src/network.c"
       - "trunk/user/xl2tpd/src/Makefile"
