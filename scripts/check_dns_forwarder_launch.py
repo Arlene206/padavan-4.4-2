@@ -101,7 +101,7 @@ assert "CONFIG_KILLALL=y" in busybox_config
 assert "CONFIG_START_STOP_DAEMON=y" in busybox_config
 
 action_runner = function_body(
-    services, "static int\\ndns_forwarder_run_action(const char *action)"
+    services, "static int\ndns_forwarder_run_action(const char *action)"
 )
 start = function_body(services, "int start_dnsforwarder(void)")
 stop = function_body(services, "int stop_dnsforwarder(void)")

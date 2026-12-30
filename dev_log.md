@@ -1,3 +1,11 @@
+## 2026-12-29 — Repair DNS Forwarder source-checker newline marker
+
+- Post-commit review of `f91c05a3849d6574f8105112c9525836da5a2020` found that the new `function_body()` signature in `check_dns_forwarder_launch.py` contained a doubled backslash, so Python searched for the literal characters `\\n` rather than the newline between the C return type and function name. The DNS workflow would fail its source-contract lookup before exercising the regression suite.
+- Corrected the Python string to use the newline escape. No production source changed. A fresh exact-head DNS workflow run is required; the earlier #52680219197 was queued when last inspected and does not validate this correction.
+- Parent main: `f91c05a3849d6574f8105112c9525836da5a2020`. This checker-only correction is covered by the DNS workflow's existing push/pull path filters. No local full checkout execution is available here.
+
+---
+
 ## 2026-12-29 — Normalize DNS Forwarder launcher wait statuses
 
 - Caller-backed review found the DNS Forwarder stop/start/restart RC wrappers returned raw positive `eval()` child wait statuses. The normal boot aggregator interprets positive wrapper results as errno-style service failures, so shell exit codes could be misreported as unrelated errno values.
