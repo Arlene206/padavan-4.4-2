@@ -61,6 +61,12 @@ jobs:
           pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
           pppd_pptp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c")
           pppoe_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c")
+          for option in ("rp_pppoe_ac", "rp_pppoe_service"):
+              assert f'{{ "{option}",' in pppoe_plugin
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "conn->acName = acName;" in pppoe_plugin
+          assert "conn->serviceName = pppd_pppoe_service;" in pppoe_plugin
+
 
           assert 'ppp_option_text_reject_option(out, "ipparam")' in policy
           assert 'ppp_option_text_reject_option(out, "linkname")' in policy
@@ -74,6 +80,7 @@ jobs:
           assert "test_custom_text_cannot_override_rc_ppp_callbacks" in test
           assert "test_custom_text_cannot_load_privileged_plugins" in test
           assert "test_custom_text_cannot_override_rc_selected_pptp_transport" in test
+          assert "test_custom_text_cannot_override_rc_selected_pppoe_peer" in test
           assert '{ "plugin", o_special, (void *)loadplugin,' in pppd_options
           assert "(*init)();" in pppd_options
           assert "the_channel = &pptp_channel;" in pppd_pptp
@@ -128,6 +135,11 @@ jobs:
           generated_pptp_route = launch.index("route_rdgw %d")
           assert generated_pptp_server < custom_options
           assert generated_pptp_route < custom_options
+          generated_pppoe_ac = launch.index('ppp_options_write_quoted(fp, "rp_pppoe_ac"')
+          generated_pppoe_service = launch.index('ppp_options_write_quoted(fp, "rp_pppoe_service"')
+          assert generated_pppoe_ac < custom_options
+          assert generated_pppoe_service < custom_options
+
 
           assert launch.count(
               'fprintf(fp, "linkname wan%d' + c_escape + 'n", unit)'

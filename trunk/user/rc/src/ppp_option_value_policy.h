@@ -285,6 +285,8 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "pptp_sock") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_phone") != 0 ||
 	    ppp_option_text_reject_option(out, "route_rdgw") != 0 ||
+	    ppp_option_text_reject_option(out, "rp_pppoe_ac") != 0 ||
+	    ppp_option_text_reject_option(out, "rp_pppoe_service") != 0 ||
 	    ppp_option_text_reject_option(out, "set") != 0 ||
 	    ppp_option_text_reject_option(out, "unset") != 0 ||
 	    ppp_option_text_reject_option(out, "ip-up-script") != 0 ||

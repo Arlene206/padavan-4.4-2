@@ -118,6 +118,40 @@ test_custom_text_cannot_include_unchecked_option_files(void)
 
 
 
+
+static void
+test_custom_text_cannot_override_rc_selected_pppoe_peer(void)
+{
+	char *escaped = NULL;
+	const char *blocked_options[] = {
+		"rp_pppoe_ac attacker",
+		"rp_pppoe_ac=attacker",
+		"rp_pppoe_service attacker",
+		"rp_pppoe_service=attacker",
+		"debug rp_pppoe_a\"c\" attacker",
+		"debug \"rp_pppoe_service\" attacker"
+	};
+	size_t i;
+
+	/*
+	 * The RC snapshots and serializes the configured PPPoE access
+	 * concentrator and service before custom text in this same options
+	 * file. Do not let a later value silently replace that peer selection.
+	 */
+	for (i = 0; i < sizeof(blocked_options) / sizeof(blocked_options[0]); ++i) {
+		assert(ppp_option_text_escape_alloc(blocked_options[i], &escaped) == -1);
+		assert(errno == EPERM && escaped == NULL);
+	}
+
+	/* Comments do not set PPPoE peer selectors. */
+	assert(ppp_option_text_escape_alloc(
+		"debug # rp_pppoe_ac and rp_pppoe_service are RC-owned\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # rp_pppoe_ac and rp_pppoe_service are RC-owned\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
 static void
 test_custom_text_cannot_override_rc_selected_pptp_transport(void)
 {
@@ -388,6 +422,7 @@ main(void)
 	test_custom_text_cannot_include_unchecked_option_files();
 	test_custom_text_cannot_load_privileged_plugins();
 	test_custom_text_cannot_override_rc_selected_pptp_transport();
+	test_custom_text_cannot_override_rc_selected_pppoe_peer();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);
