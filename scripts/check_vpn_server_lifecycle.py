@@ -1836,12 +1836,16 @@ require("killall pppd" not in mwan and "pidof pppd" not in mwan and
         'kill -9 "$pppd_process"' not in mwan,
         "mwan.sh must not kill pppd outside the lifecycle-locked RC caller")
 require('if [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then' in mwan and
-        'elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ]; then' in mwan and
+        'elif [ "$#" -eq 3 ] && [ "$1" = "--rc-lifecycle-locked" ]; then' in mwan and
         'MWAN_CALLBACK_GENERATION="$2"' in mwan and
+        'MWAN_IPV6CP_ENABLED="$3"' in mwan and
+        'case "$MWAN_IPV6CP_ENABLED" in' in mwan and
+        '0|1) ;;' in mwan and
         'mwan_uint_normalize "$MWAN_CALLBACK_GENERATION" 20' in mwan and
         '[ "$MWAN_GENERATION_NORMALIZED" = "$MWAN_CALLBACK_GENERATION" ]' in mwan and
         '[ "$MWAN_GENERATION_NORMALIZED" != 0 ]' in mwan and
         'mwan_die 2 "invalid PPP callback generation"' in mwan and
+        'logger -t "MWAN" "refusing invalid IPv6CP mode"; exit 2' in mwan and
         "ipparam %s" in mwan and
         "MWAN_CLEANUP_ONLY=1" in mwan and
         'logger -t "MWAN" "refusing direct launch; use the RC WAN PPP lifecycle path"' in mwan,
