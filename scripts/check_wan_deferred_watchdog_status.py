@@ -94,7 +94,7 @@ watchdog_start = body(WATCHDOG, "start_watchdog(void)")
 watchdog_start_compact = "".join(watchdog_start.split())
 require(
     "PROCESS_PRESENCE_START_ABORT" in watchdog_start
-    and 'returnwatchdog_rollback_failed_start(launch_status,launch_errno,"launcher");'
+    and 'returnwatchdog_rollback_failed_start(launch_errno,launch_errno,"launcher");'
     in watchdog_start_compact
     and 'returnwatchdog_rollback_failed_start(-1,ETIMEDOUT,"readinesstimeout");'
     in watchdog_start_compact,

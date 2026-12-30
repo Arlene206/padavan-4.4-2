@@ -1,3 +1,11 @@
+## 2026-12-30 — Align deferred-WAN watchdog status contract
+
+- Exact-SHA WAN route regression #52692135997 on `e3a066352d10f1340e8d24a5ba9fbcc42def6519` reached its deferred-watchdog contract checker and failed because it still required `launch_status` as the rollback result. The production watchdog deliberately normalizes the eval wait status first and passes `launch_errno` to both rollback status and errno parameters.
+- Updated `check_wan_deferred_watchdog_status.py` to verify that normalized contract. The watchdog implementation and deferred WAN behavior are unchanged. Workflow push/pull filters already include this checker.
+- On `e2352b0226e91c59430df62ee2ba753e43bfa745`, watchdog signal lifecycle #52692311328 passed after the standalone matcher correction. The PPP options file workflow passed on its production SHA; the current main descendant is pending further Actions.
+
+---
+
 ## 2026-12-30 — Align watchdog launcher rollback contract matcher
 
 - The watchdog workflow's main inline source contract passed after it was updated to expect normalized `launch_errno`, but the next standalone checker still asserted that raw `launch_status` was passed as the rollback callback status. Exact-head run #52692020397 failed only at step 17 on that obsolete expectation.
