@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Main HEAD before this follow-up: `08d7f97731e46c4f7f1be46a066a8b32f30c500a` (`test(rc): align launcher normalization integration checks`). Startup recovery and branch verification are complete; the frozen backup remains read-only.
+- Main HEAD before this follow-up: `a75ee5fc57914b155e0ca823359171441bfc5542` (`test(rc): align lifecycle status contracts with normalized results`). Startup recovery and branch verification are complete; the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -63,10 +63,13 @@ Earlier work:
 - Exact SHA `08d7f97731e46c4f7f1be46a066a8b32f30c500a` Actions completed: 13 related workflows passed. Three source-contract checks failed only because they expected obsolete call forms: Process inventory/lifecycle #52691391385 at step 91 expected raw telnetd `start_status`; watchdog #52691391423 at step 16 expected raw `launch_status`; PID1 notification queue #52691391404 at step 10 expected direct SCUT/MentoHUST eval. The current checker follow-up changes these expectations to normalized errno adapters; exact-head reruns are pending.
 - A further caller-backed audit found a separate real PPP issue for the next implementation slice: `ppp_wan_multiwan_start_rollback_stop()` returns the positive `eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")` child wait status directly to `vpn_client_pppd_start_policy_rollback_after_fence()`, whose callback contract interprets positive results as errno. Normalize it with `rc_service_eval_failure_errno()`, restore errno after diagnostics, and add a source-contract regression plus an explicit status-domain unit case.
 
+- Checker follow-up commit `a75ee5fc57914b155e0ca823359171441bfc5542` has exact-head runs: Process lifecycle #52692020493, watchdog #52692020397 and PID1 queue #52692020422 were IN_PROGRESS at the last query; AI handoff #52692020386 and workflow-size #52692020337 were also active. Recheck these exact SHAs; do not treat pending runs as failures.
+- This implementation slice fixes the PPP Multi-WAN rollback status-domain leak on the current commit: the `mwan.sh --cleanup` callback now returns normalized errno and keeps raw wait status only for diagnostics.
+
 ## Exact first action for the next GPT
 
 1. Inspect exact-head Actions for this checker follow-up, especially Process inventory/lifecycle, watchdog signal lifecycle and PID1 notification queue. Confirm the three stale assertions now pass; investigate and repair any remaining FAIL before advancing.
-2. Implement the identified PPP Multi-WAN rollback fix: normalize the `mwan.sh --cleanup` eval result before returning through the errno-style rollback callback; add the C status-domain case and assert the production callback wiring.
+2. Verify the PPP Multi-WAN rollback correction in this commit: the callback now normalizes the `mwan.sh --cleanup` eval result through `rc_service_eval_failure_errno()`, the C status-domain case is added, and the process-lifecycle workflow checks the production wiring.
 3. Continue the caller-backed audit for raw shell wait statuses passed to rollback, lock-finish or top-level result aggregation. Preserve raw diagnostic status separately from errno-style status and retain actual probe errno.
 3. Check XY-C1 image/TRX status on the latest production-source SHA separately; do not infer image validation from checker-only workflow passes.## Mandatory handoff checkpoint
 

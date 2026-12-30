@@ -1,3 +1,11 @@
+## 2026-12-30 — Normalize Multi-WAN PPP rollback cleanup status
+
+- Caller-backed review found `ppp_wan_multiwan_start_rollback_stop()` returned the positive child wait status from `eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")` directly. Its caller passes the result through `vpn_client_pppd_start_policy_rollback_after_fence()`, whose callback contract interprets positive values as errno, so a shell exit code could escape as a bogus errno.
+- The rollback now maps the eval result through `rc_service_eval_failure_errno()`, logs the raw wait status separately, restores the normalized errno after diagnostics and returns only the errno-style result. Added a focused status-domain unit case and a production callback wiring assertion to the existing process-lifecycle regression.
+- The C test and source contract are wired into the existing process-lifecycle workflow, which already watches both `net_ppp.c` and `service_start_status.c` for push and pull requests. No local compile was available; exact-head Actions are the required verification.
+
+---
+
 ## 2026-12-30 — Align exact-head lifecycle checks with normalized status contracts
 
 - The exact-SHA Actions for parent `08d7f97731e46c4f7f1be46a066a8b32f30c500a` completed with 13 related workflows passing and three checker failures: Process inventory/lifecycle #52691391385 (step 91), watchdog signal lifecycle #52691391423 (step 16), and PID 1 notification queue #52691391404 (step 10).

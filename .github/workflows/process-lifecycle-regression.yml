@@ -2205,6 +2205,7 @@ jobs:
 
           source = Path("trunk/user/rc/src/net_ppp.c").read_text()
           policy = Path("trunk/user/rc/src/ppp_callback_state_file.h").read_text()
+          status_test = Path("trunk/user/rc/src/tests/service_start_status.c").read_text()
           start = source.index("ppp_wan_session_generation_change(unsigned long *generation_out)")
           end = source.index("\nint\ninvalidate_wan_ppp_callback_session", start)
           generation_change = source[start:end]
@@ -2216,6 +2217,25 @@ jobs:
           assert "ftruncate(" not in generation_change
           assert "rename(staged_path, path)" in policy
           assert "open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)" in policy
+          rollback_start = source.index("ppp_wan_multiwan_start_rollback_stop(void *context)")
+          rollback_end = source.index("\\nstatic int\\nppp_wan_multiwan_start_rollback(void *context)", rollback_start)
+          rollback_stop = source[rollback_start:rollback_end]
+          rollback_stop_compact = "".join(rollback_stop.split())
+          assert "intstop_status,cleanup_status,cleanup_errno;" in rollback_stop_compact
+          assert rollback_stop_compact.index("errno=0;") < rollback_stop_compact.index(
+              'cleanup_status=eval("/usr/bin/mwan.sh","--rc-lifecycle-locked","--cleanup");'
+          ) < rollback_stop_compact.index(
+              "cleanup_errno=rc_service_eval_failure_errno(cleanup_status,errno);"
+          )
+          assert (
+              'logmessage(LOGNAME,"Multi-WAN cleanup command failed '
+              '(wait_status=%d, errno=%d)",cleanup_status,cleanup_errno);'
+          ) in rollback_stop_compact
+          assert rollback_stop_compact.index("errno=cleanup_errno;") < rollback_stop_compact.index(
+              "returncleanup_errno;"
+          )
+          assert "returncleanup_status;" not in rollback_stop_compact
+          assert "test_multiwan_cleanup_eval_wait_status_is_errno_normalized" in status_test
           print("PPP stable sidecar lock and atomic generation publication contract: PASS")
           PY
 

@@ -1249,7 +1249,7 @@ static int
 ppp_wan_multiwan_start_rollback_stop(void *context)
 {
 	char *services[] = { "pppd", NULL };
-	int stop_status, cleanup_status;
+	int stop_status, cleanup_status, cleanup_errno;
 
 	(void)context;
 	stop_status = kill_services(services, 5, 1);
@@ -1260,9 +1260,14 @@ ppp_wan_multiwan_start_rollback_stop(void *context)
 	errno = 0;
 	cleanup_status = eval(
 		"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup");
-	if (cleanup_status != 0)
-		return cleanup_status > 0 ? cleanup_status :
-			(errno > 0 ? errno : EIO);
+	cleanup_errno = rc_service_eval_failure_errno(cleanup_status, errno);
+	if (cleanup_errno != 0) {
+		logmessage(LOGNAME,
+			   "Multi-WAN cleanup command failed (wait_status=%d, errno=%d)",
+			   cleanup_status, cleanup_errno);
+		errno = cleanup_errno;
+		return cleanup_errno;
+	}
 	return 0;
 }
 

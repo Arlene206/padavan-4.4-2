@@ -68,6 +68,21 @@ test_eval_child_exit_status_is_not_errno(void)
 }
 
 static void
+test_multiwan_cleanup_eval_wait_status_is_errno_normalized(void)
+{
+	int cleanup_callback_status;
+
+	/* The rollback callback contract is an errno, never a child wait status. */
+	cleanup_callback_status = rc_service_eval_failure_errno(37, 0);
+	assert(cleanup_callback_status == EIO);
+	assert(cleanup_callback_status != 37);
+
+	/* A genuine eval(3) execution error remains authoritative. */
+	cleanup_callback_status = rc_service_eval_failure_errno(-1, ENOENT);
+	assert(cleanup_callback_status == ENOENT);
+}
+
+static void
 test_start_status_errno_normalizes_both_encoded_conventions(void)
 {
 	assert(rc_service_start_status_errno(-EINVAL, 0) == EINVAL);
@@ -1429,6 +1444,7 @@ main(void)
 	test_service_stop_errno_is_scoped_to_each_operation();
 	test_service_start_failure_errno_is_captured_before_diagnostics();
 	test_eval_child_exit_status_is_not_errno();
+	test_multiwan_cleanup_eval_wait_status_is_errno_normalized();
 	test_start_status_errno_normalizes_both_encoded_conventions();
 	test_start_failure_recorder_preserves_first_status_and_errno();
 	test_first_negative_start_errno_is_captured_only_for_first_failure();
