@@ -1114,8 +1114,9 @@ require('$(ROMFSINST) -p +x $(THISDIR)/zerotier.sh /usr/bin/zerotier.sh' in make
         "ROMFS must install the exercised ZeroTier launcher")
 start = function_body(services, "int start_zerotier(void)")
 start_compact = "".join(start.split())
-require('#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER)' in services and
-        'services_eval_script_action_status("ZeroTier", "/usr/bin/zerotier.sh", "stop")' in services and
+services_compact = "".join(services.split())
+require('#ifdefined(APP_SCUT)||defined(APP_MENTOHUST)||defined(APP_SHADOWSOCKS)||defined(APP_TTYD)||defined(APP_ZEROTIER)||defined(APP_ALDRIVER)' in services_compact and
+        'services_eval_script_action_status("ZeroTier","/usr/bin/zerotier.sh","stop")' in services_compact and
         'service_nvram_match_status("zerotier_enable","1",0,&zerotier_enabled);' in start_compact and
         'if(config_status!=0)returnconfig_status;' in start_compact and
         'if(!zerotier_enabled)return0;' in start_compact and
@@ -1124,7 +1125,8 @@ require('#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSO
         'nvram_match("zerotier_enable", "1")' not in start,
         "RC ZeroTier start wrapper must propagate checked enable-read and launch statuses and preserve exact disabled mode")
 stop = function_body(services, "int stop_zerotier(void)")
-require('return services_eval_script_action_status("ZeroTier", "/usr/bin/zerotier.sh", "stop");' in stop and
+stop_compact = "".join(stop.split())
+require('returnservices_eval_script_action_status("ZeroTier","/usr/bin/zerotier.sh","stop");' in stop_compact and
         'int stop_zerotier(void);' in rc_header,
         "RC ZeroTier stop wrapper must propagate launcher status")
 restart_start = services.rfind("int restart_zerotier(void)")

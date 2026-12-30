@@ -1,3 +1,9 @@
+## 2026-12-30 — Align lifecycle checkers with normalized launcher adapters
+
+- Exact-head push checks on `ed2700add5c675bc7f9846fa88e8d9e037e42bf8` exposed stale source expectations, not production regressions: ZeroTier's focused checker still expected the old helper feature guard / single-line call; AliyunDrive's focused checker compared multiline adapter calls without whitespace normalization; the PID 1 workflow still required raw ttyd, ZeroTier and AliyunDrive `eval()` returns after those callers had migrated to the shared errno adapter.
+- Updated the focused checkers and PID 1 workflow contracts to require the exact normalized adapter calls while retaining the checked enable selector, protected-listener authorization and ordering assertions. Checker/workflow only; production C and shell behavior are unchanged.
+- Re-run the exact-head ZeroTier (#52698676851), AliyunDrive WebDAV (#52698677167), PID 1 queue (#52698676848), and Process inventory (#52698677152) checks on the resulting main SHA. The first three failures were confirmed at their final source-contract assertions; Process inventory was still in progress at the last query.
+
 ## 2026-12-30 — Normalize AliyunDrive WebDAV RC lifecycle wait statuses
 
 - Caller and launcher review confirmed AliyunDrive WebDAV stop/start/restart are surfaced through service-stop aggregation, fatal protected-listener boot containment and RC notification dispatch. The shell launcher serializes each public operation under its own lifecycle lock and rechecks enable/config state inside restart.
