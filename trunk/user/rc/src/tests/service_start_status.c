@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 
 #include "service_start_status.h"
@@ -90,6 +91,7 @@ test_start_status_errno_normalizes_both_encoded_conventions(void)
 	assert(rc_service_start_status_errno(EACCES, ENOENT) == EACCES);
 	assert(rc_service_start_status_errno(-1, ENOENT) == ENOENT);
 	assert(rc_service_start_status_errno(-1, 0) == EIO);
+	assert(rc_service_start_status_errno(INT_MIN, EACCES) == EIO);
 	assert(rc_service_start_status_errno(0, 0) == EIO);
 }
 
@@ -136,6 +138,14 @@ test_start_failure_recorder_preserves_first_status_and_errno(void)
 		&first_status, &first_errno, -ENODEV, EBUSY);
 	assert(first_status == -ENODEV);
 	assert(first_errno == ENODEV);
+
+	/* INT_MIN cannot represent -errno and must not overflow normalization. */
+	first_status = 0;
+	first_errno = 0;
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, INT_MIN, EACCES);
+	assert(first_status == INT_MIN);
+	assert(first_errno == EIO);
 }
 
 static void

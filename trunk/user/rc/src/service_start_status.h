@@ -2,6 +2,7 @@
 #define RC_SERVICE_START_STATUS_H
 
 #include <errno.h>
+#include <limits.h>
 
 /* logmessage()/syslog may overwrite errno; restore the lifecycle failure. */
 static inline void
@@ -57,6 +58,9 @@ rc_service_eval_failure_errno(int status, int operation_errno)
 static inline int
 rc_service_start_status_errno(int status, int operation_errno)
 {
+	/* Negating INT_MIN is undefined and cannot yield a positive errno. */
+	if (status == INT_MIN)
+		return EIO;
 	if (status < -1)
 		return -status;
 	if (status > 0)

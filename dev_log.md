@@ -1,3 +1,10 @@
+## 2026-12-30 — Guard service-start errno normalization against INT_MIN
+
+- Reviewed the shared RC startup-error contract after DHCP/bridge error propagation. `rc_service_start_status_errno()` decodes negative errno-style statuses with `-status` but did not guard `INT_MIN`; negating it is signed-overflow undefined behavior. The helper is used by first-failure recorders, and the adjacent wireless-module probe helper already guards the same edge.
+- Added an `INT_MIN` guard that returns EIO because no positive errno can be represented. Added direct-normalizer and first-failure-recorder regressions while retaining the original status for diagnosis.
+- Wired `tests/service_start_status.c` into the storage errno workflow with GNU89, `-Werror`, ASan and UBSan so the INT_MIN case executes under `UBSAN_OPTIONS=halt_on_error=1`.
+- No local compiler was available. Exact-head Actions on the resulting commit are the automated gate; no firmware or physical-router result is inferred.
+
 ## 2026-12-30 — Match mandatory handoff checkpoint heading exactly
 
 - Exact-head AI handoff run #52723905181 on `9a73be6e304b5c64aa62ead6f4069b10281b21a1` still failed the checkpoint contract. The updated section contained the correct sentence, but its heading said `Mandatory end-of-session handoff checkpoint`; the validator requires the exact contiguous heading text `Mandatory handoff checkpoint`.
