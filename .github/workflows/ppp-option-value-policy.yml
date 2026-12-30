@@ -50,6 +50,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           root = Path(".")
           read_source = lambda path: (root / path).read_text(encoding="latin-1")
@@ -63,7 +64,7 @@ jobs:
           pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
           pppd_pptp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c")
           pppoe_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c")
-          assert '"rp_pppoe_sess", o_string, &existingSession' in pppoe_plugin
+          assert re.search(r'\{\s*"rp_pppoe_sess"\s*,\s*o_string\s*,\s*&existingSession', pppoe_plugin)
           assert "if (existingSession)" in pppoe_plugin
           assert "conn->session = htons(ses);" in pppoe_plugin
           assert "conn->peerEth[i]" in pppoe_plugin
