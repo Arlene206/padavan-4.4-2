@@ -380,6 +380,42 @@ test_driver_disconnect_error_policy(void)
 }
 
 
+
+static int
+test_reset_result_policy(void)
+{
+    enum {
+        TEST_LIBUSB_SUCCESS = 0,
+        TEST_LIBUSB_ERROR_NO_DEVICE = -4,
+        TEST_LIBUSB_ERROR_NOT_FOUND = -5,
+        TEST_LIBUSB_ERROR_NOT_SUPPORTED = -12,
+        TEST_LIBUSB_ERROR_TIMEOUT = -7,
+        TEST_LIBUSB_ERROR_OTHER = -99
+    };
+
+    if (!usb_modeswitch_reset_result_is_successful(
+            TEST_LIBUSB_SUCCESS, TEST_LIBUSB_SUCCESS,
+            TEST_LIBUSB_ERROR_NOT_FOUND, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        !usb_modeswitch_reset_result_is_successful(
+            TEST_LIBUSB_ERROR_NOT_FOUND, TEST_LIBUSB_SUCCESS,
+            TEST_LIBUSB_ERROR_NOT_FOUND, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        !usb_modeswitch_reset_result_is_successful(
+            TEST_LIBUSB_ERROR_NO_DEVICE, TEST_LIBUSB_SUCCESS,
+            TEST_LIBUSB_ERROR_NOT_FOUND, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_reset_result_is_successful(
+            TEST_LIBUSB_ERROR_NOT_SUPPORTED, TEST_LIBUSB_SUCCESS,
+            TEST_LIBUSB_ERROR_NOT_FOUND, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_reset_result_is_successful(
+            TEST_LIBUSB_ERROR_TIMEOUT, TEST_LIBUSB_SUCCESS,
+            TEST_LIBUSB_ERROR_NOT_FOUND, TEST_LIBUSB_ERROR_NO_DEVICE) ||
+        usb_modeswitch_reset_result_is_successful(
+            TEST_LIBUSB_ERROR_OTHER, TEST_LIBUSB_SUCCESS,
+            TEST_LIBUSB_ERROR_NOT_FOUND, TEST_LIBUSB_ERROR_NO_DEVICE))
+        return fail("reset success must require success or an actual detach/re-enumeration result");
+
+    return 0;
+}
+
 static int
 test_reset_terminal_error_policy(void)
 {
@@ -1157,9 +1193,10 @@ main(void)
     if (test_driver_disconnect_error_policy() != 0)
         return 1;
     puts("USB modeswitch disconnected-device driver error policy: PASS");
-    if (test_reset_terminal_error_policy() != 0)
+    if (test_reset_terminal_error_policy() != 0 ||
+        test_reset_result_policy() != 0)
         return 1;
-    puts("USB modeswitch reset terminal-error policy: PASS");
+    puts("USB modeswitch reset terminal-error and outcome policy: PASS");
     if (test_transfer_disconnect_error_policy() != 0)
         return 1;
     puts("USB modeswitch transfer disconnect error policy: PASS");

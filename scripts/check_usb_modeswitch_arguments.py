@@ -442,8 +442,8 @@ if '#include "usb_modeswitch_reset_policy.h"' not in source or \
    "usb_modeswitch_reset_error_is_terminal" not in reset_policy or \
    "test_reset_terminal_error_policy" not in test:
     fail("USB reset retry policy must be shared by production and regression tests")
-reset_start = source.index("void resetUSB ()")
-reset_end = source.index("int switchSendMessage", reset_start)
+reset_start = source.index("int resetUSB ()")
+reset_end = source.index("wait_for_release_delay", reset_start)
 reset = source[reset_start:reset_end]
 reset_call = reset.index("success = libusb_reset_device(devh);")
 reset_terminal = reset.index(
@@ -451,12 +451,23 @@ reset_terminal = reset.index(
 )
 reset_break = reset.index("break;", reset_terminal)
 reset_retry_limit = reset.index("if (bpoint > 100)", reset_terminal)
-reset_close = reset.index("libusb_close(devh);", reset_break)
+reset_result = reset.index("usb_modeswitch_reset_result_is_successful(", reset_retry_limit)
+reset_close = reset.index("libusb_close(devh);", reset_result)
 reset_null = reset.index("devh = NULL;", reset_close)
-if not reset_call < reset_terminal < reset_break < reset_retry_limit < reset_close < reset_null:
-    fail("USB reset must stop retrying terminal errors and close/clear the invalidated handle")
-if "resetUSB();\n\t\tdevh = NULL;" in source:
-    fail("main must not discard the reset handle before resetUSB closes it")
+if not reset_call < reset_terminal < reset_break < reset_retry_limit < reset_result < reset_close < reset_null:
+    fail("USB reset must stop retrying terminal errors, classify the final result and close the handle")
+if "return reset_status ? 0 : -1;" not in reset[reset_result:]:
+    fail("USB reset must return failure for unsupported or retry-exhausted reset attempts")
+main_reset_gate = source.index("if (ResetUSB && resetUSB() != 0)")
+main_reset_return = source.index("return EXIT_FAILURE;", main_reset_gate)
+main_success_check = source.rindex("if (CheckSuccess)")
+if not main_reset_gate < main_reset_return < main_success_check:
+    fail("USB reset failures must abort before mode-switch success detection")
+if "test_reset_result_policy" not in test or \
+   "USB modeswitch reset terminal-error and outcome policy: PASS" not in test:
+    fail("USB reset outcome classification requires a regression decision table")
+if "usb_modeswitch_reset_result_is_successful" not in reset_policy:
+    fail("USB reset result classification must be shared by production and tests")
 
 
 option_case = 'case "$1" in' + chr(10) + chr(9) + '--*)'

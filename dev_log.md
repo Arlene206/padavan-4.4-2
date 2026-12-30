@@ -1,3 +1,12 @@
+## 2026-12-31 02:34 UTC+8 — Propagate USB reset failure to the caller
+
+- Review found `resetUSB()` returned `void`: `LIBUSB_ERROR_NOT_SUPPORTED` stopped retries and closed the handle without failing the command, and retry exhaustion replaced the last negative error with positive 1 before leaving the loop. `main()` therefore continued through success handling after a requested reset had not occurred.
+- Change `resetUSB()` to return status. Only `LIBUSB_SUCCESS`, `LIBUSB_ERROR_NOT_FOUND` (device re-enumeration) and `LIBUSB_ERROR_NO_DEVICE` (device disappearance) are acceptable outcomes. Unsupported reset and other errors, including exhaustion of the retry budget, return failure after the handle is closed exactly once.
+- `main()` now prints the sysmode failure token, calls `close_all()` and returns `EXIT_FAILURE` before success detection when a requested reset fails.
+- Added a shared policy function plus GNU89 C decision-table cases for success, re-enumeration, disconnect, unsupported reset, timeout and generic errors; Python source contract verifies the result gate precedes `checkSuccess()`.
+- Parent SHA `bd189ae1cfb983ea4c5922d9a8f1b25ef7c5452c`: USB #52813736152 PASS, AI docs #52813735817 PASS, HTTPD #52813735738 PASS, 802.1x #52813735933 PASS, and all seven triggered MiniUPnP workflows PASS. Parent source SHA `3ad51d4...` Process/NVRAM/AI docs PASS; XY-C1 #52813321773 still IN_PROGRESS at last poll. Current reset change is uncommitted at entry to Actions; no local compiler or hardware result.
+- Paths: `trunk/user/usb-modeswitch/usb_modeswitch.c`, `trunk/user/usb-modeswitch/usb_modeswitch_reset_policy.h`, `trunk/user/usb-modeswitch/tests/argument_bounds.c`, `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `bd189ae1cfb983ea4c5922d9a8f1b25ef7c5452c`.
+
 ## 2026-12-31 02:21 UTC+8 — Fix whitespace matching in USB already-active source contract
 
 - Exact USB modeswitch run #52813321805 on `3ad51d4049e9d67880d7efe2530b914eff092ecb` FAILED only at the final Python source-contract step. GNU89/libusb production syntax, the ASan/UBSan policy harness (including the new already-active decision table) and POSIX wrapper syntax all PASS.

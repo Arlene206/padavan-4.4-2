@@ -974,8 +974,12 @@ int main(int argc, char **argv)
 		devh = NULL;
 	}
 
-	if (ResetUSB) {
-		resetUSB();
+	if (ResetUSB && resetUSB() != 0) {
+		SHOW_PROGRESS(output,"USB reset failed; aborting mode switch\n");
+		if (sysmode)
+			printf("fail:\n");
+		close_all();
+		return EXIT_FAILURE;
 	}
 
 	if (searchMode == SEARCH_BUSDEV && sysmode) {
@@ -1217,14 +1221,15 @@ int findMBIMConfig(int vendor, int product, int mode)
 	return matched_device ? -1 : 0;
 }
 
-void resetUSB ()
+int resetUSB ()
 {
 	int success;
+	int reset_status;
 	int bpoint = 0;
 
 	if (!devh) {
 		fprintf(output,"Device handle empty, skip USB reset\n");
-		return;
+		return 0;
 	}
 	if (show_progress) {
 		fprintf(output,"Reset USB device ");
@@ -1249,11 +1254,14 @@ void resetUSB ()
 		if (bpoint > 100) {
 			SHOW_PROGRESS(output," Reset USB device failed with error %d", success);
 			fprintf(stderr,"Reset USB device failed with error %d", success);
-			success = 1;
+			break;
 		}
 	} while (success < 0);
 
-	if ( success == 0 )
+	reset_status = usb_modeswitch_reset_result_is_successful(
+		success, LIBUSB_SUCCESS, LIBUSB_ERROR_NOT_FOUND,
+		LIBUSB_ERROR_NO_DEVICE);
+	if (reset_status && success == LIBUSB_SUCCESS)
 		SHOW_PROGRESS(output,"\n Device was reset\n");
 
 	/*
@@ -1265,6 +1273,7 @@ void resetUSB ()
 		libusb_close(devh);
 		devh = NULL;
 	}
+	return reset_status ? 0 : -1;
 }
 
 
