@@ -7,6 +7,7 @@ on:
       - "trunk/user/rc/src/ppp_option_value_policy.h"
       - "trunk/user/rc/src/tests/ppp_option_value_policy.c"
       - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/rc/src/vpn_client.c"
       - "trunk/user/xl2tpd/src/xl2tpd.c"
       - "trunk/user/xl2tpd/src/network.c"
       - "trunk/user/xl2tpd/src/Makefile"
@@ -77,6 +78,7 @@ jobs:
           policy = read_source("trunk/user/rc/src/ppp_option_value_policy.h")
           test = read_source("trunk/user/rc/src/tests/ppp_option_value_policy.c")
           net = read_source("trunk/user/rc/src/net_ppp.c")
+          vpn_client = read_source("trunk/user/rc/src/vpn_client.c")
           pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
           pppd_upap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/upap.c")
           pppd_auth = read_source("trunk/user/pppd/ppp-2.4.7/pppd/auth.c")
@@ -306,6 +308,15 @@ jobs:
           generated_user = launch.index('ppp_options_write_quoted(fp, "user"')
           generated_password = launch.index('ppp_options_write_quoted(fp, "password"')
           assert generated_user < generated_password < custom_options
+          assert "ppp_option_text_escape_alloc(custom_options," in vpn_client
+          assert "&pending.pppd_options) != 0" in vpn_client
+          vpnc_user_line = "fprintf(fp, \"user '%s'\\n\", config.user_line)"
+          vpnc_password_line = "fprintf(fp, \"password '%s'\\n\", config.pass_line)"
+          vpnc_options_line = "fprintf(fp, \"%s\\n\", config.pppd_options)"
+          vpnc_generated_user = vpn_client.index(vpnc_user_line)
+          vpnc_generated_password = vpn_client.index(vpnc_password_line)
+          vpnc_custom_options = vpn_client.index(vpnc_options_line)
+          assert vpnc_generated_user < vpnc_generated_password < vpnc_custom_options
           # Both occurrences share options-file priority; PPPD rejects only
           # strictly lower-priority replacements, so equal-priority text wins.
           assert "if (prio < mainopt->priority)" in pppd_options
