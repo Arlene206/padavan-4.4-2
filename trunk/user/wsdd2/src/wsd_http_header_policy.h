@@ -366,7 +366,120 @@ wsd_http_content_type_header_value(const char *line, const char **value)
 	return 1;
 }
 
-/* Media type tokens are case-insensitive; tolerate trailing optional WS. */
+/*
+ * HTTP token characters (RFC 9110 tchar). Parameter names and unquoted
+ * parameter values use this grammar; explicit ASCII checks avoid locale
+ * dependent ctype behavior on arbitrary header bytes.
+ */
+static inline int
+wsd_http_token_character(unsigned char value)
+{
+	return (value >= '0' && value <= '9') ||
+	       (value >= 'A' && value <= 'Z') ||
+	       (value >= 'a' && value <= 'z') ||
+	       value == '!' || value == '#' || value == '$' ||
+	       value == '%' || value == '&' || value == '\'' ||
+	       value == '*' || value == '+' || value == '-' ||
+	       value == '.' || value == '^' || value == '_' ||
+	       value == '`' || value == '|' || value == '~';
+}
+
+static inline const unsigned char *
+wsd_http_skip_ows(const unsigned char *value)
+{
+	while (*value == ' ' || *value == '\t')
+		++value;
+	return value;
+}
+
+/* Consume one RFC quoted-string, including quoted-pair escapes. */
+static inline int
+wsd_http_parse_quoted_string(const unsigned char **cursor)
+{
+	const unsigned char *value;
+
+	if (!cursor || !*cursor || **cursor != '"') {
+		errno = EINVAL;
+		return -1;
+	}
+	value = *cursor + 1;
+	while (*value) {
+		if (*value == '"') {
+			*cursor = value + 1;
+			return 0;
+		}
+		if (*value == '\\') {
+			unsigned char escaped = value[1];
+
+			if (!(escaped == '\t' || escaped == ' ' ||
+			      (escaped >= 0x21 && escaped <= 0x7e) ||
+			      escaped >= 0x80)) {
+				errno = EINVAL;
+				return -1;
+			}
+			value += 2;
+			continue;
+		}
+		if (*value == '\t' || *value == ' ' || *value == '!' ||
+		    (*value >= '#' && *value <= '[') ||
+		    (*value >= ']' && *value <= '~') || *value >= 0x80) {
+			++value;
+			continue;
+		}
+		errno = EINVAL;
+		return -1;
+	}
+	errno = EINVAL;
+	return -1;
+}
+
+/*
+ * Accept syntactically valid semicolon-delimited media-type parameters.
+ * SOAP 1.2 registers optional "charset" and "action" parameters; the server
+ * uses the SOAP envelope for dispatch and therefore validates MIME syntax
+ * without interpreting unrelated parameter semantics.
+ */
+static inline int
+wsd_http_content_type_parameters_valid(const char *parameters)
+{
+	const unsigned char *cursor = (const unsigned char *)parameters;
+
+	if (!cursor) {
+		errno = EINVAL;
+		return 0;
+	}
+	cursor = wsd_http_skip_ows(cursor);
+	while (*cursor) {
+		if (*cursor != ';')
+			return 0;
+		cursor = wsd_http_skip_ows(cursor + 1);
+		if (!wsd_http_token_character(*cursor))
+			return 0;
+		while (wsd_http_token_character(*cursor))
+			++cursor;
+		cursor = wsd_http_skip_ows(cursor);
+		if (*cursor != '=')
+			return 0;
+		cursor = wsd_http_skip_ows(cursor + 1);
+		if (*cursor == '"') {
+			if (wsd_http_parse_quoted_string(&cursor) != 0)
+				return 0;
+		} else {
+			if (!wsd_http_token_character(*cursor))
+				return 0;
+			while (wsd_http_token_character(*cursor))
+				++cursor;
+		}
+		cursor = wsd_http_skip_ows(cursor);
+	}
+	return 1;
+}
+
+/*
+ * Media type tokens are case-insensitive. Permit valid MIME parameters and
+ * trailing optional whitespace while rejecting malformed or comma-joined
+ * values rather than accepting an ambiguous Content-Type.
+ */
 static inline int
 wsd_http_content_type_is_soap(const char *value)
 {
@@ -379,9 +492,7 @@ wsd_http_content_type_is_soap(const char *value)
 	if (strncasecmp(value, media_type, length) != 0)
 		return 0;
 	value += length;
-	while (*value == ' ' || *value == '\t')
-		++value;
-	return *value == '\0';
+	return wsd_http_content_type_parameters_valid(value);
 }
 
 /* This endpoint accepts bounded Content-Length bodies, not transfer coding. */

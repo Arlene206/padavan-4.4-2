@@ -56,6 +56,15 @@ assert "Unsupported or duplicate Content-Type" in parser
 assert "wsd_http_content_type_header_value" in POLICY
 assert "wsd_http_content_type_is_soap" in POLICY
 assert "test_content_type_header_field_variants" in TEST
+assert "test_content_type_media_parameters" in TEST
+for token in (
+    "wsd_http_token_character",
+    "wsd_http_skip_ows",
+    "wsd_http_parse_quoted_string",
+    "wsd_http_content_type_parameters_valid",
+):
+    assert token in POLICY, token
+assert "wsd_http_content_type_parameters_valid(value)" in POLICY
 assert "atoi(val)" not in parser
 assert "wsd_http_read_exact(fd, buf, &len, contentlength)" not in parser
 assert re.search(r"memmove\(buf, p, len\); p = buf;", parser), parser

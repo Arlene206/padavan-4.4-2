@@ -147,6 +147,35 @@ test_content_type_header_field_variants(void)
 }
 
 static void
+test_content_type_media_parameters(void)
+{
+	assert(wsd_http_content_type_is_soap(
+		"application/soap+xml; charset=utf-8"));
+	assert(wsd_http_content_type_is_soap(
+		"application/soap+xml; action=\"urn:example:action;part=1\""));
+	assert(wsd_http_content_type_is_soap(
+		"application/soap+xml \t; charset = \"utf-8\" \t"));
+	assert(wsd_http_content_type_is_soap(
+		"application/soap+xml; x-empty=\"\""));
+
+	assert(!wsd_http_content_type_is_soap("application/soap+xml;"));
+	assert(!wsd_http_content_type_is_soap(
+		"application/soap+xml; charset"));
+	assert(!wsd_http_content_type_is_soap(
+		"application/soap+xml; charset="));
+	assert(!wsd_http_content_type_is_soap(
+		"application/soap+xml; charset=utf-8, text/xml"));
+	assert(!wsd_http_content_type_is_soap(
+		"application/soap+xml; action=\"unterminated"));
+	assert(!wsd_http_content_type_is_soap(
+		"application/soap+xml; invalid@name=value"));
+	assert(!wsd_http_content_type_is_soap(
+		"application/soap+xml; charset=\"bad\nvalue\""));
+	assert(!wsd_http_content_type_is_soap(
+		"application/soap+xml trailing"));
+}
+
+static void
 test_transfer_encoding_is_rejected(void)
 {
 	assert(wsd_http_is_transfer_encoding_header("Transfer-Encoding: chunked"));
@@ -301,6 +330,7 @@ main(void)
 	test_content_length();
 	test_content_length_header_field_variants();
 	test_content_type_header_field_variants();
+	test_content_type_media_parameters();
 	test_transfer_encoding_is_rejected();
 	test_fragmented_line_and_body();
 	test_unterminated_line_is_bounded();
