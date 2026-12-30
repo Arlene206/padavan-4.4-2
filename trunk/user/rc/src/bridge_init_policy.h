@@ -2,6 +2,7 @@
 #define RC_BRIDGE_INIT_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 
 typedef struct {
 	int first_status;
@@ -79,6 +80,9 @@ rc_bridge_init_operation_status(int operation_status, int operation_errno)
 {
 	if (operation_status >= 0)
 		return operation_status;
+	/* INT_MIN has no representable positive errno; never negate it. */
+	if (operation_status == INT_MIN)
+		return EIO;
 	if (operation_status < -1)
 		return -operation_status;
 	return operation_errno > 0 ? operation_errno : EIO;
@@ -106,6 +110,9 @@ rc_bridge_init_guest_isolation_status(int operation_status,
 {
 	if (operation_status == 0)
 		return 0;
+	/* A malformed negative status must not trigger signed overflow. */
+	if (operation_status == INT_MIN)
+		return EIO;
 	if (operation_status == -EIO)
 		return operation_errno > 0 ? operation_errno : EIO;
 	return operation_status > 0 ? operation_status : -operation_status;

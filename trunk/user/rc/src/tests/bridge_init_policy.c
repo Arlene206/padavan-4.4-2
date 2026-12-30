@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include "bridge_init_policy.h"
@@ -1154,6 +1155,8 @@ test_legacy_bridge_operation_errno_is_normalized_before_recording(void)
 	assert(rc_bridge_init_operation_status(-1, EACCES) == EACCES);
 	assert(rc_bridge_init_operation_status(-1, 0) == EIO);
 	assert(rc_bridge_init_operation_status(-EINVAL, EACCES) == EINVAL);
+	/* Invalid negative status values must not overflow during normalization. */
+	assert(rc_bridge_init_operation_status(INT_MIN, EACCES) == EIO);
 
 	/* The normalized errno survives later diagnostics in the first-error record. */
 	rc_bridge_init_status_reset(&status);
@@ -1172,6 +1175,7 @@ test_guest_isolation_aggregate_errno_is_preserved(void)
 	assert(rc_bridge_init_guest_isolation_status(-EIO, 0) == EIO);
 	assert(rc_bridge_init_guest_isolation_status(ENODEV, EACCES) == ENODEV);
 	assert(rc_bridge_init_guest_isolation_status(-EINVAL, EACCES) == EINVAL);
+	assert(rc_bridge_init_guest_isolation_status(INT_MIN, EACCES) == EIO);
 }
 
 
