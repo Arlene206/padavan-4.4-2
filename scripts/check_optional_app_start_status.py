@@ -2324,8 +2324,11 @@ def check_optional_daemon_stop_errno_preservation():
     compact_test = "".join(test.split())
     for token in (
         "test_stop_failure_preserves_primary_errno",
+        "test_stop_launcher_wait_status_is_normalized_before_postcondition",
         "EPERM,PROCESS_PRESENCE_UNKNOWN,EACCES",
         "PROCESS_PRESENCE_RUNNING,0)==EBUSY",
+        "rc_service_eval_failure_errno(127,0)==EIO",
+        "optional_daemon_stop_complete(command_status,PROCESS_PRESENCE_ABSENT)==EIO",
     ):
         assert token in compact_test, token
 
@@ -2334,8 +2337,18 @@ def check_optional_daemon_stop_errno_preservation():
         ("stop_iperf3(void)", 'eval("/usr/bin/iperf3.sh","stop")'),
     ):
         body = "".join(extract_c_function_body(services, function).split())
-        assert body.index("errno=0;") < body.index(launcher)
-        assert body.index(launcher) < body.index("optional_daemon_stop_status(")
+        clear_errno = body.index("errno=0;")
+        launch = body.index(launcher)
+        capture_errno = body.index("command_errno=errno;", launch)
+        normalize = body.index(
+            "command_status=rc_service_eval_failure_errno(command_status,command_errno);",
+            capture_errno,
+        )
+        restore_errno = body.index("errno=command_status;", normalize)
+        postcondition = body.index("optional_daemon_stop_status(", restore_errno)
+        assert "intcommand_status,command_errno;" in body
+        assert clear_errno < launch < capture_errno < normalize
+        assert normalize < restore_errno < postcondition
 
 
 def check_shadowsocks_detached_worker_rollback_diagnostics():
