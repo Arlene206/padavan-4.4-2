@@ -503,7 +503,7 @@ assert 'process_presence_start_pidfile_ready(state,match)' in _ready_scan_compac
 assert _start_watchdog.count('watchdog_process_scan(&snapshot, &scan_error)') == 1
 assert 'watchdog_process_ready_scan(&scan_error)' in _start_watchdog
 for marker in (
-    'launch_status, launch_errno, "launcher"',
+    'launch_errno, launch_errno, "launcher"',
     'wait_status, wait_errno, "initial readiness wait"',
     '-1, scan_error, "process inventory"',
     '-1, EIO, "invalid process inventory state"',

@@ -191,7 +191,7 @@ jobs:
           assert 'httpd_nvram_set_int_status("httpd_started", started, 1)' in started_writer
           assert "launch_status = _eval(httpd_argv, NULL, 0, NULL);" in start
           assert "int launch_status, launch_errno, attempt" in start
-          assert 'return httpd_start_failure_recover(launch_status, "launcher");' in start
+          assert 'return httpd_start_failure_recover(launch_errno, "launcher");' in start
           launcher = start.index("launch_status = _eval(httpd_argv, NULL, 0, NULL);")
           launcher_failure = start.index("if (launch_status != 0)", launcher)
           launcher_errno_capture = start.index(
@@ -209,7 +209,7 @@ jobs:
               "rc_service_lifecycle_restore_errno(launch_errno);", launcher_log
           )
           launcher_recovery = start.index(
-              'return httpd_start_failure_recover(launch_status, "launcher");',
+              'return httpd_start_failure_recover(launch_errno, "launcher");',
               launcher_errno_restore_after_log,
           )
           initial_wait_after_launcher = start.index(

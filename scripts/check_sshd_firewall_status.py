@@ -177,7 +177,7 @@ assert "start_errno = rc_service_eval_failure_errno(start_status, errno);" in st
 assert "errno = start_errno;" in start
 assert 'logmessage(LOGNAME, "SSH launcher failed (status=%d, errno=%d)",' in start
 assert "start_status, start_errno);" in start
-assert 'sshd_start_failure_recover(start_status, "launcher", NULL, NULL)' in start
+assert 'sshd_start_failure_recover(start_errno, "launcher", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(start_status, "initial startup", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(-1, "process inventory", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(start_status, "retry", NULL, NULL)' in start
@@ -207,7 +207,7 @@ launcher_log = start.index(
 )
 launcher_errno_restore_after_log = start.index("errno = start_errno;", launcher_log)
 launcher_recovery = start.index(
-    'return sshd_start_failure_recover(start_status, "launcher", NULL, NULL);',
+    'return sshd_start_failure_recover(start_errno, "launcher", NULL, NULL);',
     launcher_errno_restore_after_log,
 )
 assert (

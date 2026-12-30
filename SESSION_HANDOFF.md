@@ -31,9 +31,9 @@ Production fixes completed:
 - Checker-only follow-ups: `9847301c17aa441233439cdaf0c1ff38f5b07148`, `252186e9e6780a59ea9d37adc3b0018196257c5e`, `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`, `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`, `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`, `9c7e4199fb83081d29d3360da2e70af61bc8d49b`, `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`.
 
 Current exact-head checkpoint:
-- Process lifecycle regression run #52690273071 on SHA `670d6505f677a927de272003ce5a0ae453ce90e5` failed only at step 91 in `check_optional_app_start_status.py`: the checker verified a normalized launcher rollback call and then used an overbroad whole-function negative search that also rejected later, valid errno-style probe statuses. This commit narrows the check to the launcher-failure call and removes similarly overbroad negatives in the new source integration block; no production C changes.
-- Main source commit `606aba9c9d4ce1c24e446747b3bcda5f6b83a939` normalized child wait-status leaks in watchdog, GPIO, networkmap, telnetd, sshd, HTTPD, DNSMasq start/restart, MiniUPnP, Inadyn, OpenVPN server/client and multi-WAN PPPoE cleanup. It added source-contract assertions in `check_process_lifecycle_integration.py`; exact-SHA Actions were not visible at first query.
-- XY-C1 firmware validation on prior SHA `1e99c0274eae382192d449edd755e99f2fcebb42` subsequently completed successfully (the earlier status had shown step 58 still running). Its build/TRX workflow passed. On `1e99c`, Process inventory and AI handoff passed; Process aggregate was cancelled before starting. PID1 notification queue and USB storage hotplug had reported independent failures and still need their logs examined before any claim they are code regressions.
+- Parent source SHA `606aba9c9d4ce1c24e446747b3bcda5f6b83a939` normalized child wait-status leaks in watchdog, GPIO, networkmap, telnetd, sshd, HTTPD, DNSMasq start/restart, MiniUPnP, Inadyn, OpenVPN server/client and multi-WAN PPPoE cleanup. The source-level regression block was added to `check_process_lifecycle_integration.py`.
+- On SHA 606, five integration checks failed only on stale source expectations after the contract changed: SSHD (#52690576857 step 39), watchdog (#52690576887 step 14), MiniUPnP (#52690576806 step 62), HTTPD (#52690576903 step 4), and PID1 SCUT/MentoHUST restart wrappers (#52690576892 step 10). This follow-up updates tests to check normalized errno rollback arguments and the shared script-action helper. No production C changed.
+- The preceding checker-only SHA `2edf50371c6909bb459dc3461d79a341904dabef` narrowed the optional-daemon normalization assertion; fresh exact-head Process lifecycle/inventory, HTTPD, watchdog, MiniUPnP and PID1 queue Actions must confirm the revised contracts.
 
 Earlier work:
 - USB/printer/shared helper: `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` through `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`.
@@ -62,11 +62,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process lifecycle, Process inventory, AI handoff and XY-C1 Actions for the latest commit. Confirm the normalized rollback source assertions execute after the optional-daemon check and distinguish launcher wait status from valid positive probe errno.
-2. If the Process checker completes, review the XY-C1 MIPS link, image build, TRX validation and artifact upload as separate gates. Do not infer an image artifact from a successful source checker or RC link.
-3. Continue the raw `eval()` wait-status caller audit and inspect the PID1 notification queue and USB hotplug failure logs from the previous SHA before attributing them to a source change.
-
-## Mandatory handoff checkpoint
+1. Inspect exact-SHA Process inventory/lifecycle, watchdog, MiniUPnP, HTTPD and PID1 notification-queue Actions for the latest checker-only commit. Confirm the normalized launcher rollback expectations pass and the SCUT/MentoHUST wrappers are checked through their shared action helper.
+2. Continue the caller-backed audit for raw shell wait statuses passed to rollback, lock-finish or top-level result aggregation. Keep diagnostic raw status separate from errno-style service status, and retain actual probe errno for errno-valued failures.
+3. Check XY-C1 image/TRX status on the latest production-source SHA separately; do not infer image validation from checker-only workflow passes.## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 

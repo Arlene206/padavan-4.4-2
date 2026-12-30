@@ -788,6 +788,19 @@ jobs:
           assert 'return eval("/usr/bin/shadowsocks.sh", "restart");' in ss_restart
 
           # SCUT client and MentoHUST serialize start/stop in their shell launchers.
+          script_action_helper = function_body(
+              services, "services_eval_script_action_status(const char *service_name,"
+          )
+          script_action_helper_compact = "".join(script_action_helper.split())
+          for marker in (
+              "launch_status=eval(script_path,action);",
+              "launch_errno=errno;",
+              "failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);",
+              "errno=failure_errno;",
+              "returnfailure_errno;",
+          ):
+              assert marker in script_action_helper_compact
+
           for name, service_name, enable_key, script_path in (
               ("scutclient", "SCUT client", "scutclient_enable", "/usr/bin/scutclient.sh"),
               ("mentohust", "MentoHUST", "mentohust_enable", "/usr/bin/mentohust.sh"),
@@ -798,7 +811,11 @@ jobs:
                   'service_enabled_mode_status("' + service_name.replace(" ", "") + '","' +
                   enable_key + '",&enabled);'
               )
-              action = 'returneval("' + script_path + '",enabled?"restart":"stop");'
+              action = (
+                  'returnservices_eval_script_action_status("' +
+                  service_name.replace(" ", "") + '","' + script_path +
+                  '",enabled?"restart":"stop");'
+              )
               assert "intenabled=0;" in compact_restart
               assert read_call in compact_restart
               assert "if(config_status!=0)returnconfig_status;" in compact_restart

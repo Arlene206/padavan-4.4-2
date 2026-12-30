@@ -269,14 +269,14 @@ assert "return miniupnpd_process_presence(scan_error);" in rollback_scan
 assert "service_wait_seconds(seconds)" in rollback_wait
 assert "wait_errno = errno > 0 ? errno : EIO;" in rollback_wait
 assert "errno = wait_errno;" in rollback_wait
-assert "start_status, start_errno, miniupnpd_rollback_stop," in start[rollback:]
+assert "start_errno, start_errno, miniupnpd_rollback_stop," in start[rollback:]
 assert "miniupnpd_rollback_scan, miniupnpd_rollback_wait," in start[rollback:]
 assert "NULL, 1U, 3U," in start[rollback:]
 assert "rollback_status = stop_upnp_locked()" not in start
 assert "rollback_presence = miniupnpd_process_presence(&rollback_scan_error)" not in start
 assert "miniupnpd_failed_start_may_leave_daemon(rollback_presence)" in start
 assert "errno = start_errno;" in start
-assert "ret = start_status;" in start
+assert "ret = start_errno;" in start
 assert start.index("miniupnpd_confirm_started(launch_status)") < rollback
 assert rollback < start.index("miniupnpd_failed_start_may_leave_daemon(rollback_presence)") < start.index("errno = start_errno;")
 assert "detached_daemon_start_rollback_with_grace_ops(" in DETACHED_POLICY

@@ -1,3 +1,12 @@
+## 2026-12-29 — Align lifecycle integration checks with normalized launcher errors
+
+- Exact SHA `606aba9c9d4ce1c24e446747b3bcda5f6b83a939` triggered five source-contract failures after the launcher wait-status normalization. SSHD expected raw `start_status`; watchdog expected `launch_status`; MiniUPnP expected raw `start_status`; HTTPD expected raw `launch_status`. Those production call sites now correctly pass normalized errno-style values while preserving the original wait status for diagnostics and successful-start postcondition checks.
+- The PID 1 notification-queue workflow also still expected SCUT/MentoHUST restart wrappers to call `eval()` directly. They now use `services_eval_script_action_status()`; the workflow check now verifies wrapper dispatch and the shared helper's errno-clear/eval/capture/normalize/restore/return sequence.
+- Updated these five integration contracts only; no production source changed. Parent checker commit `2edf50371c6909bb459dc3461d79a341904dabef` had already narrowed the overbroad optional-daemon whole-function assertion.
+- Exact-SHA Process inventory #52690576857 failed at step 39 on the stale SSHD matcher; watchdog #52690576887, MiniUPnP #52690576806, HTTPD #52690576903 and PID1 queue #52690576892 failed on their corresponding stale assertions. New exact-head Actions are needed to confirm these corrections.
+
+---
+
 ## 2026-12-29 — Scope rollback status checks to launcher-failure paths
 
 - Exact SHA `670d6505f677a927de272003ce5a0ae453ce90e5` Process lifecycle regression run #52690273071 failed at step 91 in `check_optional_daemon_launcher_status_normalization()`. The checker correctly verified that each launcher-failure rollback call used normalized errno, then incorrectly rejected any later `start_status` rollback call across the entire function. Those later values can be positive errno-style probe results, so the whole-function negative match was too broad.
