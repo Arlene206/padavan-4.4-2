@@ -79,11 +79,12 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Exact first action for the next GPT
 
-1. Read this handoff and fetch live main; startup recovery and the frozen-backup check have already been completed. Do not repeat the broad startup audit or update the backup.
-2. Continue the DHCP bind callback investigation: locate the generated /tmp/udhcpc.script producer and trace deconfig/bound/renew callbacks through WAN routes, firewall/UPnP and VPN server reconciliation.
-3. Establish whether DHCP -d startup intentionally permits VPN/UPnP before a lease and whether lease acquisition later starts/reconciles those listeners. Only change source if a concrete availability/security defect is proven; add a focused GNU89 regression in the same atomic source/test slice.
-4. For a proven defect, run relevant host sanitizer/source checks, create all blobs and one complete tree/commit, update main using force:false and expected_sha, then inspect Actions for that exact SHA. Continue independent work while checks are pending.
-5. Do not repeat completed Networkmap, NFS stop-status, Optware retry-alarm, watchdog startup-wait or SSH lifecycle audits without new evidence.
+1. Read this handoff and fetch live `main`; startup recovery and the frozen-backup check have already been completed. Do not repeat the broad startup audit or update the backup.
+2. The dynamic DHCP remote-listener readiness defect is CLOSED by source commit `3e6074e83d41649f91c2826cdaa26cf3843b9a2e`. Do not repeat the callback trace or modify that gate without new evidence.
+3. Continue P1 RC/PID 1 startup-result propagation through a distinct caller-backed path. The current pass rechecked PID 1 session/signal/reaper behavior and shared PID-file inventory; the inspected policies and fail-closed revalidation were coherent, with no new source defect proven. Start from `rc.c:init_router()` / `services.c:start_services_once()` and inspect one remaining status/rollback consumer end-to-end; do not re-audit already covered PID 1 or PID-file mechanisms.
+4. For a proven defect, add a focused GNU89 regression, run the relevant host sanitizer/source checks, build all blobs into one complete tree and one commit, then update `main` using `force:false` and `expected_sha`. Inspect Actions for that exact SHA and continue independent work while builds are pending.
+5. Product SHA `3e6074e...`: WAN DHCP callback, WAN route status, USB modem source checker, firewall startup, VPN server lifecycle, WAN IPv4, HTTPD, process-lifecycle inventory, process inventory fail-closed, and network-daemon startup-wait workflows have all passed. XY-C1 firmware validation and Wireless DBDC cross-builds were still in progress at the last poll; verify exact-SHA Build/TRX/artifact and both DBDC board jobs before claiming L3/L4.
+6. Do not repeat completed Networkmap, NFS stop-status, Optware retry-alarm, watchdog startup-wait or SSH lifecycle audits without new evidence. The frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile any relevant PENDING-to-PASS/FAIL transition and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.
