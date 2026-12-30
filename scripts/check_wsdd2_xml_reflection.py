@@ -47,6 +47,12 @@ assert boot_info_parser.count("wsd_boot_info_is_space((unsigned char)*p)") == 3
 assert "isspace(" not in boot_info_parser
 assert "wsd_boot_info_is_space" in BOOT_INFO_POLICY
 assert "wsd_boot_info_empty_line_result" in BOOT_INFO_POLICY
+assert "wsd_boot_info_duplicate_value" in BOOT_INFO_POLICY
+assert "wsd_boot_info_duplicate_value(val, vallen)" in boot_info_parser
+assert "strndup(val, vallen + 1)" not in boot_info_parser
+assert "test_duplicate_value_excludes_comma_delimiter" in BOOT_INFO_TEST
+assert "test_duplicate_value_preserves_terminal_value" in BOOT_INFO_TEST
+assert "test_duplicate_value_rejects_null" in BOOT_INFO_TEST
 assert "return wsd_boot_info_empty_line_result(str, next)" in boot_info_parser
 assert "test_empty_input_accepts_optional_next_pointer" in BOOT_INFO_TEST
 assert "#include <stddef.h>" in BOOT_INFO_TEST

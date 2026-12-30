@@ -197,8 +197,11 @@ int set_getresp(const char *str, const char **next)
 	if (!bootinfo[i].key)
 		return -1;
 
-	if (!bootinfo[i].value)
-		bootinfo[i].value = strndup(val, vallen + 1);
+	if (!bootinfo[i].value) {
+		bootinfo[i].value = wsd_boot_info_duplicate_value(val, vallen);
+		if (!bootinfo[i].value)
+			return -1;
+	}
 	return 0;
 
 exit:
