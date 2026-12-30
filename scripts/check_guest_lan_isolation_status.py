@@ -668,8 +668,26 @@ for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
     assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
 
 init_bridge = function_body(lan, "int\ninit_bridge(int is_ap_mode, int *switch_wan_status)")
-assert 'rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);' in init_bridge
 init_bridge_compact = " ".join(init_bridge.split())
+guest_isolation_call = init_bridge_compact.index(
+    "guest_isolation_status = restart_guest_lan_isolation();"
+)
+guest_isolation_normalize = init_bridge_compact.index(
+    "operation_status = rc_bridge_init_guest_isolation_status( guest_isolation_status, errno);",
+    guest_isolation_call,
+)
+guest_isolation_record = init_bridge_compact.index(
+    'rc_bridge_init_record(&bridge_status, "guest LAN isolation", operation_status);',
+    guest_isolation_normalize,
+)
+assert guest_isolation_call < guest_isolation_normalize < guest_isolation_record
+assert "if (operation_status != 0) errno = operation_status;" in init_bridge_compact
+assert "test_guest_isolation_aggregate_errno_is_preserved" in bridge_regression
+guest_isolation_status_helper = function_body(
+    bridge_policy, "rc_bridge_init_guest_isolation_status("
+)
+assert "if (operation_status == -EIO)" in guest_isolation_status_helper
+assert "return operation_errno > 0 ? operation_errno : EIO;" in guest_isolation_status_helper
 assert "if (switch_wan_status) *switch_wan_status = EIO;" in init_bridge_compact
 assert "int switch_config_status = 0;" in init_bridge_compact
 assert "switch_vlan_setup_status" not in init_bridge_compact

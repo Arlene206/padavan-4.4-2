@@ -1,3 +1,9 @@
+## 2026-12-30 — Align guest-isolation checker with errno normalization
+
+- Exact-head LAN bridge and wireless settle workflow #52722419788 on `c5abc18b3cd73fb931ff46f34a74f36403be4c93`: **PASS**, including GNU89/Werror/ASan/UBSan bridge-init policy regression and its source checker.
+- Exact-head Wireless radio state run #52722419770 on c5 **FAIL**ed only in `check_guest_lan_isolation_status.py`: the C guest-isolation policy regression passed, but the checker still asserted that `init_bridge()` recorded raw `guest_isolation_status`. Updated it to require the shared normalizer, positive errno recording and helper regression instead.
+- Exact-head WAN DHCP run #52722419772 on c5 separately failed in the whitespace-formatted compact-source checker; commit 828 corrects those expectations. The new exact-head WAN DHCP run for 828 is #52722570251 (queued at last inspection). No C source changes in this checker-only correction.
+
 ## 2026-12-30 — Fix whitespace expectations in LAN DHCP BOUND errno checker
 
 - Exact-head WAN DHCP run #52722257217 on parent 0e105 `0e105bcb2af124e00592f4aaa69135dbb555a48e` compiled and ran the three DHCP/NVRAM GNU89 regression binaries successfully, then failed at the callback-reset source assertion.
