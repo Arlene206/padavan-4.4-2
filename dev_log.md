@@ -1,3 +1,11 @@
+## 2026-12-30 — Align optional-app and Shadowsocks launch contracts with shared adapter
+
+- Process inventory fail-closed run #52697149764 on checker SHA `34250e1c696c772af089bbbe5456876aa748dec1` passed the earlier status/rollback checks but failed in `check_optional_app_start_status.py` at step 91 because the TTYD matcher still demanded direct `eval()` and local `start_status` errno handling. TTYD start/stop/restart now dispatch through `services_eval_script_action_status()`, which owns wait-status normalization; the per-service checker has been updated to validate that adapter and its protected-listener gate.
+- Shadowsocks focused run #52697389197 on `6e6e94da497e30b09c7e34730f9bae480080e5ab` passed earlier tunnel-path checks but failed on the main Shadowsocks start/restart matcher, which still expected direct eval despite the shared adapter conversion. Updated that focused matcher, plus the optional-app checker assertions for TTYD, SCUT/MentoHUST stop and Shadowsocks start/stop/restart. Protected-listener checks remain explicit.
+- USB modem WDM/NDIS regression #52697149783 on `34250e1c696c772af089bbbe5456876aa748dec1` passed after the RAS nested matcher correction. XY-C1 Firmware Validation #52697149817 was still in progress at last poll; inspect its final outcome separately. No production C changed in this checker-only commit.
+
+---
+
 ## 2026-12-30 — Fix literal path matching in Shadowsocks tunnel checker
 
 - Review of the new raw-source regex found the Python raw pattern had an over-escaped dot, so it did not match the literal dot in `ss-tunnel.sh`. Replaced it with the regex character class `[.]` for both start and stop script paths. This is test-only; production source is unchanged.

@@ -739,7 +739,9 @@ def check_rc_optional_daemon_enable_reads():
     compact_ttyd_start_wrapper = "".join(ttyd_start_wrapper.split())
     compact_ttyd_restart = "".join(ttyd_restart_wrapper.split())
     assert "if(ttyd_mode!=1)return0;" in compact_ttyd_start_helper
-    assert 'start_status=eval("/usr/bin/ttyd.sh","start");' in compact_ttyd_start_helper
+    assert 'services_protected_listener_start_status("ttyd")' in ttyd_start_helper
+    assert 'returnservices_eval_script_action_status("ttyd","/usr/bin/ttyd.sh","start");' in compact_ttyd_start_helper
+    assert "eval(" not in ttyd_start_helper
     assert "optional_daemon_presence(" not in ttyd_start_helper
     assert "optional_daemon_start_status(" not in ttyd_start_helper
     assert "optional_daemon_rollback_failed_start(" not in ttyd_start_helper
@@ -749,11 +751,13 @@ def check_rc_optional_daemon_enable_reads():
     assert compact_ttyd_start_wrapper.index("if(config_status!=0)") < compact_ttyd_start_wrapper.index(
         "returnstart_ttyd_with_mode(ttyd_mode);"
     )
-    assert 'eval("/usr/bin/ttyd.sh","stop")' in "".join(ttyd_stop_wrapper.split())
+    assert 'returnservices_eval_script_action_status("ttyd","/usr/bin/ttyd.sh","stop");' in "".join(ttyd_stop_wrapper.split())
+    assert "eval(" not in ttyd_stop_wrapper
     assert ttyd_read in compact_ttyd_restart
     assert compact_ttyd_restart.index(ttyd_read) < compact_ttyd_restart.index("if(config_status!=0)")
     assert "if(ttyd_mode!=1)returnstop_ttyd();" in compact_ttyd_restart
-    assert 'returneval("/usr/bin/ttyd.sh","restart");' in compact_ttyd_restart
+    assert 'returnservices_eval_script_action_status("ttyd","/usr/bin/ttyd.sh","restart");' in compact_ttyd_restart
+    assert "eval(" not in ttyd_restart_wrapper
     assert "stop_status" not in ttyd_restart_wrapper
     assert "start_ttyd_with_mode(" not in ttyd_restart_wrapper
 
@@ -981,7 +985,11 @@ def check_rc_optional_daemon_enable_reads():
         assert start_dispatch in compact_helper
         assert "optional_daemon_start_status(" not in start_helper
         assert "optional_daemon_presence(" not in start_helper
-        assert 'returneval("' + script_path + '","stop");' in compact_stop
+        stop_dispatch = (
+            'returnservices_eval_script_action_status("' + action_service_name
+            + '","' + script_path + '","stop");'
+        )
+        assert stop_dispatch in compact_stop
         assert "optional_daemon_stop_status(" not in stop_body
         assert compact_restart.index(read_call) < compact_restart.index("if(config_status!=0)")
         assert restart_dispatch in compact_restart
@@ -1002,7 +1010,7 @@ def check_rc_optional_daemon_enable_reads():
     ss_restore_compact = "".join(ss_restore_start.split())
     ss_stop_compact = "".join(ss_stop.split())
     ss_restart_compact = "".join(ss_restart.split())
-    assert 'returneval("/usr/bin/shadowsocks.sh","start");' in ss_start_compact
+    assert 'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","start");' in ss_start_compact
     assert (
         'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
         in ss_restore_compact
@@ -1014,8 +1022,10 @@ def check_rc_optional_daemon_enable_reads():
     assert "eval(script_path,action)" in ss_eval_compact
     assert "rc_service_eval_failure_errno(" in ss_eval_compact
     assert "errno=failure_errno;" in ss_eval_compact
-    assert 'returneval("/usr/bin/shadowsocks.sh","stop");' in ss_stop_compact
-    assert 'returneval("/usr/bin/shadowsocks.sh","restart");' in ss_restart_compact
+    assert 'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","stop");' in ss_stop_compact
+    assert 'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","restart");' in ss_restart_compact
+    assert 'services_protected_listener_start_status("Shadowsocks")' in ss_start
+    assert 'services_protected_listener_start_status("Shadowsocks")' in ss_restart
     assert "service_enabled_mode_status(" not in ss_start_compact
     assert "service_enabled_mode_status(" not in ss_restore_compact
     assert "service_enabled_mode_status(" not in ss_restart_compact
@@ -1084,6 +1094,10 @@ def check_services_eval_script_action_status():
          'services_eval_script_action_status("SCUTclient","/usr/bin/scutclient.sh",enabled?"restart":"stop");'),
         ("start_mentohust_with_mode(int enabled)",
          'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh","start")'),
+        ("stop_scutclient(void)",
+         'services_eval_script_action_status("SCUT client","/usr/bin/scutclient.sh","stop")'),
+        ("stop_mentohust(void)",
+         'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh","stop")'),
         ("restart_mentohust(void)",
          'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh",enabled?"restart":"stop");'),
     )
@@ -1683,22 +1697,20 @@ def check_ttyd_start_errno_contract():
         services, "start_ttyd_with_mode(int ttyd_mode)"
     )
 
-    launch = start.index('start_status = eval("/usr/bin/ttyd.sh", "start");')
-    failure_gate = start.index("if (start_status != 0)", launch)
-    capture_errno = start.index(
-        "start_errno = rc_service_eval_failure_errno(start_status, errno);",
-        failure_gate,
+    compact_start = "".join(start.split())
+    protected_gate = start.index('services_protected_listener_start_status("ttyd")')
+    action_dispatch = start.index("services_eval_script_action_status(")
+    assert protected_gate < action_dispatch
+    assert 'returnservices_eval_script_action_status("ttyd","/usr/bin/ttyd.sh","start");' in compact_start
+    assert "eval(" not in start
+    assert "return start_status;" not in start
+    shared_action = extract_c_function_body(
+        services, "services_eval_script_action_status(const char *service_name,"
     )
-    restore_errno = start.index(
-        "rc_service_lifecycle_restore_errno(start_errno);", capture_errno
-    )
-    normalized_return = start.index("return start_errno;", restore_errno)
-    success_return = start.rindex("return 0;")
-    assert (
-        launch < failure_gate < capture_errno < restore_errno
-        < normalized_return < success_return
-    )
-    assert "return start_status;" not in start[launch:]
+    normalize = shared_action.index("rc_service_eval_failure_errno(")
+    restore_errno = shared_action.index("errno = failure_errno;", normalize)
+    failure_return = shared_action.index("return failure_errno;", restore_errno)
+    assert normalize < restore_errno < failure_return
 
     # PID1 treats positive service returns as errno-style statuses, not
     # as shell child exit codes; the errno side channel is captured as well.

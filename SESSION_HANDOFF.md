@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `34250e1c696c772af089bbbe5456876aa748dec1` includes USB RAS wait-status normalization plus the focused USB/SS checker updates. This follow-up corrects literal filename-dot matching in the Shadowsocks checker. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
+- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `6e6e94da497e30b09c7e34730f9bae480080e5ab` includes USB RAS normalization and the focused Shadowsocks tunnel matcher. This checker-only follow-up aligns the remaining TTYD/SCUT/MentoHUST/Shadowsocks service assertions with the shared script-action adapter. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -86,9 +86,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Check the exact-head Shadowsocks, USB modem WDM/NDIS and Process fail-closed Actions after the nested matcher fixes. The USB RAS matcher expects `rc_service_eval_failure_errno()` and the normalized return; the Shadowsocks path regex now matches the literal dot via `[.]`.
-2. Process inventory/lifecycle #52696759542 on `a87199c4d6c986074580df547d005232c5628134` passed. USB WDM/NDIS #52696759388 and Process fail-closed #52696759268 failed at obsolete nested RAS assertions. Shadowsocks #52696890860 on `48ed0cf9c859b5fe2a7eb3505a8345349ed037cf` failed at the compacted label-space assertion; the follow-up at `34250e1c696c772af089bbbe5456876aa748dec1` fixes the label-safe matcher and this commit corrects its literal-dot regex.
-3. Continue the caller-backed audit of remaining `eval()` wait-status return paths in USB/modem and WAN network code, tracing each result to its caller before changing semantics. XY-C1 Build/TRX/artifact PASS remains specific to production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
+1. Check the next exact-head Process inventory fail-closed and Shadowsocks runs after this optional-app matcher update. The prior Process failure #52697149764 was a stale TTYD direct-eval expectation at step 91; the prior Shadowsocks failure #52697389197 was a stale direct-eval start/restart expectation after the shared action adapter conversion. Both focused checkers now assert the adapter contract.
+2. On `34250e1c696c772af089bbbe5456876aa748dec1`, USB modem WDM/NDIS #52697149783 passed; Process fail-closed #52697149764 failed only at the TTYD matcher. On `6e6e94da497e30b09c7e34730f9bae480080e5ab`, Shadowsocks #52697389197 failed only at the main start/restart matcher; this commit updates both checker paths. XY-C1 Firmware Validation #52697149817 was in progress at last poll and still needs final-status verification.
+3. Continue the caller-backed audit of remaining `eval()` wait-status paths in USB/modem and WAN network code, changing semantics only after tracing the caller's status domain. XY-C1 Build/TRX/artifact PASS remains established only for earlier production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 
