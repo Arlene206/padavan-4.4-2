@@ -33,6 +33,17 @@ networkmap_test_sendto(int fd, const void *buffer, size_t length, int flags,
 }
 
 static void
+test_fullscan_send_failure_preserves_errno(void)
+{
+	assert(networkmap_arp_scan_send_status(0, EACCES) == 0);
+	assert(networkmap_arp_scan_send_status(1, ENOBUFS) == ENOBUFS);
+	assert(networkmap_arp_scan_send_status(-1, EHOSTUNREACH) == EHOSTUNREACH);
+	assert(networkmap_arp_scan_send_status(1, 0) == EIO);
+	assert(networkmap_arp_scan_send_status(1, -1) == EIO);
+	puts("networkmap fullscan failed-send status preservation: PASS");
+}
+
+static void
 test_arp_sendto_retries_eintr_and_requires_full_frames(void)
 {
 	int sockets[2];
@@ -338,6 +349,7 @@ main(void)
 	test_invalid_interface_indices_are_rejected_before_binding();
 	test_truncated_arp_datagrams_are_rejected();
 	test_arp_sendto_retries_eintr_and_requires_full_frames();
+	test_fullscan_send_failure_preserves_errno();
 	test_failed_local_probe_does_not_age_client();
 	test_successful_probe_increments_pending_and_sets_normal_delay();
 	test_probe_pending_saturates_without_four_bit_wraparound();

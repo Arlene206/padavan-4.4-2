@@ -306,6 +306,18 @@ networkmap_arp_sendto_exact(int socket_fd, const void *buffer, size_t length,
 		destination, destination_length);
 }
 
+/*
+ * Full-scan progress is authoritative: a failed local send must stop the
+ * scan instead of silently marking an unprobed address as completed.
+ */
+static inline int
+networkmap_arp_scan_send_status(int send_status, int saved_errno)
+{
+	if (send_status == 0)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
 #define NETWORKMAP_PROBE_PENDING_MAX 15U
 #define NETWORKMAP_PROBE_SUCCESS_DELAY 224U
 #define NETWORKMAP_PROBE_RETRY_DELAY 240U

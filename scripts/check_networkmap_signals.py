@@ -448,9 +448,29 @@ rfc3021_iterate = iterate_body[iterate_body.index(
     iterate_body.index("return nmap_receive_arp();")]
 assert "if (scan_now == 0)" in rfc3021_iterate
 assert "peer.s_addr = htonl(scan_rfc3021_peer);" in rfc3021_iterate
-assert "sent_arppacket(arp_sockfd, &peer);" in rfc3021_iterate
+assert "if (networkmap_send_scan_probe(&peer) < 0)" in rfc3021_iterate
+assert "sent_arppacket(arp_sockfd, &peer);" not in rfc3021_iterate
 assert "scan_now = 2;" in rfc3021_iterate
 assert "networkmap_fullscan = 0;" in rfc3021_iterate
+
+regular_scan_send = iterate_body[iterate_body.index("} else {", iterate_body.index(
+    "if (scan_rfc3021_peer_valid)")):]
+assert "if (networkmap_send_scan_probe(&in) < 0)" in regular_scan_send
+assert "sent_arppacket(arp_sockfd, &in);" not in regular_scan_send
+scan_sender = function_body(source, "networkmap_send_scan_probe(struct in_addr *dst_ip)")
+assert scan_sender.index("errno = 0;") < scan_sender.index(
+    "send_status = sent_arppacket(arp_sockfd, dst_ip);")
+assert scan_sender.index("saved_errno = errno;") < scan_sender.index(
+    "networkmap_arp_scan_send_status(send_status, saved_errno)")
+assert "errno = status;" in scan_sender and "return -1;" in scan_sender
+assert "int saved_errno = errno > 0 ? errno : EIO;" in sent_arp
+assert "errno = saved_errno;" in sent_arp
+assert "networkmap_arp_scan_send_status(1, ENOBUFS) == ENOBUFS" in arp_test
+assert "networkmap fullscan failed-send status preservation: PASS" in arp_test
+scan_status_policy = function_body(
+    arp_policy, "networkmap_arp_scan_send_status(int send_status, int saved_errno)")
+assert "if (send_status == 0)" in scan_status_policy
+assert "saved_errno > 0 ? saved_errno : EIO" in scan_status_policy
 
 assert "extern unsigned int scan_now;" in shared
 assert "OBJS = function.o networkmap.o" in src_makefile

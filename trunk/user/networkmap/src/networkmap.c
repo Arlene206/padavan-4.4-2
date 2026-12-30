@@ -220,12 +220,35 @@ sent_arppacket(int raw_sockfd, struct in_addr *dst_ip)
 	if (networkmap_arp_sendto_exact(
 		raw_sockfd, packet_buffer.data, NETWORKMAP_ARP_PACKET_SEND_SIZE,
 		(struct sockaddr *)&dst_sockll, sizeof(dst_sockll)) < 0) {
+		int saved_errno = errno > 0 ? errno : EIO;
+
 		perror("sendto");
+		errno = saved_errno;
 		return 1;
 	}
 
 	NMP_DEBUG("sent_arppacket --> %s\n", inet_ntoa(*dst_ip));
 
+	return 0;
+}
+
+/*
+ * A full scan must not advance past a probe that was never transmitted.
+ * Match sent_arppacket's 0/1 contract and preserve the kernel's send errno.
+ */
+static int
+networkmap_send_scan_probe(struct in_addr *dst_ip)
+{
+	int send_status, saved_errno, status;
+
+	errno = 0;
+	send_status = sent_arppacket(arp_sockfd, dst_ip);
+	saved_errno = errno;
+	status = networkmap_arp_scan_send_status(send_status, saved_errno);
+	if (status != 0) {
+		errno = status;
+		return -1;
+	}
 	return 0;
 }
 
@@ -907,7 +930,8 @@ nmap_iterate(void)
 				struct in_addr peer;
 				scan_now = 1;
 				peer.s_addr = htonl(scan_rfc3021_peer);
-				sent_arppacket(arp_sockfd, &peer);
+				if (networkmap_send_scan_probe(&peer) < 0)
+					return -1;
 			} else {
 				struct timeval arp_timeout = {2, 0};
 				scan_now = 2;
@@ -931,7 +955,8 @@ nmap_iterate(void)
 				struct in_addr in;
 				
 				in.s_addr = htonl(scan_addr);
-				sent_arppacket(arp_sockfd, &in);
+				if (networkmap_send_scan_probe(&in) < 0)
+					return -1;
 			} else {
 				struct timeval arp_timeout = {2, 0};
 				if (networkmap_set_receive_timeout(&arp_timeout) < 0)
