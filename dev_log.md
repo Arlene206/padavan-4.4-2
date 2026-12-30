@@ -1,3 +1,11 @@
+## 2026-12-30 15:36 CST — Fix PID 1 SmartDNS launcher contract
+
+- Exact parent SHA `a3be12d9b9d874a01632ff77bc4f084a19053324`: PID 1 notification queue #52704041489 failed at the optional-app assertion that still expected SmartDNS's raw `eval()` start return. The production wrapper already uses checked `sdns_enable`, a disabled no-op, protected-listener authorization, and `services_eval_script_action_status()`; restart similarly uses the shared adapter under one shell lifecycle lock.
+- Updated the inline PID 1 workflow contract to verify SmartDNS selector/error/disabled/listener/action ordering for start and the equivalent selector/listener/action order for restart. No production source changed.
+- On the same exact SHA, ZeroTier #52704041391, Inadyn #52704041283, AI handoff docs #52704041272, Workflow File Size Guard #52704041411 and XY-C1 Firmware Validation #52704041355 were SUCCESS. Process inventory #52704041455 and USB storage #52704041367 were still running at last poll; their status is not assumed.
+- The new PID 1 exact-head run is the verification gate. No local full-repo tests, firmware build or hardware validation were performed. L3 evidence remains limited to the older production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; L4 is NOT VERIFIED.
+- Next: recheck pending exact-SHA runs, then continue the caller-backed FRP stop-status/callback audit and residual PR #1 diff comparison. Root dev-log remains below rotation thresholds.
+
 ## 2026-12-30 15:28 CST — Align app lifecycle checker contracts with normalized launcher adapters
 
 - Parent main SHA: `c648ae434b5170a1609e89d9797a87c1b9e94fcb`. Seven exact-head push workflows failed at stale source-contract/documentation assertions: PID 1 #52700177291 (SS-tunnel adapter), Inadyn #52700177691 (normalized rollback status), ZeroTier #52700177437 (whitespace-compacted matcher), SmartDNS/DNSMasq #52700177553 (shared restart adapter), Process inventory #52700177004 (AliyunDrive adapter), storage hotplug #52700177595 (SCUT/MentoHUST adapters), and AI docs #52700178845 (mandatory handoff checkpoint).

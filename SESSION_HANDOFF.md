@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Parent main SHA at this checkpoint: `c648ae434b5170a1609e89d9797a87c1b9e94fcb`; this atomic checker/workflow follow-up is recorded as THIS COMMIT. Current main includes the ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO errno-normalizing launcher adapters, with checked selectors, protected-listener authorization and shell-owned lifecycle transactions. The last verified Build/TRX baseline remains production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; it does not certify later code. Startup recovery and branch verification are complete; the frozen backup remains read-only.
+- Parent main SHA at this checkpoint: `a3be12d9b9d874a01632ff77bc4f084a19053324`; this SmartDNS PID 1 checker follow-up is the next atomic commit. Current main includes ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO errno-normalizing launcher adapters, with checked selectors, protected-listener authorization and shell-owned lifecycle transactions. The last verified Build/TRX baseline remains production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; it does not certify later code. Startup recovery and branch verification are complete; the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -31,16 +31,10 @@ Earlier work:
 
 ## Exact-head parent checkpoint
 
-- Parent `main` SHA: `c648ae434b5170a1609e89d9797a87c1b9e94fcb`. Exact-head `push` Actions exposed seven stale source-contract/documentation assertions:
-  - PID 1 notification queue #52700177291: failed at inline source-contract line 544, which still required a raw SS-tunnel `eval()` return although `start_ss_tunnel_with_mode()` delegates to the normalized script-action helper.
-  - Inadyn lifecycle #52700177691: checker expected raw `launch_status` in rollback; production first normalizes it with `rc_service_eval_failure_errno()`.
-  - ZeroTier lifecycle #52700177437: compacted restart body was compared against a matcher containing whitespace.
-  - SmartDNS/DNSMasq #52700177553: focused checker expected direct `eval()` in restart, while stop/start/restart use the shared adapter.
-  - Process inventory/lifecycle #52700177004: AliyunDrive checker expected direct eval and missed its checked selector, disabled no-op, protected listener gate and adapter dispatch.
-  - USB storage hotplug #52700177595: storage checker expected direct SCUT/MentoHUST eval rather than the shared adapter; shell lock/identity-stop contracts remain required.
-  - AI handoff docs #52700178845: current handoff lacked the mandatory checkpoint heading/phrase; this update supplies both.
-- PID 1, Inadyn, ZeroTier, SmartDNS, Process inventory and storage checks reached these final checker failures; the Actions failure is real, not a PASS. No local checkout or local execution of repository tests is available in this environment.
-- On these exact sources, the reviewed production wrappers preserve checked NVRAM selectors, disabled no-ops, protected-listener authorization and shell-owned lifecycle locks. This follow-up changes source expectations only; no firmware source is changed.
+- Parent `main` SHA: `a3be12d9b9d874a01632ff77bc4f084a19053324`.
+- First checker follow-up results: ZeroTier #52704041391 SUCCESS; Inadyn #52704041283 SUCCESS; AI handoff docs #52704041272 SUCCESS; Workflow File Size Guard #52704041411 SUCCESS; XY-C1 Firmware Validation #52704041355 SUCCESS. PID 1 queue #52704041489 FAILED at its optional-app start assertion: SmartDNS had migrated from raw `eval()` to the shared errno-normalizing adapter, but this inline PID 1 contract still expected the old launcher return form.
+- At last poll Process inventory #52704041455 and USB storage #52704041367 were still IN_PROGRESS. Do not infer PASS for still-running jobs.
+- PID 1 failure job #163110063944; exact traceback is the inline Python assertion corresponding to the SmartDNS start adapter. Production source is correct: checked `sdns_enable`, disabled no-op, protected-listener authorization, then one helper invocation; restart keeps the same authorization gate inside one shell-locked restart action. No product C change is needed.
 
 ## Verification boundary
 
@@ -90,12 +84,16 @@ Earlier work:
 
 Every session must inspect live `main`, the frozen backup ref, relevant exact-head Actions, the validation boundary and the exact next source/test task before ending. The checkpoint is mandatory; a document edit is conditional. If the recorded facts and first action remain accurate, do not create a no-op commit.
 
+## Mandatory handoff checkpoint
+
+Every session must inspect live `main`, the frozen backup ref, relevant exact-head Actions, the validation boundary and the exact next source/test task before ending. The checkpoint is mandatory; a document edit is conditional. If the recorded facts and first action remain accurate, do not create a no-op commit.
+
 ## Exact first action for the next GPT
 
-1. Fetch the new live `main` SHA and check exact-head `push` runs triggered by this checker follow-up. Prioritize PID 1 notification queue, Inadyn lifecycle, ZeroTier lifecycle, SmartDNS/DNSMasq configuration, Process inventory/lifecycle, USB storage hotplug and AI handoff docs. Inspect the first failing step/log for any red result; do not infer PASS from a later descendant SHA or a PENDING state.
-2. The checker update must retain the source invariants: ZeroTier and SmartDNS use one shell-owned restart transaction; SmartDNS and AliyunDrive protected-listener authorization precedes launch; DDNSTO and optional apps retain checked selectors and disabled no-ops; SCUT/MentoHUST keep shell lock/identity-stop checks; Inadyn converts launcher wait status to errno before rollback. Fix real source defects rather than weakening those checks.
-3. PR #1 is closed/unmerged and its head is stale/diverged from current main. The HMAC helper source, its ROMFS package install and CA trust-store copy logic are present on current main; compare the remainder of its 13-file diff before considering any additional port. Do not create a branch or reopen the PR.
-4. Continue the caller-backed `eval()` audit on new independent RC services while those exact-head checks run. Keep prior Build/TRX L3 evidence scoped to production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); this does not certify later main commits. Physical-router L4 remains NOT VERIFIED.
+1. Fetch current `main` and check exact-head Actions from the SmartDNS PID 1 matcher correction. The parent SHA `a3be12d9b9d874a01632ff77bc4f084a19053324` had PID1 #52704041489 fail only because its optional-app contract still expected SmartDNS raw `eval()`; ZeroTier #52704041391, Inadyn #52704041283, AI docs #52704041272 and XY-C1 validation #52704041355 passed. Recheck Process inventory #52704041455 and USB storage #52704041367 before claiming their results.
+2. Preserve SmartDNS gates: checked `sdns_enable`, disabled no-op, protected-listener authorization before start, and one shell lifecycle-lock restart call; test the shared adapter rather than raw eval.
+3. Continue caller-backed RC audit. FRP start/restart already normalize launcher errors; inspect stop callbacks and the distinction between operation errno and raw stop status before changing their API. Prior L3 Build/TRX evidence remains scoped only to `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; L4 remains NOT VERIFIED.
+4. PR #1 remains closed/unmerged and its HMAC helper, ROMFS install and CA trust-store bootstrap are present on current main. Inspect the remaining 13-file diff for any real unported change, without creating a branch or reopening the PR.
 
 ## Before context exhaustion
 

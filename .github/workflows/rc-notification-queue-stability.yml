@@ -719,6 +719,33 @@ jobs:
                       assert 'returnservices_eval_script_action_status("ZeroTier","/usr/bin/zerotier.sh","start");' in compact_start
                       assert "nvram_match(" not in start_body
                       assert "nvram_get_int(" not in start_body
+                  elif name == "smartdns":
+                      compact_start = "".join(start_body.split())
+                      smartdns_selector = compact_start.index(
+                          'config_status=service_enabled_mode_status("SmartDNS","sdns_enable",&smartdns_mode);'
+                      )
+                      smartdns_config_check = compact_start.index(
+                          "if(config_status!=0)returnconfig_status;", smartdns_selector
+                      )
+                      smartdns_disabled = compact_start.index(
+                          "if(smartdns_mode!=1)return0;", smartdns_config_check
+                      )
+                      smartdns_listener = compact_start.index(
+                          'listener_status=services_protected_listener_start_status("SmartDNS");',
+                          smartdns_disabled,
+                      )
+                      smartdns_listener_check = compact_start.index(
+                          "if(listener_status!=0)returnlistener_status;", smartdns_listener
+                      )
+                      smartdns_action = compact_start.index(
+                          'returnservices_eval_script_action_status("SmartDNS","/usr/bin/smartdns.sh","start");',
+                          smartdns_listener_check,
+                      )
+                      assert (
+                          smartdns_selector < smartdns_config_check < smartdns_disabled <
+                          smartdns_listener < smartdns_listener_check < smartdns_action
+                      )
+                      assert "eval(" not in start_body
                   elif name == "aldriver":
                       compact_start = "".join(start_body.split())
                       aldriver_selector = compact_start.index(
@@ -755,9 +782,32 @@ jobs:
                       assert "return 0;" in start_body
                       assert "return " + launcher + ";" in start_body
                   if name == "smartdns":
-                      assert 'return eval("/usr/bin/smartdns.sh","restart");' in restart_body
+                      compact_restart = "".join(restart_body.split())
+                      smartdns_selector = compact_restart.index(
+                          'config_status=service_enabled_mode_status("SmartDNS","sdns_enable",&smartdns_mode);'
+                      )
+                      smartdns_config_check = compact_restart.index(
+                          "if(config_status!=0)returnconfig_status;", smartdns_selector
+                      )
+                      smartdns_listener_gate = compact_restart.index("if(smartdns_mode==1){", smartdns_config_check)
+                      smartdns_listener = compact_restart.index(
+                          'listener_status=services_protected_listener_start_status("SmartDNS");',
+                          smartdns_listener_gate,
+                      )
+                      smartdns_listener_check = compact_restart.index(
+                          "if(listener_status!=0)returnlistener_status;", smartdns_listener
+                      )
+                      smartdns_action = compact_restart.index(
+                          'returnservices_eval_script_action_status("SmartDNS","/usr/bin/smartdns.sh","restart");',
+                          smartdns_listener_check,
+                      )
+                      assert (
+                          smartdns_selector < smartdns_config_check < smartdns_listener_gate <
+                          smartdns_listener < smartdns_listener_check < smartdns_action
+                      )
                       assert "stop_smartdns()" not in restart_body
-                      assert "return start_smartdns();" not in restart_body
+                      assert "start_smartdns()" not in restart_body
+                      assert "eval(" not in restart_body
                   elif name == "wireguard":
                       compact_restart = "".join(restart_body.split())
                       assert 'service_enabled_mode_status("WireGuard","wireguard_enable",&wireguard_enable);' in compact_restart
