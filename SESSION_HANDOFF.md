@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Main HEAD before this follow-up: `670d6505f677a927de272003ce5a0ae453ce90e5` (`test(rc): align AliDDNS action adapter contract`). The previous source-contract fix removed a stale direct-eval assertion; this production slice normalizes additional eval wait statuses before callers pass them to rollback adapters.
+- Main HEAD before this follow-up: `606aba9c9d4ce1c24e446747b3bcda5f6b83a939` (`fix(rc): normalize launcher wait statuses before rollback`). This checker-only follow-up removes an overbroad whole-function negative assertion that rejected valid errno-style probe statuses after the launcher path had already been checked.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, MIPS firmware build or hardware validation is claimed.
@@ -31,9 +31,9 @@ Production fixes completed:
 - Checker-only follow-ups: `9847301c17aa441233439cdaf0c1ff38f5b07148`, `252186e9e6780a59ea9d37adc3b0018196257c5e`, `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`, `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`, `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`, `9c7e4199fb83081d29d3360da2e70af61bc8d49b`, `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`.
 
 Current exact-head checkpoint:
-- The preceding checker-only commit `670d6505f677a927de272003ce5a0ae453ce90e5` aligns the AliDDNS assertion with the existing `aliddns_run_action()` adapter. On parent SHA `52b4fe9d44cb781bf49243c9236d110ad529470c`, Process lifecycle aggregate #52688699888 failed only at the final source checker because it expected direct eval in `start_aliddns()`. The new checker verifies adapter errno-clear/eval/capture/normalize/restore/return ordering and start/stop/restart dispatch. Exact-head Actions for 670d650 were not yet visible at the first query.
-- New production slice parent SHA: `670d6505f677a927de272003ce5a0ae453ce90e5`. It normalizes wait-status leaks before lifecycle rollback in watchdog, GPIO, networkmap, telnetd, sshd, HTTPD, DNSMasq, MiniUPnP, Inadyn, OpenVPN and multi-WAN PPPoE cleanup; static source-contract regressions were added to the shared Process checker. Exact-SHA CI is required.
-- On earlier main SHA `1e99c0274eae382192d449edd755e99f2fcebb42`, Process inventory #52688859776 and AI handoff #52688859244 passed; Process lifecycle aggregate #52688859645 was cancelled before a job started. XY-C1 #52688859698 remained at Build XY-C1 step 58 with TRX verification and artifact upload pending. Independent PID1 notification queue #52688859215 and USB storage hotplug #52688859159 reported failures not yet diagnosed. No firmware/TRX artifact or hardware validation is claimed.
+- Process lifecycle regression run #52690273071 on SHA `670d6505f677a927de272003ce5a0ae453ce90e5` failed only at step 91 in `check_optional_app_start_status.py`: the checker verified a normalized launcher rollback call and then used an overbroad whole-function negative search that also rejected later, valid errno-style probe statuses. This commit narrows the check to the launcher-failure call and removes similarly overbroad negatives in the new source integration block; no production C changes.
+- Main source commit `606aba9c9d4ce1c24e446747b3bcda5f6b83a939` normalized child wait-status leaks in watchdog, GPIO, networkmap, telnetd, sshd, HTTPD, DNSMasq start/restart, MiniUPnP, Inadyn, OpenVPN server/client and multi-WAN PPPoE cleanup. It added source-contract assertions in `check_process_lifecycle_integration.py`; exact-SHA Actions were not visible at first query.
+- XY-C1 firmware validation on prior SHA `1e99c0274eae382192d449edd755e99f2fcebb42` subsequently completed successfully (the earlier status had shown step 58 still running). Its build/TRX workflow passed. On `1e99c`, Process inventory and AI handoff passed; Process aggregate was cancelled before starting. PID1 notification queue and USB storage hotplug had reported independent failures and still need their logs examined before any claim they are code regressions.
 
 Earlier work:
 - USB/printer/shared helper: `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` through `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`.
@@ -62,9 +62,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process lifecycle, Process inventory, AI handoff and XY-C1 Actions for the current commit. Confirm the new source-contract checks pass; review Build XY-C1, TRX verification and upload separately rather than inferring image success from C compilation.
-2. Continue caller-backed review for any remaining positive `eval()`/`_eval()` wait status passed to a rollback or lifecycle finish helper. Preserve normalized errno, diagnostic raw status, lock ownership, rollback order, and postcondition distinctions.
-3. Revisit PID1 notification queue #52688859215 and USB storage hotplug #52688859159 only after examining their exact failure logs; those were independent failures on the prior SHA.
+1. Inspect exact-SHA Process lifecycle, Process inventory, AI handoff and XY-C1 Actions for the latest commit. Confirm the normalized rollback source assertions execute after the optional-daemon check and distinguish launcher wait status from valid positive probe errno.
+2. If the Process checker completes, review the XY-C1 MIPS link, image build, TRX validation and artifact upload as separate gates. Do not infer an image artifact from a successful source checker or RC link.
+3. Continue the raw `eval()` wait-status caller audit and inspect the PID1 notification queue and USB hotplug failure logs from the previous SHA before attributing them to a source change.
 
 ## Mandatory handoff checkpoint
 

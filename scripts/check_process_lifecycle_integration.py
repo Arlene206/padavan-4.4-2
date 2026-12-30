@@ -5619,20 +5619,17 @@ watchdog_launcher = c_function_body(launcher_watchdog_source, "start_watchdog(vo
 watchdog_launcher_compact = "".join(watchdog_launcher.split())
 assert "launch_errno=rc_service_eval_failure_errno(launch_status,launch_errno);" in watchdog_launcher_compact
 assert 'returnwatchdog_rollback_failed_start(launch_errno,launch_errno,"launcher");' in watchdog_launcher_compact
-assert 'returnwatchdog_rollback_failed_start(launch_status,launch_errno,"launcher");' not in watchdog_launcher_compact
 
 gpio_launcher = c_function_body(launcher_gpio_source, "start_gpio_btn(void)")
 gpio_launcher_compact = "".join(gpio_launcher.split())
 assert "start_errno=rc_service_eval_failure_errno(launch_status,launch_errno);" in gpio_launcher_compact
 assert "gpio_btn_start_policy_status(start_errno,PROCESS_PRESENCE_UNKNOWN)" in gpio_launcher_compact
-assert "gpio_btn_start_policy_status(launch_status,PROCESS_PRESENCE_UNKNOWN)" not in gpio_launcher_compact
 
 networkmap_launcher = c_function_body(
     launcher_services_source, "start_networkmap_unlocked(int first_call)"
 )
 networkmap_launcher_compact = "".join(networkmap_launcher.split())
 assert 'returnoptional_daemon_rollback_failed_start("networkmap",launch_errno,launch_errno);' in networkmap_launcher_compact
-assert 'returnoptional_daemon_rollback_failed_start("networkmap",launch_status,launch_errno);' not in networkmap_launcher_compact
 
 telnetd_launcher = c_function_body(
     launcher_services_source, "start_telnetd_unlocked(void)"
@@ -5672,7 +5669,6 @@ miniupnp_launcher = c_function_body(
 miniupnp_compact = "".join(miniupnp_launcher.split())
 assert "detached_daemon_start_rollback_with_grace_ops(start_errno,start_errno,miniupnpd_rollback_stop" in miniupnp_compact
 assert "ret=start_errno;" in miniupnp_compact
-assert "ret=start_status;" not in miniupnp_compact
 
 inadyn_launcher = c_function_body(
     launcher_services_ex_source, "start_ddns_locked(int clear_cache)"

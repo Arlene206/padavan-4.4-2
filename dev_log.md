@@ -1,3 +1,11 @@
+## 2026-12-29 — Scope rollback status checks to launcher-failure paths
+
+- Exact SHA `670d6505f677a927de272003ce5a0ae453ce90e5` Process lifecycle regression run #52690273071 failed at step 91 in `check_optional_daemon_launcher_status_normalization()`. The checker correctly verified that each launcher-failure rollback call used normalized errno, then incorrectly rejected any later `start_status` rollback call across the entire function. Those later values can be positive errno-style probe results, so the whole-function negative match was too broad.
+- Removed that false-positive scan while retaining exact normalized-call checks at the launcher branch. Also narrowed the new rollback regression block on the current source slice to assert required normalized calls/assignments without rejecting unrelated valid probe statuses elsewhere in the same function. No production C changed.
+- The preceding `670d650` Process run passed the AliDDNS block and failed only at this unrelated assertion; AI handoff and the other listed regressions passed. XY-C1 validation on `1e99c0274eae382192d449edd755e99f2fcebb42` subsequently completed successfully, including its build/TRX workflow. Exact-head Actions for source commit `606aba9c9d4ce1c24e446747b3bcda5f6b83a939` were not yet visible at the first query; fresh Process and XY-C1 runs are required.
+
+---
+
 ## 2026-12-29 — Normalize child wait statuses before lifecycle rollback
 
 - Caller-backed review found a second class of status-domain leaks. `eval()`/`_eval()` returns child wait status, while several rollback adapters return their `start_status` argument unchanged and restore the separately normalized errno. Passing a positive wait status such as 37 therefore bypassed the errno captured from `rc_service_eval_failure_errno()` and leaked 37 as the service result.
