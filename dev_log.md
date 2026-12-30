@@ -1,3 +1,13 @@
+## 2026-12-29 — RC errno / WAN6 exact-head checkpoint
+
+- Parent main SHA: `b43757f4ba640fe8d1d5f1270f99908be65c7d57`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Source marker state: native=not confirmed, sit=present, dhcp6c=not confirmed, runtime=not confirmed, nativeChecker=not confirmed, sitChecker=not confirmed. These source observations are not an Actions PASS.
+- Exact-head workflows and their current statuses are recorded in `SESSION_HANDOFF.md`; re-query pending runs.
+- Next action: Inspect the failed exact-head workflow(s) first: #52666070816 USB modem WDM/NDIS physical identity stability; #52666070847 Firewall Startup Stability Regression; #52666070780 Process inventory and lifecycle fail-closed regression; #52666070943 XY-C1 Firmware Validation. Read failed job logs, fix the originating source/test contract, and commit atomically.
+- Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-29 — Continued RC errno and WAN6 lifecycle hardening
 
 - Parent main SHA at this checkpoint: `453704673561110eaab2c8a3fc5110b8c990299f`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
