@@ -1138,6 +1138,7 @@ revoke_finish_worker = c_function_body(
 require(revoke_finish_worker.count("storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)") == 2,
         "both terminal and retrying process-group cleanup paths must restore SIGCHLD through the fallback")
 
+revoke_retry = c_function_body(rc_storage, "static void storage_optware_revoke_retry(void)")
 revoke_resume_gate = revoke_retry.index("if(storage_optware_revoke_resume_allowed(")
 revoke_resume_now = revoke_retry.index("now=uptime();", revoke_resume_gate)
 revoke_resume_wait = revoke_retry.index(
