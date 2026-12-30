@@ -5628,8 +5628,9 @@ assert networkmap_launch_at < networkmap_errno_at < networkmap_log_at < networkm
 assert "launch_status, launch_errno);" in networkmap_start[networkmap_log_at:networkmap_rollback_at]
 
 
-# A normal eval/_eval child exit code is not errno. Check the full caller path
-# at each daemon launcher that captures a failure cause for PID 1/rollback.
+# A normal eval/_eval child exit code is not errno. Check direct wait-status
+# callers here; shell-owned services_eval_script_action_status() launchers (including
+# TTYD) have dedicated action/errno contracts above.
 for signature, launch_call, errno_helper in (
     ("start_syslogd_unlocked(void)", "_eval(syslogd_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_klogd_unlocked(void)", "eval(\"/sbin/klogd\")", "rc_service_eval_failure_errno(start_status, errno)"),
@@ -5638,7 +5639,6 @@ for signature, launch_call, errno_helper in (
     ("start_networkmap_unlocked(int first_call)", "eval(\"/usr/sbin/networkmap\", (first_call) ? \"-w\" : \"\")", "rc_service_eval_failure_errno(launch_status, errno)"),
     ("start_telnetd_unlocked(void)", "eval(\"telnetd\")", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_sshd_with_mode(int sshd_mode)", "eval(\"/usr/bin/sshd.sh\", \"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
-    ("start_ttyd_with_mode(int ttyd_mode)", "eval(\"/usr/bin/ttyd.sh\", \"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_aliddns(void)", "eval(\"/usr/bin/aliddns.sh\",\"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_frp(void)", "eval(\"/usr/bin/frp.sh\",\"start\")", "rc_service_eval_failure_errno(status, errno)"),
     ("restart_frp(void)", "eval(\"/usr/bin/frp.sh\",\"restart\")", "rc_service_eval_failure_errno(status, errno)"),

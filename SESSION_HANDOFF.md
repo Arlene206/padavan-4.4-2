@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the current Shadowsocks-tunnel/SCUT checker repair: `ffd69f3446f8889470c98f0692d7b4bba725f9e5`. This main-only atomic Git Data commit updates both checkers, the newest-first development log and this handoff in one complete tree. Frozen backup remains read-only.
+- Main parent SHA for the current TTYD checker-contract repair: `9007b7be1c70d2c7bbacbae5dc281ac2ff4c8918`. This main-only Git Data commit updates both checkers, the newest-first development log and this handoff in one complete tree; the ref update is non-forced compare-and-swap. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Repair the remaining Process inventory and USB storage checker false positives found on main parent `ffd69f3446f8889470c98f0692d7b4bba725f9e5`: preserve the `Shadowsocks tunnel` literal while matching stop/start calls, and update SCUT/MentoHUST restart assertions to recognize the shared normalized `services_eval_script_action_status()` dispatch. TTYD and script-launch errno multiline assertions were already corrected in the preceding commit. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
+Repair two remaining stale TTYD source-contract assertions found on main parent `9007b7be1c70d2c7bbacbae5dc281ac2ff4c8918`: remove `start_ttyd_with_mode()` from the generic raw eval/_eval wait-status table because it delegates through `services_eval_script_action_status()` and is already covered by the dedicated TTYD contract; update the storage restart assertion to expect the same normalized helper and disabled-mode stop. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -32,6 +32,15 @@ That commit then exposed TTYD and script-launch errno multiline false positives,
 The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
 
 ## Verification boundary
+
+### Exact-head Actions — parent `9007b7be1c70d2c7bbacbae5dc281ac2ff4c8918`
+
+- Process inventory/lifecycle #52709587740: **FAIL**, job #163128245492, step `python3 scripts/check_process_lifecycle_integration.py`; preceding process inventory, PID identity, WAN/VPN teardown and optional-daemon checks passed. The final raw-launcher table incorrectly treated TTYD's normalized shell-action wrapper as a direct `eval()` caller. The checker now relies on its dedicated TTYD contract.
+- USB storage hotplug #52709588062: **FAIL**, job #163128246278, step `python3 scripts/check_storage_safe_remove.py`; checker expected a raw TTYD `eval()` restart call. Production correctly normalizes this through `services_eval_script_action_status()`; disabled mode stops TTYD directly.
+- XY-C1 #52709587739: **SUCCESS** for its host validation job; no firmware build/TRX/artifact publication occurred, so this is not new L3 proof.
+- Service lifecycle ESRCH, HTTPD authentication/security, 802.1x, MiniUPnP parser/network/lease/select/NFQUEUE/SSDP/UDP, LLTD and AI handoff documentation workflows on this SHA completed **SUCCESS**.
+- The current checker repair will trigger the two previously failing exact-head workflows. Inspect their logs if either remains red.
+
 
 ### Exact-head Actions — parent `ffd69f3446f8889470c98f0692d7b4bba725f9e5`
 
@@ -88,11 +97,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` to resolve the exact SHA of this SS-tunnel/SCUT checker repair and inspect exact-head Process inventory and USB storage Actions. If either remains red, read the job log and fix the first real failing assertion/defect.
-2. Preserve the literal-safe matching rule: do not strip whitespace inside C string literals; SCUT/MentoHUST restart must continue through `services_eval_script_action_status()`; ZeroTier remains on the normalized wrapper; FRP stop remains raw status plus errno side channel.
-3. Continue the broader caller audit of direct `eval()` start/stop paths and rollback aggregation, only changing production when a caller-backed defect is demonstrated.
-4. PR #1 remains closed/unmerged. Do not create branches or touch legacy `work/*` refs.
-5. L3 evidence remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289). The ffd XY-C1 run passed host checks but skipped Build/TRX/artifact upload. Physical-router L4 remains NOT VERIFIED.
+1. Resolve this TTYD checker repair's exact SHA from live `main`, then inspect its exact-head Process inventory and USB storage runs. The source contracts now recognize the existing normalized script-action wrapper; read full job logs if either remains red.
+2. Preserve TTYD's `start_ttyd_with_mode()` dedicated shell-action contract and disabled no-op, plus `restart_ttyd()` disabled stop/enabled normalized restart. Do not reintroduce it into the raw eval wait-status table.
+3. Continue caller-backed RC lifecycle review. FRP's raw stop status + normalized errno side-channel contract and the SCUT/MentoHUST/ZeroTier wrappers are already pinned by prior commits.
+4. PR #1 remains closed/unmerged; do not create branches or touch legacy `work/*` refs. The frozen backup is read-only.
+5. L3 proof remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289). #52709587739 host validation is not a firmware build/TRX/artifact. Physical-router L4 remains NOT VERIFIED.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

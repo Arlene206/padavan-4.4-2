@@ -1,3 +1,11 @@
+## 2026-12-29 — Align TTYD source contracts with the shared launcher
+
+- Exact-head Process inventory #52709587740 on parent `9007b7be1c70d2c7bbacbae5dc281ac2ff4c8918` FAILED at `start_ttyd_with_mode(int ttyd_mode)`: the generic wait-status table still expected raw `eval("/usr/bin/ttyd.sh", "start")` and direct errno conversion. Production delegates through `services_eval_script_action_status()`; the same checker already has a dedicated TTYD shell/readiness/normalization block earlier. Removed the stale duplicate generic entry and clarified the table scope.
+- Exact-head USB storage #52709588062 FAILED at the TTYD restart assertion: it expected raw `eval()`, while `restart_ttyd()` correctly uses the shared normalized action helper for enabled restart and `stop_ttyd()` when disabled. Updated the test to assert the safe helper call and disabled-mode stop ordering.
+- Both are stale source-contract assertions, not production failures. This slice changes only the two regression checker scripts, this log and the handoff.
+- Other workflows on `9007b7b` completed SUCCESS, including XY-C1 host validation. That workflow did not produce a new firmware build/TRX/artifact; no local full suite, MIPS firmware build or router hardware test was performed.
+- Next: inspect exact-head Process inventory and USB storage workflows for this repair SHA; continue independent caller-backed lifecycle review while Actions run.
+
 ## 2026-12-29 — Repair Shadowsocks-tunnel and SCUT restart checker contracts
 
 - Exact-head Process inventory/lifecycle #52708771373 FAILED in job #163125558317 at `Verify shared-library and RC integration boundaries`: its final SS-tunnel action matcher stripped all whitespace from C source, turning the valid literal `"Shadowsocks tunnel"` into `"ShadowsSockstunnel"`/a whitespace-corrupted token and rejecting the existing `services_eval_script_action_status()` calls. The checker now uses the established literal-safe regex helper for both stop and start.

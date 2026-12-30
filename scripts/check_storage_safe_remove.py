@@ -2234,13 +2234,16 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                 "return config_status;" in restart_body,
                 "restart must validate " + name + " mode before any stop side effect")
         if name == "ttyd":
+            enabled_restart = has_script_action_status(
+                restart_body, display_name, script_path, r'"restart"'
+            )
             require("if (ttyd_mode != 1)" in restart_body and
                     "return stop_ttyd();" in restart_body and
-                    'return eval("/usr/bin/ttyd.sh", "restart");' in restart_body and
+                    enabled_restart and
                     restart_body.index("if (ttyd_mode != 1)") <
                     restart_body.index("return stop_ttyd();") <
-                    restart_body.index('return eval("/usr/bin/ttyd.sh", "restart");'),
-                    "ttyd must stop when disabled and delegate enabled restart as one script action")
+                    restart_body.index("services_eval_script_action_status"),
+                    "ttyd must stop when disabled and delegate enabled restart through the normalized script action")
         else:
             require(has_script_action_status(
                         restart_body, display_name, script_path,
