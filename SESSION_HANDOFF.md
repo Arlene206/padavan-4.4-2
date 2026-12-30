@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before the current MBIM/reset-boundary checker correction: `d41dcfbf35266205aa411a6a3ba8dbdfccebc7ab`. Exact USB #52815304672 FAILED only at the final Python source contract (line 723, stale `source.index("void resetUSB", mbim_start)`); dispatcher compile, production GNU89/libusb compile, ASan/UBSan C decision tables and shell syntax all PASS. AI docs #52815304691, 802.1x #52815304685, HTTPD #52815304682 and triggered MiniUPnP regressions PASS. This was a checker/docs SHA, not a new firmware source change. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; firmware L3 / router L4 NOT VERIFIED.
+- Main: `f7a0ae739c14c51fa98e7756864013acbc72ceff`. Dogcom read-error fix exact workflow #52816534145 PASS (package patch build, C ASan/UBSan parser tests including both DHCP/PPPoE directory/EISDIR rejection cases); Process inventory #52816534176 PASS; workflow file-size guard #52816534171 PASS; HTTPD #52816534177 PASS; 802.1x #52816534198 PASS; AI docs #52816534175 PASS; all five triggered MiniUPnP regressions PASS. XY-C1 #52816534105 and Wireless DBDC #52816534157 remain IN_PROGRESS; firmware L3 for this source SHA is NOT YET VERIFIED. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -60,15 +60,15 @@ This repository is one continuing development stream across GPT conversations. R
 - The two fixture defects were corrected: sentinel printf now writes a real newline, and the unreadable-proc directory is injected after fixture initialization then removed/restored after the service invocation.
 - Exact NFS start/reload #52809635196 and the embedded storage-hotplug NFS regression #52809635309 both PASS on parent `05c3523439ce4a150bc9b66d23abf696dde23e77`. The negative cases verify fail-closed behavior without modifying exports/recovery state or proceeding to mounts/exportfs. This is host Actions coverage, not physical NFS runtime or firmware L3/L4 validation.
 
-### Dogcom DHCP/PPPoE config parser bounds and token validation — READ-ERROR PROPAGATION PENDING
+### Dogcom DHCP/PPPoE config parser bounds and token validation — HOST/ACTIONS PASS; FIRMWARE L3 PENDING
 
 - The package patch adds capacity-checked copies for fixed-size string fields, strict one-/two-byte hexadecimal parsing, exact `0x` + 12-hex-digit MAC validation, and error propagation for malformed recognized values. Blank/key-only lines and valid DHCP/PPPoE input remain supported.
 - Exact Dogcom workflow #52809468272 PASS on the dispatch-fix tree: the package build, C harness, valid config tests and malformed AUTH_VERSION/MAC/oversized-server/empty-PPPoE-hex cases under ASan/UBSan succeeded.
 - New source defect: `config_parse()` used `while (fgets(...))` and returned success after the loop without checking `ferror(ptr_file)`. A read I/O failure was therefore indistinguishable from clean EOF, allowing a partial DHCP/PPPoE file to be accepted. The patch now clears errno before reading, checks the stream error indicator, preserves the read errno (falling back to EIO) across fclose and returns failure. The ASan/UBSan workflow now opens a directory as a config stream and requires both DHCP and PPPoE modes to reject the resulting EISDIR read error.
-- The Dogcom package/sanitizer workflow must pass on the new exact source SHA; no local package build, firmware L3 or router L4 claim.
+- Exact current-source Dogcom #52816534145 PASS: package patch applied/build completed, CLI rejection cases passed, and the ASan/UBSan parser harness rejected the directory/EISDIR stream-read error in both DHCP and PPPoE modes. Process inventory #52816534176, workflow-size guard #52816534171, HTTPD #52816534177, 802.1x #52816534198, AI docs #52816534175 and all five triggered MiniUPnP tests also PASS. XY-C1 #52816534105 and Wireless DBDC #52816534157 remain IN_PROGRESS; firmware L3 and router L4 are not yet verified.
 - No local compiler run or MIPS firmware L3 / router L4 claim.
 
-### USB modeswitch transfer correctness — RESET API AND C TESTS PASS; FINAL MBIM SOURCE-CHECK FIX PENDING
+### USB modeswitch transfer correctness — HOST/ACTIONS PASS; EXACT FIRMWARE BUILD STILL PENDING
 
 - `43868f2...` fixes synchronous PIPE handling: clear `ResponseEndpoint` and retry only the current CSW read, never replay earlier UFI command writes. Exact USB workflow #52810539229 PASS.
 - `a7caefb...` requires every bulk write to return exactly the requested byte count; `3221776...` requires all 13 CSW bytes before reading `ByteString[12]`.
@@ -91,15 +91,18 @@ This repository is one continuing development stream across GPT conversations. R
 - Reset-result implementation commit `76d516c8f6b2187e3e3e0ae26c859638b331a15c`: USB #52814530657 FAIL at GNU89 production compile because `usb_modeswitch.h` still exposed the old `void resetUSB()` declaration. Dispatcher compile passed; ASan/UBSan and later checker steps were skipped. Process #52814530730, AI docs #52814530667, 802.1x #52814530607, HTTPD #52814530612 and all six MiniUPnP checks PASS; XY-C1 #52814530595 and NVRAM #52814530718 were in progress.
 - Header declaration fix commit `84942db5edc3de83d849e811c6cc327537bfae09`: USB #52815012034 FAIL only in the final Python source contract. Production GNU89 compile PASS, ASan/UBSan suite PASS, POSIX wrapper syntax PASS; failure was a stale checker search for `if (ResetUSB)` instead of `if (ResetUSB && resetUSB() != 0)`. AI docs #52815012382 PASS; Process #52815011999, XY-C1 #52815012144, NVRAM #52815011967 and 802.1x #52815012051 still IN_PROGRESS at last poll.
 - Gate-order checker correction `d41dcfbf35266205aa411a6a3ba8dbdfccebc7ab`: USB #52815304672 passed dispatcher compile, GNU89 production compile, ASan/UBSan suite and POSIX shell syntax, then failed in the final Python contract at line 723 because the MBIM scan still used the old `void resetUSB` boundary. AI docs #52815304691, 802.1x #52815304685, HTTPD #52815304682 and triggered MiniUPnP regressions PASS.
-- Current checker update aligns the MBIM slice boundary with `int resetUSB(void)`; exact-head Actions pending. No L3/L4 claim.
+- MBIM boundary checker fix is commit `a48a7bf46a55d45d9750022ec57897acfefe62c4`; exact USB #52815718172 PASS, with AI docs #52815718300, HTTPD #52815718126, 802.1x #52815718185 and all triggered MiniUPnP regressions PASS. The USB source/checker slice is host-verified; current f7 firmware Build/TRX artifact remains pending under XY-C1 #52816534105 and DBDC #52816534157. No router L4 claim.
+- MBIM boundary checker SHA `a48a7bf46a55d45d9750022ec57897acfefe62c4`: USB #52815718172 PASS; AI docs #52815718300, HTTPD #52815718126, 802.1x #52815718185 and triggered MiniUPnP regressions PASS.
+- Dogcom stream-read-error SHA `f7a0ae739c14c51fa98e7756864013acbc72ceff`: Dogcom #52816534145 PASS (package build + parser ASan/UBSan including both EISDIR cases), Process inventory #52816534176 PASS, workflow guard #52816534171 PASS, HTTPD #52816534177 PASS, 802.1x #52816534198 PASS, AI docs #52816534175 PASS, all five MiniUPnP workflows PASS; XY-C1 #52816534105 and Wireless DBDC #52816534157 IN_PROGRESS at last poll. Firmware L3 awaits exact XY Build/TRX/artifact and both board builds.
+
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Dogcom package/sanitizer workflow for the config-stream read-error fix. The regression passes a directory to `config_parse()` in DHCP and PPPoE modes and must fail closed on `ferror()`, preserving the read errno across stream close.
-2. Confirm the Makefile idempotence sentinel requires `errno.h`, `ferror(ptr_file)` and the saved-errno fallback; valid DHCP/PPPoE files and malformed recognized fields remain covered.
-3. USB modeswitch reset/MBIM checker SHA `a48a7bf46a55d45d9750022ec57897acfefe62c4` passed USB #52815718172, AI docs #52815718300, HTTPD #52815718126, 802.1x #52815718185 and triggered MiniUPnP regressions. These are host/test checks, not firmware L3 evidence.
-4. Continue another independent source defect while Actions are pending. Use one complete Git tree/commit and update main with `force:false` + `expected_sha`; keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
-5. No MIPS firmware L3 or physical router L4 claim without exact production Build/TRX/artifact and hardware evidence.
+1. Poll exact source SHA `f7a0ae739c14c51fa98e7756864013acbc72ceff`: XY-C1 firmware #52816534105 and Wireless DBDC #52816534157 were IN_PROGRESS. Require XY Build + TRX verification + artifact upload and both supported DBDC board jobs to PASS before L3.
+2. Dogcom exact workflow #52816534145 PASS: package patch/build and ASan/UBSan parser regressions, including DHCP and PPPoE EISDIR read-error cases. Process #52816534176, workflow-size guard #52816534171, HTTPD #52816534177, 802.1x #52816534198, AI docs #52816534175 and all five triggered MiniUPnP checks PASS.
+3. USB MBIM/reset checker fix exact SHA `a48a7bf46a55d45d9750022ec57897acfefe62c4`: USB #52815718172 PASS; AI docs, HTTPD, 802.1x and triggered MiniUPnP checks PASS. Host verification complete; firmware L3 depends on exact f7 build/artifacts.
+4. Continue an independent caller-backed source defect while any workflows remain PENDING. Use atomic complete-tree commits and CAS (`force:false`, `expected_sha`); never modify frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+5. No physical router L4 claim without hardware execution.
 
 ## Mandatory handoff checkpoint
 

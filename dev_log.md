@@ -1,3 +1,10 @@
+## 2026-12-31 02:56 UTC+8 — Verify Dogcom read-error regression and update checkpoint
+
+- Exact source SHA `f7a0ae739c14c51fa98e7756864013acbc72ceff` Dogcom workflow #52816534145 completed SUCCESS. Job steps confirm the package patch applied and built, CLI path rejection passed, and the ASan/UBSan parser harness executed the newly added directory-stream tests for both DHCP and PPPoE modes without failure.
+- Exact f7 Process inventory #52816534176, workflow-size guard #52816534171, HTTPD #52816534177, 802.1x #52816534198, AI docs #52816534175 and all five triggered MiniUPnP workflows PASS. XY-C1 #52816534105 and Wireless DBDC #52816534157 remain IN_PROGRESS at this poll; no L3 claim until firmware TRX/artifact and both board jobs are verified.
+- USB MBIM/reset checker SHA `a48a7bf46a55d45d9750022ec57897acfefe62c4` exact USB #52815718172 PASS; AI docs #52815718300, HTTPD #52815718126, 802.1x #52815718185 and triggered MiniUPnP regressions PASS. No physical-router L4 claim.
+- Paths: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `f7a0ae739c14c51fa98e7756864013acbc72ceff`.
+
 ## 2026-12-31 02:51 UTC+8 — Reject Dogcom configuration stream read errors
 
 - Review of the patched Dogcom `config_parse()` found that its loop terminated on `fgets() == NULL` and returned success without checking `ferror(ptr_file)`. A filesystem read error could be mistaken for normal EOF and a truncated DHCP/PPPoE configuration accepted.
