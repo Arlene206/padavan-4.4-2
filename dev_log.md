@@ -1,3 +1,11 @@
+## 2026-12-29 — Align optional-app checker with AliDDNS and shared launcher adapters
+
+- Exact parent-SHA Process lifecycle run #52683759148 on ad9ade9adacc7e3be162bc1bba3979ee41a5ef1d completed FAIL after preceding lifecycle and policy tests passed. The checker reached AliDDNS after the DNS Forwarder assertion passed, then raised ValueError because it still expected direct eval("/usr/bin/aliddns.sh","start"); production now delegates start/stop/restart through aliddns_run_action().
+- Updated the shared optional-app checker to validate AliDDNS's checked enable gate and helper errno-normalization sequence, SCUT/MentoHUST start/restart helper dispatches, and Shadowsocks firmware-restore dispatch. Stop-hook expectations remain with the errno-aware stop aggregator; lifecycle locking and firmware-restore postcondition behavior are unchanged.
+- Checker/handoff/log correction only; no production source changed. Fresh exact-head Process lifecycle, Shadowsocks lifecycle and AI handoff runs are required. No local full checkout, MIPS firmware build or router validation is claimed.
+
+---
+
 ## 2026-12-29 — Normalize SCUT/MentoHUST and Shadowsocks restore launcher statuses
 
 - Caller review confirmed `start_scutclient()` and `start_mentohust()` feed `rc_service_start_status_with_errno()` in `start_services_once()`. Their raw positive `eval()` child exit codes were therefore treated as errno-style service results. The notification merger reduces restart results to success/failure, but the same restart wrappers now return a consistent errno-style result and preserve the captured operation errno across logging.

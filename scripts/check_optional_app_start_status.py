@@ -910,16 +910,35 @@ def check_rc_optional_daemon_enable_reads():
     assert "nvram_safe_get(" not in smartdns_start
 
     aliddns_start = extract_c_function_body(services, "start_aliddns(void)")
+    aliddns_stop = extract_c_function_body(services, "stop_aliddns(void)")
+    aliddns_restart = extract_c_function_body(services, "restart_aliddns(void)")
+    aliddns_action = extract_c_function_body(
+        services, "aliddns_run_action(const char *action)"
+    )
     aliddns_compact = "".join(aliddns_start.split())
+    aliddns_action_compact = "".join(aliddns_action.split())
     aliddns_read = 'service_enabled_mode_status("AliDDNS","aliddns_enable",&aliddns_mode);'
     assert aliddns_read in aliddns_compact
     assert aliddns_compact.index(aliddns_read) < aliddns_compact.index("if(config_status!=0)")
     aliddns_error_gate = aliddns_compact.index("if(config_status!=0)")
     aliddns_disabled_gate = aliddns_compact.index("if(aliddns_mode!=1)")
     aliddns_disabled_return = aliddns_compact.index("return0;", aliddns_disabled_gate)
-    aliddns_launch = aliddns_compact.index('eval("/usr/bin/aliddns.sh","start")')
+    aliddns_dispatch = 'returnaliddns_run_action("start");'
     assert aliddns_error_gate < aliddns_disabled_gate
-    assert aliddns_disabled_gate < aliddns_disabled_return < aliddns_launch
+    assert aliddns_disabled_gate < aliddns_disabled_return < aliddns_compact.index(aliddns_dispatch)
+    assert 'eval("/usr/bin/aliddns.sh",action)' in aliddns_action_compact
+    assert 'returnaliddns_run_action("stop");' in "".join(aliddns_stop.split())
+    assert 'returnaliddns_run_action("restart");' in "".join(aliddns_restart.split())
+    clear_errno = aliddns_action.index("errno = 0;")
+    launch = aliddns_action.index('launch_status = eval("/usr/bin/aliddns.sh", action);')
+    capture_errno = aliddns_action.index("launch_errno = errno;", launch)
+    success_gate = aliddns_action.index("if (launch_status == 0)", capture_errno)
+    normalize = aliddns_action.index("failure_errno = rc_service_eval_failure_errno(", success_gate)
+    diagnostic = aliddns_action.index("logmessage(LOGNAME,", normalize)
+    restore_errno = aliddns_action.index("errno = failure_errno;", diagnostic)
+    failure_return = aliddns_action.index("return failure_errno;", restore_errno)
+    assert clear_errno < launch < capture_errno < success_gate < normalize
+    assert normalize < diagnostic < restore_errno < failure_return
     assert "nvram_get_int(" not in aliddns_start
     assert "nvram_safe_get(" not in aliddns_start
 
@@ -950,13 +969,22 @@ def check_rc_optional_daemon_enable_reads():
             "returnstart_" + name + "_with_mode(enabled);"
         )
         assert "if(!enabled)return0;" in compact_helper
-        assert 'returneval("' + script_path + '","start");' in compact_helper
+        action_service_name = service_name.replace(" ", "")
+        start_dispatch = (
+            'returnservices_eval_script_action_status("' + action_service_name
+            + '","' + script_path + '","start");'
+        )
+        restart_dispatch = (
+            'returnservices_eval_script_action_status("' + action_service_name
+            + '","' + script_path + '",enabled?"restart":"stop");'
+        )
+        assert start_dispatch in compact_helper
         assert "optional_daemon_start_status(" not in start_helper
         assert "optional_daemon_presence(" not in start_helper
         assert 'returneval("' + script_path + '","stop");' in compact_stop
         assert "optional_daemon_stop_status(" not in stop_body
         assert compact_restart.index(read_call) < compact_restart.index("if(config_status!=0)")
-        assert 'returneval("' + script_path + '",enabled?"restart":"stop");' in compact_restart
+        assert restart_dispatch in compact_restart
         assert "stop_status" not in restart_body
         assert "stop_" + name + "()" not in restart_body
         assert "start_" + name + "_with_mode(" not in restart_body
@@ -975,7 +1003,17 @@ def check_rc_optional_daemon_enable_reads():
     ss_stop_compact = "".join(ss_stop.split())
     ss_restart_compact = "".join(ss_restart.split())
     assert 'returneval("/usr/bin/shadowsocks.sh","start");' in ss_start_compact
-    assert 'returneval("/usr/bin/shadowsocks.sh","start-for-firmware-restore");' in ss_restore_compact
+    assert (
+        'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
+        in ss_restore_compact
+    )
+    ss_eval_action = extract_c_function_body(
+        services, "services_eval_script_action_status(const char *service_name,"
+    )
+    ss_eval_compact = "".join(ss_eval_action.split())
+    assert "eval(script_path,action)" in ss_eval_compact
+    assert "rc_service_eval_failure_errno(" in ss_eval_compact
+    assert "errno=failure_errno;" in ss_eval_compact
     assert 'returneval("/usr/bin/shadowsocks.sh","stop");' in ss_stop_compact
     assert 'returneval("/usr/bin/shadowsocks.sh","restart");' in ss_restart_compact
     assert "service_enabled_mode_status(" not in ss_start_compact

@@ -25,7 +25,7 @@ Production fixes completed:
 - `3366a371d801ef10493496244349c5734eeb4443`: AdGuardHome stop/start/restart preserving firewall containment, config gate, protected listener authorization and atomic script restart.
 - Current optional-daemon fix normalizes vlmcsd/iperf3 start action statuses while preserving process-presence and stop/restart fail-closed policies.
 - Current source slice normalizes SCUT and MentoHUST start/restart shell wait statuses through `services_eval_script_action_status()` before boot aggregation or notification handling. It also normalizes the Shadowsocks firmware-restore launcher result while preserving the local-only shell success mapping and the subsequent process-presence postcondition check.
-- The DNS Forwarder checker now validates the action adapter instead of requiring direct `eval()` in `stop_dnsforwarder()`. Exact-head AI handoff run #52683759219 on parent `ad9ade9...` PASS; Process lifecycle run #52683759148 was still IN_PROGRESS when this source slice began.
+- The DNS Forwarder checker now validates the action adapter instead of requiring direct eval in stop_dnsforwarder(). Exact-head AI handoff run #52683759219 on parent ad9ade9... PASS. Process lifecycle run #52683759148 completed FAIL later in the same shared checker: after the DNS assertion passed, it still expected direct AliDDNS eval although start_aliddns() correctly delegates to aliddns_run_action().
 - Checker-only follow-ups: `9847301c17aa441233439cdaf0c1ff38f5b07148`, `252186e9e6780a59ea9d37adc3b0018196257c5e`, `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`, `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`, `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`, `9c7e4199fb83081d29d3360da2e70af61bc8d49b`, `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`.
 
 Earlier work:
@@ -43,9 +43,9 @@ Earlier work:
 - Exact SHA `8a5d65bc2af21f1919a6a73b17ea8e94f2fb5a51`: Process inventory/lifecycle run #52682659102 FAIL at step 91 because `check_optional_app_start_status.py` still expected direct `eval("/usr/bin/dns-forwarder.sh","stop")`; production `stop_dnsforwarder()` correctly delegates to `dns_forwarder_run_action("stop")`. Earlier steps in that job, including SCUT/MentoHUST checked-NVRAM and credential-file regressions, passed.
 - Exact SHA `8a5d65bc2af21f1919a6a73b17ea8e94f2fb5a51`: AI handoff docs run #52682659176 FAIL because the handoff heading omitted the validator-required word “the” (`## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head Process lifecycle and Shadowsocks lifecycle Actions for the current SCUT/MentoHUST and firmware-restore status-adapter slice. Read any failure logs; do not rely on the pending parent-SHA process run.
-2. Verify the shared GNU89 service-status test and both source contracts pass. If any checker failure remains, align it with the actual helper/caller contract rather than weakening behavior.
-3. Once the source slice is green, continue caller-backed direct `eval()` review on the next service wrappers whose boot/restore aggregators interpret their positive return as errno; preserve stop postconditions and never change void/fire-and-forget `start_ddnsto()`.
+1. Inspect the exact-head Process lifecycle, Shadowsocks lifecycle and AI handoff Actions for this checker correction. Read failure logs; the parent-SHA Process lifecycle run #52683759148 failed on the now-corrected stale AliDDNS direct-eval assertion.
+2. Confirm SCUT/MentoHUST helper dispatch, AliDDNS adapter contract, and Shadowsocks firmware-restore status adapter pass the existing GNU89/ASAN/UBSAN regression and source checks.
+3. Continue the caller-backed audit for raw eval returns that feed errno-style boot or firmware-restore aggregators; preserve stop postconditions, listener authorization and lifecycle lock ownership. Do not change void/fire-and-forget start_ddnsto().
 
 ## Mandatory handoff checkpoint
 
