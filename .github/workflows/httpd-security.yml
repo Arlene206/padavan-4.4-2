@@ -5933,7 +5933,10 @@ jobs:
           assert 'firewall_ppp_interface_is_safe("ppp10+", 10)' in firewall_test
           assert 'firewall_ppp_interface_is_safe("ppp65536", 10)' in firewall_test
           print("VPN lease file private descriptor and strict PPP token checks: OK")
-          assert "mkstemp(path)" in firewall_rule_file
+          assert "#define FIREWALL_RULE_FILE_MKSTEMP mkstemp" in firewall_rule_file
+          assert "fd = create_fn(path);" in firewall_rule_file
+          assert "path, FIREWALL_RULE_FILE_MKSTEMP" in firewall_rule_file
+          assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in firewall_rule_file
           assert 'fdopen(fd, "w")' in firewall_rule_file
           assert "fchmod(fd, S_IRUSR | S_IWUSR)" in firewall_rule_file
           assert "fflush(fp)" in firewall_rule_file and "ferror(fp)" in firewall_rule_file
