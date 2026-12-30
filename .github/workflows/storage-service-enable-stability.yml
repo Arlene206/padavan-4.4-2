@@ -142,7 +142,7 @@ jobs:
           no_storage_branch = deferred.split(no_storage_marker, 1)[1].split("#endif", 1)[0]
           deferred_compact = "".join(no_storage_branch.split())
           for marker in ("storage_read_string_status(", "storage_service_enable_value_status(",
-                         "storage_deferred_start_dispatch_status(", "alarm(5)"):
+                         "storage_deferred_start_dispatch_status(", "init_schedule_alarm_earliest(5U)"):
               assert marker in no_storage_branch
           assert 'nvram_match("usb_hotplug_ms","1")' not in deferred_compact
           assert 'nvram_match("usb_opt_start","1")' not in deferred_compact
