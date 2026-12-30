@@ -8,6 +8,8 @@ on:
       - "trunk/user/sqm-qos/tests/ifb_lifecycle.sh"
       - ".github/workflows/sqm-qos-lifecycle.yml"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/service_start_status.c"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm"
@@ -25,6 +27,8 @@ on:
       - "trunk/user/sqm-qos/tests/ifb_lifecycle.sh"
       - ".github/workflows/sqm-qos-lifecycle.yml"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/service_start_status.c"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm"
@@ -76,5 +80,13 @@ jobs:
         run: sh trunk/user/sqm-qos/tests/stop_status.sh
       - name: Verify SQM state-file shell quoting
         run: sh trunk/user/sqm-qos/tests/state_file_quote.sh
+      - name: Compile and run shared service launch errno regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Itrunk/user/rc/src -Itrunk/user/shared/src \
+            trunk/user/rc/src/tests/service_start_status.c \
+            -o /tmp/service-start-status
+          ASAN_OPTIONS=detect_leaks=1 /tmp/service-start-status
       - name: Verify enabled SQM is started during normal boot
         run: python3 scripts/check_sqm_qos_boot_start.py

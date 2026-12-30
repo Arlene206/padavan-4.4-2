@@ -17,8 +17,13 @@ def region(source: str, start: str, end: str) -> str:
 
 def main() -> None:
     source = (ROOT / "trunk/user/rc/src/services.c").read_text()
+    service_status = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
+    service_status_test = (ROOT / "trunk/user/rc/src/tests/service_start_status.c").read_text()
     boot = region(source, "start_services_once(int is_ap_mode, int *fatal_rollback_status)",
                   "\nint\nstop_services(int stopall)")
+    launcher = region(source, "static int\nsqm_run_action(const char *action)",
+                      "\nint stop_sqm(void){")
+    stop_wrapper = region(source, "int stop_sqm(void){", "\nint start_sqm(void){")
     wrapper = region(source, "int start_sqm(void){",
                      "\nint restart_sqm(void){")
     restart_wrapper = region(source, "int restart_sqm(void){", "\n#endif")
@@ -44,16 +49,44 @@ def main() -> None:
     assert ("start_status=rc_service_start_status_with_errno("
             "start_status,sqm_start_status,sqm_start_errno);") in boot_compact
     assert "rc_first_service_start_status(start_status,sqm_start_status)" not in boot_compact
+    assert "errno = 0;" in launcher
+    launch_at = launcher.index('launch_status = eval("/usr/lib/sqm/run.sh", action);')
+    errno_clear_at = launcher.rfind("errno = 0;", 0, launch_at)
+    errno_capture_at = launcher.index("launch_errno = errno;", launch_at)
+    success_gate_at = launcher.index("if (launch_status == 0)", errno_capture_at)
+    normalize_at = launcher.index(
+        "failure_errno = rc_service_eval_failure_errno(",
+        success_gate_at,
+    )
+    log_at = launcher.index("logmessage(", normalize_at)
+    errno_restore_at = launcher.index("errno = failure_errno;", log_at)
+    failure_return_at = launcher.index("return failure_errno;", errno_restore_at)
+    assert (
+        errno_clear_at < launch_at < errno_capture_at < success_gate_at
+        < normalize_at < log_at < errno_restore_at < failure_return_at
+    )
+    assert "return launch_status;" not in launcher
+    assert "rc_service_eval_failure_errno(int status, int operation_errno)" in service_status
+    for marker in (
+        "test_eval_child_exit_status_is_not_errno",
+        "rc_service_eval_failure_errno(1, 0) == EIO",
+        "rc_service_eval_failure_errno(17, 0) == EIO",
+        "rc_service_eval_failure_errno(127, 0) == EIO",
+        "rc_service_eval_failure_errno(-1, 0) == EIO",
+    ):
+        assert marker in service_status_test, marker
+
+    assert 'return sqm_run_action("stop");' in stop_wrapper
     assert '"SQM", "sqm_enable", &sqm_mode' in wrapper
     assert "if (config_status != 0)" in wrapper
     assert "if (sqm_mode != 1)" in wrapper
-    assert 'return eval("/usr/lib/sqm/run.sh");' in wrapper
+    assert 'return sqm_run_action("start");' in wrapper
 
     assert '"SQM", "sqm_enable", &sqm_mode' in restart_wrapper
     assert "if (config_status != 0)" in restart_wrapper
     assert "if (sqm_mode != 1)" in restart_wrapper
     assert "return stop_sqm();" in restart_wrapper
-    assert 'return eval("/usr/lib/sqm/run.sh","restart");' in restart_wrapper
+    assert 'return sqm_run_action("restart");' in restart_wrapper
     assert "[ \"${#1}\" -le 15 ]" in iface_validator
     assert "|*[!A-Za-z0-9_.:-]*" in iface_validator
     assert "*.qos) return 0 ;;" in script_validator

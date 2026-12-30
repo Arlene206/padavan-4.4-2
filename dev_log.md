@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize SQM lifecycle launcher wait statuses
+
+- Caller-backed review found the SQM RC wrappers returned raw positive `eval()` child wait statuses from start, stop and restart. The boot aggregator treats positive service results as errno-style failures, so ordinary shell exits such as 1 or 17 could be misreported as `EPERM` or `EEXIST` instead of `EIO`.
+- Added one action adapter that clears and captures errno around `eval()`, applies `rc_service_eval_failure_errno()` to failed wait statuses, logs the original wait status, restores normalized errno after logging, and returns that errno-style status. Existing checked `sqm_enable` gates and the shell launcher's lifecycle lock are unchanged.
+- Extended the SQM source contract to pin stop/start/restart routing through the adapter. The SQM workflow now compiles and runs the shared GNU89/ASan/UBSan child-wait-status regression, covering exit statuses 1, 17, 127 and 255.
+- Parent main: `cf06b47db457b07cb3270aea440230f755a61d54`. Exact-head Actions validation is pending at commit creation. No local full-checkout test, MIPS cross-build, firmware L3 or physical-router L4 is claimed.
+
+---
+
 ## 2026-12-29 — Normalize LAN authentication daemon launch failure status
 
 - Caller-backed audit found `auth_kabinet_start_service()` returned the raw positive `eval("/usr/sbin/lanauth")` wait status to `auth_kabinet_restart_with_ops()`, which propagates callback status as the restart error. Arbitrary child exit codes could therefore be exposed as errno values; the subsequent credential-file `unlink()` could also overwrite the launcher errno before the caller reported it.

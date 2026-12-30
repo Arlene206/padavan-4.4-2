@@ -3496,8 +3496,29 @@ int restart_ddnsto(void){
 #endif
 
 #if defined(APP_SQM)
+static int
+sqm_run_action(const char *action)
+{
+	int launch_status, launch_errno, failure_errno;
+
+	/* eval() returns a child wait status, not an errno-style service status. */
+	errno = 0;
+	launch_status = eval("/usr/lib/sqm/run.sh", action);
+	launch_errno = errno;
+	if (launch_status == 0)
+		return 0;
+
+	failure_errno = rc_service_eval_failure_errno(
+		launch_status, launch_errno);
+	logmessage(LOGNAME,
+		   "SQM %s launcher failed (status=%d, errno=%d)",
+		   action, launch_status, failure_errno);
+	errno = failure_errno;
+	return failure_errno;
+}
+
 int stop_sqm(void){
-	return eval("/usr/lib/sqm/run.sh","stop");
+	return sqm_run_action("stop");
 }
 
 int start_sqm(void){
@@ -3509,7 +3530,7 @@ int start_sqm(void){
 		return config_status;
 	if (sqm_mode != 1)
 		return 0;
-	return eval("/usr/lib/sqm/run.sh");
+	return sqm_run_action("start");
 }
 
 int restart_sqm(void){
@@ -3524,7 +3545,7 @@ int restart_sqm(void){
 		return stop_sqm();
 
 	/* One launcher lock covers teardown and reapplication of every interface. */
-	return eval("/usr/lib/sqm/run.sh","restart");
+	return sqm_run_action("restart");
 }
 #endif
 
