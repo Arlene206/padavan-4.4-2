@@ -102,6 +102,11 @@ snapshot_end = refresh.index("end_status = nvram_transaction_end(&transaction);"
 resolve = refresh.index("watchdog_ntp_resolve_server_pair(")
 stop_call = refresh.index("stop_status = kill_services(svcs, 3, 1);")
 launch = refresh.index('result = eval("/usr/sbin/ntpd"')
+launch_errno_reset = refresh.rfind("errno = 0;", launch)
+launch_errno_capture = refresh.index("saved_errno = errno;", launch)
+assert launch_errno_reset >= 0
+assert not refresh[launch_errno_reset + len("errno = 0;"):launch].strip()
+assert launch < launch_errno_capture
 assert snapshot_begin < server_read < snapshot_end < resolve < stop_call < launch
 assert 'nvram_safe_get("ntp_server0")' not in refresh
 assert 'nvram_safe_get("ntp_server1")' not in refresh

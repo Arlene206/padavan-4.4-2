@@ -431,6 +431,8 @@ refresh_ntp(void)
 		}
 	}
 	ntp_server = ntp_addr[ntpc_server_idx];
+	/* Preserve this command's errno, not a previous stop/snapshot operation. */
+	errno = 0;
 	result = eval("/usr/sbin/ntpd", "-qt", "-S", NTPC_DONE_SCRIPT, "-p", ntp_server);
 	saved_errno = errno;
 	/* Rotate after failures too; otherwise an offline primary starves its backup. */
