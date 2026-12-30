@@ -1090,7 +1090,9 @@ jobs:
           assert 'int get_lan_addr6_host_status(char *p_addr6s, size_t p_addr6s_size);' in header
           assert 'int get_lan_addr6_host_snapshot_status(int *ipv6_type, char *p_addr6s,' in header
           assert 'nvram_safe_get("lan_addr6")' not in net_lan6
-          assert 'return eval("ip", "-6", "addr", "add", lan_addr6, "dev", IFNAME_BR);' in net_lan6
+          assert 'command_status = eval("ip", "-6", "addr", "add", lan_addr6, "dev", IFNAME_BR);' in net_lan6
+          assert 'return rc_service_eval_failure_errno(command_status, errno);' in net_lan6
+          assert 'command_status = eval("ip", "-6", "addr", "replace", lan_addr6, "dev", IFNAME_BR);' in net_lan6
           assert 'doSystem("ip -6 addr add %s dev %s"' not in net_lan6
           assert "int reload_lan_addr6(void);" in header
           assert "void reload_lan_addr6(void);" not in header
