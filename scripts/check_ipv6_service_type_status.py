@@ -207,9 +207,12 @@ for operation in (
 
 assert "dnsmasq_lock_errno=rc_service_start_status_errno(dnsmasq_lock,operation_errno);" in restart_compact
 assert "dnsmasq_lock_errno=rc_service_start_status_errno(lock_release_status,operation_errno);" in restart_compact
-assert "test_ipv6_restart_first_failure_errno_survives_later_operations" in restart_test
+restart_test_for_errno = (
+    ROOT / "trunk/user/rc/src/tests/ipv6_restart_policy.c"
+).read_text()
+assert "test_ipv6_restart_first_failure_errno_survives_later_operations" in restart_test_for_errno
 assert "test_ipv6_restart_first_failure_errno_survives_later_operations();" in function_body(
-    restart_test, "int" + chr(10) + "main(void)"
+    restart_test_for_errno, "int" + chr(10) + "main(void)"
 )
 
 

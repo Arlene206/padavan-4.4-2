@@ -321,41 +321,42 @@ public_settings_return = public_start_body.index("return-1;", public_settings_re
 assert public_settings_failure < public_settings_capture < public_settings_log < public_settings_restore < public_settings_return
 
 
-# full_restart_ipv6 aggregates many service operations; retain the DHCPv6 stop
-# errno when that stop establishes the first restart failure.
+# full_restart_ipv6 records the first error and errno for every lifecycle
+# operation, including the early DHCPv6 stop gate.
 restart_start = NET6_SOURCE.index("full_restart_ipv6(int ipv6_type_old)")
 restart_end = NET6_SOURCE.index("int ipv6_from_string(", restart_start)
 restart_body = "".join(NET6_SOURCE[restart_start:restart_end].split())
-assert "intrestart_status=0,restart_errno=0,operation_status,lock_release_status;" in restart_body
+assert "intrestart_status=0,restart_errno=0,operation_status,operation_errno,lock_release_status;" in restart_body
 restart_stop = restart_body.index("operation_status=stop_dhcp6c();")
+restart_capture = restart_body.index("operation_errno=errno;", restart_stop)
 restart_gate = restart_body.index(
     "if(!ipv6_restart_may_continue_after_dhcp6c_stop(operation_status))",
-    restart_stop,
-)
-restart_capture = restart_body.index(
-    "restart_errno=rc_service_start_status_with_errno(0,operation_status,errno);",
-    restart_gate,
-)
-restart_aggregate = restart_body.index(
-    "restart_status=rc_first_service_start_status(restart_status,operation_status);",
     restart_capture,
+)
+restart_record = restart_body.index(
+    "rc_service_start_record_first_failure(&restart_status,&restart_errno,operation_status,operation_errno);",
+    restart_gate,
 )
 restart_log = restart_body.index(
     'logmessage(LOGNAME,"IPv6restartrefused:cannotstopDHCPv6client(status=%d);preservingexistingIPv6/WANservices",operation_status);',
-    restart_aggregate,
+    restart_record,
 )
 restart_unlock = restart_body.index(
-    "dnsmasq_lifecycle_lock_release(dnsmasq_lock);", restart_log
+    "lock_release_status=dnsmasq_lifecycle_lock_release(dnsmasq_lock);",
+    restart_log,
 )
+restart_unlock_capture = restart_body.index("operation_errno=errno;", restart_unlock)
 restart_restore = restart_body.index(
-    "rc_service_lifecycle_restore_errno(restart_errno);", restart_unlock
+    "rc_service_lifecycle_restore_errno(restart_errno);", restart_unlock_capture
 )
 restart_return = restart_body.index("returnrestart_status;", restart_restore)
 assert (
-    restart_stop < restart_gate < restart_capture < restart_aggregate
-    < restart_log < restart_unlock < restart_restore < restart_return
+    restart_stop < restart_capture < restart_gate < restart_record
+    < restart_log < restart_unlock < restart_unlock_capture
+    < restart_restore < restart_return
 )
-assert "if(!ipv6_restart_may_continue_after_dhcp6c_stop(operation_status))" in restart_body
+assert "restart_status=rc_first_service_start_status(" not in restart_body
+assert "restart_errno=rc_service_start_status_with_errno(" not in restart_body
 
 
 
