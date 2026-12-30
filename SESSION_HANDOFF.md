@@ -5,7 +5,7 @@ Continue autonomous development on `main`. Recover the repository once per hando
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `2bd0c9f30200ab6c8ad52f186d7265e02409669c`.
+- Live `main`: `789975f0211c51f1250d4dd4d8350a9c5a626a1c`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged at this checkpoint. Never modify it.
 - PR #1 is closed.
 - No force-pushes, development branches, or partial file commits. For multi-file changes, create all blobs and one complete tree, create one commit, then advance `main` with `force=false` and `expected_sha` equal to the immediately re-read parent.
@@ -44,15 +44,16 @@ On exact current head `2bd0c9f30200ab6c8ad52f186d7265e02409669c`, last observed 
 - HTTPD Authentication/Security #52654244776: PASS.
 - AP/router mode checked-consumer #52654244693: PASS.
 - MiniUPnP UDP datagram #52654244676, select descriptor #52654244702, SSDP M-SEARCH #52654244795, NFQUEUE framing #52654244717, network/lease input #52654244667, options parser #52654244728: PASS.
-- NVRAM transaction boundary audit #52654244741: IN_PROGRESS at last poll; its lock, compaction/flash-capacity, malformed image rollback, concurrent commit ordering, unlocked-snapshot, device-node, and checked integer steps had passed. Active step: raw userland ioctl/kernel NVRAM API caller audit.
-- XY-C1 validation #52654244951 is host-only for this test-only descendant: firmware input detector passed; Build XY-C1, TRX verification, and artifact upload were SKIPPED. This is not L3 firmware validation.
+- NVRAM transaction boundary audit #52654244741: PASS. Its raw userland ioctl/kernel NVRAM API caller audit completed successfully, as did the preceding lock, compaction/flash-capacity, malformed-image rollback, concurrent commit ordering, unlocked-snapshot, device-node and checked-integer regressions.
+- XY-C1 validation #52654244951 on this test-only descendant: SUCCESS as host-only validation. Firmware input detector passed; Build XY-C1, TRX verification, and artifact upload were SKIPPED because no firmware production inputs changed. This is not L3 firmware validation.
+- Handoff-contract validation for interim handoff commit #789975f0211c51f1250d4dd4d8350a9c5a626a1c, run #52654644799: IN_PROGRESS at the last poll.
 - The product-source XY-C1 run #52653785000 is on exact source SHA `84ac015`: firmware-input detector passed; `Build XY-C1` was IN_PROGRESS, TRX verification and artifact upload PENDING at last poll. This is the relevant L3 run because `84ac015` changed production C and later descendants did not change firmware inputs. Recheck all three steps before recording L3.
 - No local full firmware checkout/build or physical-router test was performed in this connector session. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
 1. Recheck live `main` and frozen backup; do not repeat the rest of startup recovery.
-2. Finish checking XY-C1 run #52653785000 on source SHA `84ac015368e512f1b7ad8ccd74225bba7330bf5a`: inspect the Build, TRX verification, and artifact-upload steps. Also finish NVRAM audit #52654244741. Record only observed results.
+2. Finish checking XY-C1 run #52653785000 on source SHA `84ac015368e512f1b7ad8ccd74225bba7330bf5a`: inspect the Build, TRX verification, and artifact-upload steps. NVRAM audit #52654244741 is already PASS; do not repeat it.
 3. Continue the outstanding PID 1 / deferred Optware startup slice. Start from `trunk/user/rc/src/init.c` around the SIGALRM deferred-work dispatch and the real implementations/callers of `start_rwfs_optware()`, `retry_rwfs_optware()`, and `stop_rwfs_optware()`; trace retry scheduling, worker completion/UNKNOWN handling, listener-denial and stop-failure paths against `storage_optware_start_policy.h`, `storage_optware_revoke_policy.h`, their tests, `scripts/check_dev_init_boot.py`, and `.github/workflows/init-mdev-security.yml`. Do not assume a defect until the implementation/caller shows a reproducible gap. Do not repeat the completed PID 1 startup protocol audit or the watchdog work above.
 
 ## Mandatory execution rules

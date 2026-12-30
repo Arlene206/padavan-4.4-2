@@ -1,3 +1,11 @@
+## 2026-12-29 — Complete NVRAM audit and refine exact firmware validation boundary
+
+- Exact source descendant `2bd0c9f30200ab6c8ad52f186d7265e02409669c`: NVRAM transaction boundary audit #52654244741 completed PASS, including raw userland ioctl/kernel NVRAM API caller review.
+- XY-C1 run #52654244951 on `2bd0c9f` completed SUCCESS as host-only validation; the firmware input detector passed and Build/TRX/artifact steps were skipped because this descendant changed tests/logs only. Do not count this as firmware L3.
+- Product-source XY-C1 run #52653785000 on `84ac015` remained IN_PROGRESS at last poll: Build active, TRX verification and artifact upload pending. This run validates the same production source tree as current `main`.
+- Interim handoff commit `789975f0211c51f1250d4dd4d8350a9c5a626a1c` triggered AI handoff contract run #52654644799, IN_PROGRESS at last poll.
+
+---
 ## 2026-12-29 — Watchdog shared-latch regression and checkpoint
 
 - Current head: `2bd0c9f30200ab6c8ad52f186d7265e02409669c`; frozen backup unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
