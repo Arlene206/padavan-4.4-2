@@ -111,6 +111,43 @@ test_successful_nanosleep_retry_restores_entry_errno(void)
 }
 
 static void
+test_interrupted_timespec_with_zero_remaining_restores_entry_errno(void)
+{
+	struct nanosleep_fixture fixture;
+	struct timespec requested;
+
+	memset(&fixture, 0, sizeof(fixture));
+	requested.tv_sec = 0;
+	requested.tv_nsec = 500000000L;
+	fixture.errors[0] = EINTR;
+	/* The interrupted call reports that the entire interval elapsed. */
+
+	errno = EACCES;
+	assert(service_wait_timespec_with(
+		requested, fixture_nanosleep, &fixture) == 0);
+	assert(fixture.calls == 1U);
+	assert(fixture.requested[0].tv_nsec == 500000000L);
+	assert(errno == EACCES);
+}
+
+static void
+test_zero_duration_timespec_wait_preserves_entry_errno(void)
+{
+	struct nanosleep_fixture fixture;
+	struct timespec requested;
+
+	memset(&fixture, 0, sizeof(fixture));
+	requested.tv_sec = 0;
+	requested.tv_nsec = 0;
+
+	errno = EACCES;
+	assert(service_wait_timespec_with(
+		requested, fixture_nanosleep, &fixture) == 0);
+	assert(fixture.calls == 0U);
+	assert(errno == EACCES);
+}
+
+static void
 test_repeated_sleep_eintr_is_bounded(void)
 {
 	struct sleep_fixture sleep_fixture;
@@ -210,6 +247,8 @@ main(void)
 	test_sleep_eintr_retries_use_unslept_remainder();
 	test_successful_sleep_retry_restores_entry_errno();
 	test_successful_nanosleep_retry_restores_entry_errno();
+	test_interrupted_timespec_with_zero_remaining_restores_entry_errno();
+	test_zero_duration_timespec_wait_preserves_entry_errno();
 	test_repeated_sleep_eintr_is_bounded();
 	puts("Service waits preserve EINTR remainders and bound repeated interruption: PASS");
 	return 0;

@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the nanosleep errno preservation follow-up: `a6219583e546a7c26e21cac12b10c18c3bbb8c1b`. On exact a621, Network daemon startup wait #52716422117, AI handoff #52716422121, PID 1 emergency shutdown #52716422124, WAN route status #52716422062, process inventory #52716422089, NVRAM audit #52716422186, detect_internet #52716422181 and wireless radio #52716422102 passed. Process lifecycle #52716422110, XY-C1 #52716422126, Wireless DBDC #52716422211 and USB storage #52716422294 were still in progress at last query. Review found `service_wait_timespec_with()` also overwrote the caller's errno with its internal `errno=0` before `nanosleep()`; this follow-up restores errno on every successful exit and adds direct timespec plus microseconds-wrapper regressions. Frozen backup remains read-only.
+- Main parent SHA for the zero-remainder service-wait regression: `8212c9b0e647922e9ec15d6887e230ce8087590e`. Exact Network daemon startup wait #52716915408 **PASS** on 8212, including GNU89/Werror/ASan/UBSan compilation and run of direct timespec plus microseconds-wrapper errno tests. Process lifecycle #52716915646 was in progress; Process inventory #52716915550 and AI handoff #52716915503 **PASS**; XY-C1 #52716915473 was in progress. Commit 8212 restores entry errno for successful nanosleep-backed waits. This follow-up adds explicit regression coverage for the separate EINTR/zero-remainder completion path and zero-duration no-op. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Extend successful-wait errno preservation to the nanosleep-based APIs. `service_wait_timespec_with()` clears errno before each callback so it can distinguish a failing callback that omitted errno, but it previously returned success without restoring the caller's incoming errno. That means a successful timespec wait, and the `service_wait_microseconds_with()` wrapper, could silently clobber an unrelated caller errno with zero. Restore entry errno on normal completion, including a zero-duration no-op, while keeping EINVAL/EIO/EINTR failure reporting unchanged. Add GNU89 tests for an EINTR partial wait followed by success through both the direct timespec function and the microseconds wrapper. Exact-head Process and Network wait Actions on the previous seconds-only commit are pending/complete as separately recorded; this child requires its own exact-head regression run.
+Strengthen regression coverage for the successful completion paths of `service_wait_timespec_with()`. Commit 8212 captures entry errno after argument validation and restores it after a successful nanosleep callback, after EINTR reports zero remaining time, and for a zero-duration no-op. Existing tests cover partial EINTR followed by success through both the direct timespec function and `service_wait_microseconds_with()`. Add explicit GNU89 tests for the zero-remainder and zero-duration branches, requiring incoming EACCES to survive and the callback count to remain exact. Preserve existing EINVAL/EIO/EINTR error handling. The Network wait workflow already passed on 8212; new test-only child requires fresh exact-head Network wait and Process lifecycle runs.
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
 - SCUT/MentoHUST scripts retain shell-owned lifecycle locks and identity-bound process checks; RC wrappers return normalized action status.
@@ -31,6 +31,14 @@ That commit then exposed TTYD and script-launch errno multiline false positives,
 The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
 
 ## Verification boundary
+
+### Exact-head Actions — parent `8212c9b0e647922e9ec15d6887e230ce8087590e`
+
+- Network daemon startup wait #52716915408: **PASS** on exact 8212; GNU89/Werror/ASan/UBSan compile and interrupted-wait regression passed.
+- Process lifecycle #52716915646: **IN_PROGRESS** at last query; Process inventory #52716915550 and AI handoff #52716915503: **PASS**.
+- XY-C1 firmware validation #52716915473: **IN_PROGRESS**; no new firmware L3 claim until Build, TRX and artifact upload pass on the same SHA.
+- These runs validate the 8212 source/test state only. The zero-remainder and zero-duration assertions in this test-only child need fresh exact-head runs.
+
 
 ### Exact-head Actions — parent `a6219583e546a7c26e21cac12b10c18c3bbb8c1b`
 
@@ -103,11 +111,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve this nanosleep errno follow-up SHA from live `main`; inspect the exact-head Process lifecycle and Network daemon startup wait workflows. Confirm the direct `service_wait_timespec_with()` and delegated `service_wait_microseconds_with()` tests compile under GNU89/ASan/UBSan and preserve incoming errno after EINTR then success.
-2. Recheck Process #52716422110 on parent a621; it was 93/157 steps with no failures. Its eventual result does not certify the nanosleep child commit.
-3. Recheck XY-C1 #52716422126, Wireless DBDC #52716422211 and USB storage #52716422294 on exact a621. At last query they were in progress (XY 4/64, DBDC both boards 8/14, storage 17/68) with no failures.
-4. Already-PASS a621 gates: Network wait #52716422117, AI handoff #52716422121, PID1 grace wait #52716422124, WAN route #52716422062, process inventory #52716422089, NVRAM audit #52716422186, detect_internet #52716422181, wireless radio #52716422102 and Crond #52716422133.
-5. Production firmware source L3 remains ca447 XY-C1 #52711521771 and DBDC #52711521851 **PASS** for both boards; artifact #18225495500, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`. The a621 and child changes to shared wait policy require their own build validation; physical-router L4 NOT VERIFIED.
+1. Resolve this zero-remainder test child SHA from live `main`; inspect exact-head Network daemon startup wait and Process lifecycle `push` runs. Confirm the interrupted callback with zero remainder returns success, restores entry EACCES, and is called exactly once; confirm zero-duration performs no callback and also preserves EACCES.
+2. Parent 8212 Network wait #52716915408 and Process inventory #52716915550, AI handoff #52716915503 **PASS**; Process lifecycle #52716915646 and XY-C1 #52716915473 were in progress at last query.
+3. Parent a621's Network wait #52716422117, Process lifecycle #52716422110 and Process inventory #52716422089 later completed **PASS**. Other a621 long jobs were superseded/cancelled when main advanced; do not count those as current firmware validation.
+4. Last confirmed production firmware L3 remains exact source ca447 XY-C1 #52711521771 and DBDC #52711521851 **PASS** for both boards; artifact #18225495500, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`. XY-C1 #52716915473 for 8212 was still in progress; do not claim new L3 until Build, TRX and artifact all pass on the same SHA.
+5. Physical-router L4 remains NOT VERIFIED. No MIPS router-hardware test was performed.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

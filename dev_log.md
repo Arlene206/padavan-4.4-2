@@ -1,3 +1,10 @@
+## 2026-12-30 — Cover zero-remainder and zero-duration nanosleep success paths
+
+- The nanosleep errno preservation fix is on parent 8212; source inspection confirms its common success tail restores the saved errno when an EINTR callback reports no remaining time, and also for a zero-duration request.
+- Added deterministic GNU89 regressions for both distinct paths. The interrupted callback returns -1/EINTR with a zero remainder, which must complete the requested wait and restore entry EACCES; the zero-duration call must preserve EACCES without invoking the callback.
+- Parent 8212 Network daemon startup wait #52716915408 **PASS** under GNU89/Werror/ASan/UBSan. Process lifecycle #52716915646 was in progress, Process inventory #52716915550 and AI handoff #52716915503 **PASS**, and XY-C1 #52716915473 remained in progress. The new test-only child requires fresh exact-head Actions.
+- No local compile, firmware build or physical-router validation was performed.
+
 ## 2026-12-30 — Preserve errno across successful nanosleep retries
 
 - Follow-up review found the same errno preservation contract was incomplete in `service_wait_timespec_with()`. It intentionally sets errno to zero before each nanosleep callback so a callback that fails without setting errno maps to EIO, but it returned success without restoring the caller's pre-wait errno. Consequently successful timespec waits, including the `service_wait_microseconds_with()` wrapper, overwrote the caller's errno with zero.
