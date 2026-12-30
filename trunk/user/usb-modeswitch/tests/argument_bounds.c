@@ -912,6 +912,22 @@ test_original_device_probe_result_policy(void)
 }
 
 
+
+static int
+test_configuration_already_active_secondary_action_policy(void)
+{
+	if (!usb_modeswitch_configuration_already_active_is_terminal(0, 0, 0))
+		return fail("already-active configuration without follow-up work must remain a no-op");
+	if (usb_modeswitch_configuration_already_active_is_terminal(1, 0, 0) ||
+	    usb_modeswitch_configuration_already_active_is_terminal(0, 1, 0) ||
+	    usb_modeswitch_configuration_already_active_is_terminal(0, 0, 1) ||
+	    usb_modeswitch_configuration_already_active_is_terminal(1, 1, 1))
+		return fail("already-active configuration must preserve requested follow-up USB actions");
+	return 0;
+}
+
+
+
 int
 main(void)
 {
@@ -1127,6 +1143,9 @@ main(void)
             return fail("undersized or NULL product-list destination was accepted");
     }
 
+    if (test_configuration_already_active_secondary_action_policy() != 0)
+        return 1;
+    puts("USB modeswitch already-active configuration preserves follow-up actions: PASS");
     if (test_original_device_probe_result_policy() != 0)
         return 1;
     puts("USB modeswitch original device success-probe policy: PASS");

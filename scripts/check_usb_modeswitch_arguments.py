@@ -576,6 +576,27 @@ if not set_alt < release_alt < release_check:
     fail("alternate-setting success requires a successful interface release")
 if "return 0;" not in alt_body[release_check:] or "return 1;" not in alt_body[release_check:]:
     fail("alternate-setting result must fail closed on release errors")
+if "usb_modeswitch_configuration_already_active_is_terminal(" not in success_policy:
+    fail("already-active configuration must use the follow-up action policy")
+if "test_configuration_already_active_secondary_action_policy" not in test or \
+   "USB modeswitch already-active configuration preserves follow-up actions: PASS" not in test:
+    fail("already-active configuration follow-up action decision table is missing")
+already_active_marker = main_body.index("Target configuration %d already active.")
+terminal_decision = main_body.index(
+    "usb_modeswitch_configuration_already_active_is_terminal(", already_active_marker
+)
+alt_follow_up = main_body.index("if (post_switch_status == 0 && AltSetting != -1)", terminal_decision)
+already_active_body = main_body[already_active_marker:alt_follow_up]
+terminal_gate = re.compile(
+    r"if\\s*\\(\\s*usb_modeswitch_configuration_already_active_is_terminal\\s*"
+    r"\\(\\s*AltSetting\\s*!=\\s*-1\\s*,\\s*ResetUSB\\s*,\\s*CheckSuccess\\s*"
+    r"\\)\\s*\\)\\s*\\{\\s*close_all\\(\\)\\s*;\\s*exit\\(0\\)\\s*;\\s*\\}",
+    re.S,
+)
+if not terminal_gate.search(already_active_body):
+    fail("already-active configuration may exit only when AltSetting, ResetUSB and CheckSuccess are all absent")
+if not already_active_marker < terminal_decision < alt_follow_up:
+    fail("already-active configuration decision must precede, not bypass, requested follow-up actions")
 
 action_start = source.index("void switchActionMode ()")
 action_end = source.index("void switchSequansMode()", action_start)

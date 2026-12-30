@@ -945,9 +945,12 @@ int main(int argc, char **argv)
 				post_switch_status = -1;
 			}
 		} else {
-			SHOW_PROGRESS(output,"Target configuration %d already active. Nothing to do. Bye!\n\n", currentConfigVal);
-			close_all();
-			exit(0);
+			SHOW_PROGRESS(output,"Target configuration %d already active.\n", currentConfigVal);
+			if (usb_modeswitch_configuration_already_active_is_terminal(
+				    AltSetting != -1, ResetUSB, CheckSuccess)) {
+				close_all();
+				exit(0);
+			}
 		}
 	}
 

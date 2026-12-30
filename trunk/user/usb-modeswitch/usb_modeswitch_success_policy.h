@@ -30,4 +30,17 @@ usb_modeswitch_original_device_probe_result(int claim_status,
 	return USB_MODESWITCH_ORIGINAL_PROBE_PRESENT;
 }
 
+
+/*
+ * An already-active configuration is terminal only when no dependent USB
+ * action was requested. Do not skip AltSetting, ResetUSB or success checking.
+ */
+static inline int
+usb_modeswitch_configuration_already_active_is_terminal(
+	int alt_setting_requested, int reset_requested, int success_check_requested)
+{
+	return !alt_setting_requested && !reset_requested &&
+		!success_check_requested;
+}
+
 #endif

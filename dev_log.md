@@ -1,3 +1,12 @@
+## 2026-12-31 02:19 UTC+8 — Preserve requested USB actions when configuration is already active
+
+- Caller-order review found that `main()` exited immediately when `currentConfigVal == Configuration`. That skipped AltSetting, ResetUSB and CheckSuccess even when those options were requested in the same invocation; the configuration no-op was incorrectly treated as a whole-operation no-op.
+- Added `usb_modeswitch_configuration_already_active_is_terminal()` to the success policy. The early exit now occurs only when AltSetting, ResetUSB and CheckSuccess are all absent; otherwise main continues into the requested secondary action path.
+- Added a C decision-table regression covering the pure no-follow-up case and each independently requested secondary action, plus Python source-contract checks that the gate surrounds the early exit and precedes the AltSetting path.
+- Parent SHA `724d620479ae9c5f6e5b0ea6211bf41867b42df7`: USB #52812940699 PASS and Process inventory #52812940889 PASS; XY-C1 #52812940748 and NVRAM #52812940840 were IN_PROGRESS at last poll. Earlier message-failure SHA `424c753...`: USB #52812583805 PASS, Process #52812583334 PASS, NVRAM #52812583425 CANCELLED and XY-C1 #52812583344 IN_PROGRESS.
+- This follow-up has not yet been compiled or tested by Actions; no local compiler, firmware L3 or physical-router L4 claim.
+- Paths: `trunk/user/usb-modeswitch/usb_modeswitch.c`, `trunk/user/usb-modeswitch/usb_modeswitch_success_policy.h`, `trunk/user/usb-modeswitch/tests/argument_bounds.c`, `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `724d620479ae9c5f6e5b0ea6211bf41867b42df7`.
+
 ## 2026-12-31 02:26 UTC+8 — Propagate configuration and alternate-setting failures
 
 - Further review found another false-success path: main ignored the 0/1 result from `switchConfiguration()` and `switchAltSetting()`. A failed `libusb_set_configuration()`, failed post-change verification or failed `libusb_set_interface_alt_setting()` could still proceed to `checkSuccess()`; the later configuration cleanup closes the device handle, and the no-target-ID success heuristic can treat the NULL handle as successful detach.
