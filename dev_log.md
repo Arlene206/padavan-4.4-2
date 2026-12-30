@@ -1,3 +1,9 @@
+## 2026-12-29 — Resolve AP-client checker function declarations before parsing bodies
+
+- Exact-head Wireless radio state regression #52651257166 reached the AP-client checked-link/NVRAM preflight step, then failed at its inline `function_body()` assertion. That helper selected the first signature occurrence (a forward declaration) and treated a later unrelated brace block as the function body.
+- Updated only the inline checker helper to skip a prototype terminator before selecting a function definition. The existing source-order and errno assertions remain intact; no firmware source behavior was changed.
+
+---
 ## 2026-12-29 — Make AP-client wait merge assertion multiline-safe
 
 - The next exact-head wireless run passed the re-enable matcher and reached the wait-status source-order assertion, which still searched for the entire helper invocation on one line. Production C formats the helper call across multiple lines; changed the assertion to anchor on the helper call prefix after the saved wait errno. The ordering check still requires wait merge before re-enable.
