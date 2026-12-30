@@ -937,7 +937,10 @@ for signature in (
     assert "errno = 0;" in snapshot_writer[:lock_call]
     assert "file_unlock(lock);" in snapshot_writer
 assert "if (net_clients_reset() < 0)" in function_body(source, "nmap_iterate(void)")
-assert "net_clients_update() < 0" in function_body(source, "nmap_receive_arp(void)")
+receive_snapshot_publish = function_body(source, "nmap_receive_arp(void)")
+assert "update_status = net_clients_update();" in receive_snapshot_publish
+assert "if (update_status < 0)" in receive_snapshot_publish
+assert "networkmap_output_file_publication_pending(update_status)" in receive_snapshot_publish
 assert "networkmap snapshot lock acquisition failed during reset" in source
 assert "networkmap snapshot lock acquisition failed during update" in source
 assert "networkmap static-IP snapshot locking, symlink and atomic-publication policy: PASS" in output_test
