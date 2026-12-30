@@ -1,3 +1,10 @@
+## 2026-12-30 — Correct SQM checker regex escaping
+
+- Review of the SQM matcher added on `148a3d4d2319cb297ff73ead8d844e6bed5b4ffc` found its raw regex had doubled backslashes (`\\s`, `\\(`), so it matched literal backslash sequences rather than whitespace and could not recognize the production helper call.
+- Replaced that regex with whitespace-normalized literal matching and ordered assertions for errno clearing, raw `eval()`, immediate errno capture, success handling, `rc_service_eval_failure_errno()`, errno restoration and normalized failure return. The stop/start/restart wrappers remain required to share the helper.
+- Storage hotplug #52711935849 on parent `148a3d4d2319cb297ff73ead8d844e6bed5b4ffc` was still **IN_PROGRESS** at review time; the corrected commit must be checked through its own exact-head `push` run.
+- No product-source changes were needed. No local full test suite, MIPS/uClibc build or router hardware test was performed.
+
 ## 2026-12-29 — Update SQM launcher source-contract regression
 
 - USB storage hotplug run #52711209655 on parent `d549cb02278c94bef35337addf720ff6706c30f4` failed at the later SQM restart source-contract assertion, after Shadowsocks and the preceding storage lock/eject checks had passed. The checker expected raw `eval("/usr/lib/sqm/run.sh","restart")` in `restart_sqm()`; production correctly routes stop/start/restart through `sqm_run_action()`, which captures child errno and maps raw wait failure with `rc_service_eval_failure_errno()`.

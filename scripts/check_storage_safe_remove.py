@@ -2298,14 +2298,21 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
         # SQM validates its enable flag in C, then delegates the full
         # teardown/reapply to a helper that normalizes the child wait status.
         sqm_action = body(services, "sqm_run_action(const char *action)")
-        require('launch_status = eval("/usr/lib/sqm/run.sh", action);' in sqm_action and
-                "launch_errno = errno;" in sqm_action and
-                re.search(
-                    r"rc_service_eval_failure_errno\\s*\\(\\s*launch_status\\s*,\\s*launch_errno\\s*\\)",
-                    sqm_action
-                ) is not None and
-                "errno = failure_errno;" in sqm_action,
-                "SQM launcher helper must normalize child wait status into errno")
+        compact_sqm_action = "".join(sqm_action.split())
+        require('launch_status=eval("/usr/lib/sqm/run.sh",action);' in compact_sqm_action and
+                "launch_errno=errno;" in compact_sqm_action and
+                "if(launch_status==0)return0;" in compact_sqm_action and
+                "failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);" in compact_sqm_action and
+                "errno=failure_errno;" in compact_sqm_action and
+                "returnfailure_errno;" in compact_sqm_action and
+                compact_sqm_action.index("errno=0;") <
+                compact_sqm_action.index('launch_status=eval("/usr/lib/sqm/run.sh",action);') <
+                compact_sqm_action.index("launch_errno=errno;") <
+                compact_sqm_action.index("if(launch_status==0)return0;") <
+                compact_sqm_action.index("failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);") <
+                compact_sqm_action.index("errno=failure_errno;") <
+                compact_sqm_action.index("returnfailure_errno;"),
+                "SQM launcher helper must normalize child wait status into errno in order")
         sqm_stop = body(services, "int stop_sqm(void)")
         sqm_start = body(services, "int start_sqm(void)")
         require('return sqm_run_action("stop");' in sqm_stop and

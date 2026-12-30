@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the SQM checker-contract correction: `ca4475becc9a75be6e72e27806f7c2a02ce2708d`. This atomic main-only Git Data slice updates the storage checker, newest-first development log and handoff in one complete tree; advance `main` only with non-forced expected-SHA compare-and-swap. Frozen backup remains read-only.
+- Main parent SHA for the SQM checker-regex correction: `148a3d4d2319cb297ff73ead8d844e6bed5b4ffc`. The first matcher revision used an incorrectly double-escaped raw regex; this atomic main-only Git Data slice replaces it with whitespace-normalized literal assertions and updates the log/handoff together. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Repair the next stale USB storage checker assertion: SQM's `restart_sqm()` delegates to `sqm_run_action("restart")`, whose shared helper correctly maps raw wait status to errno; checker must not expect direct `eval()` in the public wrapper. The EAPoL raw `_eval()` wait-status normalization defect is fixed and its GNU89/ASAN/UBSAN workflow passed.
+Fix the malformed SQM helper matcher in `scripts/check_storage_safe_remove.py` on main parent `148a3d4d2319cb297ff73ead8d844e6bed5b4ffc`. Its raw regex uses doubled backslashes and therefore matches literal backslashes rather than whitespace. Replace it with whitespace-normalized source matching; assert the complete `sqm_run_action()` errno-normalization order, success path, failure return and stop/start/restart wrapper dispatch. The production SQM helper is already correct.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -32,6 +32,12 @@ That commit then exposed TTYD and script-launch errno multiline false positives,
 The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
 
 ## Verification boundary
+
+### Exact-head Actions — parent `148a3d4d2319cb297ff73ead8d844e6bed5b4ffc`
+
+- USB storage hotplug #52711935849: **IN_PROGRESS** at last query; event `push`, exact `head_sha` is this parent. It was exercising the new SQM helper assertions when review found the matcher regex was double-escaped.
+- AI handoff documentation #52711935771: **PASS** on this parent.
+- The corrected matcher commit must trigger a fresh USB storage `push` run; do not count #52711935849 as a pass even if its outcome changes.
 
 ### Exact-head Actions — parent `ca4475becc9a75be6e72e27806f7c2a02ce2708d`
 
@@ -135,11 +141,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve the exact SHA of this SQM checker commit and inspect the resulting USB storage hotplug Action. If it fails again, inspect the first failed assertion and keep adjusting only demonstrated stale source contracts.
-2. Poll Process inventory #52711521744 on parent `ca4475becc9a75be6e72e27806f7c2a02ce2708d`; inventory subworkflow #52711521846 already passed. Inspect any later failing step, especially the end-of-script shared RC integration check.
-3. Preserve the EAPoL fix: raw `_eval()` status remains the callback return; captured errno is normalized with `rc_service_eval_failure_errno()` before generic rollback. Exact-head EAPoL workflow #52711521750 passed.
-4. Continue source-backed RC lifecycle review; do not replace valid helper-owned launchers (Aliddns, SQM, Shadowsocks, TTYD, SCUT/MentoHUST, ZeroTier) with direct-eval expectations.
-5. Main-only Git Data atomic commits; no work branches or frozen-backup writes. L3 evidence remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; physical-router L4 NOT VERIFIED.
+1. Resolve the corrected SQM matcher commit SHA from live `main`; inspect the USB storage hotplug `push` workflow and AI handoff-docs workflow on that exact SHA. The previous run #52711935849 belongs to parent `148a3d4d2319cb297ff73ead8d844e6bed5b4ffc` and was pending when its double-escaped regex defect was found.
+2. Check whether #52711935849 completed; if it failed at the malformed regex, treat that as superseded by the corrected commit. Do not rerun old workflow runs to substitute for exact-head validation.
+3. EAPoL configuration workflow #52711521750 passed on `ca4475becc9a75be6e72e27806f7c2a02ce2708d`; keep the raw launch status and normalized errno channels separate in `eapol_eval_argv()`.
+4. Revisit Process lifecycle #52711521744, Wireless DBDC #52711521851, XY-C1 #52711521771 and NVRAM transaction audit #52711521760 by exact `head_sha`; continue other independent engineering while any remain pending.
+5. Preserve SQM's `sqm_run_action()` normalizer and the established FRP/Aliddns/Shadowsocks/SCUT/MentoHUST/ZeroTier/TTYD caller contracts. L3 remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); physical-router L4 NOT VERIFIED.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.
