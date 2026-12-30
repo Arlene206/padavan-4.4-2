@@ -2026,6 +2026,20 @@ assert aliddns_restore_compact.index("start_status=start_aliddns();") < aliddns_
 assert aliddns_restore_compact.index("presence=firmware_update_aliddns_process_presence(&scan_error);") < aliddns_restore_compact.index("firmware_update_service_restore_postcondition_status(")
 assert "errno=start_errno>0?start_errno:EIO;" in aliddns_restore_compact
 
+aldriver_start = c_function_body(services_source, "start_aldriver(void)")
+assert "service_enabled_mode_status(" in aldriver_start
+assert '"aliyundrive_enable"' in aldriver_start
+assert 'services_protected_listener_start_status("AliyunDrive WebDAV")' in aldriver_start
+aldriver_compact = "".join(aldriver_start.split())
+aldriver_eval = aldriver_compact.index(
+    'start_status=eval("/usr/bin/aliyundrive-webdav.sh","start");'
+)
+aldriver_errno_clear = aldriver_compact.rfind("errno=0;", 0, aldriver_eval)
+aldriver_normalize = aldriver_compact.index(
+    "returnrc_service_eval_failure_errno(start_status,errno);", aldriver_eval
+)
+assert aldriver_errno_clear < aldriver_eval < aldriver_normalize
+
 sqm_stop_group = c_function_body(services_source, "stop_services_internal(int stopall, int stop_usb_printer)")
 assert sqm_stop_group.index("stop_ddnsto()") < sqm_stop_group.index("stop_sqm()")
 assert sqm_stop_group.index("stop_sqm()") < sqm_stop_group.index("stop_aldriver()")

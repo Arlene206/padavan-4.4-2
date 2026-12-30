@@ -16,7 +16,7 @@ This repository is one continuous engineering effort across ChatGPT conversation
 
 ## Active task
 
-### Align detached launcher and ZCIP regression contracts
+### Normalize AliyunDrive WebDAV launch eval status
 
 - Earlier production fix `ed36bc14d0229329c82194efab99a76e088c6e4e` normalized the per-interface `clear_if_route4()` eval result. Its stale source matchers were corrected in `d13b426aa4f16df9762c799e54d3a6e13fcfe83f`; the follow-up `2585c7ad00ec250ce78dfea643163b689166e565` repaired the HTTPD heredoc indentation.
 - Exact SHA `2585c7ad00ec250ce78dfea643163b689166e565` push Actions observed PASS: HTTPD #52671674093, AI handoff #52671674157, 802.1x #52671674078, workflow file-size guard #52671674228, and the six MiniUPnP parser/network/SSDP/UDP/select regression workflows #52671674027/#52671674104/#52671674113/#52671674098/#52671674125/#52671674128. All ten runs returned `completed/success`.
@@ -30,6 +30,9 @@ This repository is one continuous engineering effort across ChatGPT conversation
 - Commit `3705372561034da3193b75244f2f54299ea5edc2` normalized eval/system wait results at the msd_lite/udpxy, XUPnP, IGMP proxy, and PPPoE relay launch boundaries. `check_process_lifecycle_integration.py` enforces normalize-before-confirm ordering; the shared `service_start_status.c` suite covers eval positive exits 1/17/127/255 → EIO, captured ENOENT, and system child wait statuses → EIO.
 - Exact SHA `3705372561034da3193b75244f2f54299ea5edc2` observed WAN route #52674132676 PASS, AI handoff #52674132705 PASS, and WAN teardown #52674132785 PASS. WAN DHCP callback #52674132662 failed at its old assertion requiring raw `return eval()` from the two ZCIP wrappers, after commit `99fa0be5000cb87707c7cb98efd21464242c88b9` had correctly normalized those wrappers. This update changes the workflow contract to assert errno clear → captured eval → `rc_service_eval_failure_errno()`.
 - The same SHA's Process inventory/fail-closed workflow #52674132644 was in progress at the last query. The process checker also contained a stale tuple: it searched for eval in `start_rstats_unlocked()`, which is a wrapper; the actual launcher is `start_rstats_enabled_unlocked()` and has the correct eval-status normalizer. The checker signature is corrected here.
+- Commit `4fd4a27435fbb92864d94d50523f16cea97a2d02` corrected stale source contracts: WAN DHCP callback now checks both ZCIP normalization orders, and Process lifecycle checker now targets `start_rstats_enabled_unlocked()` rather than its wrapper.
+- Exact SHA 4fd WAN DHCP callback #52674480234, MiniUPnP NFQUEUE #52674480248, and 802.1x #52674480264 passed. Process inventory/fail-closed #52674480278 was still IN_PROGRESS at the last query.
+- The current production defect is in `services.c::start_aldriver()`: `firmware_update_start_aldriver()` maps a nonzero return to errno when the callee did not set errno. The old raw eval child-exit status 17 could therefore become errno 17 (EEXIST). This slice resets errno, captures eval, and returns `rc_service_eval_failure_errno()`; the source checker verifies this order. Existing `service_start_status.c` tests positive child exits → EIO and captured ENOENT.
 - The prior down-hook regression in `tests/wan_teardown_policy.c` verifies exit 17 → EIO, captured ENOENT, and first-error precedence. No local test binary, firmware build, or hardware validation is claimed.
 - The preceding WAN-route source-contract correction SHA `d21f4499900331c451306df900aaec0e9a7f916a` passed WAN route #52672564172 and all 10 other completed workflow checks except XY-C1, which remained in progress. The earlier route-cache SHA `dd14268766e15a5134d2d0ab7c00959395faed24` also exposed Process lifecycle #52672196957 failing at `scripts/check_process_lifecycle_integration.py:5132`: its telnetd launcher contract expected `rc_service_start_failure_errno()` although production correctly used `rc_service_eval_failure_errno()` for the eval result. That stale matcher is corrected in this commit; exact current-head Process workflow validation is still required.
 
@@ -41,7 +44,7 @@ This repository is one continuous engineering effort across ChatGPT conversation
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Actions for this detached-launcher/ZCIP checker correction. Confirm Process inventory/fail-closed and WAN DHCP callback regression pass; inspect any failure from its first failed step and log. Then continue caller-backed eval status audit in remaining network service code.
+1. Inspect exact-SHA Actions for the AliyunDrive WebDAV launch normalization commit, especially Process inventory/fail-closed and AliyunDrive lifecycle checks. Resolve any exact-head failure from its first causal job log; then audit remaining optional-service eval launchers whose callers convert positive statuses to errno.
 2. Continue the bounded caller-backed audit of other `eval()` cleanup callbacks in `net.c`, `net_lan.c`, and `net_wan.c`. Trace the status consumer before modifying any return path.
 3. Continue source → targeted regression → atomic commit → exact-SHA Actions. Pending checks do not block independent work.
 

@@ -3535,6 +3535,7 @@ int stop_aldriver(void){
 
 int start_aldriver(void){
 	int aldriver_enable;
+	int start_status;
 	int config_status = service_enabled_mode_status(
 		"AliyunDrive WebDAV", "aliyundrive_enable", &aldriver_enable);
 
@@ -3545,7 +3546,10 @@ int start_aldriver(void){
 	config_status = services_protected_listener_start_status("AliyunDrive WebDAV");
 	if (config_status != 0)
 		return config_status;
-	return eval("/usr/bin/aliyundrive-webdav.sh","start");
+
+	errno = 0;
+	start_status = eval("/usr/bin/aliyundrive-webdav.sh","start");
+	return rc_service_eval_failure_errno(start_status, errno);
 }
 
 int restart_aldriver(void){

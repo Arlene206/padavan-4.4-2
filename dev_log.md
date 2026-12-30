@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize AliyunDrive WebDAV launch eval status
+
+- `firmware_update_start_aldriver()` converts a positive `start_aldriver()` result to `errno` when the callee has not set errno. The prior implementation returned raw `eval()` wait status, so child exit 17 could become errno 17 (EEXIST).
+- `start_aldriver()` now clears errno immediately before launch, captures the eval status, and returns `rc_service_eval_failure_errno(start_status, errno)`; enable-mode and protected-listener gates are unchanged.
+- Extended `check_process_lifecycle_integration.py` to assert the source order. Existing shared `service_start_status.c::test_eval_child_exit_status_is_not_errno` covers positive child exits mapping to EIO and captured ENOENT.
+- Commit `4fd4a27435fbb92864d94d50523f16cea97a2d02` WAN DHCP callback #52674480234, MiniUPnP NFQUEUE #52674480248 and 802.1x #52674480264 are PASS; Process inventory/fail-closed #52674480278 remained IN_PROGRESS when inspected. New exact-head Actions required.
+
+---
+
 ## 2026-12-29 — Align ZCIP and rstats launch source contracts
 
 - Exact SHA `3705372561034da3193b75244f2f54299ea5edc2` WAN DHCP callback #52674132662 failed at the inline source contract that still required raw eval returns from `start_zcip_viptv()` and `start_zcip_wan()`. Those wrappers were already normalized in `99fa0be5000cb87707c7cb98efd21464242c88b9`; updated the workflow to verify errno clear → captured eval → `rc_service_eval_failure_errno()`.
