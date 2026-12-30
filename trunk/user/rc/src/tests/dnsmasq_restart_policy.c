@@ -2,10 +2,22 @@
 #include <errno.h>
 #include <stdio.h>
 #include "dnsmasq_restart_policy.h"
+#include "service_start_status.h"
+
+static void
+test_restore_launcher_wait_status_is_normalized(void)
+{
+	assert(rc_service_eval_failure_errno(1, 0) == EIO);
+	assert(rc_service_eval_failure_errno(37, 0) == EIO);
+	assert(rc_service_eval_failure_errno(127, 0) == EIO);
+	assert(rc_service_eval_failure_errno(-1, ENOENT) == ENOENT);
+	assert(rc_service_eval_failure_errno(0, EACCES) == 0);
+}
 
 int
 main(void)
 {
+	test_restore_launcher_wait_status_is_normalized();
 	assert(dnsmasq_primary_error_errno(EACCES, EACCES) == EACCES);
 	assert(dnsmasq_primary_error_errno(ENOENT, 0) == ENOENT);
 	/* Do not let a stale cleanup errno replace a positive primary status. */

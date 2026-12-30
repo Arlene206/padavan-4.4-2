@@ -1885,17 +1885,27 @@ static int
 dnsmasq_restore_previous_daemon_if_stopped(
 	int was_running, enum process_presence final_presence)
 {
-	int launch_status, start_status;
+	int launch_status, start_status, launch_errno;
 
 	if (!was_running || final_presence != PROCESS_PRESENCE_ABSENT)
 		return 0;
 	errno = 0;
 	launch_status = eval("/usr/sbin/dnsmasq");
-	start_status = dnsmasq_confirm_started(launch_status);
-	if (start_status != 0)
+	launch_errno = errno;
+	if (launch_status != 0) {
+		start_status = rc_service_eval_failure_errno(launch_status, launch_errno);
+		errno = start_status;
+	} else {
+		start_status = dnsmasq_confirm_started(launch_status);
+	}
+	if (start_status != 0) {
 		logmessage(LOGNAME,
 			   "could not restore previous DNSMasq daemon after generated-state rollback (launch=%d status=%d)",
 			   launch_status, start_status);
+		errno = start_status;
+	} else {
+		errno = 0;
+	}
 	return start_status;
 }
 
