@@ -379,9 +379,10 @@ iterate_body = function_body(source, "nmap_iterate(void)")
 assert "return nmap_receive_arp();" in iterate_body
 assert "static int\nnmap_iterate(void)" in source
 assert "if (nmap_init() < 0)" in iterate_body
-assert "net_clients_reset();" in iterate_body and "arp_proc_fetch();" in iterate_body
+reset_guard = "if (net_clients_reset() < 0)"
+assert reset_guard in iterate_body and "arp_proc_fetch();" in iterate_body
 assert iterate_body.index("if (nmap_init() < 0)") < iterate_body.index(
-    "net_clients_reset();"
+    reset_guard
 ) < iterate_body.index("if (scan_block)") < iterate_body.index("arp_proc_fetch();")
 
 main = function_body(source, "main(int argc, char *argv[])")
