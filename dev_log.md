@@ -1,3 +1,9 @@
+## 2026-12-29 — Keep AP-client command wrapper declarations explicit
+
+- A source review immediately after the AP-client command errno patch found that extracting the reconnect body had retained the original function's return-type token ahead of the new helper and omitted the reconnect function's own explicit `int`. Corrected both declarations and added a source-contract check so the GNU89 cross-build fails at the checker boundary if either type is lost.
+  
+---
+
 ## 2026-12-29 — Preserve AP-client reconnect command and wait errno
 
 - A follow-up source trace showed that `reconnect_apcli()` still passed raw `doSystem()` results through `wireless_radio_restart_status()`, which collapses both a system-call `-1/errno` failure and an encoded command failure to generic `-EIO`. The settling-wait branch likewise discarded its exact errno. The general `wireless_radio_command_error_status()` policy already had the correct mapping but was not connected to this caller.

@@ -3734,7 +3734,6 @@ start_wifi_apcli_rt_with_cleanup_status(int radio_on,
 }
 
 
-int
 static int
 wireless_apcli_reconnect_command_status(int previous_status,
 					const char *ifname_apcli,
@@ -3753,6 +3752,7 @@ wireless_apcli_reconnect_command_status(int previous_status,
 		previous_status, command_status, command_errno);
 }
 
+int
 reconnect_apcli(const char *ifname_apcli, int force)
 {
 	int is_aband, i_mode_x = 0, sta_auto = 0;

@@ -179,6 +179,12 @@ def main() -> None:
     require("int hw_nat_status = doSystem(" not in wif,
             "hw_nat registration must not expose raw system() status")
 
+    source_compact = compact(source)
+    require(
+        "staticintwireless_apcli_reconnect_command_status(intprevious_status," in source_compact and
+        "intreconnect_apcli(constchar*ifname_apcli,intforce)" in source_compact,
+        "AP-client command wrapper and reconnect entry point must retain explicit C return types",
+    )
     apcli_command = compact(function_body(
         source,
         "wireless_apcli_reconnect_command_status(int previous_status,",
