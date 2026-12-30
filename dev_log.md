@@ -1,3 +1,9 @@
+## 2026-12-30 — Repair AliDDNS keeper TERM-grace source contract
+
+- Exact source SHA `83f4177ef69a2461e7e85bad704b085936df506d` completed every AliDDNS shell regression successfully, including the new query-retry backoff case. The AliDDNS workflow #52790174918 failed only in `scripts/check_aliddns_api_transport.py`; syntax, API transport, lifecycle, cooldown, process identity, cleanup, CA, HMAC and GNU89 service-status steps all passed.
+- The checker looked for the unquoted substring `aliddns_start_grace_status -eq 0`, while the valid shell guard is `[ "$aliddns_start_grace_status" -eq 0 ]`. The source guard itself is correct. This follow-up checks the exact quoted status and grace-count predicates, verifies both occur before the KILL command, and also requires exact propagation of the startup-wait failure. It does not weaken or remove the TERM/KILL regression.
+- Other exact-SHA status at the last poll: AI handoff #52790174895 PASS; HTTPD #52790174785 PASS; MiniUPnP tests #52790174739/#52790174795/#52790174827/#52790174880/#52790174955/#52790174988 PASS; 802.1x #52790175008 PASS; Process inventory #52790174949 PASS. Process fail-closed #52790174851 and XY-C1 #52790174975 were still IN_PROGRESS. No firmware L3 claim is made.
+
 ## 2026-12-30 — Fail closed on AliDDNS provider-query retry backoff failure
 
 - The AliDDNS retry loop in `arDdnsUpdate()` made up to three `query_recordid` attempts, but ignored failure of the one-second backoff. A failed sleep therefore proceeded immediately to another provider request, bypassing the intended request pacing.
