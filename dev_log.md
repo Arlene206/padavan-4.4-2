@@ -1,3 +1,11 @@
+## 2026-12-30 — Preserve errno across successful nanosleep retries
+
+- Follow-up review found the same errno preservation contract was incomplete in `service_wait_timespec_with()`. It intentionally sets errno to zero before each nanosleep callback so a callback that fails without setting errno maps to EIO, but it returned success without restoring the caller's pre-wait errno. Consequently successful timespec waits, including the `service_wait_microseconds_with()` wrapper, overwrote the caller's errno with zero.
+- Added an entry-errno snapshot after input validation and restore it on successful callback completion and on the zero-duration success path. Error paths retain their existing EINVAL/EIO/EINTR errno behavior.
+- Added direct GNU89 regression coverage for an EINTR partial timespec wait followed by successful completion, including the delegated microseconds API. Both paths must preserve a preexisting EACCES.
+- Exact a621 Actions at the last query: Network wait #52716422117, AI handoff #52716422121, PID1 grace wait #52716422124, WAN route #52716422062, process inventory #52716422089, NVRAM audit #52716422186, detect_internet #52716422181, wireless radio #52716422102 and Crond #52716422133 **PASS**. Process #52716422110, XY-C1 #52716422126, Wireless DBDC #52716422211 and USB storage #52716422294 remained in progress without failures.
+- No local compiler or physical-router test was run. The existing exact-head Actions are required for this child commit.
+
 ## 2026-12-30 — Preserve errno across successful interrupted service waits
 
 - Audited `service_wait_seconds_with()`: when `sleep()` returns a nonzero unslept remainder, the helper retries correctly, but a sleep implementation built on `nanosleep()` may leave `errno=EINTR` set. If a later retry completes, the helper returned success while leaking that internal interruption into the caller's errno side channel.

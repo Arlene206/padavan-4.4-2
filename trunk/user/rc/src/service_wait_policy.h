@@ -94,12 +94,14 @@ service_wait_timespec_with(struct timespec requested,
 			   service_wait_nanosleep_fn sleep_fn, void *context)
 {
 	unsigned int interruptions = 0;
+	int saved_errno;
 
 	if (!sleep_fn || requested.tv_sec < 0 || requested.tv_nsec < 0 ||
 	    requested.tv_nsec >= 1000000000L) {
 		errno = EINVAL;
 		return -1;
 	}
+	saved_errno = errno;
 	while (requested.tv_sec > 0 || requested.tv_nsec > 0) {
 		struct timespec remaining;
 		int status;
@@ -108,8 +110,11 @@ service_wait_timespec_with(struct timespec requested,
 		remaining.tv_nsec = 0;
 		errno = 0;
 		status = sleep_fn(&requested, &remaining, context);
-		if (status == 0)
+		if (status == 0) {
+			/* Do not expose the helper's internal errno resets on success. */
+			errno = saved_errno;
 			return 0;
+		}
 		if (status != -1) {
 			errno = EIO;
 			return -1;
@@ -138,6 +143,7 @@ service_wait_timespec_with(struct timespec requested,
 		++interruptions;
 		requested = remaining;
 	}
+	errno = saved_errno;
 	return 0;
 }
 
