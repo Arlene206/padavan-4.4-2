@@ -1,3 +1,11 @@
+## 2026-12-30 — Refresh PPP policy checkpoint with exact-head Actions
+
+- Current `main` is `1923756b9d393aa23e37479c61475bb232f66b3e`; latest production source remains `985235d2ea926ffbc0ae8de53e10a0ad283e03e7`. The e252 PPP IPv6CP policy regression #52829123358 and PPP options file regression #52829123332 PASS.
+- On source SHA 985: IPv6 service type #52829856302, PPP options file #52829856360, process inventory #52829856693 and #52829856991, and NVRAM transaction audit #52829856374 PASS. XY-C1 #52829856415 is still at Build XY-C1; both DBDC jobs #52829856508 are still cross-building.
+- PPP protected-option token regression and focused source contract PASS on exact corrected run #52830079605. The preceding failed source-contract check was fixed by `1d4b4b9656d9442b081db092929e54b7c026fc59`. Broad HTTPD PPP contract now passes on current main #52830297926 after updating its old helper-name assertion. Current-main AI docs #52830297940, workflow-size guard #52830297904, 802.1x and all triggered MiniUPnP checks PASS.
+- Earlier PPPoE-MWAN orphan-route cleanup SHA `0c18150731cf2af3e609943fa987d40320aa8be4` now has exact XY-C1 #52825454867 SUCCESS, including `Build XY-C1`, `Verify TRX output` and artifact upload. L3 is verified for that earlier source chain.
+- No local compiler or board build was run. Latest PPP source SHA 985 is not L3 verified until its XY-C1 and both DBDC runs pass; physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-30 — Align HTTPD security contract with generalized PPP protected-option scanner
 
 - Exact `985235d2ea926ffbc0ae8de53e10a0ad283e03e7` and checker-only `1d4b4b9656d9442b081db092929e54b7c026fc59` HTTPD security run #52829856204 / #52830079900 failed in the existing PPP credential-file source contract at the stale assertion `ppp_option_text_reject_ipparam`; the production helper was intentionally generalized to `ppp_option_text_reject_option` when RC-owned `linkname` protection was added. The preceding C PPP options, tokenization, callback identity and generation tests passed in #52830079900.
