@@ -422,9 +422,10 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 * do not pass through it. xl2tpd can use kernel PPPoL2TP, but forced or
 	 * unavailable kernel mode falls back to pppd's tty_channel. That fallback
 	 * exposes privileged TTY hooks and a wildcard device-name option. PPPD's
-	 * configurable logfile/logfd options can also redirect privileged logging,
-	 * so block those alongside command options and character-device tokens.
-	 * Keep RC-owned callbacks, their environment, and WAN identity authoritative.
+	 * configurable logfile/logfd options can redirect privileged logging, and
+	 * show-password can print PAP credentials into debug logs. Block all three
+	 * classes alongside character-device tokens and keep RC-owned callbacks
+	 * and WAN identity authoritative.
 	 * Recursive includes, plugin loads and user set/unset directives bypass the
 	 * audited model or execute privileged code outside it.
 	 */
@@ -439,6 +440,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "logfd") != 0 ||
 	    ppp_option_text_reject_option(out, "nolog") != 0 ||
 	    ppp_option_text_reject_option(out, "nologfd") != 0 ||
+	    ppp_option_text_reject_option(out, "show-password") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_server") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_client") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_sock") != 0 ||
