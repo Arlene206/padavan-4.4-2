@@ -114,6 +114,8 @@ for path in (
     "trunk/user/wsdd2/src/wsdd2.c",
     "trunk/user/wsdd2/src/wsd_netlink_recv_policy.h",
     "trunk/user/wsdd2/src/tests/wsd_netlink_recv_policy_test.c",
+    "trunk/user/wsdd2/src/wsd_ifaddr_policy.h",
+    "trunk/user/wsdd2/src/tests/wsd_ifaddr_policy_test.c",
     "scripts/test_wsdd2_netlink_recv.sh",
     "scripts/check_wsdd2_netlink_recv.py",
 ):
