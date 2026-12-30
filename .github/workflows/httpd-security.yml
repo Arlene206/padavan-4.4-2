@@ -5949,9 +5949,6 @@ jobs:
           assert firewall.count("firewall_rule_file_finish(fp, ipt_file)") == 0
           assert "cannot flush/close private rule file" in firewall
           assert firewall.count("firewall_remove_rule_file(ipt_file, \"Firewall rule file\")") >= 11
-          # IPv4/IPv6 firewall generation is intentionally staged separately.
-          # Verify protocol-family-specific restore and ICMPv6 behavior so a
-          # copy/paste regression cannot silently route IPv6 through iptables.
           ip6_filter_start = firewall.index("ip6t_filter_rules(")
           ip6_filter_end = firewall.index("ip6t_filter_default(", ip6_filter_start)
           ip6_filter = firewall[ip6_filter_start:ip6_filter_end]
@@ -5976,8 +5973,6 @@ jobs:
           assert "symlink(sentinel_path, legacy_path)" in firewall_rule_file_test
           assert "(st.st_mode & 0777) == 0600" in firewall_rule_file_test
           print("Firewall IPv4/IPv6 restore files use exclusive 0600 staging and checked cleanup: OK")
-          # Session ownership is a 30-second idle lock, not a fixed 30 seconds
-          # from first login. Preserve the initial-login timestamp for UI use.
           login_policy = (root / "httpd_login_policy.h").read_text()
           assert "static unsigned long login_last_activity = 0;" in httpd
           login_start = httpd.index("http_login(const uaddr *ip_now)")
@@ -5997,9 +5992,6 @@ jobs:
           auth_check = request.index("if (authorization_header.duplicate || !auth_check(authorization))", auth_gate)
           assert auth_check < activity_refresh
           assert "else if (login_state == 3)" in request[auth_gate:activity_refresh]
-          # SystemCmd is a root shell feature restricted by get_login_safe().
-          # Reject untrusted submissions before they can populate the process-global
-          # pending-command buffer, and discard any stale value at the execution gate.
           command_start = web.index('if (!strcmp(value, " SystemCmd "))')
           command_end = web.index('else if (!strcmp(value, " ClearLog "))', command_start)
           command_submit = web[command_start:command_end]
