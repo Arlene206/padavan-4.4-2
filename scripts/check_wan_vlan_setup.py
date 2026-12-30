@@ -738,25 +738,26 @@ require("status = rc_first_service_start_status(detect_link_status, wan_start_st
         "status = rc_first_service_start_status(detect_link_status, status);" in try_wan_restart,
         "full and manual/automatic WAN reconnects must report detect_link reset failures after completing safe WAN startup")
 switch_restart_compact = " ".join(switch_restart.split())
-restart_detect_link = switch_restart_compact.index(
-    "operation_status = notify_reset_detect_link();"
+switch_restart_tokens = "".join(switch_restart.split())
+restart_detect_link = switch_restart_tokens.index(
+    "operation_status=notify_reset_detect_link();"
 )
-restart_detect_errno = switch_restart_compact.index(
-    "operation_errno = errno;", restart_detect_link
+restart_detect_errno = switch_restart_tokens.index(
+    "operation_errno=errno;", restart_detect_link
 )
-restart_detect_record = switch_restart_compact.index(
-    "rc_service_start_record_first_failure(&start_status, &start_errno, operation_status, operation_errno);",
+restart_detect_record = switch_restart_tokens.index(
+    "rc_service_start_record_first_failure(&start_status,&start_errno,operation_status,operation_errno);",
     restart_detect_errno,
 )
-restart_vlan_apply_after_notify = switch_restart_compact.index(
-    "RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(0));",
+restart_vlan_apply_after_notify = switch_restart_tokens.index(
+    "RC_BRIDGE_CAPTURE_STATUS(operation_status,switch_config_vlan(0));",
     restart_detect_record,
 )
 require(
     restart_detect_link < restart_detect_errno < restart_detect_record <
     restart_vlan_apply_after_notify and
-    "rc_service_lifecycle_restore_errno(start_errno);" in switch_restart_compact and
-    "return start_status;" in switch_restart_compact,
+    "rc_service_lifecycle_restore_errno(start_errno);" in switch_restart_tokens and
+    "returnstart_status;" in switch_restart_tokens,
     "runtime VLAN restart must retain detect_link reset errors and their errno while continuing topology reconciliation"
 )
 
