@@ -16,6 +16,20 @@ networkmap_output_file_lock_status(int lock_fd, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/* Failed publication stays dirty until a later complete publish succeeds. */
+static inline int
+networkmap_output_file_publication_pending(int publish_status)
+{
+	return publish_status != 0;
+}
+
+/* Restore normal receive cadence after retry publication succeeds. */
+static inline unsigned int
+networkmap_output_file_receive_timeout_usec(int fullscan, int scan_block)
+{
+	return (fullscan && !scan_block) ? 60000U : 2000000U;
+}
+
 static inline int
 networkmap_output_file_open(const char *destination, char *temp_path,
 			    size_t temp_path_size, mode_t mode, FILE **stream)

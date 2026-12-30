@@ -90,6 +90,21 @@ static void test_snapshot_lock_status_rejects_unlocked_writes(void)
 	assert(networkmap_output_file_lock_status(-2, -1) == EIO);
 }
 
+static void test_snapshot_publish_failure_remains_pending(void)
+{
+	assert(networkmap_output_file_publication_pending(0) == 0);
+	assert(networkmap_output_file_publication_pending(-1) == 1);
+	assert(networkmap_output_file_publication_pending(EIO) == 1);
+}
+
+static void test_snapshot_retry_restores_receive_cadence(void)
+{
+	assert(networkmap_output_file_receive_timeout_usec(1, 0) == 60000U);
+	assert(networkmap_output_file_receive_timeout_usec(1, 1) == 2000000U);
+	assert(networkmap_output_file_receive_timeout_usec(0, 0) == 2000000U);
+	assert(networkmap_output_file_receive_timeout_usec(0, 1) == 2000000U);
+}
+
 int main(void)
 {
 	char dir_template[] = "/tmp/networkmap-output.XXXXXX";
@@ -101,6 +116,8 @@ int main(void)
 	test_failed_rename_removes_staging_file(dir);
 	test_temp_path_bounds_are_checked(dir);
 	test_snapshot_lock_status_rejects_unlocked_writes();
+	test_snapshot_publish_failure_remains_pending();
+	test_snapshot_retry_restores_receive_cadence();
 	snprintf(path, sizeof(path), "%s/static_ip.inf", dir); unlink(path);
 	snprintf(path, sizeof(path), "%s/static_ip.num", dir); unlink(path);
 	snprintf(path, sizeof(path), "%s/sentinel", dir); unlink(path);

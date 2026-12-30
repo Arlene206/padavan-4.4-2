@@ -388,7 +388,7 @@ net_clients_reset(void)
 		NMP_DEBUG("networkmap reset snapshot publication failed: %d\n",
 			  saved_errno);
 	}
-	networkmap_snapshot_update_pending = (status != 0);
+	networkmap_snapshot_update_pending = networkmap_output_file_publication_pending(status);
 	file_unlock(lock);
 	nvram_set_int_temp("networkmap_fullscan", 1);
 	if (saved_errno != 0)
@@ -660,12 +660,13 @@ networkmap_set_receive_timeout(const struct timeval *timeout)
 static int
 networkmap_restore_receive_timeout(void)
 {
-	struct timeval timeout = {2, 0};
+	struct timeval timeout;
+	unsigned int timeout_usec;
 
-	if (networkmap_fullscan && !scan_block) {
-		timeout.tv_sec = 0;
-		timeout.tv_usec = 60000;
-	}
+	timeout_usec = networkmap_output_file_receive_timeout_usec(
+		networkmap_fullscan, scan_block);
+	timeout.tv_sec = timeout_usec / 1000000U;
+	timeout.tv_usec = timeout_usec % 1000000U;
 	return networkmap_set_receive_timeout(&timeout);
 }
 static int
@@ -925,20 +926,21 @@ nmap_receive_arp(void)
 		need_update_file |= nmap_ping_hosts_again();
 
 	if (!daemon_exit && need_update_file) {
-		int update_error;
+		int update_error, update_status;
 
-		if (net_clients_update() < 0) {
-			update_error = errno > 0 ? errno : EIO;
-			networkmap_snapshot_update_pending = 1;
+		update_status = net_clients_update();
+		update_error = update_status < 0 ?
+			(errno > 0 ? errno : EIO) : 0;
+		networkmap_snapshot_update_pending =
+			networkmap_output_file_publication_pending(update_status);
+		if (update_status < 0) {
 			NMP_DEBUG("networkmap snapshot publication deferred: %d\n",
 				  update_error);
 			if (networkmap_set_receive_timeout(&retry_timeout) < 0)
 				return -1;
 			errno = update_error;
-		} else {
-			networkmap_snapshot_update_pending = 0;
-			if (networkmap_restore_receive_timeout() < 0)
-				return -1;
+		} else if (networkmap_restore_receive_timeout() < 0) {
+			return -1;
 		}
 	}
 

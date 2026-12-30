@@ -474,7 +474,7 @@ assert "saved_errno > 0 ? saved_errno : EIO" in scan_status_policy
 
 # Snapshot write failures remain dirty and retry at a bounded receive interval.
 reset_snapshot = function_body(source, "net_clients_reset(void)")
-assert "networkmap_snapshot_update_pending = (status != 0);" in reset_snapshot
+assert "networkmap_output_file_publication_pending(status)" in reset_snapshot
 assert "saved_errno = errno > 0 ? errno : EIO;" in reset_snapshot
 update_snapshot = function_body(source, "net_clients_update(void)")
 assert "saved_errno = errno > 0 ? errno : EIO;" in update_snapshot
@@ -482,16 +482,22 @@ assert "errno = saved_errno;" in update_snapshot
 assert "return -1;" in update_snapshot
 receive_update = function_body(source, "nmap_receive_arp(void)")
 assert "need_update_file = networkmap_snapshot_update_pending;" in receive_update
-assert "networkmap_snapshot_update_pending = 1;" in receive_update
+assert "networkmap_output_file_publication_pending(update_status)" in receive_update
 assert "networkmap_set_receive_timeout(&retry_timeout)" in receive_update
-assert "networkmap_snapshot_update_pending = 0;" in receive_update
 assert "networkmap_restore_receive_timeout()" in receive_update
 restore_timeout = function_body(
     source, "networkmap_restore_receive_timeout(void)")
-assert "if (networkmap_fullscan && !scan_block)" in restore_timeout
-assert "timeout.tv_usec = 60000;" in restore_timeout
-assert "struct timeval timeout = {2, 0};" in restore_timeout
+assert "networkmap_output_file_receive_timeout_usec(" in restore_timeout
+assert "networkmap_fullscan, scan_block" in restore_timeout
 assert "struct timeval retry_timeout = {2, 0};" in receive_update
+pending_policy = function_body(
+    output_policy, "networkmap_output_file_publication_pending(int publish_status)")
+assert "return publish_status != 0;" in pending_policy
+cadence_policy = function_body(
+    output_policy, "networkmap_output_file_receive_timeout_usec(int fullscan, int scan_block)")
+assert "(fullscan && !scan_block) ? 60000U : 2000000U" in cadence_policy
+assert "networkmap_output_file_publication_pending(-1) == 1" in output_test
+assert "networkmap_output_file_receive_timeout_usec(1, 0) == 60000U" in output_test
 
 # Snapshot write failures remain dirty and retry at a bounded receive interval.
 reset_snapshot = function_body(source, "net_clients_reset(void)")
