@@ -206,7 +206,11 @@ require(launch_prepared.index("frp_run_script launch") <
         launch_prepared.index("frp_wait_started") <
         launch_prepared.index("frp_manage_watchdog_cron add"),
         "FRP launch must verify bounded readiness before publishing watchdog")
-launch_failure = launch_prepared[launch_prepared.index("if frp_run_script launch"):launch_prepared.index("if ! frp_wait_started; then")]
+launch_failure_start = launch_prepared.index("if frp_run_script launch")
+launch_wait_start = launch_prepared.index("if frp_wait_started; then")
+require(launch_wait_start > launch_failure_start,
+        "FRP readiness branch must follow launch-failure handling")
+launch_failure = launch_prepared[launch_failure_start:launch_wait_start]
 require('frp_launch_status=$?' in launch_failure and
         'frp_stop_daemons || logger' in launch_failure and
         'return "$frp_launch_status"' in launch_failure and

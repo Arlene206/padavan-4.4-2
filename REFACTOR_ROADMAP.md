@@ -1,9 +1,15 @@
+## 2026-12-30 — FRP asynchronous startup and lock wait failures fail closed (CI CHECKER FOLLOW-UP ACTIVE)
+
+- `22f9a76026b3d1e1d06e0d913a0ed480dc8af7bf` makes the FRP lifecycle lock return the exact backoff-sleep failure after closing FD 9; exact FRP #52786896207 and Process lifecycle #52786895904 PASS. XY-C1 #52786896175 was IN_PROGRESS.
+- `86260528f0764383c0d7d704af2ad75f2027652e` makes daemon-readiness sleep failure propagate its status and rolls back partial startup before watchdog publication. All FRP shell regressions passed, including the new injected sleep-failure case. FRP #52787754256 failed only because `check_frp_lifecycle.py` retained an obsolete delimiter from the old `if ! frp_wait_started` source form; Process #52787754328 and HTTPD #52787754310 PASS; XY-C1 #52787754325 was IN_PROGRESS.
+- The current checkpoint corrects the checker slice to end at the new `if frp_wait_started; then` branch. Revalidate the new exact commit's FRP, Process, HTTPD and XY-C1 workflows. No firmware L3 or physical-router L4 claim is made for these commits yet.
+
 ## 2026-12-30 — Dynamic DHCP remote-listener readiness (CLOSED — exact-source L3 PASS)
 
 - Source SHA `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` separates dynamic IPoE remote-listener readiness from aggregate best-effort WAN diagnostics. A configured interface with a verified background DHCP launch remains eligible while the first lease is pending; interface/WAN-marker/DHCP failures remain fail closed.
 - Added `route_status_dynamic_wan_remote_service_status()`, production integration after firewall/EAPOL prerequisites, GNU89 regression and source contract. Local GNU89/Werror/ASan/UBSan helper harness PASS; all 29 exact-SHA Actions runs PASS.
 - XY-C1 #52782236367 Build/TRX/artifact PASS on this SHA (artifact #18255161405, 13,072,494 bytes, SHA-256 `98b6f8e868178ecb08cf1ba9dc24c69d89bbefb02a31f22e40714f305cb45d17`). Wireless DBDC #52782235361 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds. XY-C1 firmware L3 VERIFIED; physical hardware L4 NOT VERIFIED.
-- PID 1/session/reaper and shared PID-file review found no new defect. FRP caller/state-transition review is the next distinct P1 slice; avoid duplicating its existing identity, lock, config and crontab tests.
+- PID 1/session/reaper and shared PID-file review found no new defect. FRP stop, lifecycle-lock contention backoff and daemon-readiness backoff now fail closed with regression coverage. The latest FRP run exposed only an obsolete Python checker slice boundary, repaired in the current checkpoint; exact-SHA Actions/XY-C1 status must be closed before moving to a distinct P1 service lifecycle/rollback path.
 
 
 ## 2026-12-29 — Prevent WAN side effects from stale PHY samples, including SIGHUP LED refresh

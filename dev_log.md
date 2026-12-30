@@ -1,3 +1,10 @@
+## 2026-12-30 — Fail closed on FRP startup-wait errors; repair stale source checker
+
+- Commit `22f9a76026b3d1e1d06e0d913a0ed480dc8af7bf` makes `frp_lifecycle_lock_execute()` stop waiting if its one-second contention backoff fails: FD 9 is closed and the exact sleep status is returned. The lock fixture injects status 73 and verifies one attempt, no protected action and no leaked FD 9. Exact FRP run #52786896207 and Process lifecycle #52786895904 PASS; XY-C1 #52786896175 was still IN_PROGRESS at the last poll.
+- Follow-up source commit `86260528f0764383c0d7d704af2ad75f2027652e` applies the same fail-closed rule to the bounded daemon-readiness wait: a failed sleep status is preserved and partially launched roles are rolled back before watchdog publication. Its FRP shell regressions, including the injected readiness-backoff failure, all PASS. Process lifecycle #52787754328 and HTTPD #52787754310 PASS.
+- FRP run #52787754256 on exact SHA `8626052...` failed only in `scripts/check_frp_lifecycle.py`: its launch-failure slice still searched for the old `if ! frp_wait_started; then` form after the production branch was deliberately rewritten as `if frp_wait_started; then ... else`. The checker now slices the launch failure block up to the new readiness branch; production source and runtime regressions are unchanged by this checker repair.
+- XY-C1 #52787754325 was IN_PROGRESS at the last poll. Re-run the exact FRP/Process/HTTPD and firmware workflows on the checker-follow-up SHA; do not count #52787754256 as PASS. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## 2026-12-30 — Harden FRP lock backoff and close full-stop regression failures
 
 - Main commit `a167b8324affc2d5a12a6ad46794ebbe9c063d98` fixed explicit FRP stop being blocked by unreadable `frpc_enable`/`frps_enable` NVRAM selectors. The stop path reads only the username needed for watchdog removal, then still attempts exact-identity daemon shutdown; a failed username read remains a reported cleanup failure.
