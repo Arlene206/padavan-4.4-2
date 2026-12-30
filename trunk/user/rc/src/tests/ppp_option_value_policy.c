@@ -293,7 +293,7 @@ test_custom_text_cannot_load_privileged_plugins(void)
 
 
 static void
-test_custom_text_cannot_install_unowned_default_route(void)
+test_custom_text_cannot_install_unowned_wan_routes_or_proxy_arp(void)
 {
 	char *escaped = NULL;
 	const char *blocked_options[] = {
@@ -301,7 +301,11 @@ test_custom_text_cannot_install_unowned_default_route(void)
 		"defaultroute=1",
 		"debug defaultroute",
 		"debug \"defaultroute\"",
-		"debug default\"route\""
+		"debug default\"route\"",
+		"proxyarp",
+		"proxyarp=1",
+		"debug proxyarp",
+		"debug \"proxyarp\""
 	};
 	size_t i;
 
@@ -317,10 +321,10 @@ test_custom_text_cannot_install_unowned_default_route(void)
 
 	/* Documentation and unrelated options remain valid. */
 	assert(ppp_option_text_escape_alloc(
-		"debug # defaultroute is managed by rc\nlogfile /tmp/ppp.log",
+		"debug # defaultroute and proxyarp are managed by rc\nlogfile /tmp/ppp.log",
 		&escaped) == 0);
 	assert(strcmp(escaped,
-		"debug # defaultroute is managed by rc\nlogfile /tmp/ppp.log") == 0);
+		"debug # defaultroute and proxyarp are managed by rc\nlogfile /tmp/ppp.log") == 0);
 	free(escaped);
 }
 
@@ -522,7 +526,7 @@ main(void)
 test_custom_text_cannot_attach_to_unselected_pppoe_session();
 	test_custom_text_cannot_override_rc_selected_pppoe_peer();
 	test_custom_text_cannot_override_rc_selected_l2tp_identity();
-	test_custom_text_cannot_install_unowned_default_route();
+	test_custom_text_cannot_install_unowned_wan_routes_or_proxy_arp();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);

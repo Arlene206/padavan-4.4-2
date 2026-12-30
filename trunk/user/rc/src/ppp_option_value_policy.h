@@ -291,6 +291,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "pppol2tp_ifname") != 0 ||
 	    ppp_option_text_reject_option(out, "pppol2tp_lns_mode") != 0 ||
 	    ppp_option_text_reject_option(out, "defaultroute") != 0 ||
+	    ppp_option_text_reject_option(out, "proxyarp") != 0 ||
 	    ppp_option_text_reject_option(out, "set") != 0 ||
 	    ppp_option_text_reject_option(out, "unset") != 0 ||
 	    ppp_option_text_reject_option(out, "ip-up-script") != 0 ||
