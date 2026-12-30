@@ -1,3 +1,8 @@
+## 2026-12-30 — Correct the handoff head reference and add documentation-run queue
+
+- The first handoff refresh commit `88bcfd834af594804d1b3b69f51191cc86bd0228` was correctly created as a direct child of `0a0c5ee703a0f26211a6048a208b7e736d2f56ca`, but the handoff text itself still described the parent as current main. Corrected the wording to identify `88bcfd8...` as the preceding docs commit and explicitly require reading the live ref for the new head.
+- The documentation commit triggered five MiniUPnP regression workflows on exact SHA `88bcfd8...`: #52748875816, #52748875834, #52748875799, #52748875859 and #52748875798. They were IN_PROGRESS at the time of this correction; re-poll their terminal states.
+- XY-C1 #52747938855 and Wireless DBDC #52747938863 remain separate firmware-build checks on source SHA `7164f862...`; keep their scope distinct from documentation-only commits.
 ## 2026-12-30 — Fix one-shot NTP stale errno and verify the checker
 
 - Source commit `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5` clears errno immediately before `refresh_ntp()` launches one-shot ntpd, so the captured errno cannot leak from NVRAM transaction teardown or the previous ntpd stop operation. The checker asserts reset-before-eval and capture-after-eval.

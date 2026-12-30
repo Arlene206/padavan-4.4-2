@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current main: `0a0c5ee703a0f26211a6048a208b7e736d2f56ca` (this handoff update must be a direct child). Fetch live `main` before every write and never reuse a stale expected SHA.
+- Immediately before the handoff documentation commit `88bcfd834af594804d1b3b69f51191cc86bd0228`, `main` was `0a0c5ee703a0f26211a6048a208b7e736d2f56ca`; `88bcfd8...` is its direct documentation-only child. This correction is a direct child of `88bcfd8...`; fetch live `main` before every write and never assume a stale expected SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, handoff/relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -62,9 +62,9 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #52747938855 and Wireless DBDC run #52747938863, both tied to product/source SHA `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`. Inspect the complete build result, TRX validation steps and uploaded artifacts. If either fails, inspect its failing job log and fix that specific issue; do not infer results from workflow status alone.
-2. While either build remains PENDING, continue independent focused review of `net_wan6.c` teardown and adjacent IPv6 route ownership/rollback callers. Change source only for a demonstrated status/rollback defect, add a focused regression, commit one complete tree and inspect Actions for that exact SHA.
-3. Fetch live `main` before any write; current expected base after this handoff commit will be its resulting direct child of `0a0c5ee703a0f26211a6048a208b7e736d2f56ca`. The frozen backup remains read-only.
+1. Fetch live `main` first; immediately before the latest handoff correction it was `88bcfd834af594804d1b3b69f51191cc86bd0228`. Treat the newly committed handoff correction as the expected direct child only if the live ref confirms it.
+2. Poll the five handoff/documentation-triggered MiniUPnP runs on exact SHA `88bcfd834af594804d1b3b69f51191cc86bd0228`: #52748875816 (SSDP M-SEARCH header bounds), #52748875834 (select descriptor bounds), #52748875799 (network and lease text input safety), #52748875859 (options parser whitespace/pointer safety), and #52748875798 (NFQUEUE SSDP framing). Re-poll XY-C1 #52747938855 and Wireless DBDC #52747938863 on product/source SHA `7164f862edaa9cbfed3ef10baca2f53a7c1a9df5`; inspect TRX validation and artifacts. If any run fails, inspect its exact failing job log and repair only the demonstrated issue.
+3. While builds remain PENDING, continue independent focused review of `net_wan6.c` teardown and adjacent IPv6 route ownership/rollback callers. Change source only for a demonstrated defect, add a focused regression, commit one complete tree and inspect Actions for that exact SHA. The frozen backup remains read-only.
 
 ## Mandatory handoff checkpoint
 
