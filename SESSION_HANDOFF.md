@@ -50,3 +50,18 @@ The checkpoint is mandatory; a document edit is conditional. Before ending a ses
 - Never fabricate tests, commits, builds, firmware artifacts or hardware results.
 - Continue safe, independent work while CI is PENDING; a pending check is not a stop condition.
 - Do not create no-op commits or documentation-only churn when the live state, verification boundary and first action are already accurate.
+
+## 2026-12-30 — WAN PPP TTY command-option hardening
+
+- Current main at handoff capture: `6fb65cc241dab068f0223606baa14337d042b48c` (`fix(pppd): harden WAN options against tty commands`).
+- PPP WAN custom-options policy rejects the TTY channel execution hooks `init`, `connect`, `disconnect`, `welcome`, and `pty`, plus transport selectors `notty` and `socket`. This is deliberately scoped to the WAN custom-options writer; serial/USB modem option files do not pass through this validator.
+- Regression coverage includes bare and `key=value` spellings, quoted fragments that pppd `getword()` recombines, and allowed comments/ordinary LCP tuning.
+- The workflow now watches `pppd/tty.c` and asserts the actual L2TP path: xl2tpd's `pppoptfile` references `/tmp/ppp/options.wanN`; L2TP does not load the PPPoE/PPTP channel plugin; `tty_init()` selects `tty_channel` before option parsing; and TTY command options dispatch through `device_script()`.
+- Source commit: `6fb65cc241dab068f0223606baa14337d042b48c`.
+- Exact-head Actions: PPP option value policy: PENDING (run 52859334876; ppp-option-value-policy=in_progress). Combined status contexts: no combined status contexts returned.
+- Local host compilation was not run in this session; the PPP policy workflow is the regression-test execution path. Do not report tests as PASS until the exact-head workflow completes successfully.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains untouched.
+
+### First task for the next session
+
+Check Actions for source SHA `6fb65cc241dab068f0223606baa14337d042b48c`, especially `PPP option value policy`. If it is FAIL, inspect the failing job logs, fix the regression, rerun the workflow, and commit the repair atomically. If it is PENDING or no run was returned, continue an independent PPP/WAN audit rather than waiting. Do not start with another full repository audit.
