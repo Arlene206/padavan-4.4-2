@@ -1,3 +1,10 @@
+## 2026-12-30 — Correct Aria2 argv scanner source-checker scope
+
+- Exact-head workflow #52801047047 for `5200e7ab4fc8f4ad499839c83289eaef1f10addb` passed all shell syntax checks but failed the Python source-contract step. The new byte-aligned `aria_cmdline_count_option_prefix()` helper is defined before `aria_process_cmdline_matches()`, while the checker had looked for its implementation lines inside the narrower `cmdline_reader` slice (which intentionally begins at the latter function).
+- The checker now extracts and validates the helper's actual source region. This is a checker scope correction only; production and regression code are unchanged.
+- Paths: `scripts/check_aria2_process_identity.py`, `REFACTOR_ROADMAP.md`, `SESSION_HANDOFF.md`, `dev_log.md`. Base SHA `5200e7ab4fc8f4ad499839c83289eaef1f10addb`.
+- No local test or build is claimed. Exact-head Actions must confirm the checker and then reach the full Aria2 regression.
+
 ## 2026-12-30 — Count NUL-delimited Aria2 argv options on byte boundaries
 
 - Exact-head Aria2 workflow #52800262272 on `b70f3491a785e1f381d74a5db05f5903c784ce3e` passed shell syntax, source-contract checks and the shared Optware lifecycle-lock regression, then failed its process identity suite at the pre-existing baseline `installed aria2c executable was not inventoried (1)` before reaching the new DHT cases.

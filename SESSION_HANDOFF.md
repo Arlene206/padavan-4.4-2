@@ -42,7 +42,7 @@ This repository is one continuing development stream across GPT conversations. R
 ### Aria2 DHT state path identity — ACTIVE
 
 - The launcher always passes `--dht-file-path` and `--dht-file-path6` under the fd-7-pinned config directory, but process identity did not check either argument. Its fake-procfs fixture likewise omitted them, so the same executable, fd 7/fd 9 and core session argv could pass while using a different DHT state location.
-- This slice requires exactly one IPv4 DHT path and one IPv6 DHT path with exact NUL-delimited values below fd 7. The first exact-head Aria2 run #52800262272 failed in the existing process fixture before reaching the new cases: the old option counter searched raw hex text for `00`, which can overlap a byte's low nibble and split the next argv token. The follow-up scans aligned two-character hex bytes and counts each full NUL-delimited token; rerun the full Aria2 suite on the new SHA. No local shell run/toolchain, MIPS build or router L4 claim.
+- Aria2 run #52800262272 on b70 failed at the baseline fixture because the old `00` text scan split aligned hex argv tokens; commit 5200 adds a byte-by-byte counter. Its exact-head run #52801047047 passed shell syntax but the Python source checker then failed because the new counter assertions were mistakenly searched in `cmdline_reader`, while the helper is defined immediately before that function. The checker now extracts the helper's actual source region; rerun the exact-head suite. No local shell run/toolchain, MIPS build or router L4 claim.
 
 ## Verification boundary
 
@@ -57,7 +57,7 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head `Aria2 executable identity lifecycle regression` run for the byte-aligned option-count correction. Require shell syntax, Python source contract, shared Optware lifecycle-lock and the full Aria2 procfs/PID-reuse/DHT override suite to pass; diagnose any failed job from its logs.
+1. Fetch live main and inspect the exact-head `Aria2 executable identity lifecycle regression` run after correcting the source-checker's helper-region extraction. Require shell syntax, Python source contract, shared Optware lifecycle-lock and the full Aria2 procfs/PID-reuse/DHT override suite to pass.
 2. Check the XY-C1 and Wireless DBDC runs triggered by the newest Aria2 production SHA. No firmware L3 claim until Build, TRX verification and artifact upload pass on one exact source SHA; router L4 remains NOT VERIFIED.
 3. Preserve the managed Aria2 argv contract: exactly one `--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat` and one `--dht-file-path6=/proc/self/fd/7/./.cache/aria2/dht6.dat`. Keep missing/duplicate/redirected-option regressions.
 4. Continue with a distinct caller-backed defect from an incomplete roadmap subsystem; do not repeat completed GPIO, RStats, crond, MTD storage, DNS Forwarder, iNIC, WAN sysctl, PPP or prior lifecycle audits.
