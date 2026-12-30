@@ -154,6 +154,36 @@ static int storage_optware_revoke_close_fd(int *fd)
  return storage_optware_close_fd_once(fd,storage_optware_revoke_close_adapter,NULL);
 }
 
+/*
+ * Only SIGCHLD is changed by the revoke worker's critical sections. If a
+ * full-mask restore fails, restore that bit independently so PID 1 does not
+ * remain unable to reap children when SIGCHLD was originally unblocked.
+ * Preserve the full-mask restore error as the operation's primary result.
+ */
+static int storage_optware_revoke_restore_sigchld_mask(
+ const sigset_t *old_mask,const sigset_t *child_mask)
+{
+ int restore_status,restore_how,membership,fallback_status=0;
+ if(!old_mask || !child_mask) return EINVAL;
+ if(sigprocmask(SIG_SETMASK,old_mask,NULL)==0) return 0;
+ restore_status=errno>0?errno:EIO;
+ errno=0;
+ membership=sigismember(old_mask,SIGCHLD);
+ if(membership<0) {
+  fallback_status=errno>0?errno:EIO;
+ } else {
+  restore_how=storage_optware_sigchld_restore_how(membership);
+  if(restore_how<0)
+   fallback_status=EINVAL;
+  else if(sigprocmask(restore_how,child_mask,NULL)!=0)
+   fallback_status=errno>0?errno:EIO;
+ }
+ if(fallback_status!=0)
+  logmessage("Storage","cannot restore prior SIGCHLD state after full-mask restore failed (primary=%d fallback=%d)",restore_status,fallback_status);
+ errno=restore_status;
+ return restore_status;
+}
+
 static int storage_optware_revoke_publish_restart(void)
 {
  int write_status, saved_errno;
@@ -268,7 +298,7 @@ static int storage_optware_revoke_start_worker(void)
  storage_optware_revoke_unpinned_logged=0;
  result_pipe[0]=-1;
  control_pipe[1]=-1;
- if(sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
+ if(storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)!=0) {
   saved_errno=errno>0?errno:EIO;
   logmessage("Storage","cannot restore SIGCHLD mask after publishing Optware revoke worker (status=%d)",saved_errno);
   init_schedule_alarm_earliest(1U);
@@ -291,7 +321,7 @@ failed_child:
 failed:
  saved_errno=errno>0?errno:EIO;
 failed_cleanup:
- if(blocked && sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
+ if(blocked && storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)!=0) {
   restore_errno=errno>0?errno:EIO;
   logmessage("Storage","cannot restore SIGCHLD mask after failed Optware worker launch (status=%d)",restore_errno);
  }
@@ -403,7 +433,7 @@ static int storage_optware_revoke_finish(int result_status)
  if(storage_optware_revoke_cleanup_quiesced(
        worker_presence==STORAGE_OPTWARE_STOP_ABSENT,
        group_presence==STORAGE_OPTWARE_STOP_ABSENT)) {
-  if(sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
+  if(storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)!=0) {
    status=errno>0?errno:EIO;
    logmessage("Storage","cannot restore SIGCHLD mask after Optware process-group cleanup (status=%d)",status);
    init_schedule_alarm_earliest(1U);
@@ -439,7 +469,7 @@ static int storage_optware_revoke_finish(int result_status)
   return result_status;
  }
 
- if(sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
+ if(storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)!=0) {
   int restore_status=errno>0?errno:EIO;
   if(status==0) status=restore_status;
   logmessage("Storage","cannot restore SIGCHLD mask while waiting for Optware process-group cleanup (status=%d)",restore_status);

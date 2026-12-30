@@ -1115,6 +1115,29 @@ stor_retry = c_function_body(rc_storage, "try_start_stor_apps(void)")
 require("storage_optware_start_async() != 0" in stor_retry and
         "need_optware ? -1 : 0" in stor_retry,
         "blocked removable Optware startup must retain its pending marker for deferred retry")
+revoke_mask_restore = c_function_body(
+    rc_storage, "static int storage_optware_revoke_restore_sigchld_mask("
+)
+require("sigprocmask(SIG_SETMASK,old_mask,NULL)" in revoke_mask_restore and
+        "sigismember(old_mask,SIGCHLD)" in revoke_mask_restore and
+        "storage_optware_sigchld_restore_how(membership)" in revoke_mask_restore and
+        "sigprocmask(restore_how,child_mask,NULL)" in revoke_mask_restore and
+        "errno=restore_status;" in revoke_mask_restore,
+        "removable Optware mask restoration must preserve the caller's SIGCHLD state and primary error")
+revoke_launch_worker = c_function_body(
+    rc_storage, "static int storage_optware_revoke_start_worker(void)"
+)
+require(revoke_launch_worker.count("storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)") == 2 and
+        revoke_launch_worker.index("storage_optware_revoke_pid=child;") <
+        revoke_launch_worker.index("storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)") and
+        "failed_cleanup:" in revoke_launch_worker,
+        "removable Optware worker launch and rollback must both restore SIGCHLD through the fallback")
+revoke_finish_worker = c_function_body(
+    rc_storage, "static int storage_optware_revoke_finish(int result_status)"
+)
+require(revoke_finish_worker.count("storage_optware_revoke_restore_sigchld_mask(&old_mask,&mask)") == 2,
+        "both terminal and retrying process-group cleanup paths must restore SIGCHLD through the fallback")
+
 # Runtime revocation of MTD Optware must be deferred and must not execute
 # arbitrary init.d stop hooks in the synchronous firewall callback.
 revoke_request = c_function_body(
