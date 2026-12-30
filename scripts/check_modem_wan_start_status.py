@@ -1657,8 +1657,8 @@ assert 'snprintf(sit_mtu_text, sizeof(sit_mtu_text), "%d", sit_mtu)' in sit_star
 assert 'snprintf(sit_ttl_text, sizeof(sit_ttl_text), "%d", sit_ttl)' in sit_start
 assert sit_start.index("snprintf(sit_mtu_text") < sit_start.index("WAN6_SIT_EVAL_CHECK(")
 assert sit_start.index("snprintf(sit_ttl_text") < sit_start.index("WAN6_SIT_CHECK(")
-assert 'cleanup_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");' in sit_start
-assert 'operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");' in wan6_down
+assert 'cleanup_status = WAN6_EVAL_STATUS(eval("ip", "link", "set", "dev", IFNAME_SIT, "down"));' in sit_start
+assert 'operation_status = WAN6_EVAL_STATUS(eval("ip", "link", "set", "dev", IFNAME_SIT, "down"));' in wan6_down
 assert 'int clear_if_neigh6(char *ifname);' in HEADER
 native_delete = body(NET_WAN6_SOURCE, "wan6_native_route_delete(")
 native_delete_compact = "".join(native_delete.split())
@@ -1755,7 +1755,7 @@ assert 'reset_values[6].param_name = "sit_route4";' in NET_WAN6_SOURCE
 assert wan_route_cleanup < wan_neigh_cleanup < wan_addr_cleanup
 # The tenth aggregate preserves checked IPv6 runtime-metadata clear failures.
 assert wan6_down.count("status = route_status_accumulate(status, operation_status);") == 11
-assert 'return eval("ip", "tunnel", "del", IFNAME_SIT);' in stop_sit
+assert 'return WAN6_EVAL_STATUS(eval("ip", "tunnel", "del", IFNAME_SIT));' in stop_sit
 
 
 l2tp_merge = compact(body(WAN_SOURCE, "merge_l2tp_server_start_status(int wan_status"))
