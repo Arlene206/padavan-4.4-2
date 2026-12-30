@@ -1,3 +1,11 @@
+## 2026-12-29 — Repair source-checker drift after adapter extraction
+
+- Exact SHA ce5cf53e7632e4d85e1fdf9a8da301cd4d60f162 exposed three checker defects. Process lifecycle #52685518722 was queued at the time of this repair; its predecessor #52685017376 failed because `check_services_eval_script_action_status()` tried to extract `start_services_once()` from `RC_SOURCE` (rc.c), although PID1 startup aggregation is implemented in services.c. Corrected it to use the already loaded `services` content.
+- Firewall Startup #52685518748 passed listener security, NVRAM, policy and C regression steps, then failed a stale inline matcher for the Shadowsocks firmware-restore launch. Telnetd lifecycle #52685518712 passed the cross-process lock regression but its source checker had the same stale direct-eval assumption. Updated both to require the `services_eval_script_action_status()` dispatch after the protected-listener gate and to reject a direct restore eval.
+- No product source changed in this follow-up. Fresh exact-head Process inventory, Firewall Startup, Telnetd lifecycle and AI handoff runs are pending. The ttyd source fix and GNU89 exit-37→EIO unit case remain in the immediately preceding commit. No local full firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Normalize ttyd launcher failure status before boot aggregation
 
 - Caller-backed review found a real status-domain mismatch in `start_ttyd_with_mode()`: after `eval("/usr/bin/ttyd.sh","start")` failed, the code mapped the child wait status and captured errno to `start_errno`, restored errno after logging, but then returned the original positive `start_status`. PID1's `rc_service_start_status_with_errno()` deliberately trusts positive status values before consulting saved errno, so an ordinary shell exit (for example 37) was being surfaced as an unrelated errno instead of EIO.

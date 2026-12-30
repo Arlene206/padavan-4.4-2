@@ -1113,9 +1113,8 @@ def check_services_eval_script_action_status():
         assert config_return < next_action
         assert setting in body
 
-    rc = RC_SOURCE.read_text()
     startup = extract_c_function_body(
-        rc, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+        services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
     )
     for status_name, launcher in (
         ("scut_start_status", "start_scutclient()"),

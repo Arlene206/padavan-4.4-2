@@ -142,8 +142,9 @@ restore_gate = restore_start_compact.index(
 )
 restore_deny = restore_start_compact.index("if(status!=0)returnstatus;")
 restore_launch = restore_start_compact.index(
-    'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
+    'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
 )
+assert 'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore")' not in restore_start_compact
 assert "start-for-firmware-restore" in restore_start
 assert restore_gate < restore_deny < restore_launch
 

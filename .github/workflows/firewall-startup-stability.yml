@@ -568,8 +568,9 @@ jobs:
           )
           ss_restore_deny = ss_restore_compact.index("if(status!=0)returnstatus;")
           ss_restore_launch = ss_restore_compact.index(
-              'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
+              'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
           )
+          assert 'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore")' not in ss_restore_compact
           assert ss_restore_gate < ss_restore_deny < ss_restore_launch
           firmware_restore_start = router.split(
               "firmware_update_start_shadowsocks(void)", 1
