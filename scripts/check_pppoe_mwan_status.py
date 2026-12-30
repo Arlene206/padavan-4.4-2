@@ -280,7 +280,8 @@ require(
     and 'expected_mark_value=$((10#2${suffix}))' in policy_index
     and "[[:space:]]+proto[[:space:]]+" in policy_index
     and ("[[:space:]]*$" + chr(39)) in policy_index
-    and "PPPoE-MWAN recognizes iproute2 proto-tagged policy rules: PASS" in DETECT_TEST,
+    and "PPPoE-MWAN recognizes iproute2 proto-tagged policy rules: PASS" in DETECT_TEST
+    and "PPPoE-MWAN numeric rule inventory resolves configured table aliases: PASS" in DETECT_TEST,
     "managed policy-rule matching must require the exact generated fwmark/table pair",
 )
 route_cleanup = DETECT[DETECT.index("mwan_cleanup_policy_routes()"):DETECT.index("# Preserve the shared")]
