@@ -1,3 +1,11 @@
+## 2026-12-30 — Correct focused USB RAS and Shadowsocks checker drift
+
+- Exact Process inventory/lifecycle run #52696759542 on production commit `a87199c4d6c986074580df547d005232c5628134` completed PASS, including the new shared source contract for USB RAS launcher normalization. The dedicated USB modem WDM/NDIS workflow #52696759388 and Process inventory fail-closed workflow #52696759268 on the same SHA failed at their shared nested `check_modem_wan_start_status.py` because it still required `saved_errno = errno` and a raw `return launch_status`; both expectations are obsolete after the RAS status-domain fix.
+- Shadowsocks lifecycle run #52696890860 on `48ed0cf9c859b5fe2a7eb3505a8345349ed037cf` failed because the first matcher correction compacted all whitespace, including the meaningful space in the C string label `"Shadowsocks tunnel"`. Replaced that brittle comparison with whitespace-tolerant regexes over raw source, preserving the label and verifying the exact start/stop adapter calls.
+- Checker-only corrections; production C is unchanged in this commit. Exact-head USB modem WDM/NDIS, Process fail-closed and Shadowsocks Actions must be rerun to confirm the nested matchers.
+
+---
+
 ## 2026-12-30 — Align Shadowsocks tunnel source matcher with shared action adapter
 
 - Process inventory/lifecycle run #52696238251 on `c0dd1f8b1bc3b0892563d860f4c5784ad94ee6e7` completed PASS, validating the shared integration checker after the optional shell-action changes. The dedicated Shadowsocks lifecycle run #52696238153 on that same SHA failed only at its final shutdown/ROMFS source assertion: it still required raw `eval("/usr/bin/ss-tunnel.sh", "stop")`, while production now calls `services_eval_script_action_status()` after the existing helper availability and legacy-process safety checks.

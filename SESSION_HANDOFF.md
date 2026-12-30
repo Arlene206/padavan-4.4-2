@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; current main parent `a87199c4d6c986074580df547d005232c5628134` normalizes USB RAS PPP launcher wait statuses before returning them to `start_wan()`. Its process checker contract is part of the active exact-head validation. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
+- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `48ed0cf9c859b5fe2a7eb3505a8345349ed037cf` includes the USB RAS PPP wait-status normalization and the optional shell-action adapter conversions. This commit aligns the nested USB RAS and focused Shadowsocks checkers with those source contracts. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -86,9 +86,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Actions for `a87199c4d6c986074580df547d005232c5628134` and the checker follow-up now being committed: Process inventory/lifecycle must execute the USB RAS source contract and GNU89 service-status test; Shadowsocks must pass the updated ss-tunnel action matcher.
-2. Record that Process inventory/lifecycle #52696238251 on `c0dd1f8b1bc3b0892563d860f4c5784ad94ee6e7` passed, Shadowsocks #52696238153 failed only at stale ss-tunnel raw-eval assertion (now corrected), and Telnetd #52696477705 / SSH #52696477618 / AI handoff #52696477652 on `c895ab0d91e94549bca1a08f5cd28de7dbb5f4f1` all passed.
-3. Continue the caller-backed audit of other `eval()` wait-status return paths in USB/modem and network code, preserving each API's status domain and cleanup ordering. XY-C1 Build/TRX/artifact PASS remains specific to production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
+1. Verify fresh exact-head Shadowsocks, USB modem WDM/NDIS and Process fail-closed runs after this nested checker correction. The prior failures were precise matcher drift: the Shadowsocks regex must preserve the C literal label space; the modem checker now expects `rc_service_eval_failure_errno()` and the normalized returned errno.
+2. Process inventory/lifecycle #52696759542 on `a87199c4d6c986074580df547d005232c5628134` passed. USB modem WDM/NDIS #52696759388 and Process fail-closed #52696759268 on that same SHA failed only at the stale nested RAS assertions. Shadowsocks #52696890860 on `48ed0cf9c859b5fe2a7eb3505a8345349ed037cf` failed only at the compacted string-label matcher; both test contracts are corrected in this commit.
+3. Continue the caller-backed audit of remaining `eval()` wait-status return paths in USB/modem and WAN network code, tracing every result to its real caller before changing semantics. XY-C1 Build/TRX/artifact PASS remains specific to production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 

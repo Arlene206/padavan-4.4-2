@@ -268,10 +268,10 @@ assert "return ENAMETOOLONG;" in ras_peer_path
 assert "test_modem_ras_peer_path_format_checks_unit_and_truncation" in WAN_TEST
 
 assert "if (!modem_wan_ras_peer_cleanup_required(launch_status)) return launch_status;" in ras_launch
-assert "saved_errno = errno;" in ras_launch
+assert "saved_errno = rc_service_eval_failure_errno(launch_status, errno);" in ras_launch
 assert ras_launch.count("ppp_options_file_remove(call_path)") == 3
 assert "unlink(call_path)" not in ras_launch
-assert "errno = saved_errno; return launch_status;" in ras_launch
+assert "errno = saved_errno; return saved_errno;" in ras_launch
 assert "return launch_status;" in ras_launch
 assert "modem_wan_ras_peer_cleanup_required" in POLICY_SOURCE
 assert "return launch_status != 0;" in POLICY_SOURCE
