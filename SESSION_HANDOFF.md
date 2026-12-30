@@ -1,11 +1,13 @@
 ## Latest checkpoint — 2026-12-30
 
-- Parent main SHA for this documentation-contract repair: `57346166cb38ccb02c11e56346e253e8268b27b9`. Exact push run #52842209809 failed only because the roadmap measured 132,217 bytes against the 131,072-byte hard limit; this commit compacts duplicated closed-history evidence. Corrected-head Actions are pending. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Wireless 802.1X failed-start rollback production chain: `4fcff551104595d6761800b858e8c8f13cf1a4c5` + `02115b8593417f4b33e65717e7db540c8c3408d0`. Exact-source XY-C1 #52839764074 on ccb4 passed Build, TRX and artifact upload (#18278166813, 13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`); exact-source DBDC #52839764308 passed both MT7915 and MT7615 boards. The four relevant production files are byte-identical between 02115 and the ccb4 build SHA; current main 960097 adds no production C changes. Wireless rollback L3 is VERIFIED; router L4 remains NOT VERIFIED.
-- Checker migration exact main `960097a495c706288330f185bc73978c44cb199e`: Process lifecycle #52841313267 PASS (158/158 steps); all 11/11 exact-head push Actions PASS, no failure or pending runs.
-- PPPoE-MWAN remains a separate L3-verified source slice on `0c18150731cf2af3e609943fa987d40320aa8be4` (XY-C1 #52825454867, artifact #18271049400); it is not the wireless rollback firmware SHA.
-- Next source investigation: the existing P1 handoff note describes a USB-printer deferred-marker/coalesced unplug+replug edge case. Reconcile its exact source commit and CI first, then continue with a reproducible regression-backed fix if still open. No local compiler or physical-router test was run in this pass.
+- Main `32174ea95132f48df02b0b0fc2f07d310108a044`; exact push Actions 8/8 PASS, including AI handoff docs #52844045052. The previous #52842209809 failure was solely the 128-KiB roadmap-size guard; the current 129,215-byte roadmap passes. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Latest WAN source `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` (`net_wan.c` blob `4b2bb1fd285a23ba46898f81c72c088631a1ca83`, identical on current main) gates dynamic-IPoE remote listeners on configured interface, DHCP-client launch and core WAN error. WAN DHCP #52782235485, route #52782236297, XY-C1 #52782236367 and DBDC #52782235361 PASS.
+- Current module-matrix reconciliation: Aria2 identity/build ordering, USB modeswitch, IPv6 cleanup, Dogcom, DHCPv6 IA, WAN DHCP/route, USB printer deferred markers and RStats have L3 evidence. LAN DHCP and broader USB/storage integration remain PARTIAL. Process lifecycle #52841313267 PASS (158/158); earlier Aria2 10-second checker timeout was raised to 30 seconds and the current lifecycle run passes.
+- USB-printer deferred-marker source/test blobs match ccb4; storage/hotplug #52839764107, XY-C1 #52839764074 and DBDC #52839764308 PASS. No local compile or physical-router L4 was run.
 
+### Next first action
+
+Trace the firmware-abort storage snapshot restore call graph: locate production consumers of `storage_hotplug_restore_policy.h`, verify every successful mdev ADD is followed by fresh mount/swap inventory confirmation, and verify whole-disk/partition targets are restored independently without accepting replacement-disk identity. Add a GNU89 regression and source check only for a proven missing case; then run the storage/hotplug host workflow and exact XY-C1/DBDC checks.
 ### Next first action
 
 Inspect current main's USB-printer deferred-event implementation and exact workflow results from the pending handoff item. Confirm marker acknowledgement occurs only after the coalesced full replug transaction completes; cover retry/ack-only and partial-failure branches. Continue independent source changes in atomic tested commits; no repeated startup audit.
@@ -18,27 +20,16 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; parent main `57346166cb38ccb02c11e56346e253e8268b27b9`. This checkpoint updates only roadmap, root dev log and handoff in one atomic Git tree/commit with non-forced expected-SHA CAS.
-- Wireless 802.1X rollback production chain `4fcff551104595d6761800b858e8c8f13cf1a4c5` + `02115b8593417f4b33e65717e7db540c8c3408d0` is L3 VERIFIED: exact-source XY-C1 #52839764074 passed Build/TRX/artifact on ccb4 (artifact #18278166813, 13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`); DBDC #52839764308 passed both MT7915 and MT7615. Relevant production blob SHAs match 02115↔ccb4; current main 960097 is checker/workflow/docs only.
-- Main 960097 Process lifecycle #52841313267 PASS (158/158 steps); its 11/11 push Actions passed. On later docs-only main 5734616, exact AI handoff run #52842209809 failed solely on the roadmap byte limit; the other seven listed exact-head push workflows passed. The current repair reduces the roadmap below the hard limit; corrected-head validation is pending.
-- PPPoE-MWAN route/rule cleanup remains separately L3 VERIFIED on source `0c18150731cf2af3e609943fa987d40320aa8be4`; do not conflate its artifact with wireless rollback.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, immutable/read-only. Startup protocol, relay recovery and branch audit were completed once. Do not repeat.
-- Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering and fail-closed semantics. Physical-router L4 remains NOT VERIFIED.
-
-
+- Repository `Arlene206/padavan-4.4-2`; current main `32174ea95132f48df02b0b0fc2f07d310108a044` is docs-only above the validated product source chain. Relevant source/CI evidence and module status are in `REFACTOR_ROADMAP.md`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only. Startup recovery and branch audit were completed once; do not repeat.
+- Preserve GNU89, MIPS/uClibc ABI, Linux 4.4 compatibility, board support, startup ordering and fail-closed semantics. Physical-router L4 is NOT VERIFIED.
 ## Active task
 
-### Wireless 802.1X failed-start rollback — CLOSED, EXACT-SOURCE L3 VERIFIED
+### Verified P1 slices reconciled — L3 CLOSED
 
-- Production changes `4fcff551104595d6761800b858e8c8f13cf1a4c5` and `02115b8593417f4b33e65717e7db540c8c3408d0` propagate fatal rollback status/errno through PID 1 and preserve the errno paired with the selected radio-stop retry result. The standalone and embedded checkers were updated through `960097a495c706288330f185bc73978c44cb199e`.
-- Exact Process lifecycle #52841313267 on main 960097 PASS, 158/158 steps; all 11/11 exact-head push workflows PASS.
-- Exact source build #52839764074 on ccb4 PASS: XY-C1 Build/TRX/artifact (#18278166813, 13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`). DBDC #52839764308 on ccb4 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds. `services.c`, `rc.c`, `net_wifi.c` and `wireless_auth_start_rollback_policy.h` blob SHAs match between the production implementation SHA 02115 and ccb4; 960097 does not change production C. L3 VERIFIED, L4 NOT VERIFIED.
-
-### Next source investigation — USB printer coalesced deferred markers
-
-- The retained P1 handoff note identifies a possible stale unplug marker after a failed unplug action is coalesced with a replug action that successfully rebuilds the current printer group. Verify the current source, source SHA and CI outcome before deciding whether any implementation remains necessary; do not assume the note is still open.
-
-
+- Aria2 process identity/build ordering, USB modeswitch, IPv6 interface cleanup, Dogcom, DHCPv6 IA, WAN DHCP/route, USB printer deferred markers and RStats have exact host/firmware evidence recorded in the roadmap. Do not reopen them without a new failing test or source defect.
+- USB printer group rollback and coalesced marker acknowledgement are implemented; the matching current sources/tests and host/XY-C1/DBDC Actions pass. The old handoff's printer-marker suspicion is closed.
+- LAN DHCP and the broader USB/storage area remain PARTIAL; no claim of physical hardware validation.
 ## Verification boundary
 
 - Wireless rollback source baseline remains unchanged. Main `960097a495c706288330f185bc73978c44cb199e`: Process inventory/lifecycle #52841313267 PASS (158 steps), 11/11 push workflows PASS. Later docs-only main `57346166cb38ccb02c11e56346e253e8268b27b9`: AI handoff docs #52842209809 FAIL solely because roadmap was 132,217 bytes (>131,072); seven other listed exact-head workflows PASS. This checkpoint compacts duplicated roadmap history and awaits exact-head revalidation.
@@ -51,11 +42,9 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Exact first action for the next GPT
 
-1. Inspect current main's USB-printer deferred event implementation, its source commit and matching Actions. The suspected case is failed unplug + coalesced replug where full replug recovery successfully rebuilds the current printer group; verify that only the stale unplug marker is acknowledged after this completed transaction. Test ack-only retry and partial replug failure remain unacknowledged.
-2. If implementation is already present, confirm the exact host workflow and source/firmware status, update the handoff and move to the next distinct P1 source defect. If incomplete, add a deterministic GNU89 regression and source contract, fix it and run exact Actions.
-3. Wireless 802.1X rollback L3 and exact Process CI are closed; do not rerun those slices absent a new defect. Keep the frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only. Physical-router L4 remains NOT VERIFIED.
-
-
+1. Trace production call sites that consume `storage_hotplug_restore_policy.h`; the policy tests cover disk identity, independently active whole-device/partition targets, swap ADD semantics and fresh-inventory confirmation, but the full production call graph still needs reconciliation.
+2. Verify no successful ADD is treated as restored without a fresh mount/swap inventory check, and no replacement disk can inherit the old snapshot. If a gap exists, add a deterministic GNU89 policy regression and checker assertion, fix it, then run storage/hotplug host + exact XY-C1/DBDC Actions.
+3. Keep the frozen backup read-only. Preserve the remaining LAN DHCP and storage PARTIAL labels until their respective slices are independently closed. Physical L4 remains NOT VERIFIED.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile any relevant PENDING-to-PASS/FAIL transition and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.

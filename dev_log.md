@@ -1,9 +1,9 @@
-## 2026-12-31 — Restore roadmap headroom after exact-head documentation guard failure
+## 2026-12-30 — Reconcile exact-head CI and close verified P1 slices
 
-- Base main SHA: 57346166cb38ccb02c11e56346e253e8268b27b9. Exact push AI handoff run #52842209809 failed because REFACTOR_ROADMAP.md was 132,217 bytes, 1,145 bytes above the 128 KiB hard limit; checkout and setup succeeded.
-- Compact five historical entries whose exact-source evidence is retained in dev_log.md and the module matrix, preserving source SHAs, build/run IDs, artifact hashes and L3/L4 boundaries. The dashboard and active P1 queue are unchanged.
-- No product source changed. Local validator NOT RUN (no local checkout); exact corrected-main documentation Actions are PENDING at publication. Next task remains USB-printer coalesced deferred-marker investigation.
-
+- Main `32174ea95132f48df02b0b0fc2f07d310108a044`: exact push Actions 8/8 PASS, including AI handoff docs #52844045052. This fixes the earlier #52842209809 128-KiB roadmap guard failure; current roadmap is checked below the 131,072-byte limit. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Verified source slices now reflected in the module matrix: Aria2 identity/build ordering, USB modeswitch, IPv6 cleanup, Dogcom, DHCPv6 IA, WAN DHCP/route, USB printer markers and RStats. Exact current product evidence includes WAN DHCP #52782235485 + XY-C1 #52782236367 + DBDC #52782235361; ccb4 storage/USB/RStats/IPv6 host checks and XY-C1 #52839764074; Process lifecycle #52841313267 PASS (158/158).
+- USB-printer coalesced-marker path is already implemented and its current source/test blobs match ccb4; storage/hotplug #52839764107 and DBDC #52839764308 pass. Do not repeat this investigation. Overall LAN DHCP and broader storage integration remain PARTIAL.
+- No local compiler or physical-router L4 was run. Next source slice: trace firmware-abort storage snapshot restore from `storage_hotplug_restore_policy.h` to production call sites; require fresh mount/swap confirmation after ADD and preserve independent whole-disk/partition restores. Add a targeted regression only for a proven gap.
 ## 2026-12-30 — Close wireless 802.1X boot rollback with exact XY-C1/DBDC evidence
 
 - Production source chain: `4fcff551104595d6761800b858e8c8f13cf1a4c5` (fatal rollback status/errno propagated to PID 1) and `02115b8593417f4b33e65717e7db540c8c3408d0` (errno preserved for the selected radio-stop retry result). The four relevant production files have identical blob SHAs at 02115 and exact firmware build source SHA `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`; subsequent 960097 changes are workflow/checker/docs only.
