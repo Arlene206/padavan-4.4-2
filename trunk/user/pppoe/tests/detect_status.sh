@@ -73,9 +73,9 @@ cat > "$BIN/ip" <<'MOCK'
 printf 'ip' >> "$LOG"; for x in "$@"; do printf '\t%s' "$x" >> "$LOG"; done; echo >> "$LOG"
 case " $* " in *" ${FAIL_IP:-__never__} "*) exit 39;; esac
 case " $* " in *" ${FAIL_IP_EXTRA:-__never__} "*) exit 39;; esac
-# iproute2's global -N option guarantees that rt_tables aliases cannot hide
-# reserved numeric IDs from the production route-table inventory parser.
-if [ "${1:-}" = -N ]; then shift; fi
+# Match the production IPv4/numeric route inventory command. The global flags
+# are consumed before dispatching the mocked route subcommand.
+while [ "${1:-}" = -4 ] || [ "${1:-}" = -N ]; do shift; done
 case "$1 $2" in
  "rule show")
 	while IFS=' ' read -r mark table protocol; do
@@ -269,7 +269,7 @@ grep -Fxq '210 198.51.100.77 ppp0' "$ROUTES" || fail 'retry did not replace the 
 echo 'PPPoE-MWAN failed table flush retains ownership for a successful retry: PASS'
 echo 'PPPoE-MWAN policy-table cleanup failure blocks new policy: PASS'
 
-reset; export FAIL_IP='-N route show table all'; run
+reset; export FAIL_IP='-4 -N route show table all'; run
 [ "$RC" = 39 ] || fail "route-table inventory failure status $RC"
 assert_cleanup_failure_stops_policy
 echo 'PPPoE-MWAN route-table inventory failure blocks new policy: PASS'
@@ -291,7 +291,7 @@ run
 [ "$(wc -l < "$ROUTES" | tr -d ' ')" -eq 2 ] || fail 'orphan recovery did not recreate exactly two private tables'
 grep -Fxq '210 198.51.100.77 ppp0' "$ROUTES" || fail 'orphan recovery did not replace the stale PPP0 gateway'
 ! grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'orphan recovery retained the stale PPP0 gateway'
-recovery_scan_line=$(grep -nF $'ip\t-N\troute\tshow\ttable\tall' "$LOG" | tail -n 1 | cut -d: -f1)
+recovery_scan_line=$(grep -nF $'ip\t-4\t-N\troute\tshow\ttable\tall' "$LOG" | tail -n 1 | cut -d: -f1)
 recovery_flush_line=$(grep -nF $'ip\troute\tflush\ttable\t210' "$LOG" | tail -n 1 | cut -d: -f1)
 replacement_line=$(grep -nF $'ip\troute\treplace\tdefault\tvia\t198.51.100.77\tdev\tppp0\ttable\t210' "$LOG" | tail -n 1 | cut -d: -f1)
 [ -n "$recovery_scan_line" ] && [ -n "$recovery_flush_line" ] && [ -n "$replacement_line" ] || fail 'orphan recovery route inventory/flush/replacement trace is incomplete'

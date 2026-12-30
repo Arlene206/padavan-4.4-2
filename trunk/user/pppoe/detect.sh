@@ -262,9 +262,9 @@ mwan_cleanup_orphan_policy_tables() {
 	local saved line table rc seen_table seen
 	local -a seen_tables=()
 
-	if saved=$(ip -N route show table all); then :; else
+	if saved=$(ip -4 -N route show table all); then :; else
 		rc=$?
-		mwan_flush_fail "$rc" "ip route show table all"
+		mwan_flush_fail "$rc" "ip -4 -N route show table all"
 		return 0
 	fi
 

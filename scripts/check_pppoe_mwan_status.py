@@ -314,9 +314,9 @@ require(
 require(
     "mwan_policy_table_index()" in DETECT
     and "mwan_cleanup_orphan_policy_tables()" in DETECT
-    and "ip -N route show table all" in DETECT
+    and "ip -4 -N route show table all" in DETECT
     and 'mwan_policy_table_index "$table"' in DETECT
-    and 'mwan_flush_fail "$rc" "ip route show table all"' in DETECT
+    and 'mwan_flush_fail "$rc" "ip -4 -N route show table all"' in DETECT
     and "PPPoE-MWAN route-table inventory failure blocks new policy: PASS" in DETECT_TEST
     and "PPPoE-MWAN orphan private-table recovery after rollback failure: PASS" in DETECT_TEST,
     "orphaned reserved PPPoE-MWAN tables must be discoverable and fail closed when route inventory is unavailable",
