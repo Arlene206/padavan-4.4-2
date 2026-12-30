@@ -180,7 +180,40 @@ assert "start_ss_for_firmware_restore()" in shadowsocks_starter
 assert "firmware_update_shadowsocks_process_presence" in shadowsocks_starter
 checked_restore_start = block(services_source, "start_ss_for_firmware_restore(void)")
 checked_restore_start_compact = "".join(checked_restore_start.split())
-assert 'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore")' in checked_restore_start_compact
+assert (
+    'returnservices_eval_script_action_status("Shadowsocks","/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
+    in checked_restore_start_compact
+)
+assert 'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore")' not in checked_restore_start_compact
+checked_restore_helper = block(
+    services_source, "services_eval_script_action_status(const char *service_name,"
+)
+checked_restore_helper_compact = "".join(checked_restore_helper.split())
+restore_clear = checked_restore_helper.index("errno = 0;")
+restore_launch = checked_restore_helper.index(
+    "launch_status = eval(script_path, action);", restore_clear
+)
+restore_capture = checked_restore_helper.index(
+    "launch_errno = errno;", restore_launch
+)
+restore_success = checked_restore_helper.index(
+    "if (launch_status == 0)", restore_capture
+)
+restore_normalize = checked_restore_helper.index(
+    "failure_errno = rc_service_eval_failure_errno(", restore_success
+)
+restore_log = checked_restore_helper.index("logmessage(LOGNAME,", restore_normalize)
+restore_errno = checked_restore_helper.index(
+    "errno = failure_errno;", restore_log
+)
+restore_failure_return = checked_restore_helper.index(
+    "return failure_errno;", restore_errno
+)
+assert (
+    restore_clear < restore_launch < restore_capture < restore_success
+    < restore_normalize < restore_log < restore_errno < restore_failure_return
+)
+assert "returnlaunch_status;" not in checked_restore_helper_compact
 assert "service_enabled_mode_status(" not in checked_restore_start_compact
 assert "if(ss_enable!=1)" not in checked_restore_start_compact
 checked_selector = block(shadowsocks_source, "ss_load_enabled_selector()")

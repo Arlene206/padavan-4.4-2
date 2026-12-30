@@ -57,9 +57,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head FRP lifecycle and Process inventory Actions for this source-check follow-up. The parent FRP failure was a stale `return status;` expectation after normalization; the parent Process failure was a stale direct AdGuardHome eval expectation after it moved behind `adguardhome_run_action()`.
-2. Confirm the FRP start/restart return contracts and AdGuardHome helper ordering assertions pass, then review the Process inventory run beyond the previous snapshot rollback checker.
-3. Continue caller-backed status-domain review only where a caller consumes errno-style results. Preserve FRP role authorization, protected-listener gates, firmware snapshot/postconditions, process tri-state, lifecycle locks and fail-closed teardown. Do not change void/fire-and-forget start_ddnsto().
+1. Inspect exact-head Process inventory and AI handoff Actions for the firmware-notification checker correction. The parent Process run #52686520463 reached its final notification source checker and failed only because that checker expected the old direct Shadowsocks restore eval.
+2. Confirm the helper-based Shadowsocks firmware-restore source contract passes, including clear/capture/normalize/log/errno-restore ordering. Recheck any still-pending independent runs from SHA e482f6ce.
+3. Continue caller-backed status-domain review only when the caller consumes errno-style results. Preserve FRP role authorization, protected-listener gates, firmware snapshots/postconditions, process tri-state, lifecycle locks and fail-closed teardown. Do not change void/fire-and-forget start_ddnsto().
 
 ## Mandatory handoff checkpoint
 

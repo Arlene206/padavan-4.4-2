@@ -1,3 +1,11 @@
+## 2026-12-29 — Update firmware notification checker for Shadowsocks restore adapter
+
+- Exact SHA e482f6ce6060df6bbe610f0f88d580471a858292 Process inventory run #52686520463 passed all preceding process, snapshot/rollback, Transmission fail-closed, WireGuard, ZeroTier and storage regressions, then failed at `scripts/check_firmware_update_notification.py:183`. The check still required a direct Shadowsocks `eval(..., "start-for-firmware-restore")`, but production now routes the operation through `services_eval_script_action_status()`.
+- Updated the checker to require the helper dispatch, reject the obsolete direct eval, and verify clear errno → launcher eval → errno capture → success gate → wait-status normalization → diagnostic → errno restore → normalized error return. The Process workflow path filter already includes this checker.
+- This is checker/documentation-only; no production source changed. Fresh exact-SHA Process inventory and AI handoff runs are required. On parent e482f6c, FRP #52686520497, AI handoff #52686520520 and 802.1x #52686520512 were PASS; HTTPD #52686520492 was pending at last query. No local firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Align FRP and AdGuardHome rollback source contracts
 
 - Exact SHA d0d73a85f09a47eaa83e28945d6496ce44c70a32 FRP run #52686323213 passed all shell, archive, async startup, managed crontab, boot/config, exact process stop, lifecycle serialization and persistent-storage tests. It failed only in the final source checker because an earlier assertion still required `return status;` in `start_frp()` after the source fix correctly changed failure returns to `return failure_errno;`. Updated the check to require normalized failure and zero success returns.
