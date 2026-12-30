@@ -50,6 +50,10 @@ Continue autonomous development on `main`. Recover the repository once per hando
 2. Continue with a fresh unclosed P1 network/service call path from `REFACTOR_ROADMAP.md`. The WAN startup sysctl path and its errno chain are closed by the commits above; do not re-audit them. Trace real callers and failure/rollback ordering, then add a narrowly scoped regression only for a reproducible defect.
 3. For each independent task: source/test change → run targeted tests → atomic tree/commit → expected-SHA non-forced main update → inspect Actions for that exact SHA. PENDING workflows do not block unrelated work.
 
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, exact-head Actions, validation boundaries, blockers, and the first concrete next task before ending. If those facts and the first action are already accurate, leave the files untouched and do not create a no-op commit.
+
 ## Mandatory execution rules
 
 - Recover once per handoff, then implement; do not loop on completed audits or write summaries in place of source fixes.

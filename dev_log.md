@@ -1,3 +1,9 @@
+## 2026-12-29 — Restore mandatory handoff accuracy checkpoint
+
+- The exact-head AI handoff contract run #52647831336 rejected the refreshed handoff because it omitted the mandatory end-of-session accuracy checkpoint statement. Restored the contract-required checkpoint wording; no source/runtime behavior changed.
+  
+---
+
 ## 2026-12-29 — Align network-sysctl checker with saved-error abort publication
 
 - The WAN route Actions run passed the updated VLAN/bridge abort contract and reached `check_network_sysctl_status.py`, where one remaining assertion still required the TCP SYN-cookie error publisher to be returned directly.
