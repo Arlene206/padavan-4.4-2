@@ -291,6 +291,39 @@ test_custom_text_cannot_load_privileged_plugins(void)
 	free(escaped);
 }
 
+
+static void
+test_custom_text_cannot_install_unowned_default_route(void)
+{
+	char *escaped = NULL;
+	const char *blocked_options[] = {
+		"defaultroute",
+		"defaultroute=1",
+		"debug defaultroute",
+		"debug \"defaultroute\"",
+		"debug default\"route\""
+	};
+	size_t i;
+
+	/*
+	 * PPPD IPCP installs a main-table default route when this option is
+	 * enabled. RC WAN ip-up owns route installation and chooses the primary
+	 * WAN, so custom options must not add a second/unowned default route.
+	 */
+	for (i = 0; i < sizeof(blocked_options) / sizeof(blocked_options[0]); ++i) {
+		assert(ppp_option_text_escape_alloc(blocked_options[i], &escaped) == -1);
+		assert(errno == EPERM && escaped == NULL);
+	}
+
+	/* Documentation and unrelated options remain valid. */
+	assert(ppp_option_text_escape_alloc(
+		"debug # defaultroute is managed by rc\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # defaultroute is managed by rc\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
 static void
 test_custom_text_cannot_override_rc_ppp_callbacks(void)
 {
@@ -489,6 +522,7 @@ main(void)
 test_custom_text_cannot_attach_to_unselected_pppoe_session();
 	test_custom_text_cannot_override_rc_selected_pppoe_peer();
 	test_custom_text_cannot_override_rc_selected_l2tp_identity();
+	test_custom_text_cannot_install_unowned_default_route();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);

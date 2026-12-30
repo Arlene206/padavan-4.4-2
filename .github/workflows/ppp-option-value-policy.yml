@@ -83,12 +83,19 @@ jobs:
           assert 'ppp_option_text_reject_option(out, "linkname")' in policy
           assert 'ppp_option_text_reject_option(out, "unit")' in policy
           assert 'ppp_option_text_reject_option(out, "minunit")' in policy
-          for option in ("file", "call", "plugin", "set", "unset", "ip-up-script",
+          assert re.search(r'\{\s*"defaultroute"\s*,\s*o_bool\s*,\s*&ipcp_wantoptions\[0\]\.default_route', pppd_ipcp)
+          assert "if (ipcp_wantoptions[f->unit].default_route)" in pppd_ipcp
+          assert "sifdefaultroute(f->unit, go->ouraddr, ho->hisaddr)" in pppd_ipcp
+          assert "route_status = wan_up(ppp_ifname, unit, 0);" in net
+          assert 'ppp_option_text_reject_option(out, "defaultroute")' in policy
+
+          for option in ("file", "call", "plugin", "defaultroute", "set", "unset", "ip-up-script",
                          "ip-down-script", "ip-pre-up-script", "ipv6-up-script",
                          "ipv6-down-script"):
               assert f'ppp_option_text_reject_option(out, "{option}")' in policy
           assert "test_custom_text_cannot_override_rc_linkname" in test
           assert "test_custom_text_cannot_override_rc_ppp_callbacks" in test
+          assert "test_custom_text_cannot_install_unowned_default_route" in test
           assert "test_custom_text_cannot_load_privileged_plugins" in test
           assert "test_custom_text_cannot_override_rc_selected_pptp_transport" in test
           assert "test_custom_text_cannot_attach_to_unselected_pppoe_session" in test
