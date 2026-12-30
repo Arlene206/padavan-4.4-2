@@ -331,11 +331,6 @@ read_disk_identity_attribute(const char *dev_name, const char *attrib,
 }
 
 /*
- * Prefer the parent USB device serial, then transport-specific sysfs IDs.
- * MMC CID, SCSI serial and WWID are stable across a remove/re-add of the
- * same physical device, unlike /dev names or USB port numbers.
- */
-/*
  * Prefer a SCSI disk's own serial/WWID before the parent USB bridge serial.
  * A multi-bay enclosure can have one USB serial for several independent disks;
  * using that value first could mistake a replacement drive for the old one.
@@ -350,8 +345,10 @@ get_disk_stable_identity(const char *dev_name, int dev_type,
 	static const char *const mmc_attributes[] = { "cid", "serial", "wwid", NULL };
 #endif
 	const char *const *attribute;
-	char usb_port[64];
 	int status;
+#if defined(USE_USB_SUPPORT)
+	char usb_port[64];
+#endif
 
 	if (!dev_name || !buf || buf_size < 2) {
 		errno = EINVAL;
