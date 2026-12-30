@@ -1531,15 +1531,17 @@ jobs:
           assert "stop_usb_printer_spoolers_unlocked()" in printer_stop
           assert "usb_printer_lifecycle_finish(" in printer_stop
           assert "usb_printer_lifecycle_lock_acquire()" in printer_transaction
-          assert "stop_usb_printer_spoolers_unlocked()" in printer_transaction
+          assert "usb_printer_stop_spoolers_with_rollback_unlocked()" in printer_transaction
+          assert "stop_usb_printer_spoolers_unlocked()" not in printer_transaction
           assert "usb_printer_lifecycle_finish(" in printer_transaction
           transaction_lock = printer_transaction.index("usb_printer_lifecycle_lock_acquire()")
-          transaction_stop = printer_transaction.index("stop_usb_printer_spoolers_unlocked()")
+          transaction_authorization = printer_transaction.index("services_protected_listener_start_status(")
+          transaction_stop = printer_transaction.index("usb_printer_stop_spoolers_with_rollback_unlocked()")
           transaction_abort_gate = printer_transaction.index("if (stop_status != 0)", transaction_stop)
           transaction_abort = printer_transaction.index("return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_abort_gate)
           transaction_exec = printer_transaction.index("exec_printer_daemons(call_fw)", transaction_abort)
           transaction_finish = printer_transaction.index("return usb_printer_lifecycle_finish(lock_fd, stop_status);", transaction_exec)
-          assert transaction_lock < transaction_stop < transaction_abort_gate < transaction_abort < transaction_exec < transaction_finish
+          assert transaction_lock < transaction_authorization < transaction_stop < transaction_abort_gate < transaction_abort < transaction_exec < transaction_finish
           assert "stop_usb_printer_spoolers()" not in printer_transaction
           printer_restart = function_body(usb, "restart_usb_printer_spoolers(void)")
           assert "return usb_printer_spoolers_start_transaction(0);" in printer_restart

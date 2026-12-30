@@ -7187,7 +7187,7 @@ usb_start_transaction = c_function_body(
 usb_start_transaction_compact = "".join(usb_start_transaction.split())
 assert "stop_errno=service_lifecycle_result_errno(stop_status,errno);" in usb_start_transaction_compact
 assert usb_start_transaction_compact.index("stop_errno=service_lifecycle_result_errno(stop_status,errno);") < usb_start_transaction_compact.index("logmessage(") < usb_start_transaction_compact.index("errno=stop_errno;") < usb_start_transaction_compact.index("returnusb_printer_lifecycle_finish(lock_fd,stop_status);")
-assert 'printerstartabortedbecauseanexistingdaemondidnotstop(status=%d,errno=%d)' in usb_start_transaction_compact
+assert 'printerstartabortedbecauseanexistingdaemondidnotstop;priorgrouprestoredwherepossible(status=%d,errno=%d)' in usb_start_transaction_compact
 
 # USB printer ports are wildcard-bound unless p910nd receives an explicit -i
 # address. Both the coldplug/restart and firmware-restore entry points use the
@@ -7216,9 +7216,12 @@ assert authorization_denial in usb_start_transaction_compact
 lock_at = usb_start_transaction_compact.index("usb_printer_lifecycle_lock_acquire();")
 authorize_at = usb_start_transaction_compact.index(authorization_gate)
 deny_at = usb_start_transaction_compact.index(authorization_denial)
-stop_at = usb_start_transaction_compact.index("stop_usb_printer_spoolers_unlocked();")
+stop_at = usb_start_transaction_compact.index(
+    "usb_printer_stop_spoolers_with_rollback_unlocked();"
+)
 launch_at = usb_start_transaction_compact.index("exec_printer_daemons(call_fw);")
 assert lock_at < authorize_at < deny_at < stop_at < launch_at
+assert "stop_usb_printer_spoolers_unlocked();" not in usb_start_transaction_compact
 print("USB printer wildcard listener firewall authorization and revoke containment: PASS")
 print("USB printer group stop preserves the first errno across diagnostics and daemon attempts: PASS")
 
