@@ -58,13 +58,13 @@ This repository is one continuing development stream across GPT conversations. R
 
 - Production commit `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9` moves `/proc/filesystems` / `modprobe nfsd` verification before `/etc/exports` creation and resets of `etab`, `rmtab` and `xtab`.
 - The sentinel newline was corrected in `99a2bec...`, but exact-parent NFS #52808325224 and storage #52808325314 still failed before `nfsd.sh` ran: the unreadable-proc test created the directory before `run_command()`, whose reset fixture writes the regular mock procfs file at line 213. This is a test setup failure, not evidence against production ordering.
-- This follow-up moves directory fault injection inside `run_command()` after the standard fixture setup and immediately before the service invocation. The expected grep I/O-error status must fail closed without modprobe, exports creation, recovery-state mutation, mount or exportfs. Exact-head NFS/storage reruns are pending.
+- This follow-up also removes the injected directory and restores the regular procfs fixture after the service exits, before subsequent reset/test cases run. The expected grep I/O-error status must fail closed without modprobe, exports creation, recovery-state mutation, mount or exportfs. Exact-head NFS/storage reruns are pending; the latest parent #52809361637 and #52809361535 both failed at the subsequent fixture reset, not at the service's fail-closed check.
 
 ### Dogcom DHCP/PPPoE config parser bounds and token validation — HARNESS DISPATCH FIX PENDING
 
 - The patch adds bounded fixed-size string copies, strict one-/two-byte hexadecimal parsing, exact `0x` + 12-hex-digit MAC validation, and parser error propagation.
 - Exact Dogcom workflow #52808866520 built the patched package and compiled the sanitizer harness, then returned exit 64 because `expect_config_rejection()` was declared but `main()` did not dispatch `reject-dhcp`/`reject-pppoe`. This follow-up wires those modes to the helper before counting malformed-value cases as validated.
-- No local compiler run. Exact-head Dogcom Actions must prove valid blank-line DHCP/PPPoE plus malformed-value rejection under ASan/UBSan. No current-tree MIPS L3 or router L4 claim.
+- No local compiler run. Dogcom exact-head run #52809468272 is IN_PROGRESS for the dispatch fix; require valid blank-line DHCP/PPPoE and malformed-value rejection under ASan/UBSan. No current-tree MIPS L3 or router L4 claim.
 
 ### USB modeswitch synchronous bulk-stall recovery — HOST REGRESSION PASS; TARGET BUILD RECHECK PENDING
 

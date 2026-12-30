@@ -270,6 +270,10 @@ run_command()
 	else
 		status=$?
 	fi
+	if [ "$fail_filesystems" = "1" ]; then
+		rm -rf "$tmp_dir/proc/filesystems"
+		printf 'nodev\tnfsd\n' > "$tmp_dir/proc/filesystems"
+	fi
 	printf '%s\n' "$status"
 }
 

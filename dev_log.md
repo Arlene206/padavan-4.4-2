@@ -1,3 +1,10 @@
+## 2026-12-31 02:07 UTC+8 — Restore NFS procfs fixture after injected read error
+
+- Exact NFS #52809361637 and embedded storage #52809361535 passed all process-identity, unsafe state-leaf and atomic-publication cases, then emitted `grep: .../proc/filesystems: Is a directory` as expected for the injected read error. The service returned; the next `reset_fixture()` failed at line 213 because the directory created for the fault injection remained on disk.
+- The previous test correction injected the directory after setup but omitted cleanup. This follow-up removes the directory and restores a normal `nodev nfsd` proc-filesystems file after collecting the service status, before the caller continues assertions or later scenarios. The service should still see grep status 2 and fail closed; subsequent test cases get an ordinary resettable fixture.
+- Dogcom dispatch correction is commit `f4028c3...`; exact workflow #52809468272 is IN_PROGRESS. No local shell/compiler run. Current XY-C1 firmware L3 and physical-router L4 are not verified.
+- Paths: `trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `f4028c3399e19a3a2b5fa6be7246bb59292e0b30`.
+
 ## 2026-12-31 02:06 UTC+8 — Dispatch Dogcom parser rejection regression modes
 
 - Dogcom #52808866520 built the patched package and successfully compiled the ASan/UBSan parser harness. Its final parser step returned 64 because `expect_config_rejection()` existed but `main()` dispatched only `dhcp` and `pppoe`; the harness therefore rejected `reject-dhcp` before parsing malformed inputs.
