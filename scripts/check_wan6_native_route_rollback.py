@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 """Guard native WAN IPv6 startup rollback against broad route/address flushes."""
 from pathlib import Path
 
@@ -214,3 +215,6 @@ if __name__ == "__main__":
 
 policy_source = (Path(__file__).resolve().parents[1] / "trunk/user/rc/src/wan6_native_route_policy.h").read_text()
 assert "rc_service_start_status_errno(status, errno)" in policy_source
+rollback_start = policy_source.index("wan6_native_route_rollback(")
+rollback_source = policy_source[rollback_start:]
+assert re.search(r"errno\s*=\s*0\s*;\s*[^;]*delete_route\s*\(", rollback_source, re.S)
