@@ -1866,7 +1866,7 @@ start_watchdog(void)
 			logmessage("watchdog", "watchdog launcher failed (status=%d)",
 				   launch_status);
 			return watchdog_rollback_failed_start(
-				launch_status, launch_errno, "launcher");
+				launch_errno, launch_errno, "launcher");
 		}
 	}
 

@@ -5134,7 +5134,7 @@ stop_pppoe_mwan_interfaces(void)
 		   "multi-WAN macvlan cleanup failed (status=%d, errno=%d)",
 		   cleanup_status, saved_errno);
 	errno = saved_errno;
-	return cleanup_status > 0 ? cleanup_status : -1;
+	return saved_errno;
 }
 
 static int

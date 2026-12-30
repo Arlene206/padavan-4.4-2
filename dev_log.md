@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize child wait statuses before lifecycle rollback
+
+- Caller-backed review found a second class of status-domain leaks. `eval()`/`_eval()` returns child wait status, while several rollback adapters return their `start_status` argument unchanged and restore the separately normalized errno. Passing a positive wait status such as 37 therefore bypassed the errno captured from `rc_service_eval_failure_errno()` and leaked 37 as the service result.
+- Normalized the launcher-failure status before rollback in watchdog, GPIO button, networkmap, telnetd, sshd, HTTPD, DNSMasq start/restart, MiniUPnP and Inadyn. OpenVPN server/client now pass normalized errno only for launcher failures while retaining postcondition status on launcher-success paths. Multi-WAN PPPoE cleanup now returns the normalized errno rather than the raw wait status. Raw launcher values remain available for diagnostic messages; rollback, errno preservation, lifecycle locks and postcondition behavior are otherwise unchanged.
+- Added source-contract regressions for all affected call paths to `check_process_lifecycle_integration.py`; the shared service-status C regression already covers mapping child wait status 37 to EIO.
+- Parent SHA `670d6505f677a927de272003ce5a0ae453ce90e5` is the AliDDNS action-adapter checker correction. Exact-head Actions for that checker-only commit were not yet visible at first query. On earlier SHA `1e99c0274eae382192d449edd755e99f2fcebb42`, Process inventory #52688859776 and AI handoff #52688859244 passed; Process lifecycle aggregate #52688859645 was cancelled before a job started. XY-C1 #52688859698 was still at Build XY-C1 step 58; TRX verification and artifact upload remained pending. No local firmware build, TRX artifact or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Align AliDDNS source contract with shared action adapter
 
 - Process lifecycle regression run #52688699888 on SHA 52b4fe9d44cb781bf49243c9236d110ad529470c reached the final integration checker and failed at the stale assertion that `start_aliddns()` directly invokes `eval("/usr/bin/aliddns.sh","start")`. Production already routes start, stop and restart through `aliddns_run_action()`, which normalizes launcher wait status through `rc_service_eval_failure_errno()` and restores the resulting errno-style status.

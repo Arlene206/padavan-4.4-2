@@ -1713,7 +1713,7 @@ start_networkmap_unlocked(int first_call)
 	if (launch_status != 0) {
 		launch_errno = rc_service_eval_failure_errno(launch_status, errno);
 		logmessage(LOGNAME, "networkmap launch failed (status=%d, errno=%d)", launch_status, launch_errno);
-		return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);
+		return optional_daemon_rollback_failed_start("networkmap", launch_errno, launch_errno);
 	}
 
 	launch_status = service_start_probe_wait("networkmap", NETWORKMAP_START_INITIAL_WAIT_SECONDS);
@@ -2052,7 +2052,7 @@ start_telnetd_unlocked(void)
 		errno = failure_errno;
 		logmessage(LOGNAME, "telnetd launcher failed (status=%d, errno=%d)", start_status, failure_errno);
 		errno = failure_errno;
-		return telnetd_start_failure_recover(start_status, failure_errno, "launcher");
+		return telnetd_start_failure_recover(failure_errno, failure_errno, "launcher");
 	}
 
 	start_status = service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
@@ -2523,7 +2523,7 @@ start_sshd_with_mode(int sshd_mode)
 		logmessage(LOGNAME, "SSH launcher failed (status=%d, errno=%d)",
 			   start_status, start_errno);
 		errno = start_errno;
-		return sshd_start_failure_recover(start_status, "launcher", NULL, NULL);
+		return sshd_start_failure_recover(start_errno, "launcher", NULL, NULL);
 	}
 
 	/*
@@ -4339,7 +4339,7 @@ start_httpd_locked(int restart_fw)
 			   "HTTPD launcher failed (status=%d, errno=%d)",
 			   launch_status, launch_errno);
 		rc_service_lifecycle_restore_errno(launch_errno);
-		return httpd_start_failure_recover(launch_status, "launcher");
+		return httpd_start_failure_recover(launch_errno, "launcher");
 	}
 
 	/*

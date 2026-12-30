@@ -1985,6 +1985,8 @@ start_dns_dhcpd_locked(int is_ap_mode)
 			rc_service_eval_failure_errno(launch_status, launch_errno) :
 			rc_service_start_failure_errno(status, errno);
 		if (launch_status != 0)
+			status = start_errno;
+		if (launch_status != 0)
 			logmessage(LOGNAME, "cannot launch DNSMasq after configuration publication (status=%d)", launch_status);
 		else
 			logmessage(LOGNAME, "DNSMasq launch returned success but no running process appeared within %d seconds",
@@ -2295,6 +2297,8 @@ restart_dhcpd_locked(void)
 		start_errno = launch_status != 0 ?
 			rc_service_eval_failure_errno(launch_status, launch_errno) :
 			rc_service_start_failure_errno(start_status, errno);
+		if (launch_status != 0)
+			start_status = start_errno;
 		if (launch_status != 0)
 			logmessage(LOGNAME, "DNSMasq restart launch failed (status=%d); no unvalidated fallback attempted", launch_status);
 		else
@@ -4002,7 +4006,7 @@ start_upnp_locked(void)
 		 * failed-start caller is allowed to treat rollback as complete.
 		 */
 		(void)detached_daemon_start_rollback_with_grace_ops(
-			start_status, start_errno, miniupnpd_rollback_stop,
+			start_errno, start_errno, miniupnpd_rollback_stop,
 			miniupnpd_rollback_scan, miniupnpd_rollback_wait,
 			NULL, 1U, 3U, &rollback_status, &rollback_presence,
 			&rollback_scan_error);
@@ -4018,7 +4022,7 @@ start_upnp_locked(void)
 		}
 		/* Rollback diagnostics must never replace the original start error. */
 		errno = start_errno;
-		ret = start_status;
+		ret = start_errno;
 	} else {
 		ret = 0;
 	}
@@ -5678,7 +5682,7 @@ start_ddns_locked(int clear_cache)
 		start_errno = rc_service_eval_failure_errno(launch_status, launch_errno);
 		logmessage(LOGNAME, "Inadyn launcher failed (status=%d)", launch_status);
 		return inadyn_rollback_failed_start(
-			launch_status, start_errno, "launcher",
+			start_errno, start_errno, "launcher",
 			previous_running, verbose_idx, &config_snapshot);
 	}
 

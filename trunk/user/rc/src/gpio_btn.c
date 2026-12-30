@@ -396,7 +396,7 @@ int start_gpio_btn(void)
 	launch_errno = errno;
 	if (launch_status != 0) {
 		start_errno = rc_service_eval_failure_errno(launch_status, launch_errno);
-		status = gpio_btn_start_policy_status(launch_status,
+		status = gpio_btn_start_policy_status(start_errno,
 					      PROCESS_PRESENCE_UNKNOWN);
 		status = gpio_btn_start_failure_recover(status, start_errno);
 		status = gpio_btn_start_failure_status(status, start_errno);

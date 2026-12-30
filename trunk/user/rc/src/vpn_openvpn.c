@@ -2799,7 +2799,8 @@ start_openvpn_server(void)
 			bridge_membership_created,
 			network.is_tun ? NULL : &existing_tap_state,
 			vpns_scr, script_link_created, 0, SERVER_PID_FILE, 1,
-			launch_status, launch_errno);
+			launcher_status != 0 ? launch_errno : launch_status,
+			launch_errno);
 	}
 	return 0;
 }
@@ -2933,7 +2934,8 @@ start_openvpn_client(void)
 			bridge_membership_created,
 			config.is_tun ? NULL : &existing_tap_state,
 			vpnc_scr, script_link_created, secret_published, CLIENT_PID_FILE, 1,
-			launch_status, launch_errno);
+			launcher_status != 0 ? launch_errno : launch_status,
+			launch_errno);
 	}
 	return 0;
 }

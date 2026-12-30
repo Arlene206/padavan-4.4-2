@@ -5605,6 +5605,101 @@ print("optional infosvr/LLTD/rstats disabled-start status aggregation: PASS")
 
 
 
+# Shell eval/_eval results are child wait statuses, not errno-style
+# service results. Rollback adapters preserve their start_status argument,
+# so each launcher-failure path must pass the normalized errno to rollback.
+launcher_watchdog_source = (root / "trunk/user/rc/src/watchdog.c").read_text()
+launcher_gpio_source = (root / "trunk/user/rc/src/gpio_btn.c").read_text()
+launcher_services_source = (root / "trunk/user/rc/src/services.c").read_text()
+launcher_services_ex_source = (root / "trunk/user/rc/src/services_ex.c").read_text()
+launcher_openvpn_source = (root / "trunk/user/rc/src/vpn_openvpn.c").read_text()
+launcher_net_wan_source = (root / "trunk/user/rc/src/net_wan.c").read_text()
+
+watchdog_launcher = c_function_body(launcher_watchdog_source, "start_watchdog(void)")
+watchdog_launcher_compact = "".join(watchdog_launcher.split())
+assert "launch_errno=rc_service_eval_failure_errno(launch_status,launch_errno);" in watchdog_launcher_compact
+assert 'returnwatchdog_rollback_failed_start(launch_errno,launch_errno,"launcher");' in watchdog_launcher_compact
+assert 'returnwatchdog_rollback_failed_start(launch_status,launch_errno,"launcher");' not in watchdog_launcher_compact
+
+gpio_launcher = c_function_body(launcher_gpio_source, "start_gpio_btn(void)")
+gpio_launcher_compact = "".join(gpio_launcher.split())
+assert "start_errno=rc_service_eval_failure_errno(launch_status,launch_errno);" in gpio_launcher_compact
+assert "gpio_btn_start_policy_status(start_errno,PROCESS_PRESENCE_UNKNOWN)" in gpio_launcher_compact
+assert "gpio_btn_start_policy_status(launch_status,PROCESS_PRESENCE_UNKNOWN)" not in gpio_launcher_compact
+
+networkmap_launcher = c_function_body(
+    launcher_services_source, "start_networkmap_unlocked(int first_call)"
+)
+networkmap_launcher_compact = "".join(networkmap_launcher.split())
+assert 'returnoptional_daemon_rollback_failed_start("networkmap",launch_errno,launch_errno);' in networkmap_launcher_compact
+assert 'returnoptional_daemon_rollback_failed_start("networkmap",launch_status,launch_errno);' not in networkmap_launcher_compact
+
+telnetd_launcher = c_function_body(
+    launcher_services_source, "start_telnetd_unlocked(void)"
+)
+assert 'returntelnetd_start_failure_recover(failure_errno,failure_errno,"launcher");' in "".join(telnetd_launcher.split())
+sshd_launcher = c_function_body(
+    launcher_services_source, "start_sshd_with_mode(int sshd_mode)"
+)
+assert 'returnsshd_start_failure_recover(start_errno,"launcher",NULL,NULL);' in "".join(sshd_launcher.split())
+httpd_launcher = c_function_body(
+    launcher_services_source, "start_httpd_locked(int restart_fw)"
+)
+assert 'returnhttpd_start_failure_recover(launch_errno,"launcher");' in "".join(httpd_launcher.split())
+
+dnsmasq_start_launcher = c_function_body(
+    launcher_services_ex_source, "start_dns_dhcpd_locked(int is_ap_mode)"
+)
+dnsmasq_start_compact = "".join(dnsmasq_start_launcher.split())
+assert "rc_service_eval_failure_errno(launch_status,launch_errno)" in dnsmasq_start_compact
+assert "if(launch_status!=0)status=start_errno;" in dnsmasq_start_compact
+assert dnsmasq_start_compact.index(
+    "if(launch_status!=0)status=start_errno;"
+) < dnsmasq_start_compact.index("dnsmasq_rollback_failed_start(")
+
+dnsmasq_restart_launcher = c_function_body(
+    launcher_services_ex_source, "restart_dhcpd_locked(void)"
+)
+dnsmasq_restart_compact = "".join(dnsmasq_restart_launcher.split())
+assert "if(launch_status!=0)start_status=start_errno;" in dnsmasq_restart_compact
+assert dnsmasq_restart_compact.index(
+    "if(launch_status!=0)start_status=start_errno;"
+) < dnsmasq_restart_compact.index("dnsmasq_rollback_failed_start(")
+
+miniupnp_launcher = c_function_body(
+    launcher_services_ex_source, "start_upnp_locked(void)"
+)
+miniupnp_compact = "".join(miniupnp_launcher.split())
+assert "detached_daemon_start_rollback_with_grace_ops(start_errno,start_errno,miniupnpd_rollback_stop" in miniupnp_compact
+assert "ret=start_errno;" in miniupnp_compact
+assert "ret=start_status;" not in miniupnp_compact
+
+inadyn_launcher = c_function_body(
+    launcher_services_ex_source, "start_ddns_locked(int clear_cache)"
+)
+assert 'inadyn_rollback_failed_start(start_errno,start_errno,"launcher",' in "".join(inadyn_launcher.split())
+
+openvpn_server_launcher = c_function_body(
+    launcher_openvpn_source, "start_openvpn_server(void)"
+)
+openvpn_client_launcher = c_function_body(
+    launcher_openvpn_source, "start_openvpn_client(void)"
+)
+for openvpn_launcher in (openvpn_server_launcher, openvpn_client_launcher):
+    openvpn_compact = "".join(openvpn_launcher.split())
+    assert "launcher_status!=0?launch_errno:launch_status,launch_errno);" in openvpn_compact
+
+mwan_cleanup = c_function_body(
+    launcher_net_wan_source, "stop_pppoe_mwan_interfaces(void)"
+)
+mwan_cleanup_compact = "".join(mwan_cleanup.split())
+assert "saved_errno=rc_service_eval_failure_errno(cleanup_status,errno);" in mwan_cleanup_compact
+assert "return saved_errno;" in mwan_cleanup_compact
+assert "return cleanup_status>0?cleanup_status:-1;" not in mwan_cleanup_compact
+assert "rc_service_eval_failure_errno(37, 0)" in service_status_test
+print("errno-style rollback status normalization for eval() launchers: PASS")
+
+
 # WAN0 defaults/runtime identity must be checked before PID 1 permits boot
 # services to start. A single failed write is fatal instead of leaving a
 # partially initialized wan0_ tuple while initialization reports success.
