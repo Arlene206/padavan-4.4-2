@@ -62,6 +62,16 @@ watchdog_wireless_reload_marker_write_allows_cache_reset(
 	return readback_status == 0 && persisted_marker == 0;
 }
 
+/* Share an unconfirmed manual clear with the timer-driven cache reconciler. */
+static inline int
+watchdog_wireless_reload_marker_retry_pending_after_write(
+	int write_status, int readback_status, int persisted_marker)
+{
+	return write_status != 0 &&
+		!watchdog_wireless_reload_marker_write_allows_cache_reset(
+			write_status, readback_status, persisted_marker);
+}
+
 /* A reload marker is trusted only when its NVRAM read and value are valid. */
 static inline int
 watchdog_wireless_reload_marker_status(int read_status, int marker,

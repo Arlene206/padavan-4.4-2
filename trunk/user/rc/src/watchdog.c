@@ -67,6 +67,8 @@ enum
 };
 
 static int svcStatus[ACTIVEITEMS] = {-1, -1, -1, -1};
+/* Shared by manual wireless refresh and the scheduled cache reconciler. */
+static int watchdog_wireless_reload_reset_pending[2] = { 0, 0 };
 static int wd_ap_mode_read_error = 0;
 
 static int ntpc_timer = -1;
@@ -849,7 +851,6 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 {
 	static int previous_radio_error[2] = { 0, 0 };
 	static int previous_reload_error[2] = { 0, 0 };
-	static int reload_reset_pending[2] = { 0, 0 };
 	static int previous_guest_error[2] = { 0, 0 };
 	int band_index = is_5g ? 1 : 0;
 	const char *band = is_5g ? "5GHz" : "2.4GHz";
@@ -905,9 +906,9 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 	status = watchdog_nvram_read_int_status(reload_key, 0, &reload_marker);
 	status = watchdog_wireless_reload_marker_status(
 		status, reload_marker, &reload_required);
-	reload_reset_pending[band_index] =
+	watchdog_wireless_reload_reset_pending[band_index] =
 		watchdog_wireless_reload_marker_reset_pending_after_read(
-			status, reload_marker, reload_reset_pending[band_index]);
+			status, reload_marker, watchdog_wireless_reload_reset_pending[band_index]);
 	if (status != 0) {
 		if (previous_reload_error[band_index] != status)
 			logmessage("watchdog",
@@ -920,7 +921,7 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 		logmessage("watchdog", "%s scheduler reload marker recovered", band);
 	previous_reload_error[band_index] = 0;
 
-	if (reload_reset_pending[band_index]) {
+	if (watchdog_wireless_reload_reset_pending[band_index]) {
 		/*
 		 * A previous clear may have committed even when its immediate
 		 * readback failed. A later successful marker read of zero confirms
@@ -949,7 +950,7 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 					   band, reset_status, reset_errno);
 			}
 		}
-		reload_reset_pending[band_index] = 0;
+		watchdog_wireless_reload_reset_pending[band_index] = 0;
 		svcStatus[radio_item] = -1;
 		svcStatus[guest_item] = -1;
 	}
@@ -1063,6 +1064,7 @@ static int
 watchdog_update_wireless_cache(int is_5g, int radio_item, int guest_item)
 {
 	const char *band = is_5g ? "5GHz" : "2.4GHz";
+	int band_index = is_5g ? 1 : 0;
 	const char *reload_key = is_5g ? "reload_svc_wl" : "reload_svc_rt";
 	int enabled = 0, radio_on = 0, guest_on = 0;
 	int radio_state = -1, guest_state = -1;
@@ -1088,8 +1090,9 @@ watchdog_update_wireless_cache(int is_5g, int radio_item, int guest_item)
 
 		readback_status = watchdog_nvram_read_int_status(
 			reload_key, 0, &persisted_marker);
-		if (!watchdog_wireless_reload_marker_write_allows_cache_reset(
+		if (watchdog_wireless_reload_marker_retry_pending_after_write(
 			    status, readback_status, persisted_marker)) {
+			watchdog_wireless_reload_reset_pending[band_index] = 1;
 			logmessage("watchdog",
 				   "%s scheduler reload marker could not be cleared; preserving previous state (write=%d errno=%d readback=%d marker=%d)",
 				   band, status, reset_errno,
@@ -1102,6 +1105,8 @@ watchdog_update_wireless_cache(int is_5g, int radio_item, int guest_item)
 			   band, status, reset_errno);
 		errno = 0;
 	}
+	/* This fresh cache snapshot supersedes any earlier pending invalidation. */
+	watchdog_wireless_reload_reset_pending[band_index] = 0;
 	svcStatus[radio_item] = radio_state;
 	svcStatus[guest_item] = radio_on ? guest_state : -1;
 	return 0;

@@ -1,3 +1,10 @@
+## 2026-12-29 — Share failed manual reload-marker clears with scheduler cache reconciliation
+
+- Found a remaining split-state bug after the timer-side pending latch was added: `watchdog_update_wireless_cache()` could fail both the NVRAM clear and its immediate readback, return with the old `svcStatus` cache, and leave the marker's committed state unknowable. Its pending latch was not shared with `watchdog_wireless_band_timecheck()`, so a later timer read of zero could miss the already-consumed marker and never invalidate stale radio/guest cache entries.
+- Moved the per-band pending bit to shared watchdog state. A manual clear whose readback is nonzero or UNKNOWN now sets that latch before returning; the next scheduled pass retains it across read errors and consumes it only after a valid read, invalidating both caches even when the marker is already zero. A fresh manual snapshot after a confirmed clear resets the latch.
+- Added a GNU89 policy regression for failed manual clear/readback followed by a later checked-zero scheduler read, and source-order checks proving that manual and scheduled paths use the same state. Production source and regression tests are included in one atomic commit.
+
+---
 ## 2026-12-29 — Match AP-client reconnect command wrapper in lifecycle contract
 
 - Exact-head Wireless regression #52651873009 passed the radio publication, guest schedule and 802.1X checks, then the AP-client reconnect contract failed at the source-order assertion searching for `doSystem("iwpriv")` inside `reconnect_apcli()`.

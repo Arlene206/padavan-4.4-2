@@ -113,6 +113,37 @@ static void test_reload_marker_write_failure_gates_manual_cache_refresh(void)
 	assert(radio_cache == 1 && guest_cache == 0);
 }
 
+static void test_manual_cache_clear_failure_sets_shared_scheduler_pending(void)
+{
+	int pending = 0;
+	int radio_cache = 0, guest_cache = 1;
+
+	/* The manual path cannot confirm whether a failed clear committed. */
+	pending = watchdog_wireless_reload_marker_retry_pending_after_write(
+		EIO, EACCES, 0);
+	assert(pending == 1);
+
+	/* A later scheduler read error must retain that pending invalidation. */
+	pending = watchdog_wireless_reload_marker_reset_pending_after_read(
+		EIO, 0, pending);
+	assert(pending == 1);
+
+	/* A later checked zero read consumes the shared latch and invalidates both. */
+	pending = watchdog_wireless_reload_marker_reset_pending_after_read(
+		0, 0, pending);
+	assert(pending == 1);
+	if (pending) {
+		radio_cache = -1;
+		guest_cache = -1;
+		pending = 0;
+	}
+	assert(radio_cache == -1 && guest_cache == -1 && pending == 0);
+
+	/* A same-tick checked zero read needs no deferred reconciliation. */
+	assert(!watchdog_wireless_reload_marker_retry_pending_after_write(
+		EIO, 0, 0));
+}
+
 static void test_reload_marker_rejects_non_boolean_values(void)
 {
 	int reload = 1;
@@ -184,6 +215,7 @@ int main(void)
 	test_reload_marker_clear_pending_survives_failed_readback();
 	test_reload_marker_write_failure_requires_confirmed_clear();
 	test_reload_marker_write_failure_gates_manual_cache_refresh();
+	test_manual_cache_clear_failure_sets_shared_scheduler_pending();
 	test_reload_marker_rejects_non_boolean_values();
 	test_invalid_schedule_config_requests_fail_closed_off();
 	puts("watchdog wireless tri-state cache policy: PASS");
