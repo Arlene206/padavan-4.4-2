@@ -2897,10 +2897,10 @@ for signature,label in (("int\nstart_openvpn_server(void)","server"),
             start_fn.index("openvpn_script_link_ensure(") <
             start_fn.index("openvpn_tunif_start(") <
             start_fn.index("if (interface_status != 0)") <
-            start_fn.index("launch_status = _eval(openvpn_argv"),
+            start_fn.index("launcher_status = _eval(openvpn_argv"),
             f"OpenVPN {label} startup must validate callback and report interface ownership before launch")
     ordered(start_fn, [
-        "launch_status = _eval(openvpn_argv, NULL, 0, NULL)",
+        "launcher_status = _eval(openvpn_argv, NULL, 0, NULL)",
         "detached_daemon_start_postcondition_with_ops(",
         "if (launch_status != 0)",
         "openvpn_start_rollback_failed(",

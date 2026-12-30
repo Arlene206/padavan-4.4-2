@@ -103,8 +103,11 @@ ordered(server_start, [
     "openvpn_tunif_start(IFNAME_SERVER_TUN, 1, &interface_created)",
 ], "OpenVPN server callback link gates interface startup")
 assert "openvpn_start_rollback_failed(" in server_start
+assert "launch_status = launcher_status;" in server_start
+assert "if (launcher_status == 0)" in server_start
+assert "rc_service_eval_failure_errno(launcher_status, launch_errno)" in server_start
 ordered(server_start, [
-    "launch_status = _eval(openvpn_argv, NULL, 0, NULL)",
+    "launcher_status = _eval(openvpn_argv, NULL, 0, NULL)",
     "detached_daemon_start_postcondition_with_ops(",
     "if (launch_status != 0)",
     "openvpn_start_rollback_failed(",
@@ -129,8 +132,11 @@ ordered(client_start, [
     "openvpn_tunif_start(IFNAME_CLIENT_TUN, 0, &interface_created)",
 ], "OpenVPN client callback link gates interface startup")
 assert "openvpn_start_rollback_failed(" in client_start
+assert "launch_status = launcher_status;" in client_start
+assert "if (launcher_status == 0)" in client_start
+assert "rc_service_eval_failure_errno(launcher_status, launch_errno)" in client_start
 ordered(client_start, [
-    "launch_status = _eval(openvpn_argv, NULL, 0, NULL)",
+    "launcher_status = _eval(openvpn_argv, NULL, 0, NULL)",
     "detached_daemon_start_postcondition_with_ops(",
     "if (launch_status != 0)",
     "openvpn_start_rollback_failed(",
