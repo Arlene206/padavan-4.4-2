@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main at the start of this checkpoint: `ca2b834bffac84fcfd732d721170a26040de9073`, a documentation-only child of production/source commit `dd07563fb85546e0b6980fc74aa4f07e8add1f91`.
+- Main before this checkpoint: `6b1263809da68e6d0442d43501e205956aa7b0bb`, a documentation-only child of `ca2b834bffac84fcfd732d721170a26040de9073`; both are documentation descendants of production/source commit `dd07563fb85546e0b6980fc74aa4f07e8add1f91`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -42,12 +42,24 @@ This repository is one continuing development stream across GPT conversations. R
 - `watchdog_start_probe_wait()` saves the checked `service_wait_seconds()` failure before diagnostics and restores it after logging; both initial and retry readiness paths preserve the primary cause.
 - Watchdog startup-probe regression #52470137658 and XY-C1 #52470137792 passed on source SHA `dea6c0f1272a99676c6b68e40be3cbb30ca38e27`. Checker correction commit `0a0c5ee703a0f26211a6048a208b7e736d2f56ca` passed watchdog workflow #52748244072. The later current product tree `dd07563...` passed XY-C1 Build/TRX/artifact.
 
-### Next source investigation: SSH daemon lifecycle rollback
+### SSH daemon lifecycle rollback closed — source paths and exact CI evidence
 
-- The dashboard still marks SSH daemon RC lifecycle serialization as fixed but not yet fully revalidated on the latest source tree.
-- Start with `trunk/user/rc/src/services.c`: `start_sshd_with_mode()`, `sshd_start_failure_recover()`, `restart_sshd_unlocked()`, `stop_sshd_unlocked()` and the public lifecycle-lock wrappers.
-- Cross-check `trunk/user/rc/src/sshd_daemon_policy.h`, `sshd_lifecycle_lock.h`, both C regression files, `scripts/check_sshd_start_rollback.py`, `trunk/user/openssh/sshd.sh` and `.github/workflows/sshd-start-rollback.yml`. Trace the complete Dropbear/OpenSSH mode-switch, detached startup grace rollback, final process postcondition, errno and firewall refresh paths. Change code only for a demonstrated defect; retain the existing GNU89/sanitizer tests and add focused regression coverage in the same atomic slice.
+- Traced start_sshd_with_mode(), sshd_start_failure_recover(), restart_sshd_unlocked(), stop_sshd_unlocked() and the public lifecycle-lock wrappers in trunk/user/rc/src/services.c; cross-checked sshd_daemon_policy.h, sshd_lifecycle_lock.h, detached-daemon rollback policy/tests, SSH daemon tests, scripts/check_sshd_start_rollback.py, trunk/user/openssh/sshd.sh and the dedicated workflow.
+- The inspected path serializes lifecycle transitions, uses tri-state inventory and process identity, preserves the primary startup errno, and applies bounded three-interval grace rollback after failed detached startup. UNKNOWN never becomes ABSENT. No concrete source defect was found; no speculative edit or no-op commit was made.
+- Exact SSH source SHA 687373d1775fe1118c4bf7ac96063a279fc9f4f0: SSH detached daemon startup rollback #52746977041 PASS; Process lifecycle inventory #52746976892 PASS; XY-C1 #52746976581 PASS (Build, TRX and artifact). The current services.c blob is still f7ac924f2dec00e8b2b97a385551657286c80fdc, unchanged since that SSH-tested source.
+- DNSMasq workflow #52746977159 on the same SHA initially failed only because a compact-source checker expected the local declaration with spaces removed. Checker-only fix 811a11b5c09e01ce505a32a7bf25e5c0c6c9a168 corrected the assertion; DNSMasq workflow #52747037292 then PASSed. HTTPD run #52746977119 on the SSH SHA was CANCELLED, not a pass; the later production SHA dd07563fb85546e0b6980fc74aa4f07e8add1f91 has HTTPD #52773192051 PASS.
 
+### RC/PID 1 and WAN remote-listener readiness — investigation in progress
+
+- Reviewed rc.c:init_router(), PID 1 wait/reap and console paths in init.c, services.c:start_services_once(), and WAN start/callback paths in net_wan.c. No new confirmed defect has been established in those broader paths.
+- A specific contract question remains: DHCP IPoE starts udhcpc using -d (without waiting for a lease), and udhcpc_start_and_verify() verifies the live PID identity but not an address/route. The dynamic WAN fallback used for VPN/UPnP boot authorization is based on aggregate startup status plus configured interface, whereas static IPoE has an explicit pre-route/configuration gate. This may be intentional for deferred DHCP readiness; do not change it until the callback and subsequent listener-restart path are traced.
+- The current net_wan.c implementation starts the DHCP client in start_wan_internal(), then wan_up_internal_with_route_status() handles route/resolver setup and queues firewall work after lease callbacks. Determine whether the generated /tmp/udhcpc.script bind/deconfig callbacks restart VPN/UPnP listeners or whether startup can leave them absent/prematurely exposed.
+
+### Next source investigation: DHCP bind callback and remote listener readiness
+
+- Locate the producer of SCRIPT_UDHCPC_WAN (/tmp/udhcpc.script) and trace its deconfig/bound/renew/leasefail event dispatch through wan_up(), queue_wan_firewall_restart(), firewall/UPnP reconciliation and VPN server lifecycle.
+- Decide from those call paths whether a verified DHCP-client PID is intended to authorize remote-facing listeners before lease/route readiness, and whether a later successful lease actually reconciles those listeners. Compare the dynamic fallback with the static IPoE remote-service gate.
+- Only if the trace proves a security or availability defect, add a focused pure policy and GNU89 regression with the production caller change in one atomic source/test slice. Do not blindly add a lease wait or change remote-service authorization; preserve deferred DHCP behavior, startup order and listener recovery semantics.
 ## Verification boundary
 
 - Exact production/source SHA `dd07563fb85546e0b6980fc74aa4f07e8add1f91`: all five push runs completed successfully:
@@ -57,7 +69,9 @@ This repository is one continuing development stream across GPT conversations. R
   - NVRAM transaction boundary #52773192045: PASS.
   - XY-C1 firmware validation #52773192122: PASS; Build XY-C1, TRX verification and artifact upload all succeeded.
   - Artifact #18251251004: `XY-C1-firmware-dd07563fb85546e0b6980fc74aa4f07e8add1f91`, 13,072,319 bytes, not expired at last check.
-- Documentation checkpoint `ca2b834bffac84fcfd732d721170a26040de9073`: AI handoff documentation contract #52773621744 PASS; all eight push workflows on this documentation SHA completed successfully.
+- Documentation checkpoint ca2b834bffac84fcfd732d721170a26040de9073: AI handoff documentation contract #52773621744 PASS; all eight push workflows on that SHA completed successfully.
+- SSH lifecycle source SHA 687373d1775fe1118c4bf7ac96063a279fc9f4f0: SSH detached daemon rollback #52746977041 PASS, Process lifecycle #52746976892 PASS and XY-C1 #52746976581 PASS including Build/TRX/artifact. DNSMasq #52746977159 initially failed only on a whitespace-sensitive checker; checker-only fix 811a11b5c09e01ce505a32a7bf25e5c0c6c9a168 was verified by DNSMasq #52747037292 PASS. HTTPD #52746977119 on the SSH SHA was CANCELLED; later HTTPD #52773192051 on exact production SHA dd07563... PASS.
+- Handoff/documentation SHA 6b1263809da68e6d0442d43501e205956aa7b0bb: AI handoff documentation contract #52776816317 FAIL because the handoff omitted its mandatory end-of-session checkpoint sentence. This checkpoint adds the exact contract sentence and refreshes the next action; inspect the new commit's exact-head documentation run.
 - Exact Networkmap follow-up SHA `35cd213a708ac752a38270215e6b41dbd9f660e6`: Networkmap #52771711570 and HTTPD #52771711467 PASS.
 - Exact production SHA `6dcad100cd9535ee3032779c43e957a966039590`: XY-C1 #52771079982 Build/TRX/artifact PASS; artifact #18250067495, 13,072,415 bytes. Networkmap checker failures on that SHA were corrected in later checker-only follow-ups and the exact `35cd213...` Networkmap run passed.
 - Historical WAN6/SIT checker-only alignment commits `e6be289...`, `cabee788...` and `e7c753a...` changed assertions, not WAN6 production behavior.
@@ -65,14 +79,14 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup once; do not repeat startup recovery. Compare the new main head with this checkpoint commit's parent `ca2b834bffac84fcfd732d721170a26040de9073` and leave the backup untouched.
-2. Continue the SSH lifecycle/rollback source trace listed above. Read the full functions and current exact-head workflow status before changing source; do not treat the dashboard's historical status as current verification.
-3. If a concrete defect is found: modify source and focused regression together, run the GNU89/sanitizer suite and source checker, create one complete Git tree/commit, update main with `force:false` and `expected_sha`, then inspect Actions for that exact commit SHA. Keep independent tasks moving while Actions are pending.
-4. Do not repeat the completed Networkmap, NFS stop-status, Optware retry-alarm, watchdog startup-wait or startup-recovery work.
-
+1. Read this handoff and fetch live main; startup recovery and the frozen-backup check have already been completed. Do not repeat the broad startup audit or update the backup.
+2. Continue the DHCP bind callback investigation: locate the generated /tmp/udhcpc.script producer and trace deconfig/bound/renew callbacks through WAN routes, firewall/UPnP and VPN server reconciliation.
+3. Establish whether DHCP -d startup intentionally permits VPN/UPnP before a lease and whether lease acquisition later starts/reconciles those listeners. Only change source if a concrete availability/security defect is proven; add a focused GNU89 regression in the same atomic source/test slice.
+4. For a proven defect, run relevant host sanitizer/source checks, create all blobs and one complete tree/commit, update main using force:false and expected_sha, then inspect Actions for that exact SHA. Continue independent work while checks are pending.
+5. Do not repeat completed Networkmap, NFS stop-status, Optware retry-alarm, watchdog startup-wait or SSH lifecycle audits without new evidence.
 ## Mandatory handoff checkpoint
 
-Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile PENDING-to-PASS/FAIL transitions and keep the first action accurate. A document edit is conditional: if the state and next task are already accurate, explicitly conclude with no file change and no no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile any relevant PENDING-to-PASS/FAIL transition and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.
 
 ## Execution rules
 
