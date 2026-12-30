@@ -2557,15 +2557,14 @@ jobs:
           assert "fsync(fd)" in state_file_policy
           assert "rename(staged_path, path)" in state_file_policy
           assert "ppp_option_text_reject_option" in value_policy
-          assert 'ppp_option_text_reject_option(out, "ipparam")' in value_policy
-          assert 'ppp_option_text_reject_option(out, "linkname")' in value_policy
-          assert 'ppp_option_text_reject_option(out, "unit")' in value_policy
-          assert 'ppp_option_text_reject_option(out, "minunit")' in value_policy
-          assert 'ppp_option_text_reject_option(out, "file")' in value_policy
-          assert 'ppp_option_text_reject_option(out, "call")' in value_policy
-          assert "test_custom_text_cannot_override_rc_linkname" in value_test
-          assert "test_custom_text_cannot_override_rc_ppp_unit_floor" in value_test
-          assert "test_custom_text_cannot_include_unchecked_option_files" in value_test
+          for name in ("ipparam", "linkname", "unit", "minunit", "file", "call"):
+              assert f'ppp_option_text_reject_option(out, "{name}")' in value_policy
+          for test_name in (
+              "test_custom_text_cannot_override_rc_linkname",
+              "test_custom_text_cannot_override_rc_ppp_unit_floor",
+              "test_custom_text_cannot_include_unchecked_option_files",
+          ):
+              assert test_name in value_test
           assert "ipparam attacker" in value_test
           assert "ppp_callback_generation_parse" in generation_policy
           assert "stop advances the generation" in generation_test

@@ -1,3 +1,9 @@
+## 2026-12-30 — Restore HTTPD workflow size guard headroom
+
+- Exact workflow-size guard #52832775086 failed because the broad HTTPD workflow reached 486,622 bytes, 222 bytes over its 486,400-byte safety budget. This was caused by the expanded PPP protected-option assertions, not by production source or host regressions.
+- Compact the repeated option-name and test-name assertions into short loops while retaining checks for all six protected directives and all three PPP regressions. No behavior or assertion coverage was removed.
+- Exact-head workflow-size and HTTPD Actions are pending publication. Parent main SHA: `47c1c6ca9892ade1af8aa786332d58fbf39310fa`.
+
 ## 2026-12-30 — Close PPP custom nested-option-file unit override
 
 - Follow-up source review found a bypass of the new PPP `unit/minunit` scanner: pppd's `file` and `call` directives recursively parse another options file at the point the directive is processed. A custom `ppp_pppd` value could therefore include a separate file containing `unit N`, which is not visible to the outer text scanner and overrides the generated `minunit <wan-index>` because Linux pppd prefers `req_unit`.
