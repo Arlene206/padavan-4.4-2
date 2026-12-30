@@ -1114,16 +1114,17 @@ require('$(ROMFSINST) -p +x $(THISDIR)/zerotier.sh /usr/bin/zerotier.sh' in make
         "ROMFS must install the exercised ZeroTier launcher")
 start = function_body(services, "int start_zerotier(void)")
 start_compact = "".join(start.split())
-require('eval("/usr/bin/zerotier.sh","stop")' in services and
+require('#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER)' in services and
+        'services_eval_script_action_status("ZeroTier", "/usr/bin/zerotier.sh", "stop")' in services and
         'service_nvram_match_status("zerotier_enable","1",0,&zerotier_enabled);' in start_compact and
         'if(config_status!=0)returnconfig_status;' in start_compact and
         'if(!zerotier_enabled)return0;' in start_compact and
-        'returneval("/usr/bin/zerotier.sh","start");' in start_compact and
+        'returnservices_eval_script_action_status("ZeroTier","/usr/bin/zerotier.sh","start");' in start_compact and
         'int start_zerotier(void);' in rc_header and
         'nvram_match("zerotier_enable", "1")' not in start,
         "RC ZeroTier start wrapper must propagate checked enable-read and launch statuses and preserve exact disabled mode")
 stop = function_body(services, "int stop_zerotier(void)")
-require('return eval("/usr/bin/zerotier.sh","stop");' in stop and
+require('return services_eval_script_action_status("ZeroTier", "/usr/bin/zerotier.sh", "stop");' in stop and
         'int stop_zerotier(void);' in rc_header,
         "RC ZeroTier stop wrapper must propagate launcher status")
 restart_start = services.rfind("int restart_zerotier(void)")
@@ -1201,7 +1202,7 @@ for token in ("zt-lock-hardlink", "zt-lock-symlink", "zt-fd9-held",
               "ZeroTier restart selector, ordering or failure propagation regression"):
     require(token in test, f"missing ZeroTier lock/restart regression: {token}")
 
-require('return eval("/usr/bin/zerotier.sh","restart");' in restart_compact and
+require('return services_eval_script_action_status("ZeroTier", "/usr/bin/zerotier.sh", "restart");' in restart_compact and
         'stop_zerotier();' not in restart_compact and
         'start_zerotier();' not in restart_compact,
         "RC ZeroTier restart must enter the shell's single locked transaction")

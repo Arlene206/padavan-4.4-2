@@ -1,3 +1,11 @@
+## 2026-12-30 — Normalize ZeroTier RC launcher wait statuses
+
+- Caller-backed review found `stop_zerotier()`, `start_zerotier()` and `restart_zerotier()` returned raw positive `eval("/usr/bin/zerotier.sh", action)` child wait statuses. Those values flow into service-stop aggregation, WAN startup status and firmware notification/restart results, where positive statuses are errno-style failures.
+- Routed all three actions through `services_eval_script_action_status()`, which captures launcher errno and maps nonzero child wait statuses through `rc_service_eval_failure_errno()`. Preserved the checked `zerotier_enable` read and disabled-start no-op. The shell launcher retains its operation-wide flock, restart preflight-before-stop ordering, and single locked start/stop/restart transaction.
+- Extended the helper's feature guard for `APP_ZEROTIER`; updated the focused ZeroTier, WAN ZeroTier and shared process-lifecycle source contracts. Production shell logic and ZeroTier identity/firewall/route state handling are unchanged. Exact-head Actions must validate the service wrapper and compile matrix.
+
+---
+
 ## 2026-12-30 — Keep TTYD protected-listener status in adapter regression
 
 - Final pre-run review found the migrated TTYD contract still rejected every `return start_status;`, but `start_ttyd_with_mode()` legitimately returns the result of `services_protected_listener_start_status("ttyd")` before calling the script-action adapter. That status is already errno-style authorization state, not a child wait status.

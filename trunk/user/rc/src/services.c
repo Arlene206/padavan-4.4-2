@@ -2784,7 +2784,7 @@ restart_sshd(void)
 }
 #endif
 
-#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD)
+#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER)
 static int
 services_eval_script_action_status(const char *service_name,
                                     const char *script_path,
@@ -3550,11 +3550,15 @@ int restart_adguardhome(void){
 #endif
 
 #if defined(APP_ZEROTIER)
-int stop_zerotier(void){
-	return eval("/usr/bin/zerotier.sh","stop");
+int stop_zerotier(void)
+{
+	/* zerotier.sh owns the operation-wide lock and process transition. */
+	return services_eval_script_action_status(
+		"ZeroTier", "/usr/bin/zerotier.sh", "stop");
 }
 
-int start_zerotier(void){
+int start_zerotier(void)
+{
 	int zerotier_enabled = 0;
 	int config_status = service_nvram_match_status(
 		"zerotier_enable", "1", 0, &zerotier_enabled);
@@ -3563,11 +3567,15 @@ int start_zerotier(void){
 		return config_status;
 	if (!zerotier_enabled)
 		return 0;
-	return eval("/usr/bin/zerotier.sh","start");
+	return services_eval_script_action_status(
+		"ZeroTier", "/usr/bin/zerotier.sh", "start");
 }
 
-int restart_zerotier(void){
-	return eval("/usr/bin/zerotier.sh","restart");
+int restart_zerotier(void)
+{
+	/* Keep selector preflight, stop and restart under zerotier.sh's one lock. */
+	return services_eval_script_action_status(
+		"ZeroTier", "/usr/bin/zerotier.sh", "restart");
 }
 #endif
 

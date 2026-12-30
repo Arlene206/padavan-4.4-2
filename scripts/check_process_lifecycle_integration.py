@@ -5404,7 +5404,7 @@ assert ttyd_restart_arm.index("func_stop") < ttyd_restart_arm.index("func_start"
 assert "if func_stop; then" in ttyd_restart_arm
 assert ttyd_dispatch.rfind("pl_lifecycle_lock_release") > ttyd_dispatch.index("restart)")
 
-assert '#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD)' in services_source
+assert '#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER)' in services_source
 script_action = c_function_body(
     services_source, "services_eval_script_action_status(const char *service_name,"
 )

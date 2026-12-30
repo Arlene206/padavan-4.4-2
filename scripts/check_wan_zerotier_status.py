@@ -105,7 +105,7 @@ require(
     'service_nvram_match_status("zerotier_enable","1",0,&zerotier_enabled);' in compact_start_wrapper
     and "if(config_status!=0)returnconfig_status;" in compact_start_wrapper
     and "if(!zerotier_enabled)return0;" in compact_start_wrapper
-    and 'returneval("/usr/bin/zerotier.sh","start");' in compact_start_wrapper
+    and 'returnservices_eval_script_action_status("ZeroTier","/usr/bin/zerotier.sh","start");' in compact_start_wrapper
     and "nvram_get_int(" not in start_wrapper
     and "nvram_match(" not in start_wrapper
     and "nvram_safe_get(" not in start_wrapper,

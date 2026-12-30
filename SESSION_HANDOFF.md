@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `a883c6dd8308f6d1fddb2b3373a7bfc88d1855a2` aligns TTYD/SCUT/MentoHUST/Shadowsocks assertions with the script-action adapter. This follow-up adjusts the TTYD checker to retain its protected-listener errno return before adapter dispatch. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
+- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `67c05f8195ccecb0a436c02921ca3fac13d8e6a1` aligns TTYD/SCUT/MentoHUST/Shadowsocks assertions with the shared adapter. This slice extends errno-normalized launcher handling to ZeroTier start/stop/restart while preserving the shell's operation-wide lock and checked enable gate. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -86,9 +86,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head Process inventory/fail-closed and Shadowsocks Actions after all optional service matcher corrections. The TTYD source checker now allows its protected-listener status return only before the shared script-action call, while forbidding raw shell `eval()` propagation.
-2. Process fail-closed #52697149764 on `34250e1c696c772af089bbbe5456876aa748dec1` failed at step 91 on the stale TTYD direct-eval matcher; Shadowsocks #52697389197 on `6e6e94da497e30b09c7e34730f9bae480080e5ab` failed at step 9 on stale main Shadowsocks start/restart assertions. Checker fixes landed in `426dc3e11e008cb1edc4f45bd69c88c143808ff8` and `a883c6dd8308f6d1fddb2b3373a7bfc88d1855a2`; this commit refines the TTYD early-return contract. USB WDM/NDIS #52697149783 passed on `34250e1c696c772af089bbbe5456876aa748dec1`.
-3. Continue caller-backed USB/modem and WAN audit only after tracing each wait status to its caller. Existing XY-C1 Build/TRX/artifact PASS applies only to earlier production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
+1. Check exact-head ZeroTier lifecycle, WAN ZeroTier status, and Process inventory/fail-closed Actions after the new launcher adapter conversion. The focused ZeroTier checker now expects all three RC actions to call the shared errno normalizer; the WAN and shared process checkers include the extended `APP_ZEROTIER` helper guard.
+2. The current main SHA before this ZeroTier slice was `67c05f8195ccecb0a436c02921ca3fac13d8e6a1`; Process inventory/fail-closed run #52697880070 was still in progress when the ZeroTier slice began. Prior optional-app checker failures were stale assertions and were corrected in the current main ancestry; fetch exact run IDs/conclusions rather than infer a PASS.
+3. Continue the caller-backed raw `eval()` audit, prioritizing AliyunDrive WebDAV and SmartDNS service wrappers. Their shell launchers already own lifecycle locks; preserve protected-listener and checked enable gates. XY-C1 Build/TRX/artifact PASS remains established only for production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); physical-router L4 remains unverified.
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 
