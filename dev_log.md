@@ -1,3 +1,9 @@
+## 2026-12-30 — Normalize DDNSTO RC launcher wait statuses
+
+- Caller audit across the RC C sources confirmed `stop_ddnsto()` feeds shutdown aggregation and `restart_ddnsto()` feeds RC notification results; both returned raw child wait statuses. The public `start_ddnsto()` wrapper also discarded checked-selector failures and only logged the raw launch status.
+- Added `APP_DDNSTO` to the shared errno-normalizing script-action adapter. Routed stop/start/restart through it; changed the unused in-tree start API from `void` to `int` so callers can receive checked `ddnsto_enable` read failures, an explicit disabled no-op, and normalized launcher status. No in-tree C caller depended on the old void signature. Restart remains a single shell invocation under the DDNSTO lifecycle lock.
+- Extended the dedicated DDNSTO source contract and generic optional-app status checker. The existing service-status C regression covers child exit 37 mapping to EIO; exact-head DDNSTO and Process lifecycle Actions validate the new wrappers and APP feature guard.
+
 ## 2026-12-30 — Normalize SmartDNS RC launcher wait statuses
 
 - Caller tracing confirmed SmartDNS stop results feed the protected-listener boot-containment and service-stop aggregate, while start/restart feed boot-start and RC notification status paths. All three wrappers returned raw positive `eval()` child wait statuses, which are not errno-style service results.

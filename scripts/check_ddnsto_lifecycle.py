@@ -205,19 +205,31 @@ require('$(ROMFSINST) -p +x $(THISDIR)/ddnsto.sh /usr/bin/ddnsto.sh' in makefile
         "ROMFS must install the exercised DDNSTO launcher")
 require('$(INSTALL_BIN) $(CURDIR)/scripts/process_lifecycle.sh $(ROMFSDIR)/usr/lib/process_lifecycle.sh' in shared_makefile,
         "shared package must install the procfs absence helper used by DDNSTO")
-require('eval("/usr/bin/ddnsto.sh","stop")' in services and
-        'eval("/usr/bin/ddnsto.sh","start")' in services,
-        "RC service wrappers must retain DDNSTO stop/start integration")
-require('int restart_ddnsto(void)' in services and
-        'eval("/usr/bin/ddnsto.sh","restart")' in services,
-        "RC restart must use one serialized launcher operation")
+stop_ddnsto_body = function_body(services, "int stop_ddnsto(void)")
+start_ddnsto_body = function_body(services, "int start_ddnsto(void)")
 restart_body = function_body(services, "int restart_ddnsto(void)")
-require('return eval("/usr/bin/ddnsto.sh","restart");' in restart_body and
-        'eval("/usr/bin/ddnsto.sh","stop")' not in restart_body and
-        'eval("/usr/bin/ddnsto.sh","start")' not in restart_body,
-        "RC must not split DDNSTO restart across independently locked commands")
-require('int restart_ddnsto(void);' in rc_header and 'rc_notify_merge_action_result(action_result, restart_ddnsto())' in rc,
+stop_ddnsto_compact = "".join(stop_ddnsto_body.split())
+start_ddnsto_compact = "".join(start_ddnsto_body.split())
+restart_ddnsto_compact = "".join(restart_body.split())
+services_compact = "".join(services.split())
+require('#ifdefined(APP_SCUT)||defined(APP_MENTOHUST)||defined(APP_SHADOWSOCKS)||defined(APP_TTYD)||defined(APP_ZEROTIER)||defined(APP_ALDRIVER)||defined(APP_SMARTDNS)||defined(APP_DDNSTO)' in services_compact and
+        'returnservices_eval_script_action_status("DDNS.to","/usr/bin/ddnsto.sh","stop");' in stop_ddnsto_compact and
+        'returnservices_eval_script_action_status("DDNS.to","/usr/bin/ddnsto.sh","start");' in start_ddnsto_compact and
+        'returnservices_eval_script_action_status("DDNS.to","/usr/bin/ddnsto.sh","restart");' in restart_ddnsto_compact,
+        "all DDNSTO RC actions must use the shared errno-normalizing launcher adapter")
+require('service_enabled_mode_status("DDNS.to","ddnsto_enable",&ddnsto_enable);' in start_ddnsto_compact and
+        'if(config_status!=0)returnconfig_status;' in start_ddnsto_compact and
+        'if(ddnsto_enable!=1)return0;' in start_ddnsto_compact and
+        'int start_ddnsto(void);' in rc_header and
+        'void start_ddnsto(void);' not in rc_header and
+        'eval(' not in stop_ddnsto_body+start_ddnsto_body+restart_body,
+        "DDNSTO start must return checked config/launcher status without weakening its disabled-mode no-op")
+require('int restart_ddnsto(void);' in rc_header and
+        'rc_notify_merge_action_result(action_result, restart_ddnsto())' in rc,
         "RC declaration / notification caller must remain wired")
+require('returnservices_eval_script_action_status("DDNS.to","/usr/bin/ddnsto.sh","restart");' in restart_ddnsto_compact and
+        'stop_ddnsto()' not in restart_body and 'start_ddnsto()' not in restart_body,
+        "RC must not split DDNSTO restart across independently locked commands")
 for marker in ("spoofed executable", "foreign UID", "unreadable executable metadata",
                "pidof absence is verified against procfs",
                "UNKNOWN process inventory", "UNKNOWN after TERM", "sleep failure",

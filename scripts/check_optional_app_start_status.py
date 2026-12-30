@@ -864,18 +864,20 @@ def check_rc_optional_daemon_enable_reads():
         )
         assert read_call in compact_start, name
         assert compact_start.index(read_call) < compact_start.index("if(config_status!=0)"), name
-        # AdGuardHome now returns status like the other int wrappers; only these two remain void.
         if name == "ddnsto":
-            assert compact_start.index("if(config_status!=0)") < compact_start.index("return;"), name
-            assert "nvram_get_int(" not in start_body
-            assert "nvram_safe_get(" not in start_body
+            assert compact_start.index("if(config_status!=0)") < compact_start.index(
+                "returnconfig_status;"
+            ), name
+            assert 'returnservices_eval_script_action_status("DDNS.to","/usr/bin/ddnsto.sh","start");' in compact_start
+            assert compact_start.index("if(ddnsto_enable!=1)") < compact_start.index("return0;"), name
+            assert "eval(" not in start_body
         else:
             assert compact_start.index("if(config_status!=0)") < compact_start.index(
                 "returnconfig_status;"
             ), name
             assert compact_start.index("if(config_status!=0)") < compact_start.index("return0;"), name
-            assert "nvram_get_int(" not in start_body
-            assert "nvram_safe_get(" not in start_body
+        assert "nvram_get_int(" not in start_body
+        assert "nvram_safe_get(" not in start_body
 
     telnetd_start = extract_c_function_body(services, "start_telnetd_unlocked(void)\n{")
     telnetd_compact = "".join(telnetd_start.split())

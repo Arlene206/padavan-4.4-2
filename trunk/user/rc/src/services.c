@@ -2784,7 +2784,7 @@ restart_sshd(void)
 }
 #endif
 
-#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER) || defined(APP_SMARTDNS)
+#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER) || defined(APP_SMARTDNS) || defined(APP_DDNSTO)
 static int
 services_eval_script_action_status(const char *service_name,
                                     const char *script_path,
@@ -3581,27 +3581,27 @@ int restart_zerotier(void)
 
 #if defined(APP_DDNSTO)
 int stop_ddnsto(void){
-	return eval("/usr/bin/ddnsto.sh","stop");
+	return services_eval_script_action_status(
+		"DDNS.to", "/usr/bin/ddnsto.sh", "stop");
 }
 
-void start_ddnsto(void){
-	int start_status;
+int start_ddnsto(void){
 	int ddnsto_enable;
 	int config_status = service_enabled_mode_status(
 		"DDNS.to", "ddnsto_enable", &ddnsto_enable);
 
 	if (config_status != 0)
-		return;
-	if (ddnsto_enable == 1) {
-		start_status = eval("/usr/bin/ddnsto.sh","start");
-		if (start_status != 0)
-			logmessage(LOGNAME, "DDNS.to launcher failed (status=%d)", start_status);
-	}
+		return config_status;
+	if (ddnsto_enable != 1)
+		return 0;
+	return services_eval_script_action_status(
+		"DDNS.to", "/usr/bin/ddnsto.sh", "start");
 }
 
 int restart_ddnsto(void){
 	/* Keep stop + conditional start inside one DDNSTO lifecycle lock. */
-	return eval("/usr/bin/ddnsto.sh","restart");
+	return services_eval_script_action_status(
+		"DDNS.to", "/usr/bin/ddnsto.sh", "restart");
 }
 #endif
 
