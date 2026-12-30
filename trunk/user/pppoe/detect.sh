@@ -188,6 +188,21 @@ mwan_flush_iptables() {
 # per-peer policy rules created below, and flush their dedicated tables before
 # rebuilding them. Match the exact generated mark/table pair; never touch
 # unrelated administrator-created policy rules.
+# The 210..2550 tables are reserved for PPPoE-MWAN. Recover them
+# from the route inventory even when a failed rule-add left no selector.
+mwan_policy_table_index() {
+	local table="$1" suffix
+
+	case "$table" in ''|*[!0-9]*) return 1;; esac
+	suffix="${table#2}"
+	[ "$suffix" != "$table" ] || return 1
+	suffix="${suffix%0}"
+	[ "$table" = "2${suffix}0" ] || return 1
+	[[ "$suffix" =~ ^[1-9][0-9]{0,2}$ ]] || return 1
+	[ "$((10#$suffix))" -ge 1 ] && [ "$((10#$suffix))" -le 255 ] || return 1
+	printf '%s\n' "$suffix"
+}
+
 mwan_policy_rule_index() {
 	local line="$1" regex mark mask table suffix mark_value expected_mark_value
 	# iproute2 renders FRA_PROTOCOL as "proto <name>" after the lookup table.
@@ -201,12 +216,7 @@ mwan_policy_rule_index() {
 		*) return 1 ;;
 	esac
 
-	suffix="${table#2}"
-	[ "$suffix" != "$table" ] || return 1
-	suffix="${suffix%0}"
-	[ "$table" = "2${suffix}0" ] || return 1
-	[[ "$suffix" =~ ^[1-9][0-9]{0,2}$ ]] || return 1
-	[ "$((10#$suffix))" -ge 1 ] && [ "$((10#$suffix))" -le 255 ] || return 1
+	if suffix=$(mwan_policy_table_index "$table"); then :; else return 1; fi
 
 	case "$mark" in
 		0x*) mark_value=$((16#${mark#0x})) ;;
@@ -246,6 +256,40 @@ mwan_cleanup_policy_routes() {
 	done <<< "$saved"
 }
 
+# ip rule show cannot reveal a route table whose rule-add failed. Enumerate all
+# routes and flush only the exact table IDs reserved by the PPPoE-MWAN owner.
+mwan_cleanup_orphan_policy_tables() {
+	local saved line table rc seen_table seen
+	local -a seen_tables=()
+
+	if saved=$(ip route show table all); then :; else
+		rc=$?
+		mwan_flush_fail "$rc" "ip route show table all"
+		return 0
+	fi
+
+	while IFS= read -r line || [ -n "$line" ]; do
+		if [[ "$line" =~ (^|[[:space:]])table[[:space:]]+([0-9]+)([[:space:]]|$) ]]; then
+			table="${BASH_REMATCH[2]}"
+			if ! mwan_policy_table_index "$table" >/dev/null; then
+				continue
+			fi
+			seen=0
+			for seen_table in "${seen_tables[@]}"; do
+				if [ "$seen_table" = "$table" ]; then
+					seen=1
+					break
+				fi
+			done
+			[ "$seen" -eq 0 ] || continue
+			seen_tables+=("$table")
+			ip route flush table "$table" >/dev/null 2>&1
+			rc=$?
+			mwan_flush_fail "$rc" "ip route flush table $table (orphan policy table)"
+		fi
+	done <<< "$saved"
+}
+
 mwan_rollback_new_policy() {
 	local i table rc
 
@@ -261,6 +305,7 @@ mwan_rollback_new_policy() {
 		rc=$?
 		mwan_flush_fail "$rc" "ip route flush table $table during rollback"
 	done
+	mwan_cleanup_orphan_policy_tables
 	mwan_cleanup_policy_routes
 	mwan_run ip route flush cache
 }
@@ -338,6 +383,7 @@ fi
 
 mwan_flush_iptables mangle
 mwan_flush_iptables nat
+mwan_cleanup_orphan_policy_tables
 mwan_cleanup_policy_routes
 
 # Do not construct a new policy on top of stale or partially removed rules.

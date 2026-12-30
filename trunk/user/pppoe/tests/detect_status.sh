@@ -72,6 +72,7 @@ cat > "$BIN/ip" <<'MOCK'
 #!/bin/bash
 printf 'ip' >> "$LOG"; for x in "$@"; do printf '\t%s' "$x" >> "$LOG"; done; echo >> "$LOG"
 case " $* " in *" ${FAIL_IP:-__never__} "*) exit 39;; esac
+case " $* " in *" ${FAIL_IP_EXTRA:-__never__} "*) exit 39;; esac
 case "$1 $2" in
  "rule show")
 	while IFS=' ' read -r mark table protocol; do
@@ -99,6 +100,14 @@ case "$1 $2" in
 		END { if (!deleted) exit 2 }
 	' "$RULES" > "$tmp" || { /bin/rm -f "$tmp"; exit 2; }
 	mv "$tmp" "$RULES"
+	;;
+ "route show")
+	if [ "${3:-}" = table ] && [ "${4:-}" = all ]; then
+		while IFS=' ' read -r table gateway iface; do
+			[ -n "$table" ] || continue
+			printf 'default via %s dev %s table %s proto static\n' "$gateway" "$iface" "$table"
+		done < "$ROUTES"
+	fi
 	;;
  "route flush")
 	if [ "${3:-}" = table ]; then
@@ -133,7 +142,7 @@ exec /bin/rm "$@"
 MOCK
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES PPP0_CALLS MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
-reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$SYS_NET"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
+reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$SYS_NET"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_IP_EXTRA FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
@@ -256,6 +265,36 @@ grep -Fxq '210 198.51.100.77 ppp0' "$ROUTES" || fail 'retry did not replace the 
 ! grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'retry retained the stale PPP0 gateway'
 echo 'PPPoE-MWAN failed table flush retains ownership for a successful retry: PASS'
 echo 'PPPoE-MWAN policy-table cleanup failure blocks new policy: PASS'
+
+reset; export FAIL_IP='route show table all'; run
+[ "$RC" = 39 ] || fail "route-table inventory failure status $RC"
+assert_cleanup_failure_stops_policy
+echo 'PPPoE-MWAN route-table inventory failure blocks new policy: PASS'
+
+# A failed rule-add leaves a reserved table with no selector. Even when both
+# rollback flush attempts fail, the next WAN event must discover it by route
+# inventory and remove it before publishing the replacement gateway.
+reset
+export FAIL_IP='rule add' FAIL_IP_EXTRA='route flush table 210'
+run
+[ "$RC" = 39 ] || fail "orphan-table rollback failure status $RC"
+[ ! -s "$RULES" ] || fail 'failed rule-add unexpectedly published a selector'
+grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'rollback failure fixture did not retain the orphan table'
+unset FAIL_IP FAIL_IP_EXTRA
+export PPP0_IP=198.51.100.77
+run
+[ "$RC" = 0 ] || fail "orphan-table recovery retry status $RC"
+[ "$(wc -l < "$RULES" | tr -d ' ')" -eq 2 ] || fail 'orphan recovery did not recreate exactly two selectors'
+[ "$(wc -l < "$ROUTES" | tr -d ' ')" -eq 2 ] || fail 'orphan recovery did not recreate exactly two private tables'
+grep -Fxq '210 198.51.100.77 ppp0' "$ROUTES" || fail 'orphan recovery did not replace the stale PPP0 gateway'
+! grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'orphan recovery retained the stale PPP0 gateway'
+recovery_scan_line=$(grep -nF $'ip\troute\tshow\ttable\tall' "$LOG" | tail -n 1 | cut -d: -f1)
+recovery_flush_line=$(grep -nF $'ip\troute\tflush\ttable\t210' "$LOG" | tail -n 1 | cut -d: -f1)
+replacement_line=$(grep -nF $'ip\troute\treplace\tdefault\tvia\t198.51.100.77\tdev\tppp0\ttable\t210' "$LOG" | tail -n 1 | cut -d: -f1)
+[ -n "$recovery_scan_line" ] && [ -n "$recovery_flush_line" ] && [ -n "$replacement_line" ] || fail 'orphan recovery route inventory/flush/replacement trace is incomplete'
+[ "$recovery_scan_line" -lt "$recovery_flush_line" ] && [ "$recovery_flush_line" -lt "$replacement_line" ] || fail 'orphan table was not retired before the new PPP route was installed'
+echo 'PPPoE-MWAN orphan private-table recovery after rollback failure: PASS'
+
 reset; export FAIL_IPTABLES='--dport 443'; run; [ "$RC" = 37 ] || fail "iptables failure status $RC"
 reset; export FAIL_IP='route replace'; run; [ "$RC" = 39 ] || fail "route failure status $RC"; grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail 'cache flush skipped after route failure'
 reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'

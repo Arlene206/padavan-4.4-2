@@ -311,6 +311,29 @@ require(
     and "PPPoE-MWAN policy-table cleanup failure blocks new policy: PASS" in DETECT_TEST,
     "per-peer route cleanup failure must fail closed before the new firewall policy",
 )
+require(
+    "mwan_policy_table_index()" in DETECT
+    and "mwan_cleanup_orphan_policy_tables()" in DETECT
+    and "ip route show table all" in DETECT
+    and 'mwan_policy_table_index "$table"' in DETECT
+    and 'mwan_flush_fail "$rc" "ip route show table all"' in DETECT
+    and "PPPoE-MWAN route-table inventory failure blocks new policy: PASS" in DETECT_TEST
+    and "PPPoE-MWAN orphan private-table recovery after rollback failure: PASS" in DETECT_TEST,
+    "orphaned reserved PPPoE-MWAN tables must be discoverable and fail closed when route inventory is unavailable",
+)
+rollback_body = DETECT[
+    DETECT.index("mwan_rollback_new_policy() {"):
+    DETECT.index("# Preserve the shared")
+]
+require(
+    rollback_body.index("mwan_cleanup_orphan_policy_tables")
+        < rollback_body.index("mwan_cleanup_policy_routes"),
+    "partial-policy rollback must retry orphan table discovery before removing selectors",
+)
+require(
+    'mwan_flush_iptables mangle\nmwan_flush_iptables nat\nmwan_cleanup_orphan_policy_tables\nmwan_cleanup_policy_routes' in DETECT,
+    "normal WAN reconciliation must retire orphan route tables before policy publication",
+)
 
 flush_start = DETECT.index("mwan_flush_iptables mangle")
 flush_gate = DETECT.index('if [ "$MWAN_FLUSH_FAILED" -ne 0 ]; then', flush_start)
