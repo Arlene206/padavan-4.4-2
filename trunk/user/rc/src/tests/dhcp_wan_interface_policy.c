@@ -6,6 +6,7 @@
 #include "dhcp_wan_interface_policy.h"
 #include "dhcp_wan_route_transition_policy.h"
 #include "wan_mtu_setup_policy.h"
+#include "service_start_status.h"
 
 struct fake_interface {
 	int clear_status;
@@ -181,6 +182,35 @@ test_failed_set_preserves_primary_raw_errno_after_rollback(void)
 	assert(strcmp(fake.events, "CNO") == 0);
 }
 
+
+static void
+test_callback_restores_interface_errno_after_error_logging(void)
+{
+    struct fake_errno_interface fake = {
+        0, 0, -1, EHOSTUNREACH, -1, EACCES, "", 0
+    };
+    int rollback_status = 0;
+    int interface_status;
+    int interface_failure_errno;
+
+    errno = 0;
+    interface_status = dhcp_wan_interface_apply(
+        "192.0.2.10", "255.255.255.0",
+        "198.51.100.20", "255.255.255.128", 1,
+        &fake_errno_ops, &fake, &rollback_status);
+    interface_failure_errno = rc_service_start_first_negative_errno(
+        0, 0, interface_status, errno);
+
+    /* A later diagnostic must not replace the primary ifconfig errno. */
+    errno = EBADF;
+    if (interface_failure_errno > 0)
+        errno = interface_failure_errno;
+    assert(interface_status == -1);
+    assert(rollback_status == -1);
+    assert(interface_failure_errno == EHOSTUNREACH);
+    assert(errno == EHOSTUNREACH);
+    assert(strcmp(fake.events, "CNO") == 0);
+}
 
 static void
 test_successful_change(void)
@@ -495,6 +525,7 @@ main(void)
 	test_restore_previous_propagates_ioctl_failure();
 	test_failed_clear_preserves_primary_raw_errno();
 	test_failed_set_preserves_primary_raw_errno_after_rollback();
+	test_callback_restores_interface_errno_after_error_logging();
 	test_successful_change();
 	test_successful_renew_without_clear();
 	test_failed_clear_restores_old_address();

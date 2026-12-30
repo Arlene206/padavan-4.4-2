@@ -233,8 +233,9 @@ def require_diagnostic_errno_order(
     callback_body: str, status_name: str, diagnostic: str
 ) -> None:
     compact_body = callback_compact(callback_body)
-    gate = compact_body.index(f"if({status_name}!=0){{")
-    log = compact_body.index(diagnostic, gate)
+    log = compact_body.index(diagnostic)
+    gate = compact_body.rfind(f"if({status_name}!=0){{", 0, log)
+    assert gate >= 0, f"missing {status_name} failure gate before diagnostic"
     restore = compact_body.index(f"errno={status_name};", log)
     ret = compact_body.index(f"return{status_name};", restore)
     require(
@@ -320,6 +321,41 @@ for (
         snapshot_abort < snapshot_release < snapshot_errno < snapshot_return,
         f"{callback_label} snapshot abort preserves primary publication errno",
     )
+
+def require_interface_failure_errno(callback_body: str, callback_label: str) -> None:
+    compact_body = callback_compact(callback_body)
+    capture = (
+        "interface_failure_errno=rc_service_start_first_negative_errno("
+        "0,0,interface_status,errno);"
+    )
+    for operation in (
+        "wan_dhcp_interface_clear(&interface_context)",
+        "dhcp_wan_interface_apply(",
+    ):
+        call = compact_body.index(f"interface_status={operation}")
+        reset = compact_body.rfind("errno=0;", 0, call)
+        require(
+            reset >= 0 and compact_body[reset + len("errno=0;"):call] == "",
+            f"{callback_label} clears stale errno immediately before {operation}",
+        )
+        statement_end = compact_body.index(";", call)
+        require(
+            compact_body[statement_end + 1:].startswith(capture),
+            f"{callback_label} captures errno immediately after {operation}",
+        )
+        failure_gate = compact_body.index("if(interface_status!=0){", statement_end)
+        failure_return = compact_body.index("returninterface_status;", failure_gate)
+        restore = compact_body.rfind(
+            "errno=interface_failure_errno;", failure_gate, failure_return
+        )
+        last_log = compact_body.rfind("logmessage(", failure_gate, failure_return)
+        require(
+            last_log >= 0 and last_log < restore < failure_return,
+            f"{callback_label} restores primary interface errno after failure diagnostics",
+        )
+
+require_interface_failure_errno(wan_bound, "WAN")
+require_interface_failure_errno(viptv_bound, "IPTV")
 
 wan_compact = callback_compact(wan_bound)
 for message in (

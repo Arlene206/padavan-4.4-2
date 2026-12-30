@@ -10080,6 +10080,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	int mtu_supported, optional_value_valid, previous_optional_value_valid;
 	int wan_proto = 0, modem_unit_id, modem_status, proto_status, route_result, route_metric;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
+	int interface_failure_errno = 0;
 	int lan_config_status;
 	int remove_old_host_route, remove_old_dhcp_routes;
 	int route_cleanup_status, route_rollback_status;
@@ -10352,11 +10353,16 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	}
 
 	if (overlaps_lan) {
+		errno = 0;
 		interface_status = wan_dhcp_interface_clear(&interface_context);
+		interface_failure_errno = rc_service_start_first_negative_errno(
+			0, 0, interface_status, errno);
 		if (interface_status != 0) {
 			logmessage(log_prefix,
 				   "failed to clear conflicting DHCP address on %s (status=%d)",
 				   wan_ifname, interface_status);
+			if (interface_failure_errno > 0)
+				errno = interface_failure_errno;
 			return interface_status;
 		}
 		i_err = 1;
@@ -10364,9 +10370,12 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 			   "%s (%s). ERROR! Obtained IP [%s/%s] in LAN subnet [%s/%s]. Need change LAN subnet!",
 			   udhcpc_state, wan_ifname, wan_ip, wan_nm, lan_ip, lan_nm);
 	} else {
+		errno = 0;
 		interface_status = dhcp_wan_interface_apply(
 			old_ip, old_mask, lease_ip, lease_netmask, is_changed,
 			&wan_dhcp_interface_ops, &interface_context, &rollback_status);
+		interface_failure_errno = rc_service_start_first_negative_errno(
+			0, 0, interface_status, errno);
 		if (interface_status != 0) {
 			logmessage(log_prefix,
 				   "failed to apply DHCP address on %s (status=%d); preserving previous lease and routes",
@@ -10375,6 +10384,8 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 				logmessage(log_prefix,
 					   "failed to restore previous DHCP address on %s (status=%d)",
 					   wan_ifname, rollback_status);
+			if (interface_failure_errno > 0)
+				errno = interface_failure_errno;
 			return interface_status;
 		}
 	}
@@ -10873,11 +10884,16 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	}
 
 	if (overlaps_lan) {
+		errno = 0;
 		interface_status = wan_dhcp_interface_clear(&interface_context);
+		interface_failure_errno = rc_service_start_first_negative_errno(
+			0, 0, interface_status, errno);
 		if (interface_status != 0) {
 			logmessage(log_prefix,
 				"failed to clear conflicting IPTV DHCP address on %s (error=%d)",
 				man_ifname, interface_status);
+			if (interface_failure_errno > 0)
+				errno = interface_failure_errno;
 			return interface_status;
 		}
 
@@ -10891,9 +10907,12 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		 * interface address is confirmed. Restore the last-known-good
 		 * address if either address operation fails.
 		 */
+		errno = 0;
 		interface_status = dhcp_wan_interface_apply(
 			old_ip, old_mask, ip, nm, is_changed,
 			&wan_dhcp_interface_ops, &interface_context, &rollback_status);
+		interface_failure_errno = rc_service_start_first_negative_errno(
+			0, 0, interface_status, errno);
 		if (interface_status != 0) {
 			logmessage(log_prefix,
 				"failed to apply IPTV DHCP address on %s (error=%d); preserving previous lease and routes",
@@ -10902,6 +10921,8 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 				logmessage(log_prefix,
 					"failed to restore previous IPTV DHCP address on %s (error=%d)",
 					man_ifname, rollback_status);
+			if (interface_failure_errno > 0)
+				errno = interface_failure_errno;
 			return interface_status;
 		}
 	}
