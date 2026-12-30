@@ -269,12 +269,12 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	if (ppp_option_escape_internal(value, out, out_size, 1) != 0)
 		return -1;
 	/*
-	 * Custom pppd text is parsed as privileged. Keep RC-owned callbacks,
-	 * This validator is WAN-only: xl2tpd reads the WAN options file with
-	 * pppd's tty_channel active. Serial/USB modem option files do not pass
-	 * through this custom WAN-options validator.
-	 * their environment, and the WAN interface identity authoritative.
-	 * Recursive includes, plugin loads and user set/unset directives bypass the audited model or execute privileged code outside it.
+	 * This validator handles WAN custom text only; serial/USB modem option files
+	 * do not pass through it. The xl2tpd WAN path leaves pppd on tty_channel,
+	 * where init/connect/disconnect/welcome/pty run privileged commands.
+	 * Keep RC-owned callbacks, their environment, and WAN identity authoritative.
+	 * Recursive includes, plugin loads and user set/unset directives bypass the
+	 * audited model or execute privileged code outside it.
 	 */
 	if (ppp_option_text_reject_option(out, "ipparam") != 0 ||
 	    ppp_option_text_reject_option(out, "linkname") != 0 ||
@@ -302,13 +302,13 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "ip-pre-up-script") != 0 ||
 	    ppp_option_text_reject_option(out, "ipv6-up-script") != 0 ||
 	    ppp_option_text_reject_option(out, "ipv6-down-script") != 0 ||
-    ppp_option_text_reject_option(out, "init") != 0 ||
-    ppp_option_text_reject_option(out, "connect") != 0 ||
-    ppp_option_text_reject_option(out, "disconnect") != 0 ||
-    ppp_option_text_reject_option(out, "welcome") != 0 ||
-    ppp_option_text_reject_option(out, "pty") != 0 ||
-    ppp_option_text_reject_option(out, "notty") != 0 ||
-    ppp_option_text_reject_option(out, "socket") != 0) {
+	    ppp_option_text_reject_option(out, "init") != 0 ||
+	    ppp_option_text_reject_option(out, "connect") != 0 ||
+	    ppp_option_text_reject_option(out, "disconnect") != 0 ||
+	    ppp_option_text_reject_option(out, "welcome") != 0 ||
+	    ppp_option_text_reject_option(out, "pty") != 0 ||
+	    ppp_option_text_reject_option(out, "notty") != 0 ||
+	    ppp_option_text_reject_option(out, "socket") != 0) {
 		saved_errno = errno ? errno : EPERM;
 		out[0] = '\0';
 		errno = saved_errno;
