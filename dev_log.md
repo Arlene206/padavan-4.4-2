@@ -1,3 +1,11 @@
+## 2026-12-31 02:06 UTC+8 — Inject NFS procfs read failure after fixture setup
+
+- Exact parent NFS #52808325224 and USB storage #52808325314 passed the recovery-sentinel newline check after `99a2bec...`, then failed before `nfsd.sh` ran: the test created `proc/filesystems` as a directory before calling `run_command()`, but `run_command()` fixture setup rewrote that path as a regular file at line 213.
+- Move the directory fault injection into `run_command()` behind its 11th optional argument. The fixture now completes its normal reset/write first, then installs the unreadable inventory immediately before invoking the service. This retains the intended grep I/O-error/status-2 case without interrupting test setup.
+- Dogcom #52808866520 independently built the package and compiled the sanitizer harness, but its parser executable returned 64 because the new rejection helper was not connected to `main()` dispatch. A separate test-harness correction follows.
+- Exact NFS/storage reruns are pending. AI docs #52808866562 and Process inventory #52808866639 PASS. XY-C1 #52808866623 and Wireless DBDC #52808866481 were still IN_PROGRESS at last poll. No local shell/compiler run; no L3/L4 claim.
+- Paths: `trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `824e55d922589355d564f3fe3cde9f6bbb972f08`.
+
 ## 2026-12-31 02:03 UTC+8 — Harden Dogcom DHCP/PPPoE config parser bounds and tokens
 
 - Source review found that the previous null-key/value guard did not cover remaining unsafe parser operations: string fields in `struct config` still used unbounded `strcpy`; malformed scalar/pair hex values and `mac` records could pass a NULL token to `sscanf`; the parser ignored return values from DHCP/PPPoE readers.

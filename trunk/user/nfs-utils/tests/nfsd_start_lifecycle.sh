@@ -254,6 +254,11 @@ run_command()
 	mutate_mount_on_term=${8:-}
 	mutate_mount_on_touch=${9:-}
 	race_state_target=${10:-}
+	fail_filesystems=${11:-}
+	if [ "$fail_filesystems" = "1" ]; then
+		rm -f "$tmp_dir/proc/filesystems"
+		mkdir -p "$tmp_dir/proc/filesystems"
+	fi
 	if FAIL_COMMAND="$fail_command" NO_PID_COMMAND="$no_pid_command" \
 	   DELAY_PID_COMMAND="$delay_pid_command" DELAY_PID_AFTER="$delay_pid_after" \
 	   FAIL_LOGGER="$fail_logger" FAIL_SLEEP_AFTER="$fail_sleep_after" \
@@ -762,9 +767,7 @@ assert_nfs_recovery_state_preserved
 
 reset_fixture
 seed_nfs_recovery_state
-rm -f "$tmp_dir/proc/filesystems"
-mkdir -p "$tmp_dir/proc/filesystems"
-status=$(run_command "" "" start)
+status=$(run_command "" "" start "" "" "" "" "" "" "" 1)
 assert_failed "$status" "unreadable nfsd filesystem inventory"
 assert_no_command modprobe
 assert_no_command touch
