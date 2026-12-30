@@ -1,3 +1,11 @@
+## 2026-12-29 — Fix PID 1 AliyunDrive compact-source matcher
+
+- Exact SHA `65d843cdaa8de41fa5077ebb4a0259dabd5f4bdf` PID 1 run #52675662753 failed in the new source assertion at embedded Python line 580 with `ValueError: substring not found`. The checker compacts the C function using `"".join(start_body.split())`, which removes whitespace inside quoted service-name literals as well as formatting; the expected selector and protected-listener strings incorrectly retained the space in `AliyunDrive WebDAV`.
+- Corrected both expected compact strings to `AliyunDriveWebDAV`. Verified locally against the fetched production `start_aldriver()` body that selector → config rejection → disabled gate → protected-listener check → errno clear → captured eval → errno normalization occurs in order.
+- Workflow/checker-only correction; no production C changed. The preceding PID 1 queue compile/runtime regressions all passed; failure was isolated to the final source-contract step. Process inventory/fail-closed run #52675333538 (job `163016295547`) remained IN_PROGRESS at last inspection. New exact-head Actions are required; no local firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Align PID 1 AliyunDrive launcher source contract
 
 - PID 1 notification-queue run #52674980875 on SHA `5e4c51598958786cc0ee8a88893ff14845615a64` failed its final embedded Python contract: the generic service-launcher branch expected `return eval(...)` from `start_aldriver()`. Production correctly captures eval and maps the child wait status through `rc_service_eval_failure_errno()`.

@@ -708,7 +708,7 @@ jobs:
                   elif name == "aldriver":
                       compact_start = "".join(start_body.split())
                       aldriver_selector = compact_start.index(
-                          'config_status=service_enabled_mode_status("AliyunDrive WebDAV","aliyundrive_enable",&aldriver_enable);'
+                          'config_status=service_enabled_mode_status("AliyunDriveWebDAV","aliyundrive_enable",&aldriver_enable);'
                       )
                       aldriver_config_check = compact_start.index(
                           "if(config_status!=0)returnconfig_status;", aldriver_selector
@@ -717,7 +717,7 @@ jobs:
                           "if(aldriver_enable!=1)return0;", aldriver_config_check
                       )
                       aldriver_listener = compact_start.index(
-                          'config_status=services_protected_listener_start_status("AliyunDrive WebDAV");',
+                          'config_status=services_protected_listener_start_status("AliyunDriveWebDAV");',
                           aldriver_disabled,
                       )
                       aldriver_listener_check = compact_start.index(
