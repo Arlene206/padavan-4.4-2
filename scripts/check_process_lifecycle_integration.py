@@ -2238,7 +2238,7 @@ assert "start_status, start_errno);" in syslogd_start[syslogd_log_at:syslogd_rol
 klogd_start = c_function_body(services_source, "start_klogd_unlocked(void)")
 klogd_call = 'start_status = eval("/sbin/klogd");'
 klogd_call_at = klogd_start.index(klogd_call)
-klogd_errno_at = klogd_start.index("start_errno = errno > 0 ? errno :", klogd_call_at)
+klogd_errno_at = klogd_start.index("start_errno = rc_service_eval_failure_errno(start_status, errno);", klogd_call_at)
 klogd_log_at = klogd_start.index(
     '"klogd launcher failed (status=%d, errno=%d)"',
     klogd_errno_at,

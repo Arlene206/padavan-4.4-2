@@ -50,7 +50,7 @@
 #include "wan_nvram_status_policy.h"
 
 #include "service_wait_policy.h"
-#include "service_start_status.h"
+
 #include "watchdog_process_executable_policy.h"
 
 #define WD_NORMAL_PERIOD	10		/* 10s */
