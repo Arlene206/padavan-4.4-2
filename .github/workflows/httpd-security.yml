@@ -2336,7 +2336,7 @@ jobs:
           assert dnsmasq_stop_cleanup.index("dnsmasq_stop_policy_should_clear_arp") < dnsmasq_stop_cleanup.index("arpbind_clear(previous_ethers)")
           assert "return status;" in dnsmasq_stop_cleanup
           assert "DNSMasq did not stop cleanly; retaining static ARP bindings" in dnsmasq_stop_cleanup
-          assert "arpbind_ethers_snapshot_read(&previous_ethers)" in dnsmasq_stop_body
+          assert "arpbind_ethers_snapshot_read(&previous_ethers)" in function_body(service, "stop_dns_dhcpd_locked_internal(")
           assert "dnsmasq_start_policy_preflight" in restart_policy
           assert "dnsmasq_stop_policy_should_clear_arp" in restart_policy
           assert "dnsmasq_reload_signal_snapshot" in reload_policy

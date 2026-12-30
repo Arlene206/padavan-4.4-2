@@ -1,3 +1,9 @@
+## 2026-12-30 — Scope HTTPD DNSMasq snapshot assertion to the internal stop helper
+
+- Exact HTTPD run #52836453051 on `6d871cc25f37a750c98d1400cee1eabe640b92ca` passed all preceding DNSMasq file safety, restart policy, lock and WAN resolver checks, then failed at the assertion that searched for `arpbind_ethers_snapshot_read()` inside the public stop wrapper slice. Snapshot acquisition lives in `stop_dns_dhcpd_locked_internal()`, before the public wrapper, so that slice intentionally excludes it.
+- Point the assertion directly at the internal helper body. The separate lifecycle checker already verifies that public stop enables compensation and rollback/restart disable duplicate compensation. Workflow-only fix; no production source change.
+- HTTPD workflow remains below the 486400-byte guard: 486400 UTF-8 bytes (was 486360). Parent main SHA: `4fcff551104595d6761800b858e8c8f13cf1a4c5`; exact-head rerun pending.
+
 ## 2026-12-30 — Preserve the primary wireless rollback errno through PID 1
 
 - Traced the 802.1X boot rollback from `services.c:start_services_once()` through `rc.c:init_router()` into PID 1. The out-parameter propagated rollback status but not its associated errno. The fatal caller logged the status and returned `INIT_ROUTER_RESULT_FATAL` without restoring errno; radio/authenticator stop helpers and diagnostics can overwrite errno, so callers could observe an unrelated or stale cause. Other fatal boot gates already restore their captured errno.
