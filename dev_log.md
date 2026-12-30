@@ -1,3 +1,10 @@
+## 2026-12-30 — Harden FRP lock backoff and close full-stop regression failures
+
+- Main commit `a167b8324affc2d5a12a6ad46794ebbe9c063d98` fixed explicit FRP stop being blocked by unreadable `frpc_enable`/`frps_enable` NVRAM selectors. The stop path reads only the username needed for watchdog removal, then still attempts exact-identity daemon shutdown; a failed username read remains a reported cleanup failure.
+- The first exact-source FRP run on `a167b832...`, #52785900197, failed at the new lifecycle regression's shell syntax check (line 477): two TERM-log assertions were accidentally split across lines. Commit `312a484e9d2f514bbd37309546c3a26ea8e80f4d` repaired both assertions. Commit `a9a38f9b6658ba9f26436b388e5cb4f3927b61b5` corrected the stop-path log to report the saved NVRAM status variable. On exact SHA `a9a38f9...`, FRP #52786383442 and Process lifecycle #52786383446 both PASS; XY-C1 #52786383460 was IN_PROGRESS at this checkpoint.
+- A separate lock-wait defect was found: `frp_lifecycle_lock_execute()` ignored failure from its one-second backoff `sleep`, so a failed wait could spin through retries and report a contention timeout instead of the pacing error. This change closes reserved FD 9, propagates the original sleep status and adds a regression proving one failed wait cannot spin or execute the protected action. The source checker now requires that contract.
+- Exact Actions for this follow-up SHA must be checked after commit; no result for the new regression is claimed yet. Backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## 2026-12-30 — Exact-source XY-C1 and DBDC validation completed; FRP review started
 
 - Follow-up to source fix `3e6074e83d41649f91c2826cdaa26cf3843b9a2e`: all 29 GitHub Actions push runs attached to the exact source SHA completed successfully. WAN DHCP callback #52782235485, WAN route/sanitizer #52782236297, USB modem #52782235334, firewall #52782236314, VPN server #52782235627, WAN IPv4 #52782235344, HTTPD #52782235913, process inventory #52782236177/#52782236197 and network daemon startup-wait #52782235493 all PASS.

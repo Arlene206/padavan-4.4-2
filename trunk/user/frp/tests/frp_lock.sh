@@ -135,6 +135,28 @@ while [ ! -f "$READY" ] && [ "$ready_attempt" -lt 100 ]; do
 	ready_attempt=$((ready_attempt + 1))
 done
 [ -f "$READY" ] || fail "competing lock holder did not acquire the fixture lock"
+
+# A failed sleep must abort lock waiting instead of spinning through retries.
+ACTION_CALLS=0
+LOCK_SLEEP_STATUS=73
+LOCK_SLEEP_CALLS=0
+sleep() { LOCK_SLEEP_CALLS=$((LOCK_SLEEP_CALLS + 1)); return "$LOCK_SLEEP_STATUS"; }
+if frp_lifecycle_lock_execute "$LOCK_PATH" 5 lock_action; then
+	fail "lock retry sleep failure was ignored"
+else
+	lock_sleep_status=$?
+fi
+unset -f sleep
+[ "$lock_sleep_status" -eq "$LOCK_SLEEP_STATUS" ] ||
+	fail "lock retry sleep failure status was not preserved"
+[ "$LOCK_SLEEP_CALLS" -eq 1 ] || fail "lock retry sleep failure caused a busy retry loop"
+[ "$ACTION_CALLS" -eq 0 ] || fail "lock action ran after retry sleep failed"
+if ( : <&9 ) 2>/dev/null || ( : >&9 ) 2>/dev/null; then
+	fail "sleep failure left reserved FD 9 open"
+fi
+
+echo "FRP lifecycle lock aborts failed backoff without spinning or leaking FD 9: PASS"
+
 ACTION_CALLS=0
 LOCK_SLEEP_CALLS=0
 sleep() { LOCK_SLEEP_CALLS=$((LOCK_SLEEP_CALLS + 1)); command sleep "$1"; }

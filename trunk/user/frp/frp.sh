@@ -991,7 +991,14 @@ frp_lifecycle_lock_execute()
 			return 1
 		fi
 		frp_lock_attempt=$((frp_lock_attempt + 1))
-		sleep 1
+		if sleep 1; then
+			:
+		else
+			frp_lock_sleep_status=$?
+			exec 9>&-
+			logger -t "frp" "等待生命周期锁时sleep失败(status=$frp_lock_sleep_status)，取消本次操作。"
+			return "$frp_lock_sleep_status"
+		fi
 	done
 
 	if "$@"; then

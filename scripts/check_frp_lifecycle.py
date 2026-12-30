@@ -379,7 +379,9 @@ for marker in ("stat -c '%u %a'", "stat -c '%u %a %h'", "set -C",
     require(marker in lock_prepare, f"FRP lifecycle lock path validation omits {marker}")
 lock_execute = function_body(source, "frp_lifecycle_lock_execute()")
 for marker in ("flock -n 9", "frp_lock_wait_seconds", "exec 9>&-",
-               "生命周期锁FD 9已被占用", "等待生命周期锁超时"):
+               "生命周期锁FD 9已被占用", "等待生命周期锁超时",
+               "if sleep 1; then", "frp_lock_sleep_status=$?",
+               'return "$frp_lock_sleep_status"', "等待生命周期锁时sleep失败"):
     require(marker in lock_execute, f"FRP lifecycle lock execution omits {marker}")
 require(lock_execute.index("flock -n 9") < lock_execute.index('"$@"') <
         lock_execute.rindex('exec 9>&-'),
@@ -405,7 +407,9 @@ run_script = function_body(source, "frp_run_script()")
 require('/bin/sh "$frp_script_path" "$@" 9>&-' in run_script,
         "operator script and daemon children must not retain the launcher lock descriptor")
 for marker in ("stable private inode", "symlink lock path", "hard-linked lock path",
-               "contended lock action", "action failure status", "inherited lock FD 9"):
+               "contended lock action", "action failure status", "inherited lock FD 9",
+               "lock retry sleep failure",
+               "FRP lifecycle lock aborts failed backoff without spinning or leaking FD 9: PASS"):
     require(marker in lock_test, f"FRP lifecycle lock regression omits {marker}")
 
 network = function_body(source, "check_net()")

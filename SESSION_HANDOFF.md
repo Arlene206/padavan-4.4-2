@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this checkpoint: `9ab79439a003f8fe3d413c2a35e6178e401f2e1f`; it is a documentation-only child of source fix `3e6074e83d41649f91c2826cdaa26cf3843b9a2e`.
+- Main before this checkpoint: `a9a38f9b6658ba9f26436b388e5cb4f3927b61b5`, following FRP full-stop fix `a167b8324affc2d5a12a6ad46794ebbe9c063d98`, regression repair `312a484e9d2f514bbd37309546c3a26ea8e80f4d` and the saved-status logging correction.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -25,8 +25,10 @@ This repository is one continuing development stream across GPT conversations. R
 ### Current P1 work: service lifecycle / rollback status propagation
 
 - Rechecked PID 1 session/signal/reaper and shared PID-file inventory contracts, plus `rc.c:init_router()`, `services.c:start_services_once()`, shutdown and firmware-update background-service restoration. No additional concrete defect was established; no speculative change was made.
-- Began a separate FRP lifecycle trace across `services.c:start_frp()/restart_frp()/stop_frp()`, `frp.sh`, `frp_script.sh`, watchdog/crontab handling and their regression suite. The checked start/stop and authorization paths appeared internally consistent; this pass has not yet completed a full caller-backed FRP review and has not proven a defect.
-- Next inspect the FRP lifecycle's remaining caller and state-transition boundaries without re-auditing its already-covered PID identity, stop escalation, stable lock, config pair publication or crontab transaction. If no defect is proven, move to a distinct P1 service lifecycle slice rather than inventing a fix.
+- The FRP caller/state-transition review proved that explicit full stop was blocked by failures reading role-enable selectors before exact process cleanup. Commit `a167b8324affc2d5a12a6ad46794ebbe9c063d98` makes stop independent of those selectors: only the crontab username is read, and owned daemons are still stopped even if that lookup fails (the overall operation remains failed when watchdog removal cannot be confirmed). Regression syntax was repaired in `312a484e9d2f514bbd37309546c3a26ea8e80f4d`; `a9a38f9b6658ba9f26436b388e5cb4f3927b61b5` corrected the saved-status log variable.
+- Exact-source FRP run #52786383442 and Process lifecycle run #52786383446 both PASS on `a9a38f9...`. XY-C1 firmware run #52786383460 was still in progress when this checkpoint began.
+- This checkpoint also fixes lock contention backoff handling: an unsuccessful `sleep 1` now releases FD 9 and propagates its exact status instead of rapidly retrying. The lock regression and Python source contract cover this fail-closed path.
+- Next poll all Actions attached to the live main SHA. When they pass, continue the distinct P1 service lifecycle/rollback review from `REFACTOR_ROADMAP.md`; do not re-audit FRP process identity, stop escalation, config pair publication or crontab transactions.
 ## Verification boundary
 
 - Source commit `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` (`fix(wan): preserve dynamic DHCP remote readiness`): local GNU89/`-Wall -Wextra -Werror` ASan/UBSan helper harness PASS. All 29 push workflow runs associated with this exact SHA completed with conclusion `success`; no exact-source workflow remains pending or failed.
@@ -35,13 +37,14 @@ This repository is one continuing development stream across GPT conversations. R
 - Wireless DBDC cross-build #52782235361 PASS on that same source SHA: JCG-Q10Pro / `BOARD_MT7915_DBDC` and JCG-836PRO / `BOARD_MT7615_DBDC` both built successfully.
 - Documentation checkpoint `9ab79439a003f8fe3d413c2a35e6178e401f2e1f`: AI handoff documentation contract #52783400192 PASS; all eight push workflows associated with that docs SHA completed successfully. This handoff correction is a new checkpoint because the exact-source XY-C1 and DBDC runs completed after the previous checkpoint and the prior status was stale.
 - Firmware L3 is VERIFIED for XY-C1 on source SHA `3e6074e...`; Wireless DBDC cross-builds also PASS. No local manual MIPS/uClibc cross-build or target runtime test was performed. Physical-router L4 remains NOT VERIFIED.
+- FRP and Process lifecycle verification: FRP #52786383442 PASS and Process lifecycle #52786383446 PASS on exact source SHA `a9a38f9b6658ba9f26436b388e5cb4f3927b61b5`. XY-C1 firmware run #52786383460 remained IN_PROGRESS at this checkpoint. The first FRP run #52785900197 on `a167b832...` failed only because of the malformed test syntax, later repaired at `312a484...`; do not count that superseded run as a pass.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
 1. Read this handoff and fetch live `main`; startup recovery and the frozen-backup check have already been completed. Do not repeat the broad startup audit or update the backup.
 2. Dynamic DHCP remote-listener readiness is closed by source commit `3e6074e83d41649f91c2826cdaa26cf3843b9a2e`; all 29 exact-source Actions runs passed.
 3. XY-C1 Build/TRX/artifact and both Wireless DBDC board builds passed on that same source SHA. Artifact #18255161405 is recorded above. Firmware L3 is verified; physical-router L4 is not.
-4. Continue the unfinished P1 service lifecycle review at the FRP caller/state transitions. Do not repeat its existing PID identity, stop escalation, lock, config publication or crontab transaction coverage. Implement and test only a proven defect.
+4. FRP explicit-stop recovery and its malformed regression are fixed on main (`a167b832...`, `312a484...`, `a9a38f9...`); the exact FRP and Process checks on `a9a38f9...` passed. This checkpoint adds the lock-backoff sleep failure regression. First poll Actions for the live main SHA, then move to the next distinct P1 service lifecycle/rollback path without repeating FRP identity, config or crontab audits.
 5. Each source slice: add focused GNU89 regression and relevant source contract, create all blobs and one complete tree/commit, fast-forward `main` with `force:false` and `expected_sha`, then inspect workflows attached to the exact commit SHA. Do not wait idly for pending workflows; work on independent safe slices.
 6. Do not repeat completed Networkmap, NFS stop-status, Optware retry-alarm, watchdog startup-wait, SSH lifecycle or DHCP readiness audits without new evidence. Frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
