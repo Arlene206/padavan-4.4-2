@@ -5629,8 +5629,8 @@ assert "launch_status, launch_errno);" in networkmap_start[networkmap_log_at:net
 
 
 # A normal eval/_eval child exit code is not errno. Check direct wait-status
-# callers here; shell-owned services_eval_script_action_status() launchers (including
-# TTYD) have dedicated action/errno contracts above.
+# callers here; helper-owned launchers (services_eval_script_action_status(),
+# aliddns_run_action(), and TTYD) have dedicated action/errno contracts.
 for signature, launch_call, errno_helper in (
     ("start_syslogd_unlocked(void)", "_eval(syslogd_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_klogd_unlocked(void)", "eval(\"/sbin/klogd\")", "rc_service_eval_failure_errno(start_status, errno)"),
@@ -5639,7 +5639,6 @@ for signature, launch_call, errno_helper in (
     ("start_networkmap_unlocked(int first_call)", "eval(\"/usr/sbin/networkmap\", (first_call) ? \"-w\" : \"\")", "rc_service_eval_failure_errno(launch_status, errno)"),
     ("start_telnetd_unlocked(void)", "eval(\"telnetd\")", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_sshd_with_mode(int sshd_mode)", "eval(\"/usr/bin/sshd.sh\", \"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
-    ("start_aliddns(void)", "eval(\"/usr/bin/aliddns.sh\",\"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_frp(void)", "eval(\"/usr/bin/frp.sh\",\"start\")", "rc_service_eval_failure_errno(status, errno)"),
     ("restart_frp(void)", "eval(\"/usr/bin/frp.sh\",\"restart\")", "rc_service_eval_failure_errno(status, errno)"),
     ("start_httpd_locked(int restart_fw)", "_eval(httpd_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(launch_status, errno)"),
@@ -5650,6 +5649,19 @@ for signature, launch_call, errno_helper in (
     compact_launcher = "".join(launcher.split())
     assert "".join(launch_call.split()) in compact_launcher, signature
     assert "".join(errno_helper.split()) in compact_launcher, signature
+
+aliddns_action = c_function_body(services_source, "aliddns_run_action(const char *action)")
+assert 'launch_status = eval("/usr/bin/aliddns.sh", action);' in aliddns_action
+assert "launch_errno = errno;" in aliddns_action
+assert "rc_service_eval_failure_errno(launch_status, launch_errno)" in aliddns_action
+assert "errno = failure_errno;" in aliddns_action
+for signature, action in (
+    ("start_aliddns(void)", "start"),
+    ("stop_aliddns(void)", "stop"),
+    ("restart_aliddns(void)", "restart"),
+):
+    wrapper = c_function_body(services_source, signature)
+    assert 'return aliddns_run_action("' + action + '");' in wrapper, signature
 
 infosvr_restart = c_function_body(services_source, "restart_infosvr_unlocked(void)")
 infosvr_restart_compact = "".join(infosvr_restart.split())

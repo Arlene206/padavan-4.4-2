@@ -2325,18 +2325,21 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
         # into its serialized shell launcher; its C wrapper has no mode helper.
         ss_stop = body(services, "int stop_ss(void)")
         ss_start = body(services, "int start_ss(void)")
-        compact_ss_stop = "".join(ss_stop.split())
-        compact_ss_start = "".join(ss_start.split())
-        compact_ss_restart = "".join(restart_body.split())
-        require('returneval("/usr/bin/shadowsocks.sh","stop");' in compact_ss_stop,
-                "Shadowsocks stop must delegate to its lifecycle launcher")
-        require('returneval("/usr/bin/shadowsocks.sh","start");' in compact_ss_start,
-                "Shadowsocks start must delegate selector handling to its lifecycle launcher")
-        require('returneval("/usr/bin/shadowsocks.sh","restart");' in compact_ss_restart and
+        require(has_script_action_status(
+                    ss_stop, "Shadowsocks", "/usr/bin/shadowsocks.sh", r'"stop"'
+                ),
+                "Shadowsocks stop must delegate to its normalized lifecycle launcher")
+        require(has_script_action_status(
+                    ss_start, "Shadowsocks", "/usr/bin/shadowsocks.sh", r'"start"'
+                ),
+                "Shadowsocks start must delegate selector handling to its normalized lifecycle launcher")
+        require(has_script_action_status(
+                    restart_body, "Shadowsocks", "/usr/bin/shadowsocks.sh", r'"restart"'
+                ) and
                 "stop_ss()" not in restart_body and
                 "start_ss()" not in restart_body and
                 "start_ss_with_mode(" not in restart_body,
-                "Shadowsocks restart must delegate one serialized launcher transaction")
+                "Shadowsocks restart must delegate one normalized serialized launcher transaction")
         continue
     if name in ("ss_tunnel", "vlmcsd", "iperf3"):
         # These optional daemons may recover from a failed stop command only

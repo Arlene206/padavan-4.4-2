@@ -1,3 +1,11 @@
+## 2026-12-29 — Align Aliddns and Shadowsocks source-contract checks
+
+- Exact-head Process inventory/lifecycle #52710335203 on parent `f252b2d414f7139b76b96bb2fbf0a1c0226676af` failed at `start_aliddns(void)`: the generic direct `eval/_eval` table expected Aliddns's raw launcher and errno conversion inside the public start wrapper. Production correctly delegates all three actions to `aliddns_run_action()`, which captures child errno and applies `rc_service_eval_failure_errno()`. Removed the stale table entry and added dedicated assertions for the shared action helper plus start/stop/restart wrappers.
+- Exact-head USB storage #52710337095 failed at the Shadowsocks stop assertion: production `stop_ss()`, `start_ss()` and `restart_ss()` use `services_eval_script_action_status()`, while the checker still required raw `eval()`. Replaced the stale checks with the existing literal-safe helper matcher for stop/start/restart and retained the one-transaction restart requirement.
+- These are checker-contract false positives; no production C or shell defect was demonstrated. This atomic slice changes the two checker scripts, development log and handoff only.
+- On parent `f252b2d414f7139b76b96bb2fbf0a1c0226676af`, 12 of 14 push workflows completed SUCCESS; Process inventory #52710335203 and USB storage #52710337095 failed only at the stale assertions above. XY-C1 #52710335271 completed host checks, but Build XY-C1, TRX verification and artifact upload were skipped; it is not L3 firmware evidence.
+- No local full suite, MIPS/uClibc firmware build or router hardware validation was run in this pass. Next: verify exact-head Process inventory and USB storage runs for this correction, then fix the independently confirmed EAPoL raw wait-status/errno conversion defect.
+ 
 ## 2026-12-29 — Align TTYD source contracts with the shared launcher
 
 - Exact-head Process inventory #52709587740 on parent `9007b7be1c70d2c7bbacbae5dc281ac2ff4c8918` FAILED at `start_ttyd_with_mode(int ttyd_mode)`: the generic wait-status table still expected raw `eval("/usr/bin/ttyd.sh", "start")` and direct errno conversion. Production delegates through `services_eval_script_action_status()`; the same checker already has a dedicated TTYD shell/readiness/normalization block earlier. Removed the stale duplicate generic entry and clarified the table scope.
