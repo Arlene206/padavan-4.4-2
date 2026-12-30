@@ -373,6 +373,50 @@ test_custom_text_cannot_override_rc_ppp_callbacks(void)
 }
 
 static void
+test_custom_text_cannot_install_tty_channel_commands(void)
+{
+	char out[1024];
+	const char *const blocked[] = {
+		"init /bin/sh",
+		"connect /bin/sh",
+		"disconnect /bin/sh",
+		"welcome /bin/sh",
+		"pty /bin/sh",
+		"notty",
+		"socket 127.0.0.1:1701",
+		"init=/bin/sh",
+		"connect=/bin/sh",
+		"disconnect=/bin/sh",
+		"welcome=/bin/sh",
+		"pty=/bin/sh",
+		"notty=1",
+		"socket=127.0.0.1:1701"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+
+	/* pppd getword() joins quoted fragments within the same option token. */
+	errno = 0;
+	assert(ppp_option_text_escape("debug co\"n\"nect /bin/sh",
+				      out, sizeof(out)) == -1);
+	assert(errno == EPERM && out[0] == '\0');
+	errno = 0;
+	assert(ppp_option_text_escape("debug p\"t\"y /bin/sh",
+				      out, sizeof(out)) == -1);
+	assert(errno == EPERM && out[0] == '\0');
+
+	/* Comments and normal link tuning remain valid WAN custom options. */
+	assert(ppp_option_text_escape("# connect /bin/sh\ndebug\nlcp-echo-interval 15",
+				      out, sizeof(out)) == 0);
+	assert(strcmp(out, "# connect /bin/sh\ndebug\nlcp-echo-interval 15") == 0);
+}
+
+static void
 test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 {
 	char *escaped = NULL;
@@ -528,6 +572,7 @@ test_custom_text_cannot_attach_to_unselected_pppoe_session();
 	test_custom_text_cannot_override_rc_selected_l2tp_identity();
 	test_custom_text_cannot_install_unowned_wan_routes_or_proxy_arp();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
+	test_custom_text_cannot_install_tty_channel_commands();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);
 	assert(strcmp(out, "user\\'\\\\name") == 0);

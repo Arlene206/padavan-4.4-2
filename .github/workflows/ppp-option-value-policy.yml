@@ -9,6 +9,7 @@ on:
       - "trunk/user/rc/src/net_ppp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
@@ -23,6 +24,7 @@ on:
       - "trunk/user/rc/src/net_ppp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
@@ -59,6 +61,7 @@ jobs:
           net = read_source("trunk/user/rc/src/net_ppp.c")
           pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
           pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
+          pppd_tty = read_source("trunk/user/pppd/ppp-2.4.7/pppd/tty.c")
           pppd_linux = read_source("trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c")
           pppd_ipcp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c")
           pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
@@ -114,6 +117,26 @@ jobs:
           assert "if (seen_devnam[seen_idx])" in pppoe_plugin
           assert "seen_devnam[seen_idx] = 1;" in pppoe_plugin
           assert "the_channel = &pppol2tp_channel;" in pppol2tp_plugin
+          # L2TP's xl2tpd pppoptfile points at the WAN options file. Unlike
+          # PPPoE/PPTP, this launch path keeps pppd on tty_channel.
+          assert "the_channel = &tty_channel;" in pppd_tty
+          assert pppd_main.index("tty_init();") < pppd_main.index("options_from_file(_PATH_SYSOPTIONS")
+          for option in ("init", "connect", "disconnect", "welcome", "pty"):
+              assert f'{{ "{option}", o_string,' in pppd_tty
+          assert '{ "notty", o_bool,' in pppd_tty
+          assert '{ "socket", o_string,' in pppd_tty
+          for hook in ("initializer", "connector", "disconnect_script", "welcomer", "ptycommand"):
+              assert f"device_script({hook}," in pppd_tty
+          assert "pppoptfile = %s" in net
+          assert '"/tmp/ppp/options.wan%d"' in net
+          l2tp_start = launch.index("if (wan_proto == IPV4_WAN_PROTO_L2TP)")
+          l2tp_end = launch.index("if (wan_proto != IPV4_WAN_PROTO_L2TP)", l2tp_start)
+          assert "plugin " not in launch[l2tp_start:l2tp_end]
+          for option in ("init", "connect", "disconnect", "welcome", "pty", "notty", "socket"):
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_install_tty_channel_commands" in test
+
+
           assert '"pppol2tp_ifname", o_string, &pppol2tp_ifname' in pppol2tp_plugin
           assert '"pppol2tp_lns_mode", o_bool, &pppol2tp_lns_mode' in pppol2tp_plugin
           assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppol2tp_plugin
