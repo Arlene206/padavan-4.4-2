@@ -24,7 +24,7 @@ This repository is one continuous engineering effort across ChatGPT conversation
 - The caller audit found a second real defect in `trunk/user/rc/src/net.c::flush_route_caches()`: it returned raw `eval("ip", "route", "flush", "cache")`. All 36 `*.c` translation units under `trunk/user/rc/src` were checked; the only consumer is the `flush_cache` callback passed by `net_wan.c::full_restart_wan_with_start_status()` into `rc_wan_route_flush_and_cache_apply()`.
 - Failure propagation is caller-backed: the route policy preserves the first callback status; `full_restart_wan_with_start_status()` forwards a failed flush through `wan_start_abort_with_error_state()`; that helper calls `rc_service_start_status_errno(failure_status, errno)`, which treats a positive callback result as an errno. A normal positive `eval()` child exit (for example 17) can therefore be misreported as errno 17 instead of EIO. The new change must clear errno, capture the eval result, and use `rc_service_eval_failure_errno()`, matching `clear_if_route4()`.
 - The shared C regression `tests/service_start_status.c::test_eval_child_exit_status_is_not_errno` already covers positive child exit codes and captured syscall errno. The route-policy C regression is extended to ensure a normalized cache callback error is propagated, still attempts cache cleanup after interface failures, and preserves the first error. `scripts/check_modem_wan_start_status.py` enforces the production call order.
-- Exact-SHA Actions for the current route-cache source/test/checker change must be inspected after publication. No new hardware test is claimed.
+- Exact SHA `dd14268766e15a5134d2d0ab7c00959395faed24` triggered 25 push workflows. WAN route #52672196702 failed only at the inline source-contract assertion for the old raw `return eval("ip", "route", "flush", "cache")` shape; the new captured-eval normalization changed the source correctly, so this workflow matcher is now being updated. All other exact-head runs were queued/in-progress at the latest bulk query; recheck them after the checker correction. No hardware test is claimed.
 
 ## Verification boundary
 
@@ -34,7 +34,7 @@ This repository is one continuous engineering effort across ChatGPT conversation
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once and inspect every push-triggered Action for the exact route-cache correction SHA. Read the first causal failed step and its log for each failure; distinguish PENDING from PASS.
+1. Fetch live `main` once and inspect every push-triggered Action for the exact SHA after aligning the WAN route-cache workflow matcher. Confirm the stale assertion is gone, then inspect any new failures by first failed step and log; distinguish PENDING from PASS.
 2. Continue the bounded caller-backed audit of other `eval()` cleanup callbacks in `net.c`, `net_lan.c`, and `net_wan.c`. Trace the status consumer before modifying any return path.
 3. Continue source → targeted regression → atomic commit → exact-SHA Actions. Pending checks do not block independent work.
 

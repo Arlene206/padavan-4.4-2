@@ -1170,7 +1170,12 @@ jobs:
 
 
           route_cache = body(net, "flush_route_caches(void)")
-          assert 'return eval("ip", "route", "flush", "cache");' in route_cache
+          route_cache_compact = " ".join(route_cache.split())
+          cache_errno_clear = route_cache_compact.index("errno = 0;")
+          cache_eval = route_cache_compact.index('command_status = eval("ip", "route", "flush", "cache");')
+          cache_normalize = route_cache_compact.index("return rc_service_eval_failure_errno(command_status, errno);")
+          assert cache_errno_clear < cache_eval < cache_normalize
+          assert "return eval(" not in route_cache_compact
           assert 'system("ip route flush cache")' not in route_cache
           assert "int flush_route_caches(void);" in header
           assert "void flush_route_caches(void);" not in header

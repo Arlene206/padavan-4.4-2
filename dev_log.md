@@ -1,3 +1,11 @@
+## 2026-12-29 — Align WAN route-cache workflow contract
+
+- Exact-head WAN route Action #52672196702 failed at “Verify route result propagation and cleanup ordering”, embedded Python line 371: `.github/workflows/wan-route-status.yml` still asserted the obsolete raw `return eval("ip", "route", "flush", "cache")` source shape. The new production helper had correctly captured eval and normalized its status; this is a stale source-contract assertion, not a failure of the new behavior.
+- Updated the inline workflow contract to require errno clear → captured eval → `rc_service_eval_failure_errno()`, and prohibit a raw eval return. The route-policy test step precedes this assertion and remains separately observable in the run log.
+- No production source changed in this workflow-contract correction. A new exact-head run is required to verify the corrected gate.
+
+---
+
 ## 2026-12-29 — Normalize global IPv4 route-cache eval status
 
 - Caller audit found `flush_route_caches()` was the only remaining raw IPv4 route cleanup `eval()` callback in the RC source. The WAN restart route policy preserves the positive child exit status, then `wan_start_abort_with_error_state()` passed that value to `rc_service_start_status_errno()` as though it were an errno.
