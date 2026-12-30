@@ -1,14 +1,14 @@
 ## Latest checkpoint — 2026-12-30
 
-- Live parent SHA: 269cefcc98861b6a35575812ad4bc582d07a6ca7 (fix(ppp): keep WAN remote auth identity RC-owned). Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched.
-- Exact-head Actions at that parent: PPP option value policy 52864312274 PASS; AI handoff 52864312322 PASS; VPN server lifecycle 52864312325 PASS; workflow-size guard 52864312302 PASS; AP/router checked-consumer 52864312331 PASS; WAN route status 52864312321 PASS; HTTPD Authentication/Security 52864312329 PASS; process lifecycle inventory 52864312243 PASS. Wireless DBDC production cross-build 52864312328, process inventory fail-closed 52864312242, XY-C1 firmware validation 52864312250, and NVRAM transaction boundary 52864312340 were in progress at the last poll.
-- Existing PPP custom text controls include TTY command/device replacement, config/plugin/include escape, privileged logging, PAP debug and credential-file exfiltration, CHAP secrets path and remote-name selection, plus PPTP/L2TP/PPPoE transport and peer identities. Helper callers include WAN and VPN-client custom-text paths; serial/USB modem option files are outside this validator.
-- New finding addressed in this slice: net_ppp.c emits RC-selected user and password before custom options in the same generated options file. PPPD parses both at the same options-file priority, and options.c rejects only strictly lower-priority occurrences; a later custom value could replace the RC credentials. Policy now rejects name, user, password, and usehostname; the existing remotename restriction prevents peer-secret selection changes. C regressions include bare, equals, and quote-fragment aliases while preserving comments and ordinary link tuning.
-- No firmware cross-build or physical-router verification is claimed for this source slice.
+- Live `main` at checkpoint start: `f1ea4f3dd7ff5317af94c6c5bf4fc0a3112128f8` (`fix(ppp): keep peer DNS opt-in RC-controlled`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- PPP custom-text security work now covers privileged TTY execution/device replacement, untrusted PPP config/plugin/include and command hooks, privileged log redirection, PAP debug and credential-file exposure (`show-password`, `+ua`), CHAP secret-file/remote-name selection, RC-generated username/password and authentication identity, PAP/CHAP/MS-CHAP/EAP downgrade aliases, and PPPoE AC/service/session/MAC peer selectors.
+- L2TP is mode-dependent: xl2tpd uses kernel PPPoL2TP when available and otherwise falls back to a PTY with `tty_channel`. The LAC appends `file <pppoptfile>` after channel selection, so TTY-only restrictions remain necessary for fallback.
+- A newer independent slice has added MPPE/encryption policy checks to the PPP policy and CI source contract. Its production source and test wiring were reviewed at a high level; exact-head Actions for the live main above still require a fresh poll. Do not mark any queued/in-progress run as PASS, and inspect job logs before fixing a failing assertion.
+- The validator is shared by WAN and VPN-client custom PPP-option callers; serial/USB modem option files do not use it. No firmware cross-build or physical-router verification is claimed.
 
 ### First task for the next session
 
-Check exact-head PPP and sibling Actions for the authentication-credential restrictions. Continue auditing PPP authentication options and credential consumers, without repeating startup recovery or reopening completed TTY/logging/PAP/CHAP/PPPoE checks.
+Poll every Actions run for the exact live `f1ea4f3dd7ff5317af94c6c5bf4fc0a3112128f8` SHA. Prioritize the PPP option-value-policy job; inspect its failed step/log if it is not PASS, fix the actual source-contract or C regression, then retest and commit atomically. After CI is green, continue reviewing remaining PPP encryption negotiation aliases. Do not repeat startup recovery or re-audit completed TTY/logging/PAP/CHAP/PPPoE controls.
 
 # Session Handoff
 
