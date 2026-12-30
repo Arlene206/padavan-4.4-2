@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve first errno across IPv6 restart diagnostics
+
+- Fixed an error-provenance gap in `full_restart_ipv6()`: later stop, cleanup, restart, or lock failures were folded into `restart_status`, but their first errno side channel was not retained beyond the early DHCPv6-stop branch. Logging and subsequent operations could therefore overwrite the caller-visible cause.
+- Each operation now starts with a clean errno channel and captures errno immediately after returning. The first nonzero status and normalized errno are retained through `rc_service_start_record_first_failure()`, then restored before return. Early service-type, LLTD preflight, and DNSMasq lock-acquisition errors are also restored after diagnostics; lock-release/acquisition status conventions are normalized.
+- Added GNU89-compatible regression coverage for a first `-1/ENOSPC` failure surviving a later `EIO` result and errno clobber, and extended the IPv6 source-contract checker to require immediate captures and first-failure recording across the full restart path.
+- No local firmware build or router hardware run was performed in this connector-only pass. Exact-commit GitHub Actions are the verification gate; physical L4 remains unverified.
+
 ## 2026-12-30 — Correct VPN lifecycle checker for wrapped errno capture
 
 - VPN Server Stability run #52733653821 on `ce47d6df7e71e29e3ed973f8ffbd44eaceeedbf0` compiled and ran the expanded `vpn_server_restart_policy.c` regression successfully (step 29), then failed at the final source checker. The implementation deliberately wraps `vpn_server_restart_failure_errno(` across lines, while the new checker searched for an unwrapped one-line expression.

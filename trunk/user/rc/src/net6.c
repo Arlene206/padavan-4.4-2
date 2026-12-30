@@ -365,7 +365,7 @@ full_restart_ipv6(int ipv6_type_old)
 	int ipv6_type, ipv6_type_status, ipv6_toggled;
 	int dnsmasq_status, dnsmasq_start_status, dnsmasq_stop_status, scan_error = 0;
 	int dnsmasq_lock, dnsmasq_lock_errno;
-	int restart_status = 0, restart_errno = 0, operation_status, lock_release_status;
+	int restart_status = 0, restart_errno = 0, operation_status, operation_errno, lock_release_status;
 	int address_clear_status = 0;
 	int httpd_stop_status = 0, lltd_stop_status = 0;
 	int lltd_config_status, lltd_configured_enabled = 0;
@@ -374,12 +374,16 @@ full_restart_ipv6(int ipv6_type_old)
 	int nfs_stop_status;
 #endif
 
+	errno = 0;
 	ipv6_type_status = get_ipv6_type_status(&ipv6_type);
+	operation_errno = errno;
 	if (ipv6_type_status != 0) {
-		errno = ipv6_type_status;
+		restart_errno = rc_service_start_status_errno(ipv6_type_status, operation_errno);
+		errno = restart_errno;
 		logmessage(LOGNAME,
 			   "IPv6 restart refused: cannot read service configuration (status=%d)",
 			   ipv6_type_status);
+		rc_service_lifecycle_restore_errno(restart_errno);
 		return ipv6_type_status;
 	}
 	ipv6_toggled = ((ipv6_type == IPV6_DISABLED ||
@@ -388,16 +392,22 @@ full_restart_ipv6(int ipv6_type_old)
 
 	/* Snapshot LLTD's restore intent before stopping any service. */
 	if (ipv6_toggled) {
+		errno = 0;
 		lltd_config_status = ipv6_lltd_restart_enabled_status(
 			&lltd_configured_enabled);
+		operation_errno = errno;
+		errno = 0;
 		lltd_config_status = wan6_lltd_restart_config_status(
 			lltd_config_status, lltd_configured_enabled,
 			&lltd_restart_enabled);
+		operation_errno = errno;
 		if (lltd_config_status != 0) {
-			errno = lltd_config_status;
+			restart_errno = rc_service_start_status_errno(lltd_config_status, operation_errno);
+			errno = restart_errno;
 			logmessage(LOGNAME,
 				   "IPv6 restart refused: cannot read LLTD restore configuration (status=%d)",
 				   lltd_config_status);
+			rc_service_lifecycle_restore_errno(restart_errno);
 			return lltd_config_status;
 		}
 	}
@@ -407,33 +417,34 @@ full_restart_ipv6(int ipv6_type_old)
 	 * other RC applets. Acquire before stopping any service so lock failure
 	 * leaves the existing network state untouched.
 	 */
+	errno = 0;
 	dnsmasq_lock = dnsmasq_lifecycle_lock_acquire();
+	operation_errno = errno;
 	if (dnsmasq_lock < 0) {
-		dnsmasq_lock_errno = errno ? errno : EIO;
+		dnsmasq_lock_errno = rc_service_start_status_errno(dnsmasq_lock, operation_errno);
 		logmessage(LOGNAME, "IPv6 restart refused: cannot acquire DNSMasq lifecycle lock (errno=%d)",
 			   dnsmasq_lock_errno);
+		rc_service_lifecycle_restore_errno(dnsmasq_lock_errno);
 		return dnsmasq_lock_errno;
 	}
 
 	errno = 0;
 	operation_status = stop_dhcp6c();
+	operation_errno = errno;
 	if (!ipv6_restart_may_continue_after_dhcp6c_stop(operation_status)) {
-		if (restart_status == 0)
-			restart_errno = rc_service_start_status_with_errno(
-				0, operation_status, errno);
-		restart_status = rc_first_service_start_status(
-			restart_status, operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		logmessage(LOGNAME,
 			   "IPv6 restart refused: cannot stop DHCPv6 client (status=%d); preserving existing IPv6/WAN services",
 			   operation_status);
+		errno = 0;
 		lock_release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
+		operation_errno = errno;
 		if (lock_release_status != 0) {
-			dnsmasq_lock_errno = errno ? errno : EIO;
+			dnsmasq_lock_errno = rc_service_start_status_errno(lock_release_status, operation_errno);
 			logmessage(LOGNAME,
 				   "cannot release DNSMasq lifecycle lock after DHCPv6 stop failure (errno=%d)",
 				   dnsmasq_lock_errno);
-			restart_status = rc_first_service_start_status(
-				restart_status, dnsmasq_lock_errno);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_lock_errno, operation_errno);
 		}
 		if (restart_errno != 0)
 			rc_service_lifecycle_restore_errno(restart_errno);
@@ -441,154 +452,175 @@ full_restart_ipv6(int ipv6_type_old)
 	}
 
 	if (ipv6_toggled) {
+		errno = 0;
 		lltd_stop_status = stop_lltd();
+		operation_errno = errno;
 		if (lltd_stop_status != 0)
 			logmessage(LOGNAME, "IPv6 restart could not stop LLTD (status=%d)",
 				   lltd_stop_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								lltd_stop_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, lltd_stop_status, operation_errno);
 
+		errno = 0;
 		httpd_stop_status = stop_httpd();
+		operation_errno = errno;
 		if (httpd_stop_status != 0)
 			logmessage(LOGNAME, "IPv6 restart could not stop HTTPD (status=%d)",
 				   httpd_stop_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								httpd_stop_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, httpd_stop_status, operation_errno);
 	}
 #if defined (APP_NFSD)
+	errno = 0;
 	nfs_stop_status = stop_nfsd();
+	operation_errno = errno;
 	if (nfs_stop_status != 0)
 		logmessage(LOGNAME, "IPv6 restart could not stop NFS (status=%d)",
 			   nfs_stop_status);
-	restart_status = rc_first_service_start_status(restart_status,
-							nfs_stop_status);
+	rc_service_start_record_first_failure(&restart_status, &restart_errno, nfs_stop_status, operation_errno);
 #endif
+	errno = 0;
 	operation_status = stop_upnp();
+	operation_errno = errno;
 	if (operation_status != 0)
 		logmessage(LOGNAME, "IPv6 restart could not stop UPnP (status=%d)",
 			   operation_status);
-	restart_status = rc_first_service_start_status(restart_status,
-							operation_status);
+	rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 
+	errno = 0;
 	dnsmasq_stop_status = stop_dns_dhcpd_locked();
+	operation_errno = errno;
 	if (dnsmasq_stop_status != 0)
 		logmessage(LOGNAME, "IPv6 restart could not confirm DNSMasq stop (status=%d); start remains fail-closed",
 			   dnsmasq_stop_status);
-	restart_status = rc_first_service_start_status(restart_status,
-							dnsmasq_stop_status);
+	rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_stop_status, operation_errno);
 
 	if (ipv6_type == IPV6_DISABLED) {
+		errno = 0;
 		operation_status = rc_ipv6_disable_cleanup_apply(
 			clear_all_route6, clear_all_addr6, clear_if_neigh6, IFNAME_BR);
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 disable global route/address/neighbor cleanup incomplete (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 
+		errno = 0;
 		operation_status = stop_sit_tunnel();
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 disable could not remove SIT tunnel (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 
+		errno = 0;
 		operation_status = reset_lan6_vars();
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME,
 				   "IPv6 disable could not clear LAN address state (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
+		errno = 0;
 		operation_status = reset_wan6_vars();
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME,
 				   "IPv6 disable could not clear WAN address state (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
+		errno = 0;
 		operation_status = control_if_ipv6_all(0);
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 disable could not apply global sysctls (status=%d)", operation_status);
-		restart_status = rc_first_service_start_status(restart_status, operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
+		errno = 0;
 		operation_status = set_libc_gai(1);
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 disable could not apply address-selection policy (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		/* This no-notify refresh cannot recurse into restart_dns(). */
 		refresh_resolvconf_nonfatal_no_notify("IPv6 disabled", 0);
+		errno = 0;
 		operation_status = reload_nat_modules();
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 disable could not reload NAT modules (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
+		errno = 0;
 		operation_status = restart_firewall();
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 disable could not refresh firewall/UPnP mappings (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status, operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		if (ipv6_restart_may_start_dnsmasq_after_stop(dnsmasq_stop_status)) {
+			errno = 0;
 			dnsmasq_start_status = start_dns_dhcpd_locked(0);
+			operation_errno = errno;
 			if (dnsmasq_start_status != 0)
 				logmessage(LOGNAME, "IPv6 disable completed but DNSMasq did not restart (status=%d)",
 					   dnsmasq_start_status);
-			restart_status = rc_first_service_start_status(restart_status,
-								dnsmasq_start_status);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_start_status, operation_errno);
 		} else {
 			logmessage(LOGNAME,
 				   "IPv6 disable is not restarting DNSMasq because the previous stop was not confirmed (status=%d)",
 				   dnsmasq_stop_status);
 		}
+		errno = 0;
 		lock_release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
+		operation_errno = errno;
 		if (lock_release_status != 0) {
-			dnsmasq_lock_errno = errno ? errno : EIO;
+			dnsmasq_lock_errno = rc_service_start_status_errno(lock_release_status, operation_errno);
 			logmessage(LOGNAME, "cannot release DNSMasq lifecycle lock after IPv6 disable (errno=%d)",
 				   dnsmasq_lock_errno);
-			restart_status = rc_first_service_start_status(restart_status,
-									dnsmasq_lock_errno);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_lock_errno, operation_errno);
 		}
 	} else {
+		errno = 0;
 		operation_status = set_libc_gai(0);
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 enable could not remove address-selection override (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
+		errno = 0;
 		operation_status = control_if_ipv6_all(1);
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 enable could not apply global sysctls (status=%d)", operation_status);
-		restart_status = rc_first_service_start_status(restart_status, operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		/*
 		 * Publish the configured LAN address before clearing global IPv6
 		 * addresses. If the NVRAM snapshot cannot be read, keep the live
 		 * bridge address instead of flushing it without a recoverable value.
 		 */
+		errno = 0;
 		operation_status = ipv6_restart_prepare_lan_address_flush(
 			reset_lan6_vars, clear_all_addr6, &address_clear_status);
+		operation_errno = errno;
 		if (operation_status != 0) {
 			logmessage(LOGNAME,
 				   "IPv6 enable could not publish configured LAN address; preserving live IPv6 addresses (status=%d)",
 				   operation_status);
-			restart_status = rc_first_service_start_status(
-				restart_status, operation_status);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		} else {
 			if (address_clear_status != 0)
 				logmessage(LOGNAME,
 					   "IPv6 enable could not clear stale global addresses (status=%d)",
 					   address_clear_status);
-			restart_status = rc_first_service_start_status(
-				restart_status, address_clear_status);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, address_clear_status, operation_errno);
 			/* Reload even after a partial global flush so br0 is restored. */
+			errno = 0;
 			operation_status = reload_lan_addr6();
+			operation_errno = errno;
 			if (operation_status != 0)
 				logmessage(LOGNAME,
 					   "IPv6 enable could not reload LAN address (status=%d)",
 					   operation_status);
-			restart_status = rc_first_service_start_status(
-				restart_status, operation_status);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		}
 
 		/*
@@ -596,96 +628,105 @@ full_restart_ipv6(int ipv6_type_old)
 		 * resolver refresh can re-enter the DNSMasq lock. Do not enter WAN
 		 * teardown when release failed: lock ownership is then uncertain.
 		 */
+		errno = 0;
 		lock_release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
+		operation_errno = errno;
 		if (lock_release_status != 0) {
-			dnsmasq_lock_errno = errno ? errno : EIO;
+			dnsmasq_lock_errno = rc_service_start_status_errno(lock_release_status, operation_errno);
 			logmessage(LOGNAME, "cannot release DNSMasq lifecycle lock before WAN restart (errno=%d)",
 				   dnsmasq_lock_errno);
-			restart_status = rc_first_service_start_status(restart_status,
-									dnsmasq_lock_errno);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_lock_errno, operation_errno);
 		} else {
+			errno = 0;
 			operation_status = full_restart_wan();
+			operation_errno = errno;
 			if (operation_status != 0)
 				logmessage(LOGNAME, "IPv6 reconfiguration WAN restart failed (status=%d)",
 					   operation_status);
-			restart_status = rc_first_service_start_status(restart_status,
-									operation_status);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 
 			/* Re-enter the DNSMasq barrier only after all VPN/WAN work is complete. */
+			errno = 0;
 			dnsmasq_lock = dnsmasq_lifecycle_lock_acquire();
+			operation_errno = errno;
 			if (dnsmasq_lock < 0) {
-				dnsmasq_lock_errno = errno ? errno : EIO;
+				dnsmasq_lock_errno = rc_service_start_status_errno(dnsmasq_lock, operation_errno);
 				logmessage(LOGNAME, "IPv6 WAN restart completed but DNSMasq lifecycle lock reacquisition failed (errno=%d)",
 					   dnsmasq_lock_errno);
-				restart_status = rc_first_service_start_status(restart_status,
-										dnsmasq_lock_errno);
+				rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_lock_errno, operation_errno);
 			} else {
+				errno = 0;
 				dnsmasq_status = dnsmasq_process_status(&scan_error);
+				operation_errno = errno;
 				if (dnsmasq_status == 0) {
+					errno = 0;
 					dnsmasq_start_status = start_dns_dhcpd_locked(0);
+					operation_errno = errno;
 					if (dnsmasq_start_status != 0)
 						logmessage(LOGNAME, "IPv6 restart could not start DNSMasq (status=%d)",
 							   dnsmasq_start_status);
-					restart_status = rc_first_service_start_status(
-						restart_status, dnsmasq_start_status);
+					rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_start_status, operation_errno);
 				} else if (dnsmasq_status < 0) {
 					dnsmasq_lock_errno = scan_error ? scan_error : EIO;
 					logmessage(LOGNAME,
 						   "IPv6 restart cannot verify DNSMasq state; refusing duplicate start (scan_error=%d)",
 						   dnsmasq_lock_errno);
-					restart_status = rc_first_service_start_status(
-						restart_status, dnsmasq_lock_errno);
+					rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_lock_errno, operation_errno);
 				} else if (dnsmasq_status != 1) {
 					logmessage(LOGNAME,
 						   "IPv6 restart received invalid DNSMasq state; refusing duplicate start (status=%d)",
 						   dnsmasq_status);
-					restart_status = rc_first_service_start_status(
-						restart_status, dnsmasq_status);
+					rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_status, operation_errno);
 				}
+				errno = 0;
 				lock_release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
+				operation_errno = errno;
 				if (lock_release_status != 0) {
-					dnsmasq_lock_errno = errno ? errno : EIO;
+					dnsmasq_lock_errno = rc_service_start_status_errno(lock_release_status, operation_errno);
 					logmessage(LOGNAME, "cannot release DNSMasq lifecycle lock after IPv6 WAN restart (errno=%d)",
 						   dnsmasq_lock_errno);
-					restart_status = rc_first_service_start_status(
-						restart_status, dnsmasq_lock_errno);
+					rc_service_start_record_first_failure(&restart_status, &restart_errno, dnsmasq_lock_errno, operation_errno);
 				}
 			}
 		}
+		errno = 0;
 		operation_status = reload_nat_modules();
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 reconfiguration could not reload NAT modules (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 	}
 #if defined (APP_NFSD)
 	if (nfs_stop_status == 0) {
+		errno = 0;
 		operation_status = run_nfsd();
+		operation_errno = errno;
 		if (operation_status != 0)
 			logmessage(LOGNAME, "IPv6 restart could not restart NFS (status=%d)",
 				   operation_status);
-		restart_status = rc_first_service_start_status(restart_status,
-								operation_status);
+		rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 	}
 #endif
 	if (ipv6_toggled) {
 		if (httpd_stop_status == 0) {
+			errno = 0;
 			operation_status = start_httpd(0);
+			operation_errno = errno;
 			if (operation_status != 0)
 				logmessage(LOGNAME, "IPv6 restart could not restart HTTPD (status=%d)",
 					   operation_status);
-			restart_status = rc_first_service_start_status(restart_status,
-									operation_status);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		}
 		if (wan6_lltd_restart_after_stop(lltd_restart_enabled,
 						 lltd_stop_status)) {
+			errno = 0;
 			operation_status = start_lltd();
+			operation_errno = errno;
 			if (operation_status != 0)
 				logmessage(LOGNAME, "IPv6 restart could not restart LLTD (status=%d)",
 					   operation_status);
-			restart_status = rc_first_service_start_status(restart_status,
-									operation_status);
+			rc_service_start_record_first_failure(&restart_status, &restart_errno, operation_status, operation_errno);
 		}
 	}
 	if (restart_errno != 0)

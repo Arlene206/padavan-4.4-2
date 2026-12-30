@@ -160,6 +160,59 @@ assert "return lltd_config_status;" in restart[lltd_config_error:lltd_lock]
 assert 'nvram_match("lltd_enable", "1")' not in restart
 assert "wan6_lltd_restart_after_stop(lltd_restart_enabled," in restart
 
+restart_compact = "".join(restart.split())
+restart_errno_recorder = (
+    "rc_service_start_record_first_failure(&restart_status,&restart_errno,"
+)
+assert restart_compact.count(restart_errno_recorder) >= 30
+assert "restart_status=rc_first_service_start_status(" not in restart_compact
+assert restart_compact.count("operation_errno=errno;") == 35
+assert "restart_errno=rc_service_start_status_with_errno(" not in restart_compact
+assert "rc_service_lifecycle_restore_errno(restart_errno);" in restart_compact
+
+# Each aggregate operation saves errno immediately, before diagnostics or a
+# subsequent lifecycle call can overwrite the original failure side channel.
+for operation in (
+    "ipv6_type_status=get_ipv6_type_status(&ipv6_type);",
+    "lltd_config_status=ipv6_lltd_restart_enabled_status(&lltd_configured_enabled);",
+    "lltd_config_status=wan6_lltd_restart_config_status(lltd_config_status,lltd_configured_enabled,&lltd_restart_enabled);",
+    "dnsmasq_lock=dnsmasq_lifecycle_lock_acquire();",
+    "operation_status=stop_dhcp6c();",
+    "lltd_stop_status=stop_lltd();",
+    "httpd_stop_status=stop_httpd();",
+    "nfs_stop_status=stop_nfsd();",
+    "operation_status=stop_upnp();",
+    "dnsmasq_stop_status=stop_dns_dhcpd_locked();",
+    "operation_status=rc_ipv6_disable_cleanup_apply(clear_all_route6,clear_all_addr6,clear_if_neigh6,IFNAME_BR);",
+    "operation_status=stop_sit_tunnel();",
+    "operation_status=reset_lan6_vars();",
+    "operation_status=reset_wan6_vars();",
+    "operation_status=control_if_ipv6_all(0);",
+    "operation_status=set_libc_gai(1);",
+    "operation_status=reload_nat_modules();",
+    "operation_status=restart_firewall();",
+    "dnsmasq_start_status=start_dns_dhcpd_locked(0);",
+    "operation_status=set_libc_gai(0);",
+    "operation_status=control_if_ipv6_all(1);",
+    "operation_status=ipv6_restart_prepare_lan_address_flush(reset_lan6_vars,clear_all_addr6,&address_clear_status);",
+    "operation_status=reload_lan_addr6();",
+    "lock_release_status=dnsmasq_lifecycle_lock_release(dnsmasq_lock);",
+    "operation_status=full_restart_wan();",
+    "dnsmasq_status=dnsmasq_process_status(&scan_error);",
+    "operation_status=run_nfsd();",
+    "operation_status=start_httpd(0);",
+    "operation_status=start_lltd();",
+):
+    assert operation + "operation_errno=errno;" in restart_compact, operation
+
+assert "dnsmasq_lock_errno=rc_service_start_status_errno(dnsmasq_lock,operation_errno);" in restart_compact
+assert "dnsmasq_lock_errno=rc_service_start_status_errno(lock_release_status,operation_errno);" in restart_compact
+assert "test_ipv6_restart_first_failure_errno_survives_later_operations" in restart_test
+assert "test_ipv6_restart_first_failure_errno_survives_later_operations();" in function_body(
+    restart_test, "int" + chr(10) + "main(void)"
+)
+
+
 restart_policy = (ROOT / "trunk/user/rc/src/ipv6_restart_policy.h").read_text()
 restart_test = (ROOT / "trunk/user/rc/src/tests/ipv6_restart_policy.c").read_text()
 

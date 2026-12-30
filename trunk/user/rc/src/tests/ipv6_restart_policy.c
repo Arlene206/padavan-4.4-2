@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "ipv6_restart_policy.h"
+#include "service_start_status.h"
 
 static int snapshot_result, flush_result;
 static int snapshot_calls, flush_calls, action_order;
@@ -105,6 +106,34 @@ check_dnsmasq_start_gate(int stop_status, int expected)
 	assert(ipv6_restart_may_start_dnsmasq_after_stop(stop_status) == expected);
 }
 
+
+static void
+test_ipv6_restart_first_failure_errno_survives_later_operations(void)
+{
+	int first_status = 0, first_errno = 0;
+	int operation_status;
+
+	/* A daemon wrapper can return -1 with a useful errno side channel. */
+	errno = 0;
+	operation_status = -1;
+	errno = ENOSPC;
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, operation_status, errno);
+	assert(first_status == -1);
+	assert(first_errno == ENOSPC);
+
+	/* Simulate logmessage() and a later operation clobbering errno. */
+	errno = EBADF;
+	operation_status = EIO;
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, operation_status, errno);
+	assert(first_status == -1);
+	assert(first_errno == ENOSPC);
+
+	rc_service_lifecycle_restore_errno(first_errno);
+	assert(errno == ENOSPC);
+}
+
 int
 main(void)
 {
@@ -122,9 +151,11 @@ main(void)
 	check_dnsmasq_start_gate(EBUSY, 0);
 	check_dnsmasq_start_gate(EIO, 0);
 	check_dnsmasq_start_gate(-1, 0);
+	test_ipv6_restart_first_failure_errno_survives_later_operations();
 	test_lan_snapshot_failure_prevents_global_address_flush();
 	test_lan_snapshot_precedes_flush_and_flush_error_is_separate();
 	test_lan_snapshot_flush_gate_rejects_missing_callbacks();
+	puts("IPv6 restart first-failure errno policy: PASS");
 	puts("IPv6 LAN snapshot-before-global-flush policy: PASS");
 	puts("IPv6 restart runtime-mode and DHCPv6 stop-failure policy: PASS");
 	puts("IPv6 restart runtime-mode, DHCPv6 stop-failure and DNSMasq stop gate policy: PASS");
