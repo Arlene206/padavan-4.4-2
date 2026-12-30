@@ -1,3 +1,12 @@
+## 2026-12-31 02:24 UTC+8 — Propagate USB message failures without false switch success
+
+- Review found that `switchSendMessage()` used one return code/cleanup path for generic message-exchange failures and physical device disappearance; its five callers in `main()` ignored the return value. `checkSuccess()` intentionally treats `devh == NULL` as an expected detach when no explicit target ID is configured, so malformed hex, short writes, failed interface claims, failed halt recovery or short CSW reads could be mistaken for a successful switch.
+- Another failure-path hazard: after `switchSendMessage()` closes `devh`, the main flow could continue into configuration/alternate-setting and an unconditional `libusb_close(devh)`, despite the handle being NULL.
+- Change `sendMessage()` to return 1 only for `LIBUSB_ERROR_NO_DEVICE`, -1 for malformed payloads and failed/short writes, and 0 only for complete writes. `switchSendMessage()` now returns 2 for actual device disappearance, -1 for generic errors, and 1 on completed message exchange. All five main call sites capture the status; generic failure prints the system-mode failure result, closes resources, and exits before configuration or success detection. Configuration/AltSetting refuse a missing handle; main cleanup checks for non-NULL before closing.
+- Extended the Python source contract to require status distinction, all five captured call sites, the early main failure gate, and NULL-handle guards. Existing ASan/UBSan policy tests continue to cover write/read transfer-length logic. No local compiler run.
+- Parent `3221776...` exact USB #52811481078 PASS, Process #52811481127 PASS and NVRAM #52811481098 PASS; XY-C1 #52811481341 still IN_PROGRESS before this change. New exact-SHA Actions pending. No firmware L3 or physical router L4 claim.
+- Paths: `trunk/user/usb-modeswitch/usb_modeswitch.c`, `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `3221776b23b4752623ce7c8086c56fbcb4c18274`.
+
 ## 2026-12-31 02:18 UTC+8 — Reject short UFI command-status responses
 
 - The UFI CSW read requests 13 bytes, but switchSendMessage() previously accessed ByteString[12] after any nonnegative return. usb_bulk_io() reports actual byte counts for completed/timeout-with-data transfers, so a short response could leave the status byte stale from earlier message contents and be mistaken for a valid CSW.

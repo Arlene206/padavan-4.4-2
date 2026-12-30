@@ -539,6 +539,7 @@ int main(int argc, char **argv)
 {
 	int ret=0, numDefaults=0, sonySuccess=0, i;
 	int defaultClass=0, interfaceClass=0, currentConfigVal=0;
+	int message_status = 0;
 	struct libusb_device_descriptor descriptor;
 	enum libusb_error libusbError;
 
@@ -895,22 +896,22 @@ int main(int argc, char **argv)
 		if (MessageContent[0] != '\0')
 			strcpy(Messages[4], MessageContent);
 
-		switchSendMessage();
+		message_status = switchSendMessage();
 	} else if (ModeMap & HUAWEINEW_MODE) {
 		SHOW_PROGRESS(output,"Using standard Huawei switching message\n");
 		detachDrivers();
 		strcpy(Messages[0],"55534243123456780000000000000011062000000101000100000000000000");
-		switchSendMessage();
+		message_status = switchSendMessage();
 	} else if (ModeMap & HUAWEIALT_MODE) {
 		SHOW_PROGRESS(output,"Using alternative Huawei switching message\n");
 		detachDrivers();
 		strcpy(Messages[0],"55534243123456780000000000000011063000000000010000000000000000");
-		switchSendMessage();
+		message_status = switchSendMessage();
 	} else if (ModeMap & OPTION_MODE) {
 		SHOW_PROGRESS(output,"Using standard Option switching message\n");
 		detachDrivers();
 		strcpy(Messages[0],"55534243123456780000000000000601000000000000000000000000000000");
-		switchSendMessage();
+		message_status = switchSendMessage();
 	} else if (strlen(MessageContent)) {
 		detachDrivers();
 		strcpy(Messages[0],MessageContent);
@@ -918,7 +919,14 @@ int main(int argc, char **argv)
 			strcpy(Messages[1], MessageContent2);
 		if (MessageContent3[0] != '\0')
 			strcpy(Messages[2], MessageContent3);
-		switchSendMessage();
+		message_status = switchSendMessage();
+	}
+
+	if (message_status < 0) {
+		if (sysmode)
+			printf("fail:\n");
+		close_all();
+		return EXIT_FAILURE;
 	}
 
 	if (Configuration > 0) {
@@ -943,7 +951,7 @@ int main(int argc, char **argv)
 	}
 
 	/* No "removal" check if these are set */
-	if ((Configuration > 0 || AltSetting > -1) && !ResetUSB) {
+	if (devh != NULL && (Configuration > 0 || AltSetting > -1) && !ResetUSB) {
 		libusb_close(devh);
 		devh = NULL;
 	}
@@ -1270,12 +1278,15 @@ int switchSendMessage ()
 	int ret, i;
 	int retries = 1;
 	int clear_status;
+	int send_status;
 
 	SHOW_PROGRESS(output,"Set up interface %d\n", Interface);
 	ret = libusb_claim_interface(devh, Interface);
+	if (ret == LIBUSB_ERROR_NO_DEVICE)
+		goto device_gone;
 	if (ret != 0) {
-		SHOW_PROGRESS(output," Could not claim interface (error %d). Skip message sending\n", ret);
-		return 0;
+		SHOW_PROGRESS(output," Could not claim interface (error %d). Abort message sending\n", ret);
+		goto failure;
 	}
 
 	SHOW_PROGRESS(output,"Use endpoint 0x%02x for message sending ...\n", MessageEndpoint);
@@ -1286,8 +1297,11 @@ int switchSendMessage ()
 		if (strlen(Messages[i]) == 0)
 			break;
 
-		if (sendMessage(Messages[i], i+1))
-			goto skip;
+		send_status = sendMessage(Messages[i], i+1);
+		if (send_status == 1)
+			goto device_gone;
+		if (send_status < 0)
+			goto failure;
 
 		if (strstr(Messages[i], cmdHead) != NULL) {
 			SHOW_PROGRESS(output,"Read the response to message %d (CSW) ...\n", i+1);
@@ -1297,21 +1311,25 @@ retry_response:
 				    ret, LIBUSB_ERROR_PIPE, &retries)) {
 				SHOW_PROGRESS(output,"\nResponse endpoint stalled. Resetting ...\n");
 				clear_status = libusb_clear_halt(devh, ResponseEndpoint);
+				if (clear_status == LIBUSB_ERROR_NO_DEVICE)
+					goto device_gone;
 				if (clear_status != 0) {
 					SHOW_PROGRESS(output,
 						      " Could not clear response endpoint halt (error %d)\n",
 						      clear_status);
-					goto skip;
+					goto failure;
 				}
 				/* Retry only the response read; do not replay prior UFI commands. */
 				goto retry_response;
 			}
+			if (ret == LIBUSB_ERROR_NO_DEVICE)
+				goto device_gone;
 			if (!usb_modeswitch_bulk_read_is_complete(ret, 13)) {
 				if (ret >= 0)
 					SHOW_PROGRESS(output,
 						      "\nResponse was short (%d of 13 bytes)\n",
 						      ret);
-				goto skip;
+				goto failure;
 			}
 			SHOW_PROGRESS(output,", status %d", ByteString[12]);
 		}
@@ -1333,21 +1351,39 @@ retry_response:
 		wait_for_release_delay();
 	}
 	ret = libusb_release_interface(devh, Interface);
-	if (ret)
-		goto skip;
+	if (ret == LIBUSB_ERROR_NO_DEVICE)
+		goto device_gone;
+	if (ret != 0) {
+		SHOW_PROGRESS(output," Could not release interface after message exchange (error %d)\n", ret);
+		goto failure;
+	}
 	return 1;
 
-skip:
-	SHOW_PROGRESS(output," Message exchange failed; skip any further commands\n");
-	libusb_close(devh);
-	devh = NULL;
+device_gone:
+	SHOW_PROGRESS(output," Device disappeared during message exchange\n");
+	if (devh != NULL) {
+		libusb_close(devh);
+		devh = NULL;
+	}
 	return 2;
+
+failure:
+	SHOW_PROGRESS(output," Message exchange failed; abort switching without claiming success\n");
+	if (devh != NULL) {
+		libusb_close(devh);
+		devh = NULL;
+	}
+	return -1;
 }
 
 int switchConfiguration ()
 {
 	int ret;
 
+	if (!devh) {
+		SHOW_PROGRESS(output," Cannot change configuration without an active device handle. Skip\n");
+		return 0;
+	}
 	SHOW_PROGRESS(output,"Change configuration to %i ...\n", Configuration);
 	detachDrivers();
 //	ret = libusb_set_configuration(devh, -1);
@@ -1373,6 +1409,10 @@ int switchConfiguration ()
 int switchAltSetting ()
 {
 	int ret;
+	if (!devh) {
+		SHOW_PROGRESS(output," Cannot change alternate setting without an active device handle. Skip\n");
+		return 0;
+	}
 	SHOW_PROGRESS(output,"Change to alt setting %i ...\n", AltSetting);
 	ret = libusb_claim_interface(devh, Interface);
 	if (ret < 0) {
@@ -1882,14 +1922,13 @@ int sendMessage(char* message, int count)
 
 	if (strlen(message) % 2 != 0) {
 		fprintf(stderr, "Error: MessageContent %d hex string has uneven length. Skipping ...\n", count);
-		return 1;
+		return -1;
 	}
 	message_length = strlen(message) / 2;
 	if ( hexstr2bin(message, ByteString, message_length) == -1) {
 		fprintf(stderr, "Error: MessageContent %d %s\n is not a hex string. Skipping ...\n",
 				count, MessageContent);
-
-		return 1;
+		return -1;
 	}
 	SHOW_PROGRESS(output,"Trying to send message %d to endpoint 0x%02x ...\n", count, MessageEndpoint);
 	fflush(output);
@@ -1900,7 +1939,7 @@ int sendMessage(char* message, int count)
 		fprintf(stderr,
 			"Error: MessageContent %d write incomplete (result %d, expected %d bytes). Abort\n",
 			count, ret, message_length);
-		return 1;
+		return -1;
 	}
 
 	return 0;

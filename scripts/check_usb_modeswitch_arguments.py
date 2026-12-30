@@ -491,12 +491,12 @@ send_message = source[send_message_start:send_message_end]
 write_call = send_message.index("ret = write_bulk(MessageEndpoint, ByteString, message_length);")
 device_guard = send_message.index("if (ret == LIBUSB_ERROR_NO_DEVICE)", write_call)
 complete_guard = send_message.index("usb_modeswitch_bulk_write_is_complete(ret, message_length)", device_guard)
-failure_return = send_message.index("return 1;", complete_guard)
+failure_return = send_message.index("return -1;", complete_guard)
 success_return = send_message.index("return 0;", failure_return)
 if not write_call < device_guard < complete_guard < failure_return < success_return:
     fail("sendMessage must reject every failed or short bulk write before reporting success")
-if "Message exchange failed; skip any further commands" not in source:
-    fail("failed message writes must not be reported as successful device disappearance")
+if "Message exchange failed; abort switching without claiming success" not in source:
+    fail("generic message errors must not be reported as device disappearance or switch success")
 switch_send_start = source.index("int switchSendMessage ()")
 switch_send_end = source.index("int switchConfiguration", switch_send_start)
 switch_send = source[switch_send_start:switch_send_end]
@@ -510,7 +510,7 @@ clear_response = response_body.index("libusb_clear_halt(devh, ResponseEndpoint)"
 clear_failure = response_body.index("if (clear_status != 0)", clear_response)
 retry_read = response_body.index("goto retry_response;", clear_failure)
 read_complete = response_body.index("if (!usb_modeswitch_bulk_read_is_complete(ret, 13))", retry_read)
-read_abort = response_body.index("goto skip;", read_complete)
+read_abort = response_body.index("goto failure;", read_complete)
 read_status = response_body.index('SHOW_PROGRESS(output,", status %d", ByteString[12]);', read_abort)
 if not response_branch < response_end or not read_label < read_call < retry_policy < clear_response < clear_failure < retry_read < read_complete < read_abort < read_status:
     fail("a response PIPE must retry only the current read and require all 13 CSW bytes before status access")
@@ -518,8 +518,43 @@ if "goto retry;" in switch_send or "\nretry:" in switch_send:
     fail("response recovery must not replay earlier UFI message writes")
 if "LIBUSB_ERROR_PIPE" not in response_body or "MessageEndpoint" in response_body:
     fail("bulk-read retry must use LIBUSB_ERROR_PIPE and clear ResponseEndpoint only")
-if "goto skip;" not in response_body[clear_failure:retry_read]:
+if "goto failure;" not in response_body[clear_failure:retry_read]:
     fail("failed response endpoint halt recovery must abort without another read")
+
+send_message_start = source.index("int sendMessage(char* message, int count)")
+send_message_end = source.index("int checkSuccess()", send_message_start)
+send_message = source[send_message_start:send_message_end]
+if send_message.count("return 1;") != 1 or "return -1;" not in send_message:
+    fail("sendMessage must distinguish physical device disappearance from local/transfer failure")
+switch_send_start = source.index("int switchSendMessage ()")
+switch_send_end = source.index("int switchConfiguration", switch_send_start)
+switch_send = source[switch_send_start:switch_send_end]
+for required in ("send_status == 1", "send_status < 0", "goto device_gone;", "goto failure;", "return 2;", "return -1;"):
+    if required not in switch_send:
+        fail("switchSendMessage must separate device disappearance from message-exchange failure")
+main_start = source.index("int main(int argc, char **argv)")
+main_end = source.index("/* Get descriptor strings", main_start)
+main_body = source[main_start:main_end]
+if main_body.count("message_status = switchSendMessage();") != 5 or "switchSendMessage();" in main_body.replace("message_status = switchSendMessage();", ""):
+    fail("main must capture every message-send result")
+message_failure_gate = main_body.index("if (message_status < 0)")
+configuration_start = main_body.index("if (Configuration > 0)")
+if message_failure_gate > configuration_start or "return EXIT_FAILURE;" not in main_body[message_failure_gate:configuration_start]:
+    fail("message exchange failures must terminate before configuration or success detection")
+configuration_start = source.index("int switchConfiguration ()")
+configuration_end = source.index("int switchAltSetting ()", configuration_start)
+configuration_body = source[configuration_start:configuration_end]
+if not (configuration_body.index("if (!devh)") < configuration_body.index("libusb_set_configuration")):
+    fail("switchConfiguration must reject a missing device handle before libusb calls")
+alt_start = source.index("int switchAltSetting ()")
+alt_end = source.index("void switchHuaweiMode", alt_start)
+alt_body = source[alt_start:alt_end]
+if not (alt_body.index("if (!devh)") < alt_body.index("libusb_claim_interface")):
+    fail("switchAltSetting must reject a missing device handle before libusb calls")
+
+if "if (devh != NULL && (Configuration > 0 || AltSetting > -1) && !ResetUSB)" not in main_body:
+    fail("post-switch cleanup must not close a NULL libusb device handle")
+
 action_start = source.index("void switchActionMode ()")
 action_end = source.index("void switchSequansMode()", action_start)
 action_mode = source[action_start:action_end]
