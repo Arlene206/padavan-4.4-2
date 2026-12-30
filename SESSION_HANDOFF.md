@@ -57,9 +57,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process inventory and AI handoff Actions for the firmware-notification checker correction. The parent Process run #52686520463 reached its final notification source checker and failed only because that checker expected the old direct Shadowsocks restore eval.
-2. Confirm the helper-based Shadowsocks firmware-restore source contract passes, including clear/capture/normalize/log/errno-restore ordering. Recheck any still-pending independent runs from SHA e482f6ce.
-3. Continue caller-backed status-domain review only when the caller consumes errno-style results. Preserve FRP role authorization, protected-listener gates, firmware snapshots/postconditions, process tri-state, lifecycle locks and fail-closed teardown. Do not change void/fire-and-forget start_ddnsto().
+1. Inspect exact-head Process inventory, XY-C1 firmware validation and AI handoff Actions for the AdGuardHome matcher correction. The 48836fe parent XY-C1 run failed only at the notification checker’s stale direct AdGuardHome eval assertion after its firmware-update stop-policy C regression passed.
+2. Confirm the AdGuardHome callback dispatch and helper clear/eval/capture/normalize/log/errno-restore sequence pass; recheck Process inventory #52687084336, which was running Transmission stop-signal startup-NVRAM validation at last check.
+3. Continue caller-backed status-domain review only when the caller consumes errno-style results. Preserve FRP authorization, protected-listener gates, firmware snapshots/postconditions, process tri-state, lifecycle locks and fail-closed teardown. Do not change void/fire-and-forget start_ddnsto().
 
 ## Mandatory handoff checkpoint
 

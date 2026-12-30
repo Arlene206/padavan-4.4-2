@@ -558,7 +558,38 @@ assert adguard_service_compact.index("if(config_status!=0)") < adguard_service_c
 assert adguard_service_compact.index("if(adg_mode!=1)") < adguard_service_compact.index(
     'services_protected_listener_start_status("AdGuardHome")'
 )
-assert 'eval("/usr/bin/adguardhome.sh","start")' in adguard_service_compact
+assert 'returnadguardhome_run_action("start");' in adguard_service_compact
+assert 'eval("/usr/bin/adguardhome.sh","start")' not in adguard_service_compact
+adguard_restore_helper = block(
+    services_source, "adguardhome_run_action(const char *action)"
+)
+adguard_restore_helper_compact = "".join(adguard_restore_helper.split())
+adguard_clear = adguard_restore_helper.index("errno = 0;")
+adguard_launch = adguard_restore_helper.index(
+    'launch_status = eval("/usr/bin/adguardhome.sh", action);',
+    adguard_clear,
+)
+adguard_capture = adguard_restore_helper.index(
+    "launch_errno = errno;", adguard_launch
+)
+adguard_success = adguard_restore_helper.index(
+    "if (launch_status == 0)", adguard_capture
+)
+adguard_normalize = adguard_restore_helper.index(
+    "failure_errno = rc_service_eval_failure_errno(", adguard_success
+)
+adguard_log = adguard_restore_helper.index("logmessage(LOGNAME,", adguard_normalize)
+adguard_errno = adguard_restore_helper.index(
+    "errno = failure_errno;", adguard_log
+)
+adguard_failure_return = adguard_restore_helper.index(
+    "return failure_errno;", adguard_errno
+)
+assert (
+    adguard_clear < adguard_launch < adguard_capture < adguard_success
+    < adguard_normalize < adguard_log < adguard_errno < adguard_failure_return
+)
+assert "returnlaunch_status;" not in adguard_restore_helper_compact
 detect_internet_starter = block(rc_source, "firmware_update_start_detect_internet(void)")
 networkmap_starter = block(rc_source, "firmware_update_start_networkmap(void)")
 assert "notify_run_detect_internet(0)" in detect_internet_starter

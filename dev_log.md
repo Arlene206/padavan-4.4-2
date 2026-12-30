@@ -1,3 +1,11 @@
+## 2026-12-29 — Align AdGuardHome firmware restore source contract
+
+- Exact SHA 48836fe6a5d5b6f4932a50d8498d8e435fd62ac9 XY-C1 firmware validation run #52687084319 completed the firmware compilation, then failed in `scripts/check_firmware_update_notification.py:561`: the source checker still expected direct `eval("/usr/bin/adguardhome.sh","start")`, but `start_adguardhome()` now correctly dispatches through `adguardhome_run_action("start")`. The preceding firmware-update stop-policy C regression passed.
+- Updated the notification checker to require the adapter dispatch, reject the obsolete direct eval, and verify errno clear → eval → capture → success → normalize → log → errno restore → normalized return. The shared checker is used by Process inventory and XY-C1 validation, so this fixes both relevant workflows.
+- This is checker/docs-only; no firmware source changed. Exact-SHA Process inventory #52687084336 was still in progress at Transmission startup NVRAM-read failure validation without failed steps at last check. On parent SHA 48836fe, MiniUPnP safety checks, 802.1x, AI handoff and HTTPD security had PASS results. No local firmware image or router hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Update firmware notification checker for Shadowsocks restore adapter
 
 - Exact SHA e482f6ce6060df6bbe610f0f88d580471a858292 Process inventory run #52686520463 passed all preceding process, snapshot/rollback, Transmission fail-closed, WireGuard, ZeroTier and storage regressions, then failed at `scripts/check_firmware_update_notification.py:183`. The check still required a direct Shadowsocks `eval(..., "start-for-firmware-restore")`, but production now routes the operation through `services_eval_script_action_status()`.
