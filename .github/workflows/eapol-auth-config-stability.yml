@@ -66,6 +66,7 @@ jobs:
           retry_test = (root / "tests/rc_io_retry_policy.c").read_text()
           start_policy = (root / "eapol_start_policy.h").read_text()
           start_test = (root / "tests/eapol_start_policy.c").read_text()
+          status_policy = (root / "service_start_status.h").read_text()
           backup_policy = (root / "eapol_config_backup_policy.h").read_text()
           backup_test = (root / "tests/eapol_config_backup_policy.c").read_text()
 
@@ -122,6 +123,7 @@ jobs:
           for marker in ("test_failed_launch_cleans_up_and_preserves_errno",
                          "test_cleanup_failure_does_not_mask_launch_error",
                          "test_failed_start_recovery_requires_confirmed_cleanup",
+                         "test_eapol_eval_wait_status_errno_normalization",
                          "test_success_skips_cleanup"):
               assert marker in start_test and marker + "() == 0" in start_test
           assert "wpa_eapol_config_write_quoted(" in policy
@@ -194,7 +196,13 @@ jobs:
           assert start.rindex("wpa_eapol_config_backup_discard(") > cli_restore
           eval_wrapper = body(auth, "eapol_eval_argv(")
           stop_wrapper = body(auth, "eapol_stop_rollback(")
-          assert "return _eval((char **)context, NULL, 0, NULL)" in eval_wrapper
+          assert "errno = 0;" in eval_wrapper
+          assert "launch_status = _eval((char **)context, NULL, 0, NULL);" in eval_wrapper
+          assert "launch_errno = errno;" in eval_wrapper
+          assert "errno = rc_service_eval_failure_errno(launch_status, launch_errno);" in eval_wrapper
+          assert "return launch_status;" in eval_wrapper
+          assert "rc_service_eval_failure_errno" in status_policy
+          assert eval_wrapper.index("errno = 0;") < eval_wrapper.index("launch_status = _eval(") < eval_wrapper.index("launch_errno = errno;") < eval_wrapper.index("errno = rc_service_eval_failure_errno(") < eval_wrapper.index("return launch_status;")
           assert "return stop_auth_eapol()" in stop_wrapper
           assert "errno = start_errno" in start_policy
           assert "if (ret != 0)" in start

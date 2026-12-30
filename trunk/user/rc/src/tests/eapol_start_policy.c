@@ -2,6 +2,7 @@
 #include <errno.h>
 
 #include "eapol_start_policy.h"
+#include "service_start_status.h"
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -159,8 +160,21 @@ test_failed_start_recovery_requires_confirmed_cleanup(void)
     return 0;
 }
 
+static int
+test_eapol_eval_wait_status_errno_normalization(void)
+{
+    CHECK(rc_service_eval_failure_errno(0, 0) == 0);
+    CHECK(rc_service_eval_failure_errno(1, 0) == EIO);
+    CHECK(rc_service_eval_failure_errno(256, 0) == EIO);
+    CHECK(rc_service_eval_failure_errno(1, ENOENT) == ENOENT);
+    CHECK(rc_service_eval_failure_errno(-1, 0) == EIO);
+    CHECK(rc_service_eval_failure_errno(-1, ECHILD) == ECHILD);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_failed_start_recovery_requires_confirmed_cleanup() == 0);
+    CHECK(test_eapol_eval_wait_status_errno_normalization() == 0);
     CHECK(test_failed_launch_cleans_up_and_preserves_errno() == 0);
     CHECK(test_cleanup_failure_does_not_mask_launch_error() == 0);
     CHECK(test_success_skips_cleanup() == 0);

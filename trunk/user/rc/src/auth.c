@@ -289,11 +289,18 @@ int stop_auth_eapol(void)
 static int
 eapol_eval_argv(void *context)
 {
+    int launch_status, launch_errno;
+
     if (!context) {
         errno = EINVAL;
         return EINVAL;
     }
-    return _eval((char **)context, NULL, 0, NULL);
+
+    errno = 0;
+    launch_status = _eval((char **)context, NULL, 0, NULL);
+    launch_errno = errno;
+    errno = rc_service_eval_failure_errno(launch_status, launch_errno);
+    return launch_status;
 }
 
 static int

@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the Aliddns/Shadowsocks checker-contract repair: `f252b2d414f7139b76b96bb2fbf0a1c0226676af`. This main-only Git Data slice updates both checkers, newest-first development log and this handoff in one complete tree; update `main` only with non-forced expected-SHA compare-and-swap. Frozen backup remains read-only.
+- Main parent SHA for the EAPoL wait-status/errno fix: `d549cb02278c94bef35337addf720ff6706c30f4`. This main-only Git Data commit updates `auth.c`, the EAPoL unit test, the EAPoL workflow, dev log and handoff in one complete tree; advance `main` only with non-forced expected-SHA compare-and-swap. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Repair the two latest checker false positives on main parent `f252b2d414f7139b76b96bb2fbf0a1c0226676af`: Aliddns is a helper-owned normalized launcher, not a direct `eval()` caller; Shadowsocks stop/start/restart are routed through `services_eval_script_action_status()`, not raw `eval()`. Next independent production fix: normalize raw `_eval()` wait status in the EAPoL callback before the generic rollback policy captures errno.
+Fix the EAPoL production errno bug: `eapol_eval_argv()` must normalize `_eval()`'s raw child wait status before `wpa_eapol_start_with_rollback()` captures errno. The adapter now uses `rc_service_eval_failure_errno()` while preserving raw operation status; GNU89 regression cases and workflow assertions are added. Separately verify the Aliddns/Shadowsocks checker repair Actions on parent `f252b2d414f7139b76b96bb2fbf0a1c0226676af`.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -32,6 +32,21 @@ That commit then exposed TTYD and script-launch errno multiline false positives,
 The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
 
 ## Verification boundary
+
+### Exact-head Actions — checker commit `d549cb02278c94bef35337addf720ff6706c30f4`
+
+- Process inventory/lifecycle #52711209582: **IN_PROGRESS** at last check.
+- USB storage hotplug #52711209655: **IN_PROGRESS** at last check.
+- Service lifecycle ESRCH #52711209681, XY-C1 host validation #52711209593 and several MiniUPnP/HTTPD/802.1x runs were still queued/in progress at last check; no result inferred.
+- This commit is the source-contract repair for the Aliddns helper-owned launcher and normalized Shadowsocks stop/start/restart calls. Exact-SHA Process and Storage results must be checked before calling the checker slice closed.
+
+### Exact-head Actions — parent `f252b2d414f7139b76b96bb2fbf0a1c0226676af`
+
+- Process inventory/lifecycle #52710335203: **FAIL**, job #163130721466; stale Aliddns raw-`eval()` assertion in `start_aliddns(void)`.
+- USB storage hotplug #52710337095: **FAIL**, job #163130727535; stale Shadowsocks raw-`eval()` assertion for `stop_ss()`.
+- XY-C1 #52710335271: host checks **SUCCESS**; `Build XY-C1`, TRX verification and artifact upload **SKIPPED**. No new L3 evidence.
+- The other 11 returned push workflows **SUCCESS**.
+
 
 ### Exact-head Actions — parent `f252b2d414f7139b76b96bb2fbf0a1c0226676af`
 
@@ -106,11 +121,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` to resolve this Aliddns/Shadowsocks checker repair's exact SHA, then inspect Process inventory and USB storage exact-head Actions. If either remains red, read the complete failed job log and repair the first real assertion or product defect.
-2. Preserve Aliddns's `aliddns_run_action()` raw-child-status normalization and Shadowsocks's `services_eval_script_action_status()` stop/start/restart calls. Do not reintroduce stale raw-`eval()` checker expectations.
-3. Fix the independently confirmed EAPoL adapter bug: `eapol_eval_argv()` currently returns raw `_eval()` wait status with potentially zero errno, and `wpa_eapol_start_with_rollback()` can misinterpret a positive child exit code as errno. Normalize the adapter errno with `rc_service_eval_failure_errno()`, add GNU89 policy regression coverage and update `eapol-auth-config-stability.yml` source-contract assertions.
-4. Continue caller-backed RC lifecycle review; retain FRP raw stop status plus normalized errno side channel, SCUT/MentoHUST/ZeroTier wrappers and TTYD dedicated normalized-action contract.
-5. No branches/PR-based development or frozen-backup writes. L3 remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); #52710335271 skipped Build/TRX/artifact. Physical-router L4 remains NOT VERIFIED.
+1. Resolve the exact SHA for the EAPoL fix from live `main`; inspect the `eapol-auth-config-stability` workflow and its GNU89/ASAN/UBSAN test result. Fix any genuine compiler/test/contract failure on that SHA.
+2. Check Process inventory #52711209582 and USB storage #52711209655 for checker commit `d549cb02278c94bef35337addf720ff6706c30f4`; both were in progress when this handoff was written.
+3. Preserve the EAPoL contract: `eapol_eval_argv()` returns raw launch status but always sets errno via `rc_service_eval_failure_errno()`; the rollback policy captures/restores that errno after cleanup. Do not change raw status semantics.
+4. Continue caller-backed lifecycle audit; keep FRP raw stop result + errno side channel, Aliddns helper-owned launch normalization, Shadowsocks/SCUT/MentoHUST/ZeroTier/TTYD normalized launch wrappers.
+5. No branch/PR development or frozen-backup writes. L3 firmware proof remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); #52710335271 had host checks only and skipped TRX/artifact. Physical-router L4 NOT VERIFIED.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

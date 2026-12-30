@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize EAPoL _eval() failure errno
+
+- Caller trace found a production defect in `eapol_eval_argv()`: it returned the raw positive child wait status from `_eval()` without normalizing errno. When the child exited nonzero but no syscall errno was captured, `wpa_eapol_start_with_rollback()` treated that positive exit code as errno (for example, exit status 1 became `EPERM`) instead of deterministic `EIO`.
+- The adapter now clears errno before launch, captures it immediately after `_eval()`, maps failure through the existing `rc_service_eval_failure_errno()`, stores that errno side channel, and still returns the raw operation status for rollback policy compatibility.
+- Added GNU89 unit coverage for success, several errno-less positive/negative wait statuses mapping to `EIO`, and preservation of captured `ENOENT/ECHILD`. Updated `eapol-auth-config-stability.yml` to pin adapter ordering and require the new test.
+- This is a production `auth.c` fix plus regression test/workflow, not a source-text-only correction. Exact-head Actions pending after commit; no local full test or MIPS/uClibc build was performed.
+- Independent Aliddns/Shadowsocks checker repair parent `f252b2d...` has Process inventory #52711209582 and USB storage #52711209655 in progress at last check; inspect their final results too.
+
 ## 2026-12-29 — Align Aliddns and Shadowsocks source-contract checks
 
 - Exact-head Process inventory/lifecycle #52710335203 on parent `f252b2d414f7139b76b96bb2fbf0a1c0226676af` failed at `start_aliddns(void)`: the generic direct `eval/_eval` table expected Aliddns's raw launcher and errno conversion inside the public start wrapper. Production correctly delegates all three actions to `aliddns_run_action()`, which captures child errno and applies `rc_service_eval_failure_errno()`. Removed the stale table entry and added dedicated assertions for the shared action helper plus start/stop/restart wrappers.
