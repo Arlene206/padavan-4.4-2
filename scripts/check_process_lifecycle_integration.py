@@ -1964,7 +1964,7 @@ assert "return start_status;" in aliddns_start
 aliddns_launch_call = 'start_status = eval("/usr/bin/aliddns.sh","start");'
 aliddns_launch_at = aliddns_start.index(aliddns_launch_call)
 aliddns_errno_at = aliddns_start.index(
-    "start_errno = rc_service_start_failure_errno(start_status, errno);",
+    "start_errno = rc_service_eval_failure_errno(start_status, errno);",
     aliddns_launch_at,
 )
 aliddns_log_at = aliddns_start.index(
@@ -2218,7 +2218,7 @@ assert klogd_launch_timeout_log < klogd_launch_timeout_restore < klogd_launch_ti
 syslogd_launch_call = "start_status = _eval(syslogd_argv, NULL, 0, NULL);"
 syslogd_launch_at = syslogd_start.index(syslogd_launch_call)
 syslogd_errno_at = syslogd_start.index(
-    "start_errno = rc_service_start_failure_errno(start_status, errno);",
+    "start_errno = rc_service_eval_failure_errno(start_status, errno);",
     syslogd_launch_at,
 )
 syslogd_restore_at = syslogd_start.index("errno = start_errno;", syslogd_errno_at)
