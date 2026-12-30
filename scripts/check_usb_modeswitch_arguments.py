@@ -476,6 +476,10 @@ if "usb_modeswitch_bulk_read_error_is_stall" not in transfer_policy or \
 if "usb_modeswitch_bulk_write_is_complete" not in transfer_policy or \
    "test_bulk_write_completion_policy" not in test:
     fail("complete bulk-write policy regression is missing")
+if "usb_modeswitch_bulk_read_is_complete" not in transfer_policy or \
+   "test_bulk_read_completion_policy" not in test:
+    fail("complete command-status read policy regression is missing")
+
 write_bulk_start = source.index("int write_bulk(")
 write_bulk_end = source.index("int read_bulk(", write_bulk_start)
 write_bulk = source[write_bulk_start:write_bulk_end]
@@ -505,9 +509,11 @@ retry_policy = response_body.index("usb_modeswitch_bulk_read_retry_available(")
 clear_response = response_body.index("libusb_clear_halt(devh, ResponseEndpoint)", retry_policy)
 clear_failure = response_body.index("if (clear_status != 0)", clear_response)
 retry_read = response_body.index("goto retry_response;", clear_failure)
-read_failure = response_body.index("if (ret < 0)", retry_read)
-if not response_branch < response_end or not read_label < read_call < retry_policy < clear_response < clear_failure < retry_read < read_failure:
-    fail("a response PIPE must clear ResponseEndpoint and retry only the current response read")
+read_complete = response_body.index("if (!usb_modeswitch_bulk_read_is_complete(ret, 13))", retry_read)
+read_abort = response_body.index("goto skip;", read_complete)
+read_status = response_body.index('SHOW_PROGRESS(output,", status %d", ByteString[12]);', read_abort)
+if not response_branch < response_end or not read_label < read_call < retry_policy < clear_response < clear_failure < retry_read < read_complete < read_abort < read_status:
+    fail("a response PIPE must retry only the current read and require all 13 CSW bytes before status access")
 if "goto retry;" in switch_send or "\nretry:" in switch_send:
     fail("response recovery must not replay earlier UFI message writes")
 if "LIBUSB_ERROR_PIPE" not in response_body or "MessageEndpoint" in response_body:

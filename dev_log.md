@@ -1,3 +1,11 @@
+## 2026-12-31 02:18 UTC+8 — Reject short UFI command-status responses
+
+- The UFI CSW read requests 13 bytes, but switchSendMessage() previously accessed ByteString[12] after any nonnegative return. usb_bulk_io() reports actual byte counts for completed/timeout-with-data transfers, so a short response could leave the status byte stale from earlier message contents and be mistaken for a valid CSW.
+- Keep synchronous PIPE recovery first, then require the response result to equal 13 before logging ByteString[12]. Any short/empty/oversized/negative non-retried result aborts through common device-handle cleanup.
+- Add usb_modeswitch_bulk_read_is_complete(), ASan/UBSan tests for exact, zero, short, oversized, negative and invalid request values, and a Python source contract requiring the length guard before status-byte access.
+- Parent complete-write commit a7caefb: exact USB #52811088511, XY-C1 #52811088652, Process #52811088774 and NVRAM #52811088803 were in progress at last poll. Response-only retry host workflow #52810539229 PASS on prior SHA 43868f2. No local compiler/router test or L3/L4 claim.
+- Paths: trunk/user/usb-modeswitch/usb_modeswitch.c, trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h, trunk/user/usb-modeswitch/tests/argument_bounds.c, scripts/check_usb_modeswitch_arguments.py, SESSION_HANDOFF.md, REFACTOR_ROADMAP.md, dev_log.md. Parent main SHA: a7caefb0d7c6e6af311164077e2d94c376bb9aee.
+
 ## 2026-12-31 02:16 UTC+8 — Require complete USB bulk-message writes
 
 - `write_bulk()` previously considered all nonnegative byte counts successful, while `sendMessage()` only rejected `LIBUSB_ERROR_NO_DEVICE`. A short bulk write or other negative libusb result could be treated as a transmitted command, followed by a response read or later message.

@@ -50,4 +50,16 @@ usb_modeswitch_bulk_write_is_complete(int transfer_result,
     return requested_length > 0 && transfer_result == requested_length;
 }
 
+
+/*
+ * A UFI command-status wrapper is valid only when all 13 bytes were read.
+ * Short timeout reads must not expose an old byte as the CSW status.
+ */
+static int
+usb_modeswitch_bulk_read_is_complete(int transfer_result,
+                                     int requested_length)
+{
+    return requested_length > 0 && transfer_result == requested_length;
+}
+
 #endif

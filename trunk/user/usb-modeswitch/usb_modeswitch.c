@@ -1293,9 +1293,6 @@ int switchSendMessage ()
 			SHOW_PROGRESS(output,"Read the response to message %d (CSW) ...\n", i+1);
 retry_response:
 			ret = read_bulk(ResponseEndpoint, ByteString, 13);
-			if (ret >= 0)
-				SHOW_PROGRESS(output,", status %d", ByteString[12]);
-
 			if (usb_modeswitch_bulk_read_retry_available(
 				    ret, LIBUSB_ERROR_PIPE, &retries)) {
 				SHOW_PROGRESS(output,"\nResponse endpoint stalled. Resetting ...\n");
@@ -1309,8 +1306,14 @@ retry_response:
 				/* Retry only the response read; do not replay prior UFI commands. */
 				goto retry_response;
 			}
-			if (ret < 0)
+			if (!usb_modeswitch_bulk_read_is_complete(ret, 13)) {
+				if (ret >= 0)
+					SHOW_PROGRESS(output,
+						      "\nResponse was short (%d of 13 bytes)\n",
+						      ret);
 				goto skip;
+			}
+			SHOW_PROGRESS(output,", status %d", ByteString[12]);
 		}
 		SHOW_PROGRESS(output,"\n");
 	}

@@ -539,6 +539,37 @@ test_bulk_write_completion_policy(void)
 
 
 static int
+test_bulk_read_completion_policy(void)
+{
+    enum {
+        TEST_LIBUSB_ERROR_NO_DEVICE = -4,
+        TEST_LIBUSB_ERROR_PIPE = -9,
+        TEST_LIBUSB_ERROR_TIMEOUT = -7
+    };
+
+    if (!usb_modeswitch_bulk_read_is_complete(13, 13))
+        return fail("a full 13-byte command-status response was rejected");
+    if (usb_modeswitch_bulk_read_is_complete(0, 13) ||
+        usb_modeswitch_bulk_read_is_complete(1, 13) ||
+        usb_modeswitch_bulk_read_is_complete(12, 13) ||
+        usb_modeswitch_bulk_read_is_complete(14, 13))
+        return fail("a short, empty or oversized command-status response was accepted");
+    if (usb_modeswitch_bulk_read_is_complete(
+            TEST_LIBUSB_ERROR_NO_DEVICE, 13) ||
+        usb_modeswitch_bulk_read_is_complete(
+            TEST_LIBUSB_ERROR_PIPE, 13) ||
+        usb_modeswitch_bulk_read_is_complete(
+            TEST_LIBUSB_ERROR_TIMEOUT, 13))
+        return fail("a negative response-read error was accepted");
+    if (usb_modeswitch_bulk_read_is_complete(0, 0) ||
+        usb_modeswitch_bulk_read_is_complete(1, -1))
+        return fail("a zero or negative requested response length was accepted");
+
+    return 0;
+}
+
+
+static int
 test_config_parameter_capacity_policy(void)
 {
     if (!usb_modeswitch_config_parameter_slot_available(0U, 50U) ||
@@ -1119,6 +1150,9 @@ main(void)
     if (test_bulk_write_completion_policy() != 0)
         return 1;
     puts("USB modeswitch complete bulk-write policy: PASS");
+    if (test_bulk_read_completion_policy() != 0)
+        return 1;
+    puts("USB modeswitch complete command-status read policy: PASS");
     if (test_config_parameter_capacity_policy() != 0)
         return 1;
     puts("USB modeswitch config parameter capacity policy: PASS");

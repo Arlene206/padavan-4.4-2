@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this USB modeswitch complete-write follow-up: `43868f2fcccd8924c372c9faeceadbce86dc1468`. Exact USB modeswitch argument-bounds workflow #52810539229 PASS (11/11 steps), Process inventory #52810539121 PASS, AI docs #52810539167 PASS, and all triggered MiniUPnP/HTTPD/802.1x checks PASS. XY-C1 #52810539110 and NVRAM audit #52810539104 were still IN_PROGRESS. NFS/storage/Dogcom regressions all PASS on their exact trees. Frozen backup remains read-only; no L3/L4 claim.
+- Main before this USB modeswitch CSW-length follow-up: a7caefb0d7c6e6af311164077e2d94c376bb9aee. Response-only retry host workflow #52810539229 PASS on 43868f2. Complete-write commit a7caefb: USB #52811088511, XY-C1 #52811088652, Process #52811088774 and NVRAM #52811088803 were pending/in progress at last poll. NFS/storage/Dogcom prior exact host checks PASS; frozen backup remains read-only. No L3/L4 claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -66,14 +66,17 @@ This repository is one continuing development stream across GPT conversations. R
 - Exact Dogcom workflow #52809468272 PASS on the dispatch-fix tree: the package build, C harness, valid config tests and malformed AUTH_VERSION/MAC/oversized-server/empty-PPPoE-hex cases under ASan/UBSan succeeded.
 - No local compiler run or MIPS firmware L3 / router L4 claim.
 
-### USB modeswitch transfer correctness — RESPONSE-ONLY RETRY HOST PASS; COMPLETE-WRITE FIX PENDING
+### USB modeswitch transfer correctness — RESPONSE-ONLY RETRY HOST PASS; SHORT-CSW FIX PENDING
 
-- `usb_bulk_io()` wraps synchronous `libusb_bulk_transfer()`; endpoint halt is `LIBUSB_ERROR_PIPE` (-9), not async `LIBUSB_TRANSFER_STALL` (4). Commit `43868f2fcccd8924c372c9faeceadbce86dc1468` scopes a one-time PIPE retry to the current response read: clear `ResponseEndpoint`, then re-read only that response. It never restarts the outer message loop and replays prior UFI writes.
-- Exact USB modeswitch workflow #52810539229 PASS on `43868f2...` (GNU89/libusb syntax, source checker and ASan/UBSan retry-budget regression). Process inventory #52810539121 and AI handoff docs #52810539167 also PASS; XY-C1 #52810539110 and NVRAM #52810539104 were IN_PROGRESS at last poll.
-- A separate defect remains in the write path: `write_bulk()` reported every nonnegative byte count as complete, and `sendMessage()` ignored negative transfer errors other than `LIBUSB_ERROR_NO_DEVICE`. Thus a partial message or another libusb failure could proceed to read the response and send later commands. This follow-up requires the returned byte count to equal the requested message length, rejects all negative/short results and uses a generic message-exchange failure cleanup diagnostic. The new sanitizer policy test covers exact, zero, short, oversized and negative results.
-- Exact Actions for this complete-write follow-up are pending; no local compiler/router test. Firmware L3 requires same-SHA Build/TRX/artifact; physical-router L4 NOT VERIFIED.
+- usb_bulk_io() wraps synchronous libusb_bulk_transfer(); endpoint halt is LIBUSB_ERROR_PIPE (-9), not async LIBUSB_TRANSFER_STALL (4). Commit 43868f2 scopes a one-time PIPE retry to the current response read: clear ResponseEndpoint, then re-read only that response. It never restarts the outer message loop and replays prior UFI writes.
+- Complete-write follow-up a7caefb requires the returned write byte count to equal the requested message length, and rejects negative or short results. Its exact USB #52811088511, XY-C1 #52811088652, Process #52811088774 and NVRAM #52811088803 were in progress at last poll.
+- A further concrete defect: the 13-byte UFI CSW path accessed ByteString[12] after any nonnegative read, so a short timeout/read could expose a stale status byte. This follow-up performs PIPE recovery first, then requires exactly 13 bytes before reading the status field. Short, empty, overlong or negative results abort through common cleanup. New ASan/UBSan policy cases and the Python source checker enforce this order.
+- Exact Actions for the short-CSW follow-up are pending; no local compiler/router test or current firmware L3 / physical L4 claim.
 
 ## Verification boundary
+
+- Latest previous exact host checks: response-only retry workflow #52810539229 PASS on 43868f2; NFS #52809635196, embedded storage #52809635309 and Dogcom #52809468272 PASS. Complete-write tree a7caefb triggered USB #52811088511, XY-C1 #52811088652, Process #52811088774 and NVRAM #52811088803; they were still pending/in progress at last poll. The short-CSW guard is a subsequent source change and needs its own exact-SHA Actions.
+
 
 - Latest exact-source host state on parent `43868f2fcccd8924c372c9faeceadbce86dc1468`: USB modeswitch argument-bounds #52810539229 PASS (all 11 steps), Process inventory #52810539121 PASS, AI docs #52810539167 PASS, MiniUPnP/HTTPD/802.1x checks PASS. XY-C1 Build #52810539110 and NVRAM audit #52810539104 were still running. The write-completion change below is a later independent source slice and requires its own exact-SHA Actions.
 
@@ -99,11 +102,11 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB modeswitch argument-bounds Actions for the complete-write follow-up. Require GNU89/libusb syntax, Python source-contract checks and ASan/UBSan full-length/short/error policy tests to PASS; diagnose any failure from job logs.
-2. Poll XY-C1 firmware and NVRAM checks for the same new source SHA. Firmware L3 requires Build + TRX verification + artifact upload on that exact SHA; never substitute the parent #52810539110, which predates this write-path change.
-3. Preserve the response-only PIPE retry fixed at `43868f2...` and host-verified by #52810539229; do not regress to outer-loop replay or repeat earlier UFI writes.
-4. Continue another independent caller-backed defect while Actions are pending; NFS fixture and Dogcom parser slices already have exact host PASS.
-5. Keep changes atomic with one complete Git tree and one commit; update main only with `force:false` and `expected_sha`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+1. Inspect exact-head USB modeswitch Actions for the 13-byte CSW completeness change. Require GNU89/libusb syntax, source checker and ASan/UBSan full/short/error response cases to PASS; inspect job logs and repair failures.
+2. Poll the complete-write parent a7caefb: USB #52811088511, XY-C1 #52811088652, Process #52811088774 and NVRAM #52811088803. These runs predate the CSW-length guard, so do not treat them as validation of the newer source.
+3. On the current SHA, require XY-C1 Build + TRX verification + artifact upload before claiming firmware L3; physical-router L4 remains NOT VERIFIED.
+4. Preserve exact-byte write validation and response-only PIPE retry. Do not accept partial writes, stale CSW status bytes or outer-loop replay of earlier UFI commands.
+5. Continue another independent source/test slice while Actions are pending. Keep commits atomic and use force:false with expected_sha; frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 remains read-only.
 
 
 ## Mandatory handoff checkpoint
