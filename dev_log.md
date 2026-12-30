@@ -1,3 +1,9 @@
+## 2026-12-30 — Normalize SmartDNS RC launcher wait statuses
+
+- Caller tracing confirmed SmartDNS stop results feed the protected-listener boot-containment and service-stop aggregate, while start/restart feed boot-start and RC notification status paths. All three wrappers returned raw positive `eval()` child wait statuses, which are not errno-style service results.
+- Added `APP_SMARTDNS` to the shared shell-action adapter compile guard and routed SmartDNS stop/start/restart through `services_eval_script_action_status()`. Kept the checked `sdns_enable` selector, disabled-start no-op, protected-listener authorization ordering and one-invocation shell restart transaction unchanged.
+- Updated the focused SmartDNS lifecycle checker and generic optional-app checker to enforce all three normalized action dispatches and the helper's wait-status-to-errno contract. Existing `service_start_status.c` covers child exit 37 mapping to EIO; the Process lifecycle regression workflow runs that C test and both updated source contracts on this commit.
+
 ## 2026-12-30 — Align lifecycle checkers with normalized launcher adapters
 
 - Exact-head push checks on `ed2700add5c675bc7f9846fa88e8d9e037e42bf8` exposed stale source expectations, not production regressions: ZeroTier's focused checker still expected the old helper feature guard / single-line call; AliyunDrive's focused checker compared multiline adapter calls without whitespace normalization; the PID 1 workflow still required raw ttyd, ZeroTier and AliyunDrive `eval()` returns after those callers had migrated to the shared errno adapter.

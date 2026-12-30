@@ -263,6 +263,13 @@ assert 'echo "bind-tcp" ":$sdns_port $ARGS_1"' in script
 assert 'echo "bind-tcp" "[::]:$sdns_port $ARGS_1"' in script
 assert 'ADDR=""' in script and 'ADDR="[::]"' in script
 assert '"bind $ADDR:$sdnse_port $ARGS_2"' in script
+smartdns_stop = body(
+    services_source, 'int stop_smartdns(void){', '\n}\n\nint start_smartdns'
+)
+smartdns_stop_compact = "".join(smartdns_stop.split())
+assert 'returnservices_eval_script_action_status("SmartDNS","/usr/bin/smartdns.sh","stop");' in smartdns_stop_compact
+assert "eval(" not in smartdns_stop
+
 smartdns_start = body(
     services_source, 'int start_smartdns(void){', '\n}\n\nint restart_smartdns'
 )
@@ -272,7 +279,8 @@ assert 'services_protected_listener_start_status("SmartDNS")' in smartdns_start_
 assert smartdns_start_compact.index("if(config_status!=0)") < smartdns_start_compact.index("if(smartdns_mode!=1)")
 assert smartdns_start_compact.index("if(smartdns_mode!=1)") < smartdns_start_compact.index(
     'services_protected_listener_start_status("SmartDNS")'
-) < smartdns_start_compact.index('eval("/usr/bin/smartdns.sh","start")')
+) < smartdns_start_compact.index('returnservices_eval_script_action_status("SmartDNS","/usr/bin/smartdns.sh","start");')
+assert "eval(" not in smartdns_start
 smartdns_restart = body(
     services_source, 'int restart_smartdns(void){', '\n}\n#endif'
 )
@@ -281,7 +289,8 @@ assert 'service_enabled_mode_status("SmartDNS","sdns_enable",&smartdns_mode)' in
 assert 'if(smartdns_mode==1)' in smartdns_restart_compact
 assert smartdns_restart_compact.index("if(config_status!=0)") < smartdns_restart_compact.index("if(smartdns_mode==1)") < smartdns_restart_compact.index(
     'services_protected_listener_start_status("SmartDNS")'
-) < smartdns_restart_compact.index('eval("/usr/bin/smartdns.sh","restart")')
+) < smartdns_restart_compact.index('returnservices_eval_script_action_status("SmartDNS","/usr/bin/smartdns.sh","restart");')
+assert "eval(" not in smartdns_restart
 protected_array_start = services_source.index(
     "services_protected_listener_boot_stop_functions[] = {"
 )
@@ -289,6 +298,17 @@ protected_array_end = services_source.index("};", protected_array_start)
 protected_stops = services_source[protected_array_start:protected_array_end]
 assert "#if defined(APP_SMARTDNS)" in protected_stops
 assert "stop_smartdns," in protected_stops
+services_source_compact = "".join(services_source.split())
+assert '#ifdefined(APP_SCUT)||defined(APP_MENTOHUST)||defined(APP_SHADOWSOCKS)||defined(APP_TTYD)||defined(APP_ZEROTIER)||defined(APP_ALDRIVER)||defined(APP_SMARTDNS)' in services_source_compact
+smartdns_action_helper = body(
+    services_source,
+    'services_eval_script_action_status(const char *service_name,',
+    '\n}\n#endif'
+)
+smartdns_action_helper_compact = "".join(smartdns_action_helper.split())
+assert 'launch_status=eval(script_path,action);' in smartdns_action_helper_compact
+assert 'failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);' in smartdns_action_helper_compact
+assert 'errno=failure_errno;returnfailure_errno;' in smartdns_action_helper_compact
 
 firewall_add = body(script, 'smartdns_firewall_add () {', '\\n}\\n\\nsmartdns_firewall_delete')
 firewall_delete = body(script, 'smartdns_firewall_delete () {', '\\n}\\n\\nChange_iptable')

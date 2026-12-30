@@ -2784,7 +2784,7 @@ restart_sshd(void)
 }
 #endif
 
-#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER)
+#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER) || defined(APP_SMARTDNS)
 static int
 services_eval_script_action_status(const char *service_name,
                                     const char *script_path,
@@ -3877,7 +3877,8 @@ update_adb(void)
 
 #if defined(APP_SMARTDNS)
 int stop_smartdns(void){
-	return eval("/usr/bin/smartdns.sh","stop");
+	return services_eval_script_action_status(
+		"SmartDNS", "/usr/bin/smartdns.sh", "stop");
 }
 
 int start_smartdns(void){
@@ -3895,7 +3896,8 @@ int start_smartdns(void){
 	if (listener_status != 0)
 		return listener_status;
 
-	return eval("/usr/bin/smartdns.sh","start");
+	return services_eval_script_action_status(
+		"SmartDNS", "/usr/bin/smartdns.sh", "start");
 }
 
 int restart_smartdns(void){
@@ -3913,7 +3915,8 @@ int restart_smartdns(void){
 	}
 
 	/* The shell lifecycle lock must cover the complete restart transaction. */
-	return eval("/usr/bin/smartdns.sh","restart");
+	return services_eval_script_action_status(
+		"SmartDNS", "/usr/bin/smartdns.sh", "restart");
 }
 #endif
 

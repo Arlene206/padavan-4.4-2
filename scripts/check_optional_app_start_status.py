@@ -908,8 +908,9 @@ def check_rc_optional_daemon_enable_reads():
     assert smartdns_read in smartdns_compact
     assert smartdns_compact.index(smartdns_read) < smartdns_compact.index("if(config_status!=0)")
     assert smartdns_compact.index("if(config_status!=0)") < smartdns_compact.index(
-        'returneval("/usr/bin/smartdns.sh","start");'
+        'returnservices_eval_script_action_status("SmartDNS","/usr/bin/smartdns.sh","start");'
     )
+    assert "eval(" not in smartdns_start
     assert "nvram_get_int(" not in smartdns_start
     assert "nvram_safe_get(" not in smartdns_start
 
