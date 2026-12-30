@@ -1,3 +1,10 @@
+## 2026-12-30 — Align telnetd and SSH launcher rollback matchers
+
+- On exact SHA `c0dd1f8b1bc3b0892563d860f4c5784ad94ee6e7`, Telnetd lifecycle run #52696238011 failed step 4 because its checker expected `telnetd_start_failure_recover(start_status, failure_errno, "launcher")`; production already normalizes the launcher wait status and passes `failure_errno` in both status/errno slots. SSH detached-start rollback run #52696237861 failed step 8 because its checker expected raw `start_status`; production correctly passes normalized `start_errno` to `sshd_start_failure_recover()`.
+- Updated only the two stale source assertions. The failures were checker drift, not production behavior. Process inventory/lifecycle run #52696238251 and the focused Shadowsocks action run #52696238153 were queued when checked; recheck them on the exact current head after this matcher correction.
+
+---
+
 ## 2026-12-30 — Normalize optional app shell lifecycle action status domains
 
 - Caller-backed review found remaining RC wrappers returning raw `eval()` wait statuses: SCUT/MentoHUST stop, TTYD stop/restart (start already normalized separately), Shadowsocks start/stop/restart, and Shadowsocks tunnel start/stop. A positive shell exit code can escape as a service status instead of an errno-style failure.

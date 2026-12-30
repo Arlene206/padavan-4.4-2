@@ -84,7 +84,7 @@ launch_reset = start.rindex("errno = 0;", 0, launch)
 launch_capture = start.index("failure_errno = rc_service_eval_failure_errno(start_status, errno);", launch)
 launch_log = start.index('logmessage(LOGNAME, "telnetd launcher failed', launch)
 launch_recovery = start.index(
-    'return telnetd_start_failure_recover(start_status, failure_errno, "launcher");',
+    'return telnetd_start_failure_recover(failure_errno, failure_errno, "launcher");',
     launch_log
 )
 wait = start.index('service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)')

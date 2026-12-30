@@ -76,7 +76,7 @@ restart_final_log = restart.index("SSH startup state is unknown (scan_error=%d)"
 restart_final_restore = restart.index("rc_service_lifecycle_restore_errno(inventory_errno);", restart_final_log)
 restart_final_return = restart.index("return -1;", restart_final_restore)
 assert restart_final_log < restart_final_restore < restart_final_return
-assert 'sshd_start_failure_recover(start_status, "launcher", NULL, NULL)' in start
+assert 'sshd_start_failure_recover(start_errno, "launcher", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(start_status, "initial startup", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(-1, "process inventory", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(start_status, "retry", NULL, NULL)' in start
