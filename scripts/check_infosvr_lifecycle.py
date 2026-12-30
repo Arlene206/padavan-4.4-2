@@ -117,8 +117,8 @@ launch_failure = start[launch_failure_start:launch_failure_end]
 assert running < unknown < launch_status < launch_log < launch_return
 assert "if (start_status != 0)" in start
 assert 'optional_daemon_rollback_failed_start("infosvr", -1, start_errno)' in launch_failure
-assert "start_errno = start_status > 0 ? EIO :" in launch_failure
-assert "rc_service_start_failure_errno(start_status, errno);" in launch_failure
+assert "start_errno = rc_service_eval_failure_errno(start_status, errno);" in launch_failure
+assert "rc_service_start_failure_errno(start_status, errno);" not in launch_failure
 assert "start_status, start_errno);" in launch_failure
 assert "return start_status;" not in launch_failure
 postcondition = function_body(policy, "infosvr_start_postcondition(")
