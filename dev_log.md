@@ -1,3 +1,10 @@
+## 2026-12-29 — Keep NDIS final-errno assertion anchored at the WAN return boundary
+
+- The Process lifecycle run compiled and executed `service_start_status.c` successfully, then failed in `check_modem_wan_start_status.py`: it used the first occurrence of the WAN errno-restore statement. The SYN-cookie fail-closed branch now has an earlier, correctly scoped restore after its error-marker publication, so the old checker compared that branch against the later NDIS status publication.
+- Changed the assertion to locate the final restore with `rindex`, retaining the required ordering after remote-service status publication and before the outer WAN return. This is a checker-only correction; the first-error runtime behavior is unchanged.
+  
+---
+
 ## 2026-12-29 — Align WAN VLAN source contract with errno-preserving abort
 
 - The WAN route regression suite found that `check_wan_vlan_setup.py` still required the TCP SYN-cookie failure branch to return the error-marker helper directly. The source now stores the published status, restores the original raw-sysctl errno after marker publication, and then returns it.

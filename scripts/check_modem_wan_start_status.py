@@ -802,8 +802,9 @@ ndis_errno_restore = (
 )
 assert ndis_errno_restore in wan_start
 ndis_remote_status = wan_start.index("*remote_service_status_out =")
+ndis_errno_restore_pos = wan_start.rindex(ndis_errno_restore)
 ndis_return = wan_start.rindex("return wan_start_status;")
-assert ndis_remote_status < wan_start.index(ndis_errno_restore) < ndis_return, (
+assert ndis_remote_status < ndis_errno_restore_pos < ndis_return, (
     "the outer WAN-start boundary must restore the first negative NDIS cause "
     "after later work and diagnostics, immediately before returning"
 )
