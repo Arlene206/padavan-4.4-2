@@ -902,6 +902,7 @@ wireless_mlme_radio_get_power(void *opaque, int *is_on)
 		logmessage(LOGNAME,
 			   "cannot snapshot %s MLME radio state (status=%d)",
 			   context->band_name, status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
@@ -930,6 +931,7 @@ wireless_mlme_radio_set_power(void *opaque, int is_on)
 		logmessage(LOGNAME,
 			   "%s RadioOn=%d failed (status=%d errno=%d)",
 			   context->band_name, !!is_on, status, command_errno);
+		rc_service_lifecycle_restore_errno(-error_status);
 	}
 	return error_status;
 }
@@ -941,10 +943,12 @@ wireless_mlme_radio_publish_state(void *opaque, int is_on)
 		(wireless_mlme_radio_context_t *)opaque;
 	int status = context->publish_state(!!is_on);
 
-	if (status != 0)
+	if (status != 0) {
 		logmessage(LOGNAME,
 			   "failed to publish %s MLME radio state %d (status=%d)",
 			   context->band_name, !!is_on, status);
+		rc_service_lifecycle_restore_errno(status);
+	}
 	return status;
 }
 
@@ -970,6 +974,7 @@ wireless_mlme_radio_apply(wireless_mlme_radio_context_t *context,
 			logmessage(LOGNAME,
 				   "%s radio state rollback failed (status=%d)",
 				   context->band_name, rollback_status);
+		rc_service_lifecycle_restore_errno(-wireless_radio_normalize_error(status));
 		return wireless_radio_normalize_error(status);
 	}
 
@@ -1013,6 +1018,7 @@ wireless_inic_radio_set_power(void *opaque, int is_on)
 
 		errno = -error_status;
 		logmessage(LOGNAME, "2.4GHz iNIC RadioOn=%d failed (status=%d)", !!is_on, status);
+		rc_service_lifecycle_restore_errno(-error_status);
 		return error_status;
 	}
 	return 0;
@@ -1024,8 +1030,10 @@ wireless_inic_radio_set_isolation(void *opaque, int isolated)
 	int status = phy_isolate_inic((unsigned int)!!isolated);
 
 	(void)opaque;
-	if (status != 0)
+	if (status != 0) {
 		logmessage(LOGNAME, "2.4GHz iNIC isolation=%d failed (status=%d)", !!isolated, status);
+		rc_service_lifecycle_restore_errno(-wireless_radio_normalize_error(status));
+	}
 	return status;
 }
 
@@ -1050,6 +1058,7 @@ wireless_inic_radio_prepare_on(void *opaque)
 		logmessage(LOGNAME,
 			   "cannot read 2.4GHz iNIC TxPower from NVRAM (status=%d)",
 			   read_status);
+		rc_service_lifecycle_restore_errno(read_status);
 		return read_status;
 	}
 
@@ -1061,6 +1070,7 @@ wireless_inic_radio_prepare_on(void *opaque)
 
 		errno = -error_status;
 		logmessage(LOGNAME, "2.4GHz iNIC TxPower=%d update failed (status=%d)", i_val, status);
+		rc_service_lifecycle_restore_errno(-error_status);
 		return error_status;
 	}
 	return 0;
@@ -1077,6 +1087,7 @@ wireless_inic_radio_publish(void *opaque, int is_on)
 		logmessage(LOGNAME,
 			   "failed to publish 2.4GHz iNIC radio state %d (status=%d)",
 			   !!is_on, status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 	LED_CONTROL(LED_SW2G, is_on ? LED_ON : LED_OFF);

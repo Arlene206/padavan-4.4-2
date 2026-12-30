@@ -1142,6 +1142,57 @@ def main() -> None:
         require(marker in compact_tests,
                 "missing restart first-error regression: " + marker)
 
+
+    # logmessage()/syslog may overwrite errno. Restore each radio backend's
+    # operation error after its diagnostic, immediately before returning.
+    for signature, diagnostic, restore, returned in (
+        ("wireless_mlme_radio_get_power(void *opaque, int *is_on)",
+         "cannot snapshot %s MLME radio state", "rc_service_lifecycle_restore_errno(status);",
+         "returnstatus;"),
+        ("wireless_mlme_radio_set_power(void *opaque, int is_on)",
+         "%s RadioOn=%d failed", "rc_service_lifecycle_restore_errno(-error_status);",
+         "returnerror_status;"),
+        ("wireless_mlme_radio_publish_state(void *opaque, int is_on)",
+         "failed to publish %s MLME radio state", "rc_service_lifecycle_restore_errno(status);",
+         "returnstatus;"),
+        ("wireless_inic_radio_set_power(void *opaque, int is_on)",
+         "2.4GHz iNIC RadioOn=%d failed", "rc_service_lifecycle_restore_errno(-error_status);",
+         "returnerror_status;"),
+        ("wireless_inic_radio_set_isolation(void *opaque, int isolated)",
+         "2.4GHz iNIC isolation=%d failed", "rc_service_lifecycle_restore_errno(-wireless_radio_normalize_error(status));",
+         "returnstatus;"),
+        ("wireless_inic_radio_prepare_on(void *opaque)",
+         "cannot read 2.4GHz iNIC TxPower from NVRAM", "rc_service_lifecycle_restore_errno(read_status);",
+         "returnread_status;"),
+        ("wireless_inic_radio_prepare_on(void *opaque)",
+         "2.4GHz iNIC TxPower=%d update failed", "rc_service_lifecycle_restore_errno(-error_status);",
+         "returnerror_status;"),
+        ("wireless_inic_radio_publish(void *opaque, int is_on)",
+         "failed to publish 2.4GHz iNIC radio state", "rc_service_lifecycle_restore_errno(status);",
+         "returnstatus;"),
+    ):
+        body = compact(function_body(source, signature))
+        diagnostic_at = body.index("".join(diagnostic.split()))
+        log_at = body.rfind("logmessage(", 0, diagnostic_at)
+        restore_at = body.index("".join(restore.split()), diagnostic_at)
+        return_at = body.index(returned, restore_at)
+        require(log_at < diagnostic_at < restore_at < return_at,
+                f"{signature}: restore backend errno after logging")
+
+    mlme_apply = compact(function_body(
+        source, "wireless_mlme_radio_apply(wireless_mlme_radio_context_t *context,"
+    ))
+    rollback_log = mlme_apply.rfind("logmessage(")
+    apply_restore = mlme_apply.index(
+        "rc_service_lifecycle_restore_errno(-wireless_radio_normalize_error(status));",
+        rollback_log,
+    )
+    apply_return = mlme_apply.index(
+        "returnwireless_radio_normalize_error(status);", apply_restore
+    )
+    require(rollback_log < apply_restore < apply_return,
+            "MLME rollback diagnostics must not replace the original transition errno")
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 
