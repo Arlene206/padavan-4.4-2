@@ -5222,10 +5222,13 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	/* Remove the old non-default DHCP route inventory before publishing
 	 * its replacement tuple; the LAN default route is managed separately. */
 	if (route_transition_required) {
+		errno = 0;
 		route_cleanup_status = del_dhcp_routes_by_prefix_snapshot(
 			"lanv_", lan_ifname, 0,
 			&owned_route_snapshot, &owned_route_snapshot_count);
 		if (route_cleanup_status != 0) {
+			transaction_errno = dhcp_lease_status_errno(
+				route_cleanup_status, errno);
 			logmessage("DHCP LAN Client",
 				   "cannot remove previous LAN DHCP route inventory on %s (status=%d); preserving old lease",
 				   lan_ifname, route_cleanup_status);
@@ -5257,6 +5260,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 				logmessage("DHCP LAN Client",
 					   "failed to restore old LAN DHCP route inventory on %s (status=%d)",
 					   lan_ifname, route_restore_status);
+			errno = transaction_errno;
 			return route_cleanup_status;
 		}
 	}

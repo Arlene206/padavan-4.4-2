@@ -179,6 +179,45 @@ assert (
 )
 assert "dhcp_lease_status_errno(int status, int operation_errno)" in policy
 assert "test_dhcp_lease_status_errno_prefers_positive_status" in test
+
+# Preserve the LAN route-manifest cleanup failure's errno across the diagnostic
+# and best-effort network/route rollback operations before returning to udhcpc.
+route_cleanup_call = bound.index(
+    "route_cleanup_status = del_dhcp_routes_by_prefix_snapshot("
+)
+route_cleanup_errno_reset = bound.rfind("errno = 0;", 0, route_cleanup_call)
+route_cleanup_failure = bound.index(
+    "if (route_cleanup_status != 0)", route_cleanup_call
+)
+route_cleanup_errno_capture = bound.index(
+    "transaction_errno = dhcp_lease_status_errno(route_cleanup_status, errno);",
+    route_cleanup_failure,
+)
+route_cleanup_log = bound.index(
+    "cannot remove previous LAN DHCP route inventory",
+    route_cleanup_errno_capture,
+)
+route_restore = bound.index(
+    "route_restore_status = restore_dhcp_routes_from_ownership_snapshot(",
+    route_cleanup_log,
+)
+route_restore_log = bound.index(
+    "failed to restore old LAN DHCP route inventory",
+    route_restore,
+)
+route_cleanup_errno_restore = bound.index(
+    "errno = transaction_errno;", route_restore_log
+)
+route_cleanup_return = bound.index(
+    "return route_cleanup_status;", route_cleanup_errno_restore
+)
+assert (
+    route_cleanup_errno_reset < route_cleanup_call < route_cleanup_failure
+    < route_cleanup_errno_capture < route_cleanup_log < route_restore
+    < route_restore_log < route_cleanup_errno_restore < route_cleanup_return
+)
+assert "test_lan_route_cleanup_errno_survives_followup_failures" in callback_test
+
 # Each forward callback gets a clean errno side channel. This prevents raw -1
 # without a callback errno from inheriting stale state from the caller or an
 # earlier successful operation.

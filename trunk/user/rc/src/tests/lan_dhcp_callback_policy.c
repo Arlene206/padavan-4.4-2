@@ -584,6 +584,26 @@ test_runtime_gateway_selection_preserves_unknown_dhcp_state(void)
 }
 
 static void
+test_lan_route_cleanup_errno_survives_followup_failures(void)
+{
+	int route_cleanup_errno;
+
+	/* Route ownership may return raw -1 with errno rather than a positive code. */
+	errno = ENOSPC;
+	route_cleanup_errno = dhcp_lease_status_errno(-1, errno);
+	assert(route_cleanup_errno == ENOSPC);
+
+	/* Later diagnostic and rollback failures must not replace the first cause. */
+	errno = EBADF;
+	errno = route_cleanup_errno;
+	assert(errno == ENOSPC);
+
+	/* Positive errno-style statuses remain authoritative over stale errno. */
+	assert(dhcp_lease_status_errno(EHOSTUNREACH, EBADF) == EHOSTUNREACH);
+	assert(dhcp_lease_status_errno(-1, 0) == EIO);
+}
+
+static void
 test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple(void)
 {
 	int required = -1;
@@ -608,6 +628,7 @@ main(void)
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();
 	test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default();
 	test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple();
+	test_lan_route_cleanup_errno_survives_followup_failures();
 	test_deconfig_resolver_waits_for_static_gateway_route();
 	test_lan_lease_duration_requires_canonical_client_value();
 	test_ap_lan_protocol_mode_read_failure_fails_closed();
