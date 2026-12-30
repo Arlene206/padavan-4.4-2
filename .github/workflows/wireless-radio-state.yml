@@ -641,7 +641,7 @@ jobs:
           wait_failure = reconnect.index("if (wait_status != 0)", wait_pos)
           wait_errno = reconnect.index("wait_errno = errno > 0 ? errno : EIO;", wait_failure)
           wait_status_merge = reconnect.index(
-              "status = wireless_radio_wait_status_merge(status, wait_status, wait_errno);",
+              "status = wireless_radio_wait_status_merge(",
               wait_errno,
           )
           enable_pos = reconnect.index('"ApCliEnable", 1', wait_status_merge)

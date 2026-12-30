@@ -1,3 +1,9 @@
+## 2026-12-29 — Make AP-client wait merge assertion multiline-safe
+
+- The next exact-head wireless run passed the re-enable matcher and reached the wait-status source-order assertion, which still searched for the entire helper invocation on one line. Production C formats the helper call across multiple lines; changed the assertion to anchor on the helper call prefix after the saved wait errno. The ordering check still requires wait merge before re-enable.
+  
+---
+
 ## 2026-12-29 — Fix AP-client re-enable source matcher escaping
 
 - The corrected wireless CI block reached the new re-enable assertion, then failed because its Python literal searched for backslash-plus-`n` and backslash-plus-`t` text instead of actual source newlines and tabs. Replaced the brittle multi-line literal with a search for the unique `"ApCliEnable", 1` operation after the wait-status merge. The runtime ordering assertion remains unchanged.
