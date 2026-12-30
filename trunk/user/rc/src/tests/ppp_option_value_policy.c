@@ -117,6 +117,43 @@ test_custom_text_cannot_include_unchecked_option_files(void)
 }
 
 
+
+static void
+test_custom_text_cannot_override_rc_selected_pptp_transport(void)
+{
+	char *escaped = NULL;
+	const char *blocked_options[] = {
+		"pptp_server attacker.example",
+		"pptp_server=attacker.example",
+		"pptp_client attacker.example",
+		"pptp_sock 7",
+		"pptp_phone 123456",
+		"route_rdgw 2",
+		"route_rdgw=2",
+		"debug pptp_ser\"ver\" attacker.example",
+		"debug \"route_rdgw\" 2"
+	};
+	size_t i;
+
+	/*
+	 * The RC writes the validated PPTP peer and route policy before custom
+	 * text in the same options file. pppd processes the later same-priority
+	 * options too, so custom text must not replace the selected transport.
+	 */
+	for (i = 0; i < sizeof(blocked_options) / sizeof(blocked_options[0]); ++i) {
+		assert(ppp_option_text_escape_alloc(blocked_options[i], &escaped) == -1);
+		assert(errno == EPERM && escaped == NULL);
+	}
+
+	/* A comment may describe the reserved transport keys harmlessly. */
+	assert(ppp_option_text_escape_alloc(
+		"debug # pptp_server and route_rdgw are RC-owned\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # pptp_server and route_rdgw are RC-owned\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
 static void
 test_custom_text_cannot_load_privileged_plugins(void)
 {
@@ -350,6 +387,7 @@ main(void)
 	test_custom_text_cannot_override_rc_ppp_unit_floor();
 	test_custom_text_cannot_include_unchecked_option_files();
 	test_custom_text_cannot_load_privileged_plugins();
+	test_custom_text_cannot_override_rc_selected_pptp_transport();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);

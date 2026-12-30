@@ -12,6 +12,8 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c"
   pull_request:
     paths:
       - ".github/workflows/ppp-option-value-policy.yml"
@@ -23,6 +25,8 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c"
 
 permissions:
   contents: read
@@ -55,6 +59,8 @@ jobs:
           pppd_linux = read_source("trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c")
           pppd_ipcp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c")
           pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
+          pppd_pptp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c")
+          pppoe_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c")
 
           assert 'ppp_option_text_reject_option(out, "ipparam")' in policy
           assert 'ppp_option_text_reject_option(out, "linkname")' in policy
@@ -67,8 +73,17 @@ jobs:
           assert "test_custom_text_cannot_override_rc_linkname" in test
           assert "test_custom_text_cannot_override_rc_ppp_callbacks" in test
           assert "test_custom_text_cannot_load_privileged_plugins" in test
+          assert "test_custom_text_cannot_override_rc_selected_pptp_transport" in test
           assert '{ "plugin", o_special, (void *)loadplugin,' in pppd_options
           assert "(*init)();" in pppd_options
+          assert "the_channel = &pptp_channel;" in pppd_pptp
+          for option in ("pptp_server", "pptp_client", "pptp_sock", "pptp_phone", "route_rdgw"):
+              assert f'{{ "{option}",' in pppd_pptp
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "if (prio < mainopt->priority)" in pppd_options
+          assert "if (seen_devnam[seen_idx])" in pppoe_plugin
+          assert "seen_devnam[seen_idx] = 1;" in pppoe_plugin
+
           for option in ("ip-up-script", "ip-down-script", "ip-pre-up-script"):
               assert f'{{ "{option}", o_string,' in pppd_ipcp
           for option in ("ipv6-up-script", "ipv6-down-script"):
@@ -109,6 +124,11 @@ jobs:
           assert custom_options < canonical_linkname < generation
           generated_plugin = launch.index('fprintf(fp, "plugin rp-pppoe.so')
           assert generated_plugin < custom_options
+          generated_pptp_server = launch.index('ppp_options_write_quoted(fp, "pptp_server"')
+          generated_pptp_route = launch.index("route_rdgw %d")
+          assert generated_pptp_server < custom_options
+          assert generated_pptp_route < custom_options
+
           assert launch.count(
               'fprintf(fp, "linkname wan%d' + c_escape + 'n", unit)'
           ) == 1
