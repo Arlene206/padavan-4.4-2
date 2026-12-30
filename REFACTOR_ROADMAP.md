@@ -1,9 +1,10 @@
-## 2026-12-30 — Dynamic DHCP remote-listener readiness (CLOSED — source CI PASS)
+## 2026-12-30 — Dynamic DHCP remote-listener readiness (CLOSED — exact-source L3 PASS)
 
-- Product SHA `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` separates dynamic IPoE remote-listener readiness from aggregate best-effort WAN diagnostics. A configured WAN interface with a verified background DHCP-client launch remains eligible while the initial lease is pending; interface/WAN-marker/DHCP launch failures remain fail closed.
-- Added `route_status_dynamic_wan_remote_service_status()`, integrated it after core firewall/EAPOL/interface prerequisites in `net_wan.c`, added GNU89 policy regression and source-contract coverage. Local GNU89/ASan/UBSan helper harness PASS.
-- Exact-source WAN DHCP callback #52782235485, WAN route #52782236297, USB modem source checker #52782235334, firewall startup #52782236314, VPN server lifecycle #52782235627, WAN IPv4 #52782235344, HTTPD #52782235913, process inventory #52782236177/#52782236197 and network daemon startup-wait #52782235493 PASS. XY-C1 #52782236367 and Wireless DBDC #52782235361 were still in progress at last poll; no L3 or DBDC completion claim yet.
-- Next P1 source slice: inspect a distinct `rc.c:init_router()` / `services.c:start_services_once()` status/rollback caller path. PID 1 session/signal/reaper and shared PID-file inventory were rechecked; no new defect was proven. Frozen backup unchanged; hardware L4 NOT VERIFIED.
+- Source SHA `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` separates dynamic IPoE remote-listener readiness from aggregate best-effort WAN diagnostics. A configured interface with a verified background DHCP launch remains eligible while the first lease is pending; interface/WAN-marker/DHCP failures remain fail closed.
+- Added `route_status_dynamic_wan_remote_service_status()`, production integration after firewall/EAPOL prerequisites, GNU89 regression and source contract. Local GNU89/Werror/ASan/UBSan helper harness PASS; all 29 exact-SHA Actions runs PASS.
+- XY-C1 #52782236367 Build/TRX/artifact PASS on this SHA (artifact #18255161405, 13,072,494 bytes, SHA-256 `98b6f8e868178ecb08cf1ba9dc24c69d89bbefb02a31f22e40714f305cb45d17`). Wireless DBDC #52782235361 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds. XY-C1 firmware L3 VERIFIED; physical hardware L4 NOT VERIFIED.
+- PID 1/session/reaper and shared PID-file review found no new defect. FRP caller/state-transition review is the next distinct P1 slice; avoid duplicating its existing identity, lock, config and crontab tests.
+
 
 ## 2026-12-29 — Prevent WAN side effects from stale PHY samples, including SIGHUP LED refresh
 

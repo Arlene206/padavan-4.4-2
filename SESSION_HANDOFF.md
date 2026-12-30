@@ -7,84 +7,44 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this checkpoint: `6b1263809da68e6d0442d43501e205956aa7b0bb`, a documentation-only child of `ca2b834bffac84fcfd732d721170a26040de9073`; both are documentation descendants of production/source commit `dd07563fb85546e0b6980fc74aa4f07e8add1f91`.
+- Main before this checkpoint: `9ab79439a003f8fe3d413c2a35e6178e401f2e1f`; it is a documentation-only child of source fix `3e6074e83d41649f91c2826cdaa26cf3843b9a2e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
 - Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering, fail-closed behavior and rollback semantics.
-- No local firmware build, target MIPS/uClibc runtime test or physical-router test was performed. XY-C1 CI is not physical-router L4 evidence.
-
+- Product SHA `3e6074e...` has exact-source GitHub Actions PASS, including XY-C1 Build/TRX/artifact and both Wireless DBDC board builds (L3 verified). No local cross-build was run; physical-router L4 remains NOT VERIFIED.
 ## Active task
 
-### Networkmap correctness work completed
+### Dynamic DHCP remote-listener readiness — CLOSED
 
-- `40111328395381b41c074a4dfc058d8bf9c36c42` prevents unlocked snapshot writes after a failed `file_lock("networkmap")`.
-- `cd34ab6c8564f6e2d1a28adddb0c33fcc6e684b4` propagates failed ARP sends rather than advancing a full scan.
-- `7db759f8eea858acb279e7da6fd35261348ba32e` retains failed snapshot publication as pending and retries it.
-- `6dcad100cd9535ee3032779c43e957a966039590` extracts and tests retry-pending and receive-timeout policies.
-- `dd07563fb85546e0b6980fc74aa4f07e8add1f91` makes large-subnet `/proc/net/arp` inventory fail closed on open, header, read or close errors. Snapshot reset/publication follows only a successful inventory read. It adds the pure result policy, C regressions and source checker.
-- Checker-only follow-ups `b2e84059918eb6c8a338590f73a25ce9d60f0c44`, `acc181b4d07caa7cee086d6a18ef87d38bab16c6`, `da7dd20025f4f21481b6c87f28dc2c1ba4c39c7b` and `35cd213a708ac752a38270215e6b41dbd9f660e6` align assertions with the restored complete source. Do not use intermediate truncated-source commit `7c7d6e6cf3a570079f0cdc1580a96ec4fe77f458` as a checkpoint.
+- Dynamic IPoE starts `udhcpc` in the background before a lease. The startup path previously left `remote_service_status_ready` unset, allowing aggregate best-effort WAN diagnostics (IPTV/NAT/resolver/conntrack/IGMP/monitor) to suppress VPN/UPnP boot authorization despite successful interface/firewall/EAPOL prerequisites and DHCP-client launch.
+- Source commit `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` adds `route_status_dynamic_wan_remote_service_status()`, connects it after the DHCP launch, and adds C regression plus the production source-contract assertion. Missing interface, WAN error marker and DHCP launch failure remain fail closed.
+- Local GNU89/Werror/ASan/UBSan helper harness PASS. All 29 Actions runs attached to this exact source SHA completed successfully, including WAN DHCP callback, WAN route/sanitizer, firewall, VPN server, USB modem, WAN IPv4, HTTPD, process inventory and network-daemon startup-wait.
+- XY-C1 firmware validation #52782236367 passed Build, TRX verification and artifact upload; Wireless DBDC #52782235361 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 jobs. Firmware L3 is VERIFIED on this exact source SHA. Physical-router L4 is NOT VERIFIED.
 
-### NFS stop-status audit closed — no source change warranted
+### Current P1 work: service lifecycle / rollback status propagation
 
-- Traced `stop_nfsd_locked()` through public `stop_nfsd()`, `restart_nfsd()`, storage-removal group aggregation and callers.
-- The raw nonzero `eval()` child status is intentionally preserved as the operation result; the errno side channel is retained for diagnostics. Public stop/restart and group callers gate on nonzero before starting replacements or continuing persistence/removal. PID 1 normalizes action results at its dispatch boundary.
-- No status-polarity or false-success defect was found. No speculative source change or test-only commit was made. Do not repeat this audit unless its callers change.
-
-### Deferred Optware retry-alarm audit closed — current production tree L3 verified
-
-- `common_ex.c` keeps a five-second fallback result poll armed for RUNNING/UNKNOWN worker state, retry backoff, failed worker-group retirement, protected-listener denial, and every relaunch outcome. `rwfs_optware_schedule_result_poll()` uses `init_schedule_alarm_earliest(5U)`; the worker SIGALRM is only a fast-path hint. Exponential delay applies to relaunch attempts, not result polling.
-- Existing `storage_optware_start_policy.h`, its GNU89 regression, revoke-policy regression and `scripts/check_rwfs_mount_integration.py` cover the ownership, result-channel and scheduling contracts. The reviewed code did not reveal a further defect; no extra source change was justified.
-- The recent fixes are in history: `8796efbbf8d3e7dcb45d1eacef8deb39732c645e` (rearm deferred polling), `725939e76d4c9a3b05830e59b3367a8aea516281` (precise PID 1 scheduler), and `d8046e6713b62c9db1f0b157f04f7308cc55fa09` (restore SIGCHLD mask after teardown). Latest production SHA `dd07563...` passed XY-C1 Build/TRX/artifact.
-
-### Watchdog startup-wait errno contract verified
-
-- `watchdog_start_probe_wait()` saves the checked `service_wait_seconds()` failure before diagnostics and restores it after logging; both initial and retry readiness paths preserve the primary cause.
-- Watchdog startup-probe regression #52470137658 and XY-C1 #52470137792 passed on source SHA `dea6c0f1272a99676c6b68e40be3cbb30ca38e27`. Checker correction commit `0a0c5ee703a0f26211a6048a208b7e736d2f56ca` passed watchdog workflow #52748244072. The later current product tree `dd07563...` passed XY-C1 Build/TRX/artifact.
-
-### SSH daemon lifecycle rollback closed — source paths and exact CI evidence
-
-- Traced start_sshd_with_mode(), sshd_start_failure_recover(), restart_sshd_unlocked(), stop_sshd_unlocked() and the public lifecycle-lock wrappers in trunk/user/rc/src/services.c; cross-checked sshd_daemon_policy.h, sshd_lifecycle_lock.h, detached-daemon rollback policy/tests, SSH daemon tests, scripts/check_sshd_start_rollback.py, trunk/user/openssh/sshd.sh and the dedicated workflow.
-- The inspected path serializes lifecycle transitions, uses tri-state inventory and process identity, preserves the primary startup errno, and applies bounded three-interval grace rollback after failed detached startup. UNKNOWN never becomes ABSENT. No concrete source defect was found; no speculative edit or no-op commit was made.
-- Exact SSH source SHA 687373d1775fe1118c4bf7ac96063a279fc9f4f0: SSH detached daemon startup rollback #52746977041 PASS; Process lifecycle inventory #52746976892 PASS; XY-C1 #52746976581 PASS (Build, TRX and artifact). The current services.c blob is still f7ac924f2dec00e8b2b97a385551657286c80fdc, unchanged since that SSH-tested source.
-- DNSMasq workflow #52746977159 on the same SHA initially failed only because a compact-source checker expected the local declaration with spaces removed. Checker-only fix 811a11b5c09e01ce505a32a7bf25e5c0c6c9a168 corrected the assertion; DNSMasq workflow #52747037292 then PASSed. HTTPD run #52746977119 on the SSH SHA was CANCELLED, not a pass; the later production SHA dd07563fb85546e0b6980fc74aa4f07e8add1f91 has HTTPD #52773192051 PASS.
-
-### RC/PID 1 and WAN remote-listener readiness — investigation in progress
-
-- Reviewed rc.c:init_router(), PID 1 wait/reap and console paths in init.c, services.c:start_services_once(), and WAN start/callback paths in net_wan.c. No new confirmed defect has been established in those broader paths.
-- A specific contract question remains: DHCP IPoE starts udhcpc using -d (without waiting for a lease), and udhcpc_start_and_verify() verifies the live PID identity but not an address/route. The dynamic WAN fallback used for VPN/UPnP boot authorization is based on aggregate startup status plus configured interface, whereas static IPoE has an explicit pre-route/configuration gate. This may be intentional for deferred DHCP readiness; do not change it until the callback and subsequent listener-restart path are traced.
-- The current net_wan.c implementation starts the DHCP client in start_wan_internal(), then wan_up_internal_with_route_status() handles route/resolver setup and queues firewall work after lease callbacks. Determine whether the generated /tmp/udhcpc.script bind/deconfig callbacks restart VPN/UPnP listeners or whether startup can leave them absent/prematurely exposed.
-
-### Next source investigation: DHCP bind callback and remote listener readiness
-
-- Locate the producer of SCRIPT_UDHCPC_WAN (/tmp/udhcpc.script) and trace its deconfig/bound/renew/leasefail event dispatch through wan_up(), queue_wan_firewall_restart(), firewall/UPnP reconciliation and VPN server lifecycle.
-- Decide from those call paths whether a verified DHCP-client PID is intended to authorize remote-facing listeners before lease/route readiness, and whether a later successful lease actually reconciles those listeners. Compare the dynamic fallback with the static IPoE remote-service gate.
-- Only if the trace proves a security or availability defect, add a focused pure policy and GNU89 regression with the production caller change in one atomic source/test slice. Do not blindly add a lease wait or change remote-service authorization; preserve deferred DHCP behavior, startup order and listener recovery semantics.
+- Rechecked PID 1 session/signal/reaper and shared PID-file inventory contracts, plus `rc.c:init_router()`, `services.c:start_services_once()`, shutdown and firmware-update background-service restoration. No additional concrete defect was established; no speculative change was made.
+- Began a separate FRP lifecycle trace across `services.c:start_frp()/restart_frp()/stop_frp()`, `frp.sh`, `frp_script.sh`, watchdog/crontab handling and their regression suite. The checked start/stop and authorization paths appeared internally consistent; this pass has not yet completed a full caller-backed FRP review and has not proven a defect.
+- Next inspect the FRP lifecycle's remaining caller and state-transition boundaries without re-auditing its already-covered PID identity, stop escalation, stable lock, config pair publication or crontab transaction. If no defect is proven, move to a distinct P1 service lifecycle slice rather than inventing a fix.
 ## Verification boundary
 
-- Exact production/source SHA `dd07563fb85546e0b6980fc74aa4f07e8add1f91`: all five push runs completed successfully:
-  - Networkmap signal lifecycle #52773192035: PASS.
-  - Process lifecycle inventory #52773192066: PASS.
-  - HTTPD authentication/security #52773192051: PASS.
-  - NVRAM transaction boundary #52773192045: PASS.
-  - XY-C1 firmware validation #52773192122: PASS; Build XY-C1, TRX verification and artifact upload all succeeded.
-  - Artifact #18251251004: `XY-C1-firmware-dd07563fb85546e0b6980fc74aa4f07e8add1f91`, 13,072,319 bytes, not expired at last check.
-- Documentation checkpoint ca2b834bffac84fcfd732d721170a26040de9073: AI handoff documentation contract #52773621744 PASS; all eight push workflows on that SHA completed successfully.
-- SSH lifecycle source SHA 687373d1775fe1118c4bf7ac96063a279fc9f4f0: SSH detached daemon rollback #52746977041 PASS, Process lifecycle #52746976892 PASS and XY-C1 #52746976581 PASS including Build/TRX/artifact. DNSMasq #52746977159 initially failed only on a whitespace-sensitive checker; checker-only fix 811a11b5c09e01ce505a32a7bf25e5c0c6c9a168 was verified by DNSMasq #52747037292 PASS. HTTPD #52746977119 on the SSH SHA was CANCELLED; later HTTPD #52773192051 on exact production SHA dd07563... PASS.
-- Handoff/documentation SHA 6b1263809da68e6d0442d43501e205956aa7b0bb: AI handoff documentation contract #52776816317 FAIL because the handoff omitted its mandatory end-of-session checkpoint sentence. This checkpoint adds the exact contract sentence and refreshes the next action; inspect the new commit's exact-head documentation run.
-- Exact Networkmap follow-up SHA `35cd213a708ac752a38270215e6b41dbd9f660e6`: Networkmap #52771711570 and HTTPD #52771711467 PASS.
-- Exact production SHA `6dcad100cd9535ee3032779c43e957a966039590`: XY-C1 #52771079982 Build/TRX/artifact PASS; artifact #18250067495, 13,072,415 bytes. Networkmap checker failures on that SHA were corrected in later checker-only follow-ups and the exact `35cd213...` Networkmap run passed.
-- Historical WAN6/SIT checker-only alignment commits `e6be289...`, `cabee788...` and `e7c753a...` changed assertions, not WAN6 production behavior.
-- Physical-router L4, hardware WAN/LAN rollback and on-device runtime remain NOT VERIFIED. Do not infer them from host tests or firmware artifacts.
-
+- Source commit `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` (`fix(wan): preserve dynamic DHCP remote readiness`): local GNU89/`-Wall -Wextra -Werror` ASan/UBSan helper harness PASS. All 29 push workflow runs associated with this exact SHA completed with conclusion `success`; no exact-source workflow remains pending or failed.
+- Focused exact-SHA checks: WAN DHCP callback #52782235485 PASS; WAN route status #52782236297 PASS (including sanitized route-policy regression); USB modem identity #52782235334 PASS; firewall startup #52782236314 PASS; VPN server lifecycle #52782235627 PASS; WAN IPv4 #52782235344 PASS; HTTPD #52782235913 PASS; process lifecycle inventory #52782236177 and fail-closed inventory #52782236197 PASS; network daemon startup-wait #52782235493 PASS.
+- XY-C1 firmware validation #52782236367 PASS on the same source SHA: Build, TRX verification and artifact upload all succeeded. Artifact #18255161405, `XY-C1-firmware-3e6074e83d41649f91c2826cdaa26cf3843b9a2e`, 13,072,494 bytes, SHA-256 `98b6f8e868178ecb08cf1ba9dc24c69d89bbefb02a31f22e40714f305cb45d17`.
+- Wireless DBDC cross-build #52782235361 PASS on that same source SHA: JCG-Q10Pro / `BOARD_MT7915_DBDC` and JCG-836PRO / `BOARD_MT7615_DBDC` both built successfully.
+- Documentation checkpoint `9ab79439a003f8fe3d413c2a35e6178e401f2e1f`: AI handoff documentation contract #52783400192 PASS; all eight push workflows associated with that docs SHA completed successfully. This handoff correction is a new checkpoint because the exact-source XY-C1 and DBDC runs completed after the previous checkpoint and the prior status was stale.
+- Firmware L3 is VERIFIED for XY-C1 on source SHA `3e6074e...`; Wireless DBDC cross-builds also PASS. No local manual MIPS/uClibc cross-build or target runtime test was performed. Physical-router L4 remains NOT VERIFIED.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
 1. Read this handoff and fetch live `main`; startup recovery and the frozen-backup check have already been completed. Do not repeat the broad startup audit or update the backup.
-2. The dynamic DHCP remote-listener readiness defect is CLOSED by source commit `3e6074e83d41649f91c2826cdaa26cf3843b9a2e`. Do not repeat the callback trace or modify that gate without new evidence.
-3. Continue P1 RC/PID 1 startup-result propagation through a distinct caller-backed path. The current pass rechecked PID 1 session/signal/reaper behavior and shared PID-file inventory; the inspected policies and fail-closed revalidation were coherent, with no new source defect proven. Start from `rc.c:init_router()` / `services.c:start_services_once()` and inspect one remaining status/rollback consumer end-to-end; do not re-audit already covered PID 1 or PID-file mechanisms.
-4. For a proven defect, add a focused GNU89 regression, run the relevant host sanitizer/source checks, build all blobs into one complete tree and one commit, then update `main` using `force:false` and `expected_sha`. Inspect Actions for that exact SHA and continue independent work while builds are pending.
-5. Product SHA `3e6074e...`: WAN DHCP callback, WAN route status, USB modem source checker, firewall startup, VPN server lifecycle, WAN IPv4, HTTPD, process-lifecycle inventory, process inventory fail-closed, and network-daemon startup-wait workflows have all passed. XY-C1 firmware validation and Wireless DBDC cross-builds were still in progress at the last poll; verify exact-SHA Build/TRX/artifact and both DBDC board jobs before claiming L3/L4.
-6. Do not repeat completed Networkmap, NFS stop-status, Optware retry-alarm, watchdog startup-wait or SSH lifecycle audits without new evidence. The frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Dynamic DHCP remote-listener readiness is closed by source commit `3e6074e83d41649f91c2826cdaa26cf3843b9a2e`; all 29 exact-source Actions runs passed.
+3. XY-C1 Build/TRX/artifact and both Wireless DBDC board builds passed on that same source SHA. Artifact #18255161405 is recorded above. Firmware L3 is verified; physical-router L4 is not.
+4. Continue the unfinished P1 service lifecycle review at the FRP caller/state transitions. Do not repeat its existing PID identity, stop escalation, lock, config publication or crontab transaction coverage. Implement and test only a proven defect.
+5. Each source slice: add focused GNU89 regression and relevant source contract, create all blobs and one complete tree/commit, fast-forward `main` with `force:false` and `expected_sha`, then inspect workflows attached to the exact commit SHA. Do not wait idly for pending workflows; work on independent safe slices.
+6. Do not repeat completed Networkmap, NFS stop-status, Optware retry-alarm, watchdog startup-wait, SSH lifecycle or DHCP readiness audits without new evidence. Frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile any relevant PENDING-to-PASS/FAIL transition and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.

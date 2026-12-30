@@ -1,3 +1,11 @@
+## 2026-12-30 — Exact-source XY-C1 and DBDC validation completed; FRP review started
+
+- Follow-up to source fix `3e6074e83d41649f91c2826cdaa26cf3843b9a2e`: all 29 GitHub Actions push runs attached to the exact source SHA completed successfully. WAN DHCP callback #52782235485, WAN route/sanitizer #52782236297, USB modem #52782235334, firewall #52782236314, VPN server #52782235627, WAN IPv4 #52782235344, HTTPD #52782235913, process inventory #52782236177/#52782236197 and network daemon startup-wait #52782235493 all PASS.
+- XY-C1 #52782236367 passed firmware Build, TRX verification and artifact upload on that same source SHA. Artifact #18255161405 (`XY-C1-firmware-3e6074e83d41649f91c2826cdaa26cf3843b9a2e`) is 13,072,494 bytes, SHA-256 `98b6f8e868178ecb08cf1ba9dc24c69d89bbefb02a31f22e40714f305cb45d17`. Wireless DBDC #52782235361 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 board jobs. XY-C1 firmware L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- Began a distinct FRP start/stop/watchdog caller review after the PID 1 and DHCP slices. Existing code reviewed so far is consistent and has broad regressions; no new FRP defect has been proven. Continue from caller/state-transition boundaries and do not duplicate existing process-identity, lock, config-pair or cron transaction audits.
+- Handoff/roadmap status reconciled because the prior checkpoint had recorded these builds as pending. Documentation checkpoint commit `9ab79439a003f8fe3d413c2a35e6178e401f2e1f` had AI docs #52783400192 PASS and seven additional docs-triggered workflows PASS.
+- Backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`. No local manual MIPS/uClibc cross-build, target runtime or physical-router test is claimed.
+
 ## 2026-12-30 — Fix dynamic DHCP WAN remote-listener readiness (source + CI checkpoint)
 
 - Proven defect: dynamic IPoE intentionally starts `udhcpc` in the background before the first lease. Its startup path left `remote_service_status_ready` unset, so the final fallback reused aggregate WAN startup status. That aggregate includes best-effort IPTV/NAT/resolver/conntrack/IGMP/monitor diagnostics; an unrelated optional failure could therefore suppress VPN/UPnP boot authorization despite a configured interface and successful DHCP-client launch.
