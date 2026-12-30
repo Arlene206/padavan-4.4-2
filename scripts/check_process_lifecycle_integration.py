@@ -2083,12 +2083,38 @@ assert sqm_stop_group.index("stop_ddnsto()") < sqm_stop_group.index("stop_sqm()"
 assert sqm_stop_group.index("stop_sqm()") < sqm_stop_group.index("stop_aldriver()")
 assert "firmware_update_snapshot_sqm_service(snapshot)" in firmware_snapshot
 assert "firmware_update_restore_sqm_service(snapshot)" in firmware_restore
+sqm_action = c_function_body(services_source, "sqm_run_action(const char *action)")
+sqm_action_compact = "".join(sqm_action.split())
+sqm_launch = 'launch_status=eval("/usr/lib/sqm/run.sh",action);'
+sqm_normalize = "failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);"
+sqm_restore = "errno=failure_errno;returnfailure_errno;"
+assert "errno=0;" in sqm_action_compact
+assert sqm_launch in sqm_action_compact
+assert "launch_errno=errno;" in sqm_action_compact
+assert "if(launch_status==0)return0;" in sqm_action_compact
+assert sqm_normalize in sqm_action_compact
+assert sqm_restore in sqm_action_compact
+assert sqm_action_compact.index("errno=0;") < sqm_action_compact.index(sqm_launch)
+assert sqm_action_compact.index(sqm_launch) < sqm_action_compact.index("launch_errno=errno;")
+assert sqm_action_compact.index("launch_errno=errno;") < sqm_action_compact.index(sqm_normalize)
+assert sqm_action_compact.index(sqm_normalize) < sqm_action_compact.index(sqm_restore)
 sqm_start = c_function_body(services_source, "start_sqm(void)")
+sqm_start_compact = "".join(sqm_start.split())
 assert "service_enabled_mode_status(" in sqm_start
 assert '"sqm_enable"' in sqm_start
-assert 'eval("/usr/lib/sqm/run.sh")' in sqm_start
+assert "if(config_status!=0)returnconfig_status;" in sqm_start_compact
+assert "if(sqm_mode!=1)return0;" in sqm_start_compact
+assert 'returnsqm_run_action("start");' in sqm_start_compact
+assert 'eval("/usr/lib/sqm/run.sh"' not in sqm_start
 sqm_stop = c_function_body(services_source, "stop_sqm(void)")
-assert 'eval("/usr/lib/sqm/run.sh","stop")' in sqm_stop
+assert 'returnsqm_run_action("stop");' in "".join(sqm_stop.split())
+sqm_restart = c_function_body(services_source, "restart_sqm(void)")
+sqm_restart_compact = "".join(sqm_restart.split())
+assert "if(config_status!=0)returnconfig_status;" in sqm_restart_compact
+assert 'if(sqm_mode!=1)returnstop_sqm();' in sqm_restart_compact
+assert 'returnsqm_run_action("restart");' in sqm_restart_compact
+assert 'eval("/usr/lib/sqm/run.sh"' not in sqm_stop
+assert 'eval("/usr/lib/sqm/run.sh"' not in sqm_restart
 assert "stop_auth_eapol();" not in flash
 assert "stop_auth_kabinet();" not in flash
 assert "stop_8021x_all();" not in flash

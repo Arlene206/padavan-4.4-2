@@ -1,3 +1,11 @@
+## 2026-12-30 — Align SQM lifecycle source contract with errno-normalizing adapter
+
+- Exact Process lifecycle run #52692609893 on checker SHA `0a50027fa3eb45f6a5735f11634dcb58d1ff323f` passed the GNU89/Werror/ASan/UBSan `service_start_status.c` compile-and-run step (#45), including the Multi-WAN child-wait-status-to-EIO case; the PPP callback lock/state regression and compact rollback source contract also passed. It failed only at the final shared integration checker because an older SQM assertion still required direct `eval("/usr/lib/sqm/run.sh")` inside `start_sqm()`.
+- Production `services.c` already routes SQM start/stop/restart through `sqm_run_action()`, which clears errno, captures the child wait status and operation errno, normalizes failures with `rc_service_eval_failure_errno()`, restores errno after diagnostics and returns the normalized status. Updated the checker to validate this adapter and the start configuration gate plus all three action dispatches. No production C changed.
+- WAN route regression #52692470523 on `7c795fa2a7957199fe98f33f610c73b57e4e947d` passed. XY-C1 firmware validation #52692136022 on production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` passed Build XY-C1, TRX verification and artifact upload: artifact #18216552289 (`XY-C1-firmware-e3a066352d10f1340e8d24a5ba9fbcc42def6519`, 13,071,802 bytes). This is L3 evidence for that production SHA only; physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-30 — Match PPP rollback diagnostic after source compaction
 
 - Exact process-lifecycle job #163071436999 on SHA `3a3108e083df77397d72407af909333c4c221a80` passed the compiled PPP callback lock/state regression and PPP rollback source-order checks, then failed at the diagnostic substring check. The source uses `"Multi-WAN cleanup command failed"`; the checker first removes all whitespace, so its compact expected phrase must be `"Multi-WANcleanupcommandfailed"`.

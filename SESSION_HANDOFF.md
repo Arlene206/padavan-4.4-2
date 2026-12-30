@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Main HEAD before this follow-up: `0a50027fa3eb45f6a5735f11634dcb58d1ff323f` (`test(ppp): correct compact rollback diagnostic matcher`). Startup recovery and branch verification are complete; the frozen backup remains read-only.
+- The relevant product-source baseline is `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; later main descendants through `d2050062f6a5e38b958aa648ce22928c151fc18e` contain checker/handoff corrections for this errno-status slice. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -77,15 +77,18 @@ Earlier work:
 - The process-lifecycle run #52692215418 on `3a3108e083df77397d72407af909333c4c221a80` reached the PPP callback state test and passed its compiled callback-lock/atomic-generation regression plus the PPP rollback callback source slice up to the diagnostic assertion. It failed only because a compacted source matcher expected a space that whitespace-compaction had removed (`Multi-WANcleanup...`); this checker-only correction is included in the current descendant. Recheck the process-lifecycle workflow after this update.
 - The current WAN route checker correction is in commit `7c795fa2a7957199fe98f33f610c73b57e4e947d`; its exact-head run was pending at the last check.
 
+- Process lifecycle run #52692609893 on `0a50027fa3eb45f6a5735f11634dcb58d1ff323f` passed the compiled/executed GNU89/Werror/ASan/UBSan service-status regression (step 45), the PPP callback lock/state regression (step 81), and the PPP compact rollback source contract. It failed only at step 132 because the shared integration checker still expected direct SQM eval in `start_sqm()`; production routes all SQM actions through `sqm_run_action()`. The current checker follow-up updates that contract. Fresh exact-head Process lifecycle validation is required.
+- WAN route operation status regression #52692470523 on `7c795fa2a7957199fe98f33f610c73b57e4e947d` PASS; this validates the deferred watchdog normalized-errno contract.
+- XY-C1 Firmware Validation #52692136022 on production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` PASS, including Build XY-C1, TRX verification and artifact upload. Artifact #18216552289 is `XY-C1-firmware-e3a066352d10f1340e8d24a5ba9fbcc42def6519`, 13,071,802 bytes. L3 is verified for that production SHA; router hardware L4 is NOT VERIFIED.
+
 - Process inventory/lifecycle run #52692215418 on SHA `3a3108e083df77397d72407af909333c4c221a80` failed after its PPP callback lock/state binary regression passed, at the new inline source assertion for the human-readable rollback diagnostic. The checker compacts source by deleting all whitespace; the first matcher retained spaces in the expected phrase. The current commit corrects this compact phrase. Verify the new process-lifecycle exact-head run, including whether the dedicated `service_start_status.c` test was compiled and executed.
 - On SHA `7c795fa2a7957199fe98f33f610c73b57e4e947d`, WAN route operation status regression #52692470523 PASS; all ten other listed workflow runs were PASS at last poll. This validates the deferred watchdog checker correction, not firmware build status.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head process-lifecycle and WAN-route Actions on the current main descendant. Confirm the compact PPP diagnostic matcher and normalized deferred watchdog status contracts pass; fix any remaining failures.
-2. Confirm `service_start_status.c` is compiled/executed in the process-lifecycle workflow and that `test_multiwan_cleanup_eval_wait_status_is_errno_normalized` is called. Keep exact evidence, not inferred test results.
-3. Check XY-C1 firmware build/TRX status for production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` separately, then continue auditing raw wait statuses in other RC callers.
-3. Check XY-C1 image/TRX status on the latest production-source SHA separately; do not infer image validation from checker-only workflow passes.## Mandatory handoff checkpoint
+1. Check the new exact-head Process lifecycle push run for the SQM adapter matcher correction. If it fails, inspect the first causal assertion in the job log and fix only the stale contract or a proven production defect.
+2. The service-status regression is already confirmed compiled and executed on run #52692609893 (step 45); `test_multiwan_cleanup_eval_wait_status_is_errno_normalized` is called from its `main()`. The PPP callback lock/state regression and compact rollback source assertion also passed on that run (step 81 / source-contract block).
+3. XY-C1 Build, TRX verification and artifact upload are already PASS on production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); do not repeat that build for checker-only changes. Continue the caller-backed audit of remaining raw `eval()` wait-status returns in RC callers, preserving the errno-style callback contracts.## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 
