@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize PPP VPN client pppd launch failure
+
+- Caller-backed audit found `start_vpn_client_locked()` returned the raw positive `eval("/usr/sbin/pppd")` child exit status on launch failure, although the same function uses positive status `1` for its non-error already-running/skip outcome and returns `-1` for other failures. A pppd child exit code of `1` could therefore masquerade as that non-error outcome to callers.
+- The launch now captures errno immediately after `eval()`, maps the wait status through `rc_service_eval_failure_errno()`, restores the normalized errno and returns `-1`. The shared service-status unit test already covers child exit statuses `1` and `17` mapping to `EIO`; the VPNC workflow now asserts clear → eval → capture → normalize → negative failure return ordering.
+- The exact-head VPNC workflow is required to validate the source contract and existing GNU89 policy regressions. No MIPS build or hardware test is claimed.
+
+---
+
 ## 2026-12-29 — Repair storage-hotplug shared-helper source contract
 
 - Exact SHA `526ff36f5ac00f39235c88875b592a158cc91555` storage hotplug run #52677620570 failed at its final embedded source contract: the new helper assertions referenced undefined `ROOT` instead of the already-defined `rc_dir`. The subsequent hook-order assertion also still searched for the removed USB-local `record_usb_printer_start_status()` name.

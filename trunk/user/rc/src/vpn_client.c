@@ -587,7 +587,7 @@ start_vpn_client_locked(void)
 #if defined(APP_OPENVPN)
 	int openvpn_owner_scan_error = 0;
 #endif
-	int pppd_wait_status, pppd_launch_status;
+	int pppd_wait_status, pppd_launch_status, pppd_launch_errno;
 	int ap_mode = 0, ap_mode_status, stop_for_ap_mode;
 	int pppd_rollback_status;
 	enum process_presence pppd_state, l2tp_state;
@@ -906,13 +906,15 @@ start_vpn_client_locked(void)
 		}
 		errno = 0;
 		pppd_launch_status = eval("/usr/sbin/pppd", "file", vpnc_opt);
+		pppd_launch_errno = errno;
 		if (pppd_launch_status != 0) {
-			saved_errno = errno > 0 ? errno : EIO;
+			saved_errno = rc_service_eval_failure_errno(
+				pppd_launch_status, pppd_launch_errno);
 			logmessage(VPNC_LOG_NAME,
 				   "pppd launcher failed (status=%d, errno=%d)",
 				   pppd_launch_status, saved_errno);
 			errno = saved_errno;
-			return pppd_launch_status;
+			return -1;
 		}
 		if (vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
 			    vpn_client_pppd_start_identity,
