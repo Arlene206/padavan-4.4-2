@@ -97,6 +97,20 @@ rc_bridge_init_record(rc_bridge_init_status_t *status, const char *operation,
 	status->failure_count++;
 }
 
+
+/* restart_guest_lan_isolation() returns -EIO with its first concrete errno
+ * in errno. Preserve that side channel when adding it to bridge startup. */
+static inline int
+rc_bridge_init_guest_isolation_status(int operation_status,
+				      int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	if (operation_status == -EIO)
+		return operation_errno > 0 ? operation_errno : EIO;
+	return operation_status > 0 ? operation_status : -operation_status;
+}
+
 static inline int
 rc_bridge_init_result(const rc_bridge_init_status_t *status)
 {

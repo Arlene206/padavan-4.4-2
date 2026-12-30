@@ -1344,7 +1344,11 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #endif
 
 	guest_isolation_status = restart_guest_lan_isolation();
-	rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);
+	operation_status = rc_bridge_init_guest_isolation_status(
+		guest_isolation_status, errno);
+	if (operation_status != 0)
+		errno = operation_status;
+	rc_bridge_init_record(&bridge_status, "guest LAN isolation", operation_status);
 
 	/*
 	 * Do not expose br0 until guest isolation has been applied and every

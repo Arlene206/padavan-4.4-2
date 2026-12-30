@@ -1155,6 +1155,17 @@ test_legacy_bridge_operation_errno_is_normalized_before_recording(void)
 	assert(rc_bridge_init_result(&status) == ENETDOWN);
 }
 
+static void
+test_guest_isolation_aggregate_errno_is_preserved(void)
+{
+	assert(rc_bridge_init_guest_isolation_status(0, EACCES) == 0);
+	assert(rc_bridge_init_guest_isolation_status(-EIO, EACCES) == EACCES);
+	assert(rc_bridge_init_guest_isolation_status(-EIO, 0) == EIO);
+	assert(rc_bridge_init_guest_isolation_status(ENODEV, EACCES) == ENODEV);
+	assert(rc_bridge_init_guest_isolation_status(-EINVAL, EACCES) == EINVAL);
+}
+
+
 int
 main(void)
 {
@@ -1195,6 +1206,7 @@ main(void)
 	test_radio_config_restore_requires_settle_and_interface_shutdown();
 	test_bridge_settle_wait_status_is_fail_closed();
 	test_legacy_bridge_operation_errno_is_normalized_before_recording();
+	test_guest_isolation_aggregate_errno_is_preserved();
 	test_lan_interface_bound_services_require_confirmed_readiness();
 	test_unconfirmed_wan_quiesce_blocks_lan_bridge();
 	test_bridge_up_requires_core_setup_and_wait();

@@ -400,7 +400,6 @@ for optional_operation in (
     'rc_bridge_init_record(&bridge_status, "restore 5GHz wireless configuration", operation_status);',
     'rc_bridge_init_record(&bridge_status, "restore 2.4GHz wireless configuration", operation_status);',
     'rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);',
-    'rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);',
 ):
     assert optional_operation in bridge_compact
     assert optional_operation + " bridge_setup_status =" not in bridge_compact
@@ -543,6 +542,14 @@ two_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore
 two_config = bridge_compact.index("gen_ralink_config_2g(0)", two_restore_gate)
 
 guest_isolation = bridge_compact.index("guest_isolation_status = restart_guest_lan_isolation();")
+guest_isolation_normalize = bridge_compact.index(
+    "operation_status = rc_bridge_init_guest_isolation_status( guest_isolation_status, errno);",
+    guest_isolation,
+)
+guest_isolation_record = bridge_compact.index(
+    'rc_bridge_init_record(&bridge_status, "guest LAN isolation", operation_status);',
+    guest_isolation_normalize,
+)
 guest_rollback = bridge_compact.index("guest_rollback_status = wireless_guest_init_bridge_fail_closed(")
 bridge_required_capture = bridge_compact.index("bridge_required_status = rc_first_service_start_status( bridge_setup_status, radio_quiesce_status);")
 bridge_gate_calculation = bridge_compact.index("lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_required_status, bridge_wait_status, guest_rollback_status);")
@@ -551,7 +558,11 @@ bridge_up = bridge_compact.index("ifconfig(IFNAME_BR, IFUP, NULL, NULL)", bridge
 
 assert initial_record < five_wait < five_status < five_record < five_down < five_down_errno < five_down_record < five_down_quiesce < five_restore_gate < five_config
 assert five_config < two_wait < two_status < two_record < two_down < two_down_errno < two_down_record < two_down_quiesce < two_restore_gate < two_config
-assert two_config < guest_isolation < guest_rollback < bridge_required_capture < bridge_gate_calculation < bridge_status_gate < bridge_up
+assert "test_guest_isolation_aggregate_errno_is_preserved" in test
+guest_status_helper = function_body(policy, "rc_bridge_init_guest_isolation_status(")
+assert "if (operation_status == -EIO)" in guest_status_helper
+assert "return operation_errno > 0 ? operation_errno : EIO;" in guest_status_helper
+assert two_config < guest_isolation < guest_isolation_normalize < guest_isolation_record < guest_rollback < bridge_required_capture < bridge_gate_calculation < bridge_status_gate < bridge_up
 assert bridge_compact.count("radio_quiesce_status = rc_bridge_init_radio_quiesce_status(") == 2
 assert "int radio_quiesce_status = 0;" in bridge_compact
 assert "int radio_down_errno;" in bridge_compact

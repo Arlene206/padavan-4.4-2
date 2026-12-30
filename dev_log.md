@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve guest isolation errno in bridge startup aggregation
+
+- `restart_guest_lan_isolation()` returns aggregate sentinel `-EIO` on failure while preserving the original first errno (for example EACCES or ENODEV) in `errno`. `init_bridge()` previously recorded that raw sentinel directly, so bridge startup exposed generic EIO rather than the actual guest-isolation failure.
+- Normalize the aggregate immediately after return, use its errno side channel for `-EIO`, keep positive status authoritative, and record the positive result. Preserve the original nonzero callback result for the existing fail-closed guest AP rollback decision.
+- Added GNU89 regression cases for `-EIO/EACCES`, missing-errno fallback, positive status precedence and negative errno status. Extended `check_bridge_init_waits.py` to require normalization before bridge-status recording and rollback.
+- Exact-head WAN DHCP callback #52721579827 on a458 `a4581bc037bf5c96293bfa2ca89cd9c28cdd7116`: **PASS**. The fa096 BOUND hardening commit's exact-head WAN DHCP run #52721920957 **FAIL**ed only at a whitespace-compacted checker lookup; its three C regression binaries passed. Checker-only correction 0e105 `0e105bcb2af124e00592f4aaa69135dbb555a48e` has new exact-head WAN DHCP #52722257217 and XY-C1 #52722257194 **IN_PROGRESS** at review. No local compiler/firmware build or physical-router L4 test was performed here.
+
 ## 2026-12-30 — Fix compact-source callback names in LAN DHCP checker
 
 - Exact-head WAN DHCP callback #52721920957 on `fa0969db89c51e64f6d3e92345237a9f32ebb36e` compiled and ran the DHCP lease policy, LAN DHCP callback policy and WAN NVRAM status policy binaries successfully under GNU89/Werror/ASan/UBSan.
