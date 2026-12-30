@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/rc/src/net_wan.c"
 source = SOURCE.read_text()
 TRANSITION_POLICY = (ROOT / "trunk/user/rc/src/dhcp_wan_route_transition_policy.h").read_text()
+TRANSITION_TEST = (ROOT / "trunk/user/rc/src/tests/dhcp_wan_route_transition_policy.c").read_text()
 ZCIP_SOURCE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/zcip.c"
 zcip_source = ZCIP_SOURCE.read_text()
 PROCESS_INVENTORY_SOURCE = ROOT / "trunk/user/shared/src/process_inventory.c"
@@ -560,8 +561,8 @@ require(
 )
 
 # A DHCP ACK callback can complete the lease transaction while retaining a
-# nonzero route/MTU or retry-marker status. Preserve raw negative-status errno
-# before diagnostics and normalize the selected callback result after release.
+# nonzero route/MTU or retry-marker status. Keep a distinct errno side channel
+# for each class so the final errno follows route > MTU > marker precedence.
 for callback_body, callback_label, retry_log_token in (
     (
         wan_bound,
@@ -575,71 +576,77 @@ for callback_body, callback_label, retry_log_token in (
     ),
 ):
     compact_body = callback_compact(callback_body)
-    failure_capture = (
-        "callback_failure_errno=rc_service_start_first_failure_errno("
-        "0,callback_failure_errno,"
+    mtu_capture = (
+        "mtu_failure_errno=rc_service_start_first_negative_errno("
+        "0,mtu_failure_errno,mtu_status,errno);"
     )
+    route_capture = (
+        "route_failure_errno=rc_service_start_first_negative_errno("
+        "0,route_failure_errno,"
+    )
+    publish_capture = (
+        "publish_failure_errno=rc_service_start_first_negative_errno("
+        "0,publish_failure_errno,publish_status,errno);"
+    )
+
     mtu_call = compact_body.index("errno=0;mtu_status=set_interface_mtu(")
-    mtu_capture = compact_body.index(
-        failure_capture + "mtu_status,errno);", mtu_call
-    )
+    mtu_record = compact_body.index(mtu_capture, mtu_call)
     require(
-        mtu_call < mtu_capture < compact_body.index("logmessage(", mtu_capture),
-        f"{callback_label} DHCP callback captures MTU errno before diagnostics",
+        mtu_call < mtu_record < compact_body.index("logmessage(", mtu_record),
+        f"{callback_label} captures MTU errno independently before diagnostics",
     )
 
     if callback_label == "WAN":
         route_call = compact_body.index(
             "errno=0;if(is_man)(void)man_up_internal_with_route_status("
         )
-        route_capture = compact_body.index(
-            failure_capture + "route_setup_status,errno);", route_call
+        route_record = compact_body.index(
+            route_capture + "route_setup_status,errno);", route_call
         )
-        route_log = compact_body.index("if(route_setup_status!=0)", route_capture)
+        route_log = compact_body.index("if(route_setup_status!=0)", route_record)
         require(
-            route_call < route_capture < route_log,
-            "WAN DHCP callback captures route setup errno before diagnostics",
+            route_call < route_record < route_log,
+            "WAN captures route setup errno independently before diagnostics",
         )
     else:
-        route_call = compact_body.index(
-            "errno=0;route_result=add_dhcp_routes("
-        )
-        route_capture = compact_body.index(
-            failure_capture + "route_result,errno);", route_call
+        route_call = compact_body.index("errno=0;route_result=add_dhcp_routes(")
+        route_record = compact_body.index(
+            route_capture + "route_result,errno);", route_call
         )
         route_accumulate = compact_body.index(
             "route_setup_status=route_status_accumulate(route_setup_status,route_result);",
-            route_capture,
+            route_record,
         )
         require(
-            route_call < route_capture < route_accumulate,
-            "IPTV DHCP callback captures DHCP route errno before accumulation",
+            route_call < route_record < route_accumulate,
+            "IPTV captures DHCP route errno before status accumulation",
         )
         default_route = compact_body.index(
             "errno=0;route_result=route_add(man_ifname,10,", route_accumulate
         )
-        default_capture = compact_body.index(
-            failure_capture + "route_result,errno);", default_route
+        default_record = compact_body.index(
+            route_capture + "route_result,errno);", default_route
+        )
+        normalize = compact_body.index(
+            "route_result=route_status_idempotent_add(route_result);",
+            default_route,
         )
         require(
-            default_route < default_capture
-            < compact_body.index("route_result=route_status_idempotent_add(route_result);", default_capture),
-            "IPTV DHCP callback captures default route errno before normalization",
+            default_route < default_record < normalize,
+            "IPTV captures default-route errno before idempotent normalization",
         )
 
-    callback_status_call = compact_body.index(
+    status_call = compact_body.index(
         "callback_status=dhcp_bound_callback_status(route_setup_status,mtu_status);"
     )
-    retry_publish = compact_body.index(
+    retry_call = compact_body.index(
         "errno=0;publish_status=dhcp_wan_bound_retry_markers_publish(",
-        callback_status_call,
+        status_call,
     )
-    retry_capture = compact_body.index(
-        failure_capture + "publish_status,errno);", retry_publish
-    )
+    retry_record = compact_body.index(publish_capture, retry_call)
     retry_accumulate = compact_body.index(
         "callback_status=route_status_accumulate(callback_status,publish_status);",
-        retry_capture,
+        retry_record,
     )
     retry_log = compact_body.index(retry_log_token, retry_accumulate)
     snapshot_release = compact_body.index(
@@ -647,26 +654,23 @@ for callback_body, callback_label, retry_log_token in (
         retry_log,
     )
     errno_restore = compact_body.index(
-        "rc_service_lifecycle_restore_errno(rc_service_start_status_errno("
-        "callback_status,callback_failure_errno));",
+        "rc_service_lifecycle_restore_errno(dhcp_bound_callback_errno("
+        "route_setup_status,route_failure_errno,mtu_status,mtu_failure_errno,"
+        "publish_status,publish_failure_errno));",
         snapshot_release,
     )
-    callback_return = compact_body.index(
-        "returncallback_status;", errno_restore
-    )
+    callback_return = compact_body.index("returncallback_status;", errno_restore)
     require(
-        callback_status_call < retry_publish < retry_capture < retry_accumulate
-        < retry_log < snapshot_release < errno_restore < callback_return,
-        f"{callback_label} DHCP callback preserves the first accumulated errno through cleanup",
+        status_call < retry_call < retry_record < retry_accumulate < retry_log
+        < snapshot_release < errno_restore < callback_return,
+        f"{callback_label} restores errno matching route > MTU > marker precedence",
     )
-
-
 
 # Keep each callback's local errno snapshot declared in that callback's scope;
 # source-only checkers must catch mistakes that a full cross-build exposes.
 for callback_body, callback_label, expected_variables in (
-    (wan_bound, "WAN DHCP", ("interface_failure_errno", "callback_failure_errno")),
-    (viptv_bound, "IPTV DHCP", ("interface_failure_errno", "callback_failure_errno")),
+    (wan_bound, "WAN DHCP", ("interface_failure_errno", "route_failure_errno", "mtu_failure_errno", "publish_failure_errno")),
+    (viptv_bound, "IPTV DHCP", ("interface_failure_errno", "route_failure_errno", "mtu_failure_errno", "publish_failure_errno")),
     (zero_conf_wan, "ZeroConf WAN", ("interface_failure_errno",)),
     (zero_conf_iptv, "ZeroConf IPTV", ("interface_failure_errno",)),
 ):
@@ -696,5 +700,10 @@ require(
     marker_error_gate < marker_error_log < marker_error_errno < marker_error_return,
     "DHCP retry-marker writer restores the NVRAM error errno after its diagnostic",
 )
+
+require("dhcp_bound_callback_errno" in TRANSITION_POLICY,
+        "callback errno selection follows route > MTU > retry-marker precedence")
+require("test_bound_callback_errno_survives_later_diagnostics" in TRANSITION_TEST,
+        "callback errno precedence has a compiled regression test")
 
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")

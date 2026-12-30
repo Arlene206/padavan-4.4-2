@@ -431,6 +431,7 @@ test_bound_callback_errno_survives_later_diagnostics(void)
 {
 	int callback_failure_errno = 0;
 	int callback_status;
+	int route_errno = 0, mtu_errno = 0, publish_errno = 0;
 
 	errno = EHOSTUNREACH;
 	callback_failure_errno = rc_service_start_first_failure_errno(
@@ -445,6 +446,30 @@ test_bound_callback_errno_survives_later_diagnostics(void)
 		callback_status, callback_failure_errno));
 	assert(errno == EHOSTUNREACH);
 
+	/* Route setup outranks an earlier MTU failure in the callback result. */
+	errno = EACCES;
+	mtu_errno = rc_service_start_first_negative_errno(0, mtu_errno, -1, errno);
+	errno = ENETUNREACH;
+	route_errno = rc_service_start_first_negative_errno(0, route_errno, -1, errno);
+	assert(dhcp_bound_callback_status(-1, -1) == -1);
+	assert(dhcp_bound_callback_errno(-1, route_errno, -1, mtu_errno,
+					0, publish_errno) == ENETUNREACH);
+
+	/* With no route error, MTU outranks retry-marker publication failure. */
+	route_errno = 0;
+	mtu_errno = 0;
+	publish_errno = 0;
+	errno = EACCES;
+	mtu_errno = rc_service_start_first_negative_errno(0, mtu_errno, -1, errno);
+	errno = ENOSPC;
+	publish_errno = rc_service_start_first_negative_errno(0, publish_errno, -1, errno);
+	assert(dhcp_bound_callback_errno(0, route_errno, -1, mtu_errno,
+					-1, publish_errno) == EACCES);
+
+	/* Negative errno-style route statuses are already self-describing. */
+	assert(dhcp_bound_callback_errno(-EHOSTUNREACH, 0, -1, EACCES,
+					EIO, 0) == EHOSTUNREACH);
+	assert(dhcp_bound_callback_errno(0, 0, 0, 0, -ENOSPC, 0) == ENOSPC);
 	assert(rc_service_start_status_errno(-EINTR, EACCES) == EINTR);
 	assert(rc_service_start_status_errno(EIO, EBADF) == EIO);
 	assert(rc_service_start_status_errno(INT_MIN, EACCES) == EIO);

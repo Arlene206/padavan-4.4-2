@@ -10083,7 +10083,9 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	int wan_proto = 0, modem_unit_id, modem_status, proto_status, route_result, route_metric;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
 	int interface_failure_errno = 0;
-	int callback_failure_errno = 0;
+	int route_failure_errno = 0;
+	int mtu_failure_errno = 0;
+	int publish_failure_errno = 0;
 	int lan_config_status;
 	int remove_old_host_route, remove_old_dhcp_routes;
 	int route_cleanup_status, route_rollback_status;
@@ -10590,8 +10592,8 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		if (wan_dhcp_mtu_is_supported(dhcp_mtu)) {
 			errno = 0;
 			mtu_status = set_interface_mtu(wan_ifname, dhcp_mtu);
-			callback_failure_errno = rc_service_start_first_failure_errno(
-				0, callback_failure_errno, mtu_status, errno);
+			mtu_failure_errno = rc_service_start_first_negative_errno(
+				0, mtu_failure_errno, mtu_status, errno);
 			if (mtu_status != 0)
 				logmessage(log_prefix, "%s (%s) MTU setup incomplete (status=%d)",
 					   udhcpc_state, wan_ifname, mtu_status);
@@ -10609,8 +10611,8 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		else
 			(void)wan_up_internal_with_route_status(
 				wan_ifname, unit, 0, &route_setup_status);
-		callback_failure_errno = rc_service_start_first_failure_errno(
-			0, callback_failure_errno, route_setup_status, errno);
+		route_failure_errno = rc_service_start_first_negative_errno(
+				0, route_failure_errno, route_setup_status, errno);
 		if (route_setup_status != 0)
 			logmessage(log_prefix,
 				   "%s (%s) accepted but route setup is incomplete (error=%d)",
@@ -10622,8 +10624,8 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	publish_status = dhcp_wan_bound_retry_markers_publish(
 		i_err, route_setup_status, mtu_status,
 		wan_dhcp_retry_marker_write, prefix);
-	callback_failure_errno = rc_service_start_first_failure_errno(
-		0, callback_failure_errno, publish_status, errno);
+	publish_failure_errno = rc_service_start_first_negative_errno(
+		0, publish_failure_errno, publish_status, errno);
 	callback_status = route_status_accumulate(callback_status, publish_status);
 	if (publish_status != 0)
 		logmessage(log_prefix,
@@ -10632,8 +10634,10 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 
 	wan_dhcp_route_transition_snapshot_release(&route_context);
 	if (callback_status != 0)
-		rc_service_lifecycle_restore_errno(rc_service_start_status_errno(
-			callback_status, callback_failure_errno));
+		rc_service_lifecycle_restore_errno(dhcp_bound_callback_errno(
+			route_setup_status, route_failure_errno,
+			mtu_status, mtu_failure_errno,
+			publish_status, publish_failure_errno));
 	return callback_status;
 
 snapshot_publication_failed:
@@ -10707,7 +10711,9 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	int mtu_supported;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
 	int interface_failure_errno = 0;
-	int callback_failure_errno = 0;
+	int route_failure_errno = 0;
+	int mtu_failure_errno = 0;
+	int publish_failure_errno = 0;
 	int lan_config_status;
 	int route_cleanup_status, route_rollback_status, multicast_status = 0;
 	int snapshot_status, snapshot_rollback_status, snapshot_abort_status;
@@ -11035,8 +11041,8 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		if (wan_dhcp_mtu_is_supported(dhcp_mtu)) {
 			errno = 0;
 			mtu_status = set_interface_mtu(man_ifname, dhcp_mtu);
-			callback_failure_errno = rc_service_start_first_failure_errno(
-				0, callback_failure_errno, mtu_status, errno);
+			mtu_failure_errno = rc_service_start_first_negative_errno(
+				0, mtu_failure_errno, mtu_status, errno);
 			if (mtu_status != 0)
 				logmessage(log_prefix, "%s (%s) MTU setup incomplete (status=%d)",
 					   udhcpc_state, man_ifname, mtu_status);
@@ -11049,8 +11055,8 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		if (*rt || *rt_rfc || *rt_ms) {
 			errno = 0;
 			route_result = add_dhcp_routes(rt, rt_rfc, rt_ms, man_ifname, 0);
-			callback_failure_errno = rc_service_start_first_failure_errno(
-				0, callback_failure_errno, route_result, errno);
+			route_failure_errno = rc_service_start_first_negative_errno(
+				0, route_failure_errno, route_result, errno);
 			route_setup_status = route_status_accumulate(route_setup_status, route_result);
 		}
 
@@ -11058,8 +11064,8 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		if (dhcp_lease_ipv4_is_valid(gw)) {
 			errno = 0;
 			route_result = route_add(man_ifname, 10, "0.0.0.0", gw, "0.0.0.0");
-			callback_failure_errno = rc_service_start_first_failure_errno(
-				0, callback_failure_errno, route_result, errno);
+			route_failure_errno = rc_service_start_first_negative_errno(
+				0, route_failure_errno, route_result, errno);
 			route_result = route_status_idempotent_add(route_result);
 			route_setup_status = route_status_accumulate(route_setup_status, route_result);
 			if (route_result != 0)
@@ -11084,8 +11090,8 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	publish_status = dhcp_wan_bound_retry_markers_publish(
 		i_err, route_setup_status, mtu_status,
 		wan_dhcp_retry_marker_write, "manv_");
-	callback_failure_errno = rc_service_start_first_failure_errno(
-		0, callback_failure_errno, publish_status, errno);
+	publish_failure_errno = rc_service_start_first_negative_errno(
+		0, publish_failure_errno, publish_status, errno);
 	callback_status = route_status_accumulate(callback_status, publish_status);
 	if (publish_status != 0)
 		logmessage(log_prefix,
@@ -11094,8 +11100,10 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 
 	wan_dhcp_route_transition_snapshot_release(&route_context);
 	if (callback_status != 0)
-		rc_service_lifecycle_restore_errno(rc_service_start_status_errno(
-			callback_status, callback_failure_errno));
+		rc_service_lifecycle_restore_errno(dhcp_bound_callback_errno(
+			route_setup_status, route_failure_errno,
+			mtu_status, mtu_failure_errno,
+			publish_status, publish_failure_errno));
 	return callback_status;
 
 snapshot_publication_failed:

@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <string.h>
 #include "dhcp_lease_policy.h"
+#include "service_start_status.h"
 
 typedef int (*dhcp_wan_route_transition_operation)(void *context);
 typedef int (*dhcp_wan_route_snapshot_restore_operation)(
@@ -268,6 +269,19 @@ dhcp_bound_callback_status(int route_setup_status, int mtu_status)
 	if (route_setup_status != 0)
 		return route_setup_status;
 	return mtu_status;
+}
+
+static inline int
+dhcp_bound_callback_errno(int route_setup_status, int route_setup_errno,
+			  int mtu_status, int mtu_errno,
+			  int publish_status, int publish_errno)
+{
+	if (route_setup_status != 0)
+		return rc_service_start_status_errno(
+			route_setup_status, route_setup_errno);
+	if (mtu_status != 0)
+		return rc_service_start_status_errno(mtu_status, mtu_errno);
+	return rc_service_start_status_errno(publish_status, publish_errno);
 }
 
 static inline int
