@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the Aliddns lifecycle-checker correction: `a1e8be20d977735945eea6b3dc4b6c4c03bbfe00`. The Process workflow exposed a formatting-sensitive helper assertion; this atomic main-only slice normalizes source whitespace and updates the exact verification boundary, firmware evidence and roadmap. Frozen backup remains read-only.
+- Main parent SHA for the AliyunDrive storage-checker correction: `a5f1490e90436e0907d2e77a843b165ab2526c7b`. Exact USB storage run #52712178119 exposed another stale checker assumption: the restart wrapper delegates to `services_eval_script_action_status()`, not direct `eval()`. The production selector, protected-listener and normalized locked-restart path is correct. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Fix the Process lifecycle checker false positive in `scripts/check_process_lifecycle_integration.py` on parent `a1e8be20d977735945eea6b3dc4b6c4c03bbfe00`. The exact Process run #52711521744 failed at the Aliddns assertion because `aliddns_run_action()` splits `rc_service_eval_failure_errno(launch_status, launch_errno)` across lines. Production already normalizes status/errno correctly. Replace the brittle one-line assertion with whitespace-normalized, ordered checks for errno clear → eval → immediate capture → normalizer → errno restoration → return; retain wrapper dispatch assertions.
+Fix the AliyunDrive false positive in `scripts/check_storage_safe_remove.py` on parent `a5f1490e90436e0907d2e77a843b165ab2526c7b`. USB storage run #52712178119 failed at `Verify checked storage eject and firmware persistence gates` after 66 earlier steps passed. The checker expects direct `eval("/usr/bin/aliyundrive-webdav.sh", "restart")`, but production correctly preflights the selector and protected listener, then calls `services_eval_script_action_status("AliyunDrive WebDAV", "/usr/bin/aliyundrive-webdav.sh", "restart")`. Update the assertion to the helper-owned errno-normalizing path; do not change correct production C.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -33,10 +33,15 @@ The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms
 
 ## Verification boundary
 
+### Exact-head Actions — parent `a5f1490e90436e0907d2e77a843b165ab2526c7b`
+
+- Process inventory/lifecycle #52712821582: **IN_PROGRESS** at last query; it is the exact `push` run for the Aliddns checker whitespace-normalization fix. The failure it supersedes is #52711521744 on ca447.
+- AI handoff documentation #52712821494, Service lifecycle ESRCH #52712821493, LLTD lifecycle #52712821513, HTTPD #52712821469, MiniUPnP input/framing workflows #52712821495, #52712821550, #52712821526, #52712821616, #52712821578 and #52712821539, and 802.1x #52712821632: **IN_PROGRESS/QUEUED** at last query; no result inferred.
+
 ### Exact-head Actions — parent `a1e8be20d977735945eea6b3dc4b6c4c03bbfe00`
 
 - AI handoff documentation #52712178171: **PASS**.
-- USB storage hotplug #52712178119: **IN_PROGRESS** at last query; exact push head is a1e8. The preceding parent run #52711935849 on 148a was **CANCELLED** when main advanced.
+- USB storage hotplug #52712178119: **FAIL**, exact push head a1e8, job #163137057158, step `Verify checked storage eject and firmware persistence gates` (step 67). The preceding 66 checks passed. The final assertion incorrectly required direct `eval()` in `restart_aldriver()`; production uses the errno-normalizing shared action helper after selector and protected-listener preflight. Parent run #52711935849 on 148a was **CANCELLED** when main advanced.
 - XY-C1 #52712178015: workflow **SUCCESS**, but the job was host-only; Build XY-C1, TRX verification and artifact upload were **SKIPPED**. It provides no new L3 evidence.
 - MiniUPnP UDP/NFQUEUE/M-SEARCH/select/options/network/lease workflows #52712178258, #52712177979, #52712177949, #52712177981, #52712178256 and #52712178281; HTTPD #52712177982; and 802.1x #52712178178: **PASS** on exact a1e.
 
@@ -59,11 +64,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve the new Process checker commit SHA from live `main`, then inspect the Process lifecycle `push` workflow for that exact SHA. Confirm the Aliddns helper matcher passes and investigate any next first failing assertion rather than assuming all remaining checks pass.
-2. Check USB storage #52712178119 on parent `a1e8be20d977735945eea6b3dc4b6c4c03bbfe00`; it was still in progress. Its result is valid only for a1e. AI handoff #52712178171 passed on a1e.
-3. Check XY-C1 #52711521771 and Wireless DBDC #52711521851 on exact product-source SHA `ca4475becc9a75be6e72e27806f7c2a02ce2708d`. XY must finish Build/TRX/artifact before claiming L3 for EAPoL. The a1e XY run #52712178015 is host-only and skipped firmware steps.
-4. Continue caller-backed RC/PID 1 lifecycle and rollback review from the roadmap P1 queue. The prior Aliddns failure was checker formatting only; do not change production helpers without a demonstrated caller defect.
-5. Latest confirmed PHY-valid L3 is `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` (#52628349185, artifact #18189144707); its DBDC counterpart #52628349283 passed both targets. This does not include ca447's EAPoL production change. Physical-router L4 remains NOT VERIFIED.
+1. Resolve the AliyunDrive storage-checker correction's exact SHA from live `main`; inspect its exact-head USB storage `push` run. Confirm the selector → protected-listener authorization → `services_eval_script_action_status()` contract passes; repair only the first new failure actually reported.
+2. Check Process lifecycle #52712821582 on parent `a5f1490e90436e0907d2e77a843b165ab2526c7b`; it was in progress with Aliddns matcher correction queued. AI docs #52712821494, ESRCH #52712821493, LLTD #52712821513, HTTPD #52712821469, and the listed MiniUPnP/802.1x workflows were still pending/in progress.
+3. Recheck ca447 XY-C1 #52711521771 and Wireless DBDC #52711521851 by exact head; NVRAM audit #52711521760 passed. The a1e XY workflow #52712178015 was host-only and skipped Build/TRX/artifact.
+4. Continue caller-backed RC/PID 1 lifecycle and rollback review from roadmap P1. Aliddns and AliyunDrive failures identified so far are checker-only formatting/dispatch false positives; do not modify production helpers absent a demonstrated caller defect.
+5. Latest confirmed PHY-valid L3 is `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` (#52628349185, artifact #18189144707); DBDC #52628349283 passed both targets. This does not include ca447's EAPoL production change. Physical-router L4 remains NOT VERIFIED.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

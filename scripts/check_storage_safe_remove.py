@@ -2336,10 +2336,11 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
         require("intenabled=0;" in compact_restart and
                 'service_enabled_mode_status("AliyunDriveWebDAV","aliyundrive_enable",&enabled);' in compact_restart and
                 "if(config_status!=0)returnconfig_status;" in compact_restart and
-                'returneval("/usr/bin/aliyundrive-webdav.sh","restart");' in compact_restart and
+                'if(enabled==1){config_status=services_protected_listener_start_status("AliyunDriveWebDAV");if(config_status!=0)returnconfig_status;}' in compact_restart and
+                'returnservices_eval_script_action_status("AliyunDriveWebDAV","/usr/bin/aliyundrive-webdav.sh","restart");' in compact_restart and
                 "stop_aldriver()" not in restart_body and
                 "start_aldriver()" not in restart_body,
-                "AliyunDrive must preflight enable state and delegate one locked restart transaction")
+                "AliyunDrive must preflight selector/authorization and delegate the normalized locked restart transaction")
         continue
     if name == "ss":
         # Shadowsocks moved selector handling and the complete restart transaction

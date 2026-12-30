@@ -1,3 +1,11 @@
+## 2026-12-30 — Correct AliyunDrive storage checker dispatch assertion
+
+- USB storage hotplug #52712178119 on exact parent `a1e8be20d977735945eea6b3dc4b6c4c03bbfe00` failed at step 67, `Verify checked storage eject and firmware persistence gates`, after the first 66 steps passed.
+- The final assertion expected `restart_aldriver()` to call `eval("/usr/bin/aliyundrive-webdav.sh", "restart")` directly. Production first checks the NVRAM enable selector, authorizes the protected listener when enabled, then delegates through `services_eval_script_action_status()`, which clears/captures errno and maps child wait status via `rc_service_eval_failure_errno()`.
+- Updated the storage checker to pin the actual whitespace-normalized selector, protected-listener and shared-normalizer helper path, rather than the obsolete direct-`eval()` implementation. Production C remains unchanged.
+- Process checker correction #a5f1490 exact Process run #52712821582 was still in progress; the storage assertion correction is committed separately and will be checked on its own exact SHA.
+- No local full test suite, MIPS/uClibc firmware build or router hardware test was performed.
+
 ## 2026-12-30 — Make Aliddns launcher checker whitespace tolerant
 
 - Process lifecycle run #52711521744 on exact production/checker SHA `ca4475becc9a75be6e72e27806f7c2a02ce2708d` failed in `Verify shared-library and RC integration boundaries` at the Aliddns helper assertion. All preceding process inventory, identity, lifecycle and source checks passed.
