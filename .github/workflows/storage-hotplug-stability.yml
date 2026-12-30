@@ -1484,14 +1484,19 @@ jobs:
           assert "start_status = start_p910nd(dev_lp);" in printer_start
           assert "start_status = start_u2ec();" in printer_start
           assert "start_status = start_lpd();" in printer_start
-          printer_start_recorder = function_body(
-              usb, "record_usb_printer_start_status(int *first_status, int *first_errno,"
+          service_start_header = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
+          recorder = function_body(
+              service_start_header,
+              "rc_service_start_record_first_failure(int *first_status, int *first_errno,"
           )
-          assert "rc_service_start_status_errno(status, errno)" in printer_start_recorder
-          assert "*first_status == 0" in printer_start_recorder
-          assert "first_errno = operation_errno;" in printer_start_recorder
-          assert printer_start.count("record_usb_printer_start_status(") == 6
+          assert "operation_status == 0 || *first_status != 0" in recorder
+          assert "rc_service_start_status_errno(" in recorder
+          assert "*first_status = operation_status;" in recorder
+          assert "*first_errno = rc_service_start_status_errno(" in recorder
+          assert printer_start.count("rc_service_start_record_first_failure(") == 6
           assert "errno = first_status != 0 ? first_errno : 0;" in printer_start
+          first_failure_test = (ROOT / "trunk/user/rc/src/tests/service_start_status.c").read_text()
+          assert "test_start_failure_recorder_preserves_first_status_and_errno" in first_failure_test
           hook_launch = printer_start[printer_start.index('hook_wait_status = doSystem("%s %s", opt_printer_script, dev_lp);'):printer_start.index("start_status = start_p910nd(dev_lp);")]
           assert "int hook_wait_status, hook_errno;" in usb
           hook_command_at = printer_start.index("hook_wait_status = doSystem(")
@@ -1505,7 +1510,7 @@ jobs:
           hook_launch_compact = "".join(hook_launch.split())
           assert "start_status=rc_service_system_command_status(hook_wait_status,hook_errno);" in hook_launch_compact
           assert "errno = start_status;" in hook_launch
-          assert "record_usb_printer_start_status(" in hook_launch
+          assert "rc_service_start_record_first_failure(" in hook_launch
           assert (
               hook_errno_clear_at
               < hook_command_at

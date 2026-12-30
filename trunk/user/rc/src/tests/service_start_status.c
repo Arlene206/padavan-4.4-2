@@ -77,6 +77,51 @@ test_start_status_errno_normalizes_both_encoded_conventions(void)
 }
 
 static void
+test_start_failure_recorder_preserves_first_status_and_errno(void)
+{
+	int first_status = 0;
+	int first_errno = 0;
+
+	/* Successful operations must not capture stale errno. */
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, 0, EBADF);
+	assert(first_status == 0);
+	assert(first_errno == 0);
+
+	/* Positive errno-style failures carry their own cause. */
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, EIO, ENOENT);
+	assert(first_status == EIO);
+	assert(first_errno == EIO);
+
+	/* Later cleanup/diagnostic errno and later failures must not replace it. */
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, EACCES, EBUSY);
+	assert(first_status == EIO);
+	assert(first_errno == EIO);
+
+	/* Raw -1 failures preserve the errno captured at the failure site. */
+	first_status = 0;
+	first_errno = 0;
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, -1, ENOENT);
+	assert(first_status == -1);
+	assert(first_errno == ENOENT);
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, -1, EACCES);
+	assert(first_status == -1);
+	assert(first_errno == ENOENT);
+
+	/* Negative errno statuses remain self-describing. */
+	first_status = 0;
+	first_errno = 0;
+	rc_service_start_record_first_failure(
+		&first_status, &first_errno, -ENODEV, EBUSY);
+	assert(first_status == -ENODEV);
+	assert(first_errno == ENODEV);
+}
+
+static void
 test_first_negative_start_errno_is_captured_only_for_first_failure(void)
 {
 	assert(rc_service_start_first_negative_errno(0, 0, -1, ENOENT) == ENOENT);
@@ -1383,6 +1428,7 @@ main(void)
 	test_service_start_failure_errno_is_captured_before_diagnostics();
 	test_eval_child_exit_status_is_not_errno();
 	test_start_status_errno_normalizes_both_encoded_conventions();
+	test_start_failure_recorder_preserves_first_status_and_errno();
 	test_first_negative_start_errno_is_captured_only_for_first_failure();
 	test_service_lifecycle_restore_errno_survives_diagnostics();
 	test_wan_abort_marker_publication_preserves_failure_errno();

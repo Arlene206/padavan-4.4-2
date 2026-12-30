@@ -1,3 +1,11 @@
+## 2026-12-29 — Unit-test USB printer first-failure errno retention
+
+- The p910nd launch path now normalizes wait status, and `exec_printer_daemons()` captures the errno belonging to its first failure. Replaced the USB-local, untested first-error recorder with reusable `rc_service_start_record_first_failure()` in the shared service-status policy.
+- Added GNU89 unit coverage for success with stale errno, positive errno-style failures, raw `-1/errno`, negative `-errno`, and preservation against later failures. Updated the storage-hotplug source contract to verify all six production call sites and the shared helper/test; the same workflow already compiles `tests/service_start_status.c` with warnings-as-errors and sanitizers.
+- Exact-head Actions are required for host regression; no MIPS build or router hardware test is claimed.
+
+---
+
 ## 2026-12-29 — Catch up development-log rolling-window rotation
 
 - Exact SHA `f1899e9cabb087450f52e8bf92adc0ea4da35a4c` AI handoff run #52676924866 failed because `dev_log.md` contained 163 dated records, exceeding the validator's 120-record rotation threshold. The subsequent f189 exact-head AI check was also queued while the same oversized root remained.

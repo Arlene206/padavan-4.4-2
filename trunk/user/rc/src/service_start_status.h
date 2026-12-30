@@ -66,6 +66,19 @@ rc_service_start_status_errno(int status, int operation_errno)
 	return EIO;
 }
 
+/* Record both the first nonzero status and its errno side channel. */
+static inline void
+rc_service_start_record_first_failure(int *first_status, int *first_errno,
+				      int operation_status,
+				      int operation_errno)
+{
+	if (operation_status == 0 || *first_status != 0)
+		return;
+	*first_status = operation_status;
+	*first_errno = rc_service_start_status_errno(
+		operation_status, operation_errno);
+}
+
 /*
  * Capture errno only for the raw -1/errno convention. A negative -errno
  * status already carries its cause and remains authoritative in the result.
