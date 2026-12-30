@@ -1,3 +1,10 @@
+## 2026-12-30 — Bind Aria2 DHT state paths into managed process identity
+
+- The launcher always supplies `--dht-file-path` and `--dht-file-path6` below the fd-7-pinned config root, but `aria_process_cmdline_matches()` did not validate either option. Its fake-procfs fixture also omitted them, so a process with the correct executable, fd 7/fd 9 and core session argv could pass identity matching while redirecting DHT state outside the managed config tree.
+- The matcher now requires exactly one option of each kind and exact NUL-delimited values `/proc/self/fd/7/./.cache/aria2/dht.dat` and `/proc/self/fd/7/./.cache/aria2/dht6.dat`. The fixture mirrors production argv; regressions reject duplicate redirected IPv4/IPv6 paths and a missing IPv6 path. The source checker enforces the same argument-count and exact-value contract.
+- Paths: `trunk/user/aria2/aria.sh`, `trunk/user/aria2/tests/aria2_process_identity.sh`, `scripts/check_aria2_process_identity.py`, `REFACTOR_ROADMAP.md`, `SESSION_HANDOFF.md` and `dev_log.md`. Base main SHA `07db6a50ae28cd20e635a513cc6cb1185fe3c89b`; resulting commit is this atomic source/test slice.
+- No local checkout/toolchain was available for shell execution. Exact-head Aria2 process-identity, process-inventory, AI-docs and XY-C1/DBDC Actions must be checked after publication; no firmware L3 or router L4 claim is made.
+
 ## 2026-12-30 — Match PPPD quote-segment tokenization in the RC-owned ipparam guard
 
 - Source review found a security bypass in the final-serialized custom PPP option scanner. The serializer leaves double quotes active, but the scanner assumed quotes only start at a word boundary and treated a closing quote as the end of a token. PPPD 2.4.7 getword() instead enters quote mode anywhere in a word, removes quote delimiters, and concatenates adjacent quoted/unquoted fragments before option lookup. Thus `ip"param"` reaches PPPD as the protected `ipparam` option while the old scanner accepted it.

@@ -145,7 +145,9 @@ make_proc() {
   printf '%s\000' "$TEST_BIN" "-D" "--enable-rpc=true" \
     "--conf-path=/proc/self/fd/3" "--dir=/proc/self/fd/9/." \
     "--input-file=/proc/self/fd/4" \
-    "--save-session=/proc/self/fd/7/incomplete.lst" > "$TEST_PROC_ROOT/$pid/cmdline"
+    "--save-session=/proc/self/fd/7/incomplete.lst" \
+    "--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat" \
+    "--dht-file-path6=/proc/self/fd/7/./.cache/aria2/dht6.dat" > "$TEST_PROC_ROOT/$pid/cmdline"
 }
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
@@ -371,6 +373,36 @@ for extra_kind in long-dir short-dir config-path; do
   [ ! -s "$EVENTS" ] || fail "duplicate $extra_kind process received a lifecycle signal"
 done
 echo "Aria2 rejects duplicate path/config command-line overrides: PASS"
+
+# Both DHT state files are confined below the fd-7-pinned config directory.
+for extra_kind in dht-path dht-path6 missing-dht-path6; do
+  reset_state
+  make_proc 123 aria2c "$TEST_BIN" 2056
+  case "$extra_kind" in
+    dht-path)
+      printf '%s\000' '--dht-file-path=/tmp/unmanaged-dht.dat' >> "$TEST_PROC_ROOT/123/cmdline"
+      ;;
+    dht-path6)
+      printf '%s\000' '--dht-file-path6=/tmp/unmanaged-dht6.dat' >> "$TEST_PROC_ROOT/123/cmdline"
+      ;;
+    missing-dht-path6)
+      printf '%s\000' "$TEST_BIN" "-D" "--enable-rpc=true" \
+        "--conf-path=/proc/self/fd/3" "--dir=/proc/self/fd/9/." \
+        "--input-file=/proc/self/fd/4" \
+        "--save-session=/proc/self/fd/7/incomplete.lst" \
+        "--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat" > "$TEST_PROC_ROOT/123/cmdline"
+      ;;
+  esac
+  if aria_process_state; then
+    fail "$extra_kind DHT state argv was accepted as the managed daemon"
+  else
+    dht_state_status=$?
+  fi
+  [ "$dht_state_status" -eq 1 ] || fail "$extra_kind DHT state argv should be a definite non-match ($dht_state_status)"
+  func_stop > "$TMP_DIR/$extra_kind-stop.out" || fail "$extra_kind DHT state process should be a no-op stop"
+  [ ! -s "$EVENTS" ] || fail "$extra_kind DHT state process received a lifecycle signal"
+done
+echo "Aria2 rejects missing or redirected DHT state path arguments: PASS"
 
 # A live matching executable whose cmdline cannot be read is UNKNOWN.
 reset_state

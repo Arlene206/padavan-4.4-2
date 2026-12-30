@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main checkpoint before this PPP tokenizer slice: `c07ce08fad8da404989df69b4e0d30692fc1aa13`. Fourteen of fifteen exact-head push workflows completed SUCCESS, including USB identity #52796268327, Firewall Startup #52796268428, WAN DHCP callback #52796268746, WAN route #52796268712, HTTPD #52796268307, Process lifecycle #52796268699 and AI docs #52796268400. XY-C1 #52796268360 remained IN_PROGRESS at last poll. No local MIPS build or router L4 claim.
+- Main checkpoint before this Aria2 identity slice: `07db6a50ae28cd20e635a513cc6cb1185fe3c89b`. On that exact SHA, 17 push workflows completed SUCCESS; Wireless DBDC #52797879221 and XY-C1 #52797879238 remained IN_PROGRESS at last poll. PPP option-value policy #52797879453, WAN route #52797879328, HTTPD #52797879209, NVRAM audit #52797879277, Process inventory #52797879386 and AI docs #52797879354 passed. No local MIPS build or router L4 claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -34,10 +34,15 @@ This repository is one continuing development stream across GPT conversations. R
 - AdGuardHome lifecycle-lock backoff fix is source commit `2fb35a7...`: a failed `sleep 1` now returns its exact status after closing FD 9; the held-lock regression injects status 73 and proves one wait, no protected action and descriptor closure. Exact config-security #52792265391, process identity #52792265600 and AI docs #52792265485 PASS. Twelve of thirteen push workflows on the SHA are green; XY-C1 #52792265357 remains IN_PROGRESS at last poll. No local shell run or firmware L3/L4 claim.
 - USB printer deferred-marker trace found a concrete coalesced-event bug: after an unplug action fails, a successful full replug restart can stop the partial old group and reconstruct the current `/dev/usb/lp*` inventory, but the old unplug marker remained queued and could stop the rebuilt group on the next timer. The source fix acknowledges that marker only when the unplug action failed, both markers were coalesced, and a full replug transaction actually completed in this same dispatch. Ack-only retries are excluded. A GNU89 policy decision-table regression and the USB modem source checker enforce the gate; exact-SHA Actions are pending at publication and local compilation was unavailable.
 
-### PPP custom-option tokenization — ACTIVE
+### PPP custom-option tokenization — CLOSED
 
-- The RC-owned PPP `ipparam` guard had a real parser differential: its serialized custom-option text keeps double quotes active, while the scanner treated a mid-token quote as literal and ended a token at the closing quote. PPPD 2.4.7 joins quoted/unquoted segments anywhere in a word, so `ip"param"` becomes the exact protected `ipparam` token.
-- This source slice updates the scanner to match PPPD token boundaries, adds mixed-quote bypass and post-quote-suffix regressions, and introduces a GNU89/ASan/UBSan Actions workflow. Exact-head workflow and XY-C1 results must be checked after publication. No local compile has been performed.
+- The RC-owned PPP `ipparam` scanner now matches PPPD quote-segment tokenization: quotes may begin mid-word, closing quotes do not end the word, and adjacent fragments concatenate. Regressions reject `ip"param"`, `i"pparam"` and `"ip"param`; non-exact concatenated words remain accepted.
+- On main SHA `07db6a50ae28cd20e635a513cc6cb1185fe3c89b`, PPP option-value policy #52797879453 PASS. XY-C1 #52797879238 and Wireless DBDC #52797879221 were still IN_PROGRESS at the last poll; do not make a firmware L3 claim until both exact builds/artifacts pass.
+
+### Aria2 DHT state path identity — ACTIVE
+
+- The launcher always passes `--dht-file-path` and `--dht-file-path6` under the fd-7-pinned config directory, but process identity did not check either argument. Its fake-procfs fixture likewise omitted them, so the same executable, fd 7/fd 9 and core session argv could pass while using a different DHT state location.
+- This slice requires exactly one IPv4 DHT path and one IPv6 DHT path with exact NUL-delimited values below fd 7. Regressions reject duplicate/redirected paths and a missing IPv6 path; the source checker enforces the same contract. Exact-head Actions are pending after publication. No local shell run/toolchain, MIPS build or router L4 claim.
 
 ## Verification boundary
 
@@ -52,12 +57,11 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head `PPP option value policy` workflow for this tokenizer fix. It must compile and run the GNU89 regression with ASan/UBSan; diagnose any failed job from its logs.
-2. Repoll XY-C1 #52796268360 for parent `c07ce08...`; it was IN_PROGRESS at last poll. Do not confuse that prior SHA's result with this PPP source slice. No firmware L3/L4 claim until exact-head build/artifact validation.
-3. The PPP parser contract is now: quote segments may start anywhere in a word; closing quote does not end the word; adjacent fragments concatenate. The bypass patterns `ip"param"`, `i"pparam"`, and `"ip"param` must fail closed. Keep this behavior covered if the scanner is extended.
-4. After verification, select another concrete incomplete roadmap subsystem with a caller-backed defect; do not repeat completed USB marker/queue, AdGuardHome lock, SSH, Networkmap/NFS/Optware/watchdog or DHCP audits.
+1. Fetch live main and inspect the exact-head `Aria2 executable identity lifecycle regression` run for the DHT state-path identity change. Require shell syntax, Python source contract, shared Optware lifecycle-lock and Aria2 procfs/PID-reuse regressions to pass; diagnose any failed job from its logs.
+2. Check the XY-C1 and Wireless DBDC runs triggered by the newest Aria2 production SHA. No firmware L3 claim until Build, TRX verification and artifact upload pass on one exact source SHA; router L4 remains NOT VERIFIED.
+3. Preserve the managed Aria2 argv contract: exactly one `--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat` and one `--dht-file-path6=/proc/self/fd/7/./.cache/aria2/dht6.dat`. Keep missing/duplicate/redirected-option regressions.
+4. Continue with a distinct caller-backed defect from an incomplete roadmap subsystem; do not repeat completed GPIO, RStats, crond, MTD storage, DNS Forwarder, iNIC, WAN sysctl, PPP or prior lifecycle audits.
 5. Keep each logical change atomic: complete Git tree and one commit, then update main with `force:false` and `expected_sha`. Frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-
 
 ## Mandatory handoff checkpoint
 

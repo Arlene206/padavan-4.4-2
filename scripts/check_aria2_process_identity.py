@@ -146,6 +146,13 @@ assert "long-dir" in test and "short-dir" in test and "config-path" in test
 assert 'aria_cmdline_root="${ARIA_PROC_ROOT:-/proc}"' in source
 assert '*"002d2d636f6e662d706174683d2f70726f632f73656c662f66642f3300"*' in source
 assert '*"002d2d736176652d73657373696f6e3d2f70726f632f73656c662f66642f372f696e636f6d706c6574652e6c737400"*' in source
+assert 'aria_cmdline_count_option_prefix "2d2d6468742d66696c652d70617468"' in cmdline_reader
+assert 'aria_cmdline_dht_path_count=$aria_cmdline_option_count' in cmdline_reader
+assert 'aria_cmdline_count_option_prefix "2d2d6468742d66696c652d7061746836"' in cmdline_reader
+assert '[ "$aria_cmdline_dht_path_count" -eq 2 ] || return 3' in cmdline_reader
+assert '*"002d2d6468742d66696c652d706174683d2f70726f632f73656c662f66642f372f2e2f2e63616368652f61726961322f6468742e64617400"*' in source
+assert '*"002d2d6468742d66696c652d70617468363d2f70726f632f73656c662f66642f372f2e2f2e63616368652f61726961322f646874362e64617400"*' in source
+assert "Aria2 rejects missing or redirected DHT state path arguments: PASS" in test
 assert "Aria2 excludes same-binary/config instances with different launch arguments: PASS" in test
 assert "Aria2 unreadable cmdline fails closed: PASS" in test
 assert "command() { return 127; }" in test

@@ -201,6 +201,14 @@ aria_process_cmdline_matches()
 	[ "$aria_cmdline_option_count" -eq 1 ] || return 3
 	aria_cmdline_count_option_prefix "2d2d736176652d73657373696f6e"
 	[ "$aria_cmdline_option_count" -eq 1 ] || return 3
+
+	# Both DHT state files must stay under the descriptor-pinned config root.
+	aria_cmdline_count_option_prefix "2d2d6468742d66696c652d70617468"
+	aria_cmdline_dht_path_count=$aria_cmdline_option_count
+	aria_cmdline_count_option_prefix "2d2d6468742d66696c652d7061746836"
+	[ "$aria_cmdline_option_count" -eq 1 ] || return 3
+	[ "$aria_cmdline_dht_path_count" -eq 2 ] || return 3
+
 	aria_cmdline_count_option_prefix "2d2d656e61626c652d727063"
 	[ "$aria_cmdline_option_count" -eq 1 ] || return 3
 	aria_cmdline_count_option_prefix "2d44"
@@ -219,6 +227,8 @@ aria_process_cmdline_matches()
 	case "$aria_identity_cmdline_hex" in *"002d2d6469723d2f70726f632f73656c662f66642f392f2e00"*) ;; *) return 3 ;; esac
 	case "$aria_identity_cmdline_hex" in *"002d2d696e7075742d66696c653d2f70726f632f73656c662f66642f3400"*) ;; *) return 3 ;; esac
 	case "$aria_identity_cmdline_hex" in *"002d2d736176652d73657373696f6e3d2f70726f632f73656c662f66642f372f696e636f6d706c6574652e6c737400"*) ;; *) return 3 ;; esac
+	case "$aria_identity_cmdline_hex" in *"002d2d6468742d66696c652d706174683d2f70726f632f73656c662f66642f372f2e2f2e63616368652f61726961322f6468742e64617400"*) ;; *) return 3 ;; esac
+	case "$aria_identity_cmdline_hex" in *"002d2d6468742d66696c652d70617468363d2f70726f632f73656c662f66642f372f2e2f2e63616368652f61726961322f646874362e64617400"*) ;; *) return 3 ;; esac
 	return 0
 }
 
