@@ -197,7 +197,7 @@ assert start.index("rc_service_lifecycle_restore_errno(ETIMEDOUT);") < timeout_r
 launcher_start = start.index('start_status = eval("/usr/bin/sshd.sh", "start"')
 launcher_failure = start.index("if (start_status != 0)", launcher_start)
 launcher_errno_capture = start.index(
-    "start_errno = rc_service_start_failure_errno(start_status, errno);",
+    "start_errno = rc_service_eval_failure_errno(start_status, errno);",
     launcher_failure,
 )
 launcher_errno_restore_before_log = start.index("errno = start_errno;", launcher_errno_capture)
