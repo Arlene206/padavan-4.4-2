@@ -1212,6 +1212,13 @@ assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, set_inte
 assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, br_add_del_if(") == 5
 assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, br_set_stp(") == 1
 assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, br_set_fd(") == 1
+bridge_init_compact = "".join(bridge_init_fn.split())
+assert 'RC_BRIDGE_CAPTURE_STATUS(operation_status,nvram_set_int_temp("reload_svc_wl",0));' in bridge_init_compact
+assert 'RC_BRIDGE_CAPTURE_STATUS(operation_status,nvram_set_int_temp("reload_svc_rt",0));' in bridge_init_compact
+assert 'operation_status=nvram_set_int_temp("reload_svc_wl",0);' not in bridge_init_compact
+assert 'operation_status=nvram_set_int_temp("reload_svc_rt",0);' not in bridge_init_compact
+assert "test_reload_marker_write_failures_are_reported_and_aggregated" in bridge_policy_test
+assert "assert(rc_bridge_init_result(&status) == ENOSPC);" in bridge_policy_test
 assert "rc_bridge_init_operation_status(status, saved_errno)" in net_lan
 assert "test_legacy_bridge_operation_errno_is_normalized_before_recording" in bridge_policy_test
 assert "rc_bridge_init_operation_status(-1, ENETDOWN)" in bridge_policy_test

@@ -1383,11 +1383,13 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   lan_bridge_start_block_status);
 	}
 
-	operation_status = nvram_set_int_temp("reload_svc_wl", 0);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status,
+		nvram_set_int_temp("reload_svc_wl", 0));
 	rc_bridge_init_record(&bridge_status,
 			      "clear wireless service reload marker",
 			      operation_status);
-	operation_status = nvram_set_int_temp("reload_svc_rt", 0);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status,
+		nvram_set_int_temp("reload_svc_rt", 0));
 	rc_bridge_init_record(&bridge_status,
 			      "clear router service reload marker",
 			      operation_status);

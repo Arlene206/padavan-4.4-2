@@ -469,14 +469,23 @@ static void
 test_reload_marker_write_failures_are_reported_and_aggregated(void)
 {
 	rc_bridge_init_status_t status;
+	int operation_status;
 
 	rc_bridge_init_status_reset(&status);
-	/* A failed NVRAM marker write must not be silently lost. */
-	rc_bridge_init_record(&status, "clear wireless service reload marker", -1);
-	/* Continue the independent marker write and retain the failure count. */
-	rc_bridge_init_record(&status, "clear router service reload marker", EIO);
+	/* nvram_set_int_temp() returns -1 with errno on open/ioctl/lock failure. */
+	errno = ENOSPC;
+	operation_status = rc_bridge_init_operation_status(-1, errno);
+	rc_bridge_init_record(&status,
+		"clear wireless service reload marker", operation_status);
 
-	assert(rc_bridge_init_result(&status) == -1);
+	/* A later independent marker failure must not replace the first cause. */
+	errno = EBADF;
+	operation_status = rc_bridge_init_operation_status(-1, EIO);
+	rc_bridge_init_record(&status,
+		"clear router service reload marker", operation_status);
+
+	assert(rc_bridge_init_result(&status) == ENOSPC);
+	assert(status.first_status == ENOSPC);
 	assert(status.failure_count == 2);
 	assert(strcmp(status.first_operation,
 		      "clear wireless service reload marker") == 0);
