@@ -183,18 +183,18 @@ assert "test_dhcp_lease_status_errno_prefers_positive_status" in test
 # without a callback errno from inheriting stale state from the caller or an
 # earlier successful operation.
 for callback in (
-    "ops->delete_route(context,old_gateway)",
+    "ops->delete_route(context, old_gateway)",
     "ops->clear_address(context)",
-    "ops->set_address(context,new_ipaddr,new_netmask)",
-    "ops->add_route(context,new_gateway)",
+    "ops->set_address(context, new_ipaddr, new_netmask)",
+    "ops->add_route(context, new_gateway)",
     "ops->publish_resolver(context)",
 ):
-    call = bound_apply.index("status=" + callback)
-    reset = bound_apply.rfind("errno=0;", 0, call)
-    assert reset + len("errno=0;") == call
-assert "errno=caller_errno;return0;" in bound_apply
-assert "assert(errno==EIO);" in compact(test)
-assert "assert(errno==EACCES);" in compact(test)
+    # compact() collapses runs of whitespace to one space; match that exact
+    # representation, including the assignment and argument separators.
+    assert "errno = 0; status = " + callback in bound_apply
+assert "errno = caller_errno; return 0;" in bound_apply
+assert "assert(errno == EIO);" in compact(test)
+assert "assert(errno == EACCES);" in compact(test)
 
 deconfig = c_function_body(lan, "lan_down_auto(char *lan_ifname)")
 ifconfig_call = deconfig.index("ifconfig_status = ifconfig(")

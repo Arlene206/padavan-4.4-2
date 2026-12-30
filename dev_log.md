@@ -1,3 +1,9 @@
+## 2026-12-30 — Fix whitespace expectations in LAN DHCP BOUND errno checker
+
+- Exact-head WAN DHCP run #52722257217 on parent 0e105 `0e105bcb2af124e00592f4aaa69135dbb555a48e` compiled and ran the three DHCP/NVRAM GNU89 regression binaries successfully, then failed at the callback-reset source assertion.
+- Root cause: `compact()` collapses whitespace to a single space, but the checker still expected `status=`, `errno=0;`, and compressed return/assert expressions without spaces. Updated all expectations to the function's actual compact representation and made the immediate errno-reset contract explicit as `errno = 0; status = <callback>`.
+- This is checker-only; no C source or test behavior changed. The c5 parent bridge errno change has exact-head LAN bridge run #52722419788 queued and WAN DHCP run #52722419772 queued at last query.
+
 ## 2026-12-30 — Preserve guest isolation errno in bridge startup aggregation
 
 - `restart_guest_lan_isolation()` returns aggregate sentinel `-EIO` on failure while preserving the original first errno (for example EACCES or ENODEV) in `errno`. `init_bridge()` previously recorded that raw sentinel directly, so bridge startup exposed generic EIO rather than the actual guest-isolation failure.
