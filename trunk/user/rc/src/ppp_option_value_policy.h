@@ -426,7 +426,9 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 * show-password exposes PAP credentials in debug logs; +ua reads a local
 	 * file into PAP credentials sent to the peer; and chap-secrets changes the
 	 * CHAP file opened for authentication (including @/path indirection).
-	 * remotename can select a different peer-specific CHAP secret. Custom text
+	 * remotename can select a different peer-specific CHAP secret. CCP controls
+	 * can disable MPPE, weaken its key-size/state policy, or enable MPPC; keep
+	 * those transport-security settings RC-owned. Custom text
 	 * must not replace RC-owned username/password or local/remote auth identity.
 	 * Recursive includes, plugin loads and user set/unset directives bypass the
 	 * audited model or execute privileged code outside it.

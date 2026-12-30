@@ -327,6 +327,18 @@ jobs:
           generated_user = launch.index('ppp_options_write_quoted(fp, "user"')
           generated_password = launch.index('ppp_options_write_quoted(fp, "password"')
           assert generated_user < generated_password < custom_options
+          rc_ccp_lines = (
+              'fprintf(fp, "nomppe nomppc\\n");',
+              'fprintf(fp, "+mppe\\n");',
+              'fprintf(fp, "+mppe-40\\n");',
+              'fprintf(fp, "-mppe-40\\n");',
+              'fprintf(fp, "+mppe-128\\n");',
+              'fprintf(fp, "-mppe-128\\n");',
+              'fprintf(fp, "nomppe-stateful\\n");',
+          )
+          for ccp_line in rc_ccp_lines:
+              assert launch.index(ccp_line) < custom_options
+              assert vpn_client.index(ccp_line) < vpnc_custom_options
           assert "ppp_option_text_escape_alloc(custom_options," in vpn_client
           assert "&pending.pppd_options) != 0" in vpn_client
           vpnc_user_line = "fprintf(fp, \"user '%s'\\n\", config.user_line)"
