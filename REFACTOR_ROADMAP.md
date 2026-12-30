@@ -1,3 +1,10 @@
+## 2026-12-30 — Wireless 802.1X boot rollback preserves cleanup errno through PID 1 (CLOSED — exact-source L3 PASS)
+
+- Production commits `4fcff551104595d6761800b858e8c8f13cf1a4c5` and `02115b8593417f4b33e65717e7db540c8c3408d0` carry fail-closed rollback status/errno through `start_services_once()` and PID 1, preserve the errno for the selected radio-stop retry result across logging, and block subsequent startup when radio/authenticator cleanup is not confirmed. Dedicated GNU89/ASan/UBSan rollback policy regression is part of the exact Process lifecycle run.
+- The wireless production files `services.c`, `rc.c`, `net_wifi.c` and `wireless_auth_start_rollback_policy.h` have identical blob SHAs at source commit `02115b8593417f4b33e65717e7db540c8c3408d0` and build commit `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`. The only intervening change under `trunk/user/rc/src/` is a documentation-only `rc.h` update; main `960097a495c706288330f185bc73978c44cb199e` adds workflow/checker/docs changes, not production C.
+- Exact-source XY-C1 #52839764074 on `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`: Build XY-C1, TRX verification and artifact upload PASS. Artifact #18278166813, 13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`. Wireless DBDC #52839764308 on the same SHA passed both JCG-Q10Pro/BOARD_MT7915_DBDC and JCG-836PRO/BOARD_MT7615_DBDC builds.
+- Exact main `960097a495c706288330f185bc73978c44cb199e`: Process lifecycle #52841313267 completed PASS (158/158 job steps); all 11/11 push workflows PASS, no failed or pending runs. Wireless rollback firmware L3 VERIFIED; physical-router L4 NOT VERIFIED.
+
 ## 2026-12-30 — PPPoE-MWAN route/rule cleanup (CLOSED — XY-C1 L3 PASS)
 
 - Fixed orphan private-table rollback and numeric IPv4 route/rule inventory; regressions cover failed rollback, recovery ordering and named `rt_tables` aliases. Commits: 0710506, 9e60b50, d0a9a45, 0c18150; checker: 03f79a3.

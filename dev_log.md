@@ -1,3 +1,9 @@
+## 2026-12-30 — Close wireless 802.1X boot rollback with exact XY-C1/DBDC evidence
+
+- Production source chain: `4fcff551104595d6761800b858e8c8f13cf1a4c5` (fatal rollback status/errno propagated to PID 1) and `02115b8593417f4b33e65717e7db540c8c3408d0` (errno preserved for the selected radio-stop retry result). The four relevant production files have identical blob SHAs at 02115 and exact firmware build source SHA `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`; subsequent 960097 changes are workflow/checker/docs only.
+- XY-C1 #52839764074 on ccb4 PASS: Build XY-C1, TRX verification and artifact upload. Artifact #18278166813 (13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`). Wireless DBDC #52839764308 on the same source SHA PASS: JCG-Q10Pro/BOARD_MT7915_DBDC and JCG-836PRO/BOARD_MT7615_DBDC.
+- Exact current main 960097 Process lifecycle #52841313267 PASS, all 158 job steps; all 11/11 exact-head push workflows PASS with no failures or pending runs. Wireless rollback firmware L3 is VERIFIED; no physical-router L4 test was run.
+
 ## 2026-12-30 — Fix final Process lifecycle workflow boot API marker
 
 - Exact aa2 Process lifecycle #52840539976 completed FAIL after 157 job steps. Its 150+ preceding lifecycle, GNU89, ASan/UBSan and integration checks passed; the final embedded `Verify LAN startup error propagation through PID 1 and LAN restart` source check raised `ValueError: substring not found` at `.github/workflows/process-lifecycle-regression.yml:3530`.
