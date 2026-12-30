@@ -1,3 +1,11 @@
+## 2026-12-30 — Preserve loopback route errno through PID 1 startup status
+
+- Review found that `init_loopback()` captured and normalized errno from `ifconfig()`, but its subsequent `route_add("lo", ...)` branch assigned raw `status` to errno. For route APIs returning `-1` with `errno=EHOSTUNREACH`, this replaced the real cause with invalid errno `-1` before PID 1's boot-status aggregation.
+- Capture errno immediately after `route_add()`, normalize the operation result with the existing `manual_lan_resolver_route_failure_errno()` helper, and restore the normalized errno across logging. Positive route status remains authoritative; a missing errno on a negative result fails closed as EIO.
+- Added a named regression for the loopback route's `-1/EHOSTUNREACH` call pattern and retained positive-status and missing-errno assertions. Added a GNU89/Werror/ASan/UBSan workflow step plus a structural assertion that the production callsite captures errno before normalization.
+- Parent FB89 exact-head Actions all completed: Network daemon wait #52717387921, Process lifecycle #52717387612 (157-step job), Process inventory #52717387632 and AI handoff #52717387642 **PASS**. XY-C1 #52717387718 was workflow-success but skipped product Build/TRX/artifact because FB89 was tests/docs only. This source change requires new exact-head Process and XY-C1 validation.
+- No local compilation, firmware build or physical-router test was performed.
+
 ## 2026-12-30 — Cover zero-remainder and zero-duration nanosleep success paths
 
 - The nanosleep errno preservation fix is on parent 8212; source inspection confirms its common success tail restores the saved errno when an EINTR callback reports no remaining time, and also for a zero-duration request.

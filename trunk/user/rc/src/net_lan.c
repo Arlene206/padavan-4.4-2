@@ -654,7 +654,9 @@ init_loopback(void)
 
 	errno = 0;
 	status = route_add("lo", 0, "127.0.0.0", "0.0.0.0", "255.0.0.0");
+	operation_errno = errno;
 	if (status != 0) {
+		status = manual_lan_resolver_route_failure_errno(status, operation_errno);
 		errno = status;
 		logmessage(LOGNAME, "loopback route installation failed (status=%d)", status);
 		errno = status;
