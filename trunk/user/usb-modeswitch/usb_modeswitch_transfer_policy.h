@@ -21,4 +21,21 @@ usb_modeswitch_bulk_read_error_is_stall(int error, int pipe_error)
     return error == pipe_error;
 }
 
+
+/*
+ * Consume the single retry budget only for a synchronous bulk-read PIPE.
+ * The caller retries the response read, never the preceding command sequence.
+ */
+static int
+usb_modeswitch_bulk_read_retry_available(int error, int pipe_error,
+                                         int *retries_left)
+{
+    if (retries_left == NULL || *retries_left <= 0 ||
+        !usb_modeswitch_bulk_read_error_is_stall(error, pipe_error))
+        return 0;
+
+    --*retries_left;
+    return 1;
+}
+
 #endif

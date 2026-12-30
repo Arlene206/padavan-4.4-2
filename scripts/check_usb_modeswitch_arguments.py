@@ -469,22 +469,30 @@ if '#include "usb_modeswitch_transfer_policy.h"' not in source or \
    "test_transfer_disconnect_error_policy" not in test:
     fail("transfer disconnect policy must be shared by production and regression tests")
 if "usb_modeswitch_bulk_read_error_is_stall" not in transfer_policy or \
-   "test_bulk_read_stall_error_policy" not in test:
-    fail("synchronous bulk endpoint-stall policy regression is missing")
+   "usb_modeswitch_bulk_read_retry_available" not in transfer_policy or \
+   "test_bulk_read_stall_retry_budget_policy" not in test:
+    fail("synchronous bulk response-stall retry-budget regression is missing")
 switch_send_start = source.index("int switchSendMessage ()")
 switch_send_end = source.index("int switchConfiguration", switch_send_start)
 switch_send = source[switch_send_start:switch_send_end]
-stall_branch = switch_send.index("usb_modeswitch_bulk_read_error_is_stall(")
-clear_response = switch_send.index("libusb_clear_halt(devh, ResponseEndpoint)", stall_branch)
-clear_failure = switch_send.index("if (clear_status != 0)", clear_response)
-retry_after_clear = switch_send.index("goto retry;", clear_failure)
-if not stall_branch < clear_response < clear_failure < retry_after_clear:
-    fail("synchronous bulk PIPE stall must clear the response endpoint before its one retry")
-stall_block = switch_send[stall_branch:retry_after_clear]
-if "LIBUSB_ERROR_PIPE" not in stall_block or "MessageEndpoint" in stall_block:
-    fail("bulk-read stall detection must use LIBUSB_ERROR_PIPE and clear ResponseEndpoint")
-if "LIBUSB_TRANSFER_STALL" in stall_block or "goto skip;" not in stall_block:
-    fail("failed response endpoint halt recovery must abort without retrying")
+response_branch = switch_send.index("if (strstr(Messages[i], cmdHead) != NULL)")
+response_end = switch_send.index('SHOW_PROGRESS(output,"\\n");', response_branch)
+response_body = switch_send[response_branch:response_end]
+read_label = response_body.index("retry_response:")
+read_call = response_body.index("read_bulk(ResponseEndpoint, ByteString, 13)")
+retry_policy = response_body.index("usb_modeswitch_bulk_read_retry_available(")
+clear_response = response_body.index("libusb_clear_halt(devh, ResponseEndpoint)", retry_policy)
+clear_failure = response_body.index("if (clear_status != 0)", clear_response)
+retry_read = response_body.index("goto retry_response;", clear_failure)
+read_failure = response_body.index("if (ret < 0)", retry_read)
+if not response_branch < response_end or not read_label < read_call < retry_policy < clear_response < clear_failure < retry_read < read_failure:
+    fail("a response PIPE must clear ResponseEndpoint and retry only the current response read")
+if "goto retry;" in switch_send or "\nretry:" in switch_send:
+    fail("response recovery must not replay earlier UFI message writes")
+if "LIBUSB_ERROR_PIPE" not in response_body or "MessageEndpoint" in response_body:
+    fail("bulk-read retry must use LIBUSB_ERROR_PIPE and clear ResponseEndpoint only")
+if "goto skip;" not in response_body[clear_failure:retry_read]:
+    fail("failed response endpoint halt recovery must abort without another read")
 action_start = source.index("void switchActionMode ()")
 action_end = source.index("void switchSequansMode()", action_start)
 action_mode = source[action_start:action_end]

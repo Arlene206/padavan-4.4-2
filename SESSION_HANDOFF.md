@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this NFS/Dogcom fixture follow-up: `824e55d922589355d564f3fe3cde9f6bbb972f08`. NFS #52808325224 and storage #52808325314 failed after the sentinel newline correction because the unreadable-proc fixture created `$tmp_dir/proc/filesystems` as a directory before `run_command()`, whose reset logic rewrites the regular procfs file at line 213. Production NFS preflight is not implicated by that setup error. Dogcom #52808866520 built the package and sanitizer harness but failed with exit 64 because `main()` did not dispatch the new `reject-dhcp`/`reject-pppoe` modes; this commit adds both dispatch branches. AI docs #52808866562, Process inventory #52808866639, HTTPD #52808866494, 802.1x #52808866782 and triggered MiniUPnP regressions PASS. XY-C1 #52808866623, Wireless DBDC #52808866481 and NVRAM #52808866548 remain IN_PROGRESS; no current-tree firmware L3 claim. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only; physical-router L4 NOT VERIFIED.
+- Main before this USB modeswitch response-only retry fix: `05c3523439ce4a150bc9b66d23abf696dde23e77`. Exact NFS start/reload #52809635196 PASS, embedded USB storage hotplug #52809635309 PASS, AI handoff docs #52809635236 PASS and Dogcom CLI/parser ASan/UBSan #52809468272 PASS. The NFS procfs fault-injection fixture now restores the regular mock file after the service exits. XY-C1 #52808866623 and Wireless DBDC #52808866481 were still IN_PROGRESS on the prior production source; they do not validate the pending response-only retry change. No current-tree L3 claim; physical-router L4 NOT VERIFIED. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -54,24 +54,28 @@ This repository is one continuing development stream across GPT conversations. R
 - Production build #52804270278 for source SHA `642545b547a13aace14018bfec1c7b04a1a905f5` exposed a compile error in `services_usb.c:1343`: a legacy standalone `int` remained before the new `static int` helper declaration. This follow-up removes that duplicate type and adds an exact declaration-shape assertion to `check_usb_printer_firmware_stop.py`.
 - The checker-only follow-up SHA `84aadcd7e44f6d577a90487c62b0d349f42fe617` had USB storage #52804857777 PASS and AI docs #52804857883 PASS; XY-C1 #52804857840 was host-only with Build/TRX/artifact SKIPPED. The source correction now needs a new exact-head XY-C1 build plus storage/Process source-contract validation. No physical-router L4 claim.
 
-### NFS startup kernel-prerequisite preflight — FIXTURE REPAIR PENDING
+### NFS startup kernel-prerequisite preflight — HOST/ACTIONS PASS
 
 - Production commit `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9` moves `/proc/filesystems` / `modprobe nfsd` verification before `/etc/exports` creation and resets of `etab`, `rmtab` and `xtab`.
-- The sentinel newline was corrected in `99a2bec...`, but exact-parent NFS #52808325224 and storage #52808325314 still failed before `nfsd.sh` ran: the unreadable-proc test created the directory before `run_command()`, whose reset fixture writes the regular mock procfs file at line 213. This is a test setup failure, not evidence against production ordering.
-- This follow-up also removes the injected directory and restores the regular procfs fixture after the service exits, before subsequent reset/test cases run. The expected grep I/O-error status must fail closed without modprobe, exports creation, recovery-state mutation, mount or exportfs. Exact-head NFS/storage reruns are pending; the latest parent #52809361637 and #52809361535 both failed at the subsequent fixture reset, not at the service's fail-closed check.
+- The two fixture defects were corrected: sentinel printf now writes a real newline, and the unreadable-proc directory is injected after fixture initialization then removed/restored after the service invocation.
+- Exact NFS start/reload #52809635196 and the embedded storage-hotplug NFS regression #52809635309 both PASS on parent `05c3523439ce4a150bc9b66d23abf696dde23e77`. The negative cases verify fail-closed behavior without modifying exports/recovery state or proceeding to mounts/exportfs. This is host Actions coverage, not physical NFS runtime or firmware L3/L4 validation.
 
-### Dogcom DHCP/PPPoE config parser bounds and token validation — HARNESS DISPATCH FIX PENDING
+### Dogcom DHCP/PPPoE config parser bounds and token validation — HOST/ACTIONS PASS
 
-- The patch adds bounded fixed-size string copies, strict one-/two-byte hexadecimal parsing, exact `0x` + 12-hex-digit MAC validation, and parser error propagation.
-- Exact Dogcom workflow #52808866520 built the patched package and compiled the sanitizer harness, then returned exit 64 because `expect_config_rejection()` was declared but `main()` did not dispatch `reject-dhcp`/`reject-pppoe`. This follow-up wires those modes to the helper before counting malformed-value cases as validated.
-- No local compiler run. Dogcom exact-head run #52809468272 is IN_PROGRESS for the dispatch fix; require valid blank-line DHCP/PPPoE and malformed-value rejection under ASan/UBSan. No current-tree MIPS L3 or router L4 claim.
+- The package patch adds capacity-checked copies for fixed-size string fields, strict one-/two-byte hexadecimal parsing, exact `0x` + 12-hex-digit MAC validation, and error propagation for malformed recognized values. Blank/key-only lines and valid DHCP/PPPoE input remain supported.
+- Exact Dogcom workflow #52809468272 PASS on the dispatch-fix tree: the package build, C harness, valid config tests and malformed AUTH_VERSION/MAC/oversized-server/empty-PPPoE-hex cases under ASan/UBSan succeeded.
+- No local compiler run or MIPS firmware L3 / router L4 claim.
 
-### USB modeswitch synchronous bulk-stall recovery — HOST REGRESSION PASS; TARGET BUILD RECHECK PENDING
+### USB modeswitch synchronous bulk-stall recovery — RESPONSE-ONLY RETRY HARDENING PENDING
 
-- `usb_bulk_io()` uses synchronous `libusb_bulk_transfer()`; endpoint halt is `LIBUSB_ERROR_PIPE` (-9), not async `LIBUSB_TRANSFER_STALL` (4). The response path clears `ResponseEndpoint`, retries once only after successful clear, and aborts through device-handle cleanup if clear fails.
-- Exact SHA `642545b547a13aace14018bfec1c7b04a1a905f5`: USB modeswitch arguments #52804270092 PASS (GNU89/libusb compile harness, argument-boundary regression, Python source checker and POSIX wrapper syntax). The full XY-C1 target build on that SHA did not complete because of the USB-printer declaration error fixed in c286; exact-head XY-C1 #52805986286 is now rechecking the combined source. No firmware L3 or physical modem/router claim until that build, TRX and artifact pass together.
+- `usb_bulk_io()` uses synchronous `libusb_bulk_transfer()`; endpoint halt is `LIBUSB_ERROR_PIPE` (-9), not async `LIBUSB_TRANSFER_STALL` (4). The earlier fix cleared the correct `ResponseEndpoint` but its `goto retry` jumped to the outer message loop, replaying all earlier UFI writes when a later response read stalled.
+- The current follow-up adds a single retry-budget helper and scopes recovery to the response-read block: clear `ResponseEndpoint`, then repeat only the current `read_bulk()` call. If the clear fails, the retry budget is exhausted, or another transfer error occurs, abort through existing handle cleanup. Non-UFI messages no longer evaluate stale `ret` as a read error.
+- GNU89 host regression now covers exactly one PIPE retry and proves async STALL, no-device, timeout, success and NULL retry state do not consume the budget. The Python checker rejects the old outer-loop retry label/goto and requires the read-only retry ordering. Exact USB modeswitch Actions pending on current commit; no local compiler/router test. No L3/L4 claim.
 
 ## Verification boundary
+
+- Latest complete host verification before the current USB modeswitch source change: NFS #52809635196 PASS, USB storage #52809635309 PASS, AI docs #52809635236 PASS, Dogcom CLI/parser #52809468272 PASS. These all ran on the parent/test tree at or before `05c3523439ce4a150bc9b66d23abf696dde23e77`; none exercises the new response-only retry code being prepared in this commit.
+- Current USB response-only retry change has not yet been committed or run through Actions. Do not claim its host PASS, nor current-tree firmware L3. Exact-source XY-C1 Build/TRX/artifact and both DBDC board builds must complete on one commit SHA before making any firmware L3 claim.
 
 - NFS startup preflight source is `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9`. NFS #52807790865 and storage #52807790939 both FAILED only at the new sentinel comparison because the fixture used a double-escaped printf newline; this commit corrects the fixture. The corrected exact-parent reruns are now NFS #52808325224 and USB storage #52808325314, both IN_PROGRESS on `99a2bec...`; AI docs #52808325269 is also IN_PROGRESS and Process inventory #52808325202 is queued. All preceding NFS process/state-reset checks passed. XY-C1 #52807790800 remains IN_PROGRESS on production SHA `1ea57e3...` before Build/TRX/artifact; no L3 claim.
 - USB printer source: c286 fixes the duplicate declaration caught by the previous XY-C1 build #52804270278 on SHA 642. Exact c286 storage #52805986190 and Process fail-closed #52805986407 PASS; XY-C1 #52805986286 and Wireless DBDC #52805986254 remain IN_PROGRESS at last poll. No L3 claim until same-SHA Build/TRX/artifact succeeds.
@@ -91,11 +95,12 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head NFS start/reload and USB storage-hotplug Actions for this sentinel-fixture correction. Require both modprobe-failure and unreadable-`/proc/filesystems` cases to preserve `etab`, `rmtab`, `xtab` and not create `/etc/exports`; keep existing NFS process/mount lifecycle cases green.
-2. Poll XY-C1 #52805986286 and Wireless DBDC #52805986254 for production SHA `c2869c6...`. Firmware L3 is verified only if Build, TRX verification and artifact upload pass on the same SHA; physical-router L4 remains NOT VERIFIED.
-3. Preserve NFS startup ordering: validate mount inventory and kernel support before touching exports/recovery state; mount and publish exports only after prerequisites pass. Do not weaken existing fail-closed process identity or rollback behavior.
-4. After the NFS preflight regression validates, continue Dogcom config parser hardening: bounded string copies and strict hex/MAC token validation with malformed DHCP/PPPoE ASan/UBSan regressions. Do not repeat the completed Aria2 or USB modeswitch audits.
+1. Inspect the exact-head `USB modeswitch argument bounds regression` for the response-only retry commit. Require GNU89/libusb syntax, the Python source contract, and the ASan/UBSan retry-budget harness to pass; inspect job logs and repair any failure.
+2. Poll XY-C1 firmware and Wireless DBDC jobs for that same commit SHA. Require Build + TRX verification + artifact upload, plus both DBDC board builds, before claiming firmware L3. The older #52808866623 / #52808866481 runs are pre-change and cannot validate this source.
+3. Preserve the NFS fixture correction already verified by #52809635196 and #52809635309; do not rerun or rewrite it absent a new failure.
+4. Continue another distinct caller-backed defect while Actions are pending. Candidate follow-up: inspect `sendMessage()` / `write_bulk()` error propagation; verify whether non-disconnect write failures and short writes are silently accepted, then add focused regression if confirmed.
 5. Keep each logical change atomic with one complete Git tree and one commit; update main only with `force:false` and `expected_sha`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+
 
 ## Mandatory handoff checkpoint
 

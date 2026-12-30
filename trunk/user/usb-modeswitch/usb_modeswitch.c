@@ -1269,11 +1269,8 @@ int switchSendMessage ()
 	const char* cmdHead = "55534243";
 	int ret, i;
 	int retries = 1;
-/*	char* msg[3];
-	msg[0] = MessageContent;
-	msg[1] = MessageContent2;
-	msg[2] = MessageContent3;
-*/
+	int clear_status;
+
 	SHOW_PROGRESS(output,"Set up interface %d\n", Interface);
 	ret = libusb_claim_interface(devh, Interface);
 	if (ret != 0) {
@@ -1285,43 +1282,37 @@ int switchSendMessage ()
 	if (show_progress)
 		fflush(stdout);
 
-retry:
 	for (i=0; i<MSG_DIM; i++) {
-		if ( strlen(Messages[i]) == 0)
+		if (strlen(Messages[i]) == 0)
 			break;
 
-		if ( sendMessage(Messages[i], i+1) )
+		if (sendMessage(Messages[i], i+1))
 			goto skip;
 
-		if ( strstr(Messages[i],cmdHead) != NULL ) {
-			// UFI command
+		if (strstr(Messages[i], cmdHead) != NULL) {
 			SHOW_PROGRESS(output,"Read the response to message %d (CSW) ...\n", i+1);
+retry_response:
 			ret = read_bulk(ResponseEndpoint, ByteString, 13);
-			if (ret >= 0) {
-				SHOW_PROGRESS(output,", status %d",ByteString[12]);
-			}
-		} /* else {
-			// Other bulk transfer
-			SHOW_PROGRESS(output,"Read the response to message %d ...\n", i+1);
-			ret = read_bulk(ResponseEndpoint, ByteString, strlen(Messages[i])/2 );
-		}*/
-		SHOW_PROGRESS(output,"\n");
-		if (usb_modeswitch_bulk_read_error_is_stall(
-			    ret, LIBUSB_ERROR_PIPE) && retries--) {
-			int clear_status;
+			if (ret >= 0)
+				SHOW_PROGRESS(output,", status %d", ByteString[12]);
 
-			SHOW_PROGRESS(output,"Response endpoint stalled. Resetting ...\n");
-			clear_status = libusb_clear_halt(devh, ResponseEndpoint);
-			if (clear_status != 0) {
-				SHOW_PROGRESS(output,
-					      " Could not clear response endpoint halt (error %d)\n",
-					      clear_status);
-				goto skip;
+			if (usb_modeswitch_bulk_read_retry_available(
+				    ret, LIBUSB_ERROR_PIPE, &retries)) {
+				SHOW_PROGRESS(output,"\nResponse endpoint stalled. Resetting ...\n");
+				clear_status = libusb_clear_halt(devh, ResponseEndpoint);
+				if (clear_status != 0) {
+					SHOW_PROGRESS(output,
+						      " Could not clear response endpoint halt (error %d)\n",
+						      clear_status);
+					goto skip;
+				}
+				/* Retry only the response read; do not replay prior UFI commands. */
+				goto retry_response;
 			}
-			goto retry;
+			if (ret < 0)
+				goto skip;
 		}
-		if (ret < 0)
-			goto skip;
+		SHOW_PROGRESS(output,"\n");
 	}
 
 	SHOW_PROGRESS(output,"Reset response endpoint 0x%02x\n", ResponseEndpoint);
@@ -1349,7 +1340,6 @@ skip:
 	devh = NULL;
 	return 2;
 }
-
 
 int switchConfiguration ()
 {

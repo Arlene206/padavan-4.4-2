@@ -1,3 +1,18 @@
+## 2026-12-31 02:16 UTC+8 — CI checkpoint: NFS/storage and Dogcom follow-ups pass
+
+- Exact NFS start/reload #52809635196 PASS and embedded storage-hotplug #52809635309 PASS on the corrected NFS fixture tree; AI handoff docs #52809635236 PASS.
+- Dogcom CLI/parser #52809468272 PASS, including bounded parser/package build and malformed DHCP/PPPoE cases under ASan/UBSan.
+- XY-C1 #52808866623 and both Wireless DBDC jobs #52808866481 were still pending on an earlier source SHA, before the response-only USB modeswitch correction. They cannot be used to claim target build validation for the new source change.
+- The exact response-only retry change remains uncommitted at this checkpoint; its GNU89/libusb, source-checker and sanitizer Actions must be inspected after the atomic commit. No L3/L4 claim.
+
+## 2026-12-31 02:11 UTC+8 — Retry only the stalled USB response read
+
+- Review of `switchSendMessage()` found that the response PIPE recovery branch cleared `ResponseEndpoint` correctly but then jumped to the outer `retry:` label before the full message loop. If a later UFI response stalled, all earlier UFI commands were sent again, potentially repeating device-side operations. The stall test also sat outside the UFI response branch and could interpret a stale `ret` for a non-UFI message.
+- Replace whole-sequence restart with a bounded retry label immediately before the current `read_bulk(ResponseEndpoint, ...)`. A successful halt clear retries that read only; a failed clear, exhausted retry budget or any other negative read status uses the existing cleanup path. Recovery status is no longer evaluated for messages without a response read.
+- Added `usb_modeswitch_bulk_read_retry_available()` and expanded the GNU89 ASan/UBSan policy test to prove one PIPE retry is consumed exactly once and other errors do not consume it. The Python source checker now requires the retry label to be inside the response branch and rejects any outer-loop retry jump.
+- Exact USB modeswitch Actions are pending on publication. NFS start/reload #52809635196 and AI docs #52809635236 PASS after the NFS fixture cleanup; USB storage #52809635309 completed PASS; NFS #52809635196 and AI docs #52809635236 also PASS. Dogcom #52809468272 PASS including package build, valid parser fixtures and malformed-input ASan/UBSan cases. XY-C1 #52808866623 and both DBDC target builds #52808866481 remain IN_PROGRESS on the pre-hardening production SHA. No local compiler/router validation and no current firmware L3 / physical L4 claim.
+- Paths: `trunk/user/usb-modeswitch/usb_modeswitch.c`, `trunk/user/usb-modeswitch/usb_modeswitch_transfer_policy.h`, `trunk/user/usb-modeswitch/tests/argument_bounds.c`, `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `05c3523439ce4a150bc9b66d23abf696dde23e77`.
+
 ## 2026-12-31 02:07 UTC+8 — Restore NFS procfs fixture after injected read error
 
 - Exact NFS #52809361637 and embedded storage #52809361535 passed all process-identity, unsafe state-leaf and atomic-publication cases, then emitted `grep: .../proc/filesystems: Is a directory` as expected for the injected read error. The service returned; the next `reset_fixture()` failed at line 213 because the directory created for the fault injection remained on disk.

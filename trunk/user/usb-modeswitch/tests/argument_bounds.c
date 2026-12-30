@@ -455,7 +455,7 @@ test_transfer_disconnect_error_policy(void)
 
 
 static int
-test_bulk_read_stall_error_policy(void)
+test_bulk_read_stall_retry_budget_policy(void)
 {
     enum {
         TEST_LIBUSB_TRANSFER_STALL = 4,
@@ -463,6 +463,7 @@ test_bulk_read_stall_error_policy(void)
         TEST_LIBUSB_ERROR_PIPE = -9,
         TEST_LIBUSB_ERROR_TIMEOUT = -7
     };
+    int retries;
 
     if (!usb_modeswitch_bulk_read_error_is_stall(
             TEST_LIBUSB_ERROR_PIPE, TEST_LIBUSB_ERROR_PIPE) ||
@@ -475,6 +476,32 @@ test_bulk_read_stall_error_policy(void)
         usb_modeswitch_bulk_read_error_is_stall(
             0, TEST_LIBUSB_ERROR_PIPE))
         return fail("synchronous bulk stalls must be recognized only as LIBUSB_ERROR_PIPE");
+
+    retries = 1;
+    if (!usb_modeswitch_bulk_read_retry_available(
+            TEST_LIBUSB_ERROR_PIPE, TEST_LIBUSB_ERROR_PIPE, &retries) ||
+        retries != 0)
+        return fail("a response PIPE must consume exactly one retry");
+    if (usb_modeswitch_bulk_read_retry_available(
+            TEST_LIBUSB_ERROR_PIPE, TEST_LIBUSB_ERROR_PIPE, &retries) ||
+        retries != 0)
+        return fail("response retry budget must not permit a second retry");
+
+    retries = 1;
+    if (usb_modeswitch_bulk_read_retry_available(
+            TEST_LIBUSB_TRANSFER_STALL, TEST_LIBUSB_ERROR_PIPE, &retries) ||
+        usb_modeswitch_bulk_read_retry_available(
+            TEST_LIBUSB_ERROR_NO_DEVICE, TEST_LIBUSB_ERROR_PIPE, &retries) ||
+        usb_modeswitch_bulk_read_retry_available(
+            TEST_LIBUSB_ERROR_TIMEOUT, TEST_LIBUSB_ERROR_PIPE, &retries) ||
+        usb_modeswitch_bulk_read_retry_available(
+            0, TEST_LIBUSB_ERROR_PIPE, &retries) ||
+        retries != 1)
+        return fail("non-PIPE errors must not consume the response retry budget");
+
+    if (usb_modeswitch_bulk_read_retry_available(
+            TEST_LIBUSB_ERROR_PIPE, TEST_LIBUSB_ERROR_PIPE, NULL))
+        return fail("NULL retry-budget state must be rejected");
 
     return 0;
 }
@@ -1055,7 +1082,7 @@ main(void)
     if (test_transfer_disconnect_error_policy() != 0)
         return 1;
     puts("USB modeswitch transfer disconnect error policy: PASS");
-    if (test_bulk_read_stall_error_policy() != 0)
+    if (test_bulk_read_stall_retry_budget_policy() != 0)
         return 1;
     puts("USB modeswitch synchronous bulk endpoint-stall policy: PASS");
     if (test_config_parameter_capacity_policy() != 0)
