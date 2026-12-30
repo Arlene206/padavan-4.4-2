@@ -83,10 +83,10 @@ exit 0
     return directory
 
 
-def run(command, env):
+def run(command, env, timeout=10):
     return subprocess.run(
         command, env=env, text=True, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, timeout=10, check=False
+        stderr=subprocess.PIPE, timeout=timeout, check=False
     )
 
 
@@ -2085,7 +2085,8 @@ def check_aria2_reload():
     assert lifecycle_test.is_file()
     fixture_syntax = run(["/bin/sh", "-n", str(lifecycle_test)], os.environ.copy())
     assert fixture_syntax.returncode == 0, fixture_syntax.stderr
-    result = run(["/bin/sh", str(lifecycle_test)], os.environ.copy())
+    # The complete procfs/PID-reuse matrix can exceed ten seconds on a loaded CI worker.
+    result = run(["/bin/sh", str(lifecycle_test)], os.environ.copy(), timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Aria2 malformed procfs fails closed for all lifecycle operations: PASS" in result.stdout
     assert "Aria2 default HTTPS certificate verification is enabled: PASS" in result.stdout

@@ -1,3 +1,11 @@
+## 2026-12-30 — Give the shared Aria2 lifecycle fixture an adequate CI timeout
+
+- Exact-head Process lifecycle fail-closed workflow #52801749355 on `fffa63ab278d89fe6fc526b756c7911b69758f7c` completed its preceding 55 inventory, source-contract and host-regression steps, then failed in `check_aria2_reload()`: the checker launched the complete `aria2_process_identity.sh` regression using its generic 10-second subprocess timeout and received `subprocess.TimeoutExpired`.
+- The identical full fixture passed the dedicated Aria2 executable-identity workflow #52801749216 on the same SHA, including the source contract, Optware lifecycle lock, procfs/PID-reuse and DHT-path override matrix. The defect is the shared checker's too-short timeout under the larger process workflow, not a runtime or Aria2 regression failure.
+- Extended the shared `run()` helper with an optional timeout and set only this full Aria2 lifecycle invocation to 30 seconds. All other checker invocations retain the 10-second default. Exact-head Process fail-closed rerun is required.
+- On `fffa63a...`, AI docs #52801749219, Process inventory #52801749158, HTTPD #52801749224, 802.1x #52801749123, seven MiniUPnP workflows and dedicated Aria2 #52801749216 PASS. USB storage #52801749241 and Aria2 path build #52801749191 were still IN_PROGRESS. XY-C1 #52801749346 skipped Build/TRX/artifact because the commit contained only tests/docs; no firmware L3 is claimed.
+- Paths: `scripts/check_optional_app_start_status.py`, `SESSION_HANDOFF.md`, `dev_log.md`. Parent main SHA: `fffa63ab278d89fe6fc526b756c7911b69758f7c`. No local checkout/test or router L4 claim.
+
 ## 2026-12-30 — Align the storage-caller Aria2 fixture with the DHT identity contract
 
 - On source SHA `5200e7ab4fc8f4ad499839c83289eaef1f10addb`, Aria2 process-identity #52801047047 initially failed only because the checker scoped the counter assertions to the wrong source region; this was fixed by `82dabc8a99e77cbc0039ed5f975536e8ad3d0a72`. The corrected exact-head Aria2 workflow #52801296902 passed syntax, source contract, shared Optware lifecycle-lock and the full procfs/PID-reuse/DHT override suite.
