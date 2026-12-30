@@ -1825,7 +1825,7 @@ ordered(wan_launch_locked,["launch_mode->multiwan_enabled",
                            "kill_services(svcs_pppd, 5, 1)",
                            "ppp_wan_session_generation_change(&callback_generation)"],
         "multi-WAN PPP stop before generation advance")
-require('eval("/usr/bin/mwan.sh","--rc-lifecycle-locked",callback_generation_text)' in
+require('eval("/usr/bin/mwan.sh","--rc-lifecycle-locked",callback_generation_text,ipv6cp_enabled?"1":"0")' in
         wan_launch_locked_compact,
         "multi-WAN PPP helper must receive the active callback generation")
 require("launch_mode->use_rpl2tp" in wan_launch_locked and
