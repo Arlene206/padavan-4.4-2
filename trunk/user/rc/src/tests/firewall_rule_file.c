@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,12 +7,46 @@
 #include <sys/stat.h>
 #include <unistd.h>
 static int test_rule_file_unlink(const char *path);
+static int test_rule_file_mkstemp(char *path);
 #define FIREWALL_RULE_FILE_UNLINK test_rule_file_unlink
+#define FIREWALL_RULE_FILE_MKSTEMP test_rule_file_mkstemp
 #include "../firewall_rule_file.h"
 
+static unsigned int mkstemp_eintr_remaining, mkstemp_eintr_seen;
+static int mkstemp_verify_template, mkstemp_template_captured;
+static char mkstemp_original_template[512];
 static int unlink_failures;
 static unsigned int unlink_eintr_remaining;
 static unsigned int unlink_calls;
+static int
+test_rule_file_mkstemp(char *path)
+{
+	size_t length;
+
+	if (mkstemp_verify_template) {
+		if (!mkstemp_template_captured) {
+			length = strlen(path);
+			assert(length < sizeof(mkstemp_original_template));
+			memcpy(mkstemp_original_template, path, length + 1);
+			mkstemp_template_captured = 1;
+		} else {
+			assert(strcmp(path, mkstemp_original_template) == 0);
+		}
+	}
+	if (mkstemp_eintr_remaining) {
+		--mkstemp_eintr_remaining;
+		++mkstemp_eintr_seen;
+		length = strlen(path);
+		assert(length >= 6);
+		path[length - 1] = 'Z';
+		errno = EINTR;
+		return -1;
+	}
+	if (mkstemp_verify_template)
+		assert(strcmp(path, mkstemp_original_template) == 0);
+	return mkstemp(path);
+}
+
 static int
 test_rule_file_unlink(const char *path)
 {
@@ -27,6 +62,23 @@ test_rule_file_unlink(const char *path)
 		return -1;
 	}
 	return unlink(path);
+}
+
+static unsigned int
+test_directory_entry_count(const char *path)
+{
+	DIR *directory;
+	struct dirent *entry;
+	unsigned int count = 0;
+
+	directory = opendir(path);
+	assert(directory != NULL);
+	while ((entry = readdir(directory)) != NULL)
+		if (strcmp(entry->d_name, ".") != 0 &&
+		    strcmp(entry->d_name, "..") != 0)
+			++count;
+	assert(closedir(directory) == 0);
+	return count;
 }
 
 int
@@ -184,6 +236,49 @@ main(void)
 		assert(firewall_rule_file_remove(persistent_template) == 0);
 		assert(persistent_template[0] == '\0');
 	}
+	/*
+	 * Creating the private rules file is part of the firewall transaction.
+	 * A bounded burst of EINTR must not abort a rebuild, and exhausting the
+	 * retry budget must preserve EINTR without leaving a staged file behind.
+	 */
+	{
+		char retry_mkstemp_template[256];
+		char retry_mkstemp_path[256];
+		FILE *retry_mkstemp_fp;
+
+		assert(snprintf(retry_mkstemp_template, sizeof(retry_mkstemp_template),
+			"%s/ipt_filter-retry.XXXXXX", directory) > 0);
+		mkstemp_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+		mkstemp_eintr_seen = 0;
+		mkstemp_template_captured = 0;
+		mkstemp_verify_template = 1;
+		retry_mkstemp_fp = firewall_rule_file_open(retry_mkstemp_template);
+		assert(retry_mkstemp_fp != NULL);
+		assert(mkstemp_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
+		mkstemp_verify_template = 0;
+		assert(fputs("retryable rules\\n", retry_mkstemp_fp) >= 0);
+		assert(firewall_rule_file_finish(
+			retry_mkstemp_fp, retry_mkstemp_template) == 0);
+		assert(snprintf(retry_mkstemp_path, sizeof(retry_mkstemp_path),
+			"%s", retry_mkstemp_template) > 0);
+		assert(firewall_rule_file_remove(retry_mkstemp_template) == 0);
+
+		assert(snprintf(retry_mkstemp_template, sizeof(retry_mkstemp_template),
+			"%s/ipt_filter-exhaust.XXXXXX", directory) > 0);
+		mkstemp_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+		mkstemp_eintr_seen = 0;
+		mkstemp_template_captured = 0;
+		mkstemp_verify_template = 1;
+		errno = 0;
+		assert(firewall_rule_file_open(retry_mkstemp_template) == NULL);
+		assert(errno == EINTR);
+		assert(mkstemp_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+		assert(retry_mkstemp_template[0] == '\\0');
+		mkstemp_verify_template = 0;
+		mkstemp_eintr_remaining = 0;
+		assert(test_directory_entry_count(directory) == 0);
+	}
+
 	assert(rmdir(directory) == 0);
 	return 0;
 }

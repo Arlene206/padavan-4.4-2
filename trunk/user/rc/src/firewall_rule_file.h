@@ -10,8 +10,53 @@
 #ifndef FIREWALL_RULE_FILE_UNLINK
 #define FIREWALL_RULE_FILE_UNLINK unlink
 #endif
+#ifndef FIREWALL_RULE_FILE_MKSTEMP
+#define FIREWALL_RULE_FILE_MKSTEMP mkstemp
+#endif
 
+typedef int (*firewall_rule_file_mkstemp_fn)(char *);
 typedef int (*firewall_rule_file_unlink_fn)(const char *);
+
+/*
+ * mkstemp changes its XXXXXX template only after a successful create. Reset
+ * the caller's template before every bounded EINTR retry and on final failure.
+ */
+static int
+firewall_rule_file_create_fd_with_retry(
+    char *path, firewall_rule_file_mkstemp_fn create_fn)
+{
+    char original[512];
+    size_t path_length;
+    unsigned int interruptions = 0;
+
+    if (!path || !path[0] || !create_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+    path_length = strlen(path);
+    if (path_length >= sizeof(original)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memcpy(original, path, path_length + 1);
+
+    for (;;) {
+        int fd, saved_errno;
+
+        memcpy(path, original, path_length + 1);
+        errno = 0;
+        fd = create_fn(path);
+        if (fd >= 0)
+            return fd;
+
+        saved_errno = errno ? errno : EIO;
+        if (!rc_io_retry_on_eintr(saved_errno, &interruptions)) {
+            memcpy(path, original, path_length + 1);
+            errno = saved_errno;
+            return -1;
+        }
+    }
+}
 
 /* Keep the owned pathname when unlink fails so the transaction can retry. */
 static int
@@ -63,7 +108,8 @@ firewall_rule_file_open(char *path)
 		errno = EINVAL;
 		return NULL;
 	}
-	fd = mkstemp(path);
+	fd = firewall_rule_file_create_fd_with_retry(
+		path, FIREWALL_RULE_FILE_MKSTEMP);
 	if (fd < 0) {
 		path[0] = '\0';
 		return NULL;
