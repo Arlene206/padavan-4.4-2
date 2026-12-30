@@ -10706,6 +10706,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	int has_routes_ms, has_routes_rfc;
 	int mtu_supported;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
+	int interface_failure_errno = 0;
 	int callback_failure_errno = 0;
 	int lan_config_status;
 	int route_cleanup_status, route_rollback_status, multicast_status = 0;

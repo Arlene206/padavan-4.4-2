@@ -662,6 +662,21 @@ for callback_body, callback_label, retry_log_token in (
 
 
 
+# Keep each callback's local errno snapshot declared in that callback's scope;
+# source-only checkers must catch mistakes that a full cross-build exposes.
+for callback_body, callback_label, expected_variables in (
+    (wan_bound, "WAN DHCP", ("interface_failure_errno", "callback_failure_errno")),
+    (viptv_bound, "IPTV DHCP", ("interface_failure_errno", "callback_failure_errno")),
+    (zero_conf_wan, "ZeroConf WAN", ("interface_failure_errno",)),
+    (zero_conf_iptv, "ZeroConf IPTV", ("interface_failure_errno",)),
+):
+    compact_body = callback_compact(callback_body)
+    for variable in expected_variables:
+        require(
+            f"int{variable}=0;" in compact_body,
+            f"{callback_label} callback declares its {variable} snapshot in local scope",
+        )
+
 # The marker callback converts NVRAM failures to positive errno-style
 # statuses. Its diagnostic must not replace that status in errno.
 retry_marker_writer = function_region("wan_dhcp_retry_marker_write")
