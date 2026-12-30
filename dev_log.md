@@ -1,3 +1,10 @@
+## 2026-12-30 — Align HTTPD security contract with generalized PPP protected-option scanner
+
+- Exact `985235d2ea926ffbc0ae8de53e10a0ad283e03e7` and checker-only `1d4b4b9656d9442b081db092929e54b7c026fc59` HTTPD security run #52829856204 / #52830079900 failed in the existing PPP credential-file source contract at the stale assertion `ppp_option_text_reject_ipparam`; the production helper was intentionally generalized to `ppp_option_text_reject_option` when RC-owned `linkname` protection was added. The preceding C PPP options, tokenization, callback identity and generation tests passed in #52830079900.
+- Update the broad HTTPD contract to require the generic parser and both protected names (`ipparam`, `linkname`), and pin the new linkname token regression. No production source changes in this checker-only repair.
+- Exact-head HTTPD and remaining affected Actions pending publication; no local compile or firmware build was run. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Paths: `.github/workflows/httpd-security.yml`, `dev_log.md`. Parent main SHA: `1d4b4b9656d9442b081db092929e54b7c026fc59`.
+
 ## 2026-12-30 — Correct PPP link-identity checker source boundary
 
 - Exact SHA `985235d2ea926ffbc0ae8de53e10a0ad283e03e7` PPP option-value workflow #52829856539 compiled and ran the GNU89 ASan/UBSan token regression successfully, then failed only in the new Python source contract. The trace was `ValueError: substring not found` in the brittle C-function slicing delimiter, before the ordering assertions ran.
