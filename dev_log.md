@@ -1,3 +1,11 @@
+## 2026-12-30 — Protect RC-owned PPP interface-unit allocation from custom options
+
+- Found an additional single-WAN PPP option-order bypass: generated `minunit <wan-index>` was written before user-controlled `ppp_pppd` text, but custom text could set `unit N`. Bundled Linux pppd's allocator uses `req_unit` whenever nonnegative and only consults `req_minunit` otherwise, so `unit` bypasses the RC-generated minimum completely. That can force the wrong `pppN` interface or make a WAN fail when the requested unit is occupied.
+- Extend the existing pppd-token scanner to reject both `unit` and `minunit` from custom text, including `key=value` and quoted-fragment spellings. This preserves the generated WAN unit floor while retaining all unrelated user options.
+- Add GNU89/ASan/UBSan token regressions and make the focused source contract read `sys-linux.c`, verify the `req_unit > req_minunit` precedence, and ensure generated `minunit` precedes custom options. Extend HTTPD's broad PPP source contract too.
+- Exact-head Actions are pending publication. No local compile or firmware build was run; the prior source SHA 985 remains pending XY-C1 #52829856415 and both DBDC board jobs #52829856508. No firmware L3 or router L4 claim.
+- Paths: `trunk/user/rc/src/ppp_option_value_policy.h`, `trunk/user/rc/src/tests/ppp_option_value_policy.c`, `.github/workflows/ppp-option-value-policy.yml`, `.github/workflows/httpd-security.yml`. Parent main SHA: `43953549d539e990cbfbb22121cdc78236e65b5a`.
+
 ## 2026-12-30 — Refresh PPP policy checkpoint with exact-head Actions
 
 - Current `main` is `1923756b9d393aa23e37479c61475bb232f66b3e`; latest production source remains `985235d2ea926ffbc0ae8de53e10a0ad283e03e7`. The e252 PPP IPv6CP policy regression #52829123358 and PPP options file regression #52829123332 PASS.

@@ -273,7 +273,9 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 * consumed by PPP lifecycle callbacks; custom text must not replace them.
 	 */
 	if (ppp_option_text_reject_option(out, "ipparam") != 0 ||
-	    ppp_option_text_reject_option(out, "linkname") != 0) {
+	    ppp_option_text_reject_option(out, "linkname") != 0 ||
+	    ppp_option_text_reject_option(out, "unit") != 0 ||
+	    ppp_option_text_reject_option(out, "minunit") != 0) {
 		saved_errno = errno ? errno : EPERM;
 		out[0] = '\0';
 		errno = saved_errno;

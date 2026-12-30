@@ -9,6 +9,7 @@ on:
       - "trunk/user/rc/src/net_ppp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
   pull_request:
     paths:
       - ".github/workflows/ppp-option-value-policy.yml"
@@ -17,6 +18,7 @@ on:
       - "trunk/user/rc/src/net_ppp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
 
 permissions:
   contents: read
@@ -45,11 +47,18 @@ jobs:
           net = (root / "trunk/user/rc/src/net_ppp.c").read_text()
           pppd_options = (root / "trunk/user/pppd/ppp-2.4.7/pppd/options.c").read_text()
           pppd_main = (root / "trunk/user/pppd/ppp-2.4.7/pppd/main.c").read_text()
+          pppd_linux = (root / "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c").read_text()
 
           assert 'ppp_option_text_reject_option(out, "ipparam")' in policy
           assert 'ppp_option_text_reject_option(out, "linkname")' in policy
+          assert 'ppp_option_text_reject_option(out, "unit")' in policy
+          assert 'ppp_option_text_reject_option(out, "minunit")' in policy
           assert "test_custom_text_cannot_override_rc_linkname" in test
+          assert "test_custom_text_cannot_override_rc_ppp_unit_floor" in test
           assert '{ "linkname", o_string, linkname,' in pppd_options
+          assert '{ "unit", o_int, &req_unit,' in pppd_options
+          assert '{ "minunit", o_int, &req_minunit,' in pppd_options
+          assert 'ifunit = (req_unit >= 0) ? req_unit : req_minunit;' in pppd_linux
           assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_options
           assert 'script_setenv("LINKNAME", linkname, 1);' in pppd_main
           assert 'safe_getenv("LINKNAME")' in net
@@ -58,7 +67,9 @@ jobs:
           launch_start = net.index("launch_wan_pppd_locked(")
           launch_end = net.index("ppp_options_file_finish(fp, options)", launch_start)
           launch = net[launch_start:launch_end]
+          generated_minunit = launch.index('fprintf(fp, "minunit %d' + chr(92) + 'n", unit)')
           custom_options = launch.index("ppp_options_write_text(fp, text_values.user_options")
+          assert generated_minunit < custom_options
           c_escape = chr(92)
           canonical_linkname = launch.index(
               'fprintf(fp, "linkname wan%d' + c_escape + 'n", unit)', custom_options
@@ -71,5 +82,5 @@ jobs:
           assert launch.count(
               'fprintf(fp, "linkname wan%d' + c_escape + 'n", unit)'
           ) == 1
-          print("PPP RC-owned link identity source contract: PASS")
+          print("PPP RC-owned callback identity and unit-floor source contract: PASS")
           PY

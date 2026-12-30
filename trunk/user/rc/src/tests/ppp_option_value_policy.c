@@ -39,6 +39,45 @@ test_custom_text_cannot_override_rc_linkname(void)
 }
 
 static void
+test_custom_text_cannot_override_rc_ppp_unit_floor(void)
+{
+	char *escaped = NULL;
+
+	/*
+	 * Linux pppd uses req_unit in preference to req_minunit. If custom
+	 * text can set unit, it bypasses the generated per-WAN minunit floor.
+	 */
+	assert(ppp_option_text_escape_alloc("unit 0", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc("unit=0", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc("minunit 0", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc("minunit=0", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	/* pppd concatenates quoted fragments before option lookup. */
+	assert(ppp_option_text_escape_alloc(
+		"debug u\\"nit\\" 0", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug min\\"unit\\" 0", &escaped) == -1);
+	assert(errno == EPERM && escaped == NULL);
+
+	/* Mentioning the options in comments is harmless. */
+	assert(ppp_option_text_escape_alloc(
+		"debug # unit and minunit are RC-owned\\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # unit and minunit are RC-owned\\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
+static void
 test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 {
 	char *escaped = NULL;
@@ -185,6 +224,7 @@ main(void)
 	char expanded[11];
 
 	test_custom_text_cannot_override_rc_linkname();
+	test_custom_text_cannot_override_rc_ppp_unit_floor();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);
 	assert(strcmp(out, "user\\'\\\\name") == 0);
