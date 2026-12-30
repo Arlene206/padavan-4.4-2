@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent for the review correction: `c3062b8f5e32f70692413dfd724632cba71c76d1`. Reinspection of `net.c::route_manip()` disproved the immediately preceding loopback errno hypothesis: `route_add()` returns zero or a positive errno (socket failure returns `errno`; ioctl/validation failures return a saved positive errno), not raw `-1`. The original `init_loopback()` `errno = status` was therefore correct. The next commit removes the unnecessary wrapper/test/workflow step from c306; no firmware behavior fix is claimed. Frozen backup remains read-only.
+- Main parent SHA for LAN DHCP BOUND errno hardening: `a4581bc037bf5c96293bfa2ca89cd9c28cdd7116`. This commit updated the WAN DHCP source checker to use the shared `dhcp_lease_status_errno()` helper introduced on 3c255; it made no production C changes. Exact-head WAN DHCP callback #52721579827 was **IN_PROGRESS** at last check. Its predecessor 69bf #52721312747 failed in the checker at the stale inline BOUND caller expression (`ValueError: substring not found`); the policy/test binaries had completed successfully before the checker. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,8 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Continue the P1 LAN/PID 1 startup status review from `init_loopback()` outward. The `route_add()` implementation in `net.c::route_manip()` returns zero or positive errno (socket failures return `errno`; ioctl and validation failures return saved positive errno), not raw `-1`; do not repeat the unsupported hypothesis. Trace LAN DHCP bound/deconfig callbacks and their callers, especially `lan_dhcp_bound_add_route()`, `lan_dhcp_bound_delete_route()`, and `lan_down_auto()`, for a concrete status/errno aggregation defect. Only change code when the API contract and caller path demonstrate a real bug; add a focused GNU89 regression and CI coverage.
+Harden `dhcp_lease_bound_apply()` errno semantics. The callback API can return raw `-1` with errno; capture only a fresh callback errno, not stale caller/previous-operation state. Clear errno immediately before each forward operation (old route delete, address clear/set, new route add, resolver publish), keep positive status authoritative and EIO as the fallback for raw negative status without errno, and restore caller entry errno when the overall transaction succeeds. Preserve the first failure through rollback. Tests cover set/clear failures whose successful rollback overwrites errno, missing callback errno with stale entry errno, and successful preservation of entry errno. The existing WAN DHCP callback workflow compiles the GNU89/Werror/ASan/UBSan test and runs the source checker.
+
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -33,11 +34,12 @@ The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms
 
 ## Verification boundary
 
-### Exact-head Actions — speculative c306 source/test/workflow slice
+### Exact-head Actions — checker correction parent `a4581bc037bf5c96293bfa2ca89cd9c28cdd7116`
 
-- Commit `c3062b8f5e32f70692413dfd724632cba71c76d1` changed `init_loopback()` only by routing its already-positive `route_add()` status through a normalizer; the API review shows this does not correct a real defect.
-- The speculative regression and duplicate Process-workflow step are removed by the next corrective commit. Any c306 Actions are not evidence of a production bug fix.
-- The corrective commit requires fresh exact-head Process lifecycle, process inventory, manual LAN route regression, workflow-size guard and XY-C1 validation. Firmware L3 remains the previously verified exact ca447; physical-router L4 remains NOT VERIFIED.
+- WAN DHCP callback state stability #52721579827: **IN_PROGRESS** at last check.
+- Predecessor 69bf #52721312747: **FAIL** in the source checker because the BOUND caller assertion still expected the previous inline ternary after 3c255 moved it to `dhcp_lease_status_errno()`. The source test binaries had passed before that checker assertion.
+- Commit a458 updates the checker to the shared errno normalizer. The next BOUND errno hardening source/test/checker change requires a new exact-head WAN callback run.
+- Latest confirmed PHY-valid firmware L3 remains exact ca447 (XY-C1 #52711521771 and DBDC #52711521851); physical-router L4 remains NOT VERIFIED.
 
 ### Exact-head Actions — parent `8212c9b0e647922e9ec15d6887e230ce8087590e`
 
@@ -118,11 +120,12 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve this zero-remainder test child SHA from live `main`; inspect exact-head Network daemon startup wait and Process lifecycle `push` runs. Confirm the interrupted callback with zero remainder returns success, restores entry EACCES, and is called exactly once; confirm zero-duration performs no callback and also preserves EACCES.
-2. Parent 8212 Network wait #52716915408 and Process inventory #52716915550, AI handoff #52716915503 **PASS**; Process lifecycle #52716915646 and XY-C1 #52716915473 were in progress at last query.
-3. Parent a621's Network wait #52716422117, Process lifecycle #52716422110 and Process inventory #52716422089 later completed **PASS**. Other a621 long jobs were superseded/cancelled when main advanced; do not count those as current firmware validation.
-4. Last confirmed production firmware L3 remains exact source ca447 XY-C1 #52711521771 and DBDC #52711521851 **PASS** for both boards; artifact #18225495500, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`. XY-C1 #52716915473 for 8212 was still in progress; do not claim new L3 until Build, TRX and artifact all pass on the same SHA.
-5. Physical-router L4 remains NOT VERIFIED. No MIPS router-hardware test was performed.
+1. Resolve the hardening child SHA from live `main`; inspect exact-head WAN DHCP callback stability. Confirm fresh errno resets precede all five forward callbacks, raw -1 without fresh errno becomes EIO rather than stale EACCES, EHOSTUNREACH survives clear/set rollback that writes EBUSY, and success restores caller errno.
+2. Recheck parent a458 WAN DHCP callback #52721579827; it was IN_PROGRESS at last query.
+3. Continue remaining LAN DHCP deconfig/PID 1 audit only with the producer API's actual status/errno contract; `route_add()` returns zero or positive errno via `route_manip()`, not raw -1.
+4. Latest confirmed firmware L3 remains ca447 XY-C1 #52711521771 and DBDC #52711521851 PASS for both boards; artifact #18225495500 SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`. Physical-router L4 remains NOT VERIFIED.
+
+
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

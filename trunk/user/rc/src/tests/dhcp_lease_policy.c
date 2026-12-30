@@ -15,6 +15,7 @@ struct dhcp_bound_fake {
 	int add_old_status;
 	int add_new_status;
 	int clear_status;
+	int clear_errno;
 	int set_old_status;
 	int set_new_status;
 	int set_old_errno;
@@ -52,6 +53,8 @@ dhcp_bound_fake_clear(void *context)
 	struct dhcp_bound_fake *fake = (struct dhcp_bound_fake *)context;
 
 	dhcp_bound_fake_event(fake, 'C');
+	if (fake->clear_errno)
+		errno = fake->clear_errno;
 	return fake->clear_status;
 }
 
@@ -1452,6 +1455,47 @@ test_dhcp_lease_bound_apply_preserves_primary_errno(void)
 	assert(rollback_status == 0);
 	assert(errno == ENOSPC);
 	assert(strcmp(fake.events, "dCSsa") == 0);
+
+	/* Clear-address failures keep their errno through successful rollback. */
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_status = -1;
+	fake.clear_errno = EHOSTUNREACH;
+	fake.set_old_errno = EBUSY;
+	errno = EACCES;
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1",
+		"198.51.100.20", "255.255.255.128", "198.51.100.1",
+		1, 1, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == -1);
+	assert(rollback_status == 0);
+	assert(errno == EHOSTUNREACH);
+	assert(strcmp(fake.events, "dCsa") == 0);
+
+	/* Raw -1 without a fresh errno must not inherit the caller's stale errno. */
+	memset(&fake, 0, sizeof(fake));
+	fake.set_new_status = -1;
+	fake.set_old_errno = EBUSY;
+	errno = EACCES;
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1",
+		"198.51.100.20", "255.255.255.128", "198.51.100.1",
+		1, 1, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == -1);
+	assert(rollback_status == 0);
+	assert(errno == EIO);
+	assert(strcmp(fake.events, "dCSsa") == 0);
+
+	/* Callback errno resets must not leak into an otherwise successful call. */
+	memset(&fake, 0, sizeof(fake));
+	errno = EACCES;
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1",
+		"198.51.100.20", "255.255.255.128", "198.51.100.1",
+		1, 1, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == 0);
+	assert(rollback_status == 0);
+	assert(errno == EACCES);
+	assert(strcmp(fake.events, "dCSAP") == 0);
 }
 
 

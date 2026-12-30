@@ -445,7 +445,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 		       int *rollback_status)
 {
 	int status = 0, rollback = 0;
-	int operation_errno = 0;
+	int caller_errno = errno, operation_errno = 0;
 	int gateway_changed, old_route_deleted = 0;
 	int address_touched = 0, new_route_added = 0;
 
@@ -472,6 +472,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 
 	gateway_changed = strcmp(old_gateway, new_gateway) != 0;
 	if (gateway_changed && dhcp_lease_ipv4_is_valid(old_gateway)) {
+		errno = 0;
 		status = ops->delete_route(context, old_gateway);
 		if (!dhcp_lease_route_delete_is_ok(status)) {
 			operation_errno = status > 0 ? status :
@@ -485,6 +486,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 	if (apply_address) {
 		address_touched = 1;
 		if (clear_address) {
+			errno = 0;
 			status = ops->clear_address(context);
 			if (status != 0) {
 				operation_errno = status > 0 ? status :
@@ -492,6 +494,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 				goto rollback;
 			}
 		}
+		errno = 0;
 		status = ops->set_address(context, new_ipaddr, new_netmask);
 		if (status != 0) {
 			operation_errno = status > 0 ? status :
@@ -502,6 +505,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 
 	if ((gateway_changed || apply_gateway) &&
 	    dhcp_lease_ipv4_gateway_is_valid(new_gateway)) {
+		errno = 0;
 		status = ops->add_route(context, new_gateway);
 		if (!dhcp_lease_route_add_is_ok(status)) {
 			operation_errno = status > 0 ? status :
@@ -511,6 +515,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 		new_route_added = (status == 0);
 	}
 
+	errno = 0;
 	status = ops->publish_resolver(context);
 	if (status != 0) {
 		operation_errno = status > 0 ? status :
@@ -518,6 +523,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 		goto rollback;
 	}
 
+	errno = caller_errno;
 	return 0;
 
 rollback:

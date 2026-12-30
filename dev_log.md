@@ -1,3 +1,10 @@
+## 2026-12-30 — Isolate errno for every LAN DHCP BOUND callback
+
+- The first-failure errno handling also needs to distinguish callback errno from stale ambient errno. A raw `-1` callback that leaves errno untouched must fall back to EIO, not inherit the caller's previous errno or a preceding successful callback's side effect.
+- Clear errno immediately before each forward callback (old route deletion, address clear/set, new route addition and resolver publication). Preserve the first failure across compensating rollback. Restore the caller's entry errno on overall success so the internal resets do not leak out as a success-side errno mutation.
+- Added regressions for clear-address `-1/EHOSTUNREACH` followed by rollback that leaves `EBUSY`, raw set-address `-1` with stale caller `EACCES` but no fresh errno (expect EIO), and a successful transaction that preserves caller `EACCES`. Existing positive `ENOSPC` precedence and original set-address rollback coverage remain.
+- Extended `check_lan_dhcp_deconfig.py` to require an immediate errno reset before all five forward callbacks and to pin both failure fallback and success restoration. The existing WAN DHCP callback workflow watches all changed paths and runs GNU89/Werror/ASan/UBSan.
+- Parent a458 WAN DHCP callback run #52721579827 was IN_PROGRESS at last query. Parent 69bf #52721312747 failed in its source checker at a stale BOUND caller assertion; a458 corrected it. No local compile, firmware build or physical-router test was performed.
 ## 2026-12-30 — Align BOUND checker with shared errno normalizer
 
 - Exact-head WAN DHCP workflow #52721312747 on `69bf6ddc43c0d6212fb3d278506c9da6490f92f2` successfully compiled and ran the DHCP lease policy test, LAN callback policy test and NVRAM policy test. The source checker progressed past the earlier comment/function lookup false positive, then failed because its BOUND caller-order assertion still expected the old inline ternary after commit `3c255b37a5c1499842ca78abc3850c18baaa59e3` replaced it with `dhcp_lease_status_errno(status, errno)`.
