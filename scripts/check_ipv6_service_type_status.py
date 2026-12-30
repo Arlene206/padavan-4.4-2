@@ -938,8 +938,12 @@ for name, command in (
     probe = cleanup.index("ipv6_interface_presence_read(ifname, &present)")
     error = cleanup.index("if (probe_status != 0)", probe)
     absent = cleanup.index("if (!present)", error)
-    operation = cleanup.index("eval(", absent)
-    assert probe < error < absent < operation
+    clear_errno = cleanup.index("errno = 0;", absent)
+    operation = cleanup.index("command_status = eval(", clear_errno)
+    normalize = cleanup.index(
+        "return rc_service_eval_failure_errno(command_status, errno);", operation
+    )
+    assert probe < error < absent < clear_errno < operation < normalize
     assert "errno = probe_status;" in cleanup
     assert "is_interface_exist(" not in cleanup
     assert command in cleanup

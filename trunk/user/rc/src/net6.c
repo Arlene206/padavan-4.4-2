@@ -248,7 +248,7 @@ int control_if_ipv6_privacy(const char *ifname, int enable)
 int
 clear_if_addr6(char *ifname)
 {
-	int present, probe_status;
+	int present, probe_status, command_status;
 
 	if (!ifname || !ifname[0]) {
 		errno = EINVAL;
@@ -262,13 +262,15 @@ clear_if_addr6(char *ifname)
 	if (!present)
 		return 0;
 
-	return eval("ip", "-6", "addr", "flush", "dev", ifname, "scope", "global");
+	errno = 0;
+	command_status = eval("ip", "-6", "addr", "flush", "dev", ifname, "scope", "global");
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 int
 clear_if_route6(char *ifname)
 {
-	int present, probe_status;
+	int present, probe_status, command_status;
 
 	if (!ifname || !ifname[0]) {
 		errno = EINVAL;
@@ -282,13 +284,15 @@ clear_if_route6(char *ifname)
 	if (!present)
 		return 0;
 
-	return eval("ip", "-6", "route", "flush", "dev", ifname);
+	errno = 0;
+	command_status = eval("ip", "-6", "route", "flush", "dev", ifname);
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 int
 clear_if_neigh6(char *ifname)
 {
-	int present, probe_status;
+	int present, probe_status, command_status;
 
 	if (!ifname || !ifname[0]) {
 		errno = EINVAL;
@@ -302,7 +306,9 @@ clear_if_neigh6(char *ifname)
 	if (!present)
 		return 0;
 
-	return eval("ip", "-6", "neigh", "flush", "dev", ifname);
+	errno = 0;
+	command_status = eval("ip", "-6", "neigh", "flush", "dev", ifname);
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 int clear_all_addr6(void)
