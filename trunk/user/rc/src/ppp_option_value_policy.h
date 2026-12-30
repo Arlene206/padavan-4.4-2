@@ -308,12 +308,12 @@ ppp_option_text_reject_device_token(const char *token, size_t token_length)
 }
 
 static int
-ppp_option_text_reject_tty_device_names(const char *value)
+ppp_option_text_reject_unsafe_tokens(const char *value)
 {
 	const unsigned char *p;
 	char *token;
 	size_t value_length, token_length;
-	int quoted, nul_terminated;
+	int quoted, nul_terminated, ipv6_argument_pending = 0;
 	unsigned char c, decoded;
 	int saved_errno;
 
@@ -386,10 +386,26 @@ ppp_option_text_reject_tty_device_names(const char *value)
 		}
 		if (token_length != 0) {
 			token[token_length] = '\0';
+			/*
+			 * IPCP's wildcard "IP addresses" option dispatches any token
+			 * containing ':' to setipaddr(). A remote hostname there is
+			 * copied into remote_name when it is unset, bypassing the
+			 * explicit remotename denylist and changing secret lookup.
+			 * Preserve colon/comma IPv6CP arguments to the explicit ipv6
+			 * option; reject other wildcard address tokens.
+			 */
+			if (strchr(token, ':') &&
+			    !(ipv6_argument_pending && strchr(token, ','))) {
+				errno = EPERM;
+				goto error;
+			}
 			if (ppp_option_text_reject_device_token(token, token_length) != 0)
 				goto error;
+			ipv6_argument_pending = strcmp(token, "ipv6") == 0;
 		}
 		if (*p == '=') {
+			/* An inline ipv6=value spelling already consumed its argument. */
+			ipv6_argument_pending = 0;
 			while (*p && *p != ' ' && *p != '\t' && *p != '\n' &&
 			       *p != '\r' && *p != '\f' && *p != '\v')
 				++p;
@@ -509,7 +525,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 		errno = saved_errno;
 		return -1;
 	}
-	if (ppp_option_text_reject_tty_device_names(out) != 0) {
+	if (ppp_option_text_reject_unsafe_tokens(out) != 0) {
 		saved_errno = errno ? errno : EPERM;
 		out[0] = '\0';
 		errno = saved_errno;

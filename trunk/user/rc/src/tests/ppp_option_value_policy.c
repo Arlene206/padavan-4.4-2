@@ -324,7 +324,11 @@ test_custom_text_cannot_override_rc_selected_remote_auth_identity(void)
 		"remotename attacker.example",
 		"remotename=attacker.example",
 		"debug remote\"name\" attacker.example",
-		"\"remotename\" attacker.example"
+		"\"remotename\" attacker.example",
+		":auth.attacker.example",
+		"192.0.2.10:auth.attacker.example",
+		"debug :auth.attacker.example",
+		"debug :auth.attacker.\"example\""
 	};
 	size_t i;
 
@@ -340,6 +344,8 @@ test_custom_text_cannot_override_rc_selected_remote_auth_identity(void)
 		out, sizeof(out)) == 0);
 	assert(strcmp(out,
 		"debug # remotename remains RC-owned\nlcp-echo-interval 15") == 0);
+	/* IPv6CP's comma-delimited identifier argument is not an IP-pair option. */
+	assert(ppp_option_text_escape("ipv6 ::1,::2", out, sizeof(out)) == 0);
 }
 
 static void

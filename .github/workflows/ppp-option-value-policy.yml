@@ -175,6 +175,7 @@ jobs:
           assert 'ppp_option_text_reject_option(out, "chap-secrets")' in policy
           assert "test_custom_text_cannot_select_untrusted_chap_secrets_file" in ppp_policy_test
           assert '{ "remotename", o_string, remote_name,' in pppd_auth
+          assert '{ "IP addresses", o_wild, (void *) &setipaddr,' in pppd_ipcp and "strchr(token, ':')" in policy and "ipv6_argument_pending" in policy
           for option, kind in (("name", "string"), ("user", "string"),
                                ("password", "string"), ("usehostname", "bool")):
               assert re.search(r'\{\s*"' + option + r'"\s*,\s*o_' + kind + r'\s*,', pppd_auth)
