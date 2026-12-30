@@ -37,6 +37,18 @@ assert "Invalid HTTP request version" in parser
 assert "Malformed HTTP request version" in parser
 assert "HTTP major version not supported" in parser
 assert "wsd_http_request_version_status" in POLICY
+assert "wsd_http_request_requires_host" in POLICY
+assert "wsd_http_host_header_value" in POLICY
+assert "wsd_http_host_value_is_valid" in POLICY
+assert "wsd_http_request_requires_host(version_separator + 1)" in parser
+assert "wsd_http_host_header_value(p, &val)" in parser
+assert "host_seen || !wsd_http_host_value_is_valid(val)" in parser
+assert "host_seen = 1;" in parser
+assert "require_host && !host_seen" in parser
+assert "Missing Host header for HTTP/1.1 request" in parser
+assert "test_http_request_requires_host_for_http11_semantics" in TEST
+assert "test_host_header_field_recognition" in TEST
+assert "test_host_authority_validation" in TEST
 assert "test_http_request_version_validation" in TEST
 assert 'case 505:' in SOURCE
 assert '"505 HTTP Version Not Supported"' in SOURCE

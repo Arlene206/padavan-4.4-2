@@ -12,6 +12,60 @@
 #include "wsd_http_header_policy.h"
 
 static void
+test_http_request_requires_host_for_http11_semantics(void)
+{
+	assert(!wsd_http_request_requires_host("HTTP/1.0"));
+	assert(wsd_http_request_requires_host("HTTP/1.1"));
+	assert(wsd_http_request_requires_host("HTTP/1.9"));
+	assert(!wsd_http_request_requires_host("HTTP/2.0"));
+	assert(!wsd_http_request_requires_host("HTTP/1.10"));
+	assert(!wsd_http_request_requires_host(NULL));
+}
+
+static void
+test_host_header_field_recognition(void)
+{
+	const char *value = NULL;
+
+	assert(wsd_http_host_header_value("Host: router.example", &value) == 1);
+	assert(strcmp(value, "router.example") == 0);
+	assert(wsd_http_host_header_value("hOsT: 192.0.2.1:8080", &value) == 1);
+	assert(strcmp(value, "192.0.2.1:8080") == 0);
+	assert(wsd_http_host_header_value("X-Host: router.example", &value) == 0);
+	assert(wsd_http_host_header_value("HostX: router.example", &value) == 0);
+	assert(wsd_http_host_header_value("Host : router.example", &value) == -1);
+	assert(wsd_http_host_header_value("Host", &value) == -1);
+	assert(wsd_http_host_header_value(NULL, &value) == -1);
+	assert(wsd_http_host_header_value("Host: router.example", NULL) == -1);
+}
+
+static void
+test_host_authority_validation(void)
+{
+	assert(wsd_http_host_value_is_valid("router.example"));
+	assert(wsd_http_host_value_is_valid("router.example:8080"));
+	assert(wsd_http_host_value_is_valid("192.0.2.1"));
+	assert(wsd_http_host_value_is_valid("[2001:db8::1]"));
+	assert(wsd_http_host_value_is_valid("[2001:db8::1]:8080"));
+	assert(wsd_http_host_value_is_valid("[v1.fe80::a+en1]"));
+	assert(wsd_http_host_value_is_valid("router%2Eexample"));
+	assert(wsd_http_host_value_is_valid(" router.example \t"));
+
+	assert(!wsd_http_host_value_is_valid(NULL));
+	assert(!wsd_http_host_value_is_valid(""));
+	assert(!wsd_http_host_value_is_valid(" \t"));
+	assert(!wsd_http_host_value_is_valid("@router.example"));
+	assert(!wsd_http_host_value_is_valid("router.example/path"));
+	assert(!wsd_http_host_value_is_valid("router.example:abc"));
+	assert(!wsd_http_host_value_is_valid("router.example:80:90"));
+	assert(!wsd_http_host_value_is_valid("2001:db8::1"));
+	assert(!wsd_http_host_value_is_valid("[2001:db8::zz]"));
+	assert(!wsd_http_host_value_is_valid("[2001:db8::1"));
+	assert(!wsd_http_host_value_is_valid("router%2.example"));
+	assert(!wsd_http_host_value_is_valid("router example"));
+}
+
+static void
 test_http_request_version_validation(void)
 {
 	assert(wsd_http_request_version_status("HTTP/1.0") == 0);
@@ -365,6 +419,9 @@ test_idle_client_deadline(void)
 int
 main(void)
 {
+test_http_request_requires_host_for_http11_semantics();
+	test_host_header_field_recognition();
+	test_host_authority_validation();
 	test_http_request_version_validation();
 	test_find_crlf_bounds();
 	test_http_lines_reject_embedded_nul();

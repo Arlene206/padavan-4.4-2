@@ -908,6 +908,8 @@ static int wsd_parse_http_header(int fd, struct endpoint *ep,
 	size_t contentlength = 0;
 	int contentlength_seen = 0;
 	int contenttype_seen = 0;
+	int host_seen = 0;
+	int require_host = 0;
 	char *p = buf;
 	/* The first recv may end exactly after the request-line CRLF. */
 	char *eol = NULL;
@@ -962,6 +964,8 @@ static int wsd_parse_http_header(int fd, struct endpoint *ep,
 			ep->errstr = __FUNCTION__ ": HTTP major version not supported";
 			return 505;
 		}
+		require_host =
+			wsd_http_request_requires_host(version_separator + 1);
 	}
 
 	p = eol + 2;
@@ -981,6 +985,19 @@ again:
 			ep->errstr = __FUNCTION__
 					": Malformed HTTP header field name";
 			return 400;
+		}
+		{
+			int host_status = wsd_http_host_header_value(p, &val);
+
+			if (host_status < 0 ||
+			    (host_status > 0 &&
+			     (host_seen || !wsd_http_host_value_is_valid(val)))) {
+				ep->errstr = __FUNCTION__
+						": Missing, invalid or duplicate Host header";
+				return 400;
+			}
+			if (host_status > 0)
+				host_seen = 1;
 		}
 		{
 			int content_type_status =
@@ -1050,6 +1067,11 @@ again:
 				(errno == EMSGSIZE) ? 400 : 500;
 		}
 		goto again;
+	}
+
+	if (require_host && !host_seen) {
+		ep->errstr = __FUNCTION__ ": Missing Host header for HTTP/1.1 request";
+		return 400;
 	}
 
 	if (!contentlength_seen || !contentlength) {
