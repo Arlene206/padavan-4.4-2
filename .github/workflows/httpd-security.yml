@@ -1277,7 +1277,12 @@ jobs:
           assert 'doSystem("echo 1 > /sys/fast_classifier/skip_to_bridge_ingress")' not in sfe_reload
           lan_restart = body(net_lan, "restart_switch_config_vlan(void)")
           clear_route = body(net, "clear_if_route4(char *ifname)")
-          assert 'return eval("ip", "route", "flush", "dev", ifname, "scope", "global")' in " ".join(clear_route.split())
+          clear_route_compact = " ".join(clear_route.split())
+    clear_errno = clear_route_compact.index("errno = 0;")
+    clear_eval = clear_route_compact.index('command_status = eval("ip", "route", "flush", "dev", ifname, "scope", "global");')
+    clear_normalize = clear_route_compact.index("return rc_service_eval_failure_errno(command_status, errno);")
+    assert clear_errno < clear_eval < clear_normalize
+    assert "return eval(" not in clear_route_compact
           assert "doSystem" not in clear_route
           full_restart_routes = body(net_wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
           full_restart_compact = " ".join(full_restart_routes.split())

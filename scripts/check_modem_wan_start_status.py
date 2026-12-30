@@ -1418,7 +1418,11 @@ assert 'fprintf(fp, "ipparam %s\\n", callback_generation_text)' in ppp_launch
 assert "if (launch_status != 0)" in ppp_launch
 
 route_flush = compact(body(NET_SOURCE, "clear_if_route4(char *ifname)"))
-assert 'return eval("ip", "route", "flush", "dev", ifname, "scope", "global")' in route_flush
+route_errno_clear = route_flush.index("errno = 0;")
+route_eval = route_flush.index('command_status = eval("ip", "route", "flush", "dev", ifname, "scope", "global");')
+route_normalize = route_flush.index("return rc_service_eval_failure_errno(command_status, errno);")
+assert route_errno_clear < route_eval < route_normalize
+assert "return eval(" not in route_flush
 assert "doSystem" not in route_flush
 assert "int clear_if_route4(char *ifname);" in HEADER
 route_policy = compact(ROUTE_FLUSH_POLICY_SOURCE)
