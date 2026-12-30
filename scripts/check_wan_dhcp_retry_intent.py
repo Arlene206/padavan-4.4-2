@@ -603,4 +603,25 @@ for callback_body, callback_label, retry_log_token in (
         f"{callback_label} DHCP callback restores accumulated primary errno after diagnostics and snapshot release",
     )
 
+
+# The marker callback converts NVRAM failures to positive errno-style
+# statuses. Its diagnostic must not replace that status in errno.
+retry_marker_writer = function_region("wan_dhcp_retry_marker_write")
+retry_marker_compact = "".join(retry_marker_writer.split())
+marker_error_gate = retry_marker_compact.index("if(status!=0){")
+marker_error_log = retry_marker_compact.index(
+    'logmessage(LOGNAME,"cannotpublishDHCPretrymarker%s(status=%d)",',
+    marker_error_gate,
+)
+marker_error_errno = retry_marker_compact.index(
+    "errno=status;", marker_error_log
+)
+marker_error_return = retry_marker_compact.index(
+    "returnstatus;", marker_error_errno
+)
+require(
+    marker_error_gate < marker_error_log < marker_error_errno < marker_error_return,
+    "DHCP retry-marker writer restores the NVRAM error errno after its diagnostic",
+)
+
 print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")

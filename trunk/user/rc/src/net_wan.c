@@ -420,10 +420,12 @@ wan_dhcp_retry_marker_write(void *opaque, unsigned int marker, int value)
 		return ENAMETOOLONG;
 
 	status = wan_nvram_int_temp_status(param_name, value);
-	if (status != 0)
+	if (status != 0) {
 		logmessage(LOGNAME,
 			   "cannot publish DHCP retry marker %s (status=%d)",
 			   param_name, status);
+		errno = status;
+	}
 	return status;
 }
 
