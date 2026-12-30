@@ -2785,6 +2785,31 @@ restart_sshd(void)
 }
 #endif
 
+#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS)
+static int
+services_eval_script_action_status(const char *service_name,
+                                    const char *script_path,
+                                    const char *action)
+{
+	int launch_status, launch_errno, failure_errno;
+
+	/* eval() reports a child wait status, not an errno-style service result. */
+	errno = 0;
+	launch_status = eval(script_path, action);
+	launch_errno = errno;
+	if (launch_status == 0)
+		return 0;
+
+	failure_errno = rc_service_eval_failure_errno(
+		launch_status, launch_errno);
+	logmessage(LOGNAME,
+		   "%s %s launcher failed (status=%d, errno=%d)",
+		   service_name, action, launch_status, failure_errno);
+	errno = failure_errno;
+	return failure_errno;
+}
+#endif
+
 #if defined(APP_SCUT)
 int is_scutclient_run(void)
 {
@@ -2804,7 +2829,8 @@ start_scutclient_with_mode(int enabled)
 		return 0;
 
 	/* Do not preflight outside the script's serialized start transaction. */
-	return eval("/usr/bin/scutclient.sh", "start");
+	return services_eval_script_action_status(
+		"SCUT client", "/usr/bin/scutclient.sh", "start");
 }
 
 int start_scutclient(void)
@@ -2830,7 +2856,9 @@ int restart_scutclient(void)
 		return config_status;
 
 	/* One script invocation keeps stop + start inside one lifecycle lock. */
-	return eval("/usr/bin/scutclient.sh", enabled ? "restart" : "stop");
+	return services_eval_script_action_status(
+		"SCUT client", "/usr/bin/scutclient.sh",
+		enabled ? "restart" : "stop");
 }
 #endif
 
@@ -2854,7 +2882,8 @@ start_mentohust_with_mode(int enabled)
 		return 0;
 
 	/* Do not preflight outside the script's serialized start transaction. */
-	return eval("/usr/bin/mentohust.sh", "start");
+	return services_eval_script_action_status(
+		"MentoHUST", "/usr/bin/mentohust.sh", "start");
 }
 
 int start_mentohust(void)
@@ -2880,7 +2909,9 @@ int restart_mentohust(void)
 		return config_status;
 
 	/* One script invocation keeps stop + start inside one lifecycle lock. */
-	return eval("/usr/bin/mentohust.sh", enabled ? "restart" : "stop");
+	return services_eval_script_action_status(
+		"MentoHUST", "/usr/bin/mentohust.sh",
+		enabled ? "restart" : "stop");
 }
 #endif
 
@@ -3012,7 +3043,9 @@ int start_ss_for_firmware_restore(void)
 
 	if (status != 0)
 		return status;
-	return eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore");
+	return services_eval_script_action_status(
+		"Shadowsocks", "/usr/bin/shadowsocks.sh",
+		"start-for-firmware-restore");
 }
 
 int restart_ss(void)

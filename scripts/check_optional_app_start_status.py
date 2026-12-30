@@ -1017,6 +1017,72 @@ def check_rc_optional_daemon_enable_reads():
 
 
 
+def check_services_eval_script_action_status():
+    services = RC_SERVICES_SOURCE.read_text()
+    helper = extract_c_function_body(
+        services,
+        "services_eval_script_action_status(const char *service_name,",
+    )
+
+    clear_errno = helper.index("errno = 0;")
+    launch = helper.index("launch_status = eval(script_path, action);", clear_errno)
+    capture_errno = helper.index("launch_errno = errno;", launch)
+    success_gate = helper.index("if (launch_status == 0)", capture_errno)
+    success_return = helper.index("return 0;", success_gate)
+    normalize = helper.index("failure_errno = rc_service_eval_failure_errno(", success_return)
+    diagnostic = helper.index("logmessage(LOGNAME,", normalize)
+    restore_errno = helper.index("errno = failure_errno;", diagnostic)
+    failure_return = helper.index("return failure_errno;", restore_errno)
+    assert (
+        clear_errno < launch < capture_errno < success_gate
+        < success_return < normalize < diagnostic < restore_errno < failure_return
+    )
+    assert "return launch_status;" not in helper
+
+    wrappers = (
+        ("start_scutclient_with_mode(int enabled)",
+         'services_eval_script_action_status("SCUT client", "/usr/bin/scutclient.sh", "start")'),
+        ("restart_scutclient(void)",
+         'services_eval_script_action_status("SCUT client", "/usr/bin/scutclient.sh",'),
+        ("start_mentohust_with_mode(int enabled)",
+         'services_eval_script_action_status("MentoHUST", "/usr/bin/mentohust.sh", "start")'),
+        ("restart_mentohust(void)",
+         'services_eval_script_action_status("MentoHUST", "/usr/bin/mentohust.sh",'),
+    )
+    for signature, dispatch in wrappers:
+        body = extract_c_function_body(services, signature)
+        assert dispatch in body, signature + " bypasses errno-style eval normalization"
+
+    for signature, setting in (
+        ("start_scutclient(void)", "scutclient_enable"),
+        ("restart_scutclient(void)", "scutclient_enable"),
+        ("start_mentohust(void)", "mentohust_enable"),
+        ("restart_mentohust(void)", "mentohust_enable"),
+    ):
+        body = extract_c_function_body(services, signature)
+        config_read = body.index("service_enabled_mode_status(")
+        config_gate = body.index("if (config_status != 0)", config_read)
+        assert body.index("return config_status;", config_gate) < body.index(
+            "start_scutclient_with_mode(" if "scutclient" in signature else "start_mentohust_with_mode(",
+            config_gate,
+        ) if signature.startswith("start_") else True
+        assert setting in body
+
+    rc = RC_SOURCE.read_text()
+    startup = extract_c_function_body(
+        rc, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+    )
+    for status_name, launcher in (
+        ("scut_start_status", "start_scutclient()"),
+        ("mentohust_start_status", "start_mentohust()"),
+    ):
+        launch = startup.index(f"{status_name} = {launcher};")
+        capture = startup.index(f"{status_name.replace('_status', '_errno')} = errno;", launch)
+        aggregate = startup.index("rc_service_start_status_with_errno(", capture)
+        assert launch < capture < aggregate
+    print("SCUT/MentoHUST launcher wait-status normalization and boot aggregation: PASS")
+
+
 def check_scutclient():
     source = SCUT_SCRIPT.read_text()
     assert '. "$PROCESS_LIFECYCLE_LIB" || exit 127' in source
@@ -2166,6 +2232,7 @@ if __name__ == "__main__":
     check_shared_process_lifecycle()
     check_rc_optional_daemon_enable_reads()
     check_vlmcsd_iperf3_checked_enable_reads()
+    check_services_eval_script_action_status()
     check_scutclient()
     check_vlmcsd()
     check_iperf3()

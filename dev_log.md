@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize SCUT/MentoHUST and Shadowsocks restore launcher statuses
+
+- Caller review confirmed `start_scutclient()` and `start_mentohust()` feed `rc_service_start_status_with_errno()` in `start_services_once()`. Their raw positive `eval()` child exit codes were therefore treated as errno-style service results. The notification merger reduces restart results to success/failure, but the same restart wrappers now return a consistent errno-style result and preserve the captured operation errno across logging.
+- Added `services_eval_script_action_status()` to clear/capture errno around `eval()`, map child wait failures through `rc_service_eval_failure_errno()`, log diagnostics and restore the normalized errno. Routed SCUT/MentoHUST enabled start and single-command restart/disabled-stop actions through it; their existing checked NVRAM gates and script-owned lifecycle locking remain intact. Stop hooks still use the checked stop aggregator, which converts errno-less wait failures to EIO.
+- The firmware rollback callback consumes `start_ss_for_firmware_restore()` as an errno-style result before checking the Shadowsocks process-presence postcondition. Routed that launcher through the same adapter; the script's documented local-only success mapping remains in `ssp_start_for_firmware_restore()`.
+- Added source contracts for helper ordering, all wrapper dispatches, boot error aggregation and the Shadowsocks restore handoff. Existing process-lifecycle and Shadowsocks Actions already include the changed production/checker paths and compile/run the shared GNU89 ASan/UBSan service-status regression. This source slice is committed with fresh exact-SHA Actions pending. No full checkout, MIPS firmware build, firmware image or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Repair optional-app and AI handoff exact-head checks
 
 - Exact SHA `8a5d65bc2af21f1919a6a73b17ea8e94f2fb5a51` Process lifecycle run #52682659102 failed at the optional-app source checker because it expected a direct DNS Forwarder `eval()` in `stop_dnsforwarder()`. The production wrapper correctly routes through `dns_forwarder_run_action()`; updated the checker to validate stop/start/restart routing and the adapter's clear → eval → capture → normalize → log → errno-restore sequence.

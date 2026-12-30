@@ -1235,11 +1235,20 @@ require("trunk/user/shadowsocks/scripts/shadowsocks_lifecycle_lock.sh" in workfl
 ss_start_c = c_function(services_source, "start_ss(void)")
 ss_restore_start_c = c_function(services_source, "start_ss_for_firmware_restore(void)")
 ss_restart_c = c_function(services_source, "restart_ss(void)")
+ss_eval_action = c_function(
+    services_source, "services_eval_script_action_status(const char *service_name,"
+)
 require('eval("/usr/bin/shadowsocks.sh", "start")' in ss_start_c and
-        'eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore")' in ss_restore_start_c and
+        'services_eval_script_action_status("Shadowsocks", "/usr/bin/shadowsocks.sh",' in ss_restore_start_c and
+        '"start-for-firmware-restore");' in ss_restore_start_c and
+        'eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore")' not in ss_restore_start_c and
+        'eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore")' not in ss_eval_action and
+        "eval(script_path, action)" in ss_eval_action and
+        "rc_service_eval_failure_errno(" in ss_eval_action and
+        "errno = failure_errno;" in ss_eval_action and
         'eval("/usr/bin/shadowsocks.sh", "restart")' in ss_restart_c and
         "stop_ss()" not in ss_restart_c and "start_ss_with_mode" not in ss_restart_c,
-        "RC callers must delegate complete Shadowsocks transitions to the lock-owning launcher")
+        "firmware-restore Shadowsocks start must normalize the lock-owning launcher result")
 print("Shadowsocks lifecycle serialization and RC integration source contract: PASS")
 
 cgroup_helpers = script[script.index("ss_cgroup_mkdir() {"):script.index("cgroups_cleanup() {")]
