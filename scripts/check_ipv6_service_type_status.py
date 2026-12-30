@@ -647,6 +647,19 @@ assert reload_snapshot_read < reload_disabled < reload_validate < reload_apply
 assert "preserving current bridge state" in reload_lan_addr6
 assert "lan6_read_config_value_status(" not in reload_lan_addr6
 
+lan6_add_callback = function_body(net_lan6, "add_lan_addr6_for_reload(void *context)")
+lan6_restore_callback = function_body(net_lan6, "restore_lan_addr6_for_reload(void *context)")
+for callback, operation in (
+    (lan6_add_callback, 'eval("ip", "-6", "addr", "add", lan_addr6, "dev", IFNAME_BR)'),
+    (lan6_restore_callback, 'eval("ip", "-6", "addr", "replace", lan_addr6, "dev", IFNAME_BR)'),
+):
+    clear_errno = callback.index("errno = 0;")
+    launch = callback.index(operation, clear_errno)
+    normalize = callback.index(
+        "rc_service_eval_failure_errno(command_status, errno)", launch
+    )
+    assert clear_errno < launch < normalize
+
 lan_addr6_host_snapshot = function_body(
     net_lan6, "int get_lan_addr6_host_snapshot_status("
 )

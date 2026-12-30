@@ -447,6 +447,7 @@ static int
 add_lan_addr6_for_reload(void *context)
 {
 	char *lan_addr6 = (char *)context;
+	int command_status;
 
 	if (!lan_addr6 || !lan_addr6[0]) {
 		errno = EINVAL;
@@ -454,7 +455,9 @@ add_lan_addr6_for_reload(void *context)
 	}
 
 	/* Pass the NVRAM address as one argv element, never through a shell. */
-	return eval("ip", "-6", "addr", "add", lan_addr6, "dev", IFNAME_BR);
+	errno = 0;
+	command_status = eval("ip", "-6", "addr", "add", lan_addr6, "dev", IFNAME_BR);
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 
@@ -462,6 +465,7 @@ static int
 restore_lan_addr6_for_reload(void *context)
 {
 	char *lan_addr6 = (char *)context;
+	int command_status;
 
 	if (!lan_addr6 || !lan_addr6[0]) {
 		errno = EINVAL;
@@ -472,7 +476,9 @@ restore_lan_addr6_for_reload(void *context)
 	 * BusyBox ip 1.24 supports "replace": recreate a cleared address or
 	 * leave an identical still-present address in place after partial flush.
 	 */
-	return eval("ip", "-6", "addr", "replace", lan_addr6, "dev", IFNAME_BR);
+	errno = 0;
+	command_status = eval("ip", "-6", "addr", "replace", lan_addr6, "dev", IFNAME_BR);
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 int reload_lan_addr6(void)
