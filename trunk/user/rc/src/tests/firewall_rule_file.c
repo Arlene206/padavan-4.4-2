@@ -8,6 +8,7 @@
 #include <unistd.h>
 static int test_rule_file_unlink(const char *path);
 static int test_rule_file_mkstemp(char *path);
+static int test_rule_file_fchmod(int fd, mode_t mode);
 #define FIREWALL_RULE_FILE_UNLINK test_rule_file_unlink
 #define FIREWALL_RULE_FILE_MKSTEMP test_rule_file_mkstemp
 #define FIREWALL_RULE_FILE_FCHMOD test_rule_file_fchmod
