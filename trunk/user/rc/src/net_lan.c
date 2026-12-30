@@ -783,6 +783,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			logmessage(LOGNAME,
 				   "cannot select LAN bridge WAN member before bridge setup (status=%d)",
 				   operation_status);
+			rc_service_lifecycle_restore_errno(operation_status);
 			return operation_status;
 		}
 	}
@@ -807,6 +808,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		logmessage(LOGNAME,
 			   "cannot read wireless radio selectors before bridge setup (status=%d)",
 			   operation_status);
+		rc_service_lifecycle_restore_errno(operation_status);
 		return operation_status;
 	}
 	rt_radio_on = wireless_state.rt_radio_on;
@@ -830,6 +832,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		logmessage(LOGNAME,
 			   "cannot read LAN hardware address before bridge setup (status=%d)",
 			   operation_status);
+		rc_service_lifecycle_restore_errno(operation_status);
 		return operation_status;
 	}
 
@@ -1663,6 +1666,7 @@ switch_config_vlan(int first_call)
 {
 	rc_bridge_vlan_rule_t vlan_rules[SWAPI_VLAN_RULE_NUM];
 	int operation_status;
+	int operation_errno;
 	int status;
 #if defined(USE_RT3352_MII)
 	int inic_interface_up;
@@ -1726,9 +1730,11 @@ switch_config_vlan(int first_call)
 			errno = operation_status;
 		else if (errno <= 0)
 			errno = EIO;
+		operation_errno = errno;
 		logmessage(LOGNAME,
 			   "switch VLAN/bridge topology update failed (status=%d); topology remains fail-closed",
 			   operation_status);
+		rc_service_lifecycle_restore_errno(operation_errno);
 		return operation_status;
 	}
 
@@ -1770,7 +1776,8 @@ switch_config_vlan(int first_call)
 				logmessage(LOGNAME,
 					   "required iNIC isolation reset failed (status=%d); VLAN restart remains fail-closed",
 					   status);
-				return status;
+								rc_service_lifecycle_restore_errno(status);
+return status;
 			}
 		}
 	}
@@ -2206,6 +2213,7 @@ create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,
 		logmessage(LOGNAME,
 			   "cannot read local hostname before LAN hostname publication (status=%d)",
 			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return saved_errno;
 	}
 
@@ -2214,6 +2222,7 @@ create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,
 	    !is_valid_hostname(lan_hname)) {
 		errno = EINVAL;
 		logmessage(LOGNAME, "refusing unsafe LAN hostname input");
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return EINVAL;
 	}
 
@@ -2225,6 +2234,7 @@ create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,
 		logmessage(LOGNAME,
 			   "refusing to publish LAN hostname files without a consistent IPv6 service/address snapshot (status=%d)",
 			   ipv6_type_status);
+		rc_service_lifecycle_restore_errno(ipv6_type_status);
 		return ipv6_type_status;
 	}
 #endif

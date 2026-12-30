@@ -792,4 +792,46 @@ assert (
     not in init_router_compact
 ), "PID 1 must not discard the captured start_lan errno"
 
+
+# Lifecycle diagnostics must restore errno after logmessage()/syslog, which
+# may overwrite it before PID 1 or the notification caller receives status.
+for diagnostic in (
+    "cannot select LAN bridge WAN member before bridge setup",
+    "cannot read wireless radio selectors before bridge setup",
+    "cannot read LAN hardware address before bridge setup",
+):
+    log_at = bridge.index(diagnostic)
+    restore_at = bridge.index("rc_service_lifecycle_restore_errno(operation_status);", log_at)
+    return_at = bridge.index("return operation_status;", restore_at)
+    assert log_at < restore_at < return_at
+
+switch_vlan = function_body(lan, "switch_config_vlan(int first_call)")
+vlan_diag = switch_vlan.index("switch VLAN/bridge topology update failed")
+vlan_capture = switch_vlan.rfind("operation_errno = errno;", 0, vlan_diag)
+vlan_restore = switch_vlan.index(
+    "rc_service_lifecycle_restore_errno(operation_errno);", vlan_diag
+)
+vlan_return = switch_vlan.index("return operation_status;", vlan_restore)
+assert 0 <= vlan_capture < vlan_diag < vlan_restore < vlan_return
+inic_diag = switch_vlan.index("required iNIC isolation reset failed")
+inic_restore = switch_vlan.index("rc_service_lifecycle_restore_errno(status);", inic_diag)
+inic_return = switch_vlan.index("return status;", inic_restore)
+assert inic_diag < inic_restore < inic_return
+
+hosts_publish = function_body(
+    lan, "create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,"
+)
+for diagnostic, restore, ret in (
+    ("cannot read local hostname before LAN hostname publication",
+     "rc_service_lifecycle_restore_errno(saved_errno);", "return saved_errno;"),
+    ("refusing unsafe LAN hostname input",
+     "rc_service_lifecycle_restore_errno(EINVAL);", "return EINVAL;"),
+    ("refusing to publish LAN hostname files without a consistent IPv6 service/address snapshot",
+     "rc_service_lifecycle_restore_errno(ipv6_type_status);", "return ipv6_type_status;"),
+):
+    log_at = hosts_publish.index(diagnostic)
+    restore_at = hosts_publish.index(restore, log_at)
+    return_at = hosts_publish.index(ret, restore_at)
+    assert log_at < restore_at < return_at
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")
