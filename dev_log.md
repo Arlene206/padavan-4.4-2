@@ -1,3 +1,12 @@
+## 2026-12-30 — Normalize optional daemon stop wait statuses; refresh cross-session handoff
+
+- Source commit `b931e82dce57577f511be2d007091c2d0eaa9478` fixes `stop_vlmcsd()` and `stop_iperf3()`: capture the errno from `eval()`, convert child wait/exit status to the common errno-style result, restore errno, then apply the fail-closed process-absence postcondition. Regression coverage exercises child exit values 1/37/127/255, real launcher error ENOENT and stale-errno success.
+- Checker-only follow-up `4c3fd6383645d5a8f77849a254e43ad103a8686d` aligns the static source contract with the regression's array/loop form; it does not alter production source or test semantics.
+- Exact SHA `4c3fd638...`: LLTD daemon lifecycle #52744291025 PASS; HTTPD Authentication and Security #52744291244 PASS; Process inventory and lifecycle fail-closed #52744291046 IN_PROGRESS. In that process job, optional-daemon policy compile/run step 86 and the source status-propagation check step 91 PASS; steps 1–119 were successful at the last poll. Re-poll to completion.
+- Parent source SHA `b931e82...` had 40/46 workflows completed successfully, four still in progress (XY-C1 #52744198145, Wireless DBDC #52744198148, NVRAM transaction audit #52744198635, USB storage #52744198319), and two overlapping jobs cancelled after the checker follow-up.
+- Handoff validator failures were diagnosed by their exact logs: #52743696197 flagged missing mandatory end-of-session checkpoint text; #52744103060 flagged missing cross-session mandate/structured state headings. The refreshed handoff now contains those contracts; the exact validator result on this docs commit remains to be checked.
+- Reviewed `router_runtime_nvram_reset_apply()` and its tests: entire-batch validation, per-operation errno capture, attempt-all semantics and first-error restoration are already correct; no source change made. No local firmware build, MIPS/uClibc runtime or physical-router test was performed.
+
 ## 2026-12-30 — Bridge marker errno source-contract correction and handoff checkpoint
 
 - Main source/test slice `f4e1ffd2ba56404cb7b5aa8bf7627614d13d2481` normalizes both final LAN bridge reload-marker NVRAM write errors before recording them. Its first exact-SHA callback workflow failure was the stale source assertion in `check_lan_dhcp_deconfig.py`, not a production or bridge regression binary failure.
