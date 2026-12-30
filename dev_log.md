@@ -1,3 +1,7 @@
+## 2026-12-29 — Cover malformed readback values in the shared wireless retry latch
+
+- Extended the watchdog GNU89 regression around `watchdog_wireless_reload_marker_retry_pending_after_write()`: a successful write must not leave deferred work even when readback would fail, while an invalid checked marker (2 or -1) must remain UNKNOWN and retain the retry latch.
+- This exercises the edge conditions of the shared manual/timer pending state and touches a path-filtered test file so the corrected scheduler source-order contract is exercised by a fresh exact-head watchdog Action.
 ## 2026-12-29 — Finish scheduler assertions after sharing the wireless reload latch
 
 - Exact-head watchdog run #52653868624 passed all GNU89/ASAN/UBSAN policy tests, then the source-order checker stopped at the two remaining scheduler assertions that still named the former function-local `reload_reset_pending` array. Production now uses the file-scope `watchdog_wireless_reload_reset_pending` shared with manual refresh.

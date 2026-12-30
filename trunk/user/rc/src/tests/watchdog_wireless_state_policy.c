@@ -142,6 +142,16 @@ static void test_manual_cache_clear_failure_sets_shared_scheduler_pending(void)
 	/* A same-tick checked zero read needs no deferred reconciliation. */
 	assert(!watchdog_wireless_reload_marker_retry_pending_after_write(
 		EIO, 0, 0));
+
+	/* Successful writes are authoritative even if readback is unavailable. */
+	assert(!watchdog_wireless_reload_marker_retry_pending_after_write(
+		0, EACCES, 1));
+
+	/* An invalid marker is UNKNOWN, not proof that the clear completed. */
+	assert(watchdog_wireless_reload_marker_retry_pending_after_write(
+		EIO, 0, 2));
+	assert(watchdog_wireless_reload_marker_retry_pending_after_write(
+		EIO, 0, -1));
 }
 
 static void test_reload_marker_rejects_non_boolean_values(void)
