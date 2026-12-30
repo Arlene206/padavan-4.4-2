@@ -1528,6 +1528,8 @@ required_ipv6_workflow_paths = {
     "trunk/user/rc/src/net_ppp.c",
     "trunk/user/rc/src/ppp_wan_option_policy.h",
     "trunk/user/rc/src/tests/ppp_wan_option_policy.c",
+    "trunk/user/pppoe/mwan.sh",
+    "trunk/user/pppoe/tests/mwan_lifecycle.sh",
 }
 assert set(ipv6_push_paths) == required_ipv6_workflow_paths, (
     "IPv6 push filter omits or adds a tested dependency"
