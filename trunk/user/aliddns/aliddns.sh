@@ -539,6 +539,7 @@ aliddns_start_keeper() {
 	aliddns_start_pid=$!
 	aliddns_start_wait=5
 	aliddns_start_attempt=0
+	aliddns_start_wait_status=0
 	aliddns_proc_root="$ALIDDNS_PROC_ROOT"
 	[ -n "$aliddns_proc_root" ] || aliddns_proc_root=/proc
 	while [ "$aliddns_start_attempt" -lt "$aliddns_start_wait" ]; do
@@ -550,8 +551,13 @@ aliddns_start_keeper() {
 		if ! kill -0 "$aliddns_start_pid" 2>/dev/null; then
 			break
 		fi
-		sleep 1
-		aliddns_start_attempt=$((aliddns_start_attempt + 1))
+		if sleep 1; then
+			aliddns_start_attempt=$((aliddns_start_attempt + 1))
+		else
+			aliddns_start_wait_status=$?
+			logger -t "AliDDNS" "keeper 启动身份轮询sleep失败(status=$aliddns_start_wait_status)，停止轮询并进入有界清理"
+			break
+		fi
 	done
 
 	if aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root" &&
@@ -567,17 +573,30 @@ aliddns_start_keeper() {
 	   aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then
 		kill -TERM "-$aliddns_start_pid" 2>/dev/null || :
 		aliddns_start_grace=0
+		aliddns_start_grace_status=0
 		while [ "$aliddns_start_grace" -lt 1 ]; do
 			if ! kill -0 "-$aliddns_start_pid" 2>/dev/null; then
 				break
 			fi
-			sleep 1
-			aliddns_start_grace=$((aliddns_start_grace + 1))
+			if sleep 1; then
+				aliddns_start_grace=$((aliddns_start_grace + 1))
+			else
+				aliddns_start_grace_status=$?
+				logger -t "AliDDNS" "keeper 启动失败后的TERM宽限等待sleep失败(status=$aliddns_start_grace_status)，拒绝提前发送KILL"
+				break
+			fi
 		done
 		# Revalidate session and exact process identity immediately before escalation.
-		if aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root" &&
+		# A missing grace interval is never permission to send KILL early.
+		if [ "$aliddns_start_grace_status" -eq 0 ] &&
+		   [ "$aliddns_start_grace" -ge 1 ] &&
+		   aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root" &&
 		   aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then
 			kill -KILL "-$aliddns_start_pid" 2>/dev/null || :
+		elif [ "$aliddns_start_grace_status" -ne 0 ] &&
+		     kill -0 "-$aliddns_start_pid" 2>/dev/null; then
+			logger -t "AliDDNS" "keeper 启动清理尚未等待完整TERM宽限期，保留进程并拒绝冒险升级信号"
+			return "$aliddns_start_grace_status"
 		fi
 	else
 		logger -t "AliDDNS" "keeper 启动清理无法确认 PID 身份或隔离 session，拒绝发送信号 (pid=$aliddns_start_pid)"
@@ -585,6 +604,8 @@ aliddns_start_keeper() {
 	aliddns_start_exit_status=0
 	wait "$aliddns_start_pid" 2>/dev/null || aliddns_start_exit_status=$?
 	logger -t "AliDDNS" "keeper 启动后未能确认精确 session/argv identity (pid=$aliddns_start_pid, status=$aliddns_start_exit_status)"
+	[ "$aliddns_start_wait_status" -eq 0 ] || return "$aliddns_start_wait_status"
+	[ "$aliddns_start_grace_status" -eq 0 ] || return "$aliddns_start_grace_status"
 	return 1
 }
 aliddns_check () {

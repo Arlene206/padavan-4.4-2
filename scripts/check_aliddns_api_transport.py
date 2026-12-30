@@ -650,6 +650,13 @@ require('"$aliddns_session_helper" "$scriptfilepath" keep' in keeper_start and
         'trunk/user/aliddns/src/aliddns-session.c' in workflow and
         'AliDDNS session-group stop kills nested keeper work before returning: PASS' in lifecycle_test,
         "new AliDDNS keepers must use a packaged isolated session launcher and stop must cover nested workers")
+require('if sleep 1; then' in keeper_start and
+        'aliddns_start_wait_status=$?' in keeper_start and
+        'aliddns_start_grace_status=$?' in keeper_start and
+        'aliddns_start_grace_status -eq 0' in keeper_start and
+        'return "$aliddns_start_grace_status"' in keeper_start and
+        'AliDDNS failed keeper-start cleanup refuses KILL when TERM grace sleep fails: PASS' in lifecycle_test,
+        "keeper start polling must propagate failed waits and never KILL before a completed TERM grace interval")
 require("AliDDNS process-group signal rejects recycled PGID without an original member: PASS" in lifecycle_test,
         "process-group stop regression must reject a recycled PGID after all original PID generations exit")
 require('keeper child PID $keeper_child_pid is missing from original group snapshot' in lifecycle_test and

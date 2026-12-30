@@ -1549,6 +1549,66 @@ unset -f tr
 rm -rf "$PROC_ROOT/113"
 echo "AliDDNS malformed cmdline observations revalidate PID generation: PASS"
 
+# If the TERM grace sleep fails during failed-start cleanup, do not turn the
+# missing grace interval into immediate KILL authority. Return the wait error.
+START_WAIT_HELPER="$TEST_DIR/aliddns-start-wait-helper.sh"
+cat > "$START_WAIT_HELPER" <<'START_WAIT_HELPER'
+#!/bin/sh
+exec /bin/sleep 30
+START_WAIT_HELPER
+chmod 700 "$START_WAIT_HELPER"
+START_WAIT_SIGNAL_LOG="$TEST_DIR/aliddns-start-wait-signals.log"
+: > "$START_WAIT_SIGNAL_LOG"
+(
+	ALIDDNS_SESSION_HELPER="$START_WAIT_HELPER"
+	scriptfilepath="$TEST_DIR/aliddns-test-target"
+	aliddns_start_match_calls=0
+	aliddns_start_sleep_calls=0
+	aliddns_keeper_pid_matches() {
+		aliddns_start_match_calls=$((aliddns_start_match_calls + 1))
+		[ "$aliddns_start_match_calls" -ge 7 ]
+	}
+	aliddns_keeper_group_isolated() { return 0; }
+	kill() {
+		case "$1" in
+			-0) return 0 ;;
+			-TERM) printf '%s\n' TERM >> "$START_WAIT_SIGNAL_LOG"; return 0 ;;
+			-KILL) printf '%s\n' KILL >> "$START_WAIT_SIGNAL_LOG"; return 0 ;;
+			*) return 2 ;;
+		esac
+	}
+	sleep() {
+		aliddns_start_sleep_calls=$((aliddns_start_sleep_calls + 1))
+		[ "$aliddns_start_sleep_calls" -le 5 ] && return 0
+		return 73
+	}
+	if aliddns_start_keeper; then
+		echo "keeper start hid failed TERM grace sleep" >&2
+		exit 1
+	else
+		start_grace_status=$?
+	fi
+	[ "$start_grace_status" -eq 73 ] || {
+		echo "keeper TERM grace sleep status changed to $start_grace_status" >&2
+		exit 1
+	}
+	[ "$aliddns_start_sleep_calls" -eq 6 ] || {
+		echo "keeper startup wait did not stop after failed grace sleep" >&2
+		exit 1
+	}
+	grep -qx TERM "$START_WAIT_SIGNAL_LOG" || {
+		echo "keeper startup cleanup did not request TERM" >&2
+		exit 1
+	}
+	! grep -qx KILL "$START_WAIT_SIGNAL_LOG" || {
+		echo "keeper startup cleanup sent KILL without a completed TERM grace wait" >&2
+		exit 1
+	}
+	command kill -KILL "$aliddns_start_pid" 2>/dev/null || :
+	wait "$aliddns_start_pid" 2>/dev/null || :
+)
+echo "AliDDNS failed keeper-start cleanup refuses KILL when TERM grace sleep fails: PASS"
+
 # The launcher gives each keeper a private session/process group. Stop must
 # terminate nested work as well as the exact keep shell; otherwise a foreground
 # request can outlive stop and continue changing provider state.
