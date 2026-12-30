@@ -7,7 +7,7 @@ This repository is one continuous engineering effort across ChatGPT conversation
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development and validation target `main`.
-- Main immediately before the current route-cache source slice: `2585c7ad00ec250ce78dfea643163b689166e565`.
+- Main immediately before the current WAN-down eval status slice: `d21f4499900331c451306df900aaec0e9a7f916a` (the route-cache source fix and its workflow matcher correction are both present).
 - Frozen archival backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, rename, delete, reset, or use it for development or validation.
 - PR #1 is closed and unmerged. It is not a development or validation target.
 - Multi-file logical changes use all blobs, one complete Git tree and one commit; update `main` only non-forced with `expected_sha` equal to the exact parent SHA.
@@ -16,15 +16,15 @@ This repository is one continuous engineering effort across ChatGPT conversation
 
 ## Active task
 
-### Global IPv4 route-cache flush eval status normalization
+### WAN-down hook eval exit-status normalization
 
 - Earlier production fix `ed36bc14d0229329c82194efab99a76e088c6e4e` normalized the per-interface `clear_if_route4()` eval result. Its stale source matchers were corrected in `d13b426aa4f16df9762c799e54d3a6e13fcfe83f`; the follow-up `2585c7ad00ec250ce78dfea643163b689166e565` repaired the HTTPD heredoc indentation.
 - Exact SHA `2585c7ad00ec250ce78dfea643163b689166e565` push Actions observed PASS: HTTPD #52671674093, AI handoff #52671674157, 802.1x #52671674078, workflow file-size guard #52671674228, and the six MiniUPnP parser/network/SSDP/UDP/select regression workflows #52671674027/#52671674104/#52671674113/#52671674098/#52671674125/#52671674128. All ten runs returned `completed/success`.
 - On `d13b426aa4f16df9762c799e54d3a6e13fcfe83f`, WAN route status #52671580817, USB modem #52671580874, firewall startup #52671580919, AI handoff #52671580894, WAN DHCP callback #52671580908, and the listed MiniUPnP/802.1x/workflow-size checks passed. Process lifecycle #52671580841 and XY-C1 #52671580883 were still `in_progress` at the last query. HTTPD #52671578163 failed because of an indentation defect in the inline YAML Python block; the corrected descendant's HTTPD run #52671674093 passed. The five earlier source-SHA failures on `ed36bc1` were stale raw-`eval()` matcher assertions, not failures in the relevant C runtime regression steps.
-- The caller audit found a second real defect in `trunk/user/rc/src/net.c::flush_route_caches()`: it returned raw `eval("ip", "route", "flush", "cache")`. All 36 `*.c` translation units under `trunk/user/rc/src` were checked; the only consumer is the `flush_cache` callback passed by `net_wan.c::full_restart_wan_with_start_status()` into `rc_wan_route_flush_and_cache_apply()`.
-- Failure propagation is caller-backed: the route policy preserves the first callback status; `full_restart_wan_with_start_status()` forwards a failed flush through `wan_start_abort_with_error_state()`; that helper calls `rc_service_start_status_errno(failure_status, errno)`, which treats a positive callback result as an errno. A normal positive `eval()` child exit (for example 17) can therefore be misreported as errno 17 instead of EIO. The new change must clear errno, capture the eval result, and use `rc_service_eval_failure_errno()`, matching `clear_if_route4()`.
-- The shared C regression `tests/service_start_status.c::test_eval_child_exit_status_is_not_errno` already covers positive child exit codes and captured syscall errno. The route-policy C regression is extended to ensure a normalized cache callback error is propagated, still attempts cache cleanup after interface failures, and preserves the first error. `scripts/check_modem_wan_start_status.py` enforces the production call order.
-- Exact SHA `dd14268766e15a5134d2d0ab7c00959395faed24` triggered 25 push workflows. WAN route #52672196702 failed only at the inline source-contract assertion for the old raw `return eval("ip", "route", "flush", "cache")` shape; the new captured-eval normalization changed the source correctly, so this workflow matcher is now being updated. All other exact-head runs were queued/in-progress at the latest bulk query; recheck them after the checker correction. No hardware test is claimed.
+- Commit `dd14268766e15a5134d2d0ab7c00959395faed24` normalized `flush_route_caches()` with errno clear → captured eval → `rc_service_eval_failure_errno()`, added a route-policy regression, and extended the Python source contract.
+- Its exact-SHA WAN route Action #52672196702 failed at embedded Python line 371 because `.github/workflows/wan-route-status.yml` still required the obsolete raw `return eval("ip", "route", "flush", "cache")` expression. The matcher was corrected in `d21f4499900331c451306df900aaec0e9a7f916a`; WAN Action #52672564172 was QUEUED at the last query, while the other 11 workflows were IN_PROGRESS. Recheck rather than assume success.
+- The current caller-backed defect is in `net_wan.c::wan_down_internal()`: optional post-down and PPPoE-MWAN down hooks return raw positive `eval()` child statuses into `route_status_accumulate()`; `stop_wan_locked()` then passes the returned positive value to `wan_teardown_first_error_errno()`, which treats positive values as errno. A child exit 17 can therefore surface as EEXIST rather than EIO. The current source change now clears errno and normalizes each down-hook status using `rc_service_eval_failure_errno()` before aggregation.
+- `tests/wan_teardown_policy.c` adds a focused regression for child exit 17 → EIO before teardown errno mapping, captured ENOENT preservation, and first-error precedence. `scripts/check_modem_wan_start_status.py` enforces both down-hook call orders. Exact-SHA Actions for this source/test/checker slice are required; no local test binary, firmware build, or hardware validation is claimed.
 
 ## Verification boundary
 
@@ -34,7 +34,7 @@ This repository is one continuous engineering effort across ChatGPT conversation
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once and inspect every push-triggered Action for the exact SHA after aligning the WAN route-cache workflow matcher. Confirm the stale assertion is gone, then inspect any new failures by first failed step and log; distinguish PENDING from PASS.
+1. Inspect exact-SHA Actions for the WAN-down eval normalization commit. Verify the new WAN route teardown regression and source contracts pass, and inspect the first causal log for any failure.
 2. Continue the bounded caller-backed audit of other `eval()` cleanup callbacks in `net.c`, `net_lan.c`, and `net_wan.c`. Trace the status consumer before modifying any return path.
 3. Continue source → targeted regression → atomic commit → exact-SHA Actions. Pending checks do not block independent work.
 

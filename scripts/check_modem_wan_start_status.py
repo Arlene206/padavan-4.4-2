@@ -1624,6 +1624,22 @@ wan_down_internal = body(WAN_SOURCE, "wan_down_internal(char *wan_ifname, int un
 assert "char script_postw[] = SCRIPT_POST_WAN;" in wan_down_internal
 assert "const char *script_postw" not in wan_down_internal
 assert 'eval(script_postw, "down", wan_ifname, wan_addr);' in wan_down_internal
+wan_down_compact = "".join(wan_down_internal.split())
+post_down_eval = wan_down_compact.index('route_status=eval(script_postw,"down",wan_ifname,wan_addr);')
+post_down_errno_clear = wan_down_compact.rfind("errno=0;", 0, post_down_eval)
+post_down_normalize = wan_down_compact.index(
+    "route_status=rc_service_eval_failure_errno(route_status,errno);", post_down_eval
+)
+assert post_down_errno_clear < post_down_eval < post_down_normalize
+mwan_down_eval = wan_down_compact.index('route_status=eval("/usr/bin/detect.sh");')
+mwan_down_errno_clear = wan_down_compact.rfind("errno=0;", 0, mwan_down_eval)
+mwan_down_normalize = wan_down_compact.index(
+    "route_status=rc_service_eval_failure_errno(route_status,errno);", mwan_down_eval
+)
+assert mwan_down_errno_clear < mwan_down_eval < mwan_down_normalize
+assert "test_eval_child_exit_status_is_normalized_before_teardown_errno_mapping" in (
+    (RC / "tests/wan_teardown_policy.c").read_text()
+)
 assert 'doSystem("%s %s %s %s", script_postw, "down"' not in wan_down_internal
 
 # Every WAN IPv6 tunnel and route command must use exec argv rather than a

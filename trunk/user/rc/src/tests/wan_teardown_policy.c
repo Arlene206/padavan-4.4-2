@@ -632,6 +632,28 @@ test_dns_snapshot_clear_policy_rejects_invalid_arguments(void)
 
 
 static void
+test_eval_child_exit_status_is_normalized_before_teardown_errno_mapping(void)
+{
+	int status;
+	int failure_errno;
+
+	/* eval() child exits are not positive errno values. */
+	status = rc_service_eval_failure_errno(17, 0);
+	assert(status == EIO);
+	failure_errno = wan_teardown_first_error_errno(0, status, 0);
+	assert(failure_errno == EIO);
+
+	/* Captured launcher errno remains intact after normalization. */
+	status = rc_service_eval_failure_errno(-1, ENOENT);
+	assert(status == ENOENT);
+	failure_errno = wan_teardown_first_error_errno(0, status, 0);
+	assert(failure_errno == ENOENT);
+
+	/* Preserve an earlier independent teardown failure. */
+	assert(wan_teardown_first_error_errno(EBUSY, status, EACCES) == EBUSY);
+}
+
+static void
 test_udhcpc_deconfig_preserves_first_negative_errno(void)
 {
 	int status = 0, first_errno = 0;
@@ -716,5 +738,6 @@ main(void)
 	test_ppp_dns_snapshot_is_cleared_only_when_man_dns_is_present();
 	test_ppp_dns_snapshot_survives_global_read_failure();
 	test_dns_snapshot_clear_policy_rejects_invalid_arguments();
+	test_eval_child_exit_status_is_normalized_before_teardown_errno_mapping();
 	return 0;
 }

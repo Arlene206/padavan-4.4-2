@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize WAN-down optional hook eval statuses
+
+- Caller trace confirmed two raw `eval()` calls in `wan_down_internal()` (custom post-WAN down hook and PPPoE-MWAN `detect.sh`) flow into status aggregation; `stop_wan_locked()` passes the returned positive status to `wan_teardown_first_error_errno()`, which treats positive values as errno. A normal child exit 17 can be surfaced incorrectly as errno 17.
+- Added errno reset and `rc_service_eval_failure_errno()` normalization around both hooks before aggregation. Extended `wan_teardown_policy.c` for child-exit→EIO, captured ENOENT and first-error precedence; `check_modem_wan_start_status.py` now enforces both source-order contracts.
+- Prior route-cache workflow matcher correction `d21f4499900331c451306df900aaec0e9a7f916a` triggered WAN run #52672564172, which was QUEUED at the last query. This new source/test/checker SHA requires its own exact-head Actions.
+
+---
+
 ## 2026-12-29 — Align WAN route-cache workflow contract
 
 - Exact-head WAN route Action #52672196702 failed at “Verify route result propagation and cleanup ordering”, embedded Python line 371: `.github/workflows/wan-route-status.yml` still asserted the obsolete raw `return eval("ip", "route", "flush", "cache")` source shape. The new production helper had correctly captured eval and normalized its status; this is a stale source-contract assertion, not a failure of the new behavior.

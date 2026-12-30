@@ -7250,7 +7250,9 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 				   "cannot inspect WAN post-down script %s (status=%d)",
 				   script_postw, post_script_check_status);
 		} else if (post_script_exists) {
+			errno = 0;
 			route_status = eval(script_postw, "down", wan_ifname, wan_addr);
+			route_status = rc_service_eval_failure_errno(route_status, errno);
 			status = route_status_accumulate(status, route_status);
 			if (route_status != 0)
 				logmessage(LOGNAME, "WAN post-down script incomplete on %s (status=%d)",
@@ -7265,7 +7267,9 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 			   "cannot read PPPoE-MWAN enable setting during WAN-down (status=%d)",
 			   pppoemwan_status);
 	} else if (pppoemwan_enabled) {
+		errno = 0;
 		route_status = eval("/usr/bin/detect.sh");
+		route_status = rc_service_eval_failure_errno(route_status, errno);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
 			logmessage(LOGNAME, "WAN PPPoE-MWAN reconfiguration incomplete (status=%d)",
