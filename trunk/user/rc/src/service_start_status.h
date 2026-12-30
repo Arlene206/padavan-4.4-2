@@ -55,9 +55,9 @@ rc_service_start_status_errno(int status, int operation_errno)
 }
 
 /*
- * Preserve errno only when this is the first failed start and the operation
- * uses the -1/errno contract. Positive status-returning APIs already carry
- * their failure cause in the return value.
+ * Preserve the cause of the first negative start result. Network helpers may
+ * return -errno, while daemon wrappers use -1 with errno; positive status APIs
+ * already carry their own failure cause.
  */
 static inline int
 rc_service_start_first_negative_errno(int first_status, int first_errno,
@@ -65,9 +65,9 @@ rc_service_start_first_negative_errno(int first_status, int first_errno,
 				      int operation_errno)
 {
 	/* Never detach the captured cause from the first negative result. */
-	if (first_errno > 0 || first_status != 0 || operation_status != -1)
+	if (first_errno > 0 || first_status != 0 || operation_status >= 0)
 		return first_errno;
-	return operation_errno > 0 ? operation_errno : EIO;
+	return rc_service_start_status_errno(operation_status, operation_errno);
 }
 
 /*

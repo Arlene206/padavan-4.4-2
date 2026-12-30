@@ -4378,6 +4378,8 @@ start_wan_internal(int *remote_service_status_out)
 		
 		/* Perform AP-client reconnect and retain driver command failures. */
 		vlan_result = reconnect_apcli(wan_ifname, 0);
+		wan_start_failure_errno = rc_service_start_first_negative_errno(
+			wan_start_status, wan_start_failure_errno, vlan_result, errno);
 		if (vlan_result != 0) {
 			wan_start_status = rc_first_service_start_status(
 				wan_start_status, vlan_result);

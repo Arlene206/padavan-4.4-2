@@ -1325,6 +1325,37 @@ test_wan_start_sysctl_errno_survives_diagnostics(void)
 		EACCES, 0, -1, ENOENT) == 0);
 }
 
+static void
+test_first_negative_errno_preserves_normalized_network_error(void)
+{
+	int status = 0;
+	int first_errno = 0;
+
+	/* The negative status carries EACCES; a later errno value is stale. */
+	errno = EBUSY;
+	first_errno = rc_service_start_first_negative_errno(
+		status, first_errno, -EACCES, errno);
+	status = rc_first_service_start_status(status, -EACCES);
+	assert(status == -EACCES);
+	assert(first_errno == EACCES);
+
+	/* A diagnostic may overwrite errno; the final caller restores the cause. */
+	errno = EBADF;
+	if (status < 0 && first_errno > 0)
+		rc_service_lifecycle_restore_errno(first_errno);
+	assert(errno == EACCES);
+
+	/* Do not replace an earlier positive failure or an already saved errno. */
+	assert(rc_service_start_first_negative_errno(
+		ETIMEDOUT, 0, -EPERM, EPERM) == 0);
+	assert(rc_service_start_first_negative_errno(
+		0, EACCES, -EPERM, EPERM) == EACCES);
+
+	/* Preserve the raw -1/errno convention and normalize a missing errno. */
+	assert(rc_service_start_first_negative_errno(0, 0, -1, ENOSPC) == ENOSPC);
+	assert(rc_service_start_first_negative_errno(0, 0, -1, 0) == EIO);
+}
+
 int
 main(void)
 {
@@ -1352,6 +1383,7 @@ main(void)
 	test_pid1_logger_start_errno_reaches_boot_status();
 	test_pid1_wan_start_errno_reaches_boot_status();
 	test_wan_start_sysctl_errno_survives_diagnostics();
+	test_first_negative_errno_preserves_normalized_network_error();
 	assert(rc_first_service_start_status(0, 0) == 0);
 	assert(rc_first_service_start_status(0, -1) == -1);
 	assert(rc_first_service_start_status(0, 17) == 17);

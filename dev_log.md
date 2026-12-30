@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve AP-client reconnect negative errno at WAN startup boundary
+
+- `reconnect_apcli()` can return normalized `-errno` from an AP-client interface probe or mode snapshot. `start_wan_internal()` previously aggregated that negative result without saving its cause before logging and continuing later WAN setup, so the final errno side channel could be stale.
+- Extended `rc_service_start_first_negative_errno()` to preserve both `-errno` and raw `-1/errno` results, immediately capture the reconnect result before diagnostics, and added a regression for stale errno, first-failure precedence and the raw `-1` fallback. Added an AP-client caller-order contract assertion.
+  
+---
+
 ## 2026-12-29 — Match handoff contract section names and commit rule
 
 - The corrected checkpoint wording passed its first required check but the next exact AI handoff run #52648000740 exposed further required literal markers: lowercase `one atomic main commit` and the canonical `Active task` / `Exact first action for the next GPT` headings. Updated the handoff without changing repository execution policy or product code.
