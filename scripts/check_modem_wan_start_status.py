@@ -2256,7 +2256,7 @@ for event_name, latch_name in (
     assert event_name in fresh_event_latch
     assert "usb_hotplug_event_reset_action_ack(&" + latch_name + ")" in fresh_event_latch
 marker_writer = compact(body(RC_SOURCE, "rc_notify_set_deferred_hotplug_marker(const char *event_name, const char *marker_name)"))
-assert "marker_status=nvram_set_int_temp(marker_name,1);" in marker_writer
+assert "intmarker_status=nvram_set_int_temp(marker_name,1);" in marker_writer
 assert "if(marker_status==0)storage_note_deferred_usb_event(event_name);" in marker_writer
 assert marker_writer.index("marker_status=nvram_set_int_temp(marker_name,1);") < marker_writer.index("storage_note_deferred_usb_event(event_name);")
 assert "usb_hotplug_event_restart_supersedes_unplug" in usb_event_policy

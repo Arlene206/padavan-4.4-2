@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this source slice: `360604e01b1d9edc8942c7dddf0b72b0266cfd45`, the retry-count assertion repair on top of `e1610ac...`. Its exact-head XY-C1 #52794869119 and USB storage hotplug #52794869189 were IN_PROGRESS at last poll; USB modem identity #52794869236 was QUEUED. The prior e161 identity, XY-C1 and storage-hotplug failures were all stale `== 10` expectations for 11 scheduled retry points; the checker and both workflow copies now expect 11. Earlier AdGuardHome XY-C1 #52792265357 on `2fb35a7...` PASS.
+- Main before this checker follow-up: `608e0bc7be1d12d71b6d07ff76575c70bd647bc2`. On that exact SHA, USB storage hotplug #52795049326 PASS, PID 1 notification queue #52795048772 PASS and AI handoff docs #52795048715 PASS. USB identity #52795049602 and XY-C1 #52795049543 failed only because the new source contract omitted the `int` token when matching the compact declaration `intmarker_status=...`; corrected here for exact-head rerun. Retry-count correction SHA `360604e...`: identity #52794869236 PASS, storage #52794869189 CANCELLED, XY-C1 #52794869119 still IN_PROGRESS at last poll.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -47,11 +47,11 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Fetch live main and its exact commit SHA; do not repeat startup recovery or inspect the frozen backup again.
-2. Verify exact-head Actions for the fresh-event latch commit, especially USB modem identity, USB storage hotplug, and XY-C1. The source change resets only the matching printer/modem action-ack latch after a new event marker is successfully persisted. Diagnose any failure from its job log; local compilation was unavailable.
-3. Reconcile the separate retry-count correction commit 360604e01b1d9edc8942c7dddf0b72b0266cfd45: at publication its XY-C1 and storage-hotplug checks were running, while USB modem identity was queued. Confirm whether 11-count assertions now pass.
-4. Next independent P1 task: review whether the notification queue can coalesce events while an item is in its incomplete/claimed state; prove whether a later same-type physical event can be lost before rc_notify_set_deferred_hotplug_marker() runs. Do not add counters or generations unless the queue semantics require them.
-5. Continue one atomic Git tree/commit per logical task and update main using force:false with expected_sha. Frozen backup remains read-only at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+1. Fetch live main and verify the exact-head checker correction in this commit. USB modem identity and XY-C1 on parent `608e0bc...` both failed at a single false-negative source-contract match; the production statement is declared as `int marker_status = ...`, and compact source is `intmarker_status=...`. Do not edit product source for this matcher defect.
+2. Poll corrected-head USB modem identity and XY-C1. Confirm the independent `360604e...` XY-C1 run #52794869119 before making any firmware validation claim; its prior storage run #52794869189 was CANCELLED and needs an exact current-head run.
+3. The notification queue audit is complete and found no lost-enqueue window: duplicate-before-dequeue coalesces to current device-state reconciliation; enqueue-after-dequeue serializes behind the consumer lock and leaves a second marker. Existing concurrent-enqueue GNU89 regression and queue workflow #52795048772 PASS. Do not add queue counters/generations.
+4. Next P1: inspect another concrete partial roadmap subsystem for a caller-backed source defect; avoid re-auditing completed USB event ordering, AdGuardHome lock, PID1 queue, SSH lifecycle, Networkmap/NFS/Optware/watchdog or DHCP work.
+5. Keep one atomic Git tree/commit per logical task and fast-forward main with `force:false` plus `expected_sha`. Frozen backup remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint
 
