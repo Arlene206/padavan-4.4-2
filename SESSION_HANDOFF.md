@@ -5,7 +5,7 @@ Continue autonomous development on `main`. Recover the repository once per hando
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `04b2ecbcd8c07e247bce0513bc1a5430c979275d`.
+- Last observed `main` before this handoff refresh: `35e8873765109c2a822e943998df964a4ec59ace`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged at this checkpoint. Never modify it.
 - PR #1 is closed.
 - No force-pushes, development branches, or partial file commits. For multi-file changes, create all blobs and one complete tree, create one commit, then advance `main` with `force=false` and `expected_sha` equal to the immediately re-read parent.
@@ -34,27 +34,30 @@ Continue autonomous development on `main`. Recover the repository once per hando
 
 ## Exact-head verification boundary
 
-Latest product/source snapshot is still the `84ac015` tree; descendants `74271e1`, `65da645`, and `2bd0c9f` after it changed only workflow/test/log files, not firmware production inputs.
+Product/source validation baseline:
+- `84ac015368e512f1b7ad8ccd74225bba7330bf5a` contains the watchdog shared-latch production correction. Its watchdog regression passed on current ancestors; the host policy test includes sanitizer-backed GNU89 coverage.
+- Concurrent commit `e0fdf46ab055c2d03b18cd56173f066e5cc5f547` corrected `eval()` / `_eval()` child-exit handling: positive shell wait statuses are not errno. The shared `_eval` regression #52655432303 passed on `2e3c566`.
+- Concurrent commit `c02d2756a3882b6dd6ffc86e3ad2eab2c4c571d9` expanded this normalization to multiple daemon launch paths and added `rc_service_eval_failure_errno()` regression coverage. Current `35e8873` is a checker/log-only descendant of `c02d275`; no firmware source inputs changed after `c02d275`.
 
-On exact current head `2bd0c9f30200ab6c8ad52f186d7265e02409669c`, last observed Actions:
-- Watchdog signal lifecycle #52654244654: PASS.
-- Process lifecycle inventory #52654244655: PASS.
-- AI handoff documentation contract #52654244832: PASS.
-- 802.1x event-loop/descriptor/RADIUS #52654244826: PASS.
-- HTTPD Authentication/Security #52654244776: PASS.
-- AP/router mode checked-consumer #52654244693: PASS.
-- MiniUPnP UDP datagram #52654244676, select descriptor #52654244702, SSDP M-SEARCH #52654244795, NFQUEUE framing #52654244717, network/lease input #52654244667, options parser #52654244728: PASS.
-- NVRAM transaction boundary audit #52654244741: PASS. Its raw userland ioctl/kernel NVRAM API caller audit completed successfully, as did the preceding lock, compaction/flash-capacity, malformed-image rollback, concurrent commit ordering, unlocked-snapshot, device-node and checked-integer regressions.
-- XY-C1 validation #52654244951 on this test-only descendant: SUCCESS as host-only validation. Firmware input detector passed; Build XY-C1, TRX verification, and artifact upload were SKIPPED because no firmware production inputs changed. This is not L3 firmware validation.
-- Handoff-contract validation for interim handoff commit #789975f0211c51f1250d4dd4d8350a9c5a626a1c, run #52654644799: IN_PROGRESS at the last poll.
-- The product-source XY-C1 run #52653785000 is on exact source SHA `84ac015`: firmware-input detector passed; `Build XY-C1` was IN_PROGRESS, TRX verification and artifact upload PENDING at last poll. This is the relevant L3 run because `84ac015` changed production C and later descendants did not change firmware inputs. Recheck all three steps before recording L3.
-- No local full firmware checkout/build or physical-router test was performed in this connector session. Hardware L4 remains NOT VERIFIED.
+Latest observed Actions before the current handoff correction:
+- On exact `main` `2e3c56634d414f99a407f9d8df4395fe90599bad`: Shared `_eval` redirection regression #52655432303 PASS; HTTPD Authentication/Security #52655432374 PASS.
+- On `c02d2756a3882b6dd6ffc86e3ad2eab2c4c571d9`, Telnetd lifecycle #52656022304 failed only in `scripts/check_telnetd_lifecycle.py`: the compiled GNU89 ASAN/UBSAN process-lock regression passed, but the checker still expected `rc_service_start_failure_errno()` instead of the new eval-specific helper. Commit `35e8873765109c2a822e943998df964a4ec59ace` updates the two stale checker references; exact rerun #52656416424 on `35e8873` was QUEUED at last poll.
+- XY-C1 firmware validation #52656022297 on source SHA `c02d2756a3882b6dd6ffc86e3ad2eab2c4c571d9`: IN_PROGRESS at last poll. Verify Build XY-C1, TRX verification, and artifact upload before claiming L3.
+- NVRAM transaction boundary audit #52654244741: PASS. Watchdog shared-latch regression #52654244654: PASS. The Optware startup/result-channel/child-reaper host regression was added to the process-lifecycle workflow by `ef95888`; obtain the current relevant exact-head result after subsequent source/test changes.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- No physical-router test was performed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Recheck live `main` and frozen backup; do not repeat the rest of startup recovery.
-2. Finish checking XY-C1 run #52653785000 on source SHA `84ac015368e512f1b7ad8ccd74225bba7330bf5a`: inspect the Build, TRX verification, and artifact-upload steps. NVRAM audit #52654244741 is already PASS; do not repeat it.
-3. Continue the outstanding PID 1 / deferred Optware startup slice. Start from `trunk/user/rc/src/init.c` around the SIGALRM deferred-work dispatch and the real implementations/callers of `start_rwfs_optware()`, `retry_rwfs_optware()`, and `stop_rwfs_optware()`; trace retry scheduling, worker completion/UNKNOWN handling, listener-denial and stop-failure paths against `storage_optware_start_policy.h`, `storage_optware_revoke_policy.h`, their tests, `scripts/check_dev_init_boot.py`, and `.github/workflows/init-mdev-security.yml`. Do not assume a defect until the implementation/caller shows a reproducible gap. Do not repeat the completed PID 1 startup protocol audit or the watchdog work above.
+1. Recheck live `main` and the frozen backup; do not repeat the rest of startup recovery.
+2. Inspect exact-head Actions for `35e8873765109c2a822e943998df964a4ec59ace`, especially Telnetd rerun #52656416424 and AI handoff contract #52656416436 (queued at last poll). Check whether XY-C1 run #52656022297 on production source SHA `c02d2756a3882b6dd6ffc86e3ad2eab2c4c571d9` has completed; inspect its Build, TRX and artifact steps. Host-only skips are not firmware L3.
+3. Continue the PID 1 / deferred Optware caller audit at `trunk/user/rc/src/common_ex.c`: inspect `rwfs_optware_start_worker()`, `retry_rwfs_optware()`, `start_rwfs_optware()`, and `stop_rwfs_optware()` (approximately lines 1500–2280), together with `trunk/user/rc/src/init.c` SIGALRM dispatch around line 1945. Trace real callers, result/control pipes, fork/exec failure and UNKNOWN states, retry scheduling, listener-denial, stop/revoke failure, and acknowledgement paths against `storage_optware_start_policy.h`, `storage_optware_revoke_policy.h`, their GNU89 host tests, `scripts/check_dev_init_boot.py`, and `.github/workflows/process-lifecycle-regression.yml`. This audit is incomplete; no new source defect has yet been confirmed. Implement only a reproduced caller-backed gap.
+
+## Mandatory handoff checkpoint
+
+**The checkpoint is mandatory; a document edit is conditional.** Before ending a session, inspect live `main` and the frozen backup, compare the engineering/source baseline with this file, and recheck relevant exact-head Actions. Verify the active task, validation boundary, blockers, and the exact first action for the next GPT.
+
+If any next-session-critical fact is missing, stale, or changed, update this file and commit the correction. Record relevant Actions that move from PENDING to PASS/FAIL. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not manufacture a documentation-only commit when the checkpoint is already accurate.
 
 ## Mandatory execution rules
 

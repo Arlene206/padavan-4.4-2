@@ -1,3 +1,10 @@
+## 2026-12-29 — Mandatory checkpoint contract and active validation refresh
+
+- The AI handoff validator requires the `Mandatory handoff checkpoint` heading and the exact sentence `The checkpoint is mandatory; a document edit is conditional.` The current handoff lacked both, so added the mandatory verification/materiality rule.
+- Refreshed the source/CI baseline through `c02d275` and the checker correction `35e8873`. Telnetd run #52656022304 compiled and passed its GNU89 ASAN/UBSAN regression but failed on a stale checker token; #35e8873 updates both references, with exact rerun #52656416424 queued at last poll.
+- XY-C1 run #52656022297 on `c02d275` remained in progress at last poll. Next task remains the unfinished caller-backed PID 1/Optware state-machine audit in `common_ex.c` and `init.c`; no defect is claimed before reproducing one.
+
+---
 ## 2026-12-29 — Fix telnetd lifecycle source checker after eval errno correction
 
 - Exact-head Telnetd lifecycle run #52656022304: its GNU89 ASAN/UBSAN cross-process lock regression passed; the source checker failed at the order assertion for `start_telnetd_unlocked()` because it still searched for `rc_service_start_failure_errno()` after the launcher had correctly switched to `rc_service_eval_failure_errno()` in commit `c02d275`.
