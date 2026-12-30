@@ -3767,7 +3767,7 @@ jobs:
           assert compact.index(absent_gate) < compact.index(snapshot_call)
           assert compact.index(snapshot_call) < compact.index(mode_error_gate)
           assert compact.index("return-mode_status;") < compact.index("if(i_mode_x!=3&&i_mode_x!=4)")
-          assert compact.index(absent_gate) < compact.index('doSystem("iwpriv')
+          assert compact.index(absent_gate) < compact.index("wireless_apcli_reconnect_command_status(")
 
           snapshot = function_body(
               source,
@@ -3788,7 +3788,7 @@ jobs:
           assert snapshot_compact.index(auto_read) < snapshot_compact.index(end) < snapshot_compact.index(resolve_snapshot)
           assert "if(status==0&&end_status!=0)status=end_status;" in snapshot_compact
           assert "wireless_apcli_reconnect_snapshot_resolve" in source
-          assert compact.index(absent_gate) < compact.index('doSystem("iwpriv')
+          assert compact.index(absent_gate) < compact.index("wireless_apcli_reconnect_command_status(")
           assert "cannot determine AP-client interface" in body
           assert "cannot verify AP-client mode/AutoConnect snapshot" in body
 

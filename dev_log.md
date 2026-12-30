@@ -1,3 +1,7 @@
+## 2026-12-29 — Match AP-client reconnect command wrapper in lifecycle contract
+
+- Exact-head Wireless regression #52651873009 passed the radio publication, guest schedule and 802.1X checks, then the AP-client reconnect contract failed at the source-order assertion searching for `doSystem("iwpriv")` inside `reconnect_apcli()`.
+- The reconnect path intentionally centralizes iwpriv calls in `wireless_apcli_reconnect_command_status()` so it can capture `doSystem()` errno immediately and merge the result with prior command/wait failures. Updated both duplicate assertions to require that wrapper after the absent-interface gate; production source is unchanged.
 ## 2026-12-29 — Match AP-client interface errno restoration through lifecycle helper
 
 - Exact-head Wireless regression #52651571662 passed the radio, guest-schedule and 802.1X checks, then failed at the inline assertion requiring a direct `errno = -interface_status` assignment. `reconnect_apcli()` intentionally restores the normalized interface cause through `rc_service_lifecycle_restore_errno(-interface_status)` before returning `interface_status`; updated the checker to assert that actual contract.
