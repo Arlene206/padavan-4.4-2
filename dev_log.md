@@ -1,3 +1,9 @@
+## 2026-12-30 — Correct remaining embedded module-load and firewall API contracts
+
+- Exact bbac SHA 52838677547 RC hardware module-load run failed because its embedded .github/workflows/wireless-module-load-policy.yml source-contract step independently extracted start_services_once() using the old two-output-argument function marker. Update that embedded body marker to the current three-argument ABI.
+- The 253aa Firewall Startup Stability failure #52837743132 was also an embedded-workflow contract, not scripts/check_firewall_remote_service_revocation.py: .github/workflows/firewall-startup-stability.yml still expected the old one-line rc.h prototype. Update its header assertion to require both rollback outputs.
+- The standalone module-load checker in scripts/check_rc_boot_module_loads.py was separately aligned in bbac; the failed workflow step above shows why the embedded contract needs its own correction. Parent main SHA: bbac5767eb323830b2d5c70ba689909eba2ef2bd.
+
 ## 2026-12-30 — Fix remaining wireless rollback errno source contracts
 
 - Exact XY-C1 run #52837254044 on `02115b8593417f4b33e65717e7db540c8c3408d0` stopped in `scripts/check_rc_boot_module_loads.py` before the firmware build: its init-router source contract still expected the old two-output-argument call. Update it to require the fatal rollback errno output.

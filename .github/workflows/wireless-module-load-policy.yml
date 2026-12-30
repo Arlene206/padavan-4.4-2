@@ -165,7 +165,7 @@ jobs:
               assert case in tests and case + "();" in tests
           boot_services = body(
               services,
-              "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+              "start_services_once(int is_ap_mode, int *fatal_rollback_status,"
           )
           assert 'module_smart_load_verified("xt_TPROXY", NULL)' in boot_services
           assert 'system("modprobe xt_TPROXY")' not in boot_services
