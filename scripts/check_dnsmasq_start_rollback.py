@@ -122,16 +122,16 @@ restore_daemon = compact(body(
     SERVICES,
     "static int\ndnsmasq_restore_previous_daemon_if_stopped(",
 ))
-assert "intlaunch_status,start_status,launch_errno;" in restore_daemon
-assert "errno=0;" in restore_daemon
-assert 'launch_status=eval("/usr/sbin/dnsmasq");' in restore_daemon
-assert "launch_errno=errno;" in restore_daemon
-assert "rc_service_eval_failure_errno(launch_status,launch_errno)" in restore_daemon
-assert restore_daemon.index("errno=0;") < restore_daemon.index(
-    'launch_status=eval("/usr/sbin/dnsmasq");') < restore_daemon.index(
-    "launch_errno=errno;") < restore_daemon.index(
-    "rc_service_eval_failure_errno(launch_status,launch_errno)")
-assert "errno=start_status;" in restore_daemon
+assert "int launch_status, start_status, launch_errno;" in restore_daemon
+assert "errno = 0;" in restore_daemon
+assert 'launch_status = eval("/usr/sbin/dnsmasq");' in restore_daemon
+assert "launch_errno = errno;" in restore_daemon
+assert "rc_service_eval_failure_errno(launch_status, launch_errno)" in restore_daemon
+assert restore_daemon.index("errno = 0;") < restore_daemon.index(
+    'launch_status = eval("/usr/sbin/dnsmasq");') < restore_daemon.index(
+    "launch_errno = errno;") < restore_daemon.index(
+    "rc_service_eval_failure_errno(launch_status, launch_errno)")
+assert "errno = start_status;" in restore_daemon
 assert "test_restore_launcher_wait_status_is_normalized" in TEST
 restore_policy = compact(body(
     POLICY,
