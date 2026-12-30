@@ -56,11 +56,20 @@ jobs:
           assert "ppp_wan_unit(ppp_linkname)" in net
 
           launch_start = net.index("launch_wan_pppd_locked(")
-          launch = net[launch_start:net.index("\\n}", launch_start)]
+          launch_end = net.index("ppp_options_file_finish(fp, options)", launch_start)
+          launch = net[launch_start:launch_end]
           custom_options = launch.index("ppp_options_write_text(fp, text_values.user_options")
-          canonical_linkname = launch.index('fprintf(fp, "linkname wan%d\\\\n", unit)', custom_options)
-          generation = launch.index('fprintf(fp, "ipparam %s\\\\n", callback_generation_text)', canonical_linkname)
+          c_escape = chr(92)
+          canonical_linkname = launch.index(
+              'fprintf(fp, "linkname wan%d' + c_escape + 'n", unit)', custom_options
+          )
+          generation = launch.index(
+              'fprintf(fp, "ipparam %s' + c_escape + 'n", callback_generation_text)',
+              canonical_linkname,
+          )
           assert custom_options < canonical_linkname < generation
-          assert launch.count('fprintf(fp, "linkname wan%d\\\\n", unit)') == 1
+          assert launch.count(
+              'fprintf(fp, "linkname wan%d' + c_escape + 'n", unit)'
+          ) == 1
           print("PPP RC-owned link identity source contract: PASS")
           PY

@@ -1,3 +1,10 @@
+## 2026-12-30 — Correct PPP link-identity checker source boundary
+
+- Exact SHA `985235d2ea926ffbc0ae8de53e10a0ad283e03e7` PPP option-value workflow #52829856539 compiled and ran the GNU89 ASan/UBSan token regression successfully, then failed only in the new Python source contract. The trace was `ValueError: substring not found` in the brittle C-function slicing delimiter, before the ordering assertions ran.
+- Replace the escaped-newline function boundary with the stable production `ppp_options_file_finish(fp, options)` boundary and construct the C backslash-newline tokens with `chr(92)` to avoid Python/YAML double-escaping errors. This is a checker-only correction; the production implementation and sanitizer-tested C policy are unchanged.
+- Corrected exact-head checker validation is pending publication. No local compiler run or firmware build was performed; XY-C1/DBDC L3 and physical-router L4 remain unverified.
+- Paths: `.github/workflows/ppp-option-value-policy.yml`, `dev_log.md`. Parent main SHA: `985235d2ea926ffbc0ae8de53e10a0ad283e03e7`.
+
 ## 2026-12-30 — Keep PPP callback link identity RC-owned
 
 - Found another custom-option override in the single-WAN PPP path: `ppp_pppd` was serialized after the generated `linkname wanN`. pppd exports that value as `LINKNAME` and uses it for link PID-file identity; RC's ip-up/down and IPv6 callbacks parse `LINKNAME` back into the logical WAN unit. A custom `linkname wanM` could therefore redirect a PPP interface's callbacks and PID identity to another WAN.
