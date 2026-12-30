@@ -1,3 +1,11 @@
+## 2026-12-29 — Fix missing status-helper header dependency in auth.c
+
+- Exact SHA 14e915f29b12fa9af0e5967d82796eec0ebfeef3 XY-C1 firmware validation run #52687528866 passed the firmware notification checker, then failed in `Build XY-C1` while linking `rc`: `auth.o` referenced undefined `rc_service_eval_failure_errno`. The helper is defined `static inline` in `service_start_status.h`, but `auth.c` called it without including that header, causing an external unresolved reference.
+- Added the missing direct `service_start_status.h` include to `auth.c`. Expanded `check_service_start_errno_header.py` to parse every `rc_service_*` helper declared by the header and require one direct include in every C translation unit that references any of them. The old check only looked for `rc_service_lifecycle_restore_errno()` and missed the call that broke the link.
+- Parent SHA d22f3a1 Process inventory run #52688357531 was still running at 93/157 steps with no failures at the last observation; AI handoff run #52688357583 passed. This source fix requires fresh exact-head MIPS firmware validation. No local build, successful XY-C1 image/TRX, artifact upload or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Align WireGuard stop contract with lifecycle action adapter
 
 - Exact SHA 14e915f29b12fa9af0e5967d82796eec0ebfeef3 Process inventory run #52687528865 completed with one failure at step 132, `Verify shared-library and RC integration boundaries`. The source contract still required the direct `eval("/usr/bin/wireguard.sh","stop")` text, while production `stop_wireguard()` correctly delegates to `wireguard_run_action("stop")`. The adapter clears stale errno, captures the launcher errno, converts child wait-status failures through `rc_service_eval_failure_errno()`, logs and restores the normalized error.

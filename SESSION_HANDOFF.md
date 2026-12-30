@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Main HEAD at this recovery checkpoint: `14e915f29b12fa9af0e5967d82796eec0ebfeef3` (`test(rc): align AdGuardHome restore notification assertion`). The latest production-source commit in the active caller-backed adapter slice is `d0d73a85f09a47eaa83e28945d6496ce44c70a32`; later commits through `14e915f` adjust source contracts, workflows and handoff records without changing production C.
+- Main HEAD before this follow-up: `d22f3a1c7d2b03304994b44485895542bc5a130c` (`test(rc): align WireGuard stop source contract`). The previous latest production-source commit in the errno-normalization slice was `d0d73a85f09a47eaa83e28945d6496ce44c70a32`; this follow-up adds a missing direct header dependency in `auth.c`, found by the XY-C1 MIPS link.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, MIPS firmware build or hardware validation is claimed.
@@ -16,10 +16,24 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 
 Caller-backed audit of errno-style service launcher returns. `rc_service_eval_failure_errno()` converts child wait failures to errno-style errors (ordinary exits 1/17/127/255 map to EIO unless a real operation errno was captured).
 
+Production fixes completed:
+- `794fa26afff8af1137a7ac99d9d65b8a47370ebb`: SQM lifecycle.
+- `c763b770659abec178c8567b10864a3f85ddc09d`: WireGuard lifecycle with authorization gates.
+- `f91c05a3849d6574f8105112c9525836da5a2020`: DNS Forwarder lifecycle.
+- `9fc47d934f27a885da6bad5978d4036225db38a3`: Adbyby lifecycle.
+- `53e16074bcc0b072c0b925ea8403581401d219d6`: AliDDNS lifecycle; corrected a path that restored errno but returned raw start status.
+- `3366a371d801ef10493496244349c5734eeb4443`: AdGuardHome stop/start/restart preserving firewall containment, config gate, protected listener authorization and atomic script restart.
+- Current optional-daemon fix normalizes vlmcsd/iperf3 start action statuses while preserving process-presence and stop/restart fail-closed policies.
+- Current source slice normalizes SCUT and MentoHUST start/restart shell wait statuses through `services_eval_script_action_status()` before boot aggregation or notification handling. It also normalizes the Shadowsocks firmware-restore launcher result while preserving the local-only shell success mapping and the subsequent process-presence postcondition check.
+- Caller-backed review found `start_ttyd_with_mode()` normalized `errno` after a failed `eval()` but returned the raw positive shell exit status. Since `start_services_once()` passes positive statuses through `rc_service_start_status_with_errno()` before consulting the captured errno, a shell exit such as 37 was misreported instead of EIO. The current slice returns the normalized errno-style status.
+- FRP audit found `start_frp()` and `restart_frp()` mapped and restored `failure_errno` after a launch/authorization failure, but still returned raw `status`. `firmware_update_start_frp()` feeds the start result into `firmware_update_service_restore_group_postcondition_status()`, so shell exit codes could leak into the FRP rollback status. Both functions now return normalized errno-style failures and zero on success.
+- The DNS Forwarder checker now validates the action adapter instead of requiring direct eval in stop_dnsforwarder(). Exact-head AI handoff run #52683759219 on parent ad9ade9... PASS. Process lifecycle run #52683759148 completed FAIL later in the same shared checker: after the DNS assertion passed, it still expected direct AliDDNS eval although start_aliddns() correctly delegates to aliddns_run_action().
+- Checker-only follow-ups: `9847301c17aa441233439cdaf0c1ff38f5b07148`, `252186e9e6780a59ea9d37adc3b0018196257c5e`, `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`, `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`, `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`, `9c7e4199fb83081d29d3360da2e70af61bc8d49b`, `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`.
+
 Current exact-head checkpoint:
-- Main SHA `14e915f29b12fa9af0e5967d82796eec0ebfeef3`: Process inventory run #52687528865 failed only at step 132 because the shared checker still expected a direct WireGuard stop eval; production correctly routes `stop_wireguard()` through `wireguard_run_action("stop")`. This follow-up is a checker-only correction with expanded ordering and dispatch assertions.
-- XY-C1 firmware validation #52687528866 on the same SHA passed firmware notification source check step 27; its XY-C1 build step 58 was still running at last observation, with TRX verification and artifact upload pending. AI handoff contract run #52687528870 passed.
-- The immediately preceding AdGuardHome checker fix passed in the same Process run at step 129 and in XY-C1 at step 27. Do not report a final firmware artifact until the build, TRX and upload steps actually complete.
+- XY-C1 firmware validation run #52687528866 on SHA `14e915f29b12fa9af0e5967d82796eec0ebfeef3` passed firmware notification checker step 27 but failed at step 58 while linking the RC binary. The linker reported undefined references to `rc_service_eval_failure_errno` from `auth.o`. The helper is a `static inline` in `service_start_status.h`; `auth.c` calls it but lacked a direct include, so the translation unit emitted an external unresolved symbol.
+- This follow-up includes `service_start_status.h` directly in `auth.c` and broadens `check_service_start_errno_header.py` to derive all `rc_service_*` helper names from the header and require exactly one direct include in each C caller. The previous checker only detected use of `rc_service_lifecycle_restore_errno()`, missing the failing call.
+- On parent SHA `d22f3a1c7d2b03304994b44485895542bc5a130c`, Process inventory run #52688357531 was still in progress at 93/157 steps with no failed steps; AI handoff run #52688357583 passed. New exact-head Process and XY-C1 Actions are required for this source change. No firmware/TRX artifact or hardware validation is claimed.
 
 Earlier work:
 - USB/printer/shared helper: `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` through `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`.
@@ -48,9 +62,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process inventory, XY-C1 firmware validation and AI handoff Actions for the WireGuard checker correction committed after parent SHA 14e915f29b12fa9af0e5967d82796eec0ebfeef3. The parent Process run #52687528865 failed only at step 132 on a stale direct-eval assertion; the earlier firmware-notification checker passed.
-2. Confirm the revised WireGuard helper ordering and stop/start/restart dispatch checks pass on the new exact SHA. Recheck XY-C1 run #52687528866: firmware notification step 27 passed, but Build XY-C1 step 58, TRX verification and artifact upload were still pending at the last observation. AI handoff #52687528870 passed on parent SHA 14e915f.
-3. Continue caller-backed status-domain review only where a caller consumes errno-style results. Preserve FRP role authorization, protected-listener gates, firmware snapshots/postconditions, process tri-state, lifecycle locks and fail-closed teardown. Do not change void/fire-and-forget start_ddnsto().
+1. Inspect exact-head Process inventory and XY-C1 firmware validation Actions for the `auth.c` header dependency fix. On parent SHA d22f3a1, Process inventory #52688357531 was in progress at 93/157 with no failed steps; AI handoff #52688357583 passed.
+2. Confirm `check_service_start_errno_header.py` catches all helper callers and the XY-C1 MIPS link no longer reports an undefined `rc_service_eval_failure_errno` from `auth.o`. If compilation succeeds, inspect TRX verification and upload steps independently; neither is implied by a successful RC link.
+3. Continue the errno-style status audit only where caller semantics require it. Preserve protected-listener authorization, lifecycle locks, rollback postconditions and fail-closed process-state handling. Do not change void/fire-and-forget start_ddnsto().
 
 ## Mandatory handoff checkpoint
 

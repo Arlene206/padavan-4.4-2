@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include "rc_io_retry_policy.h"
 #include "eapol_config_policy.h"
 #include "eapol_config_backup_policy.h"
