@@ -1,3 +1,9 @@
+## 2026-12-30 — Align LAN first-error checker ordering
+
+- Exact-head WAN DHCP callback run #52726263184 on 95471ffce7b7a1be499db92e86ea9e9bce1153ad failed because the AP protocol selector's errno recorder is intentionally before the fail-closed branch, while the source checker incorrectly required the recorder inside that branch. Updated the contract to verify resolve → record → branch ordering.
+- The same production change also invalidated three remaining status-only aggregation expectations in bridge-init, Internet-monitor and WAN-route source checks. Updated them to require the first-failure recorder at each operation and the final saved-errno restoration, preserving the existing wait-before-DHCP and first-error test expectations.
+- Checker-only change; no production code changed. Exact-SHA Actions will validate these contracts.
+
 ## 2026-12-30 — Match compact LAN startup diagnostic strings
 
 - Exact-head WAN DHCP run #52725826404 on `05c75080aeaef076152588b897f3b93432d2e46b` failed in the new source-order checker because it compared whitespace-compacted source against diagnostic strings that still contained spaces. Independently rechecked the four call/record/log sequences in the current `start_lan()`; all have first-failure capture between the failing operation and its log.

@@ -650,8 +650,19 @@ start_lan_compact = "".join(start_lan.split())
 assert "status=rc_bridge_config_apply(" in config_bridge_compact
 assert "returnstatus;" in config_bridge_compact
 assert "operation_status=config_bridge(is_ap_mode);" in start_lan_compact
-assert "start_status=rc_first_service_start_status(start_status,operation_status);" in start_lan_compact
+config_call = start_lan_compact.index("operation_status=config_bridge(is_ap_mode);")
+config_record = start_lan_compact.index(
+    "rc_service_start_record_first_failure(&start_status,&start_errno,operation_status,errno);",
+    config_call,
+)
+errno_restore = start_lan_compact.index(
+    "rc_service_lifecycle_restore_errno(start_errno);", config_record
+)
+assert config_call < config_record < errno_restore
 assert "returnstart_status;" in start_lan_compact
+assert "test_lan_start_first_errno_survives_later_diagnostics" in open(
+    "trunk/user/rc/src/tests/service_start_status.c", encoding="utf-8"
+).read()
 
 for path in (
     "trunk/user/rc/src/bridge_config_policy.h",
