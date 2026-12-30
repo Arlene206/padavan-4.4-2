@@ -792,11 +792,12 @@ def check_rc_optional_daemon_enable_reads():
     ):
         assert recovery_call in telnetd_start
     assert "process_presence_start_postcondition(start_status, process_state) == 0" in telnetd_start
+    assert "rc_service_eval_failure_errno(start_status, errno)" in telnetd_start
     assert "rc_service_start_failure_errno(start_status, errno)" in telnetd_start
     launch = telnetd_start.index('start_status = eval("telnetd");')
     launch_reset = telnetd_start.rindex("errno = 0;", 0, launch)
     launch_capture = telnetd_start.index(
-        "failure_errno = rc_service_start_failure_errno(start_status, errno);", launch
+        "failure_errno = rc_service_eval_failure_errno(start_status, errno);", launch
     )
     launch_log = telnetd_start.index('logmessage(LOGNAME, "telnetd launcher failed', launch)
     assert launch_reset < launch < launch_capture < launch_log
