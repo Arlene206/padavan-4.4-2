@@ -1,3 +1,12 @@
+## 2026-12-30 — Correct WireGuard and SmartDNS storage-checker restart contracts
+
+- USB storage hotplug #52713068403 on exact SHA `e470a33e909cf371313397b5acb8196ff6ee7448` failed at step 67 after 66 earlier checks passed. The first failure expected `restart_wireguard()` to call `eval("/usr/bin/wireguard.sh", "restart")` directly.
+- Production validates the WireGuard enable selector, performs remote-listener authorization/rollback, and delegates to `wireguard_run_action("restart")`. That helper clears/captures errno, normalizes child wait status via `rc_service_eval_failure_errno()`, restores errno and returns the normalized error. The WireGuard checker now asserts this path and helper order.
+- The final SmartDNS checker also expected direct `eval()`; production checks the `sdns_enable` selector and protected-listener permission, then calls `services_eval_script_action_status()`. Updated it to assert this actual helper-owned transaction.
+- Both are checker-only changes. Pre-write compact-source assertions against live `services.c` verified selector, listener and normalized dispatch paths. No production C change was necessary.
+- On parent a920, exact Process run #52713562338 was in progress; the next commit will trigger an exact-head USB storage run. On parent e470, AI docs #52713068438 passed; XY-C1 #52713068340 was host-only with Build/TRX/artifact skipped.
+- No local full tests, MIPS/uClibc firmware build or router hardware test were performed.
+
 ## 2026-12-30 — Fix compact-source assertion for PPPoE-MWAN errno propagation
 
 - Process lifecycle #52712821582 on exact SHA `a5f1490e90436e0907d2e77a843b165ab2526c7b` now passes the previously failing Aliddns multiline helper assertion, then fails at the PPPoE-MWAN checker assertion.

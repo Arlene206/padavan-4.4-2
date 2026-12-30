@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the PPPoE-MWAN checker correction: `e470a33e909cf371313397b5acb8196ff6ee7448`. Process run #52712821582 showed that the checker compared a spaced token (`return saved_errno;`) against a whitespace-stripped source body. Production correctly restores and returns the errno normalized from the `eval()` wait status. Frozen backup remains read-only.
+- Main parent SHA for the WireGuard/SmartDNS storage-checker correction: `a92019005a5900775e0525497ad0a758fbca8ff0`. Exact storage run #52713068403 failed after 66 passing checks at the stale WireGuard direct-`eval()` assertion. Production correctly checks the enable selector and listener authorization, then uses `wireguard_run_action()` to normalize wait status; SmartDNS likewise uses the shared errno-normalizing script-action adapter. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Fix the PPPoE-MWAN checker mismatch in `scripts/check_process_lifecycle_integration.py` on parent `e470a33e909cf371313397b5acb8196ff6ee7448`. Exact Process run #52712821582 passed the Aliddns helper correction and all preceding lifecycle assertions, then failed because `mwan_cleanup_compact` removes all whitespace while its return assertion still searched for `"return saved_errno;"`. Change it to `"returnsaved_errno;"` or test the un-compacted body. Production `stop_pppoe_mwan_interfaces()` correctly clears errno, normalizes the child wait status with `rc_service_eval_failure_errno()`, restores errno, and returns that errno. No C change is warranted.
+Repair the two stale restart-shape assertions in `scripts/check_storage_safe_remove.py` on parent `a92019005a5900775e0525497ad0a758fbca8ff0`. Exact storage run #52713068403 reached the final storage/firmware gate after 66 earlier checks passed, then failed because the WireGuard assertion expected direct `eval()`. Production `restart_wireguard()` validates `wireguard_enable`, blocks if remote-listener authorization fails, and delegates to `wireguard_run_action("restart")`; that helper maps wait status through `rc_service_eval_failure_errno()` and restores errno. A second known stale SmartDNS assertion expects direct `eval()`, while production checks the selector and protected listener then calls `services_eval_script_action_status()`. Update both contracts without changing production C.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -35,14 +35,20 @@ The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms
 
 ### Exact-head Actions — parent `e470a33e909cf371313397b5acb8196ff6ee7448`
 
+- USB storage hotplug #52713068403: **FAIL**, job #163139827009, step `Verify checked storage eject and firmware persistence gates` (step 67); the preceding 66 checks passed. The first failing condition was the stale WireGuard direct-`eval()` restart assertion. The production path uses selector validation, remote-listener authorization and `wireguard_run_action("restart")`.
+- AI handoff documentation #52713068438: **PASS** on exact e470.
+- XY-C1 #52713068340: workflow **SUCCESS**, but Build XY-C1, TRX verification and artifact upload were **SKIPPED** (host-only validation); no firmware L3 evidence is added by e470.
+
+### Exact-head Actions — parent `e470a33e909cf371313397b5acb8196ff6ee7448`
+
 - USB storage hotplug #52713068403: **IN_PROGRESS** at last query, exact `push` head e470. It exercises the AliyunDrive helper-delegation checker correction; two additional known stale checks (WireGuard and SmartDNS direct-`eval()` expectations) have been identified for the next storage checker slice.
 - AI handoff documentation #52713068438: **PASS** on exact e470.
 - XY-C1 #52713068340: workflow **SUCCESS** on e470; its firmware-build relevance is checked separately from the product-source L3 baseline below. This commit changes only checker/docs, not production firmware source.
 
 ### Exact-head Actions — parent `a5f1490e90436e0907d2e77a843b165ab2526c7b`
 
-- Process inventory/lifecycle #52712821582: **FAIL**, job #163139017660, step `Verify shared-library and RC integration boundaries`. The Aliddns formatting-sensitive assertion now passes; failure moved to the PPPoE-MWAN check, which searches for a spaced `return saved_errno;` token inside `mwan_cleanup_compact` after all whitespace has been removed. Production source correctly returns the normalized errno. The checker correction is prepared on this child commit.
-- AI handoff documentation #52712821494, Service lifecycle ESRCH #52712821493 and LLTD lifecycle #52712821513: **PASS** on exact a5. HTTPD #52712821469 also completed **PASS**. Other MiniUPnP/802.1x run statuses are not needed for this first task and should be re-queried if relevant.
+- Process inventory/lifecycle #52712821582: **FAIL**, job #163139017660, step `Verify shared-library and RC integration boundaries`. The Aliddns helper formatting assertion passed; the failure moved to a mismatched assertion against the whitespace-compacted PPPoE-MWAN function body. The corrected token was committed at a920; exact-head Process run #52713562338 is now **IN_PROGRESS**.
+- AI handoff documentation #52712821494, Service lifecycle ESRCH #52712821493, LLTD lifecycle #52712821513 and HTTPD #52712821469: **PASS** on exact a5.
 
 ### Exact-head Actions — parent `a1e8be20d977735945eea6b3dc4b6c4c03bbfe00`
 
@@ -70,11 +76,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve the PPPoE-MWAN checker correction's exact SHA from live `main`; inspect Process lifecycle `push` run #52712821582's successor on that exact SHA. Confirm the compacted `returnsaved_errno;` assertion passes and repair only a newly demonstrated next mismatch.
-2. Recheck USB storage #52713068403 on parent e470; it was in progress. AI handoff #52713068438 and XY-C1 workflow #52713068340 completed successfully on exact e470; this commit itself changes no production firmware source.
-3. Follow the storage workflow's first failure after the AliyunDrive correction. Two stale assumptions already identified in the same checker are WireGuard's direct restart `eval()` (production calls `wireguard_run_action("restart")` after selector/authorization checks) and SmartDNS's direct restart `eval()` (production calls the shared errno-normalizing script-action adapter after selector/listener checks).
-4. Recheck ca447 XY-C1 #52711521771 and Wireless DBDC #52711521851 by exact SHA; they were still in progress at last query. NVRAM audit #52711521760 and EAPoL config workflow #52711521750 passed on ca447.
-5. Latest confirmed PHY-valid L3 remains exact production SHA `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` (#52628349185, artifact #18189144707); DBDC #52628349283 passed both targets. This does not include ca447's later EAPoL production change. Physical-router L4 remains NOT VERIFIED.
+1. Resolve the WireGuard/SmartDNS storage checker correction's exact SHA from live `main`; inspect its exact-head USB storage `push` run. Confirm both wrappers are checked against selector/listener preflight and the actual normalized action helpers; fix only the next reported failure.
+2. Check Process lifecycle #52713562338 on parent `a92019005a5900775e0525497ad0a758fbca8ff0`; it was **IN_PROGRESS** when the storage correction was prepared. Its predecessor #52712821582 failed only at the PPPoE-MWAN compacted-token assertion after Aliddns passed.
+3. Recheck ca447 XY-C1 #52711521771 and Wireless DBDC #52711521851 by exact head. EAPoL config #52711521750 and NVRAM audit #52711521760 passed on ca447; exact-source firmware runs were still pending.
+4. Continue caller-backed RC/PID 1 lifecycle review from roadmap P1. Aliddns, PPPoE-MWAN, AliyunDrive, WireGuard and SmartDNS failures described so far are checker-only false positives; don't change production C without a demonstrated defect.
+5. Latest confirmed PHY-valid firmware L3 remains exact source `fb7e875bb4496f1ce25a3c05655c0d304ba4784b` (#52628349185, artifact #18189144707); DBDC #52628349283 passed both boards. This does not include ca447's EAPoL production change. Physical-router L4 NOT VERIFIED.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

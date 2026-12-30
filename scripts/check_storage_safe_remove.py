@@ -2283,16 +2283,33 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
     if name == "wireguard":
         # WireGuard validates its enable selector and delegates the complete
         # enabled restart to the launcher's single locked stop/start action.
-        require("int wireguard_enable;" in restart_body and
-                "int config_status = service_enabled_mode_status(" in restart_body and
-                '"WireGuard", "wireguard_enable", &wireguard_enable' in restart_body and
-                "if (config_status != 0)" in restart_body and
-                "return config_status;" in restart_body and
-                "if (wireguard_enable != 1)" in restart_body and
-                "return stop_wireguard();" in restart_body and
-                'return eval("/usr/bin/wireguard.sh","restart");' in restart_body and
-                "return start_wireguard();" not in restart_body,
-                "WireGuard must validate enable state and delegate one atomic shell restart")
+        compact_restart = "".join(restart_body.split())
+        require("intwireguard_enable;" in compact_restart and
+                'service_enabled_mode_status("WireGuard","wireguard_enable",&wireguard_enable);' in compact_restart and
+                "if(config_status!=0)returnconfig_status;" in compact_restart and
+                "if(wireguard_enable!=1)returnstop_wireguard();" in compact_restart and
+                "config_status=wireguard_start_authorization_status();" in compact_restart and
+                'returnwireguard_run_action("restart");' in compact_restart and
+                "returnstart_wireguard();" not in compact_restart,
+                "WireGuard must validate selector/listener authorization and delegate one locked restart")
+        wireguard_action = body(services, "wireguard_run_action(const char *action)")
+        compact_wireguard_action = "".join(wireguard_action.split())
+        wireguard_order = (
+            "errno=0;",
+            'launch_status=eval("/usr/bin/wireguard.sh",action);',
+            "launch_errno=errno;",
+            "if(launch_status==0)return0;",
+            "failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);",
+            "errno=failure_errno;",
+            "returnfailure_errno;",
+        )
+        require(all(token in compact_wireguard_action for token in wireguard_order) and
+                all(compact_wireguard_action.index(wireguard_order[i]) <
+                    compact_wireguard_action.index(wireguard_order[i + 1])
+                    for i in range(len(wireguard_order) - 1)) and
+                'returnwireguard_run_action("stop");' in
+                "".join(body(services, "int stop_wireguard(void)").split()),
+                "WireGuard launcher must normalize wait status into errno for stop/restart")
         continue
     if name == "sqm":
         # SQM validates its enable flag in C, then delegates the full
@@ -2427,10 +2444,14 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
 # SmartDNS holds one shell-level lock across its entire restart transaction;
 # the C wrapper must not split that transaction into separate stop/start calls.
 smartdns_restart = body(services, "int restart_smartdns(void)")
-require('return eval("/usr/bin/smartdns.sh","restart");' in smartdns_restart and
+smartdns_restart_compact = "".join(smartdns_restart.split())
+require('service_enabled_mode_status("SmartDNS","sdns_enable",&smartdns_mode);' in smartdns_restart_compact and
+        "if(config_status!=0)returnconfig_status;" in smartdns_restart_compact and
+        'if(smartdns_mode==1){listener_status=services_protected_listener_start_status("SmartDNS");if(listener_status!=0)returnlistener_status;}' in smartdns_restart_compact and
+        'returnservices_eval_script_action_status("SmartDNS","/usr/bin/smartdns.sh","restart");' in smartdns_restart_compact and
         "stop_smartdns()" not in smartdns_restart and
         "return start_smartdns();" not in smartdns_restart,
-        "SmartDNS restart must delegate the full locked transaction to its shell wrapper")
+        "SmartDNS restart must preflight selector/listener and delegate one normalized locked transaction")
 require(stop_all.count('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "WireGuard"') == 1,
         "stop_services must only stop WireGuard once")
 igmp_stop = body(net, "static int\nstop_igmpproxy_with_viptv_locked(")
