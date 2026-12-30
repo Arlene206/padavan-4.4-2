@@ -39,6 +39,13 @@ assert "if (contentlength_seen ||" in parser
 assert "contentlength_seen = 1;" in parser
 assert "wsd_http_parse_content_length(val, &contentlength)" in parser
 assert "wsd_http_is_transfer_encoding_header(p)" in parser
+assert "wsd_http_header_field_name_is_valid(p)" in parser
+assert parser.index("wsd_http_header_field_name_is_valid(p)") < parser.index(
+    "wsd_http_content_type_header_value(p, &val)"
+)
+assert "Malformed HTTP header field name" in parser
+assert "wsd_http_header_field_name_is_valid" in POLICY
+assert "test_header_field_name_syntax" in TEST
 assert "Malformed Content-Length header" in parser
 assert "Transfer-Encoding is unsupported" in parser
 assert parser.index("wsd_http_is_transfer_encoding_header(p)") < parser.index("wsd_http_parse_content_length(val, &contentlength)")

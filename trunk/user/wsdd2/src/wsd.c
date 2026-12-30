@@ -958,6 +958,11 @@ again:
 			return 400;
 		}
 		*eol = '\0';
+		if (!wsd_http_header_field_name_is_valid(p)) {
+			ep->errstr = __FUNCTION__
+					": Malformed HTTP header field name";
+			return 400;
+		}
 		{
 			int content_type_status =
 				wsd_http_content_type_header_value(p, &val);

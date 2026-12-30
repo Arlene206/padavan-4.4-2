@@ -176,6 +176,23 @@ test_content_type_media_parameters(void)
 }
 
 static void
+test_header_field_name_syntax(void)
+{
+	assert(wsd_http_header_field_name_is_valid("Host: router"));
+	assert(wsd_http_header_field_name_is_valid("X-Trace_1: value"));
+	assert(wsd_http_header_field_name_is_valid("Content-Type: application/soap+xml"));
+
+	assert(!wsd_http_header_field_name_is_valid("Host : router"));
+	assert(!wsd_http_header_field_name_is_valid("Host\t: router"));
+	assert(!wsd_http_header_field_name_is_valid(
+		"Transfer-Encoding : chunked"));
+	assert(!wsd_http_header_field_name_is_valid("MissingColon"));
+	assert(!wsd_http_header_field_name_is_valid(": empty"));
+	assert(!wsd_http_header_field_name_is_valid(""));
+	assert(!wsd_http_header_field_name_is_valid(NULL));
+}
+
+static void
 test_transfer_encoding_is_rejected(void)
 {
 	assert(wsd_http_is_transfer_encoding_header("Transfer-Encoding: chunked"));
@@ -336,6 +353,7 @@ main(void)
 	test_content_length_header_field_variants();
 	test_content_type_header_field_variants();
 	test_content_type_media_parameters();
+	test_header_field_name_syntax();
 	test_transfer_encoding_is_rejected();
 	test_fragmented_line_and_body();
 	test_unterminated_line_is_bounded();

@@ -384,6 +384,23 @@ wsd_http_token_character(unsigned char value)
 	       value == '`' || value == '|' || value == '~';
 }
 
+/*
+ * Validate the complete field-name token and the immediately following
+ * colon. A whitespace or invalid byte before the colon is a malformed
+ * request header, even when the field is otherwise ignored by this server.
+ */
+static inline int
+wsd_http_header_field_name_is_valid(const char *line)
+{
+	const unsigned char *cursor = (const unsigned char *)line;
+
+	if (!cursor || !wsd_http_token_character(*cursor))
+		return 0;
+	while (wsd_http_token_character(*cursor))
+		++cursor;
+	return *cursor == ':';
+}
+
 static inline const unsigned char *
 wsd_http_skip_ows(const unsigned char *value)
 {
