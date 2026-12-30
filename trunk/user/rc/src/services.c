@@ -3593,8 +3593,29 @@ int restart_aldriver(void){
 #endif
 
 #if defined(APP_WIREGUARD)
+static int
+wireguard_run_action(const char *action)
+{
+	int launch_status, launch_errno, failure_errno;
+
+	/* eval() reports a child wait status, not an errno-style service result. */
+	errno = 0;
+	launch_status = eval("/usr/bin/wireguard.sh", action);
+	launch_errno = errno;
+	if (launch_status == 0)
+		return 0;
+
+	failure_errno = rc_service_eval_failure_errno(
+		launch_status, launch_errno);
+	logmessage(LOGNAME,
+		   "WireGuard %s launcher failed (status=%d, errno=%d)",
+		   action, launch_status, failure_errno);
+	errno = failure_errno;
+	return failure_errno;
+}
+
 int stop_wireguard(void){
-	return eval("/usr/bin/wireguard.sh","stop");
+	return wireguard_run_action("stop");
 }
 
 static int
@@ -3626,7 +3647,7 @@ int start_wireguard(void){
 	config_status = wireguard_start_authorization_status();
 	if (config_status != 0)
 		return config_status;
-	return eval("/usr/bin/wireguard.sh","start");
+	return wireguard_run_action("start");
 }
 
 int restart_wireguard(void){
@@ -3644,7 +3665,7 @@ int restart_wireguard(void){
 		return config_status;
 
 	/* One launcher lock covers both teardown and startup as a single action. */
-	return eval("/usr/bin/wireguard.sh","restart");
+	return wireguard_run_action("restart");
 }
 #endif
 

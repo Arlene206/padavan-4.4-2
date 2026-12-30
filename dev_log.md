@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize WireGuard lifecycle launcher wait statuses
+
+- Caller-backed review found `stop_wireguard()`, `start_wireguard()` and `restart_wireguard()` returned raw positive `eval()` child wait statuses. Boot aggregation and firmware-restore callers use errno-style positive service results, so shell exits such as 1 or 17 could be confused with `EPERM` or `EEXIST`.
+- Added one action adapter for stop/start/restart. It clears and captures errno around the launcher, maps nonzero child wait status with `rc_service_eval_failure_errno()`, logs the raw launcher status, restores normalized errno after diagnostics and returns the errno-style status. Checked NVRAM and remote-listener gates plus the launcher's serialized lifecycle lock remain unchanged.
+- Extended the WireGuard source contract and workflow to compile/run the shared GNU89 ASan/UBSan service-status regression (exit statuses 1, 17, 127 and 255 normalize to `EIO`).
+- Parent main: `794fa26afff8af1137a7ac99d9d65b8a47370ebb`. SQM workflow #52679955825 on prior exact SHA `794fa26afff8af1137a7ac99d9d65b8a47370ebb` was IN_PROGRESS when inspected. This WireGuard change's Actions will be checked on its exact commit SHA. No local full checkout, full MIPS firmware build or physical-router validation is claimed.
+
+---
+
 ## 2026-12-29 — Normalize SQM lifecycle launcher wait statuses
 
 - Caller-backed review found the SQM RC wrappers returned raw positive `eval()` child wait statuses from start, stop and restart. The boot aggregator treats positive service results as errno-style failures, so ordinary shell exits such as 1 or 17 could be misreported as `EPERM` or `EEXIST` instead of `EIO`.

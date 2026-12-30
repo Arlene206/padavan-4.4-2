@@ -24,10 +24,22 @@ def region(source: str, start: str, end: str) -> str:
 
 def main() -> None:
     source = (ROOT / "trunk/user/rc/src/services.c").read_text()
+    service_status = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
+    service_status_test = (ROOT / "trunk/user/rc/src/tests/service_start_status.c").read_text()
     boot = region(
         source,
         "start_services_once(int is_ap_mode, int *fatal_rollback_status)",
         "\nint\nstop_services(int stopall)",
+    )
+    action_runner = region(
+        source,
+        "static int\nwireguard_run_action(const char *action)",
+        "\nint stop_wireguard(void){",
+    )
+    stop_wrapper = region(
+        source,
+        "int stop_wireguard(void){",
+        "\nstatic int\nwireguard_start_authorization_status(void)",
     )
     wrapper = region(
         source,
@@ -79,16 +91,42 @@ def main() -> None:
     start_log_at = wireguard_boot.index('"WireGuard boot startup failed (status=%d)"', start_errno_at)
     require(start_call_at < start_errno_at < start_log_at,
             "WireGuard launcher errno must be captured before diagnostics can overwrite it")
+    launch_at = action_runner.index('launch_status = eval("/usr/bin/wireguard.sh", action);')
+    errno_clear_at = action_runner.rfind("errno = 0;", 0, launch_at)
+    errno_capture_at = action_runner.index("launch_errno = errno;", launch_at)
+    success_gate_at = action_runner.index("if (launch_status == 0)", errno_capture_at)
+    normalize_at = action_runner.index(
+        "failure_errno = rc_service_eval_failure_errno(",
+        success_gate_at,
+    )
+    log_at = action_runner.index("logmessage(", normalize_at)
+    errno_restore_at = action_runner.index("errno = failure_errno;", log_at)
+    failure_return_at = action_runner.index("return failure_errno;", errno_restore_at)
+    require(
+        errno_clear_at < launch_at < errno_capture_at < success_gate_at
+        < normalize_at < log_at < errno_restore_at < failure_return_at and
+        "return launch_status;" not in action_runner,
+        "WireGuard stop/start/restart must normalize child wait status and restore errno after diagnostics",
+    )
+    require(
+        "rc_service_eval_failure_errno(int status, int operation_errno)" in service_status and
+        "test_eval_child_exit_status_is_not_errno" in service_status_test and
+        "rc_service_eval_failure_errno(17, 0) == EIO" in service_status_test and
+        "rc_service_eval_failure_errno(127, 0) == EIO" in service_status_test,
+        "shared GNU89 regression must cover raw launcher exit statuses as EIO",
+    )
+    require('return wireguard_run_action("stop");' in stop_wrapper,
+            "WireGuard stop must use the shared launch-status adapter")
     require('"WireGuard", "wireguard_enable", &wireguard_enable' in wrapper and
             "if (config_status != 0)" in wrapper and
             "if (wireguard_enable != 1)" in wrapper and
-            'return eval("/usr/bin/wireguard.sh","start");' in wrapper,
-            "WireGuard boot must preserve checked enable gating and launcher status")
+            'return wireguard_run_action("start");' in wrapper,
+            "WireGuard boot must preserve checked enable gating and normalize launcher status")
     require('"WireGuard", "wireguard_enable", &wireguard_enable' in restart_wrapper and
             "if (config_status != 0)" in restart_wrapper and
             "if (wireguard_enable != 1)" in restart_wrapper and
             "return stop_wireguard();" in restart_wrapper and
-            'return eval("/usr/bin/wireguard.sh","restart");' in restart_wrapper,
+            'return wireguard_run_action("restart");' in restart_wrapper,
             "WireGuard restart must validate enable state before teardown and use one locked launcher action")
     require("WG_LIFECYCLE_LOCK_FILE=/tmp/.wireguard.lifecycle.lock" in launcher and
             "WG_LIFECYCLE_LOCK_WAIT_SECONDS=10" in launcher and
