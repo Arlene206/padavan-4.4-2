@@ -1,3 +1,9 @@
+## 2026-12-30 — Read legacy pppd sources using their repository encoding
+
+- Exact PPP option-value run #52833946171 compiled and passed all GNU89/ASan/UBSan token regressions, including the new RC-owned callback and environment tests, but the Python source-contract step failed while decoding bundled `ipv6cp.c`: byte 0xe9 is legacy Latin-1, not valid UTF-8.
+- Change only the source-contract reader to decode these legacy pppd C files as Latin-1 before checking option-table entries. The assertion logic and production C are unchanged.
+- Exact corrected-head PPP workflow is pending publication. Parent main SHA: `7fd83e7cf6bb7985f710e0a25b35e3f47513c617`.
+
 ## 2026-12-30 — Protect RC-owned PPP hook paths and callback environment
 
 - Follow-up review found two further pppd override paths in the root-owned generated options file. Protocol options `ip-up-script`, `ip-down-script`, `ip-pre-up-script`, `ipv6-up-script` and `ipv6-down-script` are all accepted as privileged options and can redirect the RC's required lifecycle callbacks. In addition, pppd's `set`/`unset` options are applied by `update_script_environment()` immediately before script execution, after pppd has published `IFNAME` and `LINKNAME`; a custom `set LINKNAME=wan7` or `unset IFNAME` can therefore misroute or suppress RC callback handling. The same mechanism can forge `IPLOCAL`, `IPREMOTE`, `DNS1` and `DNS2` consumed by the WAN ip-up callback.

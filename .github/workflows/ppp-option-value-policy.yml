@@ -46,14 +46,15 @@ jobs:
           from pathlib import Path
 
           root = Path(".")
-          policy = (root / "trunk/user/rc/src/ppp_option_value_policy.h").read_text()
-          test = (root / "trunk/user/rc/src/tests/ppp_option_value_policy.c").read_text()
-          net = (root / "trunk/user/rc/src/net_ppp.c").read_text()
-          pppd_options = (root / "trunk/user/pppd/ppp-2.4.7/pppd/options.c").read_text()
-          pppd_main = (root / "trunk/user/pppd/ppp-2.4.7/pppd/main.c").read_text()
-          pppd_linux = (root / "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c").read_text()
-          pppd_ipcp = (root / "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c").read_text()
-          pppd_ipv6cp = (root / "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c").read_text()
+          read_source = lambda path: (root / path).read_text(encoding="latin-1")
+          policy = read_source("trunk/user/rc/src/ppp_option_value_policy.h")
+          test = read_source("trunk/user/rc/src/tests/ppp_option_value_policy.c")
+          net = read_source("trunk/user/rc/src/net_ppp.c")
+          pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
+          pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
+          pppd_linux = read_source("trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c")
+          pppd_ipcp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c")
+          pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
 
           assert 'ppp_option_text_reject_option(out, "ipparam")' in policy
           assert 'ppp_option_text_reject_option(out, "linkname")' in policy
