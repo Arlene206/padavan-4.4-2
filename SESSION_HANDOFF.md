@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the EAPoL wait-status/errno fix: `d549cb02278c94bef35337addf720ff6706c30f4`. This main-only Git Data commit updates `auth.c`, the EAPoL unit test, the EAPoL workflow, dev log and handoff in one complete tree; advance `main` only with non-forced expected-SHA compare-and-swap. Frozen backup remains read-only.
+- Main parent SHA for the SQM checker-contract correction: `ca4475becc9a75be6e72e27806f7c2a02ce2708d`. This atomic main-only Git Data slice updates the storage checker, newest-first development log and handoff in one complete tree; advance `main` only with non-forced expected-SHA compare-and-swap. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,7 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Fix the EAPoL production errno bug: `eapol_eval_argv()` must normalize `_eval()`'s raw child wait status before `wpa_eapol_start_with_rollback()` captures errno. The adapter now uses `rc_service_eval_failure_errno()` while preserving raw operation status; GNU89 regression cases and workflow assertions are added. Separately verify the Aliddns/Shadowsocks checker repair Actions on parent `f252b2d414f7139b76b96bb2fbf0a1c0226676af`.
+Repair the next stale USB storage checker assertion: SQM's `restart_sqm()` delegates to `sqm_run_action("restart")`, whose shared helper correctly maps raw wait status to errno; checker must not expect direct `eval()` in the public wrapper. The EAPoL raw `_eval()` wait-status normalization defect is fixed and its GNU89/ASAN/UBSAN workflow passed.
 
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
@@ -32,6 +32,20 @@ That commit then exposed TTYD and script-launch errno multiline false positives,
 The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms that `stop_frp()` feeds `RECORD_SERVICE_STOP` and `services_stop_frps()` feeds the firewall listener-stop callback. Both preserve raw status while restoring errno independently; the next checker/workflow commit pins this intentional interface rather than changing production behavior.
 
 ## Verification boundary
+
+### Exact-head Actions — parent `ca4475becc9a75be6e72e27806f7c2a02ce2708d`
+
+- EAPoL configuration confidentiality and credential escaping #52711521750: **PASS**. Job #163134676717 passed `Compile and run GNU89 credential quoting regression` (including ASAN/UBSAN test invocation) and `Verify private atomic config and launcher result propagation`; the new errno-less wait-status regression and source-contract assertions passed.
+- Process inventory/lifecycle #52711521744: **IN_PROGRESS** at last poll. Process lifecycle inventory subworkflow #52711521846: **PASS**.
+- XY-C1 #52711521771 was **IN_PROGRESS** at last poll; do not infer firmware build, TRX or artifact evidence until its job steps finish.
+- The current storage checker correction was prompted by prior parent `d549cb...` USB storage #52711209655: **FAIL** at the stale SQM raw-eval assertion; the other SQM launcher and storage lock/eject assertions passed. Current correction changes this assertion to the actual helper-owned normalized path.
+
+### Exact-head Actions — parent `d549cb02278c94bef35337addf720ff6706c30f4`
+
+- Process inventory #52711209582: **CANCELLED** after the next main commit superseded it.
+- USB storage #52711209655: **FAIL**, job #163133621120, at `scripts/check_storage_safe_remove.py` SQM restart matcher. The failure was a stale expectation, not a production SQM defect.
+- The checker commit fixed Aliddns helper dispatch and Shadowsocks action checks; its storage run then exposed the separate SQM false positive.
+
 
 ### Exact-head Actions — checker commit `d549cb02278c94bef35337addf720ff6706c30f4`
 
@@ -121,11 +135,11 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve the exact SHA for the EAPoL fix from live `main`; inspect the `eapol-auth-config-stability` workflow and its GNU89/ASAN/UBSAN test result. Fix any genuine compiler/test/contract failure on that SHA.
-2. Check Process inventory #52711209582 and USB storage #52711209655 for checker commit `d549cb02278c94bef35337addf720ff6706c30f4`; both were in progress when this handoff was written.
-3. Preserve the EAPoL contract: `eapol_eval_argv()` returns raw launch status but always sets errno via `rc_service_eval_failure_errno()`; the rollback policy captures/restores that errno after cleanup. Do not change raw status semantics.
-4. Continue caller-backed lifecycle audit; keep FRP raw stop result + errno side channel, Aliddns helper-owned launch normalization, Shadowsocks/SCUT/MentoHUST/ZeroTier/TTYD normalized launch wrappers.
-5. No branch/PR development or frozen-backup writes. L3 firmware proof remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); #52710335271 had host checks only and skipped TRX/artifact. Physical-router L4 NOT VERIFIED.
+1. Resolve the exact SHA of this SQM checker commit and inspect the resulting USB storage hotplug Action. If it fails again, inspect the first failed assertion and keep adjusting only demonstrated stale source contracts.
+2. Poll Process inventory #52711521744 on parent `ca4475becc9a75be6e72e27806f7c2a02ce2708d`; inventory subworkflow #52711521846 already passed. Inspect any later failing step, especially the end-of-script shared RC integration check.
+3. Preserve the EAPoL fix: raw `_eval()` status remains the callback return; captured errno is normalized with `rc_service_eval_failure_errno()` before generic rollback. Exact-head EAPoL workflow #52711521750 passed.
+4. Continue source-backed RC lifecycle review; do not replace valid helper-owned launchers (Aliddns, SQM, Shadowsocks, TTYD, SCUT/MentoHUST, ZeroTier) with direct-eval expectations.
+5. Main-only Git Data atomic commits; no work branches or frozen-backup writes. L3 evidence remains limited to `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; physical-router L4 NOT VERIFIED.
 ## Before context exhaustion
 
 Finish the current safe slice and commit atomically. Record pending exact-SHA run IDs. Continue independent work while Actions are pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.

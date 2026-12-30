@@ -1,3 +1,11 @@
+## 2026-12-29 — Update SQM launcher source-contract regression
+
+- USB storage hotplug run #52711209655 on parent `d549cb02278c94bef35337addf720ff6706c30f4` failed at the later SQM restart source-contract assertion, after Shadowsocks and the preceding storage lock/eject checks had passed. The checker expected raw `eval("/usr/lib/sqm/run.sh","restart")` in `restart_sqm()`; production correctly routes stop/start/restart through `sqm_run_action()`, which captures child errno and maps raw wait failure with `rc_service_eval_failure_errno()`.
+- Replaced the stale direct-eval expectation with assertions for the shared SQM action helper, its wait-status-to-errno conversion, all three wrapper actions, and the existing enable-selector / disabled-stop behavior. No production C or shell change.
+- EAPoL production fix `ca4475becc9a75be6e72e27806f7c2a02ce2708d` passed workflow #52711521750, including GNU89 credential quoting regression and private atomic-config/launcher-result source checks.
+- Process inventory on `ca4475be...` remained in progress at last poll; its inventory subworkflow #52711521846 passed. This SQM-only checker commit is intended to retrigger the USB storage workflow; exact-SHA result pending.
+- No local full suite, MIPS/uClibc build or router hardware test was performed.
+
 ## 2026-12-29 — Normalize EAPoL _eval() failure errno
 
 - Caller trace found a production defect in `eapol_eval_argv()`: it returned the raw positive child wait status from `_eval()` without normalizing errno. When the child exited nonzero but no syscall errno was captured, `wpa_eapol_start_with_rollback()` treated that positive exit code as errno (for example, exit status 1 became `EPERM`) instead of deterministic `EIO`.

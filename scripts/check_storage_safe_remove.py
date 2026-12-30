@@ -2296,7 +2296,22 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
         continue
     if name == "sqm":
         # SQM validates its enable flag in C, then delegates the full
-        # teardown/reapply to one shell transaction under its own lock.
+        # teardown/reapply to a helper that normalizes the child wait status.
+        sqm_action = body(services, "sqm_run_action(const char *action)")
+        require('launch_status = eval("/usr/lib/sqm/run.sh", action);' in sqm_action and
+                "launch_errno = errno;" in sqm_action and
+                re.search(
+                    r"rc_service_eval_failure_errno\\s*\\(\\s*launch_status\\s*,\\s*launch_errno\\s*\\)",
+                    sqm_action
+                ) is not None and
+                "errno = failure_errno;" in sqm_action,
+                "SQM launcher helper must normalize child wait status into errno")
+        sqm_stop = body(services, "int stop_sqm(void)")
+        sqm_start = body(services, "int start_sqm(void)")
+        require('return sqm_run_action("stop");' in sqm_stop and
+                'return sqm_run_action("start");' in sqm_start and
+                'return sqm_run_action("restart");' in restart_body,
+                "SQM start/stop/restart must share the errno-normalizing launcher")
         require("int sqm_mode;" in restart_body and
                 "int config_status = service_enabled_mode_status(" in restart_body and
                 '"SQM", "sqm_enable", &sqm_mode' in restart_body and
@@ -2304,7 +2319,6 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                 "return config_status;" in restart_body and
                 "if (sqm_mode != 1)" in restart_body and
                 "return stop_sqm();" in restart_body and
-                'return eval("/usr/lib/sqm/run.sh","restart");' in restart_body and
                 "return start_sqm();" not in restart_body,
                 "SQM must validate enable state and delegate one atomic shell restart")
         continue
