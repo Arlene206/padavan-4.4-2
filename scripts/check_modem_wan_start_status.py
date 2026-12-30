@@ -1601,7 +1601,7 @@ assert "restart_status = rc_first_service_start_status(restart_status, operation
 assert "IPv6 enable could not reload LAN address (status=%d)" in ipv6_restart
 
 # Global IPv6 sysctl writes retain every attempt and the first normalized error.
-global_conf_policy = compact(IPV6_GLOBAL_CONF_POLICY_SOURCE)
+global_conf_policy = compact_tokens(IPV6_GLOBAL_CONF_POLICY_SOURCE)
 assert "if(operation_count==0){errno=0;return0;}" in global_conf_policy
 assert "if(!operations||!write_operation){errno=EINVAL;returnEINVAL;}" in global_conf_policy
 assert "errno=0;" in global_conf_policy
@@ -1611,8 +1611,8 @@ assert "if(first_status==0&&operation_status!=0)first_status=operation_status;" 
 assert "errno=first_status;" in global_conf_policy
 assert "test_all_attempted_first_error" in IPV6_GLOBAL_CONF_POLICY_TEST
 assert "test_errno_survives_later_writes" in IPV6_GLOBAL_CONF_POLICY_TEST
-assert "assert(errno==EACCES);" in compact(IPV6_GLOBAL_CONF_POLICY_TEST)
-global_writer = compact(body(NET6_SOURCE, "write_ipv6_conf_operation(void *context, const char *ifname"))
+assert "assert(errno==EACCES);" in compact_tokens(IPV6_GLOBAL_CONF_POLICY_TEST)
+global_writer = compact_tokens(body(NET6_SOURCE, "write_ipv6_conf_operation(void *context, const char *ifname"))
 assert 'strcmp(ifname,"all")==0||strcmp(ifname,"default")==0' in global_writer
 global_scope = global_writer.index('strcmp(ifname,"all")==0||strcmp(ifname,"default")==0')
 global_write = global_writer.index(
@@ -1627,22 +1627,23 @@ interface_write = global_writer.rindex(
 )
 assert global_scope < global_write < presence_probe < presence_error < presence_absent < interface_write
 assert "is_interface_exist(" not in global_writer
-presence_reader = compact(body(NET6_SOURCE, "ipv6_interface_presence_read(const char *ifname,"))
+presence_reader = compact_tokens(body(NET6_SOURCE, "ipv6_interface_presence_read(const char *ifname,"))
 assert "get_interface_index(ifname)" in presence_reader
 assert "wan6_interface_presence_status(ifindex,probe_errno,present)" in presence_reader
 assert "errno=status;" in presence_reader
-global_conf = compact(body(NET6_SOURCE, "control_if_ipv6_all(int enable)"))
+global_conf = compact_tokens(body(NET6_SOURCE, "control_if_ipv6_all(int enable)"))
 assert "rc_ipv6_conf_apply(enable_ops" in global_conf and "rc_ipv6_conf_apply(disable_ops" in global_conf
 assert "write_status=fput_int(path,900);" in global_conf
 assert "write_errno=errno;" in global_conf
 assert "rc_ipv6_conf_operation_status(write_status,write_errno)" in global_conf
 assert "errno=status;" in global_conf
-ipv6_init = compact(body(NET6_SOURCE, "int init_ipv6_with_type(int ipv6_type)"))
+ipv6_init = compact_tokens(body(NET6_SOURCE, "int init_ipv6_with_type(int ipv6_type)"))
 assert "rc_ipv6_conf_operation_status(conf_status,errno)" in ipv6_init
 assert "rc_ipv6_conf_operation_status(gai_status,errno)" in ipv6_init
 assert "rc_ipv6_conf_operation_status(operation_status,errno)" in ipv6_init
 assert "errno=conf_status;returnconf_status;" in ipv6_init
-assert "intcontrol_if_ipv6_all(intenable);" in HEADER and "voidcontrol_if_ipv6_all(intenable);" not in HEADER
+header_tokens = compact_tokens(HEADER)
+assert "intcontrol_if_ipv6_all(intenable);" in header_tokens and "voidcontrol_if_ipv6_all(intenable);" not in header_tokens
 assert NET6_SOURCE.count("operation_status = control_if_ipv6_all(") == 2
 assert "IPv6 disable could not apply global sysctls (status=%d)" in NET6_SOURCE
 assert "IPv6 enable could not apply global sysctls (status=%d)" in NET6_SOURCE
