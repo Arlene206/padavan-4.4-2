@@ -1,3 +1,8 @@
+## 2026-12-30 — Align LAN DHCP checker with first-errno policy
+
+- The 05c750 source commit replaced `start_lan()`'s status-only aggregation with the shared first-failure recorder, but the older LAN DHCP checker still required the previous `rc_first_service_start_status()` call in the AP protocol-failure branch. Updated that one source-contract expectation to require the errno-aware recorder. Existing assertions already require no legacy aggregation and capture-before-diagnostic ordering for DHCP, monitor, manual and static-route failures.
+- This checker-only follow-up is required because `start_lan()` now preserves errno alongside its first status; no production behavior changed in this commit.
+
 ## 2026-12-30 — Preserve first errno across LAN startup aggregation
 
 - `start_lan()` accumulated only the first nonzero status with `rc_first_service_start_status()`. The PID1 caller snapshots errno after return, but later startup diagnostics/operations could overwrite the errno belonging to the first LAN failure. A raw `-1` from DHCP launch, monitor notification, manual setup or static-route installation could therefore be reported with the wrong cause.

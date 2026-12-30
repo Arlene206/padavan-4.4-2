@@ -1284,7 +1284,7 @@ assert lan_start_compact.index(protocol_dhcp) < lan_start_compact.index(manual_s
 protocol_failure = lan_start_compact[
     lan_start_compact.index(protocol_error):lan_start_compact.index(protocol_dhcp)
 ]
-assert "start_status=rc_first_service_start_status(start_status,lan_proto_status);" in protocol_failure
+assert "rc_service_start_record_first_failure(&start_status,&start_errno,lan_proto_status,errno);" in protocol_failure
 assert "cannotverifyAPLANprotocolmode" in protocol_failure
 assert "test_ap_lan_protocol_mode_read_failure_fails_closed" in callback_test
 assert "lan_dhcp_ap_mode_resolve" in callback_policy
