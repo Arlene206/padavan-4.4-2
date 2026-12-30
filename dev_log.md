@@ -1,3 +1,9 @@
+## 2026-12-29 — Fix telnetd lifecycle source checker after eval errno correction
+
+- Exact-head Telnetd lifecycle run #52656022304: its GNU89 ASAN/UBSAN cross-process lock regression passed; the source checker failed at the order assertion for `start_telnetd_unlocked()` because it still searched for `rc_service_start_failure_errno()` after the launcher had correctly switched to `rc_service_eval_failure_errno()` in commit `c02d275`.
+- Updated both launcher-specific checker references; the ordering assertions remain unchanged. The production startup/rollback code and lock regression are untouched.
+
+---
 ## 2026-12-29 — Advance the handoff head to the verified documentation checkpoint
 
 - Updated `SESSION_HANDOFF.md` to name the then-live parent `789975f0211c51f1250d4dd4d8350a9c5a626a1c`; this metadata-only follow-up advances that recorded head to `04b2ecbcd8c07e247bce0513bc1a5430c979275d`.

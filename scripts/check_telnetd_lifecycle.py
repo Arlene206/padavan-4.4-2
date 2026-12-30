@@ -81,7 +81,7 @@ assert "int failure_errno =" not in recover
 start = function_body(services, "start_telnetd_unlocked(void)\n{")
 launch = start.index('start_status = eval("telnetd");')
 launch_reset = start.rindex("errno = 0;", 0, launch)
-launch_capture = start.index("failure_errno = rc_service_start_failure_errno(start_status, errno);", launch)
+launch_capture = start.index("failure_errno = rc_service_eval_failure_errno(start_status, errno);", launch)
 launch_log = start.index('logmessage(LOGNAME, "telnetd launcher failed', launch)
 launch_recovery = start.index(
     'return telnetd_start_failure_recover(start_status, failure_errno, "launcher");',
@@ -89,7 +89,7 @@ launch_recovery = start.index(
 )
 wait = start.index('service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)')
 assert launch_reset < launch < launch_capture < launch_log < launch_recovery < wait
-assert "rc_service_start_failure_errno(start_status, errno)" in start
+assert "rc_service_eval_failure_errno(start_status, errno)" in start
 assert "process_presence_start_postcondition(start_status, process_state)" in start
 assert "process_presence_start_retryable_unknown(process_state, failure_errno)" in start
 timeout = start.index("failure_errno = ETIMEDOUT;")
