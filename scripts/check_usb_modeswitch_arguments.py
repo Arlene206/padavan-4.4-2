@@ -720,7 +720,7 @@ if "usb_modeswitch_device_list_is_valid(ssize_t device_count," not in policy or 
     fail("libusb device-list count and pointer validator is missing")
 
 mbim_start = source.index("int findMBIMConfig(int vendor, int product, int mode)")
-mbim_end = source.index("void resetUSB", mbim_start)
+mbim_end = source.index("int resetUSB(void)", mbim_start)
 mbim = source[mbim_start:mbim_end]
 
 if "ssize_t device_count;" not in mbim or \

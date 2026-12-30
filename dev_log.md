@@ -1,3 +1,10 @@
+## 2026-12-31 02:44 UTC+8 — Align MBIM source checker with resetUSB return type
+
+- Exact USB run #52815304672 on `d41dcfbf35266205aa411a6a3ba8dbdfccebc7ab` reached the final Python source-contract step after dispatcher compilation, production GNU89/libusb syntax, the full C ASan/UBSan decision-table harness and POSIX wrapper syntax all passed.
+- The checker failed at line 723: its MBIM source slice still used `source.index("void resetUSB", mbim_start)`, a stale boundary after the reset implementation was intentionally changed to `int resetUSB(void)`. Update only this source-boundary assertion to the actual definition; the public declaration and main reset failure-order assertions are already synchronized.
+- Exact d41 AI docs #52815304691, 802.1x #52815304685 and HTTPD #52815304682 PASS, as did the triggered MiniUPnP regressions. This was a checker-only SHA, not a firmware source change; no new XY-C1 L3 or router L4 claim.
+- Paths: `scripts/check_usb_modeswitch_arguments.py`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `d41dcfbf35266205aa411a6a3ba8dbdfccebc7ab`.
+
 ## 2026-12-31 02:42 UTC+8 — Update reset failure-gate source contract
 
 - Exact USB run #52815012034 on `84942db5edc3de83d849e811c6cc327537bfae09` compiled the production usb_modeswitch program against libusb successfully. The C ASan/UBSan regression passed every decision table, including reset terminal-error and reset outcome policy, and the POSIX udev wrapper syntax check passed.
