@@ -28,7 +28,7 @@
 #include <time.h>
 
 #include "rc.h"
-#include "service_start_status.h"
+
 #include "bridge_init_policy.h"
 #include "process_inventory.h"
 #include "wireless_restart_policy.h"
