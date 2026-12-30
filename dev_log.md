@@ -1,3 +1,7 @@
+## 2026-12-29 — Finish scheduler assertions after sharing the wireless reload latch
+
+- Exact-head watchdog run #52653868624 passed all GNU89/ASAN/UBSAN policy tests, then the source-order checker stopped at the two remaining scheduler assertions that still named the former function-local `reload_reset_pending` array. Production now uses the file-scope `watchdog_wireless_reload_reset_pending` shared with manual refresh.
+- Updated those two assertions to the shared-state symbol; the checker now verifies the pending gate and reset against the same state written by `watchdog_update_wireless_cache()`. No production source changed in this correction.
 ## 2026-12-29 — Align watchdog source-order checker with shared retry decision
 
 - Static review of the just-created shared pending-latch commit found one stale assertion in the inline watchdog workflow: the manual-refresh source check still searched for the previous `write_allows_cache_reset()` call after the source path had moved to `retry_pending_after_write()`.
