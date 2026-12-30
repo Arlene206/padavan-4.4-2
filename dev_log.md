@@ -1,3 +1,10 @@
+## 2026-12-29 — Align USB printer startup errno contract after source review
+
+- The first p910nd errno commit `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` correctly normalizes the launcher wait status and retains the first errno. While the matching storage-hotplug workflow was still QUEUED (#52676924886), re-reading its inline checker found one remaining index assertion that searched for the removed `rc_first_service_start_status()` hook aggregation instead of the new recorder. This was caught before that source-contract step ran; no failure is claimed for that queued job.
+- Updated the hook-order assertion to follow `record_usb_printer_start_status()` and aligned the continuation indentation for all six recorder calls. No runtime behavior changed in this follow-up; the new exact-head storage workflow must exercise the corrected contract.
+
+---
+
 ## 2026-12-29 — Normalize p910nd launch wait status and preserve first printer startup error
 
 - `start_p910nd()` previously passed raw positive `eval()` child-exit status into the USB-printer lifecycle wrapper. Its enclosing multi-device startup continued after failures but only retained the first status; later checks could overwrite `errno` before `usb_printer_lifecycle_finish()` captured it.

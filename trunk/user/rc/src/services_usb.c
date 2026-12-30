@@ -1053,7 +1053,7 @@ exec_printer_daemons(int call_fw)
 						   "cannot inspect optional printer hook for %s (status=%d)",
 						   dev_lp, script_check_status);
 					record_usb_printer_start_status(
-				&first_status, &first_errno, script_check_status);
+						&first_status, &first_errno, script_check_status);
 				} else if (script_exists) {
 					int hook_wait_status, hook_errno;
 
@@ -1069,7 +1069,7 @@ exec_printer_daemons(int call_fw)
 							   dev_lp, start_status, hook_wait_status, hook_errno);
 					}
 					record_usb_printer_start_status(
-				&first_status, &first_errno, start_status);
+						&first_status, &first_errno, start_status);
 				}
 			}
 			start_status = start_p910nd(dev_lp);
@@ -1082,12 +1082,12 @@ exec_printer_daemons(int call_fw)
 #if defined(SRV_U2EC)
 		start_status = start_u2ec();
 		record_usb_printer_start_status(
-				&first_status, &first_errno, start_status);
+			&first_status, &first_errno, start_status);
 #endif
 #if defined(SRV_LPRD)
 		start_status = start_lpd();
 		record_usb_printer_start_status(
-				&first_status, &first_errno, start_status);
+			&first_status, &first_errno, start_status);
 #endif
 	}
 
