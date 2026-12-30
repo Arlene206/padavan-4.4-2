@@ -918,6 +918,45 @@ aliddns_lifecycle_lock_prepare "$LOCK_FILE"
 	fi
 )
 
+# A failed lock-contention backoff must stop immediately, preserve the
+# original sleep status and release the lifecycle lock descriptor.
+(
+	LOCK_ACTION_OUTPUT="$TEST_DIR/lock-sleep-action.out"
+	: > "$LOCK_ACTION_OUTPUT"
+	TEST_LOCK_SLEEP_CALLS=0
+	flock() { return 1; }
+	sleep() {
+		TEST_LOCK_SLEEP_CALLS=$((TEST_LOCK_SLEEP_CALLS + 1))
+		return 73
+	}
+	lock_wait_action() {
+		printf 'ran\n' >> "$LOCK_ACTION_OUTPUT"
+	}
+	if aliddns_lifecycle_lock_execute "$LOCK_FILE" 5 lock_wait_action; then
+		echo "AliDDNS lock wait hid a failed backoff sleep" >&2
+		exit 1
+	else
+		lock_wait_status=$?
+	fi
+	[ "$lock_wait_status" -eq 73 ] || {
+		echo "AliDDNS lock backoff status changed to $lock_wait_status" >&2
+		exit 1
+	}
+	[ "$TEST_LOCK_SLEEP_CALLS" -eq 1 ] || {
+		echo "AliDDNS lock wait spun after its backoff failed" >&2
+		exit 1
+	}
+	[ ! -s "$LOCK_ACTION_OUTPUT" ] || {
+		echo "AliDDNS lock action ran without acquiring the lock" >&2
+		exit 1
+	}
+	if ( : >&9 ) 2>/dev/null; then
+		echo "AliDDNS FD 9 leaked after lock backoff failure" >&2
+		exit 1
+	fi
+)
+echo "AliDDNS lifecycle lock aborts failed backoff without spinning or leaking FD 9: PASS"
+
 # Symlinks, multiply-linked files and permissive modes fail closed.
 SYMLINK_FILE="$LOCK_DIR/symlink.lock"
 : > "$LOCK_DIR/target"

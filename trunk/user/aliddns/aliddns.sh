@@ -2142,7 +2142,14 @@ aliddns_lifecycle_lock_execute() {
 			return 1
 		fi
 		aliddns_lock_attempt=$((aliddns_lock_attempt + 1))
-		sleep 1
+		if sleep 1; then
+			:
+		else
+			aliddns_sleep_status=$?
+			exec 9>&-
+			logger -t "AliDDNS" "生命周期锁竞争等待中sleep失败(status=$aliddns_sleep_status)，终止等待"
+			return "$aliddns_sleep_status"
+		fi
 	done
 
 	if "$@"; then
