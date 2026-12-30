@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize LAN IPv4 route cleanup eval result
+
+- Fixed `clear_if_route4()` in `trunk/user/rc/src/net.c`: clear errno before eval, retain the raw child wait result locally, then return `rc_service_eval_failure_errno(command_status, errno)`. The LAN restart caller passes this result to `lan_restart_stop_errno()`, so leaving the wait status unnormalized could expose values such as 256 as errno.
+- Extended `scripts/check_ipv6_service_type_status.py` to assert clear-errno → eval → normalization ordering. The shared helper regression already exercises positive wait statuses and captured errno.
+- Source commit: `ed36bc14d0229329c82194efab99a76e088c6e4e`. Exact-head Actions runs `52670825737` and `52670825724` were observed failed, but their first causal steps were not yet established. No local compile, firmware artifact, or router hardware test is claimed.
+- Next: inspect both exact-head failure logs, then trace all `flush_route_caches()` callers before changing any additional eval path.
+
+---
+
 ## 2026-12-29 — WAN6 / RC launcher validation checkpoint
 
 - Parent main SHA: `b7d205e548b8944d46a1b33bed69d5d6b73f8905`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -1,82 +1,49 @@
+# Session Handoff
+
 # Cross-session execution mandate
 
-Continue autonomous development on `main` across cross-conversation ChatGPT sessions. Recover the repository once per handoff, then implement rather than repeat completed audits. Each logical source/test/checker task must land as one atomic main commit: create all blobs, one complete Git tree and one commit, then advance `main` non-forced with the exact expected SHA. Never create partial per-file commits, force-push, or modify the frozen backup. Keep working until the active context is near exhaustion. Before context exhaustion, finish the safe slice and leave an exact checkpoint.
-
-# Session Handoff
+This repository is one continuous engineering effort across ChatGPT conversations. Continue from the exact live `main` state and the recorded active task; do not restart completed audits. Ship each logical change as one atomic main commit. Before context exhaustion, finish the current safe slice, record its commit and exact validation state, and leave the next GPT one concrete first action. Do not ask the user what to do next.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; default branch `main`.
-- Parent main SHA for this checkpoint: `b7d205e548b8944d46a1b33bed69d5d6b73f8905` (``).
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; this branch is immutable.
-- PR #1 remains closed.
-- Startup recovery and the broad initial audit were completed once in this development pass. Next session: read this file, confirm live main and backup once, then continue; do not repeat the completed audit.
-- Preserve GNU89, uClibc/MIPS and legacy ABI. Regressions must cover caller-backed behavior; do not weaken tests to make CI pass.
-- Recent main commits:
-  - `b7d205e548b8944d46a1b33bed69d5d6b73f8905` test(wan6): align remaining IPv6 callback checkers
-  - `6ecd65f615da39dce2ac289fec593e6f2975a507` docs(ai): refresh exact-head development handoff
-  - `b43757f4ba640fe8d1d5f1270f99908be65c7d57` fix(storage): honor Optware restart marker retry deadline
-  - `50e93e16fb8d7c49b2afdc4ee027c92b6da1ea27` test(wan6): align IPv6 callback and teardown contracts
-  - `653b0bc68531a582479e5d64934f0598b1fe5ddf` test(wan6): resolve DHCPv6 launcher source definition
-  - `b25887835197c2af4dc6ed802d78f6407b00276e` fix(wan6): normalize eval wait statuses as errno
-  - `a6ca02ee7c3e34cbeb53b0a3b6474a9987764d4a` test(storage): match PID 1 deferred retry scheduler
-  - `fb050ff140512392e49da2606db2c3804f4ea7c7` docs(ai): checkpoint RC lifecycle hardening
-  - `453704673561110eaab2c8a3fc5110b8c990299f` fix(storage): restore SIGCHLD mask after Optware revoke
-  - `a8498f718960fc3153f2259bedd7745189737cdf` test(rc): align FRP eval errno integration check
-  - `d8046e6713b62c9db1f0b157f04f7308cc55fa09` fix(rc): restore SIGCHLD mask after Optware teardown
-  - `c4977aa53dc972d3c8af963c3e2fc2ff40efdad8` docs: restore cross-session handoff mandate
-  - `ff53aacba9384279ea6a682ad82d72f943c37221` test(rc): align RStats launcher errno contract
-  - `025906f28de3684e59a8eed18d8e14bcec5001b4` test(rc): align LLTD launcher errno contract
-  - `3c06af777eda34f79cad6b90180206e7029bb6bc` test(vpn): fix RPL2TP checker source binding
-  - `6eea689402f8146f4a606ee19d41942ffd11c6d2` test(wifi): align RC 802.1X errno matcher
+- Repository: `Arlene206/padavan-4.4-2`; active development and validation target `main`.
+- Current source/checkpoint parent before the handoff update: `ed36bc14d0229329c82194efab99a76e088c6e4e`.
+- Frozen archival backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains immutable.
+- Publish changes as a complete Git tree and one commit, then update `main` non-forcibly with `expected_sha` equal to the parent SHA. Re-fetch `main` before each write.
+- Preserve GNU89, uClibc/MIPS, existing ABI, and runtime ordering. Source-contract checks supplement runtime regressions.
+- No local firmware compile, firmware artifact, or physical-router validation was performed in this work segment.
 
-## Active task
+## Active development and latest fix
 
-### RC launcher wait-status and WAN6 hardening
+- Latest source fix: `ed36bc14d0229329c82194efab99a76e088c6e4e` — `net.c` `clear_if_route4()` now clears errno before `eval("ip", "route", "flush", ...)`, captures the raw wait result, and returns `rc_service_eval_failure_errno(command_status, errno)`.
+- Caller-backed defect: LAN restart in `net_lan.c` passes `clear_if_route4()` result into `lan_restart_stop_errno()`, whose positive-status path assumes an errno-domain status. A positive `eval()` child wait status is not errno; the new normalization returns the captured syscall errno or EIO instead.
+- Updated `scripts/check_ipv6_service_type_status.py` to enforce errno clearing → eval → shared normalization ordering for this route cleanup callback. The shared helper's existing C regression already covers zero, positive wait statuses, captured errno and syscall failure.
+- Earlier related eval/errno fixes: PPP/RPL2TP `751e1a1fdd54e2e88a9df21d87ba06716fc7a73c`; WAN6/SIT/native-route/DHCPv6 `b25887835197c2af4dc6ed802d78f6407b00276e`; LAN IPv6 address reload `e54a16a6a465a34462721f2a017c312b75cf2e5d`; IPv6 interface cleanup `38f6ab6ad22e323383d9ee9d07f18fffc6636151`.
+- Optware/PID 1 work includes SIGCHLD mask restoration fallbacks (`d8046e6713b62c9db1f0b157f04f7308cc55fa09`, `453704673561110eaab2c8a3fc5110b8c990299f)), retry-deadline handling (`b43757f4ba640fe8d1d5f1270f99908be65c7d57)), and checker follow-ups through `78c7ed8b461a9a1523cc5368c05520acb9f0bfc7`.
 
-- Earlier production work bounded PID 1's MTD Optware firewall-revocation worker with the existing `STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS` budget. RUNNING/UNKNOWN worker states are deadline-checked; timeout or invalid deadline goes through the private-process-group cleanup/reaper path and fails closed. Normal startup workers are not given this revoke timeout.
-- Launcher errno handling/checker reconciliation has covered Telnetd, watchdog, OpenVPN, HTTPD, WiFi 802.1X, RPL2TP, LLTD and RStats. Preserve the distinction between `eval()` child wait status and errno-style APIs.
-- WAN6 source checkpoint at parent SHA `b7d205e548b8944d46a1b33bed69d5d6b73f8905`:
-  - SIT eval-specific call sites: `8`; old generic macro wraps eval: `false`.
-  - Native route eval-specific call sites: `0`; raw eval remains nested in errno-style route-ledger wrapper: `true`.
-  - DHCPv6 launch helper capture present: `false`; stale raw errno capture present: `false`.
-  - Shared helper include count in `net_wan6.c`: `1`.
-  - Native runtime helper regression invoked: `false`.
-  - Native/SIT checker contracts: `false` / `false`.
-- Do not equate these static source markers with a successful build or CI run.
+## Validation boundary
 
-## Verification boundary
-
-Exact-head Actions on parent SHA `b7d205e548b8944d46a1b33bed69d5d6b73f8905`:
-- #52666594320 Process inventory and lifecycle fail-closed regression: IN_PROGRESS (`b7d205e548b8`)
-- #52666594471 GitHub Actions Workflow File Size Guard: success (`b7d205e548b8`)
-- #52666594341 AI handoff documentation contract: success (`b7d205e548b8`)
-- #52666594340 USB modem WDM/NDIS physical identity stability: failure (`b7d205e548b8`)
-- #52666594379 XY-C1 Firmware Validation: IN_PROGRESS (`b7d205e548b8`)
-- #52666594342 Firewall Startup Stability Regression: failure (`b7d205e548b8`)
-- #52666594380 HTTPD Authentication and Security Regression: success (`b7d205e548b8`)
-- #52666594365 WAN DHCP callback state stability regression: success (`b7d205e548b8`)
-- #52666594349 WAN route operation status regression: success (`b7d205e548b8`)
-
-- IN_PROGRESS/PENDING and missing runs are not PASS; query again for this exact SHA.
-- Older directly observed passes remain scoped to their original SHAs only: storage daemon regression #52659549529; Process inventory #52659549433; watchdog #52659768197; VPN server #52659898882; OpenVPN credentials #52659898929; HTTPD daemon #52659978459; HTTPD security #52659978289; WiFi 802.1X #52660781888; WAN route operation #52661804127; HTTPD Authentication #52661804095. They do not prove the current parent SHA.
-- Inspect Process lifecycle step 132 and WAN6 native-route/SIT rollback jobs whenever present; read failure logs, fix the actual contract, and retest.
-- No physical-router test was performed. Hardware L4 remains NOT VERIFIED. Do not claim XY-C1 firmware L3 without exact-head build, TRX validation and artifact upload evidence.
+- The route4 source contract is committed, but exact-SHA Actions for `ed36bc14d0229329c82194efab99a76e088c6e4e` are not yet verified to completion.
+- Two Actions run IDs associated with this source head were observed failed: `52670825737` and `52670825724`. Their first causal failing steps/logs were not established in this handoff; do not assume the failures are related to the route4 change. Inspect them first and fix only confirmed regressions.
+- Earlier Actions on previous heads include several successful WAN route, HTTPD, XY-C1, firewall, USB and process checks, but those results do not substitute for exact-head validation.
+- No firmware build, image artifact, or hardware result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Read this handoff and confirm live `main` plus the frozen backup once. Do not repeat completed startup recovery.
-2. Investigate exact-head failed runs #52666594340 USB modem WDM/NDIS physical identity stability, #52666594342 Firewall Startup Stability Regression from job logs and repair the underlying source/test contract.
-3. Apply the sequence source change → targeted regression → one atomic commit → exact-SHA Actions inspection. Do not wait on unrelated pending jobs.
-4. Continue independently reproducible fixes until context is near exhaustion, then leave the next exact checkpoint.
+1. Re-fetch live `main` and inspect the exact-head Actions for the current checkpoint. Open failed run IDs `52670825737` and `52670825724`, identify their first causal failed step and log, and correct any confirmed regression with a targeted test.
+2. Continue the bounded caller-backed audit in `trunk/user/rc/src/net.c` and `trunk/user/rc/src/net_lan.c`. In particular trace all callers of `flush_route_caches()` before deciding whether its raw `eval()` result crosses into an errno/status helper; do not change it without caller-backed evidence.
+3. Continue source → targeted regression → one atomic commit → exact-SHA Actions. PENDING does not block independent work.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect live `main` and the frozen backup, compare source/test baselines with this file, and recheck relevant exact-head Actions. Update this file only when a next-session-critical fact or first action is stale. Maintain the root development log within its size and date-entry limits.
+**The checkpoint is mandatory; a document edit is conditional.** Before ending a session, inspect live `main` and the frozen backup, compare the source baseline with this file, and recheck relevant exact-head Actions. Verify the active task, validation boundary, blockers and exact first action for the next GPT.
+
+If a next-session-critical fact is missing, stale or changed, update this file and commit the correction. Record relevant Actions that move from PENDING to PASS/FAIL. If all checkpoint facts and the first action remain accurate, explicitly conclude no file change and no commit. Do not manufacture a documentation-only commit.
 
 ## Mandatory execution rules
 
-- Recover once per handoff, then implement; do not substitute analysis or documentation for source fixes.
-- One logical task, one complete Git tree and one atomic main commit. Never create per-file intermediate commits.
-- Never force-push, modify the frozen backup, or report unobserved tests, CI, firmware builds, artifacts or hardware validation.
+- Recover once per handoff, then implement; do not repeat completed audits or replace source fixes with documentation.
+- Work in this order: source change → targeted regression → atomic commit → exact-SHA Actions inspection.
+- One logical task, one atomic commit. Never create per-file half-commits, force-push, or modify the frozen backup.
+- Never claim tests, Actions, firmware artifacts, or hardware validation that were not directly observed.
 - Keep this handoff complete and update it before the next session ends.
