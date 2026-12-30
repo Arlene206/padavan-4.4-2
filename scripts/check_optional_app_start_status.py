@@ -896,7 +896,7 @@ def check_rc_optional_daemon_enable_reads():
         "if(!zerotier_enabled)"
     )
     assert zerotier_compact.index("if(!zerotier_enabled)") < zerotier_compact.index(
-        'returneval("/usr/bin/zerotier.sh","start");'
+        'returnservices_eval_script_action_status("ZeroTier","/usr/bin/zerotier.sh","start");'
     )
     assert "nvram_get_int(" not in zerotier_start
     assert "nvram_match(" not in zerotier_start

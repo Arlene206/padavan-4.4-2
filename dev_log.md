@@ -1,3 +1,10 @@
+## 2026-12-30 — Align optional-app ZeroTier wrapper matcher
+
+- The first Process lifecycle run after ZeroTier's shared-action conversion still contained an explicit `returneval("/usr/bin/zerotier.sh","start")` assertion in `check_optional_app_start_status.py`, even though the focused ZeroTier and WAN checkers had been updated. Corrected this remaining compacted-source matcher to require the shared errno-normalizing action adapter. Checker-only; production code unchanged.
+- Exact-head run IDs observed on `24398f2ca4fafb712fa56b7358fed123537ef892`: Process inventory/fail-closed #52698444075 and ZeroTier lifecycle #not yet listed; they were `pending` / `not listed` at this update. New exact-head runs must establish the result after the matcher fix.
+
+---
+
 ## 2026-12-30 — Fix compacted USB RAS normalized-return matcher
 
 - Exact Process inventory/lifecycle run #52697880070 on `67c05f8195ccecb0a436c02921ca3fac13d8e6a1` passed preceding checks and failed only at step 132 because the checker removes all whitespace from the C function body but its expected token still included the space in `return saved_errno`. Production correctly restores `errno = saved_errno` and returns `saved_errno`.
