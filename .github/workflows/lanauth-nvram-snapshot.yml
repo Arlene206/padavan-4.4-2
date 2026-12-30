@@ -13,6 +13,8 @@ on:
       - "trunk/user/shared/src/nvram_transaction_lock.h"
       - "trunk/user/rc/src/auth_kabinet_restart_policy.h"
       - "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/service_start_status.c"
       - "trunk/user/httpd/src/web_ex.c"
       - "trunk/user/httpd/src/httpd_auth_nvram_policy.h"
       - "trunk/user/httpd/src/tests/httpd_auth_nvram_policy.c"
@@ -30,6 +32,8 @@ on:
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/auth_kabinet_restart_policy.h"
       - "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/service_start_status.c"
       - "trunk/user/httpd/src/web_ex.c"
       - "trunk/user/httpd/src/httpd_auth_nvram_policy.h"
       - "trunk/user/httpd/src/tests/httpd_auth_nvram_policy.c"
@@ -66,6 +70,15 @@ jobs:
             -o "$RUNNER_TEMP/httpd-auth-nvram-policy"
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/httpd-auth-nvram-policy"
+      - name: Compile and run shared service launch errno regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/service_start_status.c \
+            -o "$RUNNER_TEMP/service-start-status"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/service-start-status"
       - name: Verify reader and UI writer share one NVRAM transaction
         run: |
           python3 - <<'PY'
@@ -77,6 +90,7 @@ jobs:
           auth = (rc / "auth.c").read_text()
           restart = (rc / "auth_kabinet_restart_policy.h").read_text()
           restart_test = (rc / "tests/auth_kabinet_restart_policy.c").read_text()
+          service_status_test = (rc / "tests/service_start_status.c").read_text()
           net_wan = (rc / "net_wan.c").read_text()
           wan_policy = (rc / "wan_nvram_status_policy.h").read_text()
           wan_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
@@ -117,6 +131,27 @@ jobs:
           assert positions == sorted(positions)
           assert "test_transaction_begin_failure_preserves_daemon" in restart_test
           assert "test_transaction_end_failure_preserves_daemon" in restart_test
+
+          lan_auth_start = body(auth, "auth_kabinet_start_service(void *context, const char *gateway,")
+          lan_auth_eval = lan_auth_start.index('ret = eval("/usr/sbin/lanauth"')
+          lan_auth_errno_clear = lan_auth_start.rfind("errno = 0;", 0, lan_auth_eval)
+          lan_auth_errno_capture = lan_auth_start.index("launch_errno = errno;", lan_auth_eval)
+          lan_auth_failure_gate = lan_auth_start.index("if (ret != 0)", lan_auth_errno_capture)
+          lan_auth_errno_normalize = lan_auth_start.index(
+              "launch_error = rc_service_eval_failure_errno(ret, launch_errno);",
+              lan_auth_failure_gate,
+          )
+          lan_auth_cleanup = lan_auth_start.index("unlink(credential_path)", lan_auth_errno_normalize)
+          lan_auth_errno_restore = lan_auth_start.index("errno = launch_error;", lan_auth_cleanup)
+          lan_auth_failure_return = lan_auth_start.index("return launch_error;", lan_auth_errno_restore)
+          assert lan_auth_errno_clear >= 0
+          assert (
+              lan_auth_errno_clear < lan_auth_eval < lan_auth_errno_capture
+              < lan_auth_failure_gate < lan_auth_errno_normalize
+              < lan_auth_cleanup < lan_auth_errno_restore < lan_auth_failure_return
+          )
+          assert "return ret;" not in lan_auth_start[lan_auth_failure_gate:lan_auth_failure_return]
+          assert "test_eval_child_exit_status_is_not_errno" in service_status_test
 
           assert "auth_eapol_read_config_snapshot(" in auth
           assert "rc_wan_nvram_copy_snapshot(" in auth

@@ -1,3 +1,11 @@
+## 2026-12-29 — Normalize LAN authentication daemon launch failure status
+
+- Caller-backed audit found `auth_kabinet_start_service()` returned the raw positive `eval("/usr/sbin/lanauth")` wait status to `auth_kabinet_restart_with_ops()`, which propagates callback status as the restart error. Arbitrary child exit codes could therefore be exposed as errno values; the subsequent credential-file `unlink()` could also overwrite the launcher errno before the caller reported it.
+- The callback now clears errno before eval, captures it immediately after, normalizes nonzero wait status through `rc_service_eval_failure_errno()`, performs best-effort credential cleanup, and restores the launch error to errno before returning. Cleanup diagnostics cannot replace the primary launcher failure.
+- Extended the LAN-auth NVRAM workflow source contract and added the shared GNU89 ASan/UBSan service-status regression, which covers child exit codes 1, 17, 127 and 255 mapping to `EIO`. No firmware cross-build or router hardware test is claimed.
+
+---
+
 ## 2026-12-29 — Normalize iNIC detached-daemon launcher wait status
 
 - Caller-backed review found `start_inicd_unlocked()` returned raw positive `eval("/sbin/inicd")` child wait status. The public lifecycle wrapper treats positive returns as errno values, so child exit codes such as 1 or 17 could be misreported as `EPERM`/`EEXIST` rather than a generic launcher failure.

@@ -191,7 +191,7 @@ auth_kabinet_start_service(void *context, const char *gateway,
 			  const char *password)
 {
 	char credential_path[128];
-	int status, ret;
+	int status, ret, launch_errno, launch_error, cleanup_errno;
 
 	(void)context;
 	status = auth_kabinet_write_password_file(
@@ -199,18 +199,28 @@ auth_kabinet_start_service(void *context, const char *gateway,
 	if (status != 0)
 		return status;
 
+	errno = 0;
 	if (is_valid_ipv4(gateway))
 		ret = eval("/usr/sbin/lanauth", "-s", gateway,
 			   "-f", credential_path);
 	else
 		ret = eval("/usr/sbin/lanauth", "-f", credential_path);
+	launch_errno = errno;
 
-	if (ret != 0 && unlink(credential_path) != 0 && errno != ENOENT)
-		logmessage("lanauth",
-			   "cannot remove unused private credential file (errno=%d)",
-			   errno);
+	if (ret != 0) {
+		launch_error = rc_service_eval_failure_errno(ret, launch_errno);
+		if (unlink(credential_path) != 0 && errno != ENOENT) {
+			cleanup_errno = errno;
+			logmessage("lanauth",
+				   "cannot remove unused private credential file (errno=%d)",
+				   cleanup_errno);
+		}
+		memset(credential_path, 0, sizeof(credential_path));
+		errno = launch_error;
+		return launch_error;
+	}
 	memset(credential_path, 0, sizeof(credential_path));
-	return ret;
+	return 0;
 }
 
 int start_auth_kabinet(void)
