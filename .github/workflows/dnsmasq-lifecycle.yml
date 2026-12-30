@@ -1170,7 +1170,7 @@ jobs:
           assert "if (owned->count == 0)" in arp_clear
           assert arp_clear.index("dnsmasq_static_arp_snapshot_contains_record") < arp_clear.index(
               'doSystem("arp -i %s -d %s"')
-          stop_locked = function_body(services, "stop_dns_dhcpd_locked(void)")
+          stop_locked = function_body(services, "stop_dns_dhcpd_locked_internal(")
           assert stop_locked.index("arpbind_ethers_snapshot_read(&previous_ethers)") < stop_locked.index(
               "stop_dns_dhcpd_locked_with_snapshot(")
           assert "snapshot_status == 0 ? &previous_ethers : NULL" in stop_locked

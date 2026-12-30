@@ -2042,7 +2042,7 @@ jobs:
           start_public = function_body(service, "start_dns_dhcpd(int is_ap_mode)")
           start_locked = function_body(service, "start_dns_dhcpd_locked(int is_ap_mode)")
           stop_public = function_body(service, "stop_dns_dhcpd(void)")
-          stop_locked = function_body(service, "stop_dns_dhcpd_locked(void)")
+          stop_locked = function_body(service, "stop_dns_dhcpd_locked_internal(")
           restart_public = function_body(service, "restart_dhcpd(void)")
           restart_locked = function_body(service, "restart_dhcpd_locked(void)")
           reload_public = function_body(service, "restart_dns(void)")
@@ -2062,14 +2062,11 @@ jobs:
           assert stop_public.index("dnsmasq_lifecycle_lock_acquire()") < stop_public.index("stop_dns_dhcpd_locked()")
           assert "dnsmasq_lifecycle_lock_finish" in stop_public
           stop_cleanup = function_body(service, "stop_dns_dhcpd_locked_with_snapshot(")
-          stop_internal = function_body(service, "stop_dns_dhcpd_locked_internal(")
           assert "kill_services(svcs, 3, 1)" in stop_cleanup
           assert "dnsmasq_stop_policy_should_clear_arp(status)" in stop_cleanup
           assert "arpbind_clear(previous_ethers)" in stop_cleanup
-          assert "return stop_dns_dhcpd_locked_internal(1);" in stop_locked
-          assert "arpbind_ethers_snapshot_read(&previous_ethers)" in stop_internal
-          assert "snapshot_status == 0 ? &previous_ethers : NULL" in stop_internal
-          assert "restore_arp_on_cleanup_failure" in stop_internal
+          assert "arpbind_ethers_snapshot_read(&previous_ethers)" in stop_locked
+          assert "snapshot_status == 0 ? &previous_ethers : NULL" in stop_locked
           assert restart_public.index("dnsmasq_lifecycle_lock_acquire()") < restart_public.index("restart_dhcpd_locked()")
           assert "dnsmasq_lifecycle_lock_finish" in restart_public
           assert "initial_presence = dnsmasq_process_presence(&scan_error);" in restart_locked
