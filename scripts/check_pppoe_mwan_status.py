@@ -454,7 +454,7 @@ require(
     "RPL2TP session eval must clear stale errno and preserve its normalized failure across daemon cleanup",
 )
 require(
-    '#include "service_start_status.h"' in source
+    '#include "service_start_status.h"' in PPP
     and '#include "service_start_status.h"' in XL2TP_TEST
     and "test_rpl2tp_eval_wait_status_is_not_errno" in XL2TP_TEST
     and "test_rpl2tp_eval_wait_status_is_not_errno() == 0" in XL2TP_TEST
