@@ -1,3 +1,11 @@
+## 2026-12-30 — Exact-SHA optional daemon and handoff validation completed
+
+- Confirmed all three exact push workflows for `4c3fd6383645d5a8f77849a254e43ad103a8686d` PASS: Process inventory/lifecycle #52744291046, HTTPD Authentication/Security #52744291244, and LLTD lifecycle #52744291025. The Process job's optional-daemon policy compile/run step 86 and combined vlmcsd/iperf3 status-propagation source check step 91 passed; the complete job finished successfully.
+- Confirmed the exact documentation commit `b19f25b1cc07ad8a77217ff05a402cc9c8664d63` has 8/8 push workflows PASS, including AI handoff documentation contract #52744976089.
+- On parent production source SHA `b931e82dce57577f511be2d007091c2d0eaa9478`, 42/46 Actions completed successfully; two overlapping jobs were cancelled and revalidated by the passing `4c3fd638...` child workflows. XY-C1 #52744198145 and Wireless DBDC #52744198148 remain IN_PROGRESS; no firmware-build completion claim.
+- Reviewed VPN server callback command-status propagation and found callers convert command failures to -1 with preserved errno; no additional change justified. Targeted follow-up is the `net_wan.c` post-up/post-down hook and `detect.sh` result boundary.
+- No local MIPS/uClibc firmware build, target runtime test or physical-router L4 validation was performed.
+
 ## 2026-12-30 — Normalize optional daemon stop wait statuses; refresh cross-session handoff
 
 - Source commit `b931e82dce57577f511be2d007091c2d0eaa9478` fixes `stop_vlmcsd()` and `stop_iperf3()`: capture the errno from `eval()`, convert child wait/exit status to the common errno-style result, restore errno, then apply the fail-closed process-absence postcondition. Regression coverage exercises child exit values 1/37/127/255, real launcher error ENOENT and stale-errno success.
