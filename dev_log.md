@@ -1,3 +1,12 @@
+## 2026-12-30 — Align USB printer optional-hook first-error checker
+
+- Process lifecycle #52713562338 on exact parent `a92019005a5900775e0525497ad0a758fbca8ff0` failed at `Verify USB printer daemons require confirmed post-exec readiness`, after the Aliddns and PPPoE-MWAN source assertions passed.
+- The workflow compacted `exec_printer_daemons()` but expected `rc_first_service_start_status()`. The actual implementation uses `rc_service_start_record_first_failure(&first_status, &first_errno, start_status, errno)`, preserving both the first nonzero result and its errno across subsequent daemon launches.
+- Updated the source contract to match the production helper and explicitly pin the existing service-status regressions for per-device failure continuation and optional-hook error propagation. The same helper definition and test markers were verified against the fetched parent tree before commit. Production C is unchanged.
+- Exact current parent 9025 USB storage #52713725897 and AI handoff #52713725823 **PASS**. XY-C1 #52713725876 completed host-only with Build/TRX/artifact steps skipped.
+- Production-source L3 advanced: ca447 XY-C1 #52711521771 **PASS** through Build/TRX/artifact upload; artifact #18225495500 is 13,071,606 bytes, SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`. Wireless DBDC #52711521851 on the same exact SHA remained in progress for both board targets.
+- No local full test suite, standalone MIPS/uClibc build or physical-router L4 validation was performed.
+
 ## 2026-12-30 — Correct WireGuard and SmartDNS storage-checker restart contracts
 
 - USB storage hotplug #52713068403 on exact SHA `e470a33e909cf371313397b5acb8196ff6ee7448` failed at step 67 after 66 earlier checks passed. The first failure expected `restart_wireguard()` to call `eval("/usr/bin/wireguard.sh", "restart")` directly.
