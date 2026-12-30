@@ -379,7 +379,6 @@ net_clients_reset(void)
 		return -1;
 	}
 
-	net_clients_release();
 	status = networkmap_write_text_file("/tmp/static_ip.inf", "");
 	if (status == 0)
 		status = networkmap_write_text_file("/tmp/static_ip.num", "0");
@@ -598,7 +597,7 @@ resolve_hostname(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	return 0;
 }
 
-static void
+static int
 arp_proc_fetch(void)
 {
 	FILE *fp;
@@ -606,32 +605,67 @@ arp_proc_fetch(void)
 	char buffer[256], arp_ip[16], arp_if[16];
 	struct in_addr src_addr;
 	unsigned int arp_flags;
+	int header_status = 0, read_status = 0, close_status;
+	int saved_errno = 0, status;
 
+	/*
+	 * Larger subnets rely on /proc/net/arp instead of active full scans.
+	 * Never turn a missing, truncated or unreadable inventory into an empty
+	 * successful client list.
+	 */
+	errno = 0;
 	fp = fopen("/proc/net/arp", "r");
-	if (fp) {
-		// skip first line
-		fgets(buffer, sizeof(buffer), fp);
-		
-		while (fgets(buffer, sizeof(buffer), fp)) {
-			arp_flags = 0;
-			if (sscanf(buffer, "%15s %*s 0x%x %*s %*s %15s", arp_ip, &arp_flags, arp_if) == 3) {
-				if ((arp_flags & 0x02) && strcmp(arp_if, IFNAME_BR) == 0 && inet_aton(arp_ip, &src_addr)) {
-					if (src_addr.s_addr != my_ipaddr.s_addr && is_same_subnet(&src_addr, &my_ipaddr, &my_ipmask)) {
-						item = lookup_client(src_addr.s_addr);
-						if (item) {
-							item->macval = 0;
-							item->staled = 0;
-							item->probed = 1;
-							item->pending = 0;
-							item->skip_ping = 255; // next ping after ~2s
-						}
+	if (!fp) {
+		status = networkmap_arp_proc_table_result(-1, 0, 0, 0, errno);
+		errno = status;
+		return -1;
+	}
+
+	errno = 0;
+	if (fgets(buffer, sizeof(buffer), fp)) {
+		header_status = 1;
+	} else if (ferror(fp)) {
+		header_status = -1;
+		saved_errno = errno > 0 ? errno : EIO;
+	}
+
+	while (header_status > 0) {
+		errno = 0;
+		if (!fgets(buffer, sizeof(buffer), fp)) {
+			if (ferror(fp)) {
+				read_status = -1;
+				saved_errno = errno > 0 ? errno : EIO;
+			}
+			break;
+		}
+
+		arp_flags = 0;
+		if (sscanf(buffer, "%15s %*s 0x%x %*s %*s %15s", arp_ip, &arp_flags, arp_if) == 3) {
+			if ((arp_flags & 0x02) && strcmp(arp_if, IFNAME_BR) == 0 && inet_aton(arp_ip, &src_addr)) {
+				if (src_addr.s_addr != my_ipaddr.s_addr && is_same_subnet(&src_addr, &my_ipaddr, &my_ipmask)) {
+					item = lookup_client(src_addr.s_addr);
+					if (item) {
+						item->macval = 0;
+						item->staled = 0;
+						item->probed = 1;
+						item->pending = 0;
+						item->skip_ping = 255; // next ping after ~2s
 					}
 				}
 			}
 		}
-		
-		fclose(fp);
 	}
+
+	close_status = fclose(fp);
+	if (close_status != 0 && saved_errno == 0)
+		saved_errno = errno > 0 ? errno : EIO;
+	status = networkmap_arp_proc_table_result(
+		0, header_status, read_status, close_status, saved_errno);
+	if (status != 0) {
+		errno = status;
+		return -1;
+	}
+	return 0;
 }
 
 static int
@@ -960,10 +994,11 @@ nmap_iterate(void)
 		if (scan_now == 0) {
 			if (nmap_init() < 0)
 				return -1;
+			net_clients_release();
+			if (scan_block && arp_proc_fetch() < 0)
+				return -1;
 			if (net_clients_reset() < 0)
 				return -1;
-			if (scan_block)
-				arp_proc_fetch();
 		}
 		
 		if (scan_rfc3021_peer_valid) {

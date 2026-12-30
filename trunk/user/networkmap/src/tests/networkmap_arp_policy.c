@@ -33,6 +33,18 @@ networkmap_test_sendto(int fd, const void *buffer, size_t length, int flags,
 }
 
 static void
+test_arp_proc_table_failures_are_not_treated_as_empty_inventory(void)
+{
+	assert(networkmap_arp_proc_table_result(-1, 0, 0, 0, EACCES) == EACCES);
+	assert(networkmap_arp_proc_table_result(-1, 0, 0, 0, 0) == EIO);
+	assert(networkmap_arp_proc_table_result(0, 0, 0, 0, 0) == EPROTO);
+	assert(networkmap_arp_proc_table_result(0, -1, 0, 0, EINTR) == EINTR);
+	assert(networkmap_arp_proc_table_result(0, 1, -1, -1, ENOMEM) == ENOMEM);
+	assert(networkmap_arp_proc_table_result(0, 1, 0, -1, EBADF) == EBADF);
+	assert(networkmap_arp_proc_table_result(0, 1, 0, 0, 0) == 0);
+}
+
+static void
 test_fullscan_send_failure_preserves_errno(void)
 {
 	assert(networkmap_arp_scan_send_status(0, EACCES) == 0);
@@ -437,6 +449,7 @@ main(void)
 	assert(networkmap_arp_socket_fd_needs_duplication(2));
 	assert(!networkmap_arp_socket_fd_needs_duplication(3));
 
+	test_arp_proc_table_failures_are_not_treated_as_empty_inventory();
 	test_socket_so_error_is_propagated_through_errno();
 	test_socket_so_error_rejects_malformed_option_lengths();
 	test_non_arpable_interface_reports_address_family_error();

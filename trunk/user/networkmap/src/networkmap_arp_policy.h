@@ -175,6 +175,25 @@ networkmap_arp_init_config_status(int hardware_address_valid,
 }
 
 /*
+ * A valid /proc/net/arp inventory must have a header and complete without
+ * read or close errors. This is the only discovery source for scan-blocked
+ * large subnets, so failures must not be mistaken for an empty table.
+ */
+static inline int
+networkmap_arp_proc_table_result(int open_status, int header_status,
+				 int read_status, int close_status,
+				 int saved_errno)
+{
+	if (open_status != 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (header_status == 0)
+		return EPROTO;
+	if (header_status < 0 || read_status != 0 || close_status != 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	return 0;
+}
+
+/*
  * recvfrom() may be interrupted by the daemon's flag-only signal handlers or
  * time out after the full scan. Those conditions end this drain pass; other
  * errors are propagated so main can clean up and let the supervisor restart.

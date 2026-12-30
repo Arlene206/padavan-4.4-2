@@ -380,10 +380,23 @@ assert "return nmap_receive_arp();" in iterate_body
 assert "static int\nnmap_iterate(void)" in source
 assert "if (nmap_init() < 0)" in iterate_body
 reset_guard = "if (net_clients_reset() < 0)"
-assert reset_guard in iterate_body and "arp_proc_fetch();" in iterate_body
+proc_guard = "if (scan_block && arp_proc_fetch() < 0)"
+assert reset_guard in iterate_body and proc_guard in iterate_body
+assert "net_clients_release();" in iterate_body
 assert iterate_body.index("if (nmap_init() < 0)") < iterate_body.index(
-    reset_guard
-) < iterate_body.index("if (scan_block)") < iterate_body.index("arp_proc_fetch();")
+    "net_clients_release();"
+) < iterate_body.index(proc_guard) < iterate_body.index(reset_guard)
+assert "net_clients_release();" not in function_body(source, "net_clients_reset(void)")
+
+proc_fetch = function_body(source, "arp_proc_fetch(void)")
+assert "static int\narp_proc_fetch(void)" in source
+assert 'fopen("/proc/net/arp", "r")' in proc_fetch
+assert "networkmap_arp_proc_table_result(" in proc_fetch
+assert "ferror(fp)" in proc_fetch and "fclose(fp)" in proc_fetch
+assert "header_status = 1;" in proc_fetch
+assert "read_status = -1;" in proc_fetch
+assert "if (status != 0)" in proc_fetch and "return -1;" in proc_fetch
+assert "test_arp_proc_table_failures_are_not_treated_as_empty_inventory" in arp_test
 
 main = function_body(source, "main(int argc, char *argv[])")
 fatal_receive = main.index("if (!daemon_exit && nmap_iterate() < 0)")
