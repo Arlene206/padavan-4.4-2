@@ -4196,10 +4196,10 @@ jobs:
           service_status_test = Path("trunk/user/rc/src/tests/service_start_status.c").read_text()
           printer_start_test = service_status_test.split(
               "test_usb_printer_launchers_preserve_first_failure_and_continue(void)", 1
-          )[1].split("\\n}", 1)[0]
+          )[1].split("\n}", 1)[0]
           printer_hook_test = service_status_test.split(
               "test_usb_printer_optional_hook_failure_is_reported_and_core_launches_continue(void)", 1
-          )[1].split("\\n}", 1)[0]
+          )[1].split("\n}", 1)[0]
           assert "rc_service_start_record_first_failure(" in printer_start_test
           assert "rc_service_start_record_first_failure(" in printer_hook_test
           assert "rc_service_system_command_status(256, 0)" in printer_hook_test

@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for the USB-printer first-error regression-strengthening slice: `4cb179698eaf450a41a0f103027545e135f3f315`. The source assertion was corrected at the preceding commit, and the exact-head Process run #52714645076 has passed its first 94 steps so far, including the existing RC status aggregation test and later optional-daemon/lifecycle checks; the full 157-step job remains IN_PROGRESS. This slice replaces status-only USB-printer fixtures with direct tests of the production first-status/errno helper and pins those test calls in the workflow. Frozen backup remains read-only.
+- Main parent SHA for the USB-printer test-body matcher correction: `a130f0b36517540c263a637c2c6b7c92c697407c`. Exact Process #52714645076 on 4cb has since completed **PASS** across all 157 steps. The new a130 test-strengthening commit directly exercises `rc_service_start_record_first_failure()` and adds workflow checks, but review caught a double-escaped Python `\\n` delimiter that widened both extracted test bodies; this commit restores the actual newline boundary before the queued a130 workflows can be treated as proof. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -17,8 +17,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 
 ## Active task
 
-Strengthen the USB-printer status regression to test the production `rc_service_start_record_first_failure()` helper, not merely the older status-only `rc_first_service_start_status()` helper. The just-completed checker repair at `4cb179698eaf450a41a0f103027545e135f3f315` aligns the source contract with the production `exec_printer_daemons()` path. Review found the two pre-existing tests named for USB printer first failure only exercised raw first-status aggregation and never checked the saved errno side channel. The current child commit makes those tests call the real status+errno helper and verifies that positive operation status remains authoritative, the first error is not overwritten by later starts, and an optional shell wait failure is normalized before saving. No production C change.
-
+Correct the workflow's USB-printer test-body extraction boundaries. The a130 workflow matcher used `split("\\n}", 1)`, a literal backslash-n string, instead of a newline delimiter, so it did not isolate the two test function bodies. The C regressions themselves now call `rc_service_start_record_first_failure()` and verify first status/errno preservation plus `system()` wait-status normalization; the checker must assert those calls occur inside the named functions. The previous exact Process run #52714645076 on 4cb passed all 157 steps. The a130 exact-head workflows were queued when this boundary defect was found; this correction needs fresh exact-head Process verification.
 Production integrations reviewed:
 - Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
 - SCUT/MentoHUST scripts retain shell-owned lifecycle locks and identity-bound process checks; RC wrappers return normalized action status.
@@ -35,7 +34,7 @@ The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms
 
 ### Exact-head Actions — current main parent `4cb179698eaf450a41a0f103027545e135f3f315`
 
-- Process lifecycle #52714645076: **IN_PROGRESS** at last query, job #163145094718, 94/157 steps completed with no failed steps. The earlier p910nd checker assertion was passed; USB printer-specific source assertion and child-reap/stop/retry regressions were still pending.
+- Process lifecycle #52714645076: **PASS** on exact 4cb; job #163145094718 completed successfully. This validates the corrected optional-hook source contract and all 157 steps, including USB-printer child-reap/stop/retry regressions. It does not validate the a130 child test-strengthening commit.
 - AI handoff documentation #52714644864, HTTPD #52714644982, MiniUPnP options/NFQUEUE/select/UDP/SSDP/network/lease workflows #52714644833, #52714645029, #52714644858, #52714644936, #52714644905, #52714645039, and 802.1x #52714644869: **PASS** on exact 4cb.
 - The direct errno-side-channel test strengthening below is a new child commit and requires its own Process workflow run.
 
@@ -87,10 +86,10 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve the direct USB-printer errno-side-channel test commit SHA from live `main`; inspect its exact-head Process lifecycle `push` run. Confirm RC boot service-status GNU89/ASan/UBSan regression and the USB printer source contract both pass.
-2. Continue checking Process #52714645076 on parent 4cb: it was IN_PROGRESS at 94/157 steps with no failures, and the USB-printer source assertion had already passed. Its result does not certify the new child test commit.
-3. Recheck Wireless DBDC #52711521851 on exact production SHA ca447; Q10Pro board build passed, 836PRO build was still in progress. ca447 XY-C1 #52711521771 remains PASS with artifact #18225495500 and digest `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`.
-4. Continue caller-backed RC/PID 1 and service lifecycle work while Actions are pending. Preserve no-console bounded reaping, interactive-console shell recovery, first-error errno and fail-closed listener authorization. No production C change is justified by the current USB printer finding.
+1. Resolve this test-body boundary correction's exact SHA from live `main`; inspect the exact-head Process lifecycle `push` run. Confirm the two extracted function bodies are correctly bounded and their direct helper calls are accepted.
+2. The preceding Process run #52714645076 on 4cb completed **PASS** across 157 steps. It validates the USB-printer optional-hook source contract but not the new a130 helper-side-channel test changes or the corrected extraction matcher.
+3. Recheck Wireless DBDC #52711521851 on exact production SHA ca447; Q10Pro board build passed and 836PRO was in progress at last query. ca447 XY-C1 #52711521771 is **PASS** with artifact #18225495500 and SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`.
+4. Continue caller-backed RC/PID 1 and service lifecycle review. Do not change production C without a demonstrated defect; the current USB-printer finding is test-contract coverage only.
 5. Latest production-source L3 remains ca447 (#52711521771, artifact #18225495500). Physical-router L4 remains NOT VERIFIED.
 ## Before context exhaustion
 

@@ -1,3 +1,11 @@
+## 2026-12-30 — Bound USB printer source assertions to actual test functions
+
+- Exact Process lifecycle run #52714645076 on parent `4cb179698eaf450a41a0f103027545e135f3f315` completed **PASS** across all 157 steps, validating the p910nd optional-hook source contract and existing USB printer lifecycle regressions.
+- While reviewing the child test-strengthening commit `a130f0b36517540c263a637c2c6b7c92c697407c`, found its Python test-body matcher used `split("\\n}", 1)`, which searches for a literal backslash followed by n rather than the function's newline/closing brace. It therefore failed to constrain the helper-call assertions to the named test bodies.
+- Corrected both delimiters to Python's newline string `"\n}"`. This is a checker-only correction; the direct first-status/errno C tests remain unchanged.
+- All exact-head a130 Actions had been queued at the time of this review; the new commit requires its own Process run. ca447 XY-C1 L3 remains PASS; Wireless DBDC's 836PRO board build was pending.
+- No product C changed; no physical-router validation.
+
 ## 2026-12-30 — Exercise USB printer first-status and errno aggregation
 
 - Review of the USB printer status tests found a coverage gap: the two tests named for printer first-failure/optional-hook behavior only called `rc_first_service_start_status()`; they did not exercise the production `rc_service_start_record_first_failure()` helper or verify the saved errno side channel.
