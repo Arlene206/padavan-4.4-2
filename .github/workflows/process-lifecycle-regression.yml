@@ -3321,7 +3321,9 @@ jobs:
           link_gate_at = start_lan.index("if (operation_status == 0)", link_prepare_at)
           dhcp_launch_at = start_lan.index("operation_status = start_udhcpc_lan(lan_ifname);")
           assert link_prepare_at < link_gate_at < dhcp_launch_at
-          assert start_lan.count("rc_first_service_start_status(start_status, operation_status)") >= 5
+          start_lan_recorder_count = start_lan.count("rc_service_start_record_first_failure(")
+          assert start_lan_recorder_count >= 5
+          assert "rc_service_lifecycle_restore_errno(start_errno);" in start_lan
           assert "saved_errno != EEXIST" in script_link_policy
           assert "memcmp(existing_target, target, target_length)" in script_link_policy
           assert "test_existing_exact_link_is_idempotent" in script_link_regression
@@ -3647,7 +3649,17 @@ jobs:
               assert operation in bridge_policy_body
           assert "operation_status = config_bridge(is_ap_mode);" in start_lan
           start_lan_compact = "".join(start_lan.split())
-          assert "operation_status=config_bridge(is_ap_mode);start_status=rc_first_service_start_status(start_status,operation_status);returnstart_status;" in start_lan_compact
+          config_call = start_lan_compact.index("operation_status=config_bridge(is_ap_mode);")
+          config_record = start_lan_compact.index(
+              "rc_service_start_record_first_failure(&start_status,&start_errno,operation_status,errno);",
+              config_call,
+          )
+          errno_restore = start_lan_compact.index(
+              "rc_service_lifecycle_restore_errno(start_errno);", config_record
+          )
+          assert config_call < config_record < errno_restore
+          assert "returnstart_status;" in start_lan_compact
+          assert "start_status=rc_first_service_start_status(start_status,operation_status);" not in start_lan_compact
           iptv_compact = "".join(iptv.split())
           assert "bridge_config_status=config_bridge(is_ap_mode);operation_status=bridge_config_status;start_status=rc_first_service_start_status(start_status,operation_status);" in iptv_compact
           assert "return rc_first_service_start_status(start_status, operation_status);" in iptv

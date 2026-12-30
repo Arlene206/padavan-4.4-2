@@ -1,3 +1,9 @@
+## 2026-12-30 — Refresh process-lifecycle LAN startup source contracts
+
+- Process inventory and lifecycle run #52727338927 on `24f994f42d18c22c3ac9a5f6f32de4b07a753027` passed its compiled regression cases through the final source-contract step, then failed at the stale `start_lan()` assertions in `.github/workflows/process-lifecycle-regression.yml`: it still counted five status-only aggregators and required the old `config_bridge()` aggregator.
+- Updated both assertions to verify the current first-failure recorder count, saved-errno restoration, and `config_bridge()` → recorder → errno restore ordering. The LAN production implementation and C regressions were not changed.
+- Re-run Process and XY-C1 on the checker-fix SHA. The checker step had not completed successfully on `24f994f`; this follow-up is a source-contract repair, not a production fix.
+
 ## 2026-12-30 — Align modem/WAN checker with LAN first-error recording
 
 - Exact-head XY-C1 run #52726722171 on 49242f9c2e4cd00c95ea07f00b8d3bfdec763f6f stopped before the firmware build at `scripts/check_modem_wan_start_status.py:1586`: its LAN IPv6 reload assertion still required the removed status-only aggregator. The same run's `service_start_status.c` regression had already compiled and executed successfully.
