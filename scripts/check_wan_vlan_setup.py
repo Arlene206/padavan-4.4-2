@@ -229,6 +229,13 @@ for begin, end, label in (
             "rc_service_lifecycle_restore_errno(config_failure_errno);" in failure_region and
             "return abort_status;" in failure_region,
             label + " failure must preserve errno while publishing the WAN error marker")
+    elif label == "TCP SYN-cookie policy":
+        require(
+            "abort_status = wan_start_abort_with_remote_service_status(" in failure_region and
+            "if (wan_start_status < 0 && wan_start_failure_errno > 0)" in failure_region and
+            "rc_service_lifecycle_restore_errno(wan_start_failure_errno);" in failure_region and
+            "return abort_status;" in failure_region,
+            label + " failure must restore the original sysctl errno after publishing the WAN error marker")
     else:
         require("return wan_start_abort_with_remote_service_status(" in failure_region,
                 label + " failure must publish the WAN error marker before returning")

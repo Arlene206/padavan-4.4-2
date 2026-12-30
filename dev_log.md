@@ -1,3 +1,10 @@
+## 2026-12-29 — Align WAN VLAN source contract with errno-preserving abort
+
+- The WAN route regression suite found that `check_wan_vlan_setup.py` still required the TCP SYN-cookie failure branch to return the error-marker helper directly. The source now stores the published status, restores the original raw-sysctl errno after marker publication, and then returns it.
+- Updated the checker to enforce the new ordering and the guarded restoration rather than the obsolete direct-return shape. The exact-SHA WAN run for the initial caller fix failed only at this stale assertion; its preceding policy compilation and WAN tests passed. The next exact-SHA run will validate the corrected checker and the errno-policy follow-up.
+  
+---
+
 ## 2026-12-29 — Preserve the first errno across independent sysctl writes
 
 - The WAN startup caller can only snapshot errno after `set_igmp_mld_version()` / `set_tcp_syncookies()` returns, but those helpers attempt multiple independent sysctl writes and preserve only the first status. A later failed write could overwrite errno from the first raw `-1`, so caller-side capture alone was insufficient.
