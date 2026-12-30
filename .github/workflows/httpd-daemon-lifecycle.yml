@@ -195,7 +195,7 @@ jobs:
           launcher = start.index("launch_status = _eval(httpd_argv, NULL, 0, NULL);")
           launcher_failure = start.index("if (launch_status != 0)", launcher)
           launcher_errno_capture = start.index(
-              "launch_errno = rc_service_start_failure_errno(launch_status, errno);",
+              "launch_errno = rc_service_eval_failure_errno(launch_status, errno);",
               launcher_failure,
           )
           launcher_errno_restore_before_log = start.index(
