@@ -521,7 +521,7 @@ assert (
 # Partial-tunnel link, route and address cleanup each preserve the callback
 # errno for diagnostics without changing the original startup failure errno.
 partial_link = sit_direct_compact.index(
-    'errno=0;cleanup_status=eval("ip","link","set","dev",IFNAME_SIT,"down");'
+    'errno=0;cleanup_status=WAN6_EVAL_STATUS(eval("ip","link","set","dev",IFNAME_SIT,"down"));'
 )
 partial_link_capture = sit_direct_compact.index(
     "cleanup_error_errno=cleanup_status!=0?(cleanup_status>0?cleanup_status:(errno>0?errno:EIO)):0;",
