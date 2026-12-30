@@ -120,3 +120,10 @@ jobs:
           pppoe_flag = '\x'
           EOF
           run_parser reject-pppoe "$pppoe_flag_bad"
+
+          # fopen(directory, "r") succeeds on Linux, but fgets() fails with EISDIR.
+          # Treat a stream read error as invalid input, not as normal end-of-file.
+          read_error_path="$RUNNER_TEMP/dogcom-config-read-error"
+          mkdir "$read_error_path"
+          run_parser reject-dhcp "$read_error_path"
+          run_parser reject-pppoe "$read_error_path"

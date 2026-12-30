@@ -1,3 +1,11 @@
+## 2026-12-31 02:51 UTC+8 — Reject Dogcom configuration stream read errors
+
+- Review of the patched Dogcom `config_parse()` found that its loop terminated on `fgets() == NULL` and returned success without checking `ferror(ptr_file)`. A filesystem read error could be mistaken for normal EOF and a truncated DHCP/PPPoE configuration accepted.
+- The package patch now clears `errno` before the read loop, checks the stream error indicator after it, preserves the read errno (using `EIO` if the stream reports an error without errno) across `fclose()`, and returns `-1`. Existing recognized-key parser-error handling remains unchanged.
+- Extended the Dogcom ASan/UBSan workflow: create a directory and pass it as a config path. On Linux, `fopen(directory, "r")` succeeds but stream reading fails with `EISDIR`; both DHCP and PPPoE harness modes must reject it. Updated the Makefile already-patched sentinel so older extracted source cannot skip the new errno/ferror guard.
+- Exact USB/MBIM checker SHA `a48a7bf46a55d45d9750022ec57897acfefe62c4` passed USB #52815718172, AI docs #52815718300, HTTPD #52815718126, 802.1x #52815718185 and all triggered MiniUPnP regressions. New Dogcom source-patch workflow requires exact-head Actions; no local package build, firmware L3 or router L4 claim.
+- Paths: `trunk/user/dogcom/dogcom-cli-argument-safety.patch`, `trunk/user/dogcom/Makefile`, `.github/workflows/dogcom-cli-argument-safety.yml`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `a48a7bf46a55d45d9750022ec57897acfefe62c4`.
+
 ## 2026-12-31 02:44 UTC+8 — Align MBIM source checker with resetUSB return type
 
 - Exact USB run #52815304672 on `d41dcfbf35266205aa411a6a3ba8dbdfccebc7ab` reached the final Python source-contract step after dispatcher compilation, production GNU89/libusb syntax, the full C ASan/UBSan decision-table harness and POSIX wrapper syntax all passed.

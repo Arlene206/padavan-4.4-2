@@ -22,7 +22,10 @@ patch_test: extract_test
 		grep -Fq 'if (value == NULL)' $(SRC_NAME)/configparse.c && \
 		grep -Fq 'static int parse_hex_values(' $(SRC_NAME)/configparse.c && \
 		grep -Fq 'static int copy_config_value(' $(SRC_NAME)/configparse.c && \
-		grep -Fq 'static int parse_mac_value(' $(SRC_NAME)/configparse.c; then \
+		grep -Fq 'static int parse_mac_value(' $(SRC_NAME)/configparse.c && \
+		grep -Fq '#include <errno.h>' $(SRC_NAME)/configparse.c && \
+		grep -Fq 'if (ferror(ptr_file))' $(SRC_NAME)/configparse.c && \
+		grep -Fq 'saved_errno = errno > 0 ? errno : EIO' $(SRC_NAME)/configparse.c; then \
 		echo "dogcom CLI and config parser safety patches already applied"; \
 	else \
 		patch -N -p1 -d $(SRC_NAME) < $(THISDIR)/dogcom-cli-argument-safety.patch; \

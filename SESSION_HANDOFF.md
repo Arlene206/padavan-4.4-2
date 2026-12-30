@@ -60,10 +60,12 @@ This repository is one continuing development stream across GPT conversations. R
 - The two fixture defects were corrected: sentinel printf now writes a real newline, and the unreadable-proc directory is injected after fixture initialization then removed/restored after the service invocation.
 - Exact NFS start/reload #52809635196 and the embedded storage-hotplug NFS regression #52809635309 both PASS on parent `05c3523439ce4a150bc9b66d23abf696dde23e77`. The negative cases verify fail-closed behavior without modifying exports/recovery state or proceeding to mounts/exportfs. This is host Actions coverage, not physical NFS runtime or firmware L3/L4 validation.
 
-### Dogcom DHCP/PPPoE config parser bounds and token validation — HOST/ACTIONS PASS
+### Dogcom DHCP/PPPoE config parser bounds and token validation — READ-ERROR PROPAGATION PENDING
 
 - The package patch adds capacity-checked copies for fixed-size string fields, strict one-/two-byte hexadecimal parsing, exact `0x` + 12-hex-digit MAC validation, and error propagation for malformed recognized values. Blank/key-only lines and valid DHCP/PPPoE input remain supported.
 - Exact Dogcom workflow #52809468272 PASS on the dispatch-fix tree: the package build, C harness, valid config tests and malformed AUTH_VERSION/MAC/oversized-server/empty-PPPoE-hex cases under ASan/UBSan succeeded.
+- New source defect: `config_parse()` used `while (fgets(...))` and returned success after the loop without checking `ferror(ptr_file)`. A read I/O failure was therefore indistinguishable from clean EOF, allowing a partial DHCP/PPPoE file to be accepted. The patch now clears errno before reading, checks the stream error indicator, preserves the read errno (falling back to EIO) across fclose and returns failure. The ASan/UBSan workflow now opens a directory as a config stream and requires both DHCP and PPPoE modes to reject the resulting EISDIR read error.
+- The Dogcom package/sanitizer workflow must pass on the new exact source SHA; no local package build, firmware L3 or router L4 claim.
 - No local compiler run or MIPS firmware L3 / router L4 claim.
 
 ### USB modeswitch transfer correctness — RESET API AND C TESTS PASS; FINAL MBIM SOURCE-CHECK FIX PENDING
@@ -93,11 +95,11 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA USB modeswitch Actions for the MBIM source-boundary checker fix. SHA `d41dcfbf35266205aa411a6a3ba8dbdfccebc7ab` passed dispatcher compile, production GNU89/libusb compile, ASan/UBSan policy regressions and POSIX shell syntax; Python contract failed at line 723 because it still sliced MBIM code up to `void resetUSB`. The API is now `int resetUSB(void)`.
-2. Confirm the checker MBIM scanner ends at the status-returning reset definition and all final Python source-contract checks pass; reset declaration, reset return gate and reset decision-table assertions are already aligned.
-3. Exact d41 checks: USB #52815304672 checker-only FAIL; AI docs #52815304691, 802.1x #52815304685, HTTPD #52815304682 and triggered MiniUPnP checks PASS. No firmware L3 evidence is attached to this checker/docs SHA.
-4. Same exact-source XY-C1 Build + TRX verification + artifact upload are required before firmware L3; physical router L4 remains NOT VERIFIED.
-5. Continue independent work while Actions are pending. Commit a complete tree once and CAS update main with `force:false`, `expected_sha`; keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
+1. Inspect the exact-head Dogcom package/sanitizer workflow for the config-stream read-error fix. The regression passes a directory to `config_parse()` in DHCP and PPPoE modes and must fail closed on `ferror()`, preserving the read errno across stream close.
+2. Confirm the Makefile idempotence sentinel requires `errno.h`, `ferror(ptr_file)` and the saved-errno fallback; valid DHCP/PPPoE files and malformed recognized fields remain covered.
+3. USB modeswitch reset/MBIM checker SHA `a48a7bf46a55d45d9750022ec57897acfefe62c4` passed USB #52815718172, AI docs #52815718300, HTTPD #52815718126, 802.1x #52815718185 and triggered MiniUPnP regressions. These are host/test checks, not firmware L3 evidence.
+4. Continue another independent source defect while Actions are pending. Use one complete Git tree/commit and update main with `force:false` + `expected_sha`; keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
+5. No MIPS firmware L3 or physical router L4 claim without exact production Build/TRX/artifact and hardware evidence.
 
 ## Mandatory handoff checkpoint
 
