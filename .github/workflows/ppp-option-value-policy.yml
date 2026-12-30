@@ -338,7 +338,6 @@ jobs:
           )
           for ccp_line in rc_ccp_lines:
               assert launch.index(ccp_line) < custom_options
-              assert vpn_client.index(ccp_line) < vpnc_custom_options
           assert "ppp_option_text_escape_alloc(custom_options," in vpn_client
           assert "&pending.pppd_options) != 0" in vpn_client
           vpnc_user_line = "fprintf(fp, \"user '%s'\\n\", config.user_line)"
@@ -348,6 +347,8 @@ jobs:
           vpnc_generated_password = vpn_client.index(vpnc_password_line)
           vpnc_custom_options = vpn_client.index(vpnc_options_line)
           assert vpnc_generated_user < vpnc_generated_password < vpnc_custom_options
+          for ccp_line in rc_ccp_lines:
+              assert vpn_client.index(ccp_line) < vpnc_custom_options
           # Both occurrences share options-file priority; PPPD rejects only
           # strictly lower-priority replacements, so equal-priority text wins.
           assert "if (prio < mainopt->priority)" in pppd_options
