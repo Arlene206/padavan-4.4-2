@@ -433,4 +433,36 @@ nfs_export_write = nfs_start.index("write_nfsd_exports()")
 assert nfs_authorization < nfs_export_write
 assert "if(authorization_status!=0)returnauthorization_status;" in nfs_start
 
-print("Remote VPN listener runtime firewall/AP revocation and WAN-mode transition contract: PASS")
+restore_policy = body(POLICY, "firewall_startup_policy_remote_listener_restore_required(")
+assert "restart_pending != 0" in restore_policy
+assert "runtime_start_allowed == 1" in restore_policy
+
+assert "static int vpn_server_runtime_restart_pending;" in SERVICES
+runtime_setter = body(
+    SERVICES, "services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)"
+)
+assert "vpn_server_boot_start_allowed != 1" in runtime_setter
+assert "vpn_server_runtime_restart_pending = 0;" in runtime_setter
+assert "vpn_server_runtime_restart_pending = 1;" in runtime_setter
+assert "if (vpn_server_boot_start_allowed == 1)" in runtime_setter
+
+runtime_refresh = body(
+    SERVICES, "services_refresh_protected_listeners_runtime_policy("
+)
+refresh_compact = compact(runtime_refresh)
+restore_gate = refresh_compact.index(
+    "firewall_startup_policy_remote_listener_restore_required("
+)
+restore_vpn = refresh_compact.index("vpn_restore_start_status=start_vpn_server();")
+restore_record = refresh_compact.index(
+    "rc_service_start_record_first_failure(", restore_vpn
+)
+assert restore_gate < restore_vpn < restore_record
+assert "wireguard_restore_start_status=start_wireguard();" in refresh_compact
+assert "if(remote_restore_status==0)vpn_server_runtime_restart_pending=0;" in refresh_compact
+assert "retry remains pending" in runtime_refresh
+assert "test_remote_listener_runtime_recovery_restarts_only_after_grant" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
+print("Remote VPN listener runtime firewall/AP revocation, recovery and WAN-mode transition contract: PASS")

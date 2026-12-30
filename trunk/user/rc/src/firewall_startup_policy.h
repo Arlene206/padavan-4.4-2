@@ -386,6 +386,17 @@ firewall_startup_policy_protected_listener_runtime_refresh_allowed(
 }
 
 /*
+ * Runtime-revoked remote listeners need recovery only after the authorization
+ * marker has been successfully republished for a verified router firewall.
+ */
+static inline int
+firewall_startup_policy_remote_listener_restore_required(
+	int restart_pending, int runtime_start_allowed)
+{
+	return restart_pending != 0 && runtime_start_allowed == 1;
+}
+
+/*
  * Remote VPN listeners require immutable boot WAN/firewall authorization
  * and a currently verified router mode and core firewall.
  */

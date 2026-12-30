@@ -280,6 +280,15 @@ test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall(void)
 }
 
 static void
+test_remote_listener_runtime_recovery_restarts_only_after_grant(void)
+{
+	assert(!firewall_startup_policy_remote_listener_restore_required(0, 1));
+	assert(!firewall_startup_policy_remote_listener_restore_required(1, 0));
+	assert(firewall_startup_policy_remote_listener_restore_required(1, 1));
+	assert(firewall_startup_policy_remote_listener_restore_required(2, 1));
+}
+
+static void
 test_remote_listener_start_requires_live_router_mode(void)
 {
 	assert(firewall_startup_policy_remote_listener_start_status(1, 0, 0) == 0);
@@ -639,6 +648,7 @@ main(void)
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
 	test_remote_listener_start_requires_live_router_mode();
+	test_remote_listener_runtime_recovery_restarts_only_after_grant();
 	test_runtime_listener_mode_state_matches_only_contained_mode();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();

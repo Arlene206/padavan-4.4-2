@@ -66,6 +66,8 @@ static int upnp_runtime_start_allowed;
 static int vpn_server_boot_start_allowed;
 /* Runtime revocation is separate from immutable boot authorization. */
 static int vpn_server_runtime_start_allowed;
+/* A later verified firewall grant must retry listeners stopped by revocation. */
+static int vpn_server_runtime_restart_pending;
 /* Wildcard-bound administrative listeners also require a verified router firewall. */
 static int protected_listeners_boot_start_allowed;
 /* Immutable boot context prevents the AP exception leaking into router mode. */
@@ -131,10 +133,20 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	int allow_upnp = upnp_authorization_status == 0;
 	int stop_status, remote_stop_status, upnp_stop_status = 0;
 	int stop_errno, remote_stop_errno, upnp_stop_errno = 0;
+	int remote_restore_status = 0, remote_restore_errno = 0;
+	int vpn_restore_start_status, vpn_restore_start_errno;
+#if defined(APP_WIREGUARD)
+	int wireguard_restore_start_status, wireguard_restore_start_errno;
+#endif
+	int remote_restore_required;
 	int incoming_errno = errno;
 
 	protected_listeners_boot_start_allowed = allow_listeners;
 	services_set_vpn_server_runtime_start_allowed(allow_remote_listeners);
+	remote_restore_required =
+		firewall_startup_policy_remote_listener_restore_required(
+			vpn_server_runtime_restart_pending,
+			vpn_server_runtime_start_allowed);
 	services_set_upnp_runtime_start_allowed(allow_upnp);
 	errno = 0;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
@@ -152,6 +164,35 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		errno = 0;
 		upnp_stop_status = stop_upnp();
 		upnp_stop_errno = errno;
+	}
+	/*
+	 * A successful firewall/mode refresh must restore daemons previously
+	 * stopped by a runtime revocation. Firewall helpers close and reopen the
+	 * authorization marker before returning, so keep an independent pending
+	 * latch rather than relying on a simple old/new authorization comparison.
+	 */
+	if (remote_restore_required) {
+		errno = 0;
+		vpn_restore_start_status = start_vpn_server();
+		vpn_restore_start_errno = errno;
+		rc_service_start_record_first_failure(
+			&remote_restore_status, &remote_restore_errno,
+			vpn_restore_start_status, vpn_restore_start_errno);
+#if defined(APP_WIREGUARD)
+		errno = 0;
+		wireguard_restore_start_status = start_wireguard();
+		wireguard_restore_start_errno = errno;
+		rc_service_start_record_first_failure(
+			&remote_restore_status, &remote_restore_errno,
+			wireguard_restore_start_status,
+			wireguard_restore_start_errno);
+#endif
+		if (remote_restore_status == 0)
+			vpn_server_runtime_restart_pending = 0;
+		else
+			logmessage(LOGNAME,
+				   "remote VPN listener recovery after firewall authorization grant failed (status=%d errno=%d); retry remains pending",
+				   remote_restore_status, remote_restore_errno);
 	}
 	if (!allow_listeners)
 		logmessage(LOGNAME,
@@ -233,11 +274,15 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			rc_service_lifecycle_restore_errno(upnp_stop_errno);
 		else
 			errno = upnp_stop_errno;
+	} else if (remote_restore_status != 0) {
+		rc_service_lifecycle_restore_errno(remote_restore_errno);
 	} else {
 		errno = incoming_errno;
 	}
 	return rc_first_service_start_status(
-		stop_status, rc_first_service_start_status(remote_stop_status, upnp_stop_status));
+		stop_status, rc_first_service_start_status(
+			remote_stop_status, rc_first_service_start_status(
+				upnp_stop_status, remote_restore_status)));
 }
 
 /*
@@ -538,9 +583,16 @@ services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)
 		allow_vpn_server_start == 1 && vpn_server_boot_start_allowed == 1;
 	int publish_errno;
 
+	if (vpn_server_boot_start_allowed != 1)
+		vpn_server_runtime_restart_pending = 0;
+	else if (!runtime_allowed)
+		vpn_server_runtime_restart_pending = 1;
+
 	if (services_publish_vpn_server_runtime_authorization(runtime_allowed) != 0) {
 		publish_errno = errno ? errno : EIO;
 		vpn_server_runtime_start_allowed = 0;
+		if (vpn_server_boot_start_allowed == 1)
+			vpn_server_runtime_restart_pending = 1;
 		logmessage(LOGNAME,
 			   "cannot publish WireGuard runtime authorization; refusing remote VPN startup (errno=%d)",
 			   publish_errno);
