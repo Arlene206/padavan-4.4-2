@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 
 /*
  * Linux releases a descriptor even when close(2) reports EINTR. Invalidate
@@ -224,6 +225,20 @@ storage_optware_ubi_detach_complete(int before, int after)
 	return (before == STORAGE_OPTWARE_STOP_ABSENT ||
 		before == STORAGE_OPTWARE_STOP_RUNNING) &&
 		after == STORAGE_OPTWARE_STOP_ABSENT;
+}
+
+/*
+ * If full-mask restoration fails after stop temporarily unblocks SIGCHLD
+ * to reap PID 1's adopted hook zombies, restore SIGCHLD to its saved state.
+ */
+static inline int
+storage_optware_sigchld_restore_how(int old_membership)
+{
+	if (old_membership == 0)
+		return SIG_UNBLOCK;
+	if (old_membership == 1)
+		return SIG_BLOCK;
+	return -1;
 }
 
 /*

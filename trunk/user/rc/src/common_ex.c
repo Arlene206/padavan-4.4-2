@@ -2082,6 +2082,9 @@ stop_rwfs_optware(void)
 	int attempt;
 	int result;
 	int saved_errno;
+	int restore_status;
+	int restore_how;
+	int fallback_errno;
 
 	sigemptyset(&child_mask);
 	sigaddset(&child_mask, SIGCHLD);
@@ -2253,8 +2256,28 @@ stop_rwfs_optware(void)
 	}
 
 	if (sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0) {
-		rwfs_optware_record_stop_error(&stop_status, errno);
-		logmessage(LOGNAME, "cannot restore SIGCHLD mask after stopping MTD Optware startup (errno %d)", errno);
+		restore_status = errno > 0 ? errno : EIO;
+		rwfs_optware_record_stop_error(&stop_status, restore_status);
+		/* PID 1 may have unblocked SIGCHLD above to reap adopted hook zombies. */
+		errno = 0;
+		restore_how = storage_optware_sigchld_restore_how(
+			sigismember(&old_mask, SIGCHLD));
+		if (restore_how < 0) {
+			fallback_errno = errno > 0 ? errno : EIO;
+			rwfs_optware_record_stop_error(&stop_status, fallback_errno);
+			logmessage(LOGNAME,
+				   "cannot inspect prior SIGCHLD mask after Optware stop (errno %d)",
+				   fallback_errno);
+		} else if (sigprocmask(restore_how, &child_mask, NULL) != 0) {
+			fallback_errno = errno > 0 ? errno : EIO;
+			rwfs_optware_record_stop_error(&stop_status, fallback_errno);
+			logmessage(LOGNAME,
+				   "cannot restore prior SIGCHLD delivery after Optware stop (errno %d)",
+				   fallback_errno);
+		}
+		logmessage(LOGNAME,
+			   "cannot restore full SIGCHLD mask after stopping MTD Optware startup (errno %d)",
+			   restore_status);
 	}
 
 	result = storage_optware_stop_policy_result(worker_presence, group_presence,

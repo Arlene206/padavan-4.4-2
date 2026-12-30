@@ -491,6 +491,14 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 }
 
 static void
+test_sigchld_mask_restore_fallback_preserves_prior_state(void)
+{
+	assert(storage_optware_sigchld_restore_how(0) == SIG_UNBLOCK);
+	assert(storage_optware_sigchld_restore_how(1) == SIG_BLOCK);
+	assert(storage_optware_sigchld_restore_how(-1) == -1);
+}
+
+static void
 test_result_pipe_read_errors_preserve_worker_ownership(void)
 {
 	assert(storage_optware_start_read_error_result(EAGAIN) ==
@@ -565,6 +573,7 @@ main(void)
 	test_control_pipe_keeps_worker_group_alive_until_release();
 	test_sigchld_reaper_cannot_consume_worker_before_publication();
 	test_sigchld_reaper_clears_killed_group_zombies();
+	test_sigchld_mask_restore_fallback_preserves_prior_state();
 	test_result_pipe_read_errors_preserve_worker_ownership();
 	assert(storage_optware_start_decode_result(-1, 0) ==
 	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);

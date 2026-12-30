@@ -1061,6 +1061,33 @@ require(rc_common.count("static void rwfs_optware_schedule_result_poll(void);") 
         rc_common.count("rwfs_optware_schedule_result_poll(void)") == 2,
         "Optware result poll must have exactly one prototype and one definition")
 
+mtd_stop = c_function_body(rc_common, "stop_rwfs_optware(void)")
+restore_mask_at = mtd_stop.index(
+    "if (sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0)"
+)
+restore_errno_at = mtd_stop.index(
+    "restore_status = errno > 0 ? errno : EIO;", restore_mask_at
+)
+restore_how_at = mtd_stop.index(
+    "storage_optware_sigchld_restore_how(", restore_errno_at
+)
+restore_membership_at = mtd_stop.index(
+    "sigismember(&old_mask, SIGCHLD)", restore_how_at
+)
+restore_fallback_at = mtd_stop.index(
+    "sigprocmask(restore_how, &child_mask, NULL)", restore_membership_at
+)
+require(restore_mask_at < restore_errno_at < restore_how_at <
+        restore_membership_at < restore_fallback_at and
+        "if (restore_how < 0)" in mtd_stop[restore_how_at:restore_fallback_at] and
+        "else if (sigprocmask(restore_how, &child_mask, NULL) != 0)" in mtd_stop and
+        "storage_optware_sigchld_restore_how" in optware_policy and
+        "return SIG_UNBLOCK;" in optware_policy and "return SIG_BLOCK;" in optware_policy and
+        "storage_optware_sigchld_restore_how(0) == SIG_UNBLOCK" in optware_policy_test and
+        "storage_optware_sigchld_restore_how(1) == SIG_BLOCK" in optware_policy_test and
+        "storage_optware_sigchld_restore_how(-1) == -1" in optware_policy_test,
+        "Optware stop must restore the caller's prior SIGCHLD state if full-mask restoration fails")
+
 mtd_retry = c_function_body(rc_common, "retry_rwfs_optware(void)")
 mtd_retry_auth = mtd_retry.index(
     'services_protected_listener_start_status("MTD Optware services")'
