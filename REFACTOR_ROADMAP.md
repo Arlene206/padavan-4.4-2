@@ -1,3 +1,8 @@
+## 2026-12-30 — PPPoE-MWAN orphan private-table cleanup (HOST/ACTIONS PASS; XY-C1 PENDING)
+
+- Commit `071050683167d9d4673d1ed08ec4b0e4b07eec9f` recovers reserved per-peer route tables left behind when both rule creation and rollback flush fail. Normal reconciliation and rollback inventory all route tables before selector cleanup; inventory errors fail closed.
+- Exact-SHA PPPoE-MWAN #52824064258, WAN route/source contract #52824064329, WAN DHCP callback #52824064294, HTTPD #52824064405 and Process inventory #52824064315 PASS. XY-C1 #52824068828 remains IN_PROGRESS at Build; no TRX/artifact/L3 claim. Physical L4 NOT VERIFIED.
+
 ## 2026-12-30 — Dynamic DHCP remote-listener readiness (CLOSED — exact-source L3 PASS)
 
 - Source SHA `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` separates dynamic IPoE remote-listener readiness from aggregate best-effort WAN diagnostics. A configured interface with a verified background DHCP launch remains eligible while the first lease is pending; interface/WAN-marker/DHCP failures remain fail closed.

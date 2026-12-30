@@ -1,3 +1,11 @@
+## 2026-12-30 — Recover orphaned PPPoE-MWAN private route tables
+
+- Fixed the rollback gap where a private route table could survive after `ip rule add` and the rollback table flush both failed. Later cleanup previously enumerated only fwmark rules, so a table without a selector became undiscoverable.
+- Added strict recognition of the reserved PPPoE-MWAN table IDs and inventory via `ip route show table all` before rule cleanup on both rollback and normal reconciliation. Route inventory or table-flush errors fail closed.
+- Added injected rule-add + rollback-flush failure coverage, next-event orphan discovery/recovery ordering, and route-inventory failure coverage; updated the Python source contract.
+- Exact SHA `071050683167d9d4673d1ed08ec4b0e4b07eec9f`: PPPoE-MWAN lifecycle #52824064258, WAN route/source contract #52824064329, WAN DHCP callback #52824064294, HTTPD #52824064405 and Process inventory #52824064315 PASS. XY-C1 #52824068828 remains IN_PROGRESS at Build XY-C1; TRX/artifact not yet reached. No local compile/build, firmware L3 or physical-router L4 claim.
+- Paths: `trunk/user/pppoe/detect.sh`, `trunk/user/pppoe/tests/detect_status.sh`, `scripts/check_pppoe_mwan_status.py`. Parent SHA: `be5ada98ed362c6c9e8d8cfc8730576007f96eb4`.
+
 ## 2026-12-31 02:56 UTC+8 — Verify Dogcom read-error regression and update checkpoint
 
 - Exact source SHA `f7a0ae739c14c51fa98e7756864013acbc72ceff` Dogcom workflow #52816534145 completed SUCCESS. Job steps confirm the package patch applied and built, CLI path rejection passed, and the ASan/UBSan parser harness executed the newly added directory-stream tests for both DHCP and PPPoE modes without failure.

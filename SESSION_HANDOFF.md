@@ -7,13 +7,25 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main: `f7a0ae739c14c51fa98e7756864013acbc72ceff`. Dogcom read-error fix exact workflow #52816534145 PASS (package patch build, C ASan/UBSan parser tests including both DHCP/PPPoE directory/EISDIR rejection cases); Process inventory #52816534176 PASS; workflow file-size guard #52816534171 PASS; HTTPD #52816534177 PASS; 802.1x #52816534198 PASS; AI docs #52816534175 PASS; all five triggered MiniUPnP regressions PASS. XY-C1 #52816534105 and Wireless DBDC #52816534157 remain IN_PROGRESS; firmware L3 for this source SHA is NOT YET VERIFIED. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; physical-router L4 NOT VERIFIED.
+- Main: `071050683167d9d4673d1ed08ec4b0e4b07eec9f` — `fix(pppoe): recover orphaned multi-wan route tables`. Exact-SHA PPPoE-MWAN lifecycle #52824064258 PASS; WAN route/source-contract #52824064329 PASS; WAN DHCP callback #52824064294 PASS; HTTPD #52824064405 PASS; Process inventory #52824064315 PASS. XY-C1 firmware #52824068828 remains IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload have not started, so firmware L3 is NOT VERIFIED. No local compiler/build was run. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only; physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
 - Preserve GNU89, MIPS/uClibc ABI, board compatibility, startup ordering, fail-closed behavior and rollback semantics.
 - Product SHA `3e6074e...` has exact-source GitHub Actions PASS, including XY-C1 Build/TRX/artifact and both Wireless DBDC board builds (L3 verified). No local cross-build was run; physical-router L4 remains NOT VERIFIED.
 ## Active task
+
+### PPPoE-MWAN orphan private-table recovery — HOST/ACTIONS PASS; XY-C1 PENDING
+
+- Defect: if a per-peer `ip route replace ... table 210` succeeded but the matching `ip rule add` failed, and rollback's table flush also failed, the next WAN event could not discover the orphan table because cleanup enumerated only policy rules.
+- Commit `071050683167d9d4673d1ed08ec4b0e4b07eec9f` adds strict reserved-table ID parsing and inventories `ip route show table all` before selector cleanup, both on ordinary reconciliation and rollback. Inventory/flush errors remain fail closed.
+- Regression injects rule-add and rollback-flush failures, verifies the orphan route remains without a selector, then verifies the next reconciliation discovers and flushes it before replacing the gateway. It also injects route-inventory failure and verifies no new firewall policy is published.
+- Exact SHA host Actions: PPPoE-MWAN lifecycle #52824064258 PASS; WAN route/source contract #52824064329 PASS; WAN DHCP callback #52824064294 PASS; HTTPD #52824064405 PASS; Process inventory #52824064315 PASS. XY-C1 #52824068828 is still building at `Build XY-C1`; no TRX/artifact/L3 claim yet.
+- Changed paths: `trunk/user/pppoe/detect.sh`, `trunk/user/pppoe/tests/detect_status.sh`, `scripts/check_pppoe_mwan_status.py`. No local test or MIPS build was run. Physical-router L4 NOT VERIFIED.
+
+### Next first action
+
+Poll exact XY-C1 run #52824068828 for SHA `071050683167d9d4673d1ed08ec4b0e4b07eec9f`; verify Build, TRX and uploaded artifact. If any step fails, inspect its job log and repair before claiming firmware L3. Continue with an independent source/test task while the run is pending.
 
 ### Dynamic DHCP remote-listener readiness — CLOSED
 
