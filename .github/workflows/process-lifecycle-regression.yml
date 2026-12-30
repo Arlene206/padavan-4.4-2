@@ -4195,6 +4195,47 @@ jobs:
               assert marker in reap_test
           assert "return exec_error;" not in launcher
 
+          def assert_status_errno_after_log(section, message, status_name):
+              log_at = section.index(message)
+              restore_at = section.index("errno = " + status_name + ";", log_at)
+              return_at = section.index("return " + status_name + ";", restore_at)
+              assert log_at < restore_at < return_at
+
+          u2ec = source.split("start_u2ec(void)", 1)[1].split(
+              "stop_u2ec(void)", 1
+          )[0]
+          for message, name in (
+              ("cannot read u2ec_enable", "setting_status"),
+              ("invalid u2ec_enable selector", "setting_status"),
+              ("u2ec exec failed", "start_status"),
+              ("u2ec started but runtime marker publication failed", "marker_status"),
+          ):
+              assert_status_errno_after_log(u2ec, message, name)
+
+          lpd = source.split("start_lpd(void)", 1)[1].split(
+              "stop_lpd(void)", 1
+          )[0]
+          for message, name in (
+              ("cannot read lprd_enable", "setting_status"),
+              ("invalid lprd_enable selector", "setting_status"),
+              ("lpd exec failed", "start_status"),
+          ):
+              assert_status_errno_after_log(lpd, message, name)
+
+          p910nd = source.split("start_p910nd(char *devlp)", 1)[1].split(
+              "stop_p910nd(void)", 1
+          )[0]
+          for message, name in (
+              ("cannot read rawd_enable", "setting_status"),
+              ("invalid rawd_enable selector", "setting_status"),
+              ("invalid raw printer device path", "start_status"),
+              ("process inventory did not stabilize", "start_status"),
+              ("process inventory returned an invalid startup state", "start_status"),
+              ("p910nd launcher failed", "start_status"),
+              ("p910nd daemon readiness failed", "start_status"),
+          ):
+              assert_status_errno_after_log(p910nd, message, name)
+
           # syslog can overwrite errno; restore failure status after logging
           # and after descriptor cleanup.
           postcondition = source.split(

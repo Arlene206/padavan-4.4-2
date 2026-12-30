@@ -815,11 +815,13 @@ start_u2ec(void)
 	setting_status = read_usb_printer_setting_status("u2ec_enable", setting, sizeof(setting));
 	if (setting_status != 0) {
 		logmessage("USB Printer", "cannot read u2ec_enable; refusing printer daemon start (status=%d)", setting_status);
+		errno = setting_status;
 		return setting_status;
 	}
 	setting_status = usb_printer_enable_mode_status(setting, 1, &enable_mode);
 	if (setting_status != 0) {
 		logmessage("USB Printer", "invalid u2ec_enable selector; refusing printer daemon start (status=%d)", setting_status);
+		errno = setting_status;
 		return setting_status;
 	}
 	if (enable_mode == 0)
@@ -828,6 +830,7 @@ start_u2ec(void)
 	start_status = start_usb_printer_daemon(argv, "u2ec", "/var/run/u2ec.pid");
 	if (start_status != 0) {
 		logmessage("USB Printer", "u2ec exec failed (status=%d)", start_status);
+		errno = start_status;
 		return start_status;
 	}
 
@@ -840,6 +843,7 @@ start_u2ec(void)
 		logmessage("USB Printer",
 			   "u2ec started but runtime marker publication failed (status=%d); keeping hotplug action retryable",
 			   marker_status);
+		errno = marker_status;
 		return marker_status;
 	}
 	return 0;
@@ -864,19 +868,23 @@ start_lpd(void)
 	setting_status = read_usb_printer_setting_status("lprd_enable", setting, sizeof(setting));
 	if (setting_status != 0) {
 		logmessage("USB Printer", "cannot read lprd_enable; refusing printer daemon start (status=%d)", setting_status);
+		errno = setting_status;
 		return setting_status;
 	}
 	setting_status = usb_printer_enable_mode_status(setting, 1, &enable_mode);
 	if (setting_status != 0) {
 		logmessage("USB Printer", "invalid lprd_enable selector; refusing printer daemon start (status=%d)", setting_status);
+		errno = setting_status;
 		return setting_status;
 	}
 	if (enable_mode == 0)
 		return 0;
 
 	start_status = start_usb_printer_daemon(argv, "lpd", "/var/run/lpdparent.pid");
-	if (start_status != 0)
+	if (start_status != 0) {
 		logmessage("USB Printer", "lpd exec failed (status=%d)", start_status);
+		errno = start_status;
+	}
 
 	return start_status;
 }
@@ -907,12 +915,14 @@ start_p910nd(char *devlp)
 	setting_status = read_usb_printer_setting_status("rawd_enable", setting, sizeof(setting));
 	if (setting_status != 0) {
 		logmessage("USB Printer", "cannot read rawd_enable; refusing printer daemon start for %s (status=%d)", devlp, setting_status);
+		errno = setting_status;
 		return setting_status;
 	}
 	setting_status = usb_printer_enable_mode_status(setting, 2, &enable_mode);
 	if (setting_status != 0) {
 		logmessage("USB Printer", "invalid rawd_enable selector for %s (status=%d)",
 			   devlp ? devlp : "(null)", setting_status);
+		errno = setting_status;
 		return setting_status;
 	}
 	if (enable_mode == 0)
@@ -924,6 +934,7 @@ start_p910nd(char *devlp)
 		logmessage("USB Printer",
 			   "invalid raw printer device path %s (status=%d)",
 			   devlp ? devlp : "(null)", start_status);
+		errno = start_status;
 		return start_status;
 	}
 	start_status = usb_printer_p910nd_process_name(
@@ -944,6 +955,7 @@ start_p910nd(char *devlp)
 		logmessage("USB Printer",
 			   "%s process inventory did not stabilize; refusing duplicate launch (status=%d, scan_error=%d)",
 			   process_name, start_status, scan_error);
+		errno = start_status;
 		return start_status;
 	}
 	start_action = process_presence_start_action_for_state(presence);
@@ -954,6 +966,7 @@ start_p910nd(char *devlp)
 		logmessage("USB Printer",
 			   "%s process inventory returned an invalid startup state (status=%d, scan_error=%d)",
 			   process_name, start_status, scan_error);
+		errno = start_status;
 		return start_status;
 	}
 	if (start_action == PROCESS_PRESENCE_START_NOTIFY) {
@@ -976,6 +989,7 @@ start_p910nd(char *devlp)
 		logmessage("USB Printer",
 			   "p910nd launcher failed for %s (status=%d, launch_errno=%d)",
 			   devlp, start_status, launch_errno);
+		errno = start_status;
 		return start_status;
 	}
 
@@ -992,6 +1006,7 @@ start_p910nd(char *devlp)
 		logmessage("USB Printer",
 			   "p910nd daemon readiness failed for %s (status=%d)",
 			   devlp, start_status);
+		errno = start_status;
 	}
 
 	return start_status;
