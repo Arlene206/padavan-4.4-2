@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Main HEAD before this follow-up: `d22f3a1c7d2b03304994b44485895542bc5a130c` (`test(rc): align WireGuard stop source contract`). The previous latest production-source commit in the errno-normalization slice was `d0d73a85f09a47eaa83e28945d6496ce44c70a32`; this follow-up adds a missing direct header dependency in `auth.c`, found by the XY-C1 MIPS link.
+- Main HEAD before this follow-up: `1e99c0274eae382192d449edd755e99f2fcebb42` (`fix(rc): normalize optional daemon launcher rollback status`). The preceding production fix normalized syslogd/klogd/rstats/LLTD rollback status; this checker-only follow-up aligns the AliDDNS source assertion with its existing shared action adapter.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, MIPS firmware build or hardware validation is claimed.
@@ -31,9 +31,9 @@ Production fixes completed:
 - Checker-only follow-ups: `9847301c17aa441233439cdaf0c1ff38f5b07148`, `252186e9e6780a59ea9d37adc3b0018196257c5e`, `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`, `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`, `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`, `9c7e4199fb83081d29d3360da2e70af61bc8d49b`, `ff45dca531944d3e2aebc8562ada0ff6298f2ea4`.
 
 Current exact-head checkpoint:
-- XY-C1 firmware validation run #52687528866 on SHA `14e915f29b12fa9af0e5967d82796eec0ebfeef3` passed firmware notification checker step 27 but failed at step 58 while linking the RC binary. The linker reported undefined references to `rc_service_eval_failure_errno` from `auth.o`. The helper is a `static inline` in `service_start_status.h`; `auth.c` calls it but lacked a direct include, so the translation unit emitted an external unresolved symbol.
-- This follow-up includes `service_start_status.h` directly in `auth.c` and broadens `check_service_start_errno_header.py` to derive all `rc_service_*` helper names from the header and require exactly one direct include in each C caller. The previous checker only detected use of `rc_service_lifecycle_restore_errno()`, missing the failing call.
-- On parent SHA `d22f3a1c7d2b03304994b44485895542bc5a130c`, Process inventory run #52688357531 was still in progress at 93/157 steps with no failed steps; AI handoff run #52688357583 passed. New exact-head Process and XY-C1 Actions are required for this source change. No firmware/TRX artifact or hardware validation is claimed.
+- Process lifecycle aggregate run #52688699888 on SHA `52b4fe9d44cb781bf49243c9236d110ad529470c` reached the last integration checker and failed only because the AliDDNS assertion still required direct eval in `start_aliddns()`; production dispatch already uses `aliddns_run_action()`. This commit changes only that source contract and adds adapter ordering/dispatch checks.
+- Main SHA `1e99c0274eae382192d449edd755e99f2fcebb42`: Process inventory run #52688859776 passed and AI handoff run #52688859244 passed. Process lifecycle aggregate #52688859645 was cancelled before a job started. XY-C1 run #52688859698 remained in `Build XY-C1` at step 58 when last queried; TRX verification and upload were still pending. The header dependency check passed at step 28.
+- Independent exact-head runs reported failures in PID1 notification queue #52688859215 and USB storage hotplug #52688859159; these have not yet been diagnosed. No firmware/TRX artifact or hardware validation is claimed.
 
 Earlier work:
 - USB/printer/shared helper: `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` through `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`.
@@ -62,9 +62,10 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process inventory and AI handoff Actions for the syslogd/klogd/rstats/LLTD normalized rollback-status fix. Confirm the new source contracts reach all four functions and the existing GNU89 child-exit-37-to-EIO unit regression runs.
-2. Verify the WireGuard stop checker alignment from `d22f3a1...` passes on current main; the preceding `14e915f...` failure was a stale direct-eval assertion, not a production behavior defect.
-3. Continue caller-backed review of raw shell wait statuses entering lifecycle lock-finish or firmware-restore aggregators. Preserve rollback order, locks, checked NVRAM, protected-listener authorization, process-presence checks and fail-closed teardown. Do not change void/fire-and-forget `start_ddnsto()`.
+1. Inspect exact-head Process lifecycle, Process inventory, AI handoff and XY-C1 Actions for the AliDDNS checker alignment. Re-run or repair any Process aggregate failure against its exact SHA; do not infer a pass from the independent inventory job.
+2. Continue the caller-backed shell wait-status audit. Several rollback adapters preserve the input status while restoring a normalized errno, so pass normalized errno as the returned status when the original positive value is merely a child wait status.
+3. Preserve rollback order, locks, checked NVRAM, protected-listener authorization, process-presence checks and fail-closed teardown. Do not change void/fire-and-forget `start_ddnsto()`.
+
 
 ## Mandatory handoff checkpoint
 

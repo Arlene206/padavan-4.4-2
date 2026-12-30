@@ -1,3 +1,11 @@
+## 2026-12-29 — Align AliDDNS source contract with shared action adapter
+
+- Process lifecycle regression run #52688699888 on SHA 52b4fe9d44cb781bf49243c9236d110ad529470c reached the final integration checker and failed at the stale assertion that `start_aliddns()` directly invokes `eval("/usr/bin/aliddns.sh","start")`. Production already routes start, stop and restart through `aliddns_run_action()`, which normalizes launcher wait status through `rc_service_eval_failure_errno()` and restores the resulting errno-style status.
+- Replaced the direct-eval matcher with checks for the shared action adapter's errno-clear/eval/capture/normalize/restore/return sequence and for start/stop/restart dispatch through the adapter. No production source was changed in this checker-only commit.
+- Main was advanced to `1e99c0274eae382192d449edd755e99f2fcebb42` by the preceding optional-daemon rollback normalization commit. Exact-head Process inventory #52688859776 and AI handoff #52688859244 passed; Process lifecycle aggregate #52688859645 was cancelled before a job started. XY-C1 firmware validation #52688859698 was still building at step 58 with TRX verification and artifact upload pending. No firmware artifact or hardware validation is claimed.
+
+---
+
 ## 2026-12-29 — Normalize optional-daemon rollback status domains
 
 - Caller-backed audit found the same wait-status leak previously fixed in ttyd and FRP. syslogd, klogd, rstats and LLTD each captured errno and mapped failed shell `eval()` through `rc_service_eval_failure_errno()`, but passed raw positive `start_status` into `optional_daemon_rollback_failed_start()`. Their outer logger/rstats/LLTD lifecycle lock finish helpers prioritize positive status over saved errno, allowing shell exit 37 to escape as an errno.

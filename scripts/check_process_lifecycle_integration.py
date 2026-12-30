@@ -2028,23 +2028,31 @@ assert "service_enabled_mode_status(" in aliddns_start
 assert '"aliddns_enable"' in aliddns_start
 assert "return config_status;" in aliddns_start
 assert "if (aliddns_mode != 1)" in aliddns_start
-assert 'eval("/usr/bin/aliddns.sh","start")' in aliddns_start
-assert "return start_status;" in aliddns_start
-aliddns_launch_call = 'start_status = eval("/usr/bin/aliddns.sh","start");'
-aliddns_launch_at = aliddns_start.index(aliddns_launch_call)
-aliddns_errno_at = aliddns_start.index(
-    "start_errno = rc_service_eval_failure_errno(start_status, errno);",
-    aliddns_launch_at,
+aliddns_start_compact = "".join(aliddns_start.split())
+assert 'returnaliddns_run_action("start");' in aliddns_start_compact
+assert 'eval("/usr/bin/aliddns.sh","start")' not in aliddns_start
+aliddns_action = c_function_body(
+    services_source, "aliddns_run_action(const char *action)"
 )
-aliddns_log_at = aliddns_start.index(
-    '"AliDDNS launcher failed (status=%d, errno=%d)"', aliddns_errno_at
+aliddns_action_compact = "".join(aliddns_action.split())
+aliddns_launch = 'launch_status=eval("/usr/bin/aliddns.sh",action);'
+aliddns_normalize = "failure_errno=rc_service_eval_failure_errno(launch_status,launch_errno);"
+aliddns_restore_errno = "errno=failure_errno;returnfailure_errno;"
+assert aliddns_launch in aliddns_action_compact
+assert "errno=0;" in aliddns_action_compact
+assert "launch_errno=errno;" in aliddns_action_compact
+assert aliddns_normalize in aliddns_action_compact
+assert aliddns_restore_errno in aliddns_action_compact
+assert aliddns_action_compact.index("errno=0;") < aliddns_action_compact.index(aliddns_launch)
+assert aliddns_action_compact.index(aliddns_launch) < aliddns_action_compact.index("launch_errno=errno;")
+assert aliddns_action_compact.index("launch_errno=errno;") < aliddns_action_compact.index(aliddns_normalize)
+assert aliddns_action_compact.index(aliddns_normalize) < aliddns_action_compact.index(aliddns_restore_errno)
+assert 'returnaliddns_run_action("stop");' in "".join(
+    c_function_body(services_source, "stop_aliddns(void)").split()
 )
-aliddns_restore_errno_at = aliddns_start.index(
-    "rc_service_lifecycle_restore_errno(start_errno);", aliddns_log_at
+assert 'returnaliddns_run_action("restart");' in "".join(
+    c_function_body(services_source, "restart_aliddns(void)").split()
 )
-assert aliddns_start.index("errno = 0;") < aliddns_launch_at
-assert aliddns_launch_at < aliddns_errno_at < aliddns_log_at < aliddns_restore_errno_at
-assert "start_status, start_errno);" in aliddns_start[aliddns_log_at:aliddns_restore_errno_at]
 aliddns_restore_start = c_function_body(
     rc_source, "firmware_update_start_aliddns(void)"
 )
