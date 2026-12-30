@@ -907,4 +907,73 @@ for diagnostic, restore, returned in (
     return_at = automatic_resolver.index(returned, restore_at)
     assert log_at < restore_at < return_at
 
+
+
+vlan_restart = function_body(lan, "restart_switch_config_vlan(void)")
+ap_mode_diag = vlan_restart.index("switch VLAN restart aborted because AP/router mode cannot be verified")
+ap_mode_restore = vlan_restart.index(
+    "rc_service_lifecycle_restore_errno(ap_mode_errno);", ap_mode_diag
+)
+ap_mode_return = vlan_restart.index("return ap_mode_status;", ap_mode_restore)
+assert ap_mode_diag < ap_mode_restore < ap_mode_return
+
+pvid_before_diag = vlan_restart.index(
+    "switch VLAN restart aborted because WAN PVID cannot be read"
+)
+pvid_before_restore = vlan_restart.index(
+    "rc_service_lifecycle_restore_errno(pvid_wan_before_errno);",
+    pvid_before_diag,
+)
+pvid_before_return = vlan_restart.index(
+    "return pvid_wan_before;", pvid_before_restore
+)
+assert pvid_before_diag < pvid_before_restore < pvid_before_return
+
+notify_call = vlan_restart.index("operation_status = notify_reset_detect_link();")
+notify_capture = vlan_restart.index("operation_errno = errno;", notify_call)
+notify_record = vlan_restart.index(
+    "rc_service_start_record_first_failure(", notify_capture
+)
+notify_log = vlan_restart.index(
+    "switch VLAN restart continues after detect_link reset notification failed",
+    notify_record,
+)
+assert notify_call < notify_capture < notify_record < notify_log
+
+pvid_after_call = vlan_restart.index(
+    "pvid_wan_after = phy_vlan_pvid_wan_get();"
+)
+pvid_after_capture = vlan_restart.index("operation_errno = errno;", pvid_after_call)
+pvid_after_record = vlan_restart.index(
+    "rc_service_start_record_first_failure(", pvid_after_capture
+)
+pvid_after_log = vlan_restart.index(
+    "WAN PVID sample failed after VLAN reconfiguration", pvid_after_record
+)
+assert pvid_after_call < pvid_after_capture < pvid_after_record < pvid_after_log
+
+full_restart = vlan_restart.index("operation_status = full_restart_wan();")
+full_restart_capture = vlan_restart.index("operation_errno = errno;", full_restart)
+full_restart_record = vlan_restart.index(
+    "rc_service_start_record_first_failure(", full_restart_capture
+)
+full_restart_log = vlan_restart.index(
+    "WAN restart after VLAN/PVID reconciliation failed", full_restart_record
+)
+assert (
+    full_restart < full_restart_capture
+    < full_restart_record < full_restart_log
+)
+
+first_return_restore = vlan_restart.index(
+    "rc_service_lifecycle_restore_errno(start_errno);", full_restart_log
+)
+first_return = vlan_restart.index("return start_status;", first_return_restore)
+final_restore = vlan_restart.rindex(
+    "rc_service_lifecycle_restore_errno(start_errno);"
+)
+final_return = vlan_restart.rindex("return start_status;")
+assert first_return_restore < first_return
+assert final_restore < final_return
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")

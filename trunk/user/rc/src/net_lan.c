@@ -1790,7 +1790,9 @@ int
 restart_switch_config_vlan(void)
 {
 	int start_status = 0;
+	int start_errno = 0;
 	int operation_status;
+	int operation_errno;
 	int wan_quiesce_status;
 	int is_ap_mode, ap_mode_status;
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
@@ -1799,9 +1801,13 @@ restart_switch_config_vlan(void)
 
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
 	if (ap_mode_status != 0) {
+		int ap_mode_errno = rc_service_start_status_errno(
+			ap_mode_status, errno);
+
 		logmessage(LOGNAME,
 			   "switch VLAN restart aborted because AP/router mode cannot be verified (status=%d)",
 			   ap_mode_status);
+		rc_service_lifecycle_restore_errno(ap_mode_errno);
 		return ap_mode_status;
 	}
 	if (is_ap_mode)
@@ -1810,21 +1816,30 @@ restart_switch_config_vlan(void)
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
 	pvid_wan_before = phy_vlan_pvid_wan_get();
 	if (pvid_wan_before < 0) {
+		int pvid_wan_before_errno = rc_service_start_status_errno(
+			pvid_wan_before, errno);
+
 		logmessage(LOGNAME,
 			   "switch VLAN restart aborted because WAN PVID cannot be read (status=%d)",
 			   pvid_wan_before);
+		rc_service_lifecycle_restore_errno(pvid_wan_before_errno);
 		return pvid_wan_before;
 	}
 #endif
 
 	operation_status = notify_reset_detect_link();
+	operation_errno = errno;
+	rc_service_start_record_first_failure(
+		&start_status, &start_errno, operation_status, operation_errno);
 	if (operation_status != 0)
 		logmessage(LOGNAME,
 			   "switch VLAN restart continues after detect_link reset notification failed (status=%d)",
 			   operation_status);
-	start_status = rc_first_service_start_status(start_status, operation_status);
+
 	RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(0));
-	start_status = rc_first_service_start_status(start_status, operation_status);
+	operation_errno = errno;
+	rc_service_start_record_first_failure(
+		&start_status, &start_errno, operation_status, operation_errno);
 
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
 	if (operation_status == 0) {
@@ -1834,10 +1849,14 @@ restart_switch_config_vlan(void)
 		 * WAN services before external forwarding is enabled again.
 		 */
 		pvid_wan_after = phy_vlan_pvid_wan_get();
+		operation_errno = errno;
 		if (pvid_wan_after < 0) {
-			start_status = rc_first_service_start_status(
-				start_status, switch_status_vlan_pvid_read_error(
-					pvid_wan_before, pvid_wan_after));
+			int pvid_read_status = switch_status_vlan_pvid_read_error(
+				pvid_wan_before, pvid_wan_after);
+
+			rc_service_start_record_first_failure(
+				&start_status, &start_errno,
+				pvid_read_status, operation_errno);
 			logmessage(LOGNAME,
 				   "WAN PVID sample failed after VLAN reconfiguration (%d); forcing WAN restart",
 				   pvid_wan_after);
@@ -1845,11 +1864,16 @@ restart_switch_config_vlan(void)
 		if (switch_status_vlan_pvid_restart_required(
 			    pvid_wan_before, pvid_wan_after)) {
 			operation_status = full_restart_wan();
+			operation_errno = errno;
+			rc_service_start_record_first_failure(
+				&start_status, &start_errno,
+				operation_status, operation_errno);
 			if (operation_status != 0)
 				logmessage(LOGNAME,
 					   "WAN restart after VLAN/PVID reconciliation failed (status=%d)",
 					   operation_status);
-			start_status = rc_first_service_start_status(start_status, operation_status);
+			if (start_status != 0)
+				rc_service_lifecycle_restore_errno(start_errno);
 			/* full_restart_wan() owns the WAN PHY restore on this path. */
 			return start_status;
 		}
@@ -1860,7 +1884,9 @@ restart_switch_config_vlan(void)
 	if (operation_status == 0)
 		operation_status = rc_bridge_vlan_topology_restore_wan(
 			operation_status, phy_ports_wan_power);
-	start_status = rc_first_service_start_status(start_status, operation_status);
+	operation_errno = errno;
+	rc_service_start_record_first_failure(
+		&start_status, &start_errno, operation_status, operation_errno);
 	if (operation_status != 0) {
 		wan_quiesce_status = rc_bridge_init_switch_power_status(
 			phy_ports_wan_power, 0);
@@ -1869,9 +1895,10 @@ restart_switch_config_vlan(void)
 				   "VLAN topology update/WAN PHY restore failed (status=%d) and WAN PHY quiesce retry failed (status=%d)",
 				   operation_status, wan_quiesce_status);
 	}
+	if (start_status != 0)
+		rc_service_lifecycle_restore_errno(start_errno);
 	return start_status;
 }
-
 int
 is_vlan_vid_valid(int vlan_vid)
 {
