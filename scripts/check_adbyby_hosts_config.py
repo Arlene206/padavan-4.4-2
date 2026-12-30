@@ -833,7 +833,7 @@ restart_authorization = restart_adbyby.index(
     "adbyby_start_authorization_status();"
 )
 restart_dispatch = restart_adbyby.index(
-    'return eval("/usr/bin/adbyby.sh", "restart");'
+    'return adbyby_run_action("restart");'
 )
 require(restart_authorization < restart_dispatch,
         "RC restart must authorize the protected listener before the script's atomic lifecycle invocation")

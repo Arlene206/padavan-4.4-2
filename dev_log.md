@@ -1,3 +1,11 @@
+## 2026-12-29 — Update Adbyby restart contract for normalized adapter
+
+- Exact-SHA Adbyby run #52680557059 on `9fc47d934f27a885da6bad5978d4036225db38a3` confirmed the new shared GNU89 ASan/UBSan regression and the extensive Adbyby shell regressions all PASS, but the final source contract still searched `restart_adbyby()` for the removed direct `eval()` call and failed at line 835.
+- Updated the restart assertion to require `adbyby_run_action("restart")`; the same checker already verifies the adapter's errno clear/capture/normalization/log/restore order and verifies stop/start/update routing. Production code is unchanged in this checker-only repair.
+- Parent main: `252186e9e6780a59ea9d37adc3b0018196257c5e`. A fresh Adbyby workflow run on the new SHA is required to validate the complete contract.
+
+---
+
 ## 2026-12-29 — Align dependent source contracts with normalized launch adapters
 
 - Exact-SHA Actions review found two stale source-contract assertions after SQM/WireGuard adapter refactors: Firewall Startup Stability #52680098455 on `c763b770659abec178c8567b10864a3f85ddc09d` expected direct WireGuard `eval()`; PID 1 notification queue #52679956585 on `794fa26afff8af1137a7ac99d9d65b8a47370ebb` expected direct SQM/WireGuard launch expressions. Both failed before runtime regression steps.
