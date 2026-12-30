@@ -165,7 +165,7 @@ assert "test_dhcp_lease_bound_apply_preserves_primary_errno" in test
 bound_apply_call = bound.index("status = dhcp_lease_bound_apply(")
 bound_apply_failure = bound.index("if (status != 0)", bound_apply_call)
 bound_apply_errno = bound.index(
-    "transaction_errno = errno > 0 ? errno : (status > 0 ? status : EIO);",
+    "transaction_errno = dhcp_lease_status_errno(status, errno);",
     bound_apply_failure,
 )
 bound_apply_log = bound.index(

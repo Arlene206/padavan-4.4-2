@@ -1,3 +1,9 @@
+## 2026-12-30 — Align BOUND checker with shared errno normalizer
+
+- Exact-head WAN DHCP workflow #52721312747 on `69bf6ddc43c0d6212fb3d278506c9da6490f92f2` successfully compiled and ran the DHCP lease policy test, LAN callback policy test and NVRAM policy test. The source checker progressed past the earlier comment/function lookup false positive, then failed because its BOUND caller-order assertion still expected the old inline ternary after commit `3c255b37a5c1499842ca78abc3850c18baaa59e3` replaced it with `dhcp_lease_status_errno(status, errno)`.
+- Updated the checker to assert the actual shared normalizer call. This is a second checker-only correction; the production regression binaries passed on the preceding Actions runs.
+- Next exact-head WAN DHCP run must validate this change together with the deconfig errno assertions.
+
 ## 2026-12-30 — Fix the LAN DHCP errno checker function lookup
 
 - Exact-head WAN DHCP callback run #52720857033 on `b13765b3b10f8afd51ec35477771525fe80e64dd` compiled and ran both C regression binaries successfully, then failed in `scripts/check_lan_dhcp_deconfig.py` at the new BOUND policy assertion. The checker helper matched an earlier comment mentioning `dhcp_lease_bound_apply()` and extracted the next unrelated function body.
