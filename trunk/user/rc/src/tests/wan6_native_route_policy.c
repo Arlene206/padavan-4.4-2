@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <string.h>
 
 #include "wan6_native_route_policy.h"
@@ -230,6 +231,17 @@ test_invalid_arguments_fail_closed(void)
 		&state, NULL, NULL, NULL) == EINVAL);
 }
 
+static void
+test_negative_errno_style_status_normalization(void)
+{
+	errno = 0;
+	assert(rc_service_start_status_errno(-EHOSTUNREACH, errno) == EHOSTUNREACH);
+	assert(rc_service_start_status_errno(-1, ENOSPC) == ENOSPC);
+	assert(rc_service_start_status_errno(EACCES, ENOSPC) == EACCES);
+	assert(rc_service_start_status_errno(INT_MIN, ENOSPC) == EIO);
+}
+
+
 int
 main(void)
 {
@@ -241,5 +253,6 @@ main(void)
 	test_rollback_positive_first_status_controls_errno();
 	test_rollback_last_delete_failure_preserves_its_errno();
 	test_invalid_arguments_fail_closed();
+	test_negative_errno_style_status_normalization();
 	return 0;
 }

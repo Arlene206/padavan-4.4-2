@@ -211,3 +211,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+policy_source = (Path(__file__).resolve().parents[1] / "trunk/user/rc/src/wan6_native_route_policy.h").read_text()
+assert "rc_service_start_status_errno(status, errno)" in policy_source

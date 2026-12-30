@@ -3,6 +3,7 @@
 #define PADAVAN_WAN6_NATIVE_ROUTE_POLICY_H
 
 #include <errno.h>
+#include "service_start_status.h"
 
 enum wan6_native_route_kind {
 	WAN6_NATIVE_ROUTE_STATIC_GATEWAY = 0,
@@ -69,8 +70,7 @@ wan6_native_route_rollback(struct wan6_native_route_state *state,
 			state->added[kind] = 0;
 		else if (first_status == 0) {
 			first_status = status;
-			first_errno = status > 0 ? status :
-				(errno > 0 ? errno : EIO);
+			first_errno = rc_service_start_status_errno(status, errno);
 		}
 	}
 	if (rollback_status)
