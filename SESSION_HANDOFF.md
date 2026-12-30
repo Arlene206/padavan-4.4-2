@@ -2,47 +2,38 @@
 
 # Cross-session execution mandate
 
-Continue as the same maintainer on live `main`. Recover once, then execute. Use one atomic main commit per logical source/test milestone: create all blobs, one complete Git tree, one commit, then a non-forced compare-and-swap ref update against the exact parent SHA. Work source → regression → commit → exact-SHA Actions. A PENDING run is not a gate on independent work. Do not ask the user what to do next.
+Continue as the same maintainer on live `main`. Startup recovery was completed once in this development stream; do not repeat the broad audit. Keep making bounded source/test changes, atomic commits, and exact-SHA Actions checks. A PENDING workflow is not a gate on independent work. Do not ask the user what to do next.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Only write branch: `main`. This handoff update is based on parent `7f30ce770f064bd80d1a78a991659d05ee7d320c`; fetch the live ref before the next write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is read-only. Never update it.
-- Startup protocol, bootstrap prompt, development protocol, handoff and branch states were recovered once in this development session. Startup recovery is complete; do not repeat full audits.
-- PR #1 is closed/unmerged and stale; it is not a development path. Do not use, advance or delete legacy `work/*` refs. Preserve GNU89, MIPS/uClibc, ABI, board compatibility, startup ordering, protected-listener authorization and fail-closed lifecycle semantics.
-- Development-log rotation is current: `docs/dev-log/2026/12/part-096.md` preserves the oldest 103 records from the pre-rotation root blob `150fe8b6264ba9f6037e9ef09cefb6bcd9651d68`, verbatim and chronologically. The newest 20 complete records remain at `dev_log.md`; the rotation checkpoint makes 21 dated headings. `docs/dev-log/INDEX.md` includes the archive SHA/byte-count entry. Do not re-archive unless the 120-record guard is reached again.
-- The roadmap's `## Whole-repository module status` is the canonical inventory. Keep the dashboard unchanged unless implementation/status materially changes.
+- Repository: `Arlene206/padavan-4.4-2`. Only writable branch: `main`. This handoff commit is based on parent `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a`; because a commit cannot contain its own SHA, the next GPT must fetch the live `main` ref before doing anything write-related.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and must never be updated.
+- Startup protocol, bootstrap prompt, development protocol, handoff records, and branch states were restored once. Recovery is complete.
+- PR #1 remains closed/unmerged and stale. Do not use, advance, or delete legacy `work/*` refs.
+- Keep GNU89, MIPS/uClibc, ABI/board compatibility, startup order, protected-listener authorization, process identity, rollback, and fail-closed semantics intact.
+- `dev_log.md` was 33,813 characters with 31 dated headings before this checkpoint; the new entry below brings it to 32. It is below the 120-record / 384-KiB rotation guard. The existing archive index and archived parts through `part-096` remain unchanged; do not rotate now.
+- `REFACTOR_ROADMAP.md` and its whole-repository module status remain the canonical queue/dashboard. Do not change the dashboard unless implementation materially changes a task's status.
 
-## Active task
+## Active implementation state
 
-The latest implemented source slice hardens LAN DHCP error propagation and guest-isolation startup status:
-
-1. LAN DHCP BOUND transaction and deconfig paths now preserve the first operation's errno across compensating callbacks and diagnostic logging. The callback contract accepts positive errno statuses as authoritative, captures fresh errno for raw negative APIs and uses EIO when a negative status has no errno. C regression cases cover rollback overwriting errno, positive-status precedence and missing-errno fallback. Source checker expectations were corrected to match the whitespace-compacted implementation.
-2. LAN bridge startup now normalizes `restart_guest_lan_isolation()`'s `-EIO` aggregate sentinel using the detailed first errno carried in `errno` before recording the bridge startup failure. It retains the raw nonzero aggregate for fail-closed guest AP rollback. GNU89 regression covers errno preservation, fallback and status precedence.
-
-Relevant main commits:
-- `b13765b3b10f8afd51ec35477771525fe80e64dd` — preserve primary LAN DHCP BOUND errno through rollback/logging.
-- `3c255b37a5c1499842ca78abc3850c18baaa59e3` — preserve LAN DHCP deconfig errno and normalize status/errno.
-- `69bf6ddc43c0d6212fb3d278506c9da6490f92f2`, `a4581bc037bf5c96293bfa2ca89cd9c28cdd7116`, `0e105bcb2af124e00592f4aaa69135dbb555a48e`, `82823fe3e85702860dcae0bbaa1dfc224e0e23a1` — exact-source checker corrections; do not revert them.
-- `c5abc18b3cd73fb931ff46f34a74f36403be4c93` — preserve guest isolation errno in bridge initialization and add C regression.
-- `96ea89a8905e9b7005fab92e4232979aba490533` — align guest-isolation checker with normalized production call.
-- `7f30ce770f064bd80d1a78a991659d05ee7d320c` — lossless dev-log rolling archive part-096.
+- Production change `05c75080aeaef076152588b897f3b93432d2e46b` updates `trunk/user/rc/src/net_lan.c::start_lan()` to capture the first nonzero startup status and errno before subsequent diagnostics, then restore that errno before return. Regression `test_lan_start_first_errno_survives_later_diagnostics` was added to `trunk/user/rc/src/tests/service_start_status.c`.
+- This session's follow-up commits `49242f9c2e4cd00c95ea07f00b8d3bfdec763f6f`, `24f994f42d18c22c3ac9a5f6f32de4b07a753027`, and `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a` are checker/test-contract corrections only; they do not change firmware product sources:
+  - `49242f9`: align bridge-init, Internet-monitor, WAN-route, and LAN DHCP source assertions with first-failure errno recording and AP protocol resolve → record → fail-closed ordering.
+  - `24f994f`: fix the modem/WAN checker to require LAN IPv6 reload → first-error recorder → diagnostic order.
+  - `4ed07d2`: fix the process-lifecycle workflow's obsolete `start_lan()` status-aggregator count and `config_bridge()` ordering assertions.
+- The earlier Process workflow on `24f994f` (#52727338927) failed only at the final stale source-contract assertion, after the preceding regression steps. The corrected exact-head Process workflow on `4ed07d2` (#52728014025) is **PASS**. Do not revert the correction.
 
 ## Verification boundary
 
-Exact-head Actions observed:
-- WAN DHCP callback on `82823fe3e85702860dcae0bbaa1dfc224e0e23a1`, run #52722570251: **PASS**. This includes the BOUND/deconfig C regression and source-contract corrections.
-- LAN bridge and wireless settle on `c5abc18b3cd73fb931ff46f34a74f36403be4c93`, run #52722419788: **PASS**, including bridge-init GNU89/Werror/ASan/UBSan regression.
-- Wireless radio state on `96ea89a8905e9b7005fab92e4232979aba490533`, run #52722776219: **PASS**; the guest-isolation aggregate errno regression and updated source checker passed.
-- Process inventory on `96ea89a8905e9b7005fab92e4232979aba490533`, run #52722776287: **PASS**.
-- AI handoff docs on 96ea, run #52722776291: **FAIL** solely because root `dev_log.md` had 123 records. The 103-record archive rotation is commit `7f30ce770f064bd80d1a78a991659d05ee7d320c`; its exact-head AI handoff run #52723375642 was **IN_PROGRESS** at last poll.
-- XY-C1 firmware validation on `c5abc18b3cd73fb931ff46f34a74f36403be4c93`, run #52722419763: **IN_PROGRESS** at last poll. Wireless DBDC production cross-build on the same SHA, run #52722419949: **IN_PROGRESS**. No L3 firmware result is inferred from queued/in-progress jobs.
-- Earlier checker failures were repaired in descendants above; their production regression binaries had passed before the checker failed. The corrected exact-head WAN DHCP and bridge/wireless Actions listed above are the passing gates.
-- No local compiler/full firmware build was available in this environment. No physical-router L4 validation is claimed.
+- Parent `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a` exact-head push workflows: **11 PASS, 0 FAIL, 0 PENDING**. In particular, Process inventory/lifecycle run #52728014025 is **PASS**; HTTPD authentication, 802.1x, MiniUPnP regressions, workflow-size guard, AI handoff documentation, and the other triggered checks also passed.
+- XY-C1 firmware validation run #52727338985 on `24f994f42d18c22c3ac9a5f6f32de4b07a753027`: **PASS**. Build XY-C1 step 58 **PASS**, TRX output verification step 59 **PASS**, artifact upload step 60 **PASS**. Artifact: ID `18231673204`, name `XY-C1-firmware-24f994f42d18c22c3ac9a5f6f32de4b07a753027`, size 13,071,734 bytes, expires 2027-01-06T10:16:30Z.
+- Commit comparison `24f994f..4ed07d2` is exactly two files: `.github/workflows/process-lifecycle-regression.yml` and `dev_log.md`. No firmware product source changed between the XY-C1 tested SHA and the parent of this handoff. The current main therefore has the same firmware production-source inputs as the successful XY-C1 build; the workflow was not re-triggered by this checker/log-only change because those paths are outside the XY-C1 push filter.
+- The corrected Process run #52728014025 verifies the workflow change on `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a` itself. The AI handoff documentation workflow for the same parent, #52728014119, is **PASS**.
+- L3 XY-C1 build/TRX/artifact verification is complete for the unchanged production-source tree. No physical-router L4 validation has been performed. Do not claim hardware validation.
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and recheck exact SHA Actions first: AI handoff docs #52723375642 on `7f30ce770f064bd80d1a78a991659d05ee7d320c`, XY-C1 #52722419763 and Wireless DBDC #52722419949 on `c5abc18b3cd73fb931ff46f34a74f36403be4c93`. For any failure, inspect the failing job and logs before changing code; do not wait on pending work. Then take the first still-open source-backed item from the roadmap/dashboard and implement a bounded production fix plus regression, atomic commit and exact-SHA verification.
+Fetch the live `main` ref and confirm the frozen backup ref; do not repeat the full startup audit. Recheck Actions only for any new run on the live head. Then continue the first still-open caller-backed P1 item in `REFACTOR_ROADMAP.md`: RC/PID1 startup-result propagation and process/service lifecycle identity/rollback. Implement a bounded production fix plus GNU89-compatible regression only when a concrete caller-backed defect is established; use source → test → atomic commit → exact-SHA Actions. Firmware L3 is verified for the current production-source tree; physical L4 remains outstanding.
 
 ## Mandatory handoff checkpoint — end-of-session accuracy
 
@@ -50,12 +41,12 @@ Every session MUST perform a handoff checkpoint before ending. Recheck live refs
 
 ## Before context exhaustion
 
-Finish the current safe slice, commit and verify it. Update this file and `dev_log.md` with the exact next task, parent/commit SHA, test commands and Actions states. Do not claim tests, firmware artifacts or hardware validation that were not observed.
+Finish the current safe slice, commit and verify it. Update this file and `dev_log.md` with the exact next task, parent/commit SHA, test commands and Actions states. Do not claim tests, firmware artifacts, or hardware validation that were not observed.
 
 ## Execution constraints
 
 - Read-only recovery by default. Do not commit merely because a GPT has taken over; make source/test progress or record a material, accurate handoff change.
-- Small logical commits only. For multi-file changes create every blob and a complete Git tree before the one commit; use `expected_sha` on non-forced `main` ref update. Never force push or update the frozen backup.
-- If an exact-SHA Action is PENDING, continue independent work. If it FAILS, obtain job logs, fix the cause, retest and commit.
-- Keep regression tests GNU89-compatible and do not change architecture, compatibility, security or lifecycle guarantees to satisfy a checker.
-- No speculative checker rewrites: follow the production function/caller and make the source assertion reflect its actual contract.
+- For multi-file changes create every blob and a complete Git tree before one commit; update `main` non-forced with `expected_sha`. Never force push or update the frozen backup.
+- If an exact-SHA Action is PENDING, continue independent work. If it FAILS, inspect the failing job and logs, fix the actual cause, retest, and commit.
+- Keep regression tests GNU89-compatible. Never weaken architecture, compatibility, security, or lifecycle guarantees to satisfy a checker.
+- No speculative checker rewrites: follow the production function/caller and assert its actual contract.

@@ -1,3 +1,11 @@
+## 2026-12-30 — Verify LAN first-errno propagation and close the XY-C1 L3 gate
+
+- Latest production-source fix in this sequence is `05c75080aeaef076152588b897f3b93432d2e46b`: `start_lan()` captures the first failure's status/errno before later diagnostics and restores errno on return; `service_start_status.c` adds `test_lan_start_first_errno_survives_later_diagnostics`.
+- Checker-only follow-ups on main are `49242f9c2e4cd00c95ea07f00b8d3bfdec763f6f`, `24f994f42d18c22c3ac9a5f6f32de4b07a753027`, and `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a`. The last corrected stale `start_lan()` assertions in the Process workflow; Process run #52728014025 on 4ed is **PASS**.
+- All 11 Actions triggered on exact parent SHA `4ed07d2ec9957490fc0432d53654dc9a7b8cc28a` completed **PASS** with no failures or pending runs.
+- XY-C1 run #52727338985 on `24f994f42d18c22c3ac9a5f6f32de4b07a753027` completed **PASS**: Build XY-C1 (step 58), TRX verification (step 59), and artifact upload (step 60) all passed. Artifact ID `18231673204` is 13,071,734 bytes and expires 2027-01-06T10:16:30Z. The only delta from 24f to 4ed is the Process regression workflow plus this log, so firmware product inputs are unchanged.
+- L3 firmware validation is complete for this production-source tree. Physical-router L4 testing is still outstanding. No local firmware build or hardware validation is claimed.
+
 ## 2026-12-30 — Refresh process-lifecycle LAN startup source contracts
 
 - Process inventory and lifecycle run #52727338927 on `24f994f42d18c22c3ac9a5f6f32de4b07a753027` passed its compiled regression cases through the final source-contract step, then failed at the stale `start_lan()` assertions in `.github/workflows/process-lifecycle-regression.yml`: it still counted five status-only aggregators and required the old `config_bridge()` aggregator.
