@@ -225,6 +225,100 @@ require(
     "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway), 1," in viptv_bound,
     "old IPTV DHCP default route is deleted for usable unicast and the exact on-link sentinel",
 )
+
+def callback_compact(callback_body: str) -> str:
+    return "".join(callback_body.split())
+
+def require_diagnostic_errno_order(
+    callback_body: str, status_name: str, diagnostic: str
+) -> None:
+    compact_body = callback_compact(callback_body)
+    gate = compact_body.index(f"if({status_name}!=0){{")
+    log = compact_body.index(diagnostic, gate)
+    restore = compact_body.index(f"errno={status_name};", log)
+    ret = compact_body.index(f"return{status_name};", restore)
+    require(
+        gate < log < restore < ret,
+        f"{status_name} restores primary errno after diagnostics and before returning",
+    )
+
+for callback_body, callback_label, interface_label in (
+    (wan_bound, "WAN", "WAN"),
+    (viptv_bound, "IPTV", "IPTV"),
+):
+    require_diagnostic_errno_order(
+        callback_body,
+        "snapshot_status",
+        f'logmessage(log_prefix,"%s(%s)cannotsnapshotprevious{interface_label}DHCPNVRAMtuple',
+    )
+    require_diagnostic_errno_order(
+        callback_body,
+        "snapshot_status",
+        f'logmessage(log_prefix,"%s(%s)rejectedmalformedstored{interface_label}DHCPgateway',
+    )
+    require_diagnostic_errno_order(
+        callback_body,
+        "lan_config_status",
+        f'logmessage(log_prefix,"cannotsnapshotLANsubnetbefore{interface_label}DHCPoverlapcheck',
+    )
+    require_diagnostic_errno_order(
+        callback_body,
+        "publish_status",
+        f'logmessage(log_prefix,"cannotlatch{interface_label}DHCPretrystatebeforeapplyinglease',
+    )
+
+    compact_body = callback_compact(callback_body)
+    route_gate = compact_body.index("if(route_cleanup_status!=0){")
+    route_log = compact_body.index(
+        'logmessage(log_prefix,"failedtoremovepreviousDHCProuteinventory'
+        if callback_label == "WAN"
+        else 'logmessage(log_prefix,"previousIPTVrouteteardownincomplete',
+        route_gate,
+    )
+    route_release = compact_body.index(
+        "wan_dhcp_route_transition_snapshot_release(&route_context);",
+        route_log,
+    )
+    route_errno = compact_body.index("errno=route_cleanup_status;", route_release)
+    route_return = compact_body.index("returnroute_cleanup_status;", route_errno)
+    require(
+        route_gate < route_log < route_release < route_errno < route_return,
+        f"{callback_label} route teardown preserves primary errno through rollback cleanup",
+    )
+
+    snapshot_abort = compact_body.index(
+        "snapshot_abort_status=dhcp_wan_route_transition_abort_snapshot("
+    )
+    snapshot_release = compact_body.index(
+        "wan_dhcp_route_transition_snapshot_release(&route_context);",
+        snapshot_abort,
+    )
+    snapshot_errno = compact_body.index("errno=snapshot_abort_status;", snapshot_release)
+    snapshot_return = compact_body.index("returnsnapshot_abort_status;", snapshot_errno)
+    require(
+        snapshot_abort < snapshot_release < snapshot_errno < snapshot_return,
+        f"{callback_label} snapshot abort preserves primary publication errno",
+    )
+
+wan_compact = callback_compact(wan_bound)
+for message in (
+    "cannot prepare reverse DHCP lease snapshot",
+    "cannot restore committed DHCP lease snapshot after 6rd failure",
+):
+    diagnostic = wan_compact.index(
+        f'logmessage(log_prefix,"{"".join(message.split())}'
+    )
+    release = wan_compact.index(
+        "wan_dhcp_route_transition_snapshot_release(&route_context);",
+        diagnostic,
+    )
+    restore = wan_compact.index("errno=snapshot_status;", release)
+    ret = wan_compact.index("returnsnapshot_status;", restore)
+    require(
+        diagnostic < release < restore < ret,
+        f"{message} preserves original WAN snapshot errno after rollback cleanup",
+    )
+
 viptv_deconfig = function_region("manv_route_deconfig")
 require(
     "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway) &&" in viptv_deconfig and

@@ -10268,6 +10268,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		logmessage(log_prefix,
 			   "%s (%s) cannot snapshot previous DHCP NVRAM tuple (status=%d)",
 			   udhcpc_state, wan_ifname, snapshot_status);
+		errno = snapshot_status;
 		return snapshot_status;
 	}
 	if (!dhcp_lease_text_fits_buffer(previous_text[WAN_DHCP_BOUND_GATEWAY], sizeof(old_gateway)) ||
@@ -10319,10 +10320,10 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		wan_nvram_transaction_get_callback,
 		wan_nvram_transaction_end_callback, &lan_transaction);
 	if (lan_config_status != 0) {
-		errno = lan_config_status;
 		logmessage(log_prefix,
 			   "cannot snapshot LAN subnet before WAN DHCP overlap check on %s (status=%d)",
 			   wan_ifname, lan_config_status);
+		errno = lan_config_status;
 		return lan_config_status;
 	}
 	lan_ip = lan_ipaddr_snapshot;
@@ -10333,10 +10334,10 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	publish_status = dhcp_wan_bound_retry_markers_prepare(
 		wan_dhcp_retry_marker_write, prefix);
 	if (publish_status != 0) {
-		errno = publish_status;
 		logmessage(log_prefix,
 			   "cannot latch DHCP retry state before applying lease on %s (status=%d); preserving current network state",
 			   wan_ifname, publish_status);
+		errno = publish_status;
 		return publish_status;
 	}
 
@@ -10414,6 +10415,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 				   "failed to restore previous DHCP route inventory on %s (status=%d)",
 				   wan_ifname, route_rollback_status);
 		wan_dhcp_route_transition_snapshot_release(&route_context);
+		errno = route_cleanup_status;
 		return route_cleanup_status;
 	}
 
@@ -10623,6 +10625,7 @@ snapshot_publication_failed:
 				   "cannot prepare reverse DHCP lease snapshot on %s (status=%d); preserving current interface/routes",
 				   wan_ifname, snapshot_restore_status);
 			wan_dhcp_route_transition_snapshot_release(&route_context);
+			errno = snapshot_status;
 			return snapshot_status;
 		}
 		snapshot_restore_status = wan_dhcp_nvram_state_publish(
@@ -10634,6 +10637,7 @@ snapshot_publication_failed:
 				   wan_ifname, snapshot_restore_status,
 				   snapshot_restore_rollback_status);
 			wan_dhcp_route_transition_snapshot_release(&route_context);
+			errno = snapshot_status;
 			return snapshot_status;
 		}
 		snapshot_published = 0;
@@ -10654,6 +10658,7 @@ snapshot_publication_failed:
 			   "failed to restore previous DHCP address/routes on %s after snapshot error (status=%d)",
 			   wan_ifname, route_rollback_status);
 	wan_dhcp_route_transition_snapshot_release(&route_context);
+	errno = snapshot_abort_status;
 	return snapshot_abort_status;
 }
 
@@ -10771,6 +10776,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		logmessage(log_prefix,
 			   "%s (%s) cannot snapshot previous IPTV DHCP NVRAM tuple (status=%d)",
 			   udhcpc_state, man_ifname, snapshot_status);
+		errno = snapshot_status;
 		return snapshot_status;
 	}
 	if (!dhcp_lease_text_fits_buffer(previous_text[2], sizeof(old_gateway)) ||
@@ -10836,10 +10842,10 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		wan_nvram_transaction_get_callback,
 		wan_nvram_transaction_end_callback, &lan_transaction);
 	if (lan_config_status != 0) {
-		errno = lan_config_status;
 		logmessage(log_prefix,
 			   "cannot snapshot LAN subnet before IPTV DHCP overlap check on %s (status=%d)",
 			   man_ifname, lan_config_status);
+		errno = lan_config_status;
 		return lan_config_status;
 	}
 	lan_ip = lan_ipaddr_snapshot;
@@ -10850,10 +10856,10 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	publish_status = dhcp_wan_bound_retry_markers_prepare(
 		wan_dhcp_retry_marker_write, "manv_");
 	if (publish_status != 0) {
-		errno = publish_status;
 		logmessage(log_prefix,
 			   "cannot latch IPTV DHCP retry state before applying lease on %s (status=%d); preserving current network state",
 			   man_ifname, publish_status);
+		errno = publish_status;
 		return publish_status;
 	}
 
@@ -10930,6 +10936,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 				"failed to restore previous IPTV route inventory on %s (error=%d)",
 				man_ifname, route_rollback_status);
 		wan_dhcp_route_transition_snapshot_release(&route_context);
+		errno = route_cleanup_status;
 		return route_cleanup_status;
 	}
 
@@ -11055,6 +11062,7 @@ snapshot_publication_failed:
 			   "failed to restore previous IPTV address/routes on %s after snapshot error (status=%d)",
 			   man_ifname, route_rollback_status);
 	wan_dhcp_route_transition_snapshot_release(&route_context);
+	errno = snapshot_abort_status;
 	return snapshot_abort_status;
 }
 
