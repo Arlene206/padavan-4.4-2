@@ -6,36 +6,48 @@ This repository is one continuous engineering effort across ChatGPT conversation
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; all development and validation is on `main`.
-- Parent before this compact-source matcher correction: `65d843cdaa8de41fa5077ebb4a0259dabd5f4bdf`.
-- Production source normalization is in `5e4c51598958786cc0ee8a88893ff14845615a64`; the AliyunDrive and LLTD checker alignment is in `05e23c53013a4c570e44fd7758fb8d1bfe56c5b0`; the PID 1 workflow contract was added in `65d843cdaa8de41fa5077ebb4a0259dabd5f4bdf`.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, rename, or delete it.
-- PR #1 is closed and unmerged, not a development or validation target.
-- Multi-file work uses one complete Git tree and one atomic commit; advance main non-forced with expected-SHA compare-and-swap.
-- Preserve GNU89, uClibc/MIPS, ABI, hardware compatibility and runtime ordering.
-- No local full checkout, MIPS firmware build or physical-router validation is available in this segment.
+- Repository: `Arlene206/padavan-4.4-2`; live development target is `main`.
+- Parent before this handoff checkpoint refresh: `bd03ef9871e3ac7e988c5860726cf6b5bd16a95d`.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve permanently; never modify, rename or delete.
+- PR #1 remains closed and unmerged; it is not a development or validation target.
+- Multi-file changes use one complete Git tree and one atomic commit; advance main non-forced with expected-SHA compare-and-swap.
+- Preserve GNU89, uClibc/MIPS, ABI, board compatibility and runtime ordering. No local full checkout, full MIPS firmware build or physical-router validation is available in this segment.
 
 ## Active task
 
-### Correct PID 1 AliyunDrive compact-source contract
+### Caller-backed launch wait-status audit
 
-- `services.c::start_aldriver()` now clears errno, captures the WebDAV launcher eval status, and returns `rc_service_eval_failure_errno()`; positive child wait statuses no longer leak into errno-style callers.
-- The PID 1 queue source contract now has a dedicated AliyunDrive path checking the selector, disabled gate, protected-listener gate and normalized launch order. Exact SHA `65d843cdaa8de41fa5077ebb4a0259dabd5f4bdf` run #52675662753 failed because two expected C string literals still contained a space after the checker removed all whitespace from the function text.
-- This follow-up changes only those two expected strings to `AliyunDriveWebDAV`. The replacement was checked against the fetched production function and its expected operation ordering. No production C behavior changes.
-- On parent SHA `65d843cdaa8de41fa5077ebb4a0259dabd5f4bdf`, all eight PID 1 compile/runtime regression steps completed PASS; the final embedded source-contract step failed at line 580. Process inventory/fail-closed #52675333538, job `163016295547`, remained IN_PROGRESS on its earlier exact head and is still to be rechecked.
+Recent implementation work corrected three concrete cases where positive `eval()` child wait status leaked into errno-style status callers:
+
+- `trunk/user/rc/src/services_usb.c`: p910nd launch normalization and first printer-start failure errno retention. Commits `a06872570c2cfb02ebd6fce115df4d96ba0ccebe`, `f1899e9cabb087450f52e8bf92adc0ea4da35a4c`, `526ff36f5ac00f39235c88875b592a158cc91555`, `de77e992561872cd3e1aed5b56a9599cd87d7590`, `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`. The shared `rc_service_start_record_first_failure()` helper lives in `service_start_status.h`, with GNU89 unit coverage for errno preservation.
+- `trunk/user/rc/src/vpn_client.c`: pppd wait status is normalized and failed launch returns `-1`, not a positive skip sentinel. Commit `205d0417b8de4e6e78c23c97494dca89b67aa3bf`; VPN source-contract matcher fixes in `c871c629ef09b1490f55c2c898119691881dc6fd` and `50d577e096a6cc39fcbf8ba6bd249635f65a72e6`.
+- `trunk/user/rc/src/inicd.c`: `start_inicd_unlocked()` now clears/captures errno around `eval("/sbin/inicd")` and maps wait status through `rc_service_eval_failure_errno()`. Commit `3351295e1b996eabfc27478383a9c8421afa9564`.
+- `trunk/user/rc/src/auth.c`: LAN-auth callback normalizes `eval("/usr/sbin/lanauth")` wait status and restores the launch errno after best-effort credential-file cleanup. Commit `bd03ef9871e3ac7e988c5860726cf6b5bd16a95d`.
+
+Also completed:
+- PID 1 AliyunDrive/LLTD source-contract alignment; active source fix `5e4c51598958786cc0ee8a88893ff14845615a64`, checkers through `fdaaf5c4e0c6810bb575c2355307767fa5e8fcb7`.
+- Development log catch-up rotation: `docs/dev-log/2026/12/part-095.md` preserves the oldest 144 records verbatim; root `dev_log.md` retains the newest 20 plus the rotation entry. Archive index was updated in `106eea1c30c79cc907c5b3de1ce64c80cc37a2e4`.
+- The exact caller-backed review of `eval()`/`system()` sites covered the RC lifecycle/service/network/VPN/storage/printer/iNIC/auth modules and the remaining RC C-file batches; status-only/fire-and-forget sites were left unchanged. Continue only where a caller demonstrably interprets a wait status as errno.
 
 ## Verification boundary
 
-- Exact SHA `65d843cdaa8de41fa5077ebb4a0259dabd5f4bdf`: PID 1 notification queue #52675662753 FAIL at the final compact-source assertion; earlier compile/runtime steps PASS.
-- Exact SHA `05e23c53013a4c570e44fd7758fb8d1bfe56c5b0`: AliyunDrive lifecycle #52675333592 PASS and AI handoff #52675333567 PASS; Process inventory/fail-closed #52675333538 was IN_PROGRESS at last observation.
-- The corrected workflow requires a fresh exact-head push run. Older SHA results are not validation of a later commit.
-- No full MIPS build, firmware image, device boot or router hardware test is claimed. Firmware L3/L4 remains NOT VERIFIED.
+Exact observed Actions:
+
+- SHA `fdaaf5c4e0c6810bb575c2355307767fa5e8fcb7`: PID 1 notification-queue regression #52675855190 PASS; workflow-size guard #52675855123 PASS; AI handoff #52675855233 PASS; process inventory/fail-closed job `163017226155` PASS.
+- SHA `f1899e9cabb087450f52e8bf92adc0ea4da35a4c`: storage hotplug #52677084558 PASS (67 steps); USB modem identity #52677955557 PASS; AI handoff #52677955477 PASS.
+- SHA `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`: corrected storage hotplug #52678259221 PASS.
+- SHA `50d577e096a6cc39fcbf8ba6bd249635f65a72e6`: VPNC xl2tpd attach/pppd rollback regression #52678955825 PASS after correcting the failure-gate/normalizer source assertion.
+- SHA `3351295e1b996eabfc27478383a9c8421afa9564`: iNIC lifecycle #52679299729 PASS, including signal deferral, checked guest schedule, detached-daemon readiness, shared launch-errno regression and lifecycle lock tests; process lifecycle inventory #52679299690 PASS; AI handoff #52679299769 PASS; workflow-size guard #52679299741 PASS.
+- SHA `bd03ef9871e3ac7e988c5860726cf6b5bd16a95d`: LAN-auth NVRAM credential snapshot #52679528588 PASS, including GNU89 transaction-policy tests and shared service launch-errno regression; LAN-auth gateway validation #52679528692 PASS; process lifecycle inventory #52679528562 PASS; AI handoff #52679528459 PASS; workflow-size guard #52679528568 PASS.
+- Still IN_PROGRESS on exact SHA `bd03ef9871e3ac7e988c5860726cf6b5bd16a95d`: process inventory/fail-closed #52679528634, Wireless DBDC production cross-build #52679528717 (two board jobs), XY-C1 firmware validation #52679528528, and NVRAM transaction boundary audit #52679528487. Inspect their eventual exact-head results; do not infer PASS from other workflows.
+- Exact SHA `c871c629ef09b1490f55c2c898119691881dc6fd` VPNC workflow #52678757554 failed in its embedded source checker (the failure gate was incorrectly asserted after normalization). Corrected order was committed in `50d577e...`, and the later exact 50d VPNC run passed. No production regression is indicated by that checker failure.
+- No full firmware build, signed image, device boot or hardware-router test is claimed here; firmware L3/L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact push Action for this compact-source matcher correction. Confirm that PID 1 runtime and final source-contract steps pass; also recheck Process inventory/fail-closed #52675333538 and inspect any failed job's first causal log.
-2. With the validation queue progressing, continue the caller-backed review of remaining `eval()`/`system()` launch or cleanup paths only where a caller demonstrably converts positive wait status to errno. Do not normalize fire-and-forget/status-domain-safe calls.
-3. Continue source → targeted regression → one atomic main commit → exact-SHA Actions. Do not wait on independent PENDING workflows.
+1. Fetch live `main` and the immutable backup ref; inspect the pending exact-head Actions listed above, starting with the first causal failed step/log for any FAIL. Do not wait on unrelated pending runs.
+2. If those checks pass, continue the remaining caller-backed review of command-launch and cleanup callbacks outside the just-fixed paths. Only normalize a wait status when its caller demonstrably expects errno semantics; leave command-status and fire-and-forget APIs unchanged.
+3. For each new defect: source change → targeted regression → one complete atomic commit → inspect Actions for that exact SHA. Keep the development log below its rotation threshold and update this handoff before context exhaustion.
 
 ## Mandatory handoff checkpoint
 
