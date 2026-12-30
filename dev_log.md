@@ -1,3 +1,9 @@
+## 2026-12-30 — Fix compact-source callback names in LAN DHCP checker
+
+- Exact-head WAN DHCP callback #52721920957 on `fa0969db89c51e64f6d3e92345237a9f32ebb36e` compiled and ran the DHCP lease policy, LAN DHCP callback policy and WAN NVRAM status policy binaries successfully under GNU89/Werror/ASan/UBSan.
+- The final source checker failed at `bound_apply.index("status=" + callback)` because `bound_apply` is whitespace-compacted while expected callback names still contained spaces after commas. Changed those expected names to the compact form. No C source/test behavior changed in this correction.
+- Process inventory #52721921101 completed **PASS**. XY-C1 #52721920981 and Wireless DBDC #52721920986 were still in progress at last check.
+- The corrected checker and all regressions must be re-run on this child SHA. No local compile, firmware build or physical-router test was performed.
 ## 2026-12-30 — Isolate errno for every LAN DHCP BOUND callback
 
 - The first-failure errno handling also needs to distinguish callback errno from stale ambient errno. A raw `-1` callback that leaves errno untouched must fall back to EIO, not inherit the caller's previous errno or a preceding successful callback's side effect.

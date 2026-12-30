@@ -183,10 +183,10 @@ assert "test_dhcp_lease_status_errno_prefers_positive_status" in test
 # without a callback errno from inheriting stale state from the caller or an
 # earlier successful operation.
 for callback in (
-    "ops->delete_route(context, old_gateway)",
+    "ops->delete_route(context,old_gateway)",
     "ops->clear_address(context)",
-    "ops->set_address(context, new_ipaddr, new_netmask)",
-    "ops->add_route(context, new_gateway)",
+    "ops->set_address(context,new_ipaddr,new_netmask)",
+    "ops->add_route(context,new_gateway)",
     "ops->publish_resolver(context)",
 ):
     call = bound_apply.index("status=" + callback)

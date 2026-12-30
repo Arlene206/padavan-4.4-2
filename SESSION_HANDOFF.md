@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Recover once, then execute. Use 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
-- Main parent SHA for LAN DHCP BOUND errno hardening: `a4581bc037bf5c96293bfa2ca89cd9c28cdd7116`. This commit updated the WAN DHCP source checker to use the shared `dhcp_lease_status_errno()` helper introduced on 3c255; it made no production C changes. Exact-head WAN DHCP callback #52721579827 was **IN_PROGRESS** at last check. Its predecessor 69bf #52721312747 failed in the checker at the stale inline BOUND caller expression (`ValueError: substring not found`); the policy/test binaries had completed successfully before the checker. Frozen backup remains read-only.
+- Main parent SHA for LAN DHCP BOUND errno hardening: `fa0969db89c51e64f6d3e92345237a9f32ebb36e`. The source/test change is present, but its exact-head WAN DHCP run #52721920957 **FAIL**ed in the checker because it compacts C source then searched for callback strings that still contained spaces after commas. The C DHCP lease regression, LAN callback regression and NVRAM regression binaries all compiled under GNU89/Werror/ASan/UBSan and ran successfully before the checker failed. Process inventory #52721921101 **PASS**; XY-C1 #52721920981 was **IN_PROGRESS** at last query. This commit fixes the checker string normalization only. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
 - Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during initial recovery. Startup recovery is complete; do not repeat the full audit.
 - PR #1 is closed/unmerged, stale/diverged and not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are present on main. Remote inventory also contains legacy `work/*` refs (Firefly, PPTP and xupnpd tasks); do not use, advance, delete or prune them. `main` is the only write branch; the frozen backup remains read-only.
@@ -34,13 +34,13 @@ The FRP caller trace on main `f259cde19f95e696da971404aebe1284c1d18542` confirms
 
 ## Verification boundary
 
-### Exact-head Actions — checker correction parent `a4581bc037bf5c96293bfa2ca89cd9c28cdd7116`
+### Exact-head Actions — BOUND errno hardening parent `fa0969db89c51e64f6d3e92345237a9f32ebb36e`
 
-- WAN DHCP callback state stability #52721579827: **IN_PROGRESS** at last check.
-- Predecessor 69bf #52721312747: **FAIL** in the source checker because the BOUND caller assertion still expected the previous inline ternary after 3c255 moved it to `dhcp_lease_status_errno()`. The source test binaries had passed before that checker assertion.
-- Commit a458 updates the checker to the shared errno normalizer. The next BOUND errno hardening source/test/checker change requires a new exact-head WAN callback run.
-- Latest confirmed PHY-valid firmware L3 remains exact ca447 (XY-C1 #52711521771 and DBDC #52711521851); physical-router L4 remains NOT VERIFIED.
-
+- WAN DHCP callback state stability #52721920957: **FAIL** in the checker at the compact-source callback lookup. `bound_apply` was whitespace-compacted, but expected callback names retained spaces after commas. The three regression binaries (DHCP lease policy, LAN DHCP callback policy, WAN NVRAM status policy) had all compiled and run before this source-checker failure.
+- Process lifecycle inventory #52721921101: **PASS**.
+- XY-C1 #52721920981 and Wireless DBDC #52721920986: still running at last query; no firmware result inferred.
+- The next correction changes expected callback names to compact form; it does not alter C code. Re-run WAN DHCP callback on the exact corrective SHA to validate the source checker and the already-passing GNU89/ASan/UBSan test executables.
+- Latest previously verified PHY-valid firmware L3 remains exact ca447; physical-router L4 remains NOT VERIFIED.
 ### Exact-head Actions — parent `8212c9b0e647922e9ec15d6887e230ce8087590e`
 
 - Network daemon startup wait #52716915408: **PASS** on exact 8212; GNU89/Werror/ASan/UBSan compile and interrupted-wait regression passed.
@@ -120,11 +120,10 @@ Every session MUST inspect live `main`, frozen backup ref, exact-head Actions, t
 
 ## Exact first action for the next GPT
 
-1. Resolve the hardening child SHA from live `main`; inspect exact-head WAN DHCP callback stability. Confirm fresh errno resets precede all five forward callbacks, raw -1 without fresh errno becomes EIO rather than stale EACCES, EHOSTUNREACH survives clear/set rollback that writes EBUSY, and success restores caller errno.
-2. Recheck parent a458 WAN DHCP callback #52721579827; it was IN_PROGRESS at last query.
-3. Continue remaining LAN DHCP deconfig/PID 1 audit only with the producer API's actual status/errno contract; `route_add()` returns zero or positive errno via `route_manip()`, not raw -1.
-4. Latest confirmed firmware L3 remains ca447 XY-C1 #52711521771 and DBDC #52711521851 PASS for both boards; artifact #18225495500 SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`. Physical-router L4 remains NOT VERIFIED.
-
+1. Resolve the checker-only correction SHA from live `main`; inspect exact-head WAN DHCP callback state stability. Verify compact callback names are found, all five errno resets are immediately before their callback, and the DHCP lease / LAN callback / NVRAM GNU89 Werror ASan/UBSan tests all pass.
+2. Parent fa0969 WAN DHCP #52721920957 failed only at callback string lookup after compaction; its three binaries passed. Process inventory #52721921101 passed. Recheck XY-C1 #52721920981 and Wireless DBDC #52721920986 once complete.
+3. Continue remaining LAN DHCP deconfig/PID 1 review only with the real producer API return/errno contract. `route_add()` returns zero or positive errno via `route_manip()`, not raw -1.
+4. Latest confirmed firmware L3 remains ca447; physical-router L4 remains NOT VERIFIED.
 
 ## Before context exhaustion
 
