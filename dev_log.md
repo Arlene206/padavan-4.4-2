@@ -1,3 +1,10 @@
+## 2026-12-30 — Match PPP rollback diagnostic after source compaction
+
+- Exact process-lifecycle job #163071436999 on SHA `3a3108e083df77397d72407af909333c4c221a80` passed the compiled PPP callback lock/state regression and PPP rollback source-order checks, then failed at the diagnostic substring check. The source uses `"Multi-WAN cleanup command failed"`; the checker first removes all whitespace, so its compact expected phrase must be `"Multi-WANcleanupcommandfailed"`.
+- Corrected the source contract matcher. No production source changed. The C source-domain regression passed compilation/execution earlier in the workflow sequence only if the dedicated status test step is present; verify its explicit test output on the new run instead of inferring it from this inline checker.
+
+---
+
 ## 2026-12-30 — Correct PPP rollback compact diagnostic matcher
 
 - Process inventory/lifecycle run #52692215418 reached the PPP stable callback-lock inline source checker after the PPP callback C regression and surrounding checks passed. The final assertion failed because the checker removes all whitespace before matching, but its expected diagnostic string still included a space between `Multi-WAN` and `cleanup`.
