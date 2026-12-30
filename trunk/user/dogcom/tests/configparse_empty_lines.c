@@ -16,6 +16,13 @@ static int run_dhcp_config(const char *path)
 	return 0;
 }
 
+static int expect_config_rejection(const char *path, const char *auth_mode)
+{
+    memset(&drcom_config, 0, sizeof(drcom_config));
+    strcpy(mode, auth_mode);
+    return config_parse((char *)path) == 0 ? 1 : 0;
+}
+
 static int run_pppoe_config(const char *path)
 {
 	memset(&drcom_config, 0, sizeof(drcom_config));

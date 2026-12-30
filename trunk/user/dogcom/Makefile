@@ -19,7 +19,10 @@ extract_test: download_test
 patch_test: extract_test
 	@ if grep -Fq 'char *file_path = NULL;' $(SRC_NAME)/main.c && \
 		grep -Fq 'key = strtok(buf, delim);' $(SRC_NAME)/configparse.c && \
-		grep -Fq 'if (value == NULL)' $(SRC_NAME)/configparse.c; then \
+		grep -Fq 'if (value == NULL)' $(SRC_NAME)/configparse.c && \
+		grep -Fq 'static int parse_hex_values(' $(SRC_NAME)/configparse.c && \
+		grep -Fq 'static int copy_config_value(' $(SRC_NAME)/configparse.c && \
+		grep -Fq 'static int parse_mac_value(' $(SRC_NAME)/configparse.c; then \
 		echo "dogcom CLI and config parser safety patches already applied"; \
 	else \
 		patch -N -p1 -d $(SRC_NAME) < $(THISDIR)/dogcom-cli-argument-safety.patch; \

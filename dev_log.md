@@ -1,3 +1,11 @@
+## 2026-12-31 02:03 UTC+8 — Harden Dogcom DHCP/PPPoE config parser bounds and tokens
+
+- Source review found that the previous null-key/value guard did not cover remaining unsafe parser operations: string fields in `struct config` still used unbounded `strcpy`; malformed scalar/pair hex values and `mac` records could pass a NULL token to `sscanf`; the parser ignored return values from DHCP/PPPoE readers.
+- Extended `dogcom-cli-argument-safety.patch` with capacity-checked copies for all string fields, strict one-/two-byte hex decoding, exact `0x` + 12-hex-digit MAC parsing, and error propagation for malformed recognized values. Blank/key-only lines and sample DHCP/PPPoE syntax remain supported.
+- Extended the C harness and Dogcom Actions to cover truncated AUTH_VERSION, missing MAC prefix, oversized server value and empty PPPoE hex under ASan/UBSan. The Makefile patch sentinel now checks every new helper before skipping patch application.
+- Exact-head Dogcom Actions are pending at publication. No local compiler execution was available; no firmware L3 or router L4 claim. NFS fixture reruns #52808325224 and storage #52808325314 are concurrently IN_PROGRESS on parent `99a2bec...`.
+- Paths: `trunk/user/dogcom/dogcom-cli-argument-safety.patch`, `trunk/user/dogcom/Makefile`, `trunk/user/dogcom/tests/configparse_empty_lines.c`, `.github/workflows/dogcom-cli-argument-safety.yml`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `99a2bec2955757d9e03bfd35b2b6b138789c5f28`.
+
 ## 2026-12-31 02:00 UTC+8 — Correct NFS recovery-state sentinel fixture escaping
 
 - Exact parent main SHA `1ea57e35e931abbf29615ee7f6f33e0b7a0edeb9` exposed a regression-fixture defect, not a failure of the production preflight ordering: NFS start/reload #52807790865 and the embedded NFS check in storage hotplug #52807790939 both stopped at `failed NFS kernel preflight changed etab`. The preceding NFS process, state-reset hard-link/symlink and atomic-publication checks passed; AI docs #52807790706 and Process inventory #52807790782 passed. Later storage steps were skipped after the shared NFS failure.
