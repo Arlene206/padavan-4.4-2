@@ -294,6 +294,16 @@ test_restore_previous_instance_action(void)
 }
 
 static void
+test_restore_launcher_status_is_normalized(void)
+{
+	assert(rc_service_eval_failure_errno(1, 0) == EIO);
+	assert(rc_service_eval_failure_errno(37, 0) == EIO);
+	assert(rc_service_eval_failure_errno(127, 0) == EIO);
+	assert(rc_service_eval_failure_errno(-1, ENOENT) == ENOENT);
+	assert(rc_service_eval_failure_errno(0, EACCES) == 0);
+}
+
+static void
 test_start_postcondition_status(void)
 {
 	assert(inadyn_start_status(17, PROCESS_PRESENCE_RUNNING, 0) == 17);
@@ -755,6 +765,7 @@ main(void)
 	test_start_postcondition_status();
 	test_failed_start_may_leave_daemon();
 	test_restore_previous_instance_action();
+	test_restore_launcher_status_is_normalized();
 	test_cache_prepare_status();
 	test_config_preflight_requires_all_live_identities();
 	test_identity_bound_hup_signal();

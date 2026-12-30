@@ -5325,7 +5325,7 @@ inadyn_restore_previous_instance(int previous_running, int verbose_idx)
 	struct stat config_stat, cache_stat;
 	enum process_presence state;
 	enum inadyn_restore_action action;
-	int scan_error = 0, status, launch_status;
+	int scan_error = 0, status, launch_status, launch_errno;
 	char *ddns_verbose_str[] = { "err", "notice", "debug" };
 	char *startup_delay;
 
@@ -5382,6 +5382,7 @@ inadyn_restore_previous_instance(int previous_running, int verbose_idx)
 		return errno;
 	}
 	startup_delay = (!is_ntpc_updated()) ? "30" : "3";
+	errno = 0;
 	launch_status = eval("/bin/inadyn",
 		"--no-pidfile",
 		"-l", ddns_verbose_str[verbose_idx],
@@ -5390,13 +5391,22 @@ inadyn_restore_previous_instance(int previous_running, int verbose_idx)
 		"--cache-dir", DDNS_CACHE_DIR,
 		"-e", DDNS_DONE_SCRIPT,
 		"--exec-mode", "compat");
-	status = inadyn_confirm_started(launch_status);
-	if (status != 0)
+	launch_errno = errno;
+	if (launch_status != 0) {
+		status = rc_service_eval_failure_errno(launch_status, launch_errno);
+		errno = status;
+	} else {
+		status = inadyn_confirm_started(launch_status);
+	}
+	if (status != 0) {
 		logmessage(LOGNAME,
 			   "previous Inadyn daemon restoration failed (status=%d)", status);
-	else
+		errno = status;
+	} else {
 		logmessage(LOGNAME,
 			   "restored previous Inadyn daemon after an unsuccessful configuration refresh");
+		errno = 0;
+	}
 	return status;
 }
 

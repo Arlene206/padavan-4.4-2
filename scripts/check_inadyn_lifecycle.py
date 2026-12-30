@@ -365,6 +365,17 @@ assert "cache_stat.st_mode & 0777" in restore
 assert "(config_stat.st_mode & 077) != 0" in restore
 assert 'eval("/bin/inadyn"' in restore
 assert "inadyn_confirm_started(launch_status)" in restore
+restore_compact = "".join(restore.split())
+assert "errno=0;" in restore_compact
+assert 'launch_status=eval("/bin/inadyn"' in restore_compact
+assert "launch_errno=errno;" in restore_compact
+assert "rc_service_eval_failure_errno(launch_status,launch_errno)" in restore_compact
+assert restore_compact.index("errno=0;") < restore_compact.index(
+    'launch_status=eval("/bin/inadyn"') < restore_compact.index(
+    "launch_errno=errno;") < restore_compact.index(
+    "rc_service_eval_failure_errno(launch_status,launch_errno)")
+assert "errno=status;" in restore_compact
+assert "test_restore_launcher_status_is_normalized" in test
 assert "restored previous Inadyn daemon" in restore
 assert "inadyn_process_presence(&scan_error)" in start
 assert start.index("inadyn_process_presence(&scan_error)") < start.index("stop_status = stop_ddns_locked()")
