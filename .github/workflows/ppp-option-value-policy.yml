@@ -14,6 +14,7 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pppol2tp/pppol2tp.c"
   pull_request:
     paths:
       - ".github/workflows/ppp-option-value-policy.yml"
@@ -27,6 +28,7 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pppol2tp/pppol2tp.c"
 
 permissions:
   contents: read
@@ -61,6 +63,7 @@ jobs:
           pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
           pppd_pptp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c")
           pppoe_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c")
+          pppol2tp_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pppol2tp/pppol2tp.c")
           for option in ("rp_pppoe_ac", "rp_pppoe_service"):
               assert f'{{ "{option}",' in pppoe_plugin
               assert f'ppp_option_text_reject_option(out, "{option}")' in policy
@@ -81,6 +84,7 @@ jobs:
           assert "test_custom_text_cannot_load_privileged_plugins" in test
           assert "test_custom_text_cannot_override_rc_selected_pptp_transport" in test
           assert "test_custom_text_cannot_override_rc_selected_pppoe_peer" in test
+          assert "test_custom_text_cannot_override_rc_selected_l2tp_identity" in test
           assert '{ "plugin", o_special, (void *)loadplugin,' in pppd_options
           assert "(*init)();" in pppd_options
           assert "the_channel = &pptp_channel;" in pppd_pptp
@@ -90,6 +94,17 @@ jobs:
           assert "if (prio < mainopt->priority)" in pppd_options
           assert "if (seen_devnam[seen_idx])" in pppoe_plugin
           assert "seen_devnam[seen_idx] = 1;" in pppoe_plugin
+          assert "the_channel = &pppol2tp_channel;" in pppol2tp_plugin
+          assert '"pppol2tp_ifname", o_string, &pppol2tp_ifname' in pppol2tp_plugin
+          assert '"pppol2tp_lns_mode", o_bool, &pppol2tp_lns_mode' in pppol2tp_plugin
+          assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppol2tp_plugin
+          assert "if (pppol2tp_ifname[0])" in pppol2tp_plugin
+          assert "ifr.ifr_newname" in pppol2tp_plugin
+          assert "ioctl(fd, SIOCSIFNAME" in pppol2tp_plugin
+          assert "strlcpy(ifname, pppol2tp_ifname, 32);" in pppol2tp_plugin
+          for option in ("pppol2tp_ifname", "pppol2tp_lns_mode"):
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+
 
           for option in ("ip-up-script", "ip-down-script", "ip-pre-up-script"):
               assert f'{{ "{option}", o_string,' in pppd_ipcp

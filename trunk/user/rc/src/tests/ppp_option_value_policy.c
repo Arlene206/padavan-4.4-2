@@ -119,6 +119,40 @@ test_custom_text_cannot_include_unchecked_option_files(void)
 
 
 
+
+static void
+test_custom_text_cannot_override_rc_selected_l2tp_identity(void)
+{
+	char *escaped = NULL;
+	const char *blocked_options[] = {
+		"pppol2tp_ifname ppp17",
+		"pppol2tp_ifname=ppp17",
+		"pppol2tp_lns_mode",
+		"pppol2tp_lns_mode=1",
+		"debug pppol2tp_i\"fname\" ppp17",
+		"debug \"pppol2tp_lns_mode\""
+	};
+	size_t i;
+
+	/*
+	 * L2TP selects the PPPoL2TP channel before loading the WAN options
+	 * file. These plugin options can change the kernel role or rename the
+	 * PPP interface away from the RC-owned unit identity.
+	 */
+	for (i = 0; i < sizeof(blocked_options) / sizeof(blocked_options[0]); ++i) {
+		assert(ppp_option_text_escape_alloc(blocked_options[i], &escaped) == -1);
+		assert(errno == EPERM && escaped == NULL);
+	}
+
+	/* These names in comments are not active L2TP plugin directives. */
+	assert(ppp_option_text_escape_alloc(
+		"debug # pppol2tp_ifname and pppol2tp_lns_mode are RC-owned\nlogfile /tmp/ppp.log",
+		&escaped) == 0);
+	assert(strcmp(escaped,
+		"debug # pppol2tp_ifname and pppol2tp_lns_mode are RC-owned\nlogfile /tmp/ppp.log") == 0);
+	free(escaped);
+}
+
 static void
 test_custom_text_cannot_override_rc_selected_pppoe_peer(void)
 {
@@ -423,6 +457,7 @@ main(void)
 	test_custom_text_cannot_load_privileged_plugins();
 	test_custom_text_cannot_override_rc_selected_pptp_transport();
 	test_custom_text_cannot_override_rc_selected_pppoe_peer();
+	test_custom_text_cannot_override_rc_selected_l2tp_identity();
 	test_custom_text_cannot_override_rc_ppp_callbacks();
 	test_multiline_allocator_preserves_format_and_blocks_ipparam();
 	assert(ppp_option_value_escape("user'\\name", out, sizeof(out)) == 0);
