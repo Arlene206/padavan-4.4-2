@@ -877,7 +877,7 @@ jobs:
 
           arp_cleanup = function_body(services, "arpbind_clear(")
           static_hosts_writer = function_body(services, "fill_static_ethers(")
-          dnsmasq_stop = function_body(services, "stop_dns_dhcpd_locked(void)")
+          dnsmasq_stop = function_body(services, "stop_dns_dhcpd_locked_internal(")
           dnsmasq_stop_cleanup = function_body(services, "stop_dns_dhcpd_locked_with_snapshot(")
           assert "dnsmasq_stop_policy_cleanup_status(status, arp_status)" in dnsmasq_stop_cleanup
           snapshot_branch = dnsmasq_stop_cleanup.index("if (snapshot_status)")

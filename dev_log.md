@@ -1,3 +1,9 @@
+## 2026-12-30 — Follow DNSMasq stop snapshot ownership through the internal wrapper
+
+- The corrected DNSMasq run #52835015033 on `12c6dd4220ef72ab8b597c718e25de800aec6d00` passed its dedicated rollback source checker, then failed in the workflow's larger embedded RC caller contract at line 318.
+- Production refactor intentionally moved `arpbind_ethers_snapshot_read()` and the trusted-snapshot pointer selection into `stop_dns_dhcpd_locked_internal()`; the public `stop_dns_dhcpd_locked()` is now only a policy wrapper. The old workflow assertion still extracted the public wrapper while expecting internal snapshot operations.
+- Correct the embedded contract to inspect the internal helper. This is workflow-only; the production direct-stop, rollback-adapter and restart behavior are unchanged. Exact-head DNSMasq rerun pending. Parent main SHA: `12c6dd4220ef72ab8b597c718e25de800aec6d00`.
+
 ## 2026-12-30 — Scope DNSMasq stop-signature contract to the full source
 
 - Exact source SHA `75eb681bb230f9fa6e8947250decce9eb7e5c9d9` passed the GNU89 DNSMasq restart policy regression and the earlier 8 lifecycle/rollback host steps, then failed the Python source contract at line 79.
