@@ -7,24 +7,27 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
-- Parent before this handoff correction: `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`; read resulting live SHA from `refs/heads/main`.
+- Parent before the AliDDNS lifecycle fix: `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`; resolve resulting SHA from live `refs/heads/main`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
 - PR #1 remains closed and unmerged; not a development target.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener safety invariants.
-- Latest product-source fix remains `9fc47d934f27a885da6bad5978d4036225db38a3`; subsequent commits update contracts/docs, not production C.
+- Latest production-source work in this task is the AliDDNS wait-status correction created below this handoff; do not assume build/hardware validation.
 
 ## Active task
 
-Caller-backed audit of service launcher status propagation. The common helper `rc_service_eval_failure_errno()` in `trunk/user/rc/src/service_start_status.h` converts failed child wait statuses to errno-style service failures (ordinary exits 1, 17, 127, 255 map to EIO). Recent fixes:
+Caller-backed audit of service launcher status propagation. `rc_service_eval_failure_errno()` in `trunk/user/rc/src/service_start_status.h` converts child wait failures to errno-style service results: ordinary exits 1, 17, 127 and 255 map to EIO.
 
+Recent affected wrappers:
 - `794fa26afff8af1137a7ac99d9d65b8a47370ebb`: SQM stop/start/restart.
-- `c763b770659abec178c8567b10864a3f85ddc09d`: WireGuard stop/start/restart, retaining enable and remote-listener checks.
+- `c763b770659abec178c8567b10864a3f85ddc09d`: WireGuard stop/start/restart, retaining checked enable and remote-listener authorization.
 - `f91c05a3849d6574f8105112c9525836da5a2020`: DNS Forwarder stop/start/restart.
-- `9847301c17aa441233439cdaf0c1ff38f5b07148`: fix DNS checker newline-marker escape.
-- `9fc47d934f27a885da6bad5978d4036225db38a3`: Adbyby stop/start/restart/update; protected-listener authorization and lifecycle serialization preserved.
-- `252186e9e6780a59ea9d37adc3b0018196257c5e`: Firewall Startup and PID1 embedded checker contracts updated for SQM/WireGuard adapters.
-- `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`: Adbyby restart checker now expects its normalized action adapter.
-- This handoff-only repair responds to an actual required AI documentation workflow failure, and changes no product source.
+- `9fc47d934f27a885da6bad5978d4036225db38a3`: Adbyby stop/start/restart/update, retaining protected-listener authorization and script serialization.
+- This AliDDNS fix normalizes all stop/start/restart launchers and fixes the earlier partial normalization bug: start had calculated/restored the errno but returned the raw wait status. Checked `aliddns_enable` gating remains intact and restart still delegates one serialized shell transaction.
+- `9847301c17aa441233439cdaf0c1ff38f5b07148`: DNS checker's newline-marker escape fix.
+- `252186e9e6780a59ea9d37adc3b0018196257c5e`: Firewall revocation and PID1 checker contracts updated for SQM/WireGuard adapters.
+- `ab55c59f4460f9fb3f5b5bca9e18d160887d2dcd`: Adbyby restart checker expects normalized action adapter.
+- `6bdf8fe8352d5eae9af5fc7ea7f409f1cda3ae45`: repaired handoff schema after AI docs validation.
+- `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`: Firewall Adbyby listener source contract updated to use the new Adbyby action adapter.
 
 Earlier work remains on main:
 - USB/printer and shared helper: `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` through `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`.
@@ -33,20 +36,22 @@ Earlier work remains on main:
 
 ## Verification boundary
 
-- SQM exact SHA `794fa26...`: SQM lifecycle #52679955825 PASS; workflow-size #52679955847 PASS. PID1 #52679956585 failed on stale direct-eval assertions; corrected by #252186e.
-- WireGuard exact SHA `c763b77...`: WireGuard #52680098519 PASS, SQM #52680098047 PASS, process inventory #52680098251 PASS, size guard #52680098236 PASS. Firewall #52680098455 failed because checker expected direct WireGuard eval; corrected by #252186e.
-- DNS SHA `f91c05a...`: size guard #52680219153 PASS; Adbyby existing regression #52680218440 PASS; WireGuard #52680219131 later PASS; DNS #52680219197 remained in progress at last inspection.
+- SQM SHA `794fa26...`: SQM lifecycle #52679955825 PASS; workflow-size #52679955847 PASS. PID1 #52679956585 was a stale source-contract failure later corrected in #252186e.
+- WireGuard SHA `c763b77...`: WireGuard #52680098519 PASS, SQM #52680098047 PASS, process inventory #52680098251 PASS, size guard #52680098236 PASS. Firewall #52680098455 was a stale direct-eval checker failure; subsequent fix in #252186e was then exposed to a second stale Adbyby assertion on that earlier SHA.
+- DNS SHA `f91c05a...`: size guard #52680219153 PASS; Adbyby host/config #52680218440 PASS; WireGuard #52680219131 later PASS; DNS #52680219197 was queued/in progress at last previous inspection.
 - DNS checker SHA `9847301...`: DNS #52680351412 queued at last inspection.
-- Adbyby SHA `9fc47d9...`: #52680557059 failed only at final checker line 835. Shared GNU89 ASan/UBSan regression and extensive shell suites passed; the checker still expected direct eval in restart. Corrected by #ab55c59.
-- Contract-repair SHA `252186e...`: PID1 #52681091822 PASS. Firewall #52681091757 was still in progress at prior check. AI handoff #52681091834 FAILED because this handoff lacked required schema headings/checkpoint wording; this commit restores them. Workflow-size #52681091805 was queued.
-- Adbyby checker SHA `ab55c59...`: exact-head Adbyby run was not yet visible at last inspection; verify on current tip.
-- No local full checkout, full MIPS cross-build, firmware image validation or physical-router L4 is claimed. GNU89 sanitizer and shell PASS results above were observed in GitHub Actions.
+- Adbyby SHA `9fc47d9...`: initial #52680557059 failed only at old final checker assertion after shared GNU89 ASan/UBSan and extensive Adbyby shell suites passed. Checker corrected in #ab55.
+- `ab55c59...`: Adbyby #52681203274 PASS; its AI handoff run #52681203291 was cancelled/superseded.
+- `252186e...`: PID1 queue #52681091822 PASS. Firewall #52681091757 initially failed first due stale Adbyby checker; later fixed in #b638. AI handoff #52681091834 failed due missing handoff schema; fixed in #6bdf.
+- `6bdf8fe...`: AI handoff #52681354944 PASS.
+- `b6380bf...`: AI handoff #52681444782 PASS; Firewall Startup #52681444822 PASS; several MiniUPnP safety workflows also PASS (IDs #52681444824, #52681444776, #52681444712, #52681444696, #52681444778, #52681444798). Current AliDDNS fix is expected to run its workflow on a fresh SHA.
+- No local full checkout, MIPS firmware build, image validation or hardware L3/L4 is claimed. Sanitizer and shell tests referenced above were executed by Actions only.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head AI handoff, Adbyby, Firewall Startup and workflow-size Actions from the current tip. Confirm handoff schema and Adbyby checker PASS; inspect first failed job step/log for any red result.
-2. Recheck Firewall #52681091757 and DNS/SQM/WireGuard runs by exact commit SHA. Do not infer status across SHAs.
-3. Continue caller-backed review of direct `eval()` wrappers only where consumers demonstrably expect errno-style service status. Leave command exit-status and fire-and-forget APIs untouched; inspect callers/tests and add a targeted regression before changing a wrapper.
+1. Fetch live main and inspect the exact-SHA AliDDNS signed API transport workflow, process-lifecycle integration, AI handoff and workflow-size checks for the latest commit. Read the causal first failed step log if any failure appears.
+2. Recheck the current tip's Firewall Startup run and exact older DNS/SQM/WireGuard runs without inferring across SHAs.
+3. Continue caller-backed review of direct `eval()` service wrappers only where their consumers demonstrably expect errno-style service status. Current promising candidates: Shadowsocks / firmware restore, vlmcsd and iperf3 protected listener starts, and the SCUT/MentoHUST notification paths. Do not change void/fire-and-forget APIs such as `start_ddnsto()`. Inspect each caller before modifying.
 
 ## Mandatory handoff checkpoint
 

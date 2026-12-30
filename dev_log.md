@@ -1,3 +1,12 @@
+## 2026-12-29 — Normalize AliDDNS lifecycle launcher wait statuses
+
+- Caller-backed review found `start_aliddns()` already calculated `rc_service_eval_failure_errno()` and restored errno after logging, but returned the raw positive `eval()` child wait status. Firmware-update restore passes this return value into `firmware_update_service_restore_postcondition_status()`, so an ordinary shell exit such as 1 or 17 could be mistaken for EPERM/EEXIST. The notification restart path likewise consumes its return through the RC result merger.
+- Added one `aliddns_run_action()` adapter for stop/start/restart. All nonzero eval wait statuses now become errno-style errors, while captured syscall errno is retained; logging preserves the normalized errno. The checked `aliddns_enable` gate remains before start, and restart remains one shell-owned serialized action rather than split stop/start calls.
+- Extended the existing AliDDNS source contract to verify normalization order, shared mappings for exits 1/17/127/255 and every wrapper's routing. Its workflow now compiles/runs the shared GNU89 ASan/UBSan service-status regression.
+- Parent main: `b6380bfe0ff3d266f3f537beaa73eeb3b975f9a6`. Exact-SHA AliDDNS Actions validation is pending at commit creation. No local full checkout, MIPS cross-build, firmware image or physical-router validation is claimed.
+
+---
+
 ## 2026-12-29 — Align firewall Adbyby listener check with status adapter
 
 - The exact `252186e9e6780a59ea9d37adc3b0018196257c5e` Firewall Startup run #52681091757 passed its earlier WireGuard authorization step but failed the next Adbyby protected-listener source contract: `scripts/check_firewall_adbyby_listener.py:35` still searched `start_adbyby()` for direct `eval("/usr/bin/adbyby.sh","start")`.

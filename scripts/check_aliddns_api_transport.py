@@ -38,6 +38,8 @@ AUTOSTART_STATUS_TEST_PATH = ROOT / "trunk/user/scripts/tests/autostart_optional
 PROCESS_LIFECYCLE_WORKFLOW_PATH = ROOT / ".github/workflows/process-lifecycle-regression.yml"
 RC_PATH = ROOT / "trunk/user/rc/src/rc.c"
 SERVICES_PATH = ROOT / "trunk/user/rc/src/services.c"
+SERVICE_STATUS_PATH = ROOT / "trunk/user/rc/src/service_start_status.h"
+SERVICE_STATUS_TEST_PATH = ROOT / "trunk/user/rc/src/tests/service_start_status.c"
 VARIABLES_PATH = ROOT / "trunk/user/httpd/src/variables.c"
 
 source = SOURCE_PATH.read_text()
@@ -71,6 +73,8 @@ copy_scripts = COPY_SCRIPTS_PATH.read_text()
 autostart = AUTOSTART_PATH.read_text()
 rc = RC_PATH.read_text()
 services = SERVICES_PATH.read_text()
+service_status = SERVICE_STATUS_PATH.read_text()
+service_status_test = SERVICE_STATUS_TEST_PATH.read_text()
 variables = VARIABLES_PATH.read_text()
 
 
@@ -161,6 +165,11 @@ keeper_stop_signal = function_body(source, "aliddns_keeper_stop_signal_pending()
 keeper_close = function_body(source, "aliddns_close () {")
 lifecycle_check = function_body(source, "aliddns_check () {")
 lifecycle_control_start = function_body(source, "aliddns_lifecycle_control_start() {")
+action_runner = function_body(
+    services, "aliddns_run_action(const char *action)"
+)
+stop_service = function_body(services, "int stop_aliddns(void){")
+start_service = function_body(services, "int start_aliddns(void){")
 restart_service = function_body(services, "int restart_aliddns(void){")
 
 require('ALIDDNS_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"' in source and
@@ -459,10 +468,52 @@ require('aliddns_close' in lifecycle_control_start and
         'aliddns_lifecycle_control_start' in lifecycle_locked_action and
         'stop)' in lifecycle_locked_action and 'check)' in lifecycle_locked_action,
         "AliDDNS start/restart/stop/check must dispatch through the serialized action")
-require('return eval("/usr/bin/aliddns.sh","restart");' in restart_service and
+action_runner_compact = "".join(action_runner.split())
+launch_at = action_runner_compact.index(
+    'launch_status=eval("/usr/bin/aliddns.sh",action);'
+)
+errno_clear_at = action_runner_compact.rfind("errno=0;", 0, launch_at)
+errno_capture_at = action_runner_compact.index("launch_errno=errno;", launch_at)
+success_gate_at = action_runner_compact.index(
+    "if(launch_status==0)", errno_capture_at
+)
+normalize_at = action_runner_compact.index(
+    "failure_errno=rc_service_eval_failure_errno(", success_gate_at
+)
+log_at = action_runner_compact.index("logmessage(", normalize_at)
+errno_restore_at = action_runner_compact.index("errno=failure_errno;", log_at)
+failure_return_at = action_runner_compact.index(
+    "returnfailure_errno;", errno_restore_at
+)
+require(
+    errno_clear_at < launch_at < errno_capture_at < success_gate_at
+    < normalize_at < log_at < errno_restore_at < failure_return_at and
+    "returnlaunch_status;" not in action_runner_compact,
+    "AliDDNS action adapter must return errno-style child-wait failures and restore errno after logging",
+)
+require(
+    "rc_service_eval_failure_errno(int status, int operation_errno)" in service_status and
+    "test_eval_child_exit_status_is_not_errno" in service_status_test and
+    "rc_service_eval_failure_errno(1, 0) == EIO" in service_status_test and
+    "rc_service_eval_failure_errno(17, 0) == EIO" in service_status_test and
+    "rc_service_eval_failure_errno(127, 0) == EIO" in service_status_test and
+    "rc_service_eval_failure_errno(255, 0) == EIO" in service_status_test,
+    "shared GNU89 regression must cover ordinary child exit statuses as EIO",
+)
+require('return aliddns_run_action("stop");' in stop_service,
+        "AliDDNS stop must normalize child wait status")
+start_compact = "".join(start_service.split())
+enable_check = start_compact.index(
+    'service_enabled_mode_status("AliDDNS","aliddns_enable",&aliddns_mode);'
+)
+disabled_return = start_compact.index("if(aliddns_mode!=1)return0;")
+start_dispatch = start_compact.index('return aliddns_run_action("start");')
+require(enable_check < disabled_return < start_dispatch,
+        "AliDDNS start must preserve checked NVRAM gating before launch")
+require('return aliddns_run_action("restart");' in restart_service and
         'stop_aliddns();' not in restart_service and
         'start_aliddns();' not in restart_service,
-        "RC restart must be one atomic launcher operation rather than separate stop/start calls")
+        "RC restart must stay a single serialized launcher transaction through the errno adapter")
 
 require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_matches and
         'aliddns_actual_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"' in keeper_pid_matches and
