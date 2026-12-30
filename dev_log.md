@@ -1,3 +1,10 @@
+## 2026-12-30 — Fix literal path matching in Shadowsocks tunnel checker
+
+- Review of the new raw-source regex found the Python raw pattern had an over-escaped dot, so it did not match the literal dot in `ss-tunnel.sh`. Replaced it with the regex character class `[.]` for both start and stop script paths. This is test-only; production source is unchanged.
+- The previous exact-head CI set on `34250e1c696c772af089bbbe5456876aa748dec1` was pending/starting at last query; recheck it on the new head.
+
+---
+
 ## 2026-12-30 — Correct focused USB RAS and Shadowsocks checker drift
 
 - Exact Process inventory/lifecycle run #52696759542 on production commit `a87199c4d6c986074580df547d005232c5628134` completed PASS, including the new shared source contract for USB RAS launcher normalization. The dedicated USB modem WDM/NDIS workflow #52696759388 and Process inventory fail-closed workflow #52696759268 on the same SHA failed at their shared nested `check_modem_wan_start_status.py` because it still required `saved_errno = errno` and a raw `return launch_status`; both expectations are obsolete after the RAS status-domain fix.
