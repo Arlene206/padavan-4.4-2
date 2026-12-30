@@ -1,3 +1,10 @@
+## 2026-12-31 02:06 UTC+8 — Dispatch Dogcom parser rejection regression modes
+
+- Dogcom #52808866520 built the patched package and successfully compiled the ASan/UBSan parser harness. Its final parser step returned 64 because `expect_config_rejection()` existed but `main()` dispatched only `dhcp` and `pppoe`; the harness therefore rejected `reject-dhcp` before parsing malformed inputs.
+- Add explicit `reject-dhcp` and `reject-pppoe` branches that call the already-present helper, preserving the valid-mode paths and the harness's argc guard. Exact-head Dogcom rerun is required to validate the four malformed inputs under ASan/UBSan.
+- NFS test fixture follow-up `67c671e...` moves the synthetic procfs directory injection into `run_command()` after reset_fixture completes; exact NFS/storage reruns pending. No local compiler execution or firmware L3/router L4 claim.
+- Paths: `trunk/user/dogcom/tests/configparse_empty_lines.c`, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`. Parent main SHA: `67c671e512ecf44571646f71a1414e30a0be2aea`.
+
 ## 2026-12-31 02:06 UTC+8 — Inject NFS procfs read failure after fixture setup
 
 - Exact parent NFS #52808325224 and USB storage #52808325314 passed the recovery-sentinel newline check after `99a2bec...`, then failed before `nfsd.sh` ran: the test created `proc/filesystems` as a directory before calling `run_command()`, but `run_command()` fixture setup rewrote that path as a regular file at line 213.

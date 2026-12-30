@@ -48,6 +48,10 @@ int main(int argc, char **argv)
 		status = run_dhcp_config(argv[2]);
 	else if (strcmp(argv[1], "pppoe") == 0)
 		status = run_pppoe_config(argv[2]);
+	else if (strcmp(argv[1], "reject-dhcp") == 0)
+		status = expect_config_rejection(argv[2], "dhcp");
+	else if (strcmp(argv[1], "reject-pppoe") == 0)
+		status = expect_config_rejection(argv[2], "pppoe");
 	else
 		return 64;
 
