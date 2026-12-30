@@ -195,7 +195,7 @@ require("rc_wan_nvram_copy_snapshot(" in NVRAM_POLICY and
 require("inadyn_ddns_enabled_status" in DDNS_ENABLE_POLICY,
         "DDNS enable-state parser must preserve backend errors")
 
-inadyn_start = function_body(SERVICES_SOURCE, "start_ddns_locked(int clear_cache)")
+inadyn_start = function_body(SERVICES_SOURCE, "static int\nstart_ddns_locked(int clear_cache)")
 inadyn_launch = inadyn_start.index('launch_status = eval("/bin/inadyn"')
 inadyn_launch_errno = inadyn_start.index("launch_errno = errno;", inadyn_launch)
 inadyn_launch_failure = inadyn_start.index("if (launch_status != 0)", inadyn_launch_errno)

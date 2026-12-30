@@ -77,7 +77,10 @@ assert "process_presence_start_retryable_unknown(presence, scan_error)" in confi
 assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in confirm_started
 assert "return scan_error > 0 ? scan_error : EIO;" in confirm_started
 assert "DNSMASQ_START_WAIT_ATTEMPTS" in confirm_started
-assert "start_errno = start_status > 0 ? start_status :" in rollback
+assert "int start_status, int start_errno, int was_running" in SERVICES
+assert "start_errno = start_status > 0 ? start_status" not in rollback
+assert "start_status, start_errno, dnsmasq_rollback_stop" in rollback
+assert "errno = start_errno;" in rollback
 rollback_stop = compact(body(SERVICES, "dnsmasq_rollback_stop(void *context)"))
 rollback_scan = compact(body(SERVICES, "dnsmasq_rollback_scan(void *context, int *scan_error)"))
 rollback_wait = compact(body(SERVICES, "dnsmasq_rollback_wait(void *context, unsigned int seconds)"))
