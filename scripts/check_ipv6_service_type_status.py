@@ -44,6 +44,7 @@ def function_body(source: str, signature: str) -> str:
 netutils = (ROOT / "trunk/user/shared/src/netutils.c").read_text()
 netutils_h = (ROOT / "trunk/user/shared/src/netutils.h").read_text()
 net6 = (ROOT / "trunk/user/rc/src/net6.c").read_text()
+net_core = (ROOT / "trunk/user/rc/src/net.c").read_text()
 ipv6_boot_policy = (ROOT / "trunk/user/rc/src/ipv6_boot_policy.h").read_text()
 ipv6_boot_test = (ROOT / "trunk/user/rc/src/tests/ipv6_boot_policy.c").read_text()
 wan6 = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
@@ -950,6 +951,17 @@ for name, command in (
 
 assert "is_interface_exist(" not in net6
 
+# LAN restart treats clear_if_route4()'s result as an errno-domain status.
+# eval() returns a child wait status, so normalize it before the caller's
+# lan_restart_stop_errno() helper can mistake a positive wait status for errno.
+route4_cleanup = function_body(net_core, "int" + chr(10) + "clear_if_route4(char *ifname)")
+route4_clear_errno = route4_cleanup.index("errno = 0;")
+route4_launch = route4_cleanup.index('command_status = eval("ip", "route", "flush"', route4_clear_errno)
+route4_normalize = route4_cleanup.index(
+    "return rc_service_eval_failure_errno(command_status, errno);", route4_launch
+)
+assert route4_clear_errno < route4_launch < route4_normalize
+assert "return eval(" not in route4_cleanup
 
 # A checked disabled result is represented by ipv6_is_sit == -1. Every
 # WAN lifecycle entry point that can run without a preceding stop must route

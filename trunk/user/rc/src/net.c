@@ -2307,11 +2307,15 @@ flush_route_caches(void)
 int
 clear_if_route4(char *ifname)
 {
+	int command_status;
+
 	if (!ifname || !ifname[0])
 		return EINVAL;
 
 	/* Keep the interface name as one argv element; never interpolate it into a shell. */
-	return eval("ip", "route", "flush", "dev", ifname, "scope", "global");
+	errno = 0;
+	command_status = eval("ip", "route", "flush", "dev", ifname, "scope", "global");
+	return rc_service_eval_failure_errno(command_status, errno);
 }
 
 int
