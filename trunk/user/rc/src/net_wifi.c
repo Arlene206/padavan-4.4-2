@@ -3735,10 +3735,28 @@ start_wifi_apcli_rt_with_cleanup_status(int radio_on,
 
 
 int
+static int
+wireless_apcli_reconnect_command_status(int previous_status,
+					const char *ifname_apcli,
+					const char *setting, int value)
+{
+	int command_status, command_errno;
+
+	/* system() uses -1/errno for a fork failure and a positive wait status
+	 * for a command failure. Snapshot errno before logging or any later call.
+	 */
+	errno = 0;
+	command_status = doSystem("iwpriv %s set %s=%d",
+				  ifname_apcli, setting, value);
+	command_errno = errno;
+	return wireless_radio_command_status_merge(
+		previous_status, command_status, command_errno);
+}
+
 reconnect_apcli(const char *ifname_apcli, int force)
 {
 	int is_aband, i_mode_x = 0, sta_auto = 0;
-	int status = 0, wait_status;
+	int status = 0, wait_status, wait_errno;
 	int interface_flags, interface_error, interface_status;
 	int interface_is_up = 0;
 	int mode_status, check_sta_auto = 1;
@@ -3766,10 +3784,10 @@ reconnect_apcli(const char *ifname_apcli, int force)
 	interface_status = wireless_radio_interface_state(
 		interface_flags, interface_error, ENODEV, IFF_UP, &interface_is_up);
 	if (interface_status != 0) {
-		errno = -interface_status;
 		logmessage(LOGNAME,
 			   "cannot determine AP-client interface %s state before reconnect (status=%d)",
 			   ifname_apcli, interface_status);
+		rc_service_lifecycle_restore_errno(-interface_status);
 		return interface_status;
 	}
 	if (!interface_is_up)
@@ -3782,10 +3800,10 @@ reconnect_apcli(const char *ifname_apcli, int force)
 	mode_status = wireless_apcli_reconnect_snapshot_status(
 		is_aband, check_sta_auto, &i_mode_x, &sta_auto);
 	if (mode_status != 0) {
-		errno = mode_status;
 		logmessage(LOGNAME,
 			   "cannot verify AP-client mode/AutoConnect snapshot before reconnect (status=%d)",
 			   mode_status);
+		rc_service_lifecycle_restore_errno(mode_status);
 		return -mode_status;
 	}
 	if (i_mode_x != 3 && i_mode_x != 4)
@@ -3794,45 +3812,48 @@ reconnect_apcli(const char *ifname_apcli, int force)
 	if (sta_auto) {
 		if (is_aband) {
 #if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
-			status = wireless_radio_restart_status(status,
-				doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 3));
+			status = wireless_apcli_reconnect_command_status(
+				status, ifname_apcli, "ApCliAutoConnect", 3);
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 3");
 #else
-			status = wireless_radio_restart_status(status,
-				doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 1));
+			status = wireless_apcli_reconnect_command_status(
+				status, ifname_apcli, "ApCliAutoConnect", 1);
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 1");
 #endif
 		} else {
 #if defined (USE_WID_2G) && (USE_WID_2G==7615 || USE_WID_2G==7915)
-			status = wireless_radio_restart_status(status,
-				doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 3));
+			status = wireless_apcli_reconnect_command_status(
+				status, ifname_apcli, "ApCliAutoConnect", 3);
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 3");
 #else
-			status = wireless_radio_restart_status(status,
-				doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 1));
+			status = wireless_apcli_reconnect_command_status(
+				status, ifname_apcli, "ApCliAutoConnect", 1);
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 1");
 #endif
 		}
 	} else if (force) {
 		/* Re-enable even if disable or settling wait fails. */
-		status = wireless_radio_restart_status(status,
-			doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliEnable", 0));
+		status = wireless_apcli_reconnect_command_status(
+			status, ifname_apcli, "ApCliEnable", 0);
 		wait_status = service_wait_microseconds(300000U);
 		if (wait_status != 0) {
-			wait_status = errno > 0 ? errno : EIO;
-			errno = wait_status;
+			wait_errno = errno > 0 ? errno : EIO;
+			status = wireless_radio_wait_status_merge(
+				status, wait_status, wait_errno);
 			logmessage(LOGNAME,
-				   "AP-client reconnect settling wait failed on %s (status=%d)",
-				   ifname_apcli, wait_status);
+				   "AP-client reconnect settling wait failed on %s (errno=%d)",
+				   ifname_apcli, wait_errno);
 		}
-		status = wireless_radio_restart_status(status, wait_status);
-		status = wireless_radio_restart_status(status,
-			doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliEnable", 1));
+		status = wireless_apcli_reconnect_command_status(
+			status, ifname_apcli, "ApCliEnable", 1);
 	}
 
-	if (status != 0)
+	if (status != 0) {
 		logmessage(LOGNAME, "AP-client reconnect command failed on %s (status=%d)",
 			   ifname_apcli, status);
+		if (status < 0)
+			rc_service_lifecycle_restore_errno(-status);
+	}
 	return status;
 }
 

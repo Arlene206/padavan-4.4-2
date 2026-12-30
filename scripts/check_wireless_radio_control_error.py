@@ -179,6 +179,55 @@ def main() -> None:
     require("int hw_nat_status = doSystem(" not in wif,
             "hw_nat registration must not expose raw system() status")
 
+    apcli_command = compact(function_body(
+        source,
+        "wireless_apcli_reconnect_command_status(int previous_status,",
+    ))
+    require(
+        "errno=0;" in apcli_command and
+        "command_status=doSystem(" in apcli_command and
+        "command_errno=errno;" in apcli_command and
+        "wireless_radio_command_status_merge(previous_status,command_status,command_errno)" in apcli_command,
+        "AP-client iwpriv commands must snapshot system() errno before normalizing the first failure",
+    )
+    apcli_reconnect = compact(function_body(
+        source, "reconnect_apcli(const char *ifname_apcli, int force)"
+    ))
+    require(
+        apcli_reconnect.count("wireless_apcli_reconnect_command_status(") == 6 and
+        "doSystem(" not in apcli_reconnect,
+        "all AP-client reconnect command variants must use the errno-preserving command wrapper",
+    )
+    wait_status = "status=wireless_radio_wait_status_merge(status,wait_status,wait_errno);"
+    require(
+        wait_status in apcli_reconnect and
+        apcli_reconnect.index(wait_status) <
+        apcli_reconnect.index("wireless_apcli_reconnect_command_status(status,ifname_apcli,\"ApCliEnable\",1);"),
+        "AP-client settling wait must preserve its errno while still attempting re-enable",
+    )
+    require(
+        "rc_service_lifecycle_restore_errno(-interface_status);" in apcli_reconnect and
+        "rc_service_lifecycle_restore_errno(mode_status);" in apcli_reconnect and
+        "rc_service_lifecycle_restore_errno(-status);" in apcli_reconnect,
+        "AP-client reconnect must restore errno after interface, mode and command diagnostics",
+    )
+    command_policy = compact(function_body(
+        policy, "wireless_radio_command_status_merge("
+    ))
+    wait_policy = compact(function_body(
+        policy, "wireless_radio_wait_status_merge("
+    ))
+    require(
+        "returnwireless_radio_command_error_status(operation_status,operation_errno);" in command_policy and
+        "return-(wait_errno>0?wait_errno:EIO);" in wait_policy,
+        "AP-client command and wait status helpers must retain their first concrete negative errno",
+    )
+    require(
+        "test_apcli_command_and_wait_errors_preserve_first_errno" in tests and
+        "test_apcli_command_and_wait_errors_preserve_first_errno()" in tests,
+        "AP-client command and wait errno propagation requires executable policy regression",
+    )
+
     # The watchdog-notification settling wait is consumed by the manual
     # radio/guest state-change APIs. Preserve the wait's exact errno in both
     # the negative RC return value and errno after logging.

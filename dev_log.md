@@ -1,3 +1,10 @@
+## 2026-12-29 — Preserve AP-client reconnect command and wait errno
+
+- A follow-up source trace showed that `reconnect_apcli()` still passed raw `doSystem()` results through `wireless_radio_restart_status()`, which collapses both a system-call `-1/errno` failure and an encoded command failure to generic `-EIO`. The settling-wait branch likewise discarded its exact errno. The general `wireless_radio_command_error_status()` policy already had the correct mapping but was not connected to this caller.
+- Added first-error command/wait merge policies with regressions, routed every AP-client `iwpriv` command through an errno-snapshotting wrapper, preserved disable/wait/re-enable attempts, and restored errno after diagnostics. The earlier helper-contract correction remains separate: `rc_service_start_first_negative_errno()` keeps its established raw `-1`-only semantics while the WAN caller uses `rc_service_start_first_failure_errno()`.
+  
+---
+
 ## 2026-12-29 — Separate normalized-error errno capture from raw -1 helper contract
 
 - The first AP-client caller update passed its dedicated AP-client regression, but exact-SHA Process lifecycle testing exposed an existing compatibility contract: `rc_service_start_first_negative_errno()` is deliberately raw `-1/errno`-only because negative `-errno` results already carry their cause in the returned status. Its existing regression correctly rejected broadening that helper.

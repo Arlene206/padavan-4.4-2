@@ -421,6 +421,26 @@ wireless_radio_command_error_status(int operation_status, int operation_errno)
 		return -operation_errno;
 	return -EIO;
 }
+/* Merge the first AP-client shell-command failure without losing system() errno. */
+static inline int
+wireless_radio_command_status_merge(int previous_status,
+				    int operation_status,
+				    int operation_errno)
+{
+	if (previous_status != 0)
+		return previous_status;
+	return wireless_radio_command_error_status(operation_status, operation_errno);
+}
+
+/* Preserve the first readiness-wait errno in the negative RC status contract. */
+static inline int
+wireless_radio_wait_status_merge(int previous_status, int wait_status,
+				 int wait_errno)
+{
+	if (previous_status != 0 || wait_status == 0)
+		return previous_status;
+	return -(wait_errno > 0 ? wait_errno : EIO);
+}
 
 /*
  * A missing optional WLAN VIF cannot remain a bridge member. Treat its

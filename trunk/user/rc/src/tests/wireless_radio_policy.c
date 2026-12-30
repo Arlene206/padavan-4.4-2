@@ -1952,6 +1952,20 @@ test_radio_command_wait_status_is_not_misreported_as_errno(void)
 	       wireless_radio_command_error_status(256, 0) != -EIO ||
 	       wireless_radio_command_error_status(1, ENOSPC) != -EIO;
 }
+
+static int
+test_apcli_command_and_wait_errors_preserve_first_errno(void)
+{
+	return wireless_radio_command_status_merge(0, 0, EACCES) != 0 ||
+	       wireless_radio_command_status_merge(0, -1, ENOENT) != -ENOENT ||
+	       wireless_radio_command_status_merge(0, -1, 0) != -EIO ||
+	       wireless_radio_command_status_merge(0, 256, ENOSPC) != -EIO ||
+	       wireless_radio_command_status_merge(-EBUSY, -1, ENOENT) != -EBUSY ||
+	       wireless_radio_wait_status_merge(0, 0, ETIMEDOUT) != 0 ||
+	       wireless_radio_wait_status_merge(0, -1, ETIMEDOUT) != -ETIMEDOUT ||
+	       wireless_radio_wait_status_merge(0, 1, 0) != -EIO ||
+	       wireless_radio_wait_status_merge(-EBUSY, -1, ETIMEDOUT) != -EBUSY;
+}
 static int test_inic_radio_initial_isolation_failure_prevents_power_on(void)
 {
 	inic_radio_test_context_t c = { 0 };
@@ -3044,6 +3058,7 @@ main(void)
 	    test_inic_start_cleanup_failure_is_separate_from_primary() ||
 	    test_inic_force_disable_failure_is_reported_to_bridge() ||
 	    test_radio_command_wait_status_is_not_misreported_as_errno() ||
+	    test_apcli_command_and_wait_errors_preserve_first_errno() ||
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
 	    test_inic_radio_initial_isolation_rollback_failure_is_reported_separately() ||
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||
