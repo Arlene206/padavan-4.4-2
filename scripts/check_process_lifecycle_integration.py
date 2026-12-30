@@ -5412,7 +5412,9 @@ assert (
     < ttyd_restart_config_restore
     < ttyd_restart_config_return
 )
-assert 'return services_eval_script_action_status("ttyd", "/usr/bin/ttyd.sh", "restart");' in ttyd_restart_wrapper
+assert has_script_action_status(
+    ttyd_restart_wrapper, "ttyd", "/usr/bin/ttyd.sh", r'"restart"'
+)
 assert "if (ttyd_mode != 1)" in ttyd_restart_wrapper
 assert "return stop_ttyd();" in ttyd_restart_wrapper
 assert "stop_status" not in ttyd_restart_wrapper

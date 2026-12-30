@@ -2119,7 +2119,10 @@ script_action_status = body(
 )
 require("launch_status = eval(script_path, action);" in script_action_status and
         "launch_errno = errno;" in script_action_status and
-        "rc_service_eval_failure_errno(launch_status, launch_errno)" in script_action_status and
+        re.search(
+            r"rc_service_eval_failure_errno\s*\(\s*launch_status\s*,\s*launch_errno\s*\)",
+            script_action_status
+        ) is not None and
         "errno = failure_errno;" in script_action_status,
         "script service wrapper must normalize child wait status to errno-style failure")
 

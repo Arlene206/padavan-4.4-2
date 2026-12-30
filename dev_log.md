@@ -1,3 +1,11 @@
+## 2026-12-29 — Fix remaining multiline source-contract false positives
+
+- Exact-head Actions for parent `f259cde19f95e696da971404aebe1284c1d18542` completed: Process inventory #52707631818 FAILED (job #163121847955) only at the TTYD restart source matcher, which required a single-line `services_eval_script_action_status()` call although production formats the arguments across lines. Reused the whitespace-tolerant, string-literal-safe matcher.
+- USB storage #52707631877 FAILED (job #163121849077) at the shared script-action wrapper assertion: production deliberately splits `rc_service_eval_failure_errno(launch_status, launch_errno)` across lines, while the checker required contiguous text. Replaced that fragment check with a whitespace-aware regex.
+- Both failures are test-contract false positives; their earlier checks passed and no production C/shell defect was demonstrated. This commit updates only the two Python checkers plus this log and handoff.
+- On `5ca18aaca9c2439fbd6c41f21661e85e22d04264`, FRP asynchronous startup lifecycle #52708391885 and AI handoff docs #52708391844 PASSED; all 11 push runs returned by the exact-SHA query were SUCCESS. XY-C1 host validation on parent `f259cde...` passed its host checks, but `Build XY-C1`, `Verify TRX output` and artifact upload were SKIPPED, so no new L3 firmware evidence was produced.
+- No local full test suite, MIPS firmware build or physical-router test was performed. Next: verify Process inventory, USB storage and FRP workflows on the new repair SHA.
+
 ## 2026-12-29 — Pin FRP stop callback status and errno separation
 
 - Caller review confirmed two distinct FRP stop paths: `stop_frp()` participates in `stop_services_internal()` through `RECORD_SERVICE_STOP`; `services_stop_frps()` is the firewall-revocation callback for FRPS containment. Both intentionally preserve raw launcher status and separately normalize/restore errno.
