@@ -407,6 +407,39 @@ require(
     "post-down script failure must have a first-error/later-action regression",
 )
 
+# eval() returns a child wait status for normal exits and reports launch failures
+# through errno. Normalize every shell hook/detector result before aggregation.
+def require_eval_status_boundary(function_body, call, description):
+    eval_position = function_body.index(call)
+    errno_reset = function_body.rfind("errno = 0;", 0, eval_position)
+    require(
+        errno_reset >= 0
+        and not function_body[errno_reset + len("errno = 0;"):eval_position].strip(),
+        description + " must clear errno immediately before eval",
+    )
+    normalize_call = "route_status = rc_service_eval_failure_errno(route_status, errno);"
+    normalize_position = function_body.find(normalize_call, eval_position + len(call))
+    merge_call = "status = route_status_accumulate(status, route_status);"
+    merge_position = function_body.find(merge_call, eval_position + len(call))
+    require(
+        normalize_position >= 0 and merge_position >= 0
+        and normalize_position < merge_position,
+        description + " must normalize child/exec status before aggregation",
+    )
+
+
+for call, label in (
+    ('route_status = eval(script_postw, "up", wan_ifname, wan_addr);', "WAN post-up hook"),
+    ('route_status = eval("/usr/bin/detect.sh");', "WAN-up PPPoE-MWAN detector"),
+):
+    require_eval_status_boundary(wan_up, call, label)
+
+for call, label in (
+    ('route_status = eval(script_postw, "down", wan_ifname, wan_addr);', "WAN post-down hook"),
+    ('route_status = eval("/usr/bin/detect.sh");', "WAN-down PPPoE-MWAN detector"),
+):
+    require_eval_status_boundary(down_hook, call, label)
+
 require("return status;" in wan_up[launch_diagnostic:],
         "WAN-up must return the accumulated gateway checker result")
 
