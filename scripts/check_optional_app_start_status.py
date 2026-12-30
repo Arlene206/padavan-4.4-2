@@ -1095,7 +1095,7 @@ def check_services_eval_script_action_status():
         ("start_mentohust_with_mode(int enabled)",
          'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh","start")'),
         ("stop_scutclient(void)",
-         'services_eval_script_action_status("SCUT client","/usr/bin/scutclient.sh","stop")'),
+         'services_eval_script_action_status("SCUTclient","/usr/bin/scutclient.sh","stop")'),
         ("stop_mentohust(void)",
          'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh","stop")'),
         ("restart_mentohust(void)",

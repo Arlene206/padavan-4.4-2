@@ -1,3 +1,10 @@
+## 2026-12-30 — Correct compacted SCUT stop label in adapter test
+
+- While reviewing the updated optional-app checker before its next run, found one expectation still compared the un-compacted label `"SCUT client"` against `compact_body`, which removes whitespace from the entire C body including string literals. The expected compact source token must therefore be `"SCUTclient"`. This affects only the checker; production label remains `"SCUT client"`.
+- Exact-head CI for `426dc3e11e008cb1edc4f45bd69c88c143808ff8` had not appeared in the Actions listing at this poll. The following commit needs fresh Process inventory/fail-closed and Shadowsocks exact-head verification.
+
+---
+
 ## 2026-12-30 — Align optional-app and Shadowsocks launch contracts with shared adapter
 
 - Process inventory fail-closed run #52697149764 on checker SHA `34250e1c696c772af089bbbe5456876aa748dec1` passed the earlier status/rollback checks but failed in `check_optional_app_start_status.py` at step 91 because the TTYD matcher still demanded direct `eval()` and local `start_status` errno handling. TTYD start/stop/restart now dispatch through `services_eval_script_action_status()`, which owns wait-status normalization; the per-service checker has been updated to validate that adapter and its protected-listener gate.

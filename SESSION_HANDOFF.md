@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `6e6e94da497e30b09c7e34730f9bae480080e5ab` includes USB RAS normalization and the focused Shadowsocks tunnel matcher. This checker-only follow-up aligns the remaining TTYD/SCUT/MentoHUST/Shadowsocks service assertions with the shared script-action adapter. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
+- The firmware Build/TRX baseline is production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; main parent `426dc3e11e008cb1edc4f45bd69c88c143808ff8` aligns TTYD/SCUT/MentoHUST/Shadowsocks service assertions with the shared action adapter. This follow-up corrects the SCUT label expectation after the checker compacts whitespace. Fetch live `main` before every write; startup recovery and branch verification are complete, and the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -86,9 +86,9 @@ Earlier work:
 
 ## Exact first action for the next GPT
 
-1. Check the next exact-head Process inventory fail-closed and Shadowsocks runs after this optional-app matcher update. The prior Process failure #52697149764 was a stale TTYD direct-eval expectation at step 91; the prior Shadowsocks failure #52697389197 was a stale direct-eval start/restart expectation after the shared action adapter conversion. Both focused checkers now assert the adapter contract.
-2. On `34250e1c696c772af089bbbe5456876aa748dec1`, USB modem WDM/NDIS #52697149783 passed; Process fail-closed #52697149764 failed only at the TTYD matcher. On `6e6e94da497e30b09c7e34730f9bae480080e5ab`, Shadowsocks #52697389197 failed only at the main start/restart matcher; this commit updates both checker paths. XY-C1 Firmware Validation #52697149817 was in progress at last poll and still needs final-status verification.
-3. Continue the caller-backed audit of remaining `eval()` wait-status paths in USB/modem and WAN network code, changing semantics only after tracing the caller's status domain. XY-C1 Build/TRX/artifact PASS remains established only for earlier production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
+1. Verify exact-head Process inventory/fail-closed and Shadowsocks Actions after the adapter matcher changes. The optional-app checker now covers TTYD start/stop/restart, SCUT/MentoHUST stop, and Shadowsocks start/stop/restart via the shared adapter; compacted SCUT source matching expects the space-stripped literal `"SCUTclient"`.
+2. Process fail-closed #52697149764 on `34250e1c696c772af089bbbe5456876aa748dec1` failed at step 91 due stale TTYD direct-eval matcher; Shadowsocks #52697389197 on `6e6e94da497e30b09c7e34730f9bae480080e5ab` failed at step 9 due stale main Shadowsocks start/restart matcher. These are both addressed in `426dc3e11e008cb1edc4f45bd69c88c143808ff8`, with the compacted SCUT label corrected here. USB WDM/NDIS #52697149783 passed on `34250e1c696c772af089bbbe5456876aa748dec1`; XY-C1 #52697149817 remains pending.
+3. Continue caller-backed USB/modem and WAN audit only after tracing each wait status to its caller. Existing XY-C1 Build/TRX/artifact PASS applies only to earlier production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289).## Mandatory handoff checkpoint
 
 Every session must verify live main, frozen backup, relevant exact-head Actions, validation boundary and next task before ending. The checkpoint is mandatory; a document edit is conditional. If current facts and first action remain accurate, make no documentation-only commit.
 
