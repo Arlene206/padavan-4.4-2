@@ -253,7 +253,11 @@ assert start.index("miniupnpd_config_publish(") < start.index(
 assert start.count("miniupnpd_process_presence(&scan_error)") >= 2
 assert "miniupnpd_confirm_started(launch_status)" in start
 assert "if (start_status != 0)" in start
-assert "start_errno = errno > 0 ? errno :" in start
+assert "launch_errno = errno;" in start
+assert "start_errno = launch_status != 0 ?" in start
+assert "rc_service_eval_failure_errno(launch_status, launch_errno)" in start
+assert "rc_service_start_failure_errno(start_status, errno)" in start
+assert "(start_status > 0 ? start_status : EIO)" not in start
 assert "errno = 0;" in start
 assert start.rindex("errno = 0;") < start.index('eval("/usr/bin/miniupnpd")')
 rollback = start.index("detached_daemon_start_rollback_with_grace_ops(")
