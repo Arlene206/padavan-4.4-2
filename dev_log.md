@@ -1,3 +1,11 @@
+## 2026-12-29 — Align firewall Adbyby listener check with status adapter
+
+- The exact `252186e9e6780a59ea9d37adc3b0018196257c5e` Firewall Startup run #52681091757 passed its earlier WireGuard authorization step but failed the next Adbyby protected-listener source contract: `scripts/check_firewall_adbyby_listener.py:35` still searched `start_adbyby()` for direct `eval("/usr/bin/adbyby.sh","start")`.
+- Updated that contract to require `adbyby_run_action("start")`, verify the action adapter owns the launcher `eval()` and common errno normalization, and verify restart/update authorization preflight precedes adapter dispatch. Stop-function registration, firmware restore caller and workflow path gates remain checked.
+- This is a test-only correction after the Adbyby production fix `9fc47d9...`; no firmware source is changed. Fresh exact-head Firewall Startup Actions must confirm the full suite proceeds beyond source contracts.
+
+---
+
 ## 2026-12-29 — Restore handoff schema required by AI documentation gate
 
 - PID1 queue #52681091822 on `252186e9e6780a59ea9d37adc3b0018196257c5e` passed. Firewall Startup #52681091757 was still in progress at the prior check. AI handoff #52681091834 failed because the new handoff omitted validator-required headings and the exact conditional-checkpoint sentence; the checker reported `current handoff does not require an end-of-session accuracy checkpoint`.

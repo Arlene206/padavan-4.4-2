@@ -32,7 +32,7 @@ disabled_return = start_compact.index("if(adbyby_mode!=1)return0;")
 authorization = start_compact.index(
     'adbyby_start_authorization_status();'
 )
-launch = start_compact.index('eval("/usr/bin/adbyby.sh","start");')
+launch = start_compact.index('adbyby_run_action("start");')
 assert enable_check < disabled_return < authorization < launch
 assert "int start_adbyby(void);" in header
 assert "void start_adbyby(void);" not in header
@@ -46,16 +46,21 @@ deny_cleanup = authorize_compact.index("stop_status=stop_adbyby();")
 errno_restore = authorize_compact.index("errno=status_errno;")
 assert gate < deny_cleanup < errno_restore
 
+action_runner = body(services, "adbyby_run_action(const char *action)")
+action_runner_compact = "".join(action_runner.split())
+assert 'eval("/usr/bin/adbyby.sh",action)' in action_runner_compact
+assert "rc_service_eval_failure_errno(" in action_runner_compact
+
 for signature, action in (
     ("restart_adbyby(void)", "restart"),
     ("update_adb(void)", "updateadb"),
 ):
     operation = body(services, signature)
     compact = "".join(operation.split())
+    dispatch = 'adbyby_run_action("' + action + '");'
     assert "adbyby_start_authorization_status();" in compact
-    assert compact.index("adbyby_start_authorization_status();") < compact.index(
-        'eval("/usr/bin/adbyby.sh","' + action + '");'
-    )
+    assert dispatch in compact
+    assert compact.index("adbyby_start_authorization_status();") < compact.index(dispatch)
 
 stop_array = services.split(
     "services_protected_listener_boot_stop_functions[]", 1
