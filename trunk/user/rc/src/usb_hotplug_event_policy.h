@@ -57,6 +57,16 @@ usb_hotplug_event_action_should_run(int event_pending, int action_ack_pending)
 	return event_pending && !action_ack_pending;
 }
 
+/* A newly accepted event must not inherit an older marker-clear-only latch. */
+static inline int
+usb_hotplug_event_reset_action_ack(int *action_ack_pending)
+{
+	if (!action_ack_pending)
+		return EINVAL;
+	*action_ack_pending = 0;
+	return 0;
+}
+
 static inline int
 usb_hotplug_event_ack_status(int event_pending, int action_status,
 			     int marker_status, int *action_ack_pending)

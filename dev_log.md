@@ -1,3 +1,9 @@
+## 2026-12-30 — Reopen deferred USB actions when a fresh same-type event is accepted
+
+- A second printer/modem hotplug notification can be processed while the prior event's side effect succeeded but clearing its boolean NVRAM marker failed. The per-event action_done latch then treated the still-set marker as an ack-only retry, suppressing the side effect for the newer device state.
+- The marker writer now calls a storage-owned event hook only after successfully persisting a fresh notification. The hook resets only the corresponding printer/modem plug or unplug action-ack latch; the other event types retain their state. The latches are file-scoped within PID 1's storage service, with a GNU89 policy regression and a Python source-contract check covering the notification-to-latch call path.
+- This slice also fixes the three stale retry-count assertions exposed on e1610ac: the superseded-unplug ack-failure branch added the 11th earliest-alarm retry. Both workflow-inline checks and scripts/check_modem_wan_start_status.py now expect 11. The original failures were assertions only, after the C marker-policy regression had passed.
+- Files: services_stor.c, rc.c, rc.h, usb_hotplug_event_policy.h, tests/usb_hotplug_event_policy.c, check_modem_wan_start_status.py, usb-modem-identity-stability.yml, storage-hotplug-stability.yml, SESSION_HANDOFF.md, REFACTOR_ROADMAP.md and dev_log.md. Base main SHA 360604e01b1d9edc8942c7dddf0b72b0266cfd45. No local checkout/toolchain was available; GNU89 sanitizer and source-contract Actions are the required verification. No physical printer/router L4 claim.
 ## 2026-12-30 — Repair deferred-hotplug retry-count CI expectations
 
 - The prior printer marker-ack safety change adds one bounded retry schedule when acknowledging a superseded unplug marker fails. The resulting deferred handler therefore contains 11 calls to init_schedule_alarm_earliest(5U), not the older expected 10.

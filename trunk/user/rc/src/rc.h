@@ -898,6 +898,8 @@ int stop_usb_printer_spoolers(void);
 int stop_usb_printer_spoolers_with_rollback(void);
 int try_start_usb_printer_spoolers(void);
 int try_start_usb_modem_to_wan(void);
+/* Invalidate an old marker-ack latch when PID 1 accepts a fresh USB event. */
+void storage_note_deferred_usb_event(const char *event_name);
 #endif
 
 /* firewall_ex.c */

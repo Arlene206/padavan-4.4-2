@@ -7,7 +7,7 @@ This repository is one continuing development stream across GPT conversations. R
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this checkpoint: `e1610ac97165db821ce06b1aa7244ff22781eb00`, which includes the AdGuardHome lock-wait fix and coalesced printer unplug-marker fix. Its AI docs run #52793909524 PASS; the prior AdGuardHome XY-C1 run #52792265357 on `2fb35a7...` also PASS. Three e161 exact-head jobs failed only on the stale deferred retry-count assertion (USB identity #52793909603, XY-C1 #52793909635, storage hotplug #52793909672); the expected count is 11. No L3/L4 claim is made for e161.
+- Main before this source slice: `360604e01b1d9edc8942c7dddf0b72b0266cfd45`, the retry-count assertion repair on top of `e1610ac...`. Its exact-head XY-C1 #52794869119 and USB storage hotplug #52794869189 were IN_PROGRESS at last poll; USB modem identity #52794869236 was QUEUED. The prior e161 identity, XY-C1 and storage-hotplug failures were all stale `== 10` expectations for 11 scheduled retry points; the checker and both workflow copies now expect 11. Earlier AdGuardHome XY-C1 #52792265357 on `2fb35a7...` PASS.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Read-only; never update.
 - Startup protocol, relay records and branch recovery were completed once in this development stream. Do not repeat broad startup recovery.
 - PR #1 remains closed/unmerged and stale. Do not advance or delete legacy `work/*` refs.
@@ -47,10 +47,11 @@ This repository is one continuing development stream across GPT conversations. R
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Exact first action for the next GPT
 
-1. Fetch live main; startup recovery and the frozen-backup check are already complete and must not be repeated.
-2. Verify the three exact-head CI corrections in this commit: USB modem identity inline count, storage-hotplug inline count, and scripts/check_modem_wan_start_status.py now expect 11 deferred retry-deadline calls. Diagnose any remaining failed job from its logs; do not infer success from the source patch.
-3. Continue the next USB deferred-event fix: a genuinely new printer/modem notification can arrive while an older event side effect succeeded but marker acknowledgement failed. The existing action-ack latch then suppresses the new side effect because NVRAM still contains only a boolean marker. The implementation must reset only the matching event-type latch after PID 1 successfully persists a fresh event marker, with a GNU89 regression and source contract.
-4. Preserve small atomic commits and update main only by fast-forward with force:false and expected_sha. Frozen backup remains read-only at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+1. Fetch live main and its exact commit SHA; do not repeat startup recovery or inspect the frozen backup again.
+2. Verify exact-head Actions for the fresh-event latch commit, especially USB modem identity, USB storage hotplug, and XY-C1. The source change resets only the matching printer/modem action-ack latch after a new event marker is successfully persisted. Diagnose any failure from its job log; local compilation was unavailable.
+3. Reconcile the separate retry-count correction commit 360604e01b1d9edc8942c7dddf0b72b0266cfd45: at publication its XY-C1 and storage-hotplug checks were running, while USB modem identity was queued. Confirm whether 11-count assertions now pass.
+4. Next independent P1 task: review whether the notification queue can coalesce events while an item is in its incomplete/claimed state; prove whether a later same-type physical event can be lost before rc_notify_set_deferred_hotplug_marker() runs. Do not add counters or generations unless the queue semantics require them.
+5. Continue one atomic Git tree/commit per logical task and update main using force:false with expected_sha. Frozen backup remains read-only at 72f4f157a084f8184b9597ca5bf334b8080e5807.
 
 ## Mandatory handoff checkpoint
 

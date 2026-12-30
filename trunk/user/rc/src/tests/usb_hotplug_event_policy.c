@@ -73,6 +73,23 @@ test_ack_failure_does_not_replay_successful_action(void)
 }
 
 static void
+test_new_notification_releases_previous_ack_latch(void)
+{
+	int action_done = 0;
+
+	assert(usb_hotplug_event_action_should_run(1, action_done));
+	assert(usb_hotplug_event_ack_status(1, 0, EACCES,
+		&action_done) == EACCES);
+	assert(action_done == 1);
+	assert(!usb_hotplug_event_action_should_run(1, action_done));
+
+	assert(usb_hotplug_event_reset_action_ack(&action_done) == 0);
+	assert(action_done == 0);
+	assert(usb_hotplug_event_action_should_run(1, action_done));
+	assert(usb_hotplug_event_reset_action_ack(NULL) == EINVAL);
+}
+
+static void
 test_positive_stop_error_status_remains_retryable(void)
 {
 	int action_done = 0;
@@ -140,6 +157,7 @@ main(void)
 	test_only_exact_one_is_an_event();
 	test_each_failed_marker_read_preserves_the_pair();
 	test_ack_failure_does_not_replay_successful_action();
+	test_new_notification_releases_previous_ack_latch();
 	test_successful_current_replug_supersedes_only_failed_coalesced_unplug();
 	test_positive_stop_error_status_remains_retryable();
 	test_action_failure_remains_eligible_for_retry();

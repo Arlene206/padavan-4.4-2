@@ -2243,6 +2243,22 @@ usb_event_policy = (RC / "usb_hotplug_event_policy.h").read_text()
 usb_event_test = (RC / "tests/usb_hotplug_event_policy.c").read_text()
 assert "usb_hotplug_event_pair_status" in usb_event_policy
 assert "test_each_failed_marker_read_preserves_the_pair" in usb_event_test
+assert "usb_hotplug_event_reset_action_ack" in usb_event_policy
+assert "test_new_notification_releases_previous_ack_latch" in usb_event_test
+assert "test_new_notification_releases_previous_ack_latch();" in usb_event_test
+fresh_event_latch = compact(body(STORAGE_SOURCE, "storage_note_deferred_usb_event(const char *event_name)"))
+for event_name, latch_name in (
+    ("on_unplug_usb_printer", "printer_unplug_action_done"),
+    ("on_hotplug_usb_printer", "printer_hotplug_action_done"),
+    ("on_unplug_usb_modem", "modem_unplug_action_done"),
+    ("on_hotplug_usb_modem", "modem_hotplug_action_done"),
+):
+    assert event_name in fresh_event_latch
+    assert "usb_hotplug_event_reset_action_ack(&" + latch_name + ")" in fresh_event_latch
+marker_writer = compact(body(RC_SOURCE, "rc_notify_set_deferred_hotplug_marker(const char *event_name, const char *marker_name)"))
+assert "marker_status=nvram_set_int_temp(marker_name,1);" in marker_writer
+assert "if(marker_status==0)storage_note_deferred_usb_event(event_name);" in marker_writer
+assert marker_writer.index("marker_status=nvram_set_int_temp(marker_name,1);") < marker_writer.index("storage_note_deferred_usb_event(event_name);")
 assert "usb_hotplug_event_restart_supersedes_unplug" in usb_event_policy
 assert "test_successful_current_replug_supersedes_only_failed_coalesced_unplug" in usb_event_test
 assert "test_successful_current_replug_supersedes_only_failed_coalesced_unplug();" in usb_event_test

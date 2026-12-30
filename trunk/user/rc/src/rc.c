@@ -5181,6 +5181,10 @@ static int
 rc_notify_set_deferred_hotplug_marker(const char *event_name, const char *marker_name)
 {
 	int marker_status = nvram_set_int_temp(marker_name, 1);
+#if defined (USE_USB_SUPPORT)
+	if (marker_status == 0)
+		storage_note_deferred_usb_event(event_name);
+#endif
 	if (marker_status != 0) {
 		rc_deferred_hotplug_retry_mask = rc_notify_hotplug_retry_record(
 			rc_deferred_hotplug_retry_mask, event_name, marker_status);

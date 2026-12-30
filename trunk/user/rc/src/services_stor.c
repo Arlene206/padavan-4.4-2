@@ -125,6 +125,32 @@ static int storage_optware_start_ack_pending;
 
 static int storage_optware_start_result_read(void);
 
+#if defined (USE_USB_SUPPORT)
+static int printer_unplug_action_done;
+static int printer_hotplug_action_done;
+static int modem_unplug_action_done;
+static int modem_hotplug_action_done;
+
+/*
+ * A new queued event supersedes the previous marker-clear retry for the same
+ * event type. Re-open its side effect so the current device state is applied.
+ */
+void
+storage_note_deferred_usb_event(const char *event_name)
+{
+	if (!event_name)
+		return;
+	if (strcmp(event_name, "on_unplug_usb_printer") == 0)
+		(void)usb_hotplug_event_reset_action_ack(&printer_unplug_action_done);
+	else if (strcmp(event_name, "on_hotplug_usb_printer") == 0)
+		(void)usb_hotplug_event_reset_action_ack(&printer_hotplug_action_done);
+	else if (strcmp(event_name, "on_unplug_usb_modem") == 0)
+		(void)usb_hotplug_event_reset_action_ack(&modem_unplug_action_done);
+	else if (strcmp(event_name, "on_hotplug_usb_modem") == 0)
+		(void)usb_hotplug_event_reset_action_ack(&modem_hotplug_action_done);
+}
+#endif
+
 
 static int storage_optware_started;
 static int storage_optware_revoke_pending;
@@ -8254,10 +8280,6 @@ on_deferred_hotplug_dev(void)
 	int modem_unplug_marker_status, modem_hotplug_marker_status;
 	int modem_marker_status, modem_unplug_pending = 0, modem_hotplug_pending = 0;
 	int marker_read_error;
-	static int printer_unplug_action_done;
-	static int printer_hotplug_action_done;
-	static int modem_unplug_action_done;
-	static int modem_hotplug_action_done;
 	unsigned int modem_retry_mask;
 #endif
 	int storage_start_result;
