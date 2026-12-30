@@ -2784,7 +2784,7 @@ restart_sshd(void)
 }
 #endif
 
-#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER)
+#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER)
 static int
 services_eval_script_action_status(const char *service_name,
                                     const char *script_path,
@@ -3660,13 +3660,15 @@ int restart_sqm(void){
 #endif
 
 #if defined(APP_ALDRIVER)
-int stop_aldriver(void){
-	return eval("/usr/bin/aliyundrive-webdav.sh","stop");
+int stop_aldriver(void)
+{
+	return services_eval_script_action_status(
+		"AliyunDrive WebDAV", "/usr/bin/aliyundrive-webdav.sh", "stop");
 }
 
-int start_aldriver(void){
+int start_aldriver(void)
+{
 	int aldriver_enable;
-	int start_status;
 	int config_status = service_enabled_mode_status(
 		"AliyunDrive WebDAV", "aliyundrive_enable", &aldriver_enable);
 
@@ -3678,12 +3680,12 @@ int start_aldriver(void){
 	if (config_status != 0)
 		return config_status;
 
-	errno = 0;
-	start_status = eval("/usr/bin/aliyundrive-webdav.sh","start");
-	return rc_service_eval_failure_errno(start_status, errno);
+	return services_eval_script_action_status(
+		"AliyunDrive WebDAV", "/usr/bin/aliyundrive-webdav.sh", "start");
 }
 
-int restart_aldriver(void){
+int restart_aldriver(void)
+{
 	int enabled = 0;
 	int config_status = service_enabled_mode_status(
 		"AliyunDrive WebDAV", "aliyundrive_enable", &enabled);
@@ -3698,7 +3700,8 @@ int restart_aldriver(void){
 	}
 
 	/* The launcher rechecks and reuses the selector under its lifecycle lock. */
-	return eval("/usr/bin/aliyundrive-webdav.sh", "restart");
+	return services_eval_script_action_status(
+		"AliyunDrive WebDAV", "/usr/bin/aliyundrive-webdav.sh", "restart");
 }
 #endif
 

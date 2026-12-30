@@ -1098,6 +1098,12 @@ def check_services_eval_script_action_status():
          'services_eval_script_action_status("SCUTclient","/usr/bin/scutclient.sh","stop")'),
         ("stop_mentohust(void)",
          'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh","stop")'),
+        ("stop_aldriver(void)",
+         'services_eval_script_action_status("AliyunDriveWebDAV","/usr/bin/aliyundrive-webdav.sh","stop")'),
+        ("start_aldriver(void)",
+         'services_eval_script_action_status("AliyunDriveWebDAV","/usr/bin/aliyundrive-webdav.sh","start")'),
+        ("restart_aldriver(void)",
+         'services_eval_script_action_status("AliyunDriveWebDAV","/usr/bin/aliyundrive-webdav.sh","restart")'),
         ("restart_mentohust(void)",
          'services_eval_script_action_status("MentoHUST","/usr/bin/mentohust.sh",enabled?"restart":"stop");'),
     )

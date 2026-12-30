@@ -605,15 +605,14 @@ stop_aldriver_body = function_body(services, "int stop_aldriver(void)")
 restart_aldriver_body = function_body(services, "int restart_aldriver(void)")
 stop_all = function_body(services, "stop_services_internal(int stopall, int stop_usb_printer)")
 start_aldriver_body = function_body(services, "int start_aldriver(void)")
-require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver_body and
-        'errno = 0;' in start_aldriver_body and
-        'start_status = eval("/usr/bin/aliyundrive-webdav.sh","start");' in start_aldriver_body and
-        'return rc_service_eval_failure_errno(start_status, errno);' in start_aldriver_body and
+require('#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER)' in services and
+        'services_eval_script_action_status("AliyunDrive WebDAV", "/usr/bin/aliyundrive-webdav.sh", "stop")' in stop_aldriver_body and
+        'services_eval_script_action_status("AliyunDrive WebDAV", "/usr/bin/aliyundrive-webdav.sh", "start")' in start_aldriver_body and
         'int start_aldriver(void);' in rc_header and
         'service_enabled_mode_status(' in restart_aldriver_body and
         'if (config_status != 0)' in restart_aldriver_body and
-        restart_aldriver_body.index('if (config_status != 0)') < restart_aldriver_body.index('eval("/usr/bin/aliyundrive-webdav.sh", "restart")') and
-        'eval("/usr/bin/aliyundrive-webdav.sh", "restart")' in restart_aldriver_body and
+        restart_aldriver_body.index('if (config_status != 0)') < restart_aldriver_body.index('services_eval_script_action_status(') and
+        'services_eval_script_action_status("AliyunDrive WebDAV", "/usr/bin/aliyundrive-webdav.sh", "restart")' in restart_aldriver_body and
         'restart)\n    restart_ald' in launcher and
         'if enable="$(ald_nvram_get aliyundrive_enable)"; then :; else return 1; fi' in restart and
         restart.index('ald_load_start_settings_unlocked') < restart.index('ald_kill_unlocked') < restart.index('ald_start_loaded_config_unlocked') and

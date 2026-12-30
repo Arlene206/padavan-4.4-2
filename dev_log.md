@@ -1,3 +1,11 @@
+## 2026-12-30 — Normalize AliyunDrive WebDAV RC lifecycle wait statuses
+
+- Caller and launcher review confirmed AliyunDrive WebDAV stop/start/restart are surfaced through service-stop aggregation, fatal protected-listener boot containment and RC notification dispatch. The shell launcher serializes each public operation under its own lifecycle lock and rechecks enable/config state inside restart.
+- Stop and restart previously returned raw child wait statuses; start already normalized via a one-off `errno=0` / `rc_service_eval_failure_errno()` sequence. Routed all three actions through `services_eval_script_action_status()` to make the status domain consistent. Preserved the checked `aliyundrive_enable` gate, protected-listener authorization before enabled start/restart, and restart's selector-error-before-stop behavior.
+- Extended the helper compile guard to `APP_ALDRIVER`; updated the focused WebDAV checker, generic optional-app adapter regression, and shared process-lifecycle feature-guard contract. Shell lifecycle implementation and firewall containment order are unchanged. Exact-head Actions must validate this conversion.
+
+---
+
 ## 2026-12-30 — Align optional-app ZeroTier wrapper matcher
 
 - The first Process lifecycle run after ZeroTier's shared-action conversion still contained an explicit `returneval("/usr/bin/zerotier.sh","start")` assertion in `check_optional_app_start_status.py`, even though the focused ZeroTier and WAN checkers had been updated. Corrected this remaining compacted-source matcher to require the shared errno-normalizing action adapter. Checker-only; production code unchanged.
