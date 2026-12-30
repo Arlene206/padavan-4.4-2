@@ -318,7 +318,9 @@ assert "int start_errno;" in start
 assert start.index("errno = 0;") < start.index('launch_status = eval("/bin/inadyn"')
 assert "launch_errno = errno;" in start
 assert start.count("inadyn_rollback_failed_start(") == 2
-assert 'inadyn_rollback_failed_start(\n\t\t\tlaunch_status, start_errno, "launcher",\n\t\t\tprevious_running, verbose_idx, &config_snapshot)' in start
+launch_failure_normalize = start.index("start_errno = rc_service_eval_failure_errno(launch_status, launch_errno);")
+launch_failure_rollback = start.index('inadyn_rollback_failed_start(\n\t\t\tstart_errno, start_errno, "launcher",', launch_failure_normalize)
+assert launch_failure_normalize < launch_failure_rollback
 assert 'inadyn_rollback_failed_start(\n\t\t\tstart_status, start_errno, "startup confirmation",\n\t\t\tprevious_running, verbose_idx, &config_snapshot)' in start
 assert start.index("inadyn_confirm_started(launch_status)") < start.index("inadyn_rollback_failed_start(\n\t\t\tstart_status")
 rollback = body("inadyn_rollback_failed_start(int start_status, int start_errno,")

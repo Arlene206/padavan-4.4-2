@@ -2069,14 +2069,22 @@ assert "service_enabled_mode_status(" in aldriver_start
 assert '"aliyundrive_enable"' in aldriver_start
 assert 'services_protected_listener_start_status("AliyunDrive WebDAV")' in aldriver_start
 aldriver_compact = "".join(aldriver_start.split())
-aldriver_eval = aldriver_compact.index(
-    'start_status=eval("/usr/bin/aliyundrive-webdav.sh","start");'
+aldriver_selector = aldriver_compact.index(
+    'config_status=service_enabled_mode_status("AliyunDriveWebDAV","aliyundrive_enable",&aldriver_enable);'
 )
-aldriver_errno_clear = aldriver_compact.rfind("errno=0;", 0, aldriver_eval)
-aldriver_normalize = aldriver_compact.index(
-    "returnrc_service_eval_failure_errno(start_status,errno);", aldriver_eval
+aldriver_config_check = aldriver_compact.index("if(config_status!=0)returnconfig_status;", aldriver_selector)
+aldriver_disabled = aldriver_compact.index("if(aldriver_enable!=1)return0;", aldriver_config_check)
+aldriver_listener = aldriver_compact.index(
+    'config_status=services_protected_listener_start_status("AliyunDriveWebDAV");',
+    aldriver_disabled,
 )
-assert aldriver_errno_clear < aldriver_eval < aldriver_normalize
+aldriver_listener_check = aldriver_compact.index("if(config_status!=0)returnconfig_status;", aldriver_listener)
+aldriver_action = aldriver_compact.index(
+    'returnservices_eval_script_action_status("AliyunDriveWebDAV","/usr/bin/aliyundrive-webdav.sh","start");',
+    aldriver_listener_check,
+)
+assert aldriver_selector < aldriver_config_check < aldriver_disabled < aldriver_listener < aldriver_listener_check < aldriver_action
+assert "eval(" not in aldriver_start
 
 sqm_stop_group = c_function_body(services_source, "stop_services_internal(int stopall, int stop_usb_printer)")
 assert sqm_stop_group.index("stop_ddnsto()") < sqm_stop_group.index("stop_sqm()")

@@ -1132,7 +1132,7 @@ require('returnservices_eval_script_action_status("ZeroTier","/usr/bin/zerotier.
 restart_start = services.rfind("int restart_zerotier(void)")
 require(restart_start >= 0, "missing checked ZeroTier restart wrapper")
 restart = function_body(services[restart_start:], "int restart_zerotier(void)")
-restart_compact = " ".join(restart.split())
+restart_compact = "".join(restart.split())
 def shell_function_body(source, signature):
     start = source.find(signature)
     require(start >= 0, f"missing shell function {signature}")
@@ -1204,7 +1204,7 @@ for token in ("zt-lock-hardlink", "zt-lock-symlink", "zt-fd9-held",
               "ZeroTier restart selector, ordering or failure propagation regression"):
     require(token in test, f"missing ZeroTier lock/restart regression: {token}")
 
-require('return services_eval_script_action_status("ZeroTier", "/usr/bin/zerotier.sh", "restart");' in restart_compact and
+require('returnservices_eval_script_action_status("ZeroTier","/usr/bin/zerotier.sh","restart");' in restart_compact and
         'stop_zerotier();' not in restart_compact and
         'start_zerotier();' not in restart_compact,
         "RC ZeroTier restart must enter the shell's single locked transaction")

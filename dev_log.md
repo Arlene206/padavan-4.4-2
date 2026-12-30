@@ -1,3 +1,12 @@
+## 2026-12-30 15:28 CST — Align app lifecycle checker contracts with normalized launcher adapters
+
+- Parent main SHA: `c648ae434b5170a1609e89d9797a87c1b9e94fcb`. Seven exact-head push workflows failed at stale source-contract/documentation assertions: PID 1 #52700177291 (SS-tunnel adapter), Inadyn #52700177691 (normalized rollback status), ZeroTier #52700177437 (whitespace-compacted matcher), SmartDNS/DNSMasq #52700177553 (shared restart adapter), Process inventory #52700177004 (AliyunDrive adapter), storage hotplug #52700177595 (SCUT/MentoHUST adapters), and AI docs #52700178845 (mandatory handoff checkpoint).
+- Reviewed the corresponding production wrappers in `services.c` / `services_ex.c`: checked selectors, disabled no-ops, protected-listener gates, one-invocation shell restart paths and shell-owned stop locks remain intact. Inadyn intentionally converts the child wait status to errno before it enters rollback. No product C change was needed for these failures.
+- Updated six checker/workflow contracts to match the normalized adapters without removing the existing lifecycle, authorization, rollback or ordering assertions. Updated `SESSION_HANDOFF.md` with the current exact-head failure set, first actions and mandatory checkpoint. `REFACTOR_ROADMAP.md` is unchanged.
+- This entry raises the root log from 87 to 88 dated records; it remains below the 120-record rotation threshold. The history archive index is unchanged.
+- Resulting main commit: THIS COMMIT. The new exact-head Actions are the verification gate; local full checkout/tests, MIPS/uClibc build and router hardware checks were not performed. L3 Build/TRX evidence remains limited to the older production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; L4 is NOT VERIFIED.
+- Next: inspect all exact-head push results, repair any real first failure, then continue independent caller-backed launcher-status auditing. PR #1 remains closed/unmerged; audit its remaining diff only for changes not already present on main.
+
 ## 2026-12-30 — Normalize DDNSTO RC launcher wait statuses
 
 - Caller audit across the RC C sources confirmed `stop_ddnsto()` feeds shutdown aggregation and `restart_ddnsto()` feeds RC notification results; both returned raw child wait statuses. The public `start_ddnsto()` wrapper also discarded checked-selector failures and only logged the raw launch status.

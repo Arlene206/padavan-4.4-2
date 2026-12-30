@@ -522,7 +522,9 @@ services = (root / "trunk/user/rc/src/services.c").read_text()
 restart_signature = "int restart_smartdns(void){"
 assert services.count(restart_signature) == 1
 restart_wrapper = services.split(restart_signature, 1)[1].split(chr(10) + "}", 1)[0]
-assert 'eval("/usr/bin/smartdns.sh","restart")' in restart_wrapper
+restart_compact = "".join(restart_wrapper.split())
+assert 'returnservices_eval_script_action_status("SmartDNS","/usr/bin/smartdns.sh","restart");' in restart_compact
 assert "stop_smartdns()" not in restart_wrapper
+assert "start_smartdns()" not in restart_wrapper
 assert 'if [ "$sdns_enable" != "1" ]; then' in smartdns
 print("SmartDNS saved DNSMasq state, atomic config and serialized lifecycle contracts: PASS")

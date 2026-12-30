@@ -671,6 +671,15 @@ jobs:
                       assert protected_failure in compact_impl
                       assert action_return in compact_impl
                       assert compact_impl.index(protected_status) < compact_impl.index(protected_failure) < compact_impl.index(action_return)
+                  elif name == "ss_tunnel":
+                      tunnel_probe = "status=ss_tunnel_script_status(&available);"
+                      tunnel_action = 'returnservices_eval_script_action_status("Shadowsockstunnel","/usr/bin/ss-tunnel.sh","start");'
+                      assert tunnel_probe in compact_impl
+                      assert tunnel_action in compact_impl
+                      assert compact_impl.index("if(ss_tunnel_mode!=1)return0;") < compact_impl.index(tunnel_probe) < compact_impl.index(tunnel_action)
+                      assert compact_impl.index("if(status!=0){") < compact_impl.index(tunnel_action)
+                      assert compact_impl.index("if(!available){") < compact_impl.index(tunnel_action)
+                      assert 'eval("/usr/bin/ss-tunnel.sh","start")' not in impl
                   else:
                       assert "return" + compact_launcher + ";" in compact_impl
                   compact_service_name = service_name.replace(" ", "")

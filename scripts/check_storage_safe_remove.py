@@ -2017,9 +2017,14 @@ for name, script in (
 ):
     stop_body = body(services, "int stop_" + name + "(void)")
     if name in ("scutclient", "mentohust"):
-        normalized = " ".join(stop_body.split())
-        require(('return eval("' + script + '", "stop");') in normalized,
-                "RC stop must propagate the shell-owned lifecycle result: " + name)
+        normalized = "".join(stop_body.split())
+        service_name = "SCUTclient" if name == "scutclient" else "MentoHUST"
+        expected_action = (
+            'returnservices_eval_script_action_status("' + service_name + '","'
+            + script + '","stop");'
+        )
+        require(expected_action in normalized,
+                "RC stop must normalize the shell-owned lifecycle result: " + name)
         shell_source = scutclient_script if name == "scutclient" else mentohust_script
         executable = "$scutclient_exec" if name == "scutclient" else "$mentohust_exec"
         stop_script = body(shell_source, "func_stop()")
