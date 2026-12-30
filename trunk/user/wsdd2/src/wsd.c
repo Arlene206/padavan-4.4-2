@@ -181,7 +181,7 @@ int set_getresp(const char *str, const char **next)
 
 	/* A value may itself contain colons, e.g. an HTTP/HTTPS URL. */
 	p = (char *)wsd_boot_info_value_end(val);
-	if (!p)
+	if (!p || p == val)
 		goto exit;
 
 	vallen = p - val;

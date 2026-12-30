@@ -134,6 +134,16 @@ test_value_end_rejects_null(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_value_end_reports_empty_comma_value(void)
+{
+	static const char value[] = ",model:ReadyNAS";
+	const char *end = wsd_boot_info_value_end(value);
+
+	assert(end == value);
+	assert((size_t)(end - value) == 0);
+}
+
 int
 main(void)
 {
@@ -145,6 +155,7 @@ main(void)
 	test_duplicate_value_preserves_terminal_value();
 	test_duplicate_value_rejects_null();
 	test_boot_info_key_matching_requires_exact_length();
+	test_value_end_reports_empty_comma_value();
 	test_value_end_preserves_colons_until_comma();
 	test_value_end_uses_nul_when_no_comma();
 	test_value_end_rejects_null();

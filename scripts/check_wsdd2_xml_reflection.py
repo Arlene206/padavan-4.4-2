@@ -59,6 +59,8 @@ assert "wsd_boot_info_key_matches(bootinfo[i].key, str, keylen)" in boot_info_pa
 assert "test_boot_info_key_matching_requires_exact_length" in BOOT_INFO_TEST
 assert "wsd_boot_info_value_end" in BOOT_INFO_POLICY
 assert "wsd_boot_info_value_end(val)" in boot_info_parser
+assert "if (!p || p == val)" in boot_info_parser
+assert "test_value_end_reports_empty_comma_value" in BOOT_INFO_TEST
 assert "while (*p && *p != ':' && *p != ',')" not in boot_info_parser
 assert "test_value_end_preserves_colons_until_comma" in BOOT_INFO_TEST
 assert "test_value_end_uses_nul_when_no_comma" in BOOT_INFO_TEST
