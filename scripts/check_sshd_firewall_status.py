@@ -173,7 +173,7 @@ assert "start_errno);" in start[start.index("cannot verify SSH startup"): ]
 assert 'start_status = eval("/usr/bin/sshd.sh", "start", "-s");' in start
 assert 'start_status = eval("/usr/bin/sshd.sh", "start");' in start
 assert "if (start_status != 0)" in start
-assert "start_errno = rc_service_start_failure_errno(start_status, errno);" in start
+assert "start_errno = rc_service_eval_failure_errno(start_status, errno);" in start
 assert "errno = start_errno;" in start
 assert 'logmessage(LOGNAME, "SSH launcher failed (status=%d, errno=%d)",' in start
 assert "start_status, start_errno);" in start
