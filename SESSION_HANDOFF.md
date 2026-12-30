@@ -2,114 +2,69 @@
 
 # Cross-session execution mandate
 
-Continue as the same maintainer on live `main`. Startup recovery is complete; do not repeat completed audits. Use one atomic main commit per logical source/test/workflow milestone, with a complete Git tree and non-forced compare-and-swap against the exact parent SHA. Work source → regression → commit → exact-SHA Actions. Continue independent work while CI is pending. Do not ask the user what to do next.
+Continue as the same maintainer on live `main`. Recover once, then execute. Use one atomic main commit per logical source/test milestone: create all blobs, one complete Git tree, one commit, then a non-forced compare-and-swap ref update against the exact parent SHA. Work source → regression → commit → exact-SHA Actions. A PENDING run is not a gate on independent work. Do not ask the user what to do next.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Parent main SHA at this checkpoint: `50bd281bb237aa19f283d70f933b7f45fa87938`. The SmartDNS PID 1 workflow correction is in parent commit `e74f05d4485fc558a58a8efee780c8664ec33438`. A subsequent tree-unchanged commit `50bd281bb237aa19f283d70f933b7f45fa87938` was created by a repeated write call; GitHub compare confirms zero changed files. Do not treat it as a code change. The next logical commit aligns Telnetd and optional-service checker assertions with current errno adapters. Current production includes ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO errno-normalizing launcher adapters, checked selectors, protected-listener authorization and shell-owned lifecycle transactions. Latest proven Build/TRX remains only `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; it does not certify later code. Startup recovery is complete; frozen backup remains read-only.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- PR #1 closed/unmerged.
-- Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; only write branch is `main`.
+- Current main SHA: `5bc1fafce25b7718fb4ce16e4dd9c1e97fc5df32`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only. Never update it.
+- Startup protocol, bootstrap prompt, development protocol and earlier handoff were read during the initial recovery. Startup recovery is complete; do not repeat the full audit.
+- PR #1 is closed/unmerged and stale/diverged. It is not a development path. Its HMAC helper, OpenSSL 3 EVP_MAC implementation, ROMFS install, AliDDNS integration and CA trust-store bootstrap logic are already present on main. No branches or PRs.
+- Roadmap's `## Whole-repository module status` dashboard remains the canonical module inventory; it contains current AUDITING items. Keep it unchanged unless a material status/implementation change warrants an update.
+- Preserve GNU89, MIPS/uClibc, ABI, board compatibility, startup ordering, protected-listener authorization and fail-closed lifecycle semantics.
+- Latest proven firmware L3 Build/TRX/artifact remains production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`, run #52692136022, artifact #18216552289. This does not certify current main. Physical-router L4 is NOT VERIFIED.
 
 ## Active task
 
-Caller-backed audit of errno-style service launcher returns and the matching source-contract regressions. Shell wait statuses must be normalized before RC aggregation, notifications, firmware rollback or lifecycle finish. Shared helper: `services_eval_script_action_status()`.
+Continue the caller-backed audit of RC service launcher status normalization and its source-contract regressions. Shell child wait statuses must be converted to errno-style results before RC aggregation, notifications, rollback and lifecycle completion. Shared helper: `services_eval_script_action_status()`.
 
-The current production tree keeps the intended lifecycle gates:
-- Optional daemons such as ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
-- SCUT/MentoHUST lifecycle scripts own their locks and identity-bound process termination; RC wrappers return normalized action status.
-- Inadyn and Telnetd normalize launcher wait status to errno before failed-start rollback.
-- FRP start/restart normalize launcher failures; FRP stop callbacks intentionally transport raw operation status and normalized errno separately for ordered aggregate stop handling.
+Production integrations reviewed during this pass:
+- Optional daemons including ttyd, Shadowsocks, Shadowsocks tunnel, ZeroTier, SmartDNS, AliyunDrive WebDAV and DDNSTO retain checked selectors, disabled no-ops and protected-listener authorization.
+- SCUT/MentoHUST scripts retain shell-owned lifecycle locks and identity-bound process checks; RC wrappers return normalized action status.
+- Inadyn and Telnetd normalize launcher wait status before failed-start rollback.
+- FRP start/restart normalize launch errors. FRP stop callbacks intentionally carry raw operation status and normalized errno separately for aggregate stop reporting; leave this contract alone unless a caller-backed defect is proved.
 
-Exact-head Actions found two more stale assertions on `1d2fdd5ccf0a3dcc23d45a353f5d7e5d9fb49fa2`; this slice corrects only the test contracts. No production C defect has been established by these failures.
+The most recent implementation slice was checker-only. No production C defect was established by the red source assertions; do not alter correct lifecycle code just to satisfy stale matchers.
 
-Earlier work:
-- USB/printer/shared helper: `a06872570c2cfb02ebd6fce115df4d96ba0ccebe` through `d0a7fc7d073959a6de600b0f7e63c7c5ecd22063`.
-- VPN client: `205d0417b8de4e6e78c23c97494dca89b67aa3bf` and follow-ups `c871c629ef09b1490f55c2c898119691881dc6fd`, `50d577e096a6cc39fcbf8ba6bd249635f65a72e6`.
-- iNIC: `3351295e1b996eabfc27478383a9c8421afa9564`; LAN-auth: `bd03ef9871e3ac7e988c5860726cf6b5bd16a95d`.
+## Verification boundary
 
-## Exact-head parent checkpoint
+### Current exact-head Actions — main SHA `5bc1fafce25b7718fb4ce16e4dd9c1e97fc5df32`
 
-- Parent main SHA: `50bd281bb237aa19f283d70f933b7f45fa87938`. The ## Exact-head parent checkpoint
+At the last exact-head poll, 14 push workflows were present:
+- SUCCESS (11): Service lifecycle ESRCH race #52705728768; MiniUPnP network/lease #52705728698; MiniUPnP UDP framing #52705728694; MiniUPnP options parser #52705728657; 802.1x #52705728636; HTTPD auth #52705728634; MiniUPnP M-SEARCH #52705728627; MiniUPnP NFQUEUE #52705728614; LLTD lifecycle #52705728608; MiniUPnP select bounds #52705728574; XY-C1 host-validation workflow #52705728660.
+- FAILED (1): AI handoff docs #52705728688, because `SESSION_HANDOFF.md` was malformed by the previous editing pass and lacked the required `## Verification boundary` heading. This commit reconstructs the active handoff with its required section structure. The red result is real; the new exact-head AI handoff run must prove the repair.
+- IN_PROGRESS (2): Process inventory/lifecycle #52705728713 (job #163115579401) and USB storage hotplug #52705728700 (job #163115579226). Their results were still pending at last poll; recheck the exact SHA and inspect logs if either fails.
 
-- Parent main SHA: `1d2fdd5ccf0a3dcc23d45a353f5d7e5d9fb49fa2`. Exact SHA `push` Actions completed with 14 SUCCESS and 2 FAILED:
-  - Process inventory/lifecycle #52705129920 FAILED at `check_process_lifecycle_integration.py:5281`: test asserted substring `failure_errno, failure_errno);` but the real call includes its explicit phase parameter `"launcher"`. Production order is launcher wait → errno normalization → diagnostic → rollback with normalized errno; no source change indicated.
-  - USB storage #52705129833 FAILED at `check_storage_safe_remove.py:2064`: test still expected raw `eval("/usr/bin/ss-tunnel.sh", "stop")`. Production `stop_ss_tunnel()` first probes helper availability; when absent it checks process inventory and returns success only if no legacy daemon remains, otherwise fails closed. When installed, it uses `services_eval_script_action_status()` to normalize the shell-owned stop result.
-  - All other exact SHA runs succeeded, including PID1 #52705129817, AI handoff #52705129869, XY-C1 host validation #52705129849, and Workflow File Size Guard #52705129826. XY-C1's actual firmware Build/TRX steps were skipped by its host-only path; this is not a new firmware build.
-- Process failure job #163113642746, storage failure job #163113642602. Their long regression suites passed up to these final Python source-contract assertions; no earlier runtime test failure appeared in the logs.
-- The current slice updates only these two stale assertions, adding explicit coverage for the optional tunnel's missing-helper process gate and the phase argument in Telnetd rollback. The production wrappers were inspected directly; no C change is required by these failures.
+XY-C1 workflow #52705728660 completed SUCCESS, but its Build XY-C1, TRX verification and artifact-upload steps were explicitly SKIPPED by the production-input detector. It is host-only validation, not a new firmware build and not new L3 evidence.
 
-WG SHA #52680098047; process inventory #52680098251; size checks #52679955847/#52680098236.
-- Recovery PASS: PID1 #52681091822; Adbyby #52681203274; AI handoff #52681354944/#52681444782; Firewall Startup #52681444822.
-- AliDDNS #52681766313 on `53e1607...` failed the final source checker only after API/shell tests and shared GNU89 ASAN/UBSAN test passed; cause was spaces in a matcher against whitespace-compacted source. Fixed in `9c7e419...`; latest AliDDNS run #52682129796 was queued at last query.
-- AdGuardHome #52682016206 on `3366a37...` passed shared status regression, then failed due checker `NameError` (new wrapper vars declared below assertion). Fixed in `ff45dca...`; exact-head rerun required.
-- On `3366a37...`: Firewall #52682016376 queued, SQM #52682016477 in progress, WireGuard #52682016447 PASS, workflow-size #52682016483 PASS; AI handoff #52682016373 and AliDDNS #52682016431 cancelled when superseded.
-- Exact SHA `8a5d65bc2af21f1919a6a73b17ea8e94f2fb5a51`: Process inventory/lifecycle run #52682659102 FAIL at step 91 because `check_optional_app_start_status.py` still expected direct `eval("/usr/bin/dns-forwarder.sh","stop")`; production `stop_dnsforwarder()` correctly delegates to `dns_forwarder_run_action("stop")`. Earlier steps in that job, including SCUT/MentoHUST checked-NVRAM and credential-file regressions, passed.
-- Exact SHA 8a5d65bc2af21f1919a6a73b17ea8e94f2fb5a51: AI handoff docs run #52682659176 failed because the handoff heading omitted the required word “the”; corrected in ad9ade9 and validated by AI handoff run #52683759219 PASS.
-- Exact SHA ad9ade9adacc7e3be162bc1bba3979ee41a5ef1d: Process inventory/lifecycle run #52683759148 failed in the final optional-app source checker. DNS Forwarder assertions passed; the next AliDDNS assertion still required direct eval even though start_aliddns() correctly delegates through aliddns_run_action(). Corrected in 2a01f64.
-- Exact SHA daf2a2f2ac730c250457795ee63c2a7c15557a87: ZeroTier #52684069007, WireGuard #52684069104, SQM #52684068857, AdGuardHome #52684069633, AliyunDrive #52684069512, process inventory #52684068915 and AI handoff #52684069372 PASS. Shadowsocks #52684069350 failed only at its final Python source checker because the firmware-restore helper call was split over multiple C lines but compared as a contiguous string; preceding shell/process lifecycle regressions passed. This commit makes that matcher whitespace-insensitive. Process aggregate #52684069328 was cancelled when superseded.
-- Exact SHA 2a01f64aff444269d80a924b62f223b990b31dc3: AI handoff #52684334186 PASS. Process lifecycle #52684334276 failed in its final optional-app checker after the checked-NVRAM, credential-file, ttyd and preceding status checks passed; the vlmcsd/iperf3 adapter matcher incorrectly retained a space after return while comparing against whitespace-compacted source. This commit corrects the matcher and the Shadowsocks multiline-call matcher.
-- Exact SHA 4238421b2adc39b7ba82c88ca60c9ec101824317: AI handoff #52684758600 PASS and Shadowsocks #52684758651 PASS. Process lifecycle #52684758844 failed in `check_services_eval_script_action_status()` because the SCUT/MentoHUST helper matcher compacted a copy of the function but compared against raw body; corrected by 97e9e97 to compare compacted body.
-- Exact SHA 97e9e97a8f82a7115a7cb993f8f6f89b4dfbdeee: AI handoff #52685017421 PASS. Process lifecycle #52685017376 completed FAIL in `check_services_eval_script_action_status()`: that checker read `RC_SOURCE` (rc.c) for `start_services_once()`, but the function is in services.c. The current follow-up uses the already loaded services source.
-- Exact SHA ce5cf53e7632e4d85e1fdf9a8da301cd4d60f162: Firewall Startup #52685518748 failed only at the inline source checker because it still required direct Shadowsocks firmware-restore eval; prior firewall security/policy and C regression steps passed. Telnetd lifecycle #52685518712 passed its lock regression then failed the same stale source assertion. Both checks now expect the errno-normalizing adapter. Process inventory #52685518722 remained queued and is superseded by this follow-up.
+### Previous exact-head source-contract findings
 
+- SHA `1d2fdd5ccf0a3dcc23d45a353f5d7e5d9fb49fa2`: 14 SUCCESS, 2 FAILED. The two stale assertions were Telnetd rollback argument matching (omitted the `"launcher"` phase argument) and SS-tunnel stop's installed/missing helper behavior. The checker corrections are in `5bc1fafce25b7718fb4ce16e4dd9c1e97fc5df32`; exact-head verification is pending above.
+- SHA `e74f05d4485fc558a58a8efee780c8664ec33438`: 10 SUCCESS, 1 FAILED; PID1 asserted raw-eval for Shadowsocks even though the production wrapper used the protected-listener gate followed by the shared normalized action adapter. This was corrected in later workflow checks.
+- SHA `a3be12d9b9d874a01632ff77bc4f084a19053324`: PID1, Inadyn, ZeroTier, SmartDNS, process inventory, storage and AI-doc checks exposed stale assertions; no product C defect was established by the inspected wrappers. Current exact-head validation takes precedence over these historical failures.
+- Empty commit record: `50bd281bb237aa19f283d70f933b7f45fa87938` has an identical tree to its parent `e74f05d4485fc558a58a8efee780c8664ec33438` (GitHub compare: zero changed files). It was an accidental no-op follow-up; do not misrepresent it as an implementation change and do not repeat this write pattern.
 
-- Exact SHA 5e19dbf6eace652bdd32da2771e1cddb3421cf40: Process inventory #52685856091 completed FAIL in the firmware-update service snapshot / selective rollback source check after the compiled snapshot policy regression printed PASS. The failing assertion was a stale direct-eval check for AdGuardHome; production `start_adguardhome()` correctly calls `adguardhome_run_action("start")`. Firewall Startup #52685856200, Telnetd lifecycle #52685856166 and AI handoff #52685856141 PASS.
-- Exact SHA d0d73a85f09a47eaa83e28945d6496ce44c70a32: FRP lifecycle #52686323213 passed shell syntax, archive download/retry, extraction, async startup, crontab, boot/config, exact process stop, lifecycle lock and persistent storage regressions; final `check_frp_lifecycle.py` failed because its legacy assertion still required `return status;` in `start_frp()` after the new normalized `return failure_errno;` fix. Process inventory #52686323293 was queued at last check.
+### Test/build boundary
 
-- Exact SHA `08d7f97731e46c4f7f1be46a066a8b32f30c500a` Actions completed: 13 related workflows passed. Three source-contract checks failed only because they expected obsolete call forms: Process inventory/lifecycle #52691391385 at step 91 expected raw telnetd `start_status`; watchdog #52691391423 at step 16 expected raw `launch_status`; PID1 notification queue #52691391404 at step 10 expected direct SCUT/MentoHUST eval. The current checker follow-up changes these expectations to normalized errno adapters; exact-head reruns are pending.
-- A further caller-backed audit found a separate real PPP issue for the next implementation slice: `ppp_wan_multiwan_start_rollback_stop()` returns the positive `eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")` child wait status directly to `vpn_client_pppd_start_policy_rollback_after_fence()`, whose callback contract interprets positive results as errno. Normalize it with `rc_service_eval_failure_errno()`, restore errno after diagnostics, and add a source-contract regression plus an explicit status-domain unit case.
-
-- Checker follow-up commit `a75ee5fc57914b155e0ca823359171441bfc5542` has exact-head runs: Process lifecycle #52692020493, watchdog #52692020397 and PID1 queue #52692020422 were IN_PROGRESS at the last query; AI handoff #52692020386 and workflow-size #52692020337 were also active. Recheck these exact SHAs; do not treat pending runs as failures.
-- PPP source fix commit `e3a066352d10f1340e8d24a5ba9fbcc42def6519` normalizes the `mwan.sh --cleanup` child wait status into errno before returning through the rollback callback, with a focused C case and workflow source assertion. The first generated source-slice boundary matcher in this commit was double-escaped; this test-only follow-up corrects that boundary before the process workflow completes.
-
-- Exact SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` triggered the process-lifecycle workflow (#52692136167, still pending at last query) and PPP options workflow (#52692136133, in progress). The inline PPP source assertion in the first cut used a double-escaped newline delimiter; this small checker follow-up replaces it with a direct next-function anchor. Recheck both runs on the current head.
-
-- Exact SHA `a75ee5fc57914b155e0ca823359171441bfc5542`: PID1 notification queue #52692020422 PASS; AI handoff #52692020386 PASS; workflow-size guard #52692020337 PASS; watchdog #52692020397 FAIL only at step 17 because the separate `check_watchdog_start_probe_errno.py` still expected raw `launch_status` after the main workflow matcher had been corrected. This follow-up aligns that second assertion. Process aggregate #52692020493 was cancelled when superseded, so it must be rechecked.
-- Exact SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519`: PPP options file stability #52692136133 PASS; Process aggregate #52692136167 was cancelled when the PPP source-slice matcher correction advanced main; XY-C1 Firmware Validation #52692136022 was still in progress at the last check. Recheck exact-head descendants/current production SHA and inspect the XY-C1 artifact result rather than inferring it.
-
-- Exact SHA `e2352b0226e91c59430df62ee2ba753e43bfa745`: watchdog signal lifecycle #52692311328 PASS; MiniUPnP UDP #52692311358 PASS; M-SEARCH #52692311342 PASS; 802.1x #52692311304 PASS; several MiniUPnP/HTTPD/AI handoff jobs were still active at the last poll. The e3 production SHA WAN-route workflow #52692135997 failed at step 59 because `check_wan_deferred_watchdog_status.py` still expected raw `launch_status` in the rollback call. This checker-only follow-up changes it to normalized `launch_errno`; the workflow already watches the checker in both event filters.
-- Process lifecycle run #52692215418 for SHA `3a3108e083df77397d72407af909333c4c221a80` was in progress at the last poll; recheck whether the PPP rollback source-slice and status-domain test passed.
-
-- The process-lifecycle run #52692215418 on `3a3108e083df77397d72407af909333c4c221a80` reached the PPP callback state test and passed its compiled callback-lock/atomic-generation regression plus the PPP rollback callback source slice up to the diagnostic assertion. It failed only because a compacted source matcher expected a space that whitespace-compaction had removed (`Multi-WANcleanup...`); this checker-only correction is included in the current descendant. Recheck the process-lifecycle workflow after this update.
-- The current WAN route checker correction is in commit `7c795fa2a7957199fe98f33f610c73b57e4e947d`; its exact-head run was pending at the last check.
-
-- Process lifecycle run #52692609893 on `0a50027fa3eb45f6a5735f11634dcb58d1ff323f` passed the compiled/executed GNU89/Werror/ASan/UBSan service-status regression (step 45), the PPP callback lock/state regression (step 81), and the PPP compact rollback source contract. It failed only at step 132 because the shared integration checker still expected direct SQM eval in `start_sqm()`; production routes all SQM actions through `sqm_run_action()`. The current checker follow-up updates that contract. Fresh exact-head Process lifecycle validation is required.
-- WAN route operation status regression #52692470523 on `7c795fa2a7957199fe98f33f610c73b57e4e947d` PASS; this validates the deferred watchdog normalized-errno contract.
-- XY-C1 Firmware Validation #52692136022 on production SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` PASS, including Build XY-C1, TRX verification and artifact upload. Artifact #18216552289 is `XY-C1-firmware-e3a066352d10f1340e8d24a5ba9fbcc42def6519`, 13,071,802 bytes. L3 is verified for that production SHA; router hardware L4 is NOT VERIFIED.
-
-- Process inventory/lifecycle run #52692215418 on SHA `3a3108e083df77397d72407af909333c4c221a80` failed after its PPP callback lock/state binary regression passed, at the new inline source assertion for the human-readable rollback diagnostic. The checker compacts source by deleting all whitespace; the first matcher retained spaces in the expected phrase. The current commit corrects this compact phrase. Verify the new process-lifecycle exact-head run, including whether the dedicated `service_start_status.c` test was compiled and executed.
-- On SHA `7c795fa2a7957199fe98f33f610c73b57e4e947d`, WAN route operation status regression #52692470523 PASS; all ten other listed workflow runs were PASS at last poll. This validates the deferred watchdog checker correction, not firmware build status.
+No local clone, full local repository tests, MIPS/uClibc firmware build or physical-router hardware validation was performed in this environment. GitHub Actions results above are the only test evidence for these commits. The older L3 artifact remains scoped to its exact production SHA; current-main L3 and physical-router L4 are NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Every session must inspect live `main`, the frozen backup ref, relevant exact-head Actions, the validation boundary and the exact next source/test task before ending. The checkpoint is mandatory; a document edit is conditional. If the recorded facts and first action remain accurate, do not create a no-op commit.
-
-## Mandatory handoff checkpoint
-
-Every session must inspect live `main`, the frozen backup ref, relevant exact-head Actions, the validation boundary and the exact next source/test task before ending. The checkpoint is mandatory; a document edit is conditional. If the recorded facts and first action remain accurate, do not create a no-op commit.
-
-## Mandatory handoff checkpoint
-
-Every session must inspect live `main`, the frozen backup ref, exact-head Actions, validation boundary and first concrete source/test task before ending. The checkpoint is mandatory; a document edit is conditional. If all recorded facts and first action remain accurate, do not create a no-op commit.
-
-## Mandatory handoff checkpoint
-
-Every session must inspect the live `main` SHA, frozen backup ref, exact-head Actions, verification boundary and the first concrete source/test task before ending. This checkpoint is mandatory; a document edit is conditional. If all recorded facts and the next task remain accurate, do not create a no-op commit.
+Every session MUST inspect live `main`, the frozen backup ref, exact-head Actions, the verification boundary and the next concrete source/test task before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
 
 ## Exact first action for the next GPT
 
-1. Fetch exact-head `push` runs for the Telnetd/ss-tunnel checker-only correction. Parent `1d2fdd5ccf0a3dcc23d45a353f5d7e5d9fb49fa2` had 14/16 SUCCESS; process #52705129920 and storage #52705129833 failed only at the exact assertion mismatches recorded above. Confirm the new SHA results before claiming closure.
-2. Keep the Telnetd assertion strict: `failure_errno` is captured from wait status before logging and passed twice plus the explicit `"launcher"` phase to rollback. Keep SS tunnel's no-helper path fail-closed against live process inventory; installed helper stop must use the normalized shell action adapter.
-3. Recheck the other daemon/service integration and Actions for any new independent failure; prioritize actionable source defects over more doc-only activity. FRP stop callbacks intentionally preserve raw operation status and normalized errno as separate values; change that only with a demonstrated caller-contract issue.
-4. PR #1 remains closed/unmerged; its HMAC helper, ROMFS install, AliDDNS signing integration and CA trust-store bootstrap are present on current main. The branch is stale/diverged; no PR or branch creation.
-5. Build/TRX L3 evidence remains scoped only to `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (run #52692136022, artifact #18216552289); current-main firmware L3 and physical-router L4 are NOT VERIFIED.
+1. Fetch live `main` and inspect exact-head Actions for this handoff repair and the Telnetd/SS-tunnel checker correction. Confirm AI handoff docs; recheck Process inventory #52705728713 and USB storage #52705728700 (both were pending) and inspect any new failure's first failing step/log.
+2. Confirm process checker asserts the full Telnetd rollback call including `failure_errno, failure_errno, "launcher"`. Confirm SS tunnel's missing-helper path checks live process inventory and fails closed if the legacy daemon remains; installed-helper stop uses `services_eval_script_action_status()`.
+3. Continue independent source-backed service/daemon lifecycle audit while CI is pending. Prefer a real, tested source fix over repeated checker/doc churn. Preserve FRP raw operation status + normalized errno as separate callback values unless proven wrong.
+4. If no new regression is present, inspect the remaining PR #1 diff only for unported, non-documentation changes; do not reopen PR #1 or create a branch.
+5. A firmware L3 result requires Build, TRX verification and artifact upload on the same production SHA. Historical run #52692136022/artifact #18216552289 does not certify later main. Physical-router L4 remains NOT VERIFIED.
 
 ## Before context exhaustion
 
-Finish the current safe slice and commit atomically. Record pending run IDs and exact SHAs, continue independent work. Never claim unobserved tests, builds, firmware artifacts or hardware validation.
+Finish the current safe slice and commit atomically. Record pending run IDs and exact SHAs. Continue independent work while CI is pending. Never claim unobserved tests, builds, firmware artifacts or hardware checks.
 
 ## Execution constraints
 
-No feature branches, no PR-based development, no force-push, no partial multi-file commits, no frozen-backup writes. Re-fetch main before every write and reject stale expected SHA. Preserve architecture, safety, ABI and compatibility.
+No feature branches, no PR-based development, no force-push, no partial multi-file commits, no frozen-backup writes. Re-fetch main before every write and reject a stale expected SHA. Preserve architecture, safety, ABI, compatibility and required tests.

@@ -1,3 +1,11 @@
+## 2026-12-29 — Restore required handoff verification boundary and remove duplicated checkpoints
+
+- Parent main SHA: `5bc1fafce25b7718fb4ce16e4dd9c1e97fc5df32`. AI handoff documentation Action #52705728688 failed because the prior handoff editing pass accidentally duplicated checkpoint headings and displaced the required `## Verification boundary` section. Rebuilt `SESSION_HANDOFF.md` with the validator's complete required section structure, one mandatory checkpoint and an accurate current exact-SHA status table.
+- The same parent SHA had 11/14 workflows SUCCESS, AI handoff docs FAILED, and Process inventory #52705728713 plus USB storage #52705728700 still IN_PROGRESS at the last poll. XY-C1 host-validation #52705728660 passed its host checks, but Build XY-C1, TRX verification and artifact upload were SKIPPED; no new firmware L3 claim.
+- This is a documentation-contract correction only; no production source was changed. The new AI handoff exact-head Action is the repair gate. Existing handoff archive/index remains untouched; roadmap module dashboard remains the canonical module inventory.
+- No local full-repository test, MIPS/uClibc build or hardware validation was run. Historical firmware L3 evidence remains restricted to `e3a066352d10f1340e8d24a5ba9fbcc42def6519`; L4 NOT VERIFIED.
+- Next: verify exact-head AI handoff, Process inventory and USB storage Actions, then continue independent source-backed lifecycle work.
+
 ## 2026-12-30 15:55 CST — Align Telnetd and legacy SS-tunnel stop contracts
 
 - Parent main SHA `1d2fdd5ccf0a3dcc23d45a353f5d7e5d9fb49fa2` exact push Actions: 14 SUCCESS, 2 FAILED. Process inventory #52705129920 failed at a checker substring that omitted Telnetd rollback's explicit `"launcher"` phase argument; production normalizes the wait status to errno before logging and rollback. USB storage #52705129833 failed at a stale raw-eval check for SS tunnel stop; production intentionally probes helper availability, checks legacy daemon presence when the helper is absent, and uses the normalized action adapter when installed.
