@@ -317,6 +317,32 @@ test_custom_text_cannot_select_untrusted_chap_secrets_file(void)
 }
 
 static void
+test_custom_text_cannot_override_rc_selected_remote_auth_identity(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"remotename attacker.example",
+		"remotename=attacker.example",
+		"debug remote\"name\" attacker.example",
+		"\"remotename\" attacker.example"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+
+	/* A comment mentioning the option remains inert. */
+	assert(ppp_option_text_escape(
+		"debug # remotename remains RC-owned\nlcp-echo-interval 15",
+		out, sizeof(out)) == 0);
+	assert(strcmp(out,
+		"debug # remotename remains RC-owned\nlcp-echo-interval 15") == 0);
+}
+
+static void
 test_custom_text_keeps_backslash_escapes_inert(void)
 {
 	char out[256];
@@ -714,6 +740,7 @@ main(void)
 	test_custom_text_cannot_load_privileged_plugins();
 	test_custom_text_cannot_load_pap_credentials_from_a_file();
 	test_custom_text_cannot_select_untrusted_chap_secrets_file();
+	test_custom_text_cannot_override_rc_selected_remote_auth_identity();
 	test_custom_text_keeps_backslash_escapes_inert();
 	test_custom_text_cannot_expose_pap_passwords();
 	test_custom_text_cannot_redirect_pppd_logging();

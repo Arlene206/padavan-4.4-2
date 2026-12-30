@@ -15,6 +15,8 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/chap-new.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/eap.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
@@ -78,6 +80,8 @@ jobs:
           pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
           pppd_upap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/upap.c")
           pppd_auth = read_source("trunk/user/pppd/ppp-2.4.7/pppd/auth.c")
+          pppd_chap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/chap-new.c")
+          pppd_eap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/eap.c")
           pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
           pppd_tty = read_source("trunk/user/pppd/ppp-2.4.7/pppd/tty.c")
           pppd_header = read_source("trunk/user/pppd/ppp-2.4.7/pppd/pppd.h")
@@ -161,6 +165,13 @@ jobs:
           assert 'fopen(atfile, "r")' in pppd_auth
           assert 'ppp_option_text_reject_option(out, "chap-secrets")' in policy
           assert "test_custom_text_cannot_select_untrusted_chap_secrets_file" in ppp_policy_test
+          assert '{ "remotename", o_string, remote_name,' in pppd_auth
+          assert "if (explicit_remote || (remote_name[0] != 0 && rname[0] == 0))" in pppd_chap
+          assert "get_secret(0, cs->name, rname, secret, &secret_len, 0)" in pppd_chap
+          assert "if (explicit_remote ||" in pppd_eap
+          assert "get_secret(esp->es_unit, esp->es_client.ea_name," in pppd_eap
+          assert 'ppp_option_text_reject_option(out, "remotename")' in policy
+          assert "test_custom_text_cannot_override_rc_selected_remote_auth_identity" in ppp_policy_test
           assert "(*init)();" in pppd_options
           assert "the_channel = &pptp_channel;" in pppd_pptp
           for option in ("pptp_server", "pptp_client", "pptp_sock", "pptp_phone", "route_rdgw"):

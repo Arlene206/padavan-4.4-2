@@ -425,8 +425,10 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 * configurable logfile/logfd options can redirect privileged logging,
 	 * show-password can print PAP credentials into debug logs, +ua reads a
 	 * local file into PAP credentials sent to the peer, and chap-secrets changes
-	 * the CHAP file opened for authentication (including @/path indirection).
-	 * character-device tokens and keep RC-owned callbacks/WAN identity safe.
+	 * the CHAP file opened for authentication (including @/path indirection);
+	 * remotename can select a different peer-specific CHAP secret from it.
+	 * Block it alongside character-device tokens and keep RC-owned callbacks
+	 * and WAN identity safe.
 	 * Recursive includes, plugin loads and user set/unset directives bypass the
 	 * audited model or execute privileged code outside it.
 	 */
@@ -444,6 +446,7 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "show-password") != 0 ||
 	    ppp_option_text_reject_option(out, "+ua") != 0 ||
 	    ppp_option_text_reject_option(out, "chap-secrets") != 0 ||
+	    ppp_option_text_reject_option(out, "remotename") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_server") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_client") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_sock") != 0 ||
