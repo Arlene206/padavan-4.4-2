@@ -242,29 +242,50 @@ def require_diagnostic_errno_order(
         f"{status_name} restores primary errno after diagnostics and before returning",
     )
 
-for callback_body, callback_label, interface_label in (
-    (wan_bound, "WAN", "WAN"),
-    (viptv_bound, "IPTV", "IPTV"),
+for (
+    callback_body,
+    callback_label,
+    previous_tuple_token,
+    malformed_gateway_token,
+    lan_snapshot_token,
+    retry_marker_token,
+) in (
+    (
+        wan_bound,
+        "WAN",
+        "previousDHCPNVRAMtuple",
+        "rejectedmalformedstoredDHCPgateway",
+        "cannotsnapshotLANsubnetbeforeWANDHCPoverlapcheck",
+        "cannotlatchWANDHCPretrystatebeforeapplyinglease",
+    ),
+    (
+        viptv_bound,
+        "IPTV",
+        "previousIPTVDHCPNVRAMtuple",
+        "rejectedmalformedstoredIPTVDHCPgateway",
+        "cannotsnapshotLANsubnetbeforeIPTVDHCPoverlapcheck",
+        "cannotlatchIPTVDHCPretrystatebeforeapplyinglease",
+    ),
 ):
     require_diagnostic_errno_order(
         callback_body,
         "snapshot_status",
-        f'logmessage(log_prefix,"%s(%s)cannotsnapshotprevious{interface_label}DHCPNVRAMtuple',
+        f'logmessage(log_prefix,"%s(%s)cannotsnapshot{previous_tuple_token}',
     )
     require_diagnostic_errno_order(
         callback_body,
         "snapshot_status",
-        f'logmessage(log_prefix,"%s(%s)rejectedmalformedstored{interface_label}DHCPgateway',
+        f'logmessage(log_prefix,"%s(%s){malformed_gateway_token}',
     )
     require_diagnostic_errno_order(
         callback_body,
         "lan_config_status",
-        f'logmessage(log_prefix,"cannotsnapshotLANsubnetbefore{interface_label}DHCPoverlapcheck',
+        f'logmessage(log_prefix,"{lan_snapshot_token}',
     )
     require_diagnostic_errno_order(
         callback_body,
         "publish_status",
-        f'logmessage(log_prefix,"cannotlatch{interface_label}DHCPretrystatebeforeapplyinglease',
+        f'logmessage(log_prefix,"{retry_marker_token}',
     )
 
     compact_body = callback_compact(callback_body)
