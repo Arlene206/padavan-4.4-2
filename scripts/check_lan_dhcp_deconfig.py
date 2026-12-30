@@ -158,7 +158,7 @@ assert resolver_auto.index("if (!lan_dns) lan_dns = \"\";") < resolver_auto.inde
 # Verify LAN DHCP option-33/121/249 routes are validated and reconciled as one tuple.
 bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
 bound_compact = compact(bound)
-bound_apply = compact(c_function_body(policy, "dhcp_lease_bound_apply("))
+bound_apply = compact(c_function_body(policy, "static inline int\ndhcp_lease_bound_apply("))
 assert "operation_errno = status > 0 ? status : (errno > 0 ? errno : EIO);" in bound_apply
 assert "errno = operation_errno;" in bound_apply
 assert "test_dhcp_lease_bound_apply_preserves_primary_errno" in test

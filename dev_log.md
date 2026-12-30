@@ -1,3 +1,9 @@
+## 2026-12-30 — Fix the LAN DHCP errno checker function lookup
+
+- Exact-head WAN DHCP callback run #52720857033 on `b13765b3b10f8afd51ec35477771525fe80e64dd` compiled and ran both C regression binaries successfully, then failed in `scripts/check_lan_dhcp_deconfig.py` at the new BOUND policy assertion. The checker helper matched an earlier comment mentioning `dhcp_lease_bound_apply()` and extracted the next unrelated function body.
+- Changed that lookup to anchor on the full `static inline int` function signature, so the helper skips the comment and extracts the actual transaction implementation. This is a checker-only correction; no production code change is involved.
+- The deconfig/errno source and test slice `3c255b37a5c1499842ca78abc3850c18baaa59e3` still needs exact-head WAN DHCP Actions; its run #52721167234 was queued at last query.
+
 ## 2026-12-30 — Preserve LAN DHCP deconfig errno through diagnostics
 
 - Continued the same API-backed review into `lan_down_auto()`. Its static-address restore can fail through `ifconfig()` with raw `-1` plus errno, then log and return that negative status; `udhcpc_lan_deconfig()` adds a second diagnostic before returning. Without snapshots/restores, both layers can discard the original cause.
