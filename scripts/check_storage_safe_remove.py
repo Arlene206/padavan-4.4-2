@@ -4284,6 +4284,7 @@ storage_restore_test = read("trunk/user/rc/src/tests/storage_hotplug_restore_pol
 storage_notify_policy = read("trunk/user/rc/src/storage_hotplug_notify_policy.h")
 storage_notify_test = read("trunk/user/rc/src/tests/storage_hotplug_notify_policy.c")
 restore_one_device = body(hotplug_stor, "storage_hotplug_restore_one_device(")
+restore_one_compact = "".join(restore_one_device.split())
 restore_inventory_disk = body(hotplug_stor, "storage_hotplug_restore_inventory_disk(")
 restore_inventory = body(hotplug_stor, "restore_storage_devices_after_firmware_update_abort(")
 restore_wrapper = body(rc, "firmware_update_restore_storage_devices(void *storage_snapshot)")
@@ -4291,7 +4292,7 @@ flash_update = body(rc, "flash_firmware(void)")
 require("storage_hotplug_restore_add_status(" in restore_one_device and
         "storage_hotplug_snapshot_device_was_swap(" in restore_one_device and
         "storage_hotplug_current_device_is_swapon(" in restore_one_device and
-        "storage_hotplug_current_device_is_active(device_name)" in restore_one_device and
+        "storage_hotplug_current_device_is_active(restore_context->snapshot_disk,device_name)" in restore_one_compact and
         "storage_hotplug_restore_target_needed(" in restore_one_device and
         restore_one_device.index("storage_hotplug_restore_target_needed(") <
             restore_one_device.index("mdev_mmc_main(3, argv)") and
