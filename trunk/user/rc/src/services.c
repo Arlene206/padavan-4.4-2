@@ -3266,14 +3266,10 @@ int is_vlmcsd_run(void)
 
 int stop_vlmcsd(void)
 {
-	int command_status, command_errno;
+	int command_status;
 
 	errno = 0;
 	command_status = eval("/usr/bin/vlmcsd.sh", "stop");
-	command_errno = errno;
-	command_status = rc_service_eval_failure_errno(
-		command_status, command_errno);
-	errno = command_status;
 	return optional_daemon_stop_status("vlmcsd", "vlmcsd", command_status);
 }
 
@@ -3363,14 +3359,10 @@ int is_iperf3_run(void)
 
 int stop_iperf3(void)
 {
-	int command_status, command_errno;
+	int command_status;
 
 	errno = 0;
 	command_status = eval("/usr/bin/iperf3.sh", "stop");
-	command_errno = errno;
-	command_status = rc_service_eval_failure_errno(
-		command_status, command_errno);
-	errno = command_status;
 	return optional_daemon_stop_status("iperf3", "iperf3", command_status);
 }
 
