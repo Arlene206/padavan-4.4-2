@@ -4382,7 +4382,7 @@ lltd_launcher = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
 assert lltd_launcher in lltd_start_impl
 lltd_launch_call = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
 lltd_launch_compact = "".join(lltd_launch_call.split())
-lltd_errno_compact = "start_errno=errno>0?errno:(start_status>0?start_status:EIO);"
+lltd_errno_compact = "start_errno=rc_service_eval_failure_errno(start_status,errno);"
 lltd_log_compact = 'logmessage(LOGNAME,"LLTDdaemonlaunchfailed(status=%d,errno=%d)",start_status,start_errno);'
 lltd_rollback_compact = 'returnoptional_daemon_rollback_failed_start("lld2d",start_status,start_errno);'
 lltd_launch_at = compact_lltd_start_impl.index(lltd_launch_compact)
