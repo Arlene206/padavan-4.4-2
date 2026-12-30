@@ -479,8 +479,8 @@ test_reload_marker_write_failures_are_reported_and_aggregated(void)
 		"clear wireless service reload marker", operation_status);
 
 	/* A later independent marker failure must not replace the first cause. */
-	errno = EBADF;
-	operation_status = rc_bridge_init_operation_status(-1, EIO);
+	errno = EIO;
+	operation_status = rc_bridge_init_operation_status(-1, errno);
 	rc_bridge_init_record(&status,
 		"clear router service reload marker", operation_status);
 

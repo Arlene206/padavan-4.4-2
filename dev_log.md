@@ -1,3 +1,8 @@
+## 2026-12-30 — Repair the remaining LAN bridge marker source contract
+
+- Exact-SHA push run #52741648954 (`WAN DHCP callback state stability regression`) failed only at `scripts/check_lan_dhcp_deconfig.py:1385`: its source contract still required the two old raw `operation_status = nvram_set_int_temp(...)` assignments. The preceding DHCP, LAN callback and bridge C policy binaries passed; the failure was a stale textual contract after the intentional errno-capture macro conversion.
+- Updated that checker to require both `RC_BRIDGE_CAPTURE_STATUS(operation_status, nvram_set_int_temp(...))` call sites in `init_bridge()` and reject raw assignments. Corrected the bridge unit regression's second simulated failure to pass the actual `errno` value (`EIO`) through `rc_bridge_init_operation_status()`, then assert the first `ENOSPC` remains recorded.
+- The immutable #52741648954 result remains FAIL for parent SHA `f4e1ffd2ba56404cb7b5aa8bf7627614d13d2481`; this follow-up commit triggers fresh exact-SHA checks. No production source changed in this checker/test correction.
 ## 2026-12-30 — Verify current InfoSVR stop-errno follow-up and refresh handoff
 
 - Current live `main` is `2736f74ccca330b063dd0090d3f8a10fc7411515` (parent `cab0f83567412f670335b1332bb798da12d0ffbe`), with frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.

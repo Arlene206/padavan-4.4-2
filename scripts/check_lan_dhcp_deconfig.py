@@ -1378,11 +1378,12 @@ first_led_apply = led_update_compact.index("phy_led_mode_")
 assert led_snapshot_call < led_snapshot_failure < first_led_apply
 bridge_init = c_function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 bridge_init_compact = compact(bridge_init)
-wireless_marker = 'operation_status = nvram_set_int_temp("reload_svc_wl", 0);'
-router_marker = 'operation_status = nvram_set_int_temp("reload_svc_rt", 0);'
+wireless_marker = 'RC_BRIDGE_CAPTURE_STATUS(operation_status, nvram_set_int_temp("reload_svc_wl", 0));'
+router_marker = 'RC_BRIDGE_CAPTURE_STATUS(operation_status, nvram_set_int_temp("reload_svc_rt", 0));'
 wireless_record = 'rc_bridge_init_record(&bridge_status, "clear wireless service reload marker", operation_status);'
 router_record = 'rc_bridge_init_record(&bridge_status, "clear router service reload marker", operation_status);'
 assert wireless_marker in bridge_init_compact and router_marker in bridge_init_compact
+assert "operation_status = nvram_set_int_temp(" not in bridge_init
 assert wireless_record in bridge_init_compact and router_record in bridge_init_compact
 assert bridge_init_compact.index(wireless_marker) < bridge_init_compact.index(wireless_record)
 assert bridge_init_compact.index(router_marker) < bridge_init_compact.index(router_record)
