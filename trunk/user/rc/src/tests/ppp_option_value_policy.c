@@ -297,7 +297,7 @@ test_custom_text_cannot_select_untrusted_chap_secrets_file(void)
 		"chap-secrets /etc/shadow",
 		"chap-secrets=/tmp/ppp/pap-secrets",
 		"chap-secrets /tmp/attacker.secrets",
-		"chap-se\"crets /etc/shadow",
+		"chap-se\"cre\"ts /etc/shadow",
 		"\"chap-secrets\" /etc/shadow"
 	};
 	size_t i;
