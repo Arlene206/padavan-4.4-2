@@ -518,7 +518,13 @@ frp_wait_started()
 		[ "$frp_start_ready" = "1" ] && return 0
 		frp_start_attempt=$((frp_start_attempt + 1))
 		if [ "$frp_start_attempt" -lt "$FRP_START_WAIT_ATTEMPTS" ]; then
-			sleep 1
+			if sleep 1; then
+				:
+			else
+				frp_start_sleep_status=$?
+				logger -t "frp" "等待FRP守护进程就绪时sleep失败(status=$frp_start_sleep_status)，取消启动。"
+				return "$frp_start_sleep_status"
+			fi
 		fi
 	done
 	return 1
@@ -545,10 +551,13 @@ frp_launch_prepared()
 		frp_stop_daemons || logger -t "frp" "启动阶段失败后的FRP残留进程清理未完成。"
 		return "$frp_launch_status"
 	fi
-	if ! frp_wait_started; then
-		logger -t "frp" "FRP守护进程未在有界时间内就绪，拒绝报告启动成功。"
+	if frp_wait_started; then
+		:
+	else
+		frp_start_wait_status=$?
+		logger -t "frp" "FRP守护进程未在有界时间内就绪(status=$frp_start_wait_status)，拒绝报告启动成功。"
 		frp_stop_daemons || logger -t "frp" "FRP启动失败后的残留进程清理未完成。"
-		return 1
+		return "$frp_start_wait_status"
 	fi
 	if ! frp_manage_watchdog_cron add; then
 		logger -t "frp" "FRP watchdog任务未能安全写入crontab。"

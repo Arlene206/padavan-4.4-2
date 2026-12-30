@@ -10,6 +10,8 @@ TEST_FRPS_ENABLE=1
 TEST_HTTP_USERNAME=root
 TEST_NVRAM_FAIL_KEY=
 TEST_NVRAM_FAIL_STATUS=73
+TEST_SLEEP_FAIL_AT=0
+TEST_SLEEP_FAIL_STATUS=73
 TEST_NVRAM_READ_LOG="$test_root/nvram-reads"
 : > "$TEST_NVRAM_READ_LOG"
 nvram()
@@ -155,6 +157,10 @@ kill()
 sleep()
 {
 	SLEEP_CALLS=$((SLEEP_CALLS + 1))
+	if [ "$TEST_SLEEP_FAIL_AT" -gt 0 ] &&
+	   [ "$SLEEP_CALLS" -eq "$TEST_SLEEP_FAIL_AT" ]; then
+		return "$TEST_SLEEP_FAIL_STATUS"
+	fi
 	if [ "$TEST_LAUNCH_MODE" = delayed ] && [ "$SLEEP_CALLS" -eq 2 ]; then
 		add_process 301 frpc /tmp/frp/myfrpc.ini
 		add_process 302 frps /tmp/frp/myfrps.ini
@@ -375,6 +381,31 @@ if frp_start; then fail "partial startup was incorrectly reported as successful"
 [ "$SLEEP_CALLS" -eq 4 ] || fail "readiness timeout was not bounded to four retry sleeps"
 frp_service_running frpc && fail "partial FRPC daemon was not cleaned up"
 [ "$WATCHDOG_ADDS" -eq 0 ] || fail "watchdog was added after failed readiness"
+
+# A broken sleep primitive must abort the bounded readiness wait immediately.
+# Preserve its status, roll back the partially launched role and never publish
+# watchdog supervision after the wait could not provide its retry interval.
+clear_processes
+TEST_LAUNCH_MODE=partial
+frpc_enable=1
+frps_enable=1
+LAUNCH_CALLS=0
+WATCHDOG_ADDS=0
+SLEEP_CALLS=0
+TEST_SLEEP_FAIL_AT=1
+TEST_SLEEP_FAIL_STATUS=73
+if frp_start; then
+	fail "readiness sleep failure was reported as a successful launch"
+else
+	start_wait_status=$?
+fi
+TEST_SLEEP_FAIL_AT=0
+[ "$start_wait_status" -eq "$TEST_SLEEP_FAIL_STATUS" ] ||
+	fail "readiness sleep failure status changed to $start_wait_status"
+[ "$SLEEP_CALLS" -eq 1 ] || fail "readiness sleep failure caused a busy retry loop"
+frp_service_running frpc && fail "readiness sleep failure left the partial FRPC daemon running"
+[ "$WATCHDOG_ADDS" -eq 0 ] || fail "watchdog was published after readiness sleep failure"
+echo "FRP readiness backoff failure propagates status and cleans partial launch: PASS"
 
 clear_processes
 TEST_LAUNCH_MODE=immediate

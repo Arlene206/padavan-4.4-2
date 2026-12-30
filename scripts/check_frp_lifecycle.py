@@ -217,10 +217,22 @@ require("FRP launcher failure rolls back partially started roles and preserves e
         (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text() and
         "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS" in test,
         "FRP lifecycle regression must cover partial launch rollback and restart preflight preservation")
+wait_started = function_body(source, "frp_wait_started()")
 require("FRP_START_WAIT_ATTEMPTS=5" in source and
-        "frp_service_running frpc" in function_body(source, "frp_wait_started()") and
-        "frp_service_running frps" in function_body(source, "frp_wait_started()"),
-        "FRP enabled daemons must satisfy the bounded startup readiness postcondition")
+        "frp_service_running frpc" in wait_started and
+        "frp_service_running frps" in wait_started and
+        "if sleep 1; then" in wait_started and
+        'frp_start_sleep_status=$?' in wait_started and
+        'return "$frp_start_sleep_status"' in wait_started,
+        "FRP readiness polling must fail immediately and preserve status when backoff sleep fails")
+require("if frp_wait_started; then" in launch_prepared and
+        'frp_start_wait_status=$?' in launch_prepared and
+        'return "$frp_start_wait_status"' in launch_prepared and
+        "frp_stop_daemons || logger" in launch_prepared,
+        "FRP readiness wait failure must retain its status and roll back partial daemon launch")
+require("FRP readiness backoff failure propagates status and cleans partial launch: PASS" in
+        (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text(),
+        "FRP lifecycle regression must cover readiness backoff failure rollback")
 close = function_body(source, "frp_close ()")
 require("frp_manage_watchdog_cron remove" in close,
         "disabling both services must remove the exact managed watchdog")
