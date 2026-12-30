@@ -7,7 +7,7 @@ Continue as the same maintainer on live `main`. Startup recovery is complete; do
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch `main`.
-- Main HEAD before this follow-up: `a75ee5fc57914b155e0ca823359171441bfc5542` (`test(rc): align lifecycle status contracts with normalized results`). Startup recovery and branch verification are complete; the frozen backup remains read-only.
+- Main HEAD before this follow-up: `e3a066352d10f1340e8d24a5ba9fbcc42def6519` (`fix(rc): normalize multi-WAN PPP rollback status`). Startup recovery and branch verification are complete; the frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 closed/unmerged.
 - Preserve GNU89, uClibc/MIPS, ABI, board compatibility, runtime order and firewall/listener security. No full local checkout, host compile, MIPS firmware build or hardware validation is claimed.
@@ -64,7 +64,9 @@ Earlier work:
 - A further caller-backed audit found a separate real PPP issue for the next implementation slice: `ppp_wan_multiwan_start_rollback_stop()` returns the positive `eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")` child wait status directly to `vpn_client_pppd_start_policy_rollback_after_fence()`, whose callback contract interprets positive results as errno. Normalize it with `rc_service_eval_failure_errno()`, restore errno after diagnostics, and add a source-contract regression plus an explicit status-domain unit case.
 
 - Checker follow-up commit `a75ee5fc57914b155e0ca823359171441bfc5542` has exact-head runs: Process lifecycle #52692020493, watchdog #52692020397 and PID1 queue #52692020422 were IN_PROGRESS at the last query; AI handoff #52692020386 and workflow-size #52692020337 were also active. Recheck these exact SHAs; do not treat pending runs as failures.
-- This implementation slice fixes the PPP Multi-WAN rollback status-domain leak on the current commit: the `mwan.sh --cleanup` callback now returns normalized errno and keeps raw wait status only for diagnostics.
+- PPP source fix commit `e3a066352d10f1340e8d24a5ba9fbcc42def6519` normalizes the `mwan.sh --cleanup` child wait status into errno before returning through the rollback callback, with a focused C case and workflow source assertion. The first generated source-slice boundary matcher in this commit was double-escaped; this test-only follow-up corrects that boundary before the process workflow completes.
+
+- Exact SHA `e3a066352d10f1340e8d24a5ba9fbcc42def6519` triggered the process-lifecycle workflow (#52692136167, still pending at last query) and PPP options workflow (#52692136133, in progress). The inline PPP source assertion in the first cut used a double-escaped newline delimiter; this small checker follow-up replaces it with a direct next-function anchor. Recheck both runs on the current head.
 
 ## Exact first action for the next GPT
 

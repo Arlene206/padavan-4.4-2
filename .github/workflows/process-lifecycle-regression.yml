@@ -2218,7 +2218,7 @@ jobs:
           assert "rename(staged_path, path)" in policy
           assert "open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)" in policy
           rollback_start = source.index("ppp_wan_multiwan_start_rollback_stop(void *context)")
-          rollback_end = source.index("\\nstatic int\\nppp_wan_multiwan_start_rollback(void *context)", rollback_start)
+          rollback_end = source.index("ppp_wan_multiwan_start_rollback(void *context)", rollback_start)
           rollback_stop = source[rollback_start:rollback_end]
           rollback_stop_compact = "".join(rollback_stop.split())
           assert "intstop_status,cleanup_status,cleanup_errno;" in rollback_stop_compact

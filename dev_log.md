@@ -1,3 +1,10 @@
+## 2026-12-30 — Fix PPP rollback source-slice regression matcher
+
+- The PPP rollback implementation and its status-domain C case are in place, but review of the new workflow checker found the Python source-slice boundary had been emitted with a double-escaped newline. That would search for literal backslash-n text instead of the next function declaration.
+- Changed the boundary lookup to anchor directly on `ppp_wan_multiwan_start_rollback(void *context)`. This is a test-only correction; production code is unchanged.
+
+---
+
 ## 2026-12-30 — Normalize Multi-WAN PPP rollback cleanup status
 
 - Caller-backed review found `ppp_wan_multiwan_start_rollback_stop()` returned the positive child wait status from `eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")` directly. Its caller passes the result through `vpn_client_pppd_start_policy_rollback_after_fence()`, whose callback contract interprets positive values as errno, so a shell exit code could escape as a bogus errno.
