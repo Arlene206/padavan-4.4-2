@@ -36,6 +36,10 @@ Continue the P1 RC/PID 1 startup-result and configuration-reset path without rep
 3. For any proven issue, add a GNU89 regression that reproduces first-failure preservation, fix production code, update source-contract checks, then create one complete tree/commit and update `main` with `force=false` and `expected_sha`.
 4. Check Actions for the exact resulting SHA. If a run is pending, continue another independent investigation; if it fails, inspect the exact failed step/log before changing code.
 
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository and branch state, re-poll Actions for the latest source SHA, and reconcile any relevant PENDING-to-PASS/FAIL transitions. Confirm that the handoff's current main SHA, verification boundary, and first next task are accurate. If all checkpoint facts and the first action already remain accurate, explicitly conclude the check with no file change and no no-op commit; otherwise update this handoff and `dev_log.md` with the verified facts.
+
 ## Execution rules and context handoff
 
 - One logical source/test task per atomic commit. For multi-file changes, create every blob, one complete tree, one commit, then a non-forced expected-SHA main update.
