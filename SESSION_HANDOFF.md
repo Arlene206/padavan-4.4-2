@@ -1,3 +1,7 @@
+## 2026-12-31 — correct rollback-cleanup test path fixture
+
+- Follow-up review caught that the injected post-commit cleanup test built rollback templates beneath the destination filenames instead of the temporary test directory. Corrected both backup templates and the failure-prefix matcher to use the existing temporary directory. The first cleanup commit remains subject to exact-head CI; this fixture correction is committed separately before relying on the result.
+
 ## 2026-12-31 — latest continuation: report post-commit XUPnPD rollback-link cleanup failures
 
 - Parent main SHA: `97c180f8f88682ab007fe4c1633ee46836a28fa5`. Confirmed a gap in the shared rollback-capable multi-file publisher: after all destinations were durably published, it discarded each backup hard-link but ignored unlink failures and returned success with `cleanup_status` still zero. XUPnPD's caller only logged recovery paths on publication failure. A persistent cleanup error therefore left an orphaned old-config hard-link with no diagnostic even though the new config pair was committed.

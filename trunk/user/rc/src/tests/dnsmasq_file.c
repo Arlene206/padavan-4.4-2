@@ -904,11 +904,11 @@ test_xupnpd_pair_reports_post_commit_backup_cleanup_failure(void)
 	assert(snprintf(second_stage, sizeof(second_stage),
 			"%s/runtime.stage.XXXXXX", directory) > 0);
 	assert(snprintf(first_backup, sizeof(first_backup),
-			"%s/common.rollback.XXXXXX", first) > 0);
+			"%s/common.rollback.XXXXXX", directory) > 0);
 	assert(snprintf(second_backup, sizeof(second_backup),
-			"%s/runtime.rollback.XXXXXX", second) > 0);
+			"%s/runtime.rollback.XXXXXX", directory) > 0);
 	assert(snprintf(failure_prefix, sizeof(failure_prefix),
-			"%s/common.rollback.", first) > 0);
+			"%s/common.rollback.", directory) > 0);
 
 	first_fp = fopen(first, "w");
 	assert(first_fp != NULL && fputs("old-common\n", first_fp) >= 0);

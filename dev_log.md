@@ -1,3 +1,7 @@
+## 2026-12-31 — correct rollback cleanup regression fixture paths
+
+- Corrected the new pair-publication cleanup test to place backup templates and the mock failure-prefix under the actual temporary directory (not under the common.lua / xupnpd.lua files). This was caught by direct test-source review before treating the prior commit's queued CI as a pass.
+
 ## 2026-12-31 — expose committed XUPnPD backup-cleanup failures
 
 - `dnsmasq_file_publish_set_with_cleanup_status_ops()` previously ignored the result of every `dnsmasq_file_backup_discard()` after all members had committed. A persistent unlink failure left an old-config hard-link on disk while returning success and leaving `cleanup_status=0`; the XUPnD caller consequently had nothing to log.
