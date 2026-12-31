@@ -1,3 +1,9 @@
+## 2026-12-31 — align Process lifecycle checker with ttyd lock-release regression output
+
+- Parent main SHA: `5e84f74ed8ab26e87cecd9dd063a4fc27e575f0f`. Exact-head Process inventory/lifecycle run #52976242592 failed only after the ttyd shell regression completed successfully: `scripts/check_optional_app_start_status.py::check_ttyd` still expected the old success marker from before the new lock-release fault-injection cases.
+- Updated the checker to require the new marker emitted by `trunk/user/ttyd/tests/ttyd_lifecycle.sh`. The shell syntax and lock-release/primary-error precedence cases themselves passed in that run; no production code change was needed.
+- No local shell execution is claimed. Verify this fix with the exact-SHA Process inventory/lifecycle Actions before relying on it.
+
 ## 2026-12-31 — propagate ttyd lifecycle-lock release failures
 
 - Parent main SHA: `1eac41b3e5a7381dd617f1d7d6527bd891c15da0`. Process lifecycle run #52975377059 for that exact SHA completed SUCCESS (job #164021236763); this included the ttyd checked-NVRAM regression and the broader Process lifecycle source-contract checks.

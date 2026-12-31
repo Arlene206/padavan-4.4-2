@@ -1768,7 +1768,7 @@ def check_ttyd():
     assert result.returncode == 0, (
         f"ttyd tri-state lifecycle regression failed: {result.stderr}\n{result.stdout}"
     )
-    assert "ttyd tri-state lifecycle, checked NVRAM, detached-child readiness, restart gate and initialization regression: PASS" in result.stdout
+    assert "ttyd tri-state lifecycle, checked NVRAM, detached-child readiness, restart gate, initialization and lock-release status regression: PASS" in result.stdout
 
 
 SSHD_SCRIPT = ROOT / "trunk/user/openssh/sshd.sh"

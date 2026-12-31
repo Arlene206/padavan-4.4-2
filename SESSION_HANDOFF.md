@@ -1,10 +1,9 @@
-## 2026-12-31 — latest continuation: propagate ttyd lifecycle-lock release status
+## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 
-- Parent main SHA: `1eac41b3e5a7381dd617f1d7d6527bd891c15da0`. Process lifecycle run #52975377059 completed SUCCESS on its exact SHA (job #164021236763), including the ttyd regression.
-- Concrete defect: `ttyd.sh` ended with `[ "$pl_lifecycle_locked" -eq 0 ] || pl_lifecycle_lock_release` and discarded the close status. A successful service operation could therefore report success although the lifecycle lock descriptor close failed. The script now propagates that failure after a successful action and logs it, but retains the original start/stop/restart error if both the operation and release fail.
-- Added ttyd lifecycle fault injection for successful-start/release-failure and primary-NVRAM-error/release-failure precedence. The mock closes fd 8 then returns the configured status. Process lifecycle workflow path filters already include both changed ttyd paths.
+- Parent main SHA: `5e84f74ed8ab26e87cecd9dd063a4fc27e575f0f`. The exact-head Process inventory and lifecycle fail-closed run #52976242592 failed only in the Python source checker after the ttyd shell regression itself passed: `check_ttyd()` still required the pre-lock-release success marker. The separate Process lifecycle inventory run #52976242693 passed; XY-C1 Firmware Validation #52976242671 and USB storage hotplug #52976242653 were still running at the last poll.
+- Updated `scripts/check_optional_app_start_status.py` to require the new `ttyd_lifecycle.sh` success marker, which includes the lock-release status regression. The test syntax and shell regression were already passing; no production source change is needed for this CI-only correction.
+- Exact first action: inspect Process inventory/lifecycle and AI handoff Actions for this correction's exact SHA. Fix any genuine failure from its log, then continue the WINS configuration-generation race review already in progress.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Exact first action: inspect Process lifecycle and workflow-size guard Actions for this commit's exact SHA. Fix real failures from logs, then continue the next independent lifecycle defect. PENDING runs do not block other work.
 - No local shell/test execution, firmware/TRX build, XY-C1 L3 or physical-router L4 result is claimed.
 
 ## 2026-12-31 — latest continuation: refresh Process workflow proxy snapshot assertions
