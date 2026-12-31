@@ -36,6 +36,16 @@ process_pidfile_read_identity_set(const char *const pidfile_paths[],
 				  size_t path_count,
 				  const char *process_name,
 				  int *scan_error);
+/*
+ * Verify the complete PID-file set against the exact argv[2] associated with
+ * each path. Duplicate PID files/options paths or an untracked same-name
+ * process make the set UNKNOWN; scan_error receives the underlying errno.
+ */
+enum process_presence
+process_pidfile_read_identity_argv2_set(
+	const char *const pidfile_paths[],
+	const char *const expected_argv2[],
+	size_t path_count, const char *process_name, int *scan_error);
 #ifdef PROCESS_PIDFILE_TESTING
 /* Deterministic host regression seam; production callers use the wrapper above. */
 enum process_presence
@@ -47,6 +57,12 @@ process_pidfile_read_identity_argv2_with_ops(
 enum process_presence
 process_pidfile_read_identity_set_with_ops(
 	const char *const pidfile_paths[], size_t path_count,
+	const char *process_name, int *scan_error,
+	const struct process_inventory_ops *ops, void *context);
+enum process_presence
+process_pidfile_read_identity_argv2_set_with_ops(
+	const char *const pidfile_paths[],
+	const char *const expected_argv2[], size_t path_count,
 	const char *process_name, int *scan_error,
 	const struct process_inventory_ops *ops, void *context);
 #endif

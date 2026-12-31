@@ -47,6 +47,9 @@ jobs:
           modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()
           net_ppp = (root / "trunk/user/rc/src/net_ppp.c").read_text()
           test = (root / "trunk/user/rc/src/tests/ppp_options_file.c").read_text()
+          pidfile_header = (root / "trunk/user/shared/src/process_pidfile.h").read_text()
+          pidfile_source = (root / "trunk/user/shared/src/process_pidfile.c").read_text()
+          pidfile_test = (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 
           assert "PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES" in header
           assert "ppp_options_file_remove_with" in header
@@ -82,6 +85,27 @@ jobs:
           assert "kill_services_with_pidfiles(" not in rollback_stop_compact
           assert "pppd_start_context.pidfile = wan_link_pidfile;" in net_ppp
           assert "pppd_start_context.options_file = options;" in net_ppp
+          mwan_context_start = net_ppp.index("struct ppp_wan_mwan_start_context {")
+          mwan_context_end = net_ppp.index("};", mwan_context_start) + 2
+          mwan_context = net_ppp[mwan_context_start:mwan_context_end]
+          assert "options_file_storage" in mwan_context
+          assert "options_files" in mwan_context
+          mwan_collect_start = net_ppp.index("ppp_wan_mwan_collect_link_pidfiles(struct")
+          mwan_identity_start = net_ppp.index("ppp_wan_mwan_start_identity(void *opaque", mwan_collect_start)
+          mwan_collect = net_ppp[mwan_collect_start:mwan_identity_start]
+          mwan_collect_compact = "".join(mwan_collect.split())
+          assert "context->options_files[context->count]=context->options_file_storage[context->count];" in mwan_collect_compact
+          assert "context->pidfiles[context->count]=context->pidfile_storage[context->count];" in mwan_collect_compact
+          assert mwan_collect_compact.index("context->options_files[context->count]=") < mwan_collect_compact.index("context->count++")
+          mwan_identity_end = net_ppp.index("ppp_wan_pppd_start_rollback_fence", mwan_identity_start)
+          mwan_identity = net_ppp[mwan_identity_start:mwan_identity_end]
+          mwan_identity_compact = "".join(mwan_identity.split())
+          assert 'process_pidfile_read_identity_argv2_set(context->pidfiles,context->options_files,context->count,"pppd",scan_error)' in mwan_identity_compact
+          assert "process_pidfile_read_identity_argv2_set(" in pidfile_header
+          assert "process_pidfile_read_identity_set_internal(" in pidfile_source
+          assert "expected_argv2[i]" in pidfile_source
+          assert "process_pidfile_read_identity_argv2_set_with_ops(" in pidfile_header
+          assert "test_process_pidfile_argv2_identity_set()" in pidfile_test
           assert "ppp_wan_pppd_start_rollback,\n\t\t\t\t&pppd_start_context" in net_ppp
           assert 'launch_status = eval("/usr/sbin/pppd", "file", options);' in net_ppp
           assert "if (ppp_options_file_finish(fp, options) != 0)" in net_ppp

@@ -736,15 +736,15 @@ process_pidfile_read_identity_argv2_with_ops(
 static enum process_presence
 process_pidfile_read_identity_set_internal(
 	const char *const pidfile_paths[], size_t path_count,
-	const char *process_name, int *scan_error,
-	const struct process_inventory_ops *ops, void *context)
+	const char *process_name, const char *const expected_argv2[],
+	int *scan_error, const struct process_inventory_ops *ops, void *context)
 {
 	struct process_snapshot snapshot, recheck_snapshot;
 	struct process_pidfile_set_state aggregate;
 	struct process_pidfile_read_entry *entries;
-	enum process_presence state;
+	enum process_presence state, validation_state;
 	struct process_identity identity;
-	size_t i;
+	size_t i, j;
 	int state_error, saved_errno, retry_missing_snapshot = 0;
 	int recheck_needed = 0;
 
@@ -760,6 +760,24 @@ process_pidfile_read_identity_set_internal(
 		*scan_error = EOVERFLOW;
 		errno = EOVERFLOW;
 		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (expected_argv2) {
+		for (i = 0; i < path_count; i++) {
+			if (!pidfile_paths[i] || !*pidfile_paths[i] ||
+			    !expected_argv2[i] || !*expected_argv2[i]) {
+				*scan_error = EINVAL;
+				errno = EINVAL;
+				return PROCESS_PRESENCE_UNKNOWN;
+			}
+			for (j = 0; j < i; j++) {
+				if (strcmp(pidfile_paths[i], pidfile_paths[j]) == 0 ||
+				    strcmp(expected_argv2[i], expected_argv2[j]) == 0) {
+					*scan_error = EINVAL;
+					errno = EINVAL;
+					return PROCESS_PRESENCE_UNKNOWN;
+				}
+			}
+		}
 	}
 	errno = 0;
 	entries = (struct process_pidfile_read_entry *)calloc(
@@ -789,6 +807,24 @@ process_pidfile_read_identity_set_internal(
 			(errno > 0 ? errno : EIO) : 0;
 	}
 
+	/* Distinct link authorities may never select the same PID generation. */
+	if (expected_argv2) {
+		for (i = 0; i < path_count; i++) {
+			if (entries[i].read_result != 0)
+				continue;
+			for (j = 0; j < i; j++) {
+				if (entries[j].read_result == 0 &&
+				    entries[i].pid == entries[j].pid &&
+				    entries[i].start_time == entries[j].start_time) {
+					free(entries);
+					*scan_error = EAGAIN;
+					errno = EAGAIN;
+					return PROCESS_PRESENCE_UNKNOWN;
+				}
+			}
+		}
+	}
+
 	state = ops ?
 		process_inventory_scan_with_ops(process_name, &snapshot, ops, context) :
 		process_inventory_scan(process_name, &snapshot);
@@ -806,6 +842,15 @@ process_pidfile_read_identity_set_internal(
 		free(entries);
 		*scan_error = EIO;
 		errno = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (expected_argv2 && state == PROCESS_PRESENCE_RUNNING &&
+	    snapshot.count > path_count) {
+		/* A same-name PPPD outside the collected link set is unowned. */
+		process_snapshot_release(&snapshot);
+		free(entries);
+		*scan_error = EAGAIN;
+		errno = EAGAIN;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 
@@ -864,6 +909,32 @@ process_pidfile_read_identity_set_internal(
 			entries[i].read_result, entries[i].read_error,
 			entries[i].pid, entries[i].start_time, &identity,
 			&entries[i].needs_absence_recheck, ops, context);
+		if (expected_argv2 &&
+		    entries[i].state == PROCESS_PRESENCE_RUNNING) {
+			if (!process_identity_argv2_matches(
+				    &identity, expected_argv2[i])) {
+				entries[i].state = PROCESS_PRESENCE_UNKNOWN;
+				errno = EAGAIN;
+			} else {
+				/*
+				 * Revalidate after the PID-file pathname recheck performed
+				 * above, matching the single-link argv[2] race fence.
+				 */
+				validation_state = ops ?
+					process_identity_validate_with_ops(
+						process_name, &identity, ops, context) :
+					process_identity_validate(
+						process_name, &identity);
+				if (validation_state != PROCESS_PRESENCE_RUNNING) {
+					entries[i].state = PROCESS_PRESENCE_UNKNOWN;
+					if (validation_state != PROCESS_PRESENCE_UNKNOWN ||
+					    errno <= 0)
+						errno = EAGAIN;
+				} else {
+					errno = 0;
+				}
+			}
+		}
 		entries[i].state_error =
 			entries[i].state == PROCESS_PRESENCE_UNKNOWN ?
 			(errno > 0 ? errno : EIO) : 0;
@@ -923,7 +994,18 @@ process_pidfile_read_identity_set(const char *const pidfile_paths[],
 				  int *scan_error)
 {
 	return process_pidfile_read_identity_set_internal(
-		pidfile_paths, path_count, process_name, scan_error, NULL, NULL);
+		pidfile_paths, path_count, process_name, NULL, scan_error, NULL, NULL);
+}
+
+enum process_presence
+process_pidfile_read_identity_argv2_set(
+	const char *const pidfile_paths[],
+	const char *const expected_argv2[],
+	size_t path_count, const char *process_name, int *scan_error)
+{
+	return process_pidfile_read_identity_set_internal(
+		pidfile_paths, path_count, process_name, expected_argv2,
+		scan_error, NULL, NULL);
 }
 
 #ifdef PROCESS_PIDFILE_TESTING
@@ -934,7 +1016,25 @@ process_pidfile_read_identity_set_with_ops(
 	const struct process_inventory_ops *ops, void *context)
 {
 	return process_pidfile_read_identity_set_internal(
-		pidfile_paths, path_count, process_name, scan_error, ops, context);
+		pidfile_paths, path_count, process_name, NULL, scan_error, ops, context);
+}
+
+enum process_presence
+process_pidfile_read_identity_argv2_set_with_ops(
+	const char *const pidfile_paths[],
+	const char *const expected_argv2[], size_t path_count,
+	const char *process_name, int *scan_error,
+	const struct process_inventory_ops *ops, void *context)
+{
+	if (!ops) {
+		errno = EINVAL;
+		if (scan_error)
+			*scan_error = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	return process_pidfile_read_identity_set_internal(
+		pidfile_paths, path_count, process_name, expected_argv2,
+		scan_error, ops, context);
 }
 #endif
 

@@ -1159,6 +1159,129 @@ test_process_pidfile_identity_set(const char *argv0)
 }
 
 
+
+static void
+test_process_pidfile_argv2_identity_set(void)
+{
+	char first_path[] = "/tmp/process-pidfile-argv2-set-first.XXXXXX";
+	char second_path[] = "/tmp/process-pidfile-argv2-set-second.XXXXXX";
+	const char *pidfile_paths[2], *expected_argv2[2];
+	const char *swapped_argv2[2], *single_path[1], *single_argv2[1];
+	const char *duplicate_paths[2], *duplicate_argv2[2];
+	struct pidfile_identity_fake_context fake;
+	enum process_presence state;
+	int first_fd, second_fd, scan_error;
+
+	first_fd = mkstemp(first_path);
+	assert(first_fd >= 0 && close(first_fd) == 0);
+	second_fd = mkstemp(second_path);
+	assert(second_fd >= 0 && close(second_fd) == 0);
+	pidfile_identity_test_rewrite_record(
+		first_path, (pid_t)4321, 98765ULL);
+	pidfile_identity_test_rewrite_record(
+		second_path, (pid_t)4322, 98766ULL);
+
+	pidfile_identity_fake_init(
+		&fake, (pid_t)4321, "pppd", "/usr/sbin/pppd", 98765ULL);
+	fake.expose_extra_process = 1;
+	pidfile_identity_fake_process_init(
+		&fake.extra_process, (pid_t)4322, "pppd",
+		"/usr/sbin/pppd", 98766ULL);
+	pidfile_identity_fake_process_set_argv(
+		&fake.process, "/usr/sbin/pppd", "file",
+		"/tmp/ppp/options.wan0");
+	pidfile_identity_fake_process_set_argv(
+		&fake.extra_process, "/usr/sbin/pppd", "file",
+		"/tmp/ppp/options.wan1");
+
+	pidfile_paths[0] = first_path;
+	pidfile_paths[1] = second_path;
+	expected_argv2[0] = "/tmp/ppp/options.wan0";
+	expected_argv2[1] = "/tmp/ppp/options.wan1";
+
+	/* Two PID files and two private options paths must form a bijection. */
+	fake.inventory_scans = 0;
+	scan_error = -1;
+	errno = EINTR;
+	state = process_pidfile_read_identity_argv2_set_with_ops(
+		pidfile_paths, expected_argv2, 2, "pppd", &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_RUNNING);
+	assert(scan_error == 0 && errno == 0);
+	assert(fake.inventory_scans == 1);
+
+	/* Reversing the expected argv[2] values must never report RUNNING. */
+	swapped_argv2[0] = expected_argv2[1];
+	swapped_argv2[1] = expected_argv2[0];
+	fake.inventory_scans = 0;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_argv2_set_with_ops(
+		pidfile_paths, swapped_argv2, 2, "pppd", &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && errno == EAGAIN);
+	assert(fake.inventory_scans == 1);
+
+	/* A same-name PPPD outside the collected link set is unowned. */
+	single_path[0] = first_path;
+	single_argv2[0] = expected_argv2[0];
+	fake.inventory_scans = 0;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_argv2_set_with_ops(
+		single_path, single_argv2, 1, "pppd", &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && errno == EAGAIN);
+	assert(fake.inventory_scans == 1);
+
+	/* Duplicate argv[2] paths are an invalid link mapping. */
+	duplicate_paths[0] = first_path;
+	duplicate_paths[1] = second_path;
+	duplicate_argv2[0] = expected_argv2[0];
+	duplicate_argv2[1] = expected_argv2[0];
+	fake.inventory_scans = 0;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_argv2_set_with_ops(
+		duplicate_paths, duplicate_argv2, 2, "pppd", &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EINVAL && errno == EINVAL);
+	assert(fake.inventory_scans == 0);
+
+	/* Duplicate PID-file pathnames are rejected before procfs is scanned. */
+	duplicate_paths[0] = first_path;
+	duplicate_paths[1] = first_path;
+	fake.inventory_scans = 0;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_argv2_set_with_ops(
+		duplicate_paths, expected_argv2, 2, "pppd", &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EINVAL && errno == EINVAL);
+	assert(fake.inventory_scans == 0);
+
+	/* Two link PID files may not alias the same live PID generation. */
+	pidfile_identity_test_rewrite_record(
+		first_path, (pid_t)4322, 98766ULL);
+	fake.inventory_scans = 0;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_argv2_set_with_ops(
+		pidfile_paths, expected_argv2, 2, "pppd", &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && errno == EAGAIN);
+	assert(fake.inventory_scans == 0);
+
+	assert(unlink(first_path) == 0);
+	assert(unlink(second_path) == 0);
+}
+
+
 static void
 test_process_pidfile_pid_reuse_generation_change_is_unknown(const char *argv0)
 {
@@ -1725,6 +1848,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
 	test_process_pidfile_argv2_scopes_interface_identity();
 	test_process_pidfile_identity_set(argv[0]);
+	test_process_pidfile_argv2_identity_set();
 	test_process_pidfile_pid_reuse_generation_change_is_unknown(argv[0]);
 	test_process_pidfile_pid_reuse_after_snapshot_is_unknown(argv[0]);
 	test_process_pidfile_batch_recheck_rejects_untracked_generation(argv[0]);

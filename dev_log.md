@@ -1,3 +1,14 @@
+## 2026-12-31 — Bind Multi-WAN PPPD readiness to each private options file
+
+- Parent `main` SHA: `8239431610fbd69fc7303e990b4d453fe3e9e181`; resulting commit: THIS COMMIT.
+- Source review found Multi-WAN PPP readiness only called `process_pidfile_read_identity_set(..., "pppd", ...)`. The collector already discovered contiguous root-owned `options.wanN` files and generated corresponding `ppp-wanN.pid` paths, but discarded the options-path side of each pair. A live PPPD from another link could therefore satisfy the aggregate process-name/PID set without proving its argv[2] selected the matching private options file.
+- Added `process_pidfile_read_identity_argv2_set()`: it validates distinct non-empty PID/options path pairs, rejects duplicate PID generations, rejects same-name processes outside the complete link set, verifies each process argv[2] against its paired options path, and revalidates the process identity after the PID-file pathname check. It retains the existing shared procfs inventory (one scan in the normal all-running case); the legacy name-only API remains unchanged for callers that do not need argv[2] binding.
+- Multi-WAN context now retains both PID-file and options-file path arrays at the same index; readiness uses the new paired batch API. Multi-WAN rollback is unchanged: the broad stop remains after its callback-generation fence.
+- Added fake-proc regression cases for a correct two-link bijection, swapped argv[2] mapping, an untracked extra PPPD, duplicate options paths, duplicate PID-file paths, and duplicate PID generations. Extended the PPP workflow's source-contract checks to require the paired arrays/API and regression.
+- This environment has no working local checkout/compile. The code and tests are committed atomically; Process lifecycle regression and PPP options workflow exact-head Actions must be checked for this SHA. No local C compilation, full firmware build, artifact or hardware test is claimed.
+- Separate active blocker: WAN DHCP callback checker commit `8239431610fbd69fc7303e990b4d453fe3e9e181` is awaiting exact-head Actions; its parent `1e2c3b53159cb10fb2e1403b099afde901011695` failed only on stale name-only WAN DHCP teardown assertions.
+- Next: check exact-head Process lifecycle and PPP options Actions; also inspect the WAN DHCP callback run for `8239431610fbd69fc7303e990b4d453fe3e9e181`. Fix any concrete failing assertion or compile/test defect before taking the next source slice.
+
 ## 2026-12-31 — Align WAN DHCP teardown checker with interface-scoped argv2 lifecycle
 
 - Parent `main` SHA: `f996e9a5e2066eddd1e0316485644c75fa3afa02`; resulting commit: THIS COMMIT.

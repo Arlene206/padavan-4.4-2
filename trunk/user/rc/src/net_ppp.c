@@ -61,10 +61,13 @@
 #define PPP_WAN_SESSION_LOCK_ATTEMPTS 500
 #define PPP_WAN_MWAN_MAX_LINKS 255U
 #define PPP_WAN_MWAN_PIDFILE_PATH_SIZE 32
+#define PPP_WAN_MWAN_OPTIONS_PATH_SIZE 64
 
 struct ppp_wan_mwan_start_context {
 	char pidfile_storage[PPP_WAN_MWAN_MAX_LINKS][PPP_WAN_MWAN_PIDFILE_PATH_SIZE];
 	const char *pidfiles[PPP_WAN_MWAN_MAX_LINKS];
+	char options_file_storage[PPP_WAN_MWAN_MAX_LINKS][PPP_WAN_MWAN_OPTIONS_PATH_SIZE];
+	const char *options_files[PPP_WAN_MWAN_MAX_LINKS];
 	unsigned int count;
 };
 
@@ -1364,6 +1367,21 @@ ppp_wan_mwan_collect_link_pidfiles(struct ppp_wan_mwan_start_context *context)
 			errno = EPERM;
 			return EPERM;
 		}
+		length = snprintf(
+			context->options_file_storage[context->count],
+			sizeof(context->options_file_storage[context->count]),
+			"%s", options_file);
+		if (length < 0) {
+			errno = EIO;
+			return EIO;
+		}
+		if ((size_t)length >=
+		    sizeof(context->options_file_storage[context->count])) {
+			errno = ENAMETOOLONG;
+			return ENAMETOOLONG;
+		}
+		context->options_files[context->count] =
+			context->options_file_storage[context->count];
 		length = snprintf(context->pidfile_storage[context->count],
 				  sizeof(context->pidfile_storage[context->count]),
 				  "/var/run/ppp-wan%u.pid", unit);
@@ -1422,8 +1440,9 @@ ppp_wan_mwan_start_identity(void *opaque, int *scan_error)
 			*scan_error = EINVAL;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
-	return process_pidfile_read_identity_set(
-		context->pidfiles, context->count, "pppd", scan_error);
+	return process_pidfile_read_identity_argv2_set(
+		context->pidfiles, context->options_files, context->count,
+		"pppd", scan_error);
 }
 
 static int
