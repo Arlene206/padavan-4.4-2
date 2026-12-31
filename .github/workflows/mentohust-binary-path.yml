@@ -7,6 +7,7 @@ on:
       - ".github/workflows/mentohust-binary-path.yml"
       - "scripts/check_mentohust_binary_path.py"
       - "scripts/tests/legacy_wrapper_pidfile_safety.sh"
+      - "trunk/user/scripts/tests/auth_client_nvram_read_failure.sh"
       - "trunk/user/mentohust/Makefile"
       - "trunk/user/mentohust/scripts/mentohust.sh"
       - "trunk/user/rc/src/services.c"

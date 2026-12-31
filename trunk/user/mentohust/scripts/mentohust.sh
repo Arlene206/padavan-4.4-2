@@ -4,7 +4,7 @@
 umask 077
 
 mentohust_process_name="bin_mentohust"
-mentohust_binary="${MENTOHUST_BINARY:-/usr/bin/bin_mentohust}"
+mentohust_binary="/usr/bin/bin_mentohust"
 PROCESS_LIFECYCLE_LIB="${PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}"
 if [ ! -r "$PROCESS_LIFECYCLE_LIB" ]; then
 	logger -st "mentohust" "process lifecycle helper is unavailable"

@@ -132,7 +132,7 @@ case "$program" in
 		grep -Fqx 'password=' "$credentials_file" || exit 68
 		rm -f "$credentials_file"
 		;;
-	bin_mentohust)
+	bin_mentohust|*/bin_mentohust)
 		[ -z "$credentials_file" ] || exit 69
 		;;
 	*)
@@ -146,6 +146,18 @@ printf 'scutclient-binary %s\n' "$*" >> "$START_LOG"
 exit 0
 STUB
 chmod 755 "$TEST_ROOT/bin/"*
+
+# Host CI has no mounted ROMFS. Redirect only this test copy to a private
+# fixture executable; production remains pinned to /usr/bin/bin_mentohust.
+MENTOHUST_TEST_BINARY="$TEST_ROOT/bin/bin_mentohust"
+cat > "$MENTOHUST_TEST_BINARY" <<'STUB'
+#!/bin/sh
+exit 0
+STUB
+chmod 755 "$MENTOHUST_TEST_BINARY"
+MENTOHUST_TEST_SOURCE="$TEST_ROOT/mentohust-test.sh"
+sed "s|/usr/bin/bin_mentohust|$MENTOHUST_TEST_BINARY|g" "$MENTOHUST_SOURCE" > "$MENTOHUST_TEST_SOURCE"
+MENTOHUST_SOURCE="$MENTOHUST_TEST_SOURCE"
 
 fail() {
 	echo "Authentication client NVRAM regression: FAIL: $*" >&2

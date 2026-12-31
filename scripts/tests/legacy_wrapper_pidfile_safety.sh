@@ -129,8 +129,9 @@ exit 98
 MOCK
 chmod 755 "$TEST_BIN/"*
 : > "$START_LOG"
-MENTOHUST_BINARY="$TEST_BIN/bin_mentohust"
-export MENTOHUST_BINARY
+MENTOHUST_TEST_BINARY="$TEST_BIN/bin_mentohust"
+MENTOHUST_TEST_SOURCE="$TEST_TMP/mentohust-test.sh"
+sed "s|/usr/bin/bin_mentohust|$MENTOHUST_TEST_BINARY|g" "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" > "$MENTOHUST_TEST_SOURCE"
 
 PATH="$TEST_BIN:$PATH"
 PROCESS_LIFECYCLE_LIB="$ROOT/trunk/user/shared/scripts/process_lifecycle.sh"
@@ -146,7 +147,7 @@ SCUTCLIENT_PIDFILE="$SCUT_PIDFILE" sh "$ROOT/trunk/user/scutclient/scripts/scutc
   echo "FAIL: scutclient logout action changed" >&2; exit 1;
 }
 printf '%s\n' 2147483647 > "$MENTO_PIDFILE"
-MENTOHUST_PIDFILE="$MENTO_PIDFILE" sh "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" stop
+MENTOHUST_PIDFILE="$MENTO_PIDFILE" sh "$MENTOHUST_TEST_SOURCE" stop
 [ -f "$MENTO_PIDFILE" ] && [ "$(cat "$MENTO_PIDFILE")" = 2147483647 ] || {
   echo "FAIL: mentohust wrapper consumed or rewrote a stale pidfile" >&2; exit 1;
 }
@@ -264,9 +265,10 @@ check_mentohust_binary_preflight() {
   test_config="$TEST_TMP/config/$test_label.conf"
   test_bin_config="$TEST_TMP/storage/$test_label.conf"
   start_count_before=$(wc -l < "$START_LOG" | tr -d ' ')
-  if MENTOHUST_BINARY="$test_binary" MENTOHUST_CONF_FILE="$test_config" \
-     MENTOHUST_BIN_CONF_FILE="$test_bin_config" \
-     sh "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" start >/dev/null 2>&1; then
+  test_source="$TEST_TMP/mentohust-$test_label.sh"
+  sed "s|/usr/bin/bin_mentohust|$test_binary|g" "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" > "$test_source"
+  if MENTOHUST_CONF_FILE="$test_config" MENTOHUST_BIN_CONF_FILE="$test_bin_config" \
+     sh "$test_source" start >/dev/null 2>&1; then
     echo "FAIL: MentoHUST accepted invalid executable ($test_label)" >&2
     exit 1
   else
@@ -299,7 +301,7 @@ check_mentohust_binary_preflight "$TEST_TMP/bin/not-executable" non-executable
 OLD_UMASK=$(umask)
 umask 0000
 MENTOHUST_CONF_FILE="$CONFIG_FILE" MENTOHUST_BIN_CONF_FILE="$BIN_CONFIG" \
-  sh "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" start >/dev/null
+  sh "$MENTOHUST_TEST_SOURCE" start >/dev/null
 umask "$OLD_UMASK"
 
 [ -f "$CONFIG_FILE" ] && [ "$(stat -c '%a' "$CONFIG_FILE")" = 600 ] || {
@@ -321,7 +323,7 @@ grep -Fqx 'Password=test&secret\value%' "$CONFIG_FILE" || {
 EXISTING_CONFIG="$TEST_TMP/storage/existing.conf"
 printf '%s\n' '[MentoHUST]' 'Password=existing-secret' > "$EXISTING_CONFIG"
 chmod 666 "$EXISTING_CONFIG"
-MENTOHUST_BIN_CONF_FILE="$EXISTING_CONFIG" sh "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" start >/dev/null
+MENTOHUST_BIN_CONF_FILE="$EXISTING_CONFIG" sh "$MENTOHUST_TEST_SOURCE" start >/dev/null
 [ "$(stat -c '%a' "$EXISTING_CONFIG")" = 600 ] || {
   echo "FAIL: existing MentoHUST config permissions were not restricted" >&2; exit 1;
 }
@@ -332,7 +334,7 @@ printf '%s\n' do-not-overwrite > "$LINK_TARGET"
 ln -s "$LINK_TARGET" "$LINK_CONFIG"
 START_COUNT=$(wc -l < "$START_LOG" | tr -d ' ')
 if MENTOHUST_CONF_FILE="$LINK_CONFIG" MENTOHUST_BIN_CONF_FILE="$TEST_TMP/storage/symlink-target.conf" \
-   sh "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" start >/dev/null 2>&1; then
+   sh "$MENTOHUST_TEST_SOURCE" start >/dev/null 2>&1; then
   echo "FAIL: MentoHUST accepted a symlink config destination" >&2; exit 1;
 fi
 [ -L "$LINK_CONFIG" ] && [ "$(cat "$LINK_TARGET")" = do-not-overwrite ] || {
@@ -349,7 +351,7 @@ Injected=1'
 export MENTOHUST_PASSWORD
 START_COUNT=$(wc -l < "$START_LOG" | tr -d ' ')
 if MENTOHUST_CONF_FILE="$NEWLINE_CONFIG" MENTOHUST_BIN_CONF_FILE="$NEWLINE_BIN_CONFIG" \
-   sh "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" start >/dev/null 2>&1; then
+   sh "$MENTOHUST_TEST_SOURCE" start >/dev/null 2>&1; then
   echo "FAIL: MentoHUST accepted a line-break-bearing setting" >&2; exit 1;
 fi
 [ ! -e "$NEWLINE_CONFIG" ] && [ ! -L "$NEWLINE_CONFIG" ] || {
@@ -368,7 +370,7 @@ MENTOHUST_PASSWORD=$(printf 'invalid-secret\rInjected=1')
 export MENTOHUST_PASSWORD
 START_COUNT=$(wc -l < "$START_LOG" | tr -d ' ')
 if MENTOHUST_CONF_FILE="$CR_CONFIG" MENTOHUST_BIN_CONF_FILE="$CR_BIN_CONFIG" \
-   sh "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" start >/dev/null 2>&1; then
+   sh "$MENTOHUST_TEST_SOURCE" start >/dev/null 2>&1; then
   echo "FAIL: MentoHUST accepted a carriage-return-bearing setting" >&2; exit 1;
 fi
 [ ! -e "$CR_CONFIG" ] && [ ! -L "$CR_CONFIG" ] || {

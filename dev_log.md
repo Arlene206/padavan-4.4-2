@@ -1,3 +1,12 @@
+## 2026-12-31 — Keep MentoHUST executable selection pinned in production
+
+- Parent `c18efc969e24edc75e2a1addee530e9956f5fbf1`; restored the hard-coded ROMFS path `/usr/bin/bin_mentohust` in the production wrapper and removed the general `MENTOHUST_BINARY` environment override. This prevents a caller's inherited environment from selecting an alternate daemon executable.
+- Retained the missing/directory/non-executable preflight regression by generating test-only wrapper copies with the absolute path rewritten to each temporary fixture; no runtime configuration knob was added.
+- Updated `trunk/user/scripts/tests/auth_client_nvram_read_failure.sh` with a temporary executable and source copy, allowing its checked-NVRAM status assertions to run past executable preflight. The start-stop mock accepts path-qualified test executables.
+- Updated the legacy wrapper harness similarly, both source checkers, and the MentoHUST workflow path filter. The parent `c18efc...` had MentoHUST #52951421046 PASS and Legacy wrapper #52951420956 PASS; process inventory, process lifecycle, USB hotplug and XY-C1 were still running at last poll.
+- Local shell/Python checks NOT RUN (no local checkout/runtime). Exact-head Actions for this hardening commit are required. No firmware/hardware claim.
+- Next: inspect exact-head Actions; then continue the pending `init_bridge()` / switch VLAN + WAN PHY readiness review.
+
 ## 2026-12-31 — repair MentoHUST legacy-wrapper test fixture for absolute binary path
 
 - Parent: `100848ad362c15464fd9a62a3f8f6c9ce7379551`.

@@ -8,6 +8,7 @@ MAKEFILE = (ROOT / "trunk/user/mentohust/Makefile").read_text()
 SERVICES = (ROOT / "trunk/user/rc/src/services.c").read_text()
 START_STOP_DAEMON = (ROOT / "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c").read_text()
 LEGACY_TEST = (ROOT / "scripts/tests/legacy_wrapper_pidfile_safety.sh").read_text()
+AUTH_TEST = (ROOT / "trunk/user/scripts/tests/auth_client_nvram_read_failure.sh").read_text()
 EXECUTABLE = "/usr/bin/bin_mentohust"
 PROCESS_NAME = "bin_mentohust"
 
@@ -25,9 +26,15 @@ assert any(
     for line in MAKEFILE.splitlines()
 ), "ROMFS install path must match the MentoHUST executable constant"
 assert f'mentohust_process_name="{PROCESS_NAME}"' in SCRIPT
-assert f'mentohust_binary="${{MENTOHUST_BINARY:-{EXECUTABLE}}}"' in SCRIPT
+assert f'mentohust_binary="{EXECUTABLE}"' in SCRIPT
+assert "MENTOHUST_BINARY" not in SCRIPT
 assert "mentohust_exec=" not in SCRIPT
-assert 'MENTOHUST_BINARY="$TEST_BIN/bin_mentohust"' in LEGACY_TEST
+assert 'MENTOHUST_TEST_BINARY="$TEST_BIN/bin_mentohust"' in LEGACY_TEST
+assert 'sed "s|/usr/bin/bin_mentohust|$MENTOHUST_TEST_BINARY|g"' in LEGACY_TEST
+assert 'sh "$test_source" start' in LEGACY_TEST
+assert 'MENTOHUST_TEST_BINARY="$TEST_ROOT/bin/bin_mentohust"' in AUTH_TEST
+assert 'sed "s|/usr/bin/bin_mentohust|$MENTOHUST_TEST_BINARY|g" "$MENTOHUST_SOURCE" > "$MENTOHUST_TEST_SOURCE"' in AUTH_TEST
+assert 'bin_mentohust|*/bin_mentohust)' in AUTH_TEST
 assert '[ "$start_status" -eq 127 ]' in LEGACY_TEST
 for invalid_binary, invalid_case in (
     ("missing-bin", "missing"),

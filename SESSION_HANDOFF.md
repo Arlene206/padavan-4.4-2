@@ -1,20 +1,21 @@
 ## 2026-12-31 — repository continuation status
 
-Startup recovery was completed once. Only main is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
+Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
 
-Current parent for the MentoHUST test-fixture repair: `100848ad362c15464fd9a62a3f8f6c9ce7379551`. Exact-head Actions on that parent: MentoHUST absolute-path regression #52950849956 PASS; AI handoff #52950849917 PASS; process inventory #52950849950 PASS; HTTPD security #52950849914 PASS; all listed MiniUPnP regressions, 802.1x, workflow-size guard and network/lease checks PASS. Legacy wrapper stale-pidfile safety #52950850016 FAILED with exit 127 because the updated MentoHUST production preflight correctly required the absolute installed binary, while the legacy-wrapper test fixture did not provide one. XY-C1 #52950850166, process inventory #52950849972 and USB storage #52950850152 were still in progress at last poll.
+Current `main` before this hardening slice: `c18efc969e24edc75e2a1addee530e9956f5fbf1`. The absolute ROMFS daemon path is `/usr/bin/bin_mentohust`; the process identity remains `bin_mentohust`. On this parent, MentoHUST path regression #52951421046 and Legacy wrapper #52951420956 PASS, as do AI handoff, workflow-size guard, HTTPD, 802.1x and all listed MiniUPnP runs (12 completed PASS total). Process inventory regression #52951421011 and process lifecycle inventory #52951420949, USB storage #52951420960, and XY-C1 #52951421136 were still in progress at last poll.
 
-The failure is a test-fixture integration gap, not a reason to remove the production executable preflight. The test harness now injects an isolated executable fixture through `MENTOHUST_BINARY`, while production defaults remain pinned to `/usr/bin/bin_mentohust`. Regression cases assert that absent, directory and non-executable binary paths return 127 before credential/config publication or daemon launch. The MentoHUST source checker now verifies the fixture and negative cases.
+The prior `100848ad...` process workflow failure was a fixture mismatch: the auth-client NVRAM harness lacked the fixed ROMFS binary, so the production wrapper correctly returned 127 before the injected NVRAM failure could return 47. The first fixture-repair commit used a production environment override to exercise preflight failures. This slice removes that override so daemon selection is immutable, while using test-only wrapper copies with temporary executable paths in both test harnesses. It retains absent, directory and non-executable preflight cases.
 
-No local checkout/runtime is available: no local shell or Python tests have been run. No physical router/hardware validation is claimed.
+No local checkout/runtime is available: local shell/Python tests NOT RUN. No physical router/hardware validation is claimed.
 
-## Latest continuation handoff — 2026-12-31 (MentoHUST test-fixture integration repair)
+## Latest continuation handoff — 2026-12-31 (pin MentoHUST production executable path)
 
-- Source parent: `100848ad362c15464fd9a62a3f8f6c9ce7379551`; only main may be advanced. Do not revisit startup recovery, the frozen backup or PR #1.
-- Preserved the installed daemon default `/usr/bin/bin_mentohust`; optional `MENTOHUST_BINARY` injection is used to provide a temporary executable in tests. The shell harness includes absent, directory and non-executable preflight cases, each requiring 127 with no config writes or daemon launch.
-- Updated `scripts/check_mentohust_binary_path.py` to bind the production default and test fixture cases; its workflow now runs when the shell harness changes. The legacy wrapper workflow already covers that shell test path.
-- Parent exact Actions: MentoHUST-specific #52950849956 PASS; legacy wrapper #52950850016 FAIL solely from the missing fixture path; all other completed runs noted above passed. Poll exact-head Actions for the repair commit after commit creation. No local tests or hardware checks claimed.
-- Next source task after CI repair: finish the targeted `init_bridge()` / switch VLAN + WAN PHY readiness handoff review (its policy tests already exist); do not re-audit the inspected OpenSSH lock/start path.
+- Parent: `c18efc969e24edc75e2a1addee530e9956f5fbf1`; this atomic slice hardens the executable path and test fixtures only.
+- Production `trunk/user/mentohust/scripts/mentohust.sh` once again hard-pins `/usr/bin/bin_mentohust`; the environment variable override has been removed to prevent inherited environment from selecting a different executable.
+- Host tests create a temporary executable and a private copy of the wrapper with only the literal ROMFS path replaced. The three negative tests still exercise missing, directory and non-executable paths and require status 127 before config publication or daemon launch. The auth-client NVRAM regression now uses the same isolated-copy method.
+- `scripts/check_mentohust_binary_path.py` asserts the fixed production path and both test-fixture contracts. Its workflow triggers when either fixture changes. The legacy-wrapper checker also requires the private-copy fixture.
+- Parent exact-head Actions: 12 completed PASS including the MentoHUST and Legacy wrapper workflows; process inventory regression, process lifecycle, USB hotplug and XY-C1 were in progress at last poll. Inspect exact-head Actions for this commit; do not assume pending parent jobs passed.
+- Next after exact-head CI: continue the targeted `init_bridge()` / switch VLAN + WAN PHY readiness handoff review, which is the next item recorded by the prior handoff. Do not repeat the completed OpenSSH lock/start review or startup/backup recovery.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
 
 ## Previous continuation status — 2026-12-31
