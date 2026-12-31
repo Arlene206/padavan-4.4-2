@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "wan_nvram_status_policy.h"
+#include "samba_config_mode_policy.h"
 #include "ipv6_service_type_policy.h"
 #include "lan_addr6_reload_policy.h"
 
@@ -350,7 +351,7 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 		api_result = get_value(context, "wins_enable", &value);
 		saved_errno = errno;
 		status = dnsmasq_nvram_integer_boolean_status(
-			api_result, saved_errno, value, 0, &snapshot->wins_enabled);
+			api_result, saved_errno, value, SAMBA_WINS_ENABLE_DEFAULT, &snapshot->wins_enabled);
 	}
 	if (status == 0 && dhcp_enabled && read_vlmcsd_mode) {
 		errno = 0;

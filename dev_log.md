@@ -1,3 +1,10 @@
+## 2026-12-31 — align DNSMasq WINS DHCP advertisement with Samba service default
+
+- Parent main SHA: `cb013f8ec642dad086d70d30d24a27b340181b0f`. On that exact SHA the Samba share stability run #52974364423 passed, including GNU89 policy tests and the updated source contract. Process inventory/lifecycle #52974200895 remained in progress at the last poll after its mixed-offset checker correction.
+- Found a second consumer of the same WINS fallback: DNSMasq's coherent DHCP snapshot used missing-value default 0 for `wins_enable`, while `start_wins()` and `smb.conf` now consistently use `SAMBA_WINS_ENABLE_DEFAULT == 1`. When `dhcp_wins_x` was unset/invalid and `wins_enable` absent, nmbd was enabled but dnsmasq omitted its WINS DHCP option. The DNSMasq policy now imports the shared Samba default and uses it for the same transactional snapshot.
+- Added a regression with both `dhcp_wins_x` and `wins_enable` absent, strengthened the Python checker and workflow source contract, and added the shared policy header to DNSMasq push/PR path filters.
+- No local compile is claimed. Exact-SHA DNSMasq lifecycle Actions must verify the regression; firmware/TRX and physical-router L4 are not claimed.
+
 ## 2026-12-31 — remove stale literal WINS default assertion from Samba CI
 
 - Parent main SHA: `97672ebe22a5adbe7ba84eeea10793e353a02edd`. Exact-head Samba share stability run #52974061717 compiled and passed both C regression binaries, then failed in the Python source contract: a second, older assertion at workflow line 368 still required literal `wins_enable=1` in `start_wins()`. The earlier source-contract update had changed the smb.conf assertion and added a named-constant check, but had missed this duplicate literal assertion.

@@ -593,6 +593,23 @@ test_dhcp_snapshot_captures_feature_selectors_in_one_generation(void)
 }
 
 static void
+test_missing_wins_selector_uses_samba_default(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot snapshot;
+
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+	/* Omit dhcp_wins_x and wins_enable to exercise both missing defaults. */
+	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == 0);
+	assert(snapshot.dhcp_enabled == 1);
+	assert(snapshot.dhcp_wins[0] == '\0');
+	assert(snapshot.wins_enabled == SAMBA_WINS_ENABLE_DEFAULT);
+	assert(snapshot.vlmcsd_mode == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+}
+
+static void
 test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features(void)
 {
 	struct fake_dhcp_nvram fake;
@@ -1169,6 +1186,7 @@ main(void)
 	test_dhcp_snapshot_read_and_close_errors_invalidate_all_values();
 	test_dhcp_snapshot_begin_and_truncation_errors_fail_closed();
 	test_dhcp_snapshot_captures_feature_selectors_in_one_generation();
+	test_missing_wins_selector_uses_samba_default();
 	test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features();
 	test_dhcp_snapshot_feature_selector_errors_close_and_clear();
 	test_dnsmasq_startup_snapshot_uses_one_transaction_for_v4_and_v6();

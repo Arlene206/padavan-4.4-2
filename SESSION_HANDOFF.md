@@ -1,11 +1,11 @@
-## 2026-12-31 — latest continuation: align remaining Samba WINS source assertion
+## 2026-12-31 — latest continuation: propagate the shared WINS default into DHCP
 
-- Parent main SHA: `97672ebe22a5adbe7ba84eeea10793e353a02edd`. Samba workflow run #52974061717 compiled and passed both C test binaries, but then failed in its Python source-contract step because a duplicate older assertion still required literal `samba_ex_read_boolean_status("wins_enable",1,&wins_enabled)`. This was a checker mismatch after the new shared `SAMBA_WINS_ENABLE_DEFAULT` constant, not a production compile/test failure.
-- This commit updates that final assertion to require the shared constant and preserves the runtime/source regression. Do not interpret the earlier Samba workflow failure as a C regression failure.
-- Process lifecycle checker mixed raw and compact offsets; commit `97672ebe22a5adbe7ba84eeea10793e353a02edd` changes all XUPnPD phase markers to compact-offset coordinates. Its exact-SHA rerun was queued at last observation.
+- Parent main SHA: `cb013f8ec642dad086d70d30d24a27b340181b0f`. Samba share stability run #52974364423 passed on that exact SHA. Process inventory/lifecycle #52974200895 remained in progress at last poll after the checker-offset fix.
+- Additional concrete mismatch found: the DNSMasq DHCP snapshot still passed literal missing-value default 0 to `wins_enable`, even though `start_wins()` and smb.conf generation use shared `SAMBA_WINS_ENABLE_DEFAULT == 1`. With no custom `dhcp_wins_x`, this could run WINS on nmbd but fail to advertise the WINS server address to DHCP clients.
+- This commit reuses the existing shared Samba default in `dnsmasq_nvram_option_policy.h`, adds a regression where both `dhcp_wins_x` and `wins_enable` are absent, and binds the behavior in both the Python source checker and DNSMasq workflow contract. The workflow now triggers when the shared Samba policy header changes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Exact first action: inspect Samba share stability and Process lifecycle runs for THIS commit, along with AI handoff and workflow-size guard. Fix any actual failure from logs, then continue the next independent defect. Pending runs are not blockers.
-- No local compile/build or hardware validation is claimed.
+- Exact first action: inspect DNSMasq lifecycle, Samba share stability, Process lifecycle and workflow-size guard on this commit's exact SHA; fix genuine failures from logs, then continue another independent defect. Do not wait for queued checks.
+- No local compile/build or hardware L3/L4 validation is claimed.
 
 ## 2026-12-31 — correct rollback-cleanup test path fixture
 

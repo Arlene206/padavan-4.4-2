@@ -7,6 +7,7 @@ on:
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/net_lan6.c"
       - "trunk/user/rc/src/dnsmasq_nvram_option_policy.h"
+      - "trunk/user/rc/src/samba_config_mode_policy.h"
       - "trunk/user/rc/src/tests/dnsmasq_nvram_option_policy.c"
       - "scripts/check_dnsmasq_integer_options.py"
       - "trunk/user/rc/src/common_ex.c"
@@ -100,6 +101,7 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/networking/arp.c"
       - "trunk/user/rc/src/net_lan6.c"
       - "trunk/user/rc/src/dnsmasq_nvram_option_policy.h"
+      - "trunk/user/rc/src/samba_config_mode_policy.h"
       - "trunk/user/rc/src/tests/dnsmasq_nvram_option_policy.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/create_file_policy.h"
@@ -1050,6 +1052,9 @@ jobs:
           assert 'nvram_get_int("vlmcsd_enable")' not in prepare
           dnsmasq_nvram_policy = Path("trunk/user/rc/src/dnsmasq_nvram_option_policy.h").read_text()
           assert "dnsmasq_nvram_integer_boolean_status" in dnsmasq_nvram_policy
+          assert "value, SAMBA_WINS_ENABLE_DEFAULT, &snapshot->wins_enabled" in dnsmasq_nvram_policy
+          assert '#include "samba_config_mode_policy.h"' in dnsmasq_nvram_policy
+          assert "test_missing_wins_selector_uses_samba_default" in dnsmasq_nvram_test
           assert "dnsmasq_nvram_integer_range_status" in dnsmasq_nvram_policy
           assert "test_dhcp_snapshot_captures_feature_selectors_in_one_generation" in dnsmasq_nvram_test
           assert "test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features" in dnsmasq_nvram_test
