@@ -660,7 +660,7 @@ for marker in (
     "PPPoE-MWAN cleanup preserves untagged macvlans with mismatched nic association: PASS",
     "PPPoE-MWAN cleanup preserves untagged macvlans with insecure options files: PASS",
     "PPPoE-MWAN cleanup preserves non-macvlan reserved-name collisions: PASS",
-    "PPPoE-MWAN leaves the independent main default untouched when no PPP peers are active: PASS",
+    "PPPoE-MWAN removes only its tagged main default and preserves the independent WAN default when no PPP peers are active: PASS",
 ):
     require(marker in MWAN_TEST or marker in DETECT_TEST,
             "PPPoE-MWAN ownership/empty-peer regression missing: " + marker)
@@ -1265,7 +1265,7 @@ for marker in (
     "PPPoE-MWAN cleanup preserves untagged macvlans with mismatched nic association: PASS",
     "PPPoE-MWAN cleanup preserves untagged macvlans with insecure options files: PASS",
     "PPPoE-MWAN cleanup preserves non-macvlan reserved-name collisions: PASS",
-    "PPPoE-MWAN leaves the independent main default untouched when no PPP peers are active: PASS",
+    "PPPoE-MWAN removes only its tagged main default and preserves the independent WAN default when no PPP peers are active: PASS",
 ):
     require(marker in MWAN_TEST or marker in DETECT_TEST,
             "PPPoE-MWAN ownership/empty-peer regression missing: " + marker)
