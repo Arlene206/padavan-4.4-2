@@ -1,11 +1,10 @@
-## Latest continuation handoff — 2026-12-31 (Preserve PPPoE-MWAN multipath default during peer teardown)
+## Latest continuation handoff — 2026-12-31 (Initialize checked PPPoE-MWAN state before fail-closed route gate)
 
-- Parent `d028af720d204188a043d8e81e0ff31eba1706ea`; the production fix avoids legacy per-interface `SIOCDELRT` against a shared PPPoE-MWAN multipath default. The repository's Linux 4.4 `rtentry_to_fib_config()` fills `fc_oif` and `fc_gw`; `fib_nh_match()` compares those only with `fib_nh[0]`; `fib_table_delete()` then removes the entire matching alias, not one nexthop. Deleting the first PPP peer could therefore erase every peer's shared default before detector reconciliation.
-- `wan_down_internal()` now reads `pppoemwan_enable` once before route cleanup. For PPP interfaces it skips legacy default-route deletion when PPPoE-MWAN is enabled or the setting cannot be read. Normal non-MWAN PPP and non-PPP cleanup remains unchanged. The later `detect.sh` invocation uses the same checked snapshot.
-- Linux 4.4 `fib_sync_down_dev()` marks nexthops on a down device `RTNH_F_DEAD` and rebalances the multipath route; `detect.sh` then replaces the default with the active PPP set. Host regression covers the decision matrix; WAN-route Actions pin the kernel behavior and compile the test.
-- Exact-head parent `d028af720d204188a043d8e81e0ff31eba1706ea`: PPPoE lifecycle #52930834095 PASS; WAN route #52930834087 PASS; WAN DHCP callback #52930834137 PASS; Process inventory #52930834010 PASS; AI handoff #52930833985 PASS; MiniUPnP M-SEARCH #52930834130, select #52930834088, options #52930834070, network/lease #52930834069, NFQUEUE #52930834048, UDP #52930833994 and 802.1x #52930834043 PASS. XY-C1 #52930834009 was still in progress at last poll; no firmware result claimed.
+- Parent `45e3b23d1f10af00f21d7fec09cb68132fe8c794`; follow-up hardens the new multipath-safe teardown decision: initialize `pppoemwan_enabled` to `0` before the checked NVRAM read. The policy helper receives the output argument even on a failed read; its read-status gate prevents use of the value, but explicit initialization also prevents passing an indeterminate C object.
+- Multipath route fix remains in `net_wan.c`: when the affected link is PPP and PPPoE-MWAN is enabled or unreadable, do not call legacy `SIOCDELRT`; use the same checked snapshot for the detector call. Non-PPP and ordinary PPP route deletion is unchanged.
+- Exact-head commit `45e3b23d1f10af00f21d7fec09cb68132fe8c794`: WAN route run #52931566475 was in progress at last poll; related workflow runs queued/in progress. Inspect their final results, then check this follow-up SHA's Actions. No local compile or firmware/router result is claimed.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: inspect exact-head Actions for THIS COMMIT, then continue an independent route/reconciliation edge. Do not redo PPPoE configuration, executable or callback-state preflight. No local build or hardware-router result is claimed.
+- Next: validate exact-head Actions for this initialization guard; continue separate route ownership/reconciliation review. Completed PPPoE configuration, executable and callback-state preflights remain closed.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

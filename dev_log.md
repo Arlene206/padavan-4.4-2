@@ -1,3 +1,8 @@
+## 2026-12-31 — Initialize PPPoE-MWAN read output before fail-closed route decision
+
+- Parent `45e3b23d1f10af00f21d7fec09cb68132fe8c794`; atomic C declaration/source-contract/handoff follow-up.
+- The multipath-safe policy gates `pppoemwan_enabled` on the checked read status. Initialized the output variable anyway so the inline policy helper never evaluates an indeterminate C value on an NVRAM read error.
+- Added a workflow source assertion for the initialization. Exact-head WAN route run #52931566475 was still in progress on the parent commit; check both that run and this follow-up commit's Actions. No local test or firmware/router result is claimed.
 ## 2026-12-31 — Preserve PPPoE-MWAN multipath default during peer teardown
 
 - Parent `d028af720d204188a043d8e81e0ff31eba1706ea`; atomic net_wan/policy/unit-test/CI-contract/handoff commit: THIS COMMIT.

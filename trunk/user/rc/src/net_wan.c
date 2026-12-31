@@ -6965,7 +6965,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	int status = 0, route_status, interface_cleanup_status;
 	int first_failure_errno = 0;
 	int auth_status, auth_mode;
-	int pppoemwan_status, pppoemwan_enabled;
+	int pppoemwan_status, pppoemwan_enabled = 0;
 	int statistics_status;
 	int wan_addr_status, wan_gate_status, wan_mask_status;
 	int route_snapshot_status;

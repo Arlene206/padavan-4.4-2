@@ -1609,6 +1609,7 @@ jobs:
           legacy_delete = wan_down_body.index('route_status = route_del(wan_ifname, 1, "0.0.0.0", wan_gate, "0.0.0.0");')
           assert mwan_read < legacy_delete
           assert "wan_teardown_legacy_default_route_delete_allowed(" in wan_down_body
+          assert "int pppoemwan_status, pppoemwan_enabled = 0;" in wan_down_body
           assert "if (pppoemwan_status == 0 && pppoemwan_enabled)" in wan_down_body
           legacy_delete_policy = body(wan_teardown_policy, "wan_teardown_legacy_default_route_delete_allowed(int ppp_index,")
           assert "if (ppp_index < 0)" in legacy_delete_policy
