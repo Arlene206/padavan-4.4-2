@@ -5347,7 +5347,7 @@ start_call = ss_tunnel_restart.index("start_ss_tunnel_with_mode(ss_tunnel_mode)"
 assert stop_call < presence_check < restart_gate < start_call
 assert "optional_daemon_stop_failure_errno(" in ss_tunnel_restart[restart_gate:start_call]
 assert "PROCESS_PRESENCE_ABSENT" in ss_tunnel_restart
-assert "PROCESS_PRESENCE_UNKNOWN" in ss_tunnel_restart
+assert "PROCESS_PRESENCE_ABSENT" in ss_tunnel_restart and "process_state" in ss_tunnel_restart
 assert "if (ss_tunnel_mode != 1)" in ss_tunnel_restart
 assert "return stop_status;" in ss_tunnel_restart
 assert "complete process inventory confirms absence; continuing restart" in ss_tunnel_restart

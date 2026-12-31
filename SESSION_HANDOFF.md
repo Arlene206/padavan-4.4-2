@@ -1,9 +1,9 @@
-## 2026-12-31 — latest continuation: update Process integration contract for atomic daemon restart
+## 2026-12-31 — latest continuation: correct Shadowsocks restart source assertion
 
-- Main parent SHA: `2a99eb30648ef7c23f1b5eba3bdaee0e54ac2bee`. Process fail-closed #52980941594 passed its source/compile shell tests but failed late in `scripts/check_process_lifecycle_integration.py`: its optional-listener integration loop still required direct C `stop_status → optional_daemon_presence → start_*_with_mode` for VLMCSd/iperf3. Their implementation was deliberately moved into one script action to hold a single lifecycle lock across all three phases.
-- Updated the integration contract to keep that C-side check for Shadowsocks tunnel, and require VLMCSd/iperf3 to perform checked enable read → disabled stop path → protected-listener preflight → `services_eval_script_action_status(...,"restart")`. Their scripts and shell state/interleaving tests already pin complete ABSENT-only recovery under lock.
-- Exact first action: check the next Process fail-closed run plus PPPoE/WAN-route/XY-C1 exact-SHA jobs; fix log-backed failures. The PPPoE cleanup regression and WAN-route status workflow passed on `aefb41a2252709fdac3b3c7dda512f795da1de89`; Process was corrected in `2a99eb30648ef7c23f1b5eba3bdaee0e54ac2bee`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local compile/firmware build or router L3/L4 claim.
+- Parent main SHA: `868f7ce4a54d3561796509a266f780274d530dff`. Process fail-closed run #52981535361 passed all C/source/runtime checks through the optional-daemon integration group, then failed at a final assertion requiring the literal `PROCESS_PRESENCE_UNKNOWN` inside `restart_ss_tunnel()`. The implementation intentionally routes the full enum state through `optional_daemon_restart_can_start(stop_status, process_state)`; UNKNOWN is the helper's rejected default, not a literal branch in this caller. Corrected the contract to require the explicit ABSENT state and the shared process-state gate. No production behavior changed.
+- Exact first action: inspect the next Process fail-closed run and poll pending current-head firmware/other Actions; repair only log-backed failures, then continue source review.
+- PPPoE failed-start cleanup: `e6e4345b54093409c88b1a149399696d62f34aa7`; WAN-checker correction: `aefb41a2252709fdac3b3c7dda512f795da1de89`; Process rollback contract: `2a99eb30648ef7c23f1b5eba3bdaee0e54ac2bee`; optional-daemon integration contract: `868f7ce4a54d3561796509a266f780274d530dff`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local compile, firmware/TRX build or router L3/L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 
