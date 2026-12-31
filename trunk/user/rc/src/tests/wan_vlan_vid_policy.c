@@ -1,5 +1,7 @@
 #include <assert.h>
 #include <errno.h>
+#include <stdio.h>
+#include <string.h>
 #include "../wan_vlan_vid_policy.h"
 
 struct fake_vlan_generation {

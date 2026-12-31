@@ -417,6 +417,44 @@ for case in (
     require(case in wan_vid_test and case + "();" in wan_vid_test,
             "WAN VLAN snapshot regression missing " + case)
 
+
+require("if (status < -1)" in service_start_status and
+        "return -status;" in service_start_status and
+        "if (status == -1 && operation_errno > 0)" in service_start_status and
+        "rc_service_start_status_errno(-EINVAL, 0) == EINVAL" in service_start_status_test and
+        "rc_service_start_status_errno(-1, ENOENT) == ENOENT" in service_start_status_test and
+        "rc_service_start_status_errno(-1, 0) == EIO" in service_start_status_test,
+        "WAN startup must normalize positive/negative errno statuses and raw -1 using captured errno")
+
+start_wan = body(wan, "start_wan_internal(int *remote_service_status_out)")
+start_wan_code = " ".join(start_wan.split())
+for call, label in (
+    ("config_vinet_wan()", "WAN VLAN setup"),
+    ("config_apcli_wisp()", "AP-client WISP migration"),
+):
+    call_pos = start_wan_code.index("vlan_result = " + call)
+    errno_clear = start_wan_code.rfind("errno = 0;", 0, call_pos)
+    error_gate = start_wan_code.index("if (vlan_result != 0)", call_pos)
+    capture = start_wan_code.index(
+        "config_failure_errno = rc_service_start_status_errno(vlan_result, errno);",
+        error_gate,
+    )
+    diagnostic = start_wan_code.index("logmessage(LOGNAME,", capture)
+    cleanup = start_wan_code.index("cleanup_status = remove_cb_links(1);", diagnostic)
+    abort = start_wan_code.index(
+        "abort_status = wan_start_abort_with_remote_service_status(",
+        cleanup,
+    )
+    restore_errno = start_wan_code.index(
+        "rc_service_lifecycle_restore_errno(config_failure_errno);", abort
+    )
+    ret = start_wan_code.index("return abort_status;", restore_errno)
+    require(errno_clear < call_pos < error_gate < capture < diagnostic <
+            cleanup < abort < restore_errno < ret,
+            label + " must preserve its original errno through diagnostics/rollback and the outer abort")
+require("config_failure_errno, abort_status;" in start_wan_code,
+        "WAN config aborts must declare saved errno and final status before operations")
+
 # The complete WAN setup consumes bridge mode, filter, CPU/IPTV VID and
 # priority from one transaction before changing interface/switch state.
 vinet = body(wan, "config_vinet_wan(void)")
