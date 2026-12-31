@@ -76,25 +76,20 @@ assert "lan_dhcp_callback_interface_matches" in callback_policy
 assert "lan_dhcp_bound_callback_mode_status" in callback_policy
 assert "test_lan_dhcp_bound_callback_requires_current_ap_dhcp_mode" in callback_test
 assert "test_lan_dhcp_bound_callback_requires_current_ap_dhcp_mode();" in callback_test
-bound_mode_helper = c_function_body(
-    lan, "lan_dhcp_bound_callback_current_mode_status(void)"
+bound_snapshot = c_function_body(lan, "lan_dhcp_bound_snapshot(")
+assert "struct rc_wan_nvram_snapshot_field fields[13];" in bound_snapshot
+assert 'fields[11].param_name = "wan_route_x";' in bound_snapshot
+assert 'fields[12].param_name = "lan_proto_x";' in bound_snapshot
+assert "fields, 13, lan_dhcp_snapshot_begin" in bound_snapshot
+bound_callback = c_function_body(
+    lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)"
 )
-assert '"wan_route_x"' in bound_mode_helper
-assert '"lan_proto_x"' in bound_mode_helper
-assert "rc_wan_nvram_copy_snapshot(" in bound_mode_helper
-assert "lan_dhcp_snapshot_begin" in bound_mode_helper
-assert "lan_dhcp_snapshot_get" in bound_mode_helper
-assert "lan_dhcp_snapshot_end" in bound_mode_helper
-assert "lan_dhcp_bound_callback_mode_status(route_mode, lan_proto)" in bound_mode_helper
-bound_event_gate = lan_callback_compact.index(
-    '!strcmp(argv[1], "bound") || !strcmp(argv[1], "renew")'
-)
-bound_mode_call = lan_callback_compact.index(
-    "lan_dhcp_bound_callback_current_mode_status()"
-)
-deconfig_dispatch = lan_callback_compact.index('!strcmp(argv[1], "deconfig")')
-assert bound_event_gate < bound_mode_call < deconfig_dispatch
-assert "refusing stale LAN DHCP" in lan_callback_main
+bound_snapshot_read = bound_callback.index("lan_dhcp_bound_snapshot(&nvram_state)")
+bound_mode_check = bound_callback.index("lan_dhcp_bound_callback_mode_status(")
+lease_input_read = bound_callback.index('value = getenv("ip")')
+assert bound_snapshot_read < bound_mode_check < lease_input_read
+assert "lan_dhcp_bound_callback_current_mode_status" not in lan_callback_main
+assert "refusing stale LAN DHCP bound/renew" in bound_callback
 
 
 helper_start = policy.index("dhcp_lease_deconfig_address_ready(int route_status, int ifconfig_status)")

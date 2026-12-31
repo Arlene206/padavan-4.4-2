@@ -4906,13 +4906,15 @@ struct lan_dhcp_bound_nvram_state {
 	char previous_routes[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	char previous_routes_rfc[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	char previous_routes_ms[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
+	char route_mode[24];
+	char lan_proto[16];
 };
 
 static int
 lan_dhcp_bound_snapshot(struct lan_dhcp_bound_nvram_state *snapshot)
 {
 	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[11];
+	struct rc_wan_nvram_snapshot_field fields[13];
 
 	if (!snapshot) {
 		errno = EINVAL;
@@ -4954,9 +4956,15 @@ lan_dhcp_bound_snapshot(struct lan_dhcp_bound_nvram_state *snapshot)
 	fields[10].param_name = "lanv_routes_ms";
 	fields[10].destination = snapshot->previous_routes_ms;
 	fields[10].destination_size = sizeof(snapshot->previous_routes_ms);
+	fields[11].param_name = "wan_route_x";
+	fields[11].destination = snapshot->route_mode;
+	fields[11].destination_size = sizeof(snapshot->route_mode);
+	fields[12].param_name = "lan_proto_x";
+	fields[12].destination = snapshot->lan_proto;
+	fields[12].destination_size = sizeof(snapshot->lan_proto);
 
 	return rc_wan_nvram_copy_snapshot(
-		fields, 11, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
+		fields, 13, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
 		lan_dhcp_snapshot_end, &transaction);
 }
 
@@ -5191,6 +5199,21 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 		logmessage("DHCP LAN Client",
 			   "cannot snapshot last-known-good LAN DHCP state on %s (status=%d); rejecting bound/renew",
 			   lan_ifname, status);
+		return status;
+	}
+
+	/*
+	 * Validate AP/router mode and DHCP enablement from the same NVRAM
+	 * transaction as the rollback tuple. A separate mode read would permit
+	 * an AP-to-router transition between mode validation and lease snapshot.
+	 */
+	status = lan_dhcp_bound_callback_mode_status(
+		nvram_state.route_mode, nvram_state.lan_proto);
+	if (status != 0) {
+		logmessage("DHCP LAN Client",
+			   "refusing stale LAN DHCP bound/renew on %s because the current AP DHCP mode is not enabled (status=%d)",
+			   lan_ifname, status);
+		errno = status;
 		return status;
 	}
 
@@ -5662,39 +5685,10 @@ udhcpc_lan_noack(char *lan_ifname)
 	return 0;
 }
 
-static int
-lan_dhcp_bound_callback_current_mode_status(void)
-{
-	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[2];
-	char route_mode[24], lan_proto[16];
-	int status;
-
-	fields[0].param_name = "wan_route_x";
-	fields[0].destination = route_mode;
-	fields[0].destination_size = sizeof(route_mode);
-	fields[1].param_name = "lan_proto_x";
-	fields[1].destination = lan_proto;
-	fields[1].destination_size = sizeof(lan_proto);
-	status = rc_wan_nvram_copy_snapshot(
-		fields, 2, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
-		lan_dhcp_snapshot_end, &transaction);
-	if (status == 0)
-		status = lan_dhcp_bound_callback_mode_status(route_mode, lan_proto);
-	if (status != 0) {
-		if (status < 0)
-			status = EIO;
-		errno = status;
-		return status;
-	}
-	errno = 0;
-	return 0;
-}
-
 int
 udhcpc_lan_main(int argc, char **argv)
 {
-	int ret = 0, mode_status;
+	int ret = 0;
 	char *lan_ifname;
 
 	if (argc<2 || !argv[1])
@@ -5709,22 +5703,6 @@ udhcpc_lan_main(int argc, char **argv)
 			   lan_ifname, IFNAME_BR);
 		errno = EINVAL;
 		return EINVAL;
-	}
-
-	/*
-	 * BOUND/RENEW can overwrite the static LAN tuple. Fence a detached AP
-	 * client against a router-mode or DHCP-disabled transition; DECONFIG must
-	 * still run so it can remove the previous lease and restore static state.
-	 */
-	if (!strcmp(argv[1], "bound") || !strcmp(argv[1], "renew")) {
-		mode_status = lan_dhcp_bound_callback_current_mode_status();
-		if (mode_status != 0) {
-			logmessage(LOGNAME,
-				   "refusing stale LAN DHCP %s callback on %s because current AP DHCP mode is not enabled (status=%d)",
-				   argv[1], lan_ifname, mode_status);
-			errno = mode_status;
-			return mode_status;
-		}
 	}
 
 	snprintf(udhcpc_lan_state, sizeof(udhcpc_lan_state), "%s", argv[1]);
