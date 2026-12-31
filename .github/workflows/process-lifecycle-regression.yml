@@ -3790,7 +3790,9 @@ jobs:
           assert "test_first_failure_is_returned_after_all_operations" in bridge_regression
 
           init_bridge = body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
-          switch_vlan = body(lan, "switch_config_vlan(int first_call)")
+          switch_vlan = body(lan, "switch_config_vlan_internal(int first_call, int *bridge_mode_out)")
+          switch_vlan_legacy = body(lan, "switch_config_vlan(int first_call)")
+          switch_vlan_result = body(lan, "switch_config_vlan_with_result(int first_call, int *bridge_mode_out)")
           switch_vlan_restart = body(lan, "restart_switch_config_vlan(void)")
           switch_base = body(lan, "switch_config_base(void)")
           switch_storm = body(lan, "switch_config_storm(void)")
@@ -4082,6 +4084,8 @@ jobs:
           assert 'init_bridge_load_module_verified("hw_nat", "ttl_regen=0")' in init_bridge
           assert ("int" + chr(10) + "switch_config_vlan(int first_call)") in lan
           assert "int switch_config_vlan(int first_call);" in header
+          assert "return switch_config_vlan_internal(first_call, NULL);" in switch_vlan_legacy
+          assert "return switch_config_vlan_internal(first_call, bridge_mode_out);" in switch_vlan_result
           assert "rc_bridge_vlan_rule_t vlan_rules[SWAPI_VLAN_RULE_NUM];" in switch_vlan
           assert "static const rc_bridge_vlan_apply_ops_t apply_ops =" in switch_vlan
           assert "phy_ports_wan_power, phy_vlan_rule_set, phy_bridge_mode" in switch_vlan

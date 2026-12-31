@@ -1,3 +1,11 @@
+## 2026-12-31 — follow switch VLAN implementation behind compatibility wrappers
+
+- Main parent: 412e6ecdbddf2a543af64e58b3d30ac6c4cce803. Its exact-head push had 10/11 workflows PASS; Process lifecycle #53018332602 FAILED in the final LAN/WAN bridge integration checker at its switch VLAN implementation contract. The traceback was `AssertionError` at embedded checker line 857, which maps to the stale assertions expecting VLAN-rule transaction internals inside `switch_config_vlan(int first_call)`.
+- Production source deliberately moved the transaction body to `switch_config_vlan_internal(int first_call, int *bridge_mode_out)`, while the old public API and result-returning API are thin compatibility wrappers. The checker now inspects the internal implementation for VLAN rule staging, topology application, and RT3352 isolation-reset error behavior; it separately verifies each public wrapper delegates to the internal function with the correct output pointer.
+- This is a source-contract correction only; production firmware code is unchanged. Exact replacement-SHA Process lifecycle Actions must confirm it. Parent SHA 66d325c XY-C1 #53016574028 and Wireless DBDC #53016573961 statuses are recorded separately below; no results from those parent runs are attributed to this checker child.
+- No local checkout is mounted; no local Python/C test is claimed. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+
 ## 2026-12-31 — anchor LAN identity snapshot checker to its own failure gate
 
 - Main parent: 74ba4ae2134272590a70e6618d632c9844de3969. Exact-head Process lifecycle run #53017538695 passed the first 133 job steps and failed in the final LAN startup integration contract. The source checker selected the first `if (operation_status != 0)` in `start_lan()`, which belongs to the earlier GMAC2 bridge-mode snapshot preflight rather than the later `rc_wan_nvram_copy_snapshot()` failure path.
