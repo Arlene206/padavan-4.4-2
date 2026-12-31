@@ -1,0 +1,53 @@
+name: Logger daemon lifecycle serialization regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/logger-lifecycle-stability.yml"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/logger_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/logger_lifecycle_lock.c"
+      - "scripts/check_logger_lifecycle.py"
+      - "trunk/user/rc/src/logger_start_policy.h"
+      - "trunk/user/rc/src/tests/logger_start_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/logger-lifecycle-stability.yml"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/logger_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/logger_lifecycle_lock.c"
+      - "scripts/check_logger_lifecycle.py"
+      - "trunk/user/rc/src/logger_start_policy.h"
+      - "trunk/user/rc/src/tests/logger_start_policy.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  logger-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run logger startup status regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/logger_start_policy.c \
+            -o /tmp/logger-start-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/logger-start-policy
+      - name: Compile and run logger cross-process lifecycle lock regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/logger_lifecycle_lock.c \
+            -o /tmp/logger-lifecycle-lock
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/logger-lifecycle-lock
+      - name: Verify logger lifecycle source and firmware path contracts
+        run: python3 scripts/check_logger_lifecycle.py

@@ -1,0 +1,46 @@
+name: HTTPD select descriptor bounds regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "trunk/user/httpd/src/httpd.c"
+      - "trunk/user/httpd/src/Makefile"
+      - "trunk/user/httpd/src/httpd_select_fd_policy.h"
+      - "trunk/user/httpd/src/tests/httpd_select_fd_policy.c"
+      - "scripts/check_httpd_select_fd.py"
+      - ".github/workflows/httpd-select-fd-stability.yml"
+  pull_request:
+    paths:
+      - "trunk/user/httpd/src/httpd.c"
+      - "trunk/user/httpd/src/Makefile"
+      - "trunk/user/httpd/src/httpd_select_fd_policy.h"
+      - "trunk/user/httpd/src/tests/httpd_select_fd_policy.c"
+      - "scripts/check_httpd_select_fd.py"
+      - ".github/workflows/httpd-select-fd-stability.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  httpd-select-fd:
+    name: HTTPD listener descriptor bounds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compile and run descriptor-boundary regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_select_fd_policy.c \
+            -o /tmp/httpd-select-fd-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 /tmp/httpd-select-fd-policy
+
+      - name: Verify listener guard and CI coverage
+        run: python3 scripts/check_httpd_select_fd.py

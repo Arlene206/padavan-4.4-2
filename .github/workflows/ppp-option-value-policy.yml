@@ -1,0 +1,436 @@
+name: PPP option value policy
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ppp-option-value-policy.yml"
+      - "trunk/user/rc/src/ppp_option_value_policy.h"
+      - "trunk/user/rc/src/tests/ppp_option_value_policy.c"
+      - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/rc/src/vpn_client.c"
+      - "trunk/user/xl2tpd/src/xl2tpd.c"
+      - "trunk/user/xl2tpd/src/network.c"
+      - "trunk/user/xl2tpd/src/Makefile"
+      - "trunk/user/xl2tpd/src/control.c"
+      - "trunk/user/xl2tpd/src/file.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ccp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ecp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/Makefile"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/chap-new.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/eap.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pppol2tp/pppol2tp.c"
+  pull_request:
+    paths:
+      - ".github/workflows/ppp-option-value-policy.yml"
+      - "trunk/user/rc/src/ppp_option_value_policy.h"
+      - "trunk/user/rc/src/tests/ppp_option_value_policy.c"
+      - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/rc/src/vpn_client.c"
+      - "trunk/user/xl2tpd/src/xl2tpd.c"
+      - "trunk/user/xl2tpd/src/network.c"
+      - "trunk/user/xl2tpd/src/Makefile"
+      - "trunk/user/xl2tpd/src/control.c"
+      - "trunk/user/xl2tpd/src/file.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ccp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ecp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/Makefile"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tty.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd.h"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/pppol2tp/pppol2tp.c"
+
+permissions:
+  contents: read
+
+jobs:
+  ppp-option-value-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run PPPD tokenization regressions
+        run: |
+          cc -D_GNU_SOURCE -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/ppp_option_value_policy.c \
+            -o /tmp/ppp-option-value-policy-test
+          /tmp/ppp-option-value-policy-test
+      - name: Verify RC-owned PPP callbacks and identity cannot be overridden
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".")
+          read_source = lambda path: (root / path).read_text(encoding="latin-1")
+          policy = read_source("trunk/user/rc/src/ppp_option_value_policy.h")
+          test = read_source("trunk/user/rc/src/tests/ppp_option_value_policy.c")
+          net = read_source("trunk/user/rc/src/net_ppp.c")
+          vpn_client = read_source("trunk/user/rc/src/vpn_client.c")
+          pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
+          pppd_upap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/upap.c")
+          pppd_auth = read_source("trunk/user/pppd/ppp-2.4.7/pppd/auth.c")
+          pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
+          shared_shutils = read_source("trunk/user/shared/src/shutils.c")
+          pppd_ccp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ccp.c")
+          pppd_ecp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ecp.c")
+          pppd_makefile = read_source("trunk/user/pppd/ppp-2.4.7/pppd/Makefile")
+          pppd_chap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/chap-new.c")
+          pppd_eap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/eap.c")
+          pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
+          pppd_tty = read_source("trunk/user/pppd/ppp-2.4.7/pppd/tty.c")
+          pppd_header = read_source("trunk/user/pppd/ppp-2.4.7/pppd/pppd.h")
+          ppp_policy_test = read_source("trunk/user/rc/src/tests/ppp_option_value_policy.c")
+          pppd_linux = read_source("trunk/user/pppd/ppp-2.4.7/pppd/sys-linux.c")
+          pppd_ipcp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c")
+          pppd_ipv6cp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c")
+          pppd_pptp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pptp/pptp.c")
+          pppoe_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/rp-pppoe/plugin.c")
+          assert re.search(r'\{\s*"rp_pppoe_sess"\s*,\s*o_string\s*,\s*&existingSession', pppoe_plugin)
+          assert "if (existingSession)" in pppoe_plugin
+          assert "conn->session = htons(ses);" in pppoe_plugin
+          assert "conn->peerEth[i]" in pppoe_plugin
+          assert "discovery(conn);" in pppoe_plugin
+          assert 'ppp_option_text_reject_option(out, "rp_pppoe_sess")' in policy
+          assert re.search(r'\{\s*"rp_pppoe_mac"\s*,\s*o_string\s*,\s*&pppoe_reqd_mac', pppoe_plugin)
+          assert "if (pppoe_reqd_mac != NULL)" in pppoe_plugin
+          assert "conn->req_peer_mac[i] = mac[i];" in pppoe_plugin
+          assert "conn->req_peer = 1;" in pppoe_plugin
+          assert 'ppp_option_text_reject_option(out, "rp_pppoe_mac")' in policy
+
+          pppol2tp_plugin = read_source("trunk/user/pppd/ppp-2.4.7/pppd/plugins/pppol2tp/pppol2tp.c")
+          for option in ("rp_pppoe_ac", "rp_pppoe_service"):
+              assert f'{{ "{option}",' in pppoe_plugin
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "conn->acName = acName;" in pppoe_plugin
+          assert "conn->serviceName = pppd_pppoe_service;" in pppoe_plugin
+          assert "test_custom_text_cannot_override_rc_selected_pppoe_peer" in ppp_policy_test
+
+
+          assert 'ppp_option_text_reject_option(out, "ipparam")' in policy
+          assert 'ppp_option_text_reject_option(out, "linkname")' in policy
+          assert 'ppp_option_text_reject_option(out, "unit")' in policy
+          assert 'ppp_option_text_reject_option(out, "minunit")' in policy
+          assert re.search(r'\{\s*"defaultroute"\s*,\s*o_bool\s*,\s*&ipcp_wantoptions\[0\]\.default_route', pppd_ipcp)
+          assert "if (ipcp_wantoptions[f->unit].default_route)" in pppd_ipcp
+          assert "sifdefaultroute(f->unit, go->ouraddr, ho->hisaddr)" in pppd_ipcp
+          assert re.search(r'\{\s*"proxyarp"\s*,\s*o_bool\s*,\s*&ipcp_wantoptions\[0\]\.proxy_arp', pppd_ipcp)
+          assert "sifproxyarp(f->unit, ho->hisaddr)" in pppd_ipcp
+
+          assert "route_status = wan_up(ppp_ifname, unit, 0);" in net
+          assert 'ppp_option_text_reject_option(out, "defaultroute")' in policy
+
+          for option in ("file", "call", "plugin", "defaultroute", "proxyarp", "set", "unset", "ip-up-script",
+                         "ip-down-script", "ip-pre-up-script", "ipv6-up-script",
+                         "ipv6-down-script"):
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_override_rc_linkname" in test
+          assert "test_custom_text_cannot_override_rc_ppp_callbacks" in test
+          assert "test_custom_text_cannot_install_unowned_wan_routes_or_proxy_arp" in test
+          assert "test_custom_text_cannot_load_privileged_plugins" in test
+          assert "test_custom_text_cannot_override_rc_selected_pptp_transport" in test
+          assert "test_custom_text_cannot_attach_to_unselected_pppoe_session" in test
+          assert "test_custom_text_cannot_override_rc_selected_pppoe_peer" in test
+          assert "test_custom_text_cannot_override_rc_selected_l2tp_identity" in test
+          assert '{ "plugin", o_special, (void *)loadplugin,' in pppd_options
+          for option in ("logfile", "logfd", "nolog", "nologfd"):
+              assert re.search(r'\{\s*"' + option + r'"\s*,\s*o_(?:special|int)\s*,', pppd_options)
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "open(*argv, O_WRONLY | O_APPEND | O_CREAT | O_EXCL, 0644)" in pppd_options
+          assert "fd = open(*argv, O_WRONLY | O_APPEND);" in pppd_options
+          assert "if (!privileged_option && seteuid(getuid()) == -1)" in pppd_options
+          assert "privileged_option = privileged;" in pppd_options
+          assert "return options_from_file(*argv, 1, 1, privileged_option);" in pppd_options
+          assert "test_custom_text_cannot_redirect_pppd_logging" in ppp_policy_test
+          assert '{ "show-password", o_bool, &hide_password,' in pppd_upap
+          assert "static bool hide_password = 1;" in pppd_upap
+          assert "if (!hide_password)" in pppd_upap
+          assert 'ppp_option_text_reject_option(out, "show-password")' in policy
+          assert "test_custom_text_cannot_expose_pap_passwords" in ppp_policy_test
+          assert '{ "+ua", o_special, (void *)setupapfile,' in pppd_auth
+          assert 'ufile = fopen(fname, "r");' in pppd_auth
+          assert 'fgets(u, MAXNAMELEN - 1, ufile)' in pppd_auth
+          assert 'fgets(p, MAXSECRETLEN - 1, ufile)' in pppd_auth
+          assert 'strlcpy(passwd, p, sizeof(passwd));' in pppd_auth
+          assert 'ppp_option_text_reject_option(out, "+ua")' in policy
+          assert "test_custom_text_cannot_load_pap_credentials_from_a_file" in ppp_policy_test
+          assert '{ "chap-secrets", o_string, &path_chapfile,' in pppd_auth
+          assert "filename = path_chapfile;" in pppd_auth
+          assert "word[0] == '@' && word[1] == '/'" in pppd_auth
+          assert 'fopen(atfile, "r")' in pppd_auth
+          assert 'ppp_option_text_reject_option(out, "chap-secrets")' in policy
+          assert "test_custom_text_cannot_select_untrusted_chap_secrets_file" in ppp_policy_test
+          assert '{ "remotename", o_string, remote_name,' in pppd_auth
+          assert '{ "IP addresses", o_wild, (void *) &setipaddr,' in pppd_ipcp and "strchr(token, ':')" in policy and "ipv6_argument_pending" in policy and "strlcpy(remote_name, colon, sizeof(remote_name))" in pppd_ipcp
+          for option, kind in (("name", "string"), ("user", "string"),
+                               ("password", "string"), ("usehostname", "bool")):
+              assert re.search(r'\{\s*"' + option + r'"\s*,\s*o_' + kind + r'\s*,', pppd_auth)
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_auth
+          assert "OPT_PRIO | OPT_STATIC | OPT_HIDE" in pppd_auth
+          assert "test_custom_text_cannot_override_rc_selected_authentication_credentials" in ppp_policy_test
+          assert '{ "domain", o_special, (void *)setdomain,' in pppd_options
+          assert 'ppp_option_text_reject_option(out, "domain")' in policy
+          assert "test_custom_text_cannot_prime_ipv6_colon_allowance_with_domain_value" in ppp_policy_test
+          auth_policy_options = (
+              "auth", "noauth", "require-pap", "+pap", "require-chap", "+chap",
+              "require-mschap", "+mschap", "require-mschap-v2", "+mschap-v2",
+              "require-eap", "refuse-pap", "-pap", "refuse-chap", "-chap",
+              "refuse-mschap", "-mschap", "refuse-mschap-v2", "-mschap-v2", "refuse-eap",
+          )
+          for option in auth_policy_options:
+              assert re.search(r'\{\s*"' + re.escape(option) + r'"\s*,\s*o_bool\s*,', pppd_auth)
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_override_rc_selected_auth_negotiation" in ppp_policy_test
+          assert 'fprintf(fp, "noauth\\n");' in net and 'fprintf(fp, "noauth\\n");' in vpn_client
+          assert 'fprintf(fp, "refuse-eap\\n");' in net and 'fprintf(fp, "refuse-eap\\n");' in vpn_client
+          assert re.search(r'\{\s*"nodetach"\s*,\s*o_bool\s*,\s*&nodetach', pppd_options)
+          assert re.search(r'\{\s*"-detach"\s*,\s*o_bool\s*,\s*&nodetach', pppd_options)
+          assert re.search(r'\{\s*"updetach"\s*,\s*o_bool\s*,\s*&updetach', pppd_options)
+          assert "if (!nodetach && !updetach)" in pppd_main
+          assert "sync_wait = (ppid == NULL)" in shared_shutils
+          assert "waitpid(" in shared_shutils
+          assert 'ppp_option_text_reject_option(out, "nodetach")' in policy
+          assert 'ppp_option_text_reject_option(out, "-detach")' in policy
+          assert 'ppp_option_text_reject_option(out, "updetach")' in policy
+          assert "test_custom_text_cannot_override_rc_selected_daemon_lifecycle" in ppp_policy_test
+          assert '{ "usepeerdns", o_bool, &usepeerdns,' in pppd_ipcp
+          assert "if (option_values.dnsenable_x > 0)" in net
+          assert 'fprintf(fp, "usepeerdns\\n");' in net
+          assert 'ppp_option_text_reject_option(out, "usepeerdns")' in policy
+          assert "test_custom_text_cannot_enable_unrequested_peer_dns" in ppp_policy_test
+          ccp_options = (
+              "noccp", "-ccp", "require-mppe", "+mppe", "nomppe", "-mppe",
+              "require-mppe-40", "+mppe-40", "nomppe-40", "-mppe-40",
+              "require-mppe-56", "+mppe-56", "nomppe-56", "-mppe-56",
+              "require-mppe-128", "+mppe-128", "nomppe-128", "-mppe-128",
+              "nomppe-stateful", "mppe-stateful", "mppc", "+mppc", "nomppc", "-mppc",
+          )
+          assert "MPPE=y" in pppd_makefile
+          for option in ccp_options:
+              assert re.search(r'\{\s*"' + re.escape(option) + r'"\s*,\s*o_bool\s*,', pppd_ccp)
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_override_rc_selected_ccp_encryption" in ppp_policy_test
+          for option in ("noecp", "-ecp"):
+              assert ('{ "' + option + '", o_bool, &ecp_protent.enabled_flag,' in pppd_ecp)
+              assert ('ppp_option_text_reject_option(out, "' + option + '")') in policy
+          assert "test_custom_text_cannot_disable_rc_selected_ecp" in ppp_policy_test
+          assert "&ecp_protent" in pppd_main
+          ecp_protent = pppd_ecp[pppd_ecp.index("struct protent ecp_protent = {"):]
+          assert "NULL, /* ecp_input, */" in ecp_protent
+          assert '\n    0,\n    "ECP",' in ecp_protent
+          assert "if (explicit_remote || (remote_name[0] != 0 && rname[0] == 0))" in pppd_chap
+          assert "get_secret(0, cs->name, rname, secret, &secret_len, 0)" in pppd_chap
+          assert "if (explicit_remote ||" in pppd_eap
+          assert "get_secret(esp->es_unit, esp->es_client.ea_name," in pppd_eap
+          assert 'ppp_option_text_reject_option(out, "remotename")' in policy
+          assert "test_custom_text_cannot_override_rc_selected_remote_auth_identity" in ppp_policy_test
+          assert "(*init)();" in pppd_options
+          assert "the_channel = &pptp_channel;" in pppd_pptp
+          for option in ("pptp_server", "pptp_client", "pptp_sock", "pptp_phone", "route_rdgw"):
+              assert f'{{ "{option}",' in pppd_pptp
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "if (prio < mainopt->priority)" in pppd_options
+          assert "if (seen_devnam[seen_idx])" in pppoe_plugin
+          assert "seen_devnam[seen_idx] = 1;" in pppoe_plugin
+          assert "if (OldDevnameHook) return OldDevnameHook(cmd, argv, doit);" in pppoe_plugin
+          pppoe_plugin_line = 'fprintf(fp, "plugin rp-pppoe.so\\n");'
+          pppoe_device_line = 'fprintf(fp, "nic-%s\\n", pppoe_ifname);'
+          pppoe_custom_line = "ppp_options_write_text(fp, text_values.user_options"
+          assert pppoe_plugin_line in net and pppoe_device_line in net
+          assert net.index(pppoe_plugin_line) < net.index(pppoe_device_line) < net.index(pppoe_custom_line)
+          assert "ppp_option_text_reject_unsafe_tokens(out)" in policy
+          assert "the_channel = &pppol2tp_channel;" in pppol2tp_plugin
+          # xl2tpd has a runtime kernel PPPoL2TP path and a userspace PTY
+          # fallback. The same WAN options file is parsed after either channel
+          # is selected, so privileged TTY hooks are blocked for both modes.
+          pppd_xl2tpd = read_source("trunk/user/xl2tpd/src/xl2tpd.c")
+          xl2tpd_network = read_source("trunk/user/xl2tpd/src/network.c")
+          xl2tpd_makefile = read_source("trunk/user/xl2tpd/src/Makefile")
+          xl2tpd_control = read_source("trunk/user/xl2tpd/src/control.c")
+          xl2tpd_file = read_source("trunk/user/xl2tpd/src/file.c")
+          assert "the_channel = &tty_channel;" in pppd_tty
+          # xl2tpd puts the fallback PTY before its file option in argv.
+          # main() fixes device-name changes only after parse_args(), so a
+          # TTY wildcard can otherwise replace the PTY while reading pppoptfile.
+          assert '{ "device name", o_wild, (void *) &setdevname,' in pppd_tty
+          assert '#define OPT_DEVNAM' in pppd_header and 'OPT_DEVEQUIV' in pppd_header
+          assert 'strlcpy(devnam, cp, sizeof(devnam));' in pppd_tty
+          assert 'devnam_fixed = 1;' in pppd_main
+          assert pppd_main.index("parse_args(argc-1, argv+1)") < pppd_main.index("devnam_fixed = 1;")
+          assert "ppp_option_text_reject_unsafe_tokens(out)" in policy
+          assert "stat(path, &st)" in policy and "S_ISCHR(st.st_mode)" in policy
+          assert "test_custom_text_cannot_select_character_devices" in ppp_policy_test
+          assert pppd_main.index("tty_init();") < pppd_main.index("options_from_file(_PATH_SYSOPTIONS")
+          for option in ("init", "connect", "disconnect", "welcome", "pty"):
+              assert f'{{ "{option}", o_string,' in pppd_tty
+          assert '{ "notty", o_bool,' in pppd_tty
+          assert '{ "socket", o_string,' in pppd_tty
+          for hook in ("initializer", "connector", "disconnect_script", "welcomer", "ptycommand"):
+              assert f"device_script({hook}," in pppd_tty
+          for option in ("init", "connect", "disconnect", "welcome", "pty", "notty", "socket"):
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_install_tty_channel_commands" in ppp_policy_test
+
+          # The shipped xl2tpd build enables kernel support; runtime checks
+          # forceuserspace and AF_PPPOX availability before choosing a channel.
+          assert "OSFLAGS+= -DUSE_KERNEL" in xl2tpd_makefile
+          assert "if (gconfig.forceuserspace)" in xl2tpd_network
+          assert "kernel_support = 0;" in xl2tpd_network
+          assert "socket(AF_PPPOX, SOCK_DGRAM, PX_PROTO_OL2TP)" in xl2tpd_network
+          assert "Using l2tp kernel support." in xl2tpd_network
+          assert "L2TP kernel support not detected." in xl2tpd_network
+          assert "((struct global *) item)->forceuserspace" in xl2tpd_file
+          assert "g->forceuserspace = 1;" in xl2tpd_file
+          assert "set_userspace" in xl2tpd_file
+
+          start_pppd = pppd_xl2tpd[pppd_xl2tpd.index("int start_pppd ("):]
+          kernel_plugin = start_pppd.index('stropt[pos++] = strdup ("plugin")')
+          kernel_plugin_so = start_pppd.index('stropt[pos++] = strdup ("pppol2tp.so")', kernel_plugin)
+          kernel_channel = start_pppd.index('stropt[pos++] = strdup ("pppol2tp")', kernel_plugin_so)
+          userspace_fallback = start_pppd.index('if ((c->fd = getPtyMaster (tty, sizeof(tty)))')
+          tty_argument = start_pppd.index('stropt[pos++] = strdup(tty)', userspace_fallback)
+          appended_options = start_pppd.index("struct ppp_opts *p = opts")
+          assert "if (kernel_support)" in start_pppd
+          assert kernel_plugin < kernel_plugin_so < kernel_channel < userspace_fallback
+          assert userspace_fallback < tty_argument < appended_options
+          assert "execv (PPPD, stropt);" in start_pppd
+          # The LAC appends the generated WAN options file after channel setup.
+          assert 'po = add_opt (po, "file");' in xl2tpd_control
+          assert 'po = add_opt (po, c->lac->pppoptfile);' in xl2tpd_control
+          assert "start_pppd (c, po);" in xl2tpd_control
+          assert "pppoptfile = %s" in net
+          assert '"/tmp/ppp/options.wan%d"' in net
+          launch_start = net.index("launch_wan_pppd_locked(")
+          launch_end = net.index("ppp_options_file_finish(fp, options)", launch_start)
+          launch = net[launch_start:launch_end]
+          l2tp_start = launch.rindex("if (wan_proto == IPV4_WAN_PROTO_L2TP)")
+          pppoe_start = launch.index("if (wan_proto == IPV4_WAN_PROTO_PPPOE)", l2tp_start)
+          l2tp_end = pppoe_start
+          assert "plugin " not in launch[l2tp_start:l2tp_end]
+          for option in ("init", "connect", "disconnect", "welcome", "pty", "notty", "socket"):
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_install_tty_channel_commands" in ppp_policy_test
+
+
+          assert '"pppol2tp_ifname", o_string, &pppol2tp_ifname' in pppol2tp_plugin
+          assert '"pppol2tp_lns_mode", o_bool, &pppol2tp_lns_mode' in pppol2tp_plugin
+          assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppol2tp_plugin
+          assert "if (pppol2tp_ifname[0])" in pppol2tp_plugin
+          assert "ifr.ifr_newname" in pppol2tp_plugin
+          assert "ioctl(fd, SIOCSIFNAME" in pppol2tp_plugin
+          assert "strlcpy(ifname, pppol2tp_ifname, 32);" in pppol2tp_plugin
+          for option in ("pppol2tp_ifname", "pppol2tp_lns_mode"):
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+
+
+          for option in ("ip-up-script", "ip-down-script", "ip-pre-up-script"):
+              assert f'{{ "{option}", o_string,' in pppd_ipcp
+          for option in ("ipv6-up-script", "ipv6-down-script"):
+              assert f'{{ "{option}", o_string,' in pppd_ipv6cp
+          assert '{ "set", o_special,' in pppd_options
+          assert '{ "unset", o_special,' in pppd_options
+          for variable in ("IFNAME", "LINKNAME"):
+              assert f'safe_getenv("{variable}")' in net
+          for variable in ("IPLOCAL", "IPREMOTE", "DNS1", "DNS2"):
+              assert f'getenv("{variable}")' in net
+          assert "test_custom_text_cannot_override_rc_ppp_unit_floor" in test
+          assert "test_custom_text_cannot_include_unchecked_option_files" in test
+          assert '{ "linkname", o_string, linkname,' in pppd_options
+          assert '{ "file", o_special, (void *)readfile,' in pppd_options
+          assert '{ "call", o_special, (void *)callfile,' in pppd_options
+          assert '{ "unit", o_int, &req_unit,' in pppd_options
+          assert '{ "minunit", o_int, &req_minunit,' in pppd_options
+          assert 'ifunit = (req_unit >= 0) ? req_unit : req_minunit;' in pppd_linux
+          assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_options
+          assert 'script_setenv("LINKNAME", linkname, 1);' in pppd_main
+          assert 'safe_getenv("LINKNAME")' in net
+          assert "ppp_wan_unit(ppp_linkname)" in net
+
+          generated_minunit = launch.index('fprintf(fp, "minunit %d' + chr(92) + 'n", unit)')
+          custom_options = launch.index("ppp_options_write_text(fp, text_values.user_options")
+          generated_user = launch.index('ppp_options_write_quoted(fp, "user"')
+          generated_password = launch.index('ppp_options_write_quoted(fp, "password"')
+          assert generated_user < generated_password < custom_options
+          assert ('fprintf(fp, "maxfail ' in net) or ('fprintf(fp, "maxfail ' in vpn_client)
+          assert ('fprintf(fp, "holdoff ' in net) or ('fprintf(fp, "holdoff ' in vpn_client)
+          assert "test_custom_text_cannot_override_rc_selected_retry_policy" in ppp_policy_test
+          rc_ccp_lines = (
+              'fprintf(fp, "nomppe nomppc\\n");',
+              'fprintf(fp, "+mppe\\n");',
+              'fprintf(fp, "+mppe-40\\n");',
+              'fprintf(fp, "-mppe-40\\n");',
+              'fprintf(fp, "+mppe-128\\n");',
+              'fprintf(fp, "-mppe-128\\n");',
+              'fprintf(fp, "nomppe-stateful\\n");',
+          )
+          for ccp_line in rc_ccp_lines:
+              assert launch.index(ccp_line) < custom_options
+          assert "ppp_option_text_escape_alloc(custom_options," in vpn_client
+          assert "&pending.pppd_options) != 0" in vpn_client
+          vpnc_user_line = "fprintf(fp, \"user '%s'\\n\", config.user_line)"
+          vpnc_password_line = "fprintf(fp, \"password '%s'\\n\", config.pass_line)"
+          vpnc_options_line = "fprintf(fp, \"%s\\n\", config.pppd_options)"
+          vpnc_generated_user = vpn_client.index(vpnc_user_line)
+          vpnc_generated_password = vpn_client.index(vpnc_password_line)
+          vpnc_custom_options = vpn_client.index(vpnc_options_line)
+          assert vpnc_generated_user < vpnc_generated_password < vpnc_custom_options
+          for ccp_line in rc_ccp_lines:
+              assert vpn_client.index(ccp_line) < vpnc_custom_options
+          # Both occurrences share options-file priority; PPPD rejects only
+          # strictly lower-priority replacements, so equal-priority text wins.
+          assert "if (prio < mainopt->priority)" in pppd_options
+          assert generated_minunit < custom_options
+          c_escape = chr(92)
+          canonical_linkname = launch.index(
+              'fprintf(fp, "linkname wan%d' + c_escape + 'n", unit)', custom_options
+          )
+          generation = launch.index(
+              'fprintf(fp, "ipparam %s' + c_escape + 'n", callback_generation_text)',
+              canonical_linkname,
+          )
+          assert custom_options < canonical_linkname < generation
+          generated_plugin = launch.index('fprintf(fp, "plugin rp-pppoe.so')
+          assert generated_plugin < custom_options
+          generated_pptp_server = launch.index('ppp_options_write_quoted(fp, "pptp_server"')
+          generated_pptp_route = launch.index("route_rdgw %d")
+          assert generated_pptp_server < custom_options
+          assert generated_pptp_route < custom_options
+          generated_pppoe_ac = launch.index('ppp_options_write_quoted(fp, "rp_pppoe_ac"')
+          generated_pppoe_service = launch.index('ppp_options_write_quoted(fp, "rp_pppoe_service"')
+          assert generated_pppoe_ac < custom_options
+          assert generated_pppoe_service < custom_options
+
+
+          assert launch.count(
+              'fprintf(fp, "linkname wan%d' + c_escape + 'n", unit)'
+          ) == 1
+          print("PPP RC-owned callback identity and unit-floor source contract: PASS")
+          PY

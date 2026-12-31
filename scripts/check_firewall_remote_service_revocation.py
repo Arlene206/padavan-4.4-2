@@ -1,0 +1,511 @@
+#!/usr/bin/env python3
+"""Check remote VPN listener revocation and fail-closed start boundaries."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RC = ROOT / "trunk/user/rc/src"
+SERVICES = (RC / "services.c").read_text()
+VPN = (RC / "vpn_server.c").read_text()
+POLICY = (RC / "firewall_startup_policy.h").read_text()
+HEADER = (RC / "rc.h").read_text()
+WAN_SOURCE = (RC / "net_wan.c").read_text()
+STORAGE_SOURCE = (RC / "services_stor.c").read_text()
+SERVICES_EX = (RC / "services_ex.c").read_text()
+ROUTER_SOURCE = (RC / "rc.c").read_text()
+
+
+def body(source: str, signature: str) -> str:
+    start = source.index(signature)
+    brace = source.index("{", start)
+    depth = 0
+    state = "code"
+    escaped = False
+    for pos in range(brace, len(source)):
+        char = source[pos]
+        following = source[pos + 1] if pos + 1 < len(source) else ""
+        if state == "line":
+            if char == "\n":
+                state = "code"
+        elif state == "block":
+            if char == "*" and following == "/":
+                state = "code"
+        elif state in ("string", "character"):
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif (state == "string" and char == '"') or (
+                state == "character" and char == "'"
+            ):
+                state = "code"
+        elif char == "/" and following == "/":
+            state = "line"
+        elif char == "/" and following == "*":
+            state = "block"
+        elif char == '"':
+            state = "string"
+        elif char == "'":
+            state = "character"
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:pos]
+    raise AssertionError("unterminated function: " + signature)
+
+
+def compact(source: str) -> str:
+    return "".join(source.split())
+
+
+refresh = body(SERVICES, "services_refresh_protected_listeners_runtime_policy(")
+assert "firewall_startup_policy_remote_service_runtime_refresh_allowed(" in refresh
+assert "remote_authorization_status" in refresh
+assert "services_set_vpn_server_runtime_start_allowed(allow_remote_listeners)" in refresh
+assert "firewall_startup_policy_remote_listener_effective_allow(" in refresh
+assert "services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed)" in refresh
+
+refresh_compact = compact(refresh)
+assert (
+    "errno=0;stop_status=services_stop_protected_listeners_on_revoke(allow_listeners);"
+    "stop_errno=errno;errno=0;"
+    "remote_stop_status=services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed);"
+    "remote_stop_errno=errno;"
+) in refresh_compact
+assert refresh_compact.index("stop_errno=errno;") < refresh_compact.index("remote_stop_status=")
+assert refresh_compact.index("remote_stop_errno=errno;") < refresh_compact.index(
+    "if(stop_status!=0)"
+)
+assert "rc_service_lifecycle_restore_errno(stop_errno);" in refresh
+assert "rc_service_lifecycle_restore_errno(remote_stop_errno);" in refresh
+assert refresh_compact.index("rc_service_lifecycle_restore_errno(stop_errno);") < refresh_compact.index(
+    "returnrc_first_service_start_status("
+)
+
+stop_policy = compact(
+    body(POLICY, "firewall_startup_policy_stop_protected_listeners_if_denied(")
+)
+assert "errno=0;status=stop_functions[i]();operation_errno=errno;" in stop_policy
+assert "first_status=status;first_errno=operation_errno;" in stop_policy
+assert "if(first_errno==0)first_errno=first_status>0?first_status:EIO;" in stop_policy
+assert "if(first_status!=0)errno=first_errno;elseerrno=incoming_errno;" in stop_policy
+
+snapshot_remove = compact(
+    body(
+        (RC / "firewall_ex.c").read_text(),
+        "firewall_remove_restore_snapshot(const char *path, void *context)",
+    )
+)
+snapshot_errno_capture = snapshot_remove.index("saved_errno=errno>0?errno:EIO;")
+snapshot_log = snapshot_remove.index(
+    'logmessage(LOGNAME,"Cannotremovefirewallsnapshot%s(errno=%d)",'
+)
+snapshot_errno_restore = snapshot_remove.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", snapshot_log
+)
+snapshot_return = snapshot_remove.index("return-1;", snapshot_errno_restore)
+assert (
+    snapshot_errno_capture < snapshot_log
+    < snapshot_errno_restore < snapshot_return
+)
+
+remote_array_start = SERVICES.index("services_remote_listener_boot_stop_functions[] = {")
+remote_array_end = SERVICES.index("};", remote_array_start)
+remote_stops = SERVICES[remote_array_start:remote_array_end]
+remote_stop_body = body(
+    SERVICES,
+    "static int\nservices_stop_remote_listeners_on_revoke(int allow_remote_listeners)\n{",
+)
+assert "stop_vpn_server" in remote_stops
+assert "#if defined(APP_WIREGUARD)" in remote_stops
+assert "stop_wireguard" in remote_stops
+assert "firewall_startup_policy_stop_protected_listeners_if_denied(" in remote_stop_body
+
+protected_array_start = SERVICES.index(
+    "services_protected_listener_boot_stop_functions[] = {"
+)
+protected_array_end = SERVICES.index("};", protected_array_start)
+protected_stops = SERVICES[protected_array_start:protected_array_end]
+for stop_call in (
+    "stop_nfsd",
+    "stop_aria",
+    "request_rwfs_optware_firewall_revoke",
+    "request_storage_optware_firewall_revoke",
+    "stop_httpd",
+    "stop_telnetd",
+    "stop_udpxy",
+    "stop_smartdns",
+    "stop_xupnpd",
+    "services_stop_frps",
+    "stop_sshd",
+    "stop_dnsforwarder",
+    "stop_adguardhome",
+    "stop_ss",
+    "stop_ttyd",
+    "stop_aldriver",
+    "stop_vlmcsd",
+    "stop_iperf3",
+):
+    assert stop_call in protected_stops
+for macro, stop_call in (
+    ("USE_STORAGE) && defined(APP_NFSD", "stop_nfsd"),
+    ("USE_STORAGE) && defined(APP_ARIA", "stop_aria"),
+    ("USE_NAND_FLASH", "request_rwfs_optware_firewall_revoke"),
+    ("USE_STORAGE", "request_storage_optware_firewall_revoke"),
+    ("APP_SMARTDNS", "stop_smartdns"),
+    ("APP_XUPNPD", "stop_xupnpd"),
+    ("APP_FRP", "services_stop_frps"),
+    ("APP_SSHD", "stop_sshd"),
+    ("APP_DNSFORWARDER", "stop_dnsforwarder"),
+    ("APP_ADGUARDHOME", "stop_adguardhome"),
+    ("APP_SHADOWSOCKS", "stop_ss"),
+    ("APP_TTYD", "stop_ttyd"),
+    ("APP_ALDRIVER", "stop_aldriver"),
+    ("APP_VLMCSD", "stop_vlmcsd"),
+    ("APP_IPERF3", "stop_iperf3"),
+):
+    assert "#if defined(" + macro + ")" in protected_stops
+    assert stop_call in protected_stops
+
+boot_preflight = body(
+    SERVICES,
+    "services_prepare_boot_listener_policy(int allow_protected_listeners,",
+)
+assert "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight
+for token in (
+    "&protected_result", "&remote_result", "&upnp_result",
+    "services_protected_listener_boot_stop_functions",
+    "services_remote_listener_boot_stop_functions",
+    "services_upnp_boot_stop_functions",
+    "protected_result.saved_errno", "remote_result.saved_errno",
+    "upnp_result.saved_errno",
+):
+    assert token in boot_preflight
+
+boot_setter = body(SERVICES, "services_set_vpn_server_boot_start_allowed(")
+assert "return services_set_vpn_server_runtime_start_allowed(" in boot_setter
+assert "void services_set_vpn_server_boot_start_allowed" not in HEADER
+assert "int services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start);" in HEADER
+router_boot = body(ROUTER_SOURCE, "init_router(void)")
+router_boot_compact = compact(router_boot)
+boot_auth_call = router_boot_compact.index(
+    "vpn_server_boot_authorization_status=services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);"
+)
+boot_auth_errno = router_boot_compact.index(
+    "vpn_server_boot_authorization_errno=errno;", boot_auth_call
+)
+boot_auth_record = router_boot_compact.index(
+    "boot_services_status=rc_service_start_status_with_errno(boot_services_status,vpn_server_boot_authorization_status,vpn_server_boot_authorization_errno);",
+    boot_auth_errno,
+)
+boot_containment = router_boot_compact.index("services_prepare_boot_listener_policy(")
+assert boot_auth_call < boot_auth_errno < boot_auth_record < boot_containment
+assert "VPN boot authorization publication failed" in router_boot
+assert "int vpn_server_boot_authorization_status = 0;" in router_boot
+assert "int vpn_server_boot_authorization_errno = 0;" in router_boot
+runtime_setter = body(
+    SERVICES, "services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)"
+)
+assert "allow_vpn_server_start == 1" in runtime_setter
+assert "vpn_server_boot_start_allowed == 1" in runtime_setter
+remote_gate = body(SERVICES, "services_remote_listener_start_status(")
+assert "vpn_server_runtime_start_allowed" in remote_gate
+assert "get_ap_mode_status(&is_ap_mode)" in remote_gate
+assert "firewall_startup_policy_remote_listener_start_status(" in remote_gate
+assert "if (mode_read_status != 0 || is_ap_mode)" in remote_gate
+assert "services_set_vpn_server_runtime_start_allowed(0);" in remote_gate
+assert "test_remote_listener_start_requires_live_router_mode" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
+# A firewall restore must temporarily revoke remote listener starts and
+# re-grant only after a successful router-mode restore.
+firewall_restart = body(
+    SERVICES_EX,
+    "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)"
+)
+firewall_restart_compact = compact(firewall_restart)
+firewall_close = firewall_restart_compact.index(
+    "services_set_upnp_runtime_start_allowed(0);"
+)
+firewall_restore = firewall_restart_compact.index("restart_firewall_rules(&router_mode)")
+firewall_revoke_status = firewall_restart_compact.index(
+    "vpn_revoke_status=services_set_vpn_server_runtime_start_allowed(0);"
+)
+firewall_revoke_errno = firewall_restart_compact.index(
+    "vpn_revoke_errno=rc_service_start_status_errno(vpn_revoke_status,errno);",
+    firewall_revoke_status,
+)
+firewall_grant = firewall_restart_compact.index(
+    "vpn_grant_status=services_set_vpn_server_runtime_start_allowed(router_mode==1&&firewall_status==0&&vpn_revoke_status==0);"
+)
+assert firewall_close < firewall_revoke_status < firewall_revoke_errno < firewall_restore < firewall_grant
+assert "vpn_revoke_status,rc_first_service_start_status(" in firewall_restart_compact
+assert "if(vpn_revoke_status!=0)errno=vpn_revoke_errno;" in firewall_restart_compact
+
+locked_restart = body(SERVICES_EX, "restart_firewall_locked(void)")
+locked_restart_compact = compact(locked_restart)
+locked_close = locked_restart_compact.index(
+    "services_set_upnp_runtime_start_allowed(0);"
+)
+locked_restore = locked_restart_compact.index("restart_firewall_rules(&router_mode)")
+locked_revoke = locked_restart_compact.index(
+    "vpn_revoke_status=services_set_vpn_server_runtime_start_allowed(0);"
+)
+locked_grant = locked_restart_compact.index(
+    "vpn_grant_status=services_set_vpn_server_runtime_start_allowed(router_mode==1&&firewall_status==0&&vpn_revoke_status==0);"
+)
+assert locked_close < locked_revoke < locked_restore < locked_grant
+assert "return rc_first_service_start_status(" not in locked_restart_compact
+assert "status=rc_first_service_start_status(" in locked_restart_compact
+
+protected_gate = body(SERVICES, "services_protected_listener_start_status(const char *service_name)")
+assert "get_ap_mode_status(&is_ap_mode)" in protected_gate
+assert "firewall_startup_policy_protected_listener_live_start_status(" in protected_gate
+assert "FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED" in protected_gate
+assert "protected_listeners_boot_start_allowed = 0;" in protected_gate
+assert "firewall_startup_policy_runtime_listener_mode_state_matches(" in protected_gate
+assert "test_runtime_listener_mode_state_matches_only_contained_mode" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+assert "test_protected_listener_live_mode_gate_requires_containment" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
+mode_reconcile = body(SERVICES, "services_reconcile_protected_listener_boot_mode(void)")
+assert "firewall_startup_policy_runtime_listener_mode_refresh_required(" in mode_reconcile
+assert "protected_listeners_runtime_mode_state" in mode_reconcile
+assert "test_router_boot_listener_runtime_mode_reconciliation" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
+wireguard_gate = body(SERVICES, "wireguard_start_authorization_status(void)")
+assert 'services_remote_listener_start_status("WireGuard")' in wireguard_gate
+wireguard_action = compact(body(SERVICES, "wireguard_run_action(const char *action)"))
+assert 'eval("/usr/bin/wireguard.sh",action)' in wireguard_action
+for signature, action in (("int start_wireguard(void)", "start"), ("int restart_wireguard(void)", "restart")):
+    source = compact(body(SERVICES, signature))
+    gate = "wireguard_start_authorization_status()"
+    dispatch = 'wireguard_run_action("' + action + '")'
+    assert gate in source
+    assert dispatch in source
+    assert source.index(gate) < source.index(dispatch)
+
+vpn_start_body = body(VPN, "start_vpn_server_locked(void)")
+vpn_start = compact(vpn_start_body)
+assert 'services_remote_listener_start_status("VPN server")' in vpn_start_body
+disabled_start_call = 'vpn_server_stop_with_shared_restore_locked("afterdisabledVPNstart")'
+assert disabled_start_call in vpn_start
+assert (
+    vpn_start.index("vpn_server_read_enabled_status(&enabled)")
+    < vpn_start.index("if(!enabled)")
+    < vpn_start.index(disabled_start_call)
+    < vpn_start.index("get_ap_mode_status(&ap_mode)")
+)
+assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modestartrejection")' in vpn_start
+assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNauthorizationrejection")' in vpn_start
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverenable-statereadfailure",config_status)' in vpn_start
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverAP-modereadfailure",config_status)' in vpn_start
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNservertypereadfailure",config_status)' in vpn_start
+
+vpn_restart = compact(body(VPN, "restart_vpn_server(void)"))
+ap_stop_call = 'vpn_server_stop_with_shared_restore_locked("afterAP-moderestartrejection")'
+ap_read_failure_call = 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverrestartAP-modereadfailure",ap_mode_status)'
+assert ap_stop_call in vpn_restart
+assert ap_read_failure_call in vpn_restart
+assert "vpn_server_lifecycle_lock_acquire()" in vpn_restart
+assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_restart
+assert vpn_restart.index("vpn_server_lifecycle_lock_acquire()") < vpn_restart.index("get_ap_mode_status(&ap_mode)")
+assert vpn_restart.index("get_ap_mode_status(&ap_mode)") < vpn_restart.index(ap_read_failure_call)
+assert vpn_restart.index(ap_read_failure_call) < vpn_restart.index("vpn_server_lifecycle_lock_release(lock_fd)")
+assert vpn_restart.index(ap_stop_call) < vpn_restart.index(
+    "vpn_server_lifecycle_lock_release(lock_fd)", vpn_restart.index(ap_stop_call)
+)
+assert "stop_vpn_server()" not in vpn_restart
+assert "start_vpn_server()" not in vpn_restart
+
+vpn_reapply_body = body(VPN, "reapply_vpn_server_locked(void)")
+vpn_reapply = compact(vpn_reapply_body)
+assert 'vpn_server_stop_with_shared_restore_locked("afterdisabledVPNreapply")' in vpn_reapply
+assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modereapplyrejection")' in vpn_reapply
+assert 'services_remote_listener_start_status("VPN server")' in vpn_reapply_body
+assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNreapplyauthorizationrejection")' in vpn_reapply
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyenable-statereadfailure",config_status)' in vpn_reapply
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyAP-modereadfailure",config_status)' in vpn_reapply
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplytypereadfailure",config_status)' in vpn_reapply
+
+assert "int services_remote_listener_start_status(const char *service_name);" in HEADER
+assert "int services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start);" in HEADER
+remote_policy = compact(body(POLICY, "firewall_startup_policy_remote_service_runtime_refresh_allowed("))
+for token in ("boot_remote_services_allowed!=0","current_mode_read_status==0","current_is_ap_mode==0","current_firewall_status==0"):
+    assert token in remote_policy
+
+router_transition_policy = compact(
+    body(POLICY, "firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(")
+)
+for token in (
+    "boot_mode_read_status==0", "boot_is_ap_mode!=0",
+    "current_mode_read_status==0", "current_is_ap_mode==0",
+):
+    assert token in router_transition_policy
+
+transition_revoke = body(
+    SERVICES,
+    "services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status,",
+)
+assert "firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(" in transition_revoke
+assert "services_refresh_protected_listeners_runtime_policy(" in transition_revoke
+assert "mode_read_status, is_ap_mode, EIO" in transition_revoke
+assert "services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status, int is_ap_mode);" in HEADER
+assert "test_wan_only_router_transition_revokes_ap_boot_listener_exception" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
+
+# Boot cleanup is a separate fatal pre-service phase.
+RC_SOURCE = (RC / "rc.c").read_text()
+boot_preflight = body(
+    SERVICES,
+    "services_prepare_boot_listener_policy(int allow_protected_listeners,",
+)
+assert "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight
+for group in (
+    "protected_result.status", "remote_result.status", "upnp_result.status",
+    "protected_result.saved_errno", "remote_result.saved_errno", "upnp_result.saved_errno",
+):
+    assert group in boot_preflight
+for group_array in (
+    "services_protected_listener_boot_stop_functions",
+    "services_remote_listener_boot_stop_functions",
+    "services_upnp_boot_stop_functions",
+):
+    assert group_array in boot_preflight
+
+init_router = body(RC_SOURCE, "init_router(void)")
+preflight_call = init_router.index("services_prepare_boot_listener_policy(")
+errno_capture = init_router.index("boot_listener_containment_errno = errno;", preflight_call)
+fatal_gate = init_router.index("if (boot_listener_containment_status != 0)", preflight_call)
+fatal_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", fatal_gate)
+service_start = init_router.index("start_services_once(", preflight_call)
+assert preflight_call < errno_capture < fatal_gate < fatal_return < service_start
+
+start_services = body(
+    SERVICES, "start_services_once(int is_ap_mode, int *fatal_rollback_status,"
+)
+for late_stop in (
+    "stop_httpd()", "stop_telnetd()", "stop_sshd()", "stop_vpn_server()",
+    "stop_wireguard()", "stop_upnp()", "stop_dnsforwarder()", "stop_adguardhome()",
+    "stop_ss()", "stop_ttyd()", "stop_aldriver()", "stop_vlmcsd()", "stop_iperf3()",
+):
+    assert late_stop not in start_services
+
+# A standalone WAN restart can be the only notification delivered for a
+# router/AP mode transition. Unknown/AP exits and the AP-boot -> router-mode
+# path must revoke the appropriate listener authorization before continuing.
+wan_restart = body(
+    WAN_SOURCE, "full_restart_wan_with_start_status(int *remote_service_status_out)"
+)
+wan_restart_compact = compact(wan_restart)
+assert "int is_ap_mode = 0, ap_mode_status, ifname_status;" in wan_restart
+mode_read = wan_restart_compact.index("ap_mode_status=get_ap_mode_status(&is_ap_mode);")
+mode_failure = wan_restart_compact.index("if(ap_mode_status!=0)", mode_read)
+mode_failure_refresh = wan_restart_compact.index(
+    "services_refresh_protected_listeners_runtime_policy(",
+    mode_failure,
+)
+mode_failure_return = wan_restart_compact.index(
+    "returnrc_first_service_start_status(ap_mode_status,listener_policy_status);",
+    mode_failure_refresh,
+)
+assert mode_read < mode_failure < mode_failure_refresh < mode_failure_return
+assert "services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,EIO)" in wan_restart_compact
+ap_mode_gate = wan_restart_compact.index("if(is_ap_mode)", mode_failure_return)
+ap_mode_refresh = wan_restart_compact.index(
+    "services_refresh_protected_listeners_runtime_policy(",
+    ap_mode_gate,
+)
+ap_mode_return = wan_restart_compact.index(
+    "returnlistener_policy_status;", ap_mode_refresh
+)
+assert ap_mode_gate < ap_mode_refresh < ap_mode_return
+assert "services_refresh_protected_listeners_runtime_policy(0,is_ap_mode,EIO)" in wan_restart_compact
+router_transition_revoke = wan_restart_compact.index(
+    "services_revoke_ap_boot_listener_exception_on_router_mode(ap_mode_status,is_ap_mode);",
+    ap_mode_return,
+)
+router_transition_failure = wan_restart_compact.index(
+    "if(listener_policy_status!=0)", router_transition_revoke
+)
+route_interface_read = wan_restart_compact.index(
+    'get_wan_unit_value_copy_status(0,"ifname",man_ifname_nvram,sizeof(man_ifname_nvram));',
+    router_transition_failure,
+)
+assert ap_mode_return < router_transition_revoke < router_transition_failure < route_interface_read
+
+
+# Aria2 enables RPC on all interfaces. Require firewall authorization before
+# any process-presence fast path, and register its locked stop for revocation.
+aria_start_body = body(
+    STORAGE_SOURCE, "run_aria_with_enable_state(int *started, int service_enabled)"
+)
+aria_start = compact(aria_start_body)
+aria_support = aria_start.index("storage_daemon_binary_support_status(")
+aria_authorization = aria_start.index(
+    'services_protected_listener_start_status("Aria")'
+)
+aria_process_probe = aria_start.index("process_state=is_aria_run();")
+assert aria_support < aria_authorization < aria_process_probe
+assert "if(authorization_status!=0)returnauthorization_status;" in aria_start
+
+
+# NFS RPC services also use wildcard listeners. Gate export publication/start
+# on the same firewall snapshot, and keep stop_nfsd in the revocation registry.
+nfs_start_body = body(STORAGE_SOURCE, "run_nfsd_enabled_locked(int enabled)")
+nfs_start = compact(nfs_start_body)
+nfs_authorization = nfs_start.index(
+    'services_protected_listener_start_status("NFS")'
+)
+nfs_export_write = nfs_start.index("write_nfsd_exports()")
+assert nfs_authorization < nfs_export_write
+assert "if(authorization_status!=0)returnauthorization_status;" in nfs_start
+
+restore_policy = body(POLICY, "firewall_startup_policy_remote_listener_restore_required(")
+assert "restart_pending != 0" in restore_policy
+assert "runtime_start_allowed == 1" in restore_policy
+
+assert "static int vpn_server_runtime_restart_pending;" in SERVICES
+runtime_setter = body(
+    SERVICES, "services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)"
+)
+assert "vpn_server_boot_start_allowed != 1" in runtime_setter
+assert "return publish_errno;" in runtime_setter
+assert "return 0;" in runtime_setter
+assert "vpn_server_runtime_restart_pending = 0;" in runtime_setter
+assert "vpn_server_runtime_restart_pending = 1;" in runtime_setter
+assert "if (vpn_server_boot_start_allowed == 1)" in runtime_setter
+
+runtime_refresh = body(
+    SERVICES, "services_refresh_protected_listeners_runtime_policy("
+)
+refresh_compact = compact(runtime_refresh)
+restore_gate = refresh_compact.index(
+    "firewall_startup_policy_remote_listener_restore_required("
+)
+restore_vpn = refresh_compact.index("vpn_restore_start_status=start_vpn_server();")
+restore_record = refresh_compact.index(
+    "rc_service_start_record_first_failure(", restore_vpn
+)
+assert restore_gate < restore_vpn < restore_record
+assert "wireguard_restore_start_status=start_wireguard();" in refresh_compact
+assert "if(remote_restore_status==0)vpn_server_runtime_restart_pending=0;" in refresh_compact
+assert refresh_compact.index("services_set_vpn_server_runtime_start_allowed(allow_remote_listeners)") < refresh_compact.index("firewall_startup_policy_remote_listener_effective_allow(")
+assert refresh_compact.index("firewall_startup_policy_remote_listener_effective_allow(") < refresh_compact.index("services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed)")
+assert "if (remote_authorization_status != 0)" in runtime_refresh
+assert "rc_service_lifecycle_restore_errno(" in runtime_refresh
+assert "retry remains pending" in runtime_refresh
+assert "test_remote_listener_runtime_recovery_restarts_only_after_grant" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
+print("Remote VPN listener runtime firewall/AP revocation, recovery and WAN-mode transition contract: PASS")

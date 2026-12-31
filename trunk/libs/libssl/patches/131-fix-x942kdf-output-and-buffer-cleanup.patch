@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Padavan maintenance <padavan@example.invalid>
+Date: Thu, 10 Dec 2026 14:00:00 -0800
+Subject: [PATCH] x942kdf: initialize outputs and free DER buffer on failure
+
+Keep all output pointers deterministic on failed encoding. Release the
+allocated OtherInfo buffer when a later DER validation step fails, and
+initialize the counter pointer before passing it as an output argument.
+
+---
+ providers/implementations/kdfs/x942kdf.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/providers/implementations/kdfs/x942kdf.c b/providers/implementations/kdfs/x942kdf.c
+--- a/providers/implementations/kdfs/x942kdf.c
++++ b/providers/implementations/kdfs/x942kdf.c
+@@ -209,4 +209,8 @@
+     WPACKET pkt;
+     uint32_t keylen_bits;
+ 
++    *der = NULL;
++    *der_len = 0;
++    *out_ctr = NULL;
++
+     /* keylenbits must fit into 4 bytes */
+@@ -258,4 +262,6 @@
+ err:
+     WPACKET_cleanup(&pkt);
++    if (!ret)
++        OPENSSL_free(der_buf);
+     return ret;
+ }
+@@ -402,1 +408,1 @@
+-    unsigned char *ctr;
++    unsigned char *ctr = NULL;
+-- 
+2.39.5

@@ -1,0 +1,55 @@
+name: rp-l2tp async signal flag regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/rp-l2tp-signal-flags.yml"
+      - "scripts/check_rp_l2tp_signal_flags.py"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/event_sig.c"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/event.c"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/rp_l2tp_select_retry_policy.h"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/tests/select_retry_policy.c"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/event_signal_flag_policy.h"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/rp_l2tp_signal_pipe_policy.h"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/tests/rp_l2tp_signal_pipe_policy.c"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/Makefile.in"
+      - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/tests/event_signal_flag_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  signal-flags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile signal flag policy with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/tests/event_signal_flag_policy.c \
+            -o /tmp/rp-l2tp-signal-flag-policy
+      - name: Exercise signal flag policy
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/rp-l2tp-signal-flag-policy
+      - name: Compile and exercise signal-pipe errno regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/tests/rp_l2tp_signal_pipe_policy.c \
+            -o /tmp/rp-l2tp-signal-pipe-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 /tmp/rp-l2tp-signal-pipe-policy
+      - name: Compile and exercise select EINTR retry regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/libevent/tests/select_retry_policy.c \
+            -o /tmp/rp-l2tp-select-retry-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 /tmp/rp-l2tp-select-retry-policy
+      - name: Verify production signal event integration and build dependency
+        run: python3 scripts/check_rp_l2tp_signal_flags.py

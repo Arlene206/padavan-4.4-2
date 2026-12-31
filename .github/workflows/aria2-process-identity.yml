@@ -1,0 +1,44 @@
+name: Aria2 executable identity lifecycle regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/aria2-process-identity.yml"
+      - "scripts/check_aria2_process_identity.py"
+      - "trunk/user/aria2/aria.sh"
+      - "trunk/configs/boards/busybox.config"
+      - "trunk/user/aria2/tests/aria2_process_identity.sh"
+      - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
+      - "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/aria2-process-identity.yml"
+      - "scripts/check_aria2_process_identity.py"
+      - "trunk/user/aria2/aria.sh"
+      - "trunk/configs/boards/busybox.config"
+      - "trunk/user/aria2/tests/aria2_process_identity.sh"
+      - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
+      - "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  aria2-process-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax
+        run: |
+          sh -n trunk/user/aria2/aria.sh
+          sh -n trunk/user/aria2/tests/aria2_process_identity.sh
+          sh -n trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh
+          sh -n trunk/user/scripts/tests/optware_lifecycle_lock.sh
+      - name: Check PID identity source contract
+        run: python3 scripts/check_aria2_process_identity.py
+      - name: Exercise shared Optware lifecycle lock ownership and contention
+        run: sh trunk/user/scripts/tests/optware_lifecycle_lock.sh
+      - name: Exercise Aria2 process lifecycle and PID reuse race
+        run: sh trunk/user/aria2/tests/aria2_process_identity.sh

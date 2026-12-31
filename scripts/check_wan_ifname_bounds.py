@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Check bounded WAN interface-name handling at every RC call site."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RC = ROOT / "trunk/user/rc/src"
+
+policy = (RC / "wan_ifname_policy.h").read_text()
+net_wan = (RC / "net_wan.c").read_text()
+services = (RC / "services_ex.c").read_text()
+firewall = (RC / "firewall_ex.c").read_text()
+network = (RC / "net.c").read_text()
+ppp = (RC / "net_ppp.c").read_text()
+rc_header = (RC / "rc.h").read_text()
+
+assert "wan_ifname_copy(char *destination, size_t destination_size" in policy
+assert "length == destination_size" in policy
+assert "c == '_' || c == '-' || c == '.'" in policy
+# These are virtual /proc/sys/net/*/conf selectors, never WAN devices.
+assert 'strcmp(source, "all") == 0' in policy
+assert 'strcmp(source, "default") == 0' in policy
+test_source = (RC / "tests/wan_ifname_policy.c").read_text()
+assert '"all"' in test_source and '"default"' in test_source
+
+wan_start_at = net_wan.index("\nstart_wan_internal(int *remote_service_status_out)\n{")
+wan_start_end = net_wan.index("\nint\nstart_wan_with_remote_service_status", wan_start_at)
+wan_start = net_wan[wan_start_at:wan_start_end]
+wan_start_compact = " ".join(wan_start.split())
+assert "char wan_ifname[16], wan_ifname_nvram[16];" in wan_start
+assert "get_wan_unit_value_copy_status( unit, \"ifname\", wan_ifname_nvram, sizeof(wan_ifname_nvram))" in wan_start_compact
+assert "wan_ifname_copy( wan_ifname, sizeof(wan_ifname), wan_ifname_nvram)" in wan_start_compact
+assert "wan_start_status = rc_first_service_start_status( wan_start_status, ifname_status);" in wan_start_compact
+assert "cannot read configured interface name" in wan_start
+assert "invalid configured interface name" in wan_start
+assert '"aborting WAN setup for unit %d: invalid configured interface name (status=%d)", unit, ifname_status)' in wan_start_compact
+assert "if (!wan_ifname_nvram[0]) continue;" in wan_start_compact
+assert wan_start.index('get_wan_unit_value_copy_status(') < wan_start.index('if (!wan_ifname_nvram[0])') < wan_start.index('wan_ifname_copy(') < wan_start.index('ifconfig(wan_ifname, IFUP')
+assert "get_man_ifname(unit)" not in wan_start
+
+wan_start = net_wan.index("get_wan_ifname(char wan_ifname[16])")
+wan_end = net_wan.index("\n}\n", wan_start)
+wan_get = net_wan[wan_start:wan_end]
+assert "wan_ifname_copy(wan_ifname, 16, ifname)" in wan_get
+assert "strcpy(wan_ifname" not in wan_get
+wan_get_compact = " ".join(wan_get.split())
+assert "if (ifname == man_ifname)" in wan_get
+assert "get_wan_unit_value_copy_status( unit, \"ifname\", man_ifname_nvram, sizeof(man_ifname_nvram))" in wan_get_compact
+assert "wan_ifname_copy( man_ifname, sizeof(man_ifname), man_ifname_nvram)" in wan_get_compact
+assert "get_man_ifname(unit)" not in wan_get
+assert "man_ifname_value" not in wan_get
+manual_ifname_gate_at = wan_get_compact.index("if (ifname == man_ifname)")
+manual_ifname_read_at = wan_get_compact.index("get_wan_unit_value_copy_status( unit, \"ifname\", man_ifname_nvram, sizeof(man_ifname_nvram))")
+manual_ifname_read_error_at = wan_get_compact.index("if (status != 0)", manual_ifname_read_at)
+manual_ifname_copy_at = wan_get_compact.index("wan_ifname_copy( man_ifname, sizeof(man_ifname), man_ifname_nvram)")
+manual_ifname_copy_error_at = wan_get_compact.index("if (status != 0)", manual_ifname_copy_at)
+final_ifname_copy_at = wan_get_compact.index("wan_ifname_copy(wan_ifname, 16, ifname)")
+assert wan_get_compact.index("if (is_usb_modem)") < manual_ifname_gate_at
+assert wan_get_compact.index("get_wan_unit_proto_checked_status(") < manual_ifname_gate_at
+assert manual_ifname_gate_at < manual_ifname_read_at < manual_ifname_read_error_at < manual_ifname_copy_at < manual_ifname_copy_error_at < final_ifname_copy_at
+assert "errno = status;" in wan_get
+assert "int get_wan_ifname(char wan_ifname[16]);" in rc_header
+
+assert "ret = get_wan_ifname(wan_ifname);" in services
+assert "miniupnpd start aborted: invalid WAN interface name" in services
+assert "config.wan_ifname = wan_ifname;" in services
+assert "interface_status = get_wan_ifname(wan_ifname);" in services
+services_compact = " ".join(services.split())
+assert "wan_ifname_copy(wan_ifname, sizeof(wan_ifname), management_ifname)" in services_compact
+assert "strcpy(wan_ifname, get_man_ifname(0))" not in services
+assert services.count("if (interface_status != 0)") >= 2
+
+assert "status = get_wan_ifname(wan_if);" in firewall
+assert "No safe WAN interface token; refusing firewall rebuild (status=%d)" in firewall
+assert "if (status != 0)" in firewall
+
+assert '#include "wan_ifname_policy.h"' in ppp
+ppp_option_policy = (RC / "ppp_wan_option_policy.h").read_text()
+ppp_start = ppp.index("launch_wan_pppd_locked(int unit, int wan_proto,")
+ppp_launch = ppp[ppp_start:]
+ppp_compact = " ".join(ppp_launch.split())
+assert "char pppoe_ifname[16];" in ppp_launch
+assert "pppoe_ifname_nvram" not in ppp_launch
+snapshot_read = ppp_compact.index("ppp_wan_option_config_snapshot_read(")
+ppp_validate = ppp_compact.index('saved_errno = wan_ifname_snapshot_status( 0, text_values.interface_name, pppoe_ifname, sizeof(pppoe_ifname));')
+ppp_error = ppp_compact.index("if (saved_errno != 0)", ppp_validate)
+ppp_generation = ppp_compact.index("ppp_wan_session_generation_change(")
+ppp_options_open = ppp_compact.index("ppp_options_file_open(options)")
+assert snapshot_read < ppp_validate < ppp_error < ppp_generation < ppp_options_open
+assert "get_man_ifname(unit)" not in ppp_compact
+assert 'fprintf(fp, "nic-%s\\n", pppoe_ifname);' in ppp_launch
+assert 'fprintf(fp, "nic-%s\\n", get_man_ifname(unit));' not in ppp_launch
+assert 'char interface_name[16];' in ppp_option_policy
+text_start = ppp_option_policy.index("ppp_wan_option_text_values_read(")
+text_end = ppp_option_policy.index("typedef int (*ppp_wan_option_transaction_fn)", text_start)
+text_policy = ppp_option_policy[text_start:text_end]
+pppoe_gate = text_policy.index("if (is_pppoe)")
+ifname_read = text_policy.index('PPP_WAN_READ_TEXT("ifname", interface_name)')
+assert pppoe_gate < ifname_read
+assert "test_checked_snapshot_preserves_read_failures" in (RC / "tests/wan_ifname_policy.c").read_text()
+
+assert '#include "wan_ifname_policy.h"' in network
+relay_start = network.index("set_passthrough_pppoe(int is_on)")
+relay_end = network.index("\n}\n", relay_start)
+relay = network[relay_start:relay_end]
+relay_compact = " ".join(relay.split())
+assert "int interface_read_status;" in relay
+assert "char relay_ifname[16], relay_ifname_nvram[16];" in relay
+relay_read = relay_compact.index('interface_read_status = get_wan_unit_value_copy_status( 0, "ifname", relay_ifname_nvram, sizeof(relay_ifname_nvram));')
+relay_validate = relay_compact.index('interface_status = pppoe_relay_interface_snapshot_status( interface_read_status, relay_ifname_nvram, relay_ifname, sizeof(relay_ifname));')
+relay_error = relay_compact.index("if (interface_status != 0)", relay_validate)
+relay_launch = relay_compact.index('eval("/usr/sbin/pppoe-relay"')
+assert relay_read < relay_validate < relay_error < relay_launch
+assert "get_man_ifname(0)" not in relay_compact
+assert 'eval("/usr/sbin/pppoe-relay", "-C", IFNAME_BR, "-S", relay_ifname)' in relay_compact
+assert 'eval("/usr/sbin/pppoe-relay", "-C", IFNAME_BR, "-S", get_man_ifname(0))' not in relay_compact
+
+relay_policy = (RC / "pppoe_relay_policy.h").read_text()
+relay_policy_compact = " ".join(relay_policy.split())
+assert "return wan_ifname_snapshot_status(read_status, value, destination, destination_size);" in relay_policy_compact
+snapshot_start = policy.index("wan_ifname_snapshot_status(")
+snapshot_end = policy.index("\n}", snapshot_start)
+snapshot = policy[snapshot_start:snapshot_end]
+assert "read_status > 0 ? read_status : EIO" in snapshot
+# WAN DHCP renewal and release must be bound to the same configured
+# interface used by start_udhcpc_wan(), not just a PID-file path/name.
+signal_start = net_wan.index("\nstatic int\nsignal_udhcpc_wan(")
+signal_end = net_wan.index("\nint renew_udhcpc_wan(int unit)", signal_start)
+signal_helper = net_wan[signal_start:signal_end]
+signal_compact = "".join(signal_helper.split())
+assert "wan_udhcpc_read_expected_ifname(unit,wan_ifname)" in signal_compact
+assert "signal_services_with_pidfiles_argv2(" in signal_compact
+assert 'pidfiles,"udhcpc",wan_ifname,signal_number' in signal_compact
+assert 'signal_number!=SIGUSR1&&signal_number!=SIGUSR2' in signal_compact
+assert "process_pidfile_signal(" not in signal_helper
+renew_start = net_wan.index("\nint renew_udhcpc_wan(int unit)")
+release_start = net_wan.index("\nint release_udhcpc_wan(int unit)", renew_start)
+stop_start = net_wan.index("\nint stop_udhcpc_wan(int unit)", release_start)
+renew_body = net_wan[renew_start:release_start]
+release_body = net_wan[release_start:stop_start]
+assert "signal_udhcpc_wan(unit,SIGUSR1)" in "".join(renew_body.split())
+assert "signal_udhcpc_wan(unit,SIGUSR2)" in "".join(release_body.split())
+assert "process_pidfile_signal(" not in renew_body + release_body
+
+print("WAN interface-name bounds and PPPoE configuration/argv contracts: PASS")

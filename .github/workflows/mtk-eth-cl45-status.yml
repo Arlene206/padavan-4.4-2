@@ -1,0 +1,533 @@
+name: MediaTek Ethernet MDIO and register-map status regressions
+
+on:
+  push:
+    paths:
+      - ".github/workflows/mtk-eth-cl45-status.yml"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_restart_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_sgmii.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_rgmii_clock_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/mtk-eth-cl45-status.yml"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_restart_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_sgmii.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_rgmii_clock_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  mtk-cl45-status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run Clause 45 MDIO transaction regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c \
+            -o /tmp/mtk-mdio-cl45-policy
+          /tmp/mtk-mdio-cl45-policy
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c \
+            -o /tmp/mtk-ethsys-regmap-policy
+          /tmp/mtk-ethsys-regmap-policy
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c \
+            -o /tmp/mtk-eth-path-regmap-policy
+          /tmp/mtk-eth-path-regmap-policy
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c \
+            -o /tmp/mtk-rgmii-clock-policy
+          /tmp/mtk-rgmii-clock-policy
+          cc -std=gnu89 -Wall -Wextra -Werror trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c -o /tmp/mtk-eth-mac-id-policy
+          /tmp/mtk-eth-mac-id-policy
+          cc -std=gnu89 -Wall -Wextra -Werror trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c -o /tmp/mtk-eth-restart-policy
+          /tmp/mtk-eth-restart-policy
+      - name: Verify production callers preserve MDIO failures
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/linux-4.4.x/drivers/net/ethernet/mediatek")
+          source = (root / "mtk_eth_soc.c").read_text()
+          source_header = (root / "mtk_eth_soc.h").read_text()
+          policy = (root / "mtk_mdio_clause45_policy.h").read_text()
+          test = (root / "tests/mtk_mdio_clause45_policy.c").read_text()
+          regmap_policy = (root / "mtk_ethsys_regmap_policy.h").read_text()
+          regmap_test = (root / "tests/mtk_ethsys_regmap_policy.c").read_text()
+          path_source = (root / "mtk_eth_path.c").read_text()
+          path_policy = (root / "mtk_eth_path_regmap_policy.h").read_text()
+          path_test = (root / "tests/mtk_eth_path_regmap_policy.c").read_text()
+          sgmii_source = (root / "mtk_sgmii.c").read_text()
+          rgmii_policy = (root / "mtk_rgmii_clock_policy.h").read_text()
+          rgmii_test = (root / "tests/mtk_rgmii_clock_policy.c").read_text()
+          mac_id_policy = (root / "mtk_eth_mac_id_policy.h").read_text()
+          mac_id_test = (root / "tests/mtk_eth_mac_id_policy.c").read_text()
+          restart_policy = (root / "mtk_eth_restart_policy.h").read_text()
+          restart_test = (root / "tests/mtk_eth_restart_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          checked_read = function_body(
+              source,
+              "mtk_mdio_read_checked(struct mtk_eth *eth, int phy_addr, int phy_reg,")
+          assert "return -ETIMEDOUT;" in checked_read
+          assert "mtk_r32(eth, MTK_PHY_IAC) & 0xffff" in checked_read
+
+          read_adapter = function_body(
+              source,
+              "mtk_mdio_clause45_read(void *context, unsigned int port,")
+          write_adapter = function_body(
+              source,
+              "mtk_mdio_clause45_write(void *context, unsigned int port,")
+          assert "mtk_mdio_read_checked(" in read_adapter
+          assert "_mtk_mdio_read(" not in read_adapter
+          assert "_mtk_mdio_write(" in write_adapter
+          assert "return -ETIMEDOUT;" in write_adapter
+
+          indirect_read = function_body(
+              source,
+              "mtk_cl45_ind_read(struct mtk_eth *eth, u32 port, u32 devad,")
+          indirect_write = function_body(
+              source,
+              "mtk_cl45_ind_write(struct mtk_eth *eth, u32 port, u32 devad,")
+          for body in (indirect_read, indirect_write):
+              assert "!eth || !eth->mii_bus" in body
+              assert "mutex_lock(&eth->mii_bus->mdio_lock)" in body
+              assert "mutex_unlock(&eth->mii_bus->mdio_lock)" in body
+              assert "return status;" in body
+          assert "mtk_mdio_clause45_indirect_read(" in indirect_read
+          assert "mtk_mdio_clause45_indirect_write(" in indirect_write
+          assert "_mtk_mdio_write(" not in indirect_read + indirect_write
+          assert "_mtk_mdio_read(" not in indirect_read + indirect_write
+
+          link_adjust = function_body(source, "mtk_phy_link_adjust(struct net_device *dev)")
+          assert "eee_status = mtk_cl45_ind_read(" in link_adjust
+          compact_link_adjust = " ".join(link_adjust.split())
+          assert "mtk_cl45_ind_read( eth, dev->phydev->addr, MDIO_MMD_AN, MDIO_AN_EEE_ADV" in compact_link_adjust
+          assert "mtk_cl45_ind_read( eth, dev->phydev->addr, MDIO_MMD_AN, MDIO_AN_EEE_LPABLE" in compact_link_adjust
+          assert compact_link_adjust.count("mtk_cl45_ind_read( eth, dev->phydev->addr, MDIO_MMD_AN,") == 2
+          assert "mtk_cl45_ind_read( eth, 0, MDIO_MMD_AN," not in compact_link_adjust
+          assert "if (eee_status == 0)" in link_adjust
+          assert "failed to read EEE advertisement via Clause 45 MDIO" in link_adjust
+          assert "if (eee_status == 0) {" in link_adjust
+          for marker in (
+              "test_read_stops_at_each_failed_phase_and_clears_output",
+              "test_write_stops_at_each_failed_phase",
+              "test_read_runs_one_complete_clause45_transaction",
+              "test_write_runs_one_complete_clause45_transaction",
+          ):
+              assert marker in test
+          assert "return ops->write(context, port, data_reg, value);" in policy
+          mt7621_adjust = function_body(
+              source,
+              "mt7621_gmac0_rgmii_adjust(struct mtk_eth *eth,")
+          rgmii_adjust = function_body(
+              source,
+              "mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)")
+          assert "if (ret)" in mt7621_adjust
+          assert "regmap_" in mt7621_adjust
+          assert "return ret;" in mt7621_adjust
+          assert "mtk_rgmii_clock_configure(" in rgmii_adjust
+          assert "return ret;" in rgmii_adjust
+
+          regmap_update_adapter = function_body(
+              source,
+              "mtk_ethsys_regmap_update_bits(void *context, unsigned int reg,")
+          assert "return regmap_update_bits(" in regmap_update_adapter
+          trigger_workflow = Path(".github/workflows/mtk-eth-cl45-status.yml").read_text()
+          newline = chr(10)
+          push_paths = trigger_workflow.split(
+              "  push:" + newline + "    paths:" + newline, 1)[1].split(
+                  newline + "  pull_request:", 1)[0]
+          pull_request_paths = trigger_workflow.split(
+              "  pull_request:" + newline + "    paths:" + newline, 1)[1].split(
+                  newline + "jobs:", 1)[0]
+          required_paths = (
+              ".github/workflows/mtk-eth-cl45-status.yml",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_rgmii_clock_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_restart_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c",
+          )
+          for path in required_paths:
+              quoted_path = '"' + path + '"'
+              assert push_paths.count(quoted_path) == 1, "missing/duplicate push filter: " + path
+              assert pull_request_paths.count(quoted_path) == 1, "missing/duplicate PR filter: " + path
+
+          link_adjust = function_body(
+              source, "mtk_phy_link_adjust(struct net_device *dev)")
+          assert "mtk_ethsys_regmap_update_bits_checked(" in link_adjust
+          assert "if (ret)" in link_adjust
+          assert "netif_carrier_off(dev);" in link_adjust
+          assert "regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);" not in link_adjust
+          assert "regmap_write(eth->ethsys, ETHSYS_SYSCFG0, val);" not in link_adjust
+          assert "return ops->update_bits(context, reg, mask, value);" in regmap_policy
+          assert "test_update_failure_is_returned_without_claiming_success" in regmap_test
+          reset_body = function_body(source, "ethsys_reset(struct mtk_eth *eth,")
+          assert reset_body.count("ret = regmap_update_bits(") == 2
+          assert reset_body.count("if (ret)") == 2
+          assert reset_body.index("if (ret)") < reset_body.index("usleep_range")
+          assert reset_body.index("usleep_range") < reset_body.rindex("if (ret)")
+          assert "return ret;" in reset_body
+
+          init_body = function_body(source, "mtk_hw_init(struct mtk_eth *eth)")
+          for marker in (
+              "ret = pm_runtime_get_sync(eth->dev);",
+              "pm_runtime_put_noidle(eth->dev);",
+              "ret = ethsys_reset(eth, RSTCTRL_FE);",
+              "ret = ethsys_reset(eth, RSTCTRL_PPE);",
+              "ret = regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);",
+              "ret = regmap_write(eth->ethsys, ETHSYS_SYSCFG0, val);",
+              "ret = regmap_write(eth->pctl, GPIO_DRV_SEL10, 0xa00);",
+              "ret = regmap_write(eth->pctl, GPIO_OD33_CTRL8, 0x5);",
+              "ret = regmap_write(eth->pctl, GPIO_BIAS_CTRL, 0x0);",
+              "mtk_clk_disable(eth);",
+              "pm_runtime_disable(eth->dev);",
+              "clear_bit(MTK_HW_INIT, &eth->state);",
+          ):
+              assert marker in init_body, "missing init rollback contract: " + marker
+          assert init_body.count("if (ret)") >= 8
+
+          phy_connect_body = function_body(source, "mtk_phy_connect(struct net_device *dev)")
+          assert "err = of_phy_register_fixed_link(mac->of_node);" in phy_connect_body
+          assert "if (err)" in phy_connect_body
+          assert "err = mtk_phy_link_connect_node(eth, mac, np);" in phy_connect_body
+          assert "return err;" in phy_connect_body
+          assert "return -EINVAL;" not in phy_connect_body
+          assert "of_node_put(np);" in phy_connect_body
+
+          link_connect_body = function_body(
+              source, "mtk_phy_link_connect_node(struct mtk_eth *eth, struct mtk_mac *mac,")
+          assert "of_phy_connect(eth->netdev[mac->id], phy_node," in link_connect_body
+          assert "mtk_phy_link_adjust, 0, phy_mode" in link_connect_body
+
+          assert "mac->phymode = phy_mode;" in link_connect_body
+          assert link_connect_body.index("mac->phymode = phy_mode;") < link_connect_body.index("of_phy_connect(")
+          phy_config_body = function_body(source, "mtk_phy_configure(struct net_device *dev)")
+          assert "phydev->autoneg = AUTONEG_ENABLE;" in phy_config_body
+          assert "phydev->speed = 0;" in phy_config_body
+          assert "phydev->duplex = 0;" in phy_config_body
+          assert "phydev->advertising = phydev->supported | ADVERTISED_Autoneg;" in phy_config_body
+          assert "return phy_start_aneg(phydev);" in phy_config_body
+          assert "phy_start_aneg(dev->phydev);" not in source
+          assert "err = mtk_phy_configure(dev);" in phy_connect_body
+          assert phy_connect_body.index("mtk_phy_configure(dev)") < phy_connect_body.index("of_node_put(np);")
+          assert "if (dev->phydev)" in phy_connect_body
+          assert "mtk_phy_print_status" not in source
+          assert "static int mtk_phy_connect_node(" not in source
+          assert "static void mtk_phy_print_status(" not in source
+          open_body = function_body(source, "mtk_open(struct net_device *dev)")
+          reconnect = open_body.index('of_parse_phandle(mac->of_node, "phy-link-handle", 0)')
+          disconnect = open_body.index("phy_disconnect(dev->phydev)", reconnect)
+          connect = open_body.index("err = mtk_phy_link_connect_node(eth, mac, np);", reconnect)
+          release_node = open_body.index("of_node_put(np);", connect)
+          failed_connect = open_body.index("if (err)", release_node)
+          failed_return = open_body.index("return err;", failed_connect)
+          dma_start = open_body.index("mtk_start_dma(eth)")
+          phy_start = open_body.index("phy_start(dev->phydev)")
+          assert reconnect < disconnect < connect < release_node < failed_connect < failed_return < dma_start < phy_start
+          assert open_body.count("of_node_put(np);") == 1
+
+          configure_runtime = open_body.index("err = mtk_phy_configure(dev);")
+          configure_error = open_body.index("if (err)", configure_runtime)
+          cleanup_runtime = open_body.index("phy_disconnect(dev->phydev)", configure_error)
+          retry_clear = open_body.index("mac->phy_init_retry = false;", cleanup_runtime)
+          assert release_node < configure_runtime < configure_error < cleanup_runtime < retry_clear < dma_start
+          assert "if (!err)" in open_body[connect:configure_runtime]
+          assert "mtk_phy_link_connect_node(eth, mac, np);" in open_body
+          pending_body = function_body(source, "mtk_pending_work(struct work_struct *work)")
+          assert '#include "mtk_eth_restart_policy.h"' in source
+          assert "mtk_eth_restart_eligible(" in pending_body
+          assert "netif_running(eth->netdev[i])" in pending_body
+          close_index = pending_body.index("dev_close(eth->netdev[i]);")
+          assert pending_body.index("mtk_eth_restart_eligible(") < close_index
+          assert close_index < pending_body.index("__set_bit(i, &restart);")
+          assert "mtk_stop(eth->netdev[i]);" not in pending_body
+          assert "return netdev_present && interface_running;" in restart_policy
+          assert "return first_error ? first_error : status;" in restart_policy
+          assert "test_restart_first_error_keeps_the_first_failure" in restart_test
+          open_body = function_body(source, "mtk_open(struct net_device *dev)")
+          stop_body = function_body(source, "mtk_stop(struct net_device *dev)")
+          mac_struct = source_header[source_header.index("struct mtk_mac {"):source_header.index("};", source_header.index("struct mtk_mac {"))]
+          assert "bool\t\t\t\tdma_refcnt_held;" in mac_struct
+          assert "bool\t\t\t\tphy_init_retry;" in mac_struct
+          assert open_body.index("atomic_inc(&eth->dma_refcnt);") < open_body.index("mac->dma_refcnt_held = true;")
+          assert "if (dev->phydev)" in stop_body
+          assert stop_body.index("mtk_eth_dma_refcnt_release_eligible(mac->dma_refcnt_held)") < stop_body.index("atomic_dec_and_test(&eth->dma_refcnt)")
+          assert stop_body.index("mac->dma_refcnt_held = false;") < stop_body.index("atomic_dec_and_test(&eth->dma_refcnt)")
+          assert "mtk_eth_restart_eligible(1, 0)" in restart_test
+          pinctrl_start = pending_body.index("err = pinctrl_select_state(")
+          pinctrl_failure = pending_body.index("if (err)", pinctrl_start)
+          pinctrl_exit = pending_body.index("goto out_unlock;", pinctrl_failure)
+          hardware_init = pending_body.index("err = mtk_hw_init(eth);")
+          assert pinctrl_start < pinctrl_failure < pinctrl_exit < hardware_init
+          assert "failed to restore default pinctrl state" in pending_body
+          init_call = pending_body.index("err = mtk_hw_init(eth);")
+          failed_init_gate = pending_body.index("if (err)", init_call)
+          failed_init_exit = pending_body.index("goto out_unlock;", failed_init_gate)
+          phy_loop_start = pending_body.index("if (!test_bit(i, &restart))", failed_init_exit)
+          phy_loop_end = pending_body.index("/* restart DMA and enable IRQs */", phy_loop_start)
+          phy_loop = pending_body[phy_loop_start:phy_loop_end]
+          phy_init = phy_loop.index("phy_init_hw(")
+          phy_ready = phy_loop.index("mtk_eth_restart_phy_ready(")
+          skip_failed_phy = phy_loop.index("__clear_bit(i, &restart);", phy_ready)
+          reopen = pending_body.index("err = dev_open(eth->netdev[i]);")
+          assert failed_init_gate < failed_init_exit < phy_loop_start < reopen
+          assert 0 <= phy_init < phy_ready < skip_failed_phy < len(phy_loop)
+          assert "if (!test_bit(i, &restart))" in phy_loop
+          assert "phy_present = !!(eth->netdev[i] && eth->netdev[i]->phydev);" in phy_loop
+          assert "if (!eth->mac[i] || !eth->netdev[i] || !phy_present)" in phy_loop
+          assert "else if (fixed_link)" in phy_loop
+          assert "eth->mac[i]->phy_init_retry = !!err;" in phy_loop
+          assert "eth->mac[i]->phy_init_retry = false;" in phy_loop
+          assert "test_manual_open_retries_failed_phy_initialization_before_dma" in restart_test
+          assert "return retry_pending ? retry_status : 0;" in restart_policy
+          assert "return !hw_init_complete;" in restart_policy
+          assert "test_manual_open_retries_failed_hardware_initialization_before_dma" in restart_test
+
+          assert "dma_resources_allocated;" in source_header
+          dma_wait_body = function_body(source, "mtk_dma_busy_wait(struct mtk_eth *eth)")
+          assert "MTK_QDMA_GLO_CFG" in dma_wait_body
+          assert "MTK_PDMA_GLO_CFG" in dma_wait_body
+          assert "return -EBUSY;" in dma_wait_body
+          stop_dma_body = function_body(source, "mtk_stop_dma(struct mtk_eth *eth, u32 glo_cfg)")
+          assert "return -ETIMEDOUT;" in stop_dma_body
+          assert "if (!(val & (MTK_TX_DMA_BUSY | MTK_RX_DMA_BUSY)))" in stop_dma_body
+          start_dma_body = function_body(source, "mtk_start_dma(struct mtk_eth *eth)")
+          assert "if (eth->dma_resources_allocated)" in start_dma_body
+          assert "mtk_eth_dma_resources_reusable(" in start_dma_body
+          assert start_dma_body.index("mtk_dma_busy_wait(eth)") < start_dma_body.index("mtk_dma_free(eth)")
+          assert "eth->dma_resources_allocated = true;" in start_dma_body
+          dma_free_body = function_body(source, "mtk_dma_free(struct mtk_eth *eth)")
+          assert "eth->dma_resources_allocated = false;" in dma_free_body
+          assert "mtk_eth_dma_resources_can_release(" in stop_body
+          assert "retaining descriptor memory for retry" in stop_body
+          assert stop_body.index("mtk_stop_dma(eth, MTK_QDMA_GLO_CFG)") < stop_body.index("mtk_dma_free(eth)")
+          assert stop_body.index("mtk_stop_dma(eth, MTK_PDMA_GLO_CFG)") < stop_body.index("mtk_dma_free(eth)")
+          reset_release = pending_body.index("if (eth->dma_resources_allocated)")
+          reset_wait = pending_body.index("mtk_dma_busy_wait(eth)", reset_release)
+          reset_free = pending_body.index("mtk_dma_free(eth)", reset_wait)
+          reset_deinit = pending_body.index("mtk_hw_deinit(eth)")
+          assert reset_release < reset_wait < reset_free < reset_deinit
+          remove_body = function_body(source, "mtk_remove(struct platform_device *pdev)")
+          remove_release = remove_body.index("if (eth->dma_resources_allocated)")
+          remove_wait = remove_body.index("mtk_dma_busy_wait(eth)", remove_release)
+          remove_free = remove_body.index("mtk_dma_free(eth)", remove_wait)
+          remove_deinit = remove_body.index("mtk_hw_deinit(eth)")
+          assert remove_release < remove_wait < remove_free < remove_deinit
+          assert "ethsys_reset(eth, RSTCTRL_FE)" in remove_body
+          assert "ethsys_reset(eth, RSTCTRL_PPE)" in remove_body
+          assert "leaking descriptor and packet memory for safety" in remove_body
+          assert "return -EBUSY;" not in remove_body
+          assert remove_body.index("mtk_hw_deinit(eth)") < remove_body.index("mtk_cleanup(eth)")
+          assert "mtk_eth_dma_resources_can_release" in restart_policy
+          assert "mtk_eth_dma_resources_reusable" in restart_policy
+          for marker in (
+              "test_dma_ring_release_requires_both_engines_to_be_idle",
+              "test_retained_dma_rings_are_reused_only_after_quiescence",
+          ):
+              assert marker in restart_test
+          assert "test_phy_reinitialization_gates_only_requested_interfaces" in restart_test
+          assert "return restart_requested && phy_present && phy_init_status == 0;" in restart_policy
+
+          assert "return phy_present ? 0 : -ENODEV;" in restart_policy
+          assert "test_missing_phy_device_returns_enodev" in restart_test
+          uninit_body = function_body(source, "mtk_uninit(struct net_device *dev)")
+          ioctl_body = function_body(source, "mtk_do_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)")
+          get_settings_body = function_body(source, "mtk_get_link_ksettings(struct net_device *ndev,")
+          set_settings_body = function_body(source, "mtk_set_link_ksettings(struct net_device *ndev,")
+          nway_body = function_body(source, "mtk_nway_reset(struct net_device *dev)")
+          get_link_body = function_body(source, "mtk_get_link(struct net_device *dev)")
+          assert "if (dev->phydev && mac->phy_init_retry)" in open_body
+          assert "err = phy_init_hw(dev->phydev);" in open_body
+          assert "mtk_eth_phy_open_status(!!dev->phydev," in open_body
+          hw_init_gate = open_body.index("mtk_eth_hw_init_required(test_bit(MTK_HW_INIT, &eth->state))")
+          pinctrl_retry = open_body.index("pinctrl_select_state(", hw_init_gate)
+          pinctrl_failure = open_body.index("if (err)", pinctrl_retry)
+          pinctrl_return = open_body.index("return err;", pinctrl_failure)
+          hardware_retry = open_body.index("err = mtk_hw_init(eth);", pinctrl_return)
+          hardware_failure = open_body.index("if (err)", hardware_retry)
+          hardware_return = open_body.index("return err;", hardware_failure)
+          assert hardware_retry < hardware_failure < hardware_return < reconnect
+          assert "static int mtk_hw_init (struct mtk_eth *eth);" in source
+          assert hw_init_gate < pinctrl_retry < pinctrl_failure < pinctrl_return < hardware_retry < reconnect < dma_start
+          assert open_body.index("phy_init_hw(dev->phydev)") < open_body.index("mtk_eth_phy_open_status(") < dma_start
+          assert "mac->phy_init_retry = false;" in open_body
+          reconnect_retry_clear = open_body.index("mac->phy_init_retry = false;", release_node)
+          assert connect < reconnect_retry_clear < dma_start
+          assert "if (dev->phydev)" in uninit_body
+          assert uninit_body.index("if (dev->phydev)") < uninit_body.index("phy_disconnect(dev->phydev)")
+          assert "mtk_eth_phy_device_status(!!dev->phydev)" in ioctl_body
+          assert ioctl_body.index("mtk_eth_phy_device_status(!!dev->phydev)") < ioctl_body.index("phy_mii_ioctl(dev->phydev")
+          for body in (get_settings_body, set_settings_body, nway_body):
+              assert "mtk_eth_phy_device_status(" in body
+          assert "if (!dev->phydev)" in get_link_body
+          assert "return ethtool_op_get_link(dev);" in get_link_body
+          assert pending_body.count("first_error = mtk_eth_restart_record_error(first_error, err);") == 3
+          assert "if (first_error)" in pending_body and "err = first_error;" in pending_body
+          assert "mtk_open(" not in pending_body
+          assert "dev_close(eth->netdev[i]);" not in pending_body[reopen:]
+          assert "interface remains down" in pending_body
+          assert "out_unlock:" in pending_body
+
+          assert "test_checked_update_preserves_unrelated_fields" in regmap_test
+
+          for signature in (
+              "set_mux_gmac2_gmac0_to_gephy(",
+              "set_mux_u3_gmac2_to_qphy(",
+              "set_mux_gmac1_gmac2_to_sgmii_rgmii(",
+              "set_mux_gmac12_to_gephy_sgmii(",
+          ):
+              body = function_body(path_source, signature)
+              assert "mtk_eth_path_regmap_" in body
+              assert "return ret;" in body
+          for signature in (
+              "mtk_gmac_sgmii_path_setup(struct mtk_eth *eth,",
+          ):
+              body = function_body(path_source, signature)
+              assert body.count("mtk_eth_path_regmap_read_checked(") == 1
+              assert body.count("mtk_eth_path_regmap_update_bits_checked(") == 2
+              assert "if (err)" in body
+          for adapter_signature in (
+              "mtk_eth_path_regmap_read(void *context,",
+              "mtk_eth_path_regmap_update_bits(void *context,",
+          ):
+              body = function_body(path_source, adapter_signature)
+              assert "return regmap_" in body
+
+          mux_setup = function_body(path_source, "mtk_eth_mux_setup(struct mtk_eth *eth, int path)")
+          assert "err = mtk_eth_muxc[i].set_path(eth, path);" in mux_setup
+          assert "if (err)" in mux_setup
+          link_adjust = function_body(source, "mtk_phy_link_adjust(struct net_device *dev)")
+          assert "ret = mtk_setup_hw_path(eth, mac->id, mac->phymode);" in link_adjust
+          assert "if (ret)" in link_adjust
+          assert "failed to configure GMAC%u hardware path" in link_adjust
+          assert chr(92) * 2 + "n" not in link_adjust
+          assert "return ops->read(context, reg, value);" in path_policy
+          assert "return ops->update_bits(context, reg, mask, value);" in path_policy
+          assert chr(92) * 2 + "n" not in path_source
+          sgmii_init = function_body(sgmii_source, "mtk_sgmii_init(")
+          assert '#include "mtk_eth_path_regmap_policy.h"' in sgmii_source
+          assert "if (!ss || !r)" in sgmii_init
+          assert "of_node_put(np);" in sgmii_init
+          assert "PTR_ERR(ss->regmap[i])" in sgmii_init
+
+          for signature in (
+              "mtk_sgmii_regmap_read(void *context,",
+              "mtk_sgmii_regmap_write(void *context,",
+              "mtk_sgmii_regmap_update_bits(void *context,",
+          ):
+              adapter_body = function_body(sgmii_source, signature)
+              assert "return regmap_" in adapter_body
+          sgmii_an = function_body(
+              sgmii_source, "mtk_sgmii_setup_mode_an(struct mtk_sgmii *ss, int id)")
+          sgmii_force = function_body(
+              sgmii_source, "mtk_sgmii_setup_mode_force(struct mtk_sgmii *ss, int id)")
+          assert "mtk_sgmii_regmap_ops" in sgmii_an
+          assert "mtk_sgmii_regmap_ops" in sgmii_force
+          for body in (sgmii_an, sgmii_force):
+              assert "id < 0 || id >= MTK_MAX_DEVS" in body
+              assert "if (ret)" in body
+              assert "return ret;" in body
+              assert "regmap_read(" not in body
+              assert "regmap_write(" not in body
+          assert sgmii_an.count("mtk_eth_path_regmap_read_checked(") == 3
+          assert sgmii_an.count("mtk_eth_path_regmap_write_checked(") == 4
+          assert sgmii_force.count("mtk_eth_path_regmap_read_checked(") == 3
+          assert sgmii_force.count("mtk_eth_path_regmap_write_checked(") == 4
+          assert "return ops->write(context, reg, value);" in path_policy
+          assert "test_failed_write_status_is_preserved" in path_test
+          for marker in (
+              "test_failed_read_status_is_preserved_without_publishing_value",
+              "test_failed_update_status_is_preserved",
+              "test_successful_update_preserves_unrelated_bits",
+          ):
+              assert marker in path_test
+
+          add_mac = function_body(
+              source, "mtk_add_mac(struct mtk_eth *eth, struct device_node *np)")
+          assert '#include "mtk_eth_mac_id_policy.h"' in source
+          assert "of_property_read_u32(np, \"reg\", &id)" in add_mac
+          assert "mtk_eth_mac_id_is_valid(id, MTK_MAC_COUNT)" in add_mac
+          assert "of_get_property(np, \"reg\"" not in add_mac
+          assert add_mac.index("mtk_eth_mac_id_is_valid") < add_mac.index("eth->netdev[id]")
+          assert add_mac.index("mtk_eth_mac_id_is_valid") < add_mac.index("eth->mac[id]")
+          assert "return id < mac_count;" in mac_id_policy
+          assert "UINT_MAX" in mac_id_test
+          prepare = function_body(
+              source, "mtk_gmac0_prepare_trgmii_clock(void *context)")
+          set_rate = function_body(
+              source, "mtk_gmac0_set_trgmii_pll_rate(void *context, unsigned long rate)")
+          rollback = function_body(
+              source, "mtk_gmac0_rollback_trgmii_clock(void *context)")
+          publish = function_body(
+              source, "mtk_gmac0_publish_trgmii_registers(void *context, unsigned int speed)")
+          rgmii_adjust = function_body(
+              source, "mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)")
+          assert '#include "mtk_rgmii_clock_policy.h"' in source
+          assert "regmap_read(" in prepare and "regmap_update_bits(" in prepare
+          assert "previous_clock_selector" in prepare and "selector_saved" in prepare
+          assert "clk_set_rate(" in set_rate
+          assert "regmap_update_bits(" in rollback
+          assert "INTF_MODE" in publish and "TRGMII_RCK_CTRL" in publish
+          assert "TRGMII_TCK_CTRL" in publish
+          assert "mtk_rgmii_clock_configure(" in rgmii_adjust
+          assert "ops->rollback(context)" in rgmii_policy
+          assert "ops->publish(context, speed)" in rgmii_policy
+          for marker in (
+              "test_failed_selector_update_rolls_back_without_programming_pll",
+              "test_failed_pll_rate_rolls_back_before_skipping_register_publication",
+              "test_success_publishes_only_after_pll_rate_is_accepted",
+          ):
+              assert marker in rgmii_test
+          assert chr(92) * 2 + "n" not in prepare + set_rate + rollback + rgmii_adjust
+          assert chr(92) * 2 + chr(10) not in trigger_workflow
+          print("MediaTek Clause 45/REGMAP/path/RGMII status contract: PASS")
+          PY

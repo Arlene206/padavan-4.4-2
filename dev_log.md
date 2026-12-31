@@ -1,3 +1,10 @@
+## 2026-12-31 — Restore complete repository tree after commit-tree construction error
+
+- Parent `main` SHA: `89b4a508212dcc0ba0df93e752ed8116f651d29e`; intact source tree restored from parent `b2ad1de7621bc290034f8fc44fb1bf53406d5170`.
+- The preceding checker-only commit accidentally supplied an undefined base-tree SHA because the flattened commit connector response was read as though it had the raw Git commit nesting. GitHub therefore accepted a root tree containing only the two intended changed files rather than the full repository.
+- Rebuilt a complete tree from the intact `b2ad1de7621bc290034f8fc44fb1bf53406d5170` tree, carrying forward the checker and dev-log blobs from `89b4a508212dcc0ba0df93e752ed8116f651d29e`. The new commit is a child of `89b4a508212dcc0ba0df93e752ed8116f651d29e`, so history remains linear and all files from the prior tree are restored. No source files or branches were force-updated.
+- Verification required: confirm root tree contains the repository's normal top-level entries and that the restored WAN route workflow files are readable; then inspect exact-SHA Actions.
+
 ## 2026-12-31 — Update WAN VLAN regression for private interface-bound IPTV rollback
 
 - Beijing time: 2026-12-31 13:56 (UTC+8). Parent `main` SHA: `b2ad1de7621bc290034f8fc44fb1bf53406d5170`; resulting commit: THIS COMMIT.
