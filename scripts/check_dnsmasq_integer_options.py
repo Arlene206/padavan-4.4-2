@@ -156,7 +156,7 @@ assert "test_vlmcsd_selector_is_snapshotted_without_dhcp_server();" in TEST
 assert "test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled" in TEST
 assert "test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled();" in TEST
 assert "if(!is_ap_mode&&vlmcsd_mode==1)" in compact
-assert compact.index("srv-host=%s.%s,%s,%d") < compact.index("if(i_dhcp_enable){")
+assert compact.index("srv-host=%s.%s,%s,%d") < compact.index("is_dhcp_used=0;if(i_dhcp_enable){")
 assert '#include "samba_config_mode_policy.h"' in POLICY
 assert snapshot_call < fill_static
 
