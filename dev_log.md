@@ -1,3 +1,10 @@
+## 2026-12-31 — Keep AP-mode LAN static startup on one NVRAM generation
+
+- The P1 network-state review found that AP `start_lan()` snapshots `lan_ipaddr`, `lan_netmask`, `lan_domain` and `lan_proto_x` transactionally, but static setup then called `lan_up_manual()`, which independently captured `lan_gateway`, `lan_dns1` and `lan_dns2`. A configuration commit between those reads could configure br0 from one generation and its default route/resolver from another.
+- Extended the AP startup snapshot with the three resolver fields and pass those owned values to `lan_up_manual_with_snapshot()`. Kept the public two-argument `lan_up_manual()` wrapper; it still takes a checked three-field snapshot for compatibility callers. The startup helper does not re-read NVRAM.
+- Added a GNU89 fake-NVRAM regression that captures all seven fields in one begin/read/end transaction and injects a backend read failure at each of seven positions, asserting every destination is cleared rather than leaking a partial tuple. Strengthened `check_lan_dhcp_deconfig.py` to pin field order, count, handoff and the no-second-read contract.
+- Prior 009faa WAN DHCP callback regression/source job passed; its XY-C1 and DBDC production builds were in progress at last poll. Replacement exact-head Actions are pending on this source/test commit. No local compiler, firmware/TRX/artifact or hardware L4 claim is made.
+
 ## 2026-12-31 — Reconcile missing LAN DHCP default routes on unchanged renewals
 
 - Parent `d376d574dcf125be9b68fd275ce5ecd24194bd94` had 13/13 exact-head push workflows PASS. XY-C1 #53048609636 passed its host-side steps, but its production-input detector found no firmware source changes and skipped Build XY-C1, TRX verification and artifact upload; this was not a firmware L3 result.

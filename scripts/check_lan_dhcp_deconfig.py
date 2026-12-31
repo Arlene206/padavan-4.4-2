@@ -296,6 +296,23 @@ start_ifconfig = lan_start_body.index(
 )
 assert start_tuple_guard < start_ifconfig
 assert "refusing invalid static LAN address/netmask before interface activation" in lan_start_body
+lan_start_compact = "".join(lan_start_body.split())
+assert "structrc_wan_nvram_snapshot_fieldidentity_fields[7];" in lan_start_compact
+for index, key, destination in (
+    (2, "lan_domain", "lan_dname"),
+    (3, "lan_proto_x", "lan_proto_text"),
+    (4, "lan_gateway", "lan_gateway"),
+    (5, "lan_dns1", "lan_dns1"),
+    (6, "lan_dns2", "lan_dns2"),
+):
+    assert f'identity_fields[{index}].param_name="{key}";' in lan_start_compact
+    assert f'identity_fields[{index}].destination={destination};' in lan_start_compact
+assert "identity_count=7;" in lan_start_compact
+assert "rc_wan_nvram_copy_snapshot(identity_fields,identity_count," in lan_start_compact
+assert 'identity_fields[6].param_name="lan_dns2";' in lan_start_compact
+assert lan_start_compact.index('identity_fields[6].param_name="lan_dns2";') < lan_start_compact.index("rc_wan_nvram_copy_snapshot(identity_fields,identity_count,")
+assert "test_transactional_ap_lan_manual_startup_captures_one_generation" in nvram_snapshot_test
+assert "test_transactional_ap_lan_manual_startup_captures_one_generation();" in nvram_snapshot_test
 
 reset_lan_temp_body = c_function_body(lan, "reset_lan_temp_status(void)")
 reset_tuple_guard = reset_lan_temp_body.index(
@@ -1458,7 +1475,7 @@ protocol_match = 'lan_proto_status=rc_wan_nvram_match_status(0,lan_proto_text,"1
 protocol_resolve = 'lan_proto_status=lan_dhcp_ap_mode_resolve(lan_proto_status,lan_proto_dhcp,&lan_proto_dhcp);'
 protocol_error = "if(lan_proto_status!=0)"
 protocol_dhcp = "elseif(lan_proto_dhcp)"
-manual_setup = "operation_status=lan_up_manual(lan_ifname,lan_dname);"
+manual_setup = "operation_status=lan_up_manual_with_snapshot(lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2);"
 assert protocol_field in lan_start_compact
 assert identity_snapshot in lan_start_compact
 assert protocol_match in lan_start_compact
@@ -1517,28 +1534,37 @@ assert 'nvram_get_int("lan_dns_x")' not in auto_resolver
 assert 'nvram_safe_get("lan_dns1")' not in auto_resolver
 assert 'nvram_safe_get("lan_dns2")' not in auto_resolver
 assert "test_checked_integer_parser_rejects_malformed_and_overflow" in nvram_snapshot_test
-manual_start = c_function_body(lan, "lan_up_manual(char *lan_ifname, char *lan_dname)")
-manual_snapshot = manual_start.index("gateway_status = rc_wan_nvram_copy_snapshot(")
-manual_snapshot_failure = manual_start.index("if (gateway_status != 0)", manual_snapshot)
+manual_wrapper = c_function_body(lan, "lan_up_manual(char *lan_ifname, char *lan_dname)")
+manual_start = c_function_body(
+    lan, "lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,"
+)
+manual_wrapper_compact = "".join(manual_wrapper.split())
+manual_start_compact = "".join(manual_start.split())
+manual_snapshot = manual_wrapper.index("snapshot_status = rc_wan_nvram_copy_snapshot(")
+manual_snapshot_failure = manual_wrapper.index("if (snapshot_status != 0)", manual_snapshot)
+manual_delegation = manual_wrapper.index("return lan_up_manual_with_snapshot(")
 manual_lock = manual_start.index('lock = file_lock("resolv");')
 manual_route = manual_start.index("route_add(lan_ifname, 0,")
-assert manual_snapshot < manual_snapshot_failure < manual_lock < manual_route
+assert manual_snapshot < manual_snapshot_failure < manual_delegation
+assert manual_lock < manual_route
 for index, key, destination in (
     (0, "lan_gateway", "gateway_ip"),
     (1, "lan_dns1", "dns1_ip"),
     (2, "lan_dns2", "dns2_ip"),
 ):
-    assert f'resolver_fields[{index}].param_name = "{key}";' in manual_start
-    assert f'resolver_fields[{index}].destination = {destination};' in manual_start
-assert "lan_dhcp_snapshot_begin" in manual_start
-assert "lan_dhcp_snapshot_get" in manual_start
-assert "lan_dhcp_snapshot_end" in manual_start
+    assert f'resolver_fields[{index}].param_name = "{key}";' in manual_wrapper
+    assert f'resolver_fields[{index}].destination = {destination};' in manual_wrapper
+assert "lan_dhcp_snapshot_begin" in manual_wrapper
+assert "lan_dhcp_snapshot_get" in manual_wrapper
+assert "lan_dhcp_snapshot_end" in manual_wrapper
+assert "rc_wan_nvram_copy_snapshot" not in manual_start
+assert "resolver_ipv4_nameserver_is_usable(dns1_ip)" in manual_start
 assert 'nvram_safe_get("lan_dns1")' not in manual_start
 assert 'nvram_safe_get("lan_dns2")' not in manual_start
-assert 'rc_wan_nvram_copy_value( lan_nvram_get_checked, NULL, "lan_gateway"' not in compact(manual_start)
 assert "dhcp_lease_static_resolver_uses_gateway(" in manual_start
 assert "metadata_status = update_lan_status(0)" in manual_start
 assert "rc_first_service_start_status(status, metadata_status)" in manual_start
+assert 'lan_up_manual_with_snapshot(lan_ifname, lan_dname, lan_gateway, lan_dns1, lan_dns2)' in lan_start_body
 
 led_snapshot = c_function_body(lan, "lan_ether_led_nvram_snapshot(")
 # Remove whitespace entirely: compact() intentionally keeps token-separating
@@ -1605,7 +1631,7 @@ assert "NULL, sizeof(first)" in test
 # LAN resolver, gateway and conntrack inputs must not inherit the legacy
 # inet_aton() shorthand/octal/hex acceptance from shared is_valid_ipv4().
 manual_resolver = c_function_body(
-    lan, "lan_up_manual(char *lan_ifname, char *lan_dname)"
+    lan, "lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,"
 )
 auto_resolver = c_function_body(
     lan, "lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)"

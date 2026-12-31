@@ -2602,6 +2602,10 @@ lan_interface_readiness_status(void)
 	return rc_lan_interface_failure_status(lan_interface_start_status, 0);
 }
 
+static int
+lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,
+			    char *gateway_ip, char *dns1_ip, char *dns2_ip);
+
 int
 start_lan(int is_ap_mode, int do_wait)
 {
@@ -2609,8 +2613,11 @@ start_lan(int is_ap_mode, int do_wait)
 	char lan_netmsk[16];
 	char lan_dname[256];
 	char lan_proto_text[32] = {0};
+	char lan_gateway[16];
+	char lan_dns1[16];
+	char lan_dns2[16];
 	struct nvram_transaction identity_transaction;
-	struct rc_wan_nvram_snapshot_field identity_fields[4];
+	struct rc_wan_nvram_snapshot_field identity_fields[7];
 	unsigned int identity_count = 2;
 	char *lan_ifname = IFNAME_BR;
 	int start_status = 0;
@@ -2659,10 +2666,10 @@ start_lan(int is_ap_mode, int do_wait)
 	}
 
 	/*
-	 * Snapshot the LAN address, mask and (in AP mode) domain and DHCP
-	 * selector together. Owned buffers prevent cache reuse; one NVRAM
-	 * transaction prevents a concurrent config commit from mixing startup
-	 * generations.
+	 * Snapshot every input that participates in AP-mode interface, default
+	 * route and resolver setup together. Owned buffers prevent cache reuse;
+	 * one NVRAM transaction prevents a concurrent config commit from mixing
+	 * startup generations across the interface and resolver phases.
 	 */
 	identity_fields[0].param_name = "lan_ipaddr";
 	identity_fields[0].destination = lan_ipaddr;
@@ -2677,7 +2684,16 @@ start_lan(int is_ap_mode, int do_wait)
 		identity_fields[3].param_name = "lan_proto_x";
 		identity_fields[3].destination = lan_proto_text;
 		identity_fields[3].destination_size = sizeof(lan_proto_text);
-		identity_count = 4;
+		identity_fields[4].param_name = "lan_gateway";
+		identity_fields[4].destination = lan_gateway;
+		identity_fields[4].destination_size = sizeof(lan_gateway);
+		identity_fields[5].param_name = "lan_dns1";
+		identity_fields[5].destination = lan_dns1;
+		identity_fields[5].destination_size = sizeof(lan_dns1);
+		identity_fields[6].param_name = "lan_dns2";
+		identity_fields[6].destination = lan_dns2;
+		identity_fields[6].destination_size = sizeof(lan_dns2);
+		identity_count = 7;
 	}
 	errno = 0;
 	operation_status = rc_wan_nvram_copy_snapshot(
@@ -2805,7 +2821,8 @@ start_lan(int is_ap_mode, int do_wait)
 
 			/* manual config lan gateway and dns */
 			errno = 0;
-			operation_status = lan_up_manual(lan_ifname, lan_dname);
+			operation_status = lan_up_manual_with_snapshot(
+			lan_ifname, lan_dname, lan_gateway, lan_dns1, lan_dns2);
 			rc_service_start_record_first_failure(
 				&start_status, &start_errno, operation_status, errno);
 			if (operation_status != 0)
@@ -3713,8 +3730,9 @@ full_restart_lan(void)
 	return restart_status;
 }
 
-int
-lan_up_manual(char *lan_ifname, char *lan_dname)
+static int
+lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,
+			    char *gateway_ip, char *dns1_ip, char *dns2_ip)
 {
 	FILE *fp;
 	int lock, saved_errno, notify_status, gateway_status;
@@ -3722,9 +3740,6 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 	int dns_count = 0;
 	int status = 0;
 	int metadata_status;
-	char gateway_ip[16], dns1_ip[16], dns2_ip[16];
-	struct nvram_transaction resolver_transaction;
-	struct rc_wan_nvram_snapshot_field resolver_fields[3];
 	char resolv_temp[] = "/etc/resolv.conf.XXXXXX";
 	char resolv_backup[] = "/etc/resolv.conf.rollback.XXXXXX";
 	int recovery_status = 0;
@@ -3740,31 +3755,12 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 		return EINVAL;
 	}
 
-	/*
-	 * Resolve all static resolver inputs from one checked NVRAM generation
-	 * before adding routes or replacing resolv.conf. A missing key is empty;
-	 * a backend/close/overflow error must preserve the old resolver.
-	 */
-	resolver_fields[0].param_name = "lan_gateway";
-	resolver_fields[0].destination = gateway_ip;
-	resolver_fields[0].destination_size = sizeof(gateway_ip);
-	resolver_fields[1].param_name = "lan_dns1";
-	resolver_fields[1].destination = dns1_ip;
-	resolver_fields[1].destination_size = sizeof(dns1_ip);
-	resolver_fields[2].param_name = "lan_dns2";
-	resolver_fields[2].destination = dns2_ip;
-	resolver_fields[2].destination_size = sizeof(dns2_ip);
-	gateway_status = rc_wan_nvram_copy_snapshot(
-		resolver_fields, 3, lan_dhcp_snapshot_begin,
-		lan_dhcp_snapshot_get, lan_dhcp_snapshot_end,
-		&resolver_transaction);
-	if (gateway_status != 0) {
-		errno = gateway_status;
-		logmessage(LOGNAME,
-			   "cannot snapshot manual LAN resolver inputs before configuration (status=%d)",
-			   gateway_status);
-		rc_service_lifecycle_restore_errno(gateway_status);
-		return gateway_status;
+	
+	if (!gateway_ip || !dns1_ip || !dns2_ip) {
+		errno = EINVAL;
+		logmessage(LOGNAME, "manual LAN resolver snapshot is incomplete");
+		rc_service_lifecycle_restore_errno(EINVAL);
+		return EINVAL;
 	}
 
 	gateway_status = manual_lan_gateway_parse_status(gateway_ip,
@@ -3878,6 +3874,56 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 		rc_service_lifecycle_restore_errno(status);
 	return status;
 }
+
+/*
+ * Preserve the public two-argument entry point for callers outside start_lan().
+ * AP static startup uses the snapshot-consuming helper so interface and
+ * resolver configuration are taken from the same NVRAM generation.
+ */
+int
+lan_up_manual(char *lan_ifname, char *lan_dname)
+{
+	char gateway_ip[16];
+	char dns1_ip[16];
+	char dns2_ip[16];
+	struct nvram_transaction resolver_transaction;
+	struct rc_wan_nvram_snapshot_field resolver_fields[3];
+	int snapshot_status;
+
+	if (!lan_ifname || !*lan_ifname || !lan_dname ||
+	    (*lan_dname && !dnsmasq_valid_server_domain(lan_dname))) {
+		errno = EINVAL;
+		logmessage(LOGNAME, "refusing unsafe manual LAN resolver domain");
+		rc_service_lifecycle_restore_errno(EINVAL);
+		return EINVAL;
+	}
+
+	resolver_fields[0].param_name = "lan_gateway";
+	resolver_fields[0].destination = gateway_ip;
+	resolver_fields[0].destination_size = sizeof(gateway_ip);
+	resolver_fields[1].param_name = "lan_dns1";
+	resolver_fields[1].destination = dns1_ip;
+	resolver_fields[1].destination_size = sizeof(dns1_ip);
+	resolver_fields[2].param_name = "lan_dns2";
+	resolver_fields[2].destination = dns2_ip;
+	resolver_fields[2].destination_size = sizeof(dns2_ip);
+	snapshot_status = rc_wan_nvram_copy_snapshot(
+		resolver_fields, 3, lan_dhcp_snapshot_begin,
+		lan_dhcp_snapshot_get, lan_dhcp_snapshot_end,
+		&resolver_transaction);
+	if (snapshot_status != 0) {
+		errno = snapshot_status;
+		logmessage(LOGNAME,
+			   "cannot snapshot manual LAN resolver inputs before configuration (status=%d)",
+			   snapshot_status);
+		rc_service_lifecycle_restore_errno(snapshot_status);
+		return snapshot_status;
+	}
+
+	return lan_up_manual_with_snapshot(
+		lan_ifname, lan_dname, gateway_ip, dns1_ip, dns2_ip);
+}
+
 
 static int
 lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)

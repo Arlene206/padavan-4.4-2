@@ -1834,6 +1834,66 @@ test_transactional_snapshot_copies_coherent_tuple(void)
 	assert(strcmp(destinations[3], "1.1.1.1 8.8.8.8") == 0);
 }
 
+
+static void
+test_transactional_ap_lan_manual_startup_captures_one_generation(void)
+{
+	static const char *const names[7] = {
+		"lan_ipaddr", "lan_netmask", "lan_domain", "lan_proto_x",
+		"lan_gateway", "lan_dns1", "lan_dns2"
+	};
+	static const char *const values[7] = {
+		"192.0.2.10", "255.255.255.0", "ap.example.test", "0",
+		"192.0.2.1", "1.1.1.1", "8.8.8.8"
+	};
+	struct fake_nvram_transaction fake;
+	struct rc_wan_nvram_snapshot_field fields[7];
+	char destinations[7][64];
+	unsigned int i, fail_at;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = -1;
+	for (i = 0; i < 7; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+		fields[i].param_name = names[i];
+		fields[i].destination = destinations[i];
+		fields[i].destination_size = sizeof(destinations[i]);
+	}
+	assert(rc_wan_nvram_copy_snapshot(
+		fields, 7, fake_snapshot_begin, fake_snapshot_get,
+		fake_snapshot_end, &fake) == 0);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 7);
+	assert(fake.end_calls == 1);
+	for (i = 0; i < 7; ++i)
+		assert(strcmp(destinations[i], values[i]) == 0);
+
+	for (fail_at = 0; fail_at < 7; ++fail_at) {
+		memset(&fake, 0, sizeof(fake));
+		fake.read_fail_at = (int)fail_at;
+		fake.read_error = EACCES;
+		fake.missing_at = -1;
+		for (i = 0; i < 7; ++i) {
+			fake.names[i] = names[i];
+			fake.values[i] = values[i];
+			fields[i].param_name = names[i];
+			fields[i].destination = destinations[i];
+			fields[i].destination_size = sizeof(destinations[i]);
+			memset(destinations[i], 0xa5, sizeof(destinations[i]));
+		}
+		assert(rc_wan_nvram_copy_snapshot(
+			fields, 7, fake_snapshot_begin, fake_snapshot_get,
+			fake_snapshot_end, &fake) == EACCES);
+		assert(fake.begin_calls == 1);
+		assert(fake.read_calls == fail_at + 1);
+		assert(fake.end_calls == 1);
+		for (i = 0; i < 7; ++i)
+			assert(destinations[i][0] == '\0');
+	}
+}
+
 static void
 test_transactional_man_ipv4_snapshot_includes_mtu(void)
 {
@@ -3434,6 +3494,7 @@ main(void)
 	test_transactional_wan_route_snapshot_reads_one_generation();
 	test_transactional_dhcp_route_options_snapshot();
 	test_transactional_snapshot_copies_coherent_tuple();
+	test_transactional_ap_lan_manual_startup_captures_one_generation();
 	test_transactional_man_ipv4_snapshot_includes_mtu();
 	test_transactional_snapshot_copies_modem_ras_credentials_before_cache_overwrite();
 	test_transactional_snapshot_treats_missing_key_as_empty();

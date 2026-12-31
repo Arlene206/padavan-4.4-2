@@ -8,25 +8,25 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Current repository state
 
-- Parent main: `d376d574dcf125be9b68fd275ce5ecd24194bd94`.
+- Parent main: `009faa367313d60dcf6c24cc85b05d38781bc4b1`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Exact-head push Actions for `d376d574dcf125be9b68fd275ce5ecd24194bd94`: 13/13 workflow checks PASS, including WAN route, WAN DHCP callback, HTTPD security and AI handoff docs.
-- XY-C1 run #53048609636 on `d376d574dcf125be9b68fd275ce5ecd24194bd94` completed PASS for all host-side checks, but the production-input detector found no firmware source changes. Build XY-C1, TRX verification and artifact upload were skipped; this does NOT establish firmware L3 for later LAN DHCP work.
-- LAN DHCPv4 review found an uncovered reconciliation gap: the classless-route manifest is replayed on every BOUND/RENEW, but a unicast DHCP default route is deliberately excluded from that manifest and was only re-added when `is_changed || !is_renew`. An unchanged RENEW with a valid gateway therefore never retried a missing kernel default route.
-- This commit adds a validated network-apply policy so unchanged RENEW re-enters the existing idempotent bound transaction whenever a unicast default gateway is present. The existing route-add helper accepts `EEXIST`; two GNU89 host regression sources now cover the selection gate and unchanged-gateway add/EEXIST/rollback behavior. Exact-head Actions on this commit are the validation authority.
+- The prior LAN DHCP default-route renewal fix on `009faa367313d60dcf6c24cc85b05d38781bc4b1` has its WAN DHCP callback source and compiled regression job PASS; exact production firmware validation is being run on the same source SHA because `net_lan.c` changed.
+- The bounded Network/Router-state P1 review found an AP static-startup generation gap: `start_lan()` snapshots LAN address/mask/domain/protocol together, but then `lan_up_manual()` independently snapshots gateway/DNS before route/resolver side effects. A concurrent configuration commit could combine the interface tuple from one generation with default-route/resolver values from another.
+- This commit extends the AP startup transaction to seven fields (IP, mask, domain, protocol, gateway, DNS1 and DNS2) and passes resolver values to a snapshot-consuming helper. The public two-argument `lan_up_manual()` wrapper remains available. A GNU89 NVRAM snapshot regression injects failures at all seven tuple positions, and the source checker asserts the combined read and no second snapshot.
+- Exact-head Actions for this commit are required to validate the new source/test tree; no firmware/router runtime result is presumed.
 
 ## Active task
 
-1. Inspect this commit's exact-head WAN DHCP callback and AI handoff Actions. The compiled `lan_dhcp_callback_policy.c` and `dhcp_lease_policy.c` regressions must run and PASS; fix any first failing test or source assertion before moving on.
-2. Check the exact-head XY-C1 run. Because `net_lan.c` is a production input, require the detector to report a firmware input change and Build XY-C1, Verify TRX output and artifact upload all PASS on this same SHA before recording firmware L3.
-3. Continue the remaining LAN DHCPv4/Multi-WAN callback integration review only after this slice passes. Physical-router L4 remains NOT VERIFIED.
+1. Inspect this commit's exact-head WAN DHCP callback, AI handoff docs and XY-C1 Actions. Confirm the seven-field C regression and source checker pass. XY-C1 must detect `net_lan.c` as a firmware input and Build XY-C1, Verify TRX output and artifact upload must all PASS on this exact SHA before recording L3.
+2. Continue the bounded Network/Router-state P1 review for other startup decisions whose values are sampled in separate transactions. Avoid repeating completed LAN DHCP route, WAN protocol and bridge mode snapshot work.
+3. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Parent `d376d574dcf125be9b68fd275ce5ecd24194bd94`: all 13/13 exact-head push workflow checks PASS. XY-C1 #53048609636 passed host checks but skipped Build/TRX/artifact because that parent had no production input changes.
-- This commit changes LAN DHCP production callback selection, two C policy regression sources and the callback workflow contract; no local compiler or test run was available in this session.
-- No Build XY-C1, TRX or artifact result is claimed for this commit until its exact-head workflow completes. No physical-router L4 result is claimed.
-- The complete-work archive below is retained verbatim. Exactly one current `## Exact first action for the next GPT` section appears at the end.
+- Parent `009faa367313d60dcf6c24cc85b05d38781bc4b1` had the LAN DHCP default-route unchanged-RENEW repair committed; its WAN DHCP callback regression/source job passed. Build XY-C1 and DBDC firmware jobs were in progress at the previous poll.
+- This commit changes AP-mode LAN startup and its static resolver handoff, adds a seven-field GNU89 snapshot test and strengthens the existing source checker. No local compiler or test runner was available.
+- Exact-head Actions must validate the new source/test tree. No Build/TRX/artifact or physical-router L4 outcome is claimed until their exact SHA jobs complete.
+- The full completed-work archive below is retained. Exactly one current `## Exact first action for the next GPT` section appears at the end.
 
 ## Mandatory handoff checkpoint
 
@@ -65,6 +65,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` SHA and inspect all push Actions on this commit. Prioritize WAN DHCP callback and AI handoff docs; verify the two new host tests and source guard passed.
-2. Inspect XY-C1 production-input detection on this exact SHA. Require a detected firmware change and Build XY-C1, TRX verification and artifact upload all PASS on the same SHA before recording L3; if detection skips, inspect the workflow path filter/detector.
-3. Continue the bounded LAN DHCPv4/Multi-WAN integration review, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and publishing each coherent source/test change as one complete tree/commit with expected-SHA non-forced main update.
+1. Fetch live `main` and inspect this commit's exact-head WAN DHCP callback, AI handoff docs and XY-C1 Actions. Ensure the seven-field NVRAM regression and source contract pass.
+2. Verify XY-C1 detects the modified `net_lan.c`, then Build XY-C1, TRX verification and artifact upload must all PASS on this exact SHA before claiming L3.
+3. Continue the P1 Network/Router-state startup-generation review for another concrete split-snapshot decision, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and publishing each logical change as one complete tree/commit with expected-SHA non-forced main update.
