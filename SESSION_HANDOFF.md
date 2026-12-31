@@ -1,15 +1,15 @@
 ## Latest checkpoint — 2026-12-31
 
-- Main before this atomic auth-policy slice: `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`. Its exact PPP option policy run #52874587983 and AI handoff documentation run #52874588080 both completed PASS for head `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`; the corrected retry-policy fixture compiled and ran successfully.
-- The follow-up PPP authentication audit found that RC's WAN/VPN option writers emit `noauth` and an auth-method-specific `refuse-*` set before custom text. PPPD's `auth_options[]` exposes `auth/noauth`, `require-*` aliases and `refuse-*` aliases; later custom options can alter peer-auth direction/LCP requests or add contradictory refusal controls. This slice reserves the full option family in the common WAN/VPN custom-text policy.
-- This commit changes the PPP policy header, token regression, focused workflow contract, and handoff/log only. No PPPD auth engine or RC option writer is changed. Exact-head Actions for the new commit must pass before the slice is host-verified.
+- Main parent for this test-literal correction: `4072f0835701684355d6ede0045e5ffe1e2cf6fa`; the preceding auth-policy commit added the complete auth/noauth/require/refuse denylist and matching source/workflow contracts.
+- Source review of the newly inserted regression caught generator escaping errors before accepting it: embedded quote fragments had two backslashes, the comment fixture used literal backslash-`n`, and the NUL assertion used a double-backslash character constant. This follow-up fixes only those C test literals. The regression now tests actual pppd token concatenation and verifies that a line after a comment is still parsed.
+- Exact PPP option policy run #52874957882 was `in_progress` at the last poll for `4072f0835701684355d6ede0045e5ffe1e2cf6fa`; it must not be treated as PASS. The exact-head PPP and AI handoff runs for this corrected commit must be checked separately.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Continue main-only with atomic complete-tree commits.
 
 ### First task for the next session
 
-1. Inspect push-triggered Actions for the new main SHA, especially PPP option value policy and AI handoff documentation contract; match `head_sha` exactly. If PPP fails, inspect the first causal step.
-2. On PASS, audit remaining server-side authentication controls (`login`, `papcrypt`, `allow-ip`, `enable-session`) under RC's generated `noauth` mode. Add restrictions only for demonstrated custom-text overrides or unsafe effects.
-3. Keep firmware L3 and router L4 status distinct; neither is established by the PPP host workflow.
+1. Inspect the result/log for previous PPP run #52874957882 (head `4072f0835701684355d6ede0045e5ffe1e2cf6fa`) and verify the corrected commit's exact-head PPP and AI documentation runs.
+2. On PASS, continue the remaining PPP auth review: confirm `login`, `papcrypt`, `allow-ip`, and `enable-session` cannot weaken peer validation under generated `noauth`. Leave them unblocked absent a demonstrated unsafe effect.
+3. Continue with the next bounded PPP security slice only after the exact-head test passes; do not make L3/L4 claims from host CI.
 
 # Session Handoff
 
@@ -19,24 +19,24 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for this atomic authentication-policy slice: `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`.
-- Previous PPP fixture correction: `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`. Exact PPP policy run #52874587983 PASS; AI handoff documentation run #52874588080 PASS.
-- Last PPP production-source baseline: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`; previous custom-option, callback identity, transport channel, credential and reconnect lifecycle protections remain in this ancestry.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup branch recovery completed once; do not repeat unless refs move.
+- Main parent for the literal-correction commit: `4072f0835701684355d6ede0045e5ffe1e2cf6fa`.
+- The preceding commit `4072f0835701684355d6ede0045e5ffe1e2cf6fa` reserves the PPP auth-negotiation option family in the shared custom-text policy and adds the matching GNU89 regression/workflow contract.
+- This follow-up corrects the new C fixture's embedded-quote, newline and NUL-character escaping. Split-quoted auth names now use valid C quoting; comment regression input contains a real C newline. Production policy is unchanged.
+- Previous PPP run #52874957882 on `4072f0835701684355d6ede0045e5ffe1e2cf6fa` was in progress at last observation. Exact-head runs for this correction are pending verification.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup branch recovery completed once; main is the only development ref.
 
 ## Active task
-- Reserve the PPPD auth-negotiation option family from untrusted WAN/VPN custom PPP text: `auth`, `noauth`, `require-pap/+pap`, `require-chap/+chap`, MS-CHAP/v2 require aliases, `require-eap`, and PAP/CHAP/MS-CHAP/EAP refusal aliases.
-- Rationale: `net_ppp.c` and `vpn_client.c` emit `noauth` and UI-selected `refuse-*` settings before custom options. PPPD gives later same-file options equal priority; `auth`/ `require-*` controls alter peer-auth direction/LCP requests, while added refusals can contradict the UI-selected outbound method. Keep this control-plane policy authoritative.
-- Regression includes plain tokens, split-quoted names, and inert comments. Workflow asserts every blocked name is a live boolean in `auth_options[]` and both RC writers emit their auth baseline.
+- Verify the auth-negotiation regression after correcting C literal escaping. It covers all 20 RC-owned auth option aliases, split-quoted names, inert comments and a valid trailing link-tuning option.
+- The common policy is used by WAN and VPN custom text. The focused workflow verifies each denied token against PPPD `auth_options[]` and both RC writers' auth baseline.
 
 ## Verification boundary
-- The preceding fixture correction is host-verified by exact PPP run #52874587983 at `da8e510083f7a22cacecbb0ff0fcd14b009e21f7` (PASS); AI handoff docs #52874588080 at the same SHA PASS.
-- New exact-head PPP and AI docs runs are pending publication/verification. No local host compiler, MIPS target build, firmware artifact or router hardware L4 result is claimed for this commit.
+- Exact PPP run #52874957882 on `4072f0835701684355d6ede0045e5ffe1e2cf6fa` had not completed at last poll; no PASS is claimed for that SHA.
+- Corrected commit's exact PPP policy and AI handoff documentation runs are pending publication/verification. No local compiler, MIPS build, firmware artifact, or router hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
-1. Fetch live `main`; inspect push runs for the new SHA, especially PPP policy and AI docs.
-2. On PASS, audit `login`, `papcrypt`, `allow-ip` and `enable-session` effects with RC's `noauth` active. On FAIL, inspect the exact job log.
-3. Continue one atomic source/test/workflow slice at a time; no branches, force-pushes or backup writes.
+1. Check run #52874957882 and the new commit's exact-head push Actions, including PPP policy and AI docs.
+2. On corrected exact-head PASS, review the remaining server-side auth controls under `noauth`; on FAIL, inspect the exact failing job log.
+3. Keep source, tests and workflow assertions atomic; no feature branches, force-pushes or backup writes.
 
 ## Mandatory handoff checkpoint
 

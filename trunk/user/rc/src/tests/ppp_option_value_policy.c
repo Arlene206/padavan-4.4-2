@@ -399,25 +399,25 @@ test_custom_text_cannot_override_rc_selected_auth_negotiation(void)
 		"refuse-mschap", "-mschap",
 		"refuse-mschap-v2", "-mschap-v2",
 		"refuse-eap",
-		"debug au\\"th",
-		"debug no\\"auth",
-		"debug require-\\"chap\\"",
-		"debug +ch\\"ap\\""
+		"debug au\"th",
+		"debug no\"auth",
+		"debug require-\"chap\"",
+		"debug +ch\"ap\""
 	};
 	size_t i;
 
 	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
 		errno = 0;
 		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
-		assert(errno == EPERM && out[0] == '\\0');
+		assert(errno == EPERM && out[0] == '\0');
 	}
 
 	/* Comments and non-authentication link tuning remain available. */
 	assert(ppp_option_text_escape(
-		"debug # auth/noauth and PAP/CHAP policy remain RC-owned\\nlcp-echo-interval 15",
+		"debug # auth/noauth and PAP/CHAP policy remain RC-owned\nlcp-echo-interval 15",
 		out, sizeof(out)) == 0);
 	assert(strcmp(out,
-		"debug # auth/noauth and PAP/CHAP policy remain RC-owned\\nlcp-echo-interval 15") == 0);
+		"debug # auth/noauth and PAP/CHAP policy remain RC-owned\nlcp-echo-interval 15") == 0);
 }
 
 static void

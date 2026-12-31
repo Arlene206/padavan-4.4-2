@@ -1,3 +1,10 @@
+## 2026-12-31 — Correct C escaping in PPP auth-negotiation regression
+
+- Parent main SHA: `4072f0835701684355d6ede0045e5ffe1e2cf6fa`. Source review caught two-backslash quote fragments, literal backslash-`n`, and a double-backslash NUL character constant in the new regression before accepting its CI result.
+- Corrected the embedded-quote fixtures to valid C string escapes and the comment case to a real C newline and NUL assertion. The test checks split-token rejection while comment text and the following ordinary option remain valid.
+- Test-only correction; the shared PPP auth denylist and focused workflow assertions are unchanged.
+- Previous PPP run #52874957882 for the parent SHA was in progress at last poll. Exact-head PPP policy/AI docs for this correction are pending. No local compile, firmware build, or hardware test claimed.
+
 ## 2026-12-31 — Reserve PPP peer-authentication negotiation for RC
 
 - Parent main SHA: `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`. The previous retry-policy fixture correction `da8e510083f7a22cacecbb0ff0fcd14b009e21f7` passed exact-head PPP option policy #52874587983 and AI handoff docs #52874588080.
