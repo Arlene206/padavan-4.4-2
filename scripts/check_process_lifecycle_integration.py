@@ -6118,7 +6118,7 @@ restore_errno_at = restore_defaults_compact.index(
     "intnvram_restore_errno=errno>0?errno:EIO;"
 )
 restore_log_at = restore_defaults_compact.index(
-    "Router initialization stopped: NVRAM defaults are not trustworthy"
+    "Routerinitializationstopped:NVRAMdefaultsarenottrustworthy"
 )
 restore_cleanup_at = restore_defaults_compact.index(
     "rc_service_lifecycle_restore_errno(nvram_restore_errno);"
