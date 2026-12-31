@@ -1,3 +1,9 @@
+## 2026-12-31 — Fix lifecycle mock heredoc separator before CI completion
+
+- Parent 35db3a4734ed18dcb736fe16277a9d704000512b; the immediately preceding source commit is 35db3a4734ed18dcb736fe16277a9d704000512b. Diff review caught a missing newline between the mock ip heredoc terminator and the following mock ifconfig heredoc (MOCKcat). Corrected the separator in trunk/user/pppoe/tests/mwan_lifecycle.sh; no production logic changed.
+- The source commit's exact-head PPPoE/WAN-route/XY-C1 workflows were still pending when inspected. This correction creates a new SHA, so check Actions for the correction commit rather than relying on its parent. No local shell run or target firmware/hardware result is claimed.
+- Next: inspect exact-head workflow results and continue the PPPoE-MWAN partial-start rollback audit.
+
 ## 2026-12-31 — PPPoE-MWAN reserved-name ownership and collision gates
 
 - Parent 39f64126c39813693671927e8e3f1f0f411c392e; result SHA: THIS COMMIT. Updated trunk/user/pppoe/mwan.sh, trunk/user/pppoe/tests/mwan_lifecycle.sh, scripts/check_pppoe_mwan_status.py, SESSION_HANDOFF.md and dev_log.md.

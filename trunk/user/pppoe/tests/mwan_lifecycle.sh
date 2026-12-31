@@ -66,7 +66,8 @@ if [ "$1" = link ] && [ "$2" = add ]; then
   exit 0
 fi
 exit 0
-MOCKcat > "$BIN/ifconfig" <<'MOCK'
+MOCK
+cat > "$BIN/ifconfig" <<'MOCK'
 #!/bin/sh
 printf 'ifconfig %s\n' "$*" >> "$LOG"
 [ "${FAIL_IFCONFIG:-}" != "$1:$2" ] || exit 32
