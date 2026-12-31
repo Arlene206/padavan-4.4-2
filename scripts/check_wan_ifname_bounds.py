@@ -189,7 +189,7 @@ assert "test_iptv_callback_requires_published_interface_identity();" in callback
 assert "test_iptv_callback_requires_current_dynamic_mode" in callback_test
 assert "test_iptv_callback_requires_current_dynamic_mode();" in callback_test
 iptv_identity_start = net_wan.index(
-    "wan_viptv_callback_interface_status(const char *callback_ifname, int required_mode)"
+    "wan_viptv_callback_interface_status(const char *callback_ifname,"
 )
 iptv_identity_end = net_wan.index("\n}\n", iptv_identity_start) + 2
 iptv_identity_body = " ".join(net_wan[iptv_identity_start:iptv_identity_end].split())
