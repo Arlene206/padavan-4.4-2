@@ -1,14 +1,13 @@
-## Latest continuation handoff — 2026-12-31 (Fix preflight-test fixtures and C source-order checker)
+## Latest continuation handoff — 2026-12-31 (Permit dependency preflight before /tmp/ppp creation)
 
-- Parent `main`: `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1`; this atomic commit fixes test-format escaping and updates the VPN lifecycle checker for the new early RC dependency-preflight guard (result SHA: THIS COMMIT).
-- Exact-head CI on `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1` found:
-  - PPPoE multi-WAN lifecycle #52925917822 failed because the added preservation fixture printed a literal backslash+n, not a newline; the options-content assertion therefore failed even though the read-only code path was behaving as intended.
-  - IPv6 service-type #52925917896 ran the same PPPoE lifecycle test and stopped at the same fixture assertion.
-  - VPN server lifecycle #52925917826 failed because `check_vpn_server_lifecycle.py` found the newly inserted preflight's early `if (launch_status != 0)` rather than the later xl2tpd launch-failure guard. Its lookup now begins after `safe_start_xl2tpd_locked()`.
-- Both malformed `printf` fixture formats are corrected to write actual line terminators. No production source behavior was changed in this correction commit.
-- Parent runs also had several unrelated jobs queued/in progress; inspect the exact-head run set for THIS COMMIT. No local full harness, firmware build, TRX or router validation is claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 stays closed/unmerged.
-- Next task: verify the PPPoE, IPv6 service-type and VPN-server Actions regressions are clear, then resume an independent lifecycle audit.
+- Parent `main`: `229f9f87dc0cd4604d0e1c905344f38353b4c261`; this atomic correction keeps read-only preflight independent of the private PPP directory and reorders C checks (result SHA: THIS COMMIT).
+- `ppp_options_directory_ready("/tmp/ppp")` is called only after RC stops old PPPD and advances callback generation. The read-only `mwan.sh --preflight` cannot require `/tmp/ppp` before that; this commit moves directory validation after preflight-only exit. Normal launch still validates it before NVRAM/reconciliation.
+- Added regression for clean boot: remove temporary PPP directory and require preflight to return success without recreating it, reading NVRAM or running network operations. Existing preservation and missing-applet test cases remain.
+- C order is PPPD regular-file/execute check < `mwan.sh` regular-file/execute check < read-only helper applet check < previous-session stop < callback-generation update. Source contracts assert full order.
+- Parent `229f9f87dc0cd4604d0e1c905344f38353b4c261` Actions had three failures: PPPoE lifecycle and IPv6 service-type shared the same incorrect fixture format, while VPN lifecycle's source checker selected a preflight error branch instead of the actual daemon launch failure branch. Both issues were fixed in `229f9f87dc0cd4604d0e1c905344f38353b4c261`; verify new exact-head runs for this commit.
+- No local full harness, firmware/TRX build or router hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Next: verify PPPoE, IPv6 checked-read, WAN route, VPN server, and XY-C1 runs on this SHA; then continue another independent lifecycle edge.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)

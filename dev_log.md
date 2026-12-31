@@ -1,3 +1,13 @@
+## 2026-12-31 — Keep clean-boot dependency preflight independent of /tmp/ppp
+
+- Parent `main`: `229f9f87dc0cd4604d0e1c905344f38353b4c261`; atomic shell/C/test/source-checker/handoff correction: THIS COMMIT.
+- Lifecycle ordering review found `ppp_options_directory_ready("/tmp/ppp")` is called by RC only after the old-session stop and callback-generation update. The preceding shell preflight therefore must not require this directory, which may not exist on a clean boot.
+- Moved the private-directory guard behind the `--preflight` early exit. Dependency-only mode checks required PATH applets and absolute PPPD only; ordinary startup still validates the private directory before NVRAM/reconciliation. Added a clean-boot regression that removes the test PPP directory and requires preflight to succeed without recreating it or causing side effects.
+- Moved C's shell dependency invocation after both regular-executable checks (`/usr/sbin/pppd` and `/usr/bin/mwan.sh`) while keeping it before process stop and callback fencing. Updated source contracts for this complete order.
+- Parent `229f9f87dc0cd4604d0e1c905344f38353b4c261` CI exposed the over-escaped printf fixture and a stale VPN source-order offset; both were corrected in `229f9f87dc0cd4604d0e1c905344f38353b4c261`. This clean-boot case still requires exact-head Actions verification.
+- No local full shell harness, firmware build, TRX artifact or router validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+
 ## 2026-12-31 — Correct CI regressions for read-only PPPoE-MWAN preflight
 
 - Parent `main`: `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1`; atomic test/source-checker correction: THIS COMMIT.

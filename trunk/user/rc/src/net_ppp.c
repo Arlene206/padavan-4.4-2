@@ -1608,25 +1608,6 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	}
 
 	/*
-	 * Prove the shell orchestrator's PATH applets are available before the
-	 * destructive process stop. This mode reads no NVRAM or old session state.
-	 */
-	if (wan_proto != IPV4_WAN_PROTO_L2TP &&
-	    launch_mode->multiwan_enabled) {
-		errno = 0;
-		launch_status = eval("/usr/bin/mwan.sh",
-				     "--rc-lifecycle-locked", "--preflight");
-		if (launch_status != 0) {
-			saved_errno = errno ? errno : EIO;
-			logmessage(LOGNAME,
-				   "refusing PPPoE-MWAN launch because dependency preflight failed (status=%d, errno=%d)",
-				   launch_status, saved_errno);
-			errno = saved_errno;
-			return -1;
-		}
-	}
-
-	/*
 	 * Check the actual pppd executable before stopping existing WAN sessions
 	 * or invalidating their callback generation. The shell helper repeats the
 	 * check immediately before launch, but it runs after this lifecycle gate.
@@ -1652,6 +1633,25 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 			logmessage(LOGNAME,
 				   "refusing PPPoE-MWAN launch because /usr/bin/mwan.sh is not a regular executable (errno=%d)",
 				   saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+	}
+
+	/*
+	 * Prove the shell orchestrator's PATH applets are available before the
+	 * destructive process stop. This mode reads no NVRAM or old session state.
+	 */
+	if (wan_proto != IPV4_WAN_PROTO_L2TP &&
+	    launch_mode->multiwan_enabled) {
+		errno = 0;
+		launch_status = eval("/usr/bin/mwan.sh",
+				     "--rc-lifecycle-locked", "--preflight");
+		if (launch_status != 0) {
+			saved_errno = errno ? errno : EIO;
+			logmessage(LOGNAME,
+				   "refusing PPPoE-MWAN launch because dependency preflight failed (status=%d, errno=%d)",
+				   launch_status, saved_errno);
 			errno = saved_errno;
 			return -1;
 		}

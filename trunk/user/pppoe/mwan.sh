@@ -232,16 +232,17 @@ if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then
 	mwan_die 127 "required command not executable: /usr/sbin/pppd"
 fi
 
-# RC creates and validates this private directory before invoking this helper.
-if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then
-	mwan_die 1 "private PPP options directory is unavailable"
-fi
-
 # RC can run this mode before stopping an existing PPP session. It proves
 # dependencies only: no NVRAM reads, interface changes, PPP launches, or cleanup.
 if [ "$MWAN_PREFLIGHT_ONLY" -eq 1 ]; then
 	exit 0
 fi
+
+# RC creates and validates this private directory before invoking this helper.
+if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then
+	mwan_die 1 "private PPP options directory is unavailable"
+fi
+
 
 if sync="$(nvram get_checked pppoesync_enable)"; then :; else
 	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read pppoesync_enable"

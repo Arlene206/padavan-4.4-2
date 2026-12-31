@@ -105,6 +105,16 @@ reset; run_invalid_ipv6cp
 [ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "invalid IPv6CP selector reached side effects"
 echo 'PPPoE-MWAN validates IPv6CP selector before side effects: PASS'
 
+# On a clean boot RC has not created /tmp/ppp until after callback
+# fencing. Dependency-only preflight must not require or create the directory.
+reset
+rm -rf "$OPTIONS"
+run_preflight
+[ "$RC" -eq 0 ] || fail "preflight required a not-yet-created PPP directory (status $RC)"
+[ ! -e "$OPTIONS" ] || fail "preflight created the private PPP directory"
+[ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "clean-boot preflight had side effects"
+echo 'PPPoE-MWAN preflight-only mode does not require the deferred private PPP directory: PASS'
+
 # RC's read-only dependency preflight must preserve old PPP state and avoid
 # all NVRAM, interface, and process-launch operations.
 reset
