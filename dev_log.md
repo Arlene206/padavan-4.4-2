@@ -1,3 +1,11 @@
+## 2026-12-31 — Check VPN batch API declaration in the complete source file
+
+- Parent `main` SHA: `0a0ff2b5a82b07aa93021c22119cccda0e61f14b`; resulting commit: THIS COMMIT.
+- Exact-head Actions for `0a0ff2b5a82b07aa93021c22119cccda0e61f14b` at last poll: 9 PASS, 1 FAIL, 2 PENDING. VPN server lifecycle #52916146529 failed only at the final Multi-WAN batch validator assertion; its OpenVPN/PPTP and direct WAN PPP identity/rollback tests all passed. Process lifecycle #52916146429 and HTTPD authentication #52916146235 were still IN_PROGRESS.
+- Root cause is in the checker, not production: `body()` deliberately returns only the contents inside a C function's braces, excluding its signature. The checker looked for the `expected_argv2[]` parameter declaration inside `pidfile_batch`, so it could never match. Changed that one declaration-presence check to search the complete `process_pidfile` source file, while all implementation checks remain against the extracted batch body.
+- No product code changed. The earlier Multi-WAN fake-proc regression remains PASS on exact production SHA `83fd5f7`; this source-contract correction needs its own exact-head Actions validation.
+- Next: inspect exact-head VPN and Process lifecycle runs for THIS commit; then repair only further log-backed assertion mismatches.
+
 ## 2026-12-31 — Distinguish batch scan assignment from argv2 revalidation in source guards
 
 - Parent `main` SHA: `be34f74cbce6981c782df31e1cf1255392dbdab1`; resulting commit: THIS COMMIT.

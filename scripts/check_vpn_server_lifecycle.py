@@ -4112,7 +4112,7 @@ require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapsh
 require("process_pidfile_batch_pid_is_authorized(" in process_pidfile and
         "process_pidfile_batch_pid_is_authorized(entries,entry_count,snapshot->items[i].pid,snapshot->items[i].start_time)" in "".join(process_pidfile.split()),
         "Multi-WAN PID batch rechecks must authorize sibling processes only by validated PID/start-time authority")
-require("const char *const expected_argv2[]" in pidfile_batch and
+require("const char *const expected_argv2[]" in process_pidfile and
         "strcmp(pidfile_paths[i],pidfile_paths[j])==0" in pidfile_batch_compact and
         "strcmp(expected_argv2[i],expected_argv2[j])==0" in pidfile_batch_compact and
         "entries[i].pid==entries[j].pid" in pidfile_batch_compact and
