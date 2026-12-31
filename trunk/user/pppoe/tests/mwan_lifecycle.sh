@@ -109,7 +109,7 @@ echo 'PPPoE-MWAN validates IPv6CP selector before side effects: PASS'
 # all NVRAM, interface, and process-launch operations.
 reset
 mkdir -p "$SYS_NET/macvlan7"
-printf '%s\\n' 'preserve-preflight-state' > "$OPTIONS/options.wan7"
+printf '%s\n' 'preserve-preflight-state' > "$OPTIONS/options.wan7"
 run_preflight
 [ "$RC" -eq 0 ] || fail "read-only preflight returned $RC"
 [ ! -s "$LOG" ] || fail "read-only preflight ran network or launch commands"
@@ -122,7 +122,7 @@ echo 'PPPoE-MWAN preflight-only mode succeeds without NVRAM or teardown side eff
 # PPP session. Deliberately omit nvram from this restricted PATH.
 reset
 mkdir -p "$SYS_NET/macvlan7"
-printf '%s\\n' 'preserve-missing-applet-state' > "$OPTIONS/options.wan7"
+printf '%s\n' 'preserve-missing-applet-state' > "$OPTIONS/options.wan7"
 PREFLIGHT_BIN="$T/preflight-bin"
 mkdir -p "$PREFLIGHT_BIN"
 for preflight_command in ip ifconfig cat awk chmod mv rm; do

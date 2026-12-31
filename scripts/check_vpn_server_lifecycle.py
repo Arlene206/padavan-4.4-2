@@ -1477,7 +1477,7 @@ wan_marker = wan_start_compact.index(
 )
 wan_published = wan_start_compact.index("wan_marker_published=1;")
 wan_launch = wan_start_compact.index("safe_start_xl2tpd_locked()")
-wan_launch_failure = wan_start_compact.index("if(launch_status!=0)")
+wan_launch_failure = wan_start_compact.index("if(launch_status!=0)", wan_launch)
 wan_rollback_gate = wan_start_compact.index(
     "xl2tpd_start_policy_wan_marker_rollback_required("
 )

@@ -1,13 +1,14 @@
-## Latest continuation handoff — 2026-12-31 (Read-only PPPoE-MWAN dependency preflight)
+## Latest continuation handoff — 2026-12-31 (Fix preflight-test fixtures and C source-order checker)
 
-- Parent `main`: `4fe919fe17e24606acc7c802e1b215cb29507dc3`; this atomic commit adds a read-only shell preflight mode, its RC caller and regression coverage (result SHA: THIS COMMIT).
-- C already validates `/usr/sbin/pppd` and conditionally `/usr/bin/mwan.sh` as regular executable paths, but another gap remained: the shell helper checks the required PATH applets only after the old PPPD set has been stopped.
-- New `mwan.sh --rc-lifecycle-locked --preflight` validates `nvram ip ifconfig cat awk chmod mv rm`, absolute PPPD, and the private `/tmp/ppp` directory. It exits before checked NVRAM reads, network operations, PPP launches, or stale interface/credential cleanup. RC executes it before PPPD stop or callback-generation change, then the ordinary launch repeats full setup checks. Cleanup-only remains unchanged and independent.
-- Tests cover successful no-side-effect preflight and missing `nvram` under a deliberately restricted PATH; status 127 must preserve an existing macvlan and options file. The Python checker protects shell preflight < NVRAM and RC preflight < stop < callback fence.
-- Parent exact-head `4fe919fe17e24606acc7c802e1b215cb29507dc3`: WAN route #52925379354 PASS; WAN DHCP #52925379369 PASS; Process lifecycle #52925379427 PASS; AI handoff #52925379395 PASS; workflow-size #52925379520 PASS; XY-C1 #52925379335 was in progress at last poll. Query exact-head Actions for THIS COMMIT; do not wait on PENDING before other work.
-- No local run of this new shell/C integration, full firmware/TRX build or router validation is claimed. The prior generic executable C policy test passed in the parent's WAN-route Actions.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: continue another independent PPPoE-MWAN lifecycle edge after exact-head CI review; do not repeat the completed executable-path or dependency-preflight work.
+- Parent `main`: `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1`; this atomic commit fixes test-format escaping and updates the VPN lifecycle checker for the new early RC dependency-preflight guard (result SHA: THIS COMMIT).
+- Exact-head CI on `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1` found:
+  - PPPoE multi-WAN lifecycle #52925917822 failed because the added preservation fixture printed a literal backslash+n, not a newline; the options-content assertion therefore failed even though the read-only code path was behaving as intended.
+  - IPv6 service-type #52925917896 ran the same PPPoE lifecycle test and stopped at the same fixture assertion.
+  - VPN server lifecycle #52925917826 failed because `check_vpn_server_lifecycle.py` found the newly inserted preflight's early `if (launch_status != 0)` rather than the later xl2tpd launch-failure guard. Its lookup now begins after `safe_start_xl2tpd_locked()`.
+- Both malformed `printf` fixture formats are corrected to write actual line terminators. No production source behavior was changed in this correction commit.
+- Parent runs also had several unrelated jobs queued/in progress; inspect the exact-head run set for THIS COMMIT. No local full harness, firmware build, TRX or router validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 stays closed/unmerged.
+- Next task: verify the PPPoE, IPv6 service-type and VPN-server Actions regressions are clear, then resume an independent lifecycle audit.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)

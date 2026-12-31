@@ -1,3 +1,12 @@
+## 2026-12-31 — Correct CI regressions for read-only PPPoE-MWAN preflight
+
+- Parent `main`: `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1`; atomic test/source-checker correction: THIS COMMIT.
+- Exact-head Actions exposed two related integration issues. The new shell test wrote literal `\\n` because its fixture format string was over-escaped, so the test falsely reported the preserved options file changed. Corrected both fixture format strings to emit ordinary newlines.
+- The new RC preflight inserted an earlier `if (launch_status != 0)` in `launch_wan_pppd_locked`; `check_vpn_server_lifecycle.py` still selected the first such condition when checking the later xl2tpd launch rollback. Its source-order lookup now starts after `safe_start_xl2tpd_locked()`, so it validates the actual daemon-launch failure path instead of the earlier PPPoE dependency preflight.
+- Parent `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1` Actions failures: PPPoE multi-WAN lifecycle (#52925917822) and IPv6 service-type checked-read (#52925917896) both stopped at the same shell regression assertion; VPN server lifecycle (#52925917826) failed the stale source-order checker. No production compile/runtime failure was reported in those logs. This correction's exact-head runs are still pending.
+- No local execution of the full test harness is claimed. The correction is limited to the two test format strings and the source-checker search anchor.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+
 ## 2026-12-31 — Preflight PPPoE-MWAN applets before stopping the active WAN
 
 - Parent `main`: `4fe919fe17e24606acc7c802e1b215cb29507dc3`; atomic shell/C/test/checker/log/handoff commit: THIS COMMIT.
