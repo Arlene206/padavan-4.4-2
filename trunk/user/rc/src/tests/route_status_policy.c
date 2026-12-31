@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <stddef.h>
+#include <stdio.h>
 #include "../route_status_policy.h"
 #include "../vpn_server_restart_policy.h"
 #include "service_start_status.h"
