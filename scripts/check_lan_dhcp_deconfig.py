@@ -73,6 +73,28 @@ assert "refusing LAN DHCP callback for unexpected interface" in lan_callback_mai
 assert "errno = EINVAL;" in lan_callback_main
 assert "test_lan_dhcp_callback_rejects_unexpected_interface" in callback_test
 assert "lan_dhcp_callback_interface_matches" in callback_policy
+assert "lan_dhcp_bound_callback_mode_status" in callback_policy
+assert "test_lan_dhcp_bound_callback_requires_current_ap_dhcp_mode" in callback_test
+assert "test_lan_dhcp_bound_callback_requires_current_ap_dhcp_mode();" in callback_test
+bound_mode_helper = c_function_body(
+    lan, "lan_dhcp_bound_callback_current_mode_status(void)"
+)
+assert '"wan_route_x"' in bound_mode_helper
+assert '"lan_proto_x"' in bound_mode_helper
+assert "rc_wan_nvram_copy_snapshot(" in bound_mode_helper
+assert "lan_dhcp_snapshot_begin" in bound_mode_helper
+assert "lan_dhcp_snapshot_get" in bound_mode_helper
+assert "lan_dhcp_snapshot_end" in bound_mode_helper
+assert "lan_dhcp_bound_callback_mode_status(route_mode, lan_proto)" in bound_mode_helper
+bound_event_gate = lan_callback_compact.index(
+    '!strcmp(argv[1], "bound") || !strcmp(argv[1], "renew")'
+)
+bound_mode_call = lan_callback_compact.index(
+    "lan_dhcp_bound_callback_current_mode_status()"
+)
+deconfig_dispatch = lan_callback_compact.index('!strcmp(argv[1], "deconfig")')
+assert bound_event_gate < bound_mode_call < deconfig_dispatch
+assert "refusing stale LAN DHCP" in lan_callback_main
 
 
 helper_start = policy.index("dhcp_lease_deconfig_address_ready(int route_status, int ifconfig_status)")

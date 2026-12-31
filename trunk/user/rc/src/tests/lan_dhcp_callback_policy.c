@@ -786,6 +786,19 @@ test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple(void)
 
 
 static void
+test_lan_dhcp_bound_callback_requires_current_ap_dhcp_mode(void)
+{
+	assert(lan_dhcp_bound_callback_mode_status("IP_Bridged", "1") == 0);
+	assert(lan_dhcp_bound_callback_mode_status("IP_Routed", "1") == ENODEV);
+	assert(lan_dhcp_bound_callback_mode_status("", "1") == ENODEV);
+	assert(lan_dhcp_bound_callback_mode_status("IP_Bridged", "0") == ENODEV);
+	assert(lan_dhcp_bound_callback_mode_status("IP_Bridged", "") == ENODEV);
+	assert(lan_dhcp_bound_callback_mode_status("ip_bridged", "1") == ENODEV);
+	assert(lan_dhcp_bound_callback_mode_status(NULL, "1") == EINVAL);
+	assert(lan_dhcp_bound_callback_mode_status("IP_Bridged", NULL) == EINVAL);
+}
+
+static void
 test_lan_dhcp_callback_rejects_unexpected_interface(void)
 {
 	assert(lan_dhcp_callback_interface_matches("br0", "br0"));
@@ -802,6 +815,7 @@ int
 main(void)
 {
 	test_static_lan_interface_tuple_requires_canonical_unicast_and_mask();
+	test_lan_dhcp_bound_callback_requires_current_ap_dhcp_mode();
 	test_lan_dhcp_callback_rejects_unexpected_interface();
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();
 	test_deconfig_retry_recognizes_committed_static_metadata();

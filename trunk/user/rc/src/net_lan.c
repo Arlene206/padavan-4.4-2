@@ -5663,10 +5663,39 @@ udhcpc_lan_noack(char *lan_ifname)
 	return 0;
 }
 
+static int
+lan_dhcp_bound_callback_current_mode_status(void)
+{
+	struct nvram_transaction transaction;
+	struct rc_wan_nvram_snapshot_field fields[2];
+	char route_mode[24], lan_proto[16];
+	int status;
+
+	fields[0].param_name = "wan_route_x";
+	fields[0].destination = route_mode;
+	fields[0].destination_size = sizeof(route_mode);
+	fields[1].param_name = "lan_proto_x";
+	fields[1].destination = lan_proto;
+	fields[1].destination_size = sizeof(lan_proto);
+	status = rc_wan_nvram_copy_snapshot(
+		fields, 2, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
+		lan_dhcp_snapshot_end, &transaction);
+	if (status == 0)
+		status = lan_dhcp_bound_callback_mode_status(route_mode, lan_proto);
+	if (status != 0) {
+		if (status < 0)
+			status = EIO;
+		errno = status;
+		return status;
+	}
+	errno = 0;
+	return 0;
+}
+
 int
 udhcpc_lan_main(int argc, char **argv)
 {
-	int ret = 0;
+	int ret = 0, mode_status;
 	char *lan_ifname;
 
 	if (argc<2 || !argv[1])
@@ -5682,6 +5711,23 @@ udhcpc_lan_main(int argc, char **argv)
 		errno = EINVAL;
 		return EINVAL;
 	}
+
+	/*
+	 * BOUND/RENEW can overwrite the static LAN tuple. Fence a detached AP
+	 * client against a router-mode or DHCP-disabled transition; DECONFIG must
+	 * still run so it can remove the previous lease and restore static state.
+	 */
+	if (!strcmp(argv[1], "bound") || !strcmp(argv[1], "renew")) {
+		mode_status = lan_dhcp_bound_callback_current_mode_status();
+		if (mode_status != 0) {
+			logmessage(LOGNAME,
+				   "refusing stale LAN DHCP %s callback on %s because current AP DHCP mode is not enabled (status=%d)",
+				   argv[1], lan_ifname, mode_status);
+			errno = mode_status;
+			return mode_status;
+		}
+	}
+
 	snprintf(udhcpc_lan_state, sizeof(udhcpc_lan_state), "%s", argv[1]);
 
 	umask(0000);

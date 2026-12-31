@@ -391,6 +391,28 @@ lan_dhcp_bound_callback_status(int transaction_status, int ancillary_status)
  * AP LAN must distinguish a disabled DHCP client from an unreadable protocol
  * selector. On read failure neither DHCP nor manual/static setup is safe.
  */
+/*
+ * A LAN udhcpc process can survive briefly across an AP/router or AP DHCP
+ * protocol change. Only the current bridged + DHCP-enabled configuration may
+ * accept BOUND/RENEW; DECONFIG is deliberately exempt so the old lease can be
+ * removed during the transition.
+ */
+static inline int
+lan_dhcp_bound_callback_mode_status(const char *route_mode,
+				    const char *lan_proto)
+{
+	if (!route_mode || !lan_proto)
+		return EINVAL;
+	if (strcmp(route_mode, "IP_Bridged") != 0 ||
+	    strcmp(lan_proto, "1") != 0)
+		return ENODEV;
+	return 0;
+}
+
+/*
+ * AP LAN must distinguish a disabled DHCP client from an unreadable protocol
+ * selector. On read failure neither DHCP nor manual/static setup is safe.
+ */
 static inline int
 lan_dhcp_ap_mode_resolve(int read_status, int matches, int *use_dhcp)
 {
