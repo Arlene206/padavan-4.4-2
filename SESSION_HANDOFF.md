@@ -1,10 +1,9 @@
-## 2026-12-31 — latest continuation: correct VLMCSd restart assertion case
+## 2026-12-31 — latest continuation: fix Samba header checker after WINS renderer extraction
 
-- Parent main SHA: `06fd1a351fbccdd55fce090eb5acf4c53215ce83`. Exact-head Process fail-closed run #52978914980 reached the final `check_vlmcsd()` assertion after all preceding steps passed; it failed because the new script logs `Restart aborted` (capital R) but the checker searched for lowercase. Updated the assertion to normalize case. No production source behavior changed.
-- Exact parent SHA: iperf3 lifecycle #52978914792 PASS; Process lifecycle inventory #52978914804 PASS; AI handoff #52978914763 PASS. Process fail-closed is the only observed failure.
-- Exact first action: inspect Process fail-closed and the other exact-SHA Actions for this correction commit; repair any new failure from its log, then resume the PPPoE/WAN launch rollback audit.
-- VLMCSd atomic restart `be5bab27c5b3b6f1de133cf1f940f42eec40275b`; Iperf3 atomic restart `379fa7810d1a17b570f347bfc421be6a341c755d`; their source test paths are covered on the corrected head.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local execution, firmware build or router L3/L4 claim.
+- Main parent SHA: `8b7236aa8275201879b727c09082f4fd078a1d73`. Exact-head HTTPD security run #52979397871 failed only in its inline Samba share source contract: it located the public `write_smb_conf_header(FILE *)` wrapper, but the workgroup/NetBIOS safety guards now correctly live in `write_smb_conf_header_with_wins_enabled(FILE *, int)`, extracted for the WINS single-snapshot fix. Updated the source contract to anchor on the renderer and separately assert that the ABI wrapper remains after it. This is a stale CI assertion, not a production runtime failure.
+- Exact SHA `8b7236aa8275201879b727c09082f4fd078a1d73`: AI handoff PASS; MiniUPnP options parser, NFQUEUE, UDP receive, SSDP search header, select bounds, network/lease safety, 802.1X and LLTD lifecycle PASS. Process fail-closed #52979397812 was still IN_PROGRESS at the last poll.
+- Exact first action: check this correction's Actions, especially HTTPD security and Process inventory/lifecycle fail-closed. Repair any concrete remaining log failure, then continue PPPoE-MWAN partial-start rollback review.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local compile, firmware build or router L3/L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 

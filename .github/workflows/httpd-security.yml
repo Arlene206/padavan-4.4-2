@@ -3058,7 +3058,9 @@ jobs:
           share_test = Path("trunk/user/rc/src/tests/samba_share_policy.c").read_text()
           assert "samba_config_value_is_safe" in config_policy
           assert '#include "samba_config_value_policy.h"' in service_config
-          header_start = service_config.index("write_smb_conf_header(FILE *fp)")
+          header_start = service_config.index("write_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)")
+          header_wrapper = service_config.index("write_smb_conf_header(FILE *fp)")
+          assert header_start < header_wrapper
           workgroup_guard = service_config.index("samba_config_value_is_safe(p_workgroup)")
           workgroup_write = service_config.index('fprintf(fp, "workgroup = %s')
           hostname_guard = service_config.index("samba_config_value_is_safe(p_computer_name)")

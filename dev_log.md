@@ -1,3 +1,8 @@
+## 2026-12-31 — align HTTPD Samba header source contract with WINS renderer split
+
+- Exact-head HTTPD security run #52979397871 failed in an inline source assertion because it anchored workgroup/NetBIOS safety checks at the public wrapper after WINS renderer extraction. Updated the contract to anchor at `write_smb_conf_header_with_wins_enabled()` and independently require the ABI wrapper to follow it. Production behavior unchanged.
+- On parent `8b7236aa8275201879b727c09082f4fd078a1d73`, AI handoff and MiniUPnP/802.1X/LLTD checks passed; Process fail-closed was still running.
+
 ## 2026-12-31 — make VLMCSd restart log assertion case-insensitive
 
 - Exact-SHA fail-closed Process run #52978914980 reached the final optional-daemon checker after all preceding regressions passed. It failed only because the new production message starts with `Restart aborted` while an older source contract searched lowercase text. Updated the log check to normalize case; runtime behavior unchanged.
