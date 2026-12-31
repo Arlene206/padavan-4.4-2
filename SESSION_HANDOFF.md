@@ -1,27 +1,30 @@
 ## 2026-12-31 — repository continuation status
 
-Startup recovery was completed once for this development line. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be changed. PR #1 remains closed/unmerged.
+Startup recovery was completed once for this development line. Only main is authorized. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 and must not be changed. PR #1 remains closed/unmerged.
 
-Current parent for the next atomic change: `24f5d5b080e629604fe58bca13548253799f7dcf`. The PPPoE-MWAN macvlan ownership/preflight implementation is present on main (source commit `35db3a4734ed18dcb736fe16277a9d704000512b`); the lifecycle mock heredoc correction is `24f5d5b080e629604fe58bca13548253799f7dcf`.
+Current main parent for the next change: 36a98961d8f049994fae10322a2064603c9ecd88. Recent source commits: macvlan ownership/preflight 35db3a4734ed18dcb736fe16277a9d704000512b; lifecycle mock heredoc repair 24f5d5b080e629604fe58bca13548253799f7dcf; CI source-contract alignment 36a98961d8f049994fae10322a2064603c9ecd88.
 
-Exact-head Actions for `24f5d5b080e629604fe58bca13548253799f7dcf`:
-- PPPoE multi-WAN lifecycle #52947350139: PASS.
-- WAN DHCP callback stability #52947350093: PASS.
-- AI handoff documentation #52947350066: PASS.
-- IPv6 service-type checked-read #52947350163: PASS.
-- WAN route status #52947350086: FAIL; final source checker searched for the old applet list without `stat`.
-- WAN interface teardown #52947350210: FAIL; source contract expected the phrase `count reductions cannot orphan`, dropped when the full-index cleanup comments were rewritten.
-- XY-C1 firmware validation #52947350338: FAIL at the same stale `required_tools` checker anchor. Host regression steps before the source checker passed; cross-build/TRX steps were skipped.
+Exact-head Actions for 36a98961d8f049994fae10322a2064603c9ecd88: 17/17 workflow runs completed successfully, all with this exact head_sha. This includes:
+- PPPoE multi-WAN lifecycle #52947947556: PASS.
+- WAN route status #52947947555, WAN interface teardown #52947947508, and WAN DHCP callback #52947947495: PASS.
+- AI handoff contract #52947947490 and IPv6 checked-read #52947947593: PASS.
+- Process lifecycle inventory #52947947519, VPN lifecycle #52947947467, 802.1x #52947947493: PASS.
+- MiniUPnP parser/SSDP/network/lease/descriptor regressions #52947947549, #52947947543, #52947947523, #52947947594, #52947947477, #52947947453: PASS.
+- HTTPD authentication/security #52947947507: PASS.
+- XY-C1 Firmware Validation #52947947567: PASS, including all host checks, Build XY-C1, Verify TRX output, and artifact upload. Artifact XY-C1-firmware-36a98961d8f049994fae10322a2064603c9ecd88 (13,083,258 bytes, not expired) was published. This is CI cross-build/TRX evidence, not physical router/hardware validation.
 
-The current change repairs those two source-contract mismatches only. Local tests were not run because no local checkout/runtime is available. No firmware artifact or physical router/hardware validation is claimed.
+No local checkout/runtime was available, so local POSIX shell tests were NOT RUN. The CI test results above are exact-head GitHub Actions results, not local results. No hardware testing is claimed.
 
-## Latest continuation handoff — 2026-12-31 (repair CI source-contract drift)
+## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN ownership hardening validated)
 
-- Parent: `24f5d5b080e629604fe58bca13548253799f7dcf`. This atomic change updates `scripts/check_pppoe_mwan_status.py` to expect the already-required `stat` applet in the `mwan.sh` preflight loop, and restores the safety comment phrase `count reductions cannot orphan` beside the full reserved-namespace cleanup scan. No runtime control flow changes.
-- Exact parent SHA `24f5d5b080e629604fe58bca13548253799f7dcf`: PPPoE lifecycle #52947350139 PASS; WAN DHCP #52947350093 PASS; AI handoff #52947350066 PASS; IPv6 checked-read #52947350163 PASS. WAN route #52947350086 failed at the stale `required_tools` anchor; WAN teardown #52947350210 failed because its expected cleanup comment marker was absent; XY-C1 #52947350338 failed at the same stale checker anchor. Its preceding host regression steps passed; firmware cross-build/TRX steps were skipped after checker exit.
-- This change addresses both known source-contract mismatches. It does not claim the corresponding workflows pass until new exact-head Actions confirm them. Local tests NOT RUN (no local checkout/runtime); no firmware image/TRX or hardware validation is claimed.
-- Next task after exact-head CI triage: finish partial-start rollback review. Verify failures after interface tagging (MAC/up, options temp-write/chmod/rename, or later PPPD invocation) cause RC to fence callbacks, stop all partial PPPD processes, then run ownership-aware cleanup of links and credentials. Add a focused regression only if the existing call chain/tests do not prove this already.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch. PR #1 remains closed/unmerged. Only `main` is authorized.
+- Current parent: 36a98961d8f049994fae10322a2064603c9ecd88. Keep using only main; do not repeat startup recovery or the frozen backup/PR inventory.
+- Source result: mwan.sh tags newly created macvlans with the versioned ifalias and reads it back before configuration; validates kernel link kind; uses a bounded/private exact legacy options-file association only for untagged old links; preflights reserved names before stopping existing PPPD; rechecks configured slots after cleanup. Foreign/non-macvlan/unproven names are preserved. The lifecycle harness's mock heredoc was repaired and the Python source checker aligned with the intentional stat preflight dependency and full-index cleanup safety marker.
+- Exact current-head Actions: 17/17 PASS. PPPoE lifecycle, WAN route, WAN teardown, WAN DHCP, process inventory, VPN lifecycle, IPv6 checked-read, 802.1x, MiniUPnP, HTTPD security, and AI handoff all passed. XY-C1 workflow #52947947567 completed successfully: all host regression steps, firmware cross-build, TRX-output verification, and artifact upload PASS. Artifact id 18323437387, name XY-C1-firmware-36a98961d8f049994fae10322a2064603c9ecd88, 13,083,258 bytes. No router hardware result is implied.
+- PPPoE partial-start rollback review completed: checked the tagged-link path through MAC/up, temporary options-file write/chmod/atomic rename, PPPD launch failures, RC callback/process fencing, and ownership-aware cleanup. Existing rollback/test policy covers the inspected failure paths; XY-C1's "Verify PPPoE-MWAN cleanup fail-closed and partial launch rollback" step passed. No additional source change was justified by that review.
+- Additional focused review found no confirmed defect in the inspected process/service paths (services.c startup/stop rollback, LAN-bound service readiness, IPTV bridge preflight, NFS lifecycle, SCUTClient watchdog, MentoHUST lifecycle, OpenSSH PID reload identity, and selected storage/startup helpers). Avoid speculative edits to vendor/debian scripts unless their production call path is first proven.
+- Local shell tests were NOT RUN because no local checkout/runtime was available. Exact-head Actions are green; no physical router validation is claimed.
+- Next source task: continue the active-daemon entrypoint review by tracing how mentohust.sh is invoked and whether its relative bin_mentohust executable resolution is independent of caller working directory/PATH, then check the corresponding test/CI coverage. If the launch contract is safe, move to the OpenSSH func_start idempotence/concurrency boundary. Implement only a reproducible defect, with a regression test and exact-SHA Actions.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not touch. PR #1 remains closed/unmerged.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

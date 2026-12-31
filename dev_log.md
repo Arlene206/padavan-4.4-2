@@ -1,3 +1,13 @@
+## 2026-12-31 — PPPoE-MWAN ownership hardening and XY-C1 validation complete
+
+- Main parent: 36a98961d8f049994fae10322a2064603c9ecd88; handoff/log checkpoint only, no production runtime source changes in this commit.
+- Exact-head Actions for 36a98961d8f049994fae10322a2064603c9ecd88: 17/17 workflow runs PASS. Explicitly checked PPPoE lifecycle #52947947556, WAN route #52947947555, WAN teardown #52947947508, WAN DHCP #52947947495, process inventory #52947947519, VPN lifecycle #52947947467, 802.1x #52947947493, IPv6 checked-read #52947947593, MiniUPnP suites, HTTPD security #52947947507, AI handoff #52947947490, and XY-C1 #52947947567.
+- XY-C1 #52947947567 completed successfully. Its host regressions passed, Build XY-C1 passed, Verify TRX output passed, and artifact upload passed. Artifact XY-C1-firmware-36a98961d8f049994fae10322a2064603c9ecd88, id 18323437387, size 13,083,258 bytes, was retained and is not expired. This does not establish physical router/hardware functionality.
+- Completed a failure-path review of PPPoE-MWAN after interface tagging through MAC/up, staged private options-file publication, PPPD launch, callback/process fencing, and cleanup. Existing RC rollback policy and CI coverage were consistent; no extra code change was warranted.
+- Inspected selected service/process areas (including LAN/IPTV readiness gates, service-start rollback, NFS, SCUTClient watchdog, MentoHUST, OpenSSH reload, and storage/startup scripts); no confirmed actionable defect emerged from that pass. No speculative edits made.
+- Local tests NOT RUN (no local checkout/runtime). GitHub Actions results are exact-head evidence only; no hardware testing claimed.
+- Next: verify the MentoHUST executable launch contract (bin_mentohust is currently configured as a relative executable name) against its production invoker, PATH, and BusyBox start-stop-daemon semantics; add test/fix only if a reproducible cwd/PATH failure is established. Then inspect OpenSSH start idempotence/concurrency.
+
 ## 2026-12-31 — Repair PPPoE-MWAN source-contract drift found in exact-SHA Actions
 
 - Parent `24f5d5b080e629604fe58bca13548253799f7dcf`; this atomic change fixes two CI contract mismatches without changing runtime behavior.
