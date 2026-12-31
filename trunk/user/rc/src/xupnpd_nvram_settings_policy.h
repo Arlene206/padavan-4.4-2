@@ -17,9 +17,9 @@ struct xupnpd_nvram_settings {
 };
 
 /*
- * Capture every NVRAM value used to build XUPnPD's HTTP/LAN/UDPXY settings
- * under one transaction. A disabled HTTP port keeps the historical fast no-op
- * and does not require unrelated LAN/UDPXY keys to be readable.
+ * Capture XUPnPD settings under one NVRAM transaction. The port-only pass
+ * preserves disabled-service and preflight behavior; the full pass reads the
+ * LAN/UDPXY tuple only after service preflights have succeeded.
  */
 static inline int
 xupnpd_nvram_settings_snapshot_read(
@@ -27,7 +27,7 @@ xupnpd_nvram_settings_snapshot_read(
 	rc_wan_nvram_transaction_fn begin_transaction,
 	rc_wan_nvram_get_fn get_value,
 	rc_wan_nvram_transaction_fn end_transaction,
-	void *context)
+	void *context, int read_launch_config)
 {
 	char http_port_text[16], udpxy_port_text[16], integration_text[8];
 	int api_result, saved_errno, status, end_status;
@@ -39,7 +39,8 @@ xupnpd_nvram_settings_snapshot_read(
 		return EINVAL;
 	}
 	memset(settings, 0, sizeof(*settings));
-	if (!begin_transaction || !get_value || !end_transaction) {
+	if (!begin_transaction || !get_value || !end_transaction ||
+	    (read_launch_config != 0 && read_launch_config != 1)) {
 		errno = EINVAL;
 		return EINVAL;
 	}
@@ -65,7 +66,7 @@ xupnpd_nvram_settings_snapshot_read(
 		status = iptv_proxy_enable_port_status(
 			settings->http_port, &http_enabled);
 
-	if (status == 0 && http_enabled) {
+	if (status == 0 && http_enabled && read_launch_config) {
 		status = rc_wan_nvram_copy_value(
 			get_value, context, "lan_ipaddr_t",
 			settings->lan_addr, sizeof(settings->lan_addr));
@@ -92,7 +93,7 @@ xupnpd_nvram_settings_snapshot_read(
 		goto failed;
 
 	settings->http_enabled = http_enabled;
-	if (!http_enabled)
+	if (!http_enabled || !read_launch_config)
 		return 0;
 
 	status = iptv_proxy_enable_port_status(udpxy_port, &udpxy_port_enabled);

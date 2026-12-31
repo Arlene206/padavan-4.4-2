@@ -221,13 +221,13 @@ net_iptv_proxy_udpxy_nvram_snapshot_read(
 
 static int
 net_xupnpd_nvram_settings_snapshot_read(
-	struct xupnpd_nvram_settings *settings)
+	struct xupnpd_nvram_settings *settings, int read_launch_config)
 {
 	struct nvram_transaction transaction;
 
 	return xupnpd_nvram_settings_snapshot_read(
 		settings, net_nvram_transaction_begin, net_nvram_transaction_get,
-		net_nvram_transaction_end, &transaction);
+		net_nvram_transaction_end, &transaction, read_launch_config);
 }
 
 
@@ -1357,7 +1357,7 @@ start_xupnpd_locked(char *wan_ifname)
 	 * feed the generated Lua pair. Capture them together to avoid publishing
 	 * a mixed-generation configuration during a concurrent UI save.
 	 */
-	xport_status = net_xupnpd_nvram_settings_snapshot_read(&nvram_settings);
+	xport_status = net_xupnpd_nvram_settings_snapshot_read(&nvram_settings, 0);
 	if (xport_status != 0) {
 		errno = xport_status;
 		logmessage(LOGNAME,
@@ -1369,9 +1369,6 @@ start_xupnpd_locked(char *wan_ifname)
 	xport_enabled = nvram_settings.http_enabled;
 	if (!xport_enabled)
 		return 0;
-	memcpy(lan_addr, nvram_settings.lan_addr, sizeof(lan_addr));
-	udpxy_port = nvram_settings.udpxy_port;
-	udpxy_enabled = nvram_settings.udpxy_enabled;
 
 	/* Protect the XUPnPD HTTP listener with the shared firewall authorization. */
 	listener_status = services_protected_listener_start_status("XUPnPD");
@@ -1409,6 +1406,27 @@ start_xupnpd_locked(char *wan_ifname)
 	}
 	if (!binary_supported)
 		return 0;
+
+	/*
+	 * Only after listener, interface, process and binary preflights pass do
+	 * we read optional launch settings. This transaction revalidates the
+	 * HTTP port and pins the complete Lua config tuple to one generation.
+	 */
+	xport_status = net_xupnpd_nvram_settings_snapshot_read(&nvram_settings, 1);
+	if (xport_status != 0) {
+		errno = xport_status;
+		logmessage(LOGNAME,
+			   "cannot read coherent xupnpd startup/config snapshot (status=%d)",
+			   xport_status);
+		return xport_status;
+	}
+	if (!nvram_settings.http_enabled)
+		return 0;
+	xport = nvram_settings.http_port;
+	xport_enabled = nvram_settings.http_enabled;
+	memcpy(lan_addr, nvram_settings.lan_addr, sizeof(lan_addr));
+	udpxy_port = nvram_settings.udpxy_port;
+	udpxy_enabled = nvram_settings.udpxy_enabled;
 
 	{
 		int status = xupnpd_config_directory_trusted_validate("/etc", geteuid());

@@ -50,6 +50,7 @@ def function_body(source: str, signature: str) -> str:
 net = Path("trunk/user/rc/src/net.c").read_text()
 helper = Path("trunk/user/rc/src/dnsmasq_file.h").read_text()
 test = Path("trunk/user/rc/src/tests/dnsmasq_file.c").read_text()
+settings_policy = Path("trunk/user/rc/src/xupnpd_nvram_settings_policy.h").read_text()
 body = function_body(net, "start_xupnpd_locked(char *wan_ifname)")
 compact = " ".join(body.split())
 
@@ -60,14 +61,35 @@ runtime_open = compact.index(
     "xupnpd_config_tempfile_open(runtime_path, runtime_stage, sizeof(runtime_stage))"
 )
 publish = compact.index("dnsmasq_file_publish_pair_with_cleanup_status(")
-assert common_open < runtime_open < publish
+initial_snapshot = compact.index(
+    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings, 0)"
+)
+full_snapshot = compact.index(
+    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings, 1)"
+)
+process_scan = compact.index("xupnpd_process_presence(NULL, &scan_error)")
+binary_preflight = compact.index("xupnpd_binary_support_status(&binary_supported)")
+settings_reader = function_body(
+    settings_policy, "xupnpd_nvram_settings_snapshot_read("
+)
+for marker in (
+    '"xupnpd_enable_x"', '"lan_ipaddr_t"',
+    '"udpxy_enable_x"', '"xupnpd_udpxy"',
+    "iptv_proxy_enabled_ports_distinct_status",
+    "xupnpd_config_valid_ipv4", "xupnpd_config_boolean_status",
+):
+    assert marker in settings_reader, marker
+assert (
+    initial_snapshot < process_scan < binary_preflight < full_snapshot
+    < common_open < runtime_open < publish
+)
 assert not re.search(r"\brename\s*\(", body)
 assert "xupnpd_config_source_open(common_path)" in compact
 assert "xupnpd_config_source_open(runtime_path)" in compact
 assert compact.index("fsync(fileno(fp1))") < runtime_open
 assert compact.index("fsync(fileno(fp3))") < publish
-assert compact.index('"udpxy_enable_x"') < publish
-assert compact.index('"xupnpd_udpxy"') < publish
+assert '"udpxy_enable_x"' not in body
+assert '"xupnpd_udpxy"' not in body
 assert "DNSMASQ_FILE_PRESERVE_MODE" in compact
 assert "goto xupnpd_config_prepare_failed" in body
 assert "dnsmasq_file_discard(common_stage)" in body

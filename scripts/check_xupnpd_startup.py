@@ -61,13 +61,23 @@ def function_body(text, signature):
 
 startup = function_body(source, "start_xupnpd_locked(char *wan_ifname)")
 startup_compact = "".join(startup.split())
-settings_snapshot = startup_compact.index(
-    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings)"
+initial_snapshot = startup_compact.index(
+    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings,0)"
+)
+full_snapshot = startup_compact.index(
+    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings,1)"
 )
 disabled_gate = startup_compact.index("if(!xport_enabled)")
 listener_gate = startup_compact.index('services_protected_listener_start_status("XUPnPD")')
 process_scan = startup_compact.index("xupnpd_process_presence(NULL,&scan_error)")
-assert settings_snapshot < disabled_gate < listener_gate < process_scan
+assert initial_snapshot < disabled_gate < listener_gate < process_scan
+binary_preflight = startup_compact.index(
+    "xupnpd_binary_support_status(&binary_supported)"
+)
+directory_setup = startup_compact.index(
+    "xupnpd_config_ensure_directory(dir_dst,0755)"
+)
+assert process_scan < binary_preflight < full_snapshot < directory_setup
 assert "memcpy(lan_addr,nvram_settings.lan_addr,sizeof(lan_addr))" in startup_compact
 assert "udpxy_port=nvram_settings.udpxy_port;" in startup_compact
 assert "udpxy_enabled=nvram_settings.udpxy_enabled;" in startup_compact
@@ -91,6 +101,8 @@ for marker in (
 for marker in (
     "test_all_launch_values_use_one_generation",
     "test_disabled_service_skips_unrelated_settings",
+    "test_port_only_preflight_skips_launch_configuration",
+    "test_second_snapshot_pins_generation_after_preflight",
     "test_missing_udp_settings_preserve_legacy_defaults",
     "test_each_required_read_failure_closes_and_invalidates",
     "test_invalid_address_ports_and_boolean_fail_closed",

@@ -103,10 +103,11 @@ fake_end(void *context)
 
 static int
 take_snapshot(struct fake_nvram *fake,
-	      struct xupnpd_nvram_settings *settings)
+	      struct xupnpd_nvram_settings *settings, int read_launch_config)
 {
 	return xupnpd_nvram_settings_snapshot_read(
-		settings, fake_begin, fake_get, fake_end, fake);
+		settings, fake_begin, fake_get, fake_end, fake,
+		read_launch_config);
 }
 
 static void
@@ -142,7 +143,7 @@ test_all_launch_values_use_one_generation(void)
 
 	set_valid_values(&fake);
 	fake.flip_generation_after_first_read = 1;
-	assert(take_snapshot(&fake, &settings) == 0);
+	assert(take_snapshot(&fake, &settings, 1) == 0);
 	assert(settings.http_port == 8200 && settings.http_enabled == 1);
 	assert(strcmp(settings.lan_addr, "192.168.1.1") == 0);
 	assert(settings.udpxy_port == 8080 && settings.udpxy_enabled == 1);
@@ -162,13 +163,54 @@ test_disabled_service_skips_unrelated_settings(void)
 	fake.values[0][FAKE_HTTP_PORT] = "1023";
 	fake.fail_key = FAKE_LAN_ADDRESS;
 	fake.failure_status = EACCES;
-	assert(take_snapshot(&fake, &settings) == 0);
+	assert(take_snapshot(&fake, &settings, 1) == 0);
 	assert(settings.http_port == 1023 && settings.http_enabled == 0);
 	assert(fake.total_reads == 1U);
 	assert(fake.read_count[FAKE_LAN_ADDRESS] == 0U);
 	assert(fake.read_count[FAKE_UDPXY_PORT] == 0U);
 	assert(fake.read_count[FAKE_INTEGRATION] == 0U);
 	assert(fake.begin_count == 1U && fake.end_count == 1U);
+}
+
+static void
+test_port_only_preflight_skips_launch_configuration(void)
+{
+	struct fake_nvram fake;
+	struct xupnpd_nvram_settings settings;
+
+	set_valid_values(&fake);
+	fake.fail_key = FAKE_LAN_ADDRESS;
+	fake.failure_status = EACCES;
+	assert(take_snapshot(&fake, &settings, 0) == 0);
+	assert(settings.http_port == 8200 && settings.http_enabled == 1);
+	assert(settings.lan_addr[0] == '\0');
+	assert(settings.udpxy_port == 0 && settings.udpxy_enabled == 0);
+	assert(fake.total_reads == 1U);
+	assert(fake.read_count[FAKE_LAN_ADDRESS] == 0U);
+	assert(fake.read_count[FAKE_UDPXY_PORT] == 0U);
+	assert(fake.read_count[FAKE_INTEGRATION] == 0U);
+	assert(fake.begin_count == 1U && fake.end_count == 1U);
+}
+
+static void
+test_second_snapshot_pins_generation_after_preflight(void)
+{
+	struct fake_nvram fake;
+	struct xupnpd_nvram_settings settings;
+
+	set_valid_values(&fake);
+	assert(take_snapshot(&fake, &settings, 0) == 0);
+	assert(settings.http_port == 8200 && settings.http_enabled == 1);
+	assert(fake.total_reads == 1U);
+	/* Simulate a UI save while the listener/interface/process checks run. */
+	fake.generation = 1U;
+	assert(take_snapshot(&fake, &settings, 1) == 0);
+	assert(settings.http_port == 8300 && settings.http_enabled == 1);
+	assert(strcmp(settings.lan_addr, "192.168.2.1") == 0);
+	assert(settings.udpxy_port == 8181 && settings.udpxy_enabled == 0);
+	assert(fake.transaction_generation == 1U);
+	assert(fake.begin_count == 2U && fake.end_count == 2U);
+	assert(fake.total_reads == 5U);
 }
 
 static void
@@ -180,7 +222,7 @@ test_missing_udp_settings_preserve_legacy_defaults(void)
 	set_valid_values(&fake);
 	fake.values[0][FAKE_UDPXY_PORT] = NULL;
 	fake.values[0][FAKE_INTEGRATION] = NULL;
-	assert(take_snapshot(&fake, &settings) == 0);
+	assert(take_snapshot(&fake, &settings, 1) == 0);
 	assert(settings.udpxy_port == 0 && settings.udpxy_enabled == 0);
 	assert(strcmp(settings.lan_addr, "192.168.1.1") == 0);
 }
@@ -198,7 +240,7 @@ test_each_required_read_failure_closes_and_invalidates(void)
 		fake.fail_key = key;
 		fake.failure_status = EACCES;
 		memset(&settings, 0x5a, sizeof(settings));
-		assert(take_snapshot(&fake, &settings) == EACCES);
+		assert(take_snapshot(&fake, &settings, 1) == EACCES);
 		assert_settings_cleared(&settings);
 		assert(fake.begin_count == 1U && fake.end_count == 1U);
 		assert(fake.in_transaction == 0);
@@ -213,22 +255,22 @@ test_invalid_address_ports_and_boolean_fail_closed(void)
 
 	set_valid_values(&fake);
 	fake.values[0][FAKE_LAN_ADDRESS] = "192.168.1";
-	assert(take_snapshot(&fake, &settings) == EINVAL);
+	assert(take_snapshot(&fake, &settings, 1) == EINVAL);
 	assert_settings_cleared(&settings);
 
 	set_valid_values(&fake);
 	fake.values[0][FAKE_UDPXY_PORT] = "65536";
-	assert(take_snapshot(&fake, &settings) == ERANGE);
+	assert(take_snapshot(&fake, &settings, 1) == ERANGE);
 	assert_settings_cleared(&settings);
 
 	set_valid_values(&fake);
 	fake.values[0][FAKE_UDPXY_PORT] = "8200";
-	assert(take_snapshot(&fake, &settings) == EADDRINUSE);
+	assert(take_snapshot(&fake, &settings, 1) == EADDRINUSE);
 	assert_settings_cleared(&settings);
 
 	set_valid_values(&fake);
 	fake.values[0][FAKE_INTEGRATION] = "2";
-	assert(take_snapshot(&fake, &settings) == EINVAL);
+	assert(take_snapshot(&fake, &settings, 1) == EINVAL);
 	assert_settings_cleared(&settings);
 }
 
@@ -241,7 +283,7 @@ test_begin_and_end_failures_are_reported(void)
 	set_valid_values(&fake);
 	fake.begin_status = EACCES;
 	memset(&settings, 0x5a, sizeof(settings));
-	assert(take_snapshot(&fake, &settings) == EACCES);
+	assert(take_snapshot(&fake, &settings, 1) == EACCES);
 	assert_settings_cleared(&settings);
 	assert(fake.begin_count == 1U && fake.end_count == 0U);
 	assert(fake.total_reads == 0U);
@@ -249,7 +291,7 @@ test_begin_and_end_failures_are_reported(void)
 	set_valid_values(&fake);
 	fake.end_status = EIO;
 	memset(&settings, 0x5a, sizeof(settings));
-	assert(take_snapshot(&fake, &settings) == EIO);
+	assert(take_snapshot(&fake, &settings, 1) == EIO);
 	assert_settings_cleared(&settings);
 	assert(fake.begin_count == 1U && fake.end_count == 1U);
 }
@@ -259,6 +301,8 @@ main(void)
 {
 	test_all_launch_values_use_one_generation();
 	test_disabled_service_skips_unrelated_settings();
+	test_port_only_preflight_skips_launch_configuration();
+	test_second_snapshot_pins_generation_after_preflight();
 	test_missing_udp_settings_preserve_legacy_defaults();
 	test_each_required_read_failure_closes_and_invalidates();
 	test_invalid_address_ports_and_boolean_fail_closed();
