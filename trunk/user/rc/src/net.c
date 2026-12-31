@@ -852,7 +852,9 @@ start_udpxy_locked(char *wan_ifname)
 	char port_text[16], validated_wan_ifname[16];
 	int port = 0, port_status, port_enabled, interface_status, listener_status;
 	int launch_status, scan_error = 0, saved_errno, launch_errno, marker_status;
-#if !defined (APP_MSD_LITE)
+#if defined (APP_MSD_LITE)
+	char msd_lite_conf[] = "/etc/storage/msd_lite.conf";
+#else
 	char udpxy_port[16], udpxy_clients[16], udpxy_renew_period[16];
 	unsigned int udpxy_clients_value, udpxy_renew_period_value;
 	int config_status;
@@ -927,34 +929,19 @@ start_udpxy_locked(char *wan_ifname)
 		return saved_errno;
 	}
 
-#if defined (APP_MSD_LITE)
-	marker_status = iptv_proxy_msd_lite_marker_publish(1);
-#else
-	marker_status = iptv_proxy_msd_lite_marker_publish(0);
-#endif
-	if (marker_status != 0) {
-		errno = marker_status;
-		logmessage(LOGNAME,
-			   "cannot publish IPTV proxy daemon type marker; refusing startup (status=%d)",
-			   marker_status);
-		return marker_status;
-	}
 
 #if defined (APP_MSD_LITE)
 	{
 		const char *src_conf = "/etc_ro/msd_lite.conf";
-		char dst_conf[] = "/etc/storage/msd_lite.conf";
 		int config_status;
 
-		config_status = msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port);
+		config_status = msd_lite_config_publish(
+			src_conf, msd_lite_conf, validated_wan_ifname, port);
 		if (config_status != 0) {
 			logmessage(LOGNAME, "MSD Lite configuration publication failed (status=%d)",
 				   config_status);
 			return config_status;
 		}
-
-		errno = 0;
-		launch_status = eval("/usr/bin/msd_lite", "-d", "-c", dst_conf);
 	}
 #else
 	config_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
@@ -982,20 +969,14 @@ start_udpxy_locked(char *wan_ifname)
 	snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u",
 		 udpxy_renew_period_value);
 	snprintf(udpxy_port, sizeof(udpxy_port), "%d", port);
-	errno = 0;
-	launch_status = eval("/usr/sbin/udpxy",
-		"-m", validated_wan_ifname,
-		"-p", udpxy_port,
-		"-B", "65536",
-		"-c", udpxy_clients,
-		"-M", udpxy_renew_period
-		);
+
 #endif
 
 	/*
 	 * Option parsing/config preparation follows the first authorization
-	 * check. Revalidate immediately before exec so a concurrent firewall
-	 * or mode revocation cannot launch a stale-authorized relay.
+	 * check. Revalidate immediately before publishing the daemon type marker
+	 * and executing so a concurrent firewall or mode revocation cannot
+	 * launch a stale-authorized relay.
 	 */
 	listener_status = services_protected_listener_start_status("UDPXY");
 	if (listener_status != 0) {
@@ -1005,6 +986,32 @@ start_udpxy_locked(char *wan_ifname)
 			   process_name, listener_status);
 		return listener_status;
 	}
+
+#if defined (APP_MSD_LITE)
+	marker_status = iptv_proxy_msd_lite_marker_publish(1);
+#else
+	marker_status = iptv_proxy_msd_lite_marker_publish(0);
+#endif
+	if (marker_status != 0) {
+		errno = marker_status;
+		logmessage(LOGNAME,
+			   "cannot publish IPTV proxy daemon type marker; refusing startup (status=%d)",
+			   marker_status);
+		return marker_status;
+	}
+
+	errno = 0;
+#if defined (APP_MSD_LITE)
+	launch_status = eval("/usr/bin/msd_lite", "-d", "-c", msd_lite_conf);
+#else
+	launch_status = eval("/usr/sbin/udpxy",
+		"-m", validated_wan_ifname,
+		"-p", udpxy_port,
+		"-B", "65536",
+		"-c", udpxy_clients,
+		"-M", udpxy_renew_period
+		);
+#endif
 
 	launch_status = rc_service_eval_failure_errno(launch_status, errno);
 	launch_status = iptv_proxy_confirm_started(process_name, launch_status);
