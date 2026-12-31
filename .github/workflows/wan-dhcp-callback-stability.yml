@@ -1948,7 +1948,7 @@ jobs:
           )
           assert vlan_probe < old_vlan_cleanup < static_call
           assert "cannot read IPTV address/MAC configuration snapshot" in static_start
-          assert "return EINVAL;" in static_start[static_mode:static_address_copy]
+          assert "returnEINVAL;" in static_start_compact[static_mode:static_address_copy]
           assert "wan_viptv_static_start(wan_viptv_static_gateway_is_present(viptv_gate)," in static_start
           assert "IPTV VLAN or service setup incomplete" in source
           config_snapshot_policy = body(
