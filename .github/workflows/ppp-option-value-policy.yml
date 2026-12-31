@@ -196,6 +196,18 @@ jobs:
           assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_auth
           assert "OPT_PRIO | OPT_STATIC | OPT_HIDE" in pppd_auth
           assert "test_custom_text_cannot_override_rc_selected_authentication_credentials" in ppp_policy_test
+          auth_policy_options = (
+              "auth", "noauth", "require-pap", "+pap", "require-chap", "+chap",
+              "require-mschap", "+mschap", "require-mschap-v2", "+mschap-v2",
+              "require-eap", "refuse-pap", "-pap", "refuse-chap", "-chap",
+              "refuse-mschap", "-mschap", "refuse-mschap-v2", "-mschap-v2", "refuse-eap",
+          )
+          for option in auth_policy_options:
+              assert re.search(r'\{\s*"' + re.escape(option) + r'"\s*,\s*o_bool\s*,', pppd_auth)
+              assert f'ppp_option_text_reject_option(out, "{option}")' in policy
+          assert "test_custom_text_cannot_override_rc_selected_auth_negotiation" in ppp_policy_test
+          assert 'fprintf(fp, "noauth\\n");' in net and 'fprintf(fp, "noauth\\n");' in vpn_client
+          assert 'fprintf(fp, "refuse-eap\\n");' in net and 'fprintf(fp, "refuse-eap\\n");' in vpn_client
           assert re.search(r'\{\s*"nodetach"\s*,\s*o_bool\s*,\s*&nodetach', pppd_options)
           assert re.search(r'\{\s*"-detach"\s*,\s*o_bool\s*,\s*&nodetach', pppd_options)
           assert re.search(r'\{\s*"updetach"\s*,\s*o_bool\s*,\s*&updetach', pppd_options)

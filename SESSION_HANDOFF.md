@@ -1,16 +1,15 @@
 ## Latest checkpoint — 2026-12-31
 
-- Live `main` before this atomic test/documentation commit: `cc0a703e189ee6b7da6baaac62e79a22e2699186`. The last PPP production-source baseline is `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`; the intervening `cc0a703e` commit only records the prior handoff. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Active slice: repair the PPP reconnect-policy token regression fixture. Exact push run #52872036260 for code SHA `930c9f23d2ac23f47f43501106b7e2b57e6dbf36` failed in the GNU89/ASan/UBSan test at the retry-policy comment assertion (job #163679621057). Compilation succeeded; the callback/identity source checker was skipped.
-- Root cause was test data, not the policy implementation: the C fixture encoded `\\n` as a literal backslash plus `n`, so the comment never ended; the expected output had the same invalid spelling. The test now uses a real newline in both strings and adds cases proving `persist`, `nopersist`, `maxfail`, and `holdoff` are still rejected when they occur after a comment line.
-- This commit changes the regression test and these handoff/log records only; no production C behavior is changed. Exact-head PPP policy and AI handoff documentation Actions for this commit must be checked after the ref update. No local host compile, MIPS firmware build, or router hardware validation is claimed.
-- Startup recovery was completed once. `main` remains the sole development branch; the frozen backup remains untouched.
+- Main before this atomic auth-policy slice: `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`. Its exact PPP option policy run #52874587983 and AI handoff documentation run #52874588080 both completed PASS for head `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`; the corrected retry-policy fixture compiled and ran successfully.
+- The follow-up PPP authentication audit found that RC's WAN/VPN option writers emit `noauth` and an auth-method-specific `refuse-*` set before custom text. PPPD's `auth_options[]` exposes `auth/noauth`, `require-*` aliases and `refuse-*` aliases; later custom options can alter peer-auth direction/LCP requests or add contradictory refusal controls. This slice reserves the full option family in the common WAN/VPN custom-text policy.
+- This commit changes the PPP policy header, token regression, focused workflow contract, and handoff/log only. No PPPD auth engine or RC option writer is changed. Exact-head Actions for the new commit must pass before the slice is host-verified.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Continue main-only with atomic complete-tree commits.
 
 ### First task for the next session
 
-1. Check push-triggered Actions for the new live `main` SHA, especially `PPP option value policy` and `AI handoff documentation contract`. Do not count run #52872036260 on the old SHA as validation of this test correction.
-2. If PPP policy passes, continue the PPP authentication-negotiation audit: compare `auth`/`noauth` and PAP/CHAP/MSCHAP/EAP require/refuse flags with the RC-generated options and peer-identity rules. Block only demonstrated overrides of RC-owned policy. If the new run fails, inspect its first causal failure before moving on; if pending, continue independent audit work rather than waiting.
-3. Preserve the existing main-only, complete-tree, one-commit-per-logical-slice workflow. No force-push or backup-branch writes.
+1. Inspect push-triggered Actions for the new main SHA, especially PPP option value policy and AI handoff documentation contract; match `head_sha` exactly. If PPP fails, inspect the first causal step.
+2. On PASS, audit remaining server-side authentication controls (`login`, `papcrypt`, `allow-ip`, `enable-session`) under RC's generated `noauth` mode. Add restrictions only for demonstrated custom-text overrides or unsafe effects.
+3. Keep firmware L3 and router L4 status distinct; neither is established by the PPP host workflow.
 
 # Session Handoff
 
@@ -20,23 +19,24 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` parent for the current atomic test/handoff repair: `cc0a703e189ee6b7da6baaac62e79a22e2699186`.
-- Last PPP production-source baseline: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`; the PPP custom-option policy, callback identity, transport channel restrictions and daemon/reconnect lifecycle guards are already in this main ancestry.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Branch recovery completed once for this session. Develop and validate on `main` only.
+- Main parent for this atomic authentication-policy slice: `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`.
+- Previous PPP fixture correction: `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`. Exact PPP policy run #52874587983 PASS; AI handoff documentation run #52874588080 PASS.
+- Last PPP production-source baseline: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`; previous custom-option, callback identity, transport channel, credential and reconnect lifecycle protections remain in this ancestry.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup branch recovery completed once; do not repeat unless refs move.
 
 ## Active task
-- Correct the retry-policy regression fixture in `trunk/user/rc/src/tests/ppp_option_value_policy.c`: C test strings now contain a real newline so the pppd comment ends and following active options are parsed. The blocked cases cover `persist`, `nopersist`, `maxfail`, and `holdoff` after comment lines.
-- Production policy code is unchanged by this correction. Keep the shared WAN/VPN custom-text denylist and existing tokenization coverage intact.
+- Reserve the PPPD auth-negotiation option family from untrusted WAN/VPN custom PPP text: `auth`, `noauth`, `require-pap/+pap`, `require-chap/+chap`, MS-CHAP/v2 require aliases, `require-eap`, and PAP/CHAP/MS-CHAP/EAP refusal aliases.
+- Rationale: `net_ppp.c` and `vpn_client.c` emit `noauth` and UI-selected `refuse-*` settings before custom options. PPPD gives later same-file options equal priority; `auth`/ `require-*` controls alter peer-auth direction/LCP requests, while added refusals can contradict the UI-selected outbound method. Keep this control-plane policy authoritative.
+- Regression includes plain tokens, split-quoted names, and inert comments. Workflow asserts every blocked name is a live boolean in `auth_options[]` and both RC writers emit their auth baseline.
 
 ## Verification boundary
-- Prior exact-source run #52872036260, head `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`, failed only at the retry-policy fixture assertion during the GNU89/ASan/UBSan test; compilation passed and the subsequent callback/identity checker was skipped.
-- New exact-head PPP policy and AI handoff documentation runs for this atomic commit: pending publication/verification. No local compiler execution, MIPS target build, firmware artifact, or physical-router L4 result is claimed.
+- The preceding fixture correction is host-verified by exact PPP run #52874587983 at `da8e510083f7a22cacecbb0ff0fcd14b009e21f7` (PASS); AI handoff docs #52874588080 at the same SHA PASS.
+- New exact-head PPP and AI docs runs are pending publication/verification. No local host compiler, MIPS target build, firmware artifact or router hardware L4 result is claimed for this commit.
 
 ## Exact first action for the next GPT
-1. Read the live `main` SHA and inspect its push runs for the PPP policy test and AI handoff docs workflows. Match `head_sha` exactly.
-2. On PPP PASS, audit authentication-negotiation options against the RC-generated settings and peer-identity policy. On FAIL, inspect the exact failing job log; on PENDING, continue independent work.
-3. Keep the next repair bounded to one atomic commit, then verify its exact SHA.
+1. Fetch live `main`; inspect push runs for the new SHA, especially PPP policy and AI docs.
+2. On PASS, audit `login`, `papcrypt`, `allow-ip` and `enable-session` effects with RC's `noauth` active. On FAIL, inspect the exact job log.
+3. Continue one atomic source/test/workflow slice at a time; no branches, force-pushes or backup writes.
 
 ## Mandatory handoff checkpoint
 

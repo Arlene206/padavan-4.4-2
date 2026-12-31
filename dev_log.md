@@ -1,3 +1,12 @@
+## 2026-12-31 — Reserve PPP peer-authentication negotiation for RC
+
+- Parent main SHA: `da8e510083f7a22cacecbb0ff0fcd14b009e21f7`. The previous retry-policy fixture correction `da8e510083f7a22cacecbb0ff0fcd14b009e21f7` passed exact-head PPP option policy #52874587983 and AI handoff docs #52874588080.
+- Audit confirmed the RC WAN/VPN writers emit `noauth` and UI-selected `refuse-*` controls before custom text. PPPD's later same-priority auth suboptions can change `auth_required` and LCP peer-auth requests; custom refusal aliases can also conflict with the selected outbound method. The shared policy now rejects the complete auth/noauth/require/refuse option family.
+- Added GNU89 token regressions for all aliases, embedded quote fragments and comments; workflow source contract verifies the corresponding `auth_options[]` entries and both RC writers.
+- Paths: `trunk/user/rc/src/ppp_option_value_policy.h`, `trunk/user/rc/src/tests/ppp_option_value_policy.c`, `.github/workflows/ppp-option-value-policy.yml`, `SESSION_HANDOFF.md`, `dev_log.md`.
+- Exact-head Actions for THIS COMMIT: pending verification. No local compiler, MIPS firmware build, artifact or physical-router test performed.
+- Next: exact-head PPP and docs Actions, then inspect remaining PAP server-side controls under generated `noauth`.
+
 ## 2026-12-31 08:54 UTC+8 — Repair PPP reconnect-policy comment regression fixture
 
 - Main parent: `cc0a703e189ee6b7da6baaac62e79a22e2699186`; last PPP production-source baseline: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`.

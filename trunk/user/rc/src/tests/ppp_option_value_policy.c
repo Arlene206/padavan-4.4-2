@@ -384,6 +384,43 @@ test_custom_text_cannot_override_rc_selected_authentication_credentials(void)
 }
 
 static void
+test_custom_text_cannot_override_rc_selected_auth_negotiation(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"auth", "noauth",
+		"require-pap", "+pap",
+		"require-chap", "+chap",
+		"require-mschap", "+mschap",
+		"require-mschap-v2", "+mschap-v2",
+		"require-eap",
+		"refuse-pap", "-pap",
+		"refuse-chap", "-chap",
+		"refuse-mschap", "-mschap",
+		"refuse-mschap-v2", "-mschap-v2",
+		"refuse-eap",
+		"debug au\\"th",
+		"debug no\\"auth",
+		"debug require-\\"chap\\"",
+		"debug +ch\\"ap\\""
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\\0');
+	}
+
+	/* Comments and non-authentication link tuning remain available. */
+	assert(ppp_option_text_escape(
+		"debug # auth/noauth and PAP/CHAP policy remain RC-owned\\nlcp-echo-interval 15",
+		out, sizeof(out)) == 0);
+	assert(strcmp(out,
+		"debug # auth/noauth and PAP/CHAP policy remain RC-owned\\nlcp-echo-interval 15") == 0);
+}
+
+static void
 test_custom_text_cannot_override_rc_selected_ccp_encryption(void)
 {
 	char out[256];
@@ -926,6 +963,7 @@ main(void)
 	test_custom_text_cannot_load_pap_credentials_from_a_file();
 	test_custom_text_cannot_select_untrusted_chap_secrets_file();
 	test_custom_text_cannot_override_rc_selected_authentication_credentials();
+	test_custom_text_cannot_override_rc_selected_auth_negotiation();
 	test_custom_text_cannot_override_rc_selected_daemon_lifecycle();
 	test_custom_text_cannot_override_rc_selected_retry_policy();
 	test_custom_text_cannot_enable_unrequested_peer_dns();

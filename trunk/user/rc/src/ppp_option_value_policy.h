@@ -451,8 +451,11 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 * can disable MPPE, weaken its key-size/state policy, or enable MPPC; keep
 	 * those transport-security settings RC-owned. ECP disable aliases are also
 	 * reserved so future ECP enablement cannot be silently disabled by custom text.
-	 * Custom text
-	 * must not replace RC-owned username/password or local/remote auth identity.
+	 * Custom text must not replace RC-owned username/password, local/remote auth
+	 * identity, or the generated peer-authentication direction/protocol policy.
+	 * auth/noauth and require-* options change peer-auth negotiation after the
+	 * generated noauth setting; refuse-* controls can contradict the UI-selected
+	 * outbound method. Keep both directions and all protocol aliases RC-owned.
 	 * Recursive includes, plugin loads and user set/unset directives bypass the
 	 * audited model or execute privileged code outside it.
 	 */
@@ -475,6 +478,26 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "user") != 0 ||
 	    ppp_option_text_reject_option(out, "password") != 0 ||
 	    ppp_option_text_reject_option(out, "usehostname") != 0 ||
+	    ppp_option_text_reject_option(out, "auth") != 0 ||
+	    ppp_option_text_reject_option(out, "noauth") != 0 ||
+	    ppp_option_text_reject_option(out, "require-pap") != 0 ||
+	    ppp_option_text_reject_option(out, "+pap") != 0 ||
+	    ppp_option_text_reject_option(out, "require-chap") != 0 ||
+	    ppp_option_text_reject_option(out, "+chap") != 0 ||
+	    ppp_option_text_reject_option(out, "require-mschap") != 0 ||
+	    ppp_option_text_reject_option(out, "+mschap") != 0 ||
+	    ppp_option_text_reject_option(out, "require-mschap-v2") != 0 ||
+	    ppp_option_text_reject_option(out, "+mschap-v2") != 0 ||
+	    ppp_option_text_reject_option(out, "require-eap") != 0 ||
+	    ppp_option_text_reject_option(out, "refuse-pap") != 0 ||
+	    ppp_option_text_reject_option(out, "-pap") != 0 ||
+	    ppp_option_text_reject_option(out, "refuse-chap") != 0 ||
+	    ppp_option_text_reject_option(out, "-chap") != 0 ||
+	    ppp_option_text_reject_option(out, "refuse-mschap") != 0 ||
+	    ppp_option_text_reject_option(out, "-mschap") != 0 ||
+	    ppp_option_text_reject_option(out, "refuse-mschap-v2") != 0 ||
+	    ppp_option_text_reject_option(out, "-mschap-v2") != 0 ||
+	    ppp_option_text_reject_option(out, "refuse-eap") != 0 ||
 	    ppp_option_text_reject_option(out, "nopersist") != 0 ||
 	    ppp_option_text_reject_option(out, "persist") != 0 ||
 	    ppp_option_text_reject_option(out, "holdoff") != 0 ||
