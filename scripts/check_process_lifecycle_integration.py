@@ -5930,6 +5930,21 @@ for setter_signature in (
     assert "intstatus=nvram_wlan_set" in setter_compact
 
 misc_init = c_function_body(rc_source, "nvram_convert_misc_values(void)")
+misc_init_compact = "".join(misc_init.split())
+assert (
+    'if(status!=0){rc_service_lifecycle_restore_errno(status);logmessage(LOGNAME,"router mode NVRAM read failed (status=%d)",status);rc_service_lifecycle_restore_errno(status);returnstatus;}'
+    in misc_init_compact
+)
+assert (
+    'status=rc_router_mode_nvram_configure(sw_mode,rc_nvram_policy_set,NULL,&sw_mode);if(status!=0){saved_errno=rc_service_start_failure_errno(status,errno);logmessage(LOGNAME,"router mode NVRAM publication failed (status=%d)",status);rc_service_lifecycle_restore_errno(saved_errno);returnstatus;}'
+    in misc_init_compact
+)
+for band in ("5 GHz", "2.4 GHz"):
+    assert (
+        'if(char_to_ascii(buff,sizeof(buff),wlan_value)!=0){status=errno?errno:EIO;'
+        'logmessage(LOGNAME,"unable to encode ' + band + ' SSID (status=%d)",status);'
+        'rc_service_lifecycle_restore_errno(status);returnstatus;}'
+    ) in misc_init_compact
 assert misc_init.count("char_to_ascii(buff, sizeof(buff), wlan_value)") == 2
 assert "rc_nvram_wlan_read_checked(" in misc_init
 assert "rc_nvram_wlan_read_int_checked(" in misc_init

@@ -994,8 +994,10 @@ nvram_convert_misc_values(void)
 	status = rc_router_mode_nvram_read_status(
 		api_result, saved_errno, sw_mode_value != NULL);
 	if (status != 0) {
+		rc_service_lifecycle_restore_errno(status);
 		logmessage(LOGNAME,
 			   "router mode NVRAM read failed (status=%d)", status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
@@ -1006,8 +1008,10 @@ nvram_convert_misc_values(void)
 	status = rc_router_mode_nvram_configure(
 		sw_mode, rc_nvram_policy_set, NULL, &sw_mode);
 	if (status != 0) {
+		saved_errno = rc_service_start_failure_errno(status, errno);
 		logmessage(LOGNAME,
 			   "router mode NVRAM publication failed (status=%d)", status);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return status;
 	}
 
@@ -1029,6 +1033,7 @@ nvram_convert_misc_values(void)
 	if (char_to_ascii(buff, sizeof(buff), wlan_value) != 0) {
 		status = errno ? errno : EIO;
 		logmessage(LOGNAME, "unable to encode 5 GHz SSID (status=%d)", status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 	status = rc_nvram_wlan_set_checked(1, "ssid2", buff);
@@ -1115,6 +1120,7 @@ nvram_convert_misc_values(void)
 	if (char_to_ascii(buff, sizeof(buff), wlan_value) != 0) {
 		status = errno ? errno : EIO;
 		logmessage(LOGNAME, "unable to encode 2.4 GHz SSID (status=%d)", status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 	status = rc_nvram_wlan_set_checked(0, "ssid2", buff);

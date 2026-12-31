@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve errno on all logged early exits in router NVRAM setup
+
+- Parent main SHA: `b430038471e890d977af4d282dfa49387178b669`. Continued the P1 startup-result review through `nvram_convert_misc_values()`. In addition to the WLAN setter case fixed in the parent, the checked router-mode read, router-mode publication, and both SSID `char_to_ascii()` failure branches logged before returning without restoring their primary errno. The read helper returns a positive normalized status; the publication callback can return `-1/errno`; SSID conversion saves errno into a positive status before logging.
+- These four failure paths now restore their exact normalized failure errno after diagnostics. The process-lifecycle checker asserts all branches, including normalization of the router-mode publication callback result. Runtime boot remains fail-closed; this change corrects the propagated errno cause.
+- Exact-head Actions for the preceding commit `b430038471e890d977af4d282dfa49387178b669` had 64 push runs queued; three sampled runs have since completed PASS, while others were still running. This commit's Actions are pending. No local compiler run, firmware build, TRX artifact, or router hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Preserve checked WLAN NVRAM setter errno across diagnostics
 
 - Parent main SHA: `390bc4a9991655928c24d9a9cbf843c515f7764f`. P1 startup-result propagation review found an errno side-channel mismatch in the checked WLAN NVRAM setter wrappers: the shared write helper returns a positive errno-style status and sets `errno`, but each RC wrapper logged the failure without restoring `errno`. Since `logmessage()` may overwrite it, `init_router()` could receive the correct fatal status but a misleading errno.
