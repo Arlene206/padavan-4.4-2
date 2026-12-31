@@ -2570,11 +2570,13 @@ ipv6down_main(int argc, char **argv)
 	callback_state = ppp_wan_callback_session_enter(argc, argv, &callback_fd);
 	if (callback_state <= 0)
 		return callback_state == 0 ? 0 : -1;
-	if (!is_wan_ipv6_if_ppp()) {
-		return ppp_wan_session_state_unlock(callback_fd);
-	}
 
-
+	/*
+	 * The callback session identifies the PPP generation being torn down.
+	 * ip6_wan_if may already describe the next configuration, so it must not
+	 * gate cleanup of the previous runtime interface. wan6_down() prefers
+	 * the persisted ifname6 owner and validates interface presence itself.
+	 */
 	umask(0000);
 
 	ipv6_status = wan6_down(ppp_ifname, unit);
