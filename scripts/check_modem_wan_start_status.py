@@ -1696,7 +1696,7 @@ assert 'format_ipv6_literal(wan_addr6, addr6_text,' in NET_WAN6_SOURCE
 
 # PPP probe gateways and custom WAN hook arguments must remain argv elements.
 ppp_wait = body(WAN_SOURCE, "wait_ppp_up(char *ppp_ifname, int unit)")
-assert "if (is_valid_ipv4(ppp_gate))" in ppp_wait
+assert "if (dhcp_lease_ipv4_gateway_is_valid(ppp_gate))" in ppp_wait
 assert 'eval("ping", "-c1", ppp_gate);' in ppp_wait
 assert 'doSystem("ping -c1 %s", ppp_gate)' not in ppp_wait
 
