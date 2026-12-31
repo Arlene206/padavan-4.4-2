@@ -168,13 +168,26 @@ jobs:
           assert "iptv_proxy_lifecycle_lock_acquire(" not in wan_entry_compact
           assert "iptv_proxy_lifecycle_lock_release(" not in wan_entry_compact
           assert 'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")' in wan_entry_compact
-          dhcp_signal = stop_compact.index("signal_services_with_pidfiles(")
-          dhcp_grace = stop_compact.index("service_wait_microseconds(300000U)", dhcp_signal)
-          dhcp_stop = stop_compact.index(
-              'kill_services_with_pidfiles(NULL,udhcpc_pidfiles,"udhcpc",0,30,0)',
+          dhcp_signal_wan = stop_compact.index(
+              'signal_services_with_pidfiles_argv2(wan_udhcpc_pidfiles,"udhcpc",man_ifname,SIGUSR2)'
+          )
+          dhcp_signal_viptv = stop_compact.index(
+              'signal_services_with_pidfiles_argv2(viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,SIGUSR2)'
+          )
+          dhcp_grace = stop_compact.index(
+              "service_wait_microseconds(300000U)", dhcp_signal_viptv
+          )
+          dhcp_stop_wan = stop_compact.index(
+              'kill_services_with_pidfiles_argv2(NULL,wan_udhcpc_pidfiles,"udhcpc",man_ifname,0,30,0)',
               dhcp_grace,
           )
-          iptv_acquire = stop_compact.index("iptv_proxy_lifecycle_lock_acquire()", dhcp_stop)
+          dhcp_stop_viptv = stop_compact.index(
+              'kill_services_with_pidfiles_argv2(NULL,viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,0,30,0)',
+              dhcp_stop_wan,
+          )
+          iptv_acquire = stop_compact.index(
+              "iptv_proxy_lifecycle_lock_acquire()", dhcp_stop_viptv
+          )
           iptv_stop = stop_compact.index(
               "stop_iptv_proxies_locked_for_wan_teardown()", iptv_acquire
           )
@@ -191,7 +204,12 @@ jobs:
           resume_monitor = stop_compact.index(
               "notify_run_detect_internet(2)", abort_release
           )
-          assert dhcp_signal < dhcp_grace < dhcp_stop < iptv_acquire < iptv_stop
+          assert (
+              dhcp_signal_wan < dhcp_signal_viptv < dhcp_grace <
+              dhcp_stop_wan < dhcp_stop_viptv < iptv_acquire < iptv_stop
+          )
+          assert "signal_services_with_pidfiles(" not in stop_compact
+          assert "kill_services_with_pidfiles(" not in stop_compact
           assert iptv_stop < wan_daemon_stop < ifdown < clear_state < success_release
           assert abort_label < abort_release < resume_monitor
           viptv_bound = function_body(source, "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)")
@@ -200,7 +218,7 @@ jobs:
           assert "multicast_status = stop_igmpproxy(man_ifname);" in viptv_deconfig
           usb_modem = (rc / "usb_modem.c").read_text()
           usbnet_stop = function_body(usb_modem, "int\nstop_wan_usbnet(void)")
-          dhcp_client_gate = 'operation_status = kill_services_with_pidfiles(\n\t\tNULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0);'
+          dhcp_client_gate = "operation_status = kill_services_with_pidfiles_argv2("
           wan_daemon_gate = "kill_services(svcs_wan, 3, 1)"
           teardown = "ifdown_status = wan_teardown_ifdown_interfaces("
           failure_gate = "stop_status = wan_teardown_first_error_status("

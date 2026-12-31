@@ -1,3 +1,11 @@
+## 2026-12-31 — Repair WAN teardown workflow's legacy DHCP selector assertions
+
+- Beijing time: 2026-12-31 13:55 (UTC+8). Parent `main` SHA: `a0cd18f15ab454152818f43c4b908f37bd989776`; resulting commit: THIS COMMIT.
+- Exact WAN interface teardown run #52911676640 on `07d348d55952ac9529309458b647c62dd26cac2b` failed inside the workflow's inline Python source-contract check (stdin line 92). The first failure was a stale search for generic `signal_services_with_pidfiles()`; its downstream stop-order assertion also expected the generic PID-file kill.
+- Updated `.github/workflows/wan-teardown-stability.yml` to require separate WAN `man_ifname` and IPTV `viptv_ifname` argv[2]-scoped RELEASE/stop calls, the deconfig grace wait, and IPTV lifecycle-lock acquisition only after both scoped clients have been stopped. Its subsequent client-stop ordering gate now matches the scoped helper.
+- The preceding PPPoE-MWAN reconciliation step passed. No production source changed in this checker repair. The exact-head run on `a0cd18f15ab454152818f43c4b908f37bd989776` was queued and is superseded by this commit; this commit's run must be inspected. No local build or router test is claimed.
+- Next: verify the exact-SHA WAN teardown, WAN DHCP, Firewall and Process checks; repair any remaining stale test contract before continuing lifecycle review.
+
 ## 2026-12-31 — Scope WAN DHCP renew and release notifications by interface
 
 - Beijing time: 2026-12-31 13:53 (UTC+8). Parent `main` SHA: `07d348d55952ac9529309458b647c62dd26cac2b`; resulting commit: THIS COMMIT.
