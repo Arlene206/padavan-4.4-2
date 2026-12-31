@@ -681,7 +681,7 @@ jobs:
               assert "strlen(" + interface_name + ")" not in entrypoint
           assert 'wan_nvram_int_temp_status("wanx_err", man_err)' in source
           assert "launch_status = route_status_accumulate(launch_status, publish_status);" in source
-          callback = body(source, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
+          callback = body_at_column_zero_terminator(source, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
           callback_compact = "".join(callback.split())
           assert "char lease_netmask_storage[INET_ADDRSTRLEN];" in callback
           assert "netmask_read_status" in callback
@@ -2372,7 +2372,7 @@ jobs:
           assert "previous_state.routes_rfc" in viptv_renew
           assert "previous_state.mtu" in viptv_renew
 
-          bound_callback = body(source, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
+          bound_callback = body_at_column_zero_terminator(source, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
           assert 'gateway_buf, lease_dur)' in bound_callback
           assert 'nvram_safe_get(strcat_r(prefix, "gateway", tmp))' not in bound_callback
           assert "(void)man_up_internal_with_route_status(" in bound_callback
