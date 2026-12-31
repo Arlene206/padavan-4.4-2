@@ -195,6 +195,49 @@ static void test_restore_validates_all_states_before_writes(void)
     assert(control_calls == 0 && !control_mismatch);
 }
 
+static void test_rollback_restore_mask_restores_all_safe_existing_objects(void)
+{
+    unsigned int mask;
+
+    mask = bridge_ipv6_rollback_restore_mask(
+        1, 1, 1, 0, 1, 0, 1, 0, 1, 1);
+    assert(mask == (BRIDGE_IPV6_RESTORE_WAN_MEMBER |
+                    BRIDGE_IPV6_RESTORE_BWAN_MEMBER |
+                    BRIDGE_IPV6_RESTORE_BRIDGE));
+}
+
+static void test_rollback_restore_mask_keeps_ambiguous_members_disabled(void)
+{
+    unsigned int mask;
+
+    mask = bridge_ipv6_rollback_restore_mask(
+        1, 1, 0, 0, 1, 0, 1, 0, 1, 0);
+    assert(mask == BRIDGE_IPV6_RESTORE_BWAN_MEMBER);
+}
+
+static void test_rollback_restore_mask_skips_removed_vlan_and_new_bridge(void)
+{
+    unsigned int mask;
+
+    mask = bridge_ipv6_rollback_restore_mask(
+        1, 1, 1, 0, 1, 1, 1, 1, 0, 1);
+    assert(mask == BRIDGE_IPV6_RESTORE_WAN_MEMBER);
+}
+
+static void test_rollback_restore_mask_requires_snapshot_and_disable_attempt(void)
+{
+    assert(bridge_ipv6_rollback_restore_mask(
+        0, 1, 1, 0, 1, 0, 1, 0, 1, 1) == 0);
+    assert(bridge_ipv6_rollback_restore_mask(
+        1, 0, 1, 0, 1, 0, 0, 0, 1, 1) == 0);
+}
+
+static void test_rollback_restore_mask_rejects_invalid_flags(void)
+{
+    assert(bridge_ipv6_rollback_restore_mask(
+        1, 1, 2, 0, 1, 0, 1, 0, 1, 1) == 0);
+}
+
 static void test_empty_lists_are_noops(void)
 {
     reset();
@@ -215,6 +258,11 @@ int main(void)
     test_snapshot_validates_all_names_before_reads();
     test_restore_stops_at_first_failed_write();
     test_restore_validates_all_states_before_writes();
+    test_rollback_restore_mask_restores_all_safe_existing_objects();
+    test_rollback_restore_mask_keeps_ambiguous_members_disabled();
+    test_rollback_restore_mask_skips_removed_vlan_and_new_bridge();
+    test_rollback_restore_mask_requires_snapshot_and_disable_attempt();
+    test_rollback_restore_mask_rejects_invalid_flags();
     test_empty_lists_are_noops();
     puts("bridge IPv6 snapshot/disable/restore policy: PASS");
     return 0;

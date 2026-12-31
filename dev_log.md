@@ -1,3 +1,10 @@
+## 2026-12-31 — restore WAN bridge IPv6 sysctl state on rollback
+
+- Exact main parent: a7783208d5c2bef0960e1f047c7c0191ee1cd9b7. WAN route Actions #53020176070 and AI handoff #53020176090 both PASS after the compact LAN rollback locator correction; all 10 push-triggered workflows on a778 completed successfully.
+- Source review found `config_soft_bridge_wan_internal()` disabled IPv6 on both WAN members before attachment and, for secondary bridges, on the bridge itself, but rollback restored topology/UP state without restoring prior `disable_ipv6` values. The later multi-bridge batch rollback also removed owned member VLANs without carrying/restoring IPv6 snapshots.
+- Added per-bridge ownership snapshots, a restore-mask policy, and GNU89 regression cases. Local rollback restores only members proven detached and not removed; restores an existing bridge only when both memberships are safe; skips deleted VLANs and newly-created bridges; ambiguous members remain IPv6-disabled. Batch rollback carries the state until reverse detach/removal completes and accumulates restore errors while attempting other safe interfaces.
+- Updated the WAN VLAN source contract to check snapshot-before-write order, the secondary bridge gate, restore-mask safety, and both local and batch rollback. Exact-SHA WAN route and WAN teardown sanitizer Actions are required; no local checkout/C compile is available or claimed. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — fix compact LAN bridge rollback locator
 
 - Exact parent: fb618da7a3faf5824fd1c6fce0d2b79793fcc9d2. The updated WAN route run #53019883920 passed all preceding compiled regressions and progressed through the source contract checks, then failed because the new checker removes all whitespace from `soft_lan_compact` but still searched for the spaced token `goto rollback;`. The production source contains the correct rollback jump; this was a checker normalization mismatch.

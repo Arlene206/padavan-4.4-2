@@ -1756,6 +1756,12 @@ struct soft_bridge_wan_ownership {
 	int bwan_port_attach_attempted;
 	int bwan_port_added;
 	int bwan_port_detached_safe;
+	int ipv6_state_snapshot_valid;
+	int ipv6_members_disable_attempted;
+	int ipv6_bridge_disable_attempted;
+	int ipv6_wan_iface_removed;
+	int ipv6_bwan_iface_removed;
+	int ipv6_disable_state[3];
 };
 
 struct soft_bridge_other_entry {
@@ -1836,6 +1842,49 @@ bridge_ipv6_read_disable_state(const char *ifname, int *disable_ipv6)
 	*disable_ipv6 = (int)value;
 	errno = 0;
 	return 0;
+}
+#endif
+
+#if defined (USE_IPV6)
+static int
+restore_soft_bridge_wan_ipv6_state(
+    struct soft_bridge_wan_ownership *ownership, unsigned int restore_mask)
+{
+    const char *ifname;
+    int previous_state, ret, first_status = 0;
+    unsigned int i, bit;
+
+    if (!ownership)
+        return EINVAL;
+
+    for (i = 0; i < 3; i++) {
+        bit = 1u << i;
+        if (!(restore_mask & bit))
+            continue;
+
+        if (i == 0) {
+            ifname = ownership->wan_ifname;
+            previous_state = ownership->ipv6_disable_state[0];
+        } else if (i == 1) {
+            ifname = ownership->bwan_ifname;
+            previous_state = ownership->ipv6_disable_state[1];
+        } else {
+            ifname = ownership->bridge_name;
+            previous_state = ownership->ipv6_disable_state[2];
+        }
+
+        ret = bridge_ipv6_restore_disable_state(
+            &ifname, 1, &previous_state, control_if_ipv6);
+        if (ret != 0) {
+            if (first_status == 0)
+                first_status = ret;
+            logmessage(LOGNAME,
+                       "WAN bridge %s rollback could not restore IPv6 state on %s (status=%d)",
+                       ownership->bridge_name, ifname, ret);
+        }
+    }
+
+    return first_status;
 }
 #endif
 
@@ -2182,8 +2231,10 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 	char br_ifname[16], bwan_ifname[24];
 	int ret, saved_errno, cleanup_ret, bridge_empty;
 #if defined (USE_IPV6)
-	const char *ipv6_ifnames[2];
+	const char *ipv6_ifnames[3];
 	const char *bridge_ipv6_ifnames[1];
+	int ipv6_count, ipv6_restore_status;
+	unsigned int ipv6_restore_mask;
 #endif
 	int bridge_flags, bridge_created = 0, bridge_was_up = 0;
 	int bridge_remove_safe = 1;
@@ -2275,6 +2326,20 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 #if defined (USE_IPV6)
 	ipv6_ifnames[0] = wan_ifname;
 	ipv6_ifnames[1] = bwan_ifname;
+	ipv6_ifnames[2] = br_ifname;
+	ipv6_count = br_id >= 2 ? 3 : 2;
+	ret = bridge_ipv6_snapshot_disable_state(
+		ipv6_ifnames, (size_t)ipv6_count, bridge_ipv6_read_disable_state,
+		ownership->ipv6_disable_state);
+	if (ret != 0) {
+		logmessage(LOGNAME,
+			   "WAN bridge %s cannot snapshot IPv6 member state (status=%d)",
+			   br_ifname, ret);
+		goto rollback;
+	}
+	ownership->ipv6_state_snapshot_valid = 1;
+	/* A failed control write may still have partially changed the sysctl. */
+	ownership->ipv6_members_disable_attempted = 1;
 	ret = bridge_ipv6_disable_interfaces(ipv6_ifnames, 2, control_if_ipv6);
 	if (ret != 0) {
 		logmessage(LOGNAME,
@@ -2319,7 +2384,9 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 		}
 	} else {
 #if defined (USE_IPV6)
-		bridge_ipv6_ifnames[0] = br_ifname;
+		bridge_ipv6_ifnames[0] = ipv6_ifnames[2];
+		/* A failed control write may still have partially changed the sysctl. */
+		ownership->ipv6_bridge_disable_attempted = 1;
 		ret = bridge_ipv6_disable_interfaces(
 			bridge_ipv6_ifnames, 1, control_if_ipv6);
 		if (ret != 0) {
@@ -2385,6 +2452,8 @@ rollback:
 			if (cleanup_ret != 0)
 				logmessage(LOGNAME, "WAN bridge %s rollback could not remove VLAN %s (status=%d)",
 					   br_ifname, bwan_ifname, cleanup_ret);
+			else
+				ownership->ipv6_bwan_iface_removed = 1;
 		} else {
 			logmessage(LOGNAME, "WAN bridge %s rollback preserved VLAN %s because attach ownership is uncertain",
 				   br_ifname, bwan_ifname);
@@ -2435,6 +2504,26 @@ rollback:
 			   br_ifname);
 	}
 
+#if defined (USE_IPV6)
+	ipv6_restore_mask = bridge_ipv6_rollback_restore_mask(
+		ownership->ipv6_state_snapshot_valid,
+		ownership->ipv6_members_disable_attempted,
+		ownership->wan_port_detached_safe,
+		ownership->ipv6_wan_iface_removed,
+		ownership->bwan_port_detached_safe,
+		ownership->ipv6_bwan_iface_removed,
+		ownership->ipv6_bridge_disable_attempted,
+		bridge_created,
+		ownership->bridge_existed,
+		bridge_remove_safe);
+	ipv6_restore_status = restore_soft_bridge_wan_ipv6_state(
+		ownership, ipv6_restore_mask);
+	if (ipv6_restore_status != 0)
+		logmessage(LOGNAME,
+			   "WAN bridge %s rollback could not fully restore prior IPv6 sysctl state (status=%d)",
+			   br_ifname, ipv6_restore_status);
+#endif
+
 	logmessage(LOGNAME, "WAN bridge %s setup failed (status=%d); rollback attempted",
 		   br_ifname, ret);
 	errno = saved_errno;
@@ -2456,6 +2545,9 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 	int ret, bridge_flags, bridge_empty, bridge_empty_errno, status = 0;
 	int first_failure_errno = 0;
 	int wan_detached_safe, bwan_detached_safe;
+#if defined (USE_IPV6)
+	unsigned int ipv6_restore_mask;
+#endif
 
 	wan_detached_safe = bridge_batch_membership_detached_safe(
 		bridge->wan_port_attach_attempted, bridge->wan_port_added,
@@ -2503,6 +2595,8 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 				RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not remove WAN-side VLAN %s (status=%d)",
 					   bridge->bwan_ifname, ret);
 			}
+			else
+				bridge->ipv6_bwan_iface_removed = 1;
 		} else {
 			status = route_status_accumulate(status, EIO);
 			RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback preserved VLAN %s because membership ownership is uncertain",
@@ -2537,6 +2631,8 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 				RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback could not remove VLAN %s (status=%d)",
 					   entry->port_ifname, ret);
 			}
+			else
+				bridge->ipv6_wan_iface_removed = 1;
 		} else {
 			status = route_status_accumulate(status, EIO);
 			RC_WAN_LOGMESSAGE(LOGNAME, "LAN bridge batch rollback preserved VLAN %s because membership ownership is uncertain",
@@ -2621,6 +2717,25 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 			}
 		}
 	}
+#if defined (USE_IPV6)
+	ipv6_restore_mask = bridge_ipv6_rollback_restore_mask(
+		bridge->ipv6_state_snapshot_valid,
+		bridge->ipv6_members_disable_attempted,
+		wan_detached_safe,
+		bridge->ipv6_wan_iface_removed,
+		bwan_detached_safe,
+		bridge->ipv6_bwan_iface_removed,
+		bridge->ipv6_bridge_disable_attempted,
+		bridge->bridge_created,
+		bridge->bridge_existed,
+		wan_detached_safe && bwan_detached_safe);
+	ret = restore_soft_bridge_wan_ipv6_state(bridge, ipv6_restore_mask);
+	if (ret != 0) {
+		first_failure_errno = wan_viptv_start_merge_failure_errno(
+			status, first_failure_errno, ret, errno);
+		status = route_status_accumulate(status, ret);
+	}
+#endif
 	return wan_viptv_start_restore_failure_errno(status, first_failure_errno);
 }
 

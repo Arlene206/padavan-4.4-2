@@ -1891,6 +1891,129 @@ for call in ("control_if_ipv6(wan_ifname, 0)", "control_if_ipv6(bwan_ifname, 0)"
              "control_if_ipv6(br_ifname, 0)"):
     require(call not in soft_wan_compact, "WAN bridge contains unchecked operation " + call)
 
+
+# WAN bridge rollback restores previous IPv6 sysctls only for safe, existing
+# interface objects, including the later multi-bridge batch rollback.
+wan_ipv6_compact = "".join(soft_wan.split())
+wan_owner = body(wan, "struct soft_bridge_wan_ownership {")
+for field in (
+    "ipv6_state_snapshot_valid",
+    "ipv6_members_disable_attempted",
+    "ipv6_bridge_disable_attempted",
+    "ipv6_wan_iface_removed",
+    "ipv6_bwan_iface_removed",
+    "ipv6_disable_state[3]",
+):
+    require(field in wan_owner,
+            "WAN bridge ownership must retain IPv6 rollback state: " + field)
+
+require("ipv6_count = br_id >= 2 ? 3 : 2;" in soft_wan and
+        "ownership->ipv6_state_snapshot_valid = 1;" in soft_wan and
+        "ownership->ipv6_members_disable_attempted = 1;" in soft_wan and
+        "ownership->ipv6_bridge_disable_attempted = 1;" in soft_wan,
+        "WAN IPv6 snapshot/disable attempts must be recorded before topology failure")
+wan_snapshot = wan_ipv6_compact.index(
+    "bridge_ipv6_snapshot_disable_state(ipv6_ifnames,(size_t)ipv6_count,bridge_ipv6_read_disable_state,ownership->ipv6_disable_state)"
+)
+wan_snapshot_valid = wan_ipv6_compact.index(
+    "ownership->ipv6_state_snapshot_valid=1;", wan_snapshot
+)
+wan_member_attempt = wan_ipv6_compact.index(
+    "ownership->ipv6_members_disable_attempted=1;", wan_snapshot_valid
+)
+wan_member_disable = wan_ipv6_compact.index(
+    "bridge_ipv6_disable_interfaces(ipv6_ifnames,2,control_if_ipv6);",
+    wan_member_attempt,
+)
+wan_member_gate = wan_ipv6_compact.index("if(ret!=0){", wan_member_disable)
+wan_member_abort = wan_ipv6_compact.index("gotorollback;", wan_member_gate)
+wan_first_attach = wan_ipv6_compact.index("wan_attach_attempted=1;")
+require(
+    "ipv6_ifnames[2]=br_ifname;" in wan_ipv6_compact and
+    "ipv6_count=br_id>=2?3:2;" in wan_ipv6_compact and
+    wan_snapshot < wan_snapshot_valid < wan_member_attempt <
+    wan_member_disable < wan_member_gate < wan_member_abort < wan_first_attach,
+    "WAN bridge must snapshot members and secondary bridge before checked disable/attach"
+)
+wan_bridge_attempt = wan_ipv6_compact.index(
+    "ownership->ipv6_bridge_disable_attempted=1;", wan_first_attach
+)
+wan_bridge_disable = wan_ipv6_compact.index(
+    "bridge_ipv6_disable_interfaces(bridge_ipv6_ifnames,1,control_if_ipv6);",
+    wan_bridge_attempt,
+)
+wan_bridge_gate = wan_ipv6_compact.index("if(ret!=0){", wan_bridge_disable)
+wan_bridge_abort = wan_ipv6_compact.index("gotorollback;", wan_bridge_gate)
+wan_enable = wan_ipv6_compact.index(
+    'ifconfig(br_ifname,IFUP,"0.0.0.0",NULL);', wan_bridge_abort
+)
+require(
+    wan_first_attach < wan_bridge_attempt < wan_bridge_disable <
+    wan_bridge_gate < wan_bridge_abort < wan_enable,
+    "secondary WAN bridge IPv6 disable must be checked before bridge activation"
+)
+
+wan_restore_policy = body(
+    bridge_ipv6_policy, "bridge_ipv6_rollback_restore_mask("
+)
+wan_restore_compact = "".join(wan_restore_policy.split())
+for marker in (
+    "if(!snapshot_valid)return0;",
+    "if(members_disable_attempted){",
+    "if(wan_detached_safe&&!wan_iface_removed)",
+    "if(bwan_detached_safe&&!bwan_iface_removed)",
+    "if(bridge_disable_attempted&&!bridge_created&&bridge_existed&&bridge_membership_safe)",
+):
+    require(marker in wan_restore_compact,
+            "WAN IPv6 rollback mask missing safety gate: " + marker)
+for name in (
+    "test_rollback_restore_mask_restores_all_safe_existing_objects",
+    "test_rollback_restore_mask_keeps_ambiguous_members_disabled",
+    "test_rollback_restore_mask_skips_removed_vlan_and_new_bridge",
+    "test_rollback_restore_mask_requires_snapshot_and_disable_attempt",
+    "test_rollback_restore_mask_rejects_invalid_flags",
+):
+    require(name in bridge_ipv6_test and name + "();" in bridge_ipv6_test,
+            "WAN IPv6 rollback mask regression missing " + name)
+
+wan_local_rollback = wan_ipv6_compact.index("rollback:")
+wan_local_mask = wan_ipv6_compact.index(
+    "bridge_ipv6_rollback_restore_mask(", wan_local_rollback
+)
+wan_local_restore = wan_ipv6_compact.index(
+    "restore_soft_bridge_wan_ipv6_state(ownership,ipv6_restore_mask);",
+    wan_local_mask
+)
+wan_local_log = wan_ipv6_compact.index(
+    'logmessage(LOGNAME,"WANbridge%ssetupfailed', wan_local_restore
+)
+require(
+    wan_local_rollback < wan_local_mask < wan_local_restore < wan_local_log and
+    "ownership->ipv6_bwan_iface_removed=1;" in wan_ipv6_compact,
+    "local WAN bridge rollback must restore safe snapshots after detach/removal"
+)
+
+wan_batch = body(
+    wan, "rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)"
+)
+wan_batch_compact = "".join(wan_batch.split())
+for marker in (
+    "bridge->ipv6_bwan_iface_removed=1;",
+    "bridge->ipv6_wan_iface_removed=1;",
+    "restore_soft_bridge_wan_ipv6_state(bridge,ipv6_restore_mask);",
+    "wan_detached_safe&&bwan_detached_safe",
+):
+    require(marker in wan_batch_compact,
+            "multi-bridge rollback must retain WAN IPv6 ownership: " + marker)
+wan_restore_helper = body(wan, "restore_soft_bridge_wan_ipv6_state(")
+wan_restore_helper_compact = "".join(wan_restore_helper.split())
+require(
+    "bridge_ipv6_restore_disable_state(&ifname,1,&previous_state,control_if_ipv6);" in wan_restore_helper_compact and
+    "if(first_status==0)" in wan_restore_helper_compact and
+    "returnfirst_status;" in wan_restore_helper_compact,
+    "WAN IPv6 restoration must attempt every safe interface and report first failure"
+)
+
 workflow_event_paths = {}
 for event in ("push", "pull_request"):
     part = workflow.split("  " + event + ":", 1)[1]
