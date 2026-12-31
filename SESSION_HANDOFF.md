@@ -1,31 +1,29 @@
 ## Latest session handoff — 2026-12-31
 
-- Current parent `main` SHA: `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`.
-- Latest product-source change remains `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`: Multi-WAN PPPD readiness pairs each `ppp-wanN.pid` with its matching `options.wanN` via argv[2], verified by the Process lifecycle inventory and PPP options tests on that SHA.
-- The previous checker-only commit `55e91cbef40f14030e9f8d7d5548774bcf23d6e6` fixed stale generic argv assertions, but exposed three more workflow-contract issues now corrected in this commit:
-  1. Process lifecycle fail-closed source check counted the new `validation_state = ops ?` as an additional plain `state = ops ?` assignment.
-  2. VPN lifecycle's Multi-WAN compact-string check accidentally kept spaces in its expected string.
-  3. WAN DHCP workflow compared an IPv6 source offset from the original C function with DHCP source offsets from a whitespace-compacted copy.
-- For `55e91cb`, exact-head Actions ended with 9 PASS, 2 FAIL (VPN `#52915592309`, WAN DHCP `#52915592332`), and 1 PENDING (XY-C1 `#52915592293`). For earlier product SHA `83fd5f7`, 19 PASS, 3 checker failures, 2 PENDING at last poll. These parent results do not validate later commits.
+- Current parent `main` SHA: `f1fe9171fb834d016f3b1867f511e59d9a376587`.
+- Latest product-source change remains `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`: Multi-WAN PPPD startup readiness binds each `ppp-wanN.pid` to its matching private `options.wanN` through argv[2]. Its dedicated Process inventory #52915172555 and PPP options #52915172747 tests passed on that exact product SHA.
+- Previous checker reconciliation commit `f1fe9171fb834d016f3b1867f511e59d9a376587` corrected VPN's compact call string and WAN DHCP's mixed-coordinate ordering check.
+- At last exact-head poll for `f1fe917`: 13 workflows found; 7 completed PASS, 0 completed FAIL, 6 PENDING. Relevant Process lifecycle fail-closed #52915856831, WAN DHCP callback #52915856792, and VPN lifecycle #52915856915 were still IN_PROGRESS. Other pending runs: HTTPD security #52915856776, MiniUPnP options parser #52915856835, Workflow File Size Guard #52915856986.
+- Direct inspection found the Process workflow's latest indentation-sensitive Python assertions were stored with doubled backslash escapes and would search for literal backslashes, not newline/tab characters. This commit replaces them with an exact count of two plain scan assignments plus one separate validation assignment; exact-head Actions must verify it.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed and unmerged. Do not modify the backup.
-- No local checkout/compile is available. Do not claim a local firmware build, TRX artifact or hardware test.
+- No local checkout/compile is available. Do not claim local firmware build, TRX artifact or hardware/router test.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; work continues on `main`.
-- Current parent before this checker reconciliation: `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`.
-- This atomic change updates only two workflows, one source checker, and continuity records. No production source changes are included.
-- Canonical continuity files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, root `dev_log.md`.
+- Repository: `Arlene206/padavan-4.4-2`; development remains on `main`.
+- Current parent before this small workflow-only fix: `f1fe9171fb834d016f3b1867f511e59d9a376587`.
+- The product implementation to validate remains the Multi-WAN PPP per-link options/PID argv[2] pairing from `83fd5f7`.
+- Canonical continuity files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, and root `dev_log.md`.
 
 ## Active task
 
-1. Check exact-head Process lifecycle fail-closed, WAN DHCP callback and VPN lifecycle runs for THIS commit.
-2. If another checker fails, inspect its exact failing line and align it with current source without weakening the required behavior/order constraints.
-3. Poll the XY-C1 run for `55e91cb` only as a parent-SHA result; do not infer later build status.
+1. Inspect Process lifecycle fail-closed, WAN DHCP callback, and VPN server lifecycle Actions for THIS commit by exact SHA.
+2. Fix any real remaining checker/test issue using its job log; don't infer PASS from parent runs.
+3. Poll the other pending parent workflows only for their own SHA and record their result accurately.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect push-triggered Actions by its exact SHA. Check Process lifecycle fail-closed, WAN DHCP callback, and VPN lifecycle first. Retrieve failing job logs and repair the precise source-contract mismatch or actual defect. Record XY-C1 `#52915592293` separately as a result for parent `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`.
+Fetch live `main`, query push-triggered Actions for its exact SHA, and inspect Process lifecycle, WAN DHCP callback, and VPN lifecycle first. If one fails, fetch its failed job log and repair the exact failing assertion/behavior. Continue with the remaining pending Actions independently.
 
 ## Prior production fix — PPP IPv6 teardown
 

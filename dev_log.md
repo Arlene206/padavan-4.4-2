@@ -1,3 +1,12 @@
+## 2026-12-31 — Correct process batch source-check escape handling
+
+- Parent `main` SHA: `f1fe9171fb834d016f3b1867f511e59d9a376587`; resulting commit: THIS COMMIT.
+- Exact-head push runs for `f1fe9171fb834d016f3b1867f511e59d9a376587` were still active at the last poll: 7 completed PASS, 0 completed FAIL, 6 PENDING. The directly relevant Process lifecycle, WAN DHCP callback and VPN lifecycle runs were all IN_PROGRESS.
+- Re-reading the YAML after the previous checker repair revealed its two indentation assertions were emitted with doubled backslash escapes (`"\\\\n\\\\t..."` in the stored Python source). Python therefore searched for literal backslash sequences rather than newline/tab characters. Replace the fragile indentation-sensitive checks with exact substring accounting: the batch implementation has two plain `state = ops ?` scan assignments plus one `validation_state = ops ?` identity revalidation assignment, while the latter is also separately required exactly once.
+- This changes only the Process lifecycle source-contract assertion; no product source or behavior changes. The pending exact-head run for `f1fe9171fb834d016f3b1867f511e59d9a376587` may expose the bad assertion, but the correction is committed proactively based on direct source inspection. Exact-head Actions for THIS COMMIT must still be checked.
+- No local checkout or local compile is available. Do not claim a firmware build, TRX artifact or router test.
+- Next: inspect the exact-head Process lifecycle, WAN DHCP callback and VPN lifecycle Actions for THIS COMMIT, then reconcile any real source-contract/test failure from job logs.
+
 ## 2026-12-31 — Fix remaining lifecycle workflow source-contract mismatches
 
 - Parent `main` SHA: `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`; resulting commit: THIS COMMIT.
