@@ -910,11 +910,20 @@ jobs:
           assert "int full_restart_lan(void);" in rc_header
           notification = function_body(rc, "handle_notifications(void)")
           assert "rc_notify_merge_action_result(action_result, full_restart_lan())" in notification
-          assert notification.count("rc_notify_merge_action_result(action_result, restart_dhcpd())") == 5
+          assert notification.count("rc_notify_merge_action_result(action_result, restart_dhcpd())") == 6
           assert "int hosts_status = update_hosts_ap();" in notification
           assert "if (hosts_status == 0)" in notification
           assert "rc_notify_merge_action_result(action_result, hosts_status)" in notification
           assert notification.count("rc_notify_merge_action_result(action_result, restart_nmbd())") == 2
+          nmbd_notify_start = notification.index(
+              "else if (strcmp(entry->d_name, RCN_RESTART_NMBD) == 0)"
+          )
+          wins_notify_start = notification.index(
+              "else if (strcmp(entry->d_name, RCN_RESTART_WINS) == 0)",
+              nmbd_notify_start
+          )
+          nmbd_notify = notification[nmbd_notify_start:wins_notify_start]
+          assert nmbd_notify.index("restart_nmbd()") < nmbd_notify.index("restart_dhcpd()")
           assert "restart_dhcpd();" not in notification
           assert "restart_nmbd();" not in notification
           assert "operation_status != 0" in notify_policy

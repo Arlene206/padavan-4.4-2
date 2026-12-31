@@ -1,3 +1,9 @@
+## 2026-12-31 — update DNSMasq notification count contract for WINS refresh
+
+- Parent main: `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4`. Exact DNSMasq lifecycle #53025451274 reached “Verify daemon start postconditions and RC exit status propagation” and failed at the stale assertion expecting five `restart_dhcpd()` notification calls. The WINS fix correctly adds a sixth call after `RCN_RESTART_NMBD`; the new WINS NVRAM policy regression compiled and passed earlier in the same run.
+- Updated the inline checker to expect six calls and added a focused assertion that the NMBD notification restarts nmbd before refreshing DNSMasq. Product C code is unchanged in this commit.
+- On d164: Firewall Startup #53025451269 PASS; Process lifecycle inventory #53025450838 PASS; Samba share config #53025451333 PASS. DNSMasq #53025451274 FAIL only at the stale call count. Process inventory fail-closed #53025451214 and XY-C1 #53025450947 were IN_PROGRESS; Wireless DBDC #53025451281 and AI handoff #53025451301 were QUEUED. Pending is not PASS. No local C/Python execution is available/claimed; firmware L3/HW L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — gate local WINS DHCP option on live nmbd state
 
 - Parent main: `f15ebdff5c4225971e1ecc9e15a12943af5419a7`. DNSMasq lifecycle #53024975776 passed after the earlier checker locator fix. Follow-up review found DNSMasq starts before `start_wins()`, while option 44's local-address fallback depended only on `wins_enable`; a failed WINS config publication or `nmbd` launch could leave DHCP clients pointed at an unavailable WINS server.

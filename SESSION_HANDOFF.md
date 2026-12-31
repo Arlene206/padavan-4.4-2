@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Main product/source baseline: f15ebdff5c4225971e1ecc9e15a12943af5419a7 — test: target the DNSMasq boot function definition. Live main at this checkpoint; WINS DHCP option 44 convergence is the current source task.
+- Main product/source baseline: d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4 — fix(dnsmasq): advertise local WINS only when nmbd is live. Live main at this checkpoint; align the DNSMasq lifecycle notification-count contract with the additional NMBD refresh.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,9 +13,9 @@
 
 ## Active task
 
-1. Fix WINS DHCP option 44 advertising: DNSMasq currently publishes the router LAN IP whenever `wins_enable` is true, even if the later `start_wins()` fails and `nmbd` is absent.
-2. Tie the local-router WINS fallback to a positive `nmbd` process-inventory result; preserve a valid explicitly configured external WINS IPv4 address. Refresh DNSMasq after the boot WINS start attempt and after `RCN_RESTART_NMBD` as well as the existing `RCN_RESTART_WINS` notification.
-3. The generic checker locator was fixed with the exact function signature; DNSMasq lifecycle #53024975776 passed on f15ebdff. Verify the WINS regression on its replacement SHA, then continue with independent fail-closed service-state defects.
+1. Fix the exact-head DNSMasq lifecycle checker failure on `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4`. Its inline notification contract still expected five calls to `restart_dhcpd()`; the WINS change correctly adds a sixth call after `RCN_RESTART_NMBD`.
+2. Update the expected count and add a targeted ordering assertion that NMBD restart precedes DNSMasq regeneration in that notification branch. The GNU89 DNSMasq NVRAM policy regression (including the new WINS helper test) already PASSed earlier in the same Action.
+3. Query replacement-SHA DNSMasq, Process, Samba, Firewall, XY-C1 and DBDC Actions; then continue service-advertisement and startup-result propagation review.
 
 ## Verification boundary
 
@@ -42,6 +42,9 @@
 
 ## Completed work to avoid repeating
 
+- d1642d2 gates local WINS DHCP option 44 on a positive nmbd process inventory result, preserves explicit external WINS IPv4, and refreshes DNSMasq after boot WINS startup and `RCN_RESTART_NMBD`. Its GNU89 policy regression passed before a later stale workflow call-count assertion failed; see the active task.
+- Exact d1642d22 Actions: Samba share config #53025451333 PASS; Firewall Startup #53025451269 PASS; Process lifecycle inventory #53025450838 PASS. DNSMasq #53025451274 failed only at the old five-refresh-notification count; earlier policy and lifecycle regressions, including the WINS policy unit, passed. Process inventory fail-closed #53025451214 and XY-C1 #53025450947 were IN_PROGRESS; Wireless DBDC #53025451281 and AI handoff #53025451301 QUEUED at last check.
+
 - KMS `_VLMCS._tcp` advertisement is gated on a positive live `vlmcsd` process scan; DNSMasq refreshes after boot daemon gating and runtime firewall revocation. The exact checker-locator correction was validated by DNSMasq lifecycle #53024975776 PASS on f15ebdff.
 
 - The runtime DNSMasq refresh after protected-listener revocation is committed in a71f728; the first exact prior-head DNSMasq run exposed a test-harness locator issue, not a C regression: the checker matched the earlier `start_services_once()` comment rather than its definition. Correct the locator to the full function signature and re-run.
@@ -62,7 +65,7 @@
 
 ## Exact first action for the next GPT
 
-1. Query the replacement SHA DNSMasq lifecycle, Process lifecycle and Firewall Startup Actions for the live-nmbd WINS DHCP option gate, boot refresh and RCN_RESTART_NMBD refresh.
+1. Query the corrected exact-SHA DNSMasq lifecycle first; then verify Process inventory/lifecycle, Samba config, Firewall Startup, XY-C1 and Wireless DBDC results for the WINS patch.
 2. Inspect any failed job's first causal log and repair before proceeding; then continue auditing other boot/runtime service advertisement consistency.
 3. No local checkout or local C/Python execution is available. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED until exact-source Build + TRX + artifact and hardware evidence exist.
 
