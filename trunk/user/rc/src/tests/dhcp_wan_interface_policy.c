@@ -99,6 +99,27 @@ test_iptv_callback_requires_current_dynamic_mode(void)
 }
 
 static void
+test_wan_callback_mode_tracks_current_protocol_and_manual_state(void)
+{
+	assert(dhcp_wan_callback_mode_matches("dhcp", 0, 0, 0));
+	assert(!dhcp_wan_callback_mode_matches("dhcp", 0, 0, 1));
+	assert(!dhcp_wan_callback_mode_matches("static", 0, 0, 0));
+	assert(dhcp_wan_callback_mode_matches("pppoe", 1, 0, 0));
+	assert(!dhcp_wan_callback_mode_matches("pppoe", 1, 1, 0));
+	assert(dhcp_wan_callback_mode_matches("pppoe", 2, 1, 1));
+	assert(!dhcp_wan_callback_mode_matches("pppoe", 2, 0, 0));
+	assert(!dhcp_wan_callback_mode_matches("pppoe", 0, 0, 0));
+	assert(dhcp_wan_callback_mode_matches("pptp", 0, 0, 0));
+	assert(dhcp_wan_callback_mode_matches("l2tp", 0, 0, 0));
+	assert(!dhcp_wan_callback_mode_matches("pptp", 0, 1, 0));
+	assert(!dhcp_wan_callback_mode_matches("l2tp", 0, 0, 1));
+	assert(!dhcp_wan_callback_mode_matches("unknown", 0, 0, 0));
+	assert(!dhcp_wan_callback_mode_matches(NULL, 0, 0, 0));
+	assert(!dhcp_wan_callback_mode_matches("dhcp", 0, 2, 0));
+	assert(!dhcp_wan_callback_mode_matches("dhcp", 0, 0, 2));
+}
+
+static void
 test_restore_previous_valid_address(void)
 {
 	struct fake_interface fake = { 0, 0, 0, "", 0 };
@@ -561,6 +582,7 @@ main(void)
 	test_dhcp_callback_requires_current_wan_interface_identity();
 	test_iptv_callback_requires_published_interface_identity();
 	test_iptv_callback_requires_current_dynamic_mode();
+	test_wan_callback_mode_tracks_current_protocol_and_manual_state();
 	test_restore_previous_valid_address();
 	test_restore_previous_first_lease_clears_interface();
 	test_restore_previous_invalid_mask_clears_interface();

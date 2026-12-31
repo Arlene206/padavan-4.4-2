@@ -50,6 +50,37 @@ dhcp_viptv_callback_mode_matches(int configured_mode, int required_mode)
 		configured_mode == required_mode;
 }
 
+/*
+ * Current WAN protocol and manual underlay mode determine which detached
+ * address client is still authorized to publish. Mode 0 is DHCP; mode 1 is
+ * ZeroConf. Static IPoE and static MAN settings have no dynamic callback.
+ */
+static inline int
+dhcp_wan_callback_mode_matches(const char *configured_proto,
+			       int pppoe_manual_mode,
+			       int manual_address_valid,
+			       int required_mode)
+{
+	if (!configured_proto ||
+	    (manual_address_valid != 0 && manual_address_valid != 1) ||
+	    required_mode < 0 || required_mode > 1)
+		return 0;
+
+	if (strcmp(configured_proto, "dhcp") == 0)
+		return required_mode == 0;
+	if (strcmp(configured_proto, "pppoe") == 0) {
+		if (pppoe_manual_mode == 1)
+			return required_mode == 0 && !manual_address_valid;
+		if (pppoe_manual_mode == 2)
+			return required_mode == 1;
+		return 0;
+	}
+	if (strcmp(configured_proto, "pptp") == 0 ||
+	    strcmp(configured_proto, "l2tp") == 0)
+		return required_mode == 0 && !manual_address_valid;
+	return 0;
+}
+
 /* safe_getenv() may return NULL; never pass it to strlen() unguarded. */
 static inline int
 dhcp_wan_interface_name_is_valid(const char *ifname)

@@ -152,29 +152,34 @@ assert "process_pidfile_signal(" not in renew_body + release_body
 # publish routes or lease metadata after the configured WAN interface changes.
 callback_policy = (RC / "dhcp_wan_interface_policy.h").read_text()
 callback_test = (RC / "tests/dhcp_wan_interface_policy.c").read_text()
+assert "dhcp_wan_callback_mode_matches(" in callback_policy
+assert "test_wan_callback_mode_tracks_current_protocol_and_manual_state" in callback_test
+assert "test_wan_callback_mode_tracks_current_protocol_and_manual_state();" in callback_test
 assert "dhcp_wan_callback_interface_matches(" in callback_policy
 assert "test_dhcp_callback_requires_current_wan_interface_identity" in callback_test
 assert "test_dhcp_callback_requires_current_wan_interface_identity();" in callback_test
 
 identity_start = net_wan.index(
-    "wan_interface_callback_status(const char *callback_ifname)"
+    "wan_interface_callback_status(const char *callback_ifname, int required_mode)"
 )
 identity_end = net_wan.index("\n}\n", identity_start) + 2
 identity_body = " ".join(net_wan[identity_start:identity_end].split())
-assert 'snprintf(ifname_key, sizeof(ifname_key), "wan%d_ifname", unit)' in identity_body
-assert 'snprintf(ifname_t_key, sizeof(ifname_t_key), "wan%d_ifname_t", unit)' in identity_body
+assert '"wan%d_ifname"' in identity_body
+assert '"wan%d_ifname_t"' in identity_body
+assert '"wan%d_proto"' in identity_body
+assert '"wan%d_pppoe_man"' in identity_body
+assert '"wan%d_man_ipaddr"' in identity_body
 assert "rc_wan_nvram_copy_snapshot(" in identity_body
-assert "wan_nvram_transaction_begin_callback" in identity_body
-assert "wan_nvram_transaction_end_callback" in identity_body
-assert "wan_ifname_copy(" in identity_body
+assert "dhcp_wan_callback_mode_matches(" in identity_body
 assert "dhcp_wan_callback_interface_matches(" in identity_body
+assert "wan_ifname_copy(" in identity_body
 assert "status = ENODEV;" in identity_body
 
 callback_start = net_wan.index("udhcpc_main(int argc, char **argv)")
 callback_end = net_wan.index("\n}\n", callback_start) + 2
 callback_body = " ".join(net_wan[callback_start:callback_end].split())
 identity_gate = callback_body.index(
-    "wan_interface_callback_status(wan_ifname)"
+    "wan_interface_callback_status(wan_ifname, 0)"
 )
 assert identity_gate < callback_body.index("umask(0000)") < callback_body.index(
     '!strcmp(argv[1], "deconfig")'
@@ -215,7 +220,7 @@ assert iptv_identity_gate < iptv_callback_body.index("umask(0000)") < iptv_callb
 # ZeroConf shares the same callback scripts' mutable WAN/IPTV state:
 # stale zcip callbacks must be identity-fenced before deconfig/config dispatch.
 for entrypoint, guard_name in (
-    ("zcip_main(int argc, char **argv)", "wan_interface_callback_status(man_ifname)"),
+    ("zcip_main(int argc, char **argv)", "wan_interface_callback_status(man_ifname, 1)"),
     ("zcip_viptv_main(int argc, char **argv)", "wan_viptv_callback_interface_status(man_ifname, 1)"),
 ):
     start = net_wan.index(entrypoint)

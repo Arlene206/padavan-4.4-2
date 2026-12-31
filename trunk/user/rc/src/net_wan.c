@@ -12608,49 +12608,98 @@ udhcpc_viptv_noack(char *man_ifname)
 }
 
 static int
-wan_interface_callback_status(const char *callback_ifname)
+wan_callback_nvram_key(char *key, size_t key_size, int unit,
+		       const char *suffix)
 {
-	char ifname_key[32], ifname_t_key[32];
-	char ifname_text[16], ifname_t_text[16];
-	char configured_ifname[16], configured_transport_ifname[16];
-	struct rc_wan_nvram_snapshot_field fields[2];
-	struct nvram_transaction transaction;
-	int unit, status, key_length;
+	int length;
 
-	if (!dhcp_wan_interface_name_is_valid(callback_ifname))
+	if (!key || key_size == 0 || unit < 0 || !suffix || !suffix[0])
+		return EINVAL;
+	length = snprintf(key, key_size, "wan%d_%s", unit, suffix);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= key_size)
+		return ENAMETOOLONG;
+	return 0;
+}
+
+static int
+wan_interface_callback_status(const char *callback_ifname, int required_mode)
+{
+	char ifname_key[32], ifname_t_key[32], proto_key[32];
+	char manual_mode_key[32], manual_address_key[32];
+	char ifname_text[16], ifname_t_text[16], proto_text[32];
+	char manual_mode_text[16], manual_address[16];
+	char configured_ifname[16], configured_transport_ifname[16];
+	struct rc_wan_nvram_snapshot_field fields[5];
+	struct nvram_transaction transaction;
+	int unit, status, pppoe_manual_mode = 0;
+	int manual_address_valid;
+
+	if (!dhcp_wan_interface_name_is_valid(callback_ifname) ||
+	    required_mode < 0 || required_mode > 1)
 		return EINVAL;
 
 	/*
-	 * get_wan_unit() retains a legacy unit-0 fallback for unknown names.
-	 * Resolve the unit as before, but read both permitted launch identities
-	 * under one NVRAM transaction so a concurrent WAN reconfiguration cannot
-	 * create a mixed old/new interface pair that never existed as a tuple.
+	 * Interface identity, protocol selector and MAN fallback address are one
+	 * callback generation. Checking only the interface lets an old DHCP or
+	 * ZeroConf process publish after the same NIC has switched to static mode.
 	 */
 	unit = get_wan_unit((char *)callback_ifname);
-	key_length = snprintf(ifname_key, sizeof(ifname_key),
-			      "wan%d_ifname", unit);
-	if (key_length < 0 || (size_t)key_length >= sizeof(ifname_key)) {
-		status = key_length < 0 ? (errno > 0 ? errno : EIO) : ENAMETOOLONG;
+	status = wan_callback_nvram_key(
+		ifname_key, sizeof(ifname_key), unit, "ifname");
+	if (status == 0)
+		status = wan_callback_nvram_key(
+			ifname_t_key, sizeof(ifname_t_key), unit, "ifname_t");
+	if (status == 0)
+		status = wan_callback_nvram_key(
+			proto_key, sizeof(proto_key), unit, "proto");
+	if (status == 0)
+		status = wan_callback_nvram_key(
+			manual_mode_key, sizeof(manual_mode_key), unit, "pppoe_man");
+	if (status == 0)
+		status = wan_callback_nvram_key(
+			manual_address_key, sizeof(manual_address_key), unit, "man_ipaddr");
+	if (status != 0)
 		goto failed;
-	}
-	key_length = snprintf(ifname_t_key, sizeof(ifname_t_key),
-			      "wan%d_ifname_t", unit);
-	if (key_length < 0 || (size_t)key_length >= sizeof(ifname_t_key)) {
-		status = key_length < 0 ? (errno > 0 ? errno : EIO) : ENAMETOOLONG;
-		goto failed;
-	}
+
 	fields[0].param_name = ifname_key;
 	fields[0].destination = ifname_text;
 	fields[0].destination_size = sizeof(ifname_text);
 	fields[1].param_name = ifname_t_key;
 	fields[1].destination = ifname_t_text;
 	fields[1].destination_size = sizeof(ifname_t_text);
+	fields[2].param_name = proto_key;
+	fields[2].destination = proto_text;
+	fields[2].destination_size = sizeof(proto_text);
+	fields[3].param_name = manual_mode_key;
+	fields[3].destination = manual_mode_text;
+	fields[3].destination_size = sizeof(manual_mode_text);
+	fields[4].param_name = manual_address_key;
+	fields[4].destination = manual_address;
+	fields[4].destination_size = sizeof(manual_address);
 	status = rc_wan_nvram_copy_snapshot(
-		fields, 2, wan_nvram_transaction_begin_callback,
+		fields, 5, wan_nvram_transaction_begin_callback,
 		wan_nvram_transaction_get_callback,
 		wan_nvram_transaction_end_callback, &transaction);
 	if (status != 0)
 		goto failed;
+
+	if (strcmp(proto_text, "pppoe") == 0 ||
+	    strcmp(proto_text, "pptp") == 0 ||
+	    strcmp(proto_text, "l2tp") == 0) {
+		status = rc_wan_nvram_parse_int_value(
+			manual_mode_text, &pppoe_manual_mode);
+		if (status != 0)
+			goto failed;
+	}
+	manual_address_valid = is_valid_ipv4(manual_address);
+	if (!dhcp_wan_callback_mode_matches(
+		    proto_text, pppoe_manual_mode, manual_address_valid,
+		    required_mode)) {
+		status = ENODEV;
+		goto failed;
+	}
 
 	configured_ifname[0] = '\0';
 	configured_transport_ifname[0] = '\0';
@@ -12667,7 +12716,6 @@ wan_interface_callback_status(const char *callback_ifname)
 		if (status != 0)
 			goto failed;
 	}
-
 	if (!dhcp_wan_callback_interface_matches(
 		    callback_ifname, configured_ifname,
 		    configured_transport_ifname)) {
@@ -12693,7 +12741,7 @@ udhcpc_main(int argc, char **argv)
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(wan_ifname))
 		return EINVAL;
 
-	identity_status = wan_interface_callback_status(wan_ifname);
+	identity_status = wan_interface_callback_status(wan_ifname, 0);
 	if (identity_status != 0) {
 		logmessage(LOGNAME,
 			   "refusing WAN DHCP callback on %s because current interface identity is not verified (status=%d)",
@@ -12969,7 +13017,7 @@ zcip_main(int argc, char **argv)
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(man_ifname))
 		return EINVAL;
 
-	identity_status = wan_interface_callback_status(man_ifname);
+	identity_status = wan_interface_callback_status(man_ifname, 1);
 	if (identity_status != 0) {
 		logmessage(LOGNAME,
 			   "refusing WAN ZeroConf callback on %s because current interface identity is not verified (status=%d)",
