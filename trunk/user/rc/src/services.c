@@ -122,9 +122,11 @@ services_pending_optware_revoke_status(void)
 	if (status != 0)
 		return status;
 #endif
+#if defined(USE_STORAGE)
 	status = storage_optware_firewall_revoke_status();
 	if (status != 0)
 		return status;
+#endif
 	errno = incoming_errno;
 	return 0;
 }

@@ -207,8 +207,10 @@ int stop_rwfs_optware(void);
 int rwfs_optware_firewall_revoke_status(void);
 #endif
 int request_rwfs_optware_firewall_revoke(void);
+#if defined(USE_STORAGE)
 int storage_optware_firewall_revoke_status(void);
 int request_storage_optware_firewall_revoke(void);
+#endif
 int kill_services(char* svc_name[], int wtimeout, int forcekill);
 int signal_services_by_identity(char *svc_name[], int signal_number);
 int signal_services_with_pidfiles(const char *pidfile_paths[], const char *pidfile_process_name, int signal_number);
