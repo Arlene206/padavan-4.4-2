@@ -30,6 +30,8 @@ def body(source, signature):
 vpn = read("trunk/user/rc/src/vpn_client.c")
 policy = read("trunk/user/rc/src/vpn_client_pppd_start_policy.h")
 test = read("trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c")
+client_restart_policy = read("trunk/user/rc/src/vpn_client_restart_policy.h")
+restart_policy_test = read("trunk/user/rc/src/tests/vpn_server_restart_policy.c")
 workflow = read(".github/workflows/vpn-server-stability.yml")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 
@@ -99,13 +101,17 @@ openvpn_branch = openvpn_start[:openvpn_start.index("#endif")]
 notify_branch = openvpn_branch[
     openvpn_branch.index("if (openvpn_action == PROCESS_PRESENCE_START_NOTIFY)") :
     openvpn_branch.index("if (openvpn_action !=")]
+launch_assignment = "openvpn_start_status = start_openvpn_client();"
+launch_position = openvpn_branch.index(launch_assignment)
 abort_branch = openvpn_branch[
-    openvpn_branch.index("if (openvpn_action !=") :
-    openvpn_branch.index("free(config.pppd_options);\n\t\treturn start_openvpn_client()")]
+    openvpn_branch.index("if (openvpn_action !=") : launch_position]
 assert "free(config.pppd_options)" in notify_branch
 assert "free(config.pppd_options)" in abort_branch
-assert openvpn_branch.rfind("free(config.pppd_options)") < openvpn_branch.index(
-    "return start_openvpn_client()")
+assert openvpn_branch.rfind("free(config.pppd_options)", 0, launch_position) >= 0
+assert "errno = 0;" in openvpn_branch[:launch_position]
+assert "openvpn_start_errno = errno;" in openvpn_branch[launch_position:]
+assert "vpn_client_openvpn_start_status_normalize" in client_restart_policy
+assert "test_openvpn_client_legacy_start_failure_is_normalized" in restart_policy_test
 assert "test_openvpn_running_identity_never_requests_a_second_launch" in test
 assert "pppd did not reach confirmed running state" in start
 
@@ -150,6 +156,8 @@ tracked = (
     "trunk/user/rc/src/vpn_client.c",
     "trunk/user/rc/src/vpn_client_pppd_start_policy.h",
     "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c",
+    "trunk/user/rc/src/vpn_client_restart_policy.h",
+    "trunk/user/rc/src/tests/vpn_server_restart_policy.c",
     "scripts/check_vpn_client_pppd_start.py",
 )
 for path in tracked:
@@ -161,6 +169,8 @@ assert "scripts/check_vpn_client_pppd_start.py" in workflow
 for path in (
     "trunk/user/rc/src/vpn_client_pppd_start_policy.h",
     "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c",
+    "trunk/user/rc/src/vpn_client_restart_policy.h",
+    "trunk/user/rc/src/tests/vpn_server_restart_policy.c",
     "scripts/check_vpn_client_pppd_start.py",
 ):
     assert xy_workflow.count('      - "' + path + '"') == 1, "XY-C1 must rebuild for " + path
