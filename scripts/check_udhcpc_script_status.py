@@ -857,6 +857,25 @@ assert "return retry_timeout > 0 ? retry_timeout : 1;" in policy
 assert "test_discovery_retry_delay_has_one_second_floor" in test
 assert "test_discovery_retry_delay_has_one_second_floor() != 0" in test
 
+# DHCPv6 accepts the same T+ and A+ options. Normalize both values before
+# entering its event loop, just as IPv4 does, so -T 0/-t 0 cannot busy-spin
+# and -A 0 cannot trigger an immediate leasefail retry.
+client6_main = function_body(d6_dhcpc, "int udhcpc6_main(")
+discovery6_floor = client6_main.index(
+    "discover_timeout = udhcpc_retry_delay(discover_timeout);"
+)
+discovery6_init = client6_main.index("state = INIT_SELECTING;")
+assert 'opt_complementary = "O::x::T+:t+:A+"' in client6_main
+assert client6_main.index("opt = getopt32(") < discovery6_floor < discovery6_init
+leasefail6_start = d6_dhcpc.index("\\n leasefail:")
+leasefail6_end = d6_dhcpc.index("\\n\\t\\t\\tcase REQUESTING:", leasefail6_start)
+leasefail6 = d6_dhcpc[leasefail6_start:leasefail6_end]
+assert "timeout = udhcpc_retry_delay(tryagain_timeout);" in leasefail6
+assert "timeout = tryagain_timeout;" not in leasefail6
+assert leasefail6.index('d6_run_script(NULL, "leasefail", NULL);') < leasefail6.index(
+    "udhcpc_retry_delay(tryagain_timeout);"
+) < leasefail6.index("continue;")
+
 # If daemonizing succeeds but atomically republishing the child PID identity
 # fails, never leave a bound address running without a manageable renewer.
 background_body = function_body(dhcpc, "static int client_background(")

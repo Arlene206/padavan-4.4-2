@@ -1056,6 +1056,8 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 		IF_FEATURE_UDHCP_PORT(, &str_P)
 		IF_UDHCP_VERBOSE(, &dhcp_verbose)
 	);
+	/* T+ accepts zero; keep unlimited DHCPv6 discovery retries throttled. */
+	discover_timeout = udhcpc_retry_delay(discover_timeout);
 	requested_ipv6 = NULL;
 	if (opt & OPT_r) {
 		if (inet_pton(AF_INET6, str_r, &ipv6_buf) <= 0)
@@ -1304,8 +1306,8 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 					retval = 1;
 					goto ret;
 				}
-				/* wait before trying again */
-				timeout = tryagain_timeout;
+				/* Keep -A 0 from creating an immediate rediscovery loop. */
+				timeout = udhcpc_retry_delay(tryagain_timeout);
 				packet_num = 0;
 				continue;
 			case REQUESTING:
