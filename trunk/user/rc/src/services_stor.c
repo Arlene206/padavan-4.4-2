@@ -520,6 +520,21 @@ static int storage_optware_revoke_finish(int result_status)
  return status;
 }
 
+int storage_optware_firewall_revoke_status(void)
+{
+ int stop_required=storage_optware_revoke_pending ||
+   storage_optware_revoke_pid>0 || storage_optware_revoke_cleanup_pending ||
+   storage_optware_revoke_result_fd>=0 || storage_optware_revoke_control_fd>=0;
+ int stop_complete=storage_optware_revoke_contained &&
+   storage_optware_revoke_pid<=0 && !storage_optware_revoke_cleanup_pending &&
+   storage_optware_revoke_result_fd<0 && storage_optware_revoke_control_fd<0;
+ int status=storage_optware_revoke_listener_stop_status(
+   stop_required,stop_complete);
+
+ if(status!=0) errno=status;
+ return status;
+}
+
 int request_storage_optware_firewall_revoke(void)
 {
  if(storage_optware_revoke_contained)

@@ -2305,6 +2305,23 @@ stop_rwfs_optware(void)
 	return result;
 }
 
+int
+rwfs_optware_firewall_revoke_status(void)
+{
+	int stop_required = rwfs_optware_revoke_pending ||
+		rwfs_optware_revoke_worker_active || rwfs_optware_worker_pid > 0 ||
+		rwfs_optware_result_fd >= 0 || rwfs_optware_control_fd >= 0;
+	int stop_complete = rwfs_optware_revoke_contained &&
+		!rwfs_optware_revoke_worker_active && rwfs_optware_worker_pid <= 0 &&
+		rwfs_optware_result_fd < 0 && rwfs_optware_control_fd < 0;
+	int status = storage_optware_revoke_listener_stop_status(
+		stop_required, stop_complete);
+
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
 /*
  * Firewall callbacks only queue work. PID 1's deferred retry loop later
  * retires the owned private process group without executing user stop hooks.

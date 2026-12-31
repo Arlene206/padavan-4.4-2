@@ -203,7 +203,11 @@ int umount_rwfs_partition(void);
 int start_rwfs_optware(void);
 int retry_rwfs_optware(void);
 int stop_rwfs_optware(void);
+#if defined(USE_NAND_FLASH)
+int rwfs_optware_firewall_revoke_status(void);
+#endif
 int request_rwfs_optware_firewall_revoke(void);
+int storage_optware_firewall_revoke_status(void);
 int request_storage_optware_firewall_revoke(void);
 int kill_services(char* svc_name[], int wtimeout, int forcekill);
 int signal_services_by_identity(char *svc_name[], int signal_number);

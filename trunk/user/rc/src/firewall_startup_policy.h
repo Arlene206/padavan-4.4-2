@@ -178,6 +178,19 @@ struct firewall_startup_policy_listener_stop_result {
 
 
 /*
+ * Runtime mode state may be promoted only after protected, remote and UPnP
+ * listener groups are all confirmed contained. In particular, an asynchronous
+ * Optware revoke request is not equivalent to its worker-group completion.
+ */
+static inline int
+firewall_startup_policy_listener_groups_contained(int protected_status,
+                                                  int remote_status,
+                                                  int upnp_status)
+{
+	return protected_status == 0 && remote_status == 0 && upnp_status == 0;
+}
+
+/*
  * Runtime authorization can be revoked after boot. Blocking future starts is
  * not enough when wildcard listeners are already running: attempt every stop
  * and return the first failure so the caller can report incomplete containment.

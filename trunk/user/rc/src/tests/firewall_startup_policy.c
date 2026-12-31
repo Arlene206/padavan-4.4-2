@@ -570,6 +570,16 @@ test_ap_boot_listener_runtime_mode_reconciliation(void)
 }
 
 static void
+test_runtime_listener_mode_promotion_requires_every_group_contained(void)
+{
+	assert(firewall_startup_policy_listener_groups_contained(0, 0, 0));
+	assert(!firewall_startup_policy_listener_groups_contained(EBUSY, 0, 0));
+	assert(!firewall_startup_policy_listener_groups_contained(0, EBUSY, 0));
+	assert(!firewall_startup_policy_listener_groups_contained(0, 0, EBUSY));
+	assert(!firewall_startup_policy_listener_groups_contained(-1, 0, 0));
+}
+
+static void
 test_runtime_listener_mode_state_matches_only_contained_mode(void)
 {
 	assert(firewall_startup_policy_runtime_listener_mode_state_matches(
@@ -667,6 +677,7 @@ main(void)
 	test_remote_listener_start_requires_live_router_mode();
 	test_remote_listener_authorization_publication_failure_still_requires_revoke();
 	test_remote_listener_runtime_recovery_restarts_only_after_grant();
+	test_runtime_listener_mode_promotion_requires_every_group_contained();
 	test_runtime_listener_mode_state_matches_only_contained_mode();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();

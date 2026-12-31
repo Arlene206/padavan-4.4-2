@@ -111,6 +111,24 @@ services_set_protected_listeners_boot_policy(int mode_read_status,
 static int services_stop_protected_listeners_on_revoke(int allow_listeners);
 static int services_stop_remote_listeners_on_revoke(int allow_remote_listeners);
 
+static int
+services_pending_optware_revoke_status(void)
+{
+	int status;
+	int incoming_errno = errno;
+
+#if defined(USE_NAND_FLASH)
+	status = rwfs_optware_firewall_revoke_status();
+	if (status != 0)
+		return status;
+#endif
+	status = storage_optware_firewall_revoke_status();
+	if (status != 0)
+		return status;
+	errno = incoming_errno;
+	return 0;
+}
+
 int
 services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 						    int is_ap_mode,
@@ -133,6 +151,8 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	int allow_upnp = upnp_authorization_status == 0;
 	int stop_status, remote_stop_status, upnp_stop_status = 0;
 	int stop_errno, remote_stop_errno, upnp_stop_errno = 0;
+	int optware_status, optware_errno;
+	int listener_groups_contained;
 	int remote_restore_status = 0, remote_restore_errno = 0;
 	int remote_authorization_status, remote_authorization_errno;
 	int remote_runtime_start_allowed;
@@ -159,6 +179,25 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	errno = 0;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
 	stop_errno = errno;
+	/*
+	 * The stop callback registry is skipped when listeners are authorized.
+	 * A revoke queued by an earlier denied refresh may still be running, so
+	 * query both Optware state machines independently before promoting mode.
+	 */
+	if (stop_status == 0) {
+		errno = 0;
+		optware_status = services_pending_optware_revoke_status();
+		optware_errno = errno;
+		if (optware_status != 0) {
+			stop_status = optware_status;
+			stop_errno = optware_errno > 0 ? optware_errno :
+				(optware_status > 0 ? optware_status : EIO);
+			protected_listeners_boot_start_allowed = 0;
+			logmessage(LOGNAME,
+				   "protected listener containment is still waiting for Optware revoke completion (status=%d)",
+				   stop_status);
+		}
+	}
 	errno = 0;
 	remote_stop_status =
 		services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed);
@@ -173,6 +212,9 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		upnp_stop_status = stop_upnp();
 		upnp_stop_errno = errno;
 	}
+	listener_groups_contained =
+		firewall_startup_policy_listener_groups_contained(
+			stop_status, remote_stop_status, upnp_stop_status);
 	/*
 	 * A successful firewall/mode refresh must restore daemons previously
 	 * stopped by a runtime revocation. Firewall helpers close and reopen the
@@ -238,8 +280,7 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	 */
 	if (protected_listeners_boot_mode_read_status == 0 &&
 	    protected_listeners_boot_is_ap_mode) {
-		if (stop_status == 0 && remote_stop_status == 0 &&
-		    upnp_stop_status == 0) {
+		if (listener_groups_contained) {
 			protected_listeners_ap_boot_runtime_state =
 				mode_read_status == 0 && is_ap_mode ?
 				FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED :
@@ -250,8 +291,7 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		}
 	}
 	if (protected_listeners_boot_mode_read_status == 0) {
-		if (stop_status == 0 && remote_stop_status == 0 &&
-		    upnp_stop_status == 0) {
+		if (listener_groups_contained) {
 			if (mode_read_status != 0)
 				protected_listeners_runtime_mode_state =
 					FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED;

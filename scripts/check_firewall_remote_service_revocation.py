@@ -69,10 +69,32 @@ assert "services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed)" 
 refresh_compact = compact(refresh)
 assert (
     "errno=0;stop_status=services_stop_protected_listeners_on_revoke(allow_listeners);"
-    "stop_errno=errno;errno=0;"
-    "remote_stop_status=services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed);"
-    "remote_stop_errno=errno;"
+    "stop_errno=errno;"
 ) in refresh_compact
+pending_optware_check = refresh_compact.index(
+    "optware_status=services_pending_optware_revoke_status();"
+)
+remote_stop_call = refresh_compact.index(
+    "remote_stop_status=services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed);"
+)
+assert refresh_compact.index("stop_errno=errno;") < pending_optware_check < remote_stop_call
+assert "if(stop_status==0)" in refresh_compact[:pending_optware_check]
+assert "protected_listeners_boot_start_allowed=0;" in refresh_compact
+assert "firewall_startup_policy_listener_groups_contained(" in refresh_compact
+pending_optware = compact(
+    body(SERVICES, "services_pending_optware_revoke_status(void)")
+)
+assert "rwfs_optware_firewall_revoke_status()" in pending_optware
+assert "storage_optware_firewall_revoke_status()" in pending_optware
+assert "#if defined(USE_NAND_FLASH)" in body(
+    SERVICES, "services_pending_optware_revoke_status(void)"
+)
+assert refresh_compact.index("listener_groups_contained=") < refresh_compact.index(
+    "protected_listeners_runtime_mode_state="
+)
+assert "test_runtime_listener_mode_promotion_requires_every_group_contained" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
 assert refresh_compact.index("stop_errno=errno;") < refresh_compact.index("remote_stop_status=")
 assert refresh_compact.index("remote_stop_errno=errno;") < refresh_compact.index(
     "if(stop_status!=0)"
