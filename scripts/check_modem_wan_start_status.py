@@ -71,6 +71,8 @@ SERVICE_START_STATUS_TEST = (RC / "tests/service_start_status.c").read_text()
 PPP_VALUE_POLICY_SOURCE = (RC / "ppp_option_value_policy.h").read_text()
 PPP_VALUE_POLICY_TEST = (RC / "tests/ppp_option_value_policy.c").read_text()
 WAN_NVRAM_POLICY_SOURCE = (RC / "wan_nvram_status_policy.h").read_text()
+WAN_STARTUP_SNAPSHOT_POLICY_SOURCE = (RC / "wan_ipv4_startup_snapshot_policy.h").read_text()
+WAN_STARTUP_SNAPSHOT_POLICY_TEST = (RC / "tests/wan_ipv4_startup_snapshot_policy.c").read_text()
 WAN_NVRAM_POLICY_TEST = (RC / "tests/wan_nvram_status_policy.c").read_text()
 ROUTE_STATUS_POLICY_SOURCE = (RC / "route_status_policy.h").read_text()
 ROUTE_STATUS_TEST = (RC / "tests/route_status_policy.c").read_text()
@@ -612,9 +614,17 @@ for signature, command in (
     zcip_normalize = zcip.index("returnrc_service_eval_failure_errno(command_status,errno);", zcip_eval)
     assert zcip_errno_clear < zcip_eval < zcip_normalize
 
-ipoe_auth_start = wan_start.index("/* Start eapol authenticator */")
+ipoe_auth_start = wan_start.index(
+    "/* Start eapol from the protocol/interface startup snapshot. */"
+)
 ipoe_auth_end = wan_start.index("/* We are done configuration */", ipoe_auth_start)
 ipoe_auth_branch = compact_tokens(wan_start[ipoe_auth_start:ipoe_auth_end])
+assert "wan_auth_mode=startup_snapshot.auth_mode;" in ipoe_auth_branch
+assert 'get_wan_unit_value_int_status(unit,"auth_mode",&wan_auth_mode)' not in wan_start
+assert '"wan%d_auth_mode"' in WAN_STARTUP_SNAPSHOT_POLICY_SOURCE
+assert "candidate.auth_mode" in WAN_STARTUP_SNAPSHOT_POLICY_SOURCE
+assert "test_ipoe_auth_mode_uses_startup_transaction" in WAN_STARTUP_SNAPSHOT_POLICY_TEST
+assert "test_ipoe_auth_mode_failure_invalidates_startup_tuple" in WAN_STARTUP_SNAPSHOT_POLICY_TEST
 eapol_mode_guard = compact_tokens(
     "if (nvram_status == 0) "
     "auth_status = rc_wan_nvram_auth_mode_status("
