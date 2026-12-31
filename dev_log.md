@@ -1,3 +1,10 @@
+## 2026-12-31 — Correct exact cross-session handoff heading required by validator
+
+- Beijing time: 2026-12-31 11:31 (UTC+8). Parent main SHA: `b691313ccec87e3b4d46ce949456d23495faebcd`; resulting SHA: THIS COMMIT.
+- The exact-head AI handoff contract run #52895198373 failed at the handoff execution-rule assertion: expected heading `# Cross-session execution mandate`; the prior heading said “Session Handoff — execution rules”. The previous mandatory checkpoint assertions now pass far enough for this next heading to be reported.
+- Replaced the heading with the exact validator-required heading, retaining the existing atomic-commit and before-context-exhaustion rules. No production code changed.
+- Poll the new exact-SHA handoff contract run. Backup remains read-only.
+
 ## 2026-12-31 — Repair mandatory end-of-session handoff checkpoint contract
 
 - Beijing time: 2026-12-31 11:23 (UTC+8). Parent main SHA: `a0b07eeac08bbbddcacce3e17101d18ee72235cb`; resulting documentation SHA: THIS COMMIT.
