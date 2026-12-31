@@ -1,3 +1,7 @@
+## 2026-12-31 — normalize Process source contract consistently
+
+- Fixed the test-only Process workflow assertions to remove all whitespace before matching C function calls, option assignments, and the XUPnPD Lua branch selector. This eliminates false negatives caused by spaces after commas/parentheses. Production code was not modified.
+
 ## 2026-12-31 — refresh Process workflow snapshot assertions for UDPXY and XUPnPD
 
 - Earlier Process lifecycle regression failed at the embedded Python startup contract because it still required old XUPnPD locals and direct reads of `lan_ipaddr_t`, `udpxy_enable_x`, and `xupnpd_udpxy` inside the daemon body. It also expected UDPXY to read `udpxy_clients` and `udpxy_renew_period` independently. These checks no longer matched the transaction snapshot helpers.

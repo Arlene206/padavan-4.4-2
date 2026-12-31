@@ -3279,7 +3279,7 @@ jobs:
           assert "return NULL;" in hostname
 
           xupnpd = body(net, "start_xupnpd_locked(char *wan_ifname)")
-          xupnpd_compact = " ".join(xupnpd.split())
+          xupnpd_compact = "".join(xupnpd.split())
           xupnpd_snapshot_policy = (rc / "xupnpd_nvram_settings_policy.h").read_text()
           xupnpd_snapshot_test = (rc / "tests/xupnpd_nvram_settings_policy.c").read_text()
           xupnpd_snapshot_reader = body(net, "net_xupnpd_nvram_settings_snapshot_read(")
@@ -3341,8 +3341,8 @@ jobs:
           ):
               assert marker in xupnpd_snapshot_test, marker
           lua_udpxy = xupnpd_compact.split(
-              'else if(strstr(line,"cfg.udpxy_url="))', 1
-          )[1].split('else if(strstr(line,"cfg.daemon")', 1)[0]
+              'elseif(strstr(line,"cfg.udpxy_url="))', 1
+          )[1].split('elseif(strstr(line,"cfg.daemon")', 1)[0]
           assert '"udpxy_enable_x"' not in lua_udpxy
           assert '"xupnpd_udpxy"' not in lua_udpxy
           assert "rc_wan_nvram_copy_value" not in lua_udpxy
@@ -3356,7 +3356,7 @@ jobs:
           assert "test_boolean_selector_accepts_only_ui_values" in xupnpd_config_test
 
           udpxy = body(net, "start_udpxy_locked(char *wan_ifname)")
-          udpxy_compact = " ".join(udpxy.split())
+          udpxy_compact = "".join(udpxy.split())
           udpxy_snapshot_policy = (rc / "iptv_proxy_udpxy_nvram_snapshot_policy.h").read_text()
           udpxy_snapshot_test = (rc / "tests/iptv_proxy_udpxy_nvram_snapshot_policy.c").read_text()
           udpxy_snapshot_reader = body(net, "net_iptv_proxy_udpxy_nvram_snapshot_read(")

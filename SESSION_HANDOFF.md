@@ -1,3 +1,7 @@
+## 2026-12-31 — normalize Process snapshot source checks without whitespace
+
+- Corrected the embedded Process workflow's XUPnPD/UDPXY source normalization: its assertions compare whitespace-free call sites, so both daemon snippets now strip all whitespace rather than joining tokens with spaces. The XUPnPD Lua-branch extraction markers are normalized the same way. No production source changed; the next exact-head Process run is the acceptance gate.
+
 ## 2026-12-31 — latest continuation: refresh Process workflow proxy snapshot assertions
 
 - Main at start: `2e5f1d0b3c818e415c867d91398d5491da63123d`. The earlier Process lifecycle regression failed at the inline LAN/startup contract around line 73 of its embedded Python because it still expected the pre-snapshot XUPnPD function locals and direct NVRAM reads. The same block also encoded stale UDPXY per-key reads. Production now uses two-phase transaction snapshots: a port-only early gate, listener/interface/process/binary preflights, then a full options snapshot before config generation.
