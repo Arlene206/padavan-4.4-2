@@ -55,6 +55,13 @@ bridge_batch_can_restore_existing_bridge(int bridge_existed, int bridge_was_up,
 		wan_port_detached_safe && bwan_port_detached_safe;
 }
 
+/* Only the BETWEEN mode enables per-port WAN/IPTV isolation. */
+static inline int
+bridge_port_isolation_mode_value(int configured_mode, int between_mode)
+{
+	return configured_mode == between_mode ? 1 : 0;
+}
+
 /*
  * Roll back a completed batch in reverse construction order. Continue after
  * individual cleanup failures and preserve the first actionable errno.

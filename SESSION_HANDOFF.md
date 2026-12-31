@@ -2,23 +2,24 @@
 
 ## Current repository state
 
-- Main parent before this slice: 1fbd5f179d057c37027cdfef5ac990220c328bfc — fix(wan): keep existing bridge down after uncertain rollback.
+- Main parent before this slice: f8081f72f2c191574e4124ffa48a8882d0b71b0f — test(wan): align rollback checks with fail-closed recovery.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
-- The 1fbd5f179d057c37027cdfef5ac990220c328bfc source fix and bridge regression landed; Bridge port teardown #53015413244 and AI handoff #53015413018 PASS. Two checker-only failures were diagnosed and corrected in this slice.
+- Checker corrections landed in f8081f72f2c191574e4124ffa48a8882d0b71b0f; all 12 exact-head push Actions completed PASS. This slice addresses stale per-port isolate_mode after WAN isolation changes.
 
 ## Active task
 
-1. Check exact-head WAN route (#53015412772) and WAN teardown (#53015413044) after the two source-contract corrections in this slice; inspect logs if either still fails.
-2. Review remaining IN_PROGRESS/QUEUED exact-head workflows, prioritizing XY-C1 and NVRAM transaction checks. PENDING is not PASS.
-3. Continue source-backed audit of LAN bridge and VLAN rollback for any case that reactivates forwarding after ambiguous attachment/detachment.
+1. Verify exact-head WAN route, bridge membership policy and AI handoff Actions for the isolation-mode convergence change; inspect logs for failures.
+2. If all source checks pass, continue the WAN bridge audit for other bridge-port attributes that may persist across idempotent reconfiguration.
+3. Keep firmware TRX/artifact L3 and physical-router L4 explicitly unverified until actual build/hardware evidence exists.
 
 ## Verification boundary
 
 - Older exact-SHA 94b runs: WAN DHCP callback #53013260804 PASS; WAN route #53013260825 FAIL on the pre-wrapper switch function locator; LAN bridge waits #53013260470 FAIL on the pre-wrapper locator; WAN teardown #53013260480 FAIL on the old zero-argument config_soft_bridge_lan call.
 - Route and bridge-wait locators were corrected in 8d0d283941c026aa20c19354ccf560f3b2d66c84; additional modem/Process checker signatures were corrected in 16828850ab2c2b5a7fac9e4bb7e8387f60c6e1a2; route selector/PHY order was corrected in a71431558557ae9083f0f0ab75647fc47074c53e.
 - Selector hand-off validation: WAN route #53014174175 PASS; WAN teardown #53014340429 PASS; workflow-size #53014340277 PASS. Exact eaf122 actions #53014562916, #53014562917, #53014562946, #53014562978, #53014562980, #53014563016, #53014563024 and #53014563042 all PASS.
-- Exact 1fbd5f1 results: Bridge port teardown #53015413244 PASS; AI handoff #53015413018 PASS; WAN route #53015412772 FAIL from obsolete unconditional-bridge-restore assertion; WAN teardown #53015413044 FAIL from an inline checker whitespace mismatch. Both checker defects are addressed by the child commit; its exact-head runs remain to be checked.
+- Exact 1fbd5f1 results: Bridge port teardown #53015413244 PASS; AI handoff #53015413018 PASS; WAN route and WAN teardown checker failures were corrected in f8081f72f2c191574e4124ffa48a8882d0b71b0f.
+- Exact f8081f7 results: all 12 push-triggered workflows completed PASS, including WAN route #53015772781, WAN teardown #53015772821, AI handoff #53015772902 and workflow-size #53015772805. The current isolation convergence slice has not yet been validated by Actions.
 - The source fix compiled and passed the shared bridge-membership regression under GNU89 -Wall -Wextra -Werror -fsanitize=address,undefined in Actions. No local checkout is mounted; no local Python run is claimed. Firmware artifact/TRX L3 and hardware L4 remain NOT VERIFIED.
 - Firmware TRX/artifact L3 and physical-router L4 are NOT VERIFIED.
 
@@ -29,12 +30,13 @@
 - WAN PHY remains quiesced through switch VLAN and software-bridge topology setup; WAN PHY restore is checked before WAN startup.
 - Existing WAN bridge setup rollback restores an already-existing bridge UP only when both attempted member detaches are confirmed safe; otherwise it explicitly keeps the bridge down. The GNU89 ASan/UBSan bridge-membership regression passed on 1fbd5f1.
 - Existing source contracts cover selector function signatures and the switch/bridge/PHY execution order. The new bridge policy tests cover unsafe existing-bridge reactivation after failed WAN/VLAN detach.
+- WAN bridge setup derives desired `isolate_mode` from the current isolation selector and writes it to both WAN and WAN-side VLAN bridge ports, clearing stale mode when BETWEEN is disabled.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and check the exact-head WAN route and WAN teardown runs created by the checker-correction commit.
-2. If either fails, use the new job logs to isolate the remaining stale assertion; preserve the fail-closed bridge policy.
-3. Revisit LAN bridge rollback transitions only after those checks are green.
+1. Fetch live main and inspect exact-head WAN route, bridge membership policy and AI handoff Actions for the isolation-mode convergence commit.
+2. Fix only reproducible failures; verify that a transition BETWEEN→NONE writes isolate_mode=0 to both bridge ports before raising the bridge.
+3. Continue review of other persistent bridge-port attributes after this regression is green.
 
 ## Mandatory handoff checkpoint
 

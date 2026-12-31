@@ -1,3 +1,10 @@
+## 2026-12-31 — clear stale WAN bridge-port isolation on mode changes
+
+- Main parent: f8081f72f2c191574e4124ffa48a8882d0b71b0f. Source review found config_soft_bridge_wan_internal() only wrote sysfs brport/isolate_mode=1 for the BETWEEN mode and never wrote 0 for NONE/other modes. The function reuses existing bridge/VLAN interfaces and br_add_del_if_tracked() supports already-attached members, so per-port state can survive a mode change; disabling isolation then left stale inter-port isolation enabled.
+- Added bridge_port_isolation_mode_value() and GNU89 regression cases for NONE, another non-BETWEEN mode, BETWEEN, and an unexpected value. The WAN builder now computes the desired 0/1 value and applies it to both the physical WAN port and WAN-side VLAN port on every br_id<2 configuration. Any setter failure enters the existing rollback path before bridge activation. The WAN source checker enforces both setters, error handling, ordering and removal of the BETWEEN-only guard.
+- The exact previous SHA f8081f72f2c191574e4124ffa48a8882d0b71b0f had all 12 push-triggered Actions PASS, including WAN route #53015772781, WAN teardown #53015772821, AI handoff #53015772902 and workflow-size #53015772805. The new policy/test and WAN source-checker changes require exact-head Actions.
+- No local checkout is mounted; no local C/Python execution or firmware build is claimed. Firmware artifact/TRX L3 and router hardware L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — align WAN rollback source contracts with fail-closed restoration
 
 - Main parent: 1fbd5f179d057c37027cdfef5ac990220c328bfc. Bridge membership C regression #53015413244 PASS; AI handoff #53015413018 PASS. WAN teardown #53015413044 failed in the newly appended inline checker because whitespace was removed from the function body but the keep-down locator still searched for the spaced token `else if`. Production rollback and membership-policy test did not fail.

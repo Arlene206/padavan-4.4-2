@@ -53,6 +53,18 @@ expect_existing_bridge_restore(int existed, int was_up, int wan_detached_safe,
 }
 
 static void
+expect_bridge_port_isolation_value(int configured_mode, int between_mode,
+				   int expected, const char *label)
+{
+	int actual = bridge_port_isolation_mode_value(configured_mode, between_mode);
+
+	if (actual != expected) {
+		fprintf(stderr, "%s: expected %d got %d\n", label, expected, actual);
+		exit(1);
+	}
+}
+
+static void
 expect_membership(const int *ifindices, unsigned int count, int ifindex,
 		  int expected, const char *label)
 {
@@ -423,6 +435,10 @@ main(void)
 	expect_existing_bridge_restore(1, 0, 1, 1, 0, "previously-down bridge remains down");
 	expect_existing_bridge_restore(1, 1, 0, 1, 0, "failed WAN-port detach keeps bridge down");
 	expect_existing_bridge_restore(1, 1, 1, 0, 0, "failed VLAN-port detach keeps bridge down");
+	expect_bridge_port_isolation_value(0, 2, 0, "none mode clears stale WAN isolate_mode");
+	expect_bridge_port_isolation_value(1, 2, 0, "non-between mode clears stale WAN isolate_mode");
+	expect_bridge_port_isolation_value(2, 2, 1, "between mode enables WAN isolate_mode");
+	expect_bridge_port_isolation_value(7, 2, 0, "unexpected non-between value does not isolate ports");
 	expect_port_list_empty(empty_list, 1, 1, "single empty port inventory");
 
 	ifindices[0] = 3;

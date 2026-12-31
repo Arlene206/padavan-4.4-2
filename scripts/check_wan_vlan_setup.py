@@ -375,9 +375,31 @@ iso_read_pos = soft_wan.index("get_wan_bridge_iso_mode_status(&bwan_isolation)")
 iso_error_return = soft_wan.index("return ret;", iso_read_pos)
 first_wan_probe = soft_wan.index("get_interface_flags(br_ifname)")
 require(iso_read_pos < iso_error_return < first_wan_probe and
-        "if (bwan_isolation == SWAPI_WAN_BWAN_ISOLATION_BETWEEN)" in soft_wan and
         'nvram_get_int("wan_stb_iso")' not in soft_wan,
         "WAN bridge isolation read failures must abort before topology mutations")
+isolation_value = soft_wan.index(
+    "isolate_mode = bridge_port_isolation_mode_value("
+)
+wan_isolation_set = soft_wan.index(
+    'brport_set_param_int(wan_ifname, "isolate_mode", isolate_mode)', isolation_value
+)
+wan_isolation_error = soft_wan.index("if (ret != 0)", wan_isolation_set)
+wan_isolation_abort = soft_wan.index("goto rollback;", wan_isolation_error)
+bwan_isolation_set = soft_wan.index(
+    'brport_set_param_int(bwan_ifname, "isolate_mode", isolate_mode)', wan_isolation_abort
+)
+bwan_isolation_error = soft_wan.index("if (ret != 0)", bwan_isolation_set)
+bwan_isolation_abort = soft_wan.index("goto rollback;", bwan_isolation_error)
+bridge_up = soft_wan.index('ret = ifconfig(br_ifname, IFUP, "0.0.0.0", NULL);',
+                          bwan_isolation_abort)
+require(isolation_value < wan_isolation_set < wan_isolation_error <
+        wan_isolation_abort < bwan_isolation_set < bwan_isolation_error <
+        bwan_isolation_abort < bridge_up and
+        "if (bwan_isolation == SWAPI_WAN_BWAN_ISOLATION_BETWEEN)" not in soft_wan and
+        "bridge_port_isolation_mode_value" in bridge_policy and
+        "none mode clears stale WAN isolate_mode" in bridge_test and
+        "between mode enables WAN isolate_mode" in bridge_test,
+        "WAN and WAN-side VLAN bridge ports must both receive the current isolation mode before bridge activation")
 
 # WAN VLAN selector, bridge mode and dependent VID inputs must share one
 # checked NVRAM generation; Hardware NAT takes a CPU-VID-only view.

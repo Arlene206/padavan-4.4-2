@@ -2075,6 +2075,7 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 	int wan_attach_attempted = 0, wan_port_added = 0;
 	int bwan_attach_attempted = 0, bwan_port_added = 0;
 	int bwan_isolation = SWAPI_WAN_BWAN_ISOLATION_NONE;
+	int isolate_mode;
 
 	if (isolation_override_valid != 0 && isolation_override_valid != 1)
 		return EINVAL;
@@ -2180,13 +2181,24 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 	if (ret != 0)
 		goto rollback;
 	if (br_id < 2) {
-		if (bwan_isolation == SWAPI_WAN_BWAN_ISOLATION_BETWEEN) {
-			ret = brport_set_param_int(wan_ifname, "isolate_mode", 1);
-			if (ret != 0)
-				goto rollback;
-			ret = brport_set_param_int(bwan_ifname, "isolate_mode", 1);
-			if (ret != 0)
-				goto rollback;
+		/*
+		 * isolate_mode belongs to the bridge port and survives an idempotent
+		 * reconfiguration. Always apply the desired value so disabling
+		 * WAN/IPTV isolation also clears a value left by the previous mode.
+		 */
+		isolate_mode = bridge_port_isolation_mode_value(
+			bwan_isolation, SWAPI_WAN_BWAN_ISOLATION_BETWEEN);
+		ret = brport_set_param_int(wan_ifname, "isolate_mode", isolate_mode);
+		if (ret != 0) {
+			logmessage(LOGNAME, "WAN bridge %s failed to set isolate_mode on %s (status=%d)",
+				   br_ifname, wan_ifname, ret);
+			goto rollback;
+		}
+		ret = brport_set_param_int(bwan_ifname, "isolate_mode", isolate_mode);
+		if (ret != 0) {
+			logmessage(LOGNAME, "WAN bridge %s failed to set isolate_mode on %s (status=%d)",
+				   br_ifname, bwan_ifname, ret);
+			goto rollback;
 		}
 	} else {
 #if defined (USE_IPV6)
