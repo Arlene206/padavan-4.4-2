@@ -728,45 +728,45 @@ grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail "cleanup-only mode skipped ro
 echo 'PPPoE-MWAN failed-start rollback cleans owned policy without NVRAM/bridge preflight: PASS'
 
 reset
-printf '%s\\n' 'default proto dhcp via 198.51.100.1 dev ppp9' > \"$MAIN_DEFAULTS\"
+printf '%s\n' 'default proto dhcp via 198.51.100.1 dev ppp9' > "$MAIN_DEFAULTS"
 run_cleanup_only
-[ \"$RC\" = 0 ] || fail \"untagged PPP default cleanup status $RC\"
-grep -Fxq 'default proto dhcp via 198.51.100.1 dev ppp9' \"$MAIN_DEFAULTS\" || fail 'cleanup removed an untagged independent PPP default'
-awk -F '\\t' '$1 == \"ip\" && $2 == \"-4\" && $3 == \"route\" && $4 == \"del\" { found=1 } END { exit !found }' \"$LOG\" && fail 'cleanup attempted to delete an untagged PPP default'
+[ "$RC" = 0 ] || fail "untagged PPP default cleanup status $RC"
+grep -Fxq 'default proto dhcp via 198.51.100.1 dev ppp9' "$MAIN_DEFAULTS" || fail 'cleanup removed an untagged independent PPP default'
+awk -F '\t' '$1 == "ip" && $2 == "-4" && $3 == "route" && $4 == "del" { found=1 } END { exit !found }' "$LOG" && fail 'cleanup attempted to delete an untagged PPP default'
 echo 'PPPoE-MWAN cleanup preserves an untagged independent PPP default: PASS'
 
 # Failed-start cleanup retires only an exact owner-tagged main default.
 reset
-printf '%s\\n' 'default proto 242 scope global via 198.51.100.2 dev ppp0' > \"$MAIN_DEFAULTS\"
-printf '%s\\n' 'default proto dhcp via 192.0.2.1 dev eth0' >> \"$MAIN_DEFAULTS\"
+printf '%s\n' 'default proto 242 scope global via 198.51.100.2 dev ppp0' > "$MAIN_DEFAULTS"
+printf '%s\n' 'default proto dhcp via 192.0.2.1 dev eth0' >> "$MAIN_DEFAULTS"
 run_cleanup_only
-[ \"$RC\" = 0 ] || fail \"cleanup-only tagged main default status $RC\"
-! grep -Fq 'proto 242' \"$MAIN_DEFAULTS\" || fail 'cleanup-only retained its tagged main default'
-grep -Fxq 'default proto dhcp via 192.0.2.1 dev eth0' \"$MAIN_DEFAULTS\" || fail 'cleanup-only removed an independent WAN default'
-awk -F '\\t' '$1 == \"ip\" && $2 == \"-4\" && $3 == \"route\" && $4 == \"del\" && $5 == \"default\" && $6 == \"proto\" && $7 == \"242\" && $8 == \"scope\" && $9 == \"global\" && $10 == \"via\" && $11 == \"198.51.100.2\" && $12 == \"dev\" && $13 == \"ppp0\" { found=1 } END { exit !found }' \"$LOG\" || fail 'cleanup-only did not delete its exact tagged main default'
+[ "$RC" = 0 ] || fail "cleanup-only tagged main default status $RC"
+! grep -Fq 'proto 242' "$MAIN_DEFAULTS" || fail 'cleanup-only retained its tagged main default'
+grep -Fxq 'default proto dhcp via 192.0.2.1 dev eth0' "$MAIN_DEFAULTS" || fail 'cleanup-only removed an independent WAN default'
+awk -F '\t' '$1 == "ip" && $2 == "-4" && $3 == "route" && $4 == "del" && $5 == "default" && $6 == "proto" && $7 == "242" && $8 == "scope" && $9 == "global" && $10 == "via" && $11 == "198.51.100.2" && $12 == "dev" && $13 == "ppp0" { found=1 } END { exit !found }' "$LOG" || fail 'cleanup-only did not delete its exact tagged main default'
 echo 'PPPoE-MWAN cleanup-only removes only its tagged main default and preserves independent WAN defaults: PASS'
 
 # If the live route inventory cannot be read, rollback preserves the route.
 reset
-printf '%s\\n' 'default proto 242 scope global via 198.51.100.2 dev ppp0' > \"$MAIN_DEFAULTS\"
+printf '%s\n' 'default proto 242 scope global via 198.51.100.2 dev ppp0' > "$MAIN_DEFAULTS"
 export FAIL_IP='route show default'
 run_cleanup_only
-[ \"$RC\" = 39 ] || fail \"cleanup-only route inventory failure status $RC\"
-grep -Fxq 'default proto 242 scope global via 198.51.100.2 dev ppp0' \"$MAIN_DEFAULTS\" || fail 'route inventory failure removed an owned default'
+[ "$RC" = 39 ] || fail "cleanup-only route inventory failure status $RC"
+grep -Fxq 'default proto 242 scope global via 198.51.100.2 dev ppp0' "$MAIN_DEFAULTS" || fail 'route inventory failure removed an owned default'
 echo 'PPPoE-MWAN cleanup-only preserves tagged routes when ownership inventory fails: PASS'
 
 # Malformed ownership tags are not safe to delete.
 reset
-printf '%s\\n' 'default proto 242 scope global via 198.51.100.2 dev ppp999' > \"$MAIN_DEFAULTS\"
+printf '%s\n' 'default proto 242 scope global via 198.51.100.2 dev ppp999' > "$MAIN_DEFAULTS"
 run_cleanup_only
-[ \"$RC\" = 2 ] || fail \"malformed tagged main default status $RC\"
-grep -Fxq 'default proto 242 scope global via 198.51.100.2 dev ppp999' \"$MAIN_DEFAULTS\" || fail 'malformed owned route was deleted'
+[ "$RC" = 2 ] || fail "malformed tagged main default status $RC"
+grep -Fxq 'default proto 242 scope global via 198.51.100.2 dev ppp999' "$MAIN_DEFAULTS" || fail 'malformed owned route was deleted'
 echo 'PPPoE-MWAN cleanup fails closed on malformed ownership-tagged defaults: PASS'
 
 reset
-printf '%s\\n' 'default proto 242 scope global via 198.51.100.2 dev ppp0' > \"$MAIN_DEFAULTS\"
+printf '%s\n' 'default proto 242 scope global via 198.51.100.2 dev ppp0' > "$MAIN_DEFAULTS"
 export FAIL_IP='route del default'
 run_cleanup_only
-[ \"$RC\" = 39 ] || fail \"tagged main default deletion failure status $RC\"
-grep -Fxq 'default proto 242 scope global via 198.51.100.2 dev ppp0' \"$MAIN_DEFAULTS\" || fail 'failed main-default deletion lost the owned route'
+[ "$RC" = 39 ] || fail "tagged main default deletion failure status $RC"
+grep -Fxq 'default proto 242 scope global via 198.51.100.2 dev ppp0' "$MAIN_DEFAULTS" || fail 'failed main-default deletion lost the owned route'
 echo 'PPPoE-MWAN cleanup propagates tagged main-default deletion failures: PASS'
