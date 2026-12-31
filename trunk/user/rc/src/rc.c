@@ -4373,7 +4373,10 @@ init_router(void)
 
 	nvram_need_commit = nvram_restore_defaults(&nvram_restore_optional_status);
 	if (nvram_need_commit < 0) {
+		int nvram_restore_errno = errno > 0 ? errno : EIO;
+
 		logmessage(LOGNAME, "Router initialization stopped: NVRAM defaults are not trustworthy");
+		rc_service_lifecycle_restore_errno(nvram_restore_errno);
 		return INIT_ROUTER_RESULT_FATAL;
 	}
 	if (legacy_migration_changed)

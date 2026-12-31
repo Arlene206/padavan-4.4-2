@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve NVRAM defaults failure errno at init_router boundary
+
+- Parent main SHA: `3eefda36cc8f93b01a193d48151540e35f85254d`. P1 startup propagation review found that `nvram_restore_defaults()` carefully restores the primary errno after its own failure diagnostics, but `init_router()` immediately emits a second diagnostic and returns `INIT_ROUTER_RESULT_FATAL` without preserving it. This outer `logmessage()` could overwrite the exact backend failure before PID 1 observes the fatal initialization result.
+- `init_router()` now snapshots the positive errno (falling back to EIO) before its diagnostic and restores it before returning fatal. Added a source-contract ordering check to the existing process-lifecycle checker. Internal default-reset policy behavior is unchanged.
+- The previous exact-head checker correction is `3eefda36cc8f93b01a193d48151540e35f85254d`; its push workflows were queued at last inspection. This commit's exact-head Actions are pending. No local compiler run, firmware/TRX build, or hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Align source-contract strings with whitespace compaction
 
 - Parent main SHA: `8b9ff67ebd235e64ab4ed3365fb4475510efe5d0` (the concurrent LAN restart stop-errno commit `8b9ff67ebd235e64ab4ed3365fb4475510efe5d0` is retained). The source contract compacts C bodies with `''.join(body.split())`, which also removes spaces from string literals. Corrected only the expected router-mode and SSID diagnostic tokens to use the same normalization.

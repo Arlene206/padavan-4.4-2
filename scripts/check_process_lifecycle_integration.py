@@ -6031,6 +6031,24 @@ assert "if (nvram_setup_status != 0)" in router_init
 failure_gate = router_init.split("if (nvram_setup_status != 0)", 1)[1].split("init_gpio_leds_buttons();", 1)[0]
 assert "return INIT_ROUTER_RESULT_FATAL;" in failure_gate
 assert router_init.index("nvram_setup_status = nvram_convert_misc_values();") < router_init.index("init_gpio_leds_buttons();")
+restore_defaults_gate = router_init.split(
+    "nvram_need_commit = nvram_restore_defaults(&nvram_restore_optional_status);", 1
+)[1].split("if (legacy_migration_changed)", 1)[0]
+restore_defaults_compact = "".join(restore_defaults_gate.split())
+restore_errno_at = restore_defaults_compact.index(
+    "intnvram_restore_errno=errno>0?errno:EIO;"
+)
+restore_log_at = restore_defaults_compact.index(
+    "Router initialization stopped: NVRAM defaults are not trustworthy"
+)
+restore_cleanup_at = restore_defaults_compact.index(
+    "rc_service_lifecycle_restore_errno(nvram_restore_errno);"
+)
+restore_return_at = restore_defaults_compact.index(
+    "returnINIT_ROUTER_RESULT_FATAL;", restore_cleanup_at
+)
+assert restore_errno_at < restore_log_at < restore_cleanup_at < restore_return_at
+assert router_init.index("nvram_need_commit = nvram_restore_defaults(&nvram_restore_optional_status);") < router_init.index("if (legacy_migration_changed)")
 
 legacy_nvram_policy = (
     root / "trunk/user/rc/src/rc_nvram_legacy_migration_policy.h"
