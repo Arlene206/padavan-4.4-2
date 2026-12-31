@@ -247,6 +247,24 @@ test_vlan_snapshot_get_failure_closes_transaction_and_discards_values(void)
 }
 
 static void
+test_iptv_priority_read_failure_closes_transaction(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	memset(&snapshot, 0x7f, sizeof(snapshot));
+	fake.fail_get_at = 3;
+	fake.fail_get_status = EACCES;
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY, &snapshot) == EACCES);
+	assert(fake.get_calls == 4 && fake.end_calls == 1 && !fake.active);
+	assert(snapshot.vlan_filter_enabled == 0 && snapshot.vlan_vid_cpu == 0);
+	assert(snapshot.vlan_vid_iptv == 0 && snapshot.vlan_pri_iptv == 0);
+}
+
+static void
 test_vlan_snapshot_end_failure_discards_values(void)
 {
 	struct fake_vlan_nvram fake;
@@ -341,6 +359,7 @@ main(void)
 	test_vlan_missing_selector_preserves_disabled_default();
 	test_vlan_cpu_only_snapshot_skips_other_fields();
 	test_iptv_vlan_priority_shares_vid_generation();
+	test_iptv_priority_read_failure_closes_transaction();
 	test_vlan_snapshot_get_failure_closes_transaction_and_discards_values();
 	test_vlan_snapshot_end_failure_discards_values();
 	test_vlan_malformed_integer_closes_transaction_without_partial_values();

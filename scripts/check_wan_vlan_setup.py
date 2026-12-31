@@ -491,8 +491,10 @@ require(viptv_snapshot < viptv_error < viptv_return < viptv_cpu <
 require("WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY" in wan_vid_policy and
         '"vlan_pri_iptv"' in wan_vid_policy and
         "test_iptv_vlan_priority_shares_vid_generation" in wan_vid_test and
-        "test_iptv_vlan_priority_shares_vid_generation();" in wan_vid_test,
-        "IPTV VLAN priority snapshot must be covered by the shared regression")
+        "test_iptv_vlan_priority_shares_vid_generation();" in wan_vid_test and
+        "test_iptv_priority_read_failure_closes_transaction" in wan_vid_test and
+        "test_iptv_priority_read_failure_closes_transaction();" in wan_vid_test,
+        "IPTV VLAN priority snapshot must be covered by success and read-failure regressions")
 
 # The complete WAN setup consumes bridge mode, filter, CPU/IPTV VID and
 # priority from one transaction before changing interface/switch state.
