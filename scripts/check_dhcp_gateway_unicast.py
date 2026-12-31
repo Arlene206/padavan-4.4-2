@@ -63,8 +63,15 @@ def main() -> None:
     delete_old = transaction.index("status=ops->delete_route(context,old_gateway)")
     add_new = transaction.index("status=ops->add_route(context,new_gateway)")
     assert preflight < delete_old < add_new
-    assert "dhcp_lease_ipv4_is_valid(old_gateway)" in transaction
+    legacy_cleanup = compact(body(
+        POLICY, "static inline int\\ndhcp_lease_legacy_gateway_is_valid_for_cleanup("
+    ))
+    assert "inet_aton(gateway,&address)!=0" in legacy_cleanup
+    assert "address.s_addr!=INADDR_ANY" in legacy_cleanup
+    assert "dhcp_lease_legacy_gateway_is_valid_for_cleanup(old_gateway)" in transaction
     assert "dhcp_lease_ipv4_gateway_is_valid(new_gateway)" in transaction
+    assert "test_dhcp_legacy_gateway_cleanup_preserves_compatibility" in TEST
+    assert "test_dhcp_bound_apply_cleans_legacy_gateway_alias" in TEST
 
     lan_dhcp_start = body(LAN, "start_udhcpc_lan(char *lan_ifname)")
     assert '"-O121"' in lan_dhcp_start
