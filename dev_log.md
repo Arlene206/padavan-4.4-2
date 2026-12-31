@@ -1,3 +1,11 @@
+## 2027-01-01 06:24 CST (UTC+8) — align WAN teardown and callback source contracts
+
+- All 10/10 exact-head push Actions on `eedae047d0f5997b55fe643cd1312df865fb4bb4` passed, including HTTPD security and AI handoff documentation checks. The corrected IPTV host+netmask contract now passes on the current exact SHA.
+- WAN route #53047877704 failed at line 760 of its inline source contract because the teardown address assertion still required the strict new-input parser. Updated it to require `wan_ipv4_legacy_literal_is_usable_unicast(wan_addr)`, which is scoped to old-state cleanup; fresh WAN-up and DHCP input checks remain strict.
+- WAN DHCP callback #53047877742 failed at line 1889 because the checker searched for a single-line MAN endpoint tuple call. The production call remains strict but wraps its arguments across lines; changed the checker to compare its whitespace-compacted statement.
+- These are workflow assertion updates only; no production code/test implementation changed. Replacement exact-head WAN route and callback Actions are the validation authority.
+- No local compiler/test, firmware build, TRX/artifact or hardware L4 claim is made.
+
 ## 2027-01-01 06:22 CST (UTC+8) — correct escaped function delimiter in HTTPD checker
 
 - Review of parent main `ff376cc48d594a7f4f721ff5a26a35e28f63cfa4` caught that the IPTV host-policy source assertion encoded the function terminator as two backslashes before `n`, so Python would look for a literal `\\n}` instead of newline plus brace.
