@@ -1,3 +1,11 @@
+## 2026-12-31 — add combined IPTV bridge/VLAN snapshot generation regression
+
+- Parent main SHA: `0fe970c87a160bf178c002d394ad1892b5c1bd02`. The GMAC2 `launch_viptv_wan()` path requests `WAN_VLAN_SNAPSHOT_INCLUDE_IPTV | WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY | WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE`; existing C tests covered bridge isolation and IPTV priority separately but not this exact combination.
+- Added `test_iptv_bridge_isolation_shares_vid_generation()`: after the first read, fake NVRAM advances its live generation; the test requires one transaction and verifies exact key order/count plus a coherent `wan_stb_x`, `wan_stb_iso`, CPU/IPTV VID and IPTV-priority tuple.
+- Updated `check_wan_vlan_setup.py` to require the new test and its `main()` registration.
+- Prior source/checker validation: WAN route #53010917936 PASS and HTTPD #53010918010 PASS on exact SHA `dda0bc9d536baec100801fa610998403013ad0e9`. AI handoff #53011055956 FAIL on `0fe970c87a160bf178c002d394ad1892b5c1bd02` solely because required `## Current repository state` was absent; the current handoff restores that heading and `## Active task`.
+- No local C/Python execution was performed because no checkout is mounted. Firmware artifact and router hardware validation are not claimed.
+
 ## 2026-12-31 — satisfy the handoff checkpoint validator wording
 
 - Parent main SHA: `dda0bc9d536baec100801fa610998403013ad0e9`. AI handoff run #53010828969 on 88e2246 passed the missing conditional-document-edit sentence after the prior correction, then failed because the handoff did not explicitly say “Before context exhaustion”. The mandatory checkpoint now includes that required phrase.

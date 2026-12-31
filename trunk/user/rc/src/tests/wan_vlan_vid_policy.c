@@ -340,6 +340,33 @@ test_vlan_enabled_inputs_share_one_generation(void)
 }
 
 static void
+test_iptv_bridge_isolation_shares_vid_generation(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+	unsigned int flags = WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY |
+		WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE;
+
+	init_fake_vlan(&fake);
+	fake.mutate_after_first_read = 1;
+	assert(read_fake_vlan_snapshot(&fake, flags, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.get_calls == 6);
+	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
+	assert(strcmp(fake.names[1], "wan_stb_iso") == 0);
+	assert(strcmp(fake.names[2], "vlan_filter") == 0);
+	assert(strcmp(fake.names[3], "vlan_vid_cpu") == 0);
+	assert(strcmp(fake.names[4], "vlan_vid_iptv") == 0);
+	assert(strcmp(fake.names[5], "vlan_pri_iptv") == 0);
+	assert(fake.generation == 1);
+	assert(snapshot.wan_bridge_mode == 3 && snapshot.wan_bridge_isolation == 2);
+	assert(snapshot.vlan_filter_enabled == 1);
+	assert(snapshot.vlan_vid_cpu == 101 && snapshot.vlan_vid_iptv == 201);
+	assert(snapshot.vlan_pri_iptv == 6);
+}
+
+static void
 test_vlan_disabled_path_skips_unused_options(void)
 {
 	struct fake_vlan_nvram fake;
@@ -625,6 +652,7 @@ main(void)
 	test_vlan_bridge_isolation_shares_one_generation();
 	test_vlan_bridge_disabled_skips_isolation_read();
 	test_vlan_bridge_isolation_read_failure_discards_snapshot();
+	test_iptv_bridge_isolation_shares_vid_generation();
 	test_vlan_enabled_inputs_share_one_generation();
 	test_vlan_disabled_path_skips_unused_options();
 	test_vlan_missing_selector_preserves_disabled_default();

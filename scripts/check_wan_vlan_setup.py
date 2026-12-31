@@ -521,6 +521,10 @@ require("WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY" in wan_vid_policy and
         "test_iptv_priority_read_failure_closes_transaction" in wan_vid_test and
         "test_iptv_priority_read_failure_closes_transaction();" in wan_vid_test,
         "IPTV VLAN priority snapshot must be covered by success and read-failure regressions")
+require("test_iptv_bridge_isolation_shares_vid_generation" in wan_vid_test and
+        "test_iptv_bridge_isolation_shares_vid_generation();" in wan_vid_test and
+        "snapshot.wan_bridge_isolation == 2" in wan_vid_test,
+        "IPTV selector/isolation and VID/priority must share one generation in the C regression")
 
 # The complete WAN setup consumes bridge mode, filter, CPU/IPTV VID and
 # priority from one transaction before changing interface/switch state.
