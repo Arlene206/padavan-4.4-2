@@ -1,3 +1,11 @@
+## 2026-12-30 — Make PPPoE-MWAN live-lock regression independent of the test shell
+
+- Parent main SHA: `486678f650b6d97de7428f6bab22e7d727471b9b`; source/test follow-up commit: THIS COMMIT.
+- Run #52900667510 passed syntax checks and the dead-owner/PID-reuse cases, then reported `reconciler stole matching live-owner lock`. The original test used the regression script's own shell PID as the lock owner; the CI environment did not provide a stable independent owner fixture.
+- Replaced that fixture with a dedicated `/bin/sleep 60` process. The regression records that process's PID/start time, requires the detector to preserve the exact owner record while it remains alive, confirms the bounded wait timeout, then kills/reaps the helper. EXIT cleanup also reaps it on assertion failure or signal.
+- No local test result is claimed. The next exact-SHA PPPoE workflow will determine if an additional production fix is required.
+- Exact-SHA checker failures from the same previous head are separately tracked: stale `dst_conf` assertion in `check_udpxy_startup.py`; stale IPTV per-variant marker contract in `check_iptv_nvram_status.py`.
+
 ## 2026-12-30 — Reclaim stale PPPoE-MWAN detector locks
 
 - Parent `main` SHA: `d2e6a4b3f8de08247977def7d00c13fc2ace3d42`; resulting source/test checkpoint: THIS COMMIT.

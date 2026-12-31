@@ -1,15 +1,15 @@
 ## Current repository state
 
-## Latest checkpoint — Recover stale PPPoE-MWAN reconciliation locks
+## Latest checkpoint — Verify PPPoE-MWAN live-owner lock handling
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent `main` SHA: `d2e6a4b3f8de08247977def7d00c13fc2ace3d42`; source/test and handoff update are part of THIS COMMIT.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. One-time startup recovery was already completed; do not repeat.
-- Concrete defect: `trunk/user/pppoe/detect.sh` created an empty `/tmp/lock` and waited at most 30 seconds, but never determined whether the owner was alive or reclaimed a stale lock. A SIGKILL left the file permanently present, so later PPPoE-MWAN route/firewall reconciliations timed out.
-- Fix: atomically publish PID plus `/proc/PID/stat` start time; recognize dead owners, zombie owners, and PID reuse; serialize stale reclamation with an adjacent `.recovery` directory and recheck owner state under that guard. Unknown/legacy records and matching live owners are preserved fail-closed. The exit trap validates its owner record before removing the lock and releases a recovery guard on normal/signal exits.
-- Upgrade limitation: pre-existing empty lock files have no verifiable owner record and are deliberately preserved rather than stolen; after upgrading, an already-stale legacy empty lock may need one-time manual removal. New version-tagged locks can be safely recovered.
-- Regression coverage: `trunk/user/pppoe/tests/detect_status.sh` covers dead-owner recovery, PID reuse, live-owner preservation, and unknown legacy-lock preservation. Existing `.github/workflows/pppoe-mwan-lifecycle.yml` runs shell syntax and detector regression; no workflow edit is needed.
-- Exact-source Actions for THIS COMMIT must be checked after publication. No local test or router validation is claimed.
-- Next: verify the PPPoE-MWAN lifecycle Actions on the resulting SHA; then continue the next distinct P1 service lifecycle/rollback task without re-auditing DHCPv6.
+- Repository: `Arlene206/padavan-4.4-2`. Source implementation commit: `559626116380af5de2c9173479d6ecfc2f1b9546`; test-fixture correction in THIS COMMIT is parented by live main `486678f650b6d97de7428f6bab22e7d727471b9b`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery was already completed; do not repeat it.
+- Exact-SHA PPPoE-MWAN run #52900667510 failed only at the newly added matching-live-owner case: CI reported `reconciler stole matching live-owner lock`. The original fixture used the test harness shell PID; this did not provide an independently running owner process in the CI execution context. The fixture now holds a dedicated `/bin/sleep 60` process, records its exact PID/start-time identity, verifies the lock remains byte-for-byte unchanged, checks bounded timeout behavior, and reliably reaps the helper on exit. This is a regression-fixture correction; the exact next-SHA workflow must decide whether production lock handling also needs correction.
+- The dead-owner and PID-reuse recovery cases passed on #52900667510 before the live-owner fixture failed. The existing shell syntax checks also passed.
+- Other exact-SHA failures found while checking #559626: WAN route operation status #52900667490 failed because `scripts/check_udpxy_startup.py` still expects `dst_conf`, while production correctly passes `msd_lite_conf`; WAN DHCP callback #52900667570 failed because `scripts/check_iptv_nvram_status.py` has a stale per-variant status-marker contract. These are independent checker follow-ups, not PPPoE failures.
+- AI handoff documentation contract #52900667494 and process lifecycle inventory #52900667499 passed. XY-C1 firmware validation #52900667509 was still in progress at last check. No local test, completed firmware artifact, or router validation is claimed.
+- Next: verify PPPoE exact-SHA test with the independent live owner; then fix the two exact-source checker failures separately and continue the P1 queue.
+
 
 ## Prior production fix — PPP IPv6 teardown
 
@@ -37,13 +37,13 @@ Still pending when last polled:
 
 ## Active task
 
-The stale-lock recovery slice is implemented in THIS COMMIT. The previous PPPoE-MWAN detector could leave a permanently blocking empty `/tmp/lock` after SIGKILL. The new lock record has PID/start-time identity, stale-owner reclamation is serialized and rechecked, and unknown legacy locks remain fail-closed. Confirm the exact-source `pppoe-mwan-lifecycle` run exercises all four new lock cases and passes. Then continue a distinct P1 service lifecycle/rollback candidate.
+The PPPoE-MWAN stale-lock source implementation is at `559626116380af5de2c9173479d6ecfc2f1b9546`. The next commit corrects the live-owner regression fixture to use a dedicated background process and confirms the lock identity is not changed while that process remains alive. Check its exact-SHA Actions result first. Then repair the two independently failing source contracts: `check_udpxy_startup.py` expects the old `dst_conf` symbol instead of current `msd_lite_conf`; `check_iptv_nvram_status.py` expects an obsolete status-marker shape. Do not re-audit already closed lifecycle work.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, resolve THIS COMMIT, and confirm frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup restoration is complete; do not repeat.
-2. Inspect the push-triggered `PPPoE multi-WAN lifecycle` run for THIS COMMIT. Confirm exited-owner, PID-reuse, live-owner and legacy-lock cases ran and passed; investigate any failure from its exact job log.
-3. Continue the next distinct P1 service lifecycle/rollback source task. Do not re-audit DHCPv6, AdGuardHome, NFS, storage or VPN work already closed.
+1. Resolve THIS COMMIT and inspect its push-triggered `PPPoE multi-WAN lifecycle regression` run; the dedicated live-owner process must remain protected while detector waits to timeout.
+2. Fix `scripts/check_udpxy_startup.py` to assert the actual `msd_lite_conf` launch argument, using current source as authority.
+3. Fix the IPTV per-variant NVRAM status source contract based on `trunk/user/rc/src/net.c` and its test; then continue the current P1 queue.
 
 ## Mandatory handoff checkpoint
 

@@ -5,7 +5,18 @@ SCRIPT="$HERE/../detect.sh"
 T=$(mktemp -d /tmp/mwan-test.XXXXXX)
 BIN="$T/bin" LOG="$T/log" LOCK="$T/lock" PWNED="$T/pwned" SLEEP_LOG="$T/sleep.log" SYS_NET="$T/sys/class/net" RULES="$T/rules" ROUTES="$T/routes" PPP0_CALLS="$T/ppp0-calls"
 mkdir -p "$BIN" "$SYS_NET/ppp0" "$SYS_NET/ppp1"
-trap 'rm -rf "$T"' EXIT HUP INT TERM
+LIVE_OWNER_PID=
+cleanup() {
+	if [ -n "$LIVE_OWNER_PID" ]; then
+		kill "$LIVE_OWNER_PID" 2>/dev/null || :
+		wait "$LIVE_OWNER_PID" 2>/dev/null || :
+	fi
+	rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 fail() { echo "PPPoE-MWAN regression: FAIL: $*" >&2; exit 1; }
 cat > "$BIN/nvram" <<'MOCK'
 #!/bin/sh
@@ -217,26 +228,38 @@ run
 [ ! -e "$LOCK.recovery" ] || fail "stale-lock recovery guard leaked"
 echo 'PPPoE-MWAN reclaims a lock whose owner process has exited: PASS'
 
-LOCK_OWNER_PID=$BASHPID
-LOCK_OWNER_START="$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$LOCK_OWNER_PID/stat")"
-[ -n "$LOCK_OWNER_START" ] || fail "cannot read current process start time"
+REUSED_PID=$BASHPID
+REUSED_START="$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$REUSED_PID/stat")"
+[ -n "$REUSED_START" ] || fail "cannot read current process start time"
 # A live PID with a different start time represents PID reuse.
 reset
-printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$LOCK_OWNER_PID" "$((LOCK_OWNER_START + 1))" > "$LOCK"
+printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$REUSED_PID" "$((REUSED_START + 1))" > "$LOCK"
 run
 [ "$RC" = 0 ] || fail "reused-PID lock was not reclaimed (status $RC)"
 [ ! -e "$LOCK" ] || fail "reused-PID lock remained"
 [ ! -e "$LOCK.recovery" ] || fail "PID-reuse recovery guard leaked"
 echo 'PPPoE-MWAN detects PID reuse using /proc start time: PASS'
 
-# Matching live owners and unrecognized legacy lock records are never stolen.
+# Use an independent long-running process as the lock owner. The detector
+# runs as a child of this test shell, so the owner remains independently live.
+ /bin/sleep 60 &
+LIVE_OWNER_PID=$!
+LIVE_OWNER_START="$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$LIVE_OWNER_PID/stat")"
+[ -n "$LIVE_OWNER_START" ] || fail "cannot read independent live-owner start time"
 reset
-printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$LOCK_OWNER_PID" "$LOCK_OWNER_START" > "$LOCK"
+printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$LIVE_OWNER_PID" "$LIVE_OWNER_START" > "$LOCK"
 run
-[ "$RC" -ne 0 ] || fail "reconciler stole matching live-owner lock"
-[ -f "$LOCK" ] || fail "matching live-owner lock was removed"
+[ "$RC" -ne 0 ] || fail "reconciler stole matching independent live-owner lock"
+[ -f "$LOCK" ] || fail "matching independent live-owner lock was removed"
+grep -Fqx "padavan-pppoemwan-lock-v1 $LIVE_OWNER_PID $LIVE_OWNER_START" "$LOCK" ||
+	fail "live-owner lock identity changed"
 [ ! -e "$LOCK.recovery" ] || fail "live-owner check leaked recovery guard"
-echo 'PPPoE-MWAN preserves a matching live-owner lock: PASS'
+[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] ||
+	fail "live-owner wait did not reach the bounded timeout"
+kill "$LIVE_OWNER_PID" 2>/dev/null || :
+wait "$LIVE_OWNER_PID" 2>/dev/null || :
+LIVE_OWNER_PID=
+echo 'PPPoE-MWAN preserves a matching independent live-owner lock: PASS'
 
 reset
 : > "$LOCK"
