@@ -1,3 +1,13 @@
+## 2026-12-31 — final live-state handoff checkpoint
+
+- Main parent SHA at checkpoint: `3fed725b65d8053eaf9b22632ba10171d8d9d9af` — docs: refresh WAN bridge handoff checkpoint.
+- Backup branch: `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 state=closed, merged=false.
+- Selector-consistency commit: not identified in the latest 20 commits; next session must inspect before assuming it landed.
+- Exact-head main Actions: #53013577998 MiniUPnP network and lease text input safety=queued; #53013577991 MiniUPnP select descriptor bounds regression=queued; #53013578095 MiniUPnP NFQUEUE SSDP packet framing regression=queued; #53013578024 802.1x event-loop, descriptor and RADIUS safety=queued; #53013578021 MiniUPnP SSDP M-SEARCH header bounds regression=queued; #53013578000 MiniUPnP UDP datagram receive framing regression=queued; #53013577967 MiniUPnP options parser whitespace and pointer safety=queued; #53013578053 AI handoff documentation contract=queued.
+- Selector commit Actions: none returned or commit absent.
+- Combined statuses: none returned.
+- No local build/test, firmware artifact or hardware result is claimed. Next: poll exact-head Actions, confirm switch-to-soft-bridge selector matching, then audit teardown selector generation.
+
 ## 2026-12-31 — live state checkpoint and WAN bridge selector audit
 
 - Live main at checkpoint: `f2285e40fa189cdfab7b9acd71e46f94c2e3b392` — fix(wan): retain primary bridge ownership through startup.

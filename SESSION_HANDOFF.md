@@ -2,71 +2,51 @@
 
 ## Current repository state
 
-- Checkpoint main SHA: `f2285e40fa189cdfab7b9acd71e46f94c2e3b392`; latest commit: `fix(wan): retain primary bridge ownership through startup`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. PR #1: `closed`, merged=`false`.
-- The selector-consistency task commit, if present in the latest commit window: not found in the latest ten commits; inspect live main history before repeating the patch.
-- Push-triggered Actions for this exact checkpoint SHA:
-- #53013527309 RC LED NVRAM status regression: queued (time n/a)
-- #53013527281 WAN DHCP callback state stability regression: queued (time n/a)
-- #53013527488 DNSMasq lifecycle stability regression: queued (time n/a)
-- #53013527221 LAN authentication NVRAM credential snapshot regression: queued (time n/a)
-- #53013527419 Wireless radio state regression: queued (time n/a)
-- #53013527318 AP/router mode checked-consumer regression: queued (time n/a)
-- #53013527338 watchdog signal lifecycle stability regression: queued (time n/a)
-- #53013527269 WAN interface teardown stability regression: queued (time n/a)
-- #53013527403 AP-client association status regression: queued (time n/a)
-- #53013527286 VPN server lifecycle stability regression: queued (time n/a)
-- #53013527317 Wireless DBDC production cross-build: queued (time n/a)
-- #53013527235 WAN sysfs byte-counter status regression: queued (time n/a)
-- #53013527243 NVRAM transaction boundary audit: queued (time n/a)
-- #53013526977 ZeroTier lifecycle stability regression: queued (time n/a)
-- #53013527075 XY-C1 Firmware Validation: queued (time n/a)
-- #53013527035 miniupnpd atomic configuration publication regression: queued (time n/a)
-- #53013527084 Network daemon startup wait EINTR regression: queued (time n/a)
-- #53013527026 WAN IPv4 connectivity status regression: queued (time n/a)
-- #53013527017 WAN gateway ARP probe socket stability regression: queued (time n/a)
-- #53013527099 detect_link signal lifecycle stability regression: queued (time n/a)
-- #53013527136 WAN route operation status regression: queued (time n/a)
-- #53013527079 IPv6 service-type checked-read regression: queued (time n/a)
-- #53013527029 Firewall Startup Stability Regression: queued (time n/a)
-- #53013527023 USB modem WDM/NDIS physical identity stability: queued (time n/a)
-- #53013527122 detect_internet signal lifecycle stability regression: queued (time n/a)
-- #53013527052 Process inventory and lifecycle fail-closed regression: queued (time n/a)
-- #53013527055 Process lifecycle inventory - f2285e40fa189cdfab7b9acd71e46f94c2e3b392: queued (time n/a)
-- #53013527001 HTTPD Authentication and Security Regression: queued (time n/a)
-- #53013527044 Router mode NVRAM update failure regression: queued (time n/a)
-- #53013527189 DNSMasq split-DNS reload regression: queued (time n/a)
-- Combined status checks:
-- No combined status checks were returned.
+- Main at checkpoint: `3fed725b65d8053eaf9b22632ba10171d8d9d9af`; latest commit message: `docs: refresh WAN bridge handoff checkpoint`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1: state=`closed`, merged=`false`.
+- Selector-consistency source commit: not found in the latest 20 commits; check current main before repeating the patch.
+- Exact-head push Actions for main:
+- #53013577998 MiniUPnP network and lease text input safety: queued
+- #53013577991 MiniUPnP select descriptor bounds regression: queued
+- #53013578095 MiniUPnP NFQUEUE SSDP packet framing regression: queued
+- #53013578024 802.1x event-loop, descriptor and RADIUS safety: queued
+- #53013578021 MiniUPnP SSDP M-SEARCH header bounds regression: queued
+- #53013578000 MiniUPnP UDP datagram receive framing regression: queued
+- #53013577967 MiniUPnP options parser whitespace and pointer safety: queued
+- #53013578053 AI handoff documentation contract: queued
+- Combined statuses: - No combined status contexts returned.
+- Actions for the selector-consistency commit:
+- No push-triggered Actions were returned for this SHA at checkpoint.
 
 ## Active task
 
-1. Refresh exact-head Actions for `f2285e40fa189cdfab7b9acd71e46f94c2e3b392`. Investigate any failing job log; pending checks do not prevent independent source work.
-2. Inspect the latest selector-consistency implementation and continue auditing WAN bridge/VLAN teardown and restart paths for configuration-generation mismatch.
-3. Prefer a focused production correction with a C regression and a source contract in one atomic commit.
+1. Refresh live main and the exact-head WAN route / NVRAM / firmware workflows. Diagnose any FAIL from its job log; do not infer success from queued or in-progress jobs.
+2. Check whether `net_lan.c` exports `switch_config_vlan_with_result()` and whether `net_wan.c` passes that switch-applied selector into `config_soft_bridge_lan()`. If the commit is present, review the diff and validate it; otherwise reapply the selector-generation mismatch fix against the live tree.
+3. Continue auditing WAN bridge/VLAN teardown paths for selectors read in separate NVRAM generations.
 
 ## Verification boundary
 
-- No local checkout is mounted in this session; no local compile or C/Python test is claimed.
-- CI state above is the only reported executable verification. Do not treat queued or in-progress runs as PASS.
-- Router/hardware validation and firmware-artifact validation are not claimed unless a corresponding exact run/artifact is confirmed.
+- No local checkout is mounted; no local compile, unit test or Python checker run is claimed.
+- Only the GitHub Actions states listed above are confirmed. A PENDING or IN_PROGRESS job is not PASS.
+- No router hardware validation or firmware artifact is claimed unless a corresponding successful run/artifact is confirmed.
 
 ## Completed work to avoid repeating
 
-- LAN startup WAN bridge selection, switch VLAN application and multicast bridge configuration reuse the validated startup selector snapshot.
-- WAN bridge selector/isolation and VLAN settings are captured through checked NVRAM transactions for the WAN and IPTV setup paths.
-- Integer and text callback buffers in the WAN VLAN snapshot reader are bounded before parsing/comparison; unterminated integer and filter inputs have regression coverage.
-- Earlier completed lifecycle, DBDC/AP-mode and WAN transaction changes are recorded in `dev_log.md` and the prior relay history.
+- LAN startup WAN bridge selector, switch VLAN configuration and later LAN multicast setup share a checked one-shot mode snapshot.
+- WAN bridge selector and isolation are included in checked NVRAM snapshots used for WAN and IPTV VLAN topology setup.
+- WAN VLAN integer and filter callback buffers are bounded before parsing/comparison; malformed and unterminated callback responses have C regressions.
+- Source contracts cover selector snapshot ordering, bridge-isolation handoff and required transaction boundaries.
+- Older lifecycle, AP-mode, DBDC and WAN transaction work is documented in the prior relay history and `dev_log.md`.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and rerun `actions/runs?head_sha=<main SHA>`.
-2. Confirm the selector-consistency source commit and inspect its WAN route job; fix any failure before starting a new source slice.
-3. Continue with independent WAN VLAN/bridge teardown snapshot consistency work.
+1. Fetch live `main` and the most recent 20 commits. Confirm the selector-consistency commit and inspect its complete changed-file diff.
+2. Poll exact-head Actions for the source commit and current main; inspect the WAN route checker and C unit-test logs if not PASS.
+3. Then audit bridge teardown/restart for split-generation selector reads and make the next source correction as one atomic commit.
 
 ## Mandatory handoff checkpoint
 
-Before context exhaustion, every session MUST perform this checkpoint. The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live main, relevant exact-head Actions, and the backup marker; record material status changes and the next concrete source task. If facts and first action remain accurate, explicitly conclude with no file change and no commit; do not create a no-op commit.
+Before context exhaustion, every session MUST perform this checkpoint. The checkpoint is mandatory; a document edit is conditional. Inspect live main, exact-head Actions and the frozen backup marker. Record material status changes and the next concrete source task. If the facts and first action remain accurate, explicitly conclude with no file change and no commit; do not create a no-op commit.
 
 # Cross-session execution mandate
 
