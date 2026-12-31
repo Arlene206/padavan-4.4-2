@@ -21,6 +21,8 @@ TEST_NVRAM_PLANET_STATE="$TEST_TMP/nvram-planet.state"
 : > "$TEST_NVRAM_PLANET_STATE"
 TEST_NVRAM_GET_FAIL=0
 TEST_NVRAM_READ_FAIL_KEY=""
+TEST_NVRAM_SNAPSHOT_LOG="$TEST_TMP/nvram-snapshot.log"
+: > "$TEST_NVRAM_SNAPSHOT_LOG"
 TEST_NVRAM_MOONID_STATE=""
 TEST_NVRAM_MOON_ENABLE_STATE=""
 TEST_NVRAM_MOON_IP_STATE="192.0.2.10"
@@ -36,7 +38,7 @@ TEST_MOON_REMOVE_STAGE_RM_FAIL=0
 TEST_PLANET_IMPORT_RM_FAIL=0
 TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT=""
 TEST_IDENTITY_RM_FAIL=0
-export TEST_NVRAM_SECRET_STATE TEST_NVRAM_PLANET_STATE TEST_NVRAM_GET_FAIL TEST_NVRAM_READ_FAIL_KEY TEST_NVRAM_MOONID_STATE TEST_NVRAM_MOON_ENABLE_STATE TEST_NVRAM_MOON_IP_STATE TEST_NVRAM_MOON_ID_STATE TEST_NVRAM_ID_STATE TEST_NVRAM_SET_FAIL TEST_NVRAM_COMMIT_FAIL
+export TEST_NVRAM_SECRET_STATE TEST_NVRAM_PLANET_STATE TEST_NVRAM_GET_FAIL TEST_NVRAM_READ_FAIL_KEY TEST_NVRAM_SNAPSHOT_LOG TEST_NVRAM_MOONID_STATE TEST_NVRAM_MOON_ENABLE_STATE TEST_NVRAM_MOON_IP_STATE TEST_NVRAM_MOON_ID_STATE TEST_NVRAM_ID_STATE TEST_NVRAM_SET_FAIL TEST_NVRAM_COMMIT_FAIL
 TEST_KILL_LOG="$TEST_TMP/killall.log"
 TEST_SLEEP_LOG="$TEST_TMP/sleep.log"
 TEST_ACTION_LOG="$TEST_TMP/actions.log"
@@ -342,6 +344,42 @@ ip() {
 
 nvram() {
 	case "$1" in
+		get_snapshot_checked)
+			[ "${2:-}" = "--" ] || return 2
+			shift 2
+			[ "$#" -eq 5 ] || return 2
+			printf '%s\n' "$*" >> "$TEST_NVRAM_SNAPSHOT_LOG"
+			zt_test_snapshot_first=1
+			for zt_test_snapshot_key in "$@"; do
+				[ "${TEST_NVRAM_READ_FAIL_KEY:-}" != "$zt_test_snapshot_key" ] || return 1
+				zt_test_snapshot_value=""
+				case "$zt_test_snapshot_key" in
+					zerotier_moonid) zt_test_snapshot_value="$TEST_NVRAM_MOONID_STATE" ;;
+					zerotier_secret)
+						zt_test_snapshot_value="$(cat "$TEST_NVRAM_SECRET_STATE")" || return 1
+						;;
+					zerotiermoon_enable) zt_test_snapshot_value="$TEST_NVRAM_MOON_ENABLE_STATE" ;;
+					zerotier_planet)
+						[ "${TEST_NVRAM_GET_FAIL:-0}" != 1 ] || return 1
+						zt_test_snapshot_value="$(cat "$TEST_NVRAM_PLANET_STATE")" || return 1
+						;;
+					zerotier_id) zt_test_snapshot_value="$TEST_NVRAM_ID_STATE" ;;
+					*) return 2 ;;
+				esac
+				if [ -n "$zt_test_snapshot_value" ]; then
+					zt_test_snapshot_encoded="$(printf '%s' "$zt_test_snapshot_value" | command base64 | tr -d '\n')" || return 1
+				else
+					zt_test_snapshot_encoded="-"
+				fi
+				if [ "$zt_test_snapshot_first" = 1 ]; then
+					zt_test_snapshot_first=0
+				else
+					printf ':'
+				fi
+				printf '%s' "$zt_test_snapshot_encoded"
+			done
+			printf '\n'
+			;;
 		get|get_checked)
 			if [ "$1" = "get_checked" ] &&
 			   [ "${TEST_NVRAM_READ_FAIL_KEY:-}" = "$2" ]; then
@@ -409,13 +447,16 @@ nvram() {
 	return 0
 }
 
-# Startup settings are one fail-closed preflight: absent keys preserve empty defaults.
+# Startup settings are one fail-closed NVRAM transaction: absent keys preserve empty defaults.
+: > "$TEST_NVRAM_SNAPSHOT_LOG"
 TEST_NVRAM_MOONID_STATE=""
 TEST_NVRAM_MOON_ENABLE_STATE=""
 TEST_NVRAM_ID_STATE=""
 : > "$TEST_NVRAM_SECRET_STATE"
 : > "$TEST_NVRAM_PLANET_STATE"
 zerotier_load_start_settings || fail "missing optional startup settings were rejected"
+[ "$(wc -l < "$TEST_NVRAM_SNAPSHOT_LOG")" -eq 1 ] || fail "missing defaults were not read in one NVRAM snapshot"
+[ "$(cat "$TEST_NVRAM_SNAPSHOT_LOG")" = "zerotier_moonid zerotier_secret zerotiermoon_enable zerotier_planet zerotier_id" ] || fail "startup snapshot command did not request the exact five selectors"
 [ -z "$moonid" ] || fail "missing moonid did not retain the legacy empty default"
 [ -z "$secret" ] || fail "missing identity secret did not retain the legacy empty default"
 [ -z "$enablemoonserv" ] || fail "missing moon-service selector did not retain the legacy empty default"
@@ -426,13 +467,15 @@ zerotier_load_start_settings || fail "missing optional startup settings were rej
 TEST_NVRAM_MOONID_STATE="0123456789abcdef"
 printf '%s' "stored-start-secret" > "$TEST_NVRAM_SECRET_STATE"
 TEST_NVRAM_MOON_ENABLE_STATE="1"
-printf '%s' "encoded-planet" > "$TEST_NVRAM_PLANET_STATE"
+printf '%s\n' "encoded-planet" > "$TEST_NVRAM_PLANET_STATE"
 TEST_NVRAM_ID_STATE="fedcba9876543210"
+: > "$TEST_NVRAM_SNAPSHOT_LOG"
 zerotier_load_start_settings || fail "valid startup settings snapshot failed"
+[ "$(wc -l < "$TEST_NVRAM_SNAPSHOT_LOG")" -eq 1 ] || fail "valid settings were not read in one NVRAM snapshot"
 [ "$moonid" = "0123456789abcdef" ] || fail "startup moonid snapshot mismatch"
 [ "$secret" = "stored-start-secret" ] || fail "startup identity-secret snapshot mismatch"
 [ "$enablemoonserv" = "1" ] || fail "startup moon-service snapshot mismatch"
-[ "$planet" = "encoded-planet" ] || fail "startup planet snapshot mismatch"
+[ "$(printf '%s.' "$planet")" = "$(printf '%s\n.' "encoded-planet")" ] || fail "startup snapshot did not preserve trailing planet data"
 [ "$zt_network_id" = "fedcba9876543210" ] || fail "startup network-ID snapshot mismatch"
 
 # Invalid selector values are not defaults: they must fail before publishing
@@ -511,13 +554,14 @@ TEST_ZEROTIER_ENABLE_STATE=0
 TEST_NVRAM_MOON_ENABLE_STATE="1"
 TEST_NVRAM_ID_STATE="fedcba9876543210"
 
-# Failure at each selector must leave every consumer-visible value untouched.
+# A failed member read aborts the whole atomic snapshot; no selector is published.
 for setting in zerotier_moonid zerotier_secret zerotiermoon_enable zerotier_planet zerotier_id; do
 	moonid="sentinel-moonid"
 	secret="sentinel-secret"
 	enablemoonserv="sentinel-moon-enable"
 	planet="sentinel-planet"
 	zt_network_id="sentinel-network-id"
+	: > "$TEST_NVRAM_SNAPSHOT_LOG"
 	TEST_NVRAM_READ_FAIL_KEY="$setting"
 	if zerotier_load_start_settings; then
 		fail "startup settings read error was accepted for $setting"
@@ -527,6 +571,8 @@ for setting in zerotier_moonid zerotier_secret zerotiermoon_enable zerotier_plan
 	[ "$enablemoonserv" = "sentinel-moon-enable" ] || fail "startup settings partially published moon-enable after $setting read failure"
 	[ "$planet" = "sentinel-planet" ] || fail "startup settings partially published planet after $setting read failure"
 	[ "$zt_network_id" = "sentinel-network-id" ] || fail "startup settings partially published network ID after $setting read failure"
+	[ "$(wc -l < "$TEST_NVRAM_SNAPSHOT_LOG")" -eq 1 ] || fail "failed $setting read did not fail through one atomic snapshot call"
+	[ "$(cat "$TEST_NVRAM_SNAPSHOT_LOG")" = "zerotier_moonid zerotier_secret zerotiermoon_enable zerotier_planet zerotier_id" ] || fail "failed $setting read changed the startup snapshot selector list"
 done
 TEST_NVRAM_READ_FAIL_KEY=""
 

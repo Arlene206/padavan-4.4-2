@@ -491,23 +491,43 @@ startup_settings = (
     ("zerotier_planet", "planet", "planet"),
     ("zerotier_id", "network_id", "zt_network_id"),
 )
-startup_read_positions = []
+startup_snapshot_command = (
+    "nvram get_snapshot_checked -- "
+    "zerotier_moonid zerotier_secret zerotiermoon_enable zerotier_planet zerotier_id"
+)
+startup_decode_body = function_body(script, "zerotier_decode_snapshot_field()")
+startup_read_compact = "".join(start_settings_body.split())
+require(start_settings_body.count("nvram get_snapshot_checked") == 1 and
+        startup_snapshot_command in start_settings_body and
+        "base64 -d" in startup_decode_body and
+        "ZT_SNAPSHOT_DECODE_SENTINEL" in startup_decode_body and
+        "ZT_SNAPSHOT_DECODED=" in startup_decode_body,
+        "ZeroTier startup selectors must be decoded from one checked NVRAM transaction snapshot")
 startup_publish_positions = []
 for key, temporary_name, public_name in startup_settings:
-    read_expression = f'nvram get_checked {key}'
-    read_guard = f'if ! zt_start_{temporary_name}="$(nvram get_checked {key})"; then'
-    publish_expression = f'{public_name}="$zt_start_{temporary_name}"'
-    require(start_settings_body.count(read_expression) == 1 and
-            read_guard in start_settings_body and
+    require(f'nvram get_checked {key}' not in start_settings_body and
             f'nvram get {key}' not in start_settings_body and
             f'nvram get {key}' not in start_instance_body,
-            f"startup selector {key} must use exactly one checked NVRAM read")
-    startup_read_positions.append(start_settings_body.index(read_expression))
+            f"startup selector {key} must not be fetched outside the transaction snapshot")
+    require(f'zt_start_{temporary_name}="$ZT_SNAPSHOT_DECODED"' in start_settings_body,
+            f"startup selector {key} must be decoded before publication")
+    publish_expression = f'{public_name}="$zt_start_{temporary_name}"'
     require(start_settings_body.count(publish_expression) == 1,
-            f"startup selector {key} must be published exactly once after the full snapshot")
+            f"startup selector {key} must be published exactly once after the complete snapshot")
     startup_publish_positions.append(start_settings_body.index(publish_expression))
-require(max(startup_read_positions) < min(startup_publish_positions),
-        "startup settings must all be read successfully before any consumer-visible selector is published")
+require(start_settings_body.index("nvram get_snapshot_checked") <
+        start_settings_body.index('zt_start_moonid="$ZT_SNAPSHOT_DECODED"') <
+        start_settings_body.index('zt_start_secret="$ZT_SNAPSHOT_DECODED"') <
+        start_settings_body.index('zt_start_moon_enable="$ZT_SNAPSHOT_DECODED"') <
+        start_settings_body.index('zt_start_planet="$ZT_SNAPSHOT_DECODED"') <
+        start_settings_body.index('zt_start_network_id="$ZT_SNAPSHOT_DECODED"') <
+        min(startup_publish_positions),
+        "every startup selector must be decoded before any consumer-visible value is published")
+require('case "$zt_start_snapshot" in' in start_settings_body and
+        'case "$zt_start_network_id_encoded" in' in start_settings_body and
+        'startup snapshot command did not request the exact five selectors' in test and
+        'startup snapshot did not preserve trailing planet data' in test,
+        "snapshot field framing and exact-value regressions must be present")
 require('if ! zerotier_load_start_settings; then' in prepare_start_body and
         'if ! zerotier_read_nat_enabled; then' in prepare_start_body and
         'if ! zerotier_preflight_static_routes; then' in prepare_start_body and

@@ -594,27 +594,99 @@ zerotier_preflight_moon_settings() {
 }
 
 
+# A trailing marker keeps command substitution from trimming newline bytes
+# that belong to an NVRAM value. The CLI encodes empty fields as a single "-".
+ZT_SNAPSHOT_DECODE_SENTINEL=".__ZT_SNAPSHOT_END__."
+
+zerotier_decode_snapshot_field() {
+	[ "$#" -eq 1 ] || return 1
+	ZT_SNAPSHOT_DECODED=""
+	case "$1" in
+		-)
+			return 0
+			;;
+		""|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=]*)
+			return 1
+			;;
+	esac
+
+	zt_snapshot_decoded_output="$(
+		printf '%s' "$1" | base64 -d || exit 1
+		printf '%s' "$ZT_SNAPSHOT_DECODE_SENTINEL"
+	)" || return 1
+	case "$zt_snapshot_decoded_output" in
+		*"$ZT_SNAPSHOT_DECODE_SENTINEL")
+			ZT_SNAPSHOT_DECODED=${zt_snapshot_decoded_output%"$ZT_SNAPSHOT_DECODE_SENTINEL"}
+			;;
+		*)
+			return 1
+			;;
+	esac
+	return 0
+}
+
 zerotier_load_start_settings() {
-	if ! zt_start_moonid="$(nvram get_checked zerotier_moonid)"; then
-		logger -t "zerotier" "无法读取启动配置 zerotier_moonid"
+	if ! zt_start_snapshot="$(nvram get_snapshot_checked -- zerotier_moonid zerotier_secret zerotiermoon_enable zerotier_planet zerotier_id)"; then
+		logger -t "zerotier" "无法原子读取启动配置快照"
 		return 1
 	fi
-	if ! zt_start_secret="$(nvram get_checked zerotier_secret)"; then
-		logger -t "zerotier" "无法读取启动配置 zerotier_secret"
+
+	# The CLI returns exactly five colon-separated base64 fields. Base64 has
+	# no colon, and "-" is reserved for an absent/empty NVRAM key.
+	case "$zt_start_snapshot" in
+		*:*:*:*:*) ;;
+		*)
+			logger -t "zerotier" "启动配置快照字段数量无效"
+			return 1
+			;;
+	esac
+	zt_start_snapshot_rest="$zt_start_snapshot"
+	zt_start_moonid_encoded=${zt_start_snapshot_rest%%:*}
+	zt_start_snapshot_rest=${zt_start_snapshot_rest#*:}
+	zt_start_secret_encoded=${zt_start_snapshot_rest%%:*}
+	zt_start_snapshot_rest=${zt_start_snapshot_rest#*:}
+	zt_start_moon_enable_encoded=${zt_start_snapshot_rest%%:*}
+	zt_start_snapshot_rest=${zt_start_snapshot_rest#*:}
+	zt_start_planet_encoded=${zt_start_snapshot_rest%%:*}
+	zt_start_network_id_encoded=${zt_start_snapshot_rest#*:}
+	case "$zt_start_network_id_encoded" in
+		*:*|"")
+			logger -t "zerotier" "启动配置快照字段数量无效"
+			return 1
+			;;
+	esac
+	case "$zt_start_moonid_encoded:$zt_start_secret_encoded:$zt_start_moon_enable_encoded:$zt_start_planet_encoded:$zt_start_network_id_encoded" in
+		*::*)
+			logger -t "zerotier" "启动配置快照包含空编码字段"
+			return 1
+			;;
+	esac
+
+	if ! zerotier_decode_snapshot_field "$zt_start_moonid_encoded"; then
+		logger -t "zerotier" "启动配置快照中的Moon身份解码失败"
 		return 1
 	fi
-	if ! zt_start_moon_enable="$(nvram get_checked zerotiermoon_enable)"; then
-		logger -t "zerotier" "无法读取启动配置 zerotiermoon_enable"
+	zt_start_moonid="$ZT_SNAPSHOT_DECODED"
+	if ! zerotier_decode_snapshot_field "$zt_start_secret_encoded"; then
+		logger -t "zerotier" "启动配置快照中的身份密钥解码失败"
 		return 1
 	fi
-	if ! zt_start_planet="$(nvram get_checked zerotier_planet)"; then
-		logger -t "zerotier" "无法读取启动配置 zerotier_planet"
+	zt_start_secret="$ZT_SNAPSHOT_DECODED"
+	if ! zerotier_decode_snapshot_field "$zt_start_moon_enable_encoded"; then
+		logger -t "zerotier" "启动配置快照中的Moon开关解码失败"
 		return 1
 	fi
-	if ! zt_start_network_id="$(nvram get_checked zerotier_id)"; then
-		logger -t "zerotier" "无法读取启动配置 zerotier_id"
+	zt_start_moon_enable="$ZT_SNAPSHOT_DECODED"
+	if ! zerotier_decode_snapshot_field "$zt_start_planet_encoded"; then
+		logger -t "zerotier" "启动配置快照中的planet解码失败"
 		return 1
 	fi
+	zt_start_planet="$ZT_SNAPSHOT_DECODED"
+	if ! zerotier_decode_snapshot_field "$zt_start_network_id_encoded"; then
+		logger -t "zerotier" "启动配置快照中的网络ID解码失败"
+		return 1
+	fi
+	zt_start_network_id="$ZT_SNAPSHOT_DECODED"
 
 	# Reject invalid selectors before publishing the snapshot or stopping
 	# an already-running daemon. Only the UI's explicit Moon values are valid.
@@ -630,7 +702,7 @@ zerotier_load_start_settings() {
 		return 1
 	fi
 
-	# Publish only after all five reads and selector validations succeed.
+	# Publish only after the complete transaction snapshot is decoded/validated.
 	moonid="$zt_start_moonid"
 	secret="$zt_start_secret"
 	enablemoonserv="$zt_start_moon_enable"
