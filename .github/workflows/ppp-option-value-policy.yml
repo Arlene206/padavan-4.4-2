@@ -175,7 +175,7 @@ jobs:
           assert 'ppp_option_text_reject_option(out, "chap-secrets")' in policy
           assert "test_custom_text_cannot_select_untrusted_chap_secrets_file" in ppp_policy_test
           assert '{ "remotename", o_string, remote_name,' in pppd_auth
-          assert '{ "IP addresses", o_wild, (void *) &setipaddr,' in pppd_ipcp and "strchr(token, ':')" in policy and "ipv6_argument_pending" in policy
+          assert '{ "IP addresses", o_wild, (void *) &setipaddr,' in pppd_ipcp and "strchr(token, ':')" in policy and "ipv6_argument_pending" in policy and "strlcpy(remote_name, colon, sizeof(remote_name))" in pppd_ipcp
           for option, kind in (("name", "string"), ("user", "string"),
                                ("password", "string"), ("usehostname", "bool")):
               assert re.search(r'\{\s*"' + option + r'"\s*,\s*o_' + kind + r'\s*,', pppd_auth)
@@ -185,6 +185,7 @@ jobs:
           assert "test_custom_text_cannot_override_rc_selected_authentication_credentials" in ppp_policy_test
           assert '{ "usepeerdns", o_bool, &usepeerdns,' in pppd_ipcp
           assert "if (option_values.dnsenable_x > 0)" in net
+          assert 'fprintf(fp, "usepeerdns\\n");' in net
           assert 'ppp_option_text_reject_option(out, "usepeerdns")' in policy
           assert "test_custom_text_cannot_enable_unrequested_peer_dns" in ppp_policy_test
           ccp_options = (
@@ -219,7 +220,7 @@ jobs:
           pppoe_custom_line = "ppp_options_write_text(fp, text_values.user_options"
           assert pppoe_plugin_line in net and pppoe_device_line in net
           assert net.index(pppoe_plugin_line) < net.index(pppoe_device_line) < net.index(pppoe_custom_line)
-          assert "ppp_option_text_reject_tty_device_names(out)" in policy
+          assert "ppp_option_text_reject_unsafe_tokens(out)" in policy
           assert "the_channel = &pppol2tp_channel;" in pppol2tp_plugin
           # xl2tpd has a runtime kernel PPPoL2TP path and a userspace PTY
           # fallback. The same WAN options file is parsed after either channel
@@ -238,7 +239,7 @@ jobs:
           assert 'strlcpy(devnam, cp, sizeof(devnam));' in pppd_tty
           assert 'devnam_fixed = 1;' in pppd_main
           assert pppd_main.index("parse_args(argc-1, argv+1)") < pppd_main.index("devnam_fixed = 1;")
-          assert "ppp_option_text_reject_tty_device_names(out)" in policy
+          assert "ppp_option_text_reject_unsafe_tokens(out)" in policy
           assert "stat(path, &st)" in policy and "S_ISCHR(st.st_mode)" in policy
           assert "test_custom_text_cannot_select_character_devices" in ppp_policy_test
           assert pppd_main.index("tty_init();") < pppd_main.index("options_from_file(_PATH_SYSOPTIONS")
