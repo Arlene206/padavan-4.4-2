@@ -1037,9 +1037,14 @@ del_dns() {
 	return 0
 }
 
+TEST_ADG_FIREWALL_PARTIAL=0
 clear_iptable() {
 	echo clear_iptable >> "$TEST_ADG_CLEANUP_LOG"
-	[ "${TEST_ADG_CLEAR_FAIL:-0}" = 1 ] && return 1
+	if [ "${TEST_ADG_CLEAR_FAIL:-0}" = 1 ]; then
+		# Model a failure after an earlier rule has already been removed.
+		TEST_ADG_FIREWALL_PARTIAL=1
+		return 1
+	fi
 	return 0
 }
 
@@ -1052,8 +1057,14 @@ echo running > "$TEST_ADG_STATE"
 getconfig() { echo getconfig >> "$TEST_ADG_EFFECTS_LOG"; return 0; }
 change_dns() { echo change_dns >> "$TEST_ADG_EFFECTS_LOG"; }
 set_iptable() {
+	if [ "${TEST_ADG_EXPECT_RESTORE:-0}" = 1 ]; then
+		[ "$adg_redirect_mode" = "$TEST_ADG_EXPECT_RESTORE_MODE" ] &&
+			[ "${adg_start_redirect_snapshot:-0}" = 1 ] || return 1
+	fi
 	echo set_iptable >> "$TEST_ADG_CLEANUP_LOG"
-	[ "${TEST_ADG_SET_IPTABLE_FAIL:-0}" = 0 ]
+	[ "${TEST_ADG_SET_IPTABLE_FAIL:-0}" = 0 ] || return 1
+	TEST_ADG_FIREWALL_PARTIAL=0
+	return 0
 }
 
 # A symlinked persistent data directory must stop startup before traffic changes.
@@ -1424,14 +1435,30 @@ grep -Fqx "keep-filter-state" "$ADG_WORKDIR/filter-state" || fail "SIGKILL stop 
 TEST_ADG_PID_OUTPUT=24680
 export TEST_ADG_PID_OUTPUT
 
-# Firewall cleanup failure preserves runtime and resolver state for retry.
+# Firewall cleanup may have removed a subset of redirect rules before
+# reporting an error. Roll back the pinned traffic policy before preserving
+# the running daemon, and do not proceed to resolver removal or process stop.
 : > "$TEST_ADG_CLEANUP_LOG"
-echo stopped > "$TEST_ADG_STATE"
+: > "$TEST_ADG_EFFECTS_LOG"
+: > "$TEST_ADG_KILL_LOG"
+echo running > "$TEST_ADG_STATE"
+TEST_ADG_REDIRECT_MODE=2
 TEST_ADG_CLEAR_FAIL=1
+TEST_ADG_EXPECT_RESTORE=1
+TEST_ADG_EXPECT_RESTORE_MODE=2
+adg_redirect_mode=0
+adg_start_redirect_snapshot=0
+TEST_ADG_FIREWALL_PARTIAL=0
 if stop_adg; then
 	fail "stop reported success after firewall cleanup failed"
 fi
-[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = clear_iptable ] || fail "failed firewall cleanup removed runtime state or DNS config"
+[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\nset_iptable')" ] || fail "partial firewall cleanup was not rolled back"
+[ "$TEST_ADG_FIREWALL_PARTIAL" -eq 0 ] || fail "firewall rollback left the redirect set partial"
+grep -Fqx change_dns "$TEST_ADG_EFFECTS_LOG" || fail "traffic rollback did not restore the pinned resolver policy"
+[ ! -s "$TEST_ADG_KILL_LOG" ] || fail "stop signalled AdGuardHome after firewall cleanup failed"
+[ "$(cat "$TEST_ADG_STATE")" = running ] || fail "firewall cleanup failure did not preserve the running daemon"
+[ "$adg_redirect_mode" = 2 ] && [ "$adg_start_redirect_snapshot" = 0 ] || fail "firewall rollback leaked its temporary redirect selector"
+TEST_ADG_EXPECT_RESTORE=0
 TEST_ADG_CLEAR_FAIL=0
 
 # Resolver update failure must leave the daemon and workdir available for retry.

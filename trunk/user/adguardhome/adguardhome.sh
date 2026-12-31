@@ -1573,6 +1573,11 @@ stop_adg(){
   # Keep the daemon alive until resolver publication/reload is confirmed.
   if ! clear_iptable; then
     logger -t "AdGuardHome" "DNS 防火墙规则清理失败，保留运行状态"
+    # clear_iptable() may have removed only part of the redirect rule set.
+    # Restore the pinned pre-stop policy before leaving the daemon available.
+    if ! adg_restore_traffic_state "$adg_stop_redirect_mode"; then
+      logger -t "AdGuardHome" "防火墙清理失败后的流量状态回滚不完整"
+    fi
     return 1
   fi
   if ! del_dns; then
