@@ -1,3 +1,12 @@
+## 2026-12-31 — Gate NFS export reload on verified firewall authorization; reconcile CI
+
+- Current production NFS change introduced by owner commit `53f744fbf72bf7b6c7fd2b096a2ee0ab10c35c39`: `reload_nfsd_enabled_locked()` now checks `services_protected_listener_start_status("NFS")` before rewriting exports and invoking `nfsd.sh reload`; a denied/unverified listener returns the authorization errno without widening the kernel export table. Owner follow-up `45737a8743cffff2a6b412e578c93749772ac0bb` corrected the workflow's failure-errno source assertion to search after the export-failure log rather than matching the earlier authorization log.
+- Exact-head `45737a8743cffff2a6b412e578c93749772ac0bb` Actions: NFS #52942489064 PASS; AI handoff #52942489126 PASS; HTTPD auth/security #52942489036 PASS; workflow size #52942489098 PASS. On parent `53f744f...`, all triggered non-firmware regression workflows passed except the first NFS workflow source-checker expression; it was a test assertion issue, not a C/runtime test failure. That NFS run's shell syntax, start/reload failure, IPv4/IPv6 ACL, EINTR-safe wait and best-effort module-unload steps had passed before the checker.
+- On exact production source SHA `53f744fbf72bf7b6c7fd2b096a2ee0ab10c35c39`, XY-C1 #52942325500 and Wireless DBDC #52942325538 were still running at last poll. XY Build was in progress; both DBDC board cross-builds were in progress. TRX verification and artifact upload had not started. Poll both exact runs and require the complete Build/verification/upload stages before recording target-build PASS. The current head `45737a8743cffff2a6b412e578c93749772ac0bb` changes only the test workflow expression after `53f744f...`, not production sources.
+- Prior production slices: `2402b8f...` checked-NVRAM helper external linkage; `38a54bf...` PID1 sync child-wait queued-work liveness; `e50b3de...` asynchronous Optware stop/containment barrier. Owner firewall follow-ups `f3e5cf...` and `8a25f6e...` prevent an allowed refresh from promoting protected-listener runtime state while revocation is pending and avoid treating normal Optware startup as revocation.
+- No local tests, firmware/TRX file, or hardware check was performed here. All statuses above are GitHub Actions results only.
+- Next source task is the remaining PPPoE-MWAN no-active-peer / interface-cleanup ownership audit recorded in `SESSION_HANDOFF.md`.
+
 
 ## 2026-12-31 — Require completed Optware process-group revocation before firewall containment succeeds
 
