@@ -513,13 +513,16 @@ for key in ("vlan_filter", "vlan_vid_cpu", "vlan_vid_iptv",
 snapshot_begin = body(wan, "wan_vlan_nvram_snapshot_begin(void *context)")
 snapshot_get = body(wan, "wan_vlan_nvram_snapshot_get(void *context,")
 snapshot_end = body(wan, "wan_vlan_nvram_snapshot_end(void *context)")
-require("wan_nvram_transaction_begin_callback(context)" in snapshot_begin and
-        "rc_wan_nvram_write_status(api_result, saved_errno)" in snapshot_begin and
-        "wan_nvram_transaction_get_callback(context, name, &stored_value)" in snapshot_get and
-        "rc_wan_nvram_copy_text(stored_value, value, value_size)" in snapshot_get and
-        "rc_wan_nvram_read_status(api_result, saved_errno)" in snapshot_get and
-        "wan_nvram_transaction_end_callback(context)" in snapshot_end and
-        "rc_wan_nvram_write_status(api_result, saved_errno)" in snapshot_end,
+snapshot_begin_code = " ".join(snapshot_begin.split())
+snapshot_get_code = " ".join(snapshot_get.split())
+snapshot_end_code = " ".join(snapshot_end.split())
+require("wan_nvram_transaction_begin_callback(context)" in snapshot_begin_code and
+        "rc_wan_nvram_write_status(api_result, saved_errno)" in snapshot_begin_code and
+        "wan_nvram_transaction_get_callback(context, name, &stored_value)" in snapshot_get_code and
+        "rc_wan_nvram_copy_text(stored_value, value, value_size)" in snapshot_get_code and
+        "rc_wan_nvram_read_status(api_result, saved_errno)" in snapshot_get_code and
+        "wan_nvram_transaction_end_callback(context)" in snapshot_end_code and
+        "rc_wan_nvram_write_status(api_result, saved_errno)" in snapshot_end_code,
         "WAN VLAN transaction adapters must preserve read/copy/close failures")
 
 config_bridge = body(lan, "config_bridge(int is_ap_mode)")
