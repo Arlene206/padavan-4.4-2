@@ -79,7 +79,8 @@ assert "PROCESS_PRESENCE_UNKNOWN" in startup
 assert "process_state != PROCESS_PRESENCE_ABSENT" in startup
 assert startup.index("iptv_proxy_process_presence(") < startup.index("msd_lite_config_publish(")
 assert startup.index("iptv_proxy_process_presence(") < startup.index('eval("/usr/sbin/udpxy"')
-assert 'eval("/usr/bin/msd_lite", "-d", "-c", dst_conf)' in startup
+assert 'eval("/usr/bin/msd_lite", "-d", "-c", msd_lite_conf)' in startup
+assert 'char msd_lite_conf[] = "/etc/storage/msd_lite.conf";' in startup
 assert 'eval("/usr/sbin/udpxy"' in startup
 assert "launch_status = iptv_proxy_confirm_started(process_name, launch_status);" in startup
 assert "return launch_status;" in startup
@@ -98,7 +99,7 @@ process_scan = startup_compact.index("iptv_proxy_process_presence((void *)proces
 assert disabled_gate < listener_gate < ifname_validation < process_scan
 assert "if (interface_status != 0)" in startup_compact
 assert "invalid WAN interface name" in startup
-assert "msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port)" in startup_compact
+assert "msd_lite_config_publish( src_conf, msd_lite_conf, validated_wan_ifname, port)" in startup_compact
 assert '"-m", validated_wan_ifname' in startup_compact
 assert '"-m", wan_ifname' not in startup_compact
 assert '#include "wan_ifname_policy.h"' in net
@@ -225,7 +226,13 @@ refresh_parse = startup.index("iptv_proxy_udpxy_mcast_refresh_status(")
 clients_normalize = startup.index('snprintf(udpxy_clients, sizeof(udpxy_clients), "%u"')
 refresh_normalize = startup.index('snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u"')
 launch = startup.index('eval("/usr/sbin/udpxy"')
+msd_launch = startup.index('eval("/usr/bin/msd_lite"')
+msd_config = startup.index("msd_lite_config_publish(")
+final_authorization_gate = startup.rindex('services_protected_listener_start_status("UDPXY")')
+marker_publish = startup.index("iptv_proxy_msd_lite_marker_publish(")
 assert clients_read < clients_parse < refresh_read < refresh_parse
-assert refresh_parse < clients_normalize < refresh_normalize < launch
+assert refresh_parse < clients_normalize < refresh_normalize < final_authorization_gate
+assert msd_config < final_authorization_gate < marker_publish < msd_launch
+assert final_authorization_gate < marker_publish < launch
 
 print("UDPXY, MSD Lite and IGMPproxy detached startup readiness/fail-closed preflight: PASS")
