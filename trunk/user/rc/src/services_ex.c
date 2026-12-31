@@ -4420,8 +4420,6 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	vpn_grant_errno = rc_service_start_status_errno(vpn_grant_status, errno);
 	if (firewall_rules_status_out)
 		*firewall_rules_status_out = firewall_status;
-	if (firewall_status != 0)
-		saved_errno = errno ? errno : firewall_status;
 	if (!router_mode) {
 		/* AP mode and unreadable mode both revoke UPnP under the lifecycle lock. */
 		errno = 0;
