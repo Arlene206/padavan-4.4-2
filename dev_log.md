@@ -1,3 +1,10 @@
+## 2026-12-31 — Repair handoff section contract and complete PPPoL2TP channel audit
+
+- Parent main SHA: `dbb1de9689c38cc3ef9dfb9e738bcefbb046c7cf`. Exact AI handoff docs run #52876664917 failed because the prior handoff replacement omitted the required `## Active task` heading. Restored the required section and corrected the checkpoint's live-main SHA; this commit changes only `SESSION_HANDOFF.md` and `dev_log.md`.
+- PPPoL2TP audit: xl2tpd kernel mode creates/connects the AF_PPPOX socket with the active L2TP tunnel/session IDs before passing the FD to `pppol2tp.so`; its userspace fallback uses a PTY. A second device assignment is rejected. The openl2tp callback plugin consumes tunnel/session IDs for events, but Padavan's package recipe copies only `pppol2tp.so`, not `openl2tp.so`; no shipped callback consumer makes those config IDs a demonstrated custom-text override. Existing policy reserves plugin loading, `pppol2tp_ifname`, and LNS mode. No speculative ID deny rule added.
+- Prior exact source/test SHA `4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf`: PPP #52875911373 and AI docs #52875911407 PASS; all 17 returned push workflows completed success. Its XY-C1 job was host-only; target Build/TRX/artifact were skipped.
+- Next: continue the live roadmap's P1 RC/PID 1 startup-result propagation review. No product source changed in this documentation-contract repair.
+
 ## 2026-12-31 — Verify PPP domain-scanner repair and close option-argument audit
 
 - Main SHA at start: 4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf; frozen backup unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
