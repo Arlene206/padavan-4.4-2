@@ -1045,20 +1045,22 @@ xupnpd_initial_snapshot = xupnpd_start_compact.index(
 xupnpd_full_snapshot = xupnpd_start_compact.index(
     "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings,1)"
 )
-xupnpd_disabled_gate = xupnpd_start.index("if (!xport_enabled)")
-xupnpd_listener_gate = xupnpd_start.index(
+xupnpd_disabled_gate = xupnpd_start_compact.index("if(!xport_enabled)")
+xupnpd_listener_gate = xupnpd_start_compact.index(
     'services_protected_listener_start_status("XUPnPD")'
 )
-xupnpd_interface_gate = xupnpd_start.index(
-    "if (!xupnpd_config_valid_interface(wan_ifname))"
+xupnpd_interface_gate = xupnpd_start_compact.index(
+    "if(!xupnpd_config_valid_interface(wan_ifname))"
 )
-xupnpd_process_preflight = xupnpd_start.index(
-    "xupnpd_process_presence(NULL, &scan_error)"
+xupnpd_process_preflight = xupnpd_start_compact.index(
+    "xupnpd_process_presence(NULL,&scan_error)"
 )
-xupnpd_binary_check = xupnpd_start.index(
-    "binary_status = xupnpd_binary_support_status(&binary_supported);"
+xupnpd_binary_check = xupnpd_start_compact.index(
+    "binary_status=xupnpd_binary_support_status(&binary_supported);"
 )
-xupnpd_binary_absent = xupnpd_start.index("if (!binary_supported)", xupnpd_binary_check)
+xupnpd_binary_absent = xupnpd_start_compact.index(
+    "if(!binary_supported)", xupnpd_binary_check
+)
 assert (
     xupnpd_initial_snapshot < xupnpd_disabled_gate < xupnpd_listener_gate
     < xupnpd_interface_gate < xupnpd_process_preflight

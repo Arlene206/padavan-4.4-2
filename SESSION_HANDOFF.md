@@ -1,10 +1,11 @@
-## 2026-12-31 — latest continuation: unify WINS enable default
+## 2026-12-31 — latest continuation: normalize Process lifecycle checker offsets
 
-- Parent main SHA: `55e3178a5c66f3e865e3d43fa27404c6ff4dacbd`. On that exact SHA, DNSMasq lifecycle #52973391612, AI handoff #52973391717 and NVRAM transaction boundary audit #52973391524 were PASS; Process inventory/lifecycle #52973391549 was still in progress at the last poll.
-- Concrete defect: `start_wins()` used missing-key default 1 for `wins_enable`, but `write_smb_conf_header()` used default 0. Missing NVRAM could consequently launch/reload nmbd while emitting an smb.conf without `wins support = yes`. This commit defines `SAMBA_WINS_ENABLE_DEFAULT 1` once and uses it at both call sites, with a C policy assertion and a CI source-contract assertion.
+- Parent main SHA: `f50abb694f5307e4861b8f36dc015d44ef9355d4`. Process inventory/lifecycle run #52974061192 failed only in its final `check_process_lifecycle_integration.py` XUPnPD ordering assertion. All preceding process scanner, allocation fault injection, wait policy, PID-file, PPPoE, firewall, firmware-update and detached-exec regressions passed. The checker mixed offsets from a whitespace-compacted source string with offsets from the raw function text; the runtime source ordering itself is correct.
+- This commit computes all XUPnPD phase indices from `xupnpd_start_compact`, then verifies the same required sequence: port-only snapshot, disabled/listener/interface/process/binary gates, full snapshot.
+- Parent `f50abb694f5307e4861b8f36dc015d44ef9355d4` also contains the WINS default unification: `start_wins()` and `write_smb_conf_header()` now both use `SAMBA_WINS_ENABLE_DEFAULT == 1`. Its Samba workflow #52974061717 was queued at the last poll; verify the exact current SHA rather than treating it as completed.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Exact first action: inspect Samba share stability Actions for THIS COMMIT at its exact SHA, including the source-contract step and GNU89 policy test. Fix any real failure from the job log; pending parent Process inventory is independent and must not block the next task.
-- Local compile/build unavailable in this pass. No firmware/TRX, XY-C1 hardware or physical-router L4 result is claimed.
+- Exact first action: inspect exact-SHA Process lifecycle, Samba share stability, workflow-size, DNSMasq and AI handoff Actions for this commit. Fix only genuine failures from logs, then continue the next independent defect. Do not wait on queued runs.
+- No local C build/test is claimed. Firmware/TRX and physical-router L4 are not claimed.
 
 ## 2026-12-31 — correct rollback-cleanup test path fixture
 

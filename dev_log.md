@@ -1,3 +1,10 @@
+## 2026-12-31 — fix mixed-offset false failure in Process lifecycle checker
+
+- Parent main SHA: `f50abb694f5307e4861b8f36dc015d44ef9355d4`. Process inventory/lifecycle run #52974061192 failed only at the XUPnPD order assertion in `scripts/check_process_lifecycle_integration.py`; all preceding process inventory, scanner, wait-policy, PID-file, PPPoE, firewall, firmware-update snapshot and detached-exec regression steps passed. The failing assertion compared compacted-source offsets for the two NVRAM snapshot calls against raw-source offsets for the intermediate preflight gates.
+- Corrected the checker to calculate every XUPnPD ordering index from the same whitespace-normalized function body. The production order was already correct: port-only snapshot → listener/interface/process/binary preflights → full config snapshot.
+- The WINS missing-key default fix is also on parent SHA `f50abb694f5307e4861b8f36dc015d44ef9355d4`; its Samba share regression #52974061717 was queued at last observation. This checker-only commit does not claim that queued run as PASS.
+- No local checkout/compiler was available. Exact-SHA Process lifecycle and Samba Actions remain the verification path; firmware/TRX and physical-router L4 are not claimed.
+
 ## 2026-12-31 — unify WINS missing-key default across daemon and smb.conf
 
 - Parent main SHA: `55e3178a5c66f3e865e3d43fa27404c6ff4dacbd`. Exact-head Actions for the parent: DNSMasq lifecycle #52973391612, AI handoff #52973391717, NVRAM transaction boundary audit #52973391524 and the other completed checks were PASS; Process inventory/lifecycle #52973391549 was still in progress at the last poll.
