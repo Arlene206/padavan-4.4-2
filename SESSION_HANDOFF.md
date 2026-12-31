@@ -1,4 +1,17 @@
-## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN PPPD preflight)
+## Latest continuation handoff — 2026-12-31 (PPPD preflight fixture correction)
+
+- Current main before this test-only commit: `c92cb0aed8619aac389f4ce658aeaba3f71e697e`; this commit corrects the test fixture newline and covers cleanup-only operation while PPPD is missing (result SHA: THIS COMMIT).
+- Production preflight `c92cb0aed8619aac389f4ce658aeaba3f71e697e`: normal `mwan.sh` checks executable `/usr/sbin/pppd` before checked NVRAM reads or deleting old macvlans/options. Cleanup-only branch remains before the PPPD check.
+- Test fixture issue found before CI result: the new line wrote two literal backslashes, causing the file-content comparison to fail. Corrected to one newline escape. Added a test to hide the fixture PPPD, preserve old state on normal-start failure 127, then successfully remove the stopped-session interface/options in cleanup-only mode without NVRAM or PPPD.
+- Source-contract checker now requires both assertions. Check exact-head Actions for THIS COMMIT.
+- Previous checker fix `8beec75e1c11f5de2a8229ba9bb444472c884c55`: WAN route #52921873174 PASS; AI handoff #52921873206 PASS; MiniUPnP SSDP M-SEARCH #52921873246 PASS; other MiniUPnP jobs #52921873192/#52921873179/#52921873149/#52921873148 PASS. XY-C1 #52921873194 was still in progress at last poll.
+- On `6f32c20c...`: PPPoE multi-WAN #52921607517 PASS, WAN DHCP #52921607285 PASS, Process #52921607333 PASS, AI handoff #52921607268 PASS, MiniUPnP and 802.1x runs listed in dev_log PASS. WAN route #52921607215 failed only due to stale checker label, corrected in 8bee.
+- On prior `787f0a...` the CI fail was only the obsolete duplicate test expecting partial route policy; removed in 6f32.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
+- No local checkout/test runtime, local shell/C test, firmware/TRX build result or router/hardware result is claimed.
+- First action next: poll exact-head PPPoE, WAN DHCP, WAN route, Process and XY-C1 runs for this commit; inspect any failed step logs. Then continue independent PPPoE-MWAN lifecycle audit without repeating completed peer inventory or PPPD preflight work.
+
+## Previous handoff — 2026-12-31 (PPPoE-MWAN PPPD preflight)
 
 - Current main base before this commit: `8beec75e1c11f5de2a8229ba9bb444472c884c55`; the current logical slice preflights the absolute `/usr/sbin/pppd` binary before NVRAM reads and destructive PPP session cleanup (result SHA: THIS COMMIT).
 - New source change in `trunk/user/pppoe/mwan.sh`: after the cleanup-only branch and generic required applet checks, normal startup now requires `-x /usr/sbin/pppd` or returns 127 before old macvlan interfaces/options are removed. Cleanup-only remains usable without PPPD.

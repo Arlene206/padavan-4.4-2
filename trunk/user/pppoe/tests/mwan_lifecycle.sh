@@ -106,16 +106,27 @@ echo 'PPPoE-MWAN validates IPv6CP selector before side effects: PASS'
 # An absent PPPD must be rejected before NVRAM reads or stale-session cleanup.
 reset
 mkdir -p "$SYS_NET/macvlan7"
-printf '%s\\n' 'preserve-old-session' > "$OPTIONS/options.wan7"
+printf '%s\n' 'preserve-old-session' > "$OPTIONS/options.wan7"
 mv "$BIN/pppd" "$BIN/pppd.disabled"
 run
 [ "$RC" -eq 127 ] || fail "missing PPPD executable status $RC"
-mv "$BIN/pppd.disabled" "$BIN/pppd"
 [ ! -s "$LOG" ] || fail "missing PPPD reached network or launch side effects"
 [ ! -s "$NVRAM_LOG" ] || fail "missing PPPD was checked after NVRAM reads"
 [ -d "$SYS_NET/macvlan7" ] || fail "missing PPPD check ran after stale interface cleanup"
 [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-old-session' ] || fail "missing PPPD check removed old PPP options"
+
+# Teardown is allowed to proceed without a PPPD executable once RC has
+# stopped the sessions and requests cleanup-only mode.
+: > "$LOG"; : > "$NVRAM_LOG"
+run_cleanup
+[ "$RC" -eq 0 ] || fail "cleanup-only mode required an absent PPPD executable"
+[ ! -e "$SYS_NET/macvlan7" ] || fail "cleanup-only mode did not remove the managed interface without PPPD"
+[ ! -e "$OPTIONS/options.wan7" ] || fail "cleanup-only mode did not remove stale options without PPPD"
+[ ! -s "$NVRAM_LOG" ] || fail "cleanup-only mode read NVRAM without PPPD"
+! grep -q '^pppd ' "$LOG" || fail "cleanup-only mode attempted a PPPD launch"
+mv "$BIN/pppd.disabled" "$BIN/pppd"
 echo 'PPPoE-MWAN validates absolute PPPD executable before NVRAM reads or stale-session cleanup: PASS'
+echo 'PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS'
 
 reset; run
 [ "$RC" -eq 0 ] || fail "normal start status $RC"

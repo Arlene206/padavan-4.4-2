@@ -122,7 +122,8 @@ old_state_cleanup = MWAN.index("mwan_cleanup_interfaces || :", first_nvram)
 require(
     cleanup_mode < required_tools < pppd_preflight < first_nvram < old_state_cleanup
     and 'mwan_die 127 "required command not executable: /usr/sbin/pppd"' in MWAN
-    and "PPPoE-MWAN validates absolute PPPD executable before NVRAM reads or stale-session cleanup: PASS" in MWAN_TEST,
+    and "PPPoE-MWAN validates absolute PPPD executable before NVRAM reads or stale-session cleanup: PASS" in MWAN_TEST
+    and "PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS" in MWAN_TEST,
     "normal PPPoE-MWAN startup must preflight the absolute PPPD executable before state cleanup",
 )
 

@@ -1,3 +1,11 @@
+## 2026-12-31 — Correct PPPD preflight test fixture and cover cleanup-only without PPPD
+
+- Parent `main`: `c92cb0aed8619aac389f4ce658aeaba3f71e697e`; test/checker/docs commit: THIS COMMIT.
+- Review of the newly added fixture caught an escaped-format typo: its `printf` format contained two literal backslashes, so the preserved options-file content comparison would fail even though the production preflight was correct. Corrected the fixture to write a real newline.
+- Extended the same regression to prove cleanup-only mode continues to work while the PPPD executable is absent: it removes the already-stopped session's managed macvlan and credential file, performs no NVRAM read and does not try to launch PPPD. The executable is restored before later test cases.
+- Strengthened the source-contract checker to require both normal-start preflight and cleanup-only independence assertions.
+- Exact-head Actions for prior SHA `c92cb0a...` were queued at last poll: PPPoE multi-WAN #52922015206, WAN DHCP #52922015248, WAN route #52922015383, XY-C1 #52922015285, Process #52922015284, AI handoff #52922015260. Recheck those exact runs for their outcome; this fixture correction will be exercised on the next main SHA. No local test/build or hardware result is claimed.
+
 ## 2026-12-31 — Preflight the absolute PPPD executable before PPPoE-MWAN state cleanup
 
 - Parent `main`: `8beec75e1c11f5de2a8229ba9bb444472c884c55`; atomic source/test/checker/checkpoint commit: THIS COMMIT.
