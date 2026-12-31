@@ -163,6 +163,11 @@ identity_end = net_wan.index("\n}\n", identity_start) + 2
 identity_body = " ".join(net_wan[identity_start:identity_end].split())
 assert 'get_wan_unit_value_copy_status( unit, "ifname",' in identity_body
 assert 'get_wan_unit_value_copy_status( unit, "ifname_t",' in identity_body
+assert 'snprintf(ifname_key, sizeof(ifname_key), "wan%d_ifname", unit)' in identity_body
+assert 'snprintf(ifname_t_key, sizeof(ifname_t_key), "wan%d_ifname_t", unit)' in identity_body
+assert "rc_wan_nvram_copy_snapshot(" in identity_body
+assert "wan_nvram_transaction_begin_callback" in identity_body
+assert "wan_nvram_transaction_end_callback" in identity_body
 assert "wan_ifname_copy(" in identity_body
 assert "dhcp_wan_callback_interface_matches(" in identity_body
 assert "status = ENODEV;" in identity_body

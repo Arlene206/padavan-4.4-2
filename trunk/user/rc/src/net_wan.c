@@ -12610,25 +12610,45 @@ udhcpc_viptv_noack(char *man_ifname)
 static int
 wan_interface_callback_status(const char *callback_ifname)
 {
+	char ifname_key[32], ifname_t_key[32];
 	char ifname_text[16], ifname_t_text[16];
 	char configured_ifname[16], configured_transport_ifname[16];
-	int unit, status;
+	struct rc_wan_nvram_snapshot_field fields[2];
+	struct nvram_transaction transaction;
+	int unit, status, key_length;
 
 	if (!dhcp_wan_interface_name_is_valid(callback_ifname))
 		return EINVAL;
 
 	/*
 	 * get_wan_unit() retains a legacy unit-0 fallback for unknown names.
-	 * Re-read both legitimate launch identities through the checked NVRAM
-	 * API, then reject stale/foreign callbacks before any route or lease work.
+	 * Resolve the unit as before, but read both permitted launch identities
+	 * under one NVRAM transaction so a concurrent WAN reconfiguration cannot
+	 * create a mixed old/new interface pair that never existed as a tuple.
 	 */
 	unit = get_wan_unit((char *)callback_ifname);
-	status = get_wan_unit_value_copy_status(
-		unit, "ifname", ifname_text, sizeof(ifname_text));
-	if (status != 0)
+	key_length = snprintf(ifname_key, sizeof(ifname_key),
+			      "wan%d_ifname", unit);
+	if (key_length < 0 || (size_t)key_length >= sizeof(ifname_key)) {
+		status = key_length < 0 ? (errno > 0 ? errno : EIO) : ENAMETOOLONG;
 		goto failed;
-	status = get_wan_unit_value_copy_status(
-		unit, "ifname_t", ifname_t_text, sizeof(ifname_t_text));
+	}
+	key_length = snprintf(ifname_t_key, sizeof(ifname_t_key),
+			      "wan%d_ifname_t", unit);
+	if (key_length < 0 || (size_t)key_length >= sizeof(ifname_t_key)) {
+		status = key_length < 0 ? (errno > 0 ? errno : EIO) : ENAMETOOLONG;
+		goto failed;
+	}
+	fields[0].param_name = ifname_key;
+	fields[0].destination = ifname_text;
+	fields[0].destination_size = sizeof(ifname_text);
+	fields[1].param_name = ifname_t_key;
+	fields[1].destination = ifname_t_text;
+	fields[1].destination_size = sizeof(ifname_t_text);
+	status = rc_wan_nvram_copy_snapshot(
+		fields, 2, wan_nvram_transaction_begin_callback,
+		wan_nvram_transaction_get_callback,
+		wan_nvram_transaction_end_callback, &transaction);
 	if (status != 0)
 		goto failed;
 
