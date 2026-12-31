@@ -3523,33 +3523,52 @@ jobs:
           assert "test_eof_is_not_a_ready_notification" in auth_regression
           assert "test_interrupt_storm_is_bounded" in auth_regression
 
-          manual = body(lan, "lan_up_manual(char *lan_ifname, char *lan_dname)")
-          assert "return EINVAL;" in manual
-          assert "return gateway_status;" in manual
-          assert "int lock, saved_errno, notify_status, gateway_status;" in manual
-          manual_compact = " ".join(manual.split())
-          assert "char gateway_ip[16], dns1_ip[16], dns2_ip[16];" in manual
-          assert "struct rc_wan_nvram_snapshot_field resolver_fields[3];" in manual
+          manual_wrapper = body(lan, "lan_up_manual(char *lan_ifname, char *lan_dname)")
+          assert "return EINVAL;" in manual_wrapper
+          assert "int snapshot_status;" in manual_wrapper
+          assert "char gateway_ip[16];" in manual_wrapper
+          assert "char dns1_ip[16];" in manual_wrapper
+          assert "char dns2_ip[16];" in manual_wrapper
+          assert "struct rc_wan_nvram_snapshot_field resolver_fields[3];" in manual_wrapper
+          manual_wrapper_compact = " ".join(manual_wrapper.split())
           for index, key, destination in (
               (0, "lan_gateway", "gateway_ip"),
               (1, "lan_dns1", "dns1_ip"),
               (2, "lan_dns2", "dns2_ip"),
           ):
-              assert f'resolver_fields[{index}].param_name = "{key}";' in manual
-              assert f"resolver_fields[{index}].destination = {destination};" in manual
-          assert "rc_wan_nvram_copy_snapshot(" in manual
-          assert "lan_dhcp_snapshot_begin" in manual
-          assert "lan_dhcp_snapshot_get" in manual
-          assert "lan_dhcp_snapshot_end" in manual
-          assert 'nvram_safe_get("lan_gateway")' not in manual
-          assert 'nvram_safe_get("lan_dns1")' not in manual
-          assert 'nvram_safe_get("lan_dns2")' not in manual
-          manual_snapshot = manual_compact.index("gateway_status = rc_wan_nvram_copy_snapshot(")
-          manual_error = manual_compact.index("if (gateway_status != 0)", manual_snapshot)
-          manual_return = manual_compact.index("return gateway_status;", manual_error)
+              assert f'resolver_fields[{index}].param_name = "{key}";' in manual_wrapper
+              assert f"resolver_fields[{index}].destination = {destination};" in manual_wrapper
+          assert "rc_wan_nvram_copy_snapshot(" in manual_wrapper
+          assert "lan_dhcp_snapshot_begin" in manual_wrapper
+          assert "lan_dhcp_snapshot_get" in manual_wrapper
+          assert "lan_dhcp_snapshot_end" in manual_wrapper
+          assert 'nvram_safe_get("lan_gateway")' not in manual_wrapper
+          assert 'nvram_safe_get("lan_dns1")' not in manual_wrapper
+          assert 'nvram_safe_get("lan_dns2")' not in manual_wrapper
+          wrapper_snapshot = manual_wrapper_compact.index("snapshot_status = rc_wan_nvram_copy_snapshot(")
+          wrapper_error = manual_wrapper_compact.index("if (snapshot_status != 0)", wrapper_snapshot)
+          wrapper_return = manual_wrapper_compact.index("return snapshot_status;", wrapper_error)
+          wrapper_apply = manual_wrapper_compact.index("return lan_up_manual_with_snapshot(", wrapper_return)
+          assert wrapper_snapshot < wrapper_error < wrapper_return < wrapper_apply
+
+          manual_helper_start = lan.rindex("lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,")
+          manual = body(lan[manual_helper_start:], "lan_up_manual_with_snapshot(")
+          manual_compact = " ".join(manual.split())
+          assert "return EINVAL;" in manual
+          assert "return gateway_status;" in manual
+          assert "int lock, saved_errno, notify_status, gateway_status;" in manual
+          assert "manual_lan_gateway_parse_status(gateway_ip, &gateway_valid)" in manual_compact
+          assert "if (!gateway_ip || !dns1_ip || !dns2_ip)" in manual
+          assert "dnsmasq_file_publish_with_rollback(" in manual
+          assert "rc_service_lifecycle_restore_errno(status);" in manual
+          assert "return rc_first_service_start_status(status, saved_errno);" in manual
+          assert "return status;" in manual
+          manual_gateway = manual_compact.index("gateway_status = manual_lan_gateway_parse_status(")
           manual_lock = manual_compact.index('lock = file_lock("resolv")')
           manual_route = manual_compact.index("route_add(")
-          assert manual_snapshot < manual_error < manual_return < manual_lock < manual_route
+          manual_stage = manual_compact.index("fp = dnsmasq_file_open(resolv_temp);")
+          manual_publish = manual_compact.index("dnsmasq_file_publish_with_rollback(")
+          assert manual_gateway < manual_lock < manual_route < manual_stage < manual_publish
           router_hosts = body(net_wan, "update_hosts_router(const char *lan_ipaddr)")
           router_hosts_compact = " ".join(router_hosts.split())
           assert "char lan_dname[256];" in router_hosts
