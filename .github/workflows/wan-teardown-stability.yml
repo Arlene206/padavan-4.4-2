@@ -491,20 +491,26 @@ jobs:
           full_restart = function_body(source, "full_restart_wan_with_start_status(int *remote_service_status_out)")
           assert "if (remote_service_status_out)" in full_restart
           assert "*remote_service_status_out = wan_remote_service_status;" in full_restart
+          switch_vlan_call = full_restart.index("switch_vlan_status = switch_config_vlan_with_result(0, &switch_bridge_mode);")
+          switch_vlan_gate = full_restart.index("if (switch_vlan_status != 0)", switch_vlan_call)
+          switch_vlan_abort = full_restart.index(
+              "return wan_start_abort_with_error_state(switch_vlan_status);", switch_vlan_gate
+          )
           wan_bridge_call = full_restart.index("status = disassembly_bridges_wan();")
           wan_bridge_gate = full_restart.index("if (status != 0)", wan_bridge_call)
           wan_bridge_log = full_restart.index("WAN bridge teardown failed (status=%d)", wan_bridge_gate)
           wan_bridge_abort = full_restart.index(
               "return wan_start_abort_with_error_state(status);", wan_bridge_log
           )
-          lan_bridge_call = full_restart.index("status = config_soft_bridge_lan();", wan_bridge_abort)
+          lan_bridge_call = full_restart.index("status = config_soft_bridge_lan(switch_bridge_mode);", wan_bridge_abort)
           lan_bridge_gate = full_restart.index("if (status != 0)", lan_bridge_call)
           lan_bridge_log = full_restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
           lan_bridge_abort = full_restart.index(
               "return wan_start_abort_with_error_state(status);", lan_bridge_log
           )
           wan_start_pos = full_restart.index("wan_start_status = start_wan_with_remote_service_status(")
-          assert (wan_bridge_call < wan_bridge_gate < wan_bridge_log < wan_bridge_abort <
+          assert (switch_vlan_call < switch_vlan_gate < switch_vlan_abort <
+                  wan_bridge_call < wan_bridge_gate < wan_bridge_log < wan_bridge_abort <
                   lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_abort < wan_start_pos)
           full_restart_errno_capture = full_restart.index("wan_start_errno = errno;", wan_start_pos)
           full_restart_l2tp_merge = full_restart.index(

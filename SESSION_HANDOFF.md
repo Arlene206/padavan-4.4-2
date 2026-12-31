@@ -2,52 +2,42 @@
 
 ## Current repository state
 
-- Main at checkpoint: `3fed725b65d8053eaf9b22632ba10171d8d9d9af`; latest commit message: `docs: refresh WAN bridge handoff checkpoint`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1: state=`closed`, merged=`false`.
-- Selector-consistency source commit: not found in the latest 20 commits; check current main before repeating the patch.
-- Exact-head push Actions for main:
-- #53013577998 MiniUPnP network and lease text input safety: queued
-- #53013577991 MiniUPnP select descriptor bounds regression: queued
-- #53013578095 MiniUPnP NFQUEUE SSDP packet framing regression: queued
-- #53013578024 802.1x event-loop, descriptor and RADIUS safety: queued
-- #53013578021 MiniUPnP SSDP M-SEARCH header bounds regression: queued
-- #53013578000 MiniUPnP UDP datagram receive framing regression: queued
-- #53013577967 MiniUPnP options parser whitespace and pointer safety: queued
-- #53013578053 AI handoff documentation contract: queued
-- Combined statuses: - No combined status contexts returned.
-- Actions for the selector-consistency commit:
-- No push-triggered Actions were returned for this SHA at checkpoint.
+- Main parent before this slice: a71431558557ae9083f0f0ab75647fc47074c53e — test(wan): assert bridge setup before PHY restore.
+- Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
+- This slice updates the remaining WAN teardown workflow contract. The workflow is path-triggered by its own file, so its new exact-head run should validate the corrected call and order.
 
 ## Active task
 
-1. Refresh live main and the exact-head WAN route / NVRAM / firmware workflows. Diagnose any FAIL from its job log; do not infer success from queued or in-progress jobs.
-2. Check whether `net_lan.c` exports `switch_config_vlan_with_result()` and whether `net_wan.c` passes that switch-applied selector into `config_soft_bridge_lan()`. If the commit is present, review the diff and validate it; otherwise reapply the selector-generation mismatch fix against the live tree.
-3. Continue auditing WAN bridge/VLAN teardown paths for selectors read in separate NVRAM generations.
+1. Verify the new main SHA and inspect exact-head WAN teardown, AI handoff and workflow-size Actions; diagnose every failure from its job log.
+2. Confirm the switch VLAN status gate precedes WAN bridge disassembly, and the same switch-applied selector is passed to the soft-bridge builder.
+3. Continue reviewing WAN bridge teardown and rollback ownership for concrete failure paths; do not repeat completed selector call-site corrections.
 
 ## Verification boundary
 
-- No local checkout is mounted; no local compile, unit test or Python checker run is claimed.
-- Only the GitHub Actions states listed above are confirmed. A PENDING or IN_PROGRESS job is not PASS.
-- No router hardware validation or firmware artifact is claimed unless a corresponding successful run/artifact is confirmed.
+- Older exact-SHA 94b runs: WAN DHCP callback #53013260804 PASS; WAN route #53013260825 FAIL on the pre-wrapper switch function locator; LAN bridge waits #53013260470 FAIL on the pre-wrapper locator; WAN teardown #53013260480 FAIL on the old zero-argument config_soft_bridge_lan call.
+- Route and bridge-wait locators were corrected in 8d0d283941c026aa20c19354ccf560f3b2d66c84; additional modem/Process checker signatures were corrected in 16828850ab2c2b5a7fac9e4bb7e8387f60c6e1a2; route selector/PHY order was corrected in a71431558557ae9083f0f0ab75647fc47074c53e.
+- Parent a71431558557ae9083f0f0ab75647fc47074c53e exact-head Actions #53014174088 AI docs, #53014174196 HTTPD, #53014174198 XY-C1, #53014174090 workflow-size and #53014174175 WAN route were IN_PROGRESS at last inspection. These are not PASS and do not validate this new SHA.
+- This slice changes one workflow source contract plus dev_log.md and SESSION_HANDOFF.md. No local checkout is mounted; no local compile, C unit test or Python checker run is claimed.
+- Firmware TRX/artifact L3 and physical-router L4 are NOT VERIFIED.
 
 ## Completed work to avoid repeating
 
-- LAN startup WAN bridge selector, switch VLAN configuration and later LAN multicast setup share a checked one-shot mode snapshot.
-- WAN bridge selector and isolation are included in checked NVRAM snapshots used for WAN and IPTV VLAN topology setup.
-- WAN VLAN integer and filter callback buffers are bounded before parsing/comparison; malformed and unterminated callback responses have C regressions.
-- Source contracts cover selector snapshot ordering, bridge-isolation handoff and required transaction boundaries.
-- Older lifecycle, AP-mode, DBDC and WAN transaction work is documented in the prior relay history and `dev_log.md`.
+- switch_config_vlan_with_result() returns the bridge selector applied by the hardware. The full WAN restart checks its status and passes the same selector to config_soft_bridge_lan().
+- config_soft_bridge_lan() reads a coherent later NVRAM snapshot and rejects selector mismatch before interface probe or topology mutation.
+- WAN PHY remains quiesced through switch VLAN and software-bridge topology setup; WAN PHY restore is checked before WAN startup.
+- Existing source contracts now cover the changed selector function signatures and the switch/bridge/PHY execution order. Older WAN VLAN/bridge/IPTV generation snapshots and regressions remain on main.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the most recent 20 commits. Confirm the selector-consistency commit and inspect its complete changed-file diff.
-2. Poll exact-head Actions for the source commit and current main; inspect the WAN route checker and C unit-test logs if not PASS.
-3. Then audit bridge teardown/restart for split-generation selector reads and make the next source correction as one atomic commit.
+1. Fetch live main and query push runs by exact head_sha. Inspect WAN teardown, AI handoff and workflow-size logs; PENDING or IN_PROGRESS is not PASS.
+2. Repair any exact-run source-contract or runtime failure without weakening fail-closed/order assertions; rerun against the new SHA.
+3. Continue a separate source-backed review of WAN bridge ownership and rollback, and commit the next bounded regression-backed source fix atomically.
 
 ## Mandatory handoff checkpoint
 
-Before context exhaustion, every session MUST perform this checkpoint. The checkpoint is mandatory; a document edit is conditional. Inspect live main, exact-head Actions and the frozen backup marker. Record material status changes and the next concrete source task. If the facts and first action remain accurate, explicitly conclude with no file change and no commit; do not create a no-op commit.
+Before context exhaustion, every session MUST inspect live main, exact-head Actions and the frozen backup marker, then record material status changes and the next concrete source task. Finish the current safe slice and publish one atomic main commit before exhaustion. Every logical task lands as one atomic main commit. A handoff document edit is conditional on material change; do not create no-op commits.
 
 # Cross-session execution mandate
 
-Continue implementation across conversations. Pending Actions do not block independent work. Every logical task lands as one atomic main commit. For multi-file tasks, create one complete Git tree and one commit; update main non-forced with `expected_sha`. Never force-push or mutate the frozen backup.
+Continue implementation across conversations. Pending Actions do not block independent work. For multi-file tasks, create one complete Git tree and one commit; advance main non-forced with expected_sha. Never force-push or mutate the frozen backup.

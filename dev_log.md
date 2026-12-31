@@ -1,3 +1,10 @@
+## 2026-12-31 — require switch selector success before WAN bridge teardown
+
+- Main parent: a71431558557ae9083f0f0ab75647fc47074c53e. Production selector hand-off from 94b67d48d376821128277780738ca660022a2549 is now explicitly tracked by the WAN teardown source contract: switch_config_vlan_with_result() must succeed before WAN bridge disassembly, and config_soft_bridge_lan() must consume the same switch-applied selector.
+- Updated .github/workflows/wan-teardown-stability.yml to check the switch VLAN call, its failure gate/abort, WAN bridge disassembly, and soft-bridge configuration in order. This workflow had not been retriggered after the older #53013260480 failure because later checker-only commits did not touch its path set; this workflow-file change triggers its own exact-head validation.
+- The WAN route checker now reflects production ordering in a71431558557ae9083f0f0ab75647fc47074c53e: switch VLAN result → soft-bridge rebuild → WAN PHY restore → WAN start. Parent exact-head runs #53014174088 AI docs, #53014174196 HTTPD, #53014174198 XY-C1, #53014174090 workflow-size, and #53014174175 WAN route were IN_PROGRESS at last inspection; none is recorded as PASS here.
+- No local checkout is mounted; no local compile, C/Python test or checker execution is claimed. Firmware Build/TRX/artifact L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — final live-state handoff checkpoint
 
 - Main parent SHA at checkpoint: `3fed725b65d8053eaf9b22632ba10171d8d9d9af` — docs: refresh WAN bridge handoff checkpoint.
