@@ -1,4 +1,16 @@
-## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN regression repair)
+## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN checker contract repair)
+
+- Current development branch is `main`; this atomic checker/docs commit is based on `6f32c20c14dd916628ab61b5586be75112dafa29` (result SHA: THIS COMMIT).
+- Source fix `787f0a905c54883ab1f1f17414b445cdb42b2416`: `detect.sh` fails closed after probing all peers if any still-present PPP interface cannot be inspected. No new private routes, fwmark selectors, classifier or NAT policy is emitted for an incomplete snapshot.
+- Test repair `6f32c20c14dd916628ab61b5586be75112dafa29` removed an obsolete duplicate test that expected the now-forbidden partial policy. Exact-head results on `6f32c20c...`: PPPoE multi-WAN #52921607517 PASS; WAN DHCP callback #52921607285 PASS; Process lifecycle inventory #52921607333 PASS; AI handoff #52921607268 PASS; MiniUPnP UDP #52921607376 PASS; MiniUPnP NFQUEUE #52921607271 PASS; 802.1x #52921607287 PASS. WAN route #52921607215 failed only because `scripts/check_pppoe_mwan_status.py` still expected the old removed test label, after the new source regression passed. Its checker contract has now been updated and strengthened; check exact-head Actions on THIS COMMIT.
+- XY-C1 Firmware Validation #52921607270 was still `in_progress` on `6f32c20c...` at last poll. Recheck its exact outcome and job logs. On prior `787f0a...`, XY-C1 had reached the PPPoE regression but failed on the duplicate stale test, not on a reported compiler error.
+- Earlier exact-head Process and HTTPD checks on checker-only SHA `6e9b3967...`: Process #52921123950 PASS, HTTPD #52921123900 PASS, LLTD #52921123936 PASS, Service lifecycle ESRCH #52921123941 PASS.
+- On source SHA `dbef5c22...`: WAN DHCP #52920518881 PASS, Process inventory #52920518866 PASS, NVRAM audit #52920518856 PASS. XY-C1 #52920519113 and Wireless DBDC #52920519099 were still in progress at last check; recheck exact IDs.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
+- No local checkout or local test runtime is available. No local shell/C tests, firmware/TRX result or hardware result is claimed.
+- Next: poll exact-head WAN route, WAN callback, PPPoE-MWAN, Process and XY-C1 workflows for this checker commit; address any real failures by logs. Then continue the separate PPPoE-MWAN startup preflight/lifecycle audit.
+
+## Previous handoff — 2026-12-31 (PPPoE-MWAN regression repair)
 
 - Live development branch: `main`; source/test base before this commit `787f0a905c54883ab1f1f17414b445cdb42b2416`; this commit removes two stale duplicate assertions in `trunk/user/pppoe/tests/detect_status.sh` (result SHA: THIS COMMIT).
 - Source fix `787f0a905c54883ab1f1f17414b445cdb42b2416` is sound against its focused new regression: the first `FAIL_PPP0` case passed in both PPPoE multi-WAN #52921333389 and WAN DHCP callback #52921333261. Both Actions then failed later at a second duplicate legacy case still expecting PPP1's address to be installed into routes after PPP0's probe failure. That old expected behavior contradicts the fail-closed source change. The duplicate legacy `FAIL_PPP0` and absent-PPP1 cases have been removed; the earlier stronger test remains.

@@ -1,3 +1,10 @@
+## 2026-12-31 — Update PPPoE-MWAN lifecycle checker for fail-closed peer probe regression
+
+- Parent `main`: `6f32c20c14dd916628ab61b5586be75112dafa29`; checker-only commit: THIS COMMIT.
+- Exact-head WAN route operation run #52921607215 failed at `scripts/check_pppoe_mwan_status.py`, after the updated consolidated PPPoE peer-probe regression itself passed. The checker still demanded the previous test label `PPPoE-MWAN reports ifconfig errors ...`, which belonged to the removed duplicate case. The retained regression now has a stronger name and asserts independent ppp1 probing, first-error propagation and zero route/rule/firewall publication.
+- Updated the source-contract checker to require the new regression label and explicitly assert that the `MWAN_STATUS` inventory guard follows the full probe loop and precedes the first private route publication, refreshes the route cache and exits with the first probe status.
+- No production behavior changed. The exact-head WAN route Actions for THIS COMMIT and the pending XY-C1 firmware validation on the previous SHA must be checked. No local test or firmware result is claimed.
+
 ## 2026-12-31 — Remove duplicate PPPoE-MWAN assertion that expected partial policy after probe failure
 
 - Parent main: `787f0a905c54883ab1f1f17414b445cdb42b2416`; resulting test/checkpoint commit: THIS COMMIT.

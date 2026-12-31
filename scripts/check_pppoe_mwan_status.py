@@ -129,10 +129,30 @@ require(
     "each PPP peer must use one validated address snapshot for all route planes",
 )
 require(
-    "PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS" in DETECT_TEST
+    "PPPoE-MWAN probes independent peers but fails closed before publishing policy on an unreadable live peer: PASS" in DETECT_TEST
     and "ifconfig ran for an interface absent from sysfs" in DETECT_TEST,
     "PPP interface presence/error regression cases are missing",
 )
+
+inventory_loop_start = DETECT.index("PPP_IPS=()")
+inventory_loop_end = DETECT.index("\n# Do not expose a partial policy", inventory_loop_start)
+inventory_guard_start = DETECT.index('if [ "$MWAN_STATUS" -ne 0 ]; then', inventory_loop_end)
+inventory_guard_end = DETECT.index("\nfi", inventory_guard_start)
+first_route_publication = DETECT.index(
+    'mwan_run_checked ip route replace default via "$ppp_ip"',
+    inventory_guard_end,
+)
+require(
+    inventory_loop_start < inventory_loop_end < inventory_guard_start
+    < inventory_guard_end < first_route_publication
+    and 'mwan_run ip route flush cache' in DETECT[inventory_guard_start:inventory_guard_end]
+    and 'exit "$MWAN_STATUS"' in DETECT[inventory_guard_start:inventory_guard_end]
+    and '[ ! -s "$RULES" ] || fail \'incomplete peer inventory published a private fwmark selector\'' in DETECT_TEST
+    and '[ ! -s "$ROUTES" ] || fail \'incomplete peer inventory published a private route table\'' in DETECT_TEST
+    and "incomplete peer inventory published firewall rules" in DETECT_TEST,
+    "an incomplete PPP snapshot must abort before any new route, selector or firewall policy is published",
+)
+
 
 require(
     'active_count=0' in DETECT
