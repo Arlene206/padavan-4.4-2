@@ -1,3 +1,10 @@
+## 2026-12-31 — correct invalid VLAN snapshot flag fixture
+
+- Parent main SHA: `9b8326abe5d18b839c7154167836cbc6693cf86d`. The new soft-bridge snapshot flag reserves bit `0x100`; the existing invalid-argument regression still used decimal 256, which is now a valid option. WAN route #53006125315 failed in the ASan/UBSan executable at `test_vlan_snapshot_invalid_arguments_fail_before_transaction`, line 524.
+- Changed the invalid-flag fixture to decimal 512 (`0x200`), which remains outside `WAN_VLAN_SNAPSHOT_VALID_FLAGS`. No production code changes in this correction.
+- Parent AI handoff #53006125559 failed because the handoff omitted the exact phrase `Before context exhaustion`; it is inserted in the mandatory checkpoint below. Parent WAN DHCP callback #53006125750 and WAN interface teardown #53006125369 passed. No local test was run; current exact-head Actions must confirm.
+- Firmware L3 and router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — capture LAN bridge MAC pointer before interface probe
 
 - Parent main SHA: `88c27cd75dd783d15eb98d105a7546bc1e39e12a`. Structural review found the new `config_soft_bridge_lan()` checker expected the snapshot MAC pointer to be selected before VLAN interface inspection, while the implementation passed `snapshot.lan_hwaddr` directly only at the later VLAN creation call. Moved that selection immediately after bridge-mode validation, before the first interface probe; the actual VLAN creator uses the selected pointer.

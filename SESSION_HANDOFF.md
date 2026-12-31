@@ -1,52 +1,54 @@
 # Cross-session developer handoff
 
-## 2026-12-31 — latest continuation: finish LAN soft-bridge snapshot consumption
+## 2026-12-31 — latest continuation: correct VLAN flag fixture and handoff contract
 
-- Parent main SHA: `88c27cd75dd783d15eb98d105a7546bc1e39e12a`. LAN soft-bridge selector, IGMP/M2U switches and optional LAN MAC are now captured under one checked NVRAM generation. This follow-up selects the MAC pointer immediately after bridge-mode validation, before VLAN interface probing, and the VLAN creator consumes that pointer.
-- The prior exact-head WAN route run #53006125315 was still queued; other checks were queued/in progress. The new commit's exact-head Actions must confirm source checker and C regression.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local C/Python test, firmware L3 or router L4 is claimed.
+- Parent main SHA: `9b8326abe5d18b839c7154167836cbc6693cf86d`. The new soft-bridge snapshot flag uses bit `0x100`; the old invalid-argument test still passed decimal 256 and WAN route #53006125315 failed at its assertion. The fixture now uses 512 (`0x200`), still outside the valid flag set.
+- Parent AI handoff #53006125559 failed because SESSION_HANDOFF.md omitted the exact required phrase `Before context exhaustion`; the phrase is included below. Parent WAN DHCP callback #53006125750 and WAN interface teardown #53006125369 passed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local test, firmware L3 or router L4 is claimed.
 
 ## Current source task / next actions
 
-1. Inspect exact-head WAN route, WAN teardown and WAN DHCP callback Actions; fix only concrete log-backed failures.
-2. Continue checking other WAN/LAN bridge topology consumers for split-generation reads.
-3. Continue independent source tasks while Actions are pending. Firmware L3 and physical-router L4 require separate evidence.
+1. Inspect this commit's WAN route, WAN teardown, WAN DHCP callback and AI handoff Actions by exact SHA.
+2. Continue checking remaining bridge topology transitions for separate-generation selector/VID/priority reads.
+3. Do not wait for unrelated pending checks.
 
 ## This session's source commit
 
-- THIS COMMIT, parent `88c27cd75dd783d15eb98d105a7546bc1e39e12a`: select the LAN MAC from the validated soft-bridge snapshot before VLAN inspection and strengthen the source checker to enforce that order. No additional NVRAM reads.
+- THIS COMMIT, parent `9b8326abe5d18b839c7154167836cbc6693cf86d`: change the invalid flag test from 256 (now valid soft-bridge flag) to 512; restore exact handoff validator phrase. No production source change.
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`, branch `main`; resolve THIS COMMIT from live ref next recovery.
+- Repository `Arlene206/padavan-4.4-2`; branch `main`. Resolve THIS COMMIT from live main in the next recovery.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
 - Continuity files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md`, indexed `docs/dev-log` archives.
 
-## Active task — WAN VLAN bridge configuration
+## Active task — WAN VLAN bridge snapshot
 
-Soft-bridge mode, IGMP, M2U and optional LAN MAC use one checked transaction. The MAC pointer is selected before interface inspection. Continue reviewing `config_soft_bridge_wan_internal()` and remaining bridge callers for mixed configuration generations before mutation.
+LAN soft-bridge mode, IGMP/M2U and optional MAC are read in one checked transaction. MAC is selected before interface probing. IPTV settings and selected WAN bridge VID/priority inputs also use generation-consistent snapshots.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-head Actions; prioritize WAN route, WAN teardown and WAN DHCP callback.
-2. Inspect failure job logs and fix only evidenced defects.
-3. Resume NVRAM generation review across remaining bridge calls; no repeated split-read work.
+1. Fetch live main and inspect exact-head WAN route and AI handoff Actions.
+2. Read failed job logs and fix only concrete errors.
+3. Continue source review of other bridge consumers.
 
 ## Verification boundary
 
-- Parent `88c27cd75dd783d15eb98d105a7546bc1e39e12a` Actions were pending/in progress at last observation. Source-contract ordering was checked from fetched code; no local tests ran.
-- This commit requires exact-head WAN route Actions. No XY-C1 firmware Build/TRX/artifact or physical router result is claimed.
+- Parent WAN route #53006125315 failed only at the invalid flag fixture (256 became valid); parent AI handoff #53006125559 failed on missing exact phrase. WAN DHCP callback #53006125750 and WAN teardown #53006125369 passed.
+- Current commit Actions must confirm the corrected test and handoff. No local test, XY-C1 Build/TRX/artifact or physical router result is claimed.
 
 ## Completed work to avoid repeating
 
-- IPTV mode/settings and WAN bridge selected VID/priority use checked transactional snapshots.
-- LAN soft-bridge selector, IGMP/M2U and LAN MAC now use one transaction. Old independent reads are removed.
-- PPP, DNSMasq, MiniUPnP and process-lifecycle historical fixes remain in detailed dev log. Backup remains frozen.
+- Transactional IPTV mode/address and WAN bridge selected VID/priority snapshots.
+- LAN soft-bridge selector, IGMP/M2U and MAC use a single checked NVRAM generation.
+- PPP, MiniUPnP, DNSMasq and process-lifecycle changes remain in detailed development logs. Backup remains frozen.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Inspect live repository state and reconcile exact current SHA and Actions before ending. Preserve next task, test evidence and unresolved CI. Avoid no-op commits.
+The checkpoint is mandatory; a document edit is conditional. Inspect the live ref and exact current Actions before ending.
+
+Before context exhaustion, preserve first action, current SHA, actual test evidence and unresolved CI boundary. Do not create no-op commits.
 
 # Cross-session execution mandate
 
-Continue repository implementation across conversations. Pending Actions do not block independent work. Build one complete Git tree and one commit per multi-file logical change; update main with force:false and expected_sha. Never force-push, mutate the backup or expose partial commits. Keep newest-first dev-log records and archive history losslessly with exact index metadata. Never claim unobserved tests, firmware or hardware results.
+Continue repository implementation across conversations. Pending Actions do not block independent work. For multi-file changes, create all blobs, one complete tree and commit, then non-forced update main with expected SHA. Never force-push or mutate the frozen backup. Keep newest-first dev-log entries and archive history losslessly with exact index metadata. Do not claim unobserved results.
