@@ -2504,8 +2504,9 @@ start_lan(int is_ap_mode, int do_wait)
 	char lan_ipaddr[16];
 	char lan_netmsk[16];
 	char lan_dname[256];
+	char lan_proto_text[32] = {0};
 	struct nvram_transaction identity_transaction;
-	struct rc_wan_nvram_snapshot_field identity_fields[3];
+	struct rc_wan_nvram_snapshot_field identity_fields[4];
 	unsigned int identity_count = 2;
 	char *lan_ifname = IFNAME_BR;
 	int start_status = 0;
@@ -2534,9 +2535,10 @@ start_lan(int is_ap_mode, int do_wait)
 	}
 
 	/*
-	 * Snapshot the LAN address, mask and (in AP mode) domain together.
-	 * Owned buffers prevent cache reuse; one NVRAM transaction also prevents
-	 * a concurrent config commit from mixing subnet generations.
+	 * Snapshot the LAN address, mask and (in AP mode) domain and DHCP
+	 * selector together. Owned buffers prevent cache reuse; one NVRAM
+	 * transaction prevents a concurrent config commit from mixing startup
+	 * generations.
 	 */
 	identity_fields[0].param_name = "lan_ipaddr";
 	identity_fields[0].destination = lan_ipaddr;
@@ -2548,7 +2550,10 @@ start_lan(int is_ap_mode, int do_wait)
 		identity_fields[2].param_name = "lan_domain";
 		identity_fields[2].destination = lan_dname;
 		identity_fields[2].destination_size = sizeof(lan_dname);
-		identity_count = 3;
+		identity_fields[3].param_name = "lan_proto_x";
+		identity_fields[3].destination = lan_proto_text;
+		identity_fields[3].destination_size = sizeof(lan_proto_text);
+		identity_count = 4;
 	}
 	errno = 0;
 	operation_status = rc_wan_nvram_copy_snapshot(
@@ -2593,8 +2598,8 @@ start_lan(int is_ap_mode, int do_wait)
 		}
 
 		errno = 0;
-		lan_proto_status = lan_nvram_get_match_status("lan_proto_x", "1",
-						   &lan_proto_dhcp);
+		lan_proto_status = rc_wan_nvram_match_status(
+			0, lan_proto_text, "1", &lan_proto_dhcp);
 		lan_proto_status = lan_dhcp_ap_mode_resolve(
 			lan_proto_status, lan_proto_dhcp, &lan_proto_dhcp);
 		rc_service_start_record_first_failure(

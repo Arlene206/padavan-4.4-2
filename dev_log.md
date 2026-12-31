@@ -1,3 +1,10 @@
+## 2026-12-31 — snapshot AP DHCP selector with LAN identity
+
+- Parent main SHA: `d600961fdc1e66e7bbb977de52479a3c3c4b3eb5`.
+- `start_lan()` previously read `lan_ipaddr`/`lan_netmask`/AP `lan_domain` in one NVRAM transaction, then read `lan_proto_x` separately. A concurrent settings commit could pair one LAN identity generation with the other generation's DHCP/manual selector.
+- Added AP `lan_proto_x` to the existing identity snapshot and resolve DHCP mode from the copied value. The Process workflow's source-integration regression now requires the selector to be part of the same snapshot and rejects the old separate read.
+- Local checkout/compiler unavailable (GitHub DNS resolution failed); local tests NOT RUN. Exact-head Process/AI handoff Actions pending after commit. Physical router L4 NOT VERIFIED.
+
 ## 2026-12-31 — repair YAML indentation in process lifecycle workflow contract
 
 - Parent: `bb9e2144548a28678a82c6170f1edd9cb663f422`. The exact Process workflow run #52955361468 for the prior checker-contract correction failed before creating any jobs. The workflow file's Python continuation lines had lost the required YAML `run: |` indentation.

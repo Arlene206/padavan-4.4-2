@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: coherent AP LAN identity snapshot
+
+Parent main SHA: `d600961fdc1e66e7bbb977de52479a3c3c4b3eb5`. `start_lan()` now snapshots `lan_proto_x` in the same NVRAM transaction as LAN IP/mask/domain before deciding whether AP mode starts udhcpc or uses manual/static setup. This prevents a concurrent config commit from combining one address/domain generation with a different DHCP selector. The Process workflow's inline source regression requires the selector to appear inside this snapshot and disallows the old independent NVRAM read.
+
+Local checkout/compiler execution was unavailable (GitHub DNS resolution failed); local builds/tests NOT RUN. Exact-head Process + AI handoff push Actions must be verified on the new main SHA. If any failed runs, fetch jobs/logs and fix before handing off. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be touched. First next action: fetch exact `main` head, inspect all push runs for that commit, then continue checking for other LAN startup selectors read outside their identity snapshot. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-31 — repository continuation status
 
 Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Startup recovery was completed once; PR #1 remains closed/unmerged.
