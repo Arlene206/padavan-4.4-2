@@ -1984,7 +1984,7 @@ jobs:
           )
           assert lan_host_validation < lan_bound.index("dhcp_lease_bound_apply(")
           host_policy_start = policy.index("dhcp_lease_ipv4_host_is_valid(")
-          host_policy_end = policy.index("\\n}", host_policy_start)
+          host_policy_end = policy.index("\n}", host_policy_start)
           host_policy = policy[host_policy_start:host_policy_end]
           assert "wan_ipv4_literal_is_usable_unicast(address)" in host_policy
           assert "dhcp_lease_netmask_is_valid(netmask)" in host_policy
