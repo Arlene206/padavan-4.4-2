@@ -1510,7 +1510,7 @@ assert "test_failed_route_flush_restores_lan_routes_and_preserves_first_error" i
 for call, diagnostic in (
     ("stop_wan()", "services did not stop (status=%d)"),
     ("disassembly_bridges_wan()", "WAN bridge teardown failed (status=%d)"),
-    ("config_soft_bridge_lan()", "LAN bridge VLAN setup failed (status=%d)"),
+    ("config_soft_bridge_lan(switch_bridge_mode)", "LAN bridge VLAN setup failed (status=%d)"),
 ):
     capture = full_restart_routes.index(f"status = {call};")
     gate = full_restart_routes.index("if (status != 0)", capture)

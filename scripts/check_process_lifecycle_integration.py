@@ -3584,7 +3584,7 @@ for path in (
 ):
     assert '"{}"'.format(path) in dnsmasq_workflow, "DNSMasq workflow missing {}".format(path)
 assert "Compile and run DNSMasq reload identity policy regression" in dnsmasq_workflow
-lan_bridge_setup = c_function_body(net_wan, "config_soft_bridge_lan(void)")
+lan_bridge_setup = c_function_body(net_wan, "config_soft_bridge_lan(int switch_bridge_mode)")
 lan_bridge_snapshot = lan_bridge_setup.index("wan_vlan_nvram_snapshot_read(")
 lan_bridge_validate = lan_bridge_setup.index("rc_wan_nvram_int_range_status(", lan_bridge_snapshot)
 lan_bridge_probe = lan_bridge_setup.index("get_interface_flags(lan_ifname)", lan_bridge_validate)
