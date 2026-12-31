@@ -217,11 +217,12 @@ run
 [ ! -e "$LOCK.recovery" ] || fail "stale-lock recovery guard leaked"
 echo 'PPPoE-MWAN reclaims a lock whose owner process has exited: PASS'
 
-LOCK_OWNER_START="$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$BASHPID/stat")"
+LOCK_OWNER_PID=$BASHPID
+LOCK_OWNER_START="$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$LOCK_OWNER_PID/stat")"
 [ -n "$LOCK_OWNER_START" ] || fail "cannot read current process start time"
 # A live PID with a different start time represents PID reuse.
 reset
-printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$BASHPID" "$((LOCK_OWNER_START + 1))" > "$LOCK"
+printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$LOCK_OWNER_PID" "$((LOCK_OWNER_START + 1))" > "$LOCK"
 run
 [ "$RC" = 0 ] || fail "reused-PID lock was not reclaimed (status $RC)"
 [ ! -e "$LOCK" ] || fail "reused-PID lock remained"
@@ -230,7 +231,7 @@ echo 'PPPoE-MWAN detects PID reuse using /proc start time: PASS'
 
 # Matching live owners and unrecognized legacy lock records are never stolen.
 reset
-printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$BASHPID" "$LOCK_OWNER_START" > "$LOCK"
+printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$LOCK_OWNER_PID" "$LOCK_OWNER_START" > "$LOCK"
 run
 [ "$RC" -ne 0 ] || fail "reconciler stole matching live-owner lock"
 [ -f "$LOCK" ] || fail "matching live-owner lock was removed"
