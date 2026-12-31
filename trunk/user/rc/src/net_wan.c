@@ -12608,7 +12608,7 @@ udhcpc_viptv_noack(char *man_ifname)
 }
 
 static int
-wan_udhcpc_callback_interface_status(const char *callback_ifname)
+wan_interface_callback_status(const char *callback_ifname)
 {
 	char ifname_text[16], ifname_t_text[16];
 	char configured_ifname[16], configured_transport_ifname[16];
@@ -12673,7 +12673,7 @@ udhcpc_main(int argc, char **argv)
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(wan_ifname))
 		return EINVAL;
 
-	identity_status = wan_udhcpc_callback_interface_status(wan_ifname);
+	identity_status = wan_interface_callback_status(wan_ifname);
 	if (identity_status != 0) {
 		logmessage(LOGNAME,
 			   "refusing WAN DHCP callback on %s because current interface identity is not verified (status=%d)",
@@ -12850,7 +12850,7 @@ udhcpc_viptv_deconfig(char *man_ifname)
 }
 
 static int
-wan_udhcpc_viptv_callback_interface_status(const char *callback_ifname)
+wan_viptv_callback_interface_status(const char *callback_ifname)
 {
 	char published_text[24], published_ifname[24];
 	int status;
@@ -12896,7 +12896,7 @@ udhcpc_viptv_main(int argc, char **argv)
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(man_ifname))
 		return EINVAL;
 
-	identity_status = wan_udhcpc_viptv_callback_interface_status(man_ifname);
+	identity_status = wan_viptv_callback_interface_status(man_ifname);
 	if (identity_status != 0) {
 		logmessage(LOGNAME,
 			   "refusing IPTV DHCP callback on %s because the published interface identity does not match (status=%d)",
@@ -12921,11 +12921,20 @@ udhcpc_viptv_main(int argc, char **argv)
 int
 zcip_main(int argc, char **argv)
 {
-	int ret = 0;
+	int ret = 0, identity_status;
 	char *man_ifname = safe_getenv("interface");
 
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(man_ifname))
 		return EINVAL;
+
+	identity_status = wan_interface_callback_status(man_ifname);
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing WAN ZeroConf callback on %s because current interface identity is not verified (status=%d)",
+			   man_ifname, identity_status);
+		errno = identity_status;
+		return identity_status;
+	}
 
 	umask(0000);
 
@@ -12986,11 +12995,19 @@ zcip_viptv_deconfig(char *man_ifname)
 int
 zcip_viptv_main(int argc, char **argv)
 {
-	int ret = 0;
+	int ret = 0, identity_status;
 	char *man_ifname = safe_getenv("interface");
 
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(man_ifname))
 		return EINVAL;
+	identity_status = wan_viptv_callback_interface_status(man_ifname);
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing IPTV ZeroConf callback on %s because the published interface identity does not match (status=%d)",
+			   man_ifname, identity_status);
+		errno = identity_status;
+		return identity_status;
+	}
 	umask(0000);
 	if (!strcmp(argv[1], "deconfig"))
 		ret = zcip_viptv_deconfig(man_ifname);

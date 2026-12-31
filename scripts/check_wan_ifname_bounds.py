@@ -202,4 +202,19 @@ assert iptv_identity_gate < iptv_callback_body.index("umask(0000)") < iptv_callb
     '!strcmp(argv[1], "deconfig")'
 )
 
+# ZeroConf shares the same callback scripts' mutable WAN/IPTV state:
+# stale zcip callbacks must be identity-fenced before deconfig/config dispatch.
+for entrypoint, guard_name in (
+    ("zcip_main(int argc, char **argv)", "wan_interface_callback_status(man_ifname)"),
+    ("zcip_viptv_main(int argc, char **argv)", "wan_viptv_callback_interface_status(man_ifname)"),
+):
+    start = net_wan.index(entrypoint)
+    end = net_wan.index("\n}\n", start) + 2
+    body = " ".join(net_wan[start:end].split())
+    gate = body.index(guard_name)
+    assert gate < body.index("umask(0000)")
+    assert body.index("umask(0000)") < body.index('!strcmp(argv[1], "deconfig")')
+    assert "identity_status != 0" in body
+    assert "errno = identity_status;" in body
+
 print("WAN interface-name bounds and PPPoE configuration/argv contracts: PASS")
