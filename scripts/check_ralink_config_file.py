@@ -110,6 +110,7 @@ for generator, band in (
     errno_end = startup.index("wireless_config_status, errno);", errno_pos)
     message = "Router initialization stopped: failed to generate " + band + " wireless configuration"
     message_pos = startup.index(message, errno_pos)
+    assert errno_pos < errno_end < message_pos
     restore_pos = startup.index(
         "rc_service_lifecycle_restore_errno(wireless_config_errno);", message_pos
     )
