@@ -1,3 +1,10 @@
+## 2026-12-31 — update RTL8367C VLAN integration checker for strict filter selector
+
+- Parent `08df69d9ba06ed0356aa7d7e10efcc808829857a`; exact run #52953359674 failed in job #163948164128, step 4 `Check VLAN, PVID and mode ioctl status propagation`. Its three C sanitizer policy binaries all passed. The Python integration checker still searched for `lan_nvram_snapshot_match_status(... "vlan_filter" ...)`, which the strict selector fix intentionally removed.
+- Updated the checker to require the checked same-generation string copy, `rc_bridge_init_vlan_filter_value_status()` before the snapshot closes, and policy/unit-test coverage for canonical/malformed selector values.
+- WAN checker follow-up `08df69d...` changes the PCP regression assertion to `bridge_init_test`; exact-head WAN run pending.
+- Local shell/Python checks NOT RUN; exact Actions are the validation source.
+
 ## 2026-12-31 — correct WAN PCP checker regression source
 
 - Parent `df41eafbfbbe14093f34f66482f6d889bfe173f1`; WAN route run #52953050436 failed at the newly added invalid-PCP regression marker assertion. The script had used `bridge_test` (bridge membership suite) instead of `bridge_init_test` (bridge initialization policy suite).

@@ -1,20 +1,19 @@
 ## 2026-12-31 — repository continuation status
 
-Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify. Startup recovery was already completed in this development line.
+Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; startup recovery was already completed. PR #1 remains closed/unmerged.
 
-Current parent: `df41eafbfbbe14093f34f66482f6d889bfe173f1`. The malformed `vlan_filter` hardening is committed in `df41eafb...`: same-generation NVRAM copy, strict empty/0/1 policy, fail-closed malformed selector handling, regression cases, and bridge/WAN checkers. Exact Actions started. The WAN checker immediately exposed a checker-side typo: its invalid-PCP regression assertion inspected `bridge_test` (the unrelated bridge-membership fixture) rather than `bridge_init_test` (the fixture loaded from `tests/bridge_init_policy.c`). The underlying C test is in the correct file. This follow-up corrects that test-source variable only.
+Current parent: `08df69d9ba06ed0356aa7d7e10efcc808829857a`. The strict VLAN filter source/policy/tests and two core checkers are committed in `df41eafb...`. LAN bridge and wireless settle regression #52953359725 PASS on df41. The exact RTL8367C VLAN apply job #163948164128 FAILED in its Python integration checker after its three C sanitizer policy binaries passed; the checker still searched for the removed permissive `lan_nvram_snapshot_match_status(... "vlan_filter" ...)` expression. It must be updated to require the new checked value copy followed by strict selector validation, and to assert that the bridge-init C policy tests cover malformed values. The WAN route job #163948167878 was also failing before the follow-up correction to use `bridge_init_test` rather than the unrelated membership fixture; exact run for `08df69d...` should validate that correction.
 
-The preceding MentoHUST checker relocation on `a122455...` passed the Process fail-closed workflow #52952888728. The prior WAN checker failure on `3f79241...` was stale PCP mask logic and this was corrected. Do not claim exact-head PASS for df41 until the current exact workflows complete.
+MentoHUST fixture relocation on `a122455...` Process fail-closed #52952888728 completed PASS. Parent df41 had multiple companion jobs pending; no overall pass claim. Local tests NOT RUN (no local checkout/runtime); hardware L4 NOT VERIFIED.
 
-No local checkout/compiler runtime is available: local tests NOT RUN. Router hardware L4 remains NOT VERIFIED.
+## Latest continuation handoff — update RTL8367C checker for strict VLAN selector
 
-## Latest continuation handoff — repair WAN checker's bridge test path
-
-- Parent: `df41eafbfbbe14093f34f66482f6d889bfe173f1`.
-- Exact WAN route job #163947159282 from commit `3f79241...` passed prior PCP assertions but failed at the newly added requirement that the invalid PCP regression marker exist in `bridge_test`. That variable references `tests/bridge_membership_policy.c`, not the bridge-init policy suite.
-- Corrected the assertion to inspect `bridge_init_test`, already bound to `trunk/user/rc/src/tests/bridge_init_policy.c`. The selector regression assertions later in the same checker already used this correct variable.
-- Next: inspect exact-SHA Process, WAN route and LAN bridge results for this correction. Then verify the new VLAN selector tests execute under GNU89/ASan/UBSan; continue further defects only after the CI result.
-- Frozen backup untouched; no local or hardware validation claimed.
+- Parent: `08df69d9ba06ed0356aa7d7e10efcc808829857a`.
+- Exact RTL8367C job #163948164128: all three C sanitizer binaries passed (VLAN apply policy, VLAN mode policy, ordered hardware status policy), then `scripts/check_rtl8367c_vlan_apply.py` failed because it still searched for the deleted permissive filter-match snapshot.
+- Updated the integration checker to assert same-transaction checked string copy, strict selector-policy evaluation before snapshot close, absence of permissive match, and coverage in `bridge_init_policy.h` / `tests/bridge_init_policy.c`.
+- The WAN checker assertion source path was corrected in `08df69d...` from `bridge_test` to `bridge_init_test`; its exact WAN route run is running/needs confirmation.
+- Next: verify exact WAN, RTL8367C, Process and LAN Actions; repair any remaining assertion only after reading its job log. Do not weaken production checks. Continue code review after CI.
+- Frozen backup unchanged; local/hardware tests not claimed.
 
 ## Previous continuation status — 2026-12-31
 

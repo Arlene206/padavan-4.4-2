@@ -33,6 +33,8 @@ def function_body(source, signature):
 
 
 LAN_RC = Path("trunk/user/rc/src/net_lan.c")
+BRIDGE_POLICY = Path("trunk/user/rc/src/bridge_init_policy.h")
+BRIDGE_TEST = Path("trunk/user/rc/src/tests/bridge_init_policy.c")
 hal = HAL.read_text(encoding="utf-8")
 switch = SWITCH.read_text(encoding="utf-8")
 policy = POLICY.read_text(encoding="utf-8")
@@ -45,6 +47,8 @@ hal_header = HAL_HEADER.read_text(encoding="utf-8")
 ra_dbg_header = RA_DBG_HEADER.read_text(encoding="utf-8")
 workflow = WORKFLOW.read_text(encoding="utf-8")
 lan_rc = LAN_RC.read_text(encoding="utf-8")
+bridge_policy = BRIDGE_POLICY.read_text(encoding="utf-8")
+bridge_test = BRIDGE_TEST.read_text(encoding="utf-8")
 
 assert '#include "rtl8367c_vlan_apply_policy.h"' in hal
 clear = function_body(hal, "rtl8367c_clear_vlan(void *context")
@@ -379,9 +383,11 @@ vlan_snapshot_compact = "".join(vlan_snapshot.split())
 snapshot_begin = vlan_snapshot_compact.index("lan_dhcp_snapshot_begin(&transaction)")
 bridge_read = vlan_snapshot_compact.index("lan_wan_bridge_mode_snapshot_status(&transaction,bridge_mode)")
 isolation_read = vlan_snapshot_compact.index("lan_wan_bridge_iso_mode_snapshot_status(&transaction,*bridge_mode,bwan_isolation)")
-filter_read = vlan_snapshot_compact.index('lan_nvram_snapshot_match_status(&transaction,"vlan_filter","1",is_vlan_filter)')
+filter_read = vlan_snapshot_compact.index('rc_wan_nvram_copy_value(lan_dhcp_snapshot_get,&transaction,"vlan_filter",vlan_filter_text,sizeof(vlan_filter_text))')
+filter_validate = vlan_snapshot_compact.index("rc_bridge_init_vlan_filter_value_status(status,vlan_filter_text,is_vlan_filter)")
 snapshot_end = vlan_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
-assert snapshot_begin < bridge_read < isolation_read < filter_read < snapshot_end
+assert snapshot_begin < bridge_read < isolation_read < filter_read < filter_validate < snapshot_end
+assert 'lan_nvram_snapshot_match_status(&transaction,"vlan_filter","1",is_vlan_filter)' not in vlan_snapshot_compact
 assert "lan_nvram_get_int_before_vlan_apply(" not in vlan_snapshot
 assert "lan_nvram_get_int_status(" not in vlan_snapshot
 assert "lan_nvram_get_match_status(" not in vlan_snapshot
@@ -393,6 +399,20 @@ for key in (
     "vlan_tag_lan1", "vlan_tag_lan2", "vlan_tag_lan3", "vlan_tag_lan4",
 ):
     assert '"' + key + '"' in vlan_snapshot
+
+# The boolean selector must use its checked value-copy and canonical policy;
+# the policy suite is the owner of empty/0/1 and malformed-value coverage.
+assert "rc_bridge_init_vlan_filter_value_status" in bridge_policy
+assert "rc_bridge_init_vlan_filter_value_status(" in vlan_snapshot
+for token in (
+    "test_vlan_filter_selector_rejects_noncanonical_values();",
+    'rc_bridge_init_vlan_filter_value_status(0, "", &enabled) == 0',
+    'rc_bridge_init_vlan_filter_value_status(0, "0", &enabled) == 0',
+    'rc_bridge_init_vlan_filter_value_status(0, "1", &enabled) == 0',
+    'rc_bridge_init_vlan_filter_value_status(0, "2", &enabled) == EINVAL',
+    'rc_bridge_init_vlan_filter_value_status(0, "01", &enabled) == EINVAL',
+):
+    assert token in bridge_test, token
 
 vlan_entry = function_body(lan_rc, "switch_config_vlan(int first_call)")
 vlan_entry_compact = "".join(vlan_entry.split())
