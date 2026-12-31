@@ -2461,10 +2461,10 @@ samba_ex_copy_nvram_value(const char *param_name, char *destination,
 				       destination, destination_size);
 }
 
-int
-write_smb_conf_header(FILE *fp)
+static int
+write_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)
 {
-	int i_lmb, i_wins_enable;
+	int i_lmb;
 	int dhcp_enabled = 0, dhcp_status;
 	int is_ap_mode, ap_mode_status, value_status;
 	char workgroup[NVRAM_MAX_VALUE_LEN + 1];
@@ -2474,20 +2474,12 @@ write_smb_conf_header(FILE *fp)
 
 	if (!fp)
 		return -1;
-
-	/* A backend failure must not silently disable WINS in the published file. */
-	if (samba_ex_read_boolean_status("wins_enable", SAMBA_WINS_ENABLE_DEFAULT,
-					 &i_wins_enable) != 0) {
-		int read_error = errno ? errno : EIO;
-
-		logmessage("Samba Server",
-			   "cannot read WINS enable state; refusing smb.conf header publication (errno %d)",
-			   read_error);
-		errno = read_error;
+	if (wins_enabled != 0 && wins_enabled != 1) {
+		errno = EINVAL;
 		return -1;
 	}
 
-	if (!i_wins_enable) {
+	if (!wins_enabled) {
 		ap_mode_status = get_ap_mode_status(&is_ap_mode);
 		if (ap_mode_status != 0) {
 			logmessage("Samba Server",
@@ -2535,7 +2527,7 @@ write_smb_conf_header(FILE *fp)
 		errno = value_status;
 		return -1;
 	}
-	if (!i_wins_enable && dhcp_enabled) {
+	if (!wins_enabled && dhcp_enabled) {
 		value_status = samba_ex_copy_nvram_value("dhcp_wins_x",
 							 wins_server, sizeof(wins_server));
 		if (value_status != 0) {
@@ -2575,7 +2567,7 @@ write_smb_conf_header(FILE *fp)
 		fprintf(fp, "os level = %d\n", 128);
 	}
 
-	if (i_wins_enable) {
+	if (wins_enabled) {
 		fprintf(fp, "wins support = %s\n", "yes");
 	} else if (dhcp_enabled) {
 		if (is_valid_ipv4(wins_server)) {
@@ -2607,6 +2599,26 @@ write_smb_conf_header(FILE *fp)
 #endif
 
 	return ferror(fp) ? -1 : 0;
+}
+
+int
+write_smb_conf_header(FILE *fp)
+{
+	int wins_enabled;
+
+	if (!fp)
+		return -1;
+	if (samba_ex_read_boolean_status("wins_enable", SAMBA_WINS_ENABLE_DEFAULT,
+					 &wins_enabled) != 0) {
+		int read_error = errno ? errno : EIO;
+
+		logmessage("Samba Server",
+			   "cannot read WINS enable state; refusing smb.conf header publication (errno %d)",
+			   read_error);
+		errno = read_error;
+		return -1;
+	}
+	return write_smb_conf_header_with_wins_enabled(fp, wins_enabled);
 }
 
 int
@@ -2776,6 +2788,20 @@ start_wins(void)
 		errno = scan_error;
 		goto out;
 	}
+	/* Revalidate after serialization: the renderer and daemon must use one decision. */
+	if (samba_ex_read_boolean_status("wins_enable", SAMBA_WINS_ENABLE_DEFAULT,
+					 &wins_enabled) != 0) {
+		scan_error = errno ? errno : EIO;
+		logmessage("Samba Server",
+			   "cannot revalidate WINS enable state under the configuration lock (errno %d)",
+			   scan_error);
+		errno = scan_error;
+		goto out;
+	}
+	if (!wins_enabled) {
+		result = 0;
+		goto out;
+	}
 	/* UNKNOWN must block transaction recovery and all subsequent publication. */
 	nmbd_presence = process_inventory_scan("nmbd", &nmbd_snapshot);
 	if (nmbd_presence == PROCESS_PRESENCE_UNKNOWN) {
@@ -2824,7 +2850,7 @@ start_wins(void)
 	staged_path[0] = '\0';
 	if (samba_config_file_open(SAMBA_CONF, staged_path,
 				   sizeof(staged_path), &fp) != 0 ||
-	    write_smb_conf_header(fp) != 0 ||
+	    write_smb_conf_header_with_wins_enabled(fp, wins_enabled) != 0 ||
 	    samba_config_file_publish(&fp, staged_path, SAMBA_CONF) != 0) {
 		failure_errno = errno ? errno : EIO;
 		if (samba_config_file_discard(&fp, staged_path) != 0)

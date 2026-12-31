@@ -243,23 +243,28 @@ jobs:
 
           assert "int write_smb_conf_header(FILE *fp);" in header
           header_body = function_body(services, "write_smb_conf_header(FILE *fp)")
-          assert "fopen(SAMBA_CONF" not in header_body
-          assert "unlink(SAMBA_CONF)" not in header_body
-          assert "ferror(fp)" in header_body
+          header_writer = function_body(services, "write_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)")
+          assert "fopen(SAMBA_CONF" not in header_writer
+          assert "unlink(SAMBA_CONF" not in header_writer
+          assert "ferror(fp)" in header_writer
           header_body_compact = "".join(header_body.split())
-          wins_header_read = 'samba_ex_read_boolean_status("wins_enable",SAMBA_WINS_ENABLE_DEFAULT,&i_wins_enable)'
+          header_writer_compact = "".join(header_writer.split())
+          wins_header_read = 'samba_ex_read_boolean_status("wins_enable",SAMBA_WINS_ENABLE_DEFAULT,&wins_enabled)'
           assert wins_header_read in header_body_compact
+          assert "write_smb_conf_header_with_wins_enabled(fp,wins_enabled)" in header_body_compact
+          assert "samba_ex_read_boolean_status" not in header_writer
+          assert 'nvram_get_int("wins_enable")' not in header_body_compact + header_writer_compact
           header_read = header_body_compact.index(wins_header_read)
           header_error = header_body_compact.index("errno=read_error;return-1;", header_read)
           local_read = "samba_ex_read_local_master_status(&i_lmb)"
-          assert local_read in header_body_compact
-          local_read_offset = header_body_compact.index(local_read)
-          local_error_offset = header_body_compact.index("errno=read_error;return-1;", local_read_offset)
-          header_first_write = header_body_compact.index('fprintf(fp,"[global]')
-          assert header_read < header_error < local_read_offset < local_error_offset < header_first_write
-          assert "intread_error=errno?errno:EIO;" in header_body_compact
-          assert 'nvram_get_int("wins_enable")' not in header_body_compact
-          assert 'nvram_get_int("st_samba_lmb")' not in header_body_compact
+          assert local_read in header_writer_compact
+          local_read_offset = header_writer_compact.index(local_read)
+          local_error_offset = header_writer_compact.index("errno=read_error;return-1;", local_read_offset)
+          header_first_write = header_writer_compact.index('fprintf(fp,"[global]')
+          assert header_read < header_error
+          assert local_read_offset < local_error_offset < header_first_write
+          assert "if(wins_enabled!=0&&wins_enabled!=1)" in header_writer_compact
+          assert 'nvram_get_int("st_samba_lmb")' not in header_writer_compact
           assert services.index("samba_ex_read_boolean_status(const char *name, int missing_value,") < services.index("write_smb_conf_header(FILE *fp)")
           local_reader = function_body(services, "samba_ex_read_local_master_status(int *local_master)")
           assert 'nvram_get_checked("st_samba_lmb", &value)' in local_reader
@@ -366,8 +371,14 @@ jobs:
           wins = function_body(services, "start_wins(void)")
           wins_compact = "".join(wins.split())
           wins_start_read = 'samba_ex_read_boolean_status("wins_enable",SAMBA_WINS_ENABLE_DEFAULT,&wins_enabled)'
-          assert wins_start_read in wins_compact
-          assert wins_compact.index(wins_start_read) < wins_compact.index("samba_config_transaction_lock_acquire(")
+          assert wins_compact.count(wins_start_read) == 2
+          first_wins_read = wins_compact.index(wins_start_read)
+          locked_wins_read = wins_compact.rindex(wins_start_read)
+          wins_lock = wins_compact.index("samba_config_transaction_lock_acquire(")
+          assert first_wins_read < wins_lock < locked_wins_read
+          assert locked_wins_read < wins_compact.index('process_inventory_scan("nmbd",&nmbd_snapshot)')
+          assert "write_smb_conf_header_with_wins_enabled(fp,wins_enabled)" in wins_compact
+          assert "write_smb_conf_header(fp)" not in wins_compact
           assert 'nvram_match("wins_enable","0")' not in wins_compact
           assert "samba_config_transaction_prepare_parent_directory(" in wins
           assert wins.index("samba_config_transaction_prepare_parent_directory(") < wins.index("samba_config_transaction_recover(")
@@ -379,7 +390,7 @@ jobs:
           assert "samba_daemon_signal_snapshot(" in wins
           assert 'samba_ex_require_absent("nmbd"' in wins
           assert "samba_config_file_open(SAMBA_CONF" in wins
-          assert "write_smb_conf_header(fp)" in wins
+          assert "write_smb_conf_header_with_wins_enabled(fp, wins_enabled)" in wins
           assert "samba_config_file_publish(&fp, staged_path, SAMBA_CONF)" in wins
           assert "killall" not in wins
           assert "pids(" not in wins
@@ -871,7 +882,9 @@ jobs:
           wins = function_body(services, "int\nstart_wins(void)")
           wins_compact = "".join(wins.split())
           wins_start_read = 'samba_ex_read_boolean_status("wins_enable",SAMBA_WINS_ENABLE_DEFAULT,&wins_enabled)'
-          assert wins_start_read in wins_compact
+          assert wins_compact.count(wins_start_read) == 2
+          assert wins_compact.index("samba_config_transaction_lock_acquire(") < wins_compact.rindex(wins_start_read)
+          assert wins_compact.rindex(wins_start_read) < wins_compact.index("write_smb_conf_header_with_wins_enabled(fp,wins_enabled)")
           assert wins.index("samba_config_file_publish") < wins.index('eval("/sbin/nmbd"')
           assert "command_status != 0" in wins
           assert 'samba_ex_wait_for_daemon("nmbd") != 0' in wins

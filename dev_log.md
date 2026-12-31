@@ -1,3 +1,9 @@
+## 2026-12-31 — bind WINS daemon transition to its locked configuration snapshot
+
+- Parent main SHA: `dd3e47949d4e089812c74274ddd9fa1103c28c1b`. `start_wins()` keeps its initial disabled fast path, then revalidates `wins_enable` after acquiring both the account and Samba configuration locks. A failed locked read aborts closed; a value that became disabled exits without publishing or starting/reloading nmbd.
+- Extracted the smb.conf header renderer into `write_smb_conf_header_with_wins_enabled()`. The existing exported `write_smb_conf_header(FILE *)` ABI remains as a checked-read wrapper; WINS startup passes its post-lock value directly to the renderer, so smb.conf and the nmbd transition cannot consume different generations of the enable flag.
+- Extended Samba Actions source-contract checks to enforce the locked re-read ordering, disabled/error gates, and shared renderer/daemon decision. No local compile or test execution is claimed; exact-SHA Samba Actions are the acceptance gate. Firmware/TRX and physical-router L3/L4 are not claimed.
+
 ## 2026-12-31 — align Process lifecycle checker with ttyd lock-release regression output
 
 - Parent main SHA: `5e84f74ed8ab26e87cecd9dd063a4fc27e575f0f`. Exact-head Process inventory/lifecycle run #52976242592 failed only after the ttyd shell regression completed successfully: `scripts/check_optional_app_start_status.py::check_ttyd` still expected the old success marker from before the new lock-release fault-injection cases.
