@@ -38,6 +38,18 @@ dhcp_viptv_callback_interface_matches(const char *actual_ifname,
 		actual_ifname, published_ifname, NULL);
 }
 
+/*
+ * IPTV mode is part of the callback identity: 0=DHCP, 1=ZeroConf, 2=static.
+ * Dynamic callbacks must not overwrite a newer configuration on the same VLAN.
+ */
+static inline int
+dhcp_viptv_callback_mode_matches(int configured_mode, int required_mode)
+{
+	return configured_mode >= 0 && configured_mode <= 2 &&
+		required_mode >= 0 && required_mode <= 1 &&
+		configured_mode == required_mode;
+}
+
 /* safe_getenv() may return NULL; never pass it to strlen() unguarded. */
 static inline int
 dhcp_wan_interface_name_is_valid(const char *ifname)

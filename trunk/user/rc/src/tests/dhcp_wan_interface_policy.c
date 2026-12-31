@@ -85,6 +85,20 @@ test_iptv_callback_requires_published_interface_identity(void)
 }
 
 static void
+test_iptv_callback_requires_current_dynamic_mode(void)
+{
+	assert(dhcp_viptv_callback_mode_matches(0, 0));
+	assert(dhcp_viptv_callback_mode_matches(1, 1));
+	assert(!dhcp_viptv_callback_mode_matches(2, 0));
+	assert(!dhcp_viptv_callback_mode_matches(2, 1));
+	assert(!dhcp_viptv_callback_mode_matches(1, 0));
+	assert(!dhcp_viptv_callback_mode_matches(0, 1));
+	assert(!dhcp_viptv_callback_mode_matches(-1, 0));
+	assert(!dhcp_viptv_callback_mode_matches(3, 1));
+	assert(!dhcp_viptv_callback_mode_matches(0, 2));
+}
+
+static void
 test_restore_previous_valid_address(void)
 {
 	struct fake_interface fake = { 0, 0, 0, "", 0 };
@@ -546,6 +560,7 @@ main(void)
 	test_dhcp_entrypoint_rejects_missing_interface_environment();
 	test_dhcp_callback_requires_current_wan_interface_identity();
 	test_iptv_callback_requires_published_interface_identity();
+	test_iptv_callback_requires_current_dynamic_mode();
 	test_restore_previous_valid_address();
 	test_restore_previous_first_lease_clears_interface();
 	test_restore_previous_invalid_mask_clears_interface();

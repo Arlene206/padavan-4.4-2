@@ -12870,20 +12870,42 @@ udhcpc_viptv_deconfig(char *man_ifname)
 }
 
 static int
-wan_viptv_callback_interface_status(const char *callback_ifname)
+wan_viptv_callback_interface_status(const char *callback_ifname,
+				    int required_mode)
 {
+	struct nvram_transaction transaction;
 	char published_text[24], published_ifname[24];
-	int status;
+	int configured_mode, status, end_status;
 
-	if (!dhcp_wan_interface_name_is_valid(callback_ifname))
+	if (!dhcp_wan_interface_name_is_valid(callback_ifname) ||
+	    required_mode < 0 || required_mode > 1)
 		return EINVAL;
 
-	/* The IPTV client is launched on the separately published VLAN/bridge. */
-	status = rc_wan_nvram_copy_value(
-		wan_nvram_checked_get_callback, NULL, "viptv_ifname",
-		published_text, sizeof(published_text));
+	/*
+	 * viptv_ifname and viptv_mode jointly identify the callback target.
+	 * Snapshot them together so a detached DHCP/ZeroConf process cannot keep
+	 * writing a VLAN lease after the UI switches to another mode on that VLAN.
+	 */
+	status = wan_vlan_nvram_snapshot_begin(&transaction);
 	if (status != 0)
 		goto failed;
+	status = wan_vlan_nvram_snapshot_read_integer(
+		wan_vlan_nvram_snapshot_get, &transaction, "viptv_mode",
+		&configured_mode);
+	if (status == 0)
+		status = wan_vlan_nvram_snapshot_read_text(
+			wan_vlan_nvram_snapshot_get, &transaction, "viptv_ifname",
+			published_text, sizeof(published_text));
+	end_status = wan_vlan_nvram_snapshot_end(&transaction);
+	if (status == 0)
+		status = end_status;
+	if (status != 0)
+		goto failed;
+
+	if (!dhcp_viptv_callback_mode_matches(configured_mode, required_mode)) {
+		status = ENODEV;
+		goto failed;
+	}
 	if (!published_text[0]) {
 		status = ENODEV;
 		goto failed;
@@ -12916,7 +12938,7 @@ udhcpc_viptv_main(int argc, char **argv)
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(man_ifname))
 		return EINVAL;
 
-	identity_status = wan_viptv_callback_interface_status(man_ifname);
+	identity_status = wan_viptv_callback_interface_status(man_ifname, 0);
 	if (identity_status != 0) {
 		logmessage(LOGNAME,
 			   "refusing IPTV DHCP callback on %s because the published interface identity does not match (status=%d)",
@@ -13020,7 +13042,7 @@ zcip_viptv_main(int argc, char **argv)
 
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(man_ifname))
 		return EINVAL;
-	identity_status = wan_viptv_callback_interface_status(man_ifname);
+	identity_status = wan_viptv_callback_interface_status(man_ifname, 1);
 	if (identity_status != 0) {
 		logmessage(LOGNAME,
 			   "refusing IPTV ZeroConf callback on %s because the published interface identity does not match (status=%d)",

@@ -181,25 +181,32 @@ assert identity_gate < callback_body.index("umask(0000)") < callback_body.index(
 )
 assert "refusing WAN DHCP callback" in callback_body
 
-# IPTV DHCP callbacks must match their separately published VLAN/bridge
-# identity, not merely a non-empty interface environment variable.
-assert "dhcp_viptv_callback_interface_matches(" in callback_policy
+# IPTV DHCP/ZeroConf callbacks require the currently selected dynamic
+# mode and the published VLAN identity from one coherent NVRAM transaction.
+assert "dhcp_viptv_callback_mode_matches(" in callback_policy
 assert "test_iptv_callback_requires_published_interface_identity" in callback_test
 assert "test_iptv_callback_requires_published_interface_identity();" in callback_test
+assert "test_iptv_callback_requires_current_dynamic_mode" in callback_test
+assert "test_iptv_callback_requires_current_dynamic_mode();" in callback_test
 iptv_identity_start = net_wan.index(
-    "wan_viptv_callback_interface_status(const char *callback_ifname)"
+    "wan_viptv_callback_interface_status(const char *callback_ifname, int required_mode)"
 )
 iptv_identity_end = net_wan.index("\n}\n", iptv_identity_start) + 2
 iptv_identity_body = " ".join(net_wan[iptv_identity_start:iptv_identity_end].split())
+assert '"viptv_mode"' in iptv_identity_body
 assert '"viptv_ifname"' in iptv_identity_body
-assert "wan_ifname_copy(" in iptv_identity_body
+assert "wan_vlan_nvram_snapshot_begin(&transaction)" in iptv_identity_body
+assert "wan_vlan_nvram_snapshot_get" in iptv_identity_body
+assert "wan_vlan_nvram_snapshot_end(&transaction)" in iptv_identity_body
+assert "dhcp_viptv_callback_mode_matches(configured_mode, required_mode)" in iptv_identity_body
 assert "dhcp_viptv_callback_interface_matches(" in iptv_identity_body
 assert "status = ENODEV;" in iptv_identity_body
+
 iptv_callback_start = net_wan.index("udhcpc_viptv_main(int argc, char **argv)")
 iptv_callback_end = net_wan.index("\n}\n", iptv_callback_start) + 2
 iptv_callback_body = " ".join(net_wan[iptv_callback_start:iptv_callback_end].split())
 iptv_identity_gate = iptv_callback_body.index(
-    "wan_viptv_callback_interface_status(man_ifname)"
+    "wan_viptv_callback_interface_status(man_ifname, 0)"
 )
 assert iptv_identity_gate < iptv_callback_body.index("umask(0000)") < iptv_callback_body.index(
     '!strcmp(argv[1], "deconfig")'
@@ -209,7 +216,7 @@ assert iptv_identity_gate < iptv_callback_body.index("umask(0000)") < iptv_callb
 # stale zcip callbacks must be identity-fenced before deconfig/config dispatch.
 for entrypoint, guard_name in (
     ("zcip_main(int argc, char **argv)", "wan_interface_callback_status(man_ifname)"),
-    ("zcip_viptv_main(int argc, char **argv)", "wan_viptv_callback_interface_status(man_ifname)"),
+    ("zcip_viptv_main(int argc, char **argv)", "wan_viptv_callback_interface_status(man_ifname, 1)"),
 ):
     start = net_wan.index(entrypoint)
     end = net_wan.index("\n}\n", start) + 2
