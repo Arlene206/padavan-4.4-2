@@ -43,8 +43,8 @@ udhcpc_start_and_verify(char *const argv[], const char *pidfile,
 
 	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS;
 	     ++attempt) {
-		presence = process_pidfile_read_identity(pidfile, "udhcpc",
-							 &identity);
+		presence = process_pidfile_read_identity_argv2(
+			pidfile, "udhcpc", ifname, &identity);
 		postcondition_status = process_presence_start_postcondition(
 			launch_status, presence);
 		if (postcondition_status == 0)

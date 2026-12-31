@@ -1,3 +1,12 @@
+## 2026-12-31 — Scope detached LAN DHCP startup readiness to its interface
+
+- Beijing time: 2026-12-31 13:5x (UTC+8). Parent `main` SHA: `565aab1727da81253fe65409bcdc2aff49c5a7ab`; resulting commit: THIS COMMIT.
+- Caller review found that `start_udhcpc_lan()` supplies the correct interface in argv[2], but shared `udhcpc_start_and_verify()` validated only the PID file and process name. A stale LAN PID file that still names a live WAN `udhcpc` could therefore satisfy startup readiness even when the new LAN child failed to publish its own identity.
+- Changed the post-launch readiness probe to `process_pidfile_read_identity_argv2(pidfile, "udhcpc", ifname, &identity)`; foreign-interface clients no longer qualify as the requested LAN child. UNKNOWN/EAGAIN remains retryable under the existing bounded policy; other uncertainty remains fail-closed.
+- Updated the Process lifecycle workflow's source contract to require the interface-scoped call and reject the name-only reader. The adjacent Process PID-file regression covers a stale LAN PID-file path containing the exact live WAN PID/start-time record and requires br0 lookup to return ABSENT after two scans.
+- Earlier regression commit `565aab1727da81253fe65409bcdc2aff49c5a7ab` is currently running Process Actions #52910704471 and umbrella #52910704502. This commit's exact-head Actions are pending until queried. No local compile, firmware build or router L4 is claimed.
+- Next: inspect exact-head Process/umbrella Actions for this scoped-start change, then continue a distinct P1 network/service lifecycle defect.
+
 ## 2026-12-31 — Cover stale LAN PID-file aliases to live WAN udhcpc instances
 
 - Beijing time: 2026-12-31 13:46 (UTC+8). Parent `main` SHA: `6a83c2d70d617d843acc5b206e385cb70054c1cf`; resulting commit: THIS COMMIT.
