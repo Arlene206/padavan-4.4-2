@@ -1,3 +1,9 @@
+## 2026-12-31 — correct WAN PCP checker regression source
+
+- Parent `df41eafbfbbe14093f34f66482f6d889bfe173f1`; WAN route run #52953050436 failed at the newly added invalid-PCP regression marker assertion. The script had used `bridge_test` (bridge membership suite) instead of `bridge_init_test` (bridge initialization policy suite).
+- Corrected only the test source variable. PCP boundary coverage remains asserted against the correct C test file; VLAN filter selector tests already use that variable.
+- Parent df41 runs are in progress/queued. Exact-head Actions required; no local compile/test or router hardware claim.
+
 ## 2026-12-31 — reject malformed persisted VLAN filter selectors before switch setup
 
 - Parent `3f79241e2385e7819f728fc9fb7009793b0442db`; confirmed WAN UI radios store only `0` or `1`, but LAN switch snapshot previously compared to `1` and silently treated any other readable string as disabled.

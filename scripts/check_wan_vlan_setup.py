@@ -594,7 +594,7 @@ require(priority_read < priority_validate,
         "each VLAN priority must be validated after its checked snapshot read")
 require("invalid switch VLAN priority %s before hardware programming" in vlan_snapshot_code,
         "invalid VLAN priority must abort before switch/PHY programming")
-require("test_vlan_priority_snapshot_rejects_truncating_values" in bridge_test,
+require("test_vlan_priority_snapshot_rejects_truncating_values" in bridge_init_test,
         "bridge regression must cover invalid VLAN priority values")
 snapshot_end = vlan_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
 require(snapshot_positions[-1] < snapshot_end and

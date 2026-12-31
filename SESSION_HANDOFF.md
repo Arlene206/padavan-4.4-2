@@ -1,63 +1,20 @@
 ## 2026-12-31 — repository continuation status
 
-Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
+Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify. Startup recovery was already completed in this development line.
 
-Current parent: `3f79241e2385e7819f728fc9fb7009793b0442db`. Recent changes on main: (1) hard-pin MentoHUST production executable and isolate host test fixtures, (2) validate bridge wireless mode selectors with shared 0..4 policy, and (3) align WAN VLAN checker with the new strict PCP 0..7 validation. The MentoHUST fixture-scope correction is present in `a122455...`; its Process fail-closed run #52952888728 was still in progress at last poll. On `a122455...`, HTTPD, 802.1x, LLTD, AI handoff and all listed MiniUPnP test workflows completed PASS; Process was still running.
+Current parent: `df41eafbfbbe14093f34f66482f6d889bfe173f1`. The malformed `vlan_filter` hardening is committed in `df41eafb...`: same-generation NVRAM copy, strict empty/0/1 policy, fail-closed malformed selector handling, regression cases, and bridge/WAN checkers. Exact Actions started. The WAN checker immediately exposed a checker-side typo: its invalid-PCP regression assertion inspected `bridge_test` (the unrelated bridge-membership fixture) rather than `bridge_init_test` (the fixture loaded from `tests/bridge_init_policy.c`). The underlying C test is in the correct file. This follow-up corrects that test-source variable only.
 
-WAN route run #52952661807 failed at the static checker because it still required PCP bitmask truncation, which production intentionally removed in favor of EINVAL for values outside 0..7. That checker has been updated in `3f79241...`; the three workflow runs returned for that exact commit were queued, and no WAN-route rerun result is claimed. The strict VLAN filter source change below also modifies the production net_lan snapshot and is expected to exercise the WAN route checker on the exact next SHA.
+The preceding MentoHUST checker relocation on `a122455...` passed the Process fail-closed workflow #52952888728. The prior WAN checker failure on `3f79241...` was stale PCP mask logic and this was corrected. Do not claim exact-head PASS for df41 until the current exact workflows complete.
 
-Confirmed source defect: the WAN UI `Advanced_WAN_Content.asp` uses only radio values `vlan_filter=0` and `vlan_filter=1`. The LAN switch snapshot previously compared only against `1`; every other successfully read string (including malformed `2`, `-1`, or `01`) silently became disabled and allowed switch topology setup to continue. This slice now accepts empty/missing (legacy disabled), exact `0`, and exact `1`; malformed values fail with EINVAL before per-port settings or hardware operations. Same-transaction read failure and null cases are covered by policy tests and both WAN/LAN checker contracts.
+No local checkout/compiler runtime is available: local tests NOT RUN. Router hardware L4 remains NOT VERIFIED.
 
-Parent `a122455...` still had Process fail-closed #52952888728 in progress at last poll. LAN bridge and wireless regression #52952661871 on its ancestor passed; WAN route #52952661807 failed only in its stale PCP source contract. Local shell/Python tests NOT RUN (no local checkout/runtime); physical router L4 NOT VERIFIED.
+## Latest continuation handoff — repair WAN checker's bridge test path
 
-## Latest continuation handoff — reject malformed persisted VLAN filter values
-
-- Parent: `3f79241e2385e7819f728fc9fb7009793b0442db`.
-- Runtime defect: `lan_switch_vlan_nvram_snapshot()` previously used exact-match-to-`1` as a boolean, so arbitrary readable values were treated as disabled. WAN UI defines only `0` / `1`; corrupt selectors can no longer disable VLAN filtering implicitly.
-- Use `rc_wan_nvram_copy_value()` within the same open NVRAM transaction; `rc_bridge_init_vlan_filter_value_status()` permits empty, exact `0`, exact `1` only. Backend errors propagate; malformed text is EINVAL. Failure exits through the transaction close/error path before switch/PHY changes.
-- Added policy tests for empty/0/1, 2, -1, 01, true, backend EACCES, null value and null output. Updated LAN bridge and WAN route source checkers to validate read/selector ordering and reject the removed permissive match.
-- Next: inspect exact-SHA Actions for WAN route and LAN bridge; re-poll MentoHUST/Process #52952888728 from a122 and inspect any failure. Continue other bridge/VLAN readiness defects only after current slice Actions.
-- Frozen backup untouched; no local or router hardware tests claimed.
-
-## 2026-12-31 — repository continuation status
-
-Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
-
-Current `main`: `a122455dd074f8269e4bfdc69075d3f30c829ac1`. Commit `a122455...` relocates the MentoHUST temporary executable fixture into `check_mentohust()`; exact-head process regression is queued and needs verification. The bridge wireless selector validation from `7112628...` is present; its LAN bridge regression and companion jobs passed on that SHA.
-
-WAN route operation status #52952661807 failed only at the static `scripts/check_wan_vlan_setup.py` check: it still expected the removed three-bit truncation of VLAN PCP. Production now explicitly rejects PCP outside 0..7 before switch/PHY writes, with boundary tests. This follow-up updates the stale checker; no production behavior is changed by this slice. Parent `a122455...` exact-head Actions include Process and companion suites queued/in progress; re-poll all exact-SHA runs after the checker adjustment.
-
-Known next code issue, not yet fixed: WAN UI `Advanced_WAN_Content.asp` exposes only `vlan_filter` values `0` and `1`, but runtime snapshot compares only against `1` and treats malformed values such as `2`, `-1` or `01` as disabled rather than aborting. Implement strict canonical selector validation before switch/PHY effects after this checker is green. Local shell/Python tests NOT RUN (no local checkout/runtime); physical router L4 NOT VERIFIED.
-
-## Latest continuation handoff — align WAN VLAN checker with strict PCP validation
-
-- Parent: `a122455dd074f8269e4bfdc69075d3f30c829ac1`. The exact WAN route run #52952661807 failed at job #163945867323, step 50 `Verify WAN VLAN and bridge error propagation`.
-- The failure is stale source-contract logic: `scripts/check_wan_vlan_setup.py` required `vlan_pri[...] &= 0x07`, but the production fix intentionally removed lossy masking and calls `rc_bridge_init_vlan_priority_status()` for each read value. Invalid values (negative, >7, extremes) now abort before hardware writes. The bridge regression already covers those values.
-- Updated the WAN VLAN checker to enforce checked read before range validation, no three-bit masking, an explicit fail-closed diagnostic, and the regression marker.
-- Next: inspect exact-head Actions for this checker repair and MentoHUST checker relocation. Then implement strict `vlan_filter` radio-value validation (exact empty/0/1 only; reject other strings).
-- Preserve concurrent bridge wireless selector change; frozen backup untouched. No local or hardware tests claimed.
-
-## 2026-12-31 — repository continuation status
-
-Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
-
-Latest bridge selector fix: `7112628e331bb269845128f2a515c545c513b49f`. It applies the existing 0..4 Ralink mode_x resolver to both bridge radio mode selectors; invalid values abort and clear the snapshot before bridge side effects. Added negative selector regression tests and source-checker coverage.
-
-The new bridge fix's exact-head Actions at last poll: LAN bridge #52952661871 and AP/router mode #52952661848 in progress; Wireless radio #52952662105 queued; Wireless DBDC cross-build #52952661975 queued; XY-C1 #52952662124 in progress. MiniUPnP select #52952661913 and UDP receive framing #52952661841 passed; remaining listed jobs were queued/in progress.
-
-An independent MentoHUST lifecycle-checker run on parent `41413581fb013c21fd3fa84c3aaa6156178cff1f` failed in `check_scutclient()`: MentoHUST's temporary binary fixture had been inserted into the SCUT test function, where its source was SCUT's wrapper and therefore did not contain the hard-pinned MentoHUST executable path. The fixture also left `test_script` undefined in `check_mentohust()`. This repair moves the private wrapper fixture and launch-path assertion into the MentoHUST test, removes both from SCUT coverage, and writes a valid executable fixture using real newline characters.
-
-Prior VLAN PCP fix `b5a3496d820e1f6871c94b5a9851c28f3c20aef7` exact-head passes: LAN bridge #52952184784, Wireless radio #52952184565, RTL8367 VLAN apply #52952184614, Firewall Startup #52952184657, process lifecycle inventory #52952184603, NVRAM audit #52952184780, DNSMasq #52952184533, detect_link #52952184539, detect_internet #52952184596 and 802.1x #52952184715. Process fail-closed #52952184604 was cancelled after superseding work; XY-C1 #52952184704 was still pending at last poll.
-
-No local checkout/runtime: shell/Python tests NOT RUN outside Actions. No physical router validation claimed.
-
-## Latest continuation handoff — repair MentoHUST lifecycle test fixture scope
-
-- Parent: `7112628e331bb269845128f2a515c545c513b49f`; failure source: Process regression #52952304678, job #163944786141.
-- The failing assertion looked for `mentohust_binary=/usr/bin/bin_mentohust` inside `SCUT_SCRIPT`, because the temporary MentoHUST fixture block had landed in `check_scutclient()`. The MentoHUST test used `test_script` but never defined it in its own scope.
-- Moved temporary executable creation and private-wrapper substitution into `check_mentohust()`; the real production wrapper remains pinned to `/usr/bin/bin_mentohust`. Removed Mento-specific launch assertion/fixture from SCUT tests and put the absolute `-x` assertion after successful MentoHUST start. The fixture now contains actual newline bytes.
-- Parent bridge regression #52952661871 / AP-router #52952661848 / XY-C1 #52952662124 were in progress; Wireless radio #52952662105 and DBDC cross-build #52952661975 queued. Exact-head check all runs after this repair.
-- Local tests not run; no hardware validation claimed.
+- Parent: `df41eafbfbbe14093f34f66482f6d889bfe173f1`.
+- Exact WAN route job #163947159282 from commit `3f79241...` passed prior PCP assertions but failed at the newly added requirement that the invalid PCP regression marker exist in `bridge_test`. That variable references `tests/bridge_membership_policy.c`, not the bridge-init policy suite.
+- Corrected the assertion to inspect `bridge_init_test`, already bound to `trunk/user/rc/src/tests/bridge_init_policy.c`. The selector regression assertions later in the same checker already used this correct variable.
+- Next: inspect exact-SHA Process, WAN route and LAN bridge results for this correction. Then verify the new VLAN selector tests execute under GNU89/ASan/UBSan; continue further defects only after the CI result.
+- Frozen backup untouched; no local or hardware validation claimed.
 
 ## Previous continuation status — 2026-12-31
 
