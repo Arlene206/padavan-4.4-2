@@ -119,6 +119,35 @@ func_stop(){
 	fi
 }
 
+func_restart()
+{
+	if func_stop; then
+		:
+	else
+		restart_stop_status=$?
+		if pl_process_state vlmcsd; then
+			restart_process_state=0
+		else
+			restart_process_state=$?
+		fi
+		case "$restart_process_state" in
+			1)
+				logger -st "vlmcsd" "Stop reported status=$restart_stop_status, but complete process inventory confirms absence; continuing restart."
+				;;
+			0)
+				logger -st "vlmcsd" "Restart aborted because the previous daemon is still running (stop_status=$restart_stop_status)."
+				return "$restart_stop_status"
+				;;
+			*)
+				logger -st "vlmcsd" "Restart aborted because previous daemon absence is unknown (stop_status=$restart_stop_status, state=$restart_process_state)."
+				return "$restart_stop_status"
+				;;
+		esac
+	fi
+
+	func_start
+}
+
 # Keep process inventory, launch readiness, rollback and stop inside one
 # per-daemon lock. PID 1 and direct rc commands can both revoke this listener.
 vlmcsd_run_locked()
@@ -141,12 +170,7 @@ vlmcsd_run_locked()
 			func_stop || vlmcsd_action_status=$?
 			;;
 		restart)
-			if func_stop; then
-				func_start || vlmcsd_action_status=$?
-			else
-				vlmcsd_action_status=$?
-				logger -st "vlmcsd" "KMS Activation server restart aborted because stop failed (status=$vlmcsd_action_status)."
-			fi
+			func_restart || vlmcsd_action_status=$?
 			;;
 	esac
 

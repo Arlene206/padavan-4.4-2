@@ -78,6 +78,26 @@ if func_start; then status=0; else status=$?; fi
 grep -F "state=1 unknown=1" "$TEST_LOG" >/dev/null || fail "later ABSENT samples erased UNKNOWN"
 echo "vlmcsd rollback keeps UNKNOWN sticky across later ABSENT samples: PASS"
 
+# A stop error may be compensated only by an independent complete ABSENT inventory.
+TEST_RESTART_START_CALLS=0
+func_stop() { return 23; }
+func_start() { TEST_RESTART_START_CALLS=$((TEST_RESTART_START_CALLS + 1)); return 0; }
+TEST_STATE=absent TEST_RESTART_START_CALLS=0
+if func_restart; then status=0; else status=$?; fi
+[ "$status" -eq 0 ] || fail "confirmed ABSENT did not permit restart after stop status 23"
+[ "$TEST_RESTART_START_CALLS" -eq 1 ] || fail "confirmed ABSENT restart skipped replacement start"
+TEST_STATE=running TEST_RESTART_START_CALLS=0
+if func_restart; then status=0; else status=$?; fi
+[ "$status" -eq 23 ] || fail "RUNNING stop failure status changed to $status"
+[ "$TEST_RESTART_START_CALLS" -eq 0 ] || fail "RUNNING inventory authorized replacement start"
+TEST_STATE=unknown TEST_RESTART_START_CALLS=0
+if func_restart; then status=0; else status=$?; fi
+[ "$status" -eq 23 ] || fail "UNKNOWN stop failure status changed to $status"
+[ "$TEST_RESTART_START_CALLS" -eq 0 ] || fail "UNKNOWN inventory authorized replacement start"
+echo "vlmcsd restart compensates stop failure only after confirmed ABSENT: PASS"
+
+
+
 # A direct rc command can revoke this listener while PID 1 starts it. The
 # script-level lock must serialize both operations, including the startup
 # interval before the daemon becomes visible in procfs.
@@ -143,3 +163,69 @@ wait "$lock_stop_pid" || fail "VLMCSd lock waiter failed after startup"
 [ -e "$LOCK_TEST_DIR/stop-entered" ] || fail "VLMCSd stop never acquired the released lock"
 [ ! -e "$LOCK_TEST_DIR/running" ] || fail "serialized VLMCSd stop left the server running"
 echo "vlmcsd start/stop operations share one cross-process lifecycle lock: PASS"
+
+# Restart holds the lifecycle lock continuously across stop and replacement start.
+RESTART_LOCK_TEST_DIR="$TEST_ROOT/concurrent-restart-lock"
+mkdir -m 700 "$RESTART_LOCK_TEST_DIR"
+export RESTART_LOCK_TEST_DIR
+cat > "$TEST_ROOT/restart-locked.sh" <<'RESTART'
+#!/bin/sh
+. "$TEST_ROOT/functions.sh"
+logger() { :; }
+func_stop() {
+    : > "$RESTART_LOCK_TEST_DIR/restart-stop-entered"
+    lock_wait=0
+    while [ ! -e "$RESTART_LOCK_TEST_DIR/release-restart" ]; do
+        /bin/sleep 0.02
+        lock_wait=$((lock_wait + 1))
+        [ "$lock_wait" -lt 200 ] || return 2
+    done
+    return 0
+}
+func_start() {
+    : > "$RESTART_LOCK_TEST_DIR/restart-start-entered"
+    : > "$RESTART_LOCK_TEST_DIR/running"
+    return 0
+}
+vlmcsd_run_locked restart
+RESTART
+cat > "$TEST_ROOT/stop-after-restart.sh" <<'STOP_AFTER'
+#!/bin/sh
+. "$TEST_ROOT/functions.sh"
+logger() { :; }
+func_stop() {
+    : > "$RESTART_LOCK_TEST_DIR/concurrent-stop-entered"
+    rm -f "$RESTART_LOCK_TEST_DIR/running"
+    return 0
+}
+vlmcsd_run_locked stop
+STOP_AFTER
+chmod 700 "$TEST_ROOT/restart-locked.sh" "$TEST_ROOT/stop-after-restart.sh"
+"$TEST_ROOT/restart-locked.sh" &
+restart_lock_pid=$!
+lock_wait=0
+while [ ! -e "$RESTART_LOCK_TEST_DIR/restart-stop-entered" ]; do
+    /bin/sleep 0.02
+    lock_wait=$((lock_wait + 1))
+    [ "$lock_wait" -lt 200 ] || {
+        : > "$RESTART_LOCK_TEST_DIR/release-restart"
+        wait "$restart_lock_pid" || :
+        fail "locked VLMCSd restart did not reach stop phase"
+    }
+done
+"$TEST_ROOT/stop-after-restart.sh" &
+stop_after_restart_pid=$!
+/bin/sleep 0.1
+[ ! -e "$RESTART_LOCK_TEST_DIR/concurrent-stop-entered" ] || {
+    : > "$RESTART_LOCK_TEST_DIR/release-restart"
+    wait "$restart_lock_pid" || :
+    wait "$stop_after_restart_pid" || :
+    fail "VLMCSd stop interleaved between restart stop and start"
+}
+: > "$RESTART_LOCK_TEST_DIR/release-restart"
+wait "$restart_lock_pid" || fail "VLMCSd locked restart failed"
+wait "$stop_after_restart_pid" || fail "VLMCSd stop waiter failed after restart"
+[ -e "$RESTART_LOCK_TEST_DIR/restart-start-entered" ] || fail "VLMCSd restart skipped replacement start"
+[ -e "$RESTART_LOCK_TEST_DIR/concurrent-stop-entered" ] || fail "VLMCSd stop waiter did not acquire released lock"
+[ ! -e "$RESTART_LOCK_TEST_DIR/running" ] || fail "serialized stop after restart left daemon running"
+echo "vlmcsd restart keeps one cross-process lock across stop and replacement start: PASS"

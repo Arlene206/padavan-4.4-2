@@ -1,3 +1,9 @@
+## 2026-12-31 — serialize VLMCSd restart as one lifecycle transaction
+
+- `restart_vlmcsd()` previously called separately locked stop/start paths. It now invokes one `vlmcsd.sh restart` action; the script holds its per-daemon lock across both phases. Disabled mode keeps the existing checked stop path.
+- Added ABSENT-only compensation after a stop error, RUNNING/UNKNOWN rejection, cross-process stop-vs-restart coverage and Process source contracts.
+- No local shell execution or compile is claimed; exact-SHA Process Actions are the acceptance gate.
+
 ## 2026-12-31 — validate WINS snapshot and smb.conf/daemon generation
 
 - Commit `fc0438cf82f464a51dea9983e561f61451b28b53` fixed the WINS enable TOCTOU between startup's early check, smb.conf generation, and nmbd start/reload by revalidating after account/config serialization and passing one captured value to the renderer.

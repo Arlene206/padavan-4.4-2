@@ -1,10 +1,10 @@
-## 2026-12-31 — latest continuation: complete WINS configuration-generation alignment
+## 2026-12-31 — latest continuation: serialize VLMCSd restart under one lock
 
-- WINS consistency fix is on main at `fc0438cf82f464a51dea9983e561f61451b28b53`: `start_wins()` revalidates `wins_enable` after both serialization locks and passes that exact value to the smb.conf header renderer and nmbd transition. The exported writer remains ABI-compatible through its checked-read wrapper.
-- Exact-head verification for `fc0438cf82f464a51dea9983e561f61451b28b53`: Samba share configuration stability #52977041458 PASS (including source contract and Samba host regressions); workflow-size guard #52977041488 PASS; AI handoff contract #52977041509 PASS; Process lifecycle inventory #52977041522 PASS. The separate Process inventory/lifecycle fail-closed regression #52977041390 and XY-C1 Firmware Validation #52977041435 were still IN_PROGRESS at last inspection.
-- Prior ttyd regression checker fix is in `dd3e47949d4e089812c74274ddd9fa1103c28c1b`; it updates the expected shell success marker. The preceding exact-head run failed only on that stale marker, while the ttyd shell regression itself passed.
-- Exact first action: inspect logs/results for #52977041390 and #52977041435. Repair only a concrete failure; while either remains pending, continue independent RC lifecycle and WAN/PPPoE review. Verify every new commit on its exact SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local compile, firmware/TRX result, XY-C1 L3 or physical-router L4 is claimed.
+- Main parent SHA: `ec77d42a9ba9b6898d24e0264d93cbd776f4b52d`. `restart_vlmcsd()` previously split stop and replacement start into two independently locked script invocations. It now invokes one `vlmcsd.sh restart` transaction, with listener preflight before the script. The shell restart path preserves ABSENT-only recovery after a stop error and refuses RUNNING/UNKNOWN.
+- Added regressions for failed-stop ABSENT/RUNNING/UNKNOWN outcomes and a cross-process stop competing with an in-progress restart. Process source contracts pin the C action, shell decision and lock-scoped dispatch.
+- Exact first action: inspect the new commit's Process inventory/lifecycle Actions and job logs; fix concrete failures, then review a distinct P1 service lifecycle/rollback path.
+- Previous WINS fix `fc0438cf82f464a51dea9983e561f61451b28b53`: Samba share stability #52977041458 PASS, workflow-size guard #52977041488 PASS, AI handoff #52977041509 PASS, Process inventory #52977041522 PASS; Process fail-closed #52977041390 and XY-C1 #52977041435 remained pending at last poll. Docs descendant `ec77d42a9ba9b6898d24e0264d93cbd776f4b52d`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local execution, firmware/TRX L3 or physical-router L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 

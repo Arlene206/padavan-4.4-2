@@ -337,6 +337,48 @@ def check_vlmcsd():
     assert "confirmed absence after grace window" in rollback_body
     assert "startup rollback incomplete" in rollback_body
     assert 'return "$vlmcsd_rollback_primary_status"' in rollback_body
+    restart_start = source.index("func_restart()")
+    restart_end = source.index("\n}\n\n# Keep process inventory", restart_start)
+    restart_body = source[restart_start:restart_end]
+    assert "if func_stop; then" in restart_body
+    assert "pl_process_state vlmcsd" in restart_body
+    assert "1)" in restart_body and "0)" in restart_body
+    assert restart_body.index("pl_process_state vlmcsd") < restart_body.index("func_start")
+    assert 'return "$restart_stop_status"' in restart_body
+    locked_start = source.index("vlmcsd_run_locked()")
+    locked_end = source.index("\n}\n\ncase ", locked_start)
+    locked_body = source[locked_start:locked_end]
+    assert 'restart)func_restart||vlmcsd_action_status=$?;;' in "".join(locked_body.split())
+
+    services = RC_SERVICES_SOURCE.read_text()
+    restart_c = extract_c_function_body(services, "restart_vlmcsd(void)")
+    compact_restart_c = "".join(restart_c.split())
+    assert 'service_enabled_mode_status("vlmcsd","vlmcsd_enable",&enabled);' in compact_restart_c
+    assert "if(enabled!=1)returnstop_vlmcsd();" in compact_restart_c
+    assert 'services_protected_listener_start_status("vlmcsd")' in compact_restart_c
+    assert 'services_eval_script_action_status("vlmcsd","/usr/bin/vlmcsd.sh","restart")' in compact_restart_c
+    assert "start_vlmcsd_with_mode" not in compact_restart_c
+    assert "stop_status" not in compact_restart_c
+
+    action_guard = '#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER) || defined(APP_SMARTDNS) || defined(APP_DDNSTO) || defined(APP_VLMCSD)'
+    assert action_guard in services
+    action_helper = extract_c_function_body(services, "services_eval_script_action_status(")
+    compact_action_helper = "".join(action_helper.split())
+    action_at = compact_action_helper.index("launch_status=eval(script_path,action);")
+    clear_errno_at = compact_action_helper.rfind("errno=0;", 0, action_at)
+    capture_errno_at = compact_action_helper.index("launch_errno=errno;", action_at)
+    normalize_at = compact_action_helper.index("failure_errno=rc_service_eval_failure_errno(", capture_errno_at)
+    assert clear_errno_at < action_at < capture_errno_at < normalize_at
+
+    shell_test = (ROOT / "trunk/user/vlmcsd/tests/vlmcsd_start_rollback.sh").read_text()
+    for token in (
+        "confirmed ABSENT did not permit restart",
+        "RUNNING inventory authorized replacement start",
+        "UNKNOWN inventory authorized replacement start",
+        "vlmcsd restart keeps one cross-process lock",
+    ):
+        assert token in shell_test, f"VLMCSd restart regression missing {token}"
+
     start_start = source.index("func_start()")
     start_end = source.index("\n}\n\nfunc_stop()", start_start)
     start_body = source[start_start:start_end]
