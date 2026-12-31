@@ -1,3 +1,10 @@
+## 2026-12-31 — Restore shell test fixture after clean-boot case
+
+- Parent `main`: `a2c7a2aa2f3582caf635a8c34a5f0cc887644a81`; atomic test-fixture correction: THIS COMMIT.
+- Exact-head PPPoE-MWAN and WAN-interface-teardown runs showed the new clean-boot preflight case itself passed, but the test harness then attempted to write the next case's options fixture after the intentionally removed `$OPTIONS` directory had not been restored. Restore the directory only after all clean-boot assertions have confirmed preflight did not create it.
+- No production source changed. The separate PPPoE and WAN-teardown Actions should be rechecked on this commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+
 ## 2026-12-31 — Keep clean-boot dependency preflight independent of /tmp/ppp
 
 - Parent `main`: `229f9f87dc0cd4604d0e1c905344f38353b4c261`; atomic shell/C/test/source-checker/handoff correction: THIS COMMIT.

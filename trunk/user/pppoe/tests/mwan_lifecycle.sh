@@ -113,6 +113,8 @@ run_preflight
 [ "$RC" -eq 0 ] || fail "preflight required a not-yet-created PPP directory (status $RC)"
 [ ! -e "$OPTIONS" ] || fail "preflight created the private PPP directory"
 [ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "clean-boot preflight had side effects"
+# Restore the normal harness fixture for the following startup test cases.
+mkdir -p "$OPTIONS"
 echo 'PPPoE-MWAN preflight-only mode does not require the deferred private PPP directory: PASS'
 
 # RC's read-only dependency preflight must preserve old PPP state and avoid

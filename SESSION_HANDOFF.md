@@ -1,13 +1,10 @@
-## Latest continuation handoff — 2026-12-31 (Permit dependency preflight before /tmp/ppp creation)
+## Latest continuation handoff — 2026-12-31 (Restore test fixture after clean-boot preflight test)
 
-- Parent `main`: `229f9f87dc0cd4604d0e1c905344f38353b4c261`; this atomic correction keeps read-only preflight independent of the private PPP directory and reorders C checks (result SHA: THIS COMMIT).
-- `ppp_options_directory_ready("/tmp/ppp")` is called only after RC stops old PPPD and advances callback generation. The read-only `mwan.sh --preflight` cannot require `/tmp/ppp` before that; this commit moves directory validation after preflight-only exit. Normal launch still validates it before NVRAM/reconciliation.
-- Added regression for clean boot: remove temporary PPP directory and require preflight to return success without recreating it, reading NVRAM or running network operations. Existing preservation and missing-applet test cases remain.
-- C order is PPPD regular-file/execute check < `mwan.sh` regular-file/execute check < read-only helper applet check < previous-session stop < callback-generation update. Source contracts assert full order.
-- Parent `229f9f87dc0cd4604d0e1c905344f38353b4c261` Actions had three failures: PPPoE lifecycle and IPv6 service-type shared the same incorrect fixture format, while VPN lifecycle's source checker selected a preflight error branch instead of the actual daemon launch failure branch. Both issues were fixed in `229f9f87dc0cd4604d0e1c905344f38353b4c261`; verify new exact-head runs for this commit.
-- No local full harness, firmware/TRX build or router hardware validation is claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: verify PPPoE, IPv6 checked-read, WAN route, VPN server, and XY-C1 runs on this SHA; then continue another independent lifecycle edge.
+- Parent `main`: `a2c7a2aa2f3582caf635a8c34a5f0cc887644a81`; this atomic commit restores `$OPTIONS` after the clean-boot no-directory assertion, before subsequent fixture cases (result SHA: THIS COMMIT).
+- Exact-head `a2c7a2aa2f3582caf635a8c34a5f0cc887644a81`: the new clean-boot preflight assertion passed, confirming no `/tmp/ppp` dependency or side effect. The test then failed later because the deliberately deleted temporary directory was not recreated before writing the next test's options file. The harness now recreates it only after the no-directory assertions.
+- No production source change; rerun PPPoE-MWAN and WAN teardown suite on the new SHA. No full firmware or router validation claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` stays `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Next: confirm PPPoE, VPN, IPv6 and WAN-route exact-head regressions, then continue the next independent PPP lifecycle edge.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
