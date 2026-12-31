@@ -1,3 +1,11 @@
+## 2026-12-31 — repair YAML indentation in process lifecycle workflow contract
+
+- Parent: `bb9e2144548a28678a82c6170f1edd9cb663f422`. The exact Process workflow run #52955361468 for the prior checker-contract correction failed before creating any jobs. The workflow file's Python continuation lines had lost the required YAML `run: |` indentation.
+- Restored the ten-space workflow block indentation throughout the new VLAN preflight assertion. A programmatic line-level check confirmed every inserted line remains within the YAML block. The stronger contract still checks rule validation and fail-fast before WAN quiesce, with hardware rule programming afterward, and requires the no-side-effect regression.
+- This is a follow-up to a real workflow parse failure revealed by exact-head CI. Product C/test source is unchanged; no Process regression ran on the failed SHA.
+- Parent `4c432049f83459f358fdb8a84cffc6c8937c2de3` exact push Actions were 10/10 PASS. New exact-head Process and AI handoff checks are required.
+- Local checkout/tests NOT RUN; physical router L4 NOT VERIFIED.
+
 ## 2026-12-31 — align process lifecycle source contract with VLAN preflight
 
 - Parent: `4c432049f83459f358fdb8a84cffc6c8937c2de3`. Process lifecycle run #52954506928 failed at the Python contract in “Verify LAN startup error propagation through PID 1 and LAN restart” (job #163952111643); the only failed job step was this assertion.
