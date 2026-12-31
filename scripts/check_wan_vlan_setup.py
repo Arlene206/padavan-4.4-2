@@ -1088,31 +1088,21 @@ require(wisp_publish < wisp_gate < wisp.index("return 0;", wisp_gate) and
 viptv = body(wan, "launch_viptv_wan(void)")
 iptv_start = viptv.index("/* VLAN interface for IPTV */")
 iptv_setup = viptv[iptv_start:]
-mode_read_pos = viptv.index('ret = get_nvram_int_checked_status("viptv_mode", &viptv_mode);')
-mode_error_gate_pos = viptv.index("if (ret != 0)", mode_read_pos)
-mode_error_return_pos = viptv.index("return ret;", mode_error_gate_pos)
-static_mode_gate_pos = viptv.index("if (viptv_mode == 2)", mode_error_return_pos)
-static_addr_read_pos = viptv.index('"viptv_ipaddr", viptv_addr_setting,', static_mode_gate_pos)
-static_mask_read_pos = viptv.index('"viptv_netmask",', static_addr_read_pos)
-static_pair_error_pos = viptv.index("if (ret != 0)", static_mask_read_pos)
-static_pair_return_pos = viptv.index("return ret;", static_pair_error_pos)
-static_gateway_read_pos = viptv.index('"viptv_gateway", viptv_gate_setting,', static_pair_return_pos)
-static_gateway_error_pos = viptv.index("if (ret != 0)", static_gateway_read_pos)
-static_gateway_return_pos = viptv.index("return ret;", static_gateway_error_pos)
-static_validation_pos = viptv.index("if (!wan_viptv_static_address_is_valid(", static_gateway_return_pos)
-static_addr_copy_pos = viptv.index("strcpy(viptv_addr, viptv_addr_setting);", static_validation_pos)
-static_mask_copy_pos = viptv.index("strcpy(viptv_mask, viptv_mask_setting);", static_addr_copy_pos)
-static_gateway_copy_pos = viptv.index("strcpy(viptv_gate, viptv_gate_setting);", static_mask_copy_pos)
-old_vlan_removal_pos = viptv.index("/* Remove a no-longer-used VLAN", static_gateway_copy_pos)
-require(mode_read_pos < mode_error_gate_pos < mode_error_return_pos <
-        static_mode_gate_pos < static_addr_read_pos < static_mask_read_pos <
-        static_pair_error_pos < static_pair_return_pos < static_gateway_read_pos <
-        static_gateway_error_pos < static_gateway_return_pos < static_validation_pos <
-        static_addr_copy_pos < static_mask_copy_pos < static_gateway_copy_pos <
-        old_vlan_removal_pos and
-        "!wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)" in
-        viptv[static_validation_pos:static_addr_copy_pos],
-        "static IPTV mode/address/mask/gateway must be checked, copied, validated and committed to local buffers before VLAN teardown")
+config_snapshot_pos = viptv.index("ret = wan_viptv_config_snapshot_read(")
+config_snapshot_gate = viptv.index("if (ret != 0)", config_snapshot_pos)
+config_snapshot_return = viptv.index("return ret;", config_snapshot_gate)
+static_mode_gate = viptv.index("if (config_snapshot.mode == 2)", config_snapshot_return)
+static_validation = viptv.index("if (!wan_viptv_static_address_is_valid(", static_mode_gate)
+static_address_copy = viptv.index("strcpy(viptv_addr, config_snapshot.address);", static_validation)
+static_mask_copy = viptv.index("strcpy(viptv_mask, config_snapshot.netmask);", static_address_copy)
+static_gateway_copy = viptv.index("strcpy(viptv_gate, config_snapshot.gateway);", static_mask_copy)
+old_vlan_removal_pos = viptv.index("/* Remove a no-longer-used VLAN", static_gateway_copy)
+require(config_snapshot_pos < config_snapshot_gate < config_snapshot_return <
+        static_mode_gate < static_validation < static_address_copy <
+        static_mask_copy < static_gateway_copy < old_vlan_removal_pos and
+        "!wan_viptv_static_gateway_is_valid_or_empty(config_snapshot.gateway)" in
+        viptv[static_validation:static_address_copy],
+        "static IPTV mode/address/mask/gateway must be snapshotted, validated and copied before VLAN teardown")
 for key in ("viptv_ipaddr", "viptv_netmask", "viptv_gateway"):
     assert f'nvram_safe_get("{key}")' not in viptv
 
@@ -1176,9 +1166,9 @@ require("#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)" in viptv
         "Boards without GMAC2 bridge support" in viptv_rollback,
         "IPTV rollback must compile on GMAC2 and VLAN-only boards and retain only surviving recovery interfaces")
 require("char viptv_ifname[24], viptv_addr[16], viptv_mask[16], viptv_gate[16];" in viptv and
-        "strcpy(viptv_addr, viptv_addr_setting);" in viptv and
-        "strcpy(viptv_mask, viptv_mask_setting);" in viptv and
-        "strcpy(viptv_gate, viptv_gate_setting);" in viptv and
+        "strcpy(viptv_addr, config_snapshot.address);" in viptv and
+        "strcpy(viptv_mask, config_snapshot.netmask);" in viptv and
+        "strcpy(viptv_gate, config_snapshot.gateway);" in viptv and
         "viptv_addr = nvram_safe_get" not in viptv and
         "viptv_mask = nvram_safe_get" not in viptv and
         "viptv_gate = nvram_safe_get" not in viptv,
