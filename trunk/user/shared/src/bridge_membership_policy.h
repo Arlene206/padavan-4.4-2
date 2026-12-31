@@ -2,6 +2,7 @@
 #define _BRIDGE_MEMBERSHIP_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
 #include <string.h>
 
 /*
@@ -39,6 +40,54 @@ static inline int
 bridge_batch_can_remove_created_bridge(int created_by_call, int empty_snapshot)
 {
 	return created_by_call && empty_snapshot == 1;
+}
+
+/*
+ * Roll back a completed batch in reverse construction order. Continue after
+ * individual cleanup failures and preserve the first actionable errno.
+ */
+typedef int (*bridge_batch_rollback_fn)(void *entry, void *context);
+
+static inline int
+bridge_batch_rollback_reverse(void *entries, size_t entry_size,
+			      size_t entry_count,
+			      bridge_batch_rollback_fn rollback,
+			      void *context, unsigned int *failure_count)
+{
+	unsigned char *entry_bytes = (unsigned char *)entries;
+	size_t index;
+	unsigned int failures = 0;
+	int first_failure = 0;
+
+	if (failure_count)
+		*failure_count = 0;
+	if ((!entries && entry_count != 0) || entry_size == 0 || !rollback)
+		return EINVAL;
+
+	for (index = entry_count; index > 0; --index) {
+		int status, operation_errno, normalized;
+
+		errno = 0;
+		status = rollback(entry_bytes + ((index - 1) * entry_size), context);
+		operation_errno = errno;
+		if (status == 0)
+			continue;
+
+		failures++;
+		if (status == -1)
+			normalized = operation_errno > 0 ? operation_errno : EIO;
+		else if (status < -1)
+			normalized = status == (-2147483647 - 1) ? EOVERFLOW : -status;
+		else
+			normalized = status;
+		if (first_failure == 0)
+			first_failure = normalized;
+	}
+	if (failure_count)
+		*failure_count = failures;
+	if (first_failure != 0)
+		errno = first_failure;
+	return first_failure;
 }
 
 static inline int

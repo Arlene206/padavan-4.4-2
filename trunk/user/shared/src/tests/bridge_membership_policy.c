@@ -323,6 +323,71 @@ test_m2u_repeated_target_state_is_idempotent(void)
 	assert(m2u_fast_leave == 1 && m2u_to_unicast == 1);
 }
 
+struct bridge_batch_test_entry {
+	int id;
+	int status;
+	int error_number;
+};
+
+struct bridge_batch_test_trace {
+	int ids[4];
+	unsigned int count;
+};
+
+static int
+bridge_batch_test_rollback(void *opaque, void *context)
+{
+	struct bridge_batch_test_entry *entry =
+		(struct bridge_batch_test_entry *)opaque;
+	struct bridge_batch_test_trace *trace =
+		(struct bridge_batch_test_trace *)context;
+
+	assert(trace->count < 4);
+	trace->ids[trace->count++] = entry->id;
+	errno = entry->error_number;
+	return entry->status;
+}
+
+static void
+test_bridge_batch_rollback_reverse_and_first_error(void)
+{
+	struct bridge_batch_test_entry entries[3] = {
+		{1, 0, 0}, {2, -1, EACCES}, {3, EBUSY, 0}
+	};
+	struct bridge_batch_test_trace trace = {{0}, 0};
+	unsigned int failures = 0;
+	int status;
+
+	errno = 0;
+	status = bridge_batch_rollback_reverse(
+		entries, sizeof(entries[0]), 3, bridge_batch_test_rollback,
+		&trace, &failures);
+	assert(status == EBUSY && errno == EBUSY);
+	assert(failures == 2 && trace.count == 3);
+	assert(trace.ids[0] == 3 && trace.ids[1] == 2 && trace.ids[2] == 1);
+
+	entries[2].status = -1;
+	entries[2].error_number = ENOSPC;
+	entries[1].status = EIO;
+	entries[1].error_number = 0;
+	trace.count = 0;
+	failures = 0;
+	errno = 0;
+	status = bridge_batch_rollback_reverse(
+		entries, sizeof(entries[0]), 3, bridge_batch_test_rollback,
+		&trace, &failures);
+	assert(status == ENOSPC && errno == ENOSPC);
+	assert(failures == 2 && trace.count == 3);
+	assert(trace.ids[0] == 3 && trace.ids[1] == 2 && trace.ids[2] == 1);
+
+	assert(bridge_batch_rollback_reverse(
+		NULL, sizeof(entries[0]), 0, bridge_batch_test_rollback,
+		&trace, &failures) == 0);
+	assert(bridge_batch_rollback_reverse(
+		NULL, sizeof(entries[0]), 1, bridge_batch_test_rollback,
+		&trace, &failures) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -444,6 +509,7 @@ main(void)
 		return 1;
 	}
 
+	test_bridge_batch_rollback_reverse_and_first_error();
 	test_m2u_update_snapshots_both_flags_before_mutation();
 	test_m2u_second_write_failure_restores_first_flag();
 	test_m2u_first_write_failure_restores_attempted_flag();

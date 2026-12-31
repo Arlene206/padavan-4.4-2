@@ -1098,15 +1098,16 @@ require("ownership->wan_port_detached_safe = 1" in rollback and
 
 soft_other = body(wan, "config_soft_bridges_other(")
 require("int\nconfig_soft_bridges_other(" in wan and
-        "struct soft_bridge_other_entry entries[4];" in soft_other and
+        "struct soft_bridge_other_entry *entries" in soft_other and
+        "unsigned int *entry_count_out" in soft_other and
+        "*entry_count_out = (unsigned int)entry_count;" in soft_other and
         "create_vlan_iface_tracked(" in soft_other and
         "config_soft_bridge_wan_internal(" in soft_other and
-        "rollback:" in soft_other and
-        "while (entry_count > 0)" in soft_other and
-        "rollback_soft_bridge_other_entry(&entries[--entry_count])" in soft_other and
-        "errno = saved_errno;" in soft_other and
-        "return ret;" in soft_other,
-        "additional LAN bridge setup must track and reverse the current batch")
+        "goto failed;" in soft_other and
+        "Transfer every attempted entry to config_vinet_wan()" in soft_other and
+        "rollback_soft_bridge_other_batch(" in wan and
+        "bridge_batch_rollback_reverse(" in wan,
+        "additional LAN bridge ownership must survive helper return for later WAN-step rollback")
 other_rollback = body(wan, "rollback_soft_bridge_other_entry(")
 require("static int\nrollback_soft_bridge_other_entry(" in wan and
         "bridge_batch_membership_detached_safe(" in other_rollback and
@@ -1146,12 +1147,23 @@ require("bridge_port_list_is_empty" in bridge_policy and
         "expect_batch_membership_safe(" in bridge_test and
         "expect_batch_bridge_removal(" in bridge_test,
         "batch rollback policies need empty/ownership/failure sanitizer regression coverage")
+require("bridge_batch_rollback_reverse" in bridge_policy and
+        "test_bridge_batch_rollback_reverse_and_first_error" in bridge_test and
+        "test_bridge_batch_rollback_reverse_and_first_error();" in bridge_test and
+        "trace.ids[0] == 3 && trace.ids[1] == 2 && trace.ids[2] == 1" in bridge_test and
+        "assert(status == ENOSPC && errno == ENOSPC);" in bridge_test,
+        "bridge batch reverse rollback must be tested for order, continued cleanup, and primary errno retention")
 vinet = body(wan, "config_vinet_wan(void)")
-require("ret = create_vlan_iface(" in vinet and
+require("struct soft_bridge_other_entry bridge_entries[4];" in vinet and
+        "unsigned int bridge_entry_count = 0;" in vinet and
         "ret = config_soft_bridges_other(" in vinet and
+        "bridge_entries, &bridge_entry_count)" in vinet_code and
+        "goto rollback_other_bridges;" in vinet and
+        "rollback_other_bridges:" in vinet and
+        "rollback_soft_bridge_other_batch(" in vinet and
         "ret = config_soft_bridge_wan(" in vinet and
         "return ret;" in vinet,
-        "primary WAN VLAN/bridge failures must abort config_vinet_wan")
+        "config_vinet_wan must retain additional bridge ownership and roll back the batch on later startup failure")
 viflast_publish = vinet.index('ret = set_wan_unit_value_status(0, "viflast", vlan_iflast);')
 viflast_gate = vinet.index("if (ret != 0)", viflast_publish)
 create_vlan = vinet.index("ret = create_vlan_iface(", viflast_gate)

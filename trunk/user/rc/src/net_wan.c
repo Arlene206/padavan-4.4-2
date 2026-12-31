@@ -2477,21 +2477,51 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 }
 
 static int
+rollback_soft_bridge_other_entry_callback(void *entry, void *context)
+{
+	(void)context;
+	return rollback_soft_bridge_other_entry(
+		(struct soft_bridge_other_entry *)entry);
+}
+
+static int
+rollback_soft_bridge_other_batch(struct soft_bridge_other_entry *entries,
+				 unsigned int entry_count)
+{
+	unsigned int failure_count = 0;
+	int status;
+
+	status = bridge_batch_rollback_reverse(
+		entries, sizeof(*entries), entry_count,
+		rollback_soft_bridge_other_entry_callback, NULL,
+		&failure_count);
+	if (failure_count != 0)
+		RC_WAN_LOGMESSAGE(LOGNAME,
+				 "WAN bridge batch rollback reported %u failure(s) (status=%d)",
+				 failure_count, status);
+	return status;
+}
+
+static int
 config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan,
 			  const char *wan_hwaddr, int bridge_mode,
-			  const struct wan_vlan_nvram_snapshot *snapshot)
+			  const struct wan_vlan_nvram_snapshot *snapshot,
+			  struct soft_bridge_other_entry *entries,
+			  unsigned int *entry_count_out)
 {
-	struct soft_bridge_other_entry entries[4];
 	struct soft_bridge_other_entry *entry;
 	int i, br_id, port_vid[4], port_pri[4] = {0};
-	int ret, saved_errno, port_flags, entry_count = 0;
+	int ret, port_flags, entry_count = 0;
 	char port_ifname[24];
+
+	if (!snapshot || !entries || !entry_count_out)
+		return EINVAL;
+	*entry_count_out = 0;
+	memset(entries, 0, sizeof(*entries) * 4);
 
 	for (i = 0; i < 4; i++)
 		port_vid[i] = -1;
 
-	if (!snapshot)
-		return EINVAL;
 	switch (bridge_mode) {
 	case SWAPI_WAN_BRIDGE_LAN1:
 	case SWAPI_WAN_BRIDGE_LAN1_LAN2:
@@ -2542,11 +2572,12 @@ config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan,
 		port_flags = get_interface_flags(port_ifname);
 		if (port_flags < 0 && errno != ENODEV && errno != ENXIO) {
 			ret = -1;
-			goto rollback;
+			goto failed;
 		}
 		entry->port_vlan_existed = port_flags >= 0;
 		entry->port_vlan_was_up = entry->port_vlan_existed && (port_flags & IFF_UP);
 		entry_count++;
+		*entry_count_out = (unsigned int)entry_count;
 
 		ret = create_vlan_iface_tracked(IFNAME_MAC2, port_vid[i], port_pri[i],
 						1500, wan_hwaddr, 1,
@@ -2554,7 +2585,7 @@ config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan,
 		if (ret != 0) {
 			logmessage(LOGNAME, "LAN bridge VLAN creation failed for %s (status=%d)",
 				   port_ifname, ret);
-			goto rollback;
+			goto failed;
 		}
 		ret = config_soft_bridge_wan_internal(br_id, port_vid[i], port_pri[i],
 						      port_ifname, wan_hwaddr, 0,
@@ -2563,21 +2594,15 @@ config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan,
 		if (ret != 0) {
 			logmessage(LOGNAME, "LAN bridge setup failed for %s (status=%d)",
 				   port_ifname, ret);
-			goto rollback;
+			goto failed;
 		}
 		br_id++;
 	}
 	return 0;
 
-rollback:
-	saved_errno = errno;
-	while (entry_count > 0) {
-		int rollback_status = rollback_soft_bridge_other_entry(&entries[--entry_count]);
-		if (rollback_status != 0)
-			logmessage(LOGNAME, "additional WAN bridge batch rollback incomplete (status=%d)",
-				   rollback_status);
-	}
-	errno = saved_errno;
+failed:
+	/* Transfer every attempted entry to config_vinet_wan() for one ordered rollback. */
+	*entry_count_out = (unsigned int)entry_count;
 	return ret;
 }
 #endif
@@ -2765,8 +2790,13 @@ config_vinet_wan(void)
 	const char *ifname_wan_cpu = IFNAME_MAC2;
 #endif
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	struct soft_bridge_other_entry bridge_entries[4];
+	unsigned int bridge_entry_count = 0;
 	int bridge_mode, requested_bridge_mode;
 	int bwan_isolation = SWAPI_WAN_BWAN_ISOLATION_NONE;
+	int bridge_rollback_status, bridge_failure_errno;
+
+	memset(bridge_entries, 0, sizeof(bridge_entries));
 
 	ret = get_wan_bridge_mode_status(&requested_bridge_mode);
 	if (ret != 0) {
@@ -3020,16 +3050,17 @@ config_vinet_wan(void)
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE && is_vlan_filter) {
 		ret = config_soft_bridges_other(vlan_vid[0], vlan_vid[1], pvid_wan,
-						      wan_hwaddr, bridge_mode, &snapshot);
+						      wan_hwaddr, bridge_mode, &snapshot,
+						      bridge_entries, &bridge_entry_count);
 		if (ret != 0)
-			return ret;
+			goto rollback_other_bridges;
 	}
 	if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE) {
 		ret = config_soft_bridge_wan(0, vlan_vid[0], vlan_pri, vinet_ifname, wan_hwaddr,
 					       bwan_isolation);
 		if (ret != 0) {
 			logmessage(LOGNAME, "WAN bridge brwan0 setup failed (status=%d)", ret);
-			return ret;
+			goto rollback_other_bridges;
 		}
 		snprintf(vinet_ifname, sizeof(vinet_ifname), "%s%d", BRPREFIX_WAN, 0);
 	}
@@ -3042,7 +3073,11 @@ config_vinet_wan(void)
 		if (ret != 0) {
 			logmessage(LOGNAME, "failed to enable IPv6 on WAN interface %s (status=%d)",
 				   vinet_ifname, ret);
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+			goto rollback_other_bridges;
+#else
 			return ret;
+#endif
 		}
 	}
 #endif
@@ -3051,9 +3086,27 @@ config_vinet_wan(void)
 		logmessage(LOGNAME,
 			   "cannot publish active WAN interface %s (status=%d)",
 			   vinet_ifname, ret);
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+		goto rollback_other_bridges;
+#else
 		return ret;
+#endif
 	}
 	return 0;
+
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+rollback_other_bridges:
+	bridge_failure_errno = errno > 0 ? errno :
+		wan_vlan_vid_policy_failure_errno(ret);
+	bridge_rollback_status = rollback_soft_bridge_other_batch(
+		bridge_entries, bridge_entry_count);
+	if (bridge_rollback_status != 0)
+		RC_WAN_LOGMESSAGE(LOGNAME,
+				 "WAN startup failed (status=%d); additional bridge rollback was incomplete (status=%d)",
+				 ret, bridge_rollback_status);
+	errno = bridge_failure_errno;
+	return ret;
+#endif
 }
 
 static int
