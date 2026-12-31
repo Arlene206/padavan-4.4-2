@@ -856,25 +856,59 @@ assert "3U" in pppoe_rollback
 assert "service_wait_seconds(seconds)" in net_source
 assert "kill_services(service_names, 3, 1)" in pppoe_rollback_stop
 udpxy_start = c_function_body(net_source, "start_udpxy_locked(char *wan_ifname)")
-assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," in udpxy_start
-assert '"udpxy_enable_x"' in udpxy_start
-assert "rc_wan_nvram_parse_int_value(port_text, &port)" in udpxy_start
-assert 'nvram_get_int("udpxy_enable_x")' not in udpxy_start
-checked_port = udpxy_start.index('"udpxy_enable_x"')
-port_policy_call = udpxy_start.index("iptv_proxy_enable_port_status(port, &port_enabled)")
+udpxy_snapshot_policy = (
+    root / "trunk/user/rc/src/iptv_proxy_udpxy_nvram_snapshot_policy.h"
+).read_text()
+udpxy_snapshot_test = (
+    root / "trunk/user/rc/src/tests/iptv_proxy_udpxy_nvram_snapshot_policy.c"
+).read_text()
+udpxy_snapshot_reader = c_function_body(
+    net_source, "net_iptv_proxy_udpxy_nvram_snapshot_read("
+)
+udpxy_start_compact = "".join(udpxy_start.split())
+assert "iptv_proxy_udpxy_nvram_snapshot_read(" in udpxy_snapshot_reader
+assert "net_nvram_transaction_begin" in udpxy_snapshot_reader
+assert "net_nvram_transaction_get" in udpxy_snapshot_reader
+assert "net_nvram_transaction_end" in udpxy_snapshot_reader
+initial_snapshot = udpxy_start_compact.index(
+    "net_iptv_proxy_udpxy_nvram_snapshot_read(&launch_snapshot,0)"
+)
 disabled_gate = udpxy_start.index("if (!port_enabled)")
-process_preflight = udpxy_start.index("iptv_proxy_process_presence((void *)process_name, &scan_error)")
 listener_gate = udpxy_start.index('services_protected_listener_start_status("UDPXY")')
-assert checked_port < port_policy_call < disabled_gate < listener_gate < process_preflight
-assert "cannot read IPTV proxy port selector" in udpxy_start
-assert "configured port is out of range" in udpxy_start
-assert "char port_text[16], validated_wan_ifname[16];" in udpxy_start
-assert "int port = 0, port_status, port_enabled, interface_status, listener_status;" in udpxy_start
-assert "interface_status = wan_ifname_copy(validated_wan_ifname," in udpxy_start
 interface_snapshot = udpxy_start.index("wan_ifname_copy(validated_wan_ifname,")
 interface_fail_closed = udpxy_start.index("if (interface_status != 0)")
+process_preflight = udpxy_start.index(
+    "iptv_proxy_process_presence((void *)process_name, &scan_error)"
+)
+full_snapshot = udpxy_start_compact.index(
+    "net_iptv_proxy_udpxy_nvram_snapshot_read(&launch_snapshot,1)"
+)
+clients_normalize = udpxy_start_compact.index(
+    'snprintf(udpxy_clients,sizeof(udpxy_clients),"%u"'
+)
+refresh_normalize = udpxy_start_compact.index(
+    'snprintf(udpxy_renew_period,sizeof(udpxy_renew_period),"%u"'
+)
+assert (
+    initial_snapshot < disabled_gate < listener_gate
+    < interface_snapshot < interface_fail_closed < process_preflight
+    < full_snapshot < clients_normalize < refresh_normalize
+)
+for marker in ('"udpxy_enable_x"', '"udpxy_clients"', '"udpxy_renew_period"'):
+    assert marker in udpxy_snapshot_policy, marker
+for marker in (
+    "test_full_snapshot_remains_one_generation",
+    "test_disabled_snapshot_skips_optional_options",
+    "test_msd_lite_snapshot_skips_udp_options",
+    "UDPXY transactional launch NVRAM snapshot regression: PASS",
+):
+    assert marker in udpxy_snapshot_test, marker
+assert '"udpxy_clients"' not in udpxy_start
+assert '"udpxy_renew_period"' not in udpxy_start
+assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," not in udpxy_start
+assert "char validated_wan_ifname[16];" in udpxy_start
+assert "int port = 0, port_status, port_enabled, interface_status, listener_status;" in udpxy_start
 assert "return interface_status;" in udpxy_start
-assert disabled_gate < listener_gate < interface_snapshot < interface_fail_closed < process_preflight
 assert "msd_lite_config_publish(" in udpxy_start
 assert "src_conf, msd_lite_conf, validated_wan_ifname, port" in udpxy_start
 assert '"-m", validated_wan_ifname' in udpxy_start
@@ -883,7 +917,6 @@ assert interface_fail_closed < udpxy_launch
 assert '#include "iptv_proxy_enable_port_policy.h"' in net_source
 assert 'process_name = "msd_lite";' in udpxy_start
 assert 'process_name = "udpxy";' in udpxy_start
-assert "iptv_proxy_process_presence((void *)process_name, &scan_error)" in udpxy_start
 assert "process_state == PROCESS_PRESENCE_UNKNOWN" in udpxy_start
 assert "process_state != PROCESS_PRESENCE_ABSENT" in udpxy_start
 assert 'launch_status = eval("/usr/bin/msd_lite"' in udpxy_start
@@ -988,36 +1021,78 @@ assert igmpproxy_wrapper_compact.index("net_iptv_proxy_nvram_settings_read(&sett
     igmpproxy_wrapper_compact.index("start_igmpproxy_with_settings_locked(wan_ifname,&settings,bridge_readiness_status)")
 
 xupnpd_start = c_function_body(net_source, "start_xupnpd_locked(char *wan_ifname)")
+xupnpd_snapshot_policy = (
+    root / "trunk/user/rc/src/xupnpd_nvram_settings_policy.h"
+).read_text()
+xupnpd_snapshot_test = (
+    root / "trunk/user/rc/src/tests/xupnpd_nvram_settings_policy.c"
+).read_text()
 assert "is_xupnpd_support()" not in xupnpd_start
 assert "binary_status = xupnpd_binary_support_status(&binary_supported);" in xupnpd_start
 assert "if (binary_status != 0)" in xupnpd_start
 assert "cannot inspect xupnpd executable; refusing startup" in xupnpd_start
-xupnpd_process_preflight = xupnpd_start.index(
-    "xupnpd_process_presence(NULL, &scan_error)")
-xupnpd_binary_check = xupnpd_start.index(
-    "binary_status = xupnpd_binary_support_status(&binary_supported);")
-xupnpd_binary_absent = xupnpd_start.index("if (!binary_supported)", xupnpd_binary_check)
-assert xupnpd_process_preflight < xupnpd_binary_check < xupnpd_binary_absent
-assert "char tmp1[128], tmp2[128], line[256], lan_addr[16], xport_text[16];" in xupnpd_start
-assert "rc_wan_nvram_parse_int_value(xport_text, &xport)" in xupnpd_start
-assert "xupnpd_process_presence(NULL, &scan_error)" in xupnpd_start
-assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," in xupnpd_start
-assert '"xupnpd_enable_x"' in xupnpd_start
-assert "rc_wan_nvram_parse_int_value(xport_text, &xport)" in xupnpd_start
-assert 'nvram_get_int("xupnpd_enable_x")' not in xupnpd_start
-checked_xupnpd_port = xupnpd_start.index('"xupnpd_enable_x"')
-xupnpd_port_policy_call = xupnpd_start.index("iptv_proxy_enable_port_status(xport, &xport_enabled)")
+xupnpd_snapshot_reader = c_function_body(
+    net_source, "net_xupnpd_nvram_settings_snapshot_read("
+)
+assert "xupnpd_nvram_settings_snapshot_read(" in xupnpd_snapshot_reader
+assert "net_nvram_transaction_begin" in xupnpd_snapshot_reader
+assert "net_nvram_transaction_get" in xupnpd_snapshot_reader
+assert "net_nvram_transaction_end" in xupnpd_snapshot_reader
+xupnpd_settings_snapshot = xupnpd_start.index(
+    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings)"
+)
 xupnpd_disabled_gate = xupnpd_start.index("if (!xport_enabled)")
-xupnpd_lan_snapshot = xupnpd_start.index('"lan_ipaddr_t"')
-xupnpd_preflight = xupnpd_start.index("xupnpd_process_presence(NULL, &scan_error)")
-assert checked_xupnpd_port < xupnpd_port_policy_call < xupnpd_disabled_gate
-xupnpd_listener_gate = xupnpd_start.index('services_protected_listener_start_status("XUPnPD")')
-assert xupnpd_disabled_gate < xupnpd_listener_gate < xupnpd_lan_snapshot < xupnpd_preflight
-assert "cannot read xupnpd enable-port selector" in xupnpd_start
-assert "configured port is out of range" in xupnpd_start
-assert "int i, xport = 0, xport_status, xport_enabled, has_daemon, launch_status;" in xupnpd_start
-assert 'launch_status = eval("/usr/bin/xupnpd");' in xupnpd_start
-assert 'launch_status = system("/usr/bin/xupnpd &");' in xupnpd_start
+xupnpd_listener_gate = xupnpd_start.index(
+    'services_protected_listener_start_status("XUPnPD")'
+)
+xupnpd_process_preflight = xupnpd_start.index(
+    "xupnpd_process_presence(NULL, &scan_error)"
+)
+xupnpd_binary_check = xupnpd_start.index(
+    "binary_status = xupnpd_binary_support_status(&binary_supported);"
+)
+xupnpd_binary_absent = xupnpd_start.index("if (!binary_supported)", xupnpd_binary_check)
+assert (
+    xupnpd_settings_snapshot < xupnpd_disabled_gate < xupnpd_listener_gate
+    < xupnpd_process_preflight < xupnpd_binary_check < xupnpd_binary_absent
+)
+assert "xupnpd_config_valid_interface(wan_ifname)" in xupnpd_start
+assert "memcpy(lan_addr, nvram_settings.lan_addr, sizeof(lan_addr))" in xupnpd_start
+assert "udpxy_port = nvram_settings.udpxy_port;" in xupnpd_start
+assert "udpxy_enabled = nvram_settings.udpxy_enabled;" in xupnpd_start
+assert 'char tmp1[128], tmp2[128], line[256], lan_addr[16];' in xupnpd_start
+assert "struct xupnpd_nvram_settings nvram_settings;" in xupnpd_start
+assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," not in xupnpd_start
+for key in ('"xupnpd_enable_x"', '"lan_ipaddr_t"', '"udpxy_enable_x"', '"xupnpd_udpxy"'):
+    assert key in xupnpd_snapshot_policy, key
+for marker in (
+    "iptv_proxy_enabled_ports_distinct_status",
+    "xupnpd_config_valid_ipv4",
+    "xupnpd_config_boolean_status",
+    "end_transaction(context)",
+):
+    assert marker in xupnpd_snapshot_policy, marker
+for marker in (
+    "test_all_launch_values_use_one_generation",
+    "test_disabled_service_skips_unrelated_settings",
+    "test_missing_udp_settings_preserve_legacy_defaults",
+    "test_each_required_read_failure_closes_and_invalidates",
+    "test_invalid_address_ports_and_boolean_fail_closed",
+    "test_begin_and_end_failures_are_reported",
+    "XUPnPD launch NVRAM snapshot regression: PASS",
+):
+    assert marker in xupnpd_snapshot_test, marker
+lua_udpxy = xupnpd_start.split(
+    'else if (strstr(line, "cfg.udpxy_url="))', 1
+)[1].split('else if (strstr(line, "cfg.daemon")', 1)[0]
+lua_udpxy_compact = " ".join(lua_udpxy.split())
+assert '"udpxy_enable_x"' not in lua_udpxy
+assert '"xupnpd_udpxy"' not in lua_udpxy
+assert "rc_wan_nvram_copy_value" not in lua_udpxy
+assert "if (udpxy_port > 1023 && udpxy_enabled)" in lua_udpxy
+assert "if (udpxy_port == 0)" in lua_udpxy
+assert 'nvram_safe_get("lan_ipaddr_t")' not in xupnpd_start
+xupnpd_start_compact = " ".join(xupnpd_start.split())
 xupnpd_eval = xupnpd_start.index('launch_status = eval("/usr/bin/xupnpd");')
 xupnpd_eval_normalize = xupnpd_start.index(
     "launch_status = rc_service_eval_failure_errno(launch_status, errno);",

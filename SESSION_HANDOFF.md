@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: align Process lifecycle integration checks with daemon snapshots
+
+- Parent main SHA: `552c7f9c33c8342505fc1ee495a148b88116aa8c`. For this SHA, WAN route #52971788572, XUPnPD trusted-storage #52971788672 and WAN teardown #52971788604 are confirmed PASS; Process lifecycle #52971788588 was in progress at last poll.
+- A previous Process lifecycle run on `4db222d33aa34aeb0a6a1e72a1374a237968886a` failed because the integration checker still required direct UDPXY key reads in `start_udpxy_locked()`. The same old checker expected separate XUPnPD LAN/UDPXY NVRAM reads in the daemon and Lua writer. Those values are now owned by the transaction snapshot helpers. Reworked both integration blocks to verify transaction callbacks, key ownership, generation-consistent ordering, disabled fast paths, and no per-line NVRAM reads. Added XUPnPD snapshot files to Process workflow push/PR path filters.
+- Next: check exact-head Process, WAN, XUPnPD, AI and workflow-size Actions for the checker correction; then inspect the paired XUPnPD config publish/rollback path. Router hardware L4 NOT VERIFIED; frozen backup remains untouched.
+
 ## 2026-12-31 — latest continuation: make XUPnPD launch configuration generation-consistent
 
 - Parent main SHA: `4db222d33aa34aeb0a6a1e72a1374a237968886a`. Found `start_xupnpd_locked()` reading `xupnpd_enable_x`, `lan_ipaddr_t`, `udpxy_enable_x`, and `xupnpd_udpxy` in separate transactions, including two NVRAM reads inside the staged Lua line loop. A UI save during staging could generate an HTTP port, LAN address, UDPXY URL port and integration flag from unrelated generations.

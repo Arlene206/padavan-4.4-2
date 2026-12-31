@@ -1,3 +1,9 @@
+## 2026-12-31 — update Process lifecycle contracts for transactional proxy settings
+
+- The Process lifecycle job on `4db222d33aa34aeb0a6a1e72a1374a237968886a` failed in `scripts/check_process_lifecycle_integration.py` because its UDPXY assertions still required direct `udpxy_enable_x` reads in `start_udpxy_locked()`. The XUPnPD block likewise expected direct `xupnpd_enable_x`, `lan_ipaddr_t`, `udpxy_enable_x`, and `xupnpd_udpxy` reads in `start_xupnpd_locked()` and the Lua writer.
+- Updated those contracts to verify the new transaction wrappers and policy helper ownership, key sets, preflight/launch ordering, legacy disabled behavior, and absence of NVRAM calls during Lua rendering. Added `xupnpd_nvram_settings_policy.h` and its test to Process lifecycle workflow push/PR filters.
+- On `552c7f9c33c8342505fc1ee495a148b88116aa8c`: WAN route #52971788572 PASS, XUPnPD trusted storage #52971788672 PASS, WAN teardown #52971788604 PASS; Process #52971788588 was still running at last observation. Exact-head Actions for the checker change are required; do not infer PASS.
+
 ## 2026-12-31 — capture XUPnPD's generated Lua inputs in one NVRAM transaction
 
 - Parent main SHA: `4db222d33aa34aeb0a6a1e72a1374a237968886a`. `start_xupnpd_locked()` read `xupnpd_enable_x`, `lan_ipaddr_t`, `udpxy_enable_x`, and `xupnpd_udpxy` through separate NVRAM transactions, with the latter two read while generating `cfg.udpxy_url`. A concurrent UI save could mix generations inside a pair of generated configuration files.
