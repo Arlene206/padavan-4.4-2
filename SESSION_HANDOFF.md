@@ -1,10 +1,12 @@
-## Latest continuation handoff — 2026-12-31 (Remove orphaned duplicate from PPPoE-MWAN lifecycle test)
+## Latest continuation handoff — 2026-12-30 (Fix WAN-route checker after test label expansion)
 
-- Parent `bb007d8df9895bdfa0121dee479097e1d5eab42c`; this atomic test correction removes an accidental duplicate copy of the final PPPoE-MWAN lifecycle-test section. The duplicate began with an orphaned `invalid\\nplugin bad'` fragment after the complete credential-cleanup test and left an unmatched single quote at end-of-file.
-- Exact-head push Actions on parent `bb007d8df9895bdfa0121dee479097e1d5eab42c`: six failures all stopped at the same `trunk/user/pppoe/tests/mwan_lifecycle.sh:498` unmatched-quote EOF (`WAN interface teardown #52928185576`, `WAN DHCP callback #52928185551`, `PPPoE multi-WAN #52928185465`, `IPv6 service-type #52928185479`, `WAN route #52928185440`, `XY-C1 #52928185475`). No independent product failure was reported by those jobs; XY-C1 firmware Build/TRX/artifact steps were skipped. AI handoff #52928185595, Process inventory #52928185497, 802.1x and all triggered MiniUPnP jobs passed.
-- The real line-injected-username preflight regression already exists once at lines 378–386; the trailing duplicate of that and the following VLAN/sync/symlink/non-regular cleanup tests has been removed. No production code changed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: inspect exact-head push Actions for THIS COMMIT and resolve any remaining distinct failures. Once the test suite is green, continue a separate PPPoE-MWAN lifecycle edge without re-auditing the completed configuration preflight. No local shell suite, firmware/TRX or physical-router result is claimed.
+- Parent `c1213ca82228676fc805a0c42cf6c107db42f503`; this atomic checker-only update changes the WAN-route source contract from the removed legacy NVRAM test label to the current expanded preservation-test label (result SHA: THIS COMMIT).
+- Exact-head `c1213ca82228676fc805a0c42cf6c107db42f503`: PPPoE multi-WAN lifecycle PASS; WAN DHCP callback PASS; WAN interface teardown PASS; IPv6 checked-read PASS; Process inventory PASS; AI handoff PASS; MiniUPnP and 802.1x suites PASS. WAN route #52928714385 failed only because the Python checker expected the old output string `PPPoE-MWAN checked NVRAM reads fail closed before interface and credential changes: PASS`, while the shell test now emits `PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS`. The checker now requires the latter.
+- The earlier unmatched-quote failures on `bb007d8df9895bdfa0121dee479097e1d5eab42c` were traced to a duplicated malformed tail in `mwan_lifecycle.sh`; commit `c1213ca82228676fc805a0c42cf6c107db42f503` removed it. Exact-head PPPoE lifecycle passed afterward.
+- XY-C1 run #52928714201 was PENDING at last poll; inspect its final state and exact-head Actions for this checker update. No firmware/TRX artifact or hardware result is claimed yet.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
+- Next: check WAN-route and XY-C1 results, then continue the separate PPPoE-MWAN partial-start/ownership audit.
+
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

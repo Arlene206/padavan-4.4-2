@@ -478,8 +478,8 @@ for key in (
             f"legacy NVRAM getter remains for {key}")
 require(sum(1 for line in MWAN_TEST.splitlines() if line.startswith("check_nvram_failure ")) == 8,
         "multi-WAN must inject failure for each of its eight NVRAM inputs")
-require("PPPoE-MWAN checked NVRAM reads fail closed before interface and credential changes: PASS" in MWAN_TEST,
-        "checked multi-WAN NVRAM failure regression is missing")
+require("PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS" in MWAN_TEST,
+        "checked multi-WAN NVRAM failure-preservation regression is missing")
 # Keep shell-generated PPP options consistent with the safe RC C writer.
 require(
     "umask 077" in MWAN

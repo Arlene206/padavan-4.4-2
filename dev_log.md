@@ -1,3 +1,11 @@
+## 2026-12-30 — Align WAN-route detector with expanded PPPoE preflight regression
+
+- Parent `c1213ca82228676fc805a0c42cf6c107db42f503`; atomic source-checker/log/handoff commit: THIS COMMIT.
+- Exact-head PPPoE multi-WAN lifecycle, WAN DHCP callback, WAN interface teardown, IPv6 service-type, Process lifecycle, AI handoff, and triggered MiniUPnP/802.1x workflows passed on `c1213ca82228676fc805a0c42cf6c107db42f503`. WAN route failed only in `scripts/check_pppoe_mwan_status.py`: it still required the old test output label from before the NVRAM-failure helper was expanded to exercise both preflight and normal startup while preserving prior sessions.
+- Updated that source-contract assertion to require the current test label, `PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS`. The shell suite itself completed all test cases successfully on the parent.
+- XY-C1 firmware validation `52928714201` was still in progress at last poll; no TRX/build success is claimed until its final conclusion is checked.
+- No production C or shell runtime behavior changed.
+
 ## 2026-12-31 — Remove orphaned duplicate PPPoE-MWAN lifecycle test tail
 
 - Parent `bb007d8df9895bdfa0121dee479097e1d5eab42c`; atomic shell-test + handoff/log correction: THIS COMMIT.
