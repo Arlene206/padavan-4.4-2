@@ -25,6 +25,19 @@ dhcp_wan_callback_interface_matches(const char *actual_ifname,
 		strcmp(actual_ifname, configured_transport_ifname) == 0;
 }
 
+/*
+ * IPTV uses a separately published interface (VLAN or bridge), not the
+ * ordinary WAN's ifname/ifname_t pair. A stale IPTV client must be fenced
+ * against that exact published identity before dispatching its event.
+ */
+static inline int
+dhcp_viptv_callback_interface_matches(const char *actual_ifname,
+				      const char *published_ifname)
+{
+	return dhcp_wan_callback_interface_matches(
+		actual_ifname, published_ifname, NULL);
+}
+
 /* safe_getenv() may return NULL; never pass it to strlen() unguarded. */
 static inline int
 dhcp_wan_interface_name_is_valid(const char *ifname)

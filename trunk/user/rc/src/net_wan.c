@@ -12849,14 +12849,61 @@ udhcpc_viptv_deconfig(char *man_ifname)
 	return status;
 }
 
+static int
+wan_udhcpc_viptv_callback_interface_status(const char *callback_ifname)
+{
+	char published_text[24], published_ifname[24];
+	int status;
+
+	if (!dhcp_wan_interface_name_is_valid(callback_ifname))
+		return EINVAL;
+
+	/* The IPTV client is launched on the separately published VLAN/bridge. */
+	status = rc_wan_nvram_copy_value(
+		wan_nvram_checked_get_callback, NULL, "viptv_ifname",
+		published_text, sizeof(published_text));
+	if (status != 0)
+		goto failed;
+	if (!published_text[0]) {
+		status = ENODEV;
+		goto failed;
+	}
+	status = wan_ifname_copy(
+		published_ifname, sizeof(published_ifname), published_text);
+	if (status != 0)
+		goto failed;
+	if (!dhcp_viptv_callback_interface_matches(
+		    callback_ifname, published_ifname)) {
+		status = ENODEV;
+		goto failed;
+	}
+	errno = 0;
+	return 0;
+
+failed:
+	if (status <= 0)
+		status = EIO;
+	errno = status;
+	return status;
+}
+
 int
 udhcpc_viptv_main(int argc, char **argv)
 {
-	int ret = 0;
+	int ret = 0, identity_status;
 	char *man_ifname = safe_getenv("interface");
 
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(man_ifname))
 		return EINVAL;
+
+	identity_status = wan_udhcpc_viptv_callback_interface_status(man_ifname);
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing IPTV DHCP callback on %s because the published interface identity does not match (status=%d)",
+			   man_ifname, identity_status);
+		errno = identity_status;
+		return identity_status;
+	}
 	umask(0000);
 	if (!strcmp(argv[1], "deconfig"))
 		ret = udhcpc_viptv_deconfig(man_ifname);

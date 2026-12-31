@@ -178,4 +178,28 @@ assert identity_gate < callback_body.index("umask(0000)") < callback_body.index(
 )
 assert "refusing WAN DHCP callback" in callback_body
 
+# IPTV DHCP callbacks must match their separately published VLAN/bridge
+# identity, not merely a non-empty interface environment variable.
+assert "dhcp_viptv_callback_interface_matches(" in callback_policy
+assert "test_iptv_callback_requires_published_interface_identity" in callback_test
+assert "test_iptv_callback_requires_published_interface_identity();" in callback_test
+iptv_identity_start = net_wan.index(
+    "wan_udhcpc_viptv_callback_interface_status(const char *callback_ifname)"
+)
+iptv_identity_end = net_wan.index("\n}\n", iptv_identity_start) + 2
+iptv_identity_body = " ".join(net_wan[iptv_identity_start:iptv_identity_end].split())
+assert '"viptv_ifname"' in iptv_identity_body
+assert "wan_ifname_copy(" in iptv_identity_body
+assert "dhcp_viptv_callback_interface_matches(" in iptv_identity_body
+assert "status = ENODEV;" in iptv_identity_body
+iptv_callback_start = net_wan.index("udhcpc_viptv_main(int argc, char **argv)")
+iptv_callback_end = net_wan.index("\n}\n", iptv_callback_start) + 2
+iptv_callback_body = " ".join(net_wan[iptv_callback_start:iptv_callback_end].split())
+iptv_identity_gate = iptv_callback_body.index(
+    "wan_udhcpc_viptv_callback_interface_status(man_ifname)"
+)
+assert iptv_identity_gate < iptv_callback_body.index("umask(0000)") < iptv_callback_body.index(
+    '!strcmp(argv[1], "deconfig")'
+)
+
 print("WAN interface-name bounds and PPPoE configuration/argv contracts: PASS")
