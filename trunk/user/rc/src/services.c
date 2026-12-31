@@ -6017,6 +6017,20 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status,
 		start_status = rc_service_start_status_with_errno(
 			start_status, vlmcsd_start_status, vlmcsd_start_errno);
 	}
+	{
+		int vlmcsd_dns_refresh_status, vlmcsd_dns_refresh_errno;
+
+		errno = 0;
+		vlmcsd_dns_refresh_status = restart_dhcpd();
+		vlmcsd_dns_refresh_errno = errno;
+		if (vlmcsd_dns_refresh_status != 0)
+			logmessage(LOGNAME,
+				   "DNSMasq KMS discovery refresh failed after vlmcsd startup/containment (status=%d)",
+				   vlmcsd_dns_refresh_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, vlmcsd_dns_refresh_status,
+			vlmcsd_dns_refresh_errno);
+	}
 #endif
 #if defined(APP_IPERF3)
 	{

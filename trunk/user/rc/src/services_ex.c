@@ -1103,6 +1103,7 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 #endif
 #if defined(APP_VLMCSD)
 	int vlmcsd_mode = 0;
+	int vlmcsd_running = 0;
 #endif
 	const char *storage_dir = "/etc/storage/dnsmasq";
 
@@ -1161,6 +1162,22 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 #endif
 #if defined(APP_VLMCSD)
 	vlmcsd_mode = dhcp_nvram_snapshot.vlmcsd_mode;
+	if (!is_ap_mode && vlmcsd_mode == 1) {
+		struct process_snapshot vlmcsd_snapshot;
+		enum process_presence vlmcsd_presence;
+		int vlmcsd_scan_error;
+
+		vlmcsd_presence = process_inventory_scan("vlmcsd", &vlmcsd_snapshot);
+		vlmcsd_scan_error = vlmcsd_snapshot.error > 0 ?
+			vlmcsd_snapshot.error : EIO;
+		process_snapshot_release(&vlmcsd_snapshot);
+		vlmcsd_running =
+			vlmcsd_presence == PROCESS_PRESENCE_RUNNING;
+		if (vlmcsd_presence == PROCESS_PRESENCE_UNKNOWN)
+			logmessage(LOGNAME,
+				   "cannot verify vlmcsd process state; omitting KMS DNS discovery record (errno=%d)",
+				   vlmcsd_scan_error);
+	}
 #endif
 
 #if defined(USE_IPV6)
@@ -1335,7 +1352,8 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 
 #if defined(APP_VLMCSD)
 	/* KMS discovery is DNS service state, not a DHCP lease option. */
-	if (!is_ap_mode && vlmcsd_mode == 1)
+	if (!is_ap_mode &&
+	    dnsmasq_vlmcsd_srv_record_should_publish(vlmcsd_mode, vlmcsd_running))
 		fprintf(fp, "srv-host=%s.%s,%s,%d\n", "_VLMCS", "_tcp", ipaddr, 1688);
 #endif
 

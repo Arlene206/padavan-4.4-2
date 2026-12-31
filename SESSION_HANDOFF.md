@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Main product/source baseline: e4cb2d9d734f03b53d045614aa785dff8eaab0d9 — test: align Process lifecycle WAN selector contract. Live main at this checkpoint; bounded IPv6 sysctl read retry is the active next source fix.
+- Main product/source baseline: fec90050261a341e5d6e0911f6681bb03fc3c2b4 — fix(wan): bound IPv6 sysctl read interruptions. Live main at this checkpoint; WINS/VLMCSD DNS advertisement convergence is the active source task.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,9 +13,9 @@
 
 ## Active task
 
-1. Complete the bounded EINTR fix in `bridge_ipv6_read_disable_state()`: the `/proc/sys/net/ipv6/conf/<if>/disable_ipv6` reader currently retries `read()` indefinitely when every call is interrupted.
-2. The selected slice adds an eight-retry policy helper in `bridge_ipv6_policy.h`, GNU89 regression cases for the retry limit and non-EINTR errors, and a production source-contract check. Keep the firmware reader fail-closed when the retry budget is exhausted.
-3. Inspect the replacement-SHA WAN route, WAN teardown, Process lifecycle, XY-C1 and Wireless DBDC runs. Pending Actions do not block independent work; exact-SHA MIPS build evidence is required for L3.
+1. Correct the boot ordering mismatch between DNSMasq KMS SRV publication and the later protected-listener-gated `start_vlmcsd()` decision. Initial DNSMasq startup occurs before `start_services_once()`; previously it advertised `_VLMCS._tcp` from `vlmcsd_enable=1` even when the listener was denied by firewall authorization or failed to start.
+2. The current atomic source slice ties the SRV record to a positive live-process inventory result and refreshes DNSMasq after the boot VLMCSD start/containment decision. GNU89 regression and source-contract checks cover absent/running/unknown daemon states and refresh ordering.
+3. Verify exact-head DNSMasq lifecycle and Process lifecycle Actions; then inspect runtime firewall revocation's DNS-SRV convergence. Keep the listener fail-closed policy intact.
 
 ## Verification boundary
 
@@ -32,6 +32,7 @@
 - Exact fb618da7a3faf5824fd1c6fce0d2b79793fcc9d2: WAN route #53019883920 failed at the final LAN rollback locator because it searched `goto rollback;` in a whitespace-free string.
 - Exact a7783208d5c2bef0960e1f047c7c0191ee1cd9b7: all 10 push-triggered workflows PASS, including WAN route #53020176070 and AI handoff #53020176090.
 - Exact 31c638cf10cf77372fed82579f7a11e5be83225f: 38 push runs observed; 35 completed PASS, Process lifecycle #53021012909 FAILED only at its stale `switch_config_vlan(0)` source locator, then the correction landed in e4cb2d9. WAN route #53021012984, WAN teardown #53021012479 and AI handoff #53021012917 PASS; XY-C1 #53021012828 and Wireless DBDC #53021012798 subsequently completed PASS on exact 31c638.
+- Exact fec90050261a341e5d6e0911f6681bb03fc3c2b4: WAN route #53023067827, WAN teardown #53023067674 (including bridge IPv6 GNU89/ASan/UBSan), DNSMasq lifecycle #53023067882, Process inventory/lifecycle #53023067665 and #53023067632, NVRAM transaction audit #53023067832 and AI handoff #53023067825 completed PASS. XY-C1 #53023067743 and Wireless DBDC #53023067735 remained IN_PROGRESS at the last exact-SHA query; all pending stays NOT PASS.
 - WAN teardown source check and GNU89/ASan/UBSan policy test are confirmed PASS on dde3df.
 - Parent-SHA 66d325c XY-C1 #53016574028: completed/success; Wireless DBDC #53016573961: completed/success. Do not attribute those run states to the current docs/checker SHA.
 - The source fix compiled and passed the shared bridge-membership regression under GNU89 -Wall -Wextra -Werror -fsanitize=address,undefined in Actions. No local checkout is mounted; no local Python run is claimed. Firmware artifact/TRX L3 and hardware L4 remain NOT VERIFIED.
@@ -39,7 +40,8 @@
 
 ## Completed work to avoid repeating
 
-- The Process lifecycle LAN/WAN restart contract now asserts the result-returning `switch_config_vlan_with_result(0, &switch_bridge_mode)` call and verifies that the selector is passed to `config_soft_bridge_lan()`. It landed in e4cb2d9; exact Process run #53022722816 was IN_PROGRESS at the last check.
+- The Process lifecycle LAN/WAN restart contract now asserts the result-returning `switch_config_vlan_with_result(0, &switch_bridge_mode)` call and verifies that the selector is passed to `config_soft_bridge_lan()`. It landed in e4cb2d9; its exact Process run #53022722816 was later CANCELLED by the following main push, not PASS.
+- The IPv6 sysctl read loop now uses an eight-retry EINTR budget with GNU89 regression coverage and a source contract. Commit fec900 passed exact-SHA WAN teardown #53023067674 and WAN route #53023067827.
 
 - switch_config_vlan_with_result() returns the bridge selector applied by the hardware. The full WAN restart checks its status and passes the same selector to config_soft_bridge_lan().
 - config_soft_bridge_lan() reads a coherent later NVRAM snapshot and rejects selector mismatch before interface probe or topology mutation.
@@ -51,8 +53,8 @@
 
 ## Exact first action for the next GPT
 
-1. Check exact-head WAN route and WAN teardown GNU89/ASan/UBSan regression runs for the bounded IPv6 sysctl reader; also resolve Process #53022722816 and inspect the same source SHA's XY-C1 / Wireless DBDC runs.
-2. If any relevant run fails, inspect its first causal log and repair the checker/source as appropriate. Continue a separate safe stability slice rather than waiting on PENDING jobs.
+1. Query the exact current main SHA's DNSMasq lifecycle and Process lifecycle Actions for the VLMCSD live-process SRV gate and post-start refresh. Inspect failures at their first causal log; do not treat pending as PASS.
+2. Continue with runtime firewall-revocation DNS-SRV convergence once those checks pass; retain the protected-listener fail-closed authorization gates.
 3. No local checkout or local C/Python execution is available. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED until exact-source Build + TRX + artifact and hardware evidence exist.
 
 ## Mandatory handoff checkpoint

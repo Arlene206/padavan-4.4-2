@@ -1264,6 +1264,17 @@ test_split_dns_snapshot_rejects_oversized_domain_and_server_lists(void)
 }
 
 
+static void
+test_vlmcsd_srv_record_requires_live_daemon(void)
+{
+	assert(dnsmasq_vlmcsd_srv_record_should_publish(1, 1) == 1);
+	assert(dnsmasq_vlmcsd_srv_record_should_publish(0, 1) == 0);
+	assert(dnsmasq_vlmcsd_srv_record_should_publish(1, 0) == 0);
+	/* Unknown process inventory and noncanonical NVRAM selectors fail closed. */
+	assert(dnsmasq_vlmcsd_srv_record_should_publish(1, -1) == 0);
+	assert(dnsmasq_vlmcsd_srv_record_should_publish(2, 1) == 0);
+}
+
 int
 main(void)
 {
@@ -1292,6 +1303,7 @@ main(void)
 	test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features();
 	test_vlmcsd_selector_is_snapshotted_without_dhcp_server();
 	test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled();
+	test_vlmcsd_srv_record_requires_live_daemon();
 	test_dhcp_snapshot_feature_selector_errors_close_and_clear();
 	test_dnsmasq_startup_snapshot_uses_one_transaction_for_v4_v6_and_static_hosts();
 	test_dnsmasq_startup_snapshot_invalid_v6_clears_all_and_closes();

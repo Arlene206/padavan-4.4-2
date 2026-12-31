@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
+BOOT_SERVICES = (ROOT / "trunk/user/rc/src/services.c").read_text()
 POLICY = (ROOT / "trunk/user/rc/src/dnsmasq_nvram_option_policy.h").read_text()
 TEST = (ROOT / "trunk/user/rc/src/tests/dnsmasq_nvram_option_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
@@ -155,7 +156,16 @@ assert "test_vlmcsd_selector_is_snapshotted_without_dhcp_server" in TEST
 assert "test_vlmcsd_selector_is_snapshotted_without_dhcp_server();" in TEST
 assert "test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled" in TEST
 assert "test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled();" in TEST
-assert "if(!is_ap_mode&&vlmcsd_mode==1)" in compact
+assert 'process_inventory_scan("vlmcsd", &vlmcsd_snapshot)' in prepare
+assert "vlmcsd_presence == PROCESS_PRESENCE_RUNNING" in prepare
+assert "dnsmasq_vlmcsd_srv_record_should_publish(vlmcsd_mode,vlmcsd_running)" in compact
+assert "test_vlmcsd_srv_record_requires_live_daemon" in TEST
+assert "test_vlmcsd_srv_record_requires_live_daemon();" in TEST
+vlmcsd_boot = function_body(BOOT_SERVICES, "start_services_once(")
+assert vlmcsd_boot.index("vlmcsd_start_status = start_vlmcsd();") < vlmcsd_boot.index(
+    "vlmcsd_dns_refresh_status = restart_dhcpd()"
+)
+assert "vlmcsd_dns_refresh_status" in vlmcsd_boot
 assert compact.index("srv-host=%s.%s,%s,%d") < compact.index("is_dhcp_used=0;if(i_dhcp_enable){")
 assert '#include "samba_config_mode_policy.h"' in POLICY
 assert snapshot_call < fill_static

@@ -12,6 +12,14 @@
 #include "lan_addr6_reload_policy.h"
 #include "dnsmasq_static_host_nvram_policy.h"
 
+/* A DNS SRV record must not outlive or precede its actual KMS listener. */
+static inline int
+dnsmasq_vlmcsd_srv_record_should_publish(int configured_mode,
+                                          int daemon_running)
+{
+	return configured_mode == 1 && daemon_running == 1;
+}
+
 /*
  * nvram_get_checked() returns 1 for a present value, 0 for a missing key,
  * and -1 for a backend/read/close failure. Preserve nvram_match(..., "1")

@@ -1,3 +1,9 @@
+## 2026-12-31 — publish KMS DNS discovery only for a live VLMCSD daemon
+
+- Parent main: `fec90050261a341e5d6e0911f6681bb03fc3c2b4`. Review found `init_router()` starts DNSMasq before `start_services_once()`, but DNSMasq emitted `_VLMCS._tcp` whenever `vlmcsd_enable == 1`. The later boot path can intentionally skip `start_vlmcsd()` when protected-listener firewall authorization is denied, or the launch can fail; that left a DNS SRV record advertising an unavailable local KMS service.
+- Added a strict policy helper and GNU89 unit cases requiring both the canonical enabled selector and a positive live process-inventory result. DNSMasq now suppresses the optional record for absent/unknown daemon state; after the boot start/containment decision, `start_services_once()` refreshes DNSMasq so the final config reflects whether VLMCSD actually started. Explicit VLMCSD RC restart already refreshes DNSMasq after the service transition.
+- Updated the existing DNSMasq source checker to enforce the live-process gate and post-start refresh ordering. Local compile/Python execution is unavailable and not claimed. Exact replacement-SHA DNSMasq and Process Actions are required; runtime firewall-revocation refresh remains the next narrow review. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — bound EINTR retries in the IPv6 sysctl snapshot reader
 
 - Parent main: `e4cb2d9d734f03b53d045614aa785dff8eaab0d9`. Review found `bridge_ipv6_read_disable_state()` used an unbounded `do/while (errno == EINTR)` around the procfs `read()`; a sustained signal stream could trap LAN/WAN bridge setup indefinitely before topology mutation.
