@@ -2368,7 +2368,11 @@ service_lifecycle_read_pidfile(void *context, const char *path,
 			       const char *process_name,
 			       struct process_identity *identity)
 {
-	(void)context;
+	const char *expected_argv2 = (const char *)context;
+
+	if (expected_argv2)
+		return process_pidfile_read_identity_argv2(
+			path, process_name, expected_argv2, identity);
 	return process_pidfile_read_identity(path, process_name, identity);
 }
 
@@ -2455,6 +2459,72 @@ signal_services_with_pidfiles(const char *pidfile_paths[],
 				   "identity-bound PID-file notification %d for %s (%s) incomplete (status=%d, errno=%d)",
 				   signal_number, pidfile_process_name, pidfile_paths[i],
 				   result, saved_errno);
+	}
+	service_lifecycle_release_targets(targets, count);
+	errno = saved_errno;
+	return result;
+}
+
+
+int
+signal_services_with_pidfiles_argv2(const char *pidfile_paths[],
+				     const char *pidfile_process_name,
+				     const char *expected_argv2,
+				     int signal_number)
+{
+	static const struct service_lifecycle_ops ops = {
+		service_lifecycle_scan,
+		service_lifecycle_validate,
+		service_lifecycle_send_signal,
+		service_lifecycle_sleep,
+		service_lifecycle_read_pidfile
+	};
+	struct service_lifecycle_target *targets;
+	size_t count = 0, i;
+	enum service_lifecycle_result result;
+	int saved_errno;
+
+	if (!pidfile_paths || !pidfile_process_name || !*pidfile_process_name ||
+	    !expected_argv2 || !*expected_argv2 ||
+	    !service_lifecycle_notification_allowed(signal_number)) {
+		errno = EINVAL;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	while (pidfile_paths[count])
+		count++;
+	if (count == 0) {
+		errno = 0;
+		return SERVICE_LIFECYCLE_STOPPED;
+	}
+	if (count > (size_t)-1 / sizeof(*targets)) {
+		errno = EOVERFLOW;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	targets = (struct service_lifecycle_target *)calloc(count, sizeof(*targets));
+	if (!targets) {
+		errno = ENOMEM;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+	for (i = 0; i < count; i++) {
+		if (!pidfile_paths[i][0]) {
+			service_lifecycle_release_targets(targets, count);
+			errno = EINVAL;
+			return SERVICE_LIFECYCLE_FAILED;
+		}
+		targets[i].name = pidfile_process_name;
+		targets[i].pidfile = pidfile_paths[i];
+	}
+
+	errno = 0;
+	result = service_lifecycle_notify_targets(
+		targets, count, &ops, (void *)expected_argv2, signal_number);
+	saved_errno = service_lifecycle_result_errno(result, errno);
+	if (result != SERVICE_LIFECYCLE_STOPPED) {
+		for (i = 0; i < count; i++)
+			logmessage(LOGNAME,
+				   "identity-bound PID-file notification %d for %s (%s, argv[2]=%s) incomplete (status=%d, errno=%d)",
+				   signal_number, pidfile_process_name, pidfile_paths[i],
+				   expected_argv2, result, saved_errno);
 	}
 	service_lifecycle_release_targets(targets, count);
 	errno = saved_errno;
@@ -2575,6 +2645,83 @@ static int
 create_file_close_adapter(int fd)
 {
 	return close(fd);
+}
+
+
+int
+kill_services_with_pidfiles_argv2(char *svc_name[],
+				   const char *pidfile_paths[],
+				   const char *pidfile_process_name,
+				   const char *expected_argv2,
+				   int pidfile_force_only, int wtimeout,
+				   int forcekill)
+{
+	static const struct service_lifecycle_ops ops = {
+		service_lifecycle_scan,
+		service_lifecycle_validate,
+		service_lifecycle_send_signal,
+		service_lifecycle_sleep,
+		service_lifecycle_read_pidfile
+	};
+	struct service_lifecycle_target *targets;
+	size_t service_count = 0, pidfile_count = 0, count, i;
+	enum service_lifecycle_result result;
+	int saved_errno;
+
+	if ((!svc_name && !pidfile_paths) ||
+	    !expected_argv2 || !*expected_argv2) {
+		errno = EINVAL;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	while (svc_name && svc_name[service_count] && *svc_name[service_count])
+		service_count++;
+	while (pidfile_paths && pidfile_paths[pidfile_count])
+		pidfile_count++;
+	if (pidfile_count && (!pidfile_process_name || !*pidfile_process_name)) {
+		errno = EINVAL;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	if (service_count > (size_t)-1 - pidfile_count) {
+		errno = EOVERFLOW;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	count = service_count + pidfile_count;
+	if (count == 0) {
+		errno = 0;
+		return SERVICE_LIFECYCLE_STOPPED;
+	}
+	if (count > (size_t)-1 / sizeof(*targets)) {
+		errno = EOVERFLOW;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	targets = (struct service_lifecycle_target *)calloc(count, sizeof(*targets));
+	if (!targets) {
+		errno = ENOMEM;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+	for (i = 0; i < service_count; i++)
+		targets[i].name = svc_name[i];
+	for (i = 0; i < pidfile_count; i++) {
+		if (!pidfile_paths[i] || !*pidfile_paths[i]) {
+			service_lifecycle_release_targets(targets, count);
+			errno = EINVAL;
+			return SERVICE_LIFECYCLE_FAILED;
+		}
+		targets[service_count + i].name = pidfile_process_name;
+		targets[service_count + i].pidfile = pidfile_paths[i];
+		targets[service_count + i].force_only = pidfile_force_only;
+	}
+	errno = 0;
+	result = service_lifecycle_stop_targets(
+		targets, count, &ops, (void *)expected_argv2, wtimeout, forcekill);
+	saved_errno = service_lifecycle_result_errno(result, errno);
+	if (result != SERVICE_LIFECYCLE_STOPPED)
+		logmessage(LOGNAME,
+			   "interface-scoped service/PID-file stop transaction incomplete (argv[2]=%s, status=%d)",
+			   expected_argv2, result);
+	service_lifecycle_release_targets(targets, count);
+	errno = saved_errno;
+	return result;
 }
 
 int

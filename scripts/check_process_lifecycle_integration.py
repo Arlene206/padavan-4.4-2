@@ -197,6 +197,9 @@ process_readdir_test = (root / "trunk/user/shared/src/tests/process_readdir_poli
 process_inventory = (root / "trunk/user/shared/src/process_inventory.c").read_text()
 process_inventory_header = (root / "trunk/user/shared/src/process_inventory.h").read_text()
 process_inventory_test = (root / "trunk/user/shared/src/tests/process_inventory.c").read_text()
+process_pidfile_source = (root / "trunk/user/shared/src/process_pidfile.c").read_text()
+process_pidfile_header = (root / "trunk/user/shared/src/process_pidfile.h").read_text()
+process_pidfile_test = (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 pids_presence_policy = (root / "trunk/user/shared/src/pids_presence_policy.h").read_text()
 pids_presence_test = (root / "trunk/user/shared/src/tests/pids_presence_policy.c").read_text()
 common_ex = (root / "trunk/user/rc/src/common_ex.c").read_text()
@@ -288,6 +291,28 @@ assert "test_pidfile_unknown_blocks_entire_preflight" in lifecycle_test
 assert "test_force_only_pidfile_target_skips_term_and_joins_kill" in lifecycle_test
 assert "signal_services_by_identity" in rc_header
 assert "signal_services_with_pidfiles" in rc_header
+assert "signal_services_with_pidfiles_argv2" in rc_header
+assert "kill_services_with_pidfiles_argv2" in rc_header
+assert "process_pidfile_read_identity_argv2" in process_pidfile_header
+assert "process_pidfile_read_identity_argv2_with_ops" in process_pidfile_header
+assert "process_identity_argv2_matches" in process_pidfile_source
+assert "test_process_pidfile_argv2_scopes_interface_identity" in process_pidfile_test
+assert '"eth3"' in process_pidfile_test and '"br0"' in process_pidfile_test
+selector_read = c_function_body(common_ex, "service_lifecycle_read_pidfile(")
+assert "if (expected_argv2)" in selector_read
+assert "process_pidfile_read_identity_argv2(" in selector_read
+selector_notification = c_function_body(
+    common_ex, "signal_services_with_pidfiles_argv2("
+)
+selector_notification_compact = " ".join(selector_notification.split())
+assert "service_lifecycle_notify_targets(" in selector_notification_compact
+assert "(void *)expected_argv2" in selector_notification_compact
+selector_stopper = c_function_body(
+    common_ex, "kill_services_with_pidfiles_argv2("
+)
+selector_stopper_compact = " ".join(selector_stopper.split())
+assert "service_lifecycle_stop_targets(" in selector_stopper_compact
+assert "(void *)expected_argv2" in selector_stopper_compact
 assert "service_lifecycle_notify(svc_name, signal_number, &ops, NULL)" in common_ex
 identity_notification = c_function_body(common_ex, "signal_services_by_identity(")
 identity_notification_compact = " ".join(identity_notification.split())
@@ -2581,7 +2606,7 @@ wan_wait_restore = wan_stop_compact.index(
 wan_wait_return = wan_stop_compact.index("returnstatus;", wan_wait_restore)
 assert wan_wait_log < wan_wait_restore < wan_wait_return
 assert "kill_pidfile(" not in net_wan_dhcp[net_wan_dhcp.index("static int\nstop_udhcpc_pidfile"):]
-lan_dhcp_noforce_stop = 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)'
+lan_dhcp_noforce_stop = 'kill_services_with_pidfiles_argv2(NULL, pidfiles, "udhcpc", IFNAME_BR, 0, 30, 0)'
 lan_daemon_stop = "kill_services(svcs, 3, 1)"
 assert "ap_dhcp_stop_status = stop_udhcpc_lan();" in lan_stop
 assert lan_daemon_stop in lan_stop
@@ -2594,9 +2619,10 @@ assert lan_pause_call < lan_pause_failure < lan_pause_return < lan_dhcp_stop_cal
 assert lan_stop.index("ap_dhcp_stop_status = stop_udhcpc_lan();") < lan_stop.index(lan_daemon_stop)
 lan_pidfile_stop = net_lan_dhcp.split("stop_udhcpc_lan(void)", 1)[1].split("\n}", 1)[0]
 assert '"/var/run/udhcpc_lan.pid"' in lan_pidfile_stop
-assert 'process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2)' in lan_pidfile_stop
+assert 'signal_services_with_pidfiles_argv2(\n\t\tpidfiles, "udhcpc", IFNAME_BR, SIGUSR2)' in lan_pidfile_stop
 assert lan_dhcp_noforce_stop in lan_pidfile_stop
-assert "signal_errno != ENOENT && signal_errno != ESRCH" in lan_pidfile_stop
+assert "signal_errno != ENOENT && signal_errno != ESRCH" not in lan_pidfile_stop
+assert "interface-scoped PID identity is unknown" in lan_pidfile_stop
 lan_abort = lan_stop.index("if (status != 0)")
 lan_resume = lan_stop.index("notify_run_detect_internet(2)", lan_abort)
 lan_return = lan_stop.index("return status;", lan_resume)
@@ -2943,29 +2969,29 @@ assert "if (is_ap_mode && rc_lan_ap_teardown_recovery_required(" in lan_stop_tra
 lan_stop_compact = "".join(lan_stop_transaction.split())
 assert "teardown_status=lan_ap_teardown_abort_restore(teardown_status," in lan_stop_compact
 lan_dhcp_stop = net_lan_dhcp.split("stop_udhcpc_lan(void)", 1)[1].split("\n}\n", 1)[0]
-lan_release = lan_dhcp_stop.index('process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2)')
+lan_release = lan_dhcp_stop.index("signal_services_with_pidfiles_argv2(")
 lan_compact_stop = "".join(lan_dhcp_stop.split())
 lan_signal_errno_capture = lan_compact_stop.index(
     "signal_errno=errno>0?errno:EIO;"
 )
 lan_signal_log = lan_compact_stop.index(
-    "refusingLANDHCPstop:PIDidentityisunknown(errno=%d)", lan_signal_errno_capture
+    "refusingLANDHCPstop:interface-scopedPIDidentityisunknown(errno=%d)", lan_signal_errno_capture
 )
 lan_signal_restore = lan_compact_stop.index(
     "rc_service_lifecycle_restore_errno(signal_errno);", lan_signal_log
 )
 lan_signal_return = lan_compact_stop.index("return-1;", lan_signal_restore)
 assert (
-    lan_compact_stop.index('signal_status=process_pidfile_signal(pidfiles[0],"udhcpc",SIGUSR2)')
+    lan_compact_stop.index('signal_status=signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",IFNAME_BR,SIGUSR2)')
     < lan_signal_errno_capture
     < lan_signal_log
     < lan_signal_restore
     < lan_signal_return
 )
-lan_identity_gate = lan_dhcp_stop.index("signal_errno != ENOENT && signal_errno != ESRCH")
+assert "signal_errno != ENOENT && signal_errno != ESRCH" not in lan_dhcp_stop
 lan_release_wait = lan_dhcp_stop.index("service_wait_microseconds(300000U)")
-lan_noforce_stop = lan_dhcp_stop.index('kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)')
-assert lan_release < lan_identity_gate < lan_release_wait < lan_noforce_stop
+lan_noforce_stop = lan_dhcp_stop.index('kill_services_with_pidfiles_argv2(NULL, pidfiles, "udhcpc", IFNAME_BR, 0, 30, 0)')
+assert lan_release < lan_release_wait < lan_noforce_stop
 assert "if (wait_status != 0)" in lan_dhcp_stop
 assert "refusing LAN DHCP stop: deconfig grace wait failed" in lan_dhcp_stop
 assert "usleep(300000)" not in lan_dhcp_stop

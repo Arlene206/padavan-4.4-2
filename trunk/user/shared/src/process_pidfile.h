@@ -19,6 +19,13 @@ int process_pidfile_parse_link_record(const char *text, size_t length,
 enum process_presence process_pidfile_read_identity(const char *path,
 						    const char *process_name,
 						    struct process_identity *identity);
+
+/* Select one argv[2] instance while retaining fail-closed PID-file authority. */
+enum process_presence
+process_pidfile_read_identity_argv2(const char *path,
+				    const char *process_name,
+					    const char *expected_argv2,
+					    struct process_identity *identity);
 /*
  * Verify every path against one process inventory snapshot. Returns RUNNING
  * only if all identities are live, ABSENT if any are confirmed absent, and
@@ -31,6 +38,12 @@ process_pidfile_read_identity_set(const char *const pidfile_paths[],
 				  int *scan_error);
 #ifdef PROCESS_PIDFILE_TESTING
 /* Deterministic host regression seam; production callers use the wrapper above. */
+enum process_presence
+process_pidfile_read_identity_argv2_with_ops(
+	const char *path, const char *process_name, const char *expected_argv2,
+	struct process_identity *identity,
+	const struct process_inventory_ops *ops, void *context);
+
 enum process_presence
 process_pidfile_read_identity_set_with_ops(
 	const char *const pidfile_paths[], size_t path_count,

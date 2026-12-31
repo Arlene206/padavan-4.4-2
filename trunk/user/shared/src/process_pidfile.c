@@ -500,6 +500,239 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 	return state;
 }
 
+
+static int
+process_pidfile_snapshot_has_argv2(const struct process_snapshot *snapshot,
+				   const char *expected_argv2)
+{
+	size_t i;
+
+	if (!snapshot || !expected_argv2 || !*expected_argv2)
+		return 0;
+	for (i = 0; i < snapshot->count; i++) {
+		if (process_identity_argv2_matches(&snapshot->items[i],
+						  expected_argv2))
+			return 1;
+	}
+	return 0;
+}
+
+static enum process_presence
+process_pidfile_read_identity_argv2_internal(
+	const char *path, const char *process_name, const char *expected_argv2,
+	struct process_identity *identity,
+	const struct process_inventory_ops *ops, void *context)
+{
+	struct process_snapshot snapshot, recheck_snapshot;
+	enum process_presence state, validation_state;
+	pid_t pid = 0, current_pid = 0;
+	unsigned long long start_time = 0, current_start_time = 0;
+	int read_result, read_error = 0, saved_errno;
+	int target_index = -1;
+	size_t i;
+
+	if (!path || !*path || !process_name || !*process_name ||
+	    !expected_argv2 || !*expected_argv2 || !identity) {
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	errno = 0;
+	read_result = process_pidfile_read(path, &pid, &start_time);
+	if (read_result != 0) {
+		read_error = errno > 0 ? errno : EIO;
+		if (read_error != ENOENT) {
+			errno = read_error;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+	}
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	state = ops ?
+		process_inventory_scan_with_ops(process_name, &snapshot, ops, context) :
+		process_inventory_scan(process_name, &snapshot);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		saved_errno = snapshot.error > 0 ? snapshot.error :
+			(errno > 0 ? errno : EIO);
+		process_snapshot_release(&snapshot);
+		errno = saved_errno;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if ((state != PROCESS_PRESENCE_RUNNING &&
+	     state != PROCESS_PRESENCE_ABSENT) ||
+	    (state == PROCESS_PRESENCE_RUNNING &&
+	     (snapshot.count == 0 || !snapshot.items)) ||
+	    (state == PROCESS_PRESENCE_ABSENT &&
+	     (snapshot.count != 0 || snapshot.items != NULL))) {
+		process_snapshot_release(&snapshot);
+		errno = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	/* Ignore other interfaces, but never ignore an unowned target instance. */
+	for (i = 0; i < snapshot.count; i++) {
+		if (!process_identity_argv2_matches(&snapshot.items[i],
+						   expected_argv2))
+			continue;
+		if (read_result != 0) {
+			saved_errno = EAGAIN;
+			goto unknown_snapshot;
+		}
+		if (snapshot.items[i].pid == pid) {
+			if (snapshot.items[i].start_time != start_time) {
+				saved_errno = EAGAIN;
+				goto unknown_snapshot;
+			}
+			target_index = (int)i;
+			break;
+		}
+	}
+	if (target_index < 0) {
+		if (process_pidfile_snapshot_has_argv2(&snapshot, expected_argv2)) {
+			saved_errno = EAGAIN;
+			goto unknown_snapshot;
+		}
+	} else {
+		validation_state = ops ?
+			process_identity_validate_with_ops(
+				process_name, &snapshot.items[target_index], ops, context) :
+			process_identity_validate(
+				process_name, &snapshot.items[target_index]);
+		if (validation_state == PROCESS_PRESENCE_UNKNOWN) {
+			saved_errno = errno > 0 ? errno : EIO;
+			goto unknown_snapshot;
+		}
+		if (validation_state == PROCESS_PRESENCE_RUNNING) {
+			if (process_pidfile_read(path, &current_pid,
+						 &current_start_time) != 0) {
+				saved_errno = errno > 0 ? errno : EIO;
+				if (saved_errno == ENOENT)
+					saved_errno = EAGAIN;
+				goto unknown_snapshot;
+			}
+			if (process_pidfile_target_matches(
+				    pid, start_time, current_pid,
+				    current_start_time) != 0) {
+				saved_errno = errno > 0 ? errno : EAGAIN;
+				goto unknown_snapshot;
+			}
+			validation_state = ops ?
+				process_identity_validate_with_ops(
+					process_name, &snapshot.items[target_index],
+					ops, context) :
+				process_identity_validate(
+					process_name, &snapshot.items[target_index]);
+			if (validation_state == PROCESS_PRESENCE_UNKNOWN) {
+				saved_errno = errno > 0 ? errno : EIO;
+				goto unknown_snapshot;
+			}
+			if (validation_state == PROCESS_PRESENCE_RUNNING) {
+				*identity = snapshot.items[target_index];
+				process_snapshot_release(&snapshot);
+				errno = 0;
+				return PROCESS_PRESENCE_RUNNING;
+			}
+			if (validation_state != PROCESS_PRESENCE_ABSENT) {
+				saved_errno = EIO;
+				goto unknown_snapshot;
+			}
+		} else if (validation_state != PROCESS_PRESENCE_ABSENT) {
+			saved_errno = EIO;
+			goto unknown_snapshot;
+		}
+	}
+
+	/* Confirm both the selected interface and the PID-file authority. */
+	process_snapshot_release(&snapshot);
+	memset(&recheck_snapshot, 0, sizeof(recheck_snapshot));
+	state = ops ?
+		process_inventory_scan_with_ops(
+			process_name, &recheck_snapshot, ops, context) :
+		process_inventory_scan(process_name, &recheck_snapshot);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		saved_errno = recheck_snapshot.error > 0 ? recheck_snapshot.error :
+			(errno > 0 ? errno : EIO);
+		process_snapshot_release(&recheck_snapshot);
+		errno = saved_errno;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if ((state != PROCESS_PRESENCE_RUNNING &&
+	     state != PROCESS_PRESENCE_ABSENT) ||
+	    (state == PROCESS_PRESENCE_RUNNING &&
+	     (recheck_snapshot.count == 0 || !recheck_snapshot.items)) ||
+	    (state == PROCESS_PRESENCE_ABSENT &&
+	     (recheck_snapshot.count != 0 || recheck_snapshot.items != NULL))) {
+		process_snapshot_release(&recheck_snapshot);
+		errno = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (process_pidfile_snapshot_has_argv2(
+		    &recheck_snapshot, expected_argv2)) {
+		process_snapshot_release(&recheck_snapshot);
+		errno = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	process_snapshot_release(&recheck_snapshot);
+
+	if (read_result != 0) {
+		if (process_pidfile_read(path, &current_pid,
+					 &current_start_time) == 0) {
+			errno = EAGAIN;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		saved_errno = errno > 0 ? errno : EIO;
+		if (saved_errno != ENOENT) {
+			errno = saved_errno;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+	} else {
+		if (process_pidfile_read(path, &current_pid,
+					 &current_start_time) != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			if (saved_errno == ENOENT)
+				saved_errno = EAGAIN;
+			errno = saved_errno;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		if (process_pidfile_target_matches(
+			    pid, start_time, current_pid, current_start_time) != 0)
+			return PROCESS_PRESENCE_UNKNOWN;
+	}
+	errno = 0;
+	return PROCESS_PRESENCE_ABSENT;
+
+unknown_snapshot:
+	process_snapshot_release(&snapshot);
+	errno = saved_errno > 0 ? saved_errno : EIO;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
+enum process_presence
+process_pidfile_read_identity_argv2(const char *path,
+				    const char *process_name,
+				    const char *expected_argv2,
+				    struct process_identity *identity)
+{
+	return process_pidfile_read_identity_argv2_internal(
+		path, process_name, expected_argv2, identity, NULL, NULL);
+}
+
+#ifdef PROCESS_PIDFILE_TESTING
+enum process_presence
+process_pidfile_read_identity_argv2_with_ops(
+	const char *path, const char *process_name, const char *expected_argv2,
+	struct process_identity *identity,
+	const struct process_inventory_ops *ops, void *context)
+{
+	if (!ops) {
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	return process_pidfile_read_identity_argv2_internal(
+		path, process_name, expected_argv2, identity, ops, context);
+}
+#endif
+
 static enum process_presence
 process_pidfile_read_identity_set_internal(
 	const char *const pidfile_paths[], size_t path_count,

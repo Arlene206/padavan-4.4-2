@@ -942,6 +942,96 @@ pidfile_identity_test_rewrite_record(const char *path, pid_t pid,
 	assert(close(fd) == 0);
 }
 
+
+static void
+pidfile_identity_fake_process_set_argv(
+	struct pidfile_identity_fake_process *process,
+	const char *argv0, const char *argv1, const char *argv2)
+{
+	const char *arguments[3];
+	size_t lengths[3];
+	size_t offset = 0;
+	int i;
+
+	assert(process != NULL && argv0 != NULL && argv1 != NULL &&
+	       argv2 != NULL);
+	arguments[0] = argv0;
+	arguments[1] = argv1;
+	arguments[2] = argv2;
+	for (i = 0; i < 3; i++) {
+		lengths[i] = strlen(arguments[i]) + 1;
+		assert(lengths[i] <= sizeof(process->cmdline) - offset);
+		memcpy(process->cmdline + offset, arguments[i], lengths[i]);
+		offset += lengths[i];
+	}
+	process->cmdline_length = offset;
+}
+
+static void
+test_process_pidfile_argv2_scopes_interface_identity(void)
+{
+	char pidfile_path[] = "/tmp/process-pidfile-argv2.XXXXXX";
+	struct pidfile_identity_fake_context fake;
+	struct process_identity identity;
+	enum process_presence state;
+	char record[64];
+	int fd, length;
+
+	fd = mkstemp(pidfile_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(pidfile_path) == 0);
+
+	pidfile_identity_fake_init(&fake, (pid_t)4321, "udhcpc",
+				   "/sbin/udhcpc", 98765ULL);
+	pidfile_identity_fake_process_set_argv(
+		&fake.process, "/sbin/udhcpc", "-i", "eth3");
+
+	/* A WAN udhcpc must not block LAN teardown when its PID file is absent. */
+	errno = EINTR;
+	state = process_pidfile_read_identity_argv2_with_ops(
+		pidfile_path, "udhcpc", "br0", &identity,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_ABSENT);
+	assert(errno == 0);
+	assert(fake.inventory_scans == 2);
+
+	/* An orphaned br0 process without the LAN PID file remains UNKNOWN. */
+	fake.inventory_scans = 0;
+	pidfile_identity_fake_process_set_argv(
+		&fake.process, "/sbin/udhcpc", "-i", "br0");
+	state = process_pidfile_read_identity_argv2_with_ops(
+		pidfile_path, "udhcpc", "br0", &identity,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+	assert(fake.inventory_scans == 1);
+
+	/* A published br0 identity remains authorized for lifecycle signalling. */
+	fd = open(pidfile_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	length = snprintf(record, sizeof(record), "%ld %llu\n",
+			  (long)fake.process.pid, 98765ULL);
+	assert(length > 0 && (size_t)length < sizeof(record));
+	fd = open(pidfile_path, O_WRONLY | O_TRUNC);
+	assert(fd >= 0);
+	assert(write(fd, record, (size_t)length) == length);
+	assert(close(fd) == 0);
+	fake.inventory_scans = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_argv2_with_ops(
+		pidfile_path, "udhcpc", "br0", &identity,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_RUNNING);
+	assert(errno == 0);
+	assert(identity.pid == fake.process.pid);
+	assert(identity.start_time == 98765ULL);
+	assert(process_identity_argv2_matches(&identity, "br0"));
+	assert(unlink(pidfile_path) == 0);
+}
+
+
 static void
 test_process_pidfile_identity_set(const char *argv0)
 {
@@ -1612,6 +1702,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_path_revalidation();
 	test_process_pidfile_missing_snapshot_revalidation();
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
+	test_process_pidfile_argv2_scopes_interface_identity();
 	test_process_pidfile_identity_set(argv[0]);
 	test_process_pidfile_pid_reuse_generation_change_is_unknown(argv[0]);
 	test_process_pidfile_pid_reuse_after_snapshot_is_unknown(argv[0]);

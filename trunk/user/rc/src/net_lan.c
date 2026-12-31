@@ -5531,27 +5531,28 @@ stop_udhcpc_lan(void)
 	 * client without running deconfig, so request release first. BusyBox
 	 * keeps failed deconfig callbacks pending and retries them on SIGTERM.
 	 */
-	signal_status = process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2);
+	signal_status = signal_services_with_pidfiles_argv2(
+		pidfiles, "udhcpc", IFNAME_BR, SIGUSR2);
 	if (signal_status != 0) {
 		signal_errno = errno > 0 ? errno : EIO;
-		if (signal_errno != ENOENT && signal_errno != ESRCH) {
-			logmessage(LOGNAME,
-				   "refusing LAN DHCP stop: PID identity is unknown (errno=%d)",
-				   signal_errno);
-			rc_service_lifecycle_restore_errno(signal_errno);
-			return -1;
-		}
-	} else {
-		wait_status = service_wait_microseconds(300000U);
-		if (wait_status != 0) {
-			wait_status = errno > 0 ? errno : EIO;
-			logmessage(LOGNAME, "refusing LAN DHCP stop: deconfig grace wait failed (status=%d)",
-				   wait_status);
-			errno = wait_status;
-			return wait_status;
-		}
+		logmessage(LOGNAME,
+			   "refusing LAN DHCP stop: interface-scoped PID identity is unknown (errno=%d)",
+			   signal_errno);
+		rc_service_lifecycle_restore_errno(signal_errno);
+		return -1;
+	}
+
+	/* A successful notification is also returned when no br0 client exists. */
+	wait_status = service_wait_microseconds(300000U);
+	if (wait_status != 0) {
+		wait_status = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME, "refusing LAN DHCP stop: deconfig grace wait failed (status=%d)",
+			   wait_status);
+		errno = wait_status;
+		return wait_status;
 	}
 
 	/* Never SIGKILL udhcpc while its lease cleanup may be retrying. */
-	return kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0);
+	return kill_services_with_pidfiles_argv2(
+		NULL, pidfiles, "udhcpc", IFNAME_BR, 0, 30, 0);
 }
