@@ -819,7 +819,7 @@ detect_internet_start_failure_recover(int start_status, int start_errno, const c
 			   phase, start_status, stop_status, final_state, scan_error);
 	}
 	errno = saved_errno;
-	return result;
+	return rc_service_eval_failure_errno(result, saved_errno);
 }
 
 int

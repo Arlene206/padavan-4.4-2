@@ -66,6 +66,10 @@ test_eval_child_exit_status_is_not_errno(void)
 	assert(rc_service_eval_failure_errno(-1, ENOENT) == ENOENT);
 	assert(rc_service_eval_failure_errno(EIO, EBUSY) == EBUSY);
 	assert(rc_service_eval_failure_errno(-1, 0) == EIO);
+
+	/* Boot aggregation must see the normalized errno, not wait status 127. */
+	assert(rc_service_start_status_with_errno(
+		       0, rc_service_eval_failure_errno(127, 0), 0) == EIO);
 }
 
 static void

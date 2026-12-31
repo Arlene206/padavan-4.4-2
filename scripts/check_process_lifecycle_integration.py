@@ -1514,6 +1514,14 @@ assert "process_pidfile_write" in pidfile_header
 assert "process_pidfile_signal" in pidfile_header
 
 detect_internet_source = (root / "trunk/user/rc/src/detect_internet.c").read_text()
+detect_internet_start_recovery = c_function_body(
+    detect_internet_source,
+    "detect_internet_start_failure_recover(int start_status, int start_errno, const char *phase)"
+)
+assert "result = detached_daemon_start_rollback_with_grace_ops(" in detect_internet_start_recovery
+assert "saved_errno = errno;" in detect_internet_start_recovery
+assert "return rc_service_eval_failure_errno(result, saved_errno);" in detect_internet_start_recovery
+
 httpd_source = (root / "trunk/user/httpd/src/web_ex.c").read_text()
 assert "process_pidfile_write(DI_PID_FILE, \"detect_internet\")" in detect_internet_source
 detect_internet_signal_callback = c_function_body(
@@ -1548,6 +1556,14 @@ assert 'process_pidfile_signal("/var/run/detect_internet.pid", "detect_internet"
 assert 'kill_pidfile_s("/var/run/detect_internet.pid"' not in httpd_source
 
 detect_link_source = (root / "trunk/user/rc/src/detect_link.c").read_text()
+detect_link_start_recovery = c_function_body(
+    detect_link_source,
+    "detect_link_start_failure_recover(int start_status, int start_errno, const char *phase)"
+)
+assert "result = detached_daemon_start_rollback_with_grace_ops(" in detect_link_start_recovery
+assert "saved_errno = errno;" in detect_link_start_recovery
+assert "return rc_service_eval_failure_errno(result, saved_errno);" in detect_link_start_recovery
+
 assert "process_pidfile_write(DL_PID_FILE, \"detect_link\")" in detect_link_source
 detect_link_pidfile_signal = c_function_body(
     detect_link_source, "dl_pidfile_signal(void *context, int signal_number)"
