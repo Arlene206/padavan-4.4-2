@@ -867,8 +867,8 @@ discovery6_floor = client6_main.index(
 discovery6_init = client6_main.index("state = INIT_SELECTING;")
 assert 'opt_complementary = "O::x::T+:t+:A+"' in client6_main
 assert client6_main.index("opt = getopt32(") < discovery6_floor < discovery6_init
-leasefail6_start = d6_dhcpc.index("\\n leasefail:")
-leasefail6_end = d6_dhcpc.index("\\n\\t\\t\\tcase REQUESTING:", leasefail6_start)
+leasefail6_start = d6_dhcpc.index("\n leasefail:")
+leasefail6_end = d6_dhcpc.index("\n\t\t\tcase REQUESTING:", leasefail6_start)
 leasefail6 = d6_dhcpc[leasefail6_start:leasefail6_end]
 assert "timeout = udhcpc_retry_delay(tryagain_timeout);" in leasefail6
 assert "timeout = tryagain_timeout;" not in leasefail6
