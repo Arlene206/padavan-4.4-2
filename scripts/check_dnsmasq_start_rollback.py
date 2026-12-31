@@ -383,6 +383,12 @@ for local_name, option_name in option_names:
     ):
         assert helper + '("' + option_name + '"' not in prepare
 assert snapshot_assignments == sorted(snapshot_assignments)
+for local_name, option_name, helper in (
+    ("wins_enabled", "wins_enable", "dnsmasq_read_integer_boolean_option"),
+    ("vlmcsd_mode", "vlmcsd_enable", "dnsmasq_read_integer_range_option"),
+):
+    assert local_name + " = dhcp_nvram_snapshot." + local_name in prepare
+    assert helper + '("' + option_name + '"' not in prepare
 first_option = prepare.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
 assert first_option < min(snapshot_assignments)
 for side_effect in (

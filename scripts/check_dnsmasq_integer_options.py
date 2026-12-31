@@ -44,12 +44,13 @@ assert "dhcp_nvram_snapshot.dhcp_all_servers_enabled" in prepare
 assert "dhcp_nvram_snapshot.dhcp_strict_order_enabled" in prepare
 assert "dhcp_nvram_snapshot.dhcp_stop_dns_rebind_enabled" in prepare
 assert "dhcp_nvram_snapshot.dhcp_proxy_dnssec_enabled" in prepare
-# Prohibit independent readers for values owned by this snapshot,
-# without banning unrelated feature-gated WINS/VLMCSD inputs.
+# Prohibit independent readers for all DHCP directive selectors, including
+# feature-gated WINS and VLMCSD options.
 for key in (
     "dhcp_lease", "dhcp_verbose", "dhcp_filter_aaaa",
     "dhcp_all_servers", "dhcp_strict_order",
     "dhcp_stop_dns_rebind", "dhcp_proxy_dnssec",
+    "wins_enable", "vlmcsd_enable",
 ):
     for helper in (
         "dnsmasq_read_integer_range_option",
@@ -84,6 +85,10 @@ for token in (
     'get_value(context, "dhcp_proxy_dnssec", &value)',
     'get_value(context, "dhcp_lease", &value)',
     'get_value(context, "dhcp_verbose", &value)',
+    'get_value(context, "wins_enable", &value)',
+    'get_value(context, "vlmcsd_enable", &value)',
+    "wins_ipv4_validator(snapshot->dhcp_wins)",
+    "dnsmasq_nvram_integer_boolean_status(",
     "dnsmasq_nvram_integer_range_status(",
     "begin_transaction(context)",
     "end_transaction(context)",
@@ -106,6 +111,9 @@ for marker in (
     "test_dhcp_snapshot_skips_optional_keys_when_dhcp_disabled",
     "test_dhcp_snapshot_read_and_close_errors_invalidate_all_values",
     "test_dhcp_snapshot_begin_and_truncation_errors_fail_closed",
+    "test_dhcp_snapshot_captures_feature_selectors_in_one_generation",
+    "test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features",
+    "test_dhcp_snapshot_feature_selector_errors_close_and_clear",
 ):
     assert marker in TEST and marker + "();" in TEST, marker
 
@@ -133,7 +141,13 @@ for token in (
 ):
     assert token in prepare, token
 assert 'nvram_get_int("vlmcsd_enable")' not in prepare
-assert compact.index('"vlmcsd_enable"') < fill_static
+assert 'dnsmasq_read_integer_boolean_option("wins_enable"' not in compact
+assert 'dnsmasq_read_integer_range_option("vlmcsd_enable"' not in compact
+assert "dhcp_nvram_snapshot.wins_enabled" in prepare
+assert "dhcp_nvram_snapshot.vlmcsd_mode" in prepare
+assert '"vlmcsd_enable"' in snapshot
+assert '"wins_enable"' in snapshot
+assert snapshot_call < fill_static
 
 for token in (
     "api_result == 0",

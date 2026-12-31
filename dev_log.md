@@ -1,3 +1,11 @@
+## 2026-12-31 20:48 UTC+8 — snapshot feature-gated DNSMasq DHCP selectors
+
+- Parent main SHA: `6777b9c5e39d5a201b172474b2e1738ddce77b7d`. The preceding WAN-route checker repair (`6777b9c5e39d5a201b172474b2e1738ddce77b7d`) passed exact-head WAN-route run `52965848652` and AI handoff run `52965848691`. XY-C1 run `52965848757` remained in progress at the last observed status; no final result is claimed.
+- Review found `wins_enable` and `vlmcsd_enable` were read separately after the unified LAN/DHCP snapshot transaction closed. A concurrent config update could therefore mix the DHCP/LAN generation with the WINS/VLMCSD directives emitted by DNSMasq.
+- Moved both selectors into the existing snapshot transaction. WINS remains lazy when a valid snapshotted IPv4 WINS address makes the flag unused; VLMCSD remains DHCP-gated and keeps the previous default/range. Feature presence is controlled by compile-time macros at the call site.
+- Added host regression coverage for same-transaction reads, valid-WINS skip, disabled DHCP, malformed selectors, snapshot clearing and transaction closure. Updated the integer option checker, rollback contract and lifecycle workflow's inline source assertions. This complete slice is `THIS COMMIT`.
+- The exact-head Actions results for the new commit must be checked. Local checkout/compiler unavailable; local tests NOT RUN. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-31 20:35 UTC+8 — align WAN-route checker with unified DNSMasq DHCPv6 snapshot
 
 - Parent main SHA: `5a61738887c19db787832c421104ce2533f531f5`. Its production change added a single checked DNSMasq IPv6 startup snapshot covering `ip6_service`, RA enablement, DHCPv6 mode, the LAN auto/address/prefix inputs used to derive IRT, DNS server and stateful range options.

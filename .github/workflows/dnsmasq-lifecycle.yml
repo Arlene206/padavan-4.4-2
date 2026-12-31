@@ -1014,6 +1014,7 @@ jobs:
           assert '#include "dnsmasq_domain_policy.h"' in services
           assert "if (!domain || (*domain && !dnsmasq_valid_server_domain(domain)))" in prepare
           assert "int wins_enabled = 0;" in prepare
+          assert "int vlmcsd_mode = 0;" in prepare
           dnsmasq_nvram_test = Path("trunk/user/rc/src/tests/dnsmasq_nvram_option_policy.c").read_text()
           string_reader = function_body(services, "dnsmasq_read_string_option(")
           assert "nvram_get_checked(param_name, &value)" in string_reader
@@ -1023,27 +1024,24 @@ jobs:
           wins_snapshot_read = "dnsmasq_dhcp_config_nvram_snapshot_read("
           assert wins_snapshot_read in prepare
           wins_snapshot_read_at = prepare.index(wins_snapshot_read)
-          wins_flag_read = 'dnsmasq_read_integer_boolean_option("wins_enable",'
-          assert wins_flag_read in prepare
           assert "wins = dhcp_nvram_snapshot.dhcp_wins;" in prepare
-          assert wins_snapshot_read_at < prepare.index(wins_flag_read)
+          assert "wins_enabled = dhcp_nvram_snapshot.wins_enabled;" in prepare
+          assert "vlmcsd_mode = dhcp_nvram_snapshot.vlmcsd_mode;" in prepare
+          assert "read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode" in prepare
+          assert 'dnsmasq_read_integer_boolean_option("wins_enable"' not in prepare
+          assert 'dnsmasq_read_integer_range_option("vlmcsd_enable"' not in prepare
           assert wins_snapshot_read_at < prepare.index("fill_static_ethers(ipaddr, netmask)")
           assert wins_snapshot_read_at < prepare.index("fp = dnsmasq_file_open(config_path);")
           assert 'nvram_safe_get("dhcp_wins_x")' not in prepare
           assert 'nvram_get_int("wins_enable")' not in prepare
-          assert "return option_status;" in prepare
-          assert "dnsmasq_nvram_integer_boolean_status" in services
-          assert "test_integer_boolean_preserves_nonzero_nvram_get_int_semantics" in dnsmasq_nvram_test
-          assert 'dnsmasq_nvram_integer_boolean_status(1, 0, "2", 0' in dnsmasq_nvram_test
-          wins_flag_read_at = prepare.index(wins_flag_read)
-          assert "i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;" in prepare
-          assert "is_dhcpd_enabled_status(" not in prepare
-          assert prepare.index("option_status = dnsmasq_dhcp_config_nvram_snapshot_read(") < wins_flag_read_at
-          assert wins_flag_read_at < prepare.index("fill_static_ethers(ipaddr, netmask)")
-          assert wins_flag_read_at < prepare.index("fp = dnsmasq_file_open(config_path);")
+          assert 'nvram_get_int("vlmcsd_enable")' not in prepare
+          dnsmasq_nvram_policy = Path("trunk/user/rc/src/dnsmasq_nvram_option_policy.h").read_text()
+          assert "dnsmasq_nvram_integer_boolean_status" in dnsmasq_nvram_policy
+          assert "dnsmasq_nvram_integer_range_status" in dnsmasq_nvram_policy
+          assert "test_dhcp_snapshot_captures_feature_selectors_in_one_generation" in dnsmasq_nvram_test
+          assert "test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features" in dnsmasq_nvram_test
+          assert "test_dhcp_snapshot_feature_selector_errors_close_and_clear" in dnsmasq_nvram_test
           assert 'else if (wins_enabled)' in prepare
-          assert 'nvram_get_int("wins_enable")' not in prepare
-          assert "return option_status;" in prepare
           assert prepare.index("dnsmasq_valid_server_domain(domain)") < prepare.index("fill_static_ethers(ipaddr, netmask)")
           assert '#include "dnsmasq_resolv_file_policy.h"' in services
           assert '#include "create_file_policy.h"' in common_ex

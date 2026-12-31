@@ -143,6 +143,8 @@ dnsmasq_nvram_string_status(int api_result, int saved_errno,
 
 struct dnsmasq_dhcp_config_nvram_snapshot {
 	int dhcp_enabled;
+	int wins_enabled;
+	int vlmcsd_mode;
 	int dhcp_filter_aaaa_enabled;
 	int dhcp_all_servers_enabled;
 	int dhcp_strict_order_enabled;
@@ -170,7 +172,9 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 	rc_wan_nvram_transaction_fn begin_transaction,
 	rc_wan_nvram_get_fn get_value,
 	rc_wan_nvram_transaction_fn end_transaction,
-	void *context)
+	void *context, int read_wins_enable,
+	int (*wins_ipv4_validator)(const char *),
+	int read_vlmcsd_mode)
 {
 	struct rc_wan_nvram_snapshot_field fields[10];
 	char *value = NULL;
@@ -183,6 +187,9 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 		return EINVAL;
 	memset(snapshot, 0, sizeof(*snapshot));
 	if ((is_ap_mode != 0 && is_ap_mode != 1) ||
+	    (read_wins_enable != 0 && read_wins_enable != 1) ||
+	    (read_vlmcsd_mode != 0 && read_vlmcsd_mode != 1) ||
+	    (read_wins_enable && !wins_ipv4_validator) ||
 	    !begin_transaction || !get_value || !end_transaction)
 		return EINVAL;
 
@@ -328,6 +335,27 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 				get_value, context, fields[index].param_name,
 				fields[index].destination,
 				fields[index].destination_size);
+	}
+
+	/*
+	 * Feature-gated selectors affect DHCP directives. Keep them in the same
+	 * snapshot, while retaining the lazy WINS lookup for a valid WINS IP.
+	 */
+	if (status == 0 && dhcp_enabled && read_wins_enable &&
+	    !wins_ipv4_validator(snapshot->dhcp_wins)) {
+		errno = 0;
+		api_result = get_value(context, "wins_enable", &value);
+		saved_errno = errno;
+		status = dnsmasq_nvram_integer_boolean_status(
+			api_result, saved_errno, value, 0, &snapshot->wins_enabled);
+	}
+	if (status == 0 && dhcp_enabled && read_vlmcsd_mode) {
+		errno = 0;
+		api_result = get_value(context, "vlmcsd_enable", &value);
+		saved_errno = errno;
+		status = dnsmasq_nvram_integer_range_status(
+			api_result, saved_errno, value, 0, INT_MIN, INT_MAX,
+			&snapshot->vlmcsd_mode);
 	}
 
 	errno = 0;

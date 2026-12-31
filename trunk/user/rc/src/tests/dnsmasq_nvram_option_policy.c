@@ -316,7 +316,24 @@ fake_dhcp_nvram_snapshot(struct dnsmasq_dhcp_config_nvram_snapshot *snapshot,
 {
 	return dnsmasq_dhcp_config_nvram_snapshot_read(
 		snapshot, is_ap_mode, fake_dhcp_nvram_begin,
-		fake_dhcp_nvram_get, fake_dhcp_nvram_end, fake);
+		fake_dhcp_nvram_get, fake_dhcp_nvram_end, fake, 0, NULL, 0);
+}
+
+static int
+fake_dhcp_wins_ipv4_valid(const char *value)
+{
+	return value && strcmp(value, "192.0.2.56") == 0;
+}
+
+static int
+fake_dhcp_nvram_feature_snapshot(
+	struct dnsmasq_dhcp_config_nvram_snapshot *snapshot,
+	int is_ap_mode, struct fake_dhcp_nvram *fake)
+{
+	return dnsmasq_dhcp_config_nvram_snapshot_read(
+		snapshot, is_ap_mode, fake_dhcp_nvram_begin,
+		fake_dhcp_nvram_get, fake_dhcp_nvram_end, fake,
+		1, fake_dhcp_wins_ipv4_valid, 1);
 }
 
 static void
@@ -558,6 +575,70 @@ test_dhcp_snapshot_begin_and_truncation_errors_fail_closed(void)
 	assert(memcmp(&snapshot, &zero, sizeof(snapshot)) == 0);
 }
 
+
+static void
+test_dhcp_snapshot_captures_feature_selectors_in_one_generation(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot snapshot;
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_wins_x", "not-an-ip");
+	fake_dhcp_nvram_add(&fake, "wins_enable", "2");
+	fake_dhcp_nvram_add(&fake, "vlmcsd_enable", "1");
+	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(snapshot.dhcp_enabled == 1);
+	assert(snapshot.wins_enabled == 1 && snapshot.vlmcsd_mode == 1);
+}
+
+static void
+test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot snapshot;
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_wins_x", "192.0.2.56");
+	fake_dhcp_nvram_add(&fake, "wins_enable", "not-an-integer");
+	fake_dhcp_nvram_add(&fake, "vlmcsd_enable", "0");
+	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(snapshot.wins_enabled == 0 && snapshot.vlmcsd_mode == 0);
+
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "lan_ipaddr", "192.168.1.1");
+	fake_dhcp_nvram_add(&fake, "lan_netmask", "255.255.255.0");
+	fake_dhcp_nvram_add(&fake, "lan_domain", "router.example");
+	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(snapshot.dhcp_enabled == 0);
+	assert(snapshot.wins_enabled == 0 && snapshot.vlmcsd_mode == 0);
+}
+
+static void
+test_dhcp_snapshot_feature_selector_errors_close_and_clear(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot snapshot, zero;
+	memset(&zero, 0, sizeof(zero));
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_wins_x", "bad-address");
+	fake_dhcp_nvram_add(&fake, "wins_enable", "2x");
+	memset(&snapshot, 0xa5, sizeof(snapshot));
+	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == EINVAL);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(memcmp(&snapshot, &zero, sizeof(snapshot)) == 0);
+
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+	fake_dhcp_nvram_add(&fake, "vlmcsd_enable", "1x");
+	memset(&snapshot, 0xa5, sizeof(snapshot));
+	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == EINVAL);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(memcmp(&snapshot, &zero, sizeof(snapshot)) == 0);
+}
 
 
 static int
@@ -1011,6 +1092,9 @@ main(void)
 	test_dhcp_snapshot_skips_optional_keys_when_dhcp_disabled();
 	test_dhcp_snapshot_read_and_close_errors_invalidate_all_values();
 	test_dhcp_snapshot_begin_and_truncation_errors_fail_closed();
+	test_dhcp_snapshot_captures_feature_selectors_in_one_generation();
+	test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features();
+	test_dhcp_snapshot_feature_selector_errors_close_and_clear();
 	test_dhcp6_snapshot_copies_stateful_values_and_parses_bounds();
 	test_dhcp6_snapshot_preserves_mode_defaults_and_skips_unused_keys();
 	test_dhcp6_snapshot_defaults_and_rejects_invalid_ranges();

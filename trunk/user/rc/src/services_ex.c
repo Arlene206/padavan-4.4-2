@@ -1147,6 +1147,8 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 #endif
 	int saved_errno, validation_errno, pool_status, pool_rollback_failed;
 	int resolv_create_status, resolv_status;
+	int read_wins_enable = 0, read_vlmcsd_mode = 0;
+	int (*wins_ipv4_validator)(const char *) = NULL;
 	char config_path[] = "/etc/dnsmasq.conf.XXXXXX";
 	char dhcp_start[32], dhcp_end[32], old_dhcp_start[32], old_dhcp_end[32];
 	char dns_all[64], dnsv6[40];
@@ -1169,12 +1171,21 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	}
 	*service_enabled = 0;
 
-	/* DHCP policy flags, lease and verbosity are captured with the LAN tuple below. */
+#if defined(APP_SMBD) || defined(APP_NMBD)
+	read_wins_enable = 1;
+	wins_ipv4_validator = is_valid_ipv4;
+#endif
+#if defined(APP_VLMCSD)
+	read_vlmcsd_mode = 1;
+#endif
+
+	/* DHCP policy flags, lease, verbosity and feature selectors share one snapshot. */
 
 	option_status = dnsmasq_dhcp_config_nvram_snapshot_read(
 		&dhcp_nvram_snapshot, is_ap_mode,
 		dnsmasq_static_host_nvram_begin, dnsmasq_static_host_nvram_get,
-		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction);
+		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction,
+		read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode);
 	if (option_status != 0) {
 		logmessage(LOGNAME,
 			   "cannot read DNSMasq LAN/DHCP configuration snapshot; preserving last-known-good files (errno=%d)",
@@ -1190,6 +1201,12 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	dhcp_proxy_dnssec_enabled = dhcp_nvram_snapshot.dhcp_proxy_dnssec_enabled;
 	dhcp_lease = dhcp_nvram_snapshot.dhcp_lease;
 	i_verbose = dhcp_nvram_snapshot.dhcp_verbose;
+#if defined(APP_SMBD) || defined(APP_NMBD)
+	wins_enabled = dhcp_nvram_snapshot.wins_enabled;
+#endif
+#if defined(APP_VLMCSD)
+	vlmcsd_mode = dhcp_nvram_snapshot.vlmcsd_mode;
+#endif
 
 #if defined(USE_IPV6)
 	/* RA, service type, DHCPv6 mode, IRT inputs and options share one epoch. */
@@ -1225,23 +1242,6 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	netmask = dhcp_nvram_snapshot.lan_netmask;
 	domain = dhcp_nvram_snapshot.lan_domain;
 	wins = dhcp_nvram_snapshot.dhcp_wins;
-#if defined(APP_SMBD) || defined(APP_NMBD)
-	if (i_dhcp_enable && !is_valid_ipv4(wins)) {
-		option_status = dnsmasq_read_integer_boolean_option("wins_enable",
-								    &wins_enabled);
-		if (option_status != 0)
-			return option_status;
-	}
-#endif
-#if defined(APP_VLMCSD)
-	if (i_dhcp_enable) {
-		option_status = dnsmasq_read_integer_range_option(
-			"vlmcsd_enable", 0, INT_MIN, INT_MAX, &vlmcsd_mode);
-		if (option_status != 0)
-			return option_status;
-	}
-#endif
-
 	/* This value is emitted as a raw dnsmasq directive in both router and
 	 * AP mode. Reject control characters and option separators before any
 	 * generated host/ARP file is changed. */
