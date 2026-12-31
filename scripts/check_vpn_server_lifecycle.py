@@ -1862,7 +1862,7 @@ require("safe_start_xl2tpd_locked()" in client_start_locked,
 client_openvpn_branch = client_start_locked.split(
     "if (i_type == 2) {", 1
 )[1].split("#endif", 1)[0]
-client_openvpn_compact = "".join(client_openvpn_branch.split())
+client_openvpn_compact = "".join(re.sub(r"/\*.*?\*/|//[^\n]*", "", client_openvpn_branch, flags=re.S).split())
 require(
     "free(config.pppd_options);errno=0;openvpn_start_status=start_openvpn_client();"
     "openvpn_start_errno=errno;openvpn_start_status="
