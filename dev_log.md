@@ -1,3 +1,10 @@
+## 2026-12-31 — Correct C escaping in domain/IPv6 regression
+
+- Parent main SHA: `8044de1c5d1aad6d60e136be1ce009518efc76a6`; it contains the production `domain` deny rule and source contract. Review caught malformed generated C literals in its new test: doubled quote escapes, doubled NUL escape and a literal backslash-`n`.
+- Corrected those C literal sequences only. Tests now compile as intended: split-quoted `domain` must reject, error output must be NUL-cleared, comments are inert, and valid IPv6CP address pairs remain allowed.
+- Parent PPP run #52875828952 was queued at last observation. This correction's exact-head PPP and AI docs workflows are pending; no PASS claimed.
+- No local compile, MIPS build, firmware artifact, or hardware validation performed.
+
 ## 2026-12-31 — Close domain-value priming of the IPv6 colon exception
 
 - Parent main SHA: `7365de4893d38c078c062e0756cccc1506becc40`; exact PPP option policy #52875194158 PASS and AI handoff docs #52875194164 PASS on this parent.

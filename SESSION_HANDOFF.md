@@ -1,15 +1,15 @@
 ## Latest checkpoint — 2026-12-31
 
-- Main parent for the domain/IPv6 scanner fix: `7365de4893d38c078c062e0756cccc1506becc40`. The previous PPP auth-negotiation denylist's C-literal correction has exact-head PPP run #52875194158 PASS and AI handoff documentation run #52875194164 PASS at this SHA.
-- Follow-up token-flow audit found a bypass in `ppp_option_text_reject_unsafe_tokens()`: it treats any token equal to `ipv6` as the IPv6CP option, without knowing whether a previous option consumed it as a value. The unblocked free-form `domain` option can consume that token (`domain ipv6`), causing the following `:peer.example` token to be allowed and parsed by IPCP's wildcard `IP addresses` handler, which can set `remote_name` and alter CHAP secret selection. This commit denies `domain` for WAN/VPN custom text and adds regression plus workflow source contract.
-- The real `ipv6 <local>,<remote>` option remains usable; the fix does not blanket-reject IPv6CP custom configuration. Exact-head PPP and AI docs Actions for this new commit must be checked.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Continue main-only and use complete-tree atomic commits.
+- Main parent for the domain-scanner test-literal correction: `8044de1c5d1aad6d60e136be1ce009518efc76a6`. Production fix is already in that parent: common WAN/VPN custom PPP text now rejects `domain`, preventing its free-form value `ipv6` from priming the scanner's colon exception before IPCP wildcard address parsing.
+- Source review of the new regression caught generator escaping mistakes: split-quote tokens had double backslashes, the NUL assertion had a double-backslash character constant, and the comment fixture used literal backslash-`n`. This follow-up corrects only the test literals; the production deny rule and Python source contract are unchanged.
+- Parent exact-head PPP run #52875828952 for `8044de1c5d1aad6d60e136be1ce009518efc76a6` was queued at last observation; do not treat it as PASS or validation of the corrected fixture. Exact-head PPP and AI handoff documentation runs for the new SHA must be checked.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Continue main-only with full-tree atomic commits.
 
 ### First task for the next session
 
-1. Check this commit's exact-head PPP option policy and AI handoff docs runs; match `head_sha` exactly. If PPP fails, inspect the first causal step and correct the regression or contract.
-2. On PASS, continue the PPP channel-option audit for any additional unblocked string-valued options that can prime the IPv6 wildcard exception; do not change benign protocol tuning without a demonstrated bypass.
-3. Continue distinguishing host CI from MIPS firmware build and router hardware L4 results.
+1. Inspect parent PPP run #52875828952 and the corrected commit's exact-head PPP policy + AI docs runs. Only a PASS whose `head_sha` matches the corrected SHA validates the test.
+2. On PASS, continue auditing arbitrary string-valued pppd/channel options that can prime `ipv6_argument_pending`; keep legitimate IPv6CP comma-delimited identifiers available.
+3. Continue to separate host Actions from MIPS firmware and router hardware validation.
 
 # Session Handoff
 
@@ -19,24 +19,24 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent for this atomic scanner fix: `7365de4893d38c078c062e0756cccc1506becc40`.
-- Exact PPP run #52875194158 PASS and AI handoff docs run #52875194164 PASS on the parent SHA; this is the first passing execution of the auth-negotiation regression after the C escape correction.
-- Current defect: unsafe-token scanning grants a colon exception after any token spelling `ipv6`; it does not track whether that token is a real option name or a previous option's argument. The unblocked free-form `domain` option can consume `ipv6`, then an IPCP `:peer.example` wildcard address token sets `remote_name`.
-- This commit adds `domain` to the common WAN/VPN custom-text denylist, a regression for normal, equals, quoted and comment spellings, plus a workflow contract tying the deny rule to PPPD's `domain` option definition. Real IPv6CP `ipv6` syntax remains accepted.
+- Main parent for this test-only correction: `8044de1c5d1aad6d60e136be1ce009518efc76a6`.
+- The parent production commit blocks `domain` in the shared custom-text policy and includes the workflow assertion tying the deny rule to PPPD's free-form `domain` option and regression function.
+- Source review caught invalid C escaping in the new domain regression before accepting CI: double-backslash quote fragments, double-backslash NUL, and a literal backslash-`n`. This commit corrects those exact test literals only.
+- Parent exact PPP run #52875828952 was queued at last poll. Corrected commit's exact-head PPP policy and AI docs runs are pending publication/verification.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch.
 
 ## Active task
-- Verify the domain/IPv6 wildcard priming regression and the exact-head PPP option policy + AI docs Actions.
-- After PASS, review other free-form string-valued pppd/channel options that could consume an `ipv6` token. Do not modify safe link-tuning options without a demonstrated bypass.
+- Verify the fixed C regression for `domain ipv6 :auth.attacker.example`, equals and split-quoted spellings; comment mentions must remain inert. Valid `ipv6 ::1,::2` configuration must remain accepted.
+- Production custom-text policy now reserves `domain` so the option's string argument cannot masquerade as an IPv6CP option name and bypass IPCP remote-name validation.
 
 ## Verification boundary
-- Parent auth test SHA `7365de4893d38c078c062e0756cccc1506becc40`: PPP option value policy run #52875194158 PASS; AI handoff documentation run #52875194164 PASS.
-- New commit's exact-head Actions: pending at publication. No local compiler, target MIPS build, firmware artifact, or router hardware test is claimed.
+- Parent #8044de1c5d1aad6d60e136be1ce009518efc76a6: its exact PPP run #52875828952 was queued at last poll, not PASS.
+- New corrected commit's exact-head PPP and AI handoff docs runs must be checked by SHA. No local compiler, target firmware build, image artifact, or router L4 test claimed.
 
 ## Exact first action for the next GPT
-1. Inspect this commit's exact-head PPP and AI docs runs; if PPP fails, inspect the failing job log and fix it.
-2. On PASS, search for other arbitrary string argument tokens that can prime `ipv6_argument_pending` or bypass the remote-name scanner.
-3. Continue small main-only atomic commits; no force-push or backup-branch writes.
+1. Inspect run #52875828952 and this corrected commit's exact-head PPP/AI docs runs.
+2. On PASS, continue searching other arbitrary string argument options that can prime the IPv6 colon exception; on FAIL, inspect first causal job step.
+3. Keep main-only atomic complete-tree commits; no force-push or backup branch writes.
 
 ## Mandatory handoff checkpoint
 

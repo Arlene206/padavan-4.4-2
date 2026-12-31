@@ -356,8 +356,8 @@ test_custom_text_cannot_prime_ipv6_colon_allowance_with_domain_value(void)
 	const char *const blocked[] = {
 		"domain ipv6 :auth.attacker.example",
 		"domain=ipv6 :auth.attacker.example",
-		"debug do\\"main\\" ipv6 :auth.attacker.example",
-		"domain \\"ipv6\\" :auth.attacker.example"
+		"debug do\"main\" ipv6 :auth.attacker.example",
+		"domain \"ipv6\" :auth.attacker.example"
 	};
 	size_t i;
 
@@ -372,14 +372,14 @@ test_custom_text_cannot_prime_ipv6_colon_allowance_with_domain_value(void)
 	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
 		errno = 0;
 		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
-		assert(errno == EPERM && out[0] == '\\0');
+		assert(errno == EPERM && out[0] == '\0');
 	}
 
 	/* IPv6CP's actual comma-delimited identifier option remains available. */
 	assert(ppp_option_text_escape("ipv6 ::1", out, sizeof(out)) == 0);
 	assert(ppp_option_text_escape("ipv6 ::1,::2", out, sizeof(out)) == 0);
 	assert(ppp_option_text_escape(
-		"debug # domain ipv6 :auth.attacker.example is inert\\nlcp-echo-interval 15",
+		"debug # domain ipv6 :auth.attacker.example is inert\nlcp-echo-interval 15",
 		out, sizeof(out)) == 0);
 }
 
