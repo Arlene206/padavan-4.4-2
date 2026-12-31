@@ -1,3 +1,9 @@
+## 2026-12-31 — reduce roadmap size after exact-head AI handoff guard
+
+- Exact main `98391499c19e90cb46f68fd902bf800e538903a4`: AI handoff #53027189151 failed only because `REFACTOR_ROADMAP.md` was 131,366 bytes, 294 bytes over its 131,072-byte hard limit.
+- Shortened redundant prose in three older evidence bullets while retaining all source/build SHAs, CI run IDs, artifact hashes and board coverage. The compacted roadmap is `131097` UTF-8 bytes; exact replacement-SHA AI handoff is required.
+- No product source changed. USB storage hotplug #53027189046 and XY-C1 #53027189043 were still pending at the time of this correction; no L3/L4 claims are added.
+
 ## 2026-12-31 — align storage hotplug checker with the locked iperf3 launcher
 
 - Exact d164 Actions exposed another stale checker contract: USB storage hotplug #53025450949 failed in `check_storage_safe_remove.py`, which expected `restart_iperf3()` to manually stop, scan, and start in C. The production wrapper intentionally validates the enable selector and protected-listener authorization, then delegates the complete restart to `/usr/bin/iperf3.sh`.

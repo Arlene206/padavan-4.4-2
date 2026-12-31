@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Main product/source baseline: 6c90decd46171df6a53c83428f5f01fcd826c0ad — test: align DNSMasq WINS contract with live daemon gate. Live main at this checkpoint; repair the iperf3 lifecycle source-checker contract surfaced by storage hotplug validation.
+- Product/source baseline: `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4` — live-nmbd WINS DHCP option gate. Latest main checkpoint `98391499c19e90cb46f68fd902bf800e538903a4` adds the iperf3 locked-restart checker; exact USB storage/XY-C1 Actions remain pending.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,11 +13,16 @@
 
 ## Active task
 
-1. Repair the USB storage hotplug source checker exposed by exact d164 Actions #53025450949. It incorrectly treated `restart_iperf3()` like an explicit C-level optional-daemon stop/scan/start wrapper, while production deliberately delegates the entire identity-safe stop/ABSENT-recovery/start transaction to `iperf3.sh` under one lifecycle lock.
-2. Special-case iperf3 in `check_storage_safe_remove.py`: assert C-side enable/listener preflight, shell-side tri-state process confirmation before replacement start, error preservation and one-lock dispatch. Add the launcher path to storage workflow path filters.
-3. Check the exact 6c90 DNSMasq workflow once its run appears, then verify storage hotplug and dedicated process-lifecycle Actions; continue unrelated source fixes without waiting on PENDING runs.
+1. Resolve exact-main USB storage hotplug #53027189046, still running at the latest check. It now includes the dedicated iperf3 source contract validating the C preflight and shell's ABSENT-only recovery under one lifecycle lock.
+2. Fix the AI handoff documentation guard: run #53027189151 on `98391499c19e90cb46f68fd902bf800e538903a4` failed only because `REFACTOR_ROADMAP.md` measured 131,366 bytes against a 131,072-byte limit. Compact redundant historical prose without dropping source SHAs, artifact evidence, or task decisions; re-run AI handoff on the replacement SHA.
+3. Inspect XY-C1 #53027189043 and the dedicated iperf3 workflow status; continue independent source review while Actions are pending.
 
 ## Verification boundary
+
+- Exact main `6c90decd46171df6a53c83428f5f01fcd826c0ad`: all 11 push-triggered workflows PASS, including DNSMasq #53026909983.
+- Exact main `98391499c19e90cb46f68fd902bf800e538903a4`: HTTPD, workflow-size, storage-workflow syntax and all listed MiniUPnP/802.1x host Actions PASS. USB storage hotplug #53027189046 and XY-C1 #53027189043 were IN_PROGRESS at last query.
+- AI handoff #53027189151 on `98391499c19e90cb46f68fd902bf800e538903a4` failed only at the size guard: `REFACTOR_ROADMAP.md` is 131,366 bytes, 294 bytes above the hard limit (131,072). Current commit compacts redundant prose while retaining exact-source evidence.
+
 
 - Older exact-SHA 94b runs: WAN DHCP callback #53013260804 PASS; WAN route #53013260825 FAIL on the pre-wrapper switch function locator; LAN bridge waits #53013260470 FAIL on the pre-wrapper locator; WAN teardown #53013260480 FAIL on the old zero-argument config_soft_bridge_lan call.
 - Route and bridge-wait locators were corrected in 8d0d283941c026aa20c19354ccf560f3b2d66c84; additional modem/Process checker signatures were corrected in 16828850ab2c2b5a7fac9e4bb7e8387f60c6e1a2; route selector/PHY order was corrected in a71431558557ae9083f0f0ab75647fc47074c53e.
@@ -69,9 +74,9 @@
 
 ## Exact first action for the next GPT
 
-1. Query exact-SHA USB storage hotplug and iperf3 process-lifecycle validation for the new launcher-specific assertions; also resolve the DNSMasq run on 6c90.
-2. Inspect any new failure at its first causal assertion, preserving the current process identity, tri-state absence and serialization gates; then inspect outstanding cross-build statuses.
-3. No local checkout or local C/Python execution is available. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED until exact-source Build + TRX + artifact and hardware evidence exist.
+1. Query exact-SHA USB storage hotplug, AI handoff, XY-C1 and iperf3 Actions for the current main head; inspect any failure at its first causal step.
+2. Preserve the live-nmbd WINS gate and iperf3 ABSENT-only locked restart contracts. Continue source fixes independently of pending build jobs.
+3. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Firmware L3 applies only to a proven exact-source build; physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
