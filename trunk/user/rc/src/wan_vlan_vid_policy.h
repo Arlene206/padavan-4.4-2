@@ -84,6 +84,8 @@ wan_vlan_nvram_snapshot_read_integer(wan_vlan_nvram_get_fn get_value,
 		*value = 0;
 		return 0;
 	}
+	if (!memchr(text, '\0', sizeof(text)))
+		return ENAMETOOLONG;
 
 	end = text;
 	while (*end && isspace((unsigned char)*end))

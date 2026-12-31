@@ -400,6 +400,8 @@ require("status = begin_transaction(context);" in wan_vid_policy and
         '"wan_stb_iso"' in wan_vid_policy and
         "current.wan_bridge_isolation" in wan_vid_policy,
         "WAN VLAN policy must read bridge mode, isolation and dependent values under one transaction")
+require("if (!memchr(text, '\\0', sizeof(text)))" in wan_vid_policy,
+        "WAN VLAN integer reader must bound callback buffers before parsing")
 for case in (
     "test_vlan_bridge_isolation_shares_one_generation",
     "test_vlan_bridge_disabled_skips_isolation_read",
@@ -450,6 +452,7 @@ for case in (
     "test_vlan_cpu_only_snapshot_skips_other_fields",
     "test_vlan_snapshot_get_failure_closes_transaction_and_discards_values",
     "test_vlan_snapshot_end_failure_discards_values",
+    "test_vlan_unterminated_integer_closes_transaction_without_partial_values",
     "test_vlan_malformed_integer_closes_transaction_without_partial_values",
 ):
     require(case in wan_vid_test and case + "();" in wan_vid_test,

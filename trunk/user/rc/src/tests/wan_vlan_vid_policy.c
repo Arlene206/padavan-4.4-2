@@ -24,7 +24,7 @@ struct fake_vlan_nvram {
 	struct fake_vlan_generation generations[2];
 	int generation, captured_generation, mutate_after_first_read;
 	int begin_status, end_status, fail_get_at, fail_get_status;
-	int invalid_presence_at;
+	int invalid_presence_at, unterminated_get_at;
 	unsigned int begin_calls, end_calls, get_calls;
 	int active;
 	char names[16][32];
@@ -65,6 +65,11 @@ fake_vlan_get(void *opaque, const char *name, char *value, size_t value_size,
 		return fake->fail_get_status ? fake->fail_get_status : EIO;
 	if ((int)index == fake->invalid_presence_at) {
 		*present = 2;
+		return 0;
+	}
+	if ((int)index == fake->unterminated_get_at) {
+		memset(value, '1', value_size);
+		*present = 1;
 		return 0;
 	}
 	generation = &fake->generations[fake->captured_generation];
@@ -138,6 +143,7 @@ init_fake_vlan(struct fake_vlan_nvram *fake)
 	memset(fake, 0, sizeof(*fake));
 	fake->fail_get_at = -1;
 	fake->invalid_presence_at = -1;
+	fake->unterminated_get_at = -1;
 	fake->generations[0].filter_present = 1;
 	fake->generations[0].filter = "1";
 	fake->generations[0].cpu_vid = "101";
@@ -574,6 +580,24 @@ test_vlan_snapshot_end_failure_discards_values(void)
 }
 
 static void
+test_vlan_unterminated_integer_closes_transaction_without_partial_values(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.unterminated_get_at = 0;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_fake_vlan_snapshot(&fake, WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE,
+				       &snapshot) == ENAMETOOLONG);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.get_calls == 1);
+	assert(snapshot.wan_bridge_mode == 0);
+	assert(snapshot.wan_bridge_isolation == 0);
+	assert(snapshot.vlan_filter_enabled == 0);
+}
+
+static void
 test_vlan_malformed_integer_closes_transaction_without_partial_values(void)
 {
 	struct fake_vlan_nvram fake;
@@ -664,6 +688,7 @@ main(void)
 	test_iptv_priority_read_failure_closes_transaction();
 	test_vlan_snapshot_get_failure_closes_transaction_and_discards_values();
 	test_vlan_snapshot_end_failure_discards_values();
+	test_vlan_unterminated_integer_closes_transaction_without_partial_values();
 	test_vlan_malformed_integer_closes_transaction_without_partial_values();
 	test_vlan_invalid_presence_is_rejected();
 	test_vlan_transaction_begin_failure_skips_reads_and_end();
