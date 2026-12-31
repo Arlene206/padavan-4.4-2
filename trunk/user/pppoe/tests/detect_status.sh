@@ -165,7 +165,7 @@ case "$1 $2" in
  "route replace")
 	if [ "${3:-}" = default ] && [ "${4:-}" = proto ] && [ "${5:-}" = 242 ]; then
 		route_line="default"
-		shift 2
+		shift 3
 		for field in "$@"; do route_line="$route_line $field"; done
 		printf '%s\n' "$route_line" > "$MAIN_DEFAULTS"
 	elif [ "${3:-}" = default ] && [ "${4:-}" = via ] && [ "${6:-}" = dev ] && [ "${8:-}" = table ]; then
