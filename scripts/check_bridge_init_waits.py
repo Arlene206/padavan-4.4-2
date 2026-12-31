@@ -117,9 +117,7 @@ switch_snapshot_apply = function_body(lan, "switch_config_vlan(int first_call)")
 assert "if (lan_switch_vlan_snapshot_override_valid)" in switch_snapshot_apply
 assert "memcpy(vlan_vid, lan_switch_vlan_snapshot_override.vlan_vid" in switch_snapshot_apply
 assert "lan_switch_vlan_snapshot_override_valid = 0;" in switch_snapshot_apply
-mode_publish = bridge_compact.index(
-    "rc_bridge_init_mode_snapshot_publish(&lan_startup_bridge_mode_snapshot"
-)
+mode_publish = bridge.index("rc_bridge_init_mode_snapshot_publish(")
 assert switch_vlan_call < mode_publish
 startup_mode_take = function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
 startup_mode_take_compact = "".join(startup_mode_take.split())
