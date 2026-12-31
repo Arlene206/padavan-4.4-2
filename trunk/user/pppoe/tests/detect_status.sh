@@ -563,7 +563,6 @@ run
 ! grep -Eq '^iptables[[:space:]].*[[:space:]]-A([[:space:]]|$)' "$LOG" || fail 'firewall selectors were published without an active peer'
 ! grep -Fq 'default proto 242 scope global' "$MAIN_DEFAULTS" || fail 'owned main default route was not removed'
 grep -Fxq 'default proto dhcp via 192.0.2.1 dev eth0' "$MAIN_DEFAULTS" || fail 'independent WAN default was removed'
-grep -Fq 
 
 # Static-client selections may only target a peer whose route and fwmark
 # selector were installed in this invocation.

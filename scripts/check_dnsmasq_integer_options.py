@@ -118,7 +118,8 @@ for marker in (
 ):
     assert marker in TEST and marker + "();" in TEST, marker
 
-snapshot_call = compact.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
+snapshot_call = compact.index("dnsmasq_startup_nvram_snapshot_read(")
+assert "&static_host_nvram_snapshot" in compact
 assert "i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;" in prepare
 assert "is_dhcpd_enabled_status(" not in prepare
 assert "dhcp_nvram_snapshot.dhcp_verbose" in prepare

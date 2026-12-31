@@ -1258,7 +1258,7 @@ jobs:
           assert "int stop_dns_dhcpd_locked(void);" in rc_header
           assert 'strcmp(entry->d_name, RCN_RESTART_DHCPD) == 0' in rc_main
           assert 'else if (!strcmp(base, "restart_dhcpd"))' in rc_main
-          static_hosts_start = service.index("fill_static_ethers(const char *lan_ip, const char *lan_mask)")
+          static_hosts_start = service.index("fill_static_ethers(const char *lan_ip, const char *lan_mask,")
           static_hosts_end = service.index("\nint\nfill_dnsmasq_servers", static_hosts_start)
           static_hosts_body = service[static_hosts_start:static_hosts_end]
           assert 'dnsmasq_file_open(hosts_static_stage)' in static_hosts_body
