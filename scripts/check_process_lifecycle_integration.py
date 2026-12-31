@@ -6360,7 +6360,7 @@ scan = firewall_restart_compact.index("miniupnpd_process_presence(&scan_error)")
 preflight = firewall_restart_compact.index("miniupnpd_firewall_restart_preflight_status(")
 restore = firewall_restart_compact.index("restart_firewall_rules(&router_mode)")
 refresh = firewall_restart_compact.index("update_upnp_locked(1)")
-aggregate = firewall_restart_compact.index("status = rc_first_service_start_status(")
+aggregate = firewall_restart_compact.index("status = rc_first_service_start_status(", refresh)
 unlock = firewall_restart_compact.rindex("miniupnpd_lifecycle_lock_finish(")
 assert lock < scan < preflight < restore < refresh < aggregate < unlock
 

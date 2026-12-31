@@ -1,33 +1,30 @@
-## Latest session handoff — 2026-12-30
+## Latest session handoff — 2026-12-31
 
-- Main HEAD at handoff: `88bd38ad8c33ec6899a3a471870412117d623ca5` (parent `6d0d844fa401aa2504aba390b5c3845b5f37155b`; commit: `test(rc): align process inventory firewall checker with VPN gate`).
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
-- Latest atomic fix: `scripts/check_process_lifecycle_integration.py` now checks the VPN runtime revoke/regrant result and errno propagation in `restart_firewall_with_upnp_lifecycle_lock_status()`, replacing an obsolete firewall/UPnP-only first-error assertion. No source behavior changed in this last commit.
-- Exact Actions observations for the latest main commit / adjacent miniupnpd workflow runs:
-- Process inventory and lifecycle fail-closed regression #52905250336: completed / failure (head 88bd38ad8c33).
-- LLTD daemon lifecycle stability regression #52905250292: completed / success (head 88bd38ad8c33).
-- Service lifecycle ESRCH race regression #52905250250: completed / success (head 88bd38ad8c33).
-- HTTPD Authentication and Security Regression #52905250274: completed / success (head 88bd38ad8c33).
-- miniupnpd atomic configuration publication regression #52904488654: completed / success (head 7c2815e42d4e).
-- AI handoff documentation contract #52904488725: completed / success (head 7c2815e42d4e).
-- GitHub Actions Workflow File Size Guard #52904488722: completed / success (head 7c2815e42d4e).
-- HTTPD Authentication and Security Regression #52904488675: completed / success (head 7c2815e42d4e).
-- Earlier source slices in this session: VPN runtime/boot authorization publication failures now propagate through startup and firewall restart status; IPTV xupnpd/UDPXY launch paths recheck runtime authorization immediately before launch and publish the mode marker only after the final gate; PPPoE MWAN lock owner PID test captures `BASHPID` in the parent shell; udhcp lease-file reads reject symlinks and special files and bound input size; DHCPv6 zero-timeout retries are throttled and Reply/Advertise identity options are required to be unique and match the client DUID.
-- First task for the next session: recheck the exact-SHA Actions entries above, beginning with Process Inventory #52905250336. If it failed, read the failing job log and fix the remaining stale assertion or source defect; do not re-run the startup audit. Then continue the next unfinished P1 item in `REFACTOR_ROADMAP.md`.
-- Keep the established loop: source change → focused regression → one complete tree/commit → non-force expected-SHA update → exact-SHA Actions inspection. Treat any `in_progress` run as PENDING, not PASS.
+- Live `main` parent for this checkpoint: `b78114860762d295647b4db873fb4e0563d6a992`; this atomic commit updates the process-lifecycle source contract and these continuity records.
+- Last production implementation relevant to this check: `c9dc1ae391e2bc2b6236457285385da7577e9b0e` (VPN gate status/errno propagation in firewall restart); production implementation file `trunk/user/rc/src/services_ex.c` is blob `2ec8b431e7fe8c76f2550b1703c43bdb1a25b5d1`. The remaining changes through `b78114860762d295647b4db873fb4e0563d6a992` are test/checker or documentation follow-ups, not new production behavior for this finding.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Exact push Actions on live `b78114860762d295647b4db873fb4e0563d6a992`: AI handoff documentation contract #52906043347 PASS; MiniUPnP network/lease text safety #52906043443 PASS; NFQUEUE SSDP framing #52906043567 PASS; UDP receive framing #52906043391 PASS; SSDP M-SEARCH bounds #52906043420 PASS; options parser #52906043372 PASS; select descriptor bounds #52906043386 PASS; 802.1x/RADIUS safety #52906043418 PASS.
+- Active failure being corrected: Process inventory and lifecycle fail-closed run #52905250336 on exact SHA `88bd38ad8c33ec6899a3a471870412117d623ca5`, job `163789431894`, failed at `scripts/check_process_lifecycle_integration.py:6365`. The run's preceding inventory, GNU89/ASan/UBSan policy and service lifecycle tests passed; the final integration assertion selected the wrong status aggregate.
+- Root cause: `.index("status = rc_first_service_start_status("` found the earlier AP/unknown-mode containment aggregate, which intentionally appears before the normal router-mode `update_upnp_locked(1)` branch. The required assertion is about the normal router path, so the checker now searches for that aggregate starting at the `refresh` offset. This is a checker-only correction; no production C changed.
+- Focused source-relative ordering regression was executed against the fetched production function and confirms both the earlier AP-mode aggregate and the later router aggregate, with lock → inventory → preflight → restore → UPnP refresh → aggregate → unlock order. The complete Python workflow script was not run locally because this session has no repository checkout.
+- Latest exact-head push result for this fix is pending until GitHub Actions starts/completes. No MIPS build, firmware artifact, or physical-router result is claimed.
 
 ## Current repository state
 
-## Latest checkpoint — Verify PPPoE-MWAN live-owner lock handling
+- Repository: `Arlene206/padavan-4.4-2`; only `main` is used for development.
+- Backup preservation is unchanged; legacy `work/*` refs remain read-only and are not development targets.
+- PR #1 (`fix/aliddns-ca-bundle-bootstrap`) is closed and unmerged. Its original head is `ba48e22609e0c81ad757b06756fe91d05f39cbf6`; its 17-commit delta touched AliDDNS CA bootstrap/HMAC, checker, workflow, Makefiles and related records. Complete path-by-path comparison against current main remains an explicit recovery follow-up; do not use the PR branch or reopen it for development.
+- Validation boundary: the process integration contract fix is L1 source-relative tested; exact-head L2 Actions is the next gate. Current production MIPS L3 and physical-router L4 are NOT VERIFIED by this checker-only commit.
 
-- Repository: `Arlene206/padavan-4.4-2`. Source implementation commit: `559626116380af5de2c9173479d6ecfc2f1b9546`; test-fixture correction in THIS COMMIT is parented by live main `486678f650b6d97de7428f6bab22e7d727471b9b`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery was already completed; do not repeat it.
-- Exact-SHA PPPoE-MWAN run #52900667510 failed only at the newly added matching-live-owner case: CI reported `reconciler stole matching live-owner lock`. The original fixture used the test harness shell PID; this did not provide an independently running owner process in the CI execution context. The fixture now holds a dedicated `/bin/sleep 60` process, records its exact PID/start-time identity, verifies the lock remains byte-for-byte unchanged, checks bounded timeout behavior, and reliably reaps the helper on exit. This is a regression-fixture correction; the exact next-SHA workflow must decide whether production lock handling also needs correction.
-- The dead-owner and PID-reuse recovery cases passed on #52900667510 before the live-owner fixture failed. The existing shell syntax checks also passed.
-- Other exact-SHA failures found while checking #559626: WAN route operation status #52900667490 failed because `scripts/check_udpxy_startup.py` still expects `dst_conf`, while production correctly passes `msd_lite_conf`; WAN DHCP callback #52900667570 failed because `scripts/check_iptv_nvram_status.py` has a stale per-variant status-marker contract. These are independent checker follow-ups, not PPPoE failures.
-- AI handoff documentation contract #52900667494 and process lifecycle inventory #52900667499 passed. XY-C1 firmware validation #52900667509 was still in progress at last check. No local test, completed firmware artifact, or router validation is claimed.
-- Next: verify PPPoE exact-SHA test with the independent live owner; then fix the two exact-source checker failures separately and continue the P1 queue.
+## Active task
 
+Close the exact-SHA Process inventory/lifecycle regression failure by correcting the checker’s first-match locator without weakening its required production ordering. The production firewall restart code intentionally has multiple status aggregation paths (AP/unknown containment and normal router operation); only the normal router aggregate must be ordered after the successful firewall refresh and UPnP forward refresh.
+
+## Exact first action for the next GPT
+
+1. Fetch push-triggered Actions for the new `main` SHA and inspect `Process inventory and lifecycle fail-closed regression`. If it fails, read the failing job log and repair the first causal failure; do not repeat the completed bootstrap or closed lifecycle audits.
+2. If that job passes, reconcile the exact SHA’s remaining relevant push runs and proceed to the next caller-backed P1 item in `REFACTOR_ROADMAP.md`.
+3. Finish the pending PR #1 inventory by comparing every changed path’s current-main content with the closed PR head; port only content demonstrably absent and still valid, directly to `main` with a separate atomic commit. Do not use a non-main branch.
 
 ## Prior production fix — PPP IPv6 teardown
 
@@ -39,7 +36,7 @@ The source-contract checker now requires the down callback order:
 `ppp_wan_callback_session_enter()` → `wan6_down()` → resolver refresh,
 and rejects any `is_wan_ipv6_if_ppp` gate in `ipv6down_main()`. It continues to require the checked selector gate for `ipv6up_main()`.
 
-## Verification boundary — source SHA `7dca3a6df241cad5e7d86f29c060399325771268`
+## Historical verification boundary — source SHA `7dca3a6df241cad5e7d86f29c060399325771268` (not current)
 
 Completed successfully:
 - IPv6 service-type checked-read #52893983153; job `ipv6-service-type` completed PASS. It includes the PPP WAN IPv6CP checked-read regression, IPv6 teardown optional-name regression, transactional IPv6 startup and DHCPv6 snapshots, IPv6 cleanup wait-status, and the integration source checker.
@@ -52,16 +49,6 @@ Still pending when last polled:
 - XY-C1 Firmware Validation #52893983151; job `Cross-build XY-C1 firmware` was in progress. TRX verification and artifact upload had not completed.
 - Wireless DBDC cross-build #52893983182; both JCG-Q10Pro / BOARD_MT7915_DBDC and JCG-836PRO / BOARD_MT7615_DBDC firmware builds were in progress. TRX verification and artifact upload had not completed.
 - Pending is not PASS or FAIL. Poll those exact runs; inspect logs if either fails. No local host compilation was run directly in this session. No firmware/TRX/artifact success or physical-router L4 is claimed.
-
-## Active task
-
-The PPPoE-MWAN stale-lock source implementation is at `559626116380af5de2c9173479d6ecfc2f1b9546`. The next commit corrects the live-owner regression fixture to use a dedicated background process and confirms the lock identity is not changed while that process remains alive. Check its exact-SHA Actions result first. Then repair the two independently failing source contracts: `check_udpxy_startup.py` expects the old `dst_conf` symbol instead of current `msd_lite_conf`; `check_iptv_nvram_status.py` expects an obsolete status-marker shape. Do not re-audit already closed lifecycle work.
-
-## Exact first action for the next GPT
-
-1. Resolve THIS COMMIT and inspect its push-triggered `PPPoE multi-WAN lifecycle regression` run; the dedicated live-owner process must remain protected while detector waits to timeout.
-2. Fix `scripts/check_udpxy_startup.py` to assert the actual `msd_lite_conf` launch argument, using current source as authority.
-3. Fix the IPTV per-variant NVRAM status source contract based on `trunk/user/rc/src/net.c` and its test; then continue the current P1 queue.
 
 ## Mandatory handoff checkpoint
 

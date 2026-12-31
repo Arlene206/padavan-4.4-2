@@ -1,3 +1,12 @@
+## 2026-12-31 — Scope the firewall status aggregate assertion to the normal router path
+
+- Beijing time: 2026-12-31 13:12 (UTC+8). Parent `main` SHA: `b78114860762d295647b4db873fb4e0563d6a992`; resulting commit: THIS COMMIT.
+- Exact Process inventory/lifecycle run #52905250336 on `88bd38ad8c33ec6899a3a471870412117d623ca5` failed only in the final integration checker. The unscoped first-match lookup found the AP/unknown-mode containment aggregate before the normal router path’s UPnP refresh.
+- Changed `scripts/check_process_lifecycle_integration.py` to locate the normal-path aggregate starting at the already-identified `update_upnp_locked(1)` refresh offset. This retains the strict lock → process inventory → preflight → firewall restore → UPnP refresh → status aggregation → unlock ordering. No production C changed.
+- Targeted source-relative ordering regression against live `services_ex.c`: PASS; it reproduces the earlier AP-mode aggregate and verifies the scoped lookup selects the later router aggregate. Full Python integration script was NOT RUN locally (no repository checkout).
+- Exact-head Actions for THIS COMMIT: PENDING until queried after publication. MIPS L3 and router L4 are NOT VERIFIED.
+- Next: inspect the exact-SHA Process inventory/lifecycle run; repair its first causal failure if any, then continue the P1 queue.
+
 ## 2026-12-30 — VPN authorization, IPTV launch gates, DHCP and process-inventory follow-up
 
 - Updated the process-inventory static integration checker after the VPN runtime authorization changes. The checker now requires revoke and regrant status propagation, the regrant fail-closed condition, and first-error/errno selection instead of the superseded firewall/UPnP-only aggregate.
