@@ -1,3 +1,10 @@
+## 2026-12-31 21:20 UTC+8 — unify IPv4/IPv6 DNSMasq startup NVRAM snapshot
+
+- Parent main SHA: `7fe9b424460ff6ea68775e608d10b6b26cf68cb6`. WINS/VLMCSD selector capture commit `91684d85af6b1f8541ae35c7d315d03b73d7dc3c` passed DNSMasq lifecycle and AI-handoff checks; WAN-route and its route checker passed on `7fe9b424460ff6ea68775e608d10b6b26cf68cb6`. XY-C1 and NVRAM transaction boundary results were still pending at last poll.
+- Review confirmed IPv4 DHCP/LAN selectors and IPv6 RA/DHCPv6 selectors were each internally coherent but read in two separate NVRAM transactions. A concurrent settings write between them could mix config generations.
+- Added an outer DNSMasq startup snapshot transaction. The existing IPv4 and IPv6 readers support a caller-owned transaction and skip nested begin/end operations; both outputs are cleared together if either read or the final close fails. IPv4-only builds retain the standalone IPv4 path; AP mode retains the previous no-IPv6 behavior.
+- Added combined-snapshot host regressions for exactly one begin/end, cross-family field capture, and fail-closed cleanup if the IPv6 half is invalid. Updated the WAN-route source contract. Local compiler/tests unavailable; exact-head GitHub Actions will provide verification. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 20:55 UTC+8 — remove obsolete DNSMasq per-key integer readers
 
 - Parent main SHA: `91684d85af6b1f8541ae35c7d315d03b73d7dc3c`. The WINS/VLMCSD transactional selector snapshot is committed as `91684d85af6b1f8541ae35c7d315d03b73d7dc3c`; its exact-head DNSMasq lifecycle, NVRAM boundary, XY-C1 and AI handoff runs were still pending/in progress at last check. WAN-route run `52967198977` passed.

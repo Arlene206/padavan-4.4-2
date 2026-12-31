@@ -1,9 +1,10 @@
-## 2026-12-31 — latest continuation: remove unused DNSMasq integer-reader wrappers
+## 2026-12-31 — latest continuation: unify DNSMasq IPv4 and IPv6 startup snapshot
 
-- Parent SHA: `91684d85af6b1f8541ae35c7d315d03b73d7dc3c`, after WINS/VLMCSD selector reads were added to the single LAN/DHCP NVRAM snapshot. Review found both static per-key integer readers were now definition-only; remove them and pin their absence in the DNSMasq integer checker. Integer parse/validation remains in the snapshot policy helpers.
-- Previous SHA `91684d85af6b1f8541ae35c7d315d03b73d7dc3c`: WAN-route run `52967198977` PASS; DNSMasq lifecycle `52967199031`, NVRAM transaction audit `52967199117`, XY-C1 `52967199008`, and AI handoff `52967199020` were pending/in progress at last check. Don't infer results.
-- This cleanup changes services source and its checker only, plus log/handoff. Verify exact-head Actions for the new commit, then continue the IPv4/IPv6 snapshot transaction-boundary review. Local C compiler and physical router L4 unavailable.
-- Frozen backup branch remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it. PR #1 remains closed/unmerged.
+- Parent SHA: `7fe9b424460ff6ea68775e608d10b6b26cf68cb6`. The WINS/VLMCSD snapshot commit `91684d85af6b1f8541ae35c7d315d03b73d7dc3c` passed DNSMasq lifecycle and AI handoff. Its WAN-route follow-up on `7fe9b424460ff6ea68775e608d10b6b26cf68cb6` passed. XY-C1 and NVRAM transaction boundary were pending at last observation; do not infer final results.
+- Concrete generation race: IPv4 DHCP/LAN and IPv6 RA/DHCPv6 values were captured in separate transactions within the same DNSMasq startup. This slice introduces a combined helper that opens one transaction, invokes both readers in caller-owned mode, closes once and clears both snapshots on any failure. IPv4-only and AP-mode compatibility paths are retained.
+- Added combined host tests and updated WAN-route source assertions. New changes are `THIS COMMIT`; inspect exact-head DNSMasq lifecycle, WAN route, AI handoff, NVRAM boundary and XY-C1 Actions. No local compiler or physical router L4.
+- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
+- After verification, continue global P1/P2 regression work; do not redo completed DHCPv6 lifetime, DHCPv6 startup snapshot, or WINS/VLMCSD selector snapshot tasks.
 
 ## 2026-12-31 — latest continuation: fix rollback checker after unified IPv4 policy snapshot
 

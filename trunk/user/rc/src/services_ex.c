@@ -1104,8 +1104,10 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	struct nvram_transaction dhcp_nvram_transaction;
 #if defined(USE_IPV6)
 	int radv_enabled = 0, dhcp6_mode = 0, dhcp6_irt = 600;
-	int dhcp6_status;
 	struct dnsmasq_dhcp6_nvram_snapshot dhcp6_snapshot;
+	static const char *const dhcp6_service_names[5] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
 #endif
 #if defined(APP_VLMCSD)
 	int vlmcsd_mode = 0;
@@ -1128,14 +1130,27 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 
 	/* DHCP policy flags, lease, verbosity and feature selectors share one snapshot. */
 
+#if defined(USE_IPV6)
+	option_status = dnsmasq_startup_nvram_snapshot_read(
+		&dhcp_nvram_snapshot, &dhcp6_snapshot, is_ap_mode,
+		read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode,
+		dhcp6_service_names,
+		(unsigned int)(sizeof(dhcp6_service_names) /
+			       sizeof(dhcp6_service_names[0])),
+		IPV6_DISABLED, IPV6_NATIVE_STATIC,
+		IPV6_NATIVE_STATIC, IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
+		dnsmasq_static_host_nvram_begin, dnsmasq_static_host_nvram_get,
+		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction);
+#else
 	option_status = dnsmasq_dhcp_config_nvram_snapshot_read(
 		&dhcp_nvram_snapshot, is_ap_mode,
 		dnsmasq_static_host_nvram_begin, dnsmasq_static_host_nvram_get,
 		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction,
-		read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode);
+		read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode, 0);
+#endif
 	if (option_status != 0) {
 		logmessage(LOGNAME,
-			   "cannot read DNSMasq LAN/DHCP configuration snapshot; preserving last-known-good files (errno=%d)",
+			   "cannot read coherent DNSMasq LAN/DHCP/IPv6 startup snapshot; preserving last-known-good files (errno=%d)",
 			   option_status);
 		errno = option_status;
 		return option_status;
@@ -1156,32 +1171,9 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 #endif
 
 #if defined(USE_IPV6)
-	/* RA, service type, DHCPv6 mode, IRT inputs and options share one epoch. */
-	if (!is_ap_mode) {
-		static const char *const dhcp6_service_names[5] = {
-			"static", "dhcp6", "6in4", "6to4", "6rd"
-		};
-
-		dhcp6_status = dnsmasq_dhcp6_startup_nvram_snapshot_read(
-			&dhcp6_snapshot, dhcp6_service_names,
-			(unsigned int)(sizeof(dhcp6_service_names) /
-				       sizeof(dhcp6_service_names[0])),
-			IPV6_DISABLED, IPV6_NATIVE_STATIC,
-			IPV6_NATIVE_STATIC, IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
-			dnsmasq_static_host_nvram_begin,
-			dnsmasq_static_host_nvram_get,
-			dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction);
-		if (dhcp6_status != 0) {
-			logmessage(LOGNAME,
-				   "cannot read/validate coherent IPv6/DHCPv6 startup snapshot; preserving last-known-good DNSMasq config (status=%d)",
-				   dhcp6_status);
-			errno = dhcp6_status;
-			return dhcp6_status;
-		}
-		radv_enabled = dhcp6_snapshot.radv_enabled;
-		dhcp6_mode = dhcp6_snapshot.dhcp6_mode;
-		dhcp6_irt = dhcp6_snapshot.irt;
-	}
+	radv_enabled = dhcp6_snapshot.radv_enabled;
+	dhcp6_mode = dhcp6_snapshot.dhcp6_mode;
+	dhcp6_irt = dhcp6_snapshot.irt;
 #endif
 
 	/* LAN identity, DHCP selector and optional pool values share one snapshot. */

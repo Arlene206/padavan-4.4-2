@@ -2480,23 +2480,25 @@ jobs:
           # are captured together before DNSMasq configuration staging.
           dnsmasq_start = body(
               services_ex, "prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)")
-          dhcp6_snapshot_call = dnsmasq_start.index(
-              "dhcp6_status = dnsmasq_dhcp6_startup_nvram_snapshot_read(")
-          dhcp6_snapshot_call_end = dnsmasq_start.index(
-              "if (dhcp6_status != 0)", dhcp6_snapshot_call)
-          dhcp6_snapshot_callsite = dnsmasq_start[
-              dhcp6_snapshot_call:dhcp6_snapshot_call_end]
-          assert "dnsmasq_static_host_nvram_begin" in dhcp6_snapshot_callsite
-          assert "dnsmasq_static_host_nvram_get" in dhcp6_snapshot_callsite
-          assert "dnsmasq_static_host_nvram_end" in dhcp6_snapshot_callsite
-          assert "&dhcp_nvram_transaction" in dhcp6_snapshot_callsite
+          startup_snapshot_call = dnsmasq_start.index(
+              "option_status = dnsmasq_startup_nvram_snapshot_read(")
+          startup_snapshot_end = dnsmasq_start.index(
+              "if (option_status != 0)", startup_snapshot_call)
+          startup_snapshot_callsite = dnsmasq_start[
+              startup_snapshot_call:startup_snapshot_end]
+          assert "dnsmasq_static_host_nvram_begin" in startup_snapshot_callsite
+          assert "dnsmasq_static_host_nvram_get" in startup_snapshot_callsite
+          assert "dnsmasq_static_host_nvram_end" in startup_snapshot_callsite
+          assert "&dhcp_nvram_transaction" in startup_snapshot_callsite
+          assert "dhcp6_service_names" in startup_snapshot_callsite
           snapshot_radv = dnsmasq_start.index(
-              "radv_enabled = dhcp6_snapshot.radv_enabled", dhcp6_snapshot_call)
+              "radv_enabled = dhcp6_snapshot.radv_enabled", startup_snapshot_call)
           snapshot_mode = dnsmasq_start.index(
               "dhcp6_mode = dhcp6_snapshot.dhcp6_mode", snapshot_radv)
           snapshot_irt = dnsmasq_start.index(
               "dhcp6_irt = dhcp6_snapshot.irt", snapshot_mode)
-          assert dhcp6_snapshot_call < snapshot_radv < snapshot_mode < snapshot_irt
+          assert startup_snapshot_call < snapshot_radv < snapshot_mode < snapshot_irt
+          assert "dhcp6_status = dnsmasq_dhcp6_startup_nvram_snapshot_read(" not in dnsmasq_start
           assert "get_lan_dhcp6s_mode_status(" not in dnsmasq_start
           assert "get_lan_dhcp6s_irt_status(" not in dnsmasq_start
           assert "dnsmasq_dhcp6_nvram_snapshot_read(" not in dnsmasq_start

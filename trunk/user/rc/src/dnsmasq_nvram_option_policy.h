@@ -174,7 +174,7 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 	rc_wan_nvram_transaction_fn end_transaction,
 	void *context, int read_wins_enable,
 	int (*wins_ipv4_validator)(const char *),
-	int read_vlmcsd_mode)
+	int read_vlmcsd_mode, int transaction_already_active)
 {
 	struct rc_wan_nvram_snapshot_field fields[10];
 	char *value = NULL;
@@ -189,6 +189,7 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 	if ((is_ap_mode != 0 && is_ap_mode != 1) ||
 	    (read_wins_enable != 0 && read_wins_enable != 1) ||
 	    (read_vlmcsd_mode != 0 && read_vlmcsd_mode != 1) ||
+	    (transaction_already_active != 0 && transaction_already_active != 1) ||
 	    (read_wins_enable && !wins_ipv4_validator) ||
 	    !begin_transaction || !get_value || !end_transaction)
 		return EINVAL;
@@ -198,13 +199,15 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 	 * transaction. A concurrent UI commit must not pair a selector from one
 	 * generation with an address or DHCP pool from another.
 	 */
-	errno = 0;
-	api_result = begin_transaction(context);
-	saved_errno = errno;
-	status = rc_wan_nvram_write_status(api_result, saved_errno);
-	if (status != 0) {
-		errno = status;
-		return status;
+	if (!transaction_already_active) {
+		errno = 0;
+		api_result = begin_transaction(context);
+		saved_errno = errno;
+		status = rc_wan_nvram_write_status(api_result, saved_errno);
+		if (status != 0) {
+			errno = status;
+			return status;
+		}
 	}
 
 	if (is_ap_mode) {
@@ -358,12 +361,14 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 			&snapshot->vlmcsd_mode);
 	}
 
-	errno = 0;
-	api_result = end_transaction(context);
-	saved_errno = errno;
-	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
-	if (status == 0)
-		status = end_status;
+	if (!transaction_already_active) {
+		errno = 0;
+		api_result = end_transaction(context);
+		saved_errno = errno;
+		end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+		if (status == 0)
+			status = end_status;
+	}
 
 	if (status != 0) {
 		memset(snapshot, 0, sizeof(*snapshot));
@@ -484,7 +489,8 @@ dnsmasq_dhcp6_startup_nvram_snapshot_read(
 	int six2four_type, int sixrd_type,
 	rc_wan_nvram_transaction_fn begin_transaction,
 	rc_wan_nvram_get_fn get_value,
-	rc_wan_nvram_transaction_fn end_transaction, void *context)
+	rc_wan_nvram_transaction_fn end_transaction, void *context,
+	int transaction_already_active)
 {
 	char service_value[32] = {0};
 	char radv_value[16] = {0};
@@ -510,15 +516,18 @@ dnsmasq_dhcp6_startup_nvram_snapshot_read(
 	    disabled_type < 0 || first_enabled_type < 0 ||
 	    native_static_type < 0 || sixin4_type < 0 ||
 	    six2four_type < 0 || sixrd_type < 0 ||
+	    (transaction_already_active != 0 && transaction_already_active != 1) ||
 	    !begin_transaction || !get_value || !end_transaction)
 		return EINVAL;
 
-	errno = 0;
-	api_result = begin_transaction(context);
-	saved_errno = errno;
-	status = rc_wan_nvram_write_status(api_result, saved_errno);
-	if (status != 0)
-		return status;
+	if (!transaction_already_active) {
+		errno = 0;
+		api_result = begin_transaction(context);
+		saved_errno = errno;
+		status = rc_wan_nvram_write_status(api_result, saved_errno);
+		if (status != 0)
+			return status;
+	}
 
 	/* Unknown or missing service values retain the disabled fallback. */
 	status = rc_wan_nvram_copy_value(
@@ -607,12 +616,14 @@ dnsmasq_dhcp6_startup_nvram_snapshot_read(
 			get_value, context, "ip6_lan_sfpe",
 			last_port, sizeof(last_port));
 
-	errno = 0;
-	api_result = end_transaction(context);
-	saved_errno = errno;
-	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
-	if (status == 0)
-		status = end_status;
+	if (!transaction_already_active) {
+		errno = 0;
+		api_result = end_transaction(context);
+		saved_errno = errno;
+		end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+		if (status == 0)
+			status = end_status;
+	}
 
 	if (status == 0 && dhcp6_mode >= 2)
 		status = dnsmasq_nvram_optional_integer_range(
@@ -635,6 +646,78 @@ dnsmasq_dhcp6_startup_nvram_snapshot_read(
 	return 0;
 }
 
+
+/*
+ * Collect every DNSMasq LAN/DHCP and IPv6 startup selector under one NVRAM
+ * lock. Component readers retain standalone mode for focused callers.
+ */
+static inline int
+dnsmasq_startup_nvram_snapshot_read(
+	struct dnsmasq_dhcp_config_nvram_snapshot *dhcp_snapshot,
+	struct dnsmasq_dhcp6_nvram_snapshot *dhcp6_snapshot,
+	int is_ap_mode, int read_wins_enable,
+	int (*wins_ipv4_validator)(const char *), int read_vlmcsd_mode,
+	const char *const *service_names, unsigned int service_count,
+	int disabled_type, int first_enabled_type,
+	int native_static_type, int sixin4_type,
+	int six2four_type, int sixrd_type,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context)
+{
+	int api_result, saved_errno, status, end_status;
+
+	if (!dhcp_snapshot || !dhcp6_snapshot)
+		return EINVAL;
+	memset(dhcp_snapshot, 0, sizeof(*dhcp_snapshot));
+	memset(dhcp6_snapshot, 0, sizeof(*dhcp6_snapshot));
+	dhcp6_snapshot->irt = 600;
+	if ((is_ap_mode != 0 && is_ap_mode != 1) ||
+	    (read_wins_enable != 0 && read_wins_enable != 1) ||
+	    (read_vlmcsd_mode != 0 && read_vlmcsd_mode != 1) ||
+	    (read_wins_enable && !wins_ipv4_validator) ||
+	    !begin_transaction || !get_value || !end_transaction) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0) {
+		memset(dhcp_snapshot, 0, sizeof(*dhcp_snapshot));
+		memset(dhcp6_snapshot, 0, sizeof(*dhcp6_snapshot));
+		errno = status;
+		return status;
+	}
+
+	status = dnsmasq_dhcp_config_nvram_snapshot_read(
+		dhcp_snapshot, is_ap_mode, begin_transaction, get_value,
+		end_transaction, context, read_wins_enable,
+		wins_ipv4_validator, read_vlmcsd_mode, 1);
+	if (status == 0 && !is_ap_mode)
+		status = dnsmasq_dhcp6_startup_nvram_snapshot_read(
+			dhcp6_snapshot, service_names, service_count,
+			disabled_type, first_enabled_type, native_static_type,
+			sixin4_type, six2four_type, sixrd_type,
+			begin_transaction, get_value, end_transaction, context, 1);
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+
+	if (status != 0) {
+		memset(dhcp_snapshot, 0, sizeof(*dhcp_snapshot));
+		memset(dhcp6_snapshot, 0, sizeof(*dhcp6_snapshot));
+		errno = status;
+		return status;
+	}
+	return 0;
+}
 
 #define DNSMASQ_SPLIT_DNS_DOMAIN_VALUE_SIZE 256
 #define DNSMASQ_SPLIT_DNS_LIST_VALUE_SIZE 1024
