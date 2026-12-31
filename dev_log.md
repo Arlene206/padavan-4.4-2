@@ -1,3 +1,12 @@
+## 2026-12-31 — Align WAN DHCP teardown checker with interface-scoped argv2 lifecycle
+
+- Parent `main` SHA: `f996e9a5e2066eddd1e0316485644c75fa3afa02`; resulting commit: THIS COMMIT.
+- Exact-head WAN DHCP callback run `#52914124912` on `1e2c3b53159cb10fb2e1403b099afde901011695` passed USB modem WAN selection, WAN interface-name bounds, DHCP lease policy, and LAN DHCP callback metadata tests, then failed in `scripts/check_lan_dhcp_deconfig.py:892`. The failing checker still expected legacy name-only `signal_services_with_pidfiles()` / `kill_services_with_pidfiles()` calls.
+- Production `stop_wan_locked()` correctly uses argv[2]-scoped WAN and IPTV PID-file operations, separated by the DHCP deconfig grace wait, and then stops ordinary WAN daemons separately. `stop_udhcpc_pidfile()` likewise scopes both RELEASE and termination to its validated `expected_ifname`. Replaced the stale assertions with those exact interface-scoped contracts and enforced their ordering.
+- This is a checker-only repair; no DHCP or teardown production behavior changed. The prior run log proves the C regressions before the Python source contract passed. No local checkout or local compile was available. Exact-head WAN DHCP Actions for THIS COMMIT are pending and must validate the updated contract. No firmware build or hardware test is claimed.
+- The intervening `f996e9a5e2066eddd1e0316485644c75fa3afa02` commit normalized PPP options checker whitespace; its exact-head PPP options workflow `#52914198597` passed, as did the other 10 runs returned for that SHA.
+- Next: inspect this commit's exact-head WAN DHCP callback run; then implement argv[2] pairing between every Multi-WAN `ppp-wanN.pid` and its exact `/tmp/ppp/options.wanN` file, with shared PID identity regression coverage.
+
 ## 2026-12-31 — Normalize multiline PPP identity and rollback assertions
 
 - Parent `main` SHA: `1e2c3b53159cb10fb2e1403b099afde901011695`; resulting commit: THIS COMMIT.

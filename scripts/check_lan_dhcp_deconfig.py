@@ -883,22 +883,37 @@ assert 'udhcp_run_script(NULL, "deconfig")' in pending_body
 assert "udhcpc_deconfig_retry_required(deconfig_status)" in pending_body
 assert "state = deconfig_resume_state;" in pending_body
 
-# A pending DHCP deconfig belongs to udhcpc: do not SIGKILL it before its
-# built-in retry. Isolate DHCP stop policy from ordinary daemon escalation.
+# A pending DHCP deconfig belongs to udhcpc: request RELEASE with an
+# interface-scoped identity, wait for callback cleanup, then stop only that
+# same client generation. Ordinary WAN daemons keep their separate policy.
 wan_stop = compact(c_function_body(wan, "stop_wan_locked(void)"))
-wan_dhcp_signal = 'operation_status = signal_services_with_pidfiles( udhcpc_pidfiles, "udhcpc", SIGUSR2);'
-wan_dhcp_stop = 'operation_status = kill_services_with_pidfiles( NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0);'
+wan_dhcp_signal = 'operation_status = signal_services_with_pidfiles_argv2( wan_udhcpc_pidfiles, "udhcpc", man_ifname, SIGUSR2);'
+viptv_dhcp_signal = 'operation_status = signal_services_with_pidfiles_argv2( viptv_udhcpc_pidfiles, "udhcpc", viptv_ifname, SIGUSR2);'
+wan_dhcp_stop = 'operation_status = kill_services_with_pidfiles_argv2( NULL, wan_udhcpc_pidfiles, "udhcpc", man_ifname, 0, 30, 0);'
+viptv_dhcp_stop = 'operation_status = kill_services_with_pidfiles_argv2( NULL, viptv_udhcpc_pidfiles, "udhcpc", viptv_ifname, 0, 30, 0);'
+wan_dhcp_grace_wait = "service_wait_microseconds(300000U) != 0"
 wan_daemon_stop = "kill_services(svcs_wan, 3, 1)"
 assert wan_dhcp_signal in wan_stop
-assert 'process_pidfile_signal(udhcpc_pidfiles[0]' not in wan_stop
-assert 'process_pidfile_signal(udhcpc_pidfiles[1]' not in wan_stop
+assert viptv_dhcp_signal in wan_stop
 assert wan_dhcp_stop in wan_stop
-assert wan_daemon_stop in wan_stop
-assert wan_stop.index(wan_dhcp_signal) < wan_stop.index(wan_dhcp_stop)
-assert wan_stop.index(wan_dhcp_stop) < wan_stop.index(wan_daemon_stop)
+assert viptv_dhcp_stop in wan_stop
+assert wan_dhcp_grace_wait in wan_stop
+assert 'signal_services_with_pidfiles(' not in wan_stop
+assert 'kill_services_with_pidfiles(' not in wan_stop
+assert 'process_pidfile_signal(wan_udhcpc_pidfiles' not in wan_stop
+assert wan_stop.index(wan_dhcp_signal) < wan_stop.index(viptv_dhcp_signal)
+assert wan_stop.index(viptv_dhcp_signal) < wan_stop.index(wan_dhcp_grace_wait)
+assert wan_stop.index(wan_dhcp_grace_wait) < wan_stop.index(wan_dhcp_stop)
+assert wan_stop.index(wan_dhcp_stop) < wan_stop.index(viptv_dhcp_stop)
+assert wan_stop.index(viptv_dhcp_stop) < wan_stop.index(wan_daemon_stop)
 
-wan_pidfile_stop = compact(c_function_body(wan, "stop_udhcpc_pidfile(const char *path)"))
-assert 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)' in wan_pidfile_stop
+wan_pidfile_stop = compact(c_function_body(
+    wan, "stop_udhcpc_pidfile(const char *path, const char *expected_ifname)"
+))
+assert 'signal_services_with_pidfiles_argv2( pidfiles, "udhcpc", expected_ifname, SIGUSR2)' in wan_pidfile_stop
+assert 'kill_services_with_pidfiles_argv2( NULL, pidfiles, "udhcpc", expected_ifname, 0, 30, 0)' in wan_pidfile_stop
+assert 'signal_services_with_pidfiles(' not in wan_pidfile_stop
+assert 'kill_services_with_pidfiles(' not in wan_pidfile_stop
 
 lan_stop = compact(c_function_body(lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)"))
 lan_stop_abi = compact(c_function_body(lan, "stop_lan(int is_ap_mode)"))

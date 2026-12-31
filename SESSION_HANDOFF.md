@@ -1,28 +1,28 @@
 ## Latest session handoff — 2026-12-31
 
-- Live `main` parent for this checkpoint: `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5`. The immediately preceding commit `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5` only repaired the PPP options workflow checker and updated the log; the latest product-source change remains `a951698b505e12631c1d6dcb718919fc4d2f697b`.
-- The WAN PPP single-link child check now binds readiness and rollback to the exact private options path. The next product-source gap is the Multi-WAN identity-set path, which still checks PID files only by process name and therefore does not bind each link to its own `options.wanN`.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Exact-head validation evidence: WAN DHCP callback run #52913630733 on `a951698b505e12631c1d6dcb718919fc4d2f697b` failed only at the stale whitespace-sensitive assertion in `scripts/check_lan_dhcp_deconfig.py:466`; the relevant preceding compile and policy checks passed. This commit corrects that assertion. Its new exact-head Actions are not yet available. On `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5`, PPP options file stability #52913788256 was IN_PROGRESS, AI handoff documentation #52913788350 passed, and Workflow File Size Guard #52913788253 was IN_PROGRESS. These results are historical to their stated SHA.
-- No local repository checkout or local compile was available in this session. No full firmware build, downloadable firmware artifact or hardware/router test is claimed.
+- Current `main` before this checkpoint: `f996e9a5e2066eddd1e0316485644c75fa3afa02`. The parent is the PPP-options workflow checker whitespace-normalization commit; it did not modify production source.
+- Latest production fix remains `a951698b505e12631c1d6dcb718919fc4d2f697b`: single-WAN PPPD readiness and rollback are bound to the exact options file via argv[2].
+- Exact-head WAN DHCP callback run `#52914124912` for `1e2c3b53159cb10fb2e1403b099afde901011695` failed at the stale name-only WAN DHCP teardown assertion in `scripts/check_lan_dhcp_deconfig.py:892`, after the prior C policy regressions passed. This commit replaces that old contract with the actual argv[2]-scoped WAN and IPTV RELEASE/stop calls and grace-wait ordering. Its exact-head Actions are not yet known.
+- Exact-head PPP options file stability run `#52914198597` for parent `f996e9a5e2066eddd1e0316485644c75fa3afa02` passed. The other 10 runs returned for that commit also completed success. Those results do not validate this WAN DHCP checker change.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed and unmerged.
+- No local repository checkout or local compilation is available in this session. Do not claim a full firmware build, artifact or router test.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development remains on `main` only.
-- Latest product-source baseline: `a951698b505e12631c1d6dcb718919fc4d2f697b` (`trunk/user/rc/src/net_ppp.c` single-WAN PPPD argv[2] readiness/rollback scope).
-- Current live main before this atomic checker repair: `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5`; no source change was made by the intervening PPP checker commit.
-- PR #1 remains closed and unmerged. The named backup branch is immutable and is not a development workspace.
-- The canonical continuity files remain `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md` and root `dev_log.md`.
+- Repository: `Arlene206/padavan-4.4-2`; work is on `main` only.
+- Production baseline relevant to active work: `a951698b505e12631c1d6dcb718919fc4d2f697b` (`net_ppp.c` single-WAN per-options-file PPPD readiness/rollback).
+- Latest parent main: `f996e9a5e2066eddd1e0316485644c75fa3afa02`; this checker repair is a separate logical slice and must be committed with a complete Git tree.
+- Canonical continuity files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, root `dev_log.md`.
 
 ## Active task
 
-1. Repair the exact-head WAN DHCP checker mismatch caused by its whitespace-compaction convention. The source call is already correctly interface-scoped; do not alter production DHCP behavior for this failure.
-2. Continue the next source-backed PPP defect: Multi-WAN detached-child readiness must pair every PID file with its corresponding private options file and verify `pppd` argv[2] for that link. The current `process_pidfile_read_identity_set()` checks name/PID identities without per-link argv[2] binding.
-3. Keep Multi-WAN rollback behavior unchanged unless the implementation review demonstrates a separate defect; its broad stop is transaction cleanup after a callback-generation fence.
+1. Validate the corrected WAN DHCP teardown checker on this commit's exact-head Actions. If it fails again, read the failing step/log and fix the specific assertion or source defect; do not infer PASS from earlier parent runs.
+2. After that independent blocker is resolved, address the remaining Multi-WAN PPP readiness gap: every `/var/run/ppp-wanN.pid` must be paired with its corresponding private `/tmp/ppp/options.wanN` argv[2], not merely aggregated by process name.
+3. Keep Multi-WAN rollback behavior unchanged: its broad PPPD stop runs only after the callback-generation fence as transaction cleanup.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect the push-triggered WAN DHCP callback workflow run for THIS COMMIT by exact `head_sha`. Read the failing job log if it is not PASS; the expected checker assertion now includes the space after the opening parenthesis produced by `compact()`. Once that exact-head check passes, implement the Multi-WAN PID/options pair validation in `net_ppp.c`, add a regression/source contract to the PPP options workflow, and commit it as one complete tree/commit before updating `main` with non-forced `expected_sha`.
+Fetch current `main` and inspect the push-triggered WAN DHCP callback run for THIS COMMIT by exact `head_sha`; retrieve job logs if it is not PASS. The corrected checker must verify both WAN and IPTV argv[2]-scoped RELEASE and termination calls, the 300 ms grace wait between them, the separate ordinary-daemon stop, and the equivalent `stop_udhcpc_pidfile(path, expected_ifname)` helper. Once that run passes, implement and test per-link Multi-WAN PPPD PID/options argv[2] pairing.
 
 ## Prior production fix — PPP IPv6 teardown
 
