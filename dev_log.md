@@ -1,3 +1,12 @@
+## 2026-12-31 — Scope detached single-WAN PPPD readiness and rollback to its options file
+
+- Parent `main` SHA: `9764031a10898f8e4ec945ab6407931573db8073`; resulting commit: THIS COMMIT.
+- Review found the direct single-WAN PPP start path launched `pppd file /tmp/ppp/options.wanN`, but its detached-child readiness and rollback only matched the process name `pppd` plus the PID-file path. A stale link PID file aliasing another WAN PPPD could therefore satisfy readiness or authorize stopping the wrong link.
+- Added a synchronous stack context carrying both the WAN link PID-file path and exact options-file path. Startup readiness now uses `process_pidfile_read_identity_argv2(pidfile, "pppd", options_file, ...)`; failed-start rollback uses `kill_services_with_pidfiles_argv2(..., "pppd", options_file, ...)`. The public/other PPP launch APIs are unchanged. Multi-WAN startup continues through its existing complete PID-file-set workflow and is not changed in this slice.
+- Extended the PPP options-file workflow source contract to require the matching `argv[2]` options path in readiness and rollback, and to ensure the direct launcher still invokes `pppd file <options>`.
+- Exact-head PPP options/Process Actions are pending after publication. No local MIPS build, full firmware build or router test is claimed.
+- Next: inspect exact-head PPP and Process Actions; then review the separate Multi-WAN PPP identity-set path for per-link options-file binding.
+
 ## 2026-12-31 — Align HTTPD security workflow WAN teardown checks with scoped DHCP authority
 
 - Parent `main` SHA: `8e46b9eb4345380b88778168c0a5de1cc500f43c`; resulting commit: THIS COMMIT.

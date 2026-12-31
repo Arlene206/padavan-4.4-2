@@ -1207,14 +1207,25 @@ ppp_wan_option_snapshot_end(void *context)
  * The linkname PID file is published by the detached child after fork, so
  * direct single-WAN starts must wait until that exact child identity is live.
  */
+struct ppp_wan_pppd_start_context {
+	const char *pidfile;
+	const char *options_file;
+};
+
+/*
+ * pppd is started as "pppd file <options>", so argv[2] binds the detached
+ * process to the exact private options file created for this WAN unit.
+ */
 static enum process_presence
 ppp_wan_pppd_start_identity(void *context, int *scan_error)
 {
-	const char *pidfile = (const char *)context;
+	struct ppp_wan_pppd_start_context *start =
+		(struct ppp_wan_pppd_start_context *)context;
 	struct process_identity identity;
 	enum process_presence presence;
 
-	if (!pidfile || !*pidfile) {
+	if (!start || !start->pidfile || !*start->pidfile ||
+	    !start->options_file || !*start->options_file) {
 		errno = EINVAL;
 		if (scan_error)
 			*scan_error = EINVAL;
@@ -1222,7 +1233,8 @@ ppp_wan_pppd_start_identity(void *context, int *scan_error)
 	}
 
 	errno = 0;
-	presence = process_pidfile_read_identity(pidfile, "pppd", &identity);
+	presence = process_pidfile_read_identity_argv2(
+		start->pidfile, "pppd", start->options_file, &identity);
 	if (scan_error)
 		*scan_error = presence == PROCESS_PRESENCE_UNKNOWN ?
 			(errno > 0 ? errno : EIO) : 0;
@@ -1424,32 +1436,36 @@ ppp_wan_pppd_start_rollback_fence(void *context)
 static int
 ppp_wan_pppd_start_rollback_stop(void *context)
 {
-	const char *pidfile = (const char *)context;
+	struct ppp_wan_pppd_start_context *start =
+		(struct ppp_wan_pppd_start_context *)context;
 	const char *pidfiles[2];
 
-	if (!pidfile || !*pidfile) {
+	if (!start || !start->pidfile || !*start->pidfile ||
+	    !start->options_file || !*start->options_file) {
 		errno = EINVAL;
 		return EINVAL;
 	}
-	pidfiles[0] = pidfile;
+	pidfiles[0] = start->pidfile;
 	pidfiles[1] = NULL;
-	return kill_services_with_pidfiles(
-		NULL, pidfiles, "pppd", 0, 5, 1);
+	return kill_services_with_pidfiles_argv2(
+		NULL, pidfiles, "pppd", start->options_file, 0, 5, 1);
 }
 
 static int
 ppp_wan_pppd_start_rollback(void *context)
 {
-	const char *pidfile = (const char *)context;
+	struct ppp_wan_pppd_start_context *start =
+		(struct ppp_wan_pppd_start_context *)context;
 	int fence_status = 0, stop_status = 0, status;
 
-	if (!pidfile || !*pidfile) {
+	if (!start || !start->pidfile || !*start->pidfile ||
+	    !start->options_file || !*start->options_file) {
 		errno = EINVAL;
 		return EINVAL;
 	}
 	status = vpn_client_pppd_start_policy_rollback_after_fence(
 		ppp_wan_pppd_start_rollback_fence,
-		ppp_wan_pppd_start_rollback_stop, (void *)pidfile,
+		ppp_wan_pppd_start_rollback_stop, start,
 		&fence_status, &stop_status);
 	if (fence_status != 0)
 		logmessage(LOGNAME,
@@ -1476,6 +1492,7 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	int pppd_wait_status, pppd_failure_status, pppd_rollback_status;
 	int link_pidfile_length, mwan_collect_status, mwan_rollback_status;
 	struct ppp_wan_mwan_start_context mwan_start_context;
+	struct ppp_wan_pppd_start_context pppd_start_context;
 	int wan_marker_published = 0, marker_rollback_status;
 	int ipv6cp_enabled = 0;
 #if defined (USE_IPV6)
@@ -1981,12 +1998,14 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 			return -1;
 		}
 	} else if (wan_proto != IPV4_WAN_PROTO_L2TP) {
+		pppd_start_context.pidfile = wan_link_pidfile;
+		pppd_start_context.options_file = options;
 		pppd_wait_status =
 			vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
 				ppp_wan_pppd_start_identity,
 				ppp_wan_pppd_start_wait,
 				ppp_wan_pppd_start_rollback,
-				wan_link_pidfile, &pppd_failure_status,
+				&pppd_start_context, &pppd_failure_status,
 				&pppd_rollback_status);
 		if (pppd_wait_status != 0) {
 			saved_errno = pppd_failure_status > 0 ?
