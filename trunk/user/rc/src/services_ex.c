@@ -2476,7 +2476,7 @@ write_smb_conf_header(FILE *fp)
 		return -1;
 
 	/* A backend failure must not silently disable WINS in the published file. */
-	if (samba_ex_read_boolean_status("wins_enable", 0,
+	if (samba_ex_read_boolean_status("wins_enable", SAMBA_WINS_ENABLE_DEFAULT,
 					 &i_wins_enable) != 0) {
 		int read_error = errno ? errno : EIO;
 
@@ -2736,7 +2736,7 @@ start_wins(void)
 	enum process_presence nmbd_presence;
 	struct process_snapshot nmbd_snapshot;
 
-	if (samba_ex_read_boolean_status("wins_enable", 1,
+	if (samba_ex_read_boolean_status("wins_enable", SAMBA_WINS_ENABLE_DEFAULT,
 					 &wins_enabled) != 0) {
 		int read_error = errno ? errno : EIO;
 

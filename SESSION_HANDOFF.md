@@ -1,6 +1,10 @@
-## 2026-12-31 — correct XUPnPD pair cleanup test call signature
+## 2026-12-31 — latest continuation: unify WINS enable default
 
-- Exact-head DNSMasq lifecycle for the initial cleanup-regression commit failed at compile time: the new pair publisher test omitted the second destination argument. Added the missing destination path. This is a test harness compile error, not a production helper failure; re-check the new exact SHA before treating the regression as passing.
+- Parent main SHA: `55e3178a5c66f3e865e3d43fa27404c6ff4dacbd`. On that exact SHA, DNSMasq lifecycle #52973391612, AI handoff #52973391717 and NVRAM transaction boundary audit #52973391524 were PASS; Process inventory/lifecycle #52973391549 was still in progress at the last poll.
+- Concrete defect: `start_wins()` used missing-key default 1 for `wins_enable`, but `write_smb_conf_header()` used default 0. Missing NVRAM could consequently launch/reload nmbd while emitting an smb.conf without `wins support = yes`. This commit defines `SAMBA_WINS_ENABLE_DEFAULT 1` once and uses it at both call sites, with a C policy assertion and a CI source-contract assertion.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Exact first action: inspect Samba share stability Actions for THIS COMMIT at its exact SHA, including the source-contract step and GNU89 policy test. Fix any real failure from the job log; pending parent Process inventory is independent and must not block the next task.
+- Local compile/build unavailable in this pass. No firmware/TRX, XY-C1 hardware or physical-router L4 result is claimed.
 
 ## 2026-12-31 — correct rollback-cleanup test path fixture
 

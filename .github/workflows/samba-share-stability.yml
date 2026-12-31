@@ -247,7 +247,7 @@ jobs:
           assert "unlink(SAMBA_CONF)" not in header_body
           assert "ferror(fp)" in header_body
           header_body_compact = "".join(header_body.split())
-          wins_header_read = 'samba_ex_read_boolean_status("wins_enable",0,&i_wins_enable)'
+          wins_header_read = 'samba_ex_read_boolean_status("wins_enable",SAMBA_WINS_ENABLE_DEFAULT,&i_wins_enable)'
           assert wins_header_read in header_body_compact
           header_read = header_body_compact.index(wins_header_read)
           header_error = header_body_compact.index("errno=read_error;return-1;", header_read)
@@ -267,6 +267,8 @@ jobs:
           assert "samba_local_master_value_status(" in local_reader
           assert "errno = status;" in local_reader
           assert services.index("samba_ex_read_local_master_status(int *local_master)") < services.index("write_smb_conf_header(FILE *fp)")
+          assert "SAMBA_WINS_ENABLE_DEFAULT" in config_mode_policy
+          assert "SAMBA_WINS_ENABLE_DEFAULT == 1" in config_mode_test
           assert "samba_local_master_value_status" in config_mode_policy
           assert "samba_local_master_value_status(EIO, 2, &enabled)" in config_mode_test
           assert "samba_local_master_value_status(0, 2, &enabled)" in config_mode_test
@@ -866,6 +868,9 @@ jobs:
           assert "status = kill_services(svcs, 3, 1)" in stop_nmbd
           assert "return status" in stop_nmbd
           wins = function_body(services, "int\nstart_wins(void)")
+          wins_compact = "".join(wins.split())
+          wins_start_read = 'samba_ex_read_boolean_status("wins_enable",SAMBA_WINS_ENABLE_DEFAULT,&wins_enabled)'
+          assert wins_start_read in wins_compact
           assert wins.index("samba_config_file_publish") < wins.index('eval("/sbin/nmbd"')
           assert "command_status != 0" in wins
           assert 'samba_ex_wait_for_daemon("nmbd") != 0' in wins

@@ -1,3 +1,10 @@
+## 2026-12-31 — unify WINS missing-key default across daemon and smb.conf
+
+- Parent main SHA: `55e3178a5c66f3e865e3d43fa27404c6ff4dacbd`. Exact-head Actions for the parent: DNSMasq lifecycle #52973391612, AI handoff #52973391717, NVRAM transaction boundary audit #52973391524 and the other completed checks were PASS; Process inventory/lifecycle #52973391549 was still in progress at the last poll.
+- Fixed a real configuration split: `start_wins()` treated a missing `wins_enable` key as enabled (default 1), while `write_smb_conf_header()` treated the same missing key as disabled (default 0). The daemon could therefore start/reload while the published `smb.conf` omitted `wins support = yes`. Both consumers now use `SAMBA_WINS_ENABLE_DEFAULT` (1), preserving the established startup default.
+- Added a policy regression assertion and strengthened the Samba CI source contract to require that both the startup gate and smb.conf writer use the same constant. The existing Samba workflow compiles the policy test and checks the production call sites.
+- No local checkout/compiler was available for this pass; no local compile is claimed. Validate this commit on its exact Actions SHA. Firmware/TRX and physical-router L4 are not claimed.
+
 ## 2026-12-31 — correct cleanup regression publisher call signature
 
 - DNSMasq lifecycle on the cleanup implementation first failed under `-Werror` because the test call to `dnsmasq_file_publish_pair_with_cleanup_status()` omitted the second destination argument. Added the missing second destination path. The previous fixture-path correction is retained; next commit must be verified by the DNSMasq lifecycle job.

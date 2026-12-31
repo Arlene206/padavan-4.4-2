@@ -3,6 +3,9 @@
 
 #include <errno.h>
 
+/* Keep WINS startup and smb.conf generation on the same legacy default. */
+#define SAMBA_WINS_ENABLE_DEFAULT 1
+
 /* Values supported by write_smb_conf_unlocked(); zero means disabled. */
 static inline int
 samba_config_mode_is_valid(int mode)

@@ -10,6 +10,9 @@ main(void)
 {
 	int enabled = -1;
 
+	/* A missing wins_enable key has one shared startup/config default. */
+	assert(SAMBA_WINS_ENABLE_DEFAULT == 1);
+
 	assert(samba_config_mode_is_valid(0)); /* disabled */
 	assert(samba_config_mode_is_valid(1)); /* guest/share mode */
 	assert(samba_config_mode_is_valid(3)); /* media mode */
