@@ -25,7 +25,11 @@ def main() -> None:
     assert "wan_ipv4_led_state_status" in policy
     assert "wan_ipv4_gateway_snapshot_status" in endpoint_policy
     assert "test_gateway_snapshot_rejects_ambiguous_and_nonunicast_values" in policy_test
-    assert wan.count("wan_ipv4_gateway_snapshot_status(wan_gate)") == 2
+    assert wan.count("wan_ipv4_gateway_snapshot_status(wan_gate)") == 1
+    assert wan.count("wan_ipv4_legacy_gateway_snapshot_cleanup_status(wan_gate)") == 1
+    assert "wan_ipv4_legacy_gateway_snapshot_cleanup_status" in endpoint_policy
+    assert "wan_ipv4_legacy_literal_is_usable_unicast" in endpoint_policy
+    assert "test_legacy_gateway_cleanup_preserves_old_aliases" in policy_test
     assert "gateway_valid = wan_gate_status == 0 && is_valid_ipv4(wan_gate);" not in wan
     assert "ENODEV" in policy_test and "ENXIO" in policy_test
     assert "EADDRNOTAVAIL" in policy_test

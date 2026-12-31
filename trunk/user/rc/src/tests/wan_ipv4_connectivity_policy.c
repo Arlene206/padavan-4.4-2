@@ -87,6 +87,25 @@ test_gateway_snapshot_rejects_ambiguous_and_nonunicast_values(void)
 
 
 static int
+test_legacy_gateway_cleanup_preserves_old_aliases(void)
+{
+	/* Teardown must keep accepting historical inet_aton aliases so old routes
+	 * can be removed safely after an upgrade to canonical startup validation. */
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status(NULL) == EINVAL);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("") == 0);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("0.0.0.0") == 0);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("192.0.2.1") == 0);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("192.0.2") == 0);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("0300.0000.0002") == 0);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("0xC0000201") == 0);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("127.1") == EINVAL);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("224.0.0.1") == EINVAL);
+	CHECK(wan_ipv4_legacy_gateway_snapshot_cleanup_status("not-an-ip") == EINVAL);
+	return 0;
+}
+
+
+static int
 test_gateway_route_decision_preserves_classless_direct_default(void)
 {
 	int required = 7;
@@ -152,6 +171,7 @@ main(void)
 	CHECK(test_address_lookup_distinguishes_absent_from_unknown() == 0);
 	CHECK(test_gateway_lookup_distinguishes_absent_from_read_failure() == 0);
 	CHECK(test_gateway_snapshot_rejects_ambiguous_and_nonunicast_values() == 0);
+	CHECK(test_legacy_gateway_cleanup_preserves_old_aliases() == 0);
 	CHECK(test_gateway_route_decision_preserves_classless_direct_default() == 0);
 	CHECK(test_led_state_requires_a_complete_known_snapshot() == 0);
 	puts("WAN IPv4 connectivity status policy: PASS");

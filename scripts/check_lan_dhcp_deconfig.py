@@ -1564,7 +1564,7 @@ assert 'nvram_safe_get("lan_dns2")' not in manual_start
 assert "dhcp_lease_static_resolver_uses_gateway(" in manual_start
 assert "metadata_status = update_lan_status(0)" in manual_start
 assert "rc_first_service_start_status(status, metadata_status)" in manual_start
-assert 'lan_up_manual_with_snapshot(lan_ifname, lan_dname, lan_gateway, lan_dns1, lan_dns2)' in lan_start_body
+assert manual_setup in lan_start_compact
 
 led_snapshot = c_function_body(lan, "lan_ether_led_nvram_snapshot(")
 # Remove whitespace entirely: compact() intentionally keeps token-separating
