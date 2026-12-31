@@ -2895,7 +2895,7 @@ restart_sshd(void)
 }
 #endif
 
-#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER) || defined(APP_SMARTDNS) || defined(APP_DDNSTO) || defined(APP_VLMCSD)
+#if defined(APP_SCUT) || defined(APP_MENTOHUST) || defined(APP_SHADOWSOCKS) || defined(APP_TTYD) || defined(APP_ZEROTIER) || defined(APP_ALDRIVER) || defined(APP_SMARTDNS) || defined(APP_DDNSTO) || defined(APP_VLMCSD) || defined(APP_IPERF3)
 static int
 services_eval_script_action_status(const char *service_name,
                                     const char *script_path,
@@ -3492,9 +3492,7 @@ int start_iperf3(void)
 int restart_iperf3(void)
 {
 	int enabled = 0;
-	int config_status, stop_status, stop_errno = 0, scan_error = 0;
-	int failure_errno;
-	enum process_presence process_state;
+	int config_status;
 
 	config_status = service_enabled_mode_status(
 		"iperf3", "iperf3_enable", &enabled);
@@ -3506,33 +3504,16 @@ int restart_iperf3(void)
 		return config_status;
 	}
 
-	errno = 0;
-	stop_status = stop_iperf3();
-	if (stop_status != 0) {
-		stop_errno = errno;
-		process_state = optional_daemon_presence("iperf3", &scan_error);
-		if (!optional_daemon_restart_can_start(stop_status, process_state)) {
-			failure_errno = optional_daemon_stop_failure_errno(
-				stop_status, stop_errno, process_state, scan_error);
-			errno = failure_errno;
-			logmessage(LOGNAME,
-				   "iperf3 restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
-				   stop_status, process_state, scan_error);
-			rc_service_lifecycle_restore_errno(failure_errno);
-			return stop_status;
-		}
-		logmessage(LOGNAME,
-			   "iperf3 stop command reported status=%d, but complete process inventory confirms absence; continuing restart",
-			   stop_status);
-	}
+	if (enabled != 1)
+		return stop_iperf3();
 
-	if (enabled != 1) {
-		if (stop_status != 0)
-			errno = optional_daemon_stop_failure_errno(
-				stop_status, stop_errno, PROCESS_PRESENCE_ABSENT, 0);
-		return stop_status;
-	}
-	return start_iperf3_with_mode(enabled);
+	config_status = services_protected_listener_start_status("iperf3");
+	if (config_status != 0)
+		return config_status;
+
+	/* Keep identity-safe stop and replacement startup under the script's one lock. */
+	return services_eval_script_action_status(
+		"iperf3", "/usr/bin/iperf3.sh", "restart");
 }
 #endif
 #if defined(APP_DNSFORWARDER)

@@ -506,6 +506,34 @@ func_stop() {
     done
 }
 
+func_restart() {
+    if func_stop; then
+        :
+    else
+        restart_stop_status=$?
+        if iperf3_process_state; then
+            restart_process_state=0
+        else
+            restart_process_state=$?
+        fi
+        case "$restart_process_state" in
+            1)
+                log_message "Stop reported status=$restart_stop_status, but complete process inventory confirms absence; continuing restart"
+                ;;
+            0)
+                log_message "restart aborted because the previous server is still running (stop_status=$restart_stop_status)"
+                return "$restart_stop_status"
+                ;;
+            *)
+                log_message "restart aborted because previous server absence is unknown (stop_status=$restart_stop_status, state=$restart_process_state)"
+                return "$restart_stop_status"
+                ;;
+        esac
+    fi
+
+    func_start
+}
+
 # Protect procfs discovery, detached startup/readiness and identity-safe stop
 # as one operation. Direct rc commands may revoke this listener concurrently
 # with PID 1 notifications, so neither caller is a sufficient lock boundary.
@@ -527,12 +555,7 @@ iperf3_run_locked() {
             func_stop || action_status=$?
             ;;
         restart)
-            if func_stop; then
-                func_start || action_status=$?
-            else
-                action_status=$?
-                log_message "restart aborted because stop failed (status=$action_status)"
-            fi
+            func_restart || action_status=$?
             ;;
     esac
 

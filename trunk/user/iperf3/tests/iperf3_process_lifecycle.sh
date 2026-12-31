@@ -444,4 +444,90 @@ grep -Fqx 'signal:-TERM 450' "$EVENTS" || fail "serialized iperf3 stop did not s
 unset IPERF3_TEST_HOLD_LAUNCH
 echo "iperf3 start/stop operations share one cross-process lifecycle lock: PASS"
 
+# Restart can compensate a stop error only after a fresh complete ABSENT inventory.
+IPERF3_RESTART_STATE=1
+IPERF3_RESTART_STARTS=0
+iperf3_process_state() { return "$IPERF3_RESTART_STATE"; }
+func_stop() { return 23; }
+func_start() { IPERF3_RESTART_STARTS=$((IPERF3_RESTART_STARTS + 1)); return 0; }
+if func_restart; then action_status=0; else action_status=$?; fi
+[ "$action_status" -eq 0 ] || fail "confirmed ABSENT did not permit restart after stop error"
+[ "$IPERF3_RESTART_STARTS" -eq 1 ] || fail "confirmed ABSENT did not launch replacement server"
+IPERF3_RESTART_STATE=0 IPERF3_RESTART_STARTS=0
+if func_restart; then action_status=0; else action_status=$?; fi
+[ "$action_status" -eq 23 ] || fail "RUNNING stop error changed status to $action_status"
+[ "$IPERF3_RESTART_STARTS" -eq 0 ] || fail "RUNNING server inventory authorized replacement start"
+IPERF3_RESTART_STATE=2 IPERF3_RESTART_STARTS=0
+if func_restart; then action_status=0; else action_status=$?; fi
+[ "$action_status" -eq 23 ] || fail "UNKNOWN stop error changed status to $action_status"
+[ "$IPERF3_RESTART_STARTS" -eq 0 ] || fail "UNKNOWN inventory authorized replacement start"
+echo "iperf3 restart compensates failed stop only after confirmed ABSENT: PASS"
+
+
 echo "iperf3 exact executable/argv stop, start_time identity, UNKNOWN inventory, bounded TERM/KILL and startup readiness: PASS"
+
+# A stop contender must not interleave between restart's stop and start phases.
+RESTART_DIR="$TMP_DIR/concurrent-restart"
+mkdir -m 700 "$RESTART_DIR"
+export RESTART_DIR
+cat > "$TMP_DIR/restart-locked.sh" <<'RESTART'
+#!/bin/sh
+. "$TMP_DIR/functions.sh"
+log_message() { :; }
+func_stop() {
+    : > "$RESTART_DIR/restart-stop-entered"
+    wait_count=0
+    while [ ! -e "$RESTART_DIR/release-restart" ]; do
+        /bin/sleep 0.02
+        wait_count=$((wait_count + 1))
+        [ "$wait_count" -lt 200 ] || return 2
+    done
+    return 0
+}
+func_start() {
+    : > "$RESTART_DIR/restart-start-entered"
+    : > "$RESTART_DIR/running"
+    return 0
+}
+iperf3_run_locked restart
+RESTART
+cat > "$TMP_DIR/stop-after-restart.sh" <<'STOP'
+#!/bin/sh
+. "$TMP_DIR/functions.sh"
+log_message() { :; }
+func_stop() {
+    : > "$RESTART_DIR/concurrent-stop-entered"
+    rm -f "$RESTART_DIR/running"
+    return 0
+}
+iperf3_run_locked stop
+STOP
+chmod 700 "$TMP_DIR/restart-locked.sh" "$TMP_DIR/stop-after-restart.sh"
+"$TMP_DIR/restart-locked.sh" &
+restart_pid=$!
+wait_count=0
+while [ ! -e "$RESTART_DIR/restart-stop-entered" ]; do
+    /bin/sleep 0.02
+    wait_count=$((wait_count + 1))
+    [ "$wait_count" -lt 200 ] || {
+        : > "$RESTART_DIR/release-restart"
+        wait "$restart_pid" || :
+        fail "iperf3 restart did not reach stop phase"
+    }
+done
+"$TMP_DIR/stop-after-restart.sh" &
+stop_pid=$!
+/bin/sleep 0.1
+[ ! -e "$RESTART_DIR/concurrent-stop-entered" ] || {
+    : > "$RESTART_DIR/release-restart"
+    wait "$restart_pid" || :
+    wait "$stop_pid" || :
+    fail "iperf3 stop interleaved with an in-progress restart"
+}
+: > "$RESTART_DIR/release-restart"
+wait "$restart_pid" || fail "iperf3 locked restart failed"
+wait "$stop_pid" || fail "iperf3 stop waiter failed after restart"
+[ -e "$RESTART_DIR/restart-start-entered" ] || fail "iperf3 restart skipped replacement start"
+[ -e "$RESTART_DIR/concurrent-stop-entered" ] || fail "iperf3 stop waiter did not acquire released lock"
+[ ! -e "$RESTART_DIR/running" ] || fail "serialized stop after restart left server running"
+echo "iperf3 restart holds one cross-process lock across stop and replacement start: PASS"

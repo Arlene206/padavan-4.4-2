@@ -1,3 +1,9 @@
+## 2026-12-31 — serialize iperf3 restart as one lifecycle transaction
+
+- Reworked `restart_iperf3()` to use the script's single locked `restart` action instead of separate stop/start invocations. A competing RC stop/start can no longer interleave between daemon teardown and replacement launch.
+- Preserved ABSENT-only stop-error compensation; RUNNING/UNKNOWN abort. Added shell state and cross-process locking regressions plus source contracts.
+- No local shell execution or compile is claimed; exact-SHA Process and iperf3 workflows are the acceptance gate.
+
 ## 2026-12-31 — serialize VLMCSd restart as one lifecycle transaction
 
 - `restart_vlmcsd()` previously called separately locked stop/start paths. It now invokes one `vlmcsd.sh restart` action; the script holds its per-daemon lock across both phases. Disabled mode keeps the existing checked stop path.

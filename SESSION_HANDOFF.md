@@ -1,10 +1,10 @@
-## 2026-12-31 — latest continuation: serialize VLMCSd restart under one lock
+## 2026-12-31 — latest continuation: serialize iperf3 restart under one lifecycle lock
 
-- Main parent SHA: `ec77d42a9ba9b6898d24e0264d93cbd776f4b52d`. `restart_vlmcsd()` previously split stop and replacement start into two independently locked script invocations. It now invokes one `vlmcsd.sh restart` transaction, with listener preflight before the script. The shell restart path preserves ABSENT-only recovery after a stop error and refuses RUNNING/UNKNOWN.
-- Added regressions for failed-stop ABSENT/RUNNING/UNKNOWN outcomes and a cross-process stop competing with an in-progress restart. Process source contracts pin the C action, shell decision and lock-scoped dispatch.
-- Exact first action: inspect the new commit's Process inventory/lifecycle Actions and job logs; fix concrete failures, then review a distinct P1 service lifecycle/rollback path.
-- Previous WINS fix `fc0438cf82f464a51dea9983e561f61451b28b53`: Samba share stability #52977041458 PASS, workflow-size guard #52977041488 PASS, AI handoff #52977041509 PASS, Process inventory #52977041522 PASS; Process fail-closed #52977041390 and XY-C1 #52977041435 remained pending at last poll. Docs descendant `ec77d42a9ba9b6898d24e0264d93cbd776f4b52d`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local execution, firmware/TRX L3 or physical-router L4 claim.
+- Main parent SHA: `be5bab27c5b3b6f1de133cf1f940f42eec40275b`. `restart_iperf3()` had the same split stop/start race as VLMCSd. The RC caller now invokes the script's single `restart` action; `iperf3_run_locked()` keeps stop and replacement launch under one per-daemon lock. Disabled mode retains the existing stop postcondition wrapper.
+- Shell restart rechecks complete procfs identity after a stop error: only ABSENT permits replacement start; RUNNING/UNKNOWN abort. Added deterministic state tests and cross-process restart-vs-stop serialization coverage; Python source contracts pin the C-to-script action.
+- Exact first action: inspect exact-SHA Process inventory/lifecycle and dedicated iperf3 Actions; fix concrete failures from logs. Then continue the PPPoE/WAN operation-status review.
+- VLMCSd atomic-restart commit: `be5bab27c5b3b6f1de133cf1f940f42eec40275b`; exact-SHA Actions were queued/in progress at the last poll. WINS fix remains `fc0438cf82f464a51dea9983e561f61451b28b53`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local execution, firmware build or router L3/L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 

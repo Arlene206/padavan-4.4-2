@@ -1476,6 +1476,36 @@ IPERF3_TEST = ROOT / "trunk/user/iperf3/tests/iperf3_process_lifecycle.sh"
 
 def check_iperf3():
     iperf_source = IPERF_SCRIPT.read_text()
+    restart_shell_start = iperf_source.index("func_restart()")
+    restart_shell_end = iperf_source.index(chr(10) + "}" + chr(10) + chr(10) + "# Protect procfs discovery", restart_shell_start)
+    restart_shell = iperf_source[restart_shell_start:restart_shell_end]
+    assert "func_stop" in restart_shell and "iperf3_process_state" in restart_shell
+    assert "func_start" in restart_shell
+    assert "1)" in restart_shell and "0)" in restart_shell
+    locked_start = iperf_source.index("iperf3_run_locked()")
+    locked_end = iperf_source.index(chr(10) + "}" + chr(10) + chr(10) + "case ", locked_start)
+    locked_shell = iperf_source[locked_start:locked_end]
+    assert 'restart)func_restart||action_status=$?;;' in "".join(locked_shell.split())
+
+    services = RC_SERVICES_SOURCE.read_text()
+    restart_c = extract_c_function_body(services, "restart_iperf3(void)")
+    compact_restart_c = "".join(restart_c.split())
+    assert 'service_enabled_mode_status("iperf3","iperf3_enable",&enabled);' in compact_restart_c
+    assert "if(enabled!=1)returnstop_iperf3();" in compact_restart_c
+    assert 'services_protected_listener_start_status("iperf3")' in compact_restart_c
+    assert 'services_eval_script_action_status("iperf3","/usr/bin/iperf3.sh","restart")' in compact_restart_c
+    assert "start_iperf3_with_mode" not in compact_restart_c
+    assert "stop_status" not in compact_restart_c
+
+    shell_test = IPERF3_TEST.read_text()
+    for token in (
+        "confirmed ABSENT did not permit restart",
+        "RUNNING server inventory authorized replacement start",
+        "UNKNOWN inventory authorized replacement start",
+        "iperf3 restart holds one cross-process lock",
+    ):
+        assert token in shell_test, f"iperf3 restart regression missing {token}"
+
     assert 'IPERF3_PROC_ROOT="${IPERF3_PROC_ROOT:-/proc}"' in iperf_source
     assert "iperf3_read_identity()" in iperf_source
     assert "field[20]" in iperf_source, "procfs start_time must be validated"
