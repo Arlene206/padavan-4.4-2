@@ -1604,7 +1604,20 @@ assert 'dhcp_lease_ipv4_gateway_is_valid(nvram_safe_get("lan_gateway_t"))' in ha
 assert "wan_ipv4_literal_is_usable_unicast(lan_ip)" in lan
 # Retain the permissive legacy parse only on delete/cleanup paths, so routes
 # created by an earlier firmware version can still be removed during upgrade.
+# Renew cleanup must use the route backend's inet_aton semantics for a prior
+# gateway, while the candidate gateway remains subject to canonical validation.
 assert "is_valid_ipv4(ap_gateway)" in lan
+legacy_bound_gateway_cleanup = compact(c_function_body(
+    policy, "static inline int\ndhcp_lease_legacy_gateway_is_valid_for_cleanup("
+))
+assert "inet_aton(gateway,&address)!=0" in legacy_bound_gateway_cleanup
+assert "address.s_addr!=INADDR_ANY" in legacy_bound_gateway_cleanup
+assert "dhcp_lease_legacy_gateway_is_valid_for_cleanup(old_gateway)" in bound_apply
+assert "dhcp_lease_ipv4_gateway_is_valid(new_gateway)" in bound_apply
+assert "test_dhcp_legacy_gateway_cleanup_preserves_compatibility" in test
+assert "test_dhcp_legacy_gateway_cleanup_preserves_compatibility();" in test
+assert "test_dhcp_bound_apply_cleans_legacy_gateway_alias" in test
+assert "test_dhcp_bound_apply_cleans_legacy_gateway_alias();" in test
 legacy_gateway_delete = c_function_body(
     callback_policy, "lan_dhcp_deconfig_legacy_gateway_delete_required("
 )

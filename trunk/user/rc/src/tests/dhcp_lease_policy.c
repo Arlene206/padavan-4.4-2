@@ -21,6 +21,7 @@ struct dhcp_bound_fake {
 	int set_old_errno;
 	int set_new_errno;
 	int publish_status;
+	const char *old_gateway;
 	char events[32];
 	size_t event_count;
 };
@@ -39,7 +40,7 @@ dhcp_bound_fake_delete(void *context, const char *gateway)
 {
 	struct dhcp_bound_fake *fake = (struct dhcp_bound_fake *)context;
 
-	if (strcmp(gateway, "192.0.2.1") == 0) {
+	if (strcmp(gateway, fake->old_gateway ? fake->old_gateway : "192.0.2.1") == 0) {
 		dhcp_bound_fake_event(fake, 'd');
 		return fake->delete_old_status;
 	}
@@ -81,7 +82,7 @@ dhcp_bound_fake_add(void *context, const char *gateway)
 {
 	struct dhcp_bound_fake *fake = (struct dhcp_bound_fake *)context;
 
-	if (strcmp(gateway, "192.0.2.1") == 0) {
+	if (strcmp(gateway, fake->old_gateway ? fake->old_gateway : "192.0.2.1") == 0) {
 		dhcp_bound_fake_event(fake, 'a');
 		return fake->add_old_status;
 	}
@@ -1500,6 +1501,63 @@ test_dhcp_lease_bound_apply_preserves_primary_errno(void)
 
 
 static void
+test_dhcp_legacy_gateway_cleanup_preserves_compatibility(void)
+{
+	assert(dhcp_lease_legacy_gateway_is_valid_for_cleanup("192.0.2.1"));
+	assert(dhcp_lease_legacy_gateway_is_valid_for_cleanup("192.0.2"));
+	assert(dhcp_lease_legacy_gateway_is_valid_for_cleanup(
+		"0300.0000.0002.0001"));
+
+	/* inet_aton aliases for INADDR_ANY are not gateway routes. */
+	assert(!dhcp_lease_legacy_gateway_is_valid_for_cleanup("0"));
+	assert(!dhcp_lease_legacy_gateway_is_valid_for_cleanup("0.0"));
+	assert(!dhcp_lease_legacy_gateway_is_valid_for_cleanup("0.0.0.0"));
+	assert(!dhcp_lease_legacy_gateway_is_valid_for_cleanup("invalid"));
+	assert(!dhcp_lease_legacy_gateway_is_valid_for_cleanup(""));
+	assert(!dhcp_lease_legacy_gateway_is_valid_for_cleanup(NULL));
+}
+
+
+static void
+test_dhcp_bound_apply_cleans_legacy_gateway_alias(void)
+{
+	struct dhcp_bound_fake fake;
+	int rollback_status, transaction_status;
+
+	/* A gateway saved by old firmware is parsed by route_del() with inet_aton. */
+	memset(&fake, 0, sizeof(fake));
+	fake.old_gateway = "192.0.2";
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		"192.0.2.10", "255.255.255.0", "198.51.100.1",
+		0, 0, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == 0 && rollback_status == 0);
+	assert(strcmp(fake.events, "dAP") == 0);
+
+	/* A failed publication must restore the exact legacy route spelling. */
+	memset(&fake, 0, sizeof(fake));
+	fake.old_gateway = "192.0.2";
+	fake.publish_status = ENOSPC;
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		"192.0.2.10", "255.255.255.0", "198.51.100.1",
+		0, 0, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == ENOSPC && rollback_status == 0);
+	assert(strcmp(fake.events, "dAPDa") == 0);
+
+	/* Even permissive legacy cleanup must not delete an on-link /0 route. */
+	memset(&fake, 0, sizeof(fake));
+	fake.old_gateway = "0";
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		"192.0.2.10", "255.255.255.0", "198.51.100.1",
+		0, 0, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == 0 && rollback_status == 0);
+	assert(strcmp(fake.events, "AP") == 0);
+}
+
+
+static void
 test_dhcp_lease_status_errno_prefers_positive_status(void)
 {
 	assert(dhcp_lease_status_errno(-1, EHOSTUNREACH) == EHOSTUNREACH);
@@ -1525,6 +1583,8 @@ main(void)
 	test_dhcp_route_destination_normalization();
 	test_dhcp_classless_default_route_ownership();
 	test_dhcp_lease_bound_apply_preserves_primary_errno();
+	test_dhcp_legacy_gateway_cleanup_preserves_compatibility();
+	test_dhcp_bound_apply_cleans_legacy_gateway_alias();
 	test_dhcp_lease_status_errno_prefers_positive_status();
 	assert(dhcp_lease_ipv4_is_valid("192.0.2.1"));
 	assert(!dhcp_lease_ipv4_is_valid("0.0.0.0"));

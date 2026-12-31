@@ -31,6 +31,22 @@ dhcp_lease_ipv4_gateway_is_valid(const char *value)
 	return wan_ipv4_literal_is_usable_unicast(value);
 }
 
+/*
+ * The route backend still parses with inet_aton(). Remove a gateway committed
+ * by older firmware even when it used shorthand/octal text, but never mistake
+ * the zero-address on-link default sentinel for a gateway to delete. This
+ * permissive parser is teardown-only; new lease values remain canonical.
+ */
+static inline int
+dhcp_lease_legacy_gateway_is_valid_for_cleanup(const char *gateway)
+{
+	struct in_addr address;
+
+	return gateway && gateway[0] &&
+		inet_aton(gateway, &address) != 0 &&
+		address.s_addr != INADDR_ANY;
+}
+
 /* RFC3442 uses 0.0.0.0 to identify a destination directly attached to
  * the link. It is valid for any classless prefix, including /0; it is not
  * a usable Router option or a legacy option-33 next hop. */
@@ -471,7 +487,8 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 		return EINVAL;
 
 	gateway_changed = strcmp(old_gateway, new_gateway) != 0;
-	if (gateway_changed && dhcp_lease_ipv4_is_valid(old_gateway)) {
+	if (gateway_changed &&
+	    dhcp_lease_legacy_gateway_is_valid_for_cleanup(old_gateway)) {
 		errno = 0;
 		status = ops->delete_route(context, old_gateway);
 		if (!dhcp_lease_route_delete_is_ok(status)) {
