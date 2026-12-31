@@ -1,10 +1,9 @@
-## Latest continuation handoff — 2026-12-31 (Initialize checked PPPoE-MWAN state before fail-closed route gate)
+## Latest continuation handoff — 2026-12-31 (Align WAN DNS status checker with shared MWAN snapshot)
 
-- Parent `45e3b23d1f10af00f21d7fec09cb68132fe8c794`; follow-up hardens the new multipath-safe teardown decision: initialize `pppoemwan_enabled` to `0` before the checked NVRAM read. The policy helper receives the output argument even on a failed read; its read-status gate prevents use of the value, but explicit initialization also prevents passing an indeterminate C object.
-- Multipath route fix remains in `net_wan.c`: when the affected link is PPP and PPPoE-MWAN is enabled or unreadable, do not call legacy `SIOCDELRT`; use the same checked snapshot for the detector call. Non-PPP and ordinary PPP route deletion is unchanged.
-- Exact-head commit `45e3b23d1f10af00f21d7fec09cb68132fe8c794`: WAN route run #52931566475 was in progress at last poll; related workflow runs queued/in progress. Inspect their final results, then check this follow-up SHA's Actions. No local compile or firmware/router result is claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: validate exact-head Actions for this initialization guard; continue separate route ownership/reconciliation review. Completed PPPoE configuration, executable and callback-state preflights remain closed.
+- Parent `919dc4b0d21605512baafb02467984757c8dc3e3`; the first multipath-default fix SHA `45e3b23d1f10af00f21d7fec09cb68132fe8c794` failed WAN route workflow #52931566475 only because `scripts/check_wan_dns_read_status.py` still required the old `else if (pppoemwan_enabled)` spelling. WAN-down now correctly requires `pppoemwan_status == 0 && pppoemwan_enabled`, since the checked read is deliberately moved before `route_del`; WAN-up retains its original disabled no-op branch.
+- Updated the source contract with phase-specific legal conditions while preserving the checked-read / error propagation / detector invocation ordering. The follow-up `919dc4b0d21605512baafb02467984757c8dc3e3` additionally initializes the WAN-down read output before passing it to the policy helper.
+- Parent WAN-route failure was a source-checker mismatch, not a C compile or test failure; earlier step output had passed before the Python checker. Re-run exact-head Actions for THIS COMMIT and inspect the WAN-route embedded kernel contract next.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local compile or firmware/router result is claimed.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

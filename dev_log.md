@@ -1,3 +1,8 @@
+## 2026-12-31 — Update WAN PPPoE-MWAN checked-read source contract
+
+- Parent `919dc4b0d21605512baafb02467984757c8dc3e3`; atomic checker/handoff correction.
+- Exact-head WAN-route workflow #52931566475 failed at `scripts/check_wan_dns_read_status.py`: it asserted the old `else if (pppoemwan_enabled)` branch for both WAN-up and WAN-down. The production change intentionally uses `if (pppoemwan_status == 0 && pppoemwan_enabled)` for WAN-down after moving the one checked read ahead of the legacy route-delete decision. WAN-up remains unchanged.
+- Split the expected branch form by event phase and preserved assertions for checked read, status propagation, detector invocation and ordering. The failure was a stale source contract; it was not a C build/test failure. Exact-head Actions for THIS COMMIT must validate the updated checker and multipath kernel contract.
 ## 2026-12-31 — Initialize PPPoE-MWAN read output before fail-closed route decision
 
 - Parent `45e3b23d1f10af00f21d7fec09cb68132fe8c794`; atomic C declaration/source-contract/handoff follow-up.

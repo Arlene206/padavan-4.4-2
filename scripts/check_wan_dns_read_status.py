@@ -1008,9 +1008,9 @@ for token in (
     "rc_wan_nvram_match_status(0, stored_value",
 ):
     require(token in match_reader, "checked exact-match reader missing " + token)
-for signature, phase in (
-    ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "WAN-up"),
-    ("wan_down_internal(char *wan_ifname, int unit, int is_static,", "WAN-down"),
+for signature, phase, enabled_branch in (
+    ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "WAN-up", "elseif(pppoemwan_enabled)"),
+    ("wan_down_internal(char *wan_ifname, int unit, int is_static,", "WAN-down", "if(pppoemwan_status==0&&pppoemwan_enabled)"),
 ):
     event = "".join(body(source, signature).split())
     read = 'get_nvram_match_checked_status("pppoemwan_enable","1",&pppoemwan_enabled);'
@@ -1018,11 +1018,11 @@ for signature, phase in (
     require("if(pppoemwan_status!=0)" in event and
             "status=route_status_accumulate(status,pppoemwan_status);" in event,
             phase + " must propagate PPPoE-MWAN enable read errors")
-    require("elseif(pppoemwan_enabled)" in event and
+    require(enabled_branch in event and
             'eval("/usr/bin/detect.sh")' in event,
             phase + " must preserve enabled launch / disabled no-op behavior")
     require(event.index(read) < event.index("if(pppoemwan_status!=0)") <
-            event.index("elseif(pppoemwan_enabled)") <
+            event.index(enabled_branch) <
             event.index('eval("/usr/bin/detect.sh")'),
             phase + " PPPoE-MWAN decision ordering changed")
     assert 'nvram_match("pppoemwan_enable", "1")' not in body(source, signature)
