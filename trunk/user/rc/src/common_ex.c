@@ -2308,12 +2308,13 @@ stop_rwfs_optware(void)
 int
 rwfs_optware_firewall_revoke_status(void)
 {
-	int stop_required = rwfs_optware_revoke_pending ||
-		rwfs_optware_revoke_worker_active || rwfs_optware_worker_pid > 0 ||
-		rwfs_optware_result_fd >= 0 || rwfs_optware_control_fd >= 0;
-	int stop_complete = rwfs_optware_revoke_contained &&
-		!rwfs_optware_revoke_worker_active && rwfs_optware_worker_pid <= 0 &&
-		rwfs_optware_result_fd < 0 && rwfs_optware_control_fd < 0;
+	/*
+	 * The worker/PID/pipe fields are also used by an ordinary authorized
+	 * Optware startup. Only the revoke latch identifies teardown work that
+	 * must block a later listener-mode promotion.
+	 */
+	int stop_required = rwfs_optware_revoke_pending;
+	int stop_complete = rwfs_optware_revoke_contained;
 	int status = storage_optware_revoke_listener_stop_status(
 		stop_required, stop_complete);
 

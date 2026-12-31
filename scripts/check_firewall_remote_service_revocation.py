@@ -10,6 +10,7 @@ POLICY = (RC / "firewall_startup_policy.h").read_text()
 HEADER = (RC / "rc.h").read_text()
 WAN_SOURCE = (RC / "net_wan.c").read_text()
 STORAGE_SOURCE = (RC / "services_stor.c").read_text()
+COMMON_SOURCE = (RC / "common_ex.c").read_text()
 SERVICES_EX = (RC / "services_ex.c").read_text()
 ROUTER_SOURCE = (RC / "rc.c").read_text()
 
@@ -89,6 +90,12 @@ assert "storage_optware_firewall_revoke_status()" in pending_optware
 assert "#if defined(USE_NAND_FLASH)" in body(
     SERVICES, "services_pending_optware_revoke_status(void)"
 )
+
+rwfs_revoke_status = compact(
+    body(COMMON_SOURCE, "rwfs_optware_firewall_revoke_status(void)")
+)
+assert "intstop_required=rwfs_optware_revoke_pending;" in rwfs_revoke_status
+assert "intstop_complete=rwfs_optware_revoke_contained;" in rwfs_revoke_status
 assert refresh_compact.index("listener_groups_contained=") < refresh_compact.index(
     "protected_listeners_runtime_mode_state="
 )
