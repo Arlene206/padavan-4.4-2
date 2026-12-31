@@ -148,6 +148,8 @@ require(
     and "PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS" in MWAN_TEST
     and "PPPoE-MWAN preflight rejects invalid PPP count before replacing existing sessions: PASS" in MWAN_TEST
     and "PPPoE-MWAN preflight rejects unsafe credentials before replacing existing sessions: PASS" in MWAN_TEST
+    and "PPPoE-MWAN preflight rejects invalid VLAN selector before replacing existing sessions: PASS" in MWAN_TEST
+    and "PPPoE-MWAN preflight rejects missing parent MAC before replacing existing sessions: PASS" in MWAN_TEST
     and "PPPoE-MWAN preflight-only mode rejects missing required applets before state changes: PASS" in MWAN_TEST
     and "PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS" in MWAN_TEST,
     "preflight must validate all shell launch input before destructive teardown",

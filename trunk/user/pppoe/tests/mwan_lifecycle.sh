@@ -385,6 +385,28 @@ run_preflight
 [ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-invalid-user-state' ] || fail "invalid username preflight damaged old session state"
 echo 'PPPoE-MWAN preflight rejects unsafe credentials before replacing existing sessions: PASS'
 
+# Invalid VLAN selection must fail before replacing an existing session.
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\n' 'preserve-invalid-vlan-state' > "$OPTIONS/options.wan7"
+export TEST_VLAN_ENABLE=1 TEST_VLAN_ID=../bad
+run_preflight
+[ "$RC" -eq 2 ] || fail "preflight accepted invalid VLAN selector (status $RC)"
+[ ! -s "$LOG" ] || fail "invalid VLAN preflight changed network state"
+[ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-invalid-vlan-state' ] || fail "invalid VLAN preflight damaged old session state"
+echo 'PPPoE-MWAN preflight rejects invalid VLAN selector before replacing existing sessions: PASS'
+
+# A missing selected parent-interface MAC must also preserve the old session.
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\n' 'preserve-parent-mac-state' > "$OPTIONS/options.wan7"
+rm -f "$SYS_NET/eth3/address"
+run_preflight
+[ "$RC" -ne 0 ] || fail "preflight accepted a missing parent-interface MAC"
+[ ! -s "$LOG" ] || fail "missing parent MAC preflight changed network state"
+[ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-parent-mac-state' ] || fail "missing parent MAC preflight damaged old session state"
+echo 'PPPoE-MWAN preflight rejects missing parent MAC before replacing existing sessions: PASS'
+
 # Retain the original normal-start invalid-count regression as a separate case.
 reset; export TEST_PPP_NUM=not-a-number; run
 [ "$RC" -eq 2 ] || fail "invalid PPP count status $RC"

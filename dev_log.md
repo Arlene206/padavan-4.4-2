@@ -1,3 +1,11 @@
+## 2026-12-30 — Cover VLAN and parent-MAC preflight preservation
+
+- Parent `8577dd04902639533f80a8996eca372e1431bd5b`; atomic PPPoE test/source-contract/log/handoff commit: THIS COMMIT.
+- The read-only helper already validates the VLAN selector range and reads/formats the selected parent-interface MAC before returning to RC, but regression coverage only asserted peer-count and credential failures. Added explicit preflight cases for malformed VLAN ID and a missing parent MAC while a prior macvlan and options file are present; both must fail without network commands or deleting the old state.
+- Extended `check_pppoe_mwan_status.py` to require both test markers, ensuring the preflight preservation checks cannot silently disappear.
+- Parent exact-head `8577dd04902639533f80a8996eca372e1431bd5b`: PPPoE lifecycle PASS, while WAN route and XY-C1 had failed only because the detector expected the superseded checked-NVRAM test label. That label contract was corrected in `8577dd04902639533f80a8996eca372e1431bd5b`; this test commit triggers the PPPoE, WAN-route and XY-C1 validation paths again.
+- No production runtime behavior changed in this slice; firmware/TRX and hardware results are not claimed.
+
 ## 2026-12-30 — Align WAN-route detector with expanded PPPoE preflight regression
 
 - Parent `c1213ca82228676fc805a0c42cf6c107db42f503`; atomic source-checker/log/handoff commit: THIS COMMIT.

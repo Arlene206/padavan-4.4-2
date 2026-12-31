@@ -1,11 +1,11 @@
-## Latest continuation handoff — 2026-12-30 (Fix WAN-route checker after test label expansion)
+## Latest continuation handoff — 2026-12-30 (Add VLAN and parent-MAC preflight regressions)
 
-- Parent `c1213ca82228676fc805a0c42cf6c107db42f503`; this atomic checker-only update changes the WAN-route source contract from the removed legacy NVRAM test label to the current expanded preservation-test label (result SHA: THIS COMMIT).
-- Exact-head `c1213ca82228676fc805a0c42cf6c107db42f503`: PPPoE multi-WAN lifecycle PASS; WAN DHCP callback PASS; WAN interface teardown PASS; IPv6 checked-read PASS; Process inventory PASS; AI handoff PASS; MiniUPnP and 802.1x suites PASS. WAN route #52928714385 failed only because the Python checker expected the old output string `PPPoE-MWAN checked NVRAM reads fail closed before interface and credential changes: PASS`, while the shell test now emits `PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS`. The checker now requires the latter.
-- The earlier unmatched-quote failures on `bb007d8df9895bdfa0121dee479097e1d5eab42c` were traced to a duplicated malformed tail in `mwan_lifecycle.sh`; commit `c1213ca82228676fc805a0c42cf6c107db42f503` removed it. Exact-head PPPoE lifecycle passed afterward.
-- XY-C1 run #52928714201 was PENDING at last poll; inspect its final state and exact-head Actions for this checker update. No firmware/TRX artifact or hardware result is claimed yet.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
-- Next: check WAN-route and XY-C1 results, then continue the separate PPPoE-MWAN partial-start/ownership audit.
+- Parent `8577dd04902639533f80a8996eca372e1431bd5b`; this atomic test/source-contract commit adds no-side-effect preservation tests for invalid VLAN selectors and a missing parent-interface MAC.
+- The previous shell helper already validates VLAN ID range and selected parent MAC before the preflight-only exit, but tests did not prove these errors occur before RC replaces the old WAN session. New regressions place an existing macvlan and `options.wan7` fixture, then verify `run_preflight` rejects `vlan_vid_cpu=../bad` and a missing `/sys/class/net/eth3/address` without network command calls or modifying old state. The source checker requires both PASS markers.
+- Parent `8577dd04902639533f80a8996eca372e1431bd5b` PPPoE multi-WAN lifecycle passed; WAN route and XY-C1 failed only at the stale NVRAM PASS-label assertion. `8577dd04902639533f80a8996eca372e1431bd5b` updates that checker. This test-path change should rerun PPPoE, WAN route and XY-C1 Actions; inspect their exact-head outcomes.
+- Full firmware/TRX and router hardware validation remain unclaimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
+- Next: after the new tests clear, continue a separate WAN lifecycle issue rather than repeat completed preflight checks.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
