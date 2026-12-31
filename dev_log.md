@@ -1,3 +1,8 @@
+## 2026-12-31 — Fix stale WAN-down checker variable references
+
+- Parent `729d4a98efaa6cb0490565371401f634a7118230`; atomic Python checker/handoff follow-up.
+- WAN-route run #52932094042 got past the revised early checked-read assertion but then raised `NameError` in the subsequent post-down ordering contract, which still referenced the removed `later_mwan_*` identifiers. Updated the assertion to use `mwan_read`, `mwan_error`, `mwan_error_merge`, `mwan_enabled`, and `mwan_eval` and to preserve post-down hook → detector → return ordering.
+- No production C change. Re-run exact-head WAN-route Actions for this commit.
 ## 2026-12-31 — Align WAN-down status checker with pre-teardown PPPoE-MWAN snapshot
 
 - Parent `816847fa5af54e3c57c3288e1ebf518a4398ccee`; atomic checker/workflow/handoff update.

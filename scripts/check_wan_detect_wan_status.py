@@ -399,8 +399,8 @@ require(
 
 require(
     down_hook_guard < down_hook_eval < down_hook_merge < down_hook_failure
-    < down_hook_log < later_mwan_read < later_mwan_error
-    < later_mwan_error_merge < later_mwan_enabled < later_mwan_eval < down_return,
+    < down_hook_log < mwan_read < mwan_error < mwan_error_merge
+    < legacy_default_delete < mwan_enabled < mwan_eval < down_return,
     "post-down hook failure must be captured and aggregated without skipping later PPPoE-MWAN reconfiguration",
 )
 require(down_hook.count('eval(script_postw, "down", wan_ifname, wan_addr)') == 1,
