@@ -900,16 +900,22 @@ require(deconfig_proto_read in deconfig and
         "DHCP deconfig must preserve MAN underlay on protocol errors while still cleaning routes")
 
 
-# IPTV VLAN config used to retain pointers into nvram_linux.c's reusable
-# cache; copy every value before the next NVRAM lookup.
+# IPTV VLAN selector, CPU/IPTV VIDs and IPTV priority are copied from
+# one checked NVRAM transaction, not separate generations or borrowed cache
+# pointers.
 viptv = "".join(function_body_at_column_zero_terminator(
     source, "launch_viptv_wan(void)"
 ).split())
-require('rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"vlan_filter",vlan_filter,sizeof(vlan_filter))' in viptv,
-        "IPTV VLAN filter must use the checked value-copy helper")
-for key in ("vlan_vid_cpu", "vlan_vid_iptv", "vlan_pri_iptv", "viptv_mode"):
-    require(f'get_nvram_int_checked_status("{key}",' in viptv,
-            "IPTV VLAN configuration must use checked reads: " + key)
+require("wan_vlan_nvram_snapshot_read(" in viptv and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_IPTV" in viptv and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY" in viptv and
+        "vlan_vid[0]=snapshot.vlan_vid_cpu;" in viptv and
+        "vlan_vid[1]=snapshot.vlan_vid_iptv;" in viptv and
+        "vlan_pri=snapshot.vlan_pri_iptv&0x07;" in viptv and
+        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"vlan_filter",vlan_filter,sizeof(vlan_filter))' not in viptv,
+        "IPTV VLAN selector/VID/priority must use the checked transactional snapshot")
+require('get_nvram_int_checked_status("viptv_mode",' in viptv,
+        "IPTV address mode must retain its checked read")
 require('get_wan_unit_value_copy_status(0,"viflast",vinet_iflast,sizeof(vinet_iflast))' in viptv and
         'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"viptv_ifname",viptv_iflast,sizeof(viptv_iflast))' in viptv,
         "IPTV VLAN must preserve both previous interface identities")
