@@ -1,3 +1,11 @@
+## 2026-12-31 — repair WAN-route source contract for boolean switch snapshot
+
+- Parent: `48fcefbe30d834cb2719a1f01206a93b8bf0efe3`; the exact WAN-route run #52954506981 failed at `scripts/check_wan_vlan_setup.py` after all preceding GNU89/ASan/UBSan policy executables, including bridge-init VLAN topology, passed.
+- Production now correctly reads `ether_jumbo`, `ether_green`, and `ether_eee` through `lan_nvram_snapshot_boolean_before_switch_apply()`; that wrapper delegates to the checked transaction-backed integer reader and rejects values outside 0/1. The stale checker incorrectly required the integer helper to appear directly inside the snapshot.
+- Updated the contract to require exactly three boolean-wrapper calls, delegation to the checked integer reader, strict 0/1 validation, and absence of the old unchecked reads. No production runtime source changed in this follow-up.
+- Parent exact-head LAN bridge #52954507118 and AI handoff #52954507027 PASS; WAN route #52954506981 FAILED only at the stale assertion. New exact-head WAN route/AI checks pending.
+- Local tests NOT RUN (no checkout/compiler runtime); physical router L4 NOT VERIFIED.
+
 ## 2026-12-31 — reject invalid switch base boolean selectors before hardware setup
 
 - Parent `731dc8ec57ff01777e02a3a6c97104ba0b2444fe`; `lan_switch_base_nvram_snapshot()` previously parsed `ether_jumbo`, `ether_green`, and `ether_eee` as arbitrary integers. Backend controls are binary on/off selectors, but malformed values were not validated until later PHY calls after the best-effort LED update and potentially partial base configuration.

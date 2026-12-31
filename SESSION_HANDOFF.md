@@ -2,20 +2,21 @@
 
 Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Startup recovery already completed; PR #1 remains closed/unmerged.
 
-Current parent: `731dc8ec57ff01777e02a3a6c97104ba0b2444fe`. Latest commit `731dc8e...` preflights every VLAN rule (VID 0..4094, PCP 0..7, tag 0/1) before WAN quiesce and hardware writes; it adds six no-side-effect invalid-later-rule regressions and updates WAN checker ordering. Exact-head Actions on 731dc8e were queued/in progress at last poll; no PASS claim yet.
+Current main: `48fcefbe30d834cb2719a1f01206a93b8bf0efe3` (latest source slice is the switch base boolean-selector preflight, parent `731dc8ec57ff01777e02a3a6c97104ba0b2444fe`). The new slice validates `ether_jumbo`, `ether_green`, and `ether_eee` as exact 0/1 values within one NVRAM transaction before LED/PHY operations; GNU89 policy regression and bridge source contract are integrated.
 
-Previous validated fixes remain: fixed MentoHUST executable/host fixtures (Process fail-closed #52952888728 PASS on a122); bridge wireless mode selectors 0..4; strict VLAN PCP 0..7; strict `vlan_filter` empty/0/1. Relevant LAN bridge #52953359725 PASS, WAN route #52953489424 PASS and RTL8367C VLAN apply #52953682177 PASS on their respective exact commits. Exact edec run set 10/10 completed PASS. No local checkout/compiler runtime is available, so local tests NOT RUN; physical router L4 NOT VERIFIED.
+Exact-head LAN bridge regression #52954507118 and AI handoff #52954507027 passed on this SHA. WAN route #52954506981 failed only in the later `check_wan_vlan_setup.py` source-contract step: all preceding C regression executables, including the bridge-init ASan/UBSan test, passed. The checker still expected direct integer-reader calls in the snapshot after production correctly switched to a boolean wrapper. This follow-up repairs the contract to require exactly three boolean reads, delegation to the checked integer reader, and 0/1 selector validation. New exact-head WAN route and documentation Actions must verify the correction.
 
-New source gap: `lan_switch_base_nvram_snapshot()` parses `ether_jumbo`, `ether_green` and `ether_eee` as unconstrained integers. The RTL8367 backend's public base controls are binary selectors, but invalid persisted values were not rejected until backend calls, after LED update and possibly partial switch configuration. This slice validates all three selectors within the same NVRAM transaction and returns before any LED/PHY call if one is outside 0/1.
+Previous validated fixes remain: bridge wireless mode selectors 0..4; strict VLAN PCP 0..7; strict `vlan_filter` empty/0/1; and full VLAN-rule preflight before WAN quiesce. No local checkout/compiler runtime is available, so local tests NOT RUN; physical router L4 NOT VERIFIED.
 
-## Latest continuation handoff — preflight switch base boolean selectors
+## Latest continuation handoff — repair WAN VLAN checker for boolean base snapshot
 
-- Parent: `731dc8ec57ff01777e02a3a6c97104ba0b2444fe`.
-- Added `rc_bridge_init_boolean_selector_status()` and `lan_nvram_snapshot_boolean_before_switch_apply()`; base snapshot applies strict 0/1 validation to `ether_jumbo`, `ether_green`, `ether_eee`.
-- Any invalid value aborts the NVRAM snapshot before transaction close and before `update_ether_leds()` or `phy_jumbo_frames/green_ethernet/eee_lpi`.
-- Added GNU89 policy coverage for 0, 1, -1, 2, 256, INT_MIN and INT_MAX, and static assertions that all three reads are validated before transaction close/first hardware side effect.
-- Next: inspect exact-SHA LAN bridge Actions for this slice. Separately re-poll 731dc8e Actions for VLAN preflight; inspect any failure logs. After green, continue switch/PHY runtime reconfiguration failure review. No startup/backup re-audit.
-- No local compile/test or router hardware result claimed.
+- Parent: `48fcefbe30d834cb2719a1f01206a93b8bf0efe3`.
+- Root cause: `scripts/check_wan_vlan_setup.py` still required `lan_nvram_snapshot_int_before_switch_apply()` directly inside `lan_switch_base_nvram_snapshot()`, but the new production reader correctly calls `lan_nvram_snapshot_boolean_before_switch_apply()` for all three binary settings.
+- The contract now requires three boolean-wrapper calls, verifies that the wrapper delegates to the checked transaction-backed integer reader and validates with `rc_bridge_init_boolean_selector_status(*selector)`, and rejects the old unchecked APIs.
+- Exact parent Actions: LAN bridge #52954507118 PASS; AI handoff #52954507027 PASS; WAN route #52954506981 FAILED at the stale source-contract assertion after its preceding C policy regressions passed. New exact-head WAN route and AI handoff results are required.
+- The previous runtime VLAN reconfiguration failure/re-quiesce path was reviewed end-to-end (switch apply, caller retries, full WAN restart and policy regressions); no additional defect was confirmed. Do not reopen that slice without new evidence.
+- Next: verify exact-head WAN route and documentation checks, then continue the repository-wide P1 startup/service-lifecycle audit from the live roadmap. Do not repeat startup/backup recovery.
+- Local tests NOT RUN (no checkout/compiler); physical-router L4 NOT VERIFIED.
 
 ## 2026-12-31 — repository continuation status
 

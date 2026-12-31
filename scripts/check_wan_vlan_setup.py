@@ -846,10 +846,17 @@ base_end = base_snapshot_compact.index("lan_dhcp_snapshot_end(&transaction)")
 require(base_begin < base_positions[0] < base_positions[1] <
         base_positions[2] < base_end,
         "jumbo/green/EEE settings must come from one NVRAM snapshot")
-require("lan_nvram_snapshot_int_before_switch_apply(" in base_snapshot and
+base_snapshot_reader = body(
+    lan, "lan_nvram_snapshot_boolean_before_switch_apply("
+)
+require(base_snapshot.count(
+            "lan_nvram_snapshot_boolean_before_switch_apply("
+        ) == len(base_keys) and
+        "lan_nvram_snapshot_int_before_switch_apply(" in base_snapshot_reader and
+        "rc_bridge_init_boolean_selector_status(*selector)" in base_snapshot_reader and
         "lan_nvram_get_int_before_switch_apply(" not in base_snapshot and
         "nvram_get_checked(" not in base_snapshot,
-        "switch base settings must use the checked transaction-backed integer parser")
+        "switch base settings must use checked integer reads and reject non-boolean selectors inside one transaction")
 base_call = switch_base_code.index("lan_switch_base_nvram_snapshot(")
 first_base_apply = switch_base_code.index("phy_jumbo_frames(")
 require(base_call < first_base_apply and
