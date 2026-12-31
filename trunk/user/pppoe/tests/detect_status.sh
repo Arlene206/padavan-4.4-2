@@ -614,8 +614,7 @@ grep -Fq $'iptables\t-t\tnat\t-D\tPOSTROUTING\t-o\tppp2\t-m\tcomment\t--comment\
 grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail "cleanup-only mode skipped route-cache refresh"
 [ ! -e "$LOCK" ] || fail "cleanup-only mode leaked detector lock"
 echo 'PPPoE-MWAN failed-start rollback cleans owned policy without NVRAM/bridge preflight: PASS'
-ip\t-4\troute\tdel\tdefault\tproto\t242' "$LOG" || fail 'owned route deletion was not issued'
-grep -Fq 
+grep -Eq '^ip[[:space:]]+-4[[:space:]]+route[[:space:]]+del[[:space:]]+default[[:space:]]+proto[[:space:]]+242' "$LOG" || fail 'owned route deletion was not issued'
 
 # Static-client selections may only target a peer whose route and fwmark
 # selector were installed in this invocation.
