@@ -601,13 +601,20 @@ assert 'get_wan_unit_value_int(unit, "mtu")' not in wan_start
 print("WAN MTU reads fail closed before MAN/physical interface activation: PASS")
 
 
-# EAPOL and IPoE/Kabinet authentication-mode decisions must use checked reads.
+# EAPOL consumes the checked WAN startup snapshot; Kabinet startup/teardown use checked reads.
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
-require('get_wan_unit_value_int_status(unit,"auth_mode",&wan_auth_mode)' in wan_start_compact,
-        "EAPOL mode must use checked NVRAM reads")
+require(
+    "wan_auth_mode=startup_snapshot.auth_mode;" in wan_start_compact
+    and 'get_wan_unit_value_int_status(unit,"auth_mode",&wan_auth_mode)' not in wan_start_compact
+    and "auth_mode" in startup_snapshot_policy
+    and '"wan%d_auth_mode"' in startup_snapshot_policy
+    and "test_ipoe_auth_mode_uses_startup_transaction" in startup_snapshot_test
+    and "test_ipoe_auth_mode_failure_invalidates_startup_tuple" in startup_snapshot_test,
+    "EAPOL mode must consume the same checked WAN startup transaction as protocol/interface selection",
+)
 require("auth_status = nvram_status" in wan_start and "if (auth_status != 0)" in wan_start,
-        "EAPOL read failures must use the existing startup cleanup path")
+        "EAPOL mode validation failures must use the existing startup cleanup path")
 wan_up = " ".join(body(source, "wan_up_internal_with_route_status(char *wan_ifname, int unit,").split())
 require('get_wan_unit_value_int_status(unit, "auth_mode", &auth_mode)' in wan_up,
         "Kabinet startup must use checked auth-mode reads")
