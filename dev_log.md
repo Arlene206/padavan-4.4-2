@@ -1,3 +1,9 @@
+## 2026-12-31 — Align manual LAN resolver checker with snapshot-consuming helper
+
+- Exact main `7e2230b8182cf576916ff443d53834c282d85801` exposed a stale assertion in Manual LAN Resolver Route: the checker still expected the public two-argument `lan_up_manual()` body to contain all gateway/resolver side effects. AP static startup now uses `lan_up_manual_with_snapshot()`; the public function remains as a compatibility wrapper that takes its own checked resolver snapshot and delegates.
+- Updated `check_manual_lan_resolver_route.py` to inspect the internal snapshot consumer for gateway parsing, route, resolver, rollback and status ordering, and independently check that the public wrapper snapshots before delegation and that the internal helper performs no second NVRAM read.
+- Checker/doc-only correction; no production source or C test changes. Replacement exact-head Actions must validate it. No local tests, firmware build, TRX/artifact or hardware L4 is claimed.
+
 ## 2026-12-31 — Keep AP-mode LAN static startup on one NVRAM generation
 
 - The P1 network-state review found that AP `start_lan()` snapshots `lan_ipaddr`, `lan_netmask`, `lan_domain` and `lan_proto_x` transactionally, but static setup then called `lan_up_manual()`, which independently captured `lan_gateway`, `lan_dns1` and `lan_dns2`. A configuration commit between those reads could configure br0 from one generation and its default route/resolver from another.

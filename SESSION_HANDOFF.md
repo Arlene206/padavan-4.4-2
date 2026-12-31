@@ -8,25 +8,23 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Current repository state
 
-- Parent main: `009faa367313d60dcf6c24cc85b05d38781bc4b1`.
+- Parent main: `7e2230b8182cf576916ff443d53834c282d85801`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- The prior LAN DHCP default-route renewal fix on `009faa367313d60dcf6c24cc85b05d38781bc4b1` has its WAN DHCP callback source and compiled regression job PASS; exact production firmware validation is being run on the same source SHA because `net_lan.c` changed.
-- The bounded Network/Router-state P1 review found an AP static-startup generation gap: `start_lan()` snapshots LAN address/mask/domain/protocol together, but then `lan_up_manual()` independently snapshots gateway/DNS before route/resolver side effects. A concurrent configuration commit could combine the interface tuple from one generation with default-route/resolver values from another.
-- This commit extends the AP startup transaction to seven fields (IP, mask, domain, protocol, gateway, DNS1 and DNS2) and passes resolver values to a snapshot-consuming helper. The public two-argument `lan_up_manual()` wrapper remains available. A GNU89 NVRAM snapshot regression injects failures at all seven tuple positions, and the source checker asserts the combined read and no second snapshot.
-- Exact-head Actions for this commit are required to validate the new source/test tree; no firmware/router runtime result is presumed.
+- The AP startup snapshot change in `7e2230b8182cf576916ff443d53834c282d85801` expands the static AP configuration tuple to seven fields and retains the public `lan_up_manual()` wrapper. The WAN DHCP callback checker and seven-field snapshot C regression are under exact-head validation.
+- Exact SHA `7e2230b8182cf576916ff443d53834c282d85801` exposed one stale checker in the independent Manual LAN Resolver Route workflow: `scripts/check_manual_lan_resolver_route.py` still inspected the old public `lan_up_manual()` body for route/resolver setup. That body is now a compatibility wrapper; the implementation moved to `lan_up_manual_with_snapshot()`, which consumes gateway/DNS values passed from the seven-field startup snapshot. The production refactor itself is not yet marked validated.
+- Updated the checker to inspect the snapshot-consuming helper for route/resolver behavior and separately require the public wrapper to take a checked three-field snapshot before delegating. No production source or C tests changed in this checker-only correction.
 
 ## Active task
 
-1. Inspect this commit's exact-head WAN DHCP callback, AI handoff docs and XY-C1 Actions. Confirm the seven-field C regression and source checker pass. XY-C1 must detect `net_lan.c` as a firmware input and Build XY-C1, Verify TRX output and artifact upload must all PASS on this exact SHA before recording L3.
-2. Continue the bounded Network/Router-state P1 review for other startup decisions whose values are sampled in separate transactions. Avoid repeating completed LAN DHCP route, WAN protocol and bridge mode snapshot work.
-3. Physical-router L4 remains NOT VERIFIED.
+1. Inspect the exact-head replacement Actions for the checker correction. Prioritize Manual LAN Resolver Route, WAN DHCP callback, AI handoff docs and XY-C1. Verify the seven-field NVRAM snapshot regression/source assertions pass.
+2. Check XY-C1 on the exact source SHA. Require `net_lan.c` to be detected as a production input and Build XY-C1, TRX verification and artifact upload all PASS on that same SHA before claiming firmware L3.
+3. Continue the bounded Network/Router-state P1 review for other split-generation startup decisions. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Parent `009faa367313d60dcf6c24cc85b05d38781bc4b1` had the LAN DHCP default-route unchanged-RENEW repair committed; its WAN DHCP callback regression/source job passed. Build XY-C1 and DBDC firmware jobs were in progress at the previous poll.
-- This commit changes AP-mode LAN startup and its static resolver handoff, adds a seven-field GNU89 snapshot test and strengthens the existing source checker. No local compiler or test runner was available.
-- Exact-head Actions must validate the new source/test tree. No Build/TRX/artifact or physical-router L4 outcome is claimed until their exact SHA jobs complete.
-- The full completed-work archive below is retained. Exactly one current `## Exact first action for the next GPT` section appears at the end.
+- Parent `7e2230b8182cf576916ff443d53834c282d85801`: exact-head source checker failure in Manual LAN Resolver Route due to the helper refactor; no production failure is established by that failure.
+- The seven-field NVRAM snapshot and source-checker changes in `7e2230b8182cf576916ff443d53834c282d85801` still require exact-head Actions. No local compiler/test, firmware/TRX/artifact, or hardware result is claimed.
+- The completed-work archive below is preserved intact. Exactly one final `## Exact first action for the next GPT` section remains.
 
 ## Mandatory handoff checkpoint
 
@@ -65,6 +63,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect this commit's exact-head WAN DHCP callback, AI handoff docs and XY-C1 Actions. Ensure the seven-field NVRAM regression and source contract pass.
-2. Verify XY-C1 detects the modified `net_lan.c`, then Build XY-C1, TRX verification and artifact upload must all PASS on this exact SHA before claiming L3.
-3. Continue the P1 Network/Router-state startup-generation review for another concrete split-snapshot decision, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and publishing each logical change as one complete tree/commit with expected-SHA non-forced main update.
+1. Fetch the live `main` SHA and inspect exact-head push Actions for the Manual LAN Resolver Route checker fix, WAN DHCP callback, AI handoff docs and XY-C1. Inspect the first failing step for any failure.
+2. Verify the checker now inspects `lan_up_manual_with_snapshot()` for route/resolver behavior and the public `lan_up_manual()` wrapper for the checked compatibility snapshot. Ensure the seven-field C snapshot test passes.
+3. Require XY-C1 to detect `net_lan.c` and pass Build, TRX verification and artifact upload on the same SHA before claiming L3. Continue the remaining Network/Router-state review after this slice, preserving the backup branch and atomic main-update rules.
