@@ -1,3 +1,43 @@
+## 2026-12-31 — live state checkpoint and WAN bridge selector audit
+
+- Live main at checkpoint: `f2285e40fa189cdfab7b9acd71e46f94c2e3b392` — fix(wan): retain primary bridge ownership through startup.
+- Frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`. PR #1: closed, merged=false.
+- Selector consistency commit in recent history: not found in the latest ten commits; do not assume it landed.
+- Exact-head workflow results:
+- #53013527309 RC LED NVRAM status regression: queued (time n/a)
+- #53013527281 WAN DHCP callback state stability regression: queued (time n/a)
+- #53013527488 DNSMasq lifecycle stability regression: queued (time n/a)
+- #53013527221 LAN authentication NVRAM credential snapshot regression: queued (time n/a)
+- #53013527419 Wireless radio state regression: queued (time n/a)
+- #53013527318 AP/router mode checked-consumer regression: queued (time n/a)
+- #53013527338 watchdog signal lifecycle stability regression: queued (time n/a)
+- #53013527269 WAN interface teardown stability regression: queued (time n/a)
+- #53013527403 AP-client association status regression: queued (time n/a)
+- #53013527286 VPN server lifecycle stability regression: queued (time n/a)
+- #53013527317 Wireless DBDC production cross-build: queued (time n/a)
+- #53013527235 WAN sysfs byte-counter status regression: queued (time n/a)
+- #53013527243 NVRAM transaction boundary audit: queued (time n/a)
+- #53013526977 ZeroTier lifecycle stability regression: queued (time n/a)
+- #53013527075 XY-C1 Firmware Validation: queued (time n/a)
+- #53013527035 miniupnpd atomic configuration publication regression: queued (time n/a)
+- #53013527084 Network daemon startup wait EINTR regression: queued (time n/a)
+- #53013527026 WAN IPv4 connectivity status regression: queued (time n/a)
+- #53013527017 WAN gateway ARP probe socket stability regression: queued (time n/a)
+- #53013527099 detect_link signal lifecycle stability regression: queued (time n/a)
+- #53013527136 WAN route operation status regression: queued (time n/a)
+- #53013527079 IPv6 service-type checked-read regression: queued (time n/a)
+- #53013527029 Firewall Startup Stability Regression: queued (time n/a)
+- #53013527023 USB modem WDM/NDIS physical identity stability: queued (time n/a)
+- #53013527122 detect_internet signal lifecycle stability regression: queued (time n/a)
+- #53013527052 Process inventory and lifecycle fail-closed regression: queued (time n/a)
+- #53013527055 Process lifecycle inventory - f2285e40fa189cdfab7b9acd71e46f94c2e3b392: queued (time n/a)
+- #53013527001 HTTPD Authentication and Security Regression: queued (time n/a)
+- #53013527044 Router mode NVRAM update failure regression: queued (time n/a)
+- #53013527189 DNSMasq split-DNS reload regression: queued (time n/a)
+- Combined statuses:
+- No combined status checks were returned.
+- No local build/test or router hardware validation is claimed. Next task: inspect exact-head WAN Actions and continue auditing switch/software bridge mode hand-off and teardown consistency.
+
 ## 2026-12-31 — add combined IPTV bridge/VLAN snapshot generation regression
 
 - Parent main SHA: `0fe970c87a160bf178c002d394ad1892b5c1bd02`. The GMAC2 `launch_viptv_wan()` path requests `WAN_VLAN_SNAPSHOT_INCLUDE_IPTV | WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY | WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE`; existing C tests covered bridge isolation and IPTV priority separately but not this exact combination.
