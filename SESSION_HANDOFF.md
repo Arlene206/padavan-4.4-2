@@ -2,16 +2,16 @@
 
 ## Current repository state
 
-- Main parent before this slice: f8081f72f2c191574e4124ffa48a8882d0b71b0f — test(wan): align rollback checks with fail-closed recovery.
+- Main parent before this slice: 66d325c98d49bd450616b494064763fd47c8ad34 — fix(wan): clear stale bridge port isolation mode.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
-- Checker corrections landed in f8081f72f2c191574e4124ffa48a8882d0b71b0f; all 12 exact-head push Actions completed PASS. This slice addresses stale per-port isolate_mode after WAN isolation changes.
+- The WAN isolation convergence fix is committed in 66d325c98d49bd450616b494064763fd47c8ad34. Exact-head WAN route #53016574063, bridge membership/teardown #53016574201 and AI handoff #53016574041 all PASS; 36/40 total workflows were PASS with four independent runs still IN_PROGRESS at last inspection.
 
 ## Active task
 
-1. Verify exact-head WAN route, bridge membership policy and AI handoff Actions for the isolation-mode convergence change; inspect logs for failures.
-2. If all source checks pass, continue the WAN bridge audit for other bridge-port attributes that may persist across idempotent reconfiguration.
-3. Keep firmware TRX/artifact L3 and physical-router L4 explicitly unverified until actual build/hardware evidence exists.
+1. Recheck exact SHA 66d325c98d49bd450616b494064763fd47c8ad34 for the four remaining IN_PROGRESS runs: XY-C1 #53016574028, Process inventory #53016573959, NVRAM transaction audit #53016574060 and Wireless DBDC cross-build #53016573961. Inspect logs if any fails.
+2. Continue source review of LAN bridge activation/rollback and remaining VLAN transition paths; do not wait idly on those runs.
+3. Keep firmware artifact/TRX L3 and physical-router L4 claims scoped to actual completed evidence.
 
 ## Verification boundary
 
@@ -19,7 +19,8 @@
 - Route and bridge-wait locators were corrected in 8d0d283941c026aa20c19354ccf560f3b2d66c84; additional modem/Process checker signatures were corrected in 16828850ab2c2b5a7fac9e4bb7e8387f60c6e1a2; route selector/PHY order was corrected in a71431558557ae9083f0f0ab75647fc47074c53e.
 - Selector hand-off validation: WAN route #53014174175 PASS; WAN teardown #53014340429 PASS; workflow-size #53014340277 PASS. Exact eaf122 actions #53014562916, #53014562917, #53014562946, #53014562978, #53014562980, #53014563016, #53014563024 and #53014563042 all PASS.
 - Exact 1fbd5f1 results: Bridge port teardown #53015413244 PASS; AI handoff #53015413018 PASS; WAN route and WAN teardown checker failures were corrected in f8081f72f2c191574e4124ffa48a8882d0b71b0f.
-- Exact f8081f7 results: all 12 push-triggered workflows completed PASS, including WAN route #53015772781, WAN teardown #53015772821, AI handoff #53015772902 and workflow-size #53015772805. The current isolation convergence slice has not yet been validated by Actions.
+- Exact f8081f7 results: all 12 push-triggered workflows completed PASS, including WAN route #53015772781, WAN teardown #53015772821, AI handoff #53015772902 and workflow-size #53015772805.
+- Exact 66d325c results: WAN route #53016574063 PASS; bridge membership/teardown #53016574201 PASS with GNU89/ASan/UBSan; AI handoff #53016574041 PASS. Overall 36/40 workflows completed PASS, zero failed, and four remain IN_PROGRESS: XY-C1 #53016574028, Process inventory #53016573959, NVRAM transaction audit #53016574060 and Wireless DBDC cross-build #53016573961.
 - The source fix compiled and passed the shared bridge-membership regression under GNU89 -Wall -Wextra -Werror -fsanitize=address,undefined in Actions. No local checkout is mounted; no local Python run is claimed. Firmware artifact/TRX L3 and hardware L4 remain NOT VERIFIED.
 - Firmware TRX/artifact L3 and physical-router L4 are NOT VERIFIED.
 
@@ -34,9 +35,9 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head WAN route, bridge membership policy and AI handoff Actions for the isolation-mode convergence commit.
-2. Fix only reproducible failures; verify that a transition BETWEEN→NONE writes isolate_mode=0 to both bridge ports before raising the bridge.
-3. Continue review of other persistent bridge-port attributes after this regression is green.
+1. Query current main and exact-head runs; first resolve any FAIL among XY-C1, Process inventory, NVRAM transaction and DBDC cross-build.
+2. Continue the LAN bridge activation/rollback and VLAN transition source audit while unrelated runs are pending.
+3. Preserve the bridge-port fail-closed behavior and verify new source changes against the exact replacement SHA.
 
 ## Mandatory handoff checkpoint
 
