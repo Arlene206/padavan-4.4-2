@@ -823,7 +823,7 @@ assert (
 # Lifecycle diagnostics must restore errno after logmessage()/syslog, which
 # may overwrite it before PID 1 or the notification caller receives status.
 for diagnostic in (
-    "cannot select LAN bridge WAN member before bridge setup",
+    "cannot select LAN bridge WAN member from the checked switch VLAN snapshot",
     "cannot read wireless radio selectors before bridge setup",
     "cannot read LAN hardware address before bridge setup",
 ):
