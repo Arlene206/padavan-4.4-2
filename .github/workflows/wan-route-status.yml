@@ -1717,7 +1717,8 @@ jobs:
           gateway_host = gateway_add[gateway_add.index("/* Do not interpret inet_addr() failures as an off-subnet gateway. */"):gateway_add.index("/* default route via default gateway */")]
           gateway_default = gateway_add[gateway_add.index("/* default route via default gateway */"):gateway_add.index("/* ... and to dns servers as well for demand ppp to work */")]
           gateway_dns = gateway_add[gateway_add.index("/* ... and to dns servers as well for demand ppp to work */"):]
-          assert "dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask)" in gateway_add
+          gateway_add_compact = "".join(gateway_add.split())
+          assert "man_address_valid=dhcp_wan_manual_endpoint_tuple_is_valid(man_addr,man_mask);" in gateway_add_compact
           assert "dhcp_lease_netmask_is_valid(man_mask)" in gateway_add
           assert "route_status_gateway_host_route_required" in gateway_host
           assert "man_address_valid && man_netmask_valid" in gateway_host

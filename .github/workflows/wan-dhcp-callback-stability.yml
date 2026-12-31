@@ -2503,13 +2503,13 @@ jobs:
           ipoe_static_begin = wan_start.index("/* Assign static IP address to i/f */")
           ipoe_static_end = wan_start.index("vlan_result = start_firewall_ex();", ipoe_static_begin)
           ipoe_static_config = wan_start[ipoe_static_begin:ipoe_static_end]
-          invalid_static = "if (!dhcp_lease_ipv4_is_valid(wan_addr) ||"
+          invalid_static = "else if (!dhcp_lease_ipv4_host_is_valid(wan_addr, wan_mask))"
           assert invalid_static in ipoe_static_config
           invalid_config_start = ipoe_static_config.index(invalid_static)
           subnet_conflict = "else if (is_same_subnet2(wan_addr, lan_addr, wan_mask, lan_mask))"
           subnet_conflict_start = ipoe_static_config.index(subnet_conflict)
           invalid_config = ipoe_static_config[invalid_config_start:subnet_conflict_start]
-          assert "dhcp_lease_netmask_is_valid(wan_mask)" in invalid_config
+          assert "dhcp_lease_ipv4_host_is_valid(wan_addr, wan_mask)" in invalid_config
           assert "wan_err = 1;" in invalid_config
           assert "wan_start_status = rc_first_service_start_status(" in invalid_config
           assert "wan_start_status, EINVAL);" in invalid_config

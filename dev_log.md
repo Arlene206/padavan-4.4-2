@@ -1,3 +1,11 @@
+## 2027-01-01 06:28 CST (UTC+8) — reconcile MAN tuple and static WAN source contracts
+
+- Exact parent SHA `99ea1e8bc3b62fc2ef82d9b892f3321a3d07a381`: WAN route #53048141240 / job #164263682932 failed at inline assertion line 871 because the checker expected the line-wrapped MAN endpoint tuple validator as one line. Updated the checker to compare the whitespace-compacted full assignment.
+- WAN DHCP callback #53048141517 / job #164263683489 failed at inline assertion line 2038 because static WAN configuration now uses `dhcp_lease_ipv4_host_is_valid(wan_addr, wan_mask)` instead of separate IPv4 and netmask predicates. Updated the source contract to require the combined host+netmask validation before interface configuration.
+- The earlier WAN-down legacy address assertion and MAN helper tuple assertion pass on the parent SHA. HTTPD security #53048141320 and AI handoff docs #53048141318 also passed. Their prior C/policy regression steps passed before the two stale checker assertions.
+- Restored the completed-work archive in `SESSION_HANDOFF.md`, which had been accidentally omitted by the previous handoff rewrite. This commit changes workflow contracts plus handoff/log only; no production C or C test implementation changed.
+- No local checkout/compiler/host tests, firmware build, TRX/artifact or hardware validation is claimed. Replacement exact-head Actions remain authoritative.
+
 ## 2027-01-01 06:24 CST (UTC+8) — align WAN teardown and callback source contracts
 
 - All 10/10 exact-head push Actions on `eedae047d0f5997b55fe643cd1312df865fb4bb4` passed, including HTTPD security and AI handoff documentation checks. The corrected IPTV host+netmask contract now passes on the current exact SHA.
