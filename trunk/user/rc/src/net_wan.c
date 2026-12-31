@@ -1595,11 +1595,18 @@ reset_wan_vars_status(void)
 	if (wan_proto == IPV4_WAN_PROTO_PPPOE ||
 	    wan_proto == IPV4_WAN_PROTO_PPTP ||
 	    wan_proto == IPV4_WAN_PROTO_L2TP) {
-		proto_status = set_nvram_value_status("wanx_ipaddr", man_addr);
-		if (proto_status == 0 && is_valid_ipv4(man_addr) &&
-		    is_valid_ipv4(man_mask))
+		int manual_address_valid =
+			dhcp_wan_manual_endpoint_address_is_valid(man_addr);
+		int manual_netmask_valid = dhcp_lease_netmask_is_valid(man_mask);
+
+		proto_status = set_nvram_value_status(
+			"wanx_ipaddr", manual_address_valid ? man_addr : "0.0.0.0");
+		if (proto_status == 0 && manual_address_valid &&
+		    manual_netmask_valid)
 			proto_status = set_nvram_value_status("wanx_netmask", man_mask);
-		if (proto_status == 0 && is_valid_ipv4(man_gate))
+		if (proto_status == 0 && manual_address_valid &&
+		    manual_netmask_valid &&
+		    dhcp_lease_ipv4_gateway_is_valid(man_gate))
 			proto_status = set_nvram_value_status("wanx_gateway", man_gate);
 		if (proto_status != 0) {
 			reset_failure_context = "global MAN route endpoint snapshot";
@@ -4034,14 +4041,14 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 		return launch_status;
 	}
 
-	if (!is_valid_ipv4(man_addr))
+	if (!dhcp_wan_manual_endpoint_address_is_valid(man_addr))
 		man_addr = "0.0.0.0";
 
-	if (!is_valid_ipv4(man_addr) || !is_valid_ipv4(man_mask))
+	if (!dhcp_lease_netmask_is_valid(man_mask))
 		man_mask = NULL;
 
 
-	if (use_zcip || !is_valid_ipv4(man_addr)) {
+	if (use_zcip || !dhcp_wan_manual_endpoint_address_is_valid(man_addr)) {
 		/* PPPoE connection not needed WAN physical address first, skip wait DHCP lease */
 		/* PPTP and L2TP needed WAN physical first for create VPN tunnel, wait DHCP lease */
 		if (!use_zcip) {
@@ -12691,7 +12698,7 @@ wan_interface_callback_status(const char *callback_ifname, int required_mode)
 		if (status != 0)
 			goto failed;
 	}
-	manual_address_valid = is_valid_ipv4(manual_address);
+	manual_address_valid = dhcp_wan_manual_endpoint_address_is_valid(manual_address);
 	if (!dhcp_wan_callback_mode_matches(
 		    proto_text, pppoe_manual_mode, manual_address_valid,
 		    required_mode)) {

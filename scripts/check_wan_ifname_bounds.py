@@ -188,6 +188,36 @@ assert "dhcp_wan_callback_mode_matches(" in identity_body
 assert "dhcp_wan_callback_interface_matches(" in identity_body
 assert "wan_ifname_copy(" in identity_body
 assert "status = ENODEV;" in identity_body
+assert (
+    "manual_address_valid = dhcp_wan_manual_endpoint_address_is_valid(manual_address)"
+    in identity_body
+)
+
+assert "dhcp_wan_manual_endpoint_address_is_valid" in callback_policy
+assert "test_wan_manual_endpoint_address_uses_canonical_ipv4" in callback_test
+assert "test_wan_manual_endpoint_address_uses_canonical_ipv4();" in callback_test
+
+launch_start = net_wan.index(
+    "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"
+)
+launch_end = net_wan.index("\n}\n", launch_start) + 2
+launch_body = " ".join(net_wan[launch_start:launch_end].split())
+assert "dhcp_wan_manual_endpoint_address_is_valid(man_addr)" in launch_body
+assert "dhcp_lease_netmask_is_valid(man_mask)" in launch_body
+assert "is_valid_ipv4(man_addr)" not in launch_body
+assert "is_valid_ipv4(man_mask)" not in launch_body
+
+reset_start = net_wan.index("reset_wan_vars_status(void)")
+reset_end = net_wan.index("\n}\n", reset_start) + 2
+reset_body = " ".join(net_wan[reset_start:reset_end].split())
+assert (
+    'set_nvram_value_status( "wanx_ipaddr", manual_address_valid ? man_addr : "0.0.0.0")'
+    in reset_body
+)
+assert "dhcp_lease_netmask_is_valid(man_mask)" in reset_body
+assert "dhcp_lease_ipv4_gateway_is_valid(man_gate)" in reset_body
+assert "is_valid_ipv4(man_addr)" not in reset_body
+
 
 callback_start = net_wan.index("udhcpc_main(int argc, char **argv)")
 callback_end = net_wan.index("\n}\n", callback_start) + 2

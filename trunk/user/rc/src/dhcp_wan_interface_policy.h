@@ -51,6 +51,17 @@ dhcp_viptv_callback_mode_matches(int configured_mode, int required_mode)
 }
 
 /*
+ * MAN address mode must use the same canonical IPv4 contract as the static
+ * endpoint apply path. is_valid_ipv4() is inet_aton()-based and accepts
+ * abbreviated/octal aliases, which must not suppress the DHCP fallback.
+ */
+static inline int
+dhcp_wan_manual_endpoint_address_is_valid(const char *address)
+{
+	return dhcp_lease_ipv4_is_valid(address);
+}
+
+/*
  * The pppoe_man selector has no meaning for PPTP/L2TP. A missing legacy
  * PPPoE-only key must not prevent those protocols' independent MAN checks.
  */
