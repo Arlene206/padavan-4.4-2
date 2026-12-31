@@ -688,18 +688,28 @@ for marker in ("Moon selectors are consumed after startup settings",
                "start stopped the daemon after"):
     require(marker in test, f"checked route/NAT regression omits {marker}")
 
-require('nvram get_checked zerotiermoon_ip' in moon_settings_body and
-        'nvram get_checked zerotiermoon_id' in moon_settings_body and
+moon_snapshot_command = (
+    "nvram get_snapshot_checked -- zerotiermoon_ip zerotiermoon_id"
+)
+require(moon_settings_body.count("nvram get_snapshot_checked") == 1 and
+        moon_snapshot_command in moon_settings_body and
+        "zerotier_decode_snapshot_field" in moon_settings_body and
+        "zt_moon_create_ip_decoded" in moon_settings_body and
+        "zt_moon_create_old_id_decoded" in moon_settings_body and
         'ifconfig -a ppp0' in moon_settings_body and
         'zerotier_moon_ipv4_is_valid "$zt_moon_create_ip_snapshot"' in moon_settings_body and
         'zerotier_moon_id_is_valid "$zt_moon_remove_old_id_snapshot"' in moon_settings_body and
+        'nvram get_checked zerotiermoon_ip' not in moon_settings_body and
+        'nvram get_checked zerotiermoon_id' in moon_settings_body and
         'nvram get_checked zerotiermoon_ip' not in creat_moon_body and
         'nvram get_checked zerotiermoon_id' not in creat_moon_body and
         'nvram get_checked zerotiermoon_id' not in remove_moon_body and
         'zt_moon_create_ip_snapshot' in creat_moon_body and
         'zt_moon_create_old_id_snapshot' in creat_moon_body and
-        'zt_moon_remove_old_id_snapshot' in remove_moon_body,
-        "Moon inputs must be checked and cached before service shutdown, then consumed without late NVRAM reads")
+        'zt_moon_remove_old_id_snapshot' in remove_moon_body and
+        'Moon IP and identity were not captured in one NVRAM transaction' in test and
+        'Moon preflight accepted malformed $malformed_snapshot snapshot' in test,
+        "Moon inputs must come from one checked two-key snapshot before service shutdown, then be consumed without late NVRAM reads")
 require('NR != 1 || NF != 4 { exit 1 }' in moon_ip_body and
         '$1 + 0 == 127' in moon_ip_body and
         '127.0.0.1' in test and '127.255.255.254' in test and

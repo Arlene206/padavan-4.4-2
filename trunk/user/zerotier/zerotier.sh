@@ -560,14 +560,47 @@ zerotier_preflight_moon_settings() {
 
 	case "$zt_moon_preflight_mode" in
 		1)
-			if ! zt_moon_create_ip_snapshot="$(nvram get_checked zerotiermoon_ip)"; then
-				logger -t "zerotier" "无法读取ZeroTier Moon地址配置"
+			if ! zt_moon_create_snapshot="$(nvram get_snapshot_checked -- zerotiermoon_ip zerotiermoon_id)"; then
+				logger -t "zerotier" "无法原子读取ZeroTier Moon配置快照"
 				return 1
 			fi
-			if ! zt_moon_create_old_id_snapshot="$(nvram get_checked zerotiermoon_id)"; then
-				logger -t "zerotier" "无法读取原有ZeroTier Moon身份配置"
+			case "$zt_moon_create_snapshot" in
+				*:) 
+					logger -t "zerotier" "ZeroTier Moon配置快照字段不完整"
+					return 1
+					;;
+				*:*) ;;
+				*)
+					logger -t "zerotier" "ZeroTier Moon配置快照字段数量无效"
+					return 1
+					;;
+			esac
+			zt_moon_create_snapshot_rest="$zt_moon_create_snapshot"
+			zt_moon_create_ip_encoded=${zt_moon_create_snapshot_rest%%:*}
+			zt_moon_create_old_id_encoded=${zt_moon_create_snapshot_rest#*:}
+			case "$zt_moon_create_ip_encoded:$zt_moon_create_old_id_encoded" in
+				:*|*:) 
+					logger -t "zerotier" "ZeroTier Moon配置快照包含空编码字段"
+					return 1
+					;;
+				*::*)
+					logger -t "zerotier" "ZeroTier Moon配置快照字段数量无效"
+					return 1
+					;;
+			esac
+			if ! zerotier_decode_snapshot_field "$zt_moon_create_ip_encoded"; then
+				logger -t "zerotier" "ZeroTier Moon地址快照解码失败"
 				return 1
 			fi
+			zt_moon_create_ip_decoded="$ZT_SNAPSHOT_DECODED"
+			if ! zerotier_decode_snapshot_field "$zt_moon_create_old_id_encoded"; then
+				logger -t "zerotier" "原有ZeroTier Moon身份快照解码失败"
+				return 1
+			fi
+			zt_moon_create_old_id_decoded="$ZT_SNAPSHOT_DECODED"
+			# Publish the pair only after both fields have been decoded.
+			zt_moon_create_ip_snapshot="$zt_moon_create_ip_decoded"
+			zt_moon_create_old_id_snapshot="$zt_moon_create_old_id_decoded"
 			if [ -z "$zt_moon_create_ip_snapshot" ]; then
 				zt_moon_create_ip_snapshot="$(ifconfig -a ppp0 | grep 'inet addr:' | cut -d: -f2 | awk '{ print $1}')"
 			fi

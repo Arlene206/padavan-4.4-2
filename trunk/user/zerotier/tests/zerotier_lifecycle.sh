@@ -347,15 +347,33 @@ nvram() {
 		get_snapshot_checked)
 			[ "${2:-}" = "--" ] || return 2
 			shift 2
-			[ "$#" -eq 5 ] || return 2
+			case "$*" in
+				"zerotier_moonid zerotier_secret zerotiermoon_enable zerotier_planet zerotier_id")
+					[ "$#" -eq 5 ] || return 2
+					zt_test_snapshot_kind=startup
+					;;
+				"zerotiermoon_ip zerotiermoon_id")
+					[ "$#" -eq 2 ] || return 2
+					zt_test_snapshot_kind=moon
+					;;
+				*) return 2 ;;
+			esac
 			printf '%s\n' "$*" >> "$TEST_NVRAM_SNAPSHOT_LOG"
 			case "${TEST_NVRAM_SNAPSHOT_FORMAT:-}" in
 				field-count)
-					printf '%s\n' '-:-:-:-'
+					if [ "$zt_test_snapshot_kind" = startup ]; then
+						printf '%s\n' '-:-:-:-'
+					else
+						printf '%s\n' '-'
+					fi
 					return 0
 					;;
 				malformed-base64)
-					printf '%s\n' '%%%:-:-:-:-'
+					if [ "$zt_test_snapshot_kind" = startup ]; then
+						printf '%s\n' '%%%:-:-:-:-'
+					else
+						printf '%s\n' '%%%:-'
+					fi
 					return 0
 					;;
 			esac
@@ -370,6 +388,8 @@ nvram() {
 						zt_test_snapshot_value=${zt_test_snapshot_value%.__ZT_TEST_NVRAM_END__.}
 						;;
 					zerotiermoon_enable) zt_test_snapshot_value="$TEST_NVRAM_MOON_ENABLE_STATE" ;;
+					zerotiermoon_ip) zt_test_snapshot_value="$TEST_NVRAM_MOON_IP_STATE" ;;
+					zerotiermoon_id) zt_test_snapshot_value="$TEST_NVRAM_MOON_ID_STATE" ;;
 					zerotier_planet)
 						[ "${TEST_NVRAM_GET_FAIL:-0}" != 1 ] || return 1
 						zt_test_snapshot_value="$(cat "$TEST_NVRAM_PLANET_STATE" && printf '%s' '.__ZT_TEST_NVRAM_END__.')" || return 1
@@ -662,13 +682,40 @@ fi
 TEST_NVRAM_MOON_ENABLE_STATE=1
 TEST_NVRAM_MOON_ID_STATE="abcdef0123"
 TEST_NVRAM_MOON_IP_STATE="192.0.2.10"
+: > "$TEST_NVRAM_SNAPSHOT_LOG"
+if ! zerotier_preflight_moon_settings 1; then
+	fail "valid Moon selector pair was rejected by preflight"
+fi
+[ "$(wc -l < "$TEST_NVRAM_SNAPSHOT_LOG")" -eq 1 ] || fail "Moon IP and identity were not captured in one NVRAM transaction"
+[ "$(cat "$TEST_NVRAM_SNAPSHOT_LOG")" = "zerotiermoon_ip zerotiermoon_id" ] || fail "Moon snapshot requested the wrong selector order"
+[ "$zt_moon_create_ip_snapshot" = "192.0.2.10" ] || fail "Moon snapshot IP mismatch"
+[ "$zt_moon_create_old_id_snapshot" = "abcdef0123" ] || fail "Moon snapshot prior identity mismatch"
+
+# Invalid framing or either field's base64 must fail without publishing a
+# partial Moon snapshot.
+for malformed_snapshot in field-count malformed-base64; do
+	zt_moon_create_ip_snapshot="sentinel-moon-ip"
+	zt_moon_create_old_id_snapshot="sentinel-moon-id"
+	TEST_NVRAM_SNAPSHOT_FORMAT="$malformed_snapshot"
+	if zerotier_preflight_moon_settings 1; then
+		fail "Moon preflight accepted malformed $malformed_snapshot snapshot"
+	fi
+	[ "$zt_moon_create_ip_snapshot" = "" ] || fail "malformed Moon snapshot published an IP"
+	[ "$zt_moon_create_old_id_snapshot" = "" ] || fail "malformed Moon snapshot published an identity"
+done
+TEST_NVRAM_SNAPSHOT_FORMAT=""
+
 # An empty configured endpoint is resolved from ppp0 before shutdown too.
+: > "$TEST_NVRAM_SNAPSHOT_LOG"
 TEST_NVRAM_MOON_IP_STATE=""
 TEST_IFCONFIG_MODE=moon-ip
 if ! zerotier_preflight_moon_settings 1; then
 	fail "valid PPP WAN fallback address was rejected by Moon preflight"
 fi
 [ "$zt_moon_create_ip_snapshot" = "198.51.100.7" ] || fail "Moon preflight did not cache the PPP WAN fallback address"
+[ "$zt_moon_create_old_id_snapshot" = "abcdef0123" ] || fail "PPP fallback lost the same-transaction Moon identity"
+[ "$(wc -l < "$TEST_NVRAM_SNAPSHOT_LOG")" -eq 1 ] || fail "PPP fallback performed additional NVRAM reads"
+[ "$(cat "$TEST_NVRAM_SNAPSHOT_LOG")" = "zerotiermoon_ip zerotiermoon_id" ] || fail "PPP fallback did not use the exact Moon snapshot"
 TEST_IFCONFIG_MODE=none
 TEST_NVRAM_MOON_IP_STATE="192.0.2.10"
 
