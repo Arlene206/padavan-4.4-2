@@ -2549,6 +2549,28 @@ print("RC logger and WAN startup status propagation and regression integration: 
 
 
 net_wan = (root / "trunk/user/rc/src/net_wan.c").read_text()
+viptv_stop_declaration = (
+    "static int\\nstop_udhcpc_viptv_on_interface(const char *ifname);"
+)
+viptv_stop_definition = (
+    "static int\\nstop_udhcpc_viptv_on_interface(const char *ifname)"
+)
+viptv_stop_callback = c_function_body(
+    net_wan, "wan_viptv_dynamic_stop_callback(void *opaque)"
+)
+viptv_stop_declaration_at = net_wan.index(viptv_stop_declaration)
+viptv_stop_callback_at = net_wan.index(
+    "wan_viptv_dynamic_stop_callback(void *opaque)"
+)
+viptv_stop_definition_at = net_wan.index(viptv_stop_definition)
+assert (
+    viptv_stop_declaration_at
+    < viptv_stop_callback_at
+    < viptv_stop_definition_at
+), "VIPTV DHCP stop helper must be declared before its callback and defined once"
+assert viptv_stop_callback.count(
+    "return stop_udhcpc_viptv_on_interface(context->ifname);"
+) == 1
 wan_stop = c_function_body(net_wan, "stop_wan_locked(void)")
 net_wan_dhcp = net_wan
 net_lan_dhcp = (root / "trunk/user/rc/src/net_lan.c").read_text()

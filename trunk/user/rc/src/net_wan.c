@@ -89,6 +89,9 @@
 
 
 static int
+stop_udhcpc_viptv_on_interface(const char *ifname);
+
+static int
 wan_sethostname_status(const char *name, size_t length)
 {
 	if (sethostname(name, length) == 0)
