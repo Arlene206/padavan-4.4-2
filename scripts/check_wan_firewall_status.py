@@ -525,7 +525,7 @@ for index, position in enumerate(firewall_sites):
             "interface_cleanup_status = ifconfig(wan_ifname, 0, NULL, NULL);",
             "set_wan_unit_error_status(unit, 1);",
             "continue;",
-            "/* Start eapol authenticator */",
+            "/* Start eapol from the protocol/interface startup snapshot. */",
         ))
 
     cursor = 0
@@ -653,7 +653,7 @@ require("failed to clear partially configured static WAN address on %s (status=%
 require("failed to take static WAN interface %s down after partial address cleanup failure (status=%d)" in static_address,
         "failed force-down after partial address cleanup must be logged")
 protocol_gate_at = start.find("if (static_address_cleanup_failed)")
-eapol_at = start.find("/* Start eapol authenticator */")
+eapol_at = start.find("/* Start eapol from the protocol/interface startup snapshot. */")
 firewall_gate_at = start.find("/* Rebuild required firewall policy before EAPOL, DHCP or route activation. */")
 require(firewall_gate_at >= 0 and firewall_gate_at < protocol_gate_at < eapol_at,
         "partial address cleanup must gate protocol activation after firewall setup and before EAPOL")
@@ -667,13 +667,14 @@ require("skipping IPoE protocol activation after static address cleanup failure 
 require("rc_wan_static_ipoe_clear_failure_requires_ifdown" in policy and
         "return is_static_ipoe && clear_status != 0;" in policy,
         "static IPoE clear failure must trigger a fail-closed interface-down decision")
-eapol = start.split("/* Start eapol authenticator */", 1)[1]
+eapol = start.split("/* Start eapol from the protocol/interface startup snapshot. */", 1)[1]
 eapol_compact = " ".join(eapol.split())
-require("auth_status = nvram_status;" in eapol_compact and
+require("wan_auth_mode = startup_snapshot.auth_mode;" in eapol and
+        "auth_status = nvram_status;" in eapol_compact and
         "if (nvram_status == 0) auth_status = rc_wan_nvram_auth_mode_status(" in eapol_compact and
         "if (auth_status == 0 && wan_auth_mode > 1)" in eapol_compact and
         "auth_status = start_auth_eapol(" in eapol_compact,
-        "EAPOL startup result must be captured after a successful checked mode read")
+        "EAPOL startup must validate the auth selector captured with its protocol/interface snapshot")
 require(
     eapol_compact.index("auth_status = nvram_status;") <
     eapol_compact.index("auth_status = rc_wan_nvram_auth_mode_status(") <

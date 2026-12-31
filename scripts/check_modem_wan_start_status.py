@@ -1396,7 +1396,9 @@ assert "wan_start_status = rc_first_service_start_status( wan_start_status, nvra
 assert "vlan_result = set_wan_unit_error_status(unit, 1);" in snapshot_error_block
 assert "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);" in snapshot_error_block
 assert snapshot_read_at < snapshot_error_at < snapshot_continue_at
-assert len(aggregate_matches) == 56
+# The PPPoE idle-time error is now covered by the checked startup tuple;
+# its former second-stage vlan_result aggregation no longer exists.
+assert len(aggregate_matches) == 55
 
 # Each checked protocol/interface pair publication failure retains both
 # results: the failed NVRAM write and the physical-WAN recovery attempt.
