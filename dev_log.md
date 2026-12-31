@@ -1,3 +1,10 @@
+## 2026-12-31 — align WAN rollback source contracts with fail-closed restoration
+
+- Main parent: 1fbd5f179d057c37027cdfef5ac990220c328bfc. Bridge membership C regression #53015413244 PASS; AI handoff #53015413018 PASS. WAN teardown #53015413044 failed in the newly appended inline checker because whitespace was removed from the function body but the keep-down locator still searched for the spaced token `else if`. Production rollback and membership-policy test did not fail.
+- WAN route #53015412772 exposed a second obsolete assertion in scripts/check_wan_vlan_setup.py: it required every pre-existing UP bridge to be reactivated after setup failure. That is exactly the unsafe path fixed by 1fbd5f1. Updated the contract to require ownership-confirmed detach for restoration and verify the fail-closed keep-down branch plus the two detach-failure regression cases.
+- The exact 1fbd5f1 push had 27 PASS, 2 checker failures (WAN route and WAN teardown), and 12 PENDING/IN_PROGRESS at inspection. XY-C1 Firmware Validation remained IN_PROGRESS; firmware artifact/TRX L3 and hardware L4 are not claimed.
+- This slice changes only the two source-contract checkers and continuity records. No local checkout is mounted, so no local Python run is claimed; the two corrected workflows must verify this commit.
+
 ## 2026-12-31 — keep pre-existing WAN bridge down when rollback cannot prove port detachment
 
 - Main parent: eaf122aed3e2e031a3a50cf7fe320feb89e7e995. Source audit found a fail-open rollback path in config_soft_bridge_wan_internal(): after it shuts down an existing bridge and adds a port, a later attach/config failure can make br_add_del_if() detach fail or remain ambiguous. The rollback correctly records the port as not safely detached, but the old `else if (bridge_was_up)` unconditionally re-enabled the pre-existing bridge. The new policy only permits restoring UP when both attempted WAN/VLAN member detaches are confirmed safe; otherwise it explicitly keeps the old bridge down and reports that ownership could not be proved.

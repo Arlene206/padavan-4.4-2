@@ -1087,9 +1087,19 @@ require("if (bridge_created)" in rollback and
         "br_bridge_is_empty(br_ifname)" in rollback and
         "br_add_del_bridge(br_ifname, 0)" in rollback,
         "new bridge removal must be ownership-gated by an empty inventory")
-require("else if (bridge_was_up)" in rollback and
-        "ifconfig(br_ifname, IFUP" in rollback,
-        "pre-existing UP bridge must be restored on failed setup")
+require("bridge_batch_can_restore_existing_bridge(" in rollback and
+        "ownership->bridge_existed, bridge_was_up" in rollback and
+        "ownership->wan_port_detached_safe" in rollback and
+        "ownership->bwan_port_detached_safe" in rollback and
+        "ifconfig(br_ifname, IFUP" in rollback and
+        "else if (ownership->bridge_existed && bridge_was_up)" in rollback and
+        "ifconfig(br_ifname, 0, NULL, NULL)" in rollback and
+        "kept down because rollback could not prove all attempted port detaches" in rollback,
+        "pre-existing bridge may be restored only after both attempted memberships are confirmed detached")
+require("bridge_batch_can_restore_existing_bridge" in bridge_policy and
+        "failed WAN-port detach keeps bridge down" in bridge_test and
+        "failed VLAN-port detach keeps bridge down" in bridge_test,
+        "uncertain pre-existing bridge rollback must have pure-policy regression coverage")
 require("saved_errno = errno;" in rollback and
         "errno = saved_errno;\n\treturn ret;" in rollback,
         "rollback must preserve the original setup failure")

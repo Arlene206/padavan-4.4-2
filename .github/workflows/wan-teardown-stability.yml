@@ -784,7 +784,7 @@ jobs:
               "bridge_batch_can_restore_existing_bridge(ownership->bridge_existed,bridge_was_up,ownership->wan_port_detached_safe,ownership->bwan_port_detached_safe)"
           )
           restore_up = compact.index('ifconfig(br_ifname,IFUP,"0.0.0.0",NULL)', restore)
-          keep_down = compact.index("else if(ownership->bridge_existed&&bridge_was_up)", restore_up)
+          keep_down = compact.index("elseif(ownership->bridge_existed&&bridge_was_up)", restore_up)
           down_call = compact.index("ifconfig(br_ifname,0,NULL,NULL)", keep_down)
           assert restore < restore_up < keep_down < down_call
           assert "rollbackcouldnotproveallattemptedportdetaches" in compact[keep_down:]
