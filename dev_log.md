@@ -1,3 +1,12 @@
+## 2026-12-30 — Complete firmware-abort storage snapshot caller trace
+
+- Traced `rc.c::flash_firmware()` from the return of `safe_remove_all_stor_devices_with_snapshot()` through every subsequent failure branch. If eject itself fails and returns a snapshot, that snapshot is restored immediately once; the local pointer is then cleared before the function returns.
+- Once eject succeeds, all five later aborts (IPTV daemon stop, miscellaneous stop, storage persistence, pre-flash settling wait, and `mtd_write` failure) invoke `firmware_update_restore_storage_devices(storage_snapshot)` once. Successful flash frees the snapshot without restore because reboot is requested.
+- Pre-eject failures occur before storage snapshot ownership/eject, so there is no storage rollback to perform. The wrapper delegates to `restore_storage_devices_after_firmware_update_abort()`, frees the snapshot once, and restores the caller's primary errno.
+- No missed or double restore was found in this call graph; no speculative production change made.
+- Exact XY-C1 descendant `dd859f1ee46d52e57d9a9bb76d33e3a6b0a6d325` #52868419489 PASS: Build, TRX verification and artifact upload all succeeded; artifact #18290557337 (13,076,190 bytes). DBDC #52868226672 both boards PASS; PPP #52868226858 PASS.
+- Parent main SHA: `0b2026591dacf23ce000905189f908a3fd813d3e`. No physical-router L4 claim.
+
 ## 2026-12-30 — Reconcile PPP, storage fallback CI and firmware-abort restore audit
 
 - PPP ECP-disable aliases remain reserved in shared custom WAN/VPN PPP text; exact PPP option policy #52868226858 PASS. The exact 7f1 DBDC run #52868226672 later completed PASS for both MT7915 and MT7615 board builds.
