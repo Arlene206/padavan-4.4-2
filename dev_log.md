@@ -1,3 +1,10 @@
+## 2026-12-31 — Remove second set of duplicated PPPoE-MWAN detector cases
+
+- Parent `ab0d9ebb2c80eb266346e9c5d0c09f86420a71b3`; atomic test/handoff/log cleanup: THIS COMMIT.
+- After removing the exact duplicate 140-line tail in the prior commit, the detector test still contained a 71-line repeated region (original lines 535–605). Its three exact test sequences duplicated earlier ranges: 36 lines of idempotence/peer-down and cleanup snapshot cases, 26 lines of rule/table cleanup-retry cases, and 6 lines of generic route/firewall failure cases.
+- Removed that repeated region; the retained sparse-peer regression, normal idempotence/peer-down tests and all cleanup failure/retry cases remain once. Verified the PPPoE lifecycle workflow includes and executes `detect_status.sh`; the existing checker still enforces one static-client missing-peer fixture and correct grep assertion.
+- Parent `ab0d9ebb2c80eb266346e9c5d0c09f86420a71b3` Actions were mostly queued/in progress; see handoff. No local shell or firmware/router result is claimed.
+
 ## 2026-12-31 — Remove exact duplicate PPPoE-MWAN detector regression block
 
 - Parent `442d642ac195777e4e52471ebcd1ae3a25c2f601`; atomic test/checker/handoff cleanup: THIS COMMIT.
