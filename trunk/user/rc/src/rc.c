@@ -866,29 +866,41 @@ nvram_convert_old_params(int *changed)
 		goto failed;
 	{
 		int cleanup_status = 0;
+		int cleanup_errno = 0;
 
 		for (i = 0; i < sizeof(obsolete_keys) / sizeof(obsolete_keys[0]); ++i) {
 			int key_status = nvram_cleanup_obsolete_legacy_key(
 				obsolete_keys[i], changed);
 
 			if (key_status != 0) {
+				int key_errno = rc_service_start_status_errno(key_status, errno);
+
 				logmessage(LOGNAME,
 					   "Unable to migrate obsolete NVRAM key %s (status=%d)",
 					   obsolete_keys[i], key_status);
-				if (cleanup_status == 0)
+				rc_service_lifecycle_restore_errno(key_errno);
+				if (cleanup_status == 0) {
 					cleanup_status = key_status;
+					cleanup_errno = key_errno;
+				}
 			}
 		}
 		if (cleanup_status != 0) {
 			status = cleanup_status;
+			errno = cleanup_errno;
 			goto failed;
 		}
 	}
 	return 0;
 failed:
-	logmessage(LOGNAME,
-		   "Router initialization stopped: legacy NVRAM migration failed (status=%d); affected source keys are retained",
-		   status);
+	{
+		int failure_errno = rc_service_start_status_errno(status, errno);
+
+		logmessage(LOGNAME,
+			   "Router initialization stopped: legacy NVRAM migration failed (status=%d); affected source keys are retained",
+			   status);
+		rc_service_lifecycle_restore_errno(failure_errno);
+	}
 	return status;
 }
 
@@ -4365,9 +4377,13 @@ init_router(void)
 
 	legacy_migration_status = nvram_convert_old_params(&legacy_migration_changed);
 	if (legacy_migration_status != 0) {
+		int legacy_migration_errno = rc_service_start_status_errno(
+			legacy_migration_status, errno);
+
 		logmessage(LOGNAME,
 			   "Router initialization stopped: legacy NVRAM migration is incomplete (status=%d)",
 			   legacy_migration_status);
+		rc_service_lifecycle_restore_errno(legacy_migration_errno);
 		return INIT_ROUTER_RESULT_FATAL;
 	}
 

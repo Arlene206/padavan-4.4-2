@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve errno through legacy NVRAM migration cleanup and boot gate
+
+- Parent main SHA: `1b7ebdb11242517849cd67d05ede0b18d3a6bf0d`. The legacy migration policy returns either a positive errno status or a negative `-errno`/raw `-1` result. `nvram_convert_old_params()` logged each obsolete-key cleanup failure and then logged the aggregate failure, and `init_router()` logged again before returning fatal; those diagnostics could replace the original cause. The cleanup loop now snapshots the first failed key's normalized errno, restores it after each diagnostic, and retains it with the first status. The helper and boot gate also restore errno after their own diagnostics.
+- Added integration assertions for cleanup ordering, first-failure errno retention, helper logging, and the fatal boot gate. Existing legacy migration policy regression covers source-key retention and status conventions.
+- Prior exact-head `1b7ebdb11242517849cd67d05ede0b18d3a6bf0d` Actions were queued when last checked; this commit's Actions are pending. No local compiler run, firmware/TRX build, or hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Preserve NVRAM defaults failure errno at init_router boundary
 
 - Parent main SHA: `3eefda36cc8f93b01a193d48151540e35f85254d`. P1 startup propagation review found that `nvram_restore_defaults()` carefully restores the primary errno after its own failure diagnostics, but `init_router()` immediately emits a second diagnostic and returns `INIT_ROUTER_RESULT_FATAL` without preserving it. This outer `logmessage()` could overwrite the exact backend failure before PID 1 observes the fatal initialization result.

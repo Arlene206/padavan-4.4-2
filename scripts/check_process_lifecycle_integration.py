@@ -6064,6 +6064,30 @@ assert legacy_nvram_reader.index("saved_errno = errno;") < legacy_nvram_reader.i
 assert "return result;" in legacy_nvram_reader
 assert "return -(saved_errno > 0 ? saved_errno : ENOMEM);" in legacy_nvram_reader
 assert "return -(saved_errno > 0 ? saved_errno : EIO);" in legacy_nvram_policy
+
+legacy_migration = c_function_body(rc_source, "nvram_convert_old_params(int *changed)")
+legacy_migration_compact = "".join(legacy_migration.split())
+assert (
+    "intkey_errno=rc_service_start_status_errno(key_status,errno);"
+    'logmessage(LOGNAME,"UnabletomigrateobsoleteNVRAMkey%s(status=%d)",obsolete_keys[i],key_status);'
+    "rc_service_lifecycle_restore_errno(key_errno);"
+    "if(cleanup_status==0){cleanup_status=key_status;cleanup_errno=key_errno;}"
+) in legacy_migration_compact
+assert (
+    "intfailure_errno=rc_service_start_status_errno(status,errno);"
+    'logmessage(LOGNAME,"Routerinitializationstopped:legacyNVRAMmigrationfailed(status=%d);affectedsourcekeysareretained",status);'
+    "rc_service_lifecycle_restore_errno(failure_errno);returnstatus;"
+) in legacy_migration_compact
+migration_gate = c_function_body(rc_source, "init_router(void)").split(
+    "legacy_migration_status = nvram_convert_old_params(&legacy_migration_changed);", 1
+)[1].split("nvram_need_commit =", 1)[0]
+migration_gate_compact = "".join(migration_gate.split())
+assert (
+    "intlegacy_migration_errno=rc_service_start_status_errno(legacy_migration_status,errno);"
+    'logmessage(LOGNAME,"Routerinitializationstopped:legacyNVRAMmigrationisincomplete(status=%d)",legacy_migration_status);'
+    "rc_service_lifecycle_restore_errno(legacy_migration_errno);"
+    "returnINIT_ROUTER_RESULT_FATAL;"
+) in migration_gate_compact
 assert "test_legacy_read_error_preserves_backend_errno" in legacy_nvram_test
 assert "CHECK(test_legacy_read_error_preserves_backend_errno() == 0);" in legacy_nvram_test
 
