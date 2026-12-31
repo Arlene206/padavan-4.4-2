@@ -67,13 +67,24 @@ require("context.enabled = enabled ? 1 : 0;" in tcp and
 igmp=body(NET,"set_igmp_mld_version(void)")
 igmp_writer=body(NET,"write_igmp_mld_operation(")
 igmp_compact = "".join(igmp.split())
-ifname_read = igmp_compact.index('get_wan_unit_value_copy_status(0,"ifname",ifname_text')
-ifname_validate = igmp_compact.index("wan_ifname_copy(")
 snapshot_read = igmp_compact.index("rc_wan_nvram_copy_snapshot(")
+ifname_validate = igmp_compact.index("wan_ifname_copy(")
 resolve_values = igmp_compact.index("rc_network_sysctl_multicast_values_resolve(")
 first_sysctl = igmp_compact.index("rc_network_sysctl_apply(")
-require(ifname_read < ifname_validate < snapshot_read < resolve_values < first_sysctl,
-        "checked WAN interface read and validation must precede the coherent multicast snapshot and sysctl writes")
+require(snapshot_read < ifname_validate < resolve_values < first_sysctl,
+        "WAN interface validation and multicast selector resolution must follow one checked snapshot and precede sysctl writes")
+require("struct rc_wan_nvram_snapshot_field fields[3]" in igmp and
+        'fields[0].param_name = "wan0_ifname"' in igmp and
+        'fields[1].param_name = "force_igmp"' in igmp and
+        'fields[2].param_name = "force_mld"' in igmp and
+        "field_count = 2;" in igmp and "field_count = 3;" in igmp,
+        "WAN interface, IGMP and conditional MLD selectors must be members of the same NVRAM transaction")
+require("fields[0].destination = ifname_text" in igmp and
+        "fields[1].destination = igmp_text" in igmp and
+        "fields[2].destination = mld_text" in igmp,
+        "multicast snapshot destinations must preserve the matching selector values")
+require("get_wan_unit_value_copy_status(" not in igmp,
+        "multicast interface identity must not be read outside its selector transaction")
 require("char ifname[IFNAMSIZ]" in NET and
         "get_man_ifname(0)" not in igmp and
         'get_wan_unit_value_copy_status(0,"ifname",ifname_text' in igmp_compact,

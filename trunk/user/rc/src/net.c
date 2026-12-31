@@ -3274,40 +3274,40 @@ set_igmp_mld_version(void)
 #if defined (USE_IPV6)
 	char mld_text[64] = {0};
 #endif
-	struct rc_wan_nvram_snapshot_field fields[2];
+	struct rc_wan_nvram_snapshot_field fields[3];
 	struct nvram_transaction transaction;
 	struct rc_igmp_mld_context context;
 	int igmp_configured = 0, mld_configured = 0;
 	int igmp_status, mld_status = 0, status;
-	unsigned int field_count = 1;
+	unsigned int field_count = 2;
 
 	/*
-	 * get_man_ifname() uses nvram_safe_get(), which hides backend errors as
-	 * an empty name. Read the same wan0_ifname key through the checked API,
-	 * then reject empty or unsafe interface names before any sysctl write.
+	 * The WAN interface and multicast selectors must describe one NVRAM
+	 * generation. Reading ifname separately can pair a stale interface with
+	 * newer force_igmp/force_mld values during a concurrent WAN reconfiguration.
 	 */
-	status = get_wan_unit_value_copy_status(
-		0, "ifname", ifname_text, sizeof(ifname_text));
-	if (status != 0)
-		goto failed;
-	status = wan_ifname_copy(
-		context.ifname, sizeof(context.ifname), ifname_text);
-	if (status != 0)
-		goto failed;
-
-	fields[0].param_name = "force_igmp";
-	fields[0].destination = igmp_text;
-	fields[0].destination_size = sizeof(igmp_text);
+	fields[0].param_name = "wan0_ifname";
+	fields[0].destination = ifname_text;
+	fields[0].destination_size = sizeof(ifname_text);
+	fields[1].param_name = "force_igmp";
+	fields[1].destination = igmp_text;
+	fields[1].destination_size = sizeof(igmp_text);
 #if defined (USE_IPV6)
-	fields[1].param_name = "force_mld";
-	fields[1].destination = mld_text;
-	fields[1].destination_size = sizeof(mld_text);
-	field_count = 2;
+	fields[2].param_name = "force_mld";
+	fields[2].destination = mld_text;
+	fields[2].destination_size = sizeof(mld_text);
+	field_count = 3;
 #endif
 	status = rc_wan_nvram_copy_snapshot(
 		fields, field_count, net_nvram_transaction_begin,
 		net_nvram_transaction_get, net_nvram_transaction_end,
 		&transaction);
+	if (status != 0)
+		goto failed;
+
+	/* Validate the owned interface copy before constructing sysctl paths. */
+	status = wan_ifname_copy(
+		context.ifname, sizeof(context.ifname), ifname_text);
 	if (status != 0)
 		goto failed;
 

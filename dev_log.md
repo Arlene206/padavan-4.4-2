@@ -1,3 +1,10 @@
+## 2027-01-01 — snapshot WAN interface identity with multicast selectors
+
+- Base main `66f14641e32497ac5d901227710a1ea9dc127b73`: review of `set_igmp_mld_version()` found a generation-mixing window. It read `wan0_ifname` through a standalone checked getter, then separately transactionally copied `force_igmp` and conditional `force_mld`; concurrent WAN reconfiguration could pair an old interface with newer multicast selectors.
+- The implementation now copies `wan0_ifname`, `force_igmp`, and (under `USE_IPV6`) `force_mld` in one checked NVRAM transaction, then validates the owned interface string before resolving values or writing any sysctl. Snapshot/read/close errors still fail closed.
+- Extended `check_network_sysctl_status.py` to require that exact three-field/two-or-three-field transaction, post-snapshot interface validation, and absence of the separate getter. Existing GNU89 policy regression covers interface token validation and checked read/transaction failure semantics; WAN route workflow compiles/runs it with ASan/UBSan.
+- Atomic code/checker/handoff/log commit is being published from `66f14641e32497ac5d901227710a1ea9dc127b73`; exact-head Actions are pending. No local checkout/compiler execution is claimed. Earlier product source `f89e3be5c77949d4a8874c82a5980168a93c2a0b` has WAN route, WAN DHCP, USB modem, firewall, NVRAM, Process and XY-C1 Build/TRX/artifact PASS; this new production change requires its own exact-source firmware validation. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-31 — replace stale MAN MTU getter contract
 
 - Exact main cd348bb18c63f9222581a39d160dca9de8a0c229: WAN route failed in scripts/check_wan_dns_read_status.py:517 at an assertion that MAN MTU still came from a standalone checked getter. The preceding WAN DNS-mode and PPPoE manual-mode/demand contracts passed. The product change on f89e3be5c77949d4a8874c82a5980168a93c2a0b correctly moved MAN MTU into the same five-field transaction as MAN IP/netmask and LAN IP/netmask.
