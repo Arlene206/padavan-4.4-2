@@ -1,3 +1,11 @@
+## 2026-12-31 — snapshot LAN soft-bridge settings before topology changes
+
+- Parent main SHA: `aa23cd6b8ae7343eb439da5cabe7f6729789ec8b`. `config_soft_bridge_lan()` read `ether_igmp`, `ether_m2u`, `wan_stb_x` and `lan_hwaddr` in separate NVRAM operations, then used the tuple for one bridge/VLAN transition. A concurrent UI update could combine values from different configuration generations.
+- Added `WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE` to the checked VLAN snapshot policy. It now reads the bridge selector, IGMP and M2U switches, and (when bridging is enabled) the bounded LAN MAC override under one transaction; any read/close error invalidates the entire snapshot. `config_soft_bridge_lan()` validates the captured selector and consumes only snapshot values before probing the VLAN interface.
+- Added regressions for generation consistency across concurrent mutation, skipped MAC read when bridge mode is disabled, and read-failure close/output invalidation. Updated `check_wan_vlan_setup.py` to forbid returning to split reads.
+- Parent `aa23cd6b8ae7343eb439da5cabe7f6729789ec8b`: all 11 exact-head Actions PASS, including WAN DHCP callback #53005627917, HTTPD #53005627958, MiniUPnP/802.1x suites, workflow-size #53005627889 and AI handoff #53005627865. No local C/Python execution was run; current-head WAN route Actions must execute the added VLAN policy regression.
+- This is an isolated bridge-configuration consistency correction; firmware Build/TRX/artifact L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — fix WAN callback workflow IPTV test-file assertion scope
 
 - Parent main SHA: `bec8dbe133c4eb85ef7c28db88aedcc589cd177c`. Exact callback run #53005384586 failed at Python line 1512 with `NameError: name 'static_test' is not defined`: the new mode-regression assertion ran before the workflow assigned `static_test` at line 1540. Updated the early assertion to read the test file directly; the later shared `static_test` variable remains used by the original checks.

@@ -341,36 +341,27 @@ require('get_nvram_int_checked_status("wan_stb_iso", &configured_isolation)' in 
 
 soft_lan = body(wan, "config_soft_bridge_lan(void)")
 soft_lan_code = " ".join(soft_lan.split())
-igmp_read = 'get_nvram_int_checked_status("ether_igmp", &igmp_snoop)'
-m2u_read = 'get_nvram_int_checked_status("ether_m2u", &wired_m2u)'
-igmp_pos = soft_lan_code.index(igmp_read)
-igmp_gate = soft_lan_code.index("if (ret != 0)", igmp_pos)
-igmp_return = soft_lan_code.index("return ret;", igmp_gate)
-m2u_pos = soft_lan_code.index(m2u_read)
-m2u_gate = soft_lan_code.index("if (ret != 0)", m2u_pos)
-m2u_return = soft_lan_code.index("return ret;", m2u_gate)
-mode_read_pos = soft_lan_code.index("get_wan_bridge_mode_status(&bridge_mode)")
-mode_error_return = soft_lan_code.index("return ret;", mode_read_pos)
+soft_snapshot = soft_lan_code.index("wan_vlan_nvram_snapshot_read(")
+soft_snapshot_error = soft_lan_code.index("if (ret != 0)", soft_snapshot)
+soft_snapshot_return = soft_lan_code.index("return ret;", soft_snapshot_error)
+soft_mode_validation = soft_lan_code.index("rc_wan_nvram_int_range_status(", soft_snapshot_return)
+soft_igmp = soft_lan_code.index("igmp_snoop = snapshot.ether_igmp;", soft_mode_validation)
+soft_m2u = soft_lan_code.index("wired_m2u = snapshot.ether_m2u;", soft_igmp)
+soft_bridge_enabled = soft_lan_code.index("bridge_enabled = bridge_mode != SWAPI_WAN_BRIDGE_DISABLE;", soft_m2u)
+soft_hwaddr_use = soft_lan_code.index("snapshot.lan_hwaddr", soft_bridge_enabled)
 first_lan_probe = soft_lan_code.index("vlan_flags = get_interface_flags(lan_ifname);")
-lan_probe_result = soft_lan_code.index(
-    "ret = vlan_interface_probe_result(vlan_flags, errno, &vlan_exists);",
-    first_lan_probe
-)
-lan_probe_gate = soft_lan_code.index("if (ret != 0)", lan_probe_result)
-lan_probe_return = soft_lan_code.index("return ret;", lan_probe_gate)
-lan_probe_state = soft_lan_code.index(
-    "vlan_was_up = vlan_exists && ((vlan_flags & IFF_UP) != 0);",
-    lan_probe_return
-)
-require(igmp_pos < igmp_gate < igmp_return < m2u_pos < m2u_gate < m2u_return <
-        mode_read_pos < mode_error_return < first_lan_probe < lan_probe_result <
-        lan_probe_gate < lan_probe_return < lan_probe_state,
-        "LAN bridge multicast settings, WAN bridge mode and VLAN inspection errors must be resolved before topology changes")
-require("return -1;" not in soft_lan_code[lan_probe_result:lan_probe_state],
-        "LAN bridge VLAN inspection must preserve the exact errno-style status")
-require('nvram_get_int("ether_igmp")' not in soft_lan_code and
-        'nvram_get_int("ether_m2u")' not in soft_lan_code,
-        "LAN bridge multicast configuration must not collapse NVRAM read errors")
+require(soft_snapshot < soft_snapshot_error < soft_snapshot_return <
+        soft_mode_validation < soft_igmp < soft_m2u < soft_bridge_enabled <
+        soft_hwaddr_use < first_lan_probe,
+        "LAN bridge selector, multicast and MAC settings must share one checked snapshot before VLAN inspection")
+require("WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE" in soft_lan and
+        'get_nvram_int_checked_status("ether_igmp"' not in soft_lan and
+        'get_nvram_int_checked_status("ether_m2u"' not in soft_lan and
+        "get_wan_bridge_mode_status(&bridge_mode)" not in soft_lan and
+        'rc_wan_nvram_copy_value( wan_nvram_checked_get_callback, NULL, "lan_hwaddr"' not in soft_lan_code,
+        "LAN bridge must not split related configuration reads across NVRAM generations")
+require("return -1;" not in soft_lan_code[first_lan_probe:],
+        "LAN bridge VLAN inspection must preserve exact errno-style status")
 
 soft_wan = body(wan, "config_soft_bridge_wan_internal(")
 iso_read_pos = soft_wan.index("get_wan_bridge_iso_mode_status(&bwan_isolation)")
@@ -428,6 +419,18 @@ require("WAN_VLAN_SNAPSHOT_INCLUDE_LAN4" in wan_vid_policy and
         "vlan_vid_lan%u" in wan_vid_policy and
         "vlan_pri_lan%u" in wan_vid_policy,
         "WAN VLAN snapshot policy must read selected LAN VID/priority keys under the same transaction")
+require("WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE" in wan_vid_policy and
+        '"ether_igmp"' in wan_vid_policy and '"ether_m2u"' in wan_vid_policy and
+        '"lan_hwaddr"' in wan_vid_policy and
+        "wan_vlan_nvram_snapshot_read_text" in wan_vid_policy,
+        "LAN soft-bridge settings must be copied with the bridge selector in one checked snapshot")
+for case in (
+    "test_soft_bridge_configuration_shares_one_generation",
+    "test_soft_bridge_disabled_mode_skips_mac_read",
+    "test_soft_bridge_snapshot_failure_discards_all_values",
+):
+    require(case in wan_vid_test and case + "();" in wan_vid_test,
+            "LAN soft-bridge snapshot regression missing " + case)
 for case in (
     "test_vlan_enabled_inputs_share_one_generation",
     "test_vlan_disabled_path_skips_unused_options",

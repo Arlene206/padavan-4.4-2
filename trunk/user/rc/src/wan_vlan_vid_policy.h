@@ -31,12 +31,14 @@ wan_vlan_vid_policy_read_failure_result(int read_status)
 #define WAN_VLAN_SNAPSHOT_INCLUDE_LAN2             0x20U
 #define WAN_VLAN_SNAPSHOT_INCLUDE_LAN3             0x40U
 #define WAN_VLAN_SNAPSHOT_INCLUDE_LAN4             0x80U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE      0x100U
 #define WAN_VLAN_SNAPSHOT_VALID_FLAGS \
 	(WAN_VLAN_SNAPSHOT_INCLUDE_IPTV | WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY | \
 	 WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE | \
 	 WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY | \
 	 WAN_VLAN_SNAPSHOT_INCLUDE_LAN1 | WAN_VLAN_SNAPSHOT_INCLUDE_LAN2 | \
-	 WAN_VLAN_SNAPSHOT_INCLUDE_LAN3 | WAN_VLAN_SNAPSHOT_INCLUDE_LAN4)
+	 WAN_VLAN_SNAPSHOT_INCLUDE_LAN3 | WAN_VLAN_SNAPSHOT_INCLUDE_LAN4 | \
+	 WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE)
 
 struct wan_vlan_nvram_snapshot {
 	int vlan_filter_enabled;
@@ -45,6 +47,9 @@ struct wan_vlan_nvram_snapshot {
 	int vlan_pri_cpu;
 	int vlan_pri_iptv;
 	int wan_bridge_mode;
+	int ether_igmp;
+	int ether_m2u;
+	char lan_hwaddr[18];
 	int vlan_vid_lan[4];
 	int vlan_pri_lan[4];
 };
@@ -100,6 +105,33 @@ wan_vlan_nvram_snapshot_read_integer(wan_vlan_nvram_get_fn get_value,
 	return 0;
 }
 
+static inline int
+wan_vlan_nvram_snapshot_read_text(wan_vlan_nvram_get_fn get_value,
+				  void *context, const char *name,
+				  char *value, size_t value_size)
+{
+	int present = 0;
+	int status;
+
+	if (!get_value || !name || !name[0] || !value || value_size == 0)
+		return EINVAL;
+	value[0] = '\0';
+	status = get_value(context, name, value, value_size, &present);
+	if (status != 0)
+		return status;
+	if (present != 0 && present != 1)
+		return EIO;
+	if (!present) {
+		value[0] = '\0';
+		return 0;
+	}
+	if (!memchr(value, '\0', value_size)) {
+		value[0] = '\0';
+		return ENAMETOOLONG;
+	}
+	return 0;
+}
+
 /*
  * Read the selector and only the dependent values required by this caller
  * while one NVRAM transaction is open. Disabled VLAN settings retain their
@@ -127,10 +159,22 @@ wan_vlan_nvram_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
 	if (status != 0)
 		return status;
 
-	if (flags & WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE) {
+	if (flags & (WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE |
+		    WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE)) {
 		status = wan_vlan_nvram_snapshot_read_integer(
 			get_value, context, "wan_stb_x", &current.wan_bridge_mode);
 	}
+	if (status == 0 && (flags & WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE))
+		status = wan_vlan_nvram_snapshot_read_integer(
+			get_value, context, "ether_igmp", &current.ether_igmp);
+	if (status == 0 && (flags & WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE))
+		status = wan_vlan_nvram_snapshot_read_integer(
+			get_value, context, "ether_m2u", &current.ether_m2u);
+	if (status == 0 && (flags & WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE) &&
+	    current.wan_bridge_mode != 0)
+		status = wan_vlan_nvram_snapshot_read_text(
+			get_value, context, "lan_hwaddr", current.lan_hwaddr,
+			sizeof(current.lan_hwaddr));
 	if (status == 0) {
 		filter[0] = '\0';
 		status = get_value(context, "vlan_filter", filter,

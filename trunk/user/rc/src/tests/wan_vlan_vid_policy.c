@@ -12,6 +12,9 @@ struct fake_vlan_generation {
 	const char *cpu_priority;
 	const char *iptv_priority;
 	const char *bridge_mode;
+	const char *ether_igmp;
+	const char *ether_m2u;
+	const char *lan_hwaddr;
 	const char *lan_vid[4];
 	const char *lan_priority[4];
 };
@@ -73,6 +76,12 @@ fake_vlan_get(void *opaque, const char *name, char *value, size_t value_size,
 		stored = generation->cpu_vid;
 	else if (strcmp(name, "vlan_vid_iptv") == 0)
 		stored = generation->iptv_vid;
+	else if (strcmp(name, "ether_igmp") == 0)
+		stored = generation->ether_igmp;
+	else if (strcmp(name, "ether_m2u") == 0)
+		stored = generation->ether_m2u;
+	else if (strcmp(name, "lan_hwaddr") == 0)
+		stored = generation->lan_hwaddr;
 	else if (strcmp(name, "vlan_pri_cpu") == 0)
 		stored = generation->cpu_priority;
 	else if (strcmp(name, "vlan_pri_iptv") == 0)
@@ -133,6 +142,9 @@ init_fake_vlan(struct fake_vlan_nvram *fake)
 	fake->generations[0].cpu_priority = "5";
 	fake->generations[0].iptv_priority = "6";
 	fake->generations[0].bridge_mode = "3";
+	fake->generations[0].ether_igmp = "1";
+	fake->generations[0].ether_m2u = "1";
+	fake->generations[0].lan_hwaddr = "02:11:22:33:44:55";
 	fake->generations[0].lan_vid[0] = "111";
 	fake->generations[0].lan_vid[1] = "112";
 	fake->generations[0].lan_vid[2] = "113";
@@ -148,6 +160,9 @@ init_fake_vlan(struct fake_vlan_nvram *fake)
 	fake->generations[1].cpu_priority = "7";
 	fake->generations[1].iptv_priority = "2";
 	fake->generations[1].bridge_mode = "6";
+	fake->generations[1].ether_igmp = "0";
+	fake->generations[1].ether_m2u = "0";
+	fake->generations[1].lan_hwaddr = "02:aa:bb:cc:dd:ee";
 	fake->generations[1].lan_vid[0] = "211";
 	fake->generations[1].lan_vid[1] = "212";
 	fake->generations[1].lan_vid[2] = "213";
@@ -164,6 +179,69 @@ read_fake_vlan_snapshot(struct fake_vlan_nvram *fake, unsigned int flags,
 {
 	return wan_vlan_nvram_snapshot_read(fake_vlan_begin, fake_vlan_get,
 					    fake_vlan_end, fake, flags, snapshot);
+}
+
+static void
+test_soft_bridge_configuration_shares_one_generation(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.mutate_after_first_read = 1;
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.generation == 1 && fake.get_calls == 6);
+	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
+	assert(strcmp(fake.names[1], "ether_igmp") == 0);
+	assert(strcmp(fake.names[2], "ether_m2u") == 0);
+	assert(strcmp(fake.names[3], "lan_hwaddr") == 0);
+	assert(strcmp(fake.names[4], "vlan_filter") == 0);
+	assert(strcmp(fake.names[5], "vlan_vid_cpu") == 0);
+	assert(snapshot.wan_bridge_mode == 3);
+	assert(snapshot.ether_igmp == 1 && snapshot.ether_m2u == 1);
+	assert(strcmp(snapshot.lan_hwaddr, "02:11:22:33:44:55") == 0);
+}
+
+static void
+test_soft_bridge_disabled_mode_skips_mac_read(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.generations[0].bridge_mode = "0";
+	fake.generations[0].lan_hwaddr = NULL;
+	fake.generations[0].filter = "0";
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE, &snapshot) == 0);
+	assert(fake.get_calls == 4 && fake.end_calls == 1 && !fake.active);
+	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
+	assert(strcmp(fake.names[1], "ether_igmp") == 0);
+	assert(strcmp(fake.names[2], "ether_m2u") == 0);
+	assert(strcmp(fake.names[3], "vlan_filter") == 0);
+	assert(snapshot.wan_bridge_mode == 0);
+	assert(snapshot.ether_igmp == 1 && snapshot.ether_m2u == 1);
+	assert(snapshot.lan_hwaddr[0] == '\0');
+}
+
+static void
+test_soft_bridge_snapshot_failure_discards_all_values(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	memset(&snapshot, 0x7f, sizeof(snapshot));
+	fake.fail_get_at = 3;
+	fake.fail_get_status = EACCES;
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE, &snapshot) == EACCES);
+	assert(fake.get_calls == 4 && fake.end_calls == 1 && !fake.active);
+	assert(snapshot.wan_bridge_mode == 0);
+	assert(snapshot.ether_igmp == 0 && snapshot.ether_m2u == 0);
+	assert(snapshot.lan_hwaddr[0] == '\0');
 }
 
 static void
@@ -468,6 +546,9 @@ main(void)
 	assert(wan_vlan_vid_policy_failure_errno(-EINVAL) == EINVAL);
 	assert(wan_vlan_vid_policy_failure_errno(ENODEV) == ENODEV);
 	assert(wan_vlan_vid_policy_failure_errno(0) == EIO);
+	test_soft_bridge_configuration_shares_one_generation();
+	test_soft_bridge_disabled_mode_skips_mac_read();
+	test_soft_bridge_snapshot_failure_discards_all_values();
 	test_vlan_enabled_inputs_share_one_generation();
 	test_vlan_disabled_path_skips_unused_options();
 	test_vlan_missing_selector_preserves_disabled_default();

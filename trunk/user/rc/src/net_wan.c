@@ -1772,8 +1772,9 @@ struct soft_bridge_other_entry {
 static int
 config_soft_bridge_lan(void)
 {
+	struct nvram_transaction transaction;
+	struct wan_vlan_nvram_snapshot snapshot;
 	char lan_ifname[24];
-	char lan_hwaddr[18] = {0};
 	const char *wired_ifname;
 	int igmp_snoop, wired_m2u;
 	int ret, saved_errno, cleanup_ret;
@@ -1789,46 +1790,31 @@ config_soft_bridge_lan(void)
 	int vlan_state_safe = 1, physical_state_safe = 1;
 	int vlan_detached_safe = 0;
 
-	ret = get_nvram_int_checked_status("ether_igmp", &igmp_snoop);
+	ret = wan_vlan_nvram_snapshot_read(
+		wan_vlan_nvram_snapshot_begin, wan_vlan_nvram_snapshot_get,
+		wan_vlan_nvram_snapshot_end, &transaction,
+		WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE, &snapshot);
 	if (ret != 0) {
 		logmessage(LOGNAME,
-			   "cannot read LAN bridge IGMP snooping setting before topology changes (status=%d)",
+			   "cannot read LAN bridge configuration snapshot before topology changes (status=%d)",
 			   ret);
 		errno = ret;
 		return ret;
 	}
-	ret = get_nvram_int_checked_status("ether_m2u", &wired_m2u);
+	ret = rc_wan_nvram_int_range_status(
+		0, snapshot.wan_bridge_mode, 0, 7, SWAPI_WAN_BRIDGE_DISABLE,
+		&bridge_mode);
 	if (ret != 0) {
 		logmessage(LOGNAME,
-			   "cannot read LAN bridge multicast-to-unicast setting before topology changes (status=%d)",
+			   "invalid WAN bridge mode in LAN topology snapshot (status=%d)",
 			   ret);
 		errno = ret;
 		return ret;
 	}
-
-	snprintf(lan_ifname, sizeof(lan_ifname), "%s.%d", IFNAME_MAC, 1);
-	ret = get_wan_bridge_mode_status(&bridge_mode);
-	if (ret != 0) {
-		logmessage(LOGNAME,
-			   "cannot read WAN bridge mode before LAN topology changes (status=%d)",
-			   ret);
-		errno = ret;
-		return ret;
-	}
+	igmp_snoop = snapshot.ether_igmp;
+	wired_m2u = snapshot.ether_m2u;
 	bridge_enabled = bridge_mode != SWAPI_WAN_BRIDGE_DISABLE;
-
-	if (bridge_enabled) {
-		ret = rc_wan_nvram_copy_value(
-			wan_nvram_checked_get_callback, NULL, "lan_hwaddr",
-			lan_hwaddr, sizeof(lan_hwaddr));
-		if (ret != 0) {
-			logmessage(LOGNAME,
-				   "cannot read LAN MAC override before bridge topology changes (status=%d)",
-				   ret);
-			errno = ret;
-			return ret;
-		}
-	}
+	snprintf(lan_ifname, sizeof(lan_ifname), "%s.%d", IFNAME_MAC, 1);
 
 	/*
 	 * Snapshot the VLAN before changing it.  The tracked creator publishes
@@ -1849,7 +1835,7 @@ config_soft_bridge_lan(void)
 
 	if (bridge_enabled) {
 		ret = create_vlan_iface_tracked(IFNAME_MAC, 1, -1, -1,
-						lan_hwaddr, 1, &vlan_created);
+						snapshot.lan_hwaddr, 1, &vlan_created);
 		if (ret != 0)
 			goto rollback;
 #if defined (USE_IPV6)
