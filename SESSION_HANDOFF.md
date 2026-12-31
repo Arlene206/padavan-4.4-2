@@ -1,29 +1,31 @@
 ## Latest session handoff — 2026-12-31
 
-- Current parent `main` SHA for this checkpoint: `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`.
-- Latest product-source commit is `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92` (Multi-WAN PPPD readiness now pairs every `/var/run/ppp-wanN.pid` with exactly `/tmp/ppp/options.wanN` through argv[2]).
-- On that exact SHA, Process lifecycle inventory `#52915172555` PASS and PPP options file stability `#52915172747` PASS, including the new fake-proc per-link mapping regression and workflow contract.
-- Two stale source-contract failures remain to be fixed by THIS checker-reconciliation commit: WAN DHCP callback `#52915172693` at `scripts/check_lan_dhcp_deconfig.py:972` (expects obsolete name-only udhcpc arguments); VPN server lifecycle `#52915172823` at `scripts/check_vpn_server_lifecycle.py:3920` (expects obsolete name-only PPPD readiness/rollback and Multi-WAN set API).
-- At last poll for `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`: 17/24 Actions PASS, 2 FAIL (the two checker failures above), 5 PENDING (Wireless DBDC cross-build `#52915172460`, NVRAM audit `#52915172752`, XY-C1 validation `#52915172567`, Process inventory/lifecycle fail-closed `#52915172476`, WAN route operation `#52915172762`). These states must not be attributed to any later SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed and unmerged. Do not touch the backup.
-- No local checkout or compilation is available. Do not claim a local firmware build, TRX artifact or hardware/router test.
+- Current parent `main` SHA: `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`.
+- Latest product-source change remains `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`: Multi-WAN PPPD readiness pairs each `ppp-wanN.pid` with its matching `options.wanN` via argv[2], verified by the Process lifecycle inventory and PPP options tests on that SHA.
+- The previous checker-only commit `55e91cbef40f14030e9f8d7d5548774bcf23d6e6` fixed stale generic argv assertions, but exposed three more workflow-contract issues now corrected in this commit:
+  1. Process lifecycle fail-closed source check counted the new `validation_state = ops ?` as an additional plain `state = ops ?` assignment.
+  2. VPN lifecycle's Multi-WAN compact-string check accidentally kept spaces in its expected string.
+  3. WAN DHCP workflow compared an IPv6 source offset from the original C function with DHCP source offsets from a whitespace-compacted copy.
+- For `55e91cb`, exact-head Actions ended with 9 PASS, 2 FAIL (VPN `#52915592309`, WAN DHCP `#52915592332`), and 1 PENDING (XY-C1 `#52915592293`). For earlier product SHA `83fd5f7`, 19 PASS, 3 checker failures, 2 PENDING at last poll. These parent results do not validate later commits.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed and unmerged. Do not modify the backup.
+- No local checkout/compile is available. Do not claim a local firmware build, TRX artifact or hardware test.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; work is on `main` only.
-- Latest product source: `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`.
-- This checkpoint changes only source-contract checkers plus `dev_log.md` and `SESSION_HANDOFF.md`; it does not alter production behavior.
-- Canonical continuity files remain `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, and root `dev_log.md`.
+- Repository: `Arlene206/padavan-4.4-2`; work continues on `main`.
+- Current parent before this checker reconciliation: `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`.
+- This atomic change updates only two workflows, one source checker, and continuity records. No production source changes are included.
+- Canonical continuity files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, root `dev_log.md`.
 
 ## Active task
 
-1. Inspect exact-head WAN DHCP callback and VPN server lifecycle Actions for THIS commit. Both source contracts were updated to match argv[2]-scoped calls and Multi-WAN options-path pairing.
-2. Fix any further concrete assertion/test failure from its job log; do not weaken checks or infer PASS from parent SHAs.
-3. Check the five pending `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92` runs if still relevant; they remain parent-SHA evidence only.
+1. Check exact-head Process lifecycle fail-closed, WAN DHCP callback and VPN lifecycle runs for THIS commit.
+2. If another checker fails, inspect its exact failing line and align it with current source without weakening the required behavior/order constraints.
+3. Poll the XY-C1 run for `55e91cb` only as a parent-SHA result; do not infer later build status.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect its exact-head push runs. The first required checks are WAN DHCP callback and VPN server lifecycle. If either fails, fetch that job's logs and repair the precise failing contract or production defect. Then poll remaining pending runs for parent SHA `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92` only to record their result accurately.
+Fetch live `main` and inspect push-triggered Actions by its exact SHA. Check Process lifecycle fail-closed, WAN DHCP callback, and VPN lifecycle first. Retrieve failing job logs and repair the precise source-contract mismatch or actual defect. Record XY-C1 `#52915592293` separately as a result for parent `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`.
 
 ## Prior production fix — PPP IPv6 teardown
 

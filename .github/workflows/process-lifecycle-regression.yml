@@ -1283,7 +1283,9 @@ jobs:
           batch_start = pidfile.index("static enum process_presence\nprocess_pidfile_read_identity_set_internal(")
           batch_end = pidfile.index("\nenum process_presence\nprocess_pidfile_read_identity_set(", batch_start)
           batch = pidfile[batch_start:batch_end]
-          assert batch.count("state = ops ?") == 2
+          assert batch.count("\\n\\tstate = ops ?") == 1
+          assert batch.count("\\n\\t\\tstate = ops ?") == 1
+          assert batch.count("validation_state = ops ?") == 1
           assert batch.count("process_inventory_scan_with_ops(") == 3
           batch_pidfile_read = batch.index("entries[i].read_result = process_pidfile_read(")
           batch_scan = batch.index("state = ops ?")

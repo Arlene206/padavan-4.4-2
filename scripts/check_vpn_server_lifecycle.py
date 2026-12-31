@@ -4039,7 +4039,7 @@ require("count=$((i - 1))" in mwan and
         "ipparam %s" in mwan,
         "mwan.sh must preserve linkname numbering and pass callback ipparam to every PPPD link")
 require("process_pidfile_read_identity_argv2_set(" in mwan_identity and
-        'context->pidfiles, context->options_files, context->count, "pppd", scan_error' in
+        'context->pidfiles,context->options_files,context->count,"pppd",scan_error' in
         "".join(mwan_identity.split()),
         "Multi-WAN readiness must bind every linkname PID file to its matching options file")
 pidfile_batch_first_read = pidfile_batch_compact.index(

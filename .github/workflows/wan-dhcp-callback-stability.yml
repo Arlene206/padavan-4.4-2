@@ -1528,8 +1528,8 @@ jobs:
           assert "if (ipv6_type_status != 0)" in stop_wan
           assert "if (ipv6_is_sit != 1)" in stop_wan
           assert "stop_status = route_status_accumulate(ipv6_type_status, ipv6_status);" in stop_wan
-          stop_ipv6 = stop_wan.index("ipv6_status = wan6_down(man_ifname, unit);")
           stop_wan_compact = "".join(stop_wan.split())
+          stop_ipv6 = stop_wan_compact.index("ipv6_status=wan6_down(man_ifname,unit);")
           dhcp_signal_wan = stop_wan_compact.index(
               'operation_status=signal_services_with_pidfiles_argv2(wan_udhcpc_pidfiles,"udhcpc",man_ifname,SIGUSR2);'
           )

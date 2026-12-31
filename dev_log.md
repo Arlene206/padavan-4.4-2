@@ -1,3 +1,15 @@
+## 2026-12-31 — Fix remaining lifecycle workflow source-contract mismatches
+
+- Parent `main` SHA: `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`; resulting commit: THIS COMMIT.
+- Exact-head results for `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`: 9 PASS, 2 FAIL, 1 PENDING among 12 returned workflows; the only pending run was XY-C1 Firmware Validation `#52915592293`.
+- WAN DHCP callback `#52915592332` failed only at its final ordering assertion (embedded workflow line 1094): `stop_ipv6` used an offset into the un-compacted C function while every DHCP signal/wait/stop offset used the whitespace-compacted copy. The comparison mixed coordinate systems. All preceding C and DHCP source assertions passed. Changed the IPv6 anchor to use the same compacted source string; kept the required ordering unchanged.
+- VPN lifecycle `#52915592309` passed its prior restart, OpenVPN, PPTP and direct WAN PPP identity/rollback checks, then failed at the Multi-WAN options mapping check because the expected call string still contained spaces while the right-hand source had already been compacted. Corrected the expected compacted string.
+- Earlier Process inventory/lifecycle fail-closed run `#52915172476` on `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92` compiled and passed all C regressions, then failed an inline source-count assertion: `"state = ops ?"` also matched the new `"validation_state = ops ?"`. Tightened the assertion to count the two indented state-scan assignments separately and require exactly one validation-state assignment.
+- These are checker-only fixes; no production source changed. The new argv[2]-paired Multi-WAN C regression had already passed Process lifecycle inventory `#52915172555` and PPP options file stability `#52915172747` on `83fd5f7`.
+- For the older SHA `83fd5f7`, last Actions state was 19 PASS, 3 FAIL (the two stale WAN/VPN assertions plus the process count assertion), 2 PENDING (Wireless DBDC `#52915172460`, XY-C1 `#52915172567`). For current parent `55e91cbef40f14030e9f8d7d5548774bcf23d6e6`, 9 PASS, 2 FAIL as above, 1 PENDING XY-C1 `#52915592293`. Do not carry these results onto this commit.
+- No local checkout or compilation is available. Exact Actions are the available compile/test evidence; no full firmware build, downloadable artifact or hardware/router test is claimed.
+- Next: inspect exact-head Process lifecycle fail-closed, WAN DHCP callback and VPN lifecycle Actions for THIS COMMIT. Resolve further concrete failures from their logs; poll XY-C1 separately.
+
 ## 2026-12-31 — Reconcile WAN DHCP and VPN lifecycle source contracts with scoped PPP/DHCP identity
 
 - Parent `main` SHA: `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`; resulting commit: THIS COMMIT.
