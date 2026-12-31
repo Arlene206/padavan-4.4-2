@@ -349,6 +349,16 @@ nvram() {
 			shift 2
 			[ "$#" -eq 5 ] || return 2
 			printf '%s\n' "$*" >> "$TEST_NVRAM_SNAPSHOT_LOG"
+			case "${TEST_NVRAM_SNAPSHOT_FORMAT:-}" in
+				field-count)
+					printf '%s\n' '-:-:-:-'
+					return 0
+					;;
+				malformed-base64)
+					printf '%s\n' '%%%:-:-:-:-'
+					return 0
+					;;
+			esac
 			zt_test_snapshot_first=1
 			for zt_test_snapshot_key in "$@"; do
 				[ "${TEST_NVRAM_READ_FAIL_KEY:-}" != "$zt_test_snapshot_key" ] || return 1
@@ -356,12 +366,14 @@ nvram() {
 				case "$zt_test_snapshot_key" in
 					zerotier_moonid) zt_test_snapshot_value="$TEST_NVRAM_MOONID_STATE" ;;
 					zerotier_secret)
-						zt_test_snapshot_value="$(cat "$TEST_NVRAM_SECRET_STATE")" || return 1
+						zt_test_snapshot_value="$(cat "$TEST_NVRAM_SECRET_STATE" && printf '%s' '.__ZT_TEST_NVRAM_END__.')" || return 1
+						zt_test_snapshot_value=${zt_test_snapshot_value%.__ZT_TEST_NVRAM_END__.}
 						;;
 					zerotiermoon_enable) zt_test_snapshot_value="$TEST_NVRAM_MOON_ENABLE_STATE" ;;
 					zerotier_planet)
 						[ "${TEST_NVRAM_GET_FAIL:-0}" != 1 ] || return 1
-						zt_test_snapshot_value="$(cat "$TEST_NVRAM_PLANET_STATE")" || return 1
+						zt_test_snapshot_value="$(cat "$TEST_NVRAM_PLANET_STATE" && printf '%s' '.__ZT_TEST_NVRAM_END__.')" || return 1
+						zt_test_snapshot_value=${zt_test_snapshot_value%.__ZT_TEST_NVRAM_END__.}
 						;;
 					zerotier_id) zt_test_snapshot_value="$TEST_NVRAM_ID_STATE" ;;
 					*) return 2 ;;
@@ -477,6 +489,25 @@ zerotier_load_start_settings || fail "valid startup settings snapshot failed"
 [ "$enablemoonserv" = "1" ] || fail "startup moon-service snapshot mismatch"
 [ "$(printf '%s.' "$planet")" = "$(printf '%s\n.' "encoded-planet")" ] || fail "startup snapshot did not preserve trailing planet data"
 [ "$zt_network_id" = "fedcba9876543210" ] || fail "startup network-ID snapshot mismatch"
+
+# Malformed framing or base64 must fail closed without publishing any selector.
+for malformed_snapshot in field-count malformed-base64; do
+	moonid="sentinel-moonid"
+	secret="sentinel-secret"
+	enablemoonserv="sentinel-moon-enable"
+	planet="sentinel-planet"
+	zt_network_id="sentinel-network-id"
+	TEST_NVRAM_SNAPSHOT_FORMAT="$malformed_snapshot"
+	if zerotier_load_start_settings; then
+		fail "startup snapshot accepted malformed $malformed_snapshot"
+	fi
+	[ "$moonid" = "sentinel-moonid" ] || fail "malformed snapshot partially published moonid"
+	[ "$secret" = "sentinel-secret" ] || fail "malformed snapshot partially published secret"
+	[ "$enablemoonserv" = "sentinel-moon-enable" ] || fail "malformed snapshot partially published Moon flag"
+	[ "$planet" = "sentinel-planet" ] || fail "malformed snapshot partially published planet"
+	[ "$zt_network_id" = "sentinel-network-id" ] || fail "malformed snapshot partially published network ID"
+done
+TEST_NVRAM_SNAPSHOT_FORMAT=""
 
 # Invalid selector values are not defaults: they must fail before publishing
 # any of the five settings, especially before a bad Moon flag can mean remove.
