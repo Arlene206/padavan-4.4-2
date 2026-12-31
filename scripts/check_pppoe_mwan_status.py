@@ -112,50 +112,43 @@ check_caller(
     "WAN PPPoE-MWAN reconfiguration incomplete",
 )
 
-# Normal startup must reject a missing/non-executable absolute PPPD binary
-# before checked NVRAM reads or destructive cleanup; cleanup-only mode must
-# remain available after the daemon has been stopped even without PPPD.
+# The read-only mode must prove all startup dependencies before touching
+# NVRAM or prior state. Cleanup-only remains after PPPD has already stopped.
 cleanup_mode = MWAN.index('if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then')
 required_tools = MWAN.index("for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do")
 pppd_preflight = MWAN.index("if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then")
+ppp_directory_preflight = MWAN.index('if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then')
+preflight_only = MWAN.index('if [ "$MWAN_PREFLIGHT_ONLY" -eq 1 ]; then')
+preflight_only_end = MWAN.index("\nfi", preflight_only)
 first_nvram = MWAN.index('if sync="$(nvram get_checked pppoesync_enable)"')
 old_state_cleanup = MWAN.index("mwan_cleanup_interfaces || :", first_nvram)
 require(
-    cleanup_mode < required_tools < pppd_preflight < first_nvram < old_state_cleanup
+    cleanup_mode < required_tools < pppd_preflight < ppp_directory_preflight
+    < preflight_only < first_nvram < old_state_cleanup
+    and '[ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--preflight" ]' in MWAN
+    and "exit 0" in MWAN[preflight_only:preflight_only_end]
+    and 'mwan_die 127 "required command not found: $mwan_command"' in MWAN
     and 'mwan_die 127 "required command not executable: /usr/sbin/pppd"' in MWAN
-    and "PPPoE-MWAN validates absolute PPPD executable before NVRAM reads or stale-session cleanup: PASS" in MWAN_TEST
-    and "PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS" in MWAN_TEST
-    and "PPPoE-MWAN rejects a non-regular PPPD path before session cleanup: PASS" in MWAN_TEST,
-    "normal PPPoE-MWAN startup must preflight the absolute PPPD executable before state cleanup",
+    and "PPPoE-MWAN preflight-only mode succeeds without NVRAM or teardown side effects: PASS" in MWAN_TEST
+    and "PPPoE-MWAN preflight-only mode rejects missing required applets before state changes: PASS" in MWAN_TEST
+    and "PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS" in MWAN_TEST,
+    "preflight-only must validate dependencies without NVRAM or destructive cleanup",
 )
 
-# Validate both production executables before RC tears down the old session.
-# PPPD is used by every non-L2TP WAN PPP launch; the packaged mwan.sh script is
-# additionally required when PPPoE multi-WAN mode delegates peer startup.
+# RC must consume dependency-check status before PPPD stop or callback fence.
 wan_ppp_launch = function_body(PPP, "launch_wan_pppd_locked(int unit, int wan_proto,")
-rc_pppd_preflight = 'ppp_wan_executable_preflight_status("/usr/sbin/pppd")'
-rc_mwan_preflight = 'ppp_wan_executable_preflight_status("/usr/bin/mwan.sh")'
-rc_pppd_pos = wan_ppp_launch.index(rc_pppd_preflight)
-rc_mwan_pos = wan_ppp_launch.index(rc_mwan_preflight)
+rc_mwan_preflight_call = 'launch_status = eval("/usr/bin/mwan.sh",'
+rc_preflight_call_pos = wan_ppp_launch.index(rc_mwan_preflight_call)
 rc_stop_pos = wan_ppp_launch.index("kill_services(svcs_pppd, 5, 1)")
 rc_generation_pos = wan_ppp_launch.index(
     "ppp_wan_session_generation_change(&callback_generation)"
 )
 require(
-    '#include "ppp_wan_executable_preflight_policy.h"' in PPP
-    and 'if (wan_proto != IPV4_WAN_PROTO_L2TP)' in
-        wan_ppp_launch[max(0, rc_pppd_pos - 220):rc_pppd_pos]
-    and 'if (wan_proto != IPV4_WAN_PROTO_L2TP && launch_mode->multiwan_enabled)' in
-        wan_ppp_launch[max(0, rc_mwan_pos - 260):rc_mwan_pos]
-    and rc_pppd_pos < rc_mwan_pos < rc_stop_pos < rc_generation_pos
-    and 'if (saved_errno != 0)' in wan_ppp_launch[rc_pppd_pos:rc_mwan_pos]
-    and 'errno = saved_errno;' in wan_ppp_launch[rc_pppd_pos:rc_mwan_pos]
-    and 'return -1;' in wan_ppp_launch[rc_pppd_pos:rc_mwan_pos]
-    and 'if (saved_errno != 0)' in wan_ppp_launch[rc_mwan_pos:rc_stop_pos]
-    and 'errno = saved_errno;' in wan_ppp_launch[rc_mwan_pos:rc_stop_pos]
-    and 'return -1;' in wan_ppp_launch[rc_mwan_pos:rc_stop_pos]
-    and "WAN PPP launcher preflight rejects missing, non-regular and non-executable paths: PASS" in WAN_EXECUTABLE_PREFLIGHT_TEST,
-    "RC must preflight PPPD and the optional PPPoE-MWAN launcher before old-session stop or callback-generation change",
+    '"--rc-lifecycle-locked", "--preflight"' in wan_ppp_launch[rc_preflight_call_pos:rc_stop_pos]
+    and 'if (launch_status != 0)' in wan_ppp_launch[rc_preflight_call_pos:rc_stop_pos]
+    and 'return -1;' in wan_ppp_launch[rc_preflight_call_pos:rc_stop_pos]
+    and rc_preflight_call_pos < rc_stop_pos < rc_generation_pos,
+    "RC must abort on missing PPPoE-MWAN dependencies before stop and callback fencing",
 )
 
 # Distinguish expected PPP disappearance from a real inspection failure.

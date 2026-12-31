@@ -82,6 +82,8 @@ reset() {
 }
 run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 1 "$TEST_IPV6CP"; RC=$?; set -e; }
 run_cleanup() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked --cleanup; RC=$?; set -e; }
+run_preflight() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked --preflight; RC=$?; set -e; }
+run_preflight_with_path() { set +e; env PATH="$1" /bin/sh "$RUN_SCRIPT" --rc-lifecycle-locked --preflight; RC=$?; set -e; }
 run_with_path() { set +e; env PATH="$1" /bin/sh "$RUN_SCRIPT" --rc-lifecycle-locked 1 "$TEST_IPV6CP"; RC=$?; set -e; }
 run_missing_generation() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
 run_invalid_generation() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 01 1; RC=$?; set -e; }
@@ -102,6 +104,43 @@ reset; run_invalid_ipv6cp
 [ "$RC" -eq 2 ] || fail "startup accepted a non-canonical IPv6CP selector"
 [ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "invalid IPv6CP selector reached side effects"
 echo 'PPPoE-MWAN validates IPv6CP selector before side effects: PASS'
+
+# RC's read-only dependency preflight must preserve old PPP state and avoid
+# all NVRAM, interface, and process-launch operations.
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\\n' 'preserve-preflight-state' > "$OPTIONS/options.wan7"
+run_preflight
+[ "$RC" -eq 0 ] || fail "read-only preflight returned $RC"
+[ ! -s "$LOG" ] || fail "read-only preflight ran network or launch commands"
+[ ! -s "$NVRAM_LOG" ] || fail "read-only preflight read NVRAM"
+[ -d "$SYS_NET/macvlan7" ] || fail "read-only preflight removed an existing interface"
+[ "$(cat "$OPTIONS/options.wan7")" = 'preserve-preflight-state' ] || fail "read-only preflight removed existing PPP options"
+echo 'PPPoE-MWAN preflight-only mode succeeds without NVRAM or teardown side effects: PASS'
+
+# Missing required applets must be discovered before RC tears down an active
+# PPP session. Deliberately omit nvram from this restricted PATH.
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\\n' 'preserve-missing-applet-state' > "$OPTIONS/options.wan7"
+PREFLIGHT_BIN="$T/preflight-bin"
+mkdir -p "$PREFLIGHT_BIN"
+for preflight_command in ip ifconfig cat awk chmod mv rm; do
+  if [ "$preflight_command" = ip ] || [ "$preflight_command" = ifconfig ]; then
+    preflight_source="$BIN/$preflight_command"
+  else
+    preflight_source="$(type -P "$preflight_command" || true)"
+  fi
+  [ -n "$preflight_source" ] || fail "cannot locate preflight test dependency $preflight_command"
+  ln -s "$preflight_source" "$PREFLIGHT_BIN/$preflight_command"
+done
+run_preflight_with_path "$PREFLIGHT_BIN"
+[ "$RC" -eq 127 ] || fail "preflight accepted a missing required applet (status $RC)"
+[ ! -s "$LOG" ] || fail "missing-applet preflight ran network or launch commands"
+[ ! -s "$NVRAM_LOG" ] || fail "missing-applet preflight read NVRAM"
+[ -d "$SYS_NET/macvlan7" ] || fail "missing-applet preflight removed an existing interface"
+[ "$(cat "$OPTIONS/options.wan7")" = 'preserve-missing-applet-state' ] || fail "missing-applet preflight removed existing PPP options"
+echo 'PPPoE-MWAN preflight-only mode rejects missing required applets before state changes: PASS'
 
 # An absent PPPD must be rejected before NVRAM reads or stale-session cleanup.
 reset

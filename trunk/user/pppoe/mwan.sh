@@ -3,10 +3,13 @@
 # This helper is an RC-internal continuation: the caller owns the shared VPN
 # lifecycle barrier and has already stopped PPPD with a checked postcondition.
 MWAN_CLEANUP_ONLY=0
+MWAN_PREFLIGHT_ONLY=0
 MWAN_CALLBACK_GENERATION=
 MWAN_IPV6CP_ENABLED=0
 if [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then
 	MWAN_CLEANUP_ONLY=1
+elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--preflight" ]; then
+	MWAN_PREFLIGHT_ONLY=1
 elif [ "$#" -eq 3 ] && [ "$1" = "--rc-lifecycle-locked" ]; then
 	MWAN_CALLBACK_GENERATION="$2"
 	MWAN_IPV6CP_ENABLED="$3"
@@ -53,7 +56,7 @@ mwan_uint_normalize() {
 
 # Every PPP link must carry the generation selected by the RC lifecycle
 # transaction so ip-up/ip-down callbacks can reject stale sessions.
-if [ "$MWAN_CLEANUP_ONLY" -eq 0 ]; then
+if [ "$MWAN_CLEANUP_ONLY" -eq 0 ] && [ "$MWAN_PREFLIGHT_ONLY" -eq 0 ]; then
 	if MWAN_GENERATION_NORMALIZED="$(mwan_uint_normalize "$MWAN_CALLBACK_GENERATION" 20)" &&
 	   [ "$MWAN_GENERATION_NORMALIZED" = "$MWAN_CALLBACK_GENERATION" ] &&
 	   [ "$MWAN_GENERATION_NORMALIZED" != 0 ]; then
@@ -208,8 +211,8 @@ mwan_cleanup_options_files() {
 	return "$mwan_options_cleanup_status"
 }
 
-# Cleanup-only mode is called with the shared lifecycle lock after PPPD
-# shutdown and callback fencing; it does not read NVRAM or launch PPPD.
+# Cleanup-only runs after PPPD shutdown/fencing; preflight-only is read-only.
+# Both bypass normal configuration reads and peer reconciliation.
 if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then
 	# One failed cleanup must not prevent removal of independent credentials.
 	mwan_cleanup_interfaces || :
@@ -227,6 +230,17 @@ done
 # publishing new macvlan interfaces/options. PATH checks do not cover pppd.
 if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then
 	mwan_die 127 "required command not executable: /usr/sbin/pppd"
+fi
+
+# RC creates and validates this private directory before invoking this helper.
+if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then
+	mwan_die 1 "private PPP options directory is unavailable"
+fi
+
+# RC can run this mode before stopping an existing PPP session. It proves
+# dependencies only: no NVRAM reads, interface changes, PPP launches, or cleanup.
+if [ "$MWAN_PREFLIGHT_ONLY" -eq 1 ]; then
+	exit 0
 fi
 
 if sync="$(nvram get_checked pppoesync_enable)"; then :; else
@@ -283,11 +297,6 @@ if quoted_pass="$(mwan_pppd_quote "$userpw")"; then :; else
 fi
 usermtu="$(mwan_mtu_normalize "$raw_mtu")"
 usermru="$(mwan_mtu_normalize "$raw_mru")"
-
-# RC creates and validates this private directory before invoking this helper.
-if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then
-	mwan_die 1 "private PPP options directory is unavailable"
-fi
 
 # Reconcile old interfaces and secret-bearing options before replacement.
 # Attempt both cleanups even if one fails, but never start PPPD on top of an

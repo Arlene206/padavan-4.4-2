@@ -1,3 +1,13 @@
+## 2026-12-31 — Preflight PPPoE-MWAN applets before stopping the active WAN
+
+- Parent `main`: `4fe919fe17e24606acc7c802e1b215cb29507dc3`; atomic shell/C/test/checker/log/handoff commit: THIS COMMIT.
+- The C caller validates both executable paths, but the shell orchestrator itself discovered missing PATH applets only after RC had stopped the old PPPD set. A damaged image missing `nvram`, `ip`, `ifconfig`, `awk`, or another required command could still strand the WAN.
+- Added RC-only `--preflight` mode to `mwan.sh`. It checks the required applet set, absolute PPPD path and private `/tmp/ppp` directory, then exits without checked NVRAM reads, interface changes, launches, or credential cleanup. RC runs it before stopping PPPD or advancing callback generation; ordinary launch repeats full validation.
+- Shell regressions assert successful preflight has no side effects and missing `nvram` returns 127 while preserving an old macvlan and its options file. Source checker enforces shell preflight < first NVRAM read and RC preflight < PPPD stop < generation update.
+- Parent exact-head `4fe919fe17e24606acc7c802e1b215cb29507dc3`: WAN route #52925379354 PASS, WAN DHCP #52925379369 PASS, Process lifecycle #52925379427 PASS, AI handoff #52925379395 PASS and workflow-size #52925379520 PASS. XY-C1 #52925379335 remained in progress at last poll. Poll this commit's exact-head PPPoE, WAN route, WAN DHCP, Process, AI handoff, XY-C1 and workflow-size runs.
+- No local run of this new shell/C integration or full firmware/hardware validation is claimed. Prior generic executable C policy test passed in parent WAN-route Actions.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; not modified.
+
 ## 2026-12-31 — Preflight the PPPoE-MWAN launcher before replacing WAN sessions
 
 - Parent `main`: `2e9742b13c3e25d2652141b181f98f911399d82d`; atomic source/test/checker/workflow/handoff commit: THIS COMMIT.

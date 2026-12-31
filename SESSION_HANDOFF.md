@@ -1,13 +1,13 @@
-## Latest continuation handoff — 2026-12-31 (Preflight both WAN PPP launch executables)
+## Latest continuation handoff — 2026-12-31 (Read-only PPPoE-MWAN dependency preflight)
 
-- Parent `main`: `2e9742b13c3e25d2652141b181f98f911399d82d`; this atomic commit generalizes the executable policy and checks the packaged PPPoE-MWAN launcher as well as PPPD (result SHA: THIS COMMIT).
-- The preceding RC-side PPPD guard closed the first lifecycle gap, but review found the multi-WAN branch also calls `/usr/bin/mwan.sh` only after existing PPPD teardown and callback-generation change. The PPPoE package Makefile installs this helper with `INSTALL_BIN`; if the installed path is absent or malformed, the old WAN was still lost.
-- `net_ppp.c` now checks the absolute `/usr/sbin/pppd` path for all non-L2TP WAN PPP modes, and additionally checks `/usr/bin/mwan.sh` for non-L2TP multi-WAN mode. Both require a regular file and execute access (symlinks are followed like shell `-f/-x`). Both checks occur before any prior-session stop or callback-generation change. The shell helper retains its last-moment PPPD check and cleanup-only remains unchanged.
-- Generic helper/test paths are `ppp_wan_executable_preflight_policy.h` and `tests/ppp_wan_executable_preflight_policy.c`. The WAN route workflow compiles/runs the regression with GNU89/Werror/ASan/UBSan; `check_pppoe_mwan_status.py` asserts the PPPD and conditional `mwan.sh` guards/order and requires the C regression label.
-- Previous exact-head `2e9742b13c3e25d2652141b181f98f911399d82d`: WAN DHCP #52925121571 PASS and Process lifecycle #52925121556 PASS; WAN route #52925121858 and XY-C1 #52925121800 were in progress at last poll. Query exact-head push runs for THIS COMMIT; do not wait on PENDING jobs before progressing.
-- No full checkout, firmware artifact or hardware/router validation is claimed. The previous C policy test was compiled and run in an isolated host scratch directory, not in a full firmware checkout.
+- Parent `main`: `4fe919fe17e24606acc7c802e1b215cb29507dc3`; this atomic commit adds a read-only shell preflight mode, its RC caller and regression coverage (result SHA: THIS COMMIT).
+- C already validates `/usr/sbin/pppd` and conditionally `/usr/bin/mwan.sh` as regular executable paths, but another gap remained: the shell helper checks the required PATH applets only after the old PPPD set has been stopped.
+- New `mwan.sh --rc-lifecycle-locked --preflight` validates `nvram ip ifconfig cat awk chmod mv rm`, absolute PPPD, and the private `/tmp/ppp` directory. It exits before checked NVRAM reads, network operations, PPP launches, or stale interface/credential cleanup. RC executes it before PPPD stop or callback-generation change, then the ordinary launch repeats full setup checks. Cleanup-only remains unchanged and independent.
+- Tests cover successful no-side-effect preflight and missing `nvram` under a deliberately restricted PATH; status 127 must preserve an existing macvlan and options file. The Python checker protects shell preflight < NVRAM and RC preflight < stop < callback fence.
+- Parent exact-head `4fe919fe17e24606acc7c802e1b215cb29507dc3`: WAN route #52925379354 PASS; WAN DHCP #52925379369 PASS; Process lifecycle #52925379427 PASS; AI handoff #52925379395 PASS; workflow-size #52925379520 PASS; XY-C1 #52925379335 was in progress at last poll. Query exact-head Actions for THIS COMMIT; do not wait on PENDING before other work.
+- No local run of this new shell/C integration, full firmware/TRX build or router validation is claimed. The prior generic executable C policy test passed in the parent's WAN-route Actions.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next independent task: continue the PPPoE-MWAN RC/shell lifecycle audit after exact-head results; do not repeat the already addressed PPPD/helper executable-preflight checks.
+- Next: continue another independent PPPoE-MWAN lifecycle edge after exact-head CI review; do not repeat the completed executable-path or dependency-preflight work.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
