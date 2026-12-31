@@ -1,3 +1,11 @@
+## 2026-12-31 — repair MentoHUST lifecycle test fixture scope
+
+- Parent: `7112628e331bb269845128f2a515c545c513b49f`; Process regression #52952304678 failed at job #163944786141 in `check_scutclient()`.
+- Root cause: the prior test-fixture edit inserted MentoHUST binary/path logic into the SCUT test function, whose `source` is SCUT's wrapper; `test_script` was consequently never initialized in `check_mentohust()`.
+- Moved fixture creation/substitution to `check_mentohust()`, kept production `/usr/bin/bin_mentohust` pinned, removed MentoHUST launch assertion from SCUT, and assert absolute `-x` target in MentoHUST successful-start test. Temporary binary gets valid newline-separated shell content.
+- Exact-head Actions for parent 7112628: bridge #52952661871, AP/router #52952661848, XY-C1 #52952662124 running; Wireless radio #52952662105 and DBDC build #52952661975 queued. New commit will rerun process workflow.
+- Local tests NOT RUN; no physical hardware claim.
+
 ## 2026-12-31 — validate bridge wireless mode selectors before interface changes
 
 - Parent: `41413581fb013c21fd3fa84c3aaa6156178cff1f`.

@@ -1162,18 +1162,6 @@ def check_scutclient():
     with tempfile.TemporaryDirectory(prefix="scutclient-lifecycle-") as tmp:
         base = Path(tmp)
         bin_dir = mock_bin(base / "bin")
-        # Host CI has no ROMFS mount. Exercise a private wrapper copy with
-        # only the hard-pinned production executable path redirected.
-        production_binary = '/usr/bin/bin_mentohust'
-        assert source.count('mentohust_binary="' + production_binary + '"') == 1
-        test_binary = base / "bin_mentohust"
-        test_binary.write_text("#!/bin/sh\\nexit 0\\n")
-        test_binary.chmod(0o755)
-        test_script = base / "mentohust-test.sh"
-        test_script.write_text(source.replace(
-            'mentohust_binary="' + production_binary + '"',
-            'mentohust_binary="' + str(test_binary) + '"'
-        ))
         proc_root = base / "proc"
         (proc_root / "1").mkdir(parents=True)
         proc_stat_fields = " ".join(["0"] * 18 + ["1000"])
@@ -1328,9 +1316,6 @@ exit 0
         started = run(["/bin/sh", str(SCUT_SCRIPT), "start"], env)
         assert started.returncode == 0, started.stderr
         assert state.read_text().strip() == "running"
-        assert "-x " + str(test_binary) in start_log.read_text(), (
-            "MentoHUST must launch the absolute test-copy executable"
-        )
         starts_before = len(start_log.read_text().splitlines())
         duplicate = run(["/bin/sh", str(SCUT_SCRIPT), "start"], env)
         assert duplicate.returncode == 0, duplicate.stderr
@@ -1496,6 +1481,18 @@ def check_mentohust():
     with tempfile.TemporaryDirectory(prefix="mentohust-lifecycle-") as tmp:
         base = Path(tmp)
         bin_dir = mock_bin(base / "bin")
+        # Host CI has no ROMFS mount. Keep the production path pinned and
+        # redirect only a private test copy to a temporary executable.
+        production_binary = "/usr/bin/bin_mentohust"
+        assert source.count('mentohust_binary="' + production_binary + '"') == 1
+        test_binary = base / "bin_mentohust"
+        test_binary.write_text("\n".join(("#!/bin/sh", "exit 0", "")))
+        test_binary.chmod(0o755)
+        test_script = base / "mentohust-test.sh"
+        test_script.write_text(source.replace(
+            'mentohust_binary="' + production_binary + '"',
+            'mentohust_binary="' + str(test_binary) + '"'
+        ))
         proc_root = base / "proc"
         proc_one = proc_root / "1"
         proc_one.mkdir(parents=True)
@@ -1614,6 +1611,9 @@ exit "$MOCK_SLEEP_STATUS"
         started = run(["/bin/sh", str(test_script), "start"], env)
         assert started.returncode == 0, started.stderr
         assert state.read_text().strip() == "running"
+        assert "-x " + str(test_binary) in start_log.read_text(), (
+            "MentoHUST must launch the absolute test-copy executable"
+        )
         starts_before = len(start_log.read_text().splitlines())
         duplicate = run(["/bin/sh", str(test_script), "start"], env)
         assert duplicate.returncode == 0, duplicate.stderr

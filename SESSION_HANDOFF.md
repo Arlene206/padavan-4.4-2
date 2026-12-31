@@ -1,5 +1,27 @@
 ## 2026-12-31 — repository continuation status
 
+Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
+
+Latest bridge selector fix: `7112628e331bb269845128f2a515c545c513b49f`. It applies the existing 0..4 Ralink mode_x resolver to both bridge radio mode selectors; invalid values abort and clear the snapshot before bridge side effects. Added negative selector regression tests and source-checker coverage.
+
+The new bridge fix's exact-head Actions at last poll: LAN bridge #52952661871 and AP/router mode #52952661848 in progress; Wireless radio #52952662105 queued; Wireless DBDC cross-build #52952661975 queued; XY-C1 #52952662124 in progress. MiniUPnP select #52952661913 and UDP receive framing #52952661841 passed; remaining listed jobs were queued/in progress.
+
+An independent MentoHUST lifecycle-checker run on parent `41413581fb013c21fd3fa84c3aaa6156178cff1f` failed in `check_scutclient()`: MentoHUST's temporary binary fixture had been inserted into the SCUT test function, where its source was SCUT's wrapper and therefore did not contain the hard-pinned MentoHUST executable path. The fixture also left `test_script` undefined in `check_mentohust()`. This repair moves the private wrapper fixture and launch-path assertion into the MentoHUST test, removes both from SCUT coverage, and writes a valid executable fixture using real newline characters.
+
+Prior VLAN PCP fix `b5a3496d820e1f6871c94b5a9851c28f3c20aef7` exact-head passes: LAN bridge #52952184784, Wireless radio #52952184565, RTL8367 VLAN apply #52952184614, Firewall Startup #52952184657, process lifecycle inventory #52952184603, NVRAM audit #52952184780, DNSMasq #52952184533, detect_link #52952184539, detect_internet #52952184596 and 802.1x #52952184715. Process fail-closed #52952184604 was cancelled after superseding work; XY-C1 #52952184704 was still pending at last poll.
+
+No local checkout/runtime: shell/Python tests NOT RUN outside Actions. No physical router validation claimed.
+
+## Latest continuation handoff — repair MentoHUST lifecycle test fixture scope
+
+- Parent: `7112628e331bb269845128f2a515c545c513b49f`; failure source: Process regression #52952304678, job #163944786141.
+- The failing assertion looked for `mentohust_binary=/usr/bin/bin_mentohust` inside `SCUT_SCRIPT`, because the temporary MentoHUST fixture block had landed in `check_scutclient()`. The MentoHUST test used `test_script` but never defined it in its own scope.
+- Moved temporary executable creation and private-wrapper substitution into `check_mentohust()`; the real production wrapper remains pinned to `/usr/bin/bin_mentohust`. Removed Mento-specific launch assertion/fixture from SCUT tests and put the absolute `-x` assertion after successful MentoHUST start. The fixture now contains actual newline bytes.
+- Parent bridge regression #52952661871 / AP-router #52952661848 / XY-C1 #52952662124 were in progress; Wireless radio #52952662105 and DBDC cross-build #52952661975 queued. Exact-head check all runs after this repair.
+- Local tests not run; no hardware validation claimed.
+
+## Previous continuation status — 2026-12-31
+
 Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
 
 Current parent: `41413581fb013c21fd3fa84c3aaa6156178cff1f` (`test(mentohust): update lifecycle source contract`). It updates the stale MentoHUST lifecycle checker and uses a private wrapper copy in tests while production keeps its hard-pinned executable. Exact-head Actions: Process inventory/fail-closed #52952304678 in progress at last poll; ten companion jobs (MiniUPnP variants, HTTPD, 802.1x, AI handoff and LLTD lifecycle) completed success.
