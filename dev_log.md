@@ -1,3 +1,9 @@
+## 2026-12-31 — align restart source contracts and export Iperf3 test root
+
+- Exact-SHA Process run on `be5bab27c5b3b6f1de133cf1f940f42eec40275b` exposed stale source assertions expecting split VLMCSd/iperf3 stop/start. Updated the checker to require the new single-script restart action for both.
+- Exact-SHA Iperf3 run on `379fa7810d1a17b570f347bfc421be6a341c755d` passed the new failed-stop ABSENT/RUNNING/UNKNOWN cases, but the cross-process helper could not resolve `$TMP_DIR/functions.sh`; exported the fixture root to child shells.
+- No local test/compile claim; revalidate both fixes on the next exact SHA.
+
 ## 2026-12-31 — serialize iperf3 restart as one lifecycle transaction
 
 - Reworked `restart_iperf3()` to use the script's single locked `restart` action instead of separate stop/start invocations. A competing RC stop/start can no longer interleave between daemon teardown and replacement launch.

@@ -4,6 +4,7 @@ set -eu
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCRIPT="$SCRIPT_DIR/../iperf3.sh"
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/iperf3-process.XXXXXX")
+export TMP_DIR
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 PROCESS_LIFECYCLE_LIB="$SCRIPT_DIR/../../shared/scripts/process_lifecycle.sh"
 PL_LIFECYCLE_LOCK_ROOT="$TMP_DIR/lifecycle-locks"

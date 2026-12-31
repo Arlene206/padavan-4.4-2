@@ -1,9 +1,9 @@
-## 2026-12-31 — latest continuation: serialize iperf3 restart under one lifecycle lock
+## 2026-12-31 — latest continuation: fix restart source-contract and iperf3 fixture issues
 
-- Main parent SHA: `be5bab27c5b3b6f1de133cf1f940f42eec40275b`. `restart_iperf3()` had the same split stop/start race as VLMCSd. The RC caller now invokes the script's single `restart` action; `iperf3_run_locked()` keeps stop and replacement launch under one per-daemon lock. Disabled mode retains the existing stop postcondition wrapper.
-- Shell restart rechecks complete procfs identity after a stop error: only ABSENT permits replacement start; RUNNING/UNKNOWN abort. Added deterministic state tests and cross-process restart-vs-stop serialization coverage; Python source contracts pin the C-to-script action.
-- Exact first action: inspect exact-SHA Process inventory/lifecycle and dedicated iperf3 Actions; fix concrete failures from logs. Then continue the PPPoE/WAN operation-status review.
-- VLMCSd atomic-restart commit: `be5bab27c5b3b6f1de133cf1f940f42eec40275b`; exact-SHA Actions were queued/in progress at the last poll. WINS fix remains `fc0438cf82f464a51dea9983e561f61451b28b53`.
+- Main parent SHA: `379fa7810d1a17b570f347bfc421be6a341c755d`. Exact-SHA Process inventory/lifecycle on VLMCSd atomic restart first failed in `check_vlmcsd_iperf3_checked_enable_reads()`: it still required the old C stop/status/start sequence. The Iperf3 exact-SHA shell regression reached the new ABSENT/RUNNING/UNKNOWN tests successfully, then the two-process fixture failed because its helper shells did not inherit `TMP_DIR`.
+- Updated the shared checker to require both optional services' single script `restart` action and locked listener preflight, and exported `TMP_DIR` for the Iperf3 cross-process fixture.
+- Exact first action: inspect exact-SHA Process and iperf3 runs for this correction. If any failure remains, read its job log and fix it before advancing.
+- Production changes under test: VLMCSd restart `be5bab27c5b3b6f1de133cf1f940f42eec40275b`; Iperf3 restart `379fa7810d1a17b570f347bfc421be6a341c755d`. VLMCSd source test itself passed; Iperf3 failed only at the helper-shell fixture after its three-state restart test passed.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local execution, firmware build or router L3/L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker

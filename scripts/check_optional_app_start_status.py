@@ -2240,9 +2240,9 @@ def check_vlmcsd_iperf3_checked_enable_reads():
         and "returnlaunch_status;" not in compact_launch_helper
     )
 
-    for name, key, stop_call in (
-        ("vlmcsd", "vlmcsd_enable", "stop_vlmcsd()"),
-        ("iperf3", "iperf3_enable", "stop_iperf3()"),
+    for name, key, stop_name in (
+        ("vlmcsd", "vlmcsd_enable", "vlmcsd"),
+        ("iperf3", "iperf3_enable", "iperf3"),
     ):
         start_body = extract_c_function_body(services, "start_" + name + "(void)")
         restart_body = extract_c_function_body(services, "restart_" + name + "(void)")
@@ -2261,12 +2261,19 @@ def check_vlmcsd_iperf3_checked_enable_reads():
             "returnstart_" + name + "_with_mode(enabled);"
         )
         assert read_call in compact_restart
-        assert compact_restart.index(read_call) < compact_restart.index("if(config_status!=0)")
-        assert compact_restart.index("if(config_status!=0)") < compact_restart.index(stop_call)
-        assert compact_restart.index(stop_call) < compact_restart.index("if(stop_status!=0)")
-        assert compact_restart.index("if(stop_status!=0)") < compact_restart.index(
-            "returnstart_" + name + "_with_mode(enabled);"
+        config_failure = compact_restart.index("if(config_status!=0)")
+        disabled_stop = "if(enabled!=1)returnstop_" + stop_name + "();"
+        listener_check = 'services_protected_listener_start_status("' + name + '")'
+        restart_action = (
+            'services_eval_script_action_status("' + name + '","/usr/bin/' +
+            name + '.sh","restart")'
         )
+        assert compact_restart.index(read_call) < config_failure < compact_restart.index(disabled_stop)
+        assert disabled_stop in compact_restart
+        assert listener_check in compact_restart and restart_action in compact_restart
+        assert compact_restart.index(disabled_stop) < compact_restart.index(listener_check) < compact_restart.index(restart_action)
+        assert "stop_status" not in compact_restart
+        assert "start_" + name + "_with_mode" not in compact_restart
         assert "if(enabled!=1)" in compact_helper
         assert "return0;" in compact_helper
         assert 'optional_daemon_start_status("' + name + '", "' + name + '")' in helper_body
