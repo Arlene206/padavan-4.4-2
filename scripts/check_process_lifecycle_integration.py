@@ -5392,17 +5392,9 @@ for signature, daemon, enable_key in (
     config_return = restart_body.index("return config_status;", config_restore)
     assert config_gate < config_log < config_restore < config_return
 
-    stop_abort_log = restart_body.index(
-        label + " restart aborted: previous daemon absence is unconfirmed"
-    )
-    stop_abort_restore = restart_body.index(
-        "rc_service_lifecycle_restore_errno(failure_errno);", stop_abort_log
-    )
-    stop_abort_return = restart_body.index(
-        "return stop_status;", stop_abort_restore
-    )
-    assert stop_abort_log < stop_abort_restore < stop_abort_return
-
+    # Stop/absence/start is owned by the daemon's script transaction. The
+    # C wrapper intentionally delegates the whole restart rather than
+    # reproducing a second, partially locked lifecycle.
 service_enabled_mode = c_function_body(
     services_source, "service_enabled_mode_status("
 )
