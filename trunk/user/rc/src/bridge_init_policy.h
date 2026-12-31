@@ -550,6 +550,13 @@ rc_bridge_init_vlan_priority_status(int priority)
 	return priority >= 0 && priority <= 7 ? 0 : EINVAL;
 }
 
+/* Switch base controls are binary on/off selectors in the hardware ABI. */
+static inline int
+rc_bridge_init_boolean_selector_status(int selector)
+{
+	return selector == 0 || selector == 1 ? 0 : EINVAL;
+}
+
 /*
  * The WAN UI stores vlan_filter as the literal radio values "0" or "1".
  * Empty/missing retains the legacy disabled default; reject every other

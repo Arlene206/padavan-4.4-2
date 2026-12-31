@@ -417,6 +417,26 @@ lan_nvram_snapshot_int_before_switch_apply(
 }
 
 static int
+lan_nvram_snapshot_boolean_before_switch_apply(
+	struct nvram_transaction *transaction, const char *param_name,
+	int *selector)
+{
+	int status = lan_nvram_snapshot_int_before_switch_apply(
+		transaction, param_name, selector);
+
+	if (status == 0) {
+		status = rc_bridge_init_boolean_selector_status(*selector);
+		if (status != 0) {
+			logmessage(LOGNAME,
+				   "invalid switch boolean selector %s before hardware programming (value=%d; status=%d)",
+				   param_name ? param_name : "(null)", *selector, status);
+			errno = status;
+		}
+	}
+	return status;
+}
+
+static int
 lan_nvram_snapshot_int_range_before_switch_apply(
 	struct nvram_transaction *transaction, const char *param_name,
 	int minimum, int maximum, int fallback, int *normalized)
@@ -447,13 +467,13 @@ lan_switch_base_nvram_snapshot(int *ether_jumbo, int *ether_green,
 		goto failed;
 	}
 
-	status = lan_nvram_snapshot_int_before_switch_apply(
+	status = lan_nvram_snapshot_boolean_before_switch_apply(
 		&transaction, "ether_jumbo", ether_jumbo);
 	if (status == 0)
-		status = lan_nvram_snapshot_int_before_switch_apply(
+		status = lan_nvram_snapshot_boolean_before_switch_apply(
 			&transaction, "ether_green", ether_green);
 	if (status == 0)
-		status = lan_nvram_snapshot_int_before_switch_apply(
+		status = lan_nvram_snapshot_boolean_before_switch_apply(
 			&transaction, "ether_eee", ether_eee);
 
 	errno = 0;

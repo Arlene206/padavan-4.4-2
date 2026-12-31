@@ -977,6 +977,40 @@ assert first_return_restore < first_return
 assert final_restore < final_return
 
 
+# Switch base controls are binary selectors. Reject malformed persisted
+# values in the NVRAM preflight before LED or PHY operations.
+base_snapshot = function_body(
+    lan, "lan_switch_base_nvram_snapshot(int *ether_jumbo,"
+)
+base_config = function_body(lan, "switch_config_base(void)")
+assert "rc_bridge_init_boolean_selector_status" in policy
+assert base_snapshot.count(
+    "lan_nvram_snapshot_boolean_before_switch_apply("
+) == 3
+assert base_snapshot.index('"ether_jumbo"') < base_snapshot.index('"ether_green"')
+assert base_snapshot.index('"ether_green"') < base_snapshot.index('"ether_eee"')
+assert base_snapshot.index('"ether_eee"') < base_snapshot.index(
+    "lan_dhcp_snapshot_end(&transaction)"
+)
+assert "lan_nvram_snapshot_int_before_switch_apply(" not in base_snapshot
+assert base_config.index("lan_switch_base_nvram_snapshot(") < base_config.index(
+    "update_ether_leds()"
+)
+assert base_config.index("lan_switch_base_nvram_snapshot(") < base_config.index(
+    "phy_jumbo_frames("
+)
+for marker in (
+    "test_switch_base_boolean_selectors_reject_nonbinary_values",
+    "rc_bridge_init_boolean_selector_status(0) == 0",
+    "rc_bridge_init_boolean_selector_status(1) == 0",
+    "rc_bridge_init_boolean_selector_status(-1) == EINVAL",
+    "rc_bridge_init_boolean_selector_status(2) == EINVAL",
+    "rc_bridge_init_boolean_selector_status(256) == EINVAL",
+    "rc_bridge_init_boolean_selector_status(INT_MIN) == EINVAL",
+    "rc_bridge_init_boolean_selector_status(INT_MAX) == EINVAL",
+):
+    assert marker in test, marker
+
 # Validate the persisted three-bit VLAN PCP before any switch/PHY side effect.
 vlan_snapshot = function_body(
     lan, "lan_switch_vlan_nvram_snapshot(int *bridge_mode,"

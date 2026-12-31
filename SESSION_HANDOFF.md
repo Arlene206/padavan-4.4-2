@@ -1,5 +1,24 @@
 ## 2026-12-31 — repository continuation status
 
+Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Startup recovery already completed; PR #1 remains closed/unmerged.
+
+Current parent: `731dc8ec57ff01777e02a3a6c97104ba0b2444fe`. Latest commit `731dc8e...` preflights every VLAN rule (VID 0..4094, PCP 0..7, tag 0/1) before WAN quiesce and hardware writes; it adds six no-side-effect invalid-later-rule regressions and updates WAN checker ordering. Exact-head Actions on 731dc8e were queued/in progress at last poll; no PASS claim yet.
+
+Previous validated fixes remain: fixed MentoHUST executable/host fixtures (Process fail-closed #52952888728 PASS on a122); bridge wireless mode selectors 0..4; strict VLAN PCP 0..7; strict `vlan_filter` empty/0/1. Relevant LAN bridge #52953359725 PASS, WAN route #52953489424 PASS and RTL8367C VLAN apply #52953682177 PASS on their respective exact commits. Exact edec run set 10/10 completed PASS. No local checkout/compiler runtime is available, so local tests NOT RUN; physical router L4 NOT VERIFIED.
+
+New source gap: `lan_switch_base_nvram_snapshot()` parses `ether_jumbo`, `ether_green` and `ether_eee` as unconstrained integers. The RTL8367 backend's public base controls are binary selectors, but invalid persisted values were not rejected until backend calls, after LED update and possibly partial switch configuration. This slice validates all three selectors within the same NVRAM transaction and returns before any LED/PHY call if one is outside 0/1.
+
+## Latest continuation handoff — preflight switch base boolean selectors
+
+- Parent: `731dc8ec57ff01777e02a3a6c97104ba0b2444fe`.
+- Added `rc_bridge_init_boolean_selector_status()` and `lan_nvram_snapshot_boolean_before_switch_apply()`; base snapshot applies strict 0/1 validation to `ether_jumbo`, `ether_green`, `ether_eee`.
+- Any invalid value aborts the NVRAM snapshot before transaction close and before `update_ether_leds()` or `phy_jumbo_frames/green_ethernet/eee_lpi`.
+- Added GNU89 policy coverage for 0, 1, -1, 2, 256, INT_MIN and INT_MAX, and static assertions that all three reads are validated before transaction close/first hardware side effect.
+- Next: inspect exact-SHA LAN bridge Actions for this slice. Separately re-poll 731dc8e Actions for VLAN preflight; inspect any failure logs. After green, continue switch/PHY runtime reconfiguration failure review. No startup/backup re-audit.
+- No local compile/test or router hardware result claimed.
+
+## 2026-12-31 — repository continuation status
+
 Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Startup recovery was already completed. PR #1 remains closed/unmerged.
 
 Current parent: `edec3e015d1d0c4966a5a2bc197e0be70402ce5f`. The latest exact checks on this SHA all completed PASS: RTL8367C VLAN apply #52953682177, MiniUPnP NFQUEUE #52953682172, network/lease safety #52953682233, select bounds #52953682232, AI handoff #52953682248, HTTPD security #52953682227, UDP framing #52953682287, options parser #52953682273, 802.1x #52953682211, and M-SEARCH bounds #52953682249. WAN route regression #52953489424 also completed PASS on parent `08df69d9ba06ed0356aa7d7e10efcc808829857a`; Process inventory #52953359803 completed PASS on that parent.

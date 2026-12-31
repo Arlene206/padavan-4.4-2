@@ -1,3 +1,11 @@
+## 2026-12-31 — reject invalid switch base boolean selectors before hardware setup
+
+- Parent `731dc8ec57ff01777e02a3a6c97104ba0b2444fe`; `lan_switch_base_nvram_snapshot()` previously parsed `ether_jumbo`, `ether_green`, and `ether_eee` as arbitrary integers. Backend controls are binary on/off selectors, but malformed values were not validated until later PHY calls after the best-effort LED update and potentially partial base configuration.
+- Added a shared 0/1 policy and a strict NVRAM snapshot reader; all three settings must validate before the transaction closes and before any LED/PHY side effect.
+- Added GNU89 policy cases for 0, 1, -1, 2, 256, INT_MIN and INT_MAX. Updated the bridge source checker to assert all three keys, preflight ordering and absence of unchecked direct reads in the base snapshot.
+- Parent 731dc8e preflighted all VLAN rules before WAN quiesce; its exact Actions were queued/in progress at the last poll. Related earlier LAN/WAN/RTL VLAN regressions passed on prior exact SHAs.
+- Local tests NOT RUN (no repository checkout/compiler runtime); physical router L4 NOT VERIFIED.
+
 ## 2026-12-31 — preflight the complete VLAN rule array before switch side effects
 
 - Parent: `edec3e015d1d0c4966a5a2bc197e0be70402ce5f`.

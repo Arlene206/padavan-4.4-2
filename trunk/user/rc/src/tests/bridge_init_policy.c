@@ -149,6 +149,18 @@ test_vlan_priority_snapshot_rejects_truncating_values(void)
 }
 
 static void
+test_switch_base_boolean_selectors_reject_nonbinary_values(void)
+{
+	assert(rc_bridge_init_boolean_selector_status(0) == 0);
+	assert(rc_bridge_init_boolean_selector_status(1) == 0);
+	assert(rc_bridge_init_boolean_selector_status(-1) == EINVAL);
+	assert(rc_bridge_init_boolean_selector_status(2) == EINVAL);
+	assert(rc_bridge_init_boolean_selector_status(256) == EINVAL);
+	assert(rc_bridge_init_boolean_selector_status(INT_MIN) == EINVAL);
+	assert(rc_bridge_init_boolean_selector_status(INT_MAX) == EINVAL);
+}
+
+static void
 test_vlan_filter_selector_rejects_noncanonical_values(void)
 {
 	int enabled = -1;
@@ -1282,6 +1294,7 @@ int
 main(void)
 {
 	test_vlan_priority_snapshot_rejects_truncating_values();
+	test_switch_base_boolean_selectors_reject_nonbinary_values();
 	test_vlan_filter_selector_rejects_noncanonical_values();
 	test_bridge_wireless_selectors_are_snapshotted_before_startup();
 	test_bridge_wireless_mode_selectors_reject_unknown_values();
