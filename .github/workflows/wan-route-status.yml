@@ -1854,15 +1854,24 @@ jobs:
 
           assert '#include "route_status_policy.h"' in ppp
           preset = body(ppp, "preset_wan_ppp_routes(char *ppp_ifname, int unit)")
-          assert "int status = 0, route_status, primary = 0;" in preset
-          primary_read = preset.index('route_status = get_wan_unit_value_int_status(unit, "primary", &primary);')
+          assert "int status = 0, route_status, pppoemwan_status;" in preset
+          assert "int pppoemwan_enabled = 0, primary = 0;" in preset
+          mwan_read = preset.index("pppoemwan_status = get_nvram_match_checked_status(")
+          mwan_read_error = preset.index("if (pppoemwan_status != 0)", mwan_read)
+          mwan_read_merge = preset.index("status = route_status_accumulate(status, pppoemwan_status);", mwan_read_error)
+          legacy_gate = preset.index("route_status_legacy_ppp_default_route_add_allowed(", mwan_read_error)
+          primary_read = preset.index('route_status = get_wan_unit_value_int_status(unit, "primary", &primary);', legacy_gate)
           primary_error = preset.index("if (route_status != 0)", primary_read)
           primary_decision = preset.index("} else if (primary == 1)", primary_error)
           default_route = preset.index("route_status = route_add(ppp_ifname, 1,", primary_decision)
-          assert primary_read < primary_error < primary_decision < default_route
+          static_routes = preset.index("route_status = add_static_wan_routes(ppp_ifname);", default_route)
+          assert mwan_read < mwan_read_error < mwan_read_merge < legacy_gate < primary_read < primary_error < primary_decision < default_route < static_routes
+          assert "route_status_legacy_ppp_default_route_add_allowed" in policy
+          assert "test_pppoe_mwan_does_not_restore_a_legacy_peer_default_route" in route_status_test
+          assert "skipping legacy PPP default-route restoration" in preset
+          assert "cannot read PPPoE-MWAN enable setting before restoring PPP routes" in preset
           assert "cannot read WAN primary-route setting" in preset
           assert "route_status = route_status_idempotent_add(route_status);" in preset
-          assert "route_status = add_static_wan_routes(ppp_ifname);" in preset
           assert preset.count("route_status_accumulate(status, route_status)") == 3
           assert "return status;" in preset
           assert "int preset_wan_ppp_routes(char *ppp_ifname, int unit);" in header
