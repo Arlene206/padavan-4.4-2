@@ -1,3 +1,11 @@
+## 2026-12-31 — update WAN VLAN checker for IPv6 state rollback coverage
+
+- Exact parent SHA: dde3df374fcc444af6bb4340cc30042a40b35c88. WAN interface teardown run #53019548535 compiled the new bridge IPv6 policy tests under GNU89 + ASan/UBSan and passed all of its source checks, including the new LAN IPv6 snapshot/restore ordering contract.
+- WAN route run #53019548076 reached the final `scripts/check_wan_vlan_setup.py` check after all earlier tests passed. It failed only because that older checker still required the old test function names (`test_success_order`, etc.) after the suite was expanded and renamed to cover exact state snapshots and restoration. No production behavior failed.
+- Updated the WAN VLAN checker to assert all new disable/snapshot/restore regression cases, validate the snapshot/restore policy callbacks, check the LAN rollback ordering and fail-closed membership guard, and verify the bounded sysctl reader.
+- Exact replacement-SHA Actions must confirm the checker update. Current parent's inventory run #53019548046 passed; workflow-size guard #53019548638 passed. Process lifecycle #53019548445 was pending and WAN route #53019548076 was the sole observed completed failure before this correction. a3a6e4d's Process run #53019103742 later completed cancelled, not failed.
+- No local checkout is mounted; no local compilation is claimed. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — restore LAN VLAN IPv6 state after failed bridge transition
 
 - Main parent: a3a6e4d818727b2c8ca3da15d240114172f3d60d. Review of `config_soft_bridge_lan()` found that the bridge-enabled path disables IPv6 on `eth2.1` before port membership changes, but rollback restored bridge membership and the VLAN administrative UP/DOWN state without restoring the previous `disable_ipv6` sysctl. A reused pre-existing VLAN could therefore remain IPv6-disabled after the topology transition had been rolled back.

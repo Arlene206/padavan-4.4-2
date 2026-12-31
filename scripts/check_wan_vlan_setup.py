@@ -1787,19 +1787,88 @@ for marker in ("if (count == 0) return 0;", "if (!ifnames || !control) return EI
                "if (!ifnames[i] || !ifnames[i][0]) return EINVAL;",
                "status = control(ifnames[i], 0);", "if (status != 0) return status;"):
     require(marker in ipv6_policy_compact, "bridge IPv6 policy missing: " + marker)
-for name in ("test_success_order", "test_first_failure_stops", "test_later_failure_stops",
-             "test_invalid_inputs_before_writes", "test_empty_list_is_noop"):
+for name in (
+    "test_disable_success_order",
+    "test_disable_stops_at_first_failure",
+    "test_disable_validates_all_names_before_writes",
+    "test_snapshot_and_restore_preserve_prior_states",
+    "test_snapshot_stops_when_state_read_fails",
+    "test_snapshot_rejects_non_boolean_kernel_value",
+    "test_snapshot_validates_all_names_before_reads",
+    "test_restore_stops_at_first_failed_write",
+    "test_restore_validates_all_states_before_writes",
+    "test_empty_lists_are_noops",
+):
     require(name in bridge_ipv6_test and name + "();" in bridge_ipv6_test,
             "bridge IPv6 test missing " + name)
 
-soft_lan_compact = " ".join(soft_lan.split())
-lan_call = "bridge_ipv6_disable_interfaces(ipv6_ifnames, 1, control_if_ipv6)"
-lan_pos = soft_lan_compact.index(lan_call)
-lan_gate = soft_lan_compact.index("if (ret != 0)", lan_pos)
+ipv6_snapshot_body = body(bridge_ipv6_policy, "bridge_ipv6_snapshot_disable_state(")
+ipv6_restore_body = body(bridge_ipv6_policy, "bridge_ipv6_restore_disable_state(")
+ipv6_snapshot_compact = " ".join(ipv6_snapshot_body.split())
+ipv6_restore_compact = " ".join(ipv6_restore_body.split())
+for marker in (
+    "if (count == 0) return 0;",
+    "if (!ifnames || !read_state || !disable_ipv6) return EINVAL;",
+    "status = read_state(ifnames[i], &value);",
+    "if (value != 0 && value != 1) return EINVAL;",
+    "disable_ipv6[i] = value;",
+):
+    require(marker in ipv6_snapshot_compact,
+            "bridge IPv6 state snapshot policy missing: " + marker)
+for marker in (
+    "if (!ifnames || !disable_ipv6 || !control) return EINVAL;",
+    "(disable_ipv6[i] != 0 && disable_ipv6[i] != 1)",
+    "status = control(ifnames[i], disable_ipv6[i] ? 0 : 1);",
+    "if (status != 0) return status;",
+):
+    require(marker in ipv6_restore_compact,
+            "bridge IPv6 state restore policy missing: " + marker)
+
+soft_lan_compact = "".join(soft_lan.split())
+lan_snapshot = soft_lan_compact.index(
+    "bridge_ipv6_snapshot_disable_state(ipv6_ifnames,1,bridge_ipv6_read_disable_state,ipv6_disable_state)"
+)
+lan_snapshot_valid = soft_lan_compact.index("ipv6_state_snapshot_valid=1;", lan_snapshot)
+lan_disable_attempt = soft_lan_compact.index("ipv6_disable_attempted=1;", lan_snapshot_valid)
+lan_call = "bridge_ipv6_disable_interfaces(ipv6_ifnames,1,control_if_ipv6)"
+lan_pos = soft_lan_compact.index(lan_call, lan_disable_attempt)
+lan_gate = soft_lan_compact.index("if(ret!=0)", lan_pos)
 lan_abort = soft_lan_compact.index("goto rollback;", lan_gate)
 lan_attach = soft_lan_compact.index("br_add_del_if_tracked(")
-require(soft_lan_compact.index("create_vlan_iface_tracked(") < lan_pos < lan_gate < lan_abort < lan_attach,
-        "LAN bridge must check IPv6 disable before topology changes")
+require(
+    soft_lan_compact.index("create_vlan_iface_tracked(") <
+    lan_snapshot < lan_snapshot_valid < lan_disable_attempt < lan_pos <
+    lan_gate < lan_abort < lan_attach,
+    "LAN bridge must snapshot prior IPv6 state and gate topology changes on checked disable"
+)
+lan_rollback = soft_lan_compact.index("rollback:", lan_abort)
+lan_restore_guard = soft_lan_compact.index(
+    "if(ipv6_disable_attempted&&ipv6_state_snapshot_valid&&!ipv6_vlan_removed){",
+    lan_rollback,
+)
+lan_restore_safe = soft_lan_compact.index("if(vlan_state_safe){", lan_restore_guard)
+lan_restore = soft_lan_compact.index(
+    "bridge_ipv6_restore_disable_state(ipv6_ifnames,1,ipv6_disable_state,control_if_ipv6);",
+    lan_restore_safe,
+)
+require(lan_rollback < lan_restore_guard < lan_restore_safe < lan_restore,
+        "LAN rollback must restore prior IPv6 state only after VLAN membership is safe")
+require("ipv6_vlan_removed=1;" in soft_lan_compact and
+        "keeps IPv6 disabled on" in soft_lan,
+        "LAN rollback must skip restoration for removed VLANs and fail closed on ambiguous membership")
+
+ipv6_reader = body(wan, "bridge_ipv6_read_disable_state(")
+ipv6_reader_compact = "".join(ipv6_reader.split())
+for marker in (
+    "open(path,O_RDONLY)",
+    "read(fd,buffer,sizeof(buffer)-1)",
+    "strtol(buffer,&end,10)",
+    "value<0||value>1",
+    "strlen(ifname)>=IFNAMSIZ",
+    "strchr(ifname,'/')",
+):
+    require(marker in ipv6_reader_compact,
+            "LAN IPv6 sysctl reader missing checked operation: " + marker)
 require("control_if_ipv6(lan_ifname, 0)" not in soft_lan_compact,
         "LAN bridge still contains an unchecked IPv6 operation")
 

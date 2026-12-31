@@ -8,14 +8,14 @@
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
 - On exact 74ba4ae2134272590a70e6618d632c9844de3969, Process lifecycle #53017538695 exposed a stale selector-snapshot locator, corrected in 412e6ec.
 - Exact 412e6ecdbddf2a543af64e58b3d30ac6c4cce803: 10/11 push workflows PASS; Process lifecycle #53018332602 advanced past the LAN identity check but failed at the next stale source-body locator.
-- Exact a3a6e4d818727b2c8ca3da15d240114172f3d60d checker-only commit redirects the VLAN contract to `switch_config_vlan_internal()` and verifies both wrapper delegations. Its Process run #53019103742 was still IN_PROGRESS at the last query; other workflows were a mix of completed PASS and IN_PROGRESS. Its Actions result is not yet confirmed.
+- Exact a3a6e4d818727b2c8ca3da15d240114172f3d60d checker-only commit redirects the VLAN contract to `switch_config_vlan_internal()` and verifies both wrapper delegations. Its Process run #53019103742 later completed CANCELLED (not failed); its remaining listed workflows completed PASS.
 - Parent SHA 66d325c cross-build validation: XY-C1 #53016574028 PASS and Wireless DBDC #53016573961 PASS.
 
 ## Active task
 
-1. Check exact-head WAN teardown and Process lifecycle Actions for this IPv6 rollback slice; diagnose any failing source contract or GNU89/ASan/UBSan test.
-2. Check whether the a3a6e4d switch VLAN internal-body source-contract correction passes on exact SHA (Process run #53019103742).
-3. Continue LAN bridge activation/rollback review for a concrete state-restoration defect; don't repeat the completed WAN selector/isolation work.
+1. Check exact-head WAN route Actions for the updated VLAN source checker; prior run #53019548076 failed only on stale bridge IPv6 test names.
+2. Confirm WAN teardown #53019548535 remains PASS, including GNU89/ASan/UBSan policy test and the new rollback static contract.
+3. Continue LAN bridge activation/rollback review only for an independently reproducible defect; don't repeat completed WAN selector/isolation work.
 
 ## Verification boundary
 
@@ -28,7 +28,7 @@
 - Exact 74ba4ae2134272590a70e6618d632c9844de3969: 10/11 push workflows PASS; Process lifecycle #53017538695 exposed a stale LAN bridge selector locator.
 - Exact 412e6ecdbddf2a543af64e58b3d30ac6c4cce803: 10/11 push workflows PASS; Process lifecycle #53018332602 failed at its stale switch VLAN wrapper-body assertion.
 - Exact a3a6e4d818727b2c8ca3da15d240114172f3d60d: switch VLAN checker now reads the internal apply function, with explicit legacy/result wrapper delegation contracts. Process lifecycle #53019103742 was still in progress at the last query; follow up on its exact-head result.
-- This IPv6 rollback slice records parent a3a6e4d as its base; the exact new-SHA WAN teardown/Process Actions are pending.
+- Exact dde3df374fcc444af6bb4340cc30042a40b35c88: the bridge IPv6 snapshot/disable/restore regression passed in WAN teardown run #53019548535, including sanitizer compile/run and the final LAN IPv6 rollback contract. WAN route #53019548076 failed only because `scripts/check_wan_vlan_setup.py` still referenced the old test names; this checker-only correction is the next commit. Inventory run #53019548046 and workflow-size guard #53019548638 PASS.
 - Parent-SHA 66d325c XY-C1 #53016574028: completed/success; Wireless DBDC #53016573961: completed/success. Do not attribute those run states to the current docs/checker SHA.
 - The source fix compiled and passed the shared bridge-membership regression under GNU89 -Wall -Wextra -Werror -fsanitize=address,undefined in Actions. No local checkout is mounted; no local Python run is claimed. Firmware artifact/TRX L3 and hardware L4 remain NOT VERIFIED.
 - Firmware TRX/artifact L3 and physical-router L4 are NOT VERIFIED.
@@ -44,9 +44,9 @@
 
 ## Exact first action for the next GPT
 
-1. Query exact-head Actions for this IPv6 rollback commit, especially the GNU89/ASan/UBSan bridge IPv6 policy test and WAN teardown source contract.
-2. Query Process lifecycle #53019103742 for the a3a6e4d switch VLAN checker correction; inspect logs only if still red.
-3. Continue LAN bridge activation/rollback review after checking the next concrete defect against existing rollback guarantees.
+1. Query exact-head WAN route and WAN teardown runs for the checker update; inspect only remaining failing assertion/logs.
+2. Check exact-head Process lifecycle and production cross-build results independently.
+3. Continue LAN bridge activation/rollback review for a concrete state-restoration defect after the Actions correction is verified.
 
 ## Mandatory handoff checkpoint
 
