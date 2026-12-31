@@ -41,10 +41,10 @@ def main() -> None:
         in wan
     )
     assert (
-        "if (wan_addr_status == 0 && dhcp_lease_ipv4_is_valid(wan_addr)) {"
+        "if (wan_addr_status == 0 && is_valid_ipv4(wan_addr)) {"
         in wan
     )
-    assert "} else if (dhcp_lease_ipv4_is_valid(man_addr)) {" in wan
+    assert "} else if (is_valid_ipv4(man_addr)) {" in wan
     assert "is_gateway = (read_status == 0) ? is_valid_ipv4(gateway) : 0;" not in wan
     assert "get_wan_ip4_available_status" in rc_header
     assert "get_wan_gateway_available_status" in rc_header
