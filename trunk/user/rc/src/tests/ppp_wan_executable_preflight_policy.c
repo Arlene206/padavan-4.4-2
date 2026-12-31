@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "ppp_wan_pppd_preflight_policy.h"
+#include "ppp_wan_executable_preflight_policy.h"
 
 #define REQUIRE(condition, message) do { \
 	if (!(condition)) { \
@@ -49,28 +49,28 @@ main(void)
 	REQUIRE(fd >= 0, "cannot create executable fixture");
 	REQUIRE(close(fd) == 0, "cannot close executable fixture");
 	fd = -1;
-	REQUIRE(ppp_wan_pppd_preflight_status(executable) == 0,
+	REQUIRE(ppp_wan_executable_preflight_status(executable) == 0,
 		"regular executable was rejected");
 
 	REQUIRE(chmod(executable, 0600) == 0, "cannot remove execute bits");
-	REQUIRE(ppp_wan_pppd_preflight_status(executable) == EACCES,
+	REQUIRE(ppp_wan_executable_preflight_status(executable) == EACCES,
 		"non-executable regular file was accepted");
 	REQUIRE(chmod(executable, 0700) == 0, "cannot restore execute bits");
 
 	REQUIRE(mkdir(non_regular, 0700) == 0, "cannot create directory fixture");
-	REQUIRE(ppp_wan_pppd_preflight_status(non_regular) == EACCES,
+	REQUIRE(ppp_wan_executable_preflight_status(non_regular) == EACCES,
 		"directory was accepted as the PPPD executable");
-	REQUIRE(ppp_wan_pppd_preflight_status(missing) == ENOENT,
+	REQUIRE(ppp_wan_executable_preflight_status(missing) == ENOENT,
 		"missing executable did not preserve ENOENT");
 	REQUIRE(symlink(executable, link_path) == 0, "cannot create executable symlink");
-	REQUIRE(ppp_wan_pppd_preflight_status(link_path) == 0,
+	REQUIRE(ppp_wan_executable_preflight_status(link_path) == 0,
 		"symlink to a regular executable was rejected");
-	REQUIRE(ppp_wan_pppd_preflight_status(NULL) == EINVAL,
+	REQUIRE(ppp_wan_executable_preflight_status(NULL) == EINVAL,
 		"NULL path was accepted");
-	REQUIRE(ppp_wan_pppd_preflight_status("") == EINVAL,
+	REQUIRE(ppp_wan_executable_preflight_status("") == EINVAL,
 		"empty path was accepted");
 
-	printf("PPPD regular executable preflight rejects missing, non-regular and non-executable paths: PASS\n");
+	printf("WAN PPP launcher preflight rejects missing, non-regular and non-executable paths: PASS\n");
 	result = 0;
 
 cleanup:

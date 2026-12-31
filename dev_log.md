@@ -1,3 +1,13 @@
+## 2026-12-31 — Preflight the PPPoE-MWAN launcher before replacing WAN sessions
+
+- Parent `main`: `2e9742b13c3e25d2652141b181f98f911399d82d`; atomic source/test/checker/workflow/handoff commit: THIS COMMIT.
+- Follow-on call-path review found a second destructive gap: the PPPoE-MWAN branch executes the packaged `/usr/bin/mwan.sh`, installed by `trunk/user/pppoe/Makefile`, only after the old PPPD set is stopped and its callback generation is fenced. A missing, non-regular or non-executable helper would therefore still strand the WAN even though PPPD itself is valid.
+- Generalized the regular-executable policy and now preflight both `/usr/sbin/pppd` for non-L2TP launches and `/usr/bin/mwan.sh` for PPPoE-MWAN launches before either stop or generation change. The launcher check is conditional on non-L2TP multi-WAN mode; L2TP and single-WAN paths do not gain a new dependency.
+- Renamed the policy/test to describe generic WAN PPP executable validation; its GNU89/ASan/UBSan regression exercises executable, non-executable, directory, missing, symlink, NULL and empty paths. The WAN route source contract verifies both checks and their guards precede teardown.
+- Previous exact-head `2e9742b13c3e25d2652141b181f98f911399d82d`: WAN DHCP callback #52925121571 PASS; Process lifecycle #52925121556 PASS; WAN route #52925121858 and XY-C1 #52925121800 were still in progress at last poll. This SHA's Actions must be checked independently.
+- Full repository checkout/firmware build/hardware test is not available in this connector environment; no such result is claimed. The prior generic-equivalent C policy regression was compiled/run in a temporary host scratch directory with GNU89, Werror, ASan and UBSan.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it was not modified.
+
 ## 2026-12-31 — Preflight PPPD before replacing an existing WAN session
 
 - Parent `main`: `2910848e1c9117eea405839cada7db3ec85d4e37`; atomic source/test/checker/workflow/handoff commit: THIS COMMIT.

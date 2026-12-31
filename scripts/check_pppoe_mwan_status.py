@@ -15,7 +15,7 @@ DETECT = (ROOT / "trunk/user/pppoe/detect.sh").read_text()
 DETECT_TEST = (ROOT / "trunk/user/pppoe/tests/detect_status.sh").read_text()
 MWAN = (ROOT / "trunk/user/pppoe/mwan.sh").read_text()
 MWAN_TEST = (ROOT / "trunk/user/pppoe/tests/mwan_lifecycle.sh").read_text()
-PPPD_PREFLIGHT_TEST = (RC / "tests/ppp_wan_pppd_preflight_policy.c").read_text()
+WAN_EXECUTABLE_PREFLIGHT_TEST = (RC / "tests/ppp_wan_executable_preflight_policy.c").read_text()
 
 
 def braced_body(source, opening):
@@ -129,27 +129,33 @@ require(
     "normal PPPoE-MWAN startup must preflight the absolute PPPD executable before state cleanup",
 )
 
-# The RC path must preflight the absolute daemon before stopping the current
-# pppd set or rotating the callback token. mwan.sh's own check is too late to
-# protect the old live session because RC invokes it only after those steps.
+# Validate both production executables before RC tears down the old session.
+# PPPD is used by every non-L2TP WAN PPP launch; the packaged mwan.sh script is
+# additionally required when PPPoE multi-WAN mode delegates peer startup.
 wan_ppp_launch = function_body(PPP, "launch_wan_pppd_locked(int unit, int wan_proto,")
-rc_pppd_preflight = 'ppp_wan_pppd_preflight_status("/usr/sbin/pppd")'
-rc_preflight_pos = wan_ppp_launch.index(rc_pppd_preflight)
+rc_pppd_preflight = 'ppp_wan_executable_preflight_status("/usr/sbin/pppd")'
+rc_mwan_preflight = 'ppp_wan_executable_preflight_status("/usr/bin/mwan.sh")'
+rc_pppd_pos = wan_ppp_launch.index(rc_pppd_preflight)
+rc_mwan_pos = wan_ppp_launch.index(rc_mwan_preflight)
 rc_stop_pos = wan_ppp_launch.index("kill_services(svcs_pppd, 5, 1)")
 rc_generation_pos = wan_ppp_launch.index(
     "ppp_wan_session_generation_change(&callback_generation)"
 )
 require(
-    '#include "ppp_wan_pppd_preflight_policy.h"' in PPP
-    and 'if (wan_proto != IPV4_WAN_PROTO_L2TP)' in wan_ppp_launch[
-        max(0, rc_preflight_pos - 220):rc_pppd_preflight and rc_preflight_pos
-    ]
-    and rc_preflight_pos < rc_stop_pos < rc_generation_pos
-    and 'if (saved_errno != 0)' in wan_ppp_launch[rc_preflight_pos:rc_stop_pos]
-    and 'errno = saved_errno;' in wan_ppp_launch[rc_preflight_pos:rc_stop_pos]
-    and 'return -1;' in wan_ppp_launch[rc_preflight_pos:rc_stop_pos]
-    and "PPPD regular executable preflight rejects missing, non-regular and non-executable paths: PASS" in PPPD_PREFLIGHT_TEST,
-    "RC must validate the absolute PPPD executable before any old-session stop or callback-generation change",
+    '#include "ppp_wan_executable_preflight_policy.h"' in PPP
+    and 'if (wan_proto != IPV4_WAN_PROTO_L2TP)' in
+        wan_ppp_launch[max(0, rc_pppd_pos - 220):rc_pppd_pos]
+    and 'if (wan_proto != IPV4_WAN_PROTO_L2TP && launch_mode->multiwan_enabled)' in
+        wan_ppp_launch[max(0, rc_mwan_pos - 260):rc_mwan_pos]
+    and rc_pppd_pos < rc_mwan_pos < rc_stop_pos < rc_generation_pos
+    and 'if (saved_errno != 0)' in wan_ppp_launch[rc_pppd_pos:rc_mwan_pos]
+    and 'errno = saved_errno;' in wan_ppp_launch[rc_pppd_pos:rc_mwan_pos]
+    and 'return -1;' in wan_ppp_launch[rc_pppd_pos:rc_mwan_pos]
+    and 'if (saved_errno != 0)' in wan_ppp_launch[rc_mwan_pos:rc_stop_pos]
+    and 'errno = saved_errno;' in wan_ppp_launch[rc_mwan_pos:rc_stop_pos]
+    and 'return -1;' in wan_ppp_launch[rc_mwan_pos:rc_stop_pos]
+    and "WAN PPP launcher preflight rejects missing, non-regular and non-executable paths: PASS" in WAN_EXECUTABLE_PREFLIGHT_TEST,
+    "RC must preflight PPPD and the optional PPPoE-MWAN launcher before old-session stop or callback-generation change",
 )
 
 # Distinguish expected PPP disappearance from a real inspection failure.

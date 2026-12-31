@@ -1,17 +1,17 @@
-#ifndef PPP_WAN_PPPD_PREFLIGHT_POLICY_H
-#define PPP_WAN_PPPD_PREFLIGHT_POLICY_H
+#ifndef PPP_WAN_EXECUTABLE_PREFLIGHT_POLICY_H
+#define PPP_WAN_EXECUTABLE_PREFLIGHT_POLICY_H
 
 #include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 /*
- * Check the exact executable used by the WAN PPP launcher. Follow symlinks
+ * Check the executable used by the WAN PPP launcher. Follow symlinks
  * like test -f/-x, but reject directories and other non-regular objects.
  * Return zero on success and a positive errno value on failure.
  */
 static inline int
-ppp_wan_pppd_preflight_status(const char *path)
+ppp_wan_executable_preflight_status(const char *path)
 {
 	struct stat status;
 

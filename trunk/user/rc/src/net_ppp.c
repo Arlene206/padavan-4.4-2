@@ -38,7 +38,7 @@
 #include "vpn_server_lifecycle_lock.h"
 #include "route_status_policy.h"
 #include "ppp_options_file.h"
-#include "ppp_wan_pppd_preflight_policy.h"
+#include "ppp_wan_executable_preflight_policy.h"
 #include "ppp_wan_option_policy.h"
 #include "wan_ifname_policy.h"
 #include "ppp_option_value_policy.h"
@@ -1613,10 +1613,25 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	 * check immediately before launch, but it runs after this lifecycle gate.
 	 */
 	if (wan_proto != IPV4_WAN_PROTO_L2TP) {
-		saved_errno = ppp_wan_pppd_preflight_status("/usr/sbin/pppd");
+		saved_errno = ppp_wan_executable_preflight_status("/usr/sbin/pppd");
 		if (saved_errno != 0) {
 			logmessage(LOGNAME,
 				   "refusing WAN PPP launch because /usr/sbin/pppd is not a regular executable (errno=%d)",
+				   saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+	}
+
+	/*
+	 * Multi-WAN startup also depends on the packaged shell orchestrator. Check
+	 * the exact command path before replacing a currently working PPP session.
+	 */
+	if (wan_proto != IPV4_WAN_PROTO_L2TP && launch_mode->multiwan_enabled) {
+		saved_errno = ppp_wan_executable_preflight_status("/usr/bin/mwan.sh");
+		if (saved_errno != 0) {
+			logmessage(LOGNAME,
+				   "refusing PPPoE-MWAN launch because /usr/bin/mwan.sh is not a regular executable (errno=%d)",
 				   saved_errno);
 			errno = saved_errno;
 			return -1;

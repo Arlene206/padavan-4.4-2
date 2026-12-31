@@ -1,12 +1,13 @@
-## Latest continuation handoff — 2026-12-31 (RC-side PPPD preflight before session replacement)
+## Latest continuation handoff — 2026-12-31 (Preflight both WAN PPP launch executables)
 
-- Parent `main`: `2910848e1c9117eea405839cada7db3ec85d4e37`; this atomic commit adds C PPPD preflight, its regression, source-contract and CI wiring (result SHA: THIS COMMIT).
-- Confirmed cross-layer gap: `mwan.sh` already rejects absent/non-regular/non-executable `/usr/sbin/pppd`, but RC used to stop existing PPPD and rotate the callback generation before invoking that helper. Therefore the shell preflight did not preserve the currently working WAN session when PPPD was missing.
-- `net_ppp.c` now checks the actual absolute pppd path for every non-L2TP PPP launch after read-only config validation and before any PPPD stop or callback-generation change. The reusable helper follows symlinks (same as shell `-f/-x`), requires a regular file, and requires execute access. L2TP remains exempt because its launch path is not pppd. The shell-side last-moment check and cleanup-only path remain unchanged.
-- Added `ppp_wan_pppd_preflight_policy.h` and `tests/ppp_wan_pppd_preflight_policy.c`; the test covers executable, non-executable, directory, missing path, executable symlink, NULL and empty input. `wan-route-status.yml` now compiles/runs this test with GNU89, Werror, ASan and UBSan. `check_pppoe_mwan_status.py` checks RC preflight < previous PPPD stop < callback generation update and the new regression label.
-- No local shell/C/Python test execution is claimed. Check exact-head push Actions for this SHA, especially WAN route status, PPPoE-MWAN lifecycle, WAN DHCP callback, Process lifecycle, XY-C1 firmware validation and AI handoff. PENDING means continue other independent tasks; inspect actual failed job logs if any.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
-- First next task after CI review: audit a separate PPPoE-MWAN lifecycle edge (do not repeat the completed PPPD shell or RC preflight work).
+- Parent `main`: `2e9742b13c3e25d2652141b181f98f911399d82d`; this atomic commit generalizes the executable policy and checks the packaged PPPoE-MWAN launcher as well as PPPD (result SHA: THIS COMMIT).
+- The preceding RC-side PPPD guard closed the first lifecycle gap, but review found the multi-WAN branch also calls `/usr/bin/mwan.sh` only after existing PPPD teardown and callback-generation change. The PPPoE package Makefile installs this helper with `INSTALL_BIN`; if the installed path is absent or malformed, the old WAN was still lost.
+- `net_ppp.c` now checks the absolute `/usr/sbin/pppd` path for all non-L2TP WAN PPP modes, and additionally checks `/usr/bin/mwan.sh` for non-L2TP multi-WAN mode. Both require a regular file and execute access (symlinks are followed like shell `-f/-x`). Both checks occur before any prior-session stop or callback-generation change. The shell helper retains its last-moment PPPD check and cleanup-only remains unchanged.
+- Generic helper/test paths are `ppp_wan_executable_preflight_policy.h` and `tests/ppp_wan_executable_preflight_policy.c`. The WAN route workflow compiles/runs the regression with GNU89/Werror/ASan/UBSan; `check_pppoe_mwan_status.py` asserts the PPPD and conditional `mwan.sh` guards/order and requires the C regression label.
+- Previous exact-head `2e9742b13c3e25d2652141b181f98f911399d82d`: WAN DHCP #52925121571 PASS and Process lifecycle #52925121556 PASS; WAN route #52925121858 and XY-C1 #52925121800 were in progress at last poll. Query exact-head push runs for THIS COMMIT; do not wait on PENDING jobs before progressing.
+- No full checkout, firmware artifact or hardware/router validation is claimed. The previous C policy test was compiled and run in an isolated host scratch directory, not in a full firmware checkout.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Next independent task: continue the PPPoE-MWAN RC/shell lifecycle audit after exact-head results; do not repeat the already addressed PPPD/helper executable-preflight checks.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
