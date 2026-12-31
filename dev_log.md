@@ -1,3 +1,11 @@
+## 2026-12-30 — PPP custom-option lifecycle and reconnect policy
+
+- Code snapshot: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`.
+- Blocked custom `nodetach`, `-detach`, and `updetach` to ensure pppd detaches promptly when launched through synchronous RC `eval()`.
+- Added raw/quoted-token regression coverage and workflow source assertions for option-table definitions, pppd detach logic, and synchronous child waiting.
+- RC-generated reconnect controls also protected: persist, nopersist, maxfail, holdoff.
+- Actions for this exact SHA: PPP option value policy: failure (run 52872036260)
+
 ## 2026-12-30 — PPP daemon lifecycle options
 
 - Code SHA: `826a232aee7c461f28cb6c81ddb6350f95330604`.

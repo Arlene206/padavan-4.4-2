@@ -21,25 +21,25 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` before this handoff commit: `826a232aee7c461f28cb6c81ddb6350f95330604`.
+- `main` before this handoff commit: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Writes use complete Git trees and non-force `main` ref updates with `expected_sha`; no force-push.
-- Startup restoration/branch-state audit for this handoff was performed once; don't repeat it unless the branch state moves.
+- Branch writes are complete-tree, atomic commits followed by expected-SHA non-force ref updates.
+- Startup recovery and branch audit were completed once for this session; do not repeat unless refs have changed.
 ## Active task
-- Current security slice: custom PPPD options remain constrained by `ppp_option_value_policy.h` for WAN and VPN clients.
-- Existing coverage blocks credential/identity and secrets-file overrides, PPP command/plugin/device overrides, MPPE/MPPC policy changes, resolver opt-in changes, and the IPCP wildcard remote-identity path.
-- Latest lifecycle correction blocks `nodetach`, `-detach`, and `updetach`: those flags prevent `pppd` from detaching promptly, while the RC launcher uses synchronous `eval()` and waits for the child. A custom option could otherwise hold the caller until the link comes up or indefinitely.
-- Regression coverage includes plain, quoted, and split-quoted forms plus a comment pass-through case. The PPP workflow checks the option table, pppd detach condition, and synchronous wait implementation.
-- Code snapshot for the above: `826a232aee7c461f28cb6c81ddb6350f95330604`.
+- PPP custom option security is enforced centrally for WAN and VPN writers: secrets/credentials and peer identity, PPP command/plugin/channel/device controls, CCP/MPPE/MPPC, peer DNS opt-in, and the IPCP wildcard remote-identity side channel are protected.
+- The current lifecycle slice rejects `nodetach`, `-detach`, and `updetach`: otherwise a custom config can suppress/delay pppd daemonization while RC's synchronous `eval()` waits for the child, blocking startup.
+- Lifecycle regression coverage includes raw and quoted forms; the CI source contract binds the policy to pppd's option table, `main.c` detach condition, and the shared synchronous wait implementation.
+- RC-generated reconnect controls also blocked in custom text: `persist`, `nopersist`, `maxfail`, `holdoff`. The workflow checks that the generated settings still exist and are covered.
+- Code snapshot for this handoff: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`.
 ## Verification boundary
-- Actions observed for `826a232aee7c461f28cb6c81ddb6350f95330604`: GitHub Actions Workflow File Size Guard: success (run 52871483779); AI handoff documentation contract: success (run 52871483791); PPP option value policy: success (run 52871483805)
-- The C regression binary is built and run by the PPP policy workflow; do not claim a test pass until that exact SHA's run is complete and successful.
-- Hardware/router firmware builds and live WAN/VPN interoperability have not been demonstrated by this handoff; keep the roadmap items PARTIAL until those validations exist.
+- Actions for exact code SHA `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`: PPP option value policy: failure (run 52872036260)
+- Do not claim regression PASS until the PPP policy workflow for the code SHA is completed successfully.
+- No hardware/router firmware build or live WAN/VPN interoperability result is asserted here.
 ## Exact first action for the next GPT
-1. Fetch the current `main` ref and check whether it still contains `826a232aee7c461f28cb6c81ddb6350f95330604` as an ancestor; other GPT sessions may have advanced it.
-2. Check Actions for `826a232aee7c461f28cb6c81ddb6350f95330604` and for the new handoff commit. If the PPP policy job failed, inspect its failing step/log and fix the contract or test before continuing.
-3. After PASS, continue the PPP options audit with authentication negotiation flags (`auth`/`noauth` and PAP/CHAP refusal/require flags); only block options that demonstrably override RC-owned policy or weaken peer validation.
-4. Keep each fix atomic: source + regression test + workflow contract, complete tree/commit, expected-SHA main update, then exact-SHA Actions check.
+1. Refresh `main` and inspect Actions for the code SHA recorded above and the latest handoff commit. Other concurrent sessions may have advanced `main`.
+2. Resolve any PPP policy or workflow-size failure from its exact failing job log; do not rerun blindly or infer PASS from PENDING.
+3. After PASS, audit PPP authentication negotiation options (`auth`/`noauth`, PAP/CHAP/MSCHAP/EAP require/refuse flags) against RC-generated settings. Only block options that demonstrably bypass or weaken RC-owned policy.
+4. Continue with one atomic source + regression + workflow-contract commit at a time; verify each exact SHA.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile relevant PENDING-to-PASS/FAIL transitions and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.
