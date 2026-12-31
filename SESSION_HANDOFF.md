@@ -20,32 +20,26 @@ Continue with a bounded audit of PID 1's `start_services_once()` startup rollbac
 This repository is one continuing development stream across GPT conversations. Resume from live Git history and this checkpoint; do not repeat completed audits or ask the user to choose the next task. Use one atomic main commit per logical source/test slice. For multi-file work, create all blobs, one complete Git tree and one commit, then move main with a non-forced expected-SHA compare-and-swap. Before context exhaustion, finish the current safe slice, validate its exact SHA as far as Actions permit, and leave an accurate handoff.
 
 ## Current repository state
-
-- Repository: `Arlene206/padavan-4.4-2`; live main at checkpoint: `f286495ca3928a3d3638df413906db037bb78e10`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only. Startup recovery and branch audit were completed once; do not repeat them.
-- Preserve GNU89, MIPS/uClibc ABI, Linux 4.4 compatibility, board support, startup ordering and fail-closed semantics.
-- Whole-repository module status and historical evidence are in `REFACTOR_ROADMAP.md`. Physical-router L4 is NOT VERIFIED.
-
+- Repository: `Arlene206/padavan-4.4-2`.
+- `main` before this handoff commit: `826a232aee7c461f28cb6c81ddb6350f95330604`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Writes use complete Git trees and non-force `main` ref updates with `expected_sha`; no force-push.
+- Startup restoration/branch-state audit for this handoff was performed once; don't repeat it unless the branch state moves.
 ## Active task
-
-### Completed security slice — PPPD custom plugin loading blocked
-
-- Production policy: `trunk/user/rc/src/ppp_option_value_policy.h` now rejects custom `plugin` directives after serialization/PPPD-compatible token decoding. The PPPD option table marks plugin loading privileged; its loader dynamically loads the object and invokes its initialization function.
-- Regression: `trunk/user/rc/src/tests/ppp_option_value_policy.c` covers direct, equals, quote-fragment and quoted option names, plus escaped lookalikes and comment text.
-- Workflow: `.github/workflows/ppp-option-value-policy.yml` verifies the forbidden-option list, test presence, actual PPPD plugin loader and trusted generated-plugin ordering.
-- Commit: `f286495ca3928a3d3638df413906db037bb78e10`; exact PPP option policy Action #52855465682 PASS. Do not reopen this completed slice without a new failing test or source evidence.
-
+- Current security slice: custom PPPD options remain constrained by `ppp_option_value_policy.h` for WAN and VPN clients.
+- Existing coverage blocks credential/identity and secrets-file overrides, PPP command/plugin/device overrides, MPPE/MPPC policy changes, resolver opt-in changes, and the IPCP wildcard remote-identity path.
+- Latest lifecycle correction blocks `nodetach`, `-detach`, and `updetach`: those flags prevent `pppd` from detaching promptly, while the RC launcher uses synchronous `eval()` and waits for the child. A custom option could otherwise hold the caller until the link comes up or indefinitely.
+- Regression coverage includes plain, quoted, and split-quoted forms plus a comment pass-through case. The PPP workflow checks the option table, pppd detach condition, and synchronous wait implementation.
+- Code snapshot for the above: `826a232aee7c461f28cb6c81ddb6350f95330604`.
 ## Verification boundary
-
-- Exact `f286495ca3928a3d3638df413906db037bb78e10`: PPP option policy #52855465682 PASS; Process inventory #52855465634 PASS; AP/router #52855465678 PASS; workflow size guard #52855465657 PASS; AI handoff docs #52855465705 PASS; HTTPD #52855465736 PASS; VPN lifecycle #52855465660 PASS; WAN route status #52855465734 PASS.
-- Exact-SHA Process lifecycle umbrella #52855465695, XY-C1 firmware #52855465628 and Wireless DBDC #52855465679 were still IN_PROGRESS at the last poll. NVRAM transaction boundary audit #52855465759 was CANCELLED. Recheck those existing runs before starting another overlapping equivalent job; pending CI is not a gate on independent work.
-- No local toolchain build or physical-router test was run in this pass. The PPP host compilation/sanitizer execution above was performed by GitHub Actions. Firmware L3 and hardware L4 are not claimed.
-
+- Actions observed for `826a232aee7c461f28cb6c81ddb6350f95330604`: GitHub Actions Workflow File Size Guard: success (run 52871483779); AI handoff documentation contract: success (run 52871483791); PPP option value policy: success (run 52871483805)
+- The C regression binary is built and run by the PPP policy workflow; do not claim a test pass until that exact SHA's run is complete and successful.
+- Hardware/router firmware builds and live WAN/VPN interoperability have not been demonstrated by this handoff; keep the roadmap items PARTIAL until those validations exist.
 ## Exact first action for the next GPT
-
-1. Continue the PPPD custom-option trust-boundary review without re-auditing the completed `plugin` fix. Trace where `tty_options` (`init`, `connect`, `disconnect`, `welcome`, `pty`, `socket`) are registered and whether they can execute through the firmware's PPPoE/PPTP/L2TP channel selection. Distinguish parsed-but-inert tty options from active command execution. Only add a deny rule if an actual production execution path is confirmed; preserve intended serial/USB-modem compatibility and add GNU89 regressions plus an exact source-contract check.
-2. Keep the backup branch frozen. Continue the required modify → test → atomic commit → exact-SHA Actions loop; work on independent items while unrelated Actions are pending.
-
+1. Fetch the current `main` ref and check whether it still contains `826a232aee7c461f28cb6c81ddb6350f95330604` as an ancestor; other GPT sessions may have advanced it.
+2. Check Actions for `826a232aee7c461f28cb6c81ddb6350f95330604` and for the new handoff commit. If the PPP policy job failed, inspect its failing step/log and fix the contract or test before continuing.
+3. After PASS, continue the PPP options audit with authentication negotiation flags (`auth`/`noauth` and PAP/CHAP refusal/require flags); only block options that demonstrably override RC-owned policy or weaken peer validation.
+4. Keep each fix atomic: source + regression test + workflow contract, complete tree/commit, expected-SHA main update, then exact-SHA Actions check.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile relevant PENDING-to-PASS/FAIL transitions and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.

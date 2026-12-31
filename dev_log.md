@@ -1,3 +1,11 @@
+## 2026-12-30 — PPP daemon lifecycle options
+
+- Code SHA: `826a232aee7c461f28cb6c81ddb6350f95330604`.
+- Rejected custom PPPD `nodetach`, `-detach`, and `updetach`; these can prevent the synchronous RC launcher from returning promptly.
+- Added regression cases for raw and quoted tokens, with comments retained as inert text.
+- PPP workflow now checks the pppd option-table definitions, detach condition, and synchronous wait path.
+- Actions at this SHA: GitHub Actions Workflow File Size Guard: success (run 52871483779); AI handoff documentation contract: success (run 52871483791); PPP option value policy: success (run 52871483805)
+
 ## 2026-12-30 — Verify firmware-update service snapshot/rollback coverage
 
 - Compared `stop_services_internal(0, 0)` hooks with `firmware_update_snapshot_background_services()`, snapshot enum slots, and `firmware_update_restore_background_services()`. The regular service stop set is represented in the complete snapshot; separately stopped VPN endpoints, UPnP, USB printer group and PPPoE relay have explicit snapshot and restore paths.
