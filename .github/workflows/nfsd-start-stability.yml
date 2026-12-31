@@ -213,6 +213,13 @@ jobs:
           assert "func_process_presence nfsd" in stop
           assert "func_snapshot_processes" in stop
           assert "func_process_identity_matches" in script
+          identity = function_body(script, "func_process_identity_start_time()")
+          assert identity.count('func_process_uid_status "$process_pid"') == 2
+          assert '$1 == "Uid:"' in script
+          assert '$2 !~ /^[0-9]+$/' in script
+          assert '$3 !~ /^[0-9]+$/' in script
+          assert "NFS process inventory rejects non-root daemon-name spoofing: PASS" in lifecycle_test
+          assert "NFS process inventory treats malformed UID status as UNKNOWN: PASS" in lifecycle_test
           assert "func_signal_snapshot TERM rpc.mountd" in stop
           assert "func_signal_snapshot 2 nfsd" in stop
           assert "func_signal_snapshot 9 rpc.mountd" in stop

@@ -119,6 +119,42 @@ func_mount_if_needed()
 	esac
 }
 
+# A matching comm value alone is not a daemon identity: unprivileged callers
+# can set it with PR_SET_NAME. The NFS kernel threads and RPC daemons run with
+# real/effective UID 0; a malformed status record is UNKNOWN, not absence.
+func_process_uid_status()
+{
+	local process_pid="$1"
+	local process_dir="$proc_root/$process_pid"
+	local uid_pair
+
+	case "$process_pid" in
+		""|*[!0-9]*) return 2 ;;
+	esac
+	[ -d "$process_dir" ] || return 1
+	if ! uid_pair=$(awk '
+		$1 == "Uid:" {
+			if (NF != 5 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ ||
+			    $4 !~ /^[0-9]+$/ || $5 !~ /^[0-9]+$/)
+				exit 2
+			printf "%s %s\\n", $2, $3
+			found = 1
+			exit
+		}
+		END {
+			if (!found)
+				exit 2
+		}
+	' "$process_dir/status"); then
+		[ ! -d "$process_dir" ] && return 1
+		return 2
+	fi
+	set -- $uid_pair
+	[ "$#" -eq 2 ] || return 2
+	[ "$1" = "0" ] && [ "$2" = "0" ] && return 0
+	return 1
+}
+
 # Return 0 when a matching process is running, 1 when absent and 2 when
 # procfs cannot provide a complete answer. UNKNOWN must never authorize
 # destructive NFS state reset, export withdrawal, or pseudo-filesystem unmount.
@@ -212,10 +248,18 @@ func_process_identity_start_time()
 	local process_pid="$1"
 	local wanted_name="$2"
 	local process_dir="$proc_root/$process_pid"
-	local start_time_before start_time_after start_status process_comm process_comm_after
+	local start_time_before start_time_after start_status process_comm process_comm_after uid_status
 
 	case "$process_pid" in
 		""|*[!0-9]*) return 2 ;;
+	esac
+
+	func_process_uid_status "$process_pid"
+	uid_status=$?
+	case "$uid_status" in
+		0) ;;
+		1) return 1 ;;
+		*) return 2 ;;
 	esac
 
 	if start_time_before=$(func_process_start_time "$process_pid"); then
@@ -253,6 +297,16 @@ func_process_identity_start_time()
 	fi
 	[ -n "$process_comm_after" ] || return 2
 	[ "$process_comm_after" = "$process_comm" ] || return 2
+
+	# Recheck ownership after the trailing comm/stat sample so a process that
+	# drops privileges during identity collection is not accepted as a daemon.
+	func_process_uid_status "$process_pid"
+	uid_status=$?
+	case "$uid_status" in
+		0) ;;
+		1) return 1 ;;
+		*) return 2 ;;
+	esac
 
 	printf '%s\n' "$start_time_before"
 	return 0

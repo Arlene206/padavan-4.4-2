@@ -39,6 +39,7 @@ write_proc_entry()
 	process_name=$2
 	mkdir -p "$PROC_ROOT/$process_pid"
 	printf '%s\n' "$process_name" > "$PROC_ROOT/$process_pid/comm"
+	printf 'Name:\t%s\nUid:\t0\t0\t0\t0\n' "$process_name" > "$PROC_ROOT/$process_pid/status"
 	printf '%s (%s) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 12345\n' \
 		"$process_pid" "$process_name" > "$PROC_ROOT/$process_pid/stat"
 }
@@ -229,6 +230,7 @@ mark_running_process()
 	: > "$state_file"
 	mkdir -p "$PROC_ROOT/$process_pid"
 	printf '%s\n' "$process_name" > "$PROC_ROOT/$process_pid/comm"
+	printf 'Name:\t%s\nUid:\t0\t0\t0\t0\n' "$process_name" > "$PROC_ROOT/$process_pid/status"
 	printf '%s (%s) %s 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 12345\n' \
 		"$process_pid" "$process_name" "$process_state" > "$PROC_ROOT/$process_pid/stat"
 }
@@ -473,6 +475,60 @@ for dead_state in Z X x; do
 	}
 done
 echo "NFS zombie/dead procfs tasks are absent and excluded from signal snapshots: PASS"
+
+# PR_SET_NAME allows any process to spoof comm. A non-root lookalike must
+# neither satisfy the daemon presence check nor enter a signal snapshot.
+reset_fixture
+mark_running_process rpc.mountd
+printf 'Name:\trpc.mountd\nUid:\t1000\t1000\t1000\t1000\n' > "$PROC_ROOT/124/status"
+if (
+	set +e
+	. "$tmp_dir/nfsd-functions.sh"
+	func_process_presence rpc.mountd
+) > "$tmp_dir/nonroot-presence.out"; then
+	nonroot_presence_status=0
+else
+	nonroot_presence_status=$?
+fi
+[ "$nonroot_presence_status" -eq 1 ] && [ ! -s "$tmp_dir/nonroot-presence.out" ] || {
+	echo "NFS process inventory accepted a non-root daemon-name spoof (status=$nonroot_presence_status)" >&2
+	exit 1
+}
+if (
+	set +e
+	. "$tmp_dir/nfsd-functions.sh"
+	nonroot_snapshot=$(func_snapshot_processes rpc.mountd) || exit $?
+	[ -z "$nonroot_snapshot" ] || exit 1
+	func_signal_snapshot TERM rpc.mountd "$nonroot_snapshot"
+); then
+	:
+else
+	nonroot_signal_status=$?
+	echo "NFS process inventory failed to ignore a non-root daemon-name spoof (status=$nonroot_signal_status)" >&2
+	exit 1
+fi
+assert_no_command kill
+echo "NFS process inventory rejects non-root daemon-name spoofing: PASS"
+
+# An unreadable or malformed Uid record is UNKNOWN and blocks signalling.
+reset_fixture
+mark_running_process rpc.mountd
+printf 'Name:\trpc.mountd\nUid:\t0\tinvalid\t0\t0\n' > "$PROC_ROOT/124/status"
+if (
+	set +e
+	. "$tmp_dir/nfsd-functions.sh"
+	func_process_presence rpc.mountd
+) > "$tmp_dir/malformed-uid-presence.out"; then
+	malformed_uid_status=0
+else
+	malformed_uid_status=$?
+fi
+[ "$malformed_uid_status" -eq 2 ] && [ ! -s "$tmp_dir/malformed-uid-presence.out" ] || {
+	echo "NFS process inventory treated malformed Uid status as safe (status=$malformed_uid_status)" >&2
+	exit 1
+}
+assert_no_command kill
+echo "NFS process inventory treats malformed UID status as UNKNOWN: PASS"
 
 # An accessible empty directory is not a valid procfs inventory.
 reset_fixture
