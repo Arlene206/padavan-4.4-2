@@ -1001,13 +1001,13 @@ jobs:
               "returnwan_start_abort_with_error_state(status);", full_wan_restore_guard
           )
           full_wan_bridge_mode = full_wan_restart_compact.index(
-              "status=config_soft_bridge_lan(switch_bridge_mode);", full_wan_restore_guard
+              "status=config_soft_bridge_lan(switch_bridge_mode);", full_wan_vlan
           )
           full_wan_start = full_wan_restart_compact.index(
               "wan_start_status=start_wan_with_remote_service_status(&wan_remote_service_status);", full_wan_bridge_mode
           )
-          assert full_wan_vlan < full_wan_restore < full_wan_restore_guard
-          assert full_wan_restore_guard < full_wan_restore_return < full_wan_bridge_mode < full_wan_start
+          assert full_wan_vlan < full_wan_bridge_mode < full_wan_restore < full_wan_restore_guard
+          assert full_wan_restore_guard < full_wan_restore_return < full_wan_start
           full_wan_errno_capture = full_wan_restart_compact.index(
               "wan_start_errno=errno;", full_wan_start
           )
