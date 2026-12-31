@@ -1,3 +1,8 @@
+## 2027-01-01 — update WAN firewall startup contract for coherent selectors
+
+- Exact ED386 SHA `ed386489cd31ed96d9222cbdfc22e306d0a77728`: WAN DHCP #53032340315 PASS (including snapshot GNU89/`-Werror`/ASan/UBSan); USB modem #53032340333 PASS; Firewall Startup #53032340332 PASS; AI handoff #53032340477 PASS. WAN route #53032340328 and XY-C1 #53032340285 FAIL at the same stale assertion in `check_wan_firewall_status.py`, which expected protocol and ifname separate reads in `start_wan_internal()`; Process #53032340412 remained IN_PROGRESS at last query.
+- Updated the WAN firewall contract to require the reset-failure latch before global setup, then one checked protocol/interface snapshot and parse before per-unit activation. It now explicitly rejects reintroduction of the removed separate ifname getter. XY-C1's Build, TRX and artifact upload were SKIPPED on ED386, so no firmware L3 validation is claimed. No product C changed in this checker-only commit.
+ 
 ## 2027-01-01 — align extracted WAN protocol parser and snapshot status checker
 
 - Base main: `0189ab58bfa8b2c1fc91045fc1bf2c92987deeca`. WAN DHCP #53032014251 PASSed, including the new GNU89/`-Werror`/ASan/UBSan WAN startup snapshot regression. The WAN route checker still demanded protocol comparisons directly inside `get_wan_unit_proto_checked_status()`, but the production parser deliberately delegates to the shared `wan_ipv4_startup_protocol_parse()`; updated the checker to verify the checked text read and the five-protocol whitelist plus unknown-value rejection in that shared helper.

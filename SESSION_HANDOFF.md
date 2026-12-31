@@ -19,17 +19,15 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Active task
 
-1. Clear the two follow-on exact-head checker failures on `0189ab58bfa8b2c1fc91045fc1bf2c92987deeca`: `check_wan_vlan_setup.py` must validate the protocol whitelist in the extracted shared parser instead of demanding duplicate inline comparisons; `check_modem_wan_start_status.py` must match the actual whitespace-normalized first-error call in the new snapshot failure block.
-2. Recheck exact-head Actions. On `0189ab58bfa8b2c1fc91045fc1bf2c92987deeca`, WAN DHCP #53032014251 PASSed including the GNU89/`-Werror`/ASan/UBSan WAN snapshot test; WAN route #53032014236 failed only the extracted-parser contract; USB modem #53032014248, Firewall #53032014408 and Process #53032014273 failed the new checker at its whitespace-sensitive snapshot aggregation assertion; AI handoff #53032014207 PASSed. XY-C1 #53032014414 was still running with Build, TRX and artifact steps in progress at last inspection.
-3. Then implement the independent MAN MTU consistency slice: `launch_wanx()` currently reads `man_mtu` outside the existing transactional snapshot of MAN IP/netmask and LAN IP/netmask. Add `man_mtu` to that same checked tuple, cover it with regression/source assertions, and recheck Actions. Do not reopen completed LAN/DNSMasq/WINS or iperf3 work.
+1. Implement and regression-test the audited MAN MTU/NVRAM-generation fix. `launch_wanx()` currently reads `wanN_man_mtu` separately from its MAN IP/netmask and LAN IP/netmask transaction. Add optional fifth-field capture/strict parse, cover all five read failures and transaction-close failure, and update both source checkers.
+2. Before declaring the current WAN startup snapshot slice green, clear the stale check in `check_wan_firewall_status.py`: the source now latches reset-stage protocol failure and reads protocol/interface in `wan_ipv4_startup_snapshot_read()`, not via separate getters inside the start function. Exact ED386 WAN DHCP, USB modem and Firewall workflows PASS; WAN route and XY-C1 both failed this stale contract; Process was IN_PROGRESS, AI handoff PASS.
+3. Verify all affected exact-head Actions for the MAN MTU commit. XY-C1 Build, TRX verification and artifact upload must all PASS for L3; physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Product-source SHA `628acd7b04eec01309a1ff2c7800a550f42b64cc` remains unchanged. On checker-only main SHA `0189ab58bfa8b2c1fc91045fc1bf2c92987deeca`: WAN DHCP #53032014251 PASS (including GNU89/`-Werror`/ASan/UBSan WAN startup snapshot regression); WAN route #53032014236 FAIL at `check_wan_vlan_setup.py` because the protocol whitelist was moved into the shared parser but the checker still requires inline comparisons; USB modem #53032014248, Firewall #53032014408 and Process #53032014273 FAIL at `check_modem_wan_start_status.py` due a whitespace-sensitive assertion for the direct `nvram_status` aggregation; AI handoff #53032014207 PASS. The listed MiniUPnP, 802.1x, HTTPD and workflow-size checks PASS.
-- XY-C1 #53032014414 was IN_PROGRESS at the last query; its Build XY-C1, TRX verification and artifact upload steps were also IN_PROGRESS, not yet validated. Physical-router L4 remains NOT VERIFIED.
+- Exact checker-only main SHA `ed386489cd31ed96d9222cbdfc22e306d0a77728`: WAN DHCP #53032340315 PASS, including the WAN IPv4 snapshot GNU89/`-Werror`/ASan/UBSan test; USB modem #53032340333 PASS; Firewall Startup #53032340332 PASS; AI handoff #53032340477 PASS. WAN route #53032340328 FAIL and XY-C1 #53032340285 FAIL at the same stale `check_wan_firewall_status.py` contract demanding removed standalone protocol/ifname getters. XY-C1 Build XY-C1, TRX verification and artifact upload were all SKIPPED. Process lifecycle #53032340412 was still IN_PROGRESS at last query (not yet PASS/FAIL).
+- Product-source baseline `628acd7b04eec01309a1ff2c7800a550f42b64cc` unchanged on ED386. This checker fix is pending exact-head CI. The next product-source change adds MAN MTU to the same checked tuple as MAN/LAN IPv4 identity. Physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
-
 
 ## Mandatory handoff checkpoint
 
@@ -68,7 +66,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions after the next main commit. Confirm the corrected WAN reset-protocol and snapshot-first-error contracts pass, then continue with the MAN MTU tuple consistency change if no new blocker is revealed.
-2. Recheck XY-C1 #53032014414 by exact head: Build, TRX and artifact were still running at the last inspection. Record L3 only if the exact-source build, TRX verification and artifact upload complete successfully; never bypass firmware-input detection.
+1. Inspect exact-head Actions for the MAN MTU snapshot change. Confirm the new five-field host regression, snapshot checker, modem checker and updated WAN-firewall checker all pass; triage any first failure.
+2. Recheck XY-C1 on the latest source SHA. Build XY-C1, TRX verification and artifact upload must all PASS to support L3; a queued or skipped build is not validation.
 3. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Physical-router L4 remains NOT VERIFIED without hardware evidence.
-

@@ -1345,45 +1345,62 @@ for signature, label in (
 
 print("WAN firewall rebuild fail-closed protocol gates, PPP recovery and runtime-state clear: PASS")
 
-# WAN startup must preserve protocol-read errors and must not configure an
-# interface when a required unit protocol cannot be read.
+# WAN startup protocol and interface identity are read as one checked
+# tuple. A reset-stage failure is latched before global setup; a per-unit
+# transaction/read/parse failure must abort that unit before interface setup.
 wan_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
 wan_start_code = " ".join(wan_start.split())
-start_proto_read = "nvram_status = get_wan_unit_proto_checked_status(unit, &wan_proto)"
-start_proto_read_at = wan_start_code.find(start_proto_read)
-start_proto_error_gate = wan_start_code.find(
-    "if (nvram_status != 0)", start_proto_read_at
-)
-require(start_proto_read_at >= 0 and
-        start_proto_error_gate > start_proto_read_at and
-        "wan_start_status = rc_first_service_start_status( wan_start_status, nvram_status)" in wan_start_code and
-        "cannot read configured protocol" in wan_start_code and
-        start_proto_error_gate <
-        wan_start_code.find("ifname_status = get_wan_unit_value_copy_status( unit, \"ifname\", wan_ifname_nvram, sizeof(wan_ifname_nvram))") and
-        "wan_proto = get_wan_proto(unit);" not in wan_start_code,
-        "WAN startup must fail closed on protocol read errors before interface setup")
+reset_gate = "if (wan_vars_reset_status != 0)"
+reset_gate_at = wan_start_code.find(reset_gate)
+sysctl_setup_at = wan_start_code.find("sysctl_status = set_tcp_syncookies(")
+require(reset_gate_at >= 0 and sysctl_setup_at > reset_gate_at and
+        "wan_start_status = wan_vars_reset_status;" in wan_start_code and
+        "return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);" in
+        wan_start_code[reset_gate_at:sysctl_setup_at],
+        "WAN startup must stop before global setup when reset-stage protocol validation failed")
 
-# The configured interface-name read is checked independently from the
-# protocol. Empty legacy values remain a no-op; read and validation errors
-# are propagated before any physical WAN interface configuration.
-start_ifname_read = "ifname_status = get_wan_unit_value_copy_status( unit, \"ifname\", wan_ifname_nvram, sizeof(wan_ifname_nvram))"
-start_ifname_read_at = wan_start_code.find(start_ifname_read)
-start_ifname_read_error_at = wan_start_code.find("if (ifname_status != 0)", start_ifname_read_at)
+startup_read = "nvram_status = wan_ipv4_startup_snapshot_read(unit, &startup_snapshot);"
+startup_parse = "nvram_status = wan_ipv4_startup_protocol_parse("
+startup_read_at = wan_start_code.find(startup_read)
+startup_parse_at = wan_start_code.find(startup_parse, startup_read_at)
+startup_error_at = wan_start_code.find("if (nvram_status != 0)", startup_parse_at)
+startup_continue_at = wan_start_code.find("continue;", startup_error_at)
+startup_ifname_at = wan_start_code.find(
+    "ifname_status = rc_wan_nvram_copy_text( startup_snapshot.ifname,",
+    startup_error_at
+)
+require(startup_read_at >= 0 and startup_parse_at > startup_read_at and
+        startup_error_at > startup_parse_at and startup_continue_at > startup_error_at and
+        startup_ifname_at > startup_continue_at and
+        "startup_snapshot.proto" in wan_start_code and
+        "wan_start_status = rc_first_service_start_status( wan_start_status, nvram_status)" in
+        wan_start_code[startup_error_at:startup_continue_at] and
+        "cannot read coherent startup configuration" in
+        wan_start_code[startup_error_at:startup_continue_at] and
+        "wan_proto = get_wan_proto(unit);" not in wan_start_code,
+        "WAN startup must reject protocol snapshot/read/parse failures before per-unit interface setup")
+
+# The interface name is copied from the same coherent startup generation,
+# then validated before any interface activation. Do not restore a separate
+# getter that can combine different NVRAM generations.
+start_ifname_read = "ifname_status = rc_wan_nvram_copy_text( startup_snapshot.ifname,"
+start_ifname_read_at = wan_start_code.find(start_ifname_read, startup_parse_at)
+start_ifname_error_at = wan_start_code.find("if (ifname_status != 0)", start_ifname_read_at)
 start_ifname_empty_at = wan_start_code.find("if (!wan_ifname_nvram[0])", start_ifname_read_at)
-start_ifname_copy = "ifname_status = wan_ifname_copy( wan_ifname, sizeof(wan_ifname), wan_ifname_nvram)"
-start_ifname_copy_at = wan_start_code.find(start_ifname_copy)
+start_ifname_copy = "ifname_status = wan_ifname_copy("
+start_ifname_copy_at = wan_start_code.find(start_ifname_copy, start_ifname_empty_at)
 start_ifname_copy_error_at = wan_start_code.find("if (ifname_status != 0)", start_ifname_copy_at)
 start_wan_ifconfig_at = wan_start_code.find("ifconfig(wan_ifname, IFUP")
-require(start_ifname_read_at >= 0 and
-        start_ifname_read_error_at > start_ifname_read_at and
-        start_ifname_empty_at > start_ifname_read_error_at and
+require(start_ifname_read_at > startup_continue_at and
+        start_ifname_error_at > start_ifname_read_at and
+        start_ifname_empty_at > start_ifname_error_at and
         start_ifname_copy_at > start_ifname_empty_at and
         start_ifname_copy_error_at > start_ifname_copy_at and
         start_wan_ifconfig_at > start_ifname_copy_error_at and
         "cannot read configured interface name" in wan_start_code and
         "invalid configured interface name" in wan_start_code and
         "wan_ifname = get_man_ifname(unit)" not in wan_start_code,
-        "WAN startup must check and validate the configured interface before network side effects")
+        "WAN startup must copy and validate the configured interface from its coherent snapshot before interface activation")
 
 # The boolean ABI of is_ifunit_man() cannot return an errno. Its checked
 # wrapper therefore treats protocol-read failures conservatively as manual PPP.
