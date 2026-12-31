@@ -565,6 +565,7 @@ if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then
 	mwan_flush_iptables nat
 	mwan_cleanup_orphan_policy_tables
 	mwan_cleanup_policy_routes
+	mwan_cleanup_owned_main_default_routes
 	mwan_run ip route flush cache
 	exit "$MWAN_STATUS"
 fi
