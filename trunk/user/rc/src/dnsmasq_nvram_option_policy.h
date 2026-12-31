@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "wan_nvram_status_policy.h"
+#include "ipv6_service_type_policy.h"
+#include "lan_addr6_reload_policy.h"
 
 /*
  * nvram_get_checked() returns 1 for a present value, 0 for a missing key,
@@ -349,6 +351,9 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 #define DNSMASQ_DHCP6_INTEGER_VALUE_SIZE 32
 
 struct dnsmasq_dhcp6_nvram_snapshot {
+	int radv_enabled;
+	int dhcp6_mode;
+	int irt;
 	char dns_server[DNSMASQ_DHCP6_DNS_VALUE_SIZE];
 	int valid_lifetime;
 	int start_port;
@@ -434,6 +439,172 @@ dnsmasq_dhcp6_nvram_snapshot_read(
 	if (status != 0)
 		memset(snapshot, 0, sizeof(*snapshot));
 	return status;
+}
+
+
+/*
+ * Resolve every input used by DNSMasq's IPv6 startup under one NVRAM
+ * transaction. This prevents a config commit from mixing RA/mode/address
+ * selectors with DHCPv6 DNS and stateful range options from another epoch.
+ */
+static inline int
+dnsmasq_dhcp6_startup_nvram_snapshot_read(
+	struct dnsmasq_dhcp6_nvram_snapshot *snapshot,
+	const char *const *service_names, unsigned int service_count,
+	int disabled_type, int first_enabled_type,
+	int native_static_type, int sixin4_type,
+	int six2four_type, int sixrd_type,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context)
+{
+	char service_value[32] = {0};
+	char radv_value[16] = {0};
+	char mode_value[DNSMASQ_DHCP6_INTEGER_VALUE_SIZE] = {0};
+	char auto_value[16] = {0};
+	char address_value[64] = {0};
+	char prefix_size_value[DNSMASQ_DHCP6_INTEGER_VALUE_SIZE] = {0};
+	char copied_address[64] = {0};
+	char lifetime[DNSMASQ_DHCP6_INTEGER_VALUE_SIZE] = {0};
+	char first_port[DNSMASQ_DHCP6_INTEGER_VALUE_SIZE] = {0};
+	char last_port[DNSMASQ_DHCP6_INTEGER_VALUE_SIZE] = {0};
+	int selected_type = disabled_type;
+	int radv_enabled = 0, dhcp6_mode = 0, is_static = 0;
+	int prefix_size = 64, irt = 600;
+	int needs_address, forced_static, excluded;
+	int api_result, saved_errno, status, end_status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	snapshot->irt = 600;
+	if (!service_names || service_count == 0 ||
+	    disabled_type < 0 || first_enabled_type < 0 ||
+	    native_static_type < 0 || sixin4_type < 0 ||
+	    six2four_type < 0 || sixrd_type < 0 ||
+	    !begin_transaction || !get_value || !end_transaction)
+		return EINVAL;
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	/* Unknown or missing service values retain the disabled fallback. */
+	status = rc_wan_nvram_copy_value(
+		get_value, context, "ip6_service",
+		service_value, sizeof(service_value));
+	if (status == 0)
+		status = ipv6_service_type_parse_status(
+			1, 0, service_value, service_names, service_count,
+			disabled_type, first_enabled_type, &selected_type);
+
+	if (status == 0 && selected_type != disabled_type) {
+		status = rc_wan_nvram_copy_value(
+			get_value, context, "ip6_lan_radv",
+			radv_value, sizeof(radv_value));
+		if (status == 0)
+			status = rc_lan_addr6_radv_enabled_status(
+				0, radv_value, &radv_enabled);
+	}
+
+	if (status == 0 && radv_enabled) {
+		status = rc_wan_nvram_copy_value(
+			get_value, context, "ip6_lan_dhcp",
+			mode_value, sizeof(mode_value));
+		if (status == 0)
+			status = rc_lan_addr6_legacy_integer_status(
+				0, mode_value, &dhcp6_mode);
+		if (status == 0 && (dhcp6_mode < 0 || dhcp6_mode > 3))
+			status = ERANGE;
+	}
+
+	needs_address = (selected_type != disabled_type &&
+		selected_type != six2four_type && selected_type != sixrd_type);
+	forced_static = (selected_type == native_static_type ||
+			 selected_type == sixin4_type);
+	excluded = (selected_type == six2four_type ||
+		    selected_type == sixrd_type);
+
+	/*
+	 * IRT historically validates the complete LAN reset tuple even for
+	 * RA-only mode. Keep the checked auto/address/prefix reads in this same
+	 * transaction instead of silently defaulting on a separate read error.
+	 */
+	if (status == 0 && radv_enabled && needs_address) {
+		if (!forced_static)
+			status = rc_wan_nvram_copy_value(
+				get_value, context, "ip6_lan_auto",
+				auto_value, sizeof(auto_value));
+		if (status == 0)
+			status = rc_wan_nvram_copy_value(
+				get_value, context, "ip6_lan_addr",
+				address_value, sizeof(address_value));
+		if (status == 0)
+			status = rc_wan_nvram_copy_value(
+				get_value, context, "ip6_lan_size",
+				prefix_size_value, sizeof(prefix_size_value));
+	}
+	if (status == 0 && radv_enabled) {
+		status = rc_lan_addr6_static_mode_status(
+			selected_type == disabled_type, excluded, forced_static,
+			0, auto_value, &is_static);
+		if (status == 0 && is_static)
+			status = rc_lan_addr6_legacy_prefix_size(
+				0, prefix_size_value, &prefix_size);
+		if (status == 0 && is_static)
+			status = rc_wan_nvram_copy_text(
+				address_value, copied_address, sizeof(copied_address));
+		if (status == 0)
+			status = rc_lan_addr6_lifetime_status(0, is_static, &irt);
+	}
+
+	/* DHCPv6 DNS and optional stateful range keys share this transaction. */
+	if (status == 0 && dhcp6_mode > 0)
+		status = rc_wan_nvram_copy_value(
+			get_value, context, "dhcp_dnsv6_x",
+			snapshot->dns_server, sizeof(snapshot->dns_server));
+	if (status == 0 && dhcp6_mode >= 2)
+		status = rc_wan_nvram_copy_value(
+			get_value, context, "ip6_lan_sflt",
+			lifetime, sizeof(lifetime));
+	if (status == 0 && dhcp6_mode >= 2)
+		status = rc_wan_nvram_copy_value(
+			get_value, context, "ip6_lan_sfps",
+			first_port, sizeof(first_port));
+	if (status == 0 && dhcp6_mode >= 2)
+		status = rc_wan_nvram_copy_value(
+			get_value, context, "ip6_lan_sfpe",
+			last_port, sizeof(last_port));
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+
+	if (status == 0 && dhcp6_mode >= 2)
+		status = dnsmasq_nvram_optional_integer_range(
+			lifetime, 1800, 120, 604800, &snapshot->valid_lifetime);
+	if (status == 0 && dhcp6_mode >= 2)
+		status = dnsmasq_nvram_optional_integer_range(
+			first_port, 4096, 2, 65534, &snapshot->start_port);
+	if (status == 0 && dhcp6_mode >= 2)
+		status = dnsmasq_nvram_optional_integer_range(
+			last_port, 4352, 2, 65534, &snapshot->end_port);
+
+	if (status != 0) {
+		memset(snapshot, 0, sizeof(*snapshot));
+		errno = status;
+		return status;
+	}
+	snapshot->radv_enabled = radv_enabled;
+	snapshot->dhcp6_mode = dhcp6_mode;
+	snapshot->irt = irt;
+	return 0;
 }
 
 

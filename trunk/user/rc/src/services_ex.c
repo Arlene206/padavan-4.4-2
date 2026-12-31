@@ -1192,40 +1192,31 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	i_verbose = dhcp_nvram_snapshot.dhcp_verbose;
 
 #if defined(USE_IPV6)
-	/* Check RA/DHCPv6 state and snapshot every DHCPv6 option before staging. */
+	/* RA, service type, DHCPv6 mode, IRT inputs and options share one epoch. */
 	if (!is_ap_mode) {
-		dhcp6_status = get_lan_radv_enabled_status(&radv_enabled);
+		static const char *const dhcp6_service_names[5] = {
+			"static", "dhcp6", "6in4", "6to4", "6rd"
+		};
+
+		dhcp6_status = dnsmasq_dhcp6_startup_nvram_snapshot_read(
+			&dhcp6_snapshot, dhcp6_service_names,
+			(unsigned int)(sizeof(dhcp6_service_names) /
+				       sizeof(dhcp6_service_names[0])),
+			IPV6_DISABLED, IPV6_NATIVE_STATIC,
+			IPV6_NATIVE_STATIC, IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
+			dnsmasq_static_host_nvram_begin,
+			dnsmasq_static_host_nvram_get,
+			dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction);
 		if (dhcp6_status != 0) {
 			logmessage(LOGNAME,
-				   "cannot determine LAN router-advertisement state; preserving last-known-good DNSMasq config (status=%d)",
+				   "cannot read/validate coherent IPv6/DHCPv6 startup snapshot; preserving last-known-good DNSMasq config (status=%d)",
 				   dhcp6_status);
 			errno = dhcp6_status;
 			return dhcp6_status;
 		}
-		if (radv_enabled) {
-			dhcp6_status = get_lan_dhcp6s_mode_status(&dhcp6_mode);
-			/*
-			 * RA-only mode also derives its preferred lifetime from the
-			 * static/dynamic LAN address selector. Verify that selector before
-			 * staging any files instead of turning a read error into 600.
-			 */
-			if (dhcp6_status == 0)
-				dhcp6_status = get_lan_dhcp6s_irt_status(&dhcp6_irt);
-			if (dhcp6_status == 0)
-				dhcp6_status = dnsmasq_dhcp6_nvram_snapshot_read(
-					&dhcp6_snapshot, dhcp6_mode,
-					dnsmasq_static_host_nvram_begin,
-					dnsmasq_static_host_nvram_get,
-					dnsmasq_static_host_nvram_end,
-					&dhcp_nvram_transaction);
-			if (dhcp6_status != 0) {
-				logmessage(LOGNAME,
-					   "cannot read/validate DHCPv6 configuration snapshot; preserving last-known-good DNSMasq config (status=%d)",
-					   dhcp6_status);
-				errno = dhcp6_status;
-				return dhcp6_status;
-			}
-		}
+		radv_enabled = dhcp6_snapshot.radv_enabled;
+		dhcp6_mode = dhcp6_snapshot.dhcp6_mode;
+		dhcp6_irt = dhcp6_snapshot.irt;
 	}
 #endif
 

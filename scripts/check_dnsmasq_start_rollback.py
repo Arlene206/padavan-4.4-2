@@ -453,15 +453,20 @@ assert dhcp_string_snapshot < fill_static
 assert 'dnsmasq_read_string_option("dhcp_wins_x"' not in prepare
 assert "dhcp_nvram_snapshot.dhcp_wins" in prepare
 
-# DHCPv6 enablement, mode, IRT and values must be checked before config staging.
-radv_read = prepare.index("get_lan_radv_enabled_status(&radv_enabled)")
-radv_error = prepare.index("if (dhcp6_status != 0)", radv_read)
-mode_read = prepare.index("get_lan_dhcp6s_mode_status(&dhcp6_mode)", radv_error)
-irt_read = prepare.index("get_lan_dhcp6s_irt_status(&dhcp6_irt)", mode_read)
-v6_snapshot = prepare.index("dnsmasq_dhcp6_nvram_snapshot_read(", irt_read)
+# Service type, RA, DHCPv6 mode, IRT and options share one pre-stage snapshot.
+v6_snapshot = prepare.index("dnsmasq_dhcp6_startup_nvram_snapshot_read(")
 v6_error = prepare.index("if (dhcp6_status != 0)", v6_snapshot)
 v6_open = prepare.index("dnsmasq_file_open(config_path)")
-assert radv_read < radv_error < mode_read < irt_read < v6_snapshot < v6_error < v6_open
+assert v6_snapshot < v6_error < v6_open
+for getter in (
+    "get_lan_radv_enabled_status(&radv_enabled)",
+    "get_lan_dhcp6s_mode_status(&dhcp6_mode)",
+    "get_lan_dhcp6s_irt_status(&dhcp6_irt)",
+):
+    assert getter not in prepare
+assert "dhcp6_snapshot.radv_enabled" in prepare
+assert "dhcp6_snapshot.dhcp6_mode" in prepare
+assert "dhcp6_snapshot.irt" in prepare
 assert 'nvram_safe_get("dhcp_dnsv6_x")' not in prepare
 for key in ("ip6_lan_sflt", "ip6_lan_sfps", "ip6_lan_sfpe"):
     assert 'nvram_safe_get_int("' + key + '"' not in prepare

@@ -236,7 +236,7 @@ jobs:
       - name: Compile and run DNSMasq checked option NVRAM regression
         run: |
           set -eu
-          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/dnsmasq_nvram_option_policy.c -o "$RUNNER_TEMP/dnsmasq-nvram-option-policy"
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/dnsmasq_nvram_option_policy.c -o "$RUNNER_TEMP/dnsmasq-nvram-option-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/dnsmasq-nvram-option-policy"
 
       - name: Verify DHCP integer snapshots precede generated-file changes
