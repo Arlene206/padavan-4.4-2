@@ -6141,7 +6141,7 @@ assert (
 
 for band, wrapper in (("2.4GHz", "2g"), ("5GHz", "5g")):
     config_call = f"gen_ralink_config_{wrapper}(0)"
-    config_gate = router_init.split("int wireless_config_status = " + config_call, 1)[1]
+    config_gate = router_init.split("wireless_config_status = " + config_call, 1)[1]
     config_gate = config_gate.split("return INIT_ROUTER_RESULT_FATAL;", 1)[0]
     config_gate_compact = "".join(config_gate.split())
     assert (
