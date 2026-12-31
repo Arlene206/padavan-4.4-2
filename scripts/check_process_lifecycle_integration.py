@@ -2618,9 +2618,14 @@ lan_dhcp_stop_call = lan_stop.index("ap_dhcp_stop_status = stop_udhcpc_lan();")
 assert lan_pause_call < lan_pause_failure < lan_pause_return < lan_dhcp_stop_call
 assert lan_stop.index("ap_dhcp_stop_status = stop_udhcpc_lan();") < lan_stop.index(lan_daemon_stop)
 lan_pidfile_stop = net_lan_dhcp.split("stop_udhcpc_lan(void)", 1)[1].split("\n}", 1)[0]
+lan_pidfile_stop_compact = "".join(lan_pidfile_stop.split())
+lan_dhcp_noforce_stop_compact = "".join(lan_dhcp_noforce_stop.split())
 assert '"/var/run/udhcpc_lan.pid"' in lan_pidfile_stop
-assert 'signal_services_with_pidfiles_argv2(\n\t\tpidfiles, "udhcpc", IFNAME_BR, SIGUSR2)' in lan_pidfile_stop
-assert lan_dhcp_noforce_stop in lan_pidfile_stop
+assert 'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",IFNAME_BR,SIGUSR2)' in lan_pidfile_stop_compact
+assert lan_dhcp_noforce_stop_compact in lan_pidfile_stop_compact
+assert "process_pidfile_signal(" not in lan_pidfile_stop
+assert "signal_services_with_pidfiles(" not in lan_pidfile_stop
+assert "kill_services_with_pidfiles(" not in lan_pidfile_stop
 assert "signal_errno != ENOENT && signal_errno != ESRCH" not in lan_pidfile_stop
 assert "interface-scoped PID identity is unknown" in lan_pidfile_stop
 lan_abort = lan_stop.index("if (status != 0)")
@@ -2969,8 +2974,10 @@ assert "if (is_ap_mode && rc_lan_ap_teardown_recovery_required(" in lan_stop_tra
 lan_stop_compact = "".join(lan_stop_transaction.split())
 assert "teardown_status=lan_ap_teardown_abort_restore(teardown_status," in lan_stop_compact
 lan_dhcp_stop = net_lan_dhcp.split("stop_udhcpc_lan(void)", 1)[1].split("\n}\n", 1)[0]
-lan_release = lan_dhcp_stop.index("signal_services_with_pidfiles_argv2(")
 lan_compact_stop = "".join(lan_dhcp_stop.split())
+lan_release = lan_compact_stop.index(
+    'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",IFNAME_BR,SIGUSR2)'
+)
 lan_signal_errno_capture = lan_compact_stop.index(
     "signal_errno=errno>0?errno:EIO;"
 )
@@ -2989,8 +2996,10 @@ assert (
     < lan_signal_return
 )
 assert "signal_errno != ENOENT && signal_errno != ESRCH" not in lan_dhcp_stop
-lan_release_wait = lan_dhcp_stop.index("service_wait_microseconds(300000U)")
-lan_noforce_stop = lan_dhcp_stop.index('kill_services_with_pidfiles_argv2(NULL, pidfiles, "udhcpc", IFNAME_BR, 0, 30, 0)')
+lan_release_wait = lan_compact_stop.index("service_wait_microseconds(300000U)")
+lan_noforce_stop = lan_compact_stop.index(
+    'kill_services_with_pidfiles_argv2(NULL,pidfiles,"udhcpc",IFNAME_BR,0,30,0)'
+)
 assert lan_release < lan_release_wait < lan_noforce_stop
 assert "if (wait_status != 0)" in lan_dhcp_stop
 assert "refusing LAN DHCP stop: deconfig grace wait failed" in lan_dhcp_stop
