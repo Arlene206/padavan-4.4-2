@@ -2387,7 +2387,27 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                 "start_ss_with_mode(" not in restart_body,
                 "Shadowsocks restart must delegate one normalized serialized launcher transaction")
         continue
-    if name in ("ss_tunnel", "vlmcsd", "iperf3"):
+    if name == "vlmcsd":
+        # VLMCSD's shell launcher owns the serialized stop/absence-recovery/start
+        # transaction. The C wrapper validates the selector and listener policy
+        # before delegating one locked restart rather than duplicating that flow.
+        compact_restart = "".join(restart_body.split())
+        read_call = (
+            'service_enabled_mode_status("vlmcsd", "vlmcsd_enable", &enabled);'
+        )
+        require(
+            "int enabled=0,int config_status;" in compact_restart and
+            read_call in compact_restart and
+            compact_restart.index(read_call) < compact_restart.index("if(config_status!=0)") <
+            compact_restart.index("if(enabled!=1)returnstop_vlmcsd();") <
+            compact_restart.index('config_status=services_protected_listener_start_status("vlmcsd");') <
+            compact_restart.index("if(config_status!=0)returnconfig_status;") <
+            compact_restart.index('returnservices_eval_script_action_status("vlmcsd","/usr/bin/vlmcsd.sh","restart");') and
+            "stop_vlmcsd();" in compact_restart,
+            "VLMCSD restart must validate enable state/listener policy then delegate one locked launcher transaction"
+        )
+        continue
+    if name in ("ss_tunnel", "iperf3"):
         # These optional daemons may recover from a failed stop command only
         # after a fresh, complete process inventory confirms ABSENT.
         display_name, option_name, mode_variable = mode_wrappers[name]
