@@ -2,6 +2,293 @@
 #include <errno.h>
 #include "../wan_vlan_vid_policy.h"
 
+struct fake_vlan_generation {
+	int filter_present;
+	const char *filter;
+	const char *cpu_vid;
+	const char *iptv_vid;
+	const char *cpu_priority;
+	const char *bridge_mode;
+};
+
+struct fake_vlan_nvram {
+	struct fake_vlan_generation generations[2];
+	int generation, captured_generation, mutate_after_first_read;
+	int begin_status, end_status, fail_get_at, fail_get_status;
+	int invalid_presence_at;
+	unsigned int begin_calls, end_calls, get_calls;
+	int active;
+	char names[8][32];
+};
+
+static int
+fake_vlan_begin(void *opaque)
+{
+	struct fake_vlan_nvram *fake = (struct fake_vlan_nvram *)opaque;
+	fake->begin_calls++;
+	if (fake->begin_status != 0)
+		return fake->begin_status;
+	assert(!fake->active);
+	fake->active = 1;
+	fake->captured_generation = fake->generation;
+	return 0;
+}
+
+static int
+fake_vlan_get(void *opaque, const char *name, char *value, size_t value_size,
+              int *present)
+{
+	struct fake_vlan_nvram *fake = (struct fake_vlan_nvram *)opaque;
+	const struct fake_vlan_generation *generation;
+	const char *stored = NULL;
+	unsigned int index = fake->get_calls++;
+
+	assert(fake->active);
+	assert(index < sizeof(fake->names) / sizeof(fake->names[0]));
+	assert(value && value_size > 0 && present);
+	snprintf(fake->names[index], sizeof(fake->names[index]), "%s", name);
+	value[0] = '\0';
+	*present = 0;
+	if ((int)index == fake->fail_get_at)
+		return fake->fail_get_status ? fake->fail_get_status : EIO;
+	if ((int)index == fake->invalid_presence_at) {
+		*present = 2;
+		return 0;
+	}
+	generation = &fake->generations[fake->captured_generation];
+	if (strcmp(name, "wan_stb_x") == 0)
+		stored = generation->bridge_mode;
+	else if (strcmp(name, "vlan_filter") == 0) {
+		stored = generation->filter;
+		*present = generation->filter_present;
+	} else if (strcmp(name, "vlan_vid_cpu") == 0)
+		stored = generation->cpu_vid;
+	else if (strcmp(name, "vlan_vid_iptv") == 0)
+		stored = generation->iptv_vid;
+	else if (strcmp(name, "vlan_pri_cpu") == 0)
+		stored = generation->cpu_priority;
+	else
+		return ENOENT;
+	if (strcmp(name, "vlan_filter") != 0)
+		*present = stored != NULL;
+	if (*present && stored) {
+		if (strlen(stored) >= value_size)
+			return ENAMETOOLONG;
+		snprintf(value, value_size, "%s", stored);
+	}
+	if (fake->mutate_after_first_read && index == 0)
+		fake->generation = 1;
+	return 0;
+}
+
+static int
+fake_vlan_end(void *opaque)
+{
+	struct fake_vlan_nvram *fake = (struct fake_vlan_nvram *)opaque;
+	assert(fake->active);
+	fake->active = 0;
+	fake->end_calls++;
+	return fake->end_status;
+}
+
+static void
+init_fake_vlan(struct fake_vlan_nvram *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	fake->fail_get_at = -1;
+	fake->invalid_presence_at = -1;
+	fake->generations[0].filter_present = 1;
+	fake->generations[0].filter = "1";
+	fake->generations[0].cpu_vid = "101";
+	fake->generations[0].iptv_vid = "201";
+	fake->generations[0].cpu_priority = "5";
+	fake->generations[0].bridge_mode = "3";
+	fake->generations[1].filter_present = 1;
+	fake->generations[1].filter = "0";
+	fake->generations[1].cpu_vid = "301";
+	fake->generations[1].iptv_vid = "401";
+	fake->generations[1].cpu_priority = "7";
+	fake->generations[1].bridge_mode = "6";
+}
+
+static int
+read_fake_vlan_snapshot(struct fake_vlan_nvram *fake, unsigned int flags,
+                        struct wan_vlan_nvram_snapshot *snapshot)
+{
+	return wan_vlan_nvram_snapshot_read(fake_vlan_begin, fake_vlan_get,
+					    fake_vlan_end, fake, flags, snapshot);
+}
+
+static void
+test_vlan_enabled_inputs_share_one_generation(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+	unsigned int flags = WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY |
+		WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE;
+
+	init_fake_vlan(&fake);
+	fake.mutate_after_first_read = 1;
+	assert(read_fake_vlan_snapshot(&fake, flags, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.get_calls == 5);
+	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
+	assert(strcmp(fake.names[1], "vlan_filter") == 0);
+	assert(strcmp(fake.names[2], "vlan_vid_cpu") == 0);
+	assert(strcmp(fake.names[3], "vlan_vid_iptv") == 0);
+	assert(strcmp(fake.names[4], "vlan_pri_cpu") == 0);
+	assert(fake.generation == 1);
+	assert(snapshot.vlan_filter_enabled == 1);
+	assert(snapshot.vlan_vid_cpu == 101);
+	assert(snapshot.vlan_vid_iptv == 201);
+	assert(snapshot.vlan_pri_cpu == 5);
+	assert(snapshot.wan_bridge_mode == 3);
+}
+
+static void
+test_vlan_disabled_path_skips_unused_options(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.generations[0].filter = "0";
+	fake.generations[0].cpu_vid = NULL;
+	fake.generations[0].iptv_vid = NULL;
+	fake.generations[0].cpu_priority = NULL;
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY |
+		WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE, &snapshot) == 0);
+	assert(fake.get_calls == 2);
+	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
+	assert(strcmp(fake.names[1], "vlan_filter") == 0);
+	assert(snapshot.vlan_filter_enabled == 0);
+	assert(snapshot.vlan_vid_cpu == 0 && snapshot.vlan_vid_iptv == 0);
+	assert(snapshot.vlan_pri_cpu == 0 && snapshot.wan_bridge_mode == 3);
+}
+
+static void
+test_vlan_missing_selector_preserves_disabled_default(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.generations[0].filter_present = 0;
+	fake.generations[0].filter = NULL;
+	assert(read_fake_vlan_snapshot(&fake, 0, &snapshot) == 0);
+	assert(fake.get_calls == 1);
+	assert(snapshot.vlan_filter_enabled == 0 && snapshot.vlan_vid_cpu == 0);
+}
+
+static void
+test_vlan_cpu_only_snapshot_skips_other_fields(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	assert(read_fake_vlan_snapshot(&fake, 0, &snapshot) == 0);
+	assert(fake.get_calls == 2);
+	assert(strcmp(fake.names[0], "vlan_filter") == 0);
+	assert(strcmp(fake.names[1], "vlan_vid_cpu") == 0);
+	assert(snapshot.vlan_vid_cpu == 101);
+	assert(snapshot.vlan_vid_iptv == 0 && snapshot.vlan_pri_cpu == 0);
+	assert(snapshot.wan_bridge_mode == 0);
+}
+
+static void
+test_vlan_snapshot_get_failure_closes_transaction_and_discards_values(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	memset(&snapshot, 0x7f, sizeof(snapshot));
+	fake.fail_get_at = 3;
+	fake.fail_get_status = EACCES;
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY, &snapshot) == EACCES);
+	assert(fake.get_calls == 4 && fake.end_calls == 1 && !fake.active);
+	assert(snapshot.vlan_filter_enabled == 0 && snapshot.vlan_vid_cpu == 0);
+	assert(snapshot.vlan_vid_iptv == 0 && snapshot.vlan_pri_cpu == 0);
+}
+
+static void
+test_vlan_snapshot_end_failure_discards_values(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	memset(&snapshot, 0x7f, sizeof(snapshot));
+	fake.end_status = EIO;
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY, &snapshot) == EIO);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.vlan_filter_enabled == 0 && snapshot.vlan_vid_cpu == 0);
+	assert(snapshot.vlan_vid_iptv == 0 && snapshot.vlan_pri_cpu == 0);
+}
+
+static void
+test_vlan_malformed_integer_closes_transaction_without_partial_values(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.generations[0].iptv_vid = "201junk";
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV, &snapshot) == EINVAL);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.vlan_filter_enabled == 0 && snapshot.vlan_vid_cpu == 0);
+	assert(snapshot.vlan_vid_iptv == 0);
+}
+
+static void
+test_vlan_invalid_presence_is_rejected(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.invalid_presence_at = 0;
+	assert(read_fake_vlan_snapshot(&fake, 0, &snapshot) == EIO);
+	assert(fake.end_calls == 1 && !fake.active);
+}
+
+static void
+test_vlan_transaction_begin_failure_skips_reads_and_end(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.begin_status = EBUSY;
+	assert(read_fake_vlan_snapshot(&fake, 0, &snapshot) == EBUSY);
+	assert(fake.get_calls == 0 && fake.end_calls == 0);
+}
+
+static void
+test_vlan_snapshot_invalid_arguments_fail_before_transaction(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	assert(wan_vlan_nvram_snapshot_read(NULL, fake_vlan_get, fake_vlan_end,
+		&fake, 0, &snapshot) == EINVAL);
+	assert(wan_vlan_nvram_snapshot_read(fake_vlan_begin, fake_vlan_get,
+		fake_vlan_end, &fake, 8, &snapshot) == EINVAL);
+	assert(wan_vlan_nvram_snapshot_read(fake_vlan_begin, fake_vlan_get,
+		fake_vlan_end, &fake, 0, NULL) == EINVAL);
+	assert(fake.begin_calls == 0 && fake.get_calls == 0 && fake.end_calls == 0);
+}
+
 int
 main(void)
 {
@@ -20,5 +307,16 @@ main(void)
 	assert(wan_vlan_vid_policy_failure_errno(-EINVAL) == EINVAL);
 	assert(wan_vlan_vid_policy_failure_errno(ENODEV) == ENODEV);
 	assert(wan_vlan_vid_policy_failure_errno(0) == EIO);
+	test_vlan_enabled_inputs_share_one_generation();
+	test_vlan_disabled_path_skips_unused_options();
+	test_vlan_missing_selector_preserves_disabled_default();
+	test_vlan_cpu_only_snapshot_skips_other_fields();
+	test_vlan_snapshot_get_failure_closes_transaction_and_discards_values();
+	test_vlan_snapshot_end_failure_discards_values();
+	test_vlan_malformed_integer_closes_transaction_without_partial_values();
+	test_vlan_invalid_presence_is_rejected();
+	test_vlan_transaction_begin_failure_skips_reads_and_end();
+	test_vlan_snapshot_invalid_arguments_fail_before_transaction();
+	puts("Checked WAN VLAN configuration snapshot regression: PASS");
 	return 0;
 }

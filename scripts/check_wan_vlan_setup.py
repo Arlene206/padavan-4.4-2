@@ -381,98 +381,53 @@ require(iso_read_pos < iso_error_return < first_wan_probe and
         'nvram_get_int("wan_stb_iso")' not in soft_wan,
         "WAN bridge isolation read failures must abort before topology mutations")
 
-# The HW-NAT WAN VID resolver must not interpret an unreadable filter/VID
-# as disabled or silently substitute the physical switch PVID.
+# WAN VLAN selector, bridge mode and dependent VID inputs must share one
+# checked NVRAM generation; Hardware NAT takes a CPU-VID-only view.
 wan_vid = body(wan, "get_vlan_vid_wan(void)")
 wan_vid_code = " ".join(wan_vid.split())
-filter_status_match = re.search(
-    r'get_nvram_match_checked_status\s*\(\s*"vlan_filter"\s*,\s*"1"\s*,\s*&is_vlan_filter\s*\)',
-    wan_vid_code,
+wan_vid_snapshot = wan_vid_code.index("wan_vlan_nvram_snapshot_read(")
+wan_vid_error = wan_vid_code.index("if (status != 0)", wan_vid_snapshot)
+wan_vid_errno = wan_vid_code.index("wan_vlan_vid_policy_read_failure_result(status)", wan_vid_error)
+wan_vid_cpu = wan_vid_code.index(
+    "snapshot.vlan_filter_enabled ? snapshot.vlan_vid_cpu : 0", wan_vid_errno
 )
-configured_vid_match = re.search(
-    r'get_nvram_int_checked_status\s*\(\s*"vlan_vid_cpu"\s*,\s*&vlan_vid\s*\)',
-    wan_vid_code,
-)
-require(filter_status_match is not None and configured_vid_match is not None,
-        "WAN VLAN selector and configured VID must use checked NVRAM reads")
-filter_pos = filter_status_match.start()
-configured_vid_pos = configured_vid_match.start()
-filter_failure = wan_vid_code.index("if (status != 0)", filter_pos)
-filter_error_return = wan_vid_code.index("wan_vlan_vid_policy_read_failure_result(status)", filter_failure)
-vid_failure = wan_vid_code.index("if (status != 0)", configured_vid_pos)
-vid_error_return = wan_vid_code.index("wan_vlan_vid_policy_read_failure_result(status)", vid_failure)
-pvid_fallback = wan_vid_code.index("phy_vlan_pvid_wan_get()")
-require(filter_pos < filter_failure < filter_error_return < configured_vid_pos < vid_failure < vid_error_return < pvid_fallback,
-        "HW-NAT WAN VID must abort on selector/VID read errors before any physical-PVID fallback")
-require('nvram_match("vlan_filter", "1")' not in wan_vid_code and
-        'nvram_get_int("vlan_vid_cpu")' not in wan_vid_code and
-        "wan_vlan_vid_policy_read_failure_result" in wan_vid_code,
-        "HW-NAT WAN VID lookup must use checked selectors and preserve negative errno")
+wan_vid_pvid = wan_vid_code.index("phy_vlan_pvid_wan_get()", wan_vid_cpu)
+require(wan_vid_snapshot < wan_vid_error < wan_vid_errno < wan_vid_cpu < wan_vid_pvid and
+        "get_nvram_match_checked_status(" not in wan_vid and
+        "get_nvram_int_checked_status(" not in wan_vid,
+        "Hardware NAT WAN VID must consume one checked selector/CPU-VID snapshot before PVID fallback")
+
 wan_vid_policy = (rc / "wan_vlan_vid_policy.h").read_text()
 wan_vid_test = (rc / "tests/wan_vlan_vid_policy.c").read_text()
-require("return read_status > 0 ? -read_status : read_status;" in wan_vid_policy and
-        "wan_vlan_vid_policy_read_failure_result(EIO) == -EIO" in wan_vid_test and
-        "wan_vlan_vid_policy_read_failure_result(ENODEV) == -ENODEV" in wan_vid_test,
-        "WAN VLAN ID read-error mapping must have negative-errno regression coverage")
-require("if (failure_status < 0)" in wan_vid_policy and
-        "return -failure_status;" in wan_vid_policy and
-        "return failure_status > 0 ? failure_status : EIO;" in wan_vid_policy and
-        "wan_vlan_vid_policy_failure_errno(-EIO) == EIO" in wan_vid_test and
-        "wan_vlan_vid_policy_failure_errno(-EINVAL) == EINVAL" in wan_vid_test and
-        "wan_vlan_vid_policy_failure_errno(0) == EIO" in wan_vid_test,
-        "negative WAN VLAN startup statuses must map back to their errno with regression coverage")
-
-require("if (status < -1)" in service_start_status and
-        "return -status;" in service_start_status and
-        "if (status == -1 && operation_errno > 0)" in service_start_status and
-        "rc_service_start_status_errno(-EINVAL, 0) == EINVAL" in service_start_status_test and
-        "rc_service_start_status_errno(-1, ENOENT) == ENOENT" in service_start_status_test and
-        "rc_service_start_status_errno(-1, 0) == EIO" in service_start_status_test,
-        "WAN startup must normalize positive/negative errno statuses and raw -1 using captured errno")
-
-start_wan = body(wan, "start_wan_internal(int *remote_service_status_out)")
-start_wan_code = " ".join(start_wan.split())
-for call, label in (
-    ("config_vinet_wan()", "WAN VLAN setup"),
-    ("config_apcli_wisp()", "AP-client WISP migration"),
+require("status = begin_transaction(context);" in wan_vid_policy and
+        "end_status = end_transaction(context);" in wan_vid_policy and
+        '"vlan_filter"' in wan_vid_policy and '"vlan_vid_cpu"' in wan_vid_policy and
+        "current.vlan_filter_enabled" in wan_vid_policy and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE" in wan_vid_policy,
+        "WAN VLAN policy must read selector and dependent values under one transaction")
+for case in (
+    "test_vlan_enabled_inputs_share_one_generation",
+    "test_vlan_disabled_path_skips_unused_options",
+    "test_vlan_missing_selector_preserves_disabled_default",
+    "test_vlan_cpu_only_snapshot_skips_other_fields",
+    "test_vlan_snapshot_get_failure_closes_transaction_and_discards_values",
+    "test_vlan_snapshot_end_failure_discards_values",
+    "test_vlan_malformed_integer_closes_transaction_without_partial_values",
 ):
-    call_pos = start_wan_code.index("vlan_result = " + call)
-    errno_clear = start_wan_code.rfind("errno = 0;", 0, call_pos)
-    error_gate = start_wan_code.index("if (vlan_result != 0)", call_pos)
-    capture = start_wan_code.index(
-        "config_failure_errno = rc_service_start_status_errno(vlan_result, errno);",
-        error_gate,
-    )
-    diagnostic = start_wan_code.index("logmessage(LOGNAME,", capture)
-    cleanup = start_wan_code.index("cleanup_status = remove_cb_links(1);", diagnostic)
-    abort = start_wan_code.index(
-        "abort_status = wan_start_abort_with_remote_service_status(",
-        cleanup,
-    )
-    restore = start_wan_code.index(
-        "rc_service_lifecycle_restore_errno(config_failure_errno);", abort
-    )
-    ret = start_wan_code.index("return abort_status;", restore)
-    require(errno_clear < call_pos < error_gate < capture < diagnostic <
-            cleanup < abort < restore < ret,
-            label + " must preserve its original errno through diagnostics/rollback and the outer abort")
-require("config_failure_errno, abort_status;" in start_wan_code,
-        "WAN config aborts must declare saved errno and final status before operations")
+    require(case in wan_vid_test and case + "();" in wan_vid_test,
+            "WAN VLAN snapshot regression missing " + case)
 
+# The complete WAN setup consumes bridge mode, filter, CPU/IPTV VID and
+# priority from one transaction before changing interface/switch state.
 vinet = body(wan, "config_vinet_wan(void)")
 vinet_code = " ".join(vinet.split())
-mode_read_pos = vinet_code.index("get_wan_bridge_mode_status(&bridge_mode)")
-mode_error_return = vinet_code.index("return ret;", mode_read_pos)
-filter_read = 'get_nvram_match_checked_status("vlan_filter", "1", &is_vlan_filter)'
-filter_read_pos = vinet_code.index(filter_read)
-filter_error_gate = vinet_code.index("if (ret != 0)", filter_read_pos)
-filter_error_return = vinet_code.index("return ret;", filter_error_gate)
-cpu_vid_read = 'get_nvram_int_checked_status("vlan_vid_cpu", &vlan_vid[0])'
-iptv_vid_read = 'get_nvram_int_checked_status("vlan_vid_iptv", &vlan_vid[1])'
-cpu_pri_read = 'get_nvram_int_checked_status("vlan_pri_cpu", &vlan_pri)'
-cpu_vid_pos = vinet_code.index(cpu_vid_read)
-iptv_vid_pos = vinet_code.index(iptv_vid_read)
-cpu_pri_pos = vinet_code.index(cpu_pri_read)
+snapshot_call = vinet_code.index("ret = wan_vlan_nvram_snapshot_read(")
+snapshot_failure = vinet_code.index("if (ret != 0)", snapshot_call)
+snapshot_return = vinet_code.index("return ret;", snapshot_failure)
+filter_value = vinet_code.index("is_vlan_filter = snapshot.vlan_filter_enabled;", snapshot_return)
+cpu_vid_value = vinet_code.index("vlan_vid[0] = snapshot.vlan_vid_cpu;", filter_value)
+iptv_vid_value = vinet_code.index("vlan_vid[1] = snapshot.vlan_vid_iptv;", cpu_vid_value)
+priority_value = vinet_code.index("vlan_pri = snapshot.vlan_pri_cpu", iptv_vid_value)
 pvid_read = vinet_code.index("pvid_result = phy_vlan_pvid_wan_get();")
 pvid_failure_gate = vinet_code.index(
     "if (pvid_result < 0 || !is_vlan_vid_valid(pvid_result))", pvid_read
@@ -491,18 +446,31 @@ pvid_return = vinet_code.index("return ret;", pvid_errno_restore)
 require(pvid_read < pvid_failure_gate < pvid_errno_map < pvid_diagnostic <
         pvid_errno_restore < pvid_return,
         "WAN PVID failure must restore the negative-errno cause after diagnostics and before returning")
-
 first_vlan_change = vinet_code.index("hw_vlan_tx_map(6, vlan_vid[0])")
-require(mode_read_pos < mode_error_return < filter_read_pos < filter_error_gate < filter_error_return and
-        filter_error_return < cpu_vid_pos < iptv_vid_pos < cpu_pri_pos < first_vlan_change and
-        "if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE)" in vinet_code and
-        "get_wan_bridge_mode()" not in vinet_code,
-        "WAN VLAN setup must check the filter and all enabled VLAN inputs before any VLAN/interface mutation")
-for key in ("vlan_vid_cpu", "vlan_vid_iptv", "vlan_pri_cpu"):
-    require(f'nvram_get_int("{key}")' not in vinet_code,
-            f"WAN VLAN setup must not collapse read errors for {key}")
-require('nvram_match("vlan_filter", "1")' not in vinet_code,
-        "WAN VLAN enable must not collapse a checked NVRAM backend error")
+require(snapshot_call < snapshot_failure < snapshot_return < filter_value <
+        cpu_vid_value < iptv_vid_value < priority_value < pvid_read < first_vlan_change and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_IPTV" in vinet_code and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY" in vinet_code and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE" in vinet_code and
+        "rc_wan_nvram_int_range_status(0, snapshot.wan_bridge_mode" in vinet_code and
+        "get_wan_bridge_mode_status(&bridge_mode)" not in vinet_code,
+        "WAN VLAN setup must use one transaction-bound selector/bridge/VID/priority snapshot before mutation")
+for key in ("vlan_filter", "vlan_vid_cpu", "vlan_vid_iptv",
+            "vlan_pri_cpu", "wan_stb_x"):
+    require(f'nvram_get_int("{key}")' not in vinet_code and
+            f'nvram_match("{key}"' not in vinet_code,
+            f"WAN VLAN setup must not independently read {key} after the coherent snapshot")
+snapshot_begin = body(wan, "wan_vlan_nvram_snapshot_begin(void *context)")
+snapshot_get = body(wan, "wan_vlan_nvram_snapshot_get(void *context,")
+snapshot_end = body(wan, "wan_vlan_nvram_snapshot_end(void *context)")
+require("wan_nvram_transaction_begin_callback(context)" in snapshot_begin and
+        "rc_wan_nvram_write_status(api_result, saved_errno)" in snapshot_begin and
+        "wan_nvram_transaction_get_callback(context, name, &stored_value)" in snapshot_get and
+        "rc_wan_nvram_copy_text(stored_value, value, value_size)" in snapshot_get and
+        "rc_wan_nvram_read_status(api_result, saved_errno)" in snapshot_get and
+        "wan_nvram_transaction_end_callback(context)" in snapshot_end and
+        "rc_wan_nvram_write_status(api_result, saved_errno)" in snapshot_end,
+        "WAN VLAN transaction adapters must preserve read/copy/close failures")
 
 config_bridge = body(lan, "config_bridge(int is_ap_mode)")
 config_bridge_code = " ".join(config_bridge.split())

@@ -1,13 +1,13 @@
 #ifndef WAN_VLAN_VID_POLICY_H
 #define WAN_VLAN_VID_POLICY_H
 
+#include <ctype.h>
 #include <errno.h>
+#include <limits.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 
-/*
- * Convert the WAN VLAN setup's negative errno-style return value back to the
- * positive errno expected by the process-start caller. A missing status is
- * never reported as success.
- */
 static inline int
 wan_vlan_vid_policy_failure_errno(int failure_status)
 {
@@ -16,16 +16,139 @@ wan_vlan_vid_policy_failure_errno(int failure_status)
 	return failure_status > 0 ? failure_status : EIO;
 }
 
-/*
- * get_vlan_vid_wan() returns a VLAN ID or a negative errno to its caller.
- * NVRAM checked-read APIs report positive errno values; preserve that
- * established return convention without treating a read failure as a
- * disabled filter and falling back to the physical switch PVID.
- */
 static inline int
 wan_vlan_vid_policy_read_failure_result(int read_status)
 {
 	return read_status > 0 ? -read_status : read_status;
+}
+
+#define WAN_VLAN_SNAPSHOT_INCLUDE_IPTV     0x01U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY 0x02U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE   0x04U
+#define WAN_VLAN_SNAPSHOT_VALID_FLAGS \
+	(WAN_VLAN_SNAPSHOT_INCLUDE_IPTV | WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY | \
+	 WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE)
+
+struct wan_vlan_nvram_snapshot {
+	int vlan_filter_enabled;
+	int vlan_vid_cpu;
+	int vlan_vid_iptv;
+	int vlan_pri_cpu;
+	int wan_bridge_mode;
+};
+
+typedef int (*wan_vlan_nvram_begin_fn)(void *context);
+typedef int (*wan_vlan_nvram_get_fn)(void *context, const char *name,
+				     char *value, size_t value_size,
+				     int *present);
+typedef int (*wan_vlan_nvram_end_fn)(void *context);
+
+static inline int
+wan_vlan_nvram_snapshot_read_integer(wan_vlan_nvram_get_fn get_value,
+				     void *context, const char *name,
+				     int *value)
+{
+	char text[32];
+	char *end;
+	long parsed;
+	int present = 0;
+	int status;
+
+	if (!get_value || !name || !name[0] || !value)
+		return EINVAL;
+	text[0] = '\0';
+	status = get_value(context, name, text, sizeof(text), &present);
+	if (status != 0)
+		return status;
+	if (present != 0 && present != 1)
+		return EIO;
+	if (!present) {
+		*value = 0;
+		return 0;
+	}
+
+	end = text;
+	while (*end && isspace((unsigned char)*end))
+		++end;
+	if (!*end) {
+		*value = 0;
+		return 0;
+	}
+	errno = 0;
+	parsed = strtol(text, &end, 10);
+	if (end == text)
+		return EINVAL;
+	if (errno == ERANGE || parsed < INT_MIN || parsed > INT_MAX)
+		return ERANGE;
+	while (*end && isspace((unsigned char)*end))
+		++end;
+	if (*end)
+		return EINVAL;
+	*value = (int)parsed;
+	return 0;
+}
+
+/*
+ * Read the selector and only the dependent values required by this caller
+ * while one NVRAM transaction is open. Disabled VLAN settings retain their
+ * legacy zero defaults and do not read otherwise-unused VID/priority keys.
+ */
+static inline int
+wan_vlan_nvram_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
+			     wan_vlan_nvram_get_fn get_value,
+			     wan_vlan_nvram_end_fn end_transaction,
+			     void *context, unsigned int flags,
+			     struct wan_vlan_nvram_snapshot *snapshot)
+{
+	struct wan_vlan_nvram_snapshot current;
+	char filter[32];
+	int filter_present = 0;
+	int status, end_status;
+
+	if (!begin_transaction || !get_value || !end_transaction || !snapshot ||
+	    (flags & ~WAN_VLAN_SNAPSHOT_VALID_FLAGS) != 0)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	memset(&current, 0, sizeof(current));
+
+	status = begin_transaction(context);
+	if (status != 0)
+		return status;
+
+	if (flags & WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE) {
+		status = wan_vlan_nvram_snapshot_read_integer(
+			get_value, context, "wan_stb_x", &current.wan_bridge_mode);
+	}
+	if (status == 0) {
+		filter[0] = '\0';
+		status = get_value(context, "vlan_filter", filter,
+				   sizeof(filter), &filter_present);
+	}
+	if (status == 0) {
+		if (filter_present != 0 && filter_present != 1)
+			status = EIO;
+		else
+			current.vlan_filter_enabled =
+				filter_present && strcmp(filter, "1") == 0;
+	}
+	if (status == 0 && current.vlan_filter_enabled)
+		status = wan_vlan_nvram_snapshot_read_integer(
+			get_value, context, "vlan_vid_cpu", &current.vlan_vid_cpu);
+	if (status == 0 && current.vlan_filter_enabled &&
+	    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_IPTV))
+		status = wan_vlan_nvram_snapshot_read_integer(
+			get_value, context, "vlan_vid_iptv", &current.vlan_vid_iptv);
+	if (status == 0 && current.vlan_filter_enabled &&
+	    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY))
+		status = wan_vlan_nvram_snapshot_read_integer(
+			get_value, context, "vlan_pri_cpu", &current.vlan_pri_cpu);
+
+	end_status = end_transaction(context);
+	if (status == 0)
+		status = end_status;
+	if (status == 0)
+		*snapshot = current;
+	return status;
 }
 
 #endif /* WAN_VLAN_VID_POLICY_H */

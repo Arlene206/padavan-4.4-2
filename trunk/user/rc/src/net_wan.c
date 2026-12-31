@@ -506,6 +506,61 @@ wan_nvram_transaction_end_callback(void *context)
 }
 
 
+/*
+ * Copy each borrowed value before the next NVRAM transaction read can
+ * invalidate it, and report transaction close failures to the caller.
+ */
+static int
+wan_vlan_nvram_snapshot_begin(void *context)
+{
+	int api_result, saved_errno;
+
+	errno = 0;
+	api_result = wan_nvram_transaction_begin_callback(context);
+	saved_errno = errno;
+	return rc_wan_nvram_write_status(api_result, saved_errno);
+}
+
+static int
+wan_vlan_nvram_snapshot_get(void *context, const char *name, char *value,
+			    size_t value_size, int *present)
+{
+	char *stored_value = NULL;
+	int api_result, saved_errno, status;
+
+	if (!name || !name[0] || !value || value_size == 0 || !present)
+		return EINVAL;
+	value[0] = '\0';
+	*present = 0;
+	errno = 0;
+	api_result = wan_nvram_transaction_get_callback(context, name,
+							&stored_value);
+	saved_errno = errno;
+	status = rc_wan_nvram_read_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+	if (api_result == 0)
+		return 0;
+	if (api_result != 1 || !stored_value)
+		return EIO;
+	status = rc_wan_nvram_copy_text(stored_value, value, value_size);
+	if (status == 0)
+		*present = 1;
+	return status;
+}
+
+static int
+wan_vlan_nvram_snapshot_end(void *context)
+{
+	int api_result, saved_errno;
+
+	errno = 0;
+	api_result = wan_nvram_transaction_end_callback(context);
+	saved_errno = errno;
+	return rc_wan_nvram_write_status(api_result, saved_errno);
+}
+
+
 static int
 wan_nvram_transaction_set_callback(void *context, const char *param_name,
                                    const char *value, int is_temp)
@@ -1597,33 +1652,22 @@ get_wan_vars_reset_status(void)
 int
 get_vlan_vid_wan(void)
 {
-	int vlan_vid;
-	int is_vlan_filter = 0;
-	int status;
+	struct nvram_transaction transaction;
+	struct wan_vlan_nvram_snapshot snapshot;
+	int vlan_vid, status;
 
-	status = get_nvram_match_checked_status(
-		"vlan_filter", "1", &is_vlan_filter);
+	status = wan_vlan_nvram_snapshot_read(
+		wan_vlan_nvram_snapshot_begin, wan_vlan_nvram_snapshot_get,
+		wan_vlan_nvram_snapshot_end, &transaction, 0, &snapshot);
 	if (status != 0) {
 		logmessage(LOGNAME,
-			   "cannot read WAN VLAN filter selector for Hardware NAT (status=%d)",
+			   "cannot read WAN VLAN selector/VID snapshot for Hardware NAT (status=%d)",
 			   status);
 		errno = status;
 		return wan_vlan_vid_policy_read_failure_result(status);
 	}
 
-	if (is_vlan_filter) {
-		status = get_nvram_int_checked_status("vlan_vid_cpu", &vlan_vid);
-		if (status != 0) {
-			logmessage(LOGNAME,
-				   "cannot read configured WAN VLAN ID for Hardware NAT (status=%d)",
-				   status);
-			errno = status;
-			return wan_vlan_vid_policy_read_failure_result(status);
-		}
-	} else {
-		vlan_vid = 0;
-	}
-
+	vlan_vid = snapshot.vlan_filter_enabled ? snapshot.vlan_vid_cpu : 0;
 	if (!is_vlan_vid_valid(vlan_vid)) {
 		vlan_vid = phy_vlan_pvid_wan_get();
 		if (vlan_vid < 0)
@@ -2755,6 +2799,10 @@ static const struct wan_viptv_old_vlan_ops wan_viptv_old_vlan_ops = {
 static int
 config_vinet_wan(void)
 {
+	struct nvram_transaction transaction;
+	struct wan_vlan_nvram_snapshot snapshot;
+	unsigned int snapshot_flags = WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY;
 	int vlan_vid[2], vlan_pri, pvid_wan;
 	int is_vlan_filter, is_vlan_ifname;
 	int need_pvid, pvid_result = 0, pvid_failure_errno, ret;
@@ -2771,60 +2819,33 @@ config_vinet_wan(void)
 #endif
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	int bridge_mode;
+	snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE;
 #endif
 
+	ret = wan_vlan_nvram_snapshot_read(
+		wan_vlan_nvram_snapshot_begin, wan_vlan_nvram_snapshot_get,
+		wan_vlan_nvram_snapshot_end, &transaction, snapshot_flags,
+		&snapshot);
+	if (ret != 0) {
+		logmessage(LOGNAME,
+			   "cannot read WAN VLAN/bridge configuration snapshot before interface setup (status=%d)",
+			   ret);
+		errno = ret;
+		return ret;
+	}
+	is_vlan_filter = snapshot.vlan_filter_enabled;
+	vlan_vid[0] = snapshot.vlan_vid_cpu;
+	vlan_vid[1] = snapshot.vlan_vid_iptv;
+	vlan_pri = snapshot.vlan_pri_cpu & 0x07;
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
-	ret = get_wan_bridge_mode_status(&bridge_mode);
+	ret = rc_wan_nvram_int_range_status(0, snapshot.wan_bridge_mode,
+					    0, 7, SWAPI_WAN_BRIDGE_DISABLE,
+					    &bridge_mode);
 	if (ret != 0) {
-		logmessage(LOGNAME,
-			   "cannot read WAN bridge mode before WAN VLAN setup (status=%d)",
-			   ret);
 		errno = ret;
 		return ret;
 	}
 #endif
-
-	ret = get_nvram_match_checked_status("vlan_filter", "1",
-					     &is_vlan_filter);
-	if (ret != 0) {
-		logmessage(LOGNAME,
-			   "cannot read WAN VLAN filter flag before interface setup (status=%d)",
-			   ret);
-		errno = ret;
-		return ret;
-	}
-	if (is_vlan_filter) {
-		ret = get_nvram_int_checked_status("vlan_vid_cpu", &vlan_vid[0]);
-		if (ret != 0) {
-			logmessage(LOGNAME,
-				   "cannot read WAN CPU VLAN ID before interface setup (status=%d)",
-				   ret);
-			errno = ret;
-			return ret;
-		}
-		ret = get_nvram_int_checked_status("vlan_vid_iptv", &vlan_vid[1]);
-		if (ret != 0) {
-			logmessage(LOGNAME,
-				   "cannot read WAN IPTV VLAN ID before interface setup (status=%d)",
-				   ret);
-			errno = ret;
-			return ret;
-		}
-		ret = get_nvram_int_checked_status("vlan_pri_cpu", &vlan_pri);
-		if (ret != 0) {
-			logmessage(LOGNAME,
-				   "cannot read WAN CPU VLAN priority before interface setup (status=%d)",
-				   ret);
-			errno = ret;
-			return ret;
-		}
-		vlan_pri &= 0x07;
-	} else {
-		vlan_vid[0] = 0;
-		vlan_vid[1] = 0;
-		vlan_pri = 0;
-	}
-
 	need_pvid = (!is_vlan_vid_valid(vlan_vid[0]) ||
 		     !is_vlan_vid_valid(vlan_vid[1]));
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
