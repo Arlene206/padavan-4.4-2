@@ -105,6 +105,7 @@ start_instance_body = function_body(script, "start_instance()")
 nat_settings_body = function_body(script, "zerotier_read_nat_enabled()")
 route_count_body = script.split("zerotier_validate_static_route_count() {", 1)[1].split("\n}\n", 1)[0]
 route_preflight_body = function_body(script, "zerotier_preflight_static_routes()")
+route_row_snapshot_body = function_body(script, "zerotier_static_route_read_snapshot()")
 start_settings_body = function_body(script, "zerotier_load_start_settings()")
 moon_settings_body = function_body(script, "zerotier_preflight_moon_settings()")
 moon_id_body = function_body(script, "zerotier_moon_id_is_valid()")
@@ -611,14 +612,13 @@ require('for invalid_ip in default blackhole' in test and
         'valid 0.0.0.0/0 destination' in test,
         "static-route tuple regressions must reject iproute2 keywords and malformed tuples while retaining explicit default CIDR support")
 require('nvram get_checked zero_staticnum_x' in route_preflight_body and
-        'nvram get_checked zero_enable_x$zt_preflight_j' in route_preflight_body and
-        'nvram get_checked zero_ip_x$zt_preflight_j' in route_preflight_body and
-        'nvram get_checked zero_route_x$zt_preflight_j' in route_preflight_body and
+        'zerotier_static_route_read_snapshot "$zt_preflight_j"' in route_preflight_body and
+        'nvram get_checked zero_enable_x$zt_preflight_j' not in route_preflight_body and
+        'nvram get_checked zero_ip_x$zt_preflight_j' not in route_preflight_body and
+        'nvram get_checked zero_route_x$zt_preflight_j' not in route_preflight_body and
         route_preflight_body.index('nvram get_checked zero_staticnum_x') <
-        route_preflight_body.index('nvram get_checked zero_enable_x$zt_preflight_j') <
-        route_preflight_body.index('nvram get_checked zero_ip_x$zt_preflight_j') <
-        route_preflight_body.index('nvram get_checked zero_route_x$zt_preflight_j'),
-        "static route settings must be fully checked before restarting or stopping the daemon")
+        route_preflight_body.index('zerotier_static_route_read_snapshot "$zt_preflight_j"'),
+        "static route rows must use one checked selector transaction before restarting or stopping the daemon")
 require('zt_preflight_seen_destinations=" "' in route_preflight_body and
         'zt_preflight_destination_key="$zt_preflight_ip"' in route_preflight_body and
         'zt_preflight_destination_key="$zt_preflight_destination_key/32"' in route_preflight_body and
@@ -629,12 +629,26 @@ require('zt_preflight_seen_destinations=" "' in route_preflight_body and
         'duplicate static route stopped the existing daemon' in test,
         "duplicate static-route destinations, including implicit/explicit /32 aliases, must be rejected before daemon or kernel side effects")
 require('nvram get_checked zero_staticnum_x' in route_state_save_body and
-        'nvram get_checked zero_enable_x$zt_route_j' in route_state_save_body and
-        'nvram get_checked zero_ip_x$zt_route_j' in route_state_save_body and
-        'nvram get_checked zero_route_x$zt_route_j' in route_state_save_body and
+        'zerotier_static_route_read_snapshot "$zt_route_j"' in route_state_save_body and
+        'nvram get_checked zero_enable_x$zt_route_j' not in route_state_save_body and
+        'nvram get_checked zero_ip_x$zt_route_j' not in route_state_save_body and
+        'nvram get_checked zero_route_x$zt_route_j' not in route_state_save_body and
         'nvram get zero_staticnum_x' not in route_state_save_body and
         'nvram get zero_enable_x$zt_route_j' not in route_state_save_body,
-        "static-route executor must propagate checked NVRAM errors during add/delete")
+        "static-route executor must propagate checked row-snapshot errors during add/delete")
+require('nvram get_snapshot_checked --' in route_row_snapshot_body and
+        '"zero_enable_x$zt_static_route_index"' in route_row_snapshot_body and
+        '"zero_ip_x$zt_static_route_index"' in route_row_snapshot_body and
+        '"zero_route_x$zt_static_route_index"' in route_row_snapshot_body and
+        route_row_snapshot_body.count("zerotier_decode_snapshot_field") == 3 and
+        'zt_static_route_enable_snapshot=""' in route_row_snapshot_body and
+        'zt_static_route_ip_snapshot=""' in route_row_snapshot_body and
+        'zt_static_route_gateway_snapshot=""' in route_row_snapshot_body and
+        'case "$zt_static_route_gateway_encoded" in' in route_row_snapshot_body and
+        'static-route tuple was not read in one ordered NVRAM transaction' in test and
+        'static-route snapshot accepted malformed $snapshot_error response' in test and
+        'static-route snapshot accepted invalid row index' in test,
+        "each static-route row must be decoded and published as one bounded three-key NVRAM snapshot")
 require('prefix = 32' in segment_body and
         'if (octets[i] + 0 != 0)' in segment_body and
         'for (j = remaining; j < 8; ++j)' in segment_body and
@@ -1075,9 +1089,7 @@ require('ZT_ROUTE_STATE_MV_CALLS' in test and
         'later cleanup could not retry a durably owned route' in test,
         "ownership-promotion and deletion failures must preserve retryable route ownership")
 require('nvram get_checked zero_staticnum_x' in route_state_save_body and
-        'nvram get_checked zero_enable_x$zt_route_j' in route_state_save_body and
-        'nvram get_checked zero_ip_x$zt_route_j' in route_state_save_body and
-        'nvram get_checked zero_route_x$zt_route_j' in route_state_save_body and
+        'zerotier_static_route_read_snapshot "$zt_route_j"' in route_state_save_body and
         'zt_route_snapshot_mode="$1"' in route_state_save_body and
         'ip route show "$zt_route_ip"' in route_state_save_body and
         'zero_route_entry_matches "$zt_route_ip" "$zt_route_gateway" "$zt0"' in route_state_save_body and

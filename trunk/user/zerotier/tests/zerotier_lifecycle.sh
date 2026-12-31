@@ -356,24 +356,33 @@ nvram() {
 					[ "$#" -eq 2 ] || return 2
 					zt_test_snapshot_kind=moon
 					;;
+				zero_enable_x*)
+					[ "$#" -eq 3 ] || return 2
+					zt_test_snapshot_index=${1#zero_enable_x}
+					case "$zt_test_snapshot_index" in ""|*[!0-9]*) return 2 ;; esac
+					[ "${#zt_test_snapshot_index}" -le 2 ] || return 2
+					[ "$2" = "zero_ip_x$zt_test_snapshot_index" ] || return 2
+					[ "$3" = "zero_route_x$zt_test_snapshot_index" ] || return 2
+					zt_test_snapshot_kind=static-route
+					;;
 				*) return 2 ;;
 			esac
 			printf '%s\n' "$*" >> "$TEST_NVRAM_SNAPSHOT_LOG"
 			case "${TEST_NVRAM_SNAPSHOT_FORMAT:-}" in
 				field-count)
-					if [ "$zt_test_snapshot_kind" = startup ]; then
-						printf '%s\n' '-:-:-:-'
-					else
-						printf '%s\n' '-'
-					fi
+					case "$zt_test_snapshot_kind" in
+						startup) printf '%s\n' '-:-:-:-' ;;
+						moon) printf '%s\n' '-' ;;
+						static-route) printf '%s\n' '-:-' ;;
+					esac
 					return 0
 					;;
 				malformed-base64)
-					if [ "$zt_test_snapshot_kind" = startup ]; then
-						printf '%s\n' '%%%:-:-:-:-'
-					else
-						printf '%s\n' '%%%:-'
-					fi
+					case "$zt_test_snapshot_kind" in
+						startup) printf '%s\n' '%%%:-:-:-:-' ;;
+						moon) printf '%s\n' '%%%:-' ;;
+						static-route) printf '%s\n' '%%%:-:-' ;;
+					esac
 					return 0
 					;;
 			esac
@@ -396,6 +405,27 @@ nvram() {
 						zt_test_snapshot_value=${zt_test_snapshot_value%.__ZT_TEST_NVRAM_END__.}
 						;;
 					zerotier_id) zt_test_snapshot_value="$TEST_NVRAM_ID_STATE" ;;
+					zero_enable_x*)
+						case "$zt_test_snapshot_index" in
+							0) zt_test_snapshot_value="$TEST_STATIC_ROUTE_ENABLE" ;;
+							1) zt_test_snapshot_value="${TEST_STATIC_ROUTE_ENABLE1:-0}" ;;
+							*) zt_test_snapshot_value=0 ;;
+						esac
+						;;
+					zero_ip_x*)
+						case "$zt_test_snapshot_index" in
+							0) zt_test_snapshot_value="$TEST_STATIC_ROUTE_IP" ;;
+							1) zt_test_snapshot_value="${TEST_STATIC_ROUTE_IP1:-}" ;;
+							*) zt_test_snapshot_value="" ;;
+						esac
+						;;
+					zero_route_x*)
+						case "$zt_test_snapshot_index" in
+							0) zt_test_snapshot_value="$TEST_STATIC_ROUTE_GATEWAY" ;;
+							1) zt_test_snapshot_value="${TEST_STATIC_ROUTE_GATEWAY1:-}" ;;
+							*) zt_test_snapshot_value="" ;;
+						esac
+						;;
 					*) return 2 ;;
 				esac
 				if [ -n "$zt_test_snapshot_value" ]; then
@@ -3920,6 +3950,57 @@ fi
 [ ! -s "$TEST_KILL_LOG" ] || fail "NAT selector read failure still signalled the daemon"
 [ ! -s "$TEST_ACTION_LOG" ] || fail "NAT selector read failure changed firewall or route state"
 TEST_NVRAM_READ_FAIL_KEY=""
+
+# Each route row is captured as one three-selector NVRAM transaction.
+TEST_NVRAM_READ_FAIL_KEY=""
+TEST_NVRAM_SNAPSHOT_FORMAT=""
+TEST_STATIC_ROUTE_COUNT=1
+TEST_STATIC_ROUTE_ENABLE=1
+TEST_STATIC_ROUTE_IP="192.0.2.0/24"
+TEST_STATIC_ROUTE_GATEWAY="192.0.2.1"
+: > "$TEST_NVRAM_SNAPSHOT_LOG"
+if ! zerotier_static_route_read_snapshot 0; then
+	fail "valid static-route row snapshot was rejected"
+fi
+[ "$(cat "$TEST_NVRAM_SNAPSHOT_LOG")" = "zero_enable_x0 zero_ip_x0 zero_route_x0" ] || fail "static-route tuple was not read in one ordered NVRAM transaction"
+[ "$zt_static_route_enable_snapshot" = "1" ] || fail "static-route snapshot lost its enable flag"
+[ "$zt_static_route_ip_snapshot" = "192.0.2.0/24" ] || fail "static-route snapshot lost its destination"
+[ "$zt_static_route_gateway_snapshot" = "192.0.2.1" ] || fail "static-route snapshot lost its gateway"
+
+for setting in zero_enable_x0 zero_ip_x0 zero_route_x0; do
+	zt_static_route_enable_snapshot=sentinel-enable
+	zt_static_route_ip_snapshot=sentinel-ip
+	zt_static_route_gateway_snapshot=sentinel-gateway
+	TEST_NVRAM_READ_FAIL_KEY="$setting"
+	: > "$TEST_NVRAM_SNAPSHOT_LOG"
+	if zerotier_static_route_read_snapshot 0; then
+		fail "static-route snapshot accepted a checked-read error for $setting"
+	fi
+	[ -z "$zt_static_route_enable_snapshot" ] || fail "failed $setting read exposed a stale enable selector"
+	[ -z "$zt_static_route_ip_snapshot" ] || fail "failed $setting read exposed a stale destination"
+	[ -z "$zt_static_route_gateway_snapshot" ] || fail "failed $setting read exposed a stale gateway"
+	[ "$(cat "$TEST_NVRAM_SNAPSHOT_LOG")" = "zero_enable_x0 zero_ip_x0 zero_route_x0" ] || fail "failed $setting read changed the snapshot selector list"
+done
+TEST_NVRAM_READ_FAIL_KEY=""
+
+for snapshot_error in field-count malformed-base64; do
+	zt_static_route_enable_snapshot=sentinel-enable
+	zt_static_route_ip_snapshot=sentinel-ip
+	zt_static_route_gateway_snapshot=sentinel-gateway
+	TEST_NVRAM_SNAPSHOT_FORMAT="$snapshot_error"
+	if zerotier_static_route_read_snapshot 0; then
+		fail "static-route snapshot accepted malformed $snapshot_error response"
+	fi
+	[ -z "$zt_static_route_enable_snapshot" ] || fail "malformed static-route snapshot published an enable flag"
+	[ -z "$zt_static_route_ip_snapshot" ] || fail "malformed static-route snapshot published a destination"
+	[ -z "$zt_static_route_gateway_snapshot" ] || fail "malformed static-route snapshot published a gateway"
+done
+TEST_NVRAM_SNAPSHOT_FORMAT=""
+for invalid_index in "" 64 100 abc; do
+	if zerotier_static_route_read_snapshot "$invalid_index"; then
+		fail "static-route snapshot accepted invalid row index '$invalid_index'"
+	fi
+done
 
 # Every enabled static-route selector is checked; a fault must prevent
 # route commands and must not stop a currently working daemon.

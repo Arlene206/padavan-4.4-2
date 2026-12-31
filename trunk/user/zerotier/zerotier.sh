@@ -1300,6 +1300,49 @@ zerotier_validate_static_route_count() {
 }
 
 
+zerotier_static_route_read_snapshot() {
+	[ "$#" -eq 1 ] || return 1
+	zt_static_route_index="$1"
+	case "$zt_static_route_index" in ""|*[!0-9]*) return 1 ;; esac
+	[ "${#zt_static_route_index}" -le 2 ] || return 1
+	[ "$zt_static_route_index" -lt "$ZT_MAX_STATIC_ROUTES" ] 2>/dev/null || return 1
+
+	zt_static_route_enable_snapshot=""
+	zt_static_route_ip_snapshot=""
+	zt_static_route_gateway_snapshot=""
+	zt_static_route_snapshot=""
+	if ! zt_static_route_snapshot="$(nvram get_snapshot_checked -- \
+		"zero_enable_x$zt_static_route_index" \
+		"zero_ip_x$zt_static_route_index" \
+		"zero_route_x$zt_static_route_index")"; then
+		return 1
+	fi
+
+	case "$zt_static_route_snapshot" in *:*:*) ;; *) return 1 ;; esac
+	zt_static_route_snapshot_rest="$zt_static_route_snapshot"
+	zt_static_route_enable_encoded=${zt_static_route_snapshot_rest%%:*}
+	zt_static_route_snapshot_rest=${zt_static_route_snapshot_rest#*:}
+	zt_static_route_ip_encoded=${zt_static_route_snapshot_rest%%:*}
+	zt_static_route_gateway_encoded=${zt_static_route_snapshot_rest#*:}
+	case "$zt_static_route_gateway_encoded" in *:*) return 1 ;; esac
+	case "$zt_static_route_enable_encoded:$zt_static_route_ip_encoded:$zt_static_route_gateway_encoded" in
+		:*|*:|*::*) return 1 ;;
+	esac
+
+	if ! zerotier_decode_snapshot_field "$zt_static_route_enable_encoded"; then return 1; fi
+	zt_static_route_enable_decoded="$ZT_SNAPSHOT_DECODED"
+	if ! zerotier_decode_snapshot_field "$zt_static_route_ip_encoded"; then return 1; fi
+	zt_static_route_ip_decoded="$ZT_SNAPSHOT_DECODED"
+	if ! zerotier_decode_snapshot_field "$zt_static_route_gateway_encoded"; then return 1; fi
+	zt_static_route_gateway_decoded="$ZT_SNAPSHOT_DECODED"
+
+	zt_static_route_enable_snapshot="$zt_static_route_enable_decoded"
+	zt_static_route_ip_snapshot="$zt_static_route_ip_decoded"
+	zt_static_route_gateway_snapshot="$zt_static_route_gateway_decoded"
+	return 0
+}
+
+
 zerotier_preflight_static_routes() {
 	if ! zt_preflight_route_count="$(nvram get_checked zero_staticnum_x)"; then
 		logger -t "zerotier" "无法读取静态路由数量配置"
@@ -1316,10 +1359,13 @@ zerotier_preflight_static_routes() {
 	zt_preflight_seen_destinations=" "
 	for zt_preflight_i in $(seq 1 "$zt_route_count"); do
 		zt_preflight_j=$((zt_preflight_i - 1))
-		if ! zt_preflight_enable="$(nvram get_checked zero_enable_x$zt_preflight_j)"; then
-			logger -t "zerotier" "无法读取静态路由启用标志: $zt_preflight_j"
+		if ! zerotier_static_route_read_snapshot "$zt_preflight_j"; then
+			logger -t "zerotier" "无法读取静态路由原子配置快照: $zt_preflight_j"
 			return 1
 		fi
+		zt_preflight_enable="$zt_static_route_enable_snapshot"
+		zt_preflight_ip="$zt_static_route_ip_snapshot"
+		zt_preflight_gateway="$zt_static_route_gateway_snapshot"
 		case "$zt_preflight_enable" in
 			""|0) continue ;;
 			1) ;;
@@ -1328,14 +1374,6 @@ zerotier_preflight_static_routes() {
 				return 1
 				;;
 		esac
-		if ! zt_preflight_ip="$(nvram get_checked zero_ip_x$zt_preflight_j)"; then
-			logger -t "zerotier" "无法读取静态路由目标: $zt_preflight_j"
-			return 1
-		fi
-		if ! zt_preflight_gateway="$(nvram get_checked zero_route_x$zt_preflight_j)"; then
-			logger -t "zerotier" "无法读取静态路由网关: $zt_preflight_j"
-			return 1
-		fi
 		if [ -z "$zt_preflight_ip" ] || [ -z "$zt_preflight_gateway" ]; then
 			logger -t "zerotier" "静态路由配置不完整: $zt_preflight_j"
 			return 1
@@ -1490,10 +1528,14 @@ zerotier_static_route_state_save() {
 	if [ "$zt_route_count" -gt 0 ]; then
 		for zt_route_i in $(seq 1 "$zt_route_count"); do
 			zt_route_j=$((zt_route_i - 1))
-			if ! zt_route_enable="$(nvram get_checked zero_enable_x$zt_route_j)"; then
+			if ! zerotier_static_route_read_snapshot "$zt_route_j"; then
 				zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
+				logger -t "zerotier" "无法读取静态路由原子配置快照: $zt_route_j"
 				return 1
 			fi
+			zt_route_enable="$zt_static_route_enable_snapshot"
+			zt_route_ip="$zt_static_route_ip_snapshot"
+			zt_route_gateway="$zt_static_route_gateway_snapshot"
 			case "$zt_route_enable" in
 				""|0) continue ;;
 				1) ;;
@@ -1502,9 +1544,7 @@ zerotier_static_route_state_save() {
 					return 1
 					;;
 			esac
-			if ! zt_route_ip="$(nvram get_checked zero_ip_x$zt_route_j)" ||
-			   ! zt_route_gateway="$(nvram get_checked zero_route_x$zt_route_j)" ||
-			   [ -z "$zt_route_ip" ] || [ -z "$zt_route_gateway" ] ||
+			if [ -z "$zt_route_ip" ] || [ -z "$zt_route_gateway" ] ||
 			   ! zerotier_static_route_tuple_is_valid "$zt_route_ip" "$zt_route_gateway"; then
 				zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 				return 1
