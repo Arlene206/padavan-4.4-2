@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Pin checked DHCP integer snapshots before DNSMasq mutates generated files."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,15 +45,18 @@ assert "dhcp_nvram_snapshot.dhcp_all_servers_enabled" in prepare
 assert "dhcp_nvram_snapshot.dhcp_strict_order_enabled" in prepare
 assert "dhcp_nvram_snapshot.dhcp_stop_dns_rebind_enabled" in prepare
 assert "dhcp_nvram_snapshot.dhcp_proxy_dnssec_enabled" in prepare
-# Only prohibit independent reads for values owned by the unified DHCP
-# snapshot. Feature-gated WINS and VLMCSD selectors are separate inputs.
-for key in ("dhcp_lease", "dhcp_verbose"):
-    assert f'dnsmasq_read_integer_range_option("{key}"' not in compact
+# Prohibit independent readers for values owned by this snapshot,
+# without banning unrelated feature-gated WINS/VLMCSD inputs.
 for key in (
-    "dhcp_filter_aaaa", "dhcp_all_servers", "dhcp_strict_order",
+    "dhcp_lease", "dhcp_verbose", "dhcp_filter_aaaa",
+    "dhcp_all_servers", "dhcp_strict_order",
     "dhcp_stop_dns_rebind", "dhcp_proxy_dnssec",
 ):
-    assert f'dnsmasq_read_boolean_option("{key}"' not in compact
+    reader = re.compile(
+        r"dnsmasq_read_[A-Za-z0-9_]*option\\s*\\(\\s*['\"]"
+        + re.escape(key) + r"['\"]"
+    )
+    assert not reader.search(prepare), key
 assert 'nvram_get_int("dhcp_verbose")' not in prepare
 assert 'nvram_get_int("dhcp_lease")' not in prepare
 

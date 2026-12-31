@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: key-aware DNSMasq snapshot assertion
+
+The DNSMasq snapshot checker was corrected in commit `c85f6ffcc37adc1e0e03ce622e388bb51459f466`, but its exact-head Actions list returned zero runs despite the path-filtered checker script being listed; CI verification of that script-only change is therefore still outstanding. A second refinement now uses a regex over every `dnsmasq_read_*option` helper to prohibit separate reads only for the seven snapshot-owned DHCP keys. This handles the real `dnsmasq_read_integer_boolean_option` spelling and leaves feature-gated WINS/VLMCSD explicitly outside the snapshot. The previous 19d Actions run confirmed the C snapshot unit regression compiled and passed before the checker failed.
+
+Current commit must receive exact-head Actions verification. Local clone/compiler unavailable, no local test claim. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged. Next source task remains DHCPv6 startup selector/option generation consistency; also review WINS/VLMCSD selectors. Router L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: fix DNSMasq snapshot checker false positive
 
 Exact-head Actions for `19d1cd13d5880930da8d650166976a3d1b158c80`: WAN DHCP, WAN route, Process lifecycle, Process inventory, AI handoff docs, Firewall, Samba and numerous other completed workflows passed. DNSMasq lifecycle run `52961386440` failed only at `scripts/check_dnsmasq_integer_options.py:47`: an over-broad assertion banned all integer-option readers in `prepare_dns_dhcpd()`, including the separate compile-time `vlmcsd_enable` input. Its new C host snapshot regression compiled and passed before the checker step. Updated the checker to forbid independent reads only for lease/verbosity and the five DHCP flags actually owned by the snapshot. WINS/VLMCSD are not claimed to be in the unified snapshot and remain a follow-up review item.

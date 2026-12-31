@@ -1,3 +1,10 @@
+## 2026-12-31 — make DNSMasq snapshot checker key-aware
+
+- Parent main SHA: `c85f6ffcc37adc1e0e03ce622e388bb51459f466`.
+- The first checker repair still assumed a single helper spelling for DHCP policy booleans. The actual generated reader names include `dnsmasq_read_integer_boolean_option`; use a key-aware regex over all `dnsmasq_read_*option` helpers instead.
+- The contract now prohibits independent reads only for the seven DHCP fields owned by the snapshot and deliberately excludes unrelated WINS/VLMCSD feature-gated settings. No firmware C changed in this checker-only correction.
+- Previous exact-head DNSMasq run `52961386440` compiled and passed the updated C test, then failed at the original over-broad assertion. This correction itself has no exact-head Actions yet (script-only commit must be checked). Local tests NOT RUN; hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 — narrow DNSMasq snapshot checker to owned DHCP fields
 
 - Parent main SHA: `19d1cd13d5880930da8d650166976a3d1b158c80`.
