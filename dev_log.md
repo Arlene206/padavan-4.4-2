@@ -1,3 +1,9 @@
+## 2026-12-31 — update DNSMasq inline checker for live-nmbd WINS option
+
+- Parent main: `7fd3d7e6289938164d141e4356c639494110968f`. Exact DNSMasq lifecycle #53026219939 failed at inline Python line 498, whose assertion still required `else if (wins_enabled)`; d164's intentional WINS fix replaces that branch with `dnsmasq_wins_option_should_publish_local(wins_enabled, wins_nmbd_running)` after a positive process inventory scan.
+- The preceding DNSMasq policy/lifecycle regression tests, including the new WINS GNU89 policy test, passed. Updated the inline checker to assert nmbd scanning, the policy helper, registered test coverage and preservation of an explicit external WINS IPv4.
+- Product C code unchanged. Exact replacement-SHA DNSMasq lifecycle is the validation gate; no local workflow/Python runner is available. Firmware L3 and router hardware L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — update DNSMasq notification count contract for WINS refresh
 
 - Parent main: `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4`. Exact DNSMasq lifecycle #53025451274 reached “Verify daemon start postconditions and RC exit status propagation” and failed at the stale assertion expecting five `restart_dhcpd()` notification calls. The WINS fix correctly adds a sixth call after `RCN_RESTART_NMBD`; the new WINS NVRAM policy regression compiled and passed earlier in the same run.

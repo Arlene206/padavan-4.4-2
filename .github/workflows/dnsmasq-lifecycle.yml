@@ -1071,7 +1071,12 @@ jobs:
           startup_snapshot_body = function_body(dnsmasq_nvram_policy, "dnsmasq_startup_nvram_snapshot_read(")
           assert startup_snapshot_body.index("dnsmasq_static_host_nvram_snapshot_read_in_transaction(") < startup_snapshot_body.index("end_transaction(context)")
           assert "dnsmasq_static_host_nvram_snapshot_read(" in static_host_policy
-          assert 'else if (wins_enabled)' in prepare
+          assert 'process_inventory_scan("nmbd", &nmbd_snapshot)' in prepare
+          assert "wins_nmbd_running" in prepare
+          assert "dnsmasq_wins_option_should_publish_local(" in prepare
+          assert "test_wins_option_requires_live_nmbd" in dnsmasq_nvram_test
+          assert "test_wins_option_requires_live_nmbd();" in dnsmasq_nvram_test
+          assert 'if (is_valid_ipv4(wins))' in prepare
           assert prepare.index("dnsmasq_valid_server_domain(domain)") < prepare.index("fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot)")
           assert '#include "dnsmasq_resolv_file_policy.h"' in services
           assert '#include "create_file_policy.h"' in common_ex

@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Main product/source baseline: d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4 — fix(dnsmasq): advertise local WINS only when nmbd is live. Live main at this checkpoint; align the DNSMasq lifecycle notification-count contract with the additional NMBD refresh.
+- Main product/source baseline: 7fd3d7e6289938164d141e4356c639494110968f — test: align DNSMasq notification contract with WINS refresh. Live main at this checkpoint; update the remaining DNSMasq inline WINS source assertion to the live-nmbd policy gate.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,9 +13,9 @@
 
 ## Active task
 
-1. Fix the exact-head DNSMasq lifecycle checker failure on `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4`. Its inline notification contract still expected five calls to `restart_dhcpd()`; the WINS change correctly adds a sixth call after `RCN_RESTART_NMBD`.
-2. Update the expected count and add a targeted ordering assertion that NMBD restart precedes DNSMasq regeneration in that notification branch. The GNU89 DNSMasq NVRAM policy regression (including the new WINS helper test) already PASSed earlier in the same Action.
-3. Query replacement-SHA DNSMasq, Process, Samba, Firewall, XY-C1 and DBDC Actions; then continue service-advertisement and startup-result propagation review.
+1. Fix the remaining DNSMasq lifecycle inline assertion exposed on exact SHA `7fd3d7e6289938164d141e4356c639494110968f`. It still expects the old `else if (wins_enabled)` branch, which was intentionally replaced by a strict live-`nmbd` helper; the new WINS policy unit had already passed in the same workflow.
+2. Assert the current process-inventory check, live-WINS policy helper, regression registration and preservation of explicit external WINS IPv4 instead of requiring the obsolete branch.
+3. Re-run the exact-SHA DNSMasq action and inspect independent Process/Samba/Firewall, XY-C1 and DBDC results; then repair the separate stale iperf3 checker surfaced by USB storage hotplug validation.
 
 ## Verification boundary
 
@@ -42,6 +42,8 @@
 
 ## Completed work to avoid repeating
 
+- Exact d164 DNSMasq #53025451274 and replacement 7fd DNSMasq #53026219939 each passed the GNU89 DNSMasq policy and startup regressions before a stale inline source assertion at line 498 required the old `else if (wins_enabled)` form. The live-nmbd DHCP option helper is the intended replacement; update the checker, not the production code.
+
 - d1642d2 gates local WINS DHCP option 44 on a positive nmbd process inventory result, preserves explicit external WINS IPv4, and refreshes DNSMasq after boot WINS startup and `RCN_RESTART_NMBD`. Its GNU89 policy regression passed before a later stale workflow call-count assertion failed; see the active task.
 - Exact d1642d22 Actions: Samba share config #53025451333 PASS; Firewall Startup #53025451269 PASS; Process lifecycle inventory #53025450838 PASS. DNSMasq #53025451274 failed only at the old five-refresh-notification count; earlier policy and lifecycle regressions, including the WINS policy unit, passed. Process inventory fail-closed #53025451214 and XY-C1 #53025450947 were IN_PROGRESS; Wireless DBDC #53025451281 and AI handoff #53025451301 QUEUED at last check.
 
@@ -65,8 +67,8 @@
 
 ## Exact first action for the next GPT
 
-1. Query the corrected exact-SHA DNSMasq lifecycle first; then verify Process inventory/lifecycle, Samba config, Firewall Startup, XY-C1 and Wireless DBDC results for the WINS patch.
-2. Inspect any failed job's first causal log and repair before proceeding; then continue auditing other boot/runtime service advertisement consistency.
+1. Query the replacement-SHA DNSMasq lifecycle; the WINS source contract must validate the live nmbd scan, strict local option gate, and explicit external WINS path.
+2. Check remaining exact-SHA Process/Samba/Firewall and cross-build statuses; investigate failed assertions against the current implementation rather than weakening product fail-closed behavior.
 3. No local checkout or local C/Python execution is available. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED until exact-source Build + TRX + artifact and hardware evidence exist.
 
 ## Mandatory handoff checkpoint
