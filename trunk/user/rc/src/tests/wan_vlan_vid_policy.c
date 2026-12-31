@@ -333,6 +333,8 @@ test_vlan_selected_bridge_port_read_failure_closes_transaction(void)
 	fake.fail_get_at = 6;
 	fake.fail_get_status = EACCES;
 	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY |
 		WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE |
 		WAN_VLAN_SNAPSHOT_INCLUDE_LAN1, &snapshot) == EACCES);
 	assert(fake.get_calls == 7 && fake.end_calls == 1 && !fake.active);

@@ -2526,69 +2526,6 @@ config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan,
 		port_pri[3] = snapshot->vlan_pri_lan[3] & 0x07;
 		break;
 	}
-	switch (bridge_mode) {
-	case SWAPI_WAN_BRIDGE_LAN1:
-	case SWAPI_WAN_BRIDGE_LAN1_LAN2:
-	case SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3:
-		ret = read_soft_bridge_port_vlan_config(1,
-						 &port_vid[0], &port_pri[0]);
-		if (ret != 0) {
-			logmessage(LOGNAME,
-				   "cannot read WAN bridge LAN1 VLAN settings (status=%d)",
-				   ret);
-			errno = ret;
-			return ret;
-		}
-		port_pri[0] &= 0x07;
-		break;
-	}
-	switch (bridge_mode) {
-	case SWAPI_WAN_BRIDGE_LAN2:
-	case SWAPI_WAN_BRIDGE_LAN1_LAN2:
-	case SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3:
-		ret = read_soft_bridge_port_vlan_config(2,
-						 &port_vid[1], &port_pri[1]);
-		if (ret != 0) {
-			logmessage(LOGNAME,
-				   "cannot read WAN bridge LAN2 VLAN settings (status=%d)",
-				   ret);
-			errno = ret;
-			return ret;
-		}
-		port_pri[1] &= 0x07;
-		break;
-	}
-	switch (bridge_mode) {
-	case SWAPI_WAN_BRIDGE_LAN3:
-	case SWAPI_WAN_BRIDGE_LAN3_LAN4:
-	case SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3:
-		ret = read_soft_bridge_port_vlan_config(3,
-						 &port_vid[2], &port_pri[2]);
-		if (ret != 0) {
-			logmessage(LOGNAME,
-				   "cannot read WAN bridge LAN3 VLAN settings (status=%d)",
-				   ret);
-			errno = ret;
-			return ret;
-		}
-		port_pri[2] &= 0x07;
-		break;
-	}
-	switch (bridge_mode) {
-	case SWAPI_WAN_BRIDGE_LAN4:
-	case SWAPI_WAN_BRIDGE_LAN3_LAN4:
-		ret = read_soft_bridge_port_vlan_config(4,
-						 &port_vid[3], &port_pri[3]);
-		if (ret != 0) {
-			logmessage(LOGNAME,
-				   "cannot read WAN bridge LAN4 VLAN settings (status=%d)",
-				   ret);
-			errno = ret;
-			return ret;
-		}
-		port_pri[3] &= 0x07;
-		break;
-	}
 	for (i = 0; i < 4; i++) {
 		if (port_vid[i] < 0)
 			continue;
