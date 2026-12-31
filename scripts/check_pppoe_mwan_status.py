@@ -776,7 +776,7 @@ route_cleanup_detector = mwan_stop.index(
     '"/usr/bin/detect.sh", "--cleanup-only"',
     route_cleanup_eval,
 )
-cleanup_eval = mwan_stop.index("cleanup_status = eval(")
+cleanup_eval = mwan_stop.index("\n\tcleanup_status = eval(", route_cleanup_detector)
 cleanup_interfaces = mwan_stop.index(
     '"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup"',
     cleanup_eval,

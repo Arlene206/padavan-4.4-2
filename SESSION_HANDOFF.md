@@ -1,10 +1,10 @@
-## 2026-12-31 — latest continuation: clean owned PPPoE-MWAN policy after failed launch
+## 2026-12-31 — latest continuation: fix PPPoE rollback source-contract offset
 
-- Main parent SHA: `a6f7a9f735b1f9894197ce7aab2680e9dbbbad14`. Confirmed rollback gap: after a multi-WAN launch failure, C fences callback generations, stops partial PPPD, then removes macvlans/credentials. Because stale ip-down callbacks are correctly ignored after fencing, previously connected partial peers could leave their tagged firewall rules, fwmark selectors and private route tables behind.
-- Added `detect.sh --cleanup-only`, using the detector's owner-checked lock and exact-tag/exact-table cleanup without requiring current NVRAM, br0 or PPP inventory. RC rollback invokes it after successful PPPD stop and before link/secret cleanup, attempts both cleanup phases, and preserves the first error.
-- Added a regression with invalid `pppoe_num`/br0 proving owned policy is removed while foreign rules/tables survive, plus C/source contracts for fence → stop → route/firewall cleanup → link/secret cleanup.
-- Exact first action: inspect this commit's PPPoE-MWAN lifecycle and XY-C1 firmware Actions; fix only a log-backed failure. Poll HTTPD security #52979397871 follow-up and Process fail-closed #52979397812 descendants. Prior current-head MiniUPnP, LLTD, 802.1X and AI handoff suites passed on `8b7236aa8275201879b727c09082f4fd078a1d73`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local shell/C execution, firmware/TRX build or router L3/L4 claim.
+- Parent main SHA: `e6e4345b54093409c88b1a149399696d62f34aa7`. The new PPPoE-MWAN cleanup-only regression passed in Actions, proving owned routes/firewall state is removed with invalid NVRAM/br0 while unrelated selectors/tables remain. WAN route-status then failed only in the source checker: `cleanup_status = eval(` matched the suffix of `route_cleanup_status = eval(`, so the cleanup ordering check compared the same call to itself.
+- Corrected the checker to find interface/credential cleanup only after the detector cleanup argument. Production C/shell tests passed before that source-contract step.
+- Exact first action: inspect this correction's PPPoE-MWAN / WAN-route / XY-C1 Actions and the still-running Process inventory and firmware workflows; repair log-backed failures, then resume independent WAN lifecycle review.
+- e6e4345b54093409c88b1a149399696d62f34aa7: PPPoE lifecycle #52980340111 PASS; WAN route #52980340085 failed at this checker false negative; HTTPD #52980339932, AI handoff #52980340129, VPN #52980339888, IPv6 #52980339917, PPP option #52980340150, MiniUPnP NFQUEUE #52980340151 and select #52980340265 PASS. Process #52980339886, NVRAM #52980339878 and XY-C1 #52980340110 pending at last poll.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local test/build or router L3/L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 

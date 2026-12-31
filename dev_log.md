@@ -1,3 +1,7 @@
+## 2026-12-31 — fix PPPoE rollback checker substring collision
+
+- PPPoE regression passed. WAN-route source checker matched `cleanup_status = eval(` inside `route_cleanup_status = eval(`; start the second search after the detector cleanup argument. Production code unchanged; exact-SHA Actions will revalidate.
+
 ## 2026-12-31 — clean stale PPPoE-MWAN policy on failed multi-WAN startup
 
 - After rollback fences callback generations, old ip-down hooks are rejected; prior rollback stopped PPPD and removed macvlans/credentials but missed owner-tagged routes/firewall installed by a fast partial peer. Added locked `detect.sh --cleanup-only` and invoke it after successful PPPD stop, before interface cleanup, bypassing NVRAM/br0 reads and preserving unrelated routes/rules.
