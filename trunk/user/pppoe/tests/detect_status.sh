@@ -153,6 +153,9 @@ esac
 MOCK
 cat > "$BIN/logger" <<'MOCK'
 #!/bin/sh
+printf 'logger' >> "$LOG"
+for arg in "$@"; do printf '\t%s' "$arg" >> "$LOG"; done
+printf '\n' >> "$LOG"
 exit 0
 MOCK
 cat > "$BIN/sleep" <<'MOCK'
@@ -162,12 +165,26 @@ printf '%s\n' "$1" >> "$SLEEP_LOG"
 MOCK
 cat > "$BIN/rm" <<'MOCK'
 #!/bin/sh
-case " $* " in *" $LOCK "*) [ "${FAIL_CLEANUP:-0}" != 1 ] || exit 41;; esac
+case " $* " in
+ *" $LOCK "*)
+  [ "${FAIL_CLEANUP:-0}" != 1 ] || exit 41
+  if [ "${INTERRUPT_REAP:-0}" = 1 ]; then
+   /bin/rm "$@" || exit $?
+   kill -TERM "$PPID"
+   exit 0
+  fi
+  ;;
+esac
 exec /bin/rm "$@"
+MOCK
+cat > "$BIN/rmdir" <<'MOCK'
+#!/bin/sh
+case " $* " in *" $LOCK.recovery "*) [ "${FAIL_RECOVERY_RMDIR:-0}" != 1 ] || exit 42;; esac
+exec /bin/rmdir "$@"
 MOCK
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES PPP0_CALLS MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
-reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$LOCK.recovery" "$SYS_NET"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_IP_EXTRA FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
+reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$LOCK.recovery" "$SYS_NET"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_IP_EXTRA FAIL_CLEANUP FAIL_RECOVERY_RMDIR INTERRUPT_REAP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
@@ -227,6 +244,20 @@ run
 [ ! -e "$LOCK" ] || fail "lock remained after dead-owner recovery"
 [ ! -e "$LOCK.recovery" ] || fail "stale-lock recovery guard leaked"
 echo 'PPPoE-MWAN reclaims a lock whose owner process has exited: PASS'
+
+# If a signal interrupts stale-owner reclamation after unlinking the owner
+# record, the EXIT trap still owns the recovery guard. A failed rmdir must be
+# diagnosed rather than silently leaving future recovery permanently blocked.
+reset
+printf 'padavan-pppoemwan-lock-v1 999999999 1\\n' > "$LOCK"
+export INTERRUPT_REAP=1 FAIL_RECOVERY_RMDIR=1
+run
+[ "$RC" -eq 143 ] || fail "interrupted lock recovery exit status $RC"
+[ ! -e "$LOCK" ] || fail "interrupted reaper did not unlink stale owner record"
+[ -d "$LOCK.recovery" ] || fail "failed recovery guard release was not preserved for diagnosis"
+grep -Fq "failed to release lock-recovery guard $LOCK.recovery" "$LOG" || fail "EXIT trap hid lock-recovery guard release failure"
+echo 'PPPoE-MWAN exit trap reports failed stale-lock recovery guard cleanup: PASS'
+reset
 
 REUSED_PID=$BASHPID
 REUSED_START="$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$REUSED_PID/stat")"

@@ -1,9 +1,10 @@
-## Latest continuation handoff — 2026-12-31 (Fix stale WAN-down checker variable references)
+## Latest continuation handoff — 2026-12-31 (Surface stale-lock recovery guard cleanup failures)
 
-- Parent `729d4a98efaa6cb0490565371401f634a7118230`; WAN-route run #52932094042 advanced past the earlier checked-NVRAM placement issue and failed at the next ordering assertion in `scripts/check_wan_detect_wan_status.py`: it still referenced deleted names `later_mwan_read/error/...` after the preceding block had been updated to `mwan_read/error/...`. Updated the final post-down ordering assertion to use the current variables and include the new required order: post-down hook completion → detector invocation → return, while the single checked read/error aggregation occurs before legacy default-route deletion.
-- The same run had already passed the updated WAN DNS checked-read contract. The workflow FIB whitespace assertion was also corrected in parent `729d4a98efaa6cb0490565371401f634a7118230`; this follow-up only fixes stale Python variable references and handoff/log.
-- Check exact-head Actions for THIS COMMIT. Parent WAN-route failed only at the `NameError` in the source checker; earlier production and host-test steps passed. Other parent suites (AI handoff, HTTPD, workflow size, MiniUPnP, 802.1x) passed; XY-C1 was still running at last poll.
-- Multipath default teardown behavior remains as documented below: skip destructive legacy `SIOCDELRT` for PPP links when PPPoE-MWAN is enabled or its mode cannot be read; allow detector to reconcile after teardown. No local compile or firmware/router result is claimed.
+- Parent `4d142487047796007edbf98f23e296f504a0921a`; lock-recovery review found `mwan_exit()` silently ignored failure to remove `$LOCKFILE.recovery` when a signal interrupted stale-owner reclamation after the recovery guard was acquired. A leaked guard prevents all later stale-lock reapers from entering recovery. The EXIT trap now logs the exact guard path and upgrades a previously successful exit status to failure if it cannot release the guard.
+- Added an end-to-end `detect_status.sh` regression: a fake `rm` unlinks a dead owner's lock then sends SIGTERM to the detector before its normal `rmdir`; a fake `rmdir` fails during EXIT cleanup. The test requires the recovery guard to remain visible and a diagnostic in captured logger output. `check_pppoe_mwan_status.py` now pins the trap's error handling and the regression label.
+- This change is independent of the PPP multipath default guard. Exact-head WAN-route run #52932317453 from parent `4d142487047796007edbf98f23e296f504a0921a` was queued at last poll; inspect that result and Actions for THIS COMMIT. No local shell execution or router/firmware result is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Next: validate lock-trap regression under Actions; then continue only on a separately evidenced PPPoE-MWAN edge.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

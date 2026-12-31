@@ -1,3 +1,9 @@
+## 2026-12-31 — Report stale-lock recovery guard cleanup failure from EXIT trap
+
+- Parent `4d142487047796007edbf98f23e296f504a0921a`; atomic detect.sh/test/checker/handoff change.
+- `mwan_exit()` attempted to remove an owned `$LOCKFILE.recovery` directory but silently ignored `rmdir` failure. If a signal interrupts `mwan_lock_reap_stale()` after the stale owner record is removed but before the normal guard release, the EXIT trap can leave the recovery directory behind and future stale-lock recovery will be blocked without a diagnostic.
+- EXIT cleanup now logs the failed guard path and converts a zero exit status to failure. Added a signal-injection test with mocked `rm`/`rmdir` and captured logger output, plus a source-checker assertion. The test deliberately leaves the simulated failed guard in place until fixture reset.
+- No local shell run was possible through the GitHub connector. Exact-head Actions for THIS COMMIT must execute the regression.
 ## 2026-12-31 — Fix stale WAN-down checker variable references
 
 - Parent `729d4a98efaa6cb0490565371401f634a7118230`; atomic Python checker/handoff follow-up.

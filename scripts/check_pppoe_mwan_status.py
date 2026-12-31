@@ -499,6 +499,16 @@ require(
     "PPPoE-MWAN lock contention must be bounded and a foreign/stale lock left untouched",
 )
 
+const lock_exit = function_body(DETECT, "mwan_exit()")
+require(
+    'if rmdir "$MWAN_LOCK_RECOVERY_DIR" >/dev/null 2>&1; then' in lock_exit
+    and 'mwan_log "failed to release lock-recovery guard $MWAN_LOCK_RECOVERY_DIR"' in lock_exit
+    and '[ "$rc" -ne 0 ] || rc=1' in lock_exit
+    and "PPPoE-MWAN exit trap reports failed stale-lock recovery guard cleanup: PASS" in DETECT_TEST,
+    "lock exit trap must report a recovery-guard cleanup failure and preserve a failing exit status",
+)
+
+
 for key in (
     "pppoesync_enable", "pppoe_num", "vlan_filter", "vlan_vid_cpu",
     "wan_pppoe_username", "wan_pppoe_passwd", "wan_pppoe_mtu", "wan_pppoe_mru",

@@ -100,8 +100,12 @@ mwan_exit() {
 	local rc=$?
 	trap - EXIT
 	if [ "$MWAN_LOCK_RECOVERY_OWNED" -eq 1 ]; then
-		rmdir "$MWAN_LOCK_RECOVERY_DIR" >/dev/null 2>&1 &&
+		if rmdir "$MWAN_LOCK_RECOVERY_DIR" >/dev/null 2>&1; then
 			MWAN_LOCK_RECOVERY_OWNED=0
+		else
+			mwan_log "failed to release lock-recovery guard $MWAN_LOCK_RECOVERY_DIR"
+			[ "$rc" -ne 0 ] || rc=1
+		fi
 	fi
 	if [ "$MWAN_LOCK_OWNED" -eq 1 ]; then
 		if mwan_lock_owner_is_self; then
