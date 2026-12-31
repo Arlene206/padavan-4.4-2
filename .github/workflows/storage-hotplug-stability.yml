@@ -2521,12 +2521,15 @@ jobs:
           global_cleanup = function_body(libdisk, "umount_all_storage(void)")
           swaps_snapshot = global_cleanup.index("fopen(PROC_SWAPS_FILE")
           mounts_snapshot = global_cleanup.index("fopen(PROC_MOUNTS_FILE")
-          cleanup_swapoff = global_cleanup.index("swapoff(swap_entry->path)")
-          cleanup_gate = global_cleanup.index("storage_inventory_may_unmount(swapoff_status)")
-          cleanup_umount = global_cleanup.index("umount(mount_entry->mountpoint)")
-          assert swaps_snapshot < mounts_snapshot < cleanup_swapoff < cleanup_gate < cleanup_umount
+          swap_classifier = global_cleanup.index("disk_inventory_swap_source_is_removable_block_device")
+          cleanup_gate = global_cleanup.index("disk_inventory_fallback_cleanup_is_safe")
+          assert swaps_snapshot < mounts_snapshot < cleanup_gate
+          assert swap_classifier < cleanup_gate
+          assert "swapoff(" not in global_cleanup and "umount(" not in global_cleanup
           assert "storage_inventory_complete(swap_read_error" in global_cleanup
           assert "storage_inventory_complete(mount_read_error" in global_cleanup
+          assert "disk_inventory_fallback_cleanup_is_safe" in disk_inventory_policy
+          assert "disk_inventory_swap_source_is_removable_block_device" in disk_inventory_policy
           assert "storage_inventory_may_unmount" in swap_policy
 
           # automount has a distinct mountpoint-ownership lock. mdev holds the
