@@ -499,7 +499,7 @@ require(
     "PPPoE-MWAN lock contention must be bounded and a foreign/stale lock left untouched",
 )
 
-const lock_exit = function_body(DETECT, "mwan_exit()")
+lock_exit = function_body(DETECT, "mwan_exit()")
 require(
     'if rmdir "$MWAN_LOCK_RECOVERY_DIR" >/dev/null 2>&1; then' in lock_exit
     and 'mwan_log "failed to release lock-recovery guard $MWAN_LOCK_RECOVERY_DIR"' in lock_exit
