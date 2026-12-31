@@ -5466,6 +5466,13 @@ udhcpc_lan_main(int argc, char **argv)
 	lan_ifname = safe_getenv("interface");
 	if (!lan_ifname || !*lan_ifname)
 		return EINVAL;
+	if (!lan_dhcp_callback_interface_matches(lan_ifname, IFNAME_BR)) {
+		logmessage(LOGNAME,
+			   "refusing LAN DHCP callback for unexpected interface %s (expected %s)",
+			   lan_ifname, IFNAME_BR);
+		errno = EINVAL;
+		return EINVAL;
+	}
 	snprintf(udhcpc_lan_state, sizeof(udhcpc_lan_state), "%s", argv[1]);
 
 	umask(0000);

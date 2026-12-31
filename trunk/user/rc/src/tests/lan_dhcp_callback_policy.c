@@ -675,9 +675,24 @@ test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple(void)
 	assert(lan_dhcp_route_transition_required(0, 1, NULL) == EINVAL);
 }
 
+
+static void
+test_lan_dhcp_callback_rejects_unexpected_interface(void)
+{
+	assert(lan_dhcp_callback_interface_matches("br0", "br0"));
+	assert(!lan_dhcp_callback_interface_matches("eth3", "br0"));
+	assert(!lan_dhcp_callback_interface_matches("usb0", "br0"));
+	assert(!lan_dhcp_callback_interface_matches("br0.1", "br0"));
+	assert(!lan_dhcp_callback_interface_matches("", "br0"));
+	assert(!lan_dhcp_callback_interface_matches(NULL, "br0"));
+	assert(!lan_dhcp_callback_interface_matches("br0", ""));
+	assert(!lan_dhcp_callback_interface_matches("br0", NULL));
+}
+
 int
 main(void)
 {
+	test_lan_dhcp_callback_rejects_unexpected_interface();
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();
 	test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default();
 	test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple();

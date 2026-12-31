@@ -55,6 +55,25 @@ def c_function_body(source, signature):
 def compact(source):
     return " ".join(source.split())
 
+lan_callback_main = c_function_body(lan, "udhcpc_lan_main(int argc, char **argv)")
+lan_callback_compact = compact(lan_callback_main)
+lan_callback_guard = lan_callback_compact.index(
+    "lan_dhcp_callback_interface_matches(lan_ifname, IFNAME_BR)"
+)
+lan_callback_state = lan_callback_compact.index(
+    "snprintf(udhcpc_lan_state"
+)
+lan_callback_umask = lan_callback_compact.index("umask(0000)")
+lan_callback_dispatch = lan_callback_compact.index('!strcmp(argv[1], "deconfig")')
+assert (
+    lan_callback_guard < lan_callback_state < lan_callback_umask
+    < lan_callback_dispatch
+)
+assert "refusing LAN DHCP callback for unexpected interface" in lan_callback_main
+assert "errno = EINVAL;" in lan_callback_main
+assert "test_lan_dhcp_callback_rejects_unexpected_interface" in callback_test
+assert "lan_dhcp_callback_interface_matches" in callback_policy
+
 
 helper_start = policy.index("dhcp_lease_deconfig_address_ready(int route_status, int ifconfig_status)")
 helper_end = policy.index("}", helper_start)

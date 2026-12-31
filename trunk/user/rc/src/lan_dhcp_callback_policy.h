@@ -424,4 +424,18 @@ lan_dhcp_route_transition_required(int routes_changed, int is_renew,
 	return 0;
 }
 
+/*
+ * The LAN event script is launched only for the LAN bridge. Do not let a
+ * misrouted or forged udhcpc event apply a WAN/USB interface lease to global
+ * LAN routes, resolver state, or NVRAM.
+ */
+static inline int
+lan_dhcp_callback_interface_matches(const char *actual_interface,
+				    const char *expected_interface)
+{
+	return actual_interface && actual_interface[0] &&
+		expected_interface && expected_interface[0] &&
+		strcmp(actual_interface, expected_interface) == 0;
+}
+
 #endif /* PADAVAN_LAN_DHCP_CALLBACK_POLICY_H */
