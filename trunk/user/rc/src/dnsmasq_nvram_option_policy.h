@@ -141,6 +141,13 @@ dnsmasq_nvram_string_status(int api_result, int saved_errno,
 
 struct dnsmasq_dhcp_config_nvram_snapshot {
 	int dhcp_enabled;
+	int dhcp_filter_aaaa_enabled;
+	int dhcp_all_servers_enabled;
+	int dhcp_strict_order_enabled;
+	int dhcp_stop_dns_rebind_enabled;
+	int dhcp_proxy_dnssec_enabled;
+	int dhcp_lease;
+	int dhcp_verbose;
 	char lan_ipaddr[DNSMASQ_DHCP_LAN_VALUE_SIZE];
 	char lan_netmask[DNSMASQ_DHCP_LAN_VALUE_SIZE];
 	char lan_domain[DNSMASQ_DHCP_DOMAIN_VALUE_SIZE];
@@ -213,6 +220,70 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 		saved_errno = errno;
 		status = dnsmasq_nvram_option_status(
 			api_result, saved_errno, value, 0, &dhcp_enabled);
+	}
+
+	/*
+	 * Settings that control the generated DHCP directives must be read in
+	 * the same transaction as the enable selector and LAN/pool tuple. A
+	 * concurrent config commit must not mix security flags, lease timing or
+	 * verbosity from one generation with the address/range from another.
+	 */
+	if (status == 0 && !is_ap_mode) {
+		errno = 0;
+		api_result = get_value(context, "dhcp_filter_aaaa", &value);
+		saved_errno = errno;
+		status = dnsmasq_nvram_option_status(
+			api_result, saved_errno, value, 0,
+			&snapshot->dhcp_filter_aaaa_enabled);
+		if (status == 0) {
+			errno = 0;
+			api_result = get_value(context, "dhcp_all_servers", &value);
+			saved_errno = errno;
+			status = dnsmasq_nvram_option_status(
+				api_result, saved_errno, value, 0,
+				&snapshot->dhcp_all_servers_enabled);
+		}
+		if (status == 0) {
+			errno = 0;
+			api_result = get_value(context, "dhcp_strict_order", &value);
+			saved_errno = errno;
+			status = dnsmasq_nvram_option_status(
+				api_result, saved_errno, value, 0,
+				&snapshot->dhcp_strict_order_enabled);
+		}
+		if (status == 0) {
+			errno = 0;
+			api_result = get_value(context, "dhcp_stop_dns_rebind", &value);
+			saved_errno = errno;
+			status = dnsmasq_nvram_option_status(
+				api_result, saved_errno, value, 0,
+				&snapshot->dhcp_stop_dns_rebind_enabled);
+		}
+		if (status == 0) {
+			errno = 0;
+			api_result = get_value(context, "dhcp_proxy_dnssec", &value);
+			saved_errno = errno;
+			status = dnsmasq_nvram_option_status(
+				api_result, saved_errno, value, 0,
+				&snapshot->dhcp_proxy_dnssec_enabled);
+		}
+	}
+
+	if (status == 0 && dhcp_enabled) {
+		errno = 0;
+		api_result = get_value(context, "dhcp_lease", &value);
+		saved_errno = errno;
+		status = dnsmasq_nvram_integer_range_status(
+			api_result, saved_errno, value, 0, 120, 604800,
+			&snapshot->dhcp_lease);
+	}
+	if (status == 0) {
+		errno = 0;
+		api_result = get_value(context, "dhcp_verbose", &value);
+		saved_errno = errno;
+		status = dnsmasq_nvram_integer_range_status(
+			api_result, saved_errno, value, 0, 0, 3,
+			&snapshot->dhcp_verbose);
 	}
 
 	if (status == 0) {

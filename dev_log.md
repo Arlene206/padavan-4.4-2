@@ -1,3 +1,11 @@
+## 2026-12-31 — snapshot DNSMasq policy flags and lease timing atomically
+
+- Parent main SHA: `d229a2f3ad5b5b4ead39ccae6b1626e4c0883238`.
+- Follow-up review found the LAN/DHCP tuple was coherent, but `prepare_dns_dhcpd()` still fetched router policy flags (`dhcp_filter_aaaa`, `dhcp_all_servers`, `dhcp_strict_order`, `dhcp_stop_dns_rebind`, `dhcp_proxy_dnssec`), `dhcp_lease`, and `dhcp_verbose` in separate NVRAM reads. A concurrent UI commit could therefore combine one generation's selector/range with another generation's security directives or lease/verbosity.
+- Moved those seven reads into the existing mode-aware snapshot transaction. AP mode keeps skipping router-only flags; lease remains conditional on DHCP being enabled; missing-key defaults remain zero; present integer values retain strict ranges (lease 120..604800, verbose 0..3).
+- Expanded host coverage for coherent router values, AP verbosity/lease, and malformed integer values invalidating/closing the snapshot. Updated source checker to reject independent readers.
+- Local checkout/compiler unavailable; local tests NOT RUN. Exact-head DNSMasq Actions pending. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 — update DNSMasq rollback guard for unified selector snapshot
 
 - Parent main SHA: `430a78748d17c81a6d61f9b19025c3f1adec4c50`.

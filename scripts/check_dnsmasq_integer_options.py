@@ -37,13 +37,17 @@ assert "errno = status;" in reader
 prepare = function_body(
     SERVICES, "prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)")
 compact = "".join(prepare.split())
-assert 'dnsmasq_read_integer_range_option("dhcp_verbose",0,0,3,&i_verbose)' in compact
-assert 'dnsmasq_read_integer_range_option("dhcp_lease",0,120,604800,&dhcp_lease)' in compact
+assert "dhcp_nvram_snapshot.dhcp_verbose" in prepare
+assert "dhcp_nvram_snapshot.dhcp_lease" in prepare
+assert "dhcp_nvram_snapshot.dhcp_filter_aaaa_enabled" in prepare
+assert "dhcp_nvram_snapshot.dhcp_all_servers_enabled" in prepare
+assert "dhcp_nvram_snapshot.dhcp_strict_order_enabled" in prepare
+assert "dhcp_nvram_snapshot.dhcp_stop_dns_rebind_enabled" in prepare
+assert "dhcp_nvram_snapshot.dhcp_proxy_dnssec_enabled" in prepare
+assert "dnsmasq_read_integer_range_option(" not in prepare
+assert "dnsmasq_read_boolean_option(" not in prepare
 assert 'nvram_get_int("dhcp_verbose")' not in prepare
 assert 'nvram_get_int("dhcp_lease")' not in prepare
-assert prepare.index('"dhcp_verbose"') < prepare.index("fill_static_ethers(")
-assert prepare.index('"dhcp_lease"') < prepare.index("fill_static_ethers(")
-assert "dhcp_lease);" in prepare
 
 
 snapshot = function_body(POLICY, "dnsmasq_dhcp_config_nvram_snapshot_read(")
@@ -61,6 +65,14 @@ for token in (
     'get_value(context, "lan_dhcpd_x", &value)',
     'get_value(context, "lan_proto_x", &value)',
     'get_value(context, "dhcp_enable_x", &value)',
+    'get_value(context, "dhcp_filter_aaaa", &value)',
+    'get_value(context, "dhcp_all_servers", &value)',
+    'get_value(context, "dhcp_strict_order", &value)',
+    'get_value(context, "dhcp_stop_dns_rebind", &value)',
+    'get_value(context, "dhcp_proxy_dnssec", &value)',
+    'get_value(context, "dhcp_lease", &value)',
+    'get_value(context, "dhcp_verbose", &value)',
+    "dnsmasq_nvram_integer_range_status(",
     "begin_transaction(context)",
     "end_transaction(context)",
     "rc_wan_nvram_copy_value(",
@@ -74,6 +86,7 @@ for token in (
 
 for marker in (
     "test_dhcp_snapshot_copies_rotating_cache_as_one_tuple",
+    "test_dhcp_snapshot_rejects_invalid_lease_and_verbose_values",
     "test_ap_dhcp_snapshot_copies_selector_and_lan_tuple_together",
     "test_ap_dhcp_snapshot_preserves_missing_protocol_default",
     "test_ap_dhcp_snapshot_skips_unused_protocol_when_server_disabled",
@@ -87,7 +100,8 @@ for marker in (
 snapshot_call = compact.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
 assert "i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;" in prepare
 assert "is_dhcpd_enabled_status(" not in prepare
-assert snapshot_call < compact.index('dnsmasq_read_integer_range_option("dhcp_lease"')
+assert "dhcp_nvram_snapshot.dhcp_verbose" in prepare
+assert "dhcp_nvram_snapshot.dhcp_lease" in prepare
 fill_static = compact.index("fill_static_ethers(")
 router_hosts = compact.index("update_hosts_router(")
 config_stage = compact.index("dnsmasq_file_open(config_path)")

@@ -1169,33 +1169,7 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	}
 	*service_enabled = 0;
 
-	/*
-	 * Read every optional resolver policy before touching generated hosts,
-	 * resolver or dnsmasq configuration files. A failed NVRAM read must not
-	 * silently publish a configuration with security options omitted.
-	 */
-	if (!is_ap_mode) {
-		option_status = dnsmasq_read_boolean_option(
-			"dhcp_filter_aaaa", &dhcp_filter_aaaa_enabled);
-		if (option_status != 0)
-			return option_status;
-		option_status = dnsmasq_read_boolean_option(
-			"dhcp_all_servers", &dhcp_all_servers_enabled);
-		if (option_status != 0)
-			return option_status;
-		option_status = dnsmasq_read_boolean_option(
-			"dhcp_strict_order", &dhcp_strict_order_enabled);
-		if (option_status != 0)
-			return option_status;
-		option_status = dnsmasq_read_boolean_option(
-			"dhcp_stop_dns_rebind", &dhcp_stop_dns_rebind_enabled);
-		if (option_status != 0)
-			return option_status;
-		option_status = dnsmasq_read_boolean_option(
-			"dhcp_proxy_dnssec", &dhcp_proxy_dnssec_enabled);
-		if (option_status != 0)
-			return option_status;
-	}
+	/* DHCP policy flags, lease and verbosity are captured with the LAN tuple below. */
 
 	option_status = dnsmasq_dhcp_config_nvram_snapshot_read(
 		&dhcp_nvram_snapshot, is_ap_mode,
@@ -1209,19 +1183,13 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 		return option_status;
 	}
 	i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;
-	if (i_dhcp_enable) {
-		/* The DHCP UI permits lease durations from 120 to 604800 seconds.
-		 * Validate the setting before touching any generated files. */
-		option_status = dnsmasq_read_integer_range_option(
-			"dhcp_lease", 0, 120, 604800, &dhcp_lease);
-		if (option_status != 0)
-			return option_status;
-
-	}
-	option_status = dnsmasq_read_integer_range_option(
-		"dhcp_verbose", 0, 0, 3, &i_verbose);
-	if (option_status != 0)
-		return option_status;
+	dhcp_filter_aaaa_enabled = dhcp_nvram_snapshot.dhcp_filter_aaaa_enabled;
+	dhcp_all_servers_enabled = dhcp_nvram_snapshot.dhcp_all_servers_enabled;
+	dhcp_strict_order_enabled = dhcp_nvram_snapshot.dhcp_strict_order_enabled;
+	dhcp_stop_dns_rebind_enabled = dhcp_nvram_snapshot.dhcp_stop_dns_rebind_enabled;
+	dhcp_proxy_dnssec_enabled = dhcp_nvram_snapshot.dhcp_proxy_dnssec_enabled;
+	dhcp_lease = dhcp_nvram_snapshot.dhcp_lease;
+	i_verbose = dhcp_nvram_snapshot.dhcp_verbose;
 
 #if defined(USE_IPV6)
 	/* Check RA/DHCPv6 state and snapshot every DHCPv6 option before staging. */

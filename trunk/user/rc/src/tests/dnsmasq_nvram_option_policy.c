@@ -219,7 +219,7 @@ test_invalid_arguments_are_rejected(void)
 }
 
 
-#define FAKE_DHCP_NVRAM_KEYS 14
+#define FAKE_DHCP_NVRAM_KEYS 32
 
 struct fake_dhcp_nvram_item {
 	const char *name;
@@ -330,6 +330,13 @@ test_dhcp_snapshot_copies_rotating_cache_as_one_tuple(void)
 	fake_dhcp_nvram_add(&fake, "lan_netmask", "255.255.255.0");
 	fake_dhcp_nvram_add(&fake, "lan_domain", "router.example");
 	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_filter_aaaa", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_all_servers", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_strict_order", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_stop_dns_rebind", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_proxy_dnssec", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_lease", "3600");
+	fake_dhcp_nvram_add(&fake, "dhcp_verbose", "2");
 	fake_dhcp_nvram_add(&fake, "dhcp_start", "192.168.1.100");
 	fake_dhcp_nvram_add(&fake, "dhcp_end", "192.168.1.200");
 	fake_dhcp_nvram_add(&fake, "dhcp_gateway_x", "192.168.1.254");
@@ -340,8 +347,15 @@ test_dhcp_snapshot_copies_rotating_cache_as_one_tuple(void)
 
 	assert(fake_dhcp_nvram_snapshot(&snapshot, 0, &fake) == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
-	assert(fake.read_calls == 11);
+	assert(fake.read_calls == 18);
 	assert(snapshot.dhcp_enabled == 1);
+	assert(snapshot.dhcp_filter_aaaa_enabled == 1);
+	assert(snapshot.dhcp_all_servers_enabled == 1);
+	assert(snapshot.dhcp_strict_order_enabled == 1);
+	assert(snapshot.dhcp_stop_dns_rebind_enabled == 1);
+	assert(snapshot.dhcp_proxy_dnssec_enabled == 1);
+	assert(snapshot.dhcp_lease == 3600);
+	assert(snapshot.dhcp_verbose == 2);
 	assert(strcmp(snapshot.lan_ipaddr, "192.168.1.1") == 0);
 	assert(strcmp(snapshot.lan_netmask, "255.255.255.0") == 0);
 	assert(strcmp(snapshot.lan_domain, "router.example") == 0);
@@ -366,13 +380,43 @@ test_dhcp_snapshot_skips_optional_keys_when_dhcp_disabled(void)
 	fake_dhcp_nvram_add(&fake, "lan_domain", "router.example");
 
 	assert(fake_dhcp_nvram_snapshot(&snapshot, 0, &fake) == 0);
-	assert(fake.read_calls == 4 && fake.begin_calls == 1 && fake.end_calls == 1);
+	assert(fake.read_calls == 10 && fake.begin_calls == 1 && fake.end_calls == 1);
 	assert(snapshot.dhcp_enabled == 0);
+	assert(snapshot.dhcp_filter_aaaa_enabled == 0);
+	assert(snapshot.dhcp_verbose == 0);
 	assert(strcmp(snapshot.lan_ipaddr, "192.168.1.1") == 0);
 	assert(snapshot.dhcp_start[0] == '\0');
 	assert(snapshot.dhcp_dns1[0] == '\0');
 	assert(snapshot.dhcp_wins[0] == '\0');
 }
+
+static void
+test_dhcp_snapshot_rejects_invalid_lease_and_verbose_values(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot snapshot;
+	struct dnsmasq_dhcp_config_nvram_snapshot zero;
+
+	memset(&zero, 0, sizeof(zero));
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_lease", "119");
+	fake_dhcp_nvram_add(&fake, "dhcp_verbose", "2");
+	memset(&snapshot, 0xa5, sizeof(snapshot));
+	assert(fake_dhcp_nvram_snapshot(&snapshot, 0, &fake) == ERANGE);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(memcmp(&snapshot, &zero, sizeof(snapshot)) == 0);
+
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+	fake_dhcp_nvram_add(&fake, "dhcp_lease", "300");
+	fake_dhcp_nvram_add(&fake, "dhcp_verbose", "4");
+	memset(&snapshot, 0xa5, sizeof(snapshot));
+	assert(fake_dhcp_nvram_snapshot(&snapshot, 0, &fake) == ERANGE);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(memcmp(&snapshot, &zero, sizeof(snapshot)) == 0);
+}
+
 
 static void
 test_ap_dhcp_snapshot_copies_selector_and_lan_tuple_together(void)
@@ -383,6 +427,8 @@ test_ap_dhcp_snapshot_copies_selector_and_lan_tuple_together(void)
 	fake_dhcp_nvram_init(&fake);
 	fake_dhcp_nvram_add(&fake, "lan_dhcpd_x", "1");
 	fake_dhcp_nvram_add(&fake, "lan_proto_x", "0");
+	fake_dhcp_nvram_add(&fake, "dhcp_lease", "1800");
+	fake_dhcp_nvram_add(&fake, "dhcp_verbose", "3");
 	fake_dhcp_nvram_add(&fake, "lan_ipaddr", "192.168.8.1");
 	fake_dhcp_nvram_add(&fake, "lan_netmask", "255.255.255.0");
 	fake_dhcp_nvram_add(&fake, "lan_domain", "ap.example");
@@ -396,8 +442,10 @@ test_ap_dhcp_snapshot_copies_selector_and_lan_tuple_together(void)
 
 	assert(fake_dhcp_nvram_snapshot(&snapshot, 1, &fake) == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
-	assert(fake.read_calls == 12);
+	assert(fake.read_calls == 14);
 	assert(snapshot.dhcp_enabled == 1);
+	assert(snapshot.dhcp_lease == 1800);
+	assert(snapshot.dhcp_verbose == 3);
 	assert(strcmp(snapshot.lan_ipaddr, "192.168.8.1") == 0);
 	assert(strcmp(snapshot.dhcp_start, "192.168.8.100") == 0);
 }
@@ -414,7 +462,7 @@ test_ap_dhcp_snapshot_preserves_missing_protocol_default(void)
 	fake_dhcp_nvram_add(&fake, "lan_netmask", "255.255.255.0");
 	fake_dhcp_nvram_add(&fake, "lan_domain", "ap.example");
 	assert(fake_dhcp_nvram_snapshot(&snapshot, 1, &fake) == 0);
-	assert(fake.read_calls == 5);
+	assert(fake.read_calls == 6);
 	assert(snapshot.dhcp_enabled == 0);
 	assert(snapshot.dhcp_start[0] == '\0');
 }
@@ -431,7 +479,7 @@ test_ap_dhcp_snapshot_skips_unused_protocol_when_server_disabled(void)
 	fake_dhcp_nvram_add(&fake, "lan_netmask", "255.255.255.0");
 	fake_dhcp_nvram_add(&fake, "lan_domain", "ap.example");
 	assert(fake_dhcp_nvram_snapshot(&snapshot, 1, &fake) == 0);
-	assert(fake.read_calls == 4);
+	assert(fake.read_calls == 5);
 	assert(snapshot.dhcp_enabled == 0);
 }
 
@@ -464,7 +512,7 @@ test_dhcp_snapshot_read_and_close_errors_invalidate_all_values(void)
 	memset(&zero, 0, sizeof(zero));
 	fake_dhcp_nvram_init(&fake);
 	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
-	fake.fail_read_at = 7;
+	fake.fail_read_at = 14;
 	fake.read_error = EACCES;
 	memset(&snapshot, 0xa5, sizeof(snapshot));
 	assert(fake_dhcp_nvram_snapshot(&snapshot, 0, &fake) == EACCES);
@@ -822,6 +870,7 @@ main(void)
 	test_inconsistent_results_fail_closed();
 	test_invalid_arguments_are_rejected();
 	test_dhcp_snapshot_copies_rotating_cache_as_one_tuple();
+	test_dhcp_snapshot_rejects_invalid_lease_and_verbose_values();
 	test_ap_dhcp_snapshot_copies_selector_and_lan_tuple_together();
 	test_ap_dhcp_snapshot_preserves_missing_protocol_default();
 	test_ap_dhcp_snapshot_skips_unused_protocol_when_server_disabled();
