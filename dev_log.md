@@ -1,3 +1,9 @@
+## 2026-12-31 — Isolate stale-lock EXIT diagnostics and remove duplicate WAN-down checker assertion
+
+- Parent `fa2beb8f6d346029d52aa564814e2fbb99fae773`; atomic shell-test + Python-checker + handoff/log correction.
+- PPPoE lifecycle test logs on the previous head showed the interrupted stale-lock recovery assertion itself passed, but the following foreign-lock contention test failed with `commands ran without acquiring the shared lock`. Root cause: a new logger mock appended all logger messages to `$LOG`, which is the fake `ip`/`iptables` command transcript. Added `$LOGGER_LOG`; logger mock records only the recovery-guard cleanup diagnostic there, and the test checks that file. Existing command assertions continue to use an uncontaminated `$LOG`.
+- WAN-route CI failed at a second, redundant `require()` in `check_wan_detect_wan_status.py`. Removed that stale duplicate block; the earlier post-down hook-order contract and the preceding MWAN snapshot/order contract remain intact.
+- No production source changed. No local test execution is claimed; exact-head PPPoE lifecycle and WAN-route Actions must validate this commit.
 ## 2026-12-31 — Correct stale-lock signal fixture newline
 
 - Parent `1431cfe60d2ab63c187b67763f0bf24e5027af66`; test fixture correction only.

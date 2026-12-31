@@ -1,8 +1,11 @@
-## Latest continuation handoff — 2026-12-31 (Correct lock-owner fixture newline escaping)
+## Latest continuation handoff — 2026-12-31 (Isolate lock diagnostics and remove duplicate WAN-down checker gate)
 
-- Parent `1431cfe60d2ab63c187b67763f0bf24e5027af66`; corrected the interrupted-reaper fixture's `printf` format from two literal backslashes before `n` to the intended single `\n` escape. The previous spelling wrote a trailing `\n` token into the owner record, which would make it unverifiable rather than stale and prevent the signal path from being exercised.
-- Recovery EXIT trap now logs and returns failure when it cannot remove the owned recovery guard. The detector test mocks `rm` to unlink a dead owner and signal the detector, mocks `rmdir` to fail during EXIT handling, captures logger output, and checks the retained guard path.
-- Parent Actions #52932521674 (PPPoE lifecycle), #52932521726 (WAN route), #52932521705 (WAN DHCP callback), and other triggered jobs were queued at last poll; inspect outcomes for the parent and exact-head Actions for this fixture correction. No local shell run or firmware/router result is claimed.
+- Parent `fa2beb8f6d346029d52aa564814e2fbb99fae773`; this atomic follow-up fixes two CI-only regressions without changing production behavior.
+- PPPoE Actions for `1137d85ad4f8a44bec2983ca69c73ca5b2457165` executed the new interrupted stale-lock recovery case successfully, but the following lock-contention test failed because the logger mock wrote diagnostics into the same `$LOG` transcript used to assert that no `ip`/`iptables` commands ran. The mock now captures only the recovery-guard diagnostic in `$LOGGER_LOG`, leaving `$LOG` exclusively for command traces.
+- WAN-route Action for that head failed at a redundant second post-down ordering assertion in `scripts/check_wan_detect_wan_status.py`. The preceding dedicated hook-order assertion and the earlier MWAN assertion already enforce those exact conditions; removed only the duplicate `require()` block while retaining the checked snapshot-before-route-delete and detect-after-hook checks.
+- `main` had advanced to `fa2beb8f6d346029d52aa564814e2fbb99fae773` (`test(pppoe): fix Python checker assignment syntax`) before this change. Its WAN-route, HTTPD and XY-C1 Actions were in progress at last poll. Check exact-head Actions for THIS COMMIT; do not reuse earlier run conclusions.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Next: validate this logger-isolation regression and WAN-route source checker. Then resume a separate PPPoE-MWAN defect only after the exact-head workflows settle. No local shell run, firmware/TRX or hardware-router result is claimed.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

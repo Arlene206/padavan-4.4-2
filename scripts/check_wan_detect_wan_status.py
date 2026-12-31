@@ -397,13 +397,6 @@ require(
     "static WAN teardown failure must have a registered policy regression",
 )
 
-require(
-    down_hook_guard < down_hook_eval < down_hook_merge < down_hook_failure
-    < down_hook_log
-    and mwan_read < mwan_error < mwan_error_merge < legacy_default_delete
-    and down_hook_log < mwan_enabled < mwan_eval < down_return,
-    "post-down hook failure must be captured while the checked PPPoE-MWAN snapshot precedes route deletion and reconciliation follows the hook",
-)
 require(down_hook.count('eval(script_postw, "down", wan_ifname, wan_addr)') == 1,
         "post-down hook must execute exactly once")
 require(

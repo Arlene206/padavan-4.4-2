@@ -3,7 +3,7 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCRIPT="$HERE/../detect.sh"
 T=$(mktemp -d /tmp/mwan-test.XXXXXX)
-BIN="$T/bin" LOG="$T/log" LOCK="$T/lock" PWNED="$T/pwned" SLEEP_LOG="$T/sleep.log" SYS_NET="$T/sys/class/net" RULES="$T/rules" ROUTES="$T/routes" PPP0_CALLS="$T/ppp0-calls"
+BIN="$T/bin" LOG="$T/log" LOGGER_LOG="$T/logger.log" LOCK="$T/lock" PWNED="$T/pwned" SLEEP_LOG="$T/sleep.log" SYS_NET="$T/sys/class/net" RULES="$T/rules" ROUTES="$T/routes" PPP0_CALLS="$T/ppp0-calls"
 mkdir -p "$BIN" "$SYS_NET/ppp0" "$SYS_NET/ppp1"
 LIVE_OWNER_PID=
 cleanup() {
@@ -153,9 +153,11 @@ esac
 MOCK
 cat > "$BIN/logger" <<'MOCK'
 #!/bin/sh
-printf 'logger' >> "$LOG"
-for arg in "$@"; do printf '\t%s' "$arg" >> "$LOG"; done
-printf '\n' >> "$LOG"
+case "$*" in
+ *"failed to release lock-recovery guard "*)
+  printf '%s\n' "$*" >> "$LOGGER_LOG"
+  ;;
+esac
 exit 0
 MOCK
 cat > "$BIN/sleep" <<'MOCK'
@@ -183,8 +185,8 @@ case " $* " in *" $LOCK.recovery "*) [ "${FAIL_RECOVERY_RMDIR:-0}" != 1 ] || exi
 exec /bin/rmdir "$@"
 MOCK
 chmod +x "$BIN"/*
-export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES PPP0_CALLS MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
-reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$LOCK.recovery" "$SYS_NET"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_IP_EXTRA FAIL_CLEANUP FAIL_RECOVERY_RMDIR INTERRUPT_REAP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
+export PATH="$BIN:$PATH" LOG LOGGER_LOG LOCK PWNED SLEEP_LOG RULES ROUTES PPP0_CALLS MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
+reset() { /bin/rm -f "$LOCK" "$LOG" "$LOGGER_LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$LOCK.recovery" "$SYS_NET"; : > "$LOG"; : > "$LOGGER_LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_IP_EXTRA FAIL_CLEANUP FAIL_RECOVERY_RMDIR INTERRUPT_REAP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
@@ -255,7 +257,7 @@ run
 [ "$RC" -eq 143 ] || fail "interrupted lock recovery exit status $RC"
 [ ! -e "$LOCK" ] || fail "interrupted reaper did not unlink stale owner record"
 [ -d "$LOCK.recovery" ] || fail "failed recovery guard release was not preserved for diagnosis"
-grep -Fq "failed to release lock-recovery guard $LOCK.recovery" "$LOG" || fail "EXIT trap hid lock-recovery guard release failure"
+grep -Fq "failed to release lock-recovery guard $LOCK.recovery" "$LOGGER_LOG" || fail "EXIT trap hid lock-recovery guard release failure"
 echo 'PPPoE-MWAN exit trap reports failed stale-lock recovery guard cleanup: PASS'
 reset
 
