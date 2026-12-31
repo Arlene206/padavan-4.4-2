@@ -428,7 +428,7 @@ lan_flag = snapshot_reader.index('"ip6_lan_auto"')
 address_branch = snapshot_reader.index("candidate.ipv6_type == sixin4_type")
 transaction_close = snapshot_reader.index("end_transaction(context)")
 dns_static_decision = snapshot_reader.index("wan_ipv6_service_dns_static_status(")
-dns_first_value = snapshot_reader.index('"ip6_dns1"')
+dns_first_value = snapshot_reader.index("dns_names[dns_index]")
 assert service_read < native_flags < dns_flag < lan_flag < address_branch
 assert address_branch < dns_static_decision < dns_first_value < transaction_close
 assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in snapshot_reader
