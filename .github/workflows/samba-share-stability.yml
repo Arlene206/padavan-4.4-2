@@ -365,8 +365,9 @@ jobs:
           assert "samba_boolean_value_status(read_status, parsed, enabled)" in wins_reader
           wins = function_body(services, "start_wins(void)")
           wins_compact = "".join(wins.split())
-          assert 'samba_ex_read_boolean_status("wins_enable",1,&wins_enabled)' in wins_compact
-          assert wins_compact.index('samba_ex_read_boolean_status("wins_enable",1,&wins_enabled)') < wins_compact.index("samba_config_transaction_lock_acquire(")
+          wins_start_read = 'samba_ex_read_boolean_status("wins_enable",SAMBA_WINS_ENABLE_DEFAULT,&wins_enabled)'
+          assert wins_start_read in wins_compact
+          assert wins_compact.index(wins_start_read) < wins_compact.index("samba_config_transaction_lock_acquire(")
           assert 'nvram_match("wins_enable","0")' not in wins_compact
           assert "samba_config_transaction_prepare_parent_directory(" in wins
           assert wins.index("samba_config_transaction_prepare_parent_directory(") < wins.index("samba_config_transaction_recover(")

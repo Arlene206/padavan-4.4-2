@@ -1,11 +1,11 @@
-## 2026-12-31 — latest continuation: normalize Process lifecycle checker offsets
+## 2026-12-31 — latest continuation: align remaining Samba WINS source assertion
 
-- Parent main SHA: `f50abb694f5307e4861b8f36dc015d44ef9355d4`. Process inventory/lifecycle run #52974061192 failed only in its final `check_process_lifecycle_integration.py` XUPnPD ordering assertion. All preceding process scanner, allocation fault injection, wait policy, PID-file, PPPoE, firewall, firmware-update and detached-exec regressions passed. The checker mixed offsets from a whitespace-compacted source string with offsets from the raw function text; the runtime source ordering itself is correct.
-- This commit computes all XUPnPD phase indices from `xupnpd_start_compact`, then verifies the same required sequence: port-only snapshot, disabled/listener/interface/process/binary gates, full snapshot.
-- Parent `f50abb694f5307e4861b8f36dc015d44ef9355d4` also contains the WINS default unification: `start_wins()` and `write_smb_conf_header()` now both use `SAMBA_WINS_ENABLE_DEFAULT == 1`. Its Samba workflow #52974061717 was queued at the last poll; verify the exact current SHA rather than treating it as completed.
+- Parent main SHA: `97672ebe22a5adbe7ba84eeea10793e353a02edd`. Samba workflow run #52974061717 compiled and passed both C test binaries, but then failed in its Python source-contract step because a duplicate older assertion still required literal `samba_ex_read_boolean_status("wins_enable",1,&wins_enabled)`. This was a checker mismatch after the new shared `SAMBA_WINS_ENABLE_DEFAULT` constant, not a production compile/test failure.
+- This commit updates that final assertion to require the shared constant and preserves the runtime/source regression. Do not interpret the earlier Samba workflow failure as a C regression failure.
+- Process lifecycle checker mixed raw and compact offsets; commit `97672ebe22a5adbe7ba84eeea10793e353a02edd` changes all XUPnPD phase markers to compact-offset coordinates. Its exact-SHA rerun was queued at last observation.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Exact first action: inspect exact-SHA Process lifecycle, Samba share stability, workflow-size, DNSMasq and AI handoff Actions for this commit. Fix only genuine failures from logs, then continue the next independent defect. Do not wait on queued runs.
-- No local C build/test is claimed. Firmware/TRX and physical-router L4 are not claimed.
+- Exact first action: inspect Samba share stability and Process lifecycle runs for THIS commit, along with AI handoff and workflow-size guard. Fix any actual failure from logs, then continue the next independent defect. Pending runs are not blockers.
+- No local compile/build or hardware validation is claimed.
 
 ## 2026-12-31 — correct rollback-cleanup test path fixture
 

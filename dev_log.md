@@ -1,3 +1,10 @@
+## 2026-12-31 — remove stale literal WINS default assertion from Samba CI
+
+- Parent main SHA: `97672ebe22a5adbe7ba84eeea10793e353a02edd`. Exact-head Samba share stability run #52974061717 compiled and passed both C regression binaries, then failed in the Python source contract: a second, older assertion at workflow line 368 still required literal `wins_enable=1` in `start_wins()`. The earlier source-contract update had changed the smb.conf assertion and added a named-constant check, but had missed this duplicate literal assertion.
+- Updated the remaining start gate assertion to require `SAMBA_WINS_ENABLE_DEFAULT`, matching the production call and the shared policy test. No production source change was needed for this follow-up.
+- Process lifecycle checker correction `97672ebe22a5adbe7ba84eeea10793e353a02edd` is awaiting its exact-SHA rerun; its parent failure was a mixed-offset assertion (raw versus whitespace-compacted indices), now corrected to use one coordinate system.
+- No local compile is claimed. Re-run Samba share stability and Process lifecycle at their exact SHAs; firmware/TRX and physical-router L4 are not claimed.
+
 ## 2026-12-31 — fix mixed-offset false failure in Process lifecycle checker
 
 - Parent main SHA: `f50abb694f5307e4861b8f36dc015d44ef9355d4`. Process inventory/lifecycle run #52974061192 failed only at the XUPnPD order assertion in `scripts/check_process_lifecycle_integration.py`; all preceding process inventory, scanner, wait-policy, PID-file, PPPoE, firewall, firmware-update snapshot and detached-exec regression steps passed. The failing assertion compared compacted-source offsets for the two NVRAM snapshot calls against raw-source offsets for the intermediate preflight gates.
