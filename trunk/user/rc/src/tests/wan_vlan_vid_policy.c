@@ -10,6 +10,7 @@ struct fake_vlan_generation {
 	const char *cpu_vid;
 	const char *iptv_vid;
 	const char *cpu_priority;
+	const char *iptv_priority;
 	const char *bridge_mode;
 };
 
@@ -104,12 +105,14 @@ init_fake_vlan(struct fake_vlan_nvram *fake)
 	fake->generations[0].cpu_vid = "101";
 	fake->generations[0].iptv_vid = "201";
 	fake->generations[0].cpu_priority = "5";
+	fake->generations[0].iptv_priority = "6";
 	fake->generations[0].bridge_mode = "3";
 	fake->generations[1].filter_present = 1;
 	fake->generations[1].filter = "0";
 	fake->generations[1].cpu_vid = "301";
 	fake->generations[1].iptv_vid = "401";
 	fake->generations[1].cpu_priority = "7";
+	fake->generations[1].iptv_priority = "2";
 	fake->generations[1].bridge_mode = "6";
 }
 
@@ -168,7 +171,8 @@ test_vlan_disabled_path_skips_unused_options(void)
 	assert(strcmp(fake.names[1], "vlan_filter") == 0);
 	assert(snapshot.vlan_filter_enabled == 0);
 	assert(snapshot.vlan_vid_cpu == 0 && snapshot.vlan_vid_iptv == 0);
-	assert(snapshot.vlan_pri_cpu == 0 && snapshot.wan_bridge_mode == 3);
+	assert(snapshot.vlan_pri_cpu == 0 && snapshot.vlan_pri_iptv == 0 &&
+	       snapshot.wan_bridge_mode == 3);
 }
 
 static void
@@ -199,6 +203,29 @@ test_vlan_cpu_only_snapshot_skips_other_fields(void)
 	assert(snapshot.vlan_vid_cpu == 101);
 	assert(snapshot.vlan_vid_iptv == 0 && snapshot.vlan_pri_cpu == 0);
 	assert(snapshot.wan_bridge_mode == 0);
+}
+
+static void
+test_iptv_vlan_priority_shares_vid_generation(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.mutate_after_first_read = 1;
+	assert(read_fake_vlan_snapshot(&fake,
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.get_calls == 4);
+	assert(strcmp(fake.names[0], "vlan_filter") == 0);
+	assert(strcmp(fake.names[1], "vlan_vid_cpu") == 0);
+	assert(strcmp(fake.names[2], "vlan_vid_iptv") == 0);
+	assert(strcmp(fake.names[3], "vlan_pri_iptv") == 0);
+	assert(snapshot.vlan_filter_enabled == 1);
+	assert(snapshot.vlan_vid_cpu == 101 && snapshot.vlan_vid_iptv == 201);
+	assert(snapshot.vlan_pri_iptv == 6);
+	assert(fake.generation == 1);
 }
 
 static void
@@ -313,6 +340,7 @@ main(void)
 	test_vlan_disabled_path_skips_unused_options();
 	test_vlan_missing_selector_preserves_disabled_default();
 	test_vlan_cpu_only_snapshot_skips_other_fields();
+	test_iptv_vlan_priority_shares_vid_generation();
 	test_vlan_snapshot_get_failure_closes_transaction_and_discards_values();
 	test_vlan_snapshot_end_failure_discards_values();
 	test_vlan_malformed_integer_closes_transaction_without_partial_values();

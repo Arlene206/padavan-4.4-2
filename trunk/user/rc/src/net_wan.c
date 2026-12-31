@@ -3321,6 +3321,8 @@ static const struct wan_viptv_dynamic_start_ops wan_viptv_dynamic_start_ops = {
 static int
 launch_viptv_wan(void)
 {
+	struct nvram_transaction transaction;
+	struct wan_vlan_nvram_snapshot snapshot;
 	int vlan_vid[2], vlan_pri, pvid_wan = 0;
 	int need_pvid, ret;
 	int is_vlan_filter, viptv_mode;
@@ -3328,7 +3330,6 @@ launch_viptv_wan(void)
 	char viptv_ifname[24], viptv_addr[16], viptv_mask[16], viptv_gate[16];
 	char viptv_iflast[24], vinet_iflast[24], wan_hwaddr[24];
 	char viptv_addr_setting[16], viptv_mask_setting[16], viptv_gate_setting[16];
-	char vlan_filter[8];
 	struct soft_bridge_other_entry rollback_entry;
 	struct wan_viptv_ifname_publish_context ifname_context;
 	struct wan_viptv_old_vlan_context old_vlan_context;
@@ -3339,29 +3340,20 @@ launch_viptv_wan(void)
 	const char *ifname_wan_cpu = IFNAME_MAC2;
 #endif
 
-	ret = rc_wan_nvram_copy_value(wan_nvram_checked_get_callback, NULL,
-				      "vlan_filter", vlan_filter,
-				      sizeof(vlan_filter));
-	if (ret != 0)
+	ret = wan_vlan_nvram_snapshot_read(
+		wan_vlan_nvram_snapshot_begin, wan_vlan_nvram_snapshot_get,
+		wan_vlan_nvram_snapshot_end, &transaction,
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY, &snapshot);
+	if (ret != 0) {
+		RC_WAN_LOGMESSAGE(LOGNAME,
+			   "cannot read IPTV VLAN configuration snapshot (status=%d)", ret);
 		return ret;
-	is_vlan_filter = (strcmp(vlan_filter, "1") == 0);
-	if (is_vlan_filter) {
-		ret = get_nvram_int_checked_status("vlan_vid_cpu", &vlan_vid[0]);
-		if (ret == 0)
-			ret = get_nvram_int_checked_status("vlan_vid_iptv", &vlan_vid[1]);
-		if (ret == 0)
-			ret = get_nvram_int_checked_status("vlan_pri_iptv", &vlan_pri);
-		if (ret != 0) {
-			RC_WAN_LOGMESSAGE(LOGNAME,
-				   "cannot read IPTV VLAN configuration (status=%d)", ret);
-			return ret;
-		}
-		vlan_pri &= 0x07;
-	} else {
-		vlan_vid[0] = 0;
-		vlan_vid[1] = 0;
-		vlan_pri = 0;
 	}
+	is_vlan_filter = snapshot.vlan_filter_enabled;
+	vlan_vid[0] = snapshot.vlan_vid_cpu;
+	vlan_vid[1] = snapshot.vlan_vid_iptv;
+	vlan_pri = snapshot.vlan_pri_iptv & 0x07;
 	need_pvid = (!is_vlan_vid_valid(vlan_vid[0]) ||
 		     !is_vlan_vid_valid(vlan_vid[1]));
 	if (need_pvid) {

@@ -24,16 +24,19 @@ wan_vlan_vid_policy_read_failure_result(int read_status)
 
 #define WAN_VLAN_SNAPSHOT_INCLUDE_IPTV     0x01U
 #define WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY 0x02U
-#define WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE   0x04U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE        0x04U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY  0x08U
 #define WAN_VLAN_SNAPSHOT_VALID_FLAGS \
 	(WAN_VLAN_SNAPSHOT_INCLUDE_IPTV | WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY | \
-	 WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE)
+	 WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE | \
+	 WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY)
 
 struct wan_vlan_nvram_snapshot {
 	int vlan_filter_enabled;
 	int vlan_vid_cpu;
 	int vlan_vid_iptv;
 	int vlan_pri_cpu;
+	int vlan_pri_iptv;
 	int wan_bridge_mode;
 };
 
@@ -142,6 +145,10 @@ wan_vlan_nvram_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
 	    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY))
 		status = wan_vlan_nvram_snapshot_read_integer(
 			get_value, context, "vlan_pri_cpu", &current.vlan_pri_cpu);
+	if (status == 0 && current.vlan_filter_enabled &&
+	    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY))
+		status = wan_vlan_nvram_snapshot_read_integer(
+			get_value, context, "vlan_pri_iptv", &current.vlan_pri_iptv);
 
 	end_status = end_transaction(context);
 	if (status == 0)
