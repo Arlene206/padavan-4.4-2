@@ -1,16 +1,19 @@
 ## Latest checkpoint — 2026-12-31
 
-- Current `main`: `dbb1de9689c38cc3ef9dfb9e738bcefbb046c7cf`. The preceding source/test validation SHA `4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf` has exact-head PPP option policy #52875911373 PASS and AI handoff documentation #52875911407 PASS. All 17 push workflows on that source-validation SHA completed successfully.
-- The first handoff bookkeeping commit `dbb1de9689c38cc3ef9dfb9e738bcefbb046c7cf` updated this checkpoint but its AI docs run #52876664917 FAILED because the replacement accidentally omitted the required `## Active task` section. This commit restores the required section and corrects the recorded live main SHA; no product source changed in the docs-only repair.
-- PPP domain/IPv6-token issue is closed: custom `domain ipv6 :peer.example` previously primed the scanner's colon allowance, then PPPD parsed the colon value as IPCP wildcard address and changed `remote_name`. The deny rule and corrected C regression are covered by exact-head PPP PASS on `4730c5d`.
-- PPPoL2TP/xl2tpd review found no active transport-channel override in the shipped Padavan path. Kernel mode binds an AF_PPPOX L2TP socket to the current tunnel/session tuple before passing its FD to `pppol2tp.so`; the PTY fallback selects a TTY instead. The PPPoL2TP device setter rejects a second channel assignment, and custom text already blocks `plugin`, interface-name and LNS-mode controls. The OpenL2TP callback hook consumes tunnel/session option IDs, but the firmware package copies only `pppol2tp.so`, not `openl2tp.so`; no shipped callback path exists to exploit those IDs. Do not add speculative ID-deny rules without a shipped caller.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; startup recovery was already completed once. Continue main-only, complete-tree, expected-SHA non-force commits. XY-C1 validation on the preceding source SHA was host-only; its Build/TRX/artifact steps were skipped, and no new firmware/hardware L3/L4 claim is made.
+- Live `main`: `09249c84bee73d9ecf156c54e036dccdd40a204e`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only). Startup recovery was already completed in the earlier handoff; do not repeat it.
+- This development segment added four atomic source commits:
+  - `462a8677007f8bc5cec436b2835a36f1149456d1` — preserve positive errno from WAN0 runtime/default NVRAM setup after diagnostics.
+  - `9088ce3b1a75516a721eb4f994df59a7dd35ba42` — preserve errno across mandatory USB-modem selection and WAN reset failure logs.
+  - `66323cf546e76e009eda2b2d44d7d833783f6393` — on service-lifecycle ESRCH, rescan the complete selector inventory so a respawned same-name process is reported as CHANGED/EAGAIN, not silently missed.
+  - `09249c84bee73d9ecf156c54e036dccdd40a204e` — make any vanished networkmap snapshot member invalidate the refresh batch and trigger the caller's bounded full-inventory retry.
+- Exact-head CI remains in progress: on `66323cf`, Service lifecycle ESRCH race #52887553802 and Process inventory/lifecycle #52887553811 were PENDING (their jobs queued); AI handoff #52887553819 was cancelled after the later push; XY-C1 #52887554010 was queued. On current `09249c84`, Networkmap signal lifecycle #52887752411 was queued and AI handoff contract #52887752460 was PENDING; the API returned 15 runs total (4 pending, 11 queued). No PASS or FAIL has been recorded for the two newest source slices yet.
+- Host compilation was not run directly in this session; the workflows provide GNU89/ASan/UBSan regression execution. No firmware Build/TRX/artifact result or physical-router L3/L4 validation is claimed.
+- Main updates used complete Git trees and non-forced expected-SHA ref updates. No force push or backup write was made.
 
 ### First task for the next session
 
-1. Resume from the live module status matrix, not the closed PPP audit. Continue the P1 RC/PID 1 startup-result propagation review; trace one caller path and find a reproducible status/cleanup defect before changing source.
-2. For each source slice, add a focused GNU89/ASan/UBSan regression and semantic workflow contract, make one atomic commit, and verify Actions for its exact `head_sha`.
-3. Keep firmware L3 (Build + TRX + artifact on the same production SHA) distinct from physical-router L4; neither is established by the latest PPP host workflows.
+1. Poll exact-head Actions for `09249c84bee73d9ecf156c54e036dccdd40a204e` (especially Networkmap signal lifecycle #52887752411 and AI handoff #52887752460) and the still-pending service-lifecycle regression #52887553802 on `66323cf`. On FAIL, inspect job logs and repair; on PENDING, continue an independent P1 network/WAN state-consistency slice.
+2. Do not repeat the bootstrap/branch recovery or the completed PPP option audit. Keep each source slice atomic and verify Actions against its exact commit SHA.
 
 # Session Handoff
 
@@ -20,26 +23,25 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live main at this checkpoint: `dbb1de9689c38cc3ef9dfb9e738bcefbb046c7cf`.
+- Live `main`: `09249c84bee73d9ecf156c54e036dccdd40a204e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Previous source/test SHA `4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf` is the tested parent of this checkpoint's documentation commits. Exact PPP policy #52875911373 PASS and AI docs #52875911407 PASS on that SHA.
-- Current doc checkpoint SHA `dbb1de9689c38cc3ef9dfb9e738bcefbb046c7cf` previously failed AI handoff docs #52876664917 because `## Active task` was missing. This commit restores the section and records the actual live ref. New exact-head AI docs run must be inspected.
-- Startup ref recovery completed once; do not repeat without evidence of ref movement.
+- Startup recovery was completed once. Do not repeat it absent evidence of ref movement.
+- The current commit contains the networkmap partial-ESRCH retry fix; the preceding source commit contains the service-lifecycle replacement-generation fix.
 
 ## Active task
-- PPP custom option audit is complete for this slice. The auth/noauth require/refuse family and `domain` are reserved; the domain regression is compiled and executed on exact PPP policy PASS.
-- The PPPoL2TP channel/identity audit did not find a shipped override: XL2TPD pins a kernel PPPoX socket to the active tunnel/session before PPPD; duplicate device selection fails; the PTY fallback does not load the PPPoL2TP plugin; and Padavan's package does not install the OpenL2TP callback plugin. Do not add speculative `pppol2tp_tunnel_id/session_id` denials.
-- Next source task is the P1 RC/PID 1 startup-result propagation review, selecting a caller-backed defect from the live roadmap.
+- P1 service lifecycle and rollback review: the process-name notification path now refuses to treat a missing captured PID/start-time identity as proof the entire selector disappeared. It rescans the selector inventory after ESRCH, detects an unexpected generation, and returns CHANGED/EAGAIN. Regression: `test_esrch_notification_rejects_replacement_generation`.
+- P1 network/WAN state consistency: networkmap refresh now returns ESRCH whenever any captured member disappears between preflight and signal, even if another member received SIGUSR1, so `restart_networkmap_unlocked()` rescans the entire process inventory on its bounded retry path. Regressions cover both signal syscall ESRCH and disappearance during validation.
+- P1 RC/PID 1 errno propagation: WAN0, USB-modem selection, and WAN reset diagnostic paths now restore the authoritative positive errno before returning to the startup normalizer. The concurrent startup changes on main were preserved.
+- These changes are committed; do not reimplement them. Continue by polling their exact-SHA workflows, then inspect a new P1 WAN route/address or wireless state-consistency caller for a reproduced source defect.
 
 ## Verification boundary
-- Exact PPP production/test SHA `4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf`: PPP policy #52875911373 PASS; AI docs #52875911407 PASS; the 17 returned push workflows completed successfully.
-- The following docs-only SHA `dbb1de9689c38cc3ef9dfb9e738bcefbb046c7cf` AI docs #52876664917 FAILED due missing `## Active task`; this correction addresses that contract violation.
-- XY-C1 validation for the PPP SHA was host-only, with Build/TRX/artifact steps skipped. No MIPS firmware L3 or router hardware L4 result is claimed.
+- `66323cf546e76e009eda2b2d44d7d833783f6393`: service-lifecycle ESRCH run #52887553802 PENDING and process inventory/lifecycle #52887553811 PENDING at last poll; their jobs were queued. AI handoff run #52887553819 was cancelled after the subsequent push. No PASS is claimed.
+- `09249c84bee73d9ecf156c54e036dccdd40a204e`: Networkmap signal lifecycle run #52887752411 queued; AI handoff contract #52887752460 PENDING. The API returned 15 push runs total: 4 pending and 11 queued. No PASS is claimed.
+- No local test/build execution was performed; exact-head Actions are the intended test runners. No firmware Build/TRX/artifact or physical-router validation is claimed.
 
 ## Exact first action for the next GPT
-1. Inspect this documentation repair's exact-head AI handoff docs Actions.
-2. Then inspect the P1 RC/PID 1 startup-result callers and implement only a reproduced source defect with a focused regression.
-3. Use one complete Git tree and one expected-SHA non-force main update per logical slice.
+1. Inspect the exact-head Networkmap signal lifecycle and AI handoff jobs for `09249c84bee73d9ecf156c54e036dccdd40a204e`, plus service-lifecycle run #52887553802 for `66323cf`.
+2. Fix any failing check atomically; while checks remain pending, continue the P1 WAN route/address or wireless state-consistency audit without repeating the startup or PPP work.
 
 ## Mandatory handoff checkpoint
 
