@@ -332,7 +332,7 @@ test_vlan_snapshot_invalid_arguments_fail_before_transaction(void)
 	assert(wan_vlan_nvram_snapshot_read(NULL, fake_vlan_get, fake_vlan_end,
 		&fake, 0, &snapshot) == EINVAL);
 	assert(wan_vlan_nvram_snapshot_read(fake_vlan_begin, fake_vlan_get,
-		fake_vlan_end, &fake, 8, &snapshot) == EINVAL);
+		fake_vlan_end, &fake, 16, &snapshot) == EINVAL);
 	assert(wan_vlan_nvram_snapshot_read(fake_vlan_begin, fake_vlan_get,
 		fake_vlan_end, &fake, 0, NULL) == EINVAL);
 	assert(fake.begin_calls == 0 && fake.get_calls == 0 && fake.end_calls == 0);
