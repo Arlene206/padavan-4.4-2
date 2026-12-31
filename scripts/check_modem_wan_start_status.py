@@ -571,9 +571,14 @@ for marker in ("wanx_err", "wanx_route_err", "wanx_mtu_err",
 
 
 pppoe_manual_mode_call = compact_tokens(
-    "if (nvram_status == 0 && i_pppoe) "
-    "nvram_status = rc_wan_nvram_pppoe_manual_mode_status("
+    "i_pppoe_man = startup_snapshot.pppoe_manual_mode; "
+    "nvram_status = 0; "
+    "if (i_pppoe) nvram_status = rc_wan_nvram_pppoe_manual_mode_status("
     "nvram_status, i_pppoe_man, &i_pppoe_man);"
+)
+assert wan_start.count("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") == 1
+assert wan_start.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") < wan_start.index(
+    "i_pppoe_man = startup_snapshot.pppoe_manual_mode;"
 )
 assert "rc_wan_nvram_pppoe_manual_mode_status" in WAN_NVRAM_POLICY_SOURCE
 assert "test_pppoe_manual_mode_accepts_only_supported_values" in WAN_NVRAM_POLICY_TEST

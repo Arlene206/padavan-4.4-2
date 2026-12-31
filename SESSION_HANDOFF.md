@@ -1,8 +1,14 @@
 # Cross-session developer handoff
 
+# Cross-session execution mandate
+
+Continue the same authorized maintainer work from live GitHub state; do not ask the user to repeat repository rules or select a task already specified here. Work and validate only on `main`. Each coherent multi-file change must land as one atomic main commit built from all blobs and one tree, then published with a non-forced expected-SHA update. Do not create development branches or PRs, and never modify the preserved backup branch.
+
+Before context exhaustion, complete the active safe slice, inspect exact-head `push` Actions, record truthful test/build boundaries, and leave this file with one precise first action. A pending independent workflow does not stop other engineering work; a failed exact-head workflow must be triaged before its slice is called validated.
+
 ## Current repository state
 
-- Product/source baseline: `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4` — WINS DHCP option gated by live nmbd. Main `261b71f2a7f96a99bc8bbf3b145195c8e366ad5c` had AI handoff #53029379355 fail because its mandatory end-of-session checkpoint section was absent; the other seven triggered checks passed.
+- Live main and current product/source checkpoint: `628acd7b04eec01309a1ff2c7800a550f42b64cc` — `fix(wan): snapshot IPv4 startup configuration atomically`. The code change captures WAN protocol, interface name, conditional MTU and PPP manual-mode selectors in one checked NVRAM transaction. Exact-head CI exposed stale source-contract assertions (not a demonstrated C defect) and a missing handoff-contract heading; see the verification boundary below.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,16 +19,16 @@
 
 ## Active task
 
-1. Validate the transactional WAN IPv4 startup snapshot on exact current main. It pins `wanN_proto`, `wanN_ifname`, conditional `wanN_mtu`, and PPP manual-mode selector values in one NVRAM transaction; separate reads could combine settings from different generations.
-2. Verify the GNU89/Werror/ASan/UBSan regression, source contract, WAN DHCP callback Action and XY-C1 firmware validation. The prior green XY-C1 workflow was host-only and skipped Build XY-C1/TRX/artifact, so it did not prove firmware L3.
-3. Continue P1 router-state consistency with a separate evidence-backed startup decision; do not reopen completed LAN/DNSMasq/WINS or iperf3 work.
+1. Repair the stale source-contract consumers of the new WAN IPv4 startup snapshot. Update `check_wan_ifname_bounds.py`, `check_wan_dns_read_status.py`, and `check_modem_wan_start_status.py` to assert the transactional tuple and its retained manual-mode validation/order; do not revert the production snapshot.
+2. Verify the GNU89/`-Werror`/ASan/UBSan snapshot regression and all affected exact-head `push` Actions. Parent SHA `628acd7b04eec01309a1ff2c7800a550f42b64cc` skipped the new snapshot test after the first WAN callback checker failed; XY-C1 stopped at the same stale modem checker, so Build/TRX/artifact did not run.
+3. After failed checks are repaired, continue P1 router-state consistency with another evidence-backed startup decision. Do not reopen completed LAN/DNSMasq/WINS or iperf3 work.
 
 ## Verification boundary
 
-- Exact main `261b71f2a7f96a99bc8bbf3b145195c8e366ad5c`: AI handoff #53029379355 FAIL because the mandatory checkpoint section was absent; the other seven push-triggered Actions completed PASS.
-- Parent `e9a7f6385a91637a6ff827dcf187cd0e41928dc1`: USB storage #53027855563 PASS. XY-C1 #53027855530 ended success in host-only mode, but Build XY-C1, TRX verification and artifact upload were SKIPPED; no firmware L3 claim is supported.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- The WAN IPv4 startup snapshot change has no exact-head CI result yet. Physical-router L4 remains NOT VERIFIED.
+- Exact main `628acd7b04eec01309a1ff2c7800a550f42b64cc`, all `push` events with matching `head_sha`: WAN DHCP callback #53030030032 FAIL at the old direct-ifname getter assertion; WAN route #53030030009 FAIL at the old PPP manual-mode getter count; XY-C1 #53030029736, Firewall Startup #53030029711, USB modem identity #53030029734, and Process fail-closed #53030029962 FAIL at the old PPP manual-mode source assertion in `check_modem_wan_start_status.py`; AI handoff #53030029870 FAIL because this handoff lacked `# Cross-session execution mandate`. These are source-contract/doc failures; inspect replacement-SHA Actions after the checker/doc correction before treating the slice as validated.
+- WAN DHCP callback #53030030032 stopped before the new GNU89/`-Werror`/ASan/UBSan snapshot test, and XY-C1 #53030029736 stopped before firmware Build, TRX verification and artifact upload (all skipped). Therefore snapshot host regression and firmware L3 are NOT VERIFIED on this SHA.
+- Wireless DBDC production cross-build #53030029768 was IN_PROGRESS at the last exact-head query; recheck by SHA rather than waiting. Other runs listed for this SHA completed PASS.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged. Physical-router L4 remains NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
@@ -62,7 +68,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Query exact-SHA WAN DHCP callback and XY-C1 runs; inspect the first failed step and log. Confirm whether firmware Build/TRX/artifact actually ran rather than trusting workflow-level success.
-2. Check the new snapshot test for transaction begin/read/end semantics, empty-interface short-circuit, mode-only selector read and invalidation on read/close failure.
-3. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. L3 is exact-source-only; physical L4 remains NOT VERIFIED.
+1. On the next main SHA, inspect exact-head Actions for WAN DHCP callback, WAN route, modem/WAN/firewall integration, Process lifecycle and AI handoff. Confirm the snapshot regression actually ran and passed; inspect the first causal failure for any still-red run.
+2. Confirm whether XY-C1 Build XY-C1, TRX verification and artifact upload executed. A checker-only push is not expected to trigger the expensive build; do not bypass the firmware-input detector. The next genuine firmware-source milestone must carry the L3 validation.
+3. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. No L3/L4 claim unless exact-source build and hardware evidence exist.
 

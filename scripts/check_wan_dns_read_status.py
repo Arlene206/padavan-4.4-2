@@ -447,23 +447,39 @@ print("WAN DNS-mode checked-read and resolver fail-closed contract: PASS")
 # PPPoE manual mode and demand are control-plane decisions: backend errors
 # must abort and restore WAN state, while missing keys retain their zero default.
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
-manual_pattern = r'nvram_status\s*=\s*get_wan_unit_value_int_status\s*\(\s*unit,\s*"pppoe_man",\s*&i_pppoe_man\s*\)\s*;'
+manual_pattern = r'i_pppoe_man\s*=\s*startup_snapshot\.pppoe_manual_mode\s*;'
 manual_matches = list(re.finditer(manual_pattern, wan_start))
 manual_positions = [match.start() for match in manual_matches]
 require(len(manual_positions) == 2,
-        "both RAS and regular PPP paths must use checked PPPoE manual-mode reads")
-for position, match in zip(manual_positions, manual_matches):
+        "both RAS and regular PPP paths must consume the transactional PPPoE manual-mode snapshot")
+snapshot_read = wan_start.find(
+    "wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)"
+)
+require(snapshot_read >= 0 and snapshot_read < min(manual_positions),
+        "PPP manual-mode values must come from the startup NVRAM transaction")
+manual_policy = re.compile(
+    r'if\s*\(\s*i_pppoe\s*\)\s*nvram_status\s*=\s*'
+    r'rc_wan_nvram_pppoe_manual_mode_status\s*\(\s*'
+    r'nvram_status\s*,\s*i_pppoe_man\s*,\s*&i_pppoe_man\s*\)\s*;'
+)
+manual_policy_matches = list(manual_policy.finditer(wan_start))
+require(len(manual_policy_matches) == 2,
+        "both PPP startup paths must retain checked PPPoE manual-mode domain validation")
+for position, match in zip(manual_positions, manual_policy_matches):
+    require(match.start() > position,
+            "PPP manual-mode snapshot must be validated before its path continues")
     failure_start = wan_start.find(
-        "if (nvram_status != 0)", position + len(match.group(0))
+        "if (nvram_status != 0)", match.end()
     )
     failure_end = wan_start.find("continue;", failure_start)
     require(failure_start >= 0 and failure_end >= 0,
-            "PPPoE manual-mode read failure branch must terminate with continue")
+            "PPPoE manual-mode validation failure must terminate with continue")
     failure = wan_start[failure_start:failure_end + len("continue;")]
     require("restore_wan_after_firewall_failure" in failure,
-            "PPPoE manual-mode read failure must restore WAN")
+            "PPPoE manual-mode validation failure must restore WAN")
 
 assert 'get_wan_unit_value_int(unit, "pppoe_man")' not in wan_start
+assert not re.search(manual_pattern.replace("startup_snapshot\\.pppoe_manual_mode", "get_wan_unit_value_int_status"), wan_start)
 idle_match = re.search(r'nvram_status\s*=\s*get_wan_unit_value_int_status\s*\(\s*unit,\s*"pppoe_idletime",\s*&i_demand\s*\)\s*;', wan_start)
 require(idle_match is not None,
         "PPPoE idle-time must use checked NVRAM reads")

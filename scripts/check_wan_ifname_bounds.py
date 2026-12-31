@@ -28,7 +28,13 @@ wan_start_end = net_wan.index("\nint\nstart_wan_with_remote_service_status", wan
 wan_start = net_wan[wan_start_at:wan_start_end]
 wan_start_compact = " ".join(wan_start.split())
 assert "char wan_ifname[16], wan_ifname_nvram[16];" in wan_start
-assert "get_wan_unit_value_copy_status( unit, \"ifname\", wan_ifname_nvram, sizeof(wan_ifname_nvram))" in wan_start_compact
+assert "struct wan_ipv4_startup_snapshot startup_snapshot;" in wan_start
+snapshot_read = wan_start_compact.index("wan_ipv4_startup_snapshot_read( unit, &startup_snapshot)")
+snapshot_copy = wan_start_compact.index("rc_wan_nvram_copy_text( startup_snapshot.ifname, wan_ifname_nvram, sizeof(wan_ifname_nvram))")
+empty_interface = wan_start_compact.index("if (!wan_ifname_nvram[0])")
+validated_ifname = wan_start_compact.index("wan_ifname_copy( wan_ifname, sizeof(wan_ifname), wan_ifname_nvram)")
+first_ifup = wan_start_compact.index("ifconfig(wan_ifname, IFUP")
+assert snapshot_read < snapshot_copy < empty_interface < validated_ifname < first_ifup
 assert "wan_ifname_copy( wan_ifname, sizeof(wan_ifname), wan_ifname_nvram)" in wan_start_compact
 assert "wan_start_status = rc_first_service_start_status( wan_start_status, ifname_status);" in wan_start_compact
 assert "cannot read configured interface name" in wan_start
