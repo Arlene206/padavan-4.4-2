@@ -2789,17 +2789,38 @@ wan_stop = c_function_body(net_wan, "stop_wan_locked(void)")
 usb_modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()
 modem_remove = usb_modem.split("int\nsafe_remove_usb_modem(void)", 1)[1].split("\n}\n", 1)[0]
 assert '"udhcpc"' not in wan_stop.split("char* svcs_wan[]", 1)[1].split("};", 1)[0]
-wan_dhcp_signal = "operation_status = signal_services_with_pidfiles("
-assert wan_dhcp_signal in wan_stop
-assert 'process_pidfile_signal(udhcpc_pidfiles[0]' not in wan_stop
-assert 'process_pidfile_signal(udhcpc_pidfiles[1]' not in wan_stop
-wan_dhcp_stop = "operation_status = kill_services_with_pidfiles("
+# Check the interface-scoped DHCP stop path. WAN and IPTV clients are
+# RELEASEd first, allowed to run deconfig cleanup, and then stopped by the
+# same argv[2] interface identity before unrelated WAN daemons are stopped.
+wan_stop_compact = " ".join(wan_stop.split())
+wan_dhcp_signal = 'operation_status = signal_services_with_pidfiles_argv2( wan_udhcpc_pidfiles, "udhcpc", man_ifname, SIGUSR2);'
+viptv_dhcp_signal = 'operation_status = signal_services_with_pidfiles_argv2( viptv_udhcpc_pidfiles, "udhcpc", viptv_ifname, SIGUSR2);'
+wan_dhcp_stop = 'operation_status = kill_services_with_pidfiles_argv2( NULL, wan_udhcpc_pidfiles, "udhcpc", man_ifname, 0, 30, 0);'
+viptv_dhcp_stop = 'operation_status = kill_services_with_pidfiles_argv2( NULL, viptv_udhcpc_pidfiles, "udhcpc", viptv_ifname, 0, 30, 0);'
+wan_dhcp_grace_wait = "service_wait_microseconds(300000U) != 0"
 wan_daemon_stop = "operation_status = kill_services(svcs_wan, 3, 1);"
-assert wan_dhcp_stop in wan_stop
-assert wan_daemon_stop in wan_stop
-assert wan_stop.index(wan_dhcp_signal) < wan_stop.index(wan_dhcp_stop)
-assert wan_stop.index(wan_dhcp_stop) < wan_stop.index(wan_daemon_stop)
-assert "killall %s %s\", \"-SIGUSR2\", \"udhcpc\"" not in wan_stop
+assert wan_dhcp_signal in wan_stop_compact
+assert viptv_dhcp_signal in wan_stop_compact
+assert wan_dhcp_stop in wan_stop_compact
+assert viptv_dhcp_stop in wan_stop_compact
+assert wan_dhcp_grace_wait in wan_stop_compact
+assert "signal_services_with_pidfiles(" not in wan_stop_compact
+assert "kill_services_with_pidfiles(" not in wan_stop_compact
+assert "process_pidfile_signal(" not in wan_stop_compact
+assert wan_daemon_stop in wan_stop_compact
+assert wan_stop_compact.index(wan_dhcp_signal) < wan_stop_compact.index(viptv_dhcp_signal)
+assert wan_stop_compact.index(viptv_dhcp_signal) < wan_stop_compact.index(wan_dhcp_grace_wait)
+assert wan_stop_compact.index(wan_dhcp_grace_wait) < wan_stop_compact.index(wan_dhcp_stop)
+assert wan_stop_compact.index(wan_dhcp_stop) < wan_stop_compact.index(viptv_dhcp_stop)
+assert wan_stop_compact.index(viptv_dhcp_stop) < wan_stop_compact.index(wan_daemon_stop)
+
+wan_pidfile_stop = " ".join(c_function_body(
+    net_wan, "stop_udhcpc_pidfile(const char *path, const char *expected_ifname)"
+).split())
+assert 'signal_services_with_pidfiles_argv2( pidfiles, "udhcpc", expected_ifname, SIGUSR2)' in wan_pidfile_stop
+assert 'kill_services_with_pidfiles_argv2( NULL, pidfiles, "udhcpc", expected_ifname, 0, 30, 0)' in wan_pidfile_stop
+assert "signal_services_with_pidfiles(" not in wan_pidfile_stop
+assert "kill_services_with_pidfiles(" not in wan_pidfile_stop
 assert "stop_udhcpc_wan(0)" in modem_remove
 assert '"/var/run/ppp-wan0.pid"' in modem_remove
 assert "kill_services_with_pidfiles(NULL, pidfiles, \"pppd\", 0, 10, 1)" in modem_remove

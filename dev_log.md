@@ -1,3 +1,12 @@
+## 2026-12-31 — Align process integration guard with interface-scoped DHCP teardown
+
+- Parent `main` SHA: `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`; resulting commit: THIS COMMIT.
+- Exact-head Actions for `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`: 11 PASS, 1 FAIL. Process inventory/lifecycle #52916663759 completed 131 preceding steps, including shared PID-file regression builds/tests and process lifecycle fail-closed checks, then failed at `scripts/check_process_lifecycle_integration.py:2793`.
+- The sole failure was a stale integration assertion for legacy name-only DHCP signal/stop calls. Current `stop_wan_locked()` correctly scopes WAN and IPTV DHCP clients separately to `man_ifname` and `viptv_ifname`, waits 300 ms for deconfig cleanup, then performs argv[2]-scoped stops before stopping ordinary WAN daemons. The helper `stop_udhcpc_pidfile(path, expected_ifname)` applies the same interface identity to RELEASE and termination.
+- Ported the already passing WAN teardown contract from `scripts/check_lan_dhcp_deconfig.py` into the Process integration checker, retaining strict call ordering and explicit rejection of generic name-only calls. No product source changed.
+- All other 11 exact-head workflows on `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d` passed. This new checker-only commit must be validated on its own exact-head Actions. No local checkout/compile is available; no local firmware build, TRX artifact or hardware/router test is claimed.
+- Next: inspect exact-head Process inventory/lifecycle and all related Actions for THIS commit; fix any further log-backed assertion mismatch without weakening interface/PID identity requirements.
+
 ## 2026-12-31 — Update shared PID batch source integration for separate argv2 revalidation
 
 - Parent main SHA: a2d5ce46a4c0ac9efe4323bbed8917e841dbe9ef; resulting commit: THIS COMMIT.
