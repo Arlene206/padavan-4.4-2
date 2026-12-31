@@ -60,7 +60,7 @@ ordered = (
     "PROCESS_PRESENCE_START_NOTIFY",
     "OpenVPN client is already running; leaving its credentials and configuration untouched",
     "PROCESS_PRESENCE_START_NEW",
-    "return start_openvpn_client()",
+    "vpn_client_openvpn_start_status_normalize(",
     "vpn_client_clear_runtime_state_status()",
     'eval("/usr/sbin/pppd", "file", vpnc_opt)',
     "vpn_client_pppd_start_policy_wait_for_identity_with_rollback(",
@@ -74,6 +74,22 @@ assert "cannot verify VPN client process ownership; refusing startup" in start
 assert "refusing VPN client startup while previous route lease cleanup is pending" in start
 openvpn_start = start[start.index("if (i_type == 2) {"):]
 openvpn_start_compact = " ".join(openvpn_start.split())
+openvpn_launch_at = openvpn_start.index(
+    "openvpn_start_status = start_openvpn_client();"
+)
+openvpn_errno_capture_at = openvpn_start.index(
+    "openvpn_start_errno = errno;", openvpn_launch_at
+)
+openvpn_normalize_at = openvpn_start.index(
+    "vpn_client_openvpn_start_status_normalize(", openvpn_errno_capture_at
+)
+openvpn_return_at = openvpn_start.index(
+    "return openvpn_start_status;", openvpn_normalize_at
+)
+assert openvpn_launch_at < openvpn_errno_capture_at < openvpn_normalize_at < openvpn_return_at
+assert "if (openvpn_start_status != 0)\n\t\t\terrno = saved_errno;" in openvpn_start
+assert "return start_openvpn_client()" not in openvpn_start
+
 assert "firmware_update_openvpn_client_presence( &openvpn_scan_error)" in openvpn_start_compact
 assert "process_presence_start_action_for_state(openvpn_state)" in openvpn_start
 assert "PROCESS_PRESENCE_START_NOTIFY" in openvpn_start
