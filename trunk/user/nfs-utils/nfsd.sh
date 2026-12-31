@@ -137,7 +137,7 @@ func_process_uid_status()
 			if (NF != 5 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ ||
 			    $4 !~ /^[0-9]+$/ || $5 !~ /^[0-9]+$/)
 				exit 2
-			printf "%s %s\\n", $2, $3
+			printf "%s %s\n", $2, $3
 			found = 1
 			exit
 		}
