@@ -323,18 +323,20 @@ test_vlan_enabled_inputs_share_one_generation(void)
 	fake.mutate_after_first_read = 1;
 	assert(read_fake_vlan_snapshot(&fake, flags, &snapshot) == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
-	assert(fake.get_calls == 5);
+	assert(fake.get_calls == 6);
 	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
-	assert(strcmp(fake.names[1], "vlan_filter") == 0);
-	assert(strcmp(fake.names[2], "vlan_vid_cpu") == 0);
-	assert(strcmp(fake.names[3], "vlan_vid_iptv") == 0);
-	assert(strcmp(fake.names[4], "vlan_pri_cpu") == 0);
+	assert(strcmp(fake.names[1], "wan_stb_iso") == 0);
+	assert(strcmp(fake.names[2], "vlan_filter") == 0);
+	assert(strcmp(fake.names[3], "vlan_vid_cpu") == 0);
+	assert(strcmp(fake.names[4], "vlan_vid_iptv") == 0);
+	assert(strcmp(fake.names[5], "vlan_pri_cpu") == 0);
 	assert(fake.generation == 1);
 	assert(snapshot.vlan_filter_enabled == 1);
 	assert(snapshot.vlan_vid_cpu == 101);
 	assert(snapshot.vlan_vid_iptv == 201);
 	assert(snapshot.vlan_pri_cpu == 5);
 	assert(snapshot.wan_bridge_mode == 3);
+	assert(snapshot.wan_bridge_isolation == 2);
 }
 
 static void
@@ -354,9 +356,10 @@ test_vlan_disabled_path_skips_unused_options(void)
 		WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE |
 		WAN_VLAN_SNAPSHOT_INCLUDE_LAN1 |
 		WAN_VLAN_SNAPSHOT_INCLUDE_LAN2, &snapshot) == 0);
-	assert(fake.get_calls == 2);
+	assert(fake.get_calls == 3);
 	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
-	assert(strcmp(fake.names[1], "vlan_filter") == 0);
+	assert(strcmp(fake.names[1], "wan_stb_iso") == 0);
+	assert(strcmp(fake.names[2], "vlan_filter") == 0);
 	assert(snapshot.vlan_filter_enabled == 0);
 	assert(snapshot.vlan_vid_cpu == 0 && snapshot.vlan_vid_iptv == 0);
 	assert(snapshot.vlan_pri_cpu == 0 && snapshot.vlan_pri_iptv == 0 &&
@@ -431,18 +434,19 @@ test_vlan_selected_bridge_ports_share_one_generation(void)
 	fake.mutate_after_first_read = 1;
 	assert(read_fake_vlan_snapshot(&fake, flags, &snapshot) == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
-	assert(fake.get_calls == 9);
+	assert(fake.get_calls == 10);
 	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
-	assert(strcmp(fake.names[1], "vlan_filter") == 0);
-	assert(strcmp(fake.names[2], "vlan_vid_cpu") == 0);
-	assert(strcmp(fake.names[3], "vlan_vid_iptv") == 0);
-	assert(strcmp(fake.names[4], "vlan_pri_cpu") == 0);
-	assert(strcmp(fake.names[5], "vlan_vid_lan1") == 0);
-	assert(strcmp(fake.names[6], "vlan_pri_lan1") == 0);
-	assert(strcmp(fake.names[7], "vlan_vid_lan3") == 0);
-	assert(strcmp(fake.names[8], "vlan_pri_lan3") == 0);
+	assert(strcmp(fake.names[1], "wan_stb_iso") == 0);
+	assert(strcmp(fake.names[2], "vlan_filter") == 0);
+	assert(strcmp(fake.names[3], "vlan_vid_cpu") == 0);
+	assert(strcmp(fake.names[4], "vlan_vid_iptv") == 0);
+	assert(strcmp(fake.names[5], "vlan_pri_cpu") == 0);
+	assert(strcmp(fake.names[6], "vlan_vid_lan1") == 0);
+	assert(strcmp(fake.names[7], "vlan_pri_lan1") == 0);
+	assert(strcmp(fake.names[8], "vlan_vid_lan3") == 0);
+	assert(strcmp(fake.names[9], "vlan_pri_lan3") == 0);
 	assert(fake.generation == 1);
-	assert(snapshot.wan_bridge_mode == 3);
+	assert(snapshot.wan_bridge_mode == 3 && snapshot.wan_bridge_isolation == 2);
 	assert(snapshot.vlan_vid_lan[0] == 111 && snapshot.vlan_pri_lan[0] == 1);
 	assert(snapshot.vlan_vid_lan[2] == 113 && snapshot.vlan_pri_lan[2] == 3);
 	assert(snapshot.vlan_vid_lan[1] == 0 && snapshot.vlan_vid_lan[3] == 0);
@@ -461,7 +465,10 @@ test_vlan_disabled_skips_selected_bridge_port_settings(void)
 	assert(read_fake_vlan_snapshot(&fake,
 		WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE |
 		WAN_VLAN_SNAPSHOT_INCLUDE_LAN1, &snapshot) == 0);
-	assert(fake.get_calls == 2 && fake.end_calls == 1 && !fake.active);
+	assert(fake.get_calls == 3 && fake.end_calls == 1 && !fake.active);
+	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
+	assert(strcmp(fake.names[1], "wan_stb_iso") == 0);
+	assert(strcmp(fake.names[2], "vlan_filter") == 0);
 	assert(snapshot.vlan_filter_enabled == 0);
 	assert(snapshot.vlan_vid_lan[0] == 0 && snapshot.vlan_pri_lan[0] == 0);
 }
