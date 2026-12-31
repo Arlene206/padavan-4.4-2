@@ -1,3 +1,11 @@
+## 2026-12-31 — reject malformed persisted VLAN filter selectors before switch setup
+
+- Parent `3f79241e2385e7819f728fc9fb7009793b0442db`; confirmed WAN UI radios store only `0` or `1`, but LAN switch snapshot previously compared to `1` and silently treated any other readable string as disabled.
+- Added same-transaction checked copy and `rc_bridge_init_vlan_filter_value_status()`: empty/missing and exact `0` preserve disabled default, exact `1` enables, all other values return EINVAL. Read errors propagate and the snapshot fails before per-port VLAN reads or switch/PHY operations.
+- Added policy tests for canonical values, malformed text, read failure and null cases; updated `check_bridge_init_waits.py` and `check_wan_vlan_setup.py` contracts.
+- Prior WAN route run #52952661807 failed because its checker still expected legacy PCP masking; checker was corrected in commit `3f79241...`. Its exact-head run set returned three queued companion runs; no pass claimed for the WAN route checker. Process run #52952888728 on parent a122 was still in progress at last poll.
+- Local compile/checks NOT RUN; exact-head Actions and physical hardware validation remain required.
+
 ## 2026-12-31 — update WAN VLAN checker for strict PCP validation
 
 - Parent `a122455dd074f8269e4bfdc69075d3f30c829ac1`; WAN route operation run #52952661807 failed at job #163945867323 step 50, `Verify WAN VLAN and bridge error propagation`.

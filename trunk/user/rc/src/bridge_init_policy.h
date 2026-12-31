@@ -522,4 +522,30 @@ rc_bridge_init_vlan_priority_status(int priority)
 	return priority >= 0 && priority <= 7 ? 0 : EINVAL;
 }
 
+/*
+ * The WAN UI stores vlan_filter as the literal radio values "0" or "1".
+ * Empty/missing retains the legacy disabled default; reject every other
+ * stored value instead of interpreting corruption as "filter disabled".
+ */
+static inline int
+rc_bridge_init_vlan_filter_value_status(int read_status, const char *value,
+					 int *enabled)
+{
+	if (!enabled)
+		return EINVAL;
+	*enabled = 0;
+	if (read_status != 0)
+		return read_status;
+	if (!value)
+		return EIO;
+	if (value[0] == '\0' ||
+	    (value[0] == '0' && value[1] == '\0'))
+		return 0;
+	if (value[0] == '1' && value[1] == '\0') {
+		*enabled = 1;
+		return 0;
+	}
+	return EINVAL;
+}
+
 #endif /* RC_BRIDGE_INIT_POLICY_H */

@@ -295,6 +295,7 @@ lan_switch_vlan_nvram_snapshot(int *bridge_mode, int *bwan_isolation,
 		SWAPI_VLAN_RULE_WAN_LAN3, SWAPI_VLAN_RULE_WAN_LAN4
 	};
 	struct nvram_transaction transaction;
+	char vlan_filter_text[32] = {0};
 	unsigned int i;
 	int status, end_status;
 
@@ -331,11 +332,15 @@ lan_switch_vlan_nvram_snapshot(int *bridge_mode, int *bwan_isolation,
 		goto snapshot_done;
 	}
 
-	status = lan_nvram_snapshot_match_status(
-		&transaction, "vlan_filter", "1", is_vlan_filter);
+	errno = 0;
+	status = rc_wan_nvram_copy_value(
+		lan_dhcp_snapshot_get, &transaction, "vlan_filter",
+		vlan_filter_text, sizeof(vlan_filter_text));
+	status = rc_bridge_init_vlan_filter_value_status(
+		status, vlan_filter_text, is_vlan_filter);
 	if (status != 0) {
 		logmessage(LOGNAME,
-			   "cannot read VLAN filter flag before switch VLAN configuration (status=%d)",
+			   "cannot read or validate VLAN filter flag before switch VLAN configuration (status=%d)",
 			   status);
 		goto snapshot_done;
 	}

@@ -149,6 +149,34 @@ test_vlan_priority_snapshot_rejects_truncating_values(void)
 }
 
 static void
+test_vlan_filter_selector_rejects_noncanonical_values(void)
+{
+	int enabled = -1;
+
+	assert(rc_bridge_init_vlan_filter_value_status(0, "", &enabled) == 0);
+	assert(enabled == 0);
+	assert(rc_bridge_init_vlan_filter_value_status(0, "0", &enabled) == 0);
+	assert(enabled == 0);
+	assert(rc_bridge_init_vlan_filter_value_status(0, "1", &enabled) == 0);
+	assert(enabled == 1);
+
+	assert(rc_bridge_init_vlan_filter_value_status(0, "2", &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(rc_bridge_init_vlan_filter_value_status(0, "-1", &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(rc_bridge_init_vlan_filter_value_status(0, "01", &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(rc_bridge_init_vlan_filter_value_status(0, "true", &enabled) == EINVAL);
+	assert(enabled == 0);
+
+	assert(rc_bridge_init_vlan_filter_value_status(EACCES, NULL, &enabled) == EACCES);
+	assert(enabled == 0);
+	assert(rc_bridge_init_vlan_filter_value_status(0, NULL, &enabled) == EIO);
+	assert(enabled == 0);
+	assert(rc_bridge_init_vlan_filter_value_status(0, "1", NULL) == EINVAL);
+}
+
+static void
 test_bridge_wireless_selectors_are_snapshotted_before_startup(void)
 {
 	static const char * const expected_keys[4] = {
@@ -1230,6 +1258,7 @@ int
 main(void)
 {
 	test_vlan_priority_snapshot_rejects_truncating_values();
+	test_vlan_filter_selector_rejects_noncanonical_values();
 	test_bridge_wireless_selectors_are_snapshotted_before_startup();
 	test_bridge_wireless_mode_selectors_reject_unknown_values();
 	test_bridge_wireless_selector_failure_aborts_and_clears_snapshot();

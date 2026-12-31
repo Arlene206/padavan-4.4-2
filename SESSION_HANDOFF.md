@@ -2,6 +2,27 @@
 
 Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
 
+Current parent: `3f79241e2385e7819f728fc9fb7009793b0442db`. Recent changes on main: (1) hard-pin MentoHUST production executable and isolate host test fixtures, (2) validate bridge wireless mode selectors with shared 0..4 policy, and (3) align WAN VLAN checker with the new strict PCP 0..7 validation. The MentoHUST fixture-scope correction is present in `a122455...`; its Process fail-closed run #52952888728 was still in progress at last poll. On `a122455...`, HTTPD, 802.1x, LLTD, AI handoff and all listed MiniUPnP test workflows completed PASS; Process was still running.
+
+WAN route run #52952661807 failed at the static checker because it still required PCP bitmask truncation, which production intentionally removed in favor of EINVAL for values outside 0..7. That checker has been updated in `3f79241...`; the three workflow runs returned for that exact commit were queued, and no WAN-route rerun result is claimed. The strict VLAN filter source change below also modifies the production net_lan snapshot and is expected to exercise the WAN route checker on the exact next SHA.
+
+Confirmed source defect: the WAN UI `Advanced_WAN_Content.asp` uses only radio values `vlan_filter=0` and `vlan_filter=1`. The LAN switch snapshot previously compared only against `1`; every other successfully read string (including malformed `2`, `-1`, or `01`) silently became disabled and allowed switch topology setup to continue. This slice now accepts empty/missing (legacy disabled), exact `0`, and exact `1`; malformed values fail with EINVAL before per-port settings or hardware operations. Same-transaction read failure and null cases are covered by policy tests and both WAN/LAN checker contracts.
+
+Parent `a122455...` still had Process fail-closed #52952888728 in progress at last poll. LAN bridge and wireless regression #52952661871 on its ancestor passed; WAN route #52952661807 failed only in its stale PCP source contract. Local shell/Python tests NOT RUN (no local checkout/runtime); physical router L4 NOT VERIFIED.
+
+## Latest continuation handoff — reject malformed persisted VLAN filter values
+
+- Parent: `3f79241e2385e7819f728fc9fb7009793b0442db`.
+- Runtime defect: `lan_switch_vlan_nvram_snapshot()` previously used exact-match-to-`1` as a boolean, so arbitrary readable values were treated as disabled. WAN UI defines only `0` / `1`; corrupt selectors can no longer disable VLAN filtering implicitly.
+- Use `rc_wan_nvram_copy_value()` within the same open NVRAM transaction; `rc_bridge_init_vlan_filter_value_status()` permits empty, exact `0`, exact `1` only. Backend errors propagate; malformed text is EINVAL. Failure exits through the transaction close/error path before switch/PHY changes.
+- Added policy tests for empty/0/1, 2, -1, 01, true, backend EACCES, null value and null output. Updated LAN bridge and WAN route source checkers to validate read/selector ordering and reject the removed permissive match.
+- Next: inspect exact-SHA Actions for WAN route and LAN bridge; re-poll MentoHUST/Process #52952888728 from a122 and inspect any failure. Continue other bridge/VLAN readiness defects only after current slice Actions.
+- Frozen backup untouched; no local or router hardware tests claimed.
+
+## 2026-12-31 — repository continuation status
+
+Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
+
 Current `main`: `a122455dd074f8269e4bfdc69075d3f30c829ac1`. Commit `a122455...` relocates the MentoHUST temporary executable fixture into `check_mentohust()`; exact-head process regression is queued and needs verification. The bridge wireless selector validation from `7112628...` is present; its LAN bridge regression and companion jobs passed on that SHA.
 
 WAN route operation status #52952661807 failed only at the static `scripts/check_wan_vlan_setup.py` check: it still expected the removed three-bit truncation of VLAN PCP. Production now explicitly rejects PCP outside 0..7 before switch/PHY writes, with boundary tests. This follow-up updates the stale checker; no production behavior is changed by this slice. Parent `a122455...` exact-head Actions include Process and companion suites queued/in progress; re-poll all exact-SHA runs after the checker adjustment.

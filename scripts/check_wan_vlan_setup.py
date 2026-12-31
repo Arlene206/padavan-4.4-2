@@ -558,7 +558,8 @@ snapshot_order = [
     "lan_dhcp_snapshot_begin(&transaction)",
     "lan_wan_bridge_mode_snapshot_status(&transaction,bridge_mode)",
     "lan_wan_bridge_iso_mode_snapshot_status(&transaction,*bridge_mode,bwan_isolation)",
-    'lan_nvram_snapshot_match_status(&transaction,"vlan_filter","1",is_vlan_filter)',
+    'rc_wan_nvram_copy_value(lan_dhcp_snapshot_get,&transaction,"vlan_filter",vlan_filter_text,sizeof(vlan_filter_text))',
+    "rc_bridge_init_vlan_filter_value_status(status,vlan_filter_text,is_vlan_filter)",
 ]
 snapshot_positions = [vlan_snapshot_compact.index(item) for item in snapshot_order]
 require(snapshot_positions == sorted(snapshot_positions),
@@ -574,6 +575,16 @@ for key in (
 require("if (*is_vlan_filter)" in vlan_snapshot_code and
         "lan_nvram_snapshot_int_before_vlan_apply(" in vlan_snapshot_code,
         "VLAN detail keys must only be read when VLAN filtering is enabled")
+require('char vlan_filter_text[32] = {0};' in vlan_snapshot_code and
+        'lan_nvram_snapshot_match_status(&transaction, "vlan_filter", "1"' not in vlan_snapshot_code and
+        "rc_bridge_init_vlan_filter_value_status" in vlan_snapshot_code,
+        "LAN VLAN filter selector must reject malformed persisted values before switch/PHY setup")
+for marker in (
+    "test_vlan_filter_selector_rejects_noncanonical_values",
+    'rc_bridge_init_vlan_filter_value_status(0, "2", &enabled) == EINVAL',
+    'rc_bridge_init_vlan_filter_value_status(0, "01", &enabled) == EINVAL',
+):
+    require(marker in bridge_init_test, marker)
 require("vlan_pri[vlan_pri_indexes[i]] &= 0x07;" not in vlan_snapshot_code,
         "invalid persisted VLAN priorities must not be silently truncated")
 priority_loop = vlan_snapshot_code.index("for (i = 0; i < sizeof(vlan_pri_names)")

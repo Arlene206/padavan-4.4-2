@@ -999,6 +999,23 @@ for marker in (
 ):
     assert marker in test, marker
 
+# VLAN filter is a boolean radio selector: accept only empty, "0", or "1".
+assert "rc_bridge_init_vlan_filter_value_status" in policy
+assert "rc_wan_nvram_copy_value(" in vlan_snapshot
+assert "rc_bridge_init_vlan_filter_value_status(" in vlan_snapshot
+assert 'lan_nvram_snapshot_match_status(&transaction, "vlan_filter", "1"' not in vlan_snapshot
+for marker in (
+    "test_vlan_filter_selector_rejects_noncanonical_values",
+    'rc_bridge_init_vlan_filter_value_status(0, "", &enabled) == 0',
+    'rc_bridge_init_vlan_filter_value_status(0, "0", &enabled) == 0',
+    'rc_bridge_init_vlan_filter_value_status(0, "1", &enabled) == 0',
+    'rc_bridge_init_vlan_filter_value_status(0, "2", &enabled) == EINVAL',
+    'rc_bridge_init_vlan_filter_value_status(0, "-1", &enabled) == EINVAL',
+    'rc_bridge_init_vlan_filter_value_status(0, "01", &enabled) == EINVAL',
+    'rc_bridge_init_vlan_filter_value_status(EACCES, NULL, &enabled) == EACCES',
+):
+    assert marker in test, marker
+
 # Invalid Ralink mode_x selectors cannot fall through AP-client/WDS cleanup gates.
 assert '#include "wireless_radio_policy.h"' in policy
 assert 'status, state->rt_mode_x, &state->rt_mode_x' in policy
