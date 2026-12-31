@@ -36,6 +36,8 @@ TEST_NO_TRASH=1
 TEST_READ_ONLY=1
 TEST_SNAPSHOT_ENABLE_OVERRIDE=
 TEST_SNAPSHOT_FAIL_KEY=
+TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED=0
+TEST_SNAPSHOT_OUTPUT_OVERRIDE=
 TEST_SNAPSHOT_LOG="$TEST_DIR/nvram-snapshots.log"
 : > "$TEST_HTTP_LOG"
 : > "$TEST_SNAPSHOT_LOG"
@@ -64,6 +66,10 @@ nvram() {
     shift 2
     [ "$#" -gt 0 ] && [ "$#" -le 16 ] || return 1
     printf '%s\n' "$*" >> "$TEST_SNAPSHOT_LOG"
+    if [ "$#" -eq 1 ] && [ "$TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED" = 1 ]; then
+      printf '%s\n' "$TEST_SNAPSHOT_OUTPUT_OVERRIDE"
+      return 0
+    fi
     ald_snapshot_output=
     for ald_snapshot_key do
       [ "${TEST_SNAPSHOT_FAIL_KEY-}" != "$ald_snapshot_key" ] || return 1
@@ -1642,6 +1648,39 @@ fi
   exit 1
 }
 TEST_SNAPSHOT_FAIL_KEY=
+
+# Empty, malformed base64 and multi-field replies are not valid one-key snapshots.
+TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED=1
+TEST_TERM_BEHAVIOR=after-one-poll
+TEST_KILL_BEHAVIOR=exit
+for TEST_SNAPSHOT_OUTPUT_OVERRIDE in not-base64 'YQ==:Yg==' ''; do
+  TEST_RUNNING=1
+  TEST_ENABLE=0
+  TEST_TERM_COUNT=0
+  TEST_KILL_COUNT=0
+  if start_ald; then
+    echo "FAIL: malformed disabled-selector snapshot was accepted by start ($TEST_SNAPSHOT_OUTPUT_OVERRIDE)" >&2
+    exit 1
+  fi
+  [ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] || {
+    echo "FAIL: malformed disabled-selector snapshot stopped the service during start ($TEST_SNAPSHOT_OUTPUT_OVERRIDE)" >&2
+    exit 1
+  }
+
+  TEST_RUNNING=1
+  TEST_TERM_COUNT=0
+  TEST_KILL_COUNT=0
+  if restart_ald; then
+    echo "FAIL: malformed disabled-selector snapshot was accepted by restart ($TEST_SNAPSHOT_OUTPUT_OVERRIDE)" >&2
+    exit 1
+  fi
+  [ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] || {
+    echo "FAIL: malformed disabled-selector snapshot stopped the service during restart ($TEST_SNAPSHOT_OUTPUT_OVERRIDE)" >&2
+    exit 1
+  }
+done
+TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED=0
+TEST_SNAPSHOT_OUTPUT_OVERRIDE=
 TEST_ENABLE=1
 
 TEST_ENABLE=1

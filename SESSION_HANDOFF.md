@@ -14,12 +14,13 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent before this atomic AliyunDrive fix: `96b720ced0c7ba61c62ace3593560f6df97128da`.
+- Main parent before this AliyunDrive regression expansion: `94bb2e38d66d2994d9d84a53d2e026dd2b983699`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved and unchanged.
 - Latest verified NVRAM/Aliyun baseline: `c4024957bcfe23c123b7425f11e4e04896ded3bc` raised the checked CLI snapshot limit to 16 fields so the 13-key AliyunDrive startup transaction fits. AliyunDrive lifecycle run #53056648969 passed all steps; XY-C1 run #53056648907 passed Build XY-C1, TRX verification and artifact upload (L3 for that production source baseline).
 - Exact-head push Actions on parent `96b720ced0c7ba61c62ace3593560f6df97128da`: Process lifecycle inventory #53056723604, NVRAM profile file durability #53056723496, HTTPD security #53056723270, XY-C1 validation #53056723378, and NVRAM transaction boundary audit #53056723213 all PASS. On that test-only descendant the XY-C1 Build/TRX/artifact steps were skipped; the preceding `c4024957` production build is the L3 evidence. Physical-router L4 remains NOT VERIFIED.
 - Current atomic change: disabled AliyunDrive start/restart now revalidate `aliyundrive_enable` via a one-field checked snapshot immediately before stopping. Snapshot read/decode/format errors or a changed selector preserve the existing service. Regression coverage includes a concurrent re-enable and a failed snapshot for both entry points.
-- The resulting main SHA and its exact-head push Actions must be fetched from GitHub; no result for this change is presumed.
+- The follow-up regression now also injects empty, invalid-base64 and extra-field one-key replies; both disabled start and restart assert that no signal is sent for each malformed reply. This follow-up is test/checker-only; production source is unchanged.
+- AI handoff documentation Actions on `94bb2e38d66d2994d9d84a53d2e026dd2b983699` passed (run #53058445275). The new exact-main AliyunDrive workflow must validate the malformed-snapshot additions; no result is presumed.
 
 ## Active task
 
@@ -29,13 +30,13 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Verification boundary
 
-- AliyunDrive exact-SHA lifecycle test passed on `c4024957bcfe23c123b7425f11e4e04896ded3bc`; the current disabled-selector race regression is pending its own exact-main Actions.
+- AliyunDrive exact-SHA lifecycle test passed on `c4024957bcfe23c123b7425f11e4e04896ded3bc`; the concurrent-enable, read-failure and malformed-snapshot regressions are pending exact-main Actions.
 - XY-C1 Build/TRX/artifact passed on `c4024957bcfe23c123b7425f11e4e04896ded3bc`; that proves L3 for the NVRAM snapshot-bound change, not hardware behavior. The later `96b720c` test-only SHA had host checks pass while firmware build steps were skipped.
 - No local checkout or compiler/test execution is available in this session. Physical router L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect `push` Actions whose `head_sha` exactly matches it. Check the AliyunDrive WebDAV lifecycle job first; confirm the disabled-selector mismatch and unreadable-snapshot regressions pass.
+1. Fetch live `main` and inspect `push` Actions whose `head_sha` exactly matches it. Check the AliyunDrive WebDAV lifecycle job first; confirm the disabled-selector mismatch, unreadable-snapshot, empty-output, invalid-base64 and multi-field regressions pass.
 2. If that workflow fails, fetch its first failing step log, fix the specific source/test contract, and publish one atomic main commit. If pending, continue an independent P1 stability item rather than waiting.
 3. After the AliyunDrive slice is green, resume the highest-priority unfinished user-space stability item in `REFACTOR_ROADMAP.md`. Keep L3/L4 claims tied to the exact source SHA.
 

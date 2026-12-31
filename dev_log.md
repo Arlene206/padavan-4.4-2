@@ -1,4 +1,5 @@
 ## 2026-12-31 — Revalidate AliyunDrive disabled selector before stopping service
+- Extended the regression mock to inject empty, invalid-base64 and multi-field replies for the one-key disable snapshot. Both `start_ald` and `restart_ald` must preserve the running daemon for all three malformed responses; the source checker pins that coverage. This test-only follow-up awaits exact-main Actions.
 
 - Based on main `96b720ced0c7ba61c62ace3593560f6df97128da`, the AliyunDrive start/restart disabled branch trusted an earlier checked scalar read and called `ald_kill_unlocked()` without confirming that `aliyundrive_enable` was still disabled. A concurrent re-enable between the read and stop could therefore terminate a service against the current configuration.
 - Added a one-field `get_snapshot_checked` revalidation immediately before both disabled stop paths. Malformed, unreadable, undecodable or changed snapshots fail closed and preserve the current daemon.

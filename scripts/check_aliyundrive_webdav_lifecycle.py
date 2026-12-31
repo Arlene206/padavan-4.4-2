@@ -268,6 +268,11 @@ require("TEST_SNAPSHOT_ENABLE_OVERRIDE=1" in test and
         "unreadable disabled-start selector stopped the existing service" in test and
         "unreadable disabled-restart selector stopped the existing service" in test,
         "lifecycle regression must cover changed and unreadable disabled-selector snapshots")
+require("TEST_SNAPSHOT_OUTPUT_OVERRIDE_ENABLED=1" in test and
+        "for TEST_SNAPSHOT_OUTPUT_OVERRIDE in not-base64 'YQ==:Yg==' ''; do" in test and
+        "malformed disabled-selector snapshot stopped the service during start" in test and
+        "malformed disabled-selector snapshot stopped the service during restart" in test,
+        "lifecycle regression must reject empty, invalid-base64 and multi-field disable snapshots for start and restart")
 require("TEST_ENABLE=unexpected" in test and
         "FAIL: malformed enable selector stopped or relaunched the healthy daemon" in test,
         "lifecycle regression must prove malformed enable values do not stop or relaunch a healthy daemon")
