@@ -847,10 +847,29 @@ jobs:
           init_start = rc.index("init_router(void)")
           init_end = rc.index("\nvoid\n", init_start)
           startup = rc[init_start:init_end]
-          assert "if (gen_ralink_config_2g(0) < 0)" in startup
-          assert "if (gen_ralink_config_5g(0) < 0)" in startup
-          assert startup.index("gen_ralink_config_2g(0) < 0") < startup.index("load_wireless_modules();")
-          assert startup.index("gen_ralink_config_5g(0) < 0") < startup.index("load_wireless_modules();")
+          for generator, band in (
+              ("gen_ralink_config_2g", "2.4GHz"),
+              ("gen_ralink_config_5g", "5GHz"),
+          ):
+              call = "wireless_config_status = " + generator + "(0);"
+              call_pos = startup.index(call)
+              block_start = startup.rfind("{", 0, call_pos)
+              assert block_start >= 0
+              assert startup.rfind("int wireless_config_status;", block_start, call_pos) >= block_start
+              assert startup.rfind("errno = 0;", block_start, call_pos) >= block_start
+              failure_pos = startup.index("if (wireless_config_status < 0) {", call_pos)
+              errno_pos = startup.index(
+                  "int wireless_config_errno = rc_service_start_status_errno(wireless_config_status, errno);",
+                  failure_pos,
+              )
+              message = "Router initialization stopped: failed to generate " + band + " wireless configuration"
+              message_pos = startup.index(message, errno_pos)
+              restore_pos = startup.index(
+                  "rc_service_lifecycle_restore_errno(wireless_config_errno);", message_pos
+              )
+              fatal_pos = startup.index("return INIT_ROUTER_RESULT_FATAL;", restore_pos)
+              module_pos = startup.index("load_wireless_modules();", fatal_pos)
+              assert call_pos < failure_pos < errno_pos < message_pos < restore_pos < fatal_pos < module_pos
           assert "int restart_wifi_wl(int radio_on, int need_reload_conf);" in rc_header
           assert "int restart_wifi_rt(int radio_on, int need_reload_conf);" in rc_header
           wl_start = wifi.index("restart_wifi_wl(int radio_on, int need_reload_conf)")
