@@ -897,10 +897,13 @@ rc_nvram_wlan_set_checked(int is_aband, const char *param, const char *value)
 {
 	int status = nvram_wlan_set_status(is_aband, param, value);
 
-	if (status != 0)
+	if (status != 0) {
 		logmessage(LOGNAME,
 			   "Router initialization stopped: cannot publish %s_%s (status=%d)",
 			   is_aband ? "wl" : "rt", param, status);
+		/* syslog may overwrite errno; preserve the checked NVRAM failure. */
+		rc_service_lifecycle_restore_errno(status);
+	}
 	return status;
 }
 
@@ -909,10 +912,13 @@ rc_nvram_wlan_set_int_checked(int is_aband, const char *param, int value)
 {
 	int status = nvram_wlan_set_int_status(is_aband, param, value);
 
-	if (status != 0)
+	if (status != 0) {
 		logmessage(LOGNAME,
 			   "Router initialization stopped: cannot publish %s_%s (status=%d)",
 			   is_aband ? "wl" : "rt", param, status);
+		/* syslog may overwrite errno; preserve the checked NVRAM failure. */
+		rc_service_lifecycle_restore_errno(status);
+	}
 	return status;
 }
 

@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve checked WLAN NVRAM setter errno across diagnostics
+
+- Parent main SHA: `390bc4a9991655928c24d9a9cbf843c515f7764f`. P1 startup-result propagation review found an errno side-channel mismatch in the checked WLAN NVRAM setter wrappers: the shared write helper returns a positive errno-style status and sets `errno`, but each RC wrapper logged the failure without restoring `errno`. Since `logmessage()` may overwrite it, `init_router()` could receive the correct fatal status but a misleading errno.
+- Both string and integer setter wrappers now restore `errno` from their already-normalized positive status after logging and before returning. Added source-contract checks for both wrappers to `scripts/check_process_lifecycle_integration.py`; the existing shared WLAN write-policy executable already covers backend errno preservation.
+- This slice changes only `trunk/user/rc/src/rc.c`, the process-lifecycle integration checker, and this log. No local GNU89 test, firmware build, TRX artifact, or router hardware test is claimed; exact-head Actions validation is pending after commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-31 — Repair handoff section contract and complete PPPoL2TP channel audit
 
 - Parent main SHA: `dbb1de9689c38cc3ef9dfb9e738bcefbb046c7cf`. Exact AI handoff docs run #52876664917 failed because the prior handoff replacement omitted the required `## Active task` heading. Restored the required section and corrected the checkpoint's live-main SHA; this commit changes only `SESSION_HANDOFF.md` and `dev_log.md`.

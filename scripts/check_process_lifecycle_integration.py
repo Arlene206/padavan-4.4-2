@@ -5912,6 +5912,23 @@ for marker in (
 ):
     assert marker in char_to_ascii_test, marker
 
+# Checked WLAN setters return positive errno-style statuses. Keep errno aligned
+# with that status after diagnostics, because init_router consumes both.
+for setter_signature in (
+    "rc_nvram_wlan_set_checked(int is_aband, const char *param, const char *value)",
+    "rc_nvram_wlan_set_int_checked(int is_aband, const char *param, int value)",
+):
+    setter_body = c_function_body(rc_source, setter_signature)
+    setter_compact = "".join(setter_body.split())
+    setter_log_at = setter_compact.index("logmessage(")
+    setter_errno_restore_at = setter_compact.index(
+        "rc_service_lifecycle_restore_errno(status);", setter_log_at
+    )
+    setter_return_at = setter_compact.index("returnstatus;", setter_errno_restore_at)
+    assert setter_log_at < setter_errno_restore_at < setter_return_at
+    assert "if(status!=0){" in setter_compact
+    assert "intstatus=nvram_wlan_set" in setter_compact
+
 misc_init = c_function_body(rc_source, "nvram_convert_misc_values(void)")
 assert misc_init.count("char_to_ascii(buff, sizeof(buff), wlan_value)") == 2
 assert "rc_nvram_wlan_read_checked(" in misc_init
