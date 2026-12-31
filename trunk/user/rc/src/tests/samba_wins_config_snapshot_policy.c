@@ -19,6 +19,7 @@ struct mock_nvram {
 	unsigned int begin_count;
 	unsigned int end_count;
 	unsigned int get_count;
+	int active;
 };
 
 static int
@@ -31,6 +32,11 @@ mock_begin(void *context)
 		errno = mock->begin_error;
 		return -1;
 	}
+	if (mock->active) {
+		errno = EBUSY;
+		return -1;
+	}
+	mock->active = 1;
 	return 0;
 }
 
@@ -41,6 +47,10 @@ mock_get(void *context, const char *name, char **value)
 	unsigned int i;
 
 	++mock->get_count;
+	if (!mock->active) {
+		errno = EPERM;
+		return -1;
+	}
 	if (mock->fail_key && strcmp(mock->fail_key, name) == 0) {
 		errno = EACCES;
 		return -1;
@@ -61,6 +71,11 @@ mock_end(void *context)
 	struct mock_nvram *mock = (struct mock_nvram *)context;
 
 	++mock->end_count;
+	if (!mock->active) {
+		errno = EPERM;
+		return -1;
+	}
+	mock->active = 0;
 	if (mock->end_error != 0) {
 		errno = mock->end_error;
 		return -1;
@@ -92,6 +107,7 @@ assert_released(const struct mock_nvram *mock)
 {
 	assert(mock->begin_count == 1);
 	assert(mock->end_count == 1);
+	assert(mock->active == 0);
 }
 
 static void
