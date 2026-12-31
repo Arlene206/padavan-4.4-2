@@ -675,6 +675,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
    - 2026-12-31: Its first exact-head follow-up exposed a checker false positive on unrelated `vlmcsd_enable`; the lease/verbosity/five-DHCP-flag assertions now target only snapshot-owned inputs. WINS/VLMCSD remain separate review scope.
    - 2026-12-31: Checker now matches all `dnsmasq_read_*option` helpers by key rather than assuming a specific helper name; verify exact-head CI.
    - 2026-12-31: First regex-based key-aware checker attempt failed to compile; replaced with compact helper/key token assertions.
+   - 2026-12-31: Rollback checker now consumes DHCP policy flags from the unified NVRAM snapshot and rejects separate reads instead of requiring legacy standalone helper calls.
 
 5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier, NFS state-table and exports publication now have alias/race guards with host regression coverage. Continue on distinct unsafe-path, partial-write, durability and rollback defects.
 

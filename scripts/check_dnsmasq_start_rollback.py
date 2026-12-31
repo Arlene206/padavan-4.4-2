@@ -364,19 +364,27 @@ assert "nvram_get_checked(param_name, &value)" in option_reader
 assert "dnsmasq_nvram_option_status(api_result, saved_errno, value, 0, enabled)" in option_reader
 assert "preserving last-known-good configuration" in option_reader
 option_names = (
-    ("dhcp_filter_aaaa", "dhcp_filter_aaaa_enabled"),
-    ("dhcp_all_servers", "dhcp_all_servers_enabled"),
-    ("dhcp_strict_order", "dhcp_strict_order_enabled"),
-    ("dhcp_stop_dns_rebind", "dhcp_stop_dns_rebind_enabled"),
-    ("dhcp_proxy_dnssec", "dhcp_proxy_dnssec_enabled"),
+    ("dhcp_filter_aaaa_enabled", "dhcp_filter_aaaa"),
+    ("dhcp_all_servers_enabled", "dhcp_all_servers"),
+    ("dhcp_strict_order_enabled", "dhcp_strict_order"),
+    ("dhcp_stop_dns_rebind_enabled", "dhcp_stop_dns_rebind"),
+    ("dhcp_proxy_dnssec_enabled", "dhcp_proxy_dnssec"),
 )
-gate_positions = []
-for option_name, local_name in option_names:
-    gate = 'dnsmasq_read_boolean_option( "' + option_name + '", &' + local_name + ')'
-    assert gate in prepare, "missing checked option read: " + option_name
-    gate_positions.append(prepare.index(gate))
-assert gate_positions == sorted(gate_positions)
-first_option = min(gate_positions)
+snapshot_assignments = []
+for local_name, option_name in option_names:
+    assignment = local_name + " = dhcp_nvram_snapshot." + local_name
+    assert assignment in prepare, "missing unified snapshot field: " + option_name
+    snapshot_assignments.append(prepare.index(assignment))
+    for helper in (
+        "dnsmasq_read_boolean_option",
+        "dnsmasq_read_integer_boolean_option",
+        "dnsmasq_read_integer_range_option",
+        "dnsmasq_read_string_option",
+    ):
+        assert helper + '("' + option_name + '"' not in prepare
+assert snapshot_assignments == sorted(snapshot_assignments)
+first_option = prepare.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
+assert first_option < min(snapshot_assignments)
 for side_effect in (
     "dnsmasq_dhcp_range_store_nvram_pair(",
     "fill_static_ethers(ipaddr, netmask)",
@@ -386,7 +394,7 @@ for side_effect in (
     "dnsmasq_file_open(config_path)",
 ):
     assert first_option < prepare.index(side_effect), side_effect
-for option_name, local_name in option_names:
+for local_name, option_name in option_names:
     assert 'nvram_match("' + option_name + '", "1")' not in prepare
     assert "if (!is_ap_mode && " + local_name + ")" in prepare
 assert "api_result < 0" in DNSMASQ_OPTION_POLICY

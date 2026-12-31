@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: fix rollback checker after unified IPv4 policy snapshot
+
+The exact-head DNSMasq workflow for `609b63709bc48f26fb8e35eea360ce4a35742888` passed `dnsmasq_nvram_option_policy.c` under ASan/UBSan, the integer snapshot source checker, DNSMasq file/durability checks and rollback policy tests. It then failed at `scripts/check_dnsmasq_start_rollback.py:376` because it still demanded five standalone boolean readers for DHCP policy flags now sourced from the unified snapshot. Updated the checker to require all five snapshot field assignments, prohibit separate readers for those keys, and enforce snapshot-before-side-effect ordering. No firmware change in this checker-only repair.
+
+Verify exact-head DNSMasq and other push Actions for the next commit. Local checkout/compiler unavailable; no local test claim. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains untouched. Next source slice: unify DNSMasq IPv6 RA, DHCP mode, static/dynamic IRT selector and DHCPv6 option reads, which currently span multiple independent NVRAM transactions. Also review feature-gated WINS/VLMCSD selectors after that. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: replace broken checker regex with compact token checks
 
 The exact-head DNSMasq run for `74df8c64b705db6b9882357f2b62efe57368431b` compiled/passed the C host regression and failed in `check_dnsmasq_integer_options.py` because the new regex was over-escaped (`re.PatternError: missing ), unterminated subpattern`). Replaced it with deterministic string checks against whitespace-compacted `prepare_dns_dhcpd()`, enumerating the relevant helper names and seven DHCP snapshot keys. This also removes the unnecessary `re` import. Exact-head CI must verify this correction before marking DNSMasq slice passed.

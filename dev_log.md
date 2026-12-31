@@ -1,3 +1,10 @@
+## 2026-12-31 — update DNSMasq rollback checker for atomic IPv4 policy snapshot
+
+- Parent main SHA: `609b63709bc48f26fb8e35eea360ce4a35742888`.
+- Exact-head DNSMasq run `52962219443` passed the C host regression, integer checker, file/durability and rollback-policy tests, then failed in `check_dnsmasq_start_rollback.py` because it still expected five standalone `dnsmasq_read_boolean_option()` calls that were deliberately moved into `dnsmasq_dhcp_config_nvram_snapshot_read()`.
+- Checker now requires each of the five fields to be assigned from `dhcp_nvram_snapshot`, prohibits independent readers for those keys, and asserts the unified snapshot precedes configuration side effects.
+- Only the stale source-contract checker failed; C compile/unit checks passed. Exact-head Actions for this update must be verified. Local tests NOT RUN; router L4 NOT VERIFIED.
+
 ## 2026-12-31 — repair DNSMasq checker regex compilation failure
 
 - Parent main SHA: `74df8c64b705db6b9882357f2b62efe57368431b`.
