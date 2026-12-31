@@ -2,34 +2,28 @@
 
 # Cross-session execution mandate
 
-Continue the same authorized maintainer work from live GitHub state; do not ask the user to repeat repository rules or select a task already specified here. Work and validate only on `main`. Each coherent multi-file change must land as one atomic main commit built from all blobs and one tree, then be published with a non-forced expected-SHA update. Do not create development branches or PRs, and never modify the preserved backup branch.
+Continue the same authorized maintainer work from live GitHub state; do not ask the user to repeat repository rules or select a task already specified here. Work and validate only on `main`. Each coherent multi-file change must land as one atomic main commit built from all blobs and one tree, then published with a non-forced expected-SHA update. Do not create development branches or PRs, and never modify the preserved backup branch.
 
 Before context exhaustion, complete the active safe slice, inspect exact-head `push` Actions, record truthful test/build boundaries, and leave this file with one precise first action. A pending independent workflow does not stop other engineering work; a failed exact-head workflow must be triaged before its slice is called validated.
 
 ## Current repository state
 
-- Parent main before the current checker repair: `957854878b8a1579bf32796b910f88a293c26648`. The immediately preceding source commit `3d2c1e31170784338f1427dffc32b7927fce016c` restores legacy `inet_aton()`-style IPv4 snapshots only for cleanup/rollback; fresh DHCP/configuration inputs remain strictly canonical.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched. PR #1 remains closed and unmerged.
-- Exact-head `push` Actions on checker commit `957854878b8a1579bf32796b910f88a293c26648` exposed three stale source-contract failures:
-  - WAN route #53047411363 / job #164261290595: `check_wan_firewall_status.py` incorrectly required the strict canonical gateway parser in WAN-down, even though teardown must parse legacy persisted values to remove previously-installed routes. WAN route compiled policy tests passed before this checker step.
-  - WAN DHCP callback #53047411243 / job #164261290047: `check_wan_dhcp_retry_intent.py` had two stale MAN teardown assertions for the same legacy cleanup compatibility. The earlier WAN/DHCP, IPv6, LAN callback and PPPoE-MWAN regression steps passed.
-  - HTTPD security #53047411339 / job #164261337218: the IPTV callback now uses `dhcp_lease_ipv4_host_is_valid(ip, nm)`, so its two old separate IPv4/netmask assertions failed. The DHCP lease policy executable and preceding LAN DHCP callback contract passed.
-- AI handoff docs #53047411334, workflow-size guard #53047411371, MiniUPnP NFQUEUE #53047411281, UDP framing #53047411300, SSDP #53047411296, select-bounds #53047411730, 802.1x #53047411320 and MiniUPnP text-input #53047411325 passed on `957854878b8a1579bf32796b910f88a293c26648`.
-- XY-C1 run #53047411343 on `957854878b8a1579bf32796b910f88a293c26648` reached the WAN firewall source-contract step and failed before firmware-input detection/build; Build XY-C1, TRX verification and artifact upload were skipped. Its parent-source run #53047276874 on `3d2c1e31170784338f1427dffc32b7927fce016c` failed at the same obsolete firewall assertion. Firmware L3 is NOT established.
-- The current checker repair changes only two Python contracts, one workflow source assertion block, this handoff and the dev log. It does not change production firmware C or claim local tests. Exact-head replacement Actions are required.
+- Parent main before this small checker-literal correction: `ff376cc48d594a7f4f721ff5a26a35e28f63cfa4`. The parent contains the repair to WAN-down/MAN-down legacy teardown assertions and the IPTV combined DHCP host/netmask contract.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Exact-head Actions for parent `ff376cc48d594a7f4f721ff5a26a35e28f63cfa4` were in progress at last poll: WAN route #53047877704, WAN DHCP callback #53047877742, HTTPD security #53047877745, AI handoff docs #53047877699 and XY-C1 #53047877810. Do not call them PASS until their exact job conclusions are available.
+- Review found the HTTPD IPTV host-policy assertion accidentally encoded its Python function terminator as a literal double-escaped newline (`"\\n}"`). This correction changes it to the actual source delimiter (`"\n}"`); no production C or tests are changed.
 
 ## Active task
 
-1. Validate the replacement exact-head Actions after this checker repair. Start with WAN route, WAN DHCP callback, HTTPD security and AI handoff docs; inspect the first failing step of any remaining failure and reconcile only assertions that demonstrably no longer match live behavior.
-2. Check the new exact-head XY-C1 workflow. Its product-source parent is `3d2c1e31170784338f1427dffc32b7927fce016c`; require Build XY-C1, TRX verification and artifact upload to all PASS on the same production-input SHA before recording L3. A checker-only descendant with no production-input changes is not firmware validation.
-3. After this CI slice is closed, continue the bounded LAN DHCPv4/Multi-WAN callback integration review. Prior source inspection found the AP callback validates host/netmask, mode and DHCP state from coherent snapshots and applies rollback-capable lease/route transactions; no new production defect is confirmed yet. Implement only a concrete defect with a regression.
+1. Validate exact-head Actions triggered by this literal correction. Prioritize HTTPD security, WAN route, WAN DHCP callback and AI handoff docs. If any fails, inspect its first failing assertion/log and repair the actual discrepancy.
+2. Check the current XY-C1 workflow. The production-source parent remains `3d2c1e31170784338f1427dffc32b7927fce016c`; earlier source-checker failures stopped validation before Build XY-C1, TRX verification and artifact upload, so firmware L3 is not established.
+3. Resume bounded LAN DHCPv4/Multi-WAN integration review only after the current CI repair. Do not repeat completed static LAN/MAN/WAN host-tuple, MAN MTU, bridge-VLAN, DHCPv6 IA or multicast-snapshot tasks.
 
 ## Verification boundary
 
-- Exact SHA `957854878b8a1579bf32796b910f88a293c26648`: 3 completed source-checker failures described above; compiled policy regressions before those assertions passed. Several independent workflows passed as listed.
-- Parent product-source commit `3d2c1e31170784338f1427dffc32b7927fce016c` has legacy snapshot teardown/rollback compatibility and GNU89 regression additions. Its XY-C1 validation did not reach the firmware build because an unrelated stale source checker stopped the job.
-- No local checkout, compiler, host test, firmware build, TRX verification, artifact upload or physical-router test was executed in this session. Hardware L4 remains NOT VERIFIED.
-- This handoff repair removes the duplicated obsolete `Exact first action` block. There must be exactly one current first-action section at the end of this file.
+- Parent `ff376cc48d594a7f4f721ff5a26a35e28f63cfa4` exact-head Actions were in progress at the last poll. The current correction has not yet been validated by Actions.
+- No local checkout/compiler/host tests, firmware build, TRX/artifact verification or hardware-router test is claimed. Hardware L4 remains NOT VERIFIED.
+- The handoff contains exactly one `## Exact first action for the next GPT` heading at the end; no obsolete duplicate block remains.
 
 ## Mandatory handoff checkpoint
 
@@ -68,6 +62,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` ref and verify the parent/commit chain, then list exact-head `push` Actions for the current commit. Start with WAN route, WAN DHCP callback, HTTPD security and AI handoff docs; diagnose any new failure before treating the slice as validated.
-2. Inspect the current XY-C1 run and its `head_sha`. The product-source target remains `3d2c1e31170784338f1427dffc32b7927fce016c`; the previous validation stopped before firmware-input detection/build, so no L3 evidence exists yet.
-3. Resume the bounded LAN DHCPv4/Multi-WAN callback review after CI repairs, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and using complete Git blobs → one tree → one commit → expected-SHA non-forced main update for every logical slice.
+1. Fetch live `main` and inspect exact-head `push` Actions for HTTPD security, WAN route, WAN DHCP callback and AI handoff docs. Confirm each `head_sha`; diagnose any first failure before declaring the slice validated.
+2. Check the current XY-C1 workflow. Do not record firmware L3 until Build XY-C1, TRX verification and artifact upload all pass on the same production-input SHA `3d2c1e31170784338f1427dffc32b7927fce016c`.
+3. Continue the bounded LAN DHCPv4/Multi-WAN callback review after CI repairs, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and using atomic Git tree/commit plus expected-SHA non-force main updates.

@@ -1,3 +1,9 @@
+## 2027-01-01 06:22 CST (UTC+8) — correct escaped function delimiter in HTTPD checker
+
+- Review of parent main `ff376cc48d594a7f4f721ff5a26a35e28f63cfa4` caught that the IPTV host-policy source assertion encoded the function terminator as two backslashes before `n`, so Python would look for a literal `\\n}` instead of newline plus brace.
+- Corrected the workflow assertion to use Python `"\n}"`, matching the source function's closing delimiter. This is checker/doc-only; production code and C regression tests are unchanged.
+- Exact-head Actions on parent `ff376cc48d594a7f4f721ff5a26a35e28f63cfa4` were still in progress at last poll. Replacement-SHA Actions remain the validation authority. No local checker execution, compiler, firmware build, TRX/artifact or hardware validation is claimed.
+
 ## 2027-01-01 06:20 CST (UTC+8) — reconcile legacy DHCP teardown contracts
 
 - Exact main `957854878b8a1579bf32796b910f88a293c26648` produced three source-contract failures after the legacy IPv4 cleanup compatibility change. WAN route #53047411363 / job #164261290595 failed because `check_wan_firewall_status.py` still required the strict canonical gateway parser during WAN-down; production correctly uses `wan_ipv4_legacy_gateway_snapshot_cleanup_status()` for persisted route cleanup and keeps strict parsing on WAN-up. WAN DHCP callback #53047411243 / job #164261290047 failed because `check_wan_dhcp_retry_intent.py` similarly expected canonical-only old MAN gateway/address snapshots; the live teardown uses the explicit legacy-safe cleanup validator. HTTPD #53047411339 / job #164261337218 failed at IPTV source assertions that still expected separate IPv4 and netmask checks after the callback moved to `dhcp_lease_ipv4_host_is_valid(ip, nm)`.
