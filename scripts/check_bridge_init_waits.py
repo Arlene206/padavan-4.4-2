@@ -40,7 +40,7 @@ iptv_config_ui = read("trunk/user/www/n56u_ribbon_fixed/Advanced_IPTV_Content.as
 wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
 wait_test = read("trunk/user/rc/src/tests/service_wait_policy.c")
 workflow = read(".github/workflows/lan-bridge-init-waits.yml")
-inic_reset = function_body(lan, "switch_config_vlan(int first_call)")
+inic_reset = function_body(lan, "switch_config_vlan_internal(int first_call, int *bridge_mode_out)")
 assert "get_mlme_radio_rt()" not in inic_reset
 assert 'lan_nvram_get_int_status("mlme_radio_rt", &mlme_radio_rt)' in inic_reset
 assert "rc_bridge_init_inic_interface_probe_status" in inic_reset
@@ -113,7 +113,7 @@ switch_snapshot_publish = bridge.index(
 switch_vlan_call = bridge.index("switch_config_vlan(1)", switch_snapshot_publish)
 assert startup_snapshot_read < wan_member_select < switch_snapshot_publish < switch_vlan_call
 assert "lan_wan_bridge_mode_status(" not in bridge
-switch_snapshot_apply = function_body(lan, "switch_config_vlan(int first_call)")
+switch_snapshot_apply = function_body(lan, "switch_config_vlan_internal(int first_call, int *bridge_mode_out)")
 assert "if (lan_switch_vlan_snapshot_override_valid)" in switch_snapshot_apply
 assert "memcpy(vlan_vid, lan_switch_vlan_snapshot_override.vlan_vid" in switch_snapshot_apply
 assert "lan_switch_vlan_snapshot_override_valid = 0;" in switch_snapshot_apply
@@ -832,7 +832,7 @@ for diagnostic in (
     return_at = bridge.index("return operation_status;", restore_at)
     assert log_at < restore_at < return_at
 
-switch_vlan = function_body(lan, "switch_config_vlan(int first_call)")
+switch_vlan = function_body(lan, "switch_config_vlan_internal(int first_call, int *bridge_mode_out)")
 vlan_diag = switch_vlan.index("switch VLAN/bridge topology update failed")
 vlan_capture = switch_vlan.rfind("operation_errno = errno;", 0, vlan_diag)
 vlan_restore = switch_vlan.index(
