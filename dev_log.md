@@ -1,3 +1,9 @@
+## 2026-12-31 — replace stale MAN MTU getter contract
+
+- Exact main cd348bb18c63f9222581a39d160dca9de8a0c229: WAN route failed in scripts/check_wan_dns_read_status.py:517 at an assertion that MAN MTU still came from a standalone checked getter. The preceding WAN DNS-mode and PPPoE manual-mode/demand contracts passed. The product change on f89e3be5c77949d4a8874c82a5980168a93c2a0b correctly moved MAN MTU into the same five-field transaction as MAN IP/netmask and LAN IP/netmask.
+- Replaced the stale getter expectation with source contracts for the five-field transaction, strict integer tuple parser, all-field invalidation, error-cause aggregation and wanx_err=1 publication before return/client startup. Product C unchanged in this checker-only commit.
+- Exact product-source WAN DHCP #53033204389, WAN IPv4 #53033204431, USB modem #53033205018, Firewall Startup #53033204600, NVRAM transaction audit #53033204350, Process inventory #53033204613 and AI handoff #53033204374 passed; Process integration #53033204409 later completed success. XY-C1 #53033204689 status is to be rechecked. Exact-head Actions for this checker commit remain required.
+
 ## 2026-12-31 — normalize MAN MTU caller assertion
 
 - On exact main 69369fb02454fa2f51f48cf610ea0afc5d077db7, WAN route #53033977025 reached the final physical WAN initial-MTU contract and failed its MAN snapshot call assertion. The test searched for the fifth &man_mtu argument as one contiguous line; the C source wraps that final argument onto the following line. Normalized whitespace on the captured call before validating the five-field tuple.
