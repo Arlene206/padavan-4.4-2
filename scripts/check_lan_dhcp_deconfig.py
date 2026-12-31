@@ -900,16 +900,23 @@ assert "return ap_dhcp_stop_status;" not in router_branch
 assert router_branch.index("if (ap_dhcp_stop_status != 0)") < router_branch.index("flush_conntrack_table(lan_ip)")
 
 lan_pidfile_stop = compact(c_function_body(lan, "stop_udhcpc_lan(void)"))
-assert 'process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2)' in lan_pidfile_stop
-signal_errno_capture = lan_pidfile_stop.index(
-    "signal_errno = errno > 0 ? errno : EIO;"
+lan_release_signal = (
+    'signal_services_with_pidfiles_argv2( pidfiles, "udhcpc", '
+    'IFNAME_BR, SIGUSR2)'
 )
-signal_errno_filter = lan_pidfile_stop.index(
-    "signal_errno != ENOENT && signal_errno != ESRCH",
-    signal_errno_capture,
+lan_release_stop = (
+    'kill_services_with_pidfiles_argv2( NULL, pidfiles, "udhcpc", '
+    'IFNAME_BR, 0, 30, 0)'
 )
-assert signal_errno_capture < signal_errno_filter
+assert lan_release_signal in lan_pidfile_stop
+assert lan_release_stop in lan_pidfile_stop
+assert "process_pidfile_signal(" not in lan_pidfile_stop
+assert "signal_services_with_pidfiles(" not in lan_pidfile_stop
+assert "kill_services_with_pidfiles(" not in lan_pidfile_stop
+assert "signal_errno != ENOENT && signal_errno != ESRCH" not in lan_pidfile_stop
+assert "interface-scoped PID identity is unknown" in lan_pidfile_stop
 assert '#include "service_wait_policy.h"' in lan
+assert "IFNAME_BR" in lan_pidfile_stop
 assert "service_wait_microseconds(300000U)" in lan_pidfile_stop
 assert "if (wait_status != 0)" in lan_pidfile_stop
 assert "wait_status = errno > 0 ? errno : EIO;" in lan_pidfile_stop
@@ -917,11 +924,18 @@ assert "refusing LAN DHCP stop: deconfig grace wait failed" in lan_pidfile_stop
 assert "errno = wait_status;" in lan_pidfile_stop
 assert "return wait_status;" in lan_pidfile_stop
 assert "usleep(300000)" not in lan_pidfile_stop
-assert lan_pidfile_stop.index("process_pidfile_signal") < lan_pidfile_stop.index("service_wait_microseconds(300000U)") < lan_pidfile_stop.index("if (wait_status != 0)") < lan_pidfile_stop.index("refusing LAN DHCP stop: deconfig grace wait failed") < lan_pidfile_stop.index('kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)')
+assert (
+    lan_pidfile_stop.index("signal_services_with_pidfiles_argv2(")
+    < lan_pidfile_stop.index("service_wait_microseconds(300000U)")
+    < lan_pidfile_stop.index("if (wait_status != 0)")
+    < lan_pidfile_stop.index("refusing LAN DHCP stop: deconfig grace wait failed")
+    < lan_pidfile_stop.index("kill_services_with_pidfiles_argv2(")
+)
 
-# WAN stop covers both WAN/VIPTV clients in one PID-file batch; USB WAN and
-# AP LAN use one dedicated helper each.
-assert (wan + lan).count('"udhcpc", 0, 30, 0') == 3
+# WAN stop covers both WAN/VIPTV clients in one PID-file batch; LAN selects
+# only br0 by argv[2], and USB WAN/AP LAN retain their dedicated helpers.
+assert (wan + lan).count('"udhcpc", 0, 30, 0') == 2
+assert (wan + lan).count('"udhcpc", IFNAME_BR, 0, 30, 0') == 1
 assert '"udhcpc", 0, 3, 1' not in (wan + lan)
 
 # SIGTERM jumps to ret0. If a deconfig is pending, ret0 retries it rather
