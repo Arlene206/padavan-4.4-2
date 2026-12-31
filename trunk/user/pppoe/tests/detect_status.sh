@@ -439,7 +439,11 @@ run
 [ "$RC" = 1 ] || fail "contended lock timeout status $RC"
 [ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
 [ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
+if grep -Eq '^(iptables|ip|ifconfig)([[:space:]]|$)' "$LOG"; then
+	fail 'network commands ran without acquiring the shared lock'
+fi
+grep -Fq 'timed out after 30s waiting for active or unverifiable lock' "$LOG" ||
+	fail 'lock contention failure was not diagnosed'
 echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
 reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
 ! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
