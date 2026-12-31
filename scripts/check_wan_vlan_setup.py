@@ -348,7 +348,9 @@ soft_mode_validation = soft_lan_code.index("rc_wan_nvram_int_range_status(", sof
 soft_igmp = soft_lan_code.index("igmp_snoop = snapshot.ether_igmp;", soft_mode_validation)
 soft_m2u = soft_lan_code.index("wired_m2u = snapshot.ether_m2u;", soft_igmp)
 soft_bridge_enabled = soft_lan_code.index("bridge_enabled = bridge_mode != SWAPI_WAN_BRIDGE_DISABLE;", soft_m2u)
-soft_hwaddr_use = soft_lan_code.index("snapshot.lan_hwaddr", soft_bridge_enabled)
+soft_hwaddr_use = soft_lan_code.index(
+    'lan_hwaddr = bridge_enabled ? snapshot.lan_hwaddr : "";', soft_bridge_enabled
+)
 first_lan_probe = soft_lan_code.index("vlan_flags = get_interface_flags(lan_ifname);")
 require(soft_snapshot < soft_snapshot_error < soft_snapshot_return <
         soft_mode_validation < soft_igmp < soft_m2u < soft_bridge_enabled <

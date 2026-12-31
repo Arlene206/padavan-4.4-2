@@ -1,3 +1,9 @@
+## 2026-12-31 — capture LAN bridge MAC pointer before interface probe
+
+- Parent main SHA: `88c27cd75dd783d15eb98d105a7546bc1e39e12a`. Structural review found the new `config_soft_bridge_lan()` checker expected the snapshot MAC pointer to be selected before VLAN interface inspection, while the implementation passed `snapshot.lan_hwaddr` directly only at the later VLAN creation call. Moved that selection immediately after bridge-mode validation, before the first interface probe; the actual VLAN creator uses the selected pointer.
+- This is a follow-up correctness/contract alignment to the LAN soft-bridge snapshot commit. No Actions had completed for parent WAN route #53006125315 at this point; all other exact-head checks were queued/in progress. No local C/Python test was run.
+- Next: inspect this commit's WAN route, WAN teardown, and WAN DHCP callback Actions; resolve exact-head failures. Firmware L3 and router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — snapshot LAN soft-bridge settings before topology changes
 
 - Parent main SHA: `aa23cd6b8ae7343eb439da5cabe7f6729789ec8b`. `config_soft_bridge_lan()` read `ether_igmp`, `ether_m2u`, `wan_stb_x` and `lan_hwaddr` in separate NVRAM operations, then used the tuple for one bridge/VLAN transition. A concurrent UI update could combine values from different configuration generations.

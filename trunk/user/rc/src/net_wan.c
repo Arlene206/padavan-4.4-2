@@ -1776,6 +1776,7 @@ config_soft_bridge_lan(void)
 	struct wan_vlan_nvram_snapshot snapshot;
 	char lan_ifname[24];
 	const char *wired_ifname;
+	const char *lan_hwaddr;
 	int igmp_snoop, wired_m2u;
 	int ret, saved_errno, cleanup_ret;
 #if defined (USE_IPV6)
@@ -1814,6 +1815,7 @@ config_soft_bridge_lan(void)
 	igmp_snoop = snapshot.ether_igmp;
 	wired_m2u = snapshot.ether_m2u;
 	bridge_enabled = bridge_mode != SWAPI_WAN_BRIDGE_DISABLE;
+	lan_hwaddr = bridge_enabled ? snapshot.lan_hwaddr : "";
 	snprintf(lan_ifname, sizeof(lan_ifname), "%s.%d", IFNAME_MAC, 1);
 
 	/*
@@ -1835,7 +1837,7 @@ config_soft_bridge_lan(void)
 
 	if (bridge_enabled) {
 		ret = create_vlan_iface_tracked(IFNAME_MAC, 1, -1, -1,
-						snapshot.lan_hwaddr, 1, &vlan_created);
+						lan_hwaddr, 1, &vlan_created);
 		if (ret != 0)
 			goto rollback;
 #if defined (USE_IPV6)
