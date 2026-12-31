@@ -324,10 +324,11 @@ require(
     and "PPPoE-MWAN orphan private-table recovery after rollback failure: PASS" in DETECT_TEST,
     "orphaned reserved PPPoE-MWAN tables must be discoverable and fail closed when route inventory is unavailable",
 )
-rollback_body = DETECT[
-    DETECT.index("mwan_rollback_new_policy() {"):
-    DETECT.index("# Preserve the shared")
-]
+rollback_start = DETECT.index("mwan_rollback_new_policy() {")
+rollback_end = DETECT.index(
+    "# Keep the shared /tmp/lock presence convention", rollback_start
+)
+rollback_body = DETECT[rollback_start:rollback_end]
 require(
     rollback_body.index("mwan_cleanup_orphan_policy_tables")
         < rollback_body.index("mwan_cleanup_policy_routes"),
