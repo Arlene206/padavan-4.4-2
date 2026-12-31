@@ -153,11 +153,7 @@ esac
 MOCK
 cat > "$BIN/logger" <<'MOCK'
 #!/bin/sh
-case "$*" in
- *"failed to release lock-recovery guard "*)
-  printf '%s\n' "$*" >> "$LOGGER_LOG"
-  ;;
-esac
+printf '%s\n' "$*" >> "$LOGGER_LOG"
 exit 0
 MOCK
 cat > "$BIN/sleep" <<'MOCK'
@@ -444,7 +440,7 @@ run
 if grep -Eq '^(iptables|ip|ifconfig)([[:space:]]|$)' "$LOG"; then
 	fail 'network commands ran without acquiring the shared lock'
 fi
-grep -Fq 'timed out after 30s waiting for active or unverifiable lock' "$LOG" ||
+grep -Fq 'timed out after 30s waiting for active or unverifiable lock' "$LOGGER_LOG" ||
 	fail 'lock contention failure was not diagnosed'
 echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
 reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'

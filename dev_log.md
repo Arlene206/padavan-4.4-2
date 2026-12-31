@@ -1,3 +1,9 @@
+## 2026-12-31 — Capture all logger diagnostics in a separate test transcript
+
+- Parent `3271f26802a176f67b75ad6361e80db7586104d7`; atomic regression-test correction.
+- The prior `$LOGGER_LOG` change filtered logger calls to only the recovery-guard failure message. CI then reached the independent foreign-lock timeout regression and failed because that test still searched `$LOG` for the logger message `timed out after 30s waiting for active or unverifiable lock`.
+- Updated the fake logger to capture all logger messages in `$LOGGER_LOG`; moved the lock-timeout diagnostic assertion there as well. `$LOG` now contains only fake network command invocations, so the no-network-command assertion remains precise while both logger diagnostics are testable.
+- No production source changed. Exact-head Actions for this commit must run the full detector suite and WAN-route/DHCP source checks.
 ## 2026-12-31 — Isolate stale-lock EXIT diagnostics and remove duplicate WAN-down checker assertion
 
 - Parent `fa2beb8f6d346029d52aa564814e2fbb99fae773`; atomic shell-test + Python-checker + handoff/log correction.
