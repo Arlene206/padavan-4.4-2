@@ -73,7 +73,7 @@ def require(condition, message):
         raise SystemExit("PPPoE-MWAN WAN lifecycle contract: FAIL: " + message)
 
 
-def check_caller(signature, direction, diagnostic):
+def check_caller(signature, direction, diagnostic, enabled_branch):
     caller = function_body(WAN, signature)
     read = caller.index("pppoemwan_status = get_nvram_match_checked_status(")
     read_error = caller.index("if (pppoemwan_status != 0)", read)
@@ -85,7 +85,7 @@ def check_caller(signature, direction, diagnostic):
         "cannot read PPPoE-MWAN enable setting during " + direction,
         read_error,
     )
-    enabled = caller.index("else if (pppoemwan_enabled)", read_error)
+    enabled = caller.index(enabled_branch, read_error)
     launch = caller.index('route_status = eval("/usr/bin/detect.sh");', enabled)
     merge = caller.index("status = route_status_accumulate(status, route_status);", launch)
     failure_check = caller.index("if (route_status != 0)", merge)
@@ -107,11 +107,13 @@ check_caller(
     "wan_up_internal_with_route_status(char *wan_ifname, int unit,",
     "WAN-up",
     "WAN PPPoE-MWAN detection incomplete",
+    "else if (pppoemwan_enabled)",
 )
 check_caller(
     "wan_down_internal(char *wan_ifname, int unit, int is_static,",
     "WAN-down",
     "WAN PPPoE-MWAN reconfiguration incomplete",
+    "if (pppoemwan_status == 0 && pppoemwan_enabled)",
 )
 
 # The read-only mode validates dependencies and all shell-level launch

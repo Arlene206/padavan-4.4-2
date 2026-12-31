@@ -1,3 +1,9 @@
+## 2026-12-31 — Make PPPoE-MWAN caller checker phase-aware
+
+- Parent `a8246e00a5ea6b70aabe6c433af4201c120f12ad`; atomic Python source-contract + handoff/log correction.
+- Exact-head `a8246e00a5ea6b70aabe6c433af4201c120f12ad`: PPPoE lifecycle and WAN DHCP callback both passed. WAN-route failed only because `scripts/check_pppoe_mwan_status.py::check_caller()` still searched for `else if (pppoemwan_enabled)` in WAN-down after the route-safety fix had intentionally changed that branch to `if (pppoemwan_status == 0 && pppoemwan_enabled)`.
+- Updated the shared checker helper to accept the exact branch form for each phase. WAN-up still requires `else if (pppoemwan_enabled)`; WAN-down requires the status-gated checked snapshot. No production C or shell behavior changed.
+- XY-C1 firmware run #52933661013 remained in progress at last poll. Validate exact-head Actions for this commit; no local tests or firmware/router output are claimed.
 ## 2026-12-31 — Capture all logger diagnostics in a separate test transcript
 
 - Parent `3271f26802a176f67b75ad6361e80db7586104d7`; atomic regression-test correction.
