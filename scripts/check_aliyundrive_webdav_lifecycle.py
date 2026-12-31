@@ -244,10 +244,10 @@ require("base64 -d" in snapshot_decoder and
 enable_cases = start.split('case "$enable" in', 1)[1].split("\n  esac", 1)[0]
 invalid_enable_branch = enable_cases.split("\n    *)\n", 1)[1].split("\n      ;;", 1)[0]
 disabled_start_branch = enable_cases.split(
-    "\\n    ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)\\n", 1)[1].split("\\n      ;;", 1)[0]
-restart_enable_cases = restart.split('case "$enable" in', 1)[1].split("\\n  esac", 1)[0]
+    "\n    ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)\n", 1)[1].split("\n      ;;", 1)[0]
+restart_enable_cases = restart.split('case "$enable" in', 1)[1].split("\n  esac", 1)[0]
 disabled_restart_branch = restart_enable_cases.split(
-    "\\n    ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)\\n", 1)[1].split("\\n      ;;", 1)[0]
+    "\n    ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)\n", 1)[1].split("\n      ;;", 1)[0]
 require("nvram get_snapshot_checked -- aliyundrive_enable" in enable_snapshot and
         "ald_decode_snapshot_field" in enable_snapshot and
         '[ "$ALD_SNAPSHOT_DECODED" != "$1" ]' in enable_snapshot and
