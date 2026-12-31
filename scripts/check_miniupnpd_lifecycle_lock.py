@@ -228,7 +228,12 @@ assert "rc_upnp_firewall_restart_stop_if_not_router_mode( router_mode, stop_upnp
 assert "if (!router_mode)" in guarded_firewall_restart
 assert "update_upnp_locked(1)" in guarded_firewall_restart
 assert "update_upnp_locked(0)" in guarded_firewall_restart
-assert "status = rc_first_service_start_status(firewall_status, upnp_status);" in guarded_firewall_restart
+assert "vpn_revoke_status = services_set_vpn_server_runtime_start_allowed(0);" in guarded_firewall_restart
+assert "vpn_grant_status = services_set_vpn_server_runtime_start_allowed(" in guarded_firewall_restart
+assert "status = rc_first_service_start_status( vpn_revoke_status," in guarded_firewall_restart
+assert "if (vpn_revoke_status != 0) errno = vpn_revoke_errno;" in guarded_firewall_restart
+assert "else if (firewall_status != 0) errno = firewall_errno;" in guarded_firewall_restart
+assert "else if (vpn_grant_status != 0) errno = vpn_grant_errno;" in guarded_firewall_restart
 assert "errno = saved_errno;" in guarded_firewall_restart
 assert 'return miniupnpd_lifecycle_lock_finish( lock_fd, status, "firewall restart");' in guarded_firewall_restart
 assert (

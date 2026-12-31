@@ -2866,12 +2866,12 @@ assert "preflight_status = miniupnpd_firewall_restart_preflight_status(" in guar
 assert "*firewall_rules_status_out = preflight_status;" in guarded_firewall_restart
 assert "*firewall_rules_status_out = firewall_status;" in guarded_firewall_restart
 assert "firewall_status = restart_firewall_rules(&router_mode);" in guarded_firewall_restart
-assert "vpn_revoke_status=services_set_vpn_server_runtime_start_allowed(0);" in guarded_firewall_restart
-assert "vpn_grant_status=services_set_vpn_server_runtime_start_allowed(" in guarded_firewall_restart
-assert "router_mode==1&&firewall_status==0&&vpn_revoke_status==0" in guarded_firewall_restart
-assert "status=rc_first_service_start_status(vpn_revoke_status," in guarded_firewall_restart
-assert "elseif(firewall_status!=0)errno=firewall_errno;" in guarded_firewall_restart
-assert "upnp_status=firewall_status==0?update_upnp_locked(1):update_upnp_locked(0);" in guarded_firewall_restart
+assert "vpn_revoke_status = services_set_vpn_server_runtime_start_allowed(0);" in guarded_firewall_restart
+assert "vpn_grant_status = services_set_vpn_server_runtime_start_allowed(" in guarded_firewall_restart
+assert "router_mode == 1 && firewall_status == 0 && vpn_revoke_status == 0" in guarded_firewall_restart
+assert "status = rc_first_service_start_status( vpn_revoke_status," in guarded_firewall_restart
+assert "else if (firewall_status != 0) errno = firewall_errno;" in guarded_firewall_restart
+assert "upnp_status = firewall_status == 0 ? update_upnp_locked(1) : update_upnp_locked(0);" in guarded_firewall_restart
 assert guarded_firewall_restart.index("restart_firewall_rules(&router_mode)") < guarded_firewall_restart.index("upnp_status = firewall_status == 0 ?")
 assert "status = start_firewall_ex();" in firewall_rules
 assert "status = rc_first_service_start_status(firewall_status, upnp_status);" in guarded_firewall_restart
