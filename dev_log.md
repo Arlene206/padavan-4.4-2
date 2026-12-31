@@ -1,3 +1,18 @@
+## 2026-12-31 — Always tear down the authenticated PPP IPv6 session
+
+- Beijing time: 2026-12-31 11:19 (UTC+8). Parent main SHA: `63a61e7b219388347d1270eec4ec7f5d7c9bbf6e`; resulting source SHA: `7dca3a6df241cad5e7d86f29c060399325771268`.
+- Defect: `ipv6down_main()` returned early when mutable `ip6_wan_if` no longer selected PPP, although the callback's authenticated PPP generation still owned the previous link. The old `ifname6` runtime state could therefore escape teardown after a configuration change.
+- Removed the selector gate only from IPv6-down; the callback-generation lock remains first, and `wan6_down()` resolves the persisted interface identity. IPv6-up retains the checked selector gate. Changed `trunk/user/rc/src/net_ppp.c` and `scripts/check_ipv6_service_type_status.py`.
+- Both files were committed in one complete Git tree. Exact-SHA IPv6 service #52893983153, WAN route #52893983131, WAN DHCP callback #52893983266, Process inventory #52893983189/#52893983441, NVRAM #52893983093, VPN lifecycle #52893983235, PPP options #52893983473/#52893983167, HTTPD #52893983141 and AP/router #52893983245 completed PASS. Exact SHA XY-C1 #52893983151 and DBDC #52893983182 were still in progress at last poll. No direct local host compile or physical-router L4 is claimed.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remained unchanged. Next: poll the two exact-source firmware runs, then audit DHCPv6 callback retained/poisoned lock recovery.
+
+## 2026-12-31 — Refresh handoff after PPP IPv6 teardown checkpoint (THIS COMMIT)
+
+- Beijing time: 2026-12-31 11:19 (UTC+8). Parent main SHA: `7dca3a6df241cad5e7d86f29c060399325771268`; this documentation commit records the new continuation checkpoint.
+- Updated `SESSION_HANDOFF.md` with the PPP IPv6-down defect/fix, exact-source host Actions PASS list, pending XY-C1/DBDC firmware boundaries, and the precise next DHCPv6 callback-lock recovery task. No production source changed in this documentation commit.
+- The resulting SHA is intentionally recorded as THIS COMMIT; resolve it during the next recovery. Its AI handoff contract workflow must be checked on that exact SHA. No test, build or artifact result is claimed for this documentation-only commit.
+- Frozen backup remains unchanged.
+
 ## 2026-12-31 — Update boot checker for errno-safe switch preflight
 
 - Parent main SHA: `3cfe806ca44d4d9cccb2b60938147623c34c6c3d`. Process inventory/lifecycle run #52887553811 failed in `scripts/check_dev_init_boot.py`, not in the process inventory runtime tests. The source-contract checker still required `int status = rtl8367_node_status();` and the equivalent MediaTek declaration, while the committed P1 preflight fix now deliberately declares first, clears errno immediately before the call, and restores the normalized failure errno after logging.

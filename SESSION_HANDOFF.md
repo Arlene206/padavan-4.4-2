@@ -1,80 +1,67 @@
-## Latest checkpoint — 2026-12-31 (evening)
+## Latest checkpoint — 2026-12-31 11:19 Beijing time
 
-- This checkpoint is anchored to parent `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e`, which is a handoff-only commit; last code-bearing main commit remains `09249c84bee73d9ecf156c54e036dccdd40a204e`. The checkpoint edit itself advances `main`; at the next session start, read the live ref once and continue from it rather than assuming this parent is still HEAD.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only). Startup recovery was completed earlier; do not repeat it.
-- Relevant atomic source commits:
-  - `462a8677007f8bc5cec436b2835a36f1149456d1` — preserve positive errno from WAN0 runtime/default NVRAM setup after diagnostics.
-  - `9088ce3b1a75516a721eb4f994df59a7dd35ba42` — preserve errno across mandatory USB-modem selection and WAN reset failure logs.
-  - `66323cf546e76e009eda2b2d44d7d833783f6393` — on service-lifecycle ESRCH, rescan the complete selector inventory so a respawned same-name process is reported as CHANGED/EAGAIN.
-  - `09249c84bee73d9ecf156c54e036dccdd40a204e` — make any vanished networkmap snapshot member invalidate the refresh batch and trigger the bounded full-inventory retry.
-- Exact-head CI at last poll:
-  - Service lifecycle ESRCH race #52887553802 on `66323cf`: PASS.
-  - Process inventory/lifecycle #52887553811 on `66323cf`: IN_PROGRESS.
-  - XY-C1 Firmware Validation #52887554010 on `66323cf`: QUEUED.
-  - Networkmap signal lifecycle #52887752411 on `09249c84`: QUEUED.
-  - AI handoff contract #52887752460 on `09249c84`: CANCELLED after a later push.
-  - AI handoff contract #52888756108 on parent `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e`: QUEUED.
-  Queued/in-progress checks are not PASS or FAIL.
-- Continued P1 WAN/IPv6 review through route-flush caller behavior and native IPv6 startup/teardown. No reproducible production defect was confirmed in that slice, so no speculative source change or test-only commit was made.
-- Direct host compilation was not run. No firmware Build/TRX/artifact or physical-router validation is claimed. All source commits use complete Git trees and non-forced expected-SHA ref updates; frozen backup remains untouched.
+- Repository: `Arlene206/padavan-4.4-2`. This checkpoint's parent/live `main` before the documentation update is `7dca3a6df241cad5e7d86f29c060399325771268`, the latest code-bearing commit. The documentation checkpoint will create a new main SHA; the next session should inspect live `main` once and not assume this parent is still HEAD.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is read-only and unchanged. The one-time startup recovery, protocol read, main/backup check and handoff read were completed this session. Do not repeat broad recovery/audit.
+- Latest source change: `7dca3a6df241cad5e7d86f29c060399325771268` — `fix(ipv6): always tear down the authenticated PPP IPv6 session`.
+- Scope: `trunk/user/rc/src/net_ppp.c` and `scripts/check_ipv6_service_type_status.py`.
+- The exact regression is described below. Review also traced the WAN IPv4 teardown route/address snapshot and the IPv6 teardown/interface identity/SIT endpoint route cleanup. No second concrete production defect was confirmed in those paths; do not make speculative changes.
 
-### First task for the next session
+## Latest production fix
 
-1. Poll #52888756108 for this handoff checkpoint, #52887752411 for networkmap, and #52887553811 / #52887554010 for process inventory and XY-C1. Inspect exact failing job logs; do not wait on queued jobs.
-2. Continue the P1 WAN route/address and IPv6 state-consistency audit from the live ref after reading it. Avoid repeating the completed PPP option, service-lifecycle ESRCH, networkmap partial-ESRCH, and startup errno work.
+`ipv6down_main()` first validates the PPP callback's generation token while holding the PPP session-state lock. It then used to check the current global `ip6_wan_if` selector and return without teardown if the current config no longer selected PPP. The selector is mutable and may already describe the next WAN config, while the authenticated callback still belongs to the old PPP generation. That early return could strand the old IPv6 runtime state.
 
-# Session Handoff
+Removed only the down-callback selector gate. After a valid callback-session admission, `ipv6down_main()` now always calls `wan6_down(ppp_ifname, unit)`; that teardown selects the persisted `ifname6` owner and probes interface presence before cleanup. The IPv6-up callback deliberately retains its checked selector read and fails closed when interface ownership is unknown; this change does not authorize stale callbacks because generation validation remains first.
 
-# Cross-session execution mandate
+The source-contract checker now requires the down callback order:
+`ppp_wan_callback_session_enter()` → `wan6_down()` → resolver refresh,
+and rejects any `is_wan_ipv6_if_ppp` gate in `ipv6down_main()`. It continues to require the checked selector gate for `ipv6up_main()`.
 
-This repository is one continuing development stream across GPT conversations. Resume from live Git history and this checkpoint; do not repeat completed audits or ask the user to choose the next task. Use one atomic main commit per logical source/test slice. For multi-file work, create all blobs, one complete Git tree and one commit, then move main with a non-forced expected-SHA compare-and-swap. Before context exhaustion, finish the current safe slice, validate its exact SHA as far as Actions permit, and leave an accurate handoff.
+## Exact-source validation — source SHA `7dca3a6df241cad5e7d86f29c060399325771268`
 
-## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`.
-- Parent at this checkpoint refresh: `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e` (handoff-only); last code-bearing commit: `09249c84bee73d9ecf156c54e036dccdd40a204e`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Startup recovery was completed once. At the next session start, inspect live `main` once and do not repeat the recovery audit absent branch movement.
-- Source tree includes the committed service-lifecycle ESRCH and networkmap partial-ESRCH fixes; this checkpoint only changes handoff documentation.
+Completed successfully:
+- IPv6 service-type checked-read #52893983153; job `ipv6-service-type` completed PASS. It includes the PPP WAN IPv6CP checked-read regression, IPv6 teardown optional-name regression, transactional IPv6 startup and DHCPv6 snapshots, IPv6 cleanup wait-status, and the integration source checker.
+- WAN route operation status #52893983131; job `wan-route-status` completed PASS. All listed steps passed, including PPPoE relay checked-interface, DHCP route input/ownership, static-route teardown, WAN teardown selection, WAN/interface cache route flush, conntrack cleanup, WAN IPv6 identity/teardown, and result propagation.
+- WAN DHCP callback #52893983266; job `wan-dhcp-callback` completed PASS. Includes DHCPv6 callback generation/stop fencing, PPP callback state-file locking/atomic publication, PPP IPv4 publication, WAN IPv6 identity/teardown and callback-order regressions.
+- Process lifecycle inventory #52893983189, Process inventory/lifecycle fail-closed #52893983441, NVRAM transaction audit #52893983093, VPN server lifecycle #52893983235, PPP options file #52893983473, PPP option value policy #52893983167, HTTPD security #52893983141, AP/router checked-consumer #52893983245 also completed PASS on the exact same SHA.
+- The latest run query returned 13 runs for this SHA: 11 completed success, 2 still running.
 
-## Active task
-- P1 service lifecycle: the process-name notification path rescans the selector inventory after ESRCH, detects a replacement generation, and returns CHANGED/EAGAIN instead of silently missing the respawned same-name process. Exact regression #52887553802 is PASS.
-- P1 networkmap refresh: any vanished captured snapshot member invalidates the refresh batch and triggers the bounded complete-inventory retry. Exact workflow #52887752411 remains QUEUED; do not claim PASS.
-- P1 WAN/IPv6 state consistency: continue reviewing route flush, startup/teardown rollback, and interface/address ownership. The current pass inspected the WAN route-flush helper/caller and native IPv6 startup/teardown without reproducing a further defect. Do not convert unverified errno hypotheses into changes.
-- P1 RC/PID 1 errno propagation changes are committed; do not reimplement them. PPP custom-option hardening is closed; do not repeat that audit.
+Still pending when last polled:
+- XY-C1 Firmware Validation #52893983151; job `Cross-build XY-C1 firmware` was in progress. TRX verification and artifact upload had not completed.
+- Wireless DBDC cross-build #52893983182; both JCG-Q10Pro / BOARD_MT7915_DBDC and JCG-836PRO / BOARD_MT7615_DBDC firmware builds were in progress. TRX verification and artifact upload had not completed.
+- Pending is not PASS or FAIL. Poll those exact runs; inspect logs if either fails. No local host compilation was run directly in this session. No firmware/TRX/artifact success or physical-router L4 is claimed.
 
-## Verification boundary
-- `66323cf546e76e009eda2b2d44d7d833783f6393`: Service lifecycle ESRCH race #52887553802 PASS; Process inventory/lifecycle #52887553811 IN_PROGRESS; XY-C1 Firmware Validation #52887554010 QUEUED.
-- `09249c84bee73d9ecf156c54e036dccdd40a204e`: Networkmap signal lifecycle #52887752411 QUEUED; AI handoff contract #52887752460 CANCELLED.
-- `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e`: AI handoff documentation contract #52888756108 QUEUED.
-- Direct host compilation was not run. No firmware Build/TRX/artifact or physical-router validation is claimed.
+## Active task — DHCPv6 callback lifecycle recovery
 
-## Exact first action for the next GPT
-1. Read the live `main` ref once, then poll #52888756108 for the handoff parent `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e`, #52887752411 for networkmap source `09249c84`, and #52887553811 / #52887554010 for source `66323cf`.
-2. Repair exact-head failures from job logs. While jobs are queued/in-progress, continue the P1 WAN/IPv6 route/address ownership and rollback audit from the latest code-bearing source. Do not repeat startup recovery or completed PPP/service/networkmap slices.
+Next inspect the DHCPv6 callback session's retained/poisoned lock lifecycle in `trunk/user/rc/src/net_wan6.c`. Concrete entry points already located:
+- `dhcp6c_callback_session_lock()` / `dhcp6c_callback_session_unlock_safe()`;
+- `dhcp6c_callback_session_poisoned`, `dhcp6c_callback_session_retained_fd`, and `dhcp6c_callback_session_retained_generation`;
+- `dhcp6c_main()`, including callback token/interface validation, snapshot reads, callback result paths, and lock release/retention.
+Trace every retain/poison/unlock transition and the callers that invalidate/restart the callback generation. Focus on a stop-success / lock-release-failure path and the later recovery route: establish whether the old generation stays rejected, the retained lock cannot be accidentally released/reacquired within the same process, and a subsequent legitimate WAN restart can clear poison and proceed without losing the persisted IPv6 interface recovery handle. Add a focused policy regression and production integration contract only if an actual unsafe or permanently wedged transition is demonstrated. Do not repeat the PPP options, PPPoE-MWAN, WAN route ownership, or previous IPv6 teardown audit.
 
-## Mandatory handoff checkpoint
+### Exact first action for the next session
 
-The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile relevant PENDING-to-PASS/FAIL transitions and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.
+1. Read the live `main` ref once; confirm the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not rerun the already-completed startup recovery.
+2. Poll XY-C1 #52893983151 and Wireless DBDC #52893983182 for exact source SHA `7dca3a6df241cad5e7d86f29c060399325771268`. If FAIL, inspect the failed job log and fix it; if PENDING, continue the independent DHCPv6 lifecycle audit rather than waiting.
+3. Read `net_wan6.c` around the complete DHCPv6 callback session lock/unlock helpers and `dhcp6c_main()`; map the poison/retention state machine before editing.
 
-## Execution rules
+# Session Handoff — execution rules
 
-- One logical source/test task per atomic commit. For multi-file work, create all blobs, one complete tree and one commit, then update main using `force:false` and `expected_sha`.
-- Never force-push or alter the frozen backup. Never create multi-file half-commits.
-- Never fabricate tests, commits, builds, firmware artifacts or hardware results.
-- Continue safe, independent work while CI is PENDING; a pending check is not a stop condition.
-- Do not create no-op commits or documentation-only churn when the live state, verification boundary and first action are already accurate.
+This repository is one continuous development stream across GPT conversations. Continue implementation rather than stopping at analysis or documentation. A pending Actions run is not a stop condition.
 
-## 2026-12-30 — WAN PPP TTY command-option hardening
+- One logical source/test task per atomic commit. For multi-file work, create every blob, create one complete Git tree, create one commit with the current main parent, and then update main using `force:false` and `expected_sha`.
+- Never force-push, alter the frozen backup, or expose a multi-file half-commit. If expected-SHA update fails, inspect live main and rebuild against it; do not force.
+- For each source or documentation commit, add a newest-first `dev_log.md` record with Beijing time, parent/result SHA (or THIS COMMIT), changed paths, defect/fix, tests actually run, exact Actions head SHA/status, remaining risks and next action.
+- Keep `SESSION_HANDOFF.md` exact and actionable. Update in place only when task, SHA, validation boundary, blocker or first action materially changes. Do not chase documentation-only SHAs with repeated handoff commits. The checkpoint edit in this session is itself logged as THIS COMMIT; resolve its SHA during the next recovery.
+- Preserve historical log records. Archive only when the development protocol's batch thresholds are reached; current `dev_log.md` is far below its 384 KiB early trigger and 512 KiB hard limit.
+- Do not claim tests, local compilation, firmware artifacts, or hardware results that were not observed.
 
-- Current main at handoff capture: `6fb65cc241dab068f0223606baa14337d042b48c` (`fix(pppd): harden WAN options against tty commands`).
-- PPP WAN custom-options policy rejects the TTY channel execution hooks `init`, `connect`, `disconnect`, `welcome`, and `pty`, plus transport selectors `notty` and `socket`. This is deliberately scoped to the WAN custom-options writer; serial/USB modem option files do not pass through this validator.
-- Regression coverage includes bare and `key=value` spellings, quoted fragments that pppd `getword()` recombines, and allowed comments/ordinary LCP tuning.
-- The workflow now watches `pppd/tty.c` and asserts the actual L2TP path: xl2tpd's `pppoptfile` references `/tmp/ppp/options.wanN`; L2TP does not load the PPPoE/PPTP channel plugin; `tty_init()` selects `tty_channel` before option parsing; and TTY command options dispatch through `device_script()`.
-- Source commit: `6fb65cc241dab068f0223606baa14337d042b48c`.
-- Exact-head Actions: PPP option value policy: PENDING (run 52859334876; ppp-option-value-policy=in_progress). Combined status contexts: no combined status contexts returned.
-- Local host compilation was not run in this session; the PPP policy workflow is the regression-test execution path. Do not report tests as PASS until the exact-head workflow completes successfully.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains untouched.
+## Completed work to avoid repeating
 
-### First task for the next session
+- WAN PPP custom-option and TTY command-option hardening is closed; validation blocks unsafe TTY command hooks/transport overrides while allowing normal LCP tuning. See historical `dev_log.md` entries.
+- PPPoE-MWAN private route/rule ownership cleanup is closed with exact XY-C1 firmware L3 evidence for its own source SHA; do not conflate that historical evidence with this checkpoint's code SHA.
+- WAN DHCP remote-listener readiness, WAN route result/ownership checks, IPv6 SIT endpoint-route ownership and startup/teardown status policies have dedicated prior regression suites. The current session inspected their relevant call paths without confirming another defect.
+- Process lifecycle ESRCH rescan, networkmap partial-ESRCH refresh, PID 1 startup errno propagation and the other work recorded in `dev_log.md` remain historical completed slices; do not reimplement them absent new failing evidence.
 
-Check Actions for source SHA `6fb65cc241dab068f0223606baa14337d042b48c`, especially `PPP option value policy`. If it is FAIL, inspect the failing job logs, fix the regression, rerun the workflow, and commit the repair atomically. If it is PENDING or no run was returned, continue an independent PPP/WAN audit rather than waiting. Do not start with another full repository audit.
+## Historical PPP custom-option checkpoint
+
+WAN custom options reject TTY channel execution hooks (`init`, `connect`, `disconnect`, `welcome`, `pty`) and transport overrides (`notty`, `socket`). The scope is the WAN custom-options writer; serial/USB modem option files do not use that validator. Regressions include bare and key-value spellings, quoted fragments reassembled by PPPD `getword()`, and allowed ordinary LCP tuning. This task is closed; detailed source/Actions history remains in `dev_log.md`.
