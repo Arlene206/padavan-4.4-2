@@ -2585,10 +2585,10 @@ assert "if (ap_dhcp_stop_status == 0 && interface_teardown_started)" in lan_stop
 assert "*interface_teardown_started = 1;" in lan_stop
 lan_restart = net_lan_dhcp.split("int\nfull_restart_lan(void)", 1)[1]
 wan_stop_compact = "".join(wan_dhcp_stop.split())
-wan_dhcp_release = 'signal_services_with_pidfiles_argv2(pidfiles, "udhcpc", expected_ifname, SIGUSR2)'
-wan_dhcp_noforce_stop = 'kill_services_with_pidfiles_argv2(NULL, pidfiles, "udhcpc", expected_ifname, 0, 30, 0)'
-assert wan_dhcp_release in wan_dhcp_stop
-assert wan_dhcp_noforce_stop in wan_dhcp_stop
+wan_dhcp_release = 'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",expected_ifname,SIGUSR2)'
+wan_dhcp_noforce_stop = 'kill_services_with_pidfiles_argv2(NULL,pidfiles,"udhcpc",expected_ifname,0,30,0)'
+assert wan_dhcp_release in wan_stop_compact
+assert wan_dhcp_noforce_stop in wan_stop_compact
 assert "process_pidfile_signal(" not in wan_dhcp_stop
 assert "signal_services_with_pidfiles(" not in wan_dhcp_stop
 assert "kill_services_with_pidfiles(" not in wan_dhcp_stop

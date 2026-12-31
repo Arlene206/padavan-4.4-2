@@ -1,3 +1,9 @@
+## 2026-12-31 — Normalize whitespace in WAN DHCP selector source-contract assertions
+
+- Parent `main` SHA: `dcd945117627e7c6a1156b448136e12579f89039`; resulting commit: THIS COMMIT.
+- Tightened the just-added Process lifecycle checker assertions to compare the multiline C argv[2] release/termination calls against the existing whitespace-compacted helper body. This is required because production deliberately formats the function arguments across lines; assertions now match syntax without depending on line wrapping.
+- This is a checker-only follow-up to `dcd945117627e7c6a1156b448136e12579f89039`; exact-head Actions for the preceding SHA had not yet appeared in the run listing when inspected. The current commit's Actions must be checked separately.
+
 ## 2026-12-31 — Align DHCP lifecycle checkers with argv[2]-scoped PID identity
 
 - Parent `main` SHA: `e4b9258a04d290c60a415019029712eca8a2d686`; resulting commit: THIS COMMIT.
