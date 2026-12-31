@@ -6076,7 +6076,7 @@ assert (
 assert (
     "intfailure_errno=rc_service_start_status_errno(status,errno);"
     'logmessage(LOGNAME,"Routerinitializationstopped:legacyNVRAMmigrationfailed(status=%d);affectedsourcekeysareretained",status);'
-    "rc_service_lifecycle_restore_errno(failure_errno);returnstatus;"
+    "rc_service_lifecycle_restore_errno(failure_errno);}returnstatus;"
 ) in legacy_migration_compact
 migration_gate = c_function_body(rc_source, "init_router(void)").split(
     "legacy_migration_status = nvram_convert_old_params(&legacy_migration_changed);", 1

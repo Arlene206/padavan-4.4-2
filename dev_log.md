@@ -1,3 +1,9 @@
+## 2026-12-30 — Correct legacy migration source-contract block boundary
+
+- Parent main SHA: `b39dbef6012759ef6181863169860417618d02c5`. Manual compact-source verification caught an assertion boundary typo in the newly added legacy migration contract: the failure errno restore is followed by the closing brace of the local scope before the helper returns. Updated the expected sequence to include that brace. Production code is unchanged.
+- Exact production commit `b39dbef6012759ef6181863169860417618d02c5` has its process-inventory run pending; this correction will trigger a fresh exact-head run. No PASS is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Preserve errno through legacy NVRAM migration cleanup and boot gate
 
 - Parent main SHA: `1b7ebdb11242517849cd67d05ede0b18d3a6bf0d`. The legacy migration policy returns either a positive errno status or a negative `-errno`/raw `-1` result. `nvram_convert_old_params()` logged each obsolete-key cleanup failure and then logged the aggregate failure, and `init_router()` logged again before returning fatal; those diagnostics could replace the original cause. The cleanup loop now snapshots the first failed key's normalized errno, restores it after each diagnostic, and retains it with the first status. The helper and boot gate also restore errno after their own diagnostics.
