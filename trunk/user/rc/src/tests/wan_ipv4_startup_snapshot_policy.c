@@ -7,7 +7,7 @@
 struct fake_nvram {
 	int active, begin_calls, end_calls, read_calls, fail_read_at;
 	int read_errno, begin_errno, end_errno;
-	const char *proto, *ifname, *mtu, *pppoe_manual_mode, *auth_mode;
+	const char *proto, *ifname, *mtu, *pppoe_manual_mode, *pppoe_idle_time, *auth_mode;
 	char names[5][64];
 };
 
@@ -47,6 +47,8 @@ static int fake_get(void *opaque, const char *name, char **value)
 		stored = fake->mtu;
 	else if (strcmp(name, "wan0_pppoe_man") == 0)
 		stored = fake->pppoe_manual_mode;
+	else if (strcmp(name, "wan0_pppoe_idletime") == 0)
+		stored = fake->pppoe_idle_time;
 	else if (strcmp(name, "wan0_auth_mode") == 0)
 		stored = fake->auth_mode;
 	else
@@ -80,6 +82,7 @@ static void init_fake(struct fake_nvram *fake)
 	fake->ifname = "eth2";
 	fake->mtu = "1492";
 	fake->pppoe_manual_mode = "1";
+	fake->pppoe_idle_time = "35";
 	fake->auth_mode = "0";
 }
 
@@ -97,14 +100,16 @@ static void test_startup_tuple_uses_one_transaction(void)
 	init_fake(&fake);
 	assert(read_snapshot(&fake, &snapshot) == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
-	assert(fake.read_calls == 4);
+	assert(fake.read_calls == 5);
 	assert(strcmp(fake.names[0], "wan0_proto") == 0);
 	assert(strcmp(fake.names[1], "wan0_ifname") == 0);
 	assert(strcmp(fake.names[2], "wan0_mtu") == 0);
 	assert(strcmp(fake.names[3], "wan0_pppoe_man") == 0);
+	assert(strcmp(fake.names[4], "wan0_pppoe_idletime") == 0);
 	assert(strcmp(snapshot.proto, "pppoe") == 0);
 	assert(strcmp(snapshot.ifname, "eth2") == 0);
 	assert(snapshot.mtu == 1492 && snapshot.pppoe_manual_mode == 1);
+	assert(snapshot.pppoe_idle_time == 35);
 }
 
 static void test_empty_interface_skips_unused_mode_values(void)
@@ -123,7 +128,7 @@ static void test_empty_interface_skips_unused_mode_values(void)
 	assert(fake.read_calls == 2);
 	assert(snapshot.ifname[0] == '\0');
 	assert(snapshot.mtu == 0 && snapshot.pppoe_manual_mode == 0);
-	assert(snapshot.auth_mode == 0);
+	assert(snapshot.pppoe_idle_time == 0 && snapshot.auth_mode == 0);
 }
 
 static void test_read_failure_closes_and_discards_partial_tuple(void)
@@ -163,7 +168,7 @@ static void test_close_failure_invalidates_complete_tuple(void)
 	assert(fake.end_calls == 1);
 	assert(snapshot.proto[0] == '\0' && snapshot.ifname[0] == '\0');
 	assert(snapshot.mtu == 0 && snapshot.pppoe_manual_mode == 0);
-	assert(snapshot.auth_mode == 0);
+	assert(snapshot.pppoe_idle_time == 0 && snapshot.auth_mode == 0);
 }
 
 static void test_begin_failure_does_not_read_or_end(void)
@@ -221,6 +226,21 @@ static void test_ipoe_auth_mode_failure_invalidates_startup_tuple(void)
 	assert(snapshot.auth_mode == 0);
 }
 
+static void test_pppoe_idle_time_failure_invalidates_startup_tuple(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	fake.fail_read_at = 4;
+	fake.read_errno = EACCES;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_snapshot(&fake, &snapshot) == EACCES);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.proto[0] == '\0' && snapshot.ifname[0] == '\0');
+	assert(snapshot.mtu == 0 && snapshot.pppoe_manual_mode == 0);
+	assert(snapshot.pppoe_idle_time == 0 && snapshot.auth_mode == 0);
+}
+
 static void test_protocol_parser_rejects_unknown_values(void)
 {
 	int protocol = -1;
@@ -252,6 +272,7 @@ int main(void)
 	test_oversized_interface_invalidates_tuple();
 	test_ipoe_auth_mode_uses_startup_transaction();
 	test_ipoe_auth_mode_failure_invalidates_startup_tuple();
+	test_pppoe_idle_time_failure_invalidates_startup_tuple();
 	test_protocol_parser_rejects_unknown_values();
 	puts("WAN IPv4 startup snapshot policy: PASS");
 	return 0;

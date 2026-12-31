@@ -13,6 +13,7 @@ struct wan_ipv4_startup_snapshot {
 	char ifname[WAN_IPV4_STARTUP_IFNAME_SIZE];
 	int mtu;
 	int pppoe_manual_mode;
+	int pppoe_idle_time;
 	int auth_mode;
 };
 
@@ -28,8 +29,8 @@ wan_ipv4_startup_snapshot_read_with(
 {
 	struct wan_ipv4_startup_snapshot candidate;
 	char proto_name[64], ifname_name[64], mtu_name[64], manual_name[64];
-	char auth_mode_name[64];
-	char mtu_text[16], manual_text[16], auth_mode_text[16];
+	char pppoe_idle_name[64], auth_mode_name[64];
+	char mtu_text[16], manual_text[16], pppoe_idle_text[16], auth_mode_text[16];
 	int length, api_result, saved_errno, status, end_status;
 
 	if (!snapshot)
@@ -58,6 +59,11 @@ wan_ipv4_startup_snapshot_read_with(
 	if (length < 0)
 		return errno > 0 ? errno : EIO;
 	if ((size_t)length >= sizeof(manual_name))
+		return ENAMETOOLONG;
+	length = snprintf(pppoe_idle_name, sizeof(pppoe_idle_name), "wan%d_pppoe_idletime", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(pppoe_idle_name))
 		return ENAMETOOLONG;
 	length = snprintf(auth_mode_name, sizeof(auth_mode_name), "wan%d_auth_mode", unit);
 	if (length < 0)
@@ -93,6 +99,16 @@ wan_ipv4_startup_snapshot_read_with(
 		if (status == 0)
 			status = rc_wan_nvram_parse_int_value(
 				manual_text, &candidate.pppoe_manual_mode);
+	}
+	/* PPPoE demand timing is consumed later to publish pppd's start option. */
+	if (status == 0 && candidate.ifname[0] &&
+	    strcmp(candidate.proto, "pppoe") == 0) {
+		status = rc_wan_nvram_copy_value(
+			get_value, context, pppoe_idle_name,
+			pppoe_idle_text, sizeof(pppoe_idle_text));
+		if (status == 0)
+			status = rc_wan_nvram_parse_int_value(
+				pppoe_idle_text, &candidate.pppoe_idle_time);
 	}
 	/* IPoE authentication belongs to the same protocol/interface generation. */
 	if (status == 0 && candidate.ifname[0] &&

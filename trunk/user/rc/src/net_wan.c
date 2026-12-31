@@ -5065,9 +5065,9 @@ start_wan_internal(int *remote_service_status_out)
 				continue;
 			}
 			
-			/* update demand option only from a successful NVRAM read. */
-			nvram_status = get_wan_unit_value_int_status(
-				unit, "pppoe_idletime", &i_demand);
+			/* Derive demand from the same PPPoE startup generation. */
+			i_demand = startup_snapshot.pppoe_idle_time;
+			nvram_status = 0;
 			if (nvram_status != 0) {
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, nvram_status);
