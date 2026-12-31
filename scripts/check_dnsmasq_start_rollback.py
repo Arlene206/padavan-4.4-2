@@ -20,6 +20,8 @@ DNSMASQ_OPTION_TEST = (RC / "tests/dnsmasq_nvram_option_policy.c").read_text()
 DNSMASQ_STATIC_HOST_POLICY = (RC / "dnsmasq_static_host_policy.h").read_text()
 DNSMASQ_STATIC_HOST_TEST = (RC / "tests/dnsmasq_static_host_policy.c").read_text()
 DNSMASQ_WORKFLOW = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
+SAMBA_WINS_POLICY = (RC / "samba_wins_config_snapshot_policy.h").read_text()
+SAMBA_WINS_TEST = (RC / "tests/samba_wins_config_snapshot_policy.c").read_text()
 
 
 def body(source: str, signature: str) -> str:
@@ -493,16 +495,50 @@ assert "get_lan_dhcp6s_irt_status(int *irt)" in LAN6
 assert "parsed_mode < 0 || parsed_mode > 3" in LAN6
 
 smb_header = compact(body(SERVICES, "int\nwrite_smb_conf_header(FILE *fp)"))
-smb_mode_read = smb_header.index("get_ap_mode_status(&is_ap_mode)")
-smb_mode_error = smb_header.index("if (ap_mode_status != 0)", smb_mode_read)
-smb_dhcp_check = smb_header.index("is_dhcpd_enabled_status(is_ap_mode, &dhcp_enabled)")
-assert smb_mode_read < smb_mode_error < smb_dhcp_check
-assert "cannot determine AP/router mode; refusing smb.conf header publication" in smb_header
-assert "errno = ap_mode_status;" in smb_header
-assert "if (dhcp_status != 0)" in smb_header and "return -1;" in smb_header
-assert smb_dhcp_check < smb_header.index('fprintf(fp, "[global]\\n")')
-assert "else if (dhcp_enabled)" in smb_header
-assert "is_dhcpd_enabled(get_ap_mode())" not in smb_header
+assert "write_smb_conf_header_with_wins_enabled(fp, -1)" in smb_header
+
+smb_header_writer = compact(body(
+    SERVICES,
+    "static int\nwrite_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)",
+))
+assert "samba_wins_config_snapshot_read(" in smb_header_writer
+assert "samba_ex_nvram_transaction_begin" in smb_header_writer
+assert "samba_ex_nvram_transaction_get" in smb_header_writer
+assert "samba_ex_nvram_transaction_end" in smb_header_writer
+assert "snapshot.local_master" in smb_header_writer
+assert "snapshot.workgroup" in smb_header_writer
+assert "snapshot.hostname" in smb_header_writer
+assert "snapshot.dhcp_wins" in smb_header_writer
+assert "sanity_hostname(snapshot.hostname)" in smb_header_writer
+assert "get_ap_mode_status(&is_ap_mode)" not in smb_header_writer
+assert "is_dhcpd_enabled_status(is_ap_mode, &dhcp_enabled)" not in smb_header_writer
+assert "samba_ex_read_local_master_status" not in SERVICES
+assert "samba_ex_copy_nvram_value" not in SERVICES
+assert "samba_ex_nvram_get(void *context" not in SERVICES
+
+assert "rc_ap_mode_read_status(" in SAMBA_WINS_POLICY
+assert "samba_wins_config_snapshot_read(" in SAMBA_WINS_POLICY
+assert '"wins_enable"' in SAMBA_WINS_POLICY
+assert '"wan_route_x"' in SAMBA_WINS_POLICY
+assert '"dhcp_enable_x"' in SAMBA_WINS_POLICY
+assert '"lan_dhcpd_x"' in SAMBA_WINS_POLICY
+assert '"lan_proto_x"' in SAMBA_WINS_POLICY
+assert '"st_samba_lmb"' in SAMBA_WINS_POLICY
+assert '"st_samba_workgroup"' in SAMBA_WINS_POLICY
+assert '"computer_name"' in SAMBA_WINS_POLICY
+assert '"productid"' in SAMBA_WINS_POLICY
+assert '"dhcp_wins_x"' in SAMBA_WINS_POLICY
+for test_case in (
+    "test_wins_enabled_uses_one_snapshot_and_skips_dhcp_inputs",
+    "test_router_dhcp_wins_server_is_copied",
+    "test_ap_dhcp_semantics_match_dnsmasq",
+    "test_hostname_fallback_is_copied_under_same_transaction",
+    "test_expected_wins_decision_must_match_snapshot",
+    "test_checked_reads_and_transaction_end_fail_closed",
+    "test_invalid_values_do_not_publish_partial_snapshot",
+    "test_begin_failure_does_not_call_end",
+):
+    assert test_case + "();" in SAMBA_WINS_TEST
 
 assert "test_invmatch_preserves_nvram_invmatch_semantics" in DNSMASQ_OPTION_TEST
 assert "test_invmatch_backend_errors_preserve_output" in DNSMASQ_OPTION_TEST
