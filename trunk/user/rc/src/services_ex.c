@@ -1197,9 +1197,18 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 			return option_status;
 	}
 
-	option_status = is_dhcpd_enabled_status(is_ap_mode, &i_dhcp_enable);
-	if (option_status != 0)
+	option_status = dnsmasq_dhcp_config_nvram_snapshot_read(
+		&dhcp_nvram_snapshot, is_ap_mode,
+		dnsmasq_static_host_nvram_begin, dnsmasq_static_host_nvram_get,
+		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction);
+	if (option_status != 0) {
+		logmessage(LOGNAME,
+			   "cannot read DNSMasq LAN/DHCP configuration snapshot; preserving last-known-good files (errno=%d)",
+			   option_status);
+		errno = option_status;
 		return option_status;
+	}
+	i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;
 	if (i_dhcp_enable) {
 		/* The DHCP UI permits lease durations from 120 to 604800 seconds.
 		 * Validate the setting before touching any generated files. */
@@ -1252,19 +1261,7 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	}
 #endif
 
-	/* Snapshot every LAN/IPv4-DHCP string before generated files are touched. */
-	option_status = dnsmasq_dhcp_config_nvram_snapshot_read(
-		&dhcp_nvram_snapshot, i_dhcp_enable,
-		dnsmasq_static_host_nvram_begin, dnsmasq_static_host_nvram_get,
-		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction);
-	if (option_status != 0) {
-		logmessage(LOGNAME,
-			   "cannot read DNSMasq LAN/DHCP configuration snapshot; preserving last-known-good files (errno=%d)",
-			   option_status);
-		errno = option_status;
-		return option_status;
-	}
-
+	/* LAN identity, DHCP selector and optional pool values share one snapshot. */
 	ipaddr = dhcp_nvram_snapshot.lan_ipaddr;
 	netmask = dhcp_nvram_snapshot.lan_netmask;
 	domain = dhcp_nvram_snapshot.lan_domain;

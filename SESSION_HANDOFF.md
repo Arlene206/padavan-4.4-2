@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: DNSMasq selector/LAN generation consistency
+
+Parent main SHA: `39eb30136710fec532e2bff5dee83f9870c5c4cb`. `prepare_dns_dhcpd()` now gets DHCP enable state from the same NVRAM transaction that snapshots LAN IP, mask, domain and optional DHCP pool settings. Router mode includes `dhcp_enable_x`; AP mode includes `lan_dhcpd_x` and conditionally `lan_proto_x`, preserving the legacy missing-key behavior and avoiding protocol reads when AP DHCP is disabled. Host regressions cover AP enable/disable, missing protocol, and read-failure cleanup; DNSMasq workflow static checks were updated.
+
+Local checkout/compiler execution remains unavailable (GitHub DNS resolution failure); no local build/test claim. First next action: verify exact-head Actions for the new `main` SHA, especially DNSMasq lifecycle stability, Process inventory/lifecycle, AI handoff docs and firmware validation. Diagnose/fix any failure from job logs. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains untouched. Continue LAN/DNSMasq config-generation consistency review after CI. Hardware/router L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: coherent AP LAN identity snapshot
 
 Parent main SHA: `d600961fdc1e66e7bbb977de52479a3c3c4b3eb5`. `start_lan()` now snapshots `lan_proto_x` in the same NVRAM transaction as LAN IP/mask/domain before deciding whether AP mode starts udhcpc or uses manual/static setup. This prevents a concurrent config commit from combining one address/domain generation with a different DHCP selector. The Process workflow's inline source regression requires the selector to appear inside this snapshot and disallows the old independent NVRAM read.

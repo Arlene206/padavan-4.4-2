@@ -140,6 +140,7 @@ dnsmasq_nvram_string_status(int api_result, int saved_errno,
 #define DNSMASQ_DHCP_WINS_VALUE_SIZE 128
 
 struct dnsmasq_dhcp_config_nvram_snapshot {
+	int dhcp_enabled;
 	char lan_ipaddr[DNSMASQ_DHCP_LAN_VALUE_SIZE];
 	char lan_netmask[DNSMASQ_DHCP_LAN_VALUE_SIZE];
 	char lan_domain[DNSMASQ_DHCP_DOMAIN_VALUE_SIZE];
@@ -156,62 +157,120 @@ struct dnsmasq_dhcp_config_nvram_snapshot {
 static inline int
 dnsmasq_dhcp_config_nvram_snapshot_read(
 	struct dnsmasq_dhcp_config_nvram_snapshot *snapshot,
-	int dhcp_enabled,
+	int is_ap_mode,
 	rc_wan_nvram_transaction_fn begin_transaction,
 	rc_wan_nvram_get_fn get_value,
 	rc_wan_nvram_transaction_fn end_transaction,
 	void *context)
 {
 	struct rc_wan_nvram_snapshot_field fields[10];
-	unsigned int count = 0;
-	int status;
+	char *value = NULL;
+	unsigned int count = 0, index;
+	int api_result, saved_errno, status, end_status;
+	int dhcp_enabled = 0, lan_dhcp_enabled = 0;
+	int lan_proto_not_dhcp = 0;
 
 	if (!snapshot)
 		return EINVAL;
 	memset(snapshot, 0, sizeof(*snapshot));
-	if ((dhcp_enabled != 0 && dhcp_enabled != 1) ||
+	if ((is_ap_mode != 0 && is_ap_mode != 1) ||
 	    !begin_transaction || !get_value || !end_transaction)
 		return EINVAL;
 
-	fields[count].param_name = "lan_ipaddr";
-	fields[count].destination = snapshot->lan_ipaddr;
-	fields[count++].destination_size = sizeof(snapshot->lan_ipaddr);
-	fields[count].param_name = "lan_netmask";
-	fields[count].destination = snapshot->lan_netmask;
-	fields[count++].destination_size = sizeof(snapshot->lan_netmask);
-	fields[count].param_name = "lan_domain";
-	fields[count].destination = snapshot->lan_domain;
-	fields[count++].destination_size = sizeof(snapshot->lan_domain);
-
-	if (dhcp_enabled) {
-		fields[count].param_name = "dhcp_start";
-		fields[count].destination = snapshot->dhcp_start;
-		fields[count++].destination_size = sizeof(snapshot->dhcp_start);
-		fields[count].param_name = "dhcp_end";
-		fields[count].destination = snapshot->dhcp_end;
-		fields[count++].destination_size = sizeof(snapshot->dhcp_end);
-		fields[count].param_name = "dhcp_gateway_x";
-		fields[count].destination = snapshot->dhcp_gateway;
-		fields[count++].destination_size = sizeof(snapshot->dhcp_gateway);
-		fields[count].param_name = "dhcp_dns1_x";
-		fields[count].destination = snapshot->dhcp_dns1;
-		fields[count++].destination_size = sizeof(snapshot->dhcp_dns1);
-		fields[count].param_name = "dhcp_dns2_x";
-		fields[count].destination = snapshot->dhcp_dns2;
-		fields[count++].destination_size = sizeof(snapshot->dhcp_dns2);
-		fields[count].param_name = "dhcp_dns3_x";
-		fields[count].destination = snapshot->dhcp_dns3;
-		fields[count++].destination_size = sizeof(snapshot->dhcp_dns3);
-		fields[count].param_name = "dhcp_wins_x";
-		fields[count].destination = snapshot->dhcp_wins;
-		fields[count++].destination_size = sizeof(snapshot->dhcp_wins);
+	/*
+	 * Resolve DHCP enable state and copy its LAN/pool inputs in one NVRAM
+	 * transaction. A concurrent UI commit must not pair a selector from one
+	 * generation with an address or DHCP pool from another.
+	 */
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0) {
+		errno = status;
+		return status;
 	}
 
-	status = rc_wan_nvram_copy_snapshot(fields, count, begin_transaction,
-					    get_value, end_transaction, context);
-	if (status != 0)
+	if (is_ap_mode) {
+		errno = 0;
+		api_result = get_value(context, "lan_dhcpd_x", &value);
+		saved_errno = errno;
+		status = dnsmasq_nvram_option_status(
+			api_result, saved_errno, value, 0, &lan_dhcp_enabled);
+		if (status == 0 && lan_dhcp_enabled) {
+			errno = 0;
+			api_result = get_value(context, "lan_proto_x", &value);
+			saved_errno = errno;
+			status = dnsmasq_nvram_invmatch_status(
+				api_result, saved_errno, value, "1", 0,
+				&lan_proto_not_dhcp);
+		}
+		if (status == 0)
+			dhcp_enabled = lan_dhcp_enabled && lan_proto_not_dhcp;
+	} else {
+		errno = 0;
+		api_result = get_value(context, "dhcp_enable_x", &value);
+		saved_errno = errno;
+		status = dnsmasq_nvram_option_status(
+			api_result, saved_errno, value, 0, &dhcp_enabled);
+	}
+
+	if (status == 0) {
+		fields[count].param_name = "lan_ipaddr";
+		fields[count].destination = snapshot->lan_ipaddr;
+		fields[count++].destination_size = sizeof(snapshot->lan_ipaddr);
+		fields[count].param_name = "lan_netmask";
+		fields[count].destination = snapshot->lan_netmask;
+		fields[count++].destination_size = sizeof(snapshot->lan_netmask);
+		fields[count].param_name = "lan_domain";
+		fields[count].destination = snapshot->lan_domain;
+		fields[count++].destination_size = sizeof(snapshot->lan_domain);
+
+		if (dhcp_enabled) {
+			fields[count].param_name = "dhcp_start";
+			fields[count].destination = snapshot->dhcp_start;
+			fields[count++].destination_size = sizeof(snapshot->dhcp_start);
+			fields[count].param_name = "dhcp_end";
+			fields[count].destination = snapshot->dhcp_end;
+			fields[count++].destination_size = sizeof(snapshot->dhcp_end);
+			fields[count].param_name = "dhcp_gateway_x";
+			fields[count].destination = snapshot->dhcp_gateway;
+			fields[count++].destination_size = sizeof(snapshot->dhcp_gateway);
+			fields[count].param_name = "dhcp_dns1_x";
+			fields[count].destination = snapshot->dhcp_dns1;
+			fields[count++].destination_size = sizeof(snapshot->dhcp_dns1);
+			fields[count].param_name = "dhcp_dns2_x";
+			fields[count].destination = snapshot->dhcp_dns2;
+			fields[count++].destination_size = sizeof(snapshot->dhcp_dns2);
+			fields[count].param_name = "dhcp_dns3_x";
+			fields[count].destination = snapshot->dhcp_dns3;
+			fields[count++].destination_size = sizeof(snapshot->dhcp_dns3);
+			fields[count].param_name = "dhcp_wins_x";
+			fields[count].destination = snapshot->dhcp_wins;
+			fields[count++].destination_size = sizeof(snapshot->dhcp_wins);
+		}
+
+		for (index = 0; status == 0 && index < count; ++index)
+			status = rc_wan_nvram_copy_value(
+				get_value, context, fields[index].param_name,
+				fields[index].destination,
+				fields[index].destination_size);
+	}
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+
+	if (status != 0) {
 		memset(snapshot, 0, sizeof(*snapshot));
-	return status;
+		errno = status;
+		return status;
+	}
+	snapshot->dhcp_enabled = dhcp_enabled;
+	return 0;
 }
 
 

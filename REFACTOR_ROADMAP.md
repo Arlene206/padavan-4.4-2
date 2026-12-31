@@ -667,6 +667,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
 
 4. **P1 — Network, wireless and router-state consistency.** Keep checked configuration snapshots through WAN, wireless, firewall and bridge transitions. Read failures must not become disabled/absent/empty state; reject unsafe selectors before side effects and preserve primary errors.
    - 2026-12-31: AP `start_lan()` now includes `lan_proto_x` in the same NVRAM transaction as LAN IP/mask/domain; regression asserts selector-before-snapshot ordering and rejects a separate selector read. Continue reviewing other multi-key startup decisions for generation mixing.
+   - 2026-12-31: DNSMasq preparation now resolves router/AP DHCP enable selectors inside the same NVRAM transaction as LAN identity and optional DHCP pool values; AP selector missing-key defaults and short-circuit behavior are covered by host tests.
 
 5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier, NFS state-table and exports publication now have alias/race guards with host regression coverage. Continue on distinct unsafe-path, partial-write, durability and rollback defects.
 

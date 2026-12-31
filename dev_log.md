@@ -1,3 +1,11 @@
+## 2026-12-31 — make DNSMasq DHCP selector part of its LAN snapshot
+
+- Parent main SHA: `39eb30136710fec532e2bff5dee83f9870c5c4cb`.
+- `prepare_dns_dhcpd()` resolved router/AP DHCP enable state before opening a second transaction for LAN address/domain and DHCP pool values. In AP mode the enable decision itself used separate reads of `lan_dhcpd_x` and `lan_proto_x`, permitting mixed configuration generations.
+- Moved DHCP selector resolution into `dnsmasq_dhcp_config_nvram_snapshot_read()`: router `dhcp_enable_x`, or AP `lan_dhcpd_x` plus conditional `lan_proto_x`, and all LAN/DHCP tuple values are now read under one transaction. Legacy missing-key semantics are preserved, and an unused AP protocol selector is not read when the AP DHCP server is disabled.
+- Added host regression cases for AP enabled/disabled, absent protocol key, rotating cache, and selector-read failure; updated the DNSMasq workflow's source-contract checks.
+- Local checkout/compiler unavailable; local tests NOT RUN. Exact-head DNSMasq + AI handoff + Process Actions pending after commit. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 — snapshot AP DHCP selector with LAN identity
 
 - Parent main SHA: `d600961fdc1e66e7bbb977de52479a3c3c4b3eb5`.

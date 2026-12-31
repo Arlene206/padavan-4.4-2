@@ -58,7 +58,15 @@ for token in (
     'fields[count].param_name = "dhcp_dns2_x"',
     'fields[count].param_name = "dhcp_dns3_x"',
     'fields[count].param_name = "dhcp_wins_x"',
-    "rc_wan_nvram_copy_snapshot(",
+    'get_value(context, "lan_dhcpd_x", &value)',
+    'get_value(context, "lan_proto_x", &value)',
+    'get_value(context, "dhcp_enable_x", &value)',
+    "begin_transaction(context)",
+    "end_transaction(context)",
+    "rc_wan_nvram_copy_value(",
+    "dnsmasq_nvram_option_status(",
+    "dnsmasq_nvram_invmatch_status(",
+    "snapshot->dhcp_enabled = dhcp_enabled",
     "if (status != 0)",
     "memset(snapshot, 0, sizeof(*snapshot))",
 ):
@@ -66,6 +74,10 @@ for token in (
 
 for marker in (
     "test_dhcp_snapshot_copies_rotating_cache_as_one_tuple",
+    "test_ap_dhcp_snapshot_copies_selector_and_lan_tuple_together",
+    "test_ap_dhcp_snapshot_preserves_missing_protocol_default",
+    "test_ap_dhcp_snapshot_skips_unused_protocol_when_server_disabled",
+    "test_ap_dhcp_snapshot_read_failure_closes_and_clears",
     "test_dhcp_snapshot_skips_optional_keys_when_dhcp_disabled",
     "test_dhcp_snapshot_read_and_close_errors_invalidate_all_values",
     "test_dhcp_snapshot_begin_and_truncation_errors_fail_closed",
@@ -73,6 +85,9 @@ for marker in (
     assert marker in TEST and marker + "();" in TEST, marker
 
 snapshot_call = prepare.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
+assert "i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;" in prepare
+assert "is_dhcpd_enabled_status(" not in prepare
+assert snapshot_call < prepare.index('dnsmasq_read_integer_range_option("dhcp_lease"')
 fill_static = prepare.index("fill_static_ethers(")
 router_hosts = prepare.index("update_hosts_router(")
 config_stage = prepare.index("dnsmasq_file_open(config_path)")
