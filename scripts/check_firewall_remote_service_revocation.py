@@ -87,7 +87,8 @@ pending_optware = compact(
 )
 assert (
     "#if defined(USE_NAND_FLASH) || defined(USE_STORAGE)\n"
-    "int status;"
+    "\tint status;\n"
+    "#endif"
 ) in body(SERVICES, "services_pending_optware_revoke_status(void)")
 assert "rwfs_optware_firewall_revoke_status()" in pending_optware
 assert "#if defined(USE_NAND_FLASH)" in body(
