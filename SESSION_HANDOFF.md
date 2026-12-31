@@ -30,6 +30,8 @@
 
 ## Mandatory handoff checkpoint
 
+The checkpoint is mandatory; a document edit is conditional.
+
 Before ending, compare the live main SHA, frozen backup, exact-head Actions, validation boundary, active task and first action against this file. Update only if materially stale; do not create a no-op or SHA-synchronization commit.
 
 ## Completed work to avoid repeating
