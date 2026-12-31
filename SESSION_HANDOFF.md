@@ -19,15 +19,15 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Active task
 
-1. Validate the five-field MAN MTU/MAN/LAN IPv4 transaction on the new exact main SHA. Confirm all five read positions, transaction close, malformed integer invalidation and the GNU89/`-Werror`/ASan/UBSan regression pass.
-2. Check exact-head WAN DHCP, WAN route, modem, firewall, Process, AI handoff and XY-C1 workflows; inspect any new first failure. The prior checker-only SHA `acc855d1f1e8ae7357a55ee07a7daeb1a675a4cc` is the WAN firewall source-contract correction after ED386 route/XY pre-build failures; its exact Actions remain to be checked.
-3. XY-C1 Build, TRX verification and artifact upload must all PASS before claiming firmware L3. Do not bypass firmware-input detection; physical-router L4 remains NOT VERIFIED.
+1. Repair `check_wan_initial_mtu_status.py` to assert the coherent WAN startup snapshot/read/parse and `startup_snapshot.mtu` use, and to expect the single MAN MTU/MAN/LAN tuple failure path. The production MAN MTU five-field snapshot is now in main.
+2. Recheck exact-head WAN route, WAN DHCP, modem, firewall, Process, AI handoff and XY-C1 Actions. The new MAN tuple host regression and the WAN startup snapshot test must actually execute and pass; inspect the first new red assertion, not just workflow conclusion.
+3. XY-C1 Build, TRX verification and artifact upload must all PASS before claiming firmware L3. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- On exact ED386 SHA `ed386489cd31ed96d9222cbdfc22e306d0a77728`: WAN DHCP #53032340315 PASS (including WAN snapshot GNU89/`-Werror`/ASan/UBSan); USB modem #53032340333 PASS; Firewall Startup #53032340332 PASS; AI handoff #53032340477 PASS. WAN route #53032340328 and XY-C1 #53032340285 FAIL at the stale WAN-firewall checker assertion for old direct protocol/ifname getters. XY-C1 Build, TRX and artifact upload were SKIPPED. Process #53032340412 remained IN_PROGRESS at last query.
-- The WAN firewall checker correction is main commit `acc855d1f1e8ae7357a55ee07a7daeb1a675a4cc`; exact-head Actions on this SHA still need inspection. This new commit adds MAN MTU to the existing MAN/LAN transaction. Physical-router L4 remains NOT VERIFIED.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
+- Exact source SHA `f89e3be5c77949d4a8874c82a5980168a93c2a0b`: WAN DHCP #53033204389 PASS; WAN IPv4 connectivity #53033204431 PASS; USB modem identity #53033205018 PASS; Firewall Startup #53033204600 PASS; AI handoff #53033204374 PASS; Process inventory #53033204613 PASS. WAN route #53033204425 FAIL at `check_wan_initial_mtu_status.py` line 151 because it still expected a separate protocol/MTU getter after production code moved to `wan_ipv4_startup_snapshot_read()`; this commit corrects that stale contract. Process fail-closed integration #53033204409 and NVRAM transaction boundary audit #53033204350 were IN_PROGRESS at the last query. XY-C1 #53033204689 remained IN_PROGRESS; Build XY-C1, TRX verification and artifact upload were still PENDING, so no firmware L3 claim.
+- The MAN MTU source change and new five-field test are on `f89e3be5c77949d4a8874c82a5980168a93c2a0b`. WAN DHCP passed on that SHA, including the WAN startup snapshot host regression; exact CI evidence for the new five-field MAN test must be confirmed from the NVRAM test step before calling it validated.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged. Physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -66,6 +66,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for this MAN MTU commit. Confirm the five-field snapshot test and checker pass; triage any first failure.
-2. Verify XY-C1 Build XY-C1, TRX output and artifact upload on this exact source SHA. No L3 claim if any is skipped or fails.
+1. Inspect exact-head Actions after the initial-MTU checker fix. Confirm WAN route and XY-C1 pass the coherent startup snapshot contract and investigate any newly exposed assertion.
+2. Confirm the MAN five-field `wan_nvram_status_policy.c` test compiled and passed on the same exact source SHA. Confirm XY-C1 Build, TRX and artifact upload all pass before L3.
 3. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED without hardware evidence.

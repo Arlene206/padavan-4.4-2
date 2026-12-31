@@ -148,16 +148,25 @@ for marker in ("if (value)", "if (!value)", "return value;"):
 start_wan = body_at_column_zero_terminator(WAN, "start_wan_internal(int *remote_service_status_out)")
 require("int unit, wan_proto, wan_mtu;" in start_wan,
         "configured WAN MTU must be available to both initial and static setup")
-proto = start_wan.index("nvram_status = get_wan_unit_proto_checked_status(unit, &wan_proto);")
-read_mtu = start_wan.index("get_wan_unit_value_int_status(", proto)
-read_mtu_argument = start_wan.index('unit, "mtu", &wan_mtu);', read_mtu)
-read_failure = start_wan.index("if (nvram_status != 0)", read_mtu_argument)
+snapshot_read = start_wan.index(
+    "nvram_status = wan_ipv4_startup_snapshot_read(unit, &startup_snapshot);"
+)
+proto_parse = start_wan.index(
+    "nvram_status = wan_ipv4_startup_protocol_parse(", snapshot_read
+)
+read_failure = start_wan.index("if (nvram_status != 0)", proto_parse)
 read_failure_merge = start_wan.index(
     "wan_start_status = rc_first_service_start_status(", read_failure
 )
-read_failure_log = start_wan.index("cannot read configured MTU", read_failure_merge)
+read_failure_log = start_wan.index(
+    "cannot read coherent startup configuration", read_failure_merge
+)
 read_abort = start_wan.index("continue;", read_failure_log)
-prepare = start_wan.index("if (wan_default_mtu_should_be_set(", read_abort)
+ifname_snapshot = start_wan.index(
+    "ifname_status = rc_wan_nvram_copy_text(", read_abort
+)
+mtu_capture = start_wan.index("wan_mtu = startup_snapshot.mtu;", ifname_snapshot)
+prepare = start_wan.index("if (wan_default_mtu_should_be_set(", mtu_capture)
 default_set = start_wan.index("mtu_status = set_interface_mtu(wan_ifname, 1500);", prepare)
 failure = start_wan.index("if (mtu_status != 0)", default_set)
 aggregate = start_wan.index(
@@ -186,11 +195,10 @@ require(
 
 # Every fatal WAN configuration read must publish a per-unit error marker.
 for message, primary in (
-    ("cannot read configured protocol", "nvram_status"),
+    ("cannot read coherent startup configuration", "nvram_status"),
     ("cannot read configured interface name", "ifname_status"),
     ("invalid configured interface name", "ifname_status"),
     ("cannot read USB modem identity", "nvram_status"),
-    ("cannot read configured MTU", "nvram_status"),
 ):
     message_at = start_wan.index(message)
     branch_at = start_wan.rfind("if (", 0, message_at)
@@ -249,13 +257,15 @@ require(
 )
 
 require(
-    proto < read_mtu < read_mtu_argument < read_failure < read_failure_merge
-    < read_failure_log < read_abort < prepare < default_set < failure
-    < aggregate < diagnostic < ifup,
-    "checked MTU read must abort only the affected unit on error before default setup; "
+    snapshot_read < proto_parse < read_failure < read_failure_merge
+    < read_failure_log < read_abort < ifname_snapshot < mtu_capture
+    < prepare < default_set < failure < aggregate < diagnostic < ifup,
+    "coherent protocol/interface/MTU read must abort the affected unit on error before default setup; "
     "default write errors are aggregated/logged before interface bring-up",
 )
 assert 'get_wan_unit_value_int(unit, "mtu")' not in start_wan
+assert 'get_wan_unit_value_int_status(unit, "mtu", &wan_mtu)' not in start_wan
+assert "wan_mtu = startup_snapshot.mtu;" in start_wan
 default_block = start_wan[prepare:ifup]
 require(
     "wan_proto == IPV4_WAN_PROTO_IPOE_STATIC, wan_mtu" in default_block,
@@ -346,6 +356,12 @@ require("mtu_status = 0;" in launch_wanx,
         "MAN MTU status must default to success when no custom MTU ioctl is needed")
 require("int static_man_mtu_status = 0;" in launch_wanx,
         "MAN MTU outcome must remain available to the later native IPv6 setup")
+man_snapshot_helper = body(WAN, "wan_static_ipv4_snapshot(int unit,")
+require(
+    "fields[4].param_name = man_mtu_key;" in man_snapshot_helper
+    and "rc_wan_nvram_parse_snapshot_int_field(" in man_snapshot_helper,
+    "MAN MTU must be captured and parsed as a member of the MAN/LAN IPv4 snapshot",
+)
 man_static = launch_wanx.index("if (man_mtu >= 1300 && man_mtu < 1500)")
 man_set = launch_wanx.index("mtu_status = set_interface_mtu(man_ifname, man_mtu);", man_static)
 man_guard = launch_wanx.index("if (mtu_status != 0)", man_set)
@@ -465,23 +481,12 @@ for token in (
 
 # MAN preflight aborts follow reset_man_vars_status(), which clears wanx_err.
 # A failed checked read/snapshot must republish the marker before returning.
-man_mtu_read = launch_wanx.index('unit, "man_mtu", &man_mtu);')
-man_mtu_failure = launch_wanx.index("if (nvram_status != 0)", man_mtu_read)
-man_mtu_log = launch_wanx.index("cannot read MAN MTU", man_mtu_failure)
-man_mtu_publish = launch_wanx.index(
-    'publish_status = wan_nvram_int_temp_status("wanx_err", 1);', man_mtu_log
-)
-man_mtu_publish_merge = launch_wanx.index(
-    "launch_status = route_status_accumulate(launch_status, publish_status);",
-    man_mtu_publish,
-)
-man_mtu_return = launch_wanx.index("return launch_status;", man_mtu_publish_merge)
 man_snapshot = launch_wanx.index("snapshot_status = wan_static_ipv4_snapshot(")
 man_snapshot_failure = launch_wanx.index(
     "if (snapshot_status != 0)", man_snapshot
 )
 man_snapshot_log = launch_wanx.index(
-    "cannot snapshot MAN/LAN IPv4 configuration", man_snapshot_failure
+    "cannot snapshot MAN MTU/IPv4 configuration", man_snapshot_failure
 )
 man_snapshot_publish = launch_wanx.index(
     'publish_status = wan_nvram_int_temp_status("wanx_err", 1);',
@@ -494,12 +499,14 @@ man_snapshot_publish_merge = launch_wanx.index(
 man_snapshot_return = launch_wanx.index(
     "return launch_status;", man_snapshot_publish_merge
 )
+man_snapshot_call = launch_wanx[man_snapshot:man_snapshot_failure]
 require(
-    man_mtu_read < man_mtu_failure < man_mtu_log < man_mtu_publish
-    < man_mtu_publish_merge < man_mtu_return
+    'unit, "man_ipaddr", "man_netmask"' in man_snapshot_call
+    and "lan_addr, sizeof(lan_addr), lan_mask, sizeof(lan_mask), &man_mtu" in man_snapshot_call
+    and 'unit, "man_mtu", &man_mtu' not in launch_wanx
     and man_snapshot < man_snapshot_failure < man_snapshot_log
     < man_snapshot_publish < man_snapshot_publish_merge < man_snapshot_return,
-    "MAN checked-read/snapshot preflight failures must republish wanx_err=1 and preserve both primary and marker-write statuses",
+    "MAN MTU and MAN/LAN IPv4 must share one checked snapshot whose failure republishes wanx_err=1 and preserves marker-write status",
 )
 require(
     '"wanx_err"' in body(WAN, "reset_man_vars_status(void)"),

@@ -1,3 +1,8 @@
+## 2027-01-01 — align initial WAN MTU checker with coherent startup snapshot
+
+- Exact source SHA `f89e3be5c77949d4a8874c82a5980168a93c2a0b`: WAN DHCP #53033204389 PASS, WAN IPv4 connectivity #53033204431 PASS, USB modem #53033205018 PASS, Firewall Startup #53033204600 PASS, AI handoff #53033204374 PASS, and Process inventory #53033204613 PASS. WAN route #53033204425 FAILed in `check_wan_initial_mtu_status.py` because it still searched for the removed independent protocol and physical-MTU getters; the production path now reads and parses protocol/interface/MTU from one checked snapshot and uses `startup_snapshot.mtu`. The Process fail-closed integration #53033204409 and NVRAM transaction audit #53033204350 remained in progress at the last query. XY-C1 Build/TRX/artifact were pending.
+- Updated the initial-MTU checker to assert snapshot read/parse, error-marker publication, interface-name consumption and MTU ordering, plus the combined MAN MTU/MAN/LAN snapshot failure path. No production C changed in this checker-only follow-up.
+ 
 ## 2027-01-01 — include MAN MTU in the coherent WAN underlay snapshot
 
 - Product review found `launch_wanx()` independently read `wanN_man_mtu` before taking a separate NVRAM transaction for MAN IP/netmask and LAN IP/netmask. A concurrent configuration update could therefore apply an MTU from one generation to the addresses and subnet from another.
