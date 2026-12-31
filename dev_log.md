@@ -1,3 +1,10 @@
+## 2026-12-31 — Preserve PPPoE-MWAN multipath default during peer teardown
+
+- Parent `d028af720d204188a043d8e81e0ff31eba1706ea`; atomic net_wan/policy/unit-test/CI-contract/handoff commit: THIS COMMIT.
+- Confirmed a destructive interaction with this repository's Linux 4.4 kernel: `route_del()` uses `SIOCDELRT` with gateway and output device. The ioctl fills `fc_oif/fc_gw`; `fib_nh_match()` tests only the first nexthop in a multipath `fib_info`; `fib_table_delete()` removes the entire route alias. A down callback for the first PPP peer can delete the shared default for every peer before PPPoE-MWAN reconciliation.
+- Guarded the legacy per-interface delete in `wan_down_internal()`: take one checked `pppoemwan_enable` snapshot before route teardown; skip the ioctl for PPP links when PPPoE-MWAN is enabled or its mode is unknown. `detect.sh` subsequently replaces the default with the remaining active PPP peers. Non-PPP and ordinary non-MWAN PPP cleanup retain the old path.
+- Added a GNU89 host policy regression for the decision matrix and expanded WAN-route Actions to pin the ioctl/nexthop/fib-alias semantics, NETDEV_DOWN dead-hop handling and detector replace operation.
+- No local compile/runtime or router result is claimed. Exact-head Actions for THIS COMMIT must validate the policy and embedded source contract.
 ## 2026-12-31 — Remove second set of duplicated PPPoE-MWAN detector cases
 
 - Parent `ab0d9ebb2c80eb266346e9c5d0c09f86420a71b3`; atomic test/handoff/log cleanup: THIS COMMIT.

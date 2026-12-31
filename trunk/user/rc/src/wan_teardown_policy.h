@@ -67,6 +67,22 @@ wan_teardown_should_clear_dns_snapshot(int force_clear, int read_status,
  * and netmask snapshot is complete. On a read error, keep the host route
  * rather than guessing whether it is an off-subnet route installed by WAN-up.
  */
+/*
+ * Legacy SIOCDELRT supplies an output device and gateway. This repository's
+ * Linux 4.4 fib_nh_match() compares that pair only with fib_nh[0], then
+ * fib_table_delete() removes the whole alias. Do not use that ioctl to remove
+ * one PPP peer from a PPPoE-MWAN multipath default. Unknown enable state also
+ * fails closed for PPP links.
+ */
+static inline int
+wan_teardown_legacy_default_route_delete_allowed(int ppp_index,
+						 int pppoemwan_read_status,
+						 int pppoemwan_enabled)
+{
+	if (ppp_index < 0)
+		return 1;
+	return pppoemwan_read_status == 0 && !pppoemwan_enabled;
+}
 static inline int
 wan_teardown_gateway_host_route_required(int gateway_read_status,
 					 int address_read_status,

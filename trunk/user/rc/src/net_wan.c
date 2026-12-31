@@ -7117,6 +7117,15 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	 * independently read generations to make that ownership decision.
 	 */
 	ppp_index = ppp_ifindex(wan_ifname);
+	pppoemwan_status = get_nvram_match_checked_status(
+		"pppoemwan_enable", "1", &pppoemwan_enabled);
+	if (pppoemwan_status != 0) {
+		status = route_status_accumulate(status, pppoemwan_status);
+		logmessage(LOGNAME,
+			   "cannot read PPPoE-MWAN enable setting during WAN-down (status=%d)",
+			   pppoemwan_status);
+	}
+
 	wan_addr_status = 0;
 	wan_gate_status = 0;
 	wan_mask_status = 0;
@@ -7185,11 +7194,22 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 		}
 	}
 	if (gateway_valid) {
-		route_status = route_del(wan_ifname, 1, "0.0.0.0", wan_gate, "0.0.0.0");
-		if (!dhcp_lease_route_delete_is_ok(route_status)) {
-			status = route_status_accumulate(status, route_status);
-			logmessage(LOGNAME, "failed to delete WAN default route via %s on %s (error=%d)",
-				   wan_gate, wan_ifname, route_status);
+		if (wan_teardown_legacy_default_route_delete_allowed(
+			    ppp_index, pppoemwan_status, pppoemwan_enabled)) {
+			route_status = route_del(wan_ifname, 1, "0.0.0.0", wan_gate, "0.0.0.0");
+			if (!dhcp_lease_route_delete_is_ok(route_status)) {
+				status = route_status_accumulate(status, route_status);
+				logmessage(LOGNAME, "failed to delete WAN default route via %s on %s (error=%d)",
+					   wan_gate, wan_ifname, route_status);
+			}
+		} else if (ppp_index >= 0 && pppoemwan_status == 0) {
+			logmessage(LOGNAME,
+				   "deferring PPPoE-MWAN multipath default-route reconciliation for %s",
+				   wan_ifname);
+		} else if (ppp_index >= 0) {
+			logmessage(LOGNAME,
+				   "skipping PPP default-route ioctl deletion on %s because PPPoE-MWAN state is unknown",
+				   wan_ifname);
 		}
 
 		if (ppp_index < 0 && wan_addr_status == 0 && wan_mask_status == 0) {
@@ -7344,14 +7364,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 					   wan_ifname, route_status);
 		}
 	}
-	pppoemwan_status = get_nvram_match_checked_status(
-		"pppoemwan_enable", "1", &pppoemwan_enabled);
-	if (pppoemwan_status != 0) {
-		status = route_status_accumulate(status, pppoemwan_status);
-		logmessage(LOGNAME,
-			   "cannot read PPPoE-MWAN enable setting during WAN-down (status=%d)",
-			   pppoemwan_status);
-	} else if (pppoemwan_enabled) {
+	if (pppoemwan_status == 0 && pppoemwan_enabled) {
 		errno = 0;
 		route_status = eval("/usr/bin/detect.sh");
 		route_status = rc_service_eval_failure_errno(route_status, errno);

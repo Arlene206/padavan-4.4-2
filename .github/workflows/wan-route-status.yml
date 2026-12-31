@@ -1604,6 +1604,35 @@ jobs:
               require(token in gateway_policy, "WAN host-route read gate missing " + token)
           assert "test_gateway_host_route_requires_a_complete_checked_snapshot" in wan_teardown_test
           assert "test_gateway_host_route_rejects_invalid_address_and_netmask" in wan_teardown_test
+          wan_down_body = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
+          mwan_read = wan_down_body.index("pppoemwan_status = get_nvram_match_checked_status(")
+          legacy_delete = wan_down_body.index('route_status = route_del(wan_ifname, 1, "0.0.0.0", wan_gate, "0.0.0.0");')
+          assert mwan_read < legacy_delete
+          assert "wan_teardown_legacy_default_route_delete_allowed(" in wan_down_body
+          assert "if (pppoemwan_status == 0 && pppoemwan_enabled)" in wan_down_body
+          legacy_delete_policy = body(wan_teardown_policy, "wan_teardown_legacy_default_route_delete_allowed(int ppp_index,")
+          assert "if (ppp_index < 0)" in legacy_delete_policy
+          assert "pppoemwan_read_status == 0 && !pppoemwan_enabled" in legacy_delete_policy
+          assert "test_pppoe_mwan_default_route_is_not_deleted_by_legacy_ioctl" in wan_teardown_test
+
+          # A legacy rtentry delete is not a single-nexthop multipath update.
+          rtentry_config = body(fib_frontend, "rtentry_to_fib_config(struct net *net, int cmd, struct rtentry *rt,")
+          route_ioctl = body(fib_frontend, "int ip_rt_ioctl(")
+          nexthop_match = body(fib_semantics, "int fib_nh_match(struct fib_config *cfg, struct fib_info *fi)")
+          fib_delete = body(fib_trie, "int fib_table_delete(struct fib_table *tb, struct fib_config *cfg)")
+          sync_down = body(fib_semantics, "int fib_sync_down_dev(")
+          mwan_detect = Path("trunk/user/pppoe/detect.sh").read_text()
+          assert "cfg->fc_oif = dev->ifindex;" in rtentry_config
+          assert "cfg->fc_gw = addr;" in rtentry_config
+          assert "case SIOCDELRT:" in route_ioctl and "fib_table_delete(tb, &cfg)" in route_ioctl
+          assert "if (cfg->fc_oif || cfg->fc_gw)" in nexthop_match
+          assert "cfg->fc_oif == fi->fib_nh->nh_oif" in nexthop_match
+          assert "cfg->fc_gw  == fi->fib_nh->nh_gw" in nexthop_match
+          assert "fib_nh_match(cfg, fi) == 0" in fib_delete
+          assert "fib_remove_alias(t, tp, l, fa_to_delete);" in fib_delete
+          assert "case NETDEV_DOWN:" in sync_down and "RTNH_F_DEAD" in sync_down
+          assert "route_replace=(route replace default)" in mwan_detect
+          assert 'if mwan_run_checked ip "${route_replace[@]}"; then' in mwan_detect
           assert "test_transactional_wan_route_snapshot_reads_one_generation" in wan_nvram_test
           assert "route_status_wan_gateway_host_route_required" in route_status_test
           assert "test_wan_gateway_host_route_cleanup_matches_setup_conditions" in route_status_test

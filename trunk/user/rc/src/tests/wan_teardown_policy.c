@@ -515,6 +515,25 @@ test_transport_interface_snapshot_fails_closed_and_selects_targets(void)
 }
 
 static void
+test_pppoe_mwan_default_route_is_not_deleted_by_legacy_ioctl(void)
+{
+	/* A non-MWAN PPP WAN may still remove its own default route. */
+	assert(wan_teardown_legacy_default_route_delete_allowed(0, 0, 0) == 1);
+	assert(wan_teardown_legacy_default_route_delete_allowed(3, 0, 0) == 1);
+
+	/* Never match one peer through the legacy multipath route ioctl. */
+	assert(wan_teardown_legacy_default_route_delete_allowed(0, 0, 1) == 0);
+	assert(wan_teardown_legacy_default_route_delete_allowed(3, 0, 1) == 0);
+
+	/* An unreadable enable flag must not authorize a destructive PPP ioctl. */
+	assert(wan_teardown_legacy_default_route_delete_allowed(0, EIO, 0) == 0);
+	assert(wan_teardown_legacy_default_route_delete_allowed(0, EACCES, 1) == 0);
+
+	/* A non-PPP default is outside the PPPoE-MWAN multipath route. */
+	assert(wan_teardown_legacy_default_route_delete_allowed(-1, EIO, 0) == 1);
+	assert(wan_teardown_legacy_default_route_delete_allowed(-1, 0, 1) == 1);
+}
+static void
 test_gateway_host_route_requires_a_complete_checked_snapshot(void)
 {
 	assert(wan_teardown_gateway_host_route_required(
@@ -720,6 +739,7 @@ main(void)
 	test_status_update_handles_errno_and_ioctl_failures();
 	test_bridge_cleanup_preserves_first_errno_across_operations();
 	test_transport_interface_snapshot_fails_closed_and_selects_targets();
+	test_pppoe_mwan_default_route_is_not_deleted_by_legacy_ioctl();
 	test_gateway_host_route_requires_a_complete_checked_snapshot();
 	test_gateway_host_route_rejects_invalid_address_and_netmask();
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
