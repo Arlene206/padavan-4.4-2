@@ -590,7 +590,12 @@ require(
     "every PPPoE-MWAN link must publish a validated ipparam callback generation",
 )
 
-launch_failure_start = ppp_launch.index("if (launch_status != 0)")
+mwan_launch_call = ppp_launch.index(
+    'launch_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked",'
+)
+launch_failure_start = ppp_launch.index(
+    "if (launch_status != 0)", mwan_launch_call
+)
 launch_failure_open = ppp_launch.index("{", launch_failure_start)
 launch_failure, _ = braced_body(ppp_launch, launch_failure_open)
 mwan_gate_start = launch_failure.index('if (wan_proto != IPV4_WAN_PROTO_L2TP &&')

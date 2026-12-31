@@ -1,11 +1,13 @@
-## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN preflight + handoff-log rotation)
+## Latest continuation handoff — 2026-12-31 (Correct multi-WAN rollback checker boundary)
 
-- Latest product-source commit: `a2c7a2aa2f3582caf635a8c34a5f0cc887644a81`; the follow-up test-only commit is `df7e5de97028af4cd1096d66860defe7a9c2e5ab`. Exact-head tests for df7e5: WAN interface teardown PASS; MiniUPnP network/text and 802.1x PASS; WAN route, IPv6 service-type, PPPoE-MWAN and Process lifecycle were still running at last poll. AI handoff failed only because root dev_log contained 121 entries; this commit archives its oldest 100 without rewriting.
-- Current PPPoE-MWAN changes: C checks regular/executable `/usr/sbin/pppd` and (for non-L2TP multi-WAN) `/usr/bin/mwan.sh`, then invokes `mwan.sh --rc-lifecycle-locked --preflight` before killing old PPPD or rotating callback generation. The shell read-only mode checks required applets + PPPD, exits before requiring RC's deferred `/tmp/ppp`, NVRAM reads, interface changes and cleanup. Normal startup still checks private directory; cleanup-only remains independent.
-- Clean-boot regression now removes the synthetic options dir, verifies preflight neither requires nor creates it, and restores the test fixture for following cases. Parent Actions on `a2c7a2a` found the missing fixture restoration; the fix is `df7e5de`.
-- No new exact-head run is implied by this archive-only commit. Recheck the exact SHA after push. Review any failed PPPoE/VPN/IPv6/WAN-route source checks via job logs. Full firmware/TRX or router hardware validation is not claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
-- Next code audit candidate: review whether PPPoE-MWAN partial-start rollback's broad `kill_services("pppd")` can stop unrelated VPN-client PPP sessions; compare to `vpn_client.c::stop_vpn_client_ppp()` which targets the dedicated `/var/run/ppp-vpnc.pid`. Do not change behavior until ownership/lock semantics and pidfile/argv2 support are confirmed.
+- Current parent `main`: `c5ebcbd259222a15b40c30fea7622d7071b3841a`; this atomic checker/log/handoff commit anchors partial-start rollback assertions after the actual `mwan.sh` launch invocation.
+- The WAN route Actions on `df7e5de97028af4cd1096d66860defe7a9c2e5ab` ran the new shell lifecycle cases successfully, including clean-boot preflight, missing-applet no-side-effect, and normal cleanup. Its final Python checker failed because it selected the new earlier `if (launch_status != 0)` dependency-preflight return instead of the later daemon-launch rollback block. The checker now searches after `launch_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", callback_generation_text, ...)`.
+- Exact df7e head: PPPoE multi-WAN lifecycle PASS; IPv6 service-type checked-read PASS; WAN DHCP callback PASS; WAN interface teardown PASS; Process lifecycle inventory PASS; MiniUPnP and 802.1x suites PASS. WAN route failed only at this checker assertion. XY-C1 was still in progress at last poll.
+- AI handoff doc check initially caught root log at 121 entries. The oldest 100 were preserved chronologically in `docs/dev-log/2026/12/part-098.md`; root retains 21 previous entries plus its rotation note. The AI docs workflow on `c5ebcbd259222a15b40c30fea7622d7071b3841a` PASS.
+- The C/shell preflight changes remain: preflight PPPD and the packaged multi-WAN orchestrator before process teardown, then check required shell commands without NVRAM/network/credential side effects; preflight must not require RC's not-yet-created `/tmp/ppp`.
+- Check exact-head WAN route / PPPoE / IPv6 / VPN and AI handoff runs for this commit. No full firmware/TRX or physical router validation is claimed.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
+- Next: resume independent PPPoE-MWAN lifecycle review after this source-contract correction.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)

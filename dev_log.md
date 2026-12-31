@@ -1,3 +1,11 @@
+## 2026-12-31 — Anchor multi-WAN rollback contract to the actual launch result
+
+- Parent `main`: `c5ebcbd259222a15b40c30fea7622d7071b3841a`; atomic source-checker correction: THIS COMMIT.
+- Exact-head WAN route run `52926431608` passed the shell lifecycle regressions and all earlier C policy tests, then failed in `check_pppoe_mwan_status.py`: its first `if (launch_status != 0)` is now the new read-only dependency-preflight guard, not the later multi-WAN daemon launch failure branch.
+- Anchor the rollback-order contract at the actual `mwan.sh` invocation carrying `callback_generation_text`, and search for the subsequent launch-result branch. This keeps the checker focused on partial daemon-start rollback and avoids confusing the pre-teardown guard with launch rollback.
+- The clean-boot regression and missing-applet preservation tests both passed in the WAN route log; the PPPoE-MWAN and IPv6 service-type workflows on `df7e5de` also passed. The exact-head AI handoff run on `c5ebcbd` passed after the part-098 rolling log archive.
+- No production C/shell behavior changed. Full firmware/TRX and router hardware validation remain unclaimed.
+
 ## 2026-12-31 — Rotate the development log (part-098)
 
 - The AI handoff Actions check on `df7e5de97028af4cd1096d66860defe7a9c2e5ab` caught root `dev_log.md` at 121 dated records; the repository contract requires archiving batches of 100 and keeping the newest records in the root.
