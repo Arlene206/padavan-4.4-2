@@ -37,6 +37,7 @@ assert 'smartdns_temp_file_create' in config_test
 named_state = body(helper, 'smartdns_named_process_state()\n{', '\n}\n\n# Return start_time')
 process_state = body(helper, 'smartdns_process_state()\n{', '\n}\n\n# Return 0 when absent')
 process_identity = body(helper, 'smartdns_process_identity()\n{', '\n}\n\n# Confirm ABSENT')
+process_uid = body(helper, 'smartdns_process_uid_status()\n{', '\n}\n\n# Return start_time')
 executable_match = body(helper, 'smartdns_process_executable_matches()\n{', '\n}\n\n# Return start_time')
 process_start_time = body(helper, 'smartdns_read_process_start_time()\n{', '\n}\n\n# Return start_time')
 stop_state = body(helper, 'smartdns_stop_process()\n{', '\n}')
@@ -106,6 +107,12 @@ assert "readlink() {" in test
 assert "READLINK_CALLS=0" in test
 assert "process identity works without BusyBox readlink" in test
 assert '[ "$_smartdns_start_time_after" = "$_smartdns_start_time_before" ] || return 2' in process_identity
+assert process_identity.count('smartdns_process_uid_status "$_smartdns_identity_pid"') == 2
+assert '$1 == "Uid:"' in process_uid
+assert '$2 !~ /^[0-9]+$/' in process_uid and '$3 !~ /^[0-9]+$/' in process_uid
+assert '[ "$1" = 0 ] && [ "$2" = 0 ] && return 0' in process_uid
+assert "non-root exact-binary SmartDNS lookalike is excluded from stop authority" in test
+assert "malformed SmartDNS UID status fails closed without signalling" in test
 assert "PID identity rejects mixed procfs reads across start_time change" in test
 assert process_identity.index('wc -l < "$_smartdns_proc_dir/cmdline"') < process_identity.index("if ! tr '\\000' '\\n'")
 assert '*) return 2 ;;' in named_state

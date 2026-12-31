@@ -100,6 +100,40 @@ smartdns_process_executable_matches()
     [ "$1" -ef "$2" ]
 }
 
+# Verify the daemon still has root real/effective credentials. The service is
+# launched by PID 1 as root and its generated config does not drop privileges.
+# comm/exe/argv alone cannot distinguish a user-launched copy of this binary.
+smartdns_process_uid_status()
+{
+    _smartdns_uid_pid=$1
+    case "$_smartdns_uid_pid" in ''|0|1|0*|*[!0-9]*) return 2 ;; esac
+    _smartdns_uid_root=$SMARTDNS_PROC_ROOT
+    [ -n "$_smartdns_uid_root" ] || _smartdns_uid_root=/proc
+    _smartdns_uid_dir="$_smartdns_uid_root/$_smartdns_uid_pid"
+    [ -d "$_smartdns_uid_dir" ] || return 1
+    if ! _smartdns_uid_pair=$(awk '
+        $1 == "Uid:" {
+            if (NF != 5 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ ||
+                $4 !~ /^[0-9]+$/ || $5 !~ /^[0-9]+$/)
+                exit 2
+            printf "%s %s\n", $2, $3
+            found = 1
+            exit
+        }
+        END {
+            if (!found)
+                exit 2
+        }
+    ' "$_smartdns_uid_dir/status" 2>/dev/null); then
+        [ ! -d "$_smartdns_uid_dir" ] && return 1
+        return 2
+    fi
+    set -- $_smartdns_uid_pair
+    [ "$#" -eq 2 ] || return 2
+    [ "$1" = 0 ] && [ "$2" = 0 ] && return 0
+    return 1
+}
+
 # Return start_time only when /proc proves this PID is the configured SmartDNS
 # executable with the complete argv tuple used by Start_smartdns().
 # Status 1 means absent/non-matching; 2 means identity unknown.
@@ -111,6 +145,14 @@ smartdns_process_identity()
     _smartdns_proc_dir="$_smartdns_proc_root/$_smartdns_identity_pid"
     [ -d "$_smartdns_proc_dir" ] || return 1
     [ -L "$_smartdns_proc_dir/exe" ] || return 2
+
+    smartdns_process_uid_status "$_smartdns_identity_pid"
+    _smartdns_uid_status=$?
+    case "$_smartdns_uid_status" in
+        0) ;;
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
 
     _smartdns_start_time_before=$(smartdns_read_process_start_time "$_smartdns_identity_pid") || return 2
     _smartdns_expected_exe=$smartdns_Bin
@@ -163,6 +205,14 @@ smartdns_process_identity()
 
     _smartdns_start_time_after=$(smartdns_read_process_start_time "$_smartdns_identity_pid") || return 2
     [ "$_smartdns_start_time_after" = "$_smartdns_start_time_before" ] || return 2
+    # Recheck credentials after the PID/executable/argv snapshot is complete.
+    smartdns_process_uid_status "$_smartdns_identity_pid"
+    _smartdns_uid_status=$?
+    case "$_smartdns_uid_status" in
+        0) ;;
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
     printf '%s\n' "$_smartdns_start_time_before"
 }
 

@@ -134,6 +134,7 @@ create_smartdns_proc() {
     mkdir -p "$proc_dir"
     ln -s "$proc_exe" "$proc_dir/exe"
     write_proc_stat "$proc_pid" smartdns "$proc_start"
+    printf 'Name:\tsmartdns\nUid:\t0\t0\t0\t0\n' > "$proc_dir/status"
     printf '%s\000%s\000%s\000%s\000%s\000' \
         "$proc_exe" "-f" "-c" "$proc_config" "$proc_optional" > "$proc_dir/cmdline"
 }
@@ -316,6 +317,33 @@ kill() {
     esac
     return 0
 }
+
+# The genuine binary and exact service argv are insufficient without root
+# ownership: a local user can launch the same image/configuration.
+: > "$KILL_LOG"
+create_smartdns_proc 2360 "$smartdns_Bin" "$smartdns_Conf" "" 23600
+printf 'Name:\tsmartdns\nUid:\t1000\t1000\t1000\t1000\n' > "$SMARTDNS_PROC_ROOT/2360/status"
+PIDOF_STATUS=0; PIDOF_OUTPUT=2360
+if smartdns_process_state; then nonroot_state=0; else nonroot_state=$?; fi
+[ "$nonroot_state" -eq 1 ] || fail "non-root SmartDNS lookalike state=$nonroot_state"
+[ -z "$smartdns_process_ids" ] || fail "non-root SmartDNS lookalike entered the signal snapshot"
+smartdns_stop_process || fail "non-root SmartDNS lookalike blocked an absent-service stop"
+[ ! -s "$KILL_LOG" ] || fail "non-root SmartDNS lookalike received a signal"
+pass "non-root exact-binary SmartDNS lookalike is excluded from stop authority"
+
+# An unreadable or malformed UID record is UNKNOWN, never evidence of a
+# managed daemon and never permission to signal the PID.
+: > "$KILL_LOG"
+create_smartdns_proc 2361 "$smartdns_Bin" "$smartdns_Conf" "" 23610
+printf 'Name:\tsmartdns\nUid:\t0\tinvalid\t0\t0\n' > "$SMARTDNS_PROC_ROOT/2361/status"
+PIDOF_STATUS=0; PIDOF_OUTPUT=2361
+if smartdns_process_state; then malformed_uid_state=0; else malformed_uid_state=$?; fi
+[ "$malformed_uid_state" -eq 2 ] || fail "malformed SmartDNS UID state=$malformed_uid_state"
+if smartdns_stop_process; then malformed_uid_stop=0; else malformed_uid_stop=$?; fi
+[ "$malformed_uid_stop" -eq 2 ] || fail "malformed SmartDNS UID stop=$malformed_uid_stop"
+[ ! -s "$KILL_LOG" ] || fail "malformed SmartDNS UID record authorized a signal"
+pass "malformed SmartDNS UID status fails closed without signalling"
+
 # A zero start-time token cannot identify a SmartDNS process generation.
 : > "$KILL_LOG"
 create_smartdns_proc 2345 "$smartdns_Bin" "$smartdns_Conf" "" 0
