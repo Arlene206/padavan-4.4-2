@@ -1,3 +1,11 @@
+## 2026-12-30 — Verify firmware-update service snapshot/rollback coverage
+
+- Compared `stop_services_internal(0, 0)` hooks with `firmware_update_snapshot_background_services()`, snapshot enum slots, and `firmware_update_restore_background_services()`. The regular service stop set is represented in the complete snapshot; separately stopped VPN endpoints, UPnP, USB printer group and PPPoE relay have explicit snapshot and restore paths.
+- Confirmed `stop_misc()` members are handled by `firmware_update_restore_misc_services()`, including watchdog, GPIO button, optional SkipDBv2 and only originally-running detect_wan. Complete snapshot policy and reverse teardown restore order are enforced.
+- No concrete rollback mapping defect found, so no production change or speculative test added. The full storage-abort call graph was also traced in the preceding entry and had no missed/double snapshot consumption.
+- Exact XY-C1 L3 run #52868419489 on `dd859f1ee46d52e57d9a9bb76d33e3a6b0a6d325` PASS, including TRX validation and artifact upload; DBDC both board builds PASS; PPP option policy PASS. No physical L4 claim.
+- Parent main SHA: `887985b0f7b1c96095051787834ccc5e4a61c35a`.
+
 ## 2026-12-30 — Complete firmware-abort storage snapshot caller trace
 
 - Traced `rc.c::flash_firmware()` from the return of `safe_remove_all_stor_devices_with_snapshot()` through every subsequent failure branch. If eject itself fails and returns a snapshot, that snapshot is restored immediately once; the local pointer is then cleared before the function returns.
