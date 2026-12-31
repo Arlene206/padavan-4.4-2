@@ -234,10 +234,16 @@ for token in (
     assert token in TEST
 assert "net_lan6.c" in WORKFLOW
 
+startup_signature_start = POLICY.index("dnsmasq_startup_nvram_snapshot_read(")
+startup_signature_end = POLICY.index("{", startup_signature_start)
+startup_signature = POLICY[startup_signature_start:startup_signature_end]
 startup_snapshot = function_body(POLICY, "dnsmasq_startup_nvram_snapshot_read(")
 for token in (
     "struct dnsmasq_static_host_nvram_snapshot *static_host_snapshot",
     "int read_ipv6",
+):
+    assert token in startup_signature, token
+for token in (
     "dnsmasq_static_host_nvram_snapshot_read_in_transaction(",
     "begin_transaction(context)",
     "end_transaction(context)",
