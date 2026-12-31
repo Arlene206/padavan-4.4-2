@@ -27,31 +27,25 @@ struct dnsmasq_static_host_nvram_snapshot {
 
 /* Missing keys retain old zero/empty defaults. Backend, parse, truncation or
  * transaction-close failures invalidate the complete static-host snapshot. */
+/* Read static-host fields while the caller owns the NVRAM transaction. */
 static inline int
-dnsmasq_static_host_nvram_snapshot_read(
+dnsmasq_static_host_nvram_snapshot_read_in_transaction(
 	struct dnsmasq_static_host_nvram_snapshot *snapshot,
-	rc_wan_nvram_transaction_fn begin_transaction,
-	rc_wan_nvram_get_fn get_value,
-	rc_wan_nvram_transaction_fn end_transaction,
-	void *context)
+	rc_wan_nvram_get_fn get_value, void *context)
 {
 	char text[32];
 	char name[40];
-	int api_result, saved_errno, status, end_status;
-	int item_count = 0;
+	int status, item_count = 0;
 	unsigned int i;
 	int length;
 
-	if (!snapshot || !begin_transaction || !get_value || !end_transaction)
+	if (!snapshot)
 		return EINVAL;
 	memset(snapshot, 0, sizeof(*snapshot));
-
-	errno = 0;
-	api_result = begin_transaction(context);
-	saved_errno = errno;
-	status = rc_wan_nvram_write_status(api_result, saved_errno);
-	if (status != 0)
-		return status;
+	if (!get_value) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 
 	status = rc_wan_nvram_copy_value(
 		get_value, context, "dhcp_static_x", text, sizeof(text));
@@ -69,13 +63,11 @@ dnsmasq_static_host_nvram_snapshot_read(
 			    snapshot->arp_enabled != 1)
 				status = EINVAL;
 		}
-
 		if (status == 0)
 			status = rc_wan_nvram_copy_value(
 				get_value, context, "dhcp_staticnum_x", text, sizeof(text));
 		if (status == 0)
 			status = rc_wan_nvram_parse_int_value(text, &item_count);
-
 		if (status == 0 && item_count < 0)
 			status = EINVAL;
 		if (status == 0) {
@@ -118,14 +110,49 @@ dnsmasq_static_host_nvram_snapshot_read(
 			get_value, context, name, snapshot->entries[i].hostname,
 			sizeof(snapshot->entries[i].hostname));
 	}
+	if (status != 0) {
+		memset(snapshot, 0, sizeof(*snapshot));
+		errno = status;
+	}
+	return status;
+}
 
+/* Standalone callers retain the original begin/read/end transaction. */
+static inline int
+dnsmasq_static_host_nvram_snapshot_read(
+	struct dnsmasq_static_host_nvram_snapshot *snapshot,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction,
+	void *context)
+{
+	int api_result, saved_errno, status, end_status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	if (!begin_transaction || !get_value || !end_transaction) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	status = dnsmasq_static_host_nvram_snapshot_read_in_transaction(
+		snapshot, get_value, context);
 	errno = 0;
 	api_result = end_transaction(context);
 	saved_errno = errno;
 	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
 	if (status == 0)
 		status = end_status;
-
 	if (status != 0) {
 		memset(snapshot, 0, sizeof(*snapshot));
 		errno = status;

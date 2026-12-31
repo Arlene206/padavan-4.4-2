@@ -10,6 +10,7 @@
 #include "samba_config_mode_policy.h"
 #include "ipv6_service_type_policy.h"
 #include "lan_addr6_reload_policy.h"
+#include "dnsmasq_static_host_nvram_policy.h"
 
 /*
  * nvram_get_checked() returns 1 for a present value, 0 for a missing key,
@@ -649,14 +650,15 @@ dnsmasq_dhcp6_startup_nvram_snapshot_read(
 
 
 /*
- * Collect every DNSMasq LAN/DHCP and IPv6 startup selector under one NVRAM
- * lock. Component readers retain standalone mode for focused callers.
+ * Collect DHCPv4, optional DHCPv6 and static-host selectors under one NVRAM
+ * lock. Generated daemon files must not combine different config generations.
  */
 static inline int
 dnsmasq_startup_nvram_snapshot_read(
 	struct dnsmasq_dhcp_config_nvram_snapshot *dhcp_snapshot,
 	struct dnsmasq_dhcp6_nvram_snapshot *dhcp6_snapshot,
-	int is_ap_mode, int read_wins_enable,
+	struct dnsmasq_static_host_nvram_snapshot *static_host_snapshot,
+	int read_ipv6, int is_ap_mode, int read_wins_enable,
 	int (*wins_ipv4_validator)(const char *), int read_vlmcsd_mode,
 	const char *const *service_names, unsigned int service_count,
 	int disabled_type, int first_enabled_type,
@@ -668,12 +670,14 @@ dnsmasq_startup_nvram_snapshot_read(
 {
 	int api_result, saved_errno, status, end_status;
 
-	if (!dhcp_snapshot || !dhcp6_snapshot)
+	if (!dhcp_snapshot || !dhcp6_snapshot || !static_host_snapshot)
 		return EINVAL;
 	memset(dhcp_snapshot, 0, sizeof(*dhcp_snapshot));
 	memset(dhcp6_snapshot, 0, sizeof(*dhcp6_snapshot));
+	memset(static_host_snapshot, 0, sizeof(*static_host_snapshot));
 	dhcp6_snapshot->irt = 600;
-	if ((is_ap_mode != 0 && is_ap_mode != 1) ||
+	if ((read_ipv6 != 0 && read_ipv6 != 1) ||
+	    (is_ap_mode != 0 && is_ap_mode != 1) ||
 	    (read_wins_enable != 0 && read_wins_enable != 1) ||
 	    (read_vlmcsd_mode != 0 && read_vlmcsd_mode != 1) ||
 	    (read_wins_enable && !wins_ipv4_validator) ||
@@ -689,6 +693,7 @@ dnsmasq_startup_nvram_snapshot_read(
 	if (status != 0) {
 		memset(dhcp_snapshot, 0, sizeof(*dhcp_snapshot));
 		memset(dhcp6_snapshot, 0, sizeof(*dhcp6_snapshot));
+		memset(static_host_snapshot, 0, sizeof(*static_host_snapshot));
 		errno = status;
 		return status;
 	}
@@ -697,12 +702,15 @@ dnsmasq_startup_nvram_snapshot_read(
 		dhcp_snapshot, is_ap_mode, begin_transaction, get_value,
 		end_transaction, context, read_wins_enable,
 		wins_ipv4_validator, read_vlmcsd_mode, 1);
-	if (status == 0 && !is_ap_mode)
+	if (status == 0 && read_ipv6 && !is_ap_mode)
 		status = dnsmasq_dhcp6_startup_nvram_snapshot_read(
 			dhcp6_snapshot, service_names, service_count,
 			disabled_type, first_enabled_type, native_static_type,
 			sixin4_type, six2four_type, sixrd_type,
 			begin_transaction, get_value, end_transaction, context, 1);
+	if (status == 0)
+		status = dnsmasq_static_host_nvram_snapshot_read_in_transaction(
+			static_host_snapshot, get_value, context);
 
 	errno = 0;
 	api_result = end_transaction(context);
@@ -710,10 +718,10 @@ dnsmasq_startup_nvram_snapshot_read(
 	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
 	if (status == 0)
 		status = end_status;
-
 	if (status != 0) {
 		memset(dhcp_snapshot, 0, sizeof(*dhcp_snapshot));
 		memset(dhcp6_snapshot, 0, sizeof(*dhcp6_snapshot));
+		memset(static_host_snapshot, 0, sizeof(*static_host_snapshot));
 		errno = status;
 		return status;
 	}

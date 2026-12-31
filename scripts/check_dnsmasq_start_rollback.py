@@ -401,7 +401,7 @@ first_option = min(startup_snapshot_calls)
 assert first_option < min(snapshot_assignments)
 for side_effect in (
     "dnsmasq_dhcp_range_store_nvram_pair(",
-    "fill_static_ethers(ipaddr, netmask)",
+    "fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot)",
     "update_hosts_ap()",
     "update_hosts_router(ipaddr)",
     "create_file(DNS_RESOLV_CONF)",
@@ -466,7 +466,7 @@ dhcp_snapshot_calls = [
     prepare.find("dnsmasq_dhcp_config_nvram_snapshot_read("),
 ]
 dhcp_snapshot_calls = [index for index in dhcp_snapshot_calls if index >= 0]
-assert min(dhcp_snapshot_calls) < prepare.index("fill_static_ethers(ipaddr, netmask)")
+assert min(dhcp_snapshot_calls) < prepare.index("fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot)")
 assert 'dnsmasq_read_string_option("dhcp_wins_x"' not in prepare
 assert "dhcp_nvram_snapshot.dhcp_wins" in prepare
 
@@ -552,6 +552,9 @@ for event in ("push", "pull_request"):
     assert event_paths.count('"scripts/check_dnsmasq_start_rollback.py"') == 1
 
 static_hosts = body(SERVICES, "fill_static_ethers(const char *")
+static_hosts_compact = compact(static_hosts)
+assert "dnsmasq_static_host_nvram_snapshot_read(" not in static_hosts_compact
+assert "dnsmasq_static_host_nvram_snapshot_read_in_transaction(" not in static_hosts_compact
 static_hosts_failed = static_hosts[static_hosts.index("\nfailed:"):]
 assert "(void)fclose(fp[i])" not in static_hosts_failed
 assert "close_status = fclose(fp[i]);" in static_hosts_failed

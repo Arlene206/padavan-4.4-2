@@ -377,13 +377,12 @@ dnsmasq_static_host_nvram_end(void *context)
 
 
 static int
-fill_static_ethers(const char *lan_ip, const char *lan_mask)
+fill_static_ethers(const char *lan_ip, const char *lan_mask,
+		   const struct dnsmasq_static_host_nvram_snapshot *nvram_snapshot)
 {
 	FILE *fp[3] = { NULL, NULL, NULL };
 	in_addr_t ip4, ip4_lan;
 	struct ip4_items_t ip4_list[DHCPD_STATIC_MAX];
-	struct dnsmasq_static_host_nvram_snapshot nvram_snapshot;
-	struct nvram_transaction nvram_transaction;
 	int i, j, i_max_items, i_arp_bind;
 	int path_length, result = 0;
 	int directory_status, close_status, close_errno, publish_cleanup_status;
@@ -399,22 +398,12 @@ fill_static_ethers(const char *lan_ip, const char *lan_mask)
 	char *staged_paths[3];
 	char *backup_paths[3];
 
+	if (!nvram_snapshot) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 	memset(ip4_list, 0, sizeof(ip4_list));
 	i_arp_bind = 0;
-
-	/* Snapshot every configured value before opening staging files. A backend
-	 * error must not replace last-known-good DHCP host/ethers configuration. */
-	result = dnsmasq_static_host_nvram_snapshot_read(
-		&nvram_snapshot, dnsmasq_static_host_nvram_begin,
-		dnsmasq_static_host_nvram_get, dnsmasq_static_host_nvram_end,
-		&nvram_transaction);
-	if (result != 0) {
-		logmessage(LOGNAME,
-			   "cannot read static DHCP host configuration; refusing DNSMasq publication (errno=%d)",
-			   result);
-		errno = result;
-		return result;
-	}
 
 	staged_paths[0] = dhcp_hosts_stage;
 	staged_paths[1] = ethers_stage;
@@ -475,26 +464,26 @@ fill_static_ethers(const char *lan_ip, const char *lan_mask)
 	if (!fp[2])
 		goto failed;
 
-	if (nvram_snapshot.enabled == 1) {
+	if (nvram_snapshot->enabled == 1) {
 		ip4_lan = inet_addr_safe(lan_ip);
-		i_arp_bind = nvram_snapshot.arp_enabled;
-		i_max_items = (int)nvram_snapshot.item_count;
+		i_arp_bind = nvram_snapshot->arp_enabled;
+		i_max_items = (int)nvram_snapshot->item_count;
 
 		/* First pass: allocate a complete normalized snapshot. */
 		for (j = 0; j < i_max_items; j++) {
-			smac = nvram_snapshot.entries[j].mac;
+			smac = nvram_snapshot->entries[j].mac;
 			if (!dnsmasq_static_mac_is_valid(smac)) {
 				logmessage(LOGNAME,
 					   "ignoring invalid static DHCP MAC at index %d", j);
 				continue;
 			}
-			sip4 = nvram_snapshot.entries[j].ip;
+			sip4 = nvram_snapshot->entries[j].ip;
 			ip4 = inet_addr_safe(sip4);
 			if (ip4 == INADDR_ANY || ip4 == INADDR_NONE || ip4 == ip4_lan)
 				continue;
 			if (!is_same_subnet(sip4, lan_ip, lan_mask))
 				continue;
-			shname = nvram_snapshot.entries[j].hostname;
+			shname = nvram_snapshot->entries[j].hostname;
 
 			for (i = 0; i < DHCPD_STATIC_MAX; i++) {
 				struct ip4_items_t *ipl = &ip4_list[i];
@@ -1103,10 +1092,11 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	char dns_all[64], dnsv6[40];
 	char *ipaddr, *netmask, *gw, *dns1, *dns2, *dns3, *wins, *domain, *dns6, *dns61;
 	struct dnsmasq_dhcp_config_nvram_snapshot dhcp_nvram_snapshot;
+	struct dnsmasq_dhcp6_nvram_snapshot dhcp6_snapshot;
+	struct dnsmasq_static_host_nvram_snapshot static_host_nvram_snapshot;
 	struct nvram_transaction dhcp_nvram_transaction;
 #if defined(USE_IPV6)
 	int radv_enabled = 0, dhcp6_mode = 0, dhcp6_irt = 600;
-	struct dnsmasq_dhcp6_nvram_snapshot dhcp6_snapshot;
 	static const char *const dhcp6_service_names[5] = {
 		"static", "dhcp6", "6in4", "6to4", "6rd"
 	};
@@ -1134,9 +1124,9 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 
 #if defined(USE_IPV6)
 	option_status = dnsmasq_startup_nvram_snapshot_read(
-		&dhcp_nvram_snapshot, &dhcp6_snapshot, is_ap_mode,
-		read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode,
-		dhcp6_service_names,
+		&dhcp_nvram_snapshot, &dhcp6_snapshot, &static_host_nvram_snapshot,
+		1, is_ap_mode, read_wins_enable, wins_ipv4_validator,
+		read_vlmcsd_mode, dhcp6_service_names,
 		(unsigned int)(sizeof(dhcp6_service_names) /
 			       sizeof(dhcp6_service_names[0])),
 		IPV6_DISABLED, IPV6_NATIVE_STATIC,
@@ -1144,11 +1134,12 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 		dnsmasq_static_host_nvram_begin, dnsmasq_static_host_nvram_get,
 		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction);
 #else
-	option_status = dnsmasq_dhcp_config_nvram_snapshot_read(
-		&dhcp_nvram_snapshot, is_ap_mode,
+	option_status = dnsmasq_startup_nvram_snapshot_read(
+		&dhcp_nvram_snapshot, &dhcp6_snapshot, &static_host_nvram_snapshot,
+		0, is_ap_mode, read_wins_enable, wins_ipv4_validator,
+		read_vlmcsd_mode, NULL, 0, 0, 0, 0, 0, 0, 0,
 		dnsmasq_static_host_nvram_begin, dnsmasq_static_host_nvram_get,
-		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction,
-		read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode, 0);
+		dnsmasq_static_host_nvram_end, &dhcp_nvram_transaction);
 #endif
 	if (option_status != 0) {
 		logmessage(LOGNAME,
@@ -1223,7 +1214,7 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 
 	/* Stage DHCP hosts and ARP inputs before allowing DNSMasq to start.
 	 * A failed output keeps the previous daemon/configuration in service. */
-	if (fill_static_ethers(ipaddr, netmask) != 0) {
+	if (fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot) != 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME,
 			   "cannot publish static DHCP host inputs; refusing DNSMasq preparation (errno=%d)",

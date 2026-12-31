@@ -1027,13 +1027,10 @@ jobs:
           assert "dnsmasq_nvram_string_status(" in string_reader
           assert "value_length >= destination_size" in Path("trunk/user/rc/src/dnsmasq_nvram_option_policy.h").read_text()
           assert "test_checked_string_option_and_output_preservation" in dnsmasq_nvram_test
-          wins_snapshot_read = "dnsmasq_dhcp_config_nvram_snapshot_read("
           startup_snapshot_read = "dnsmasq_startup_nvram_snapshot_read("
-          assert wins_snapshot_read in prepare
           assert startup_snapshot_read in prepare
-          wins_snapshot_read_at = min(
-              prepare.index(wins_snapshot_read),
-              prepare.index(startup_snapshot_read))
+          startup_snapshot_read_at = prepare.index(startup_snapshot_read)
+          assert "&static_host_nvram_snapshot" in prepare
           assert "dhcp6_service_names" in prepare
           assert "dhcp6_status = dnsmasq_dhcp6_startup_nvram_snapshot_read(" not in prepare
           assert prepare.index("radv_enabled = dhcp6_snapshot.radv_enabled") > prepare.index(startup_snapshot_read)
@@ -1045,8 +1042,8 @@ jobs:
           assert "read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode" in prepare
           assert 'dnsmasq_read_integer_boolean_option("wins_enable"' not in prepare
           assert 'dnsmasq_read_integer_range_option("vlmcsd_enable"' not in prepare
-          assert wins_snapshot_read_at < prepare.index("fill_static_ethers(ipaddr, netmask)")
-          assert wins_snapshot_read_at < prepare.index("fp = dnsmasq_file_open(config_path);")
+          assert startup_snapshot_read_at < prepare.index("fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot)")
+          assert startup_snapshot_read_at < prepare.index("fp = dnsmasq_file_open(config_path);")
           assert 'nvram_safe_get("dhcp_wins_x")' not in prepare
           assert 'nvram_get_int("wins_enable")' not in prepare
           assert 'nvram_get_int("vlmcsd_enable")' not in prepare
@@ -1059,8 +1056,13 @@ jobs:
           assert "test_dhcp_snapshot_captures_feature_selectors_in_one_generation" in dnsmasq_nvram_test
           assert "test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features" in dnsmasq_nvram_test
           assert "test_dhcp_snapshot_feature_selector_errors_close_and_clear" in dnsmasq_nvram_test
+          static_host_policy = Path("trunk/user/rc/src/dnsmasq_static_host_nvram_policy.h").read_text()
+          assert "dnsmasq_static_host_nvram_snapshot_read_in_transaction(" in dnsmasq_nvram_policy
+          startup_snapshot_body = function_body(dnsmasq_nvram_policy, "dnsmasq_startup_nvram_snapshot_read(")
+          assert startup_snapshot_body.index("dnsmasq_static_host_nvram_snapshot_read_in_transaction(") < startup_snapshot_body.index("end_transaction(context)")
+          assert "dnsmasq_static_host_nvram_snapshot_read(" in static_host_policy
           assert 'else if (wins_enabled)' in prepare
-          assert prepare.index("dnsmasq_valid_server_domain(domain)") < prepare.index("fill_static_ethers(ipaddr, netmask)")
+          assert prepare.index("dnsmasq_valid_server_domain(domain)") < prepare.index("fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot)")
           assert '#include "dnsmasq_resolv_file_policy.h"' in services
           assert '#include "create_file_policy.h"' in common_ex
           create_file_body = function_body(common_ex, "create_file(const char *fn)")
@@ -1143,11 +1145,11 @@ jobs:
           assert "dnsmasq_dhcp_range_pool_is_valid" in pool_check
           assert "simple_dhcp_range(ip, dip1, dip2, mask) ? 1 : -1" in pool_check
           assert prepare.index("chk_valid_subnet_pool") < prepare.index("fill_static_ethers")
-          assert "if (fill_static_ethers(ipaddr, netmask) != 0)" in prepare
+          assert "if (fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot) != 0)" in prepare
           assert "if (update_hosts_ap() != 0)" in prepare
           assert "cannot publish AP hostname files" in prepare
           assert prepare.index("update_hosts_ap()") < prepare.index("dnsmasq_file_open(config_path)")
-          assert prepare.index("fill_static_ethers(ipaddr, netmask)") < prepare.index("dnsmasq_file_open(config_path)")
+          assert prepare.index("fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot)") < prepare.index("dnsmasq_file_open(config_path)")
           assert "return saved_errno;" in prepare
           static_hosts_writer_compact = " ".join(static_hosts_writer.split())
           for token in (

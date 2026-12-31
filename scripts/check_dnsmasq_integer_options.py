@@ -181,12 +181,17 @@ assert "char one_digit[2]" in STATIC_HOST_TEST
 assert "char five_digits[6]" in STATIC_HOST_TEST
 assert "char eleven_digits[12]" in STATIC_HOST_TEST
 static_host_snapshot = function_body(
+    STATIC_HOST_NVRAM_POLICY, "dnsmasq_static_host_nvram_snapshot_read_in_transaction(")
+static_host_wrapper = function_body(
     STATIC_HOST_NVRAM_POLICY, "dnsmasq_static_host_nvram_snapshot_read(")
 static_host_builder = function_body(
-    SERVICES, "fill_static_ethers(const char *lan_ip, const char *lan_mask)")
+    SERVICES, "fill_static_ethers(const char *lan_ip, const char *lan_mask,")
 assert "rc_wan_nvram_copy_value(" in static_host_snapshot
 assert "rc_wan_nvram_parse_int_value(" in static_host_snapshot
-assert "end_transaction(context)" in static_host_snapshot
+assert "end_transaction(context)" not in static_host_snapshot
+assert "begin_transaction(context)" in static_host_wrapper
+assert "dnsmasq_static_host_nvram_snapshot_read_in_transaction(" in static_host_wrapper
+assert "end_transaction(context)" in static_host_wrapper
 assert "memset(snapshot, 0, sizeof(*snapshot))" in static_host_snapshot
 assert "errno = status;" in static_host_snapshot
 assert "item_count = DNSMASQ_STATIC_HOST_MAX" in static_host_snapshot
@@ -194,8 +199,12 @@ assert "snapshot->arp_enabled != 0" in static_host_snapshot
 assert "snapshot->arp_enabled != 1" in static_host_snapshot
 assert "test_invalid_arp_enable_flag_fails_closed" in STATIC_HOST_NVRAM_TEST
 assert "test_invalid_arp_enable_flag_fails_closed();" in STATIC_HOST_NVRAM_TEST
-assert "dnsmasq_static_host_nvram_snapshot_read(" in static_host_builder
-assert static_host_builder.index("dnsmasq_static_host_nvram_snapshot_read(") < static_host_builder.index("dnsmasq_file_open(")
+assert "dnsmasq_static_host_nvram_snapshot_read(" not in static_host_builder
+assert "dnsmasq_static_host_nvram_snapshot_read_in_transaction(" not in static_host_builder
+assert "dnsmasq_file_open(" in static_host_builder
+assert "nvram_snapshot->entries[j].mac" in static_host_builder
+assert "nvram_snapshot->entries[j].ip" in static_host_builder
+assert "nvram_snapshot->entries[j].hostname" in static_host_builder
 assert "nvram_get_int(" not in static_host_builder
 assert "nvram_safe_get(" not in static_host_builder
 assert "nvram_snapshot.entries[j].mac" in static_host_builder
@@ -223,6 +232,19 @@ for token in (
 ):
     assert token in TEST
 assert "net_lan6.c" in WORKFLOW
+
+startup_snapshot = function_body(POLICY, "dnsmasq_startup_nvram_snapshot_read(")
+for token in (
+    "struct dnsmasq_static_host_nvram_snapshot *static_host_snapshot",
+    "int read_ipv6",
+    "dnsmasq_static_host_nvram_snapshot_read_in_transaction(",
+    "begin_transaction(context)",
+    "end_transaction(context)",
+):
+    assert token in startup_snapshot, token
+assert startup_snapshot.index("dnsmasq_dhcp_config_nvram_snapshot_read(") < startup_snapshot.index(
+    "dnsmasq_static_host_nvram_snapshot_read_in_transaction("
+) < startup_snapshot.index("end_transaction(context)")
 
 split_dns_snapshot = function_body(POLICY, "dnsmasq_split_dns_nvram_snapshot_read(")
 for token in (
