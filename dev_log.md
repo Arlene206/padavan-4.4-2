@@ -1,3 +1,10 @@
+## 2026-12-31 — Normalize multiline PPP identity and rollback assertions
+
+- Parent `main` SHA: `1e2c3b53159cb10fb2e1403b099afde901011695`; resulting commit: THIS COMMIT.
+- PPP options-file run `#52913788256` on `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5` reached the production-caller source contract and failed at inline Python line 36. The assertion compared a single-line call string against C code whose argv[2] helper call is intentionally split across lines.
+- Updated the checker to compact whitespace for both the readiness helper and rollback helper, then assert the full argv[2] argument order without depending on C formatting. The previous parent already corrected its function-boundary newline escaping.
+- No production source changed. This is a test-contract correction, not a compiler regression; exact-head Actions for this commit remain to be checked.
+
 ## 2026-12-31 — Match LAN DHCP readiness source contract to multiline argv2 call
 
 - Parent `main` SHA: `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5`; resulting commit: THIS COMMIT.

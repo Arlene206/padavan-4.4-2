@@ -74,10 +74,12 @@ jobs:
               net_ppp.index("ppp_wan_pppd_start_rollback_stop(void *context"):
               net_ppp.index("ppp_wan_pppd_start_rollback(void *context", net_ppp.index("ppp_wan_pppd_start_rollback_stop(void *context"))
           ]
-          assert 'process_pidfile_read_identity_argv2(start->pidfile, "pppd", start->options_file, &identity)' in start_identity
-          assert 'process_pidfile_read_identity(start->pidfile, "pppd", &identity)' not in start_identity
-          assert 'kill_services_with_pidfiles_argv2(NULL, pidfiles, "pppd", start->options_file, 0, 5, 1)' in rollback_stop
-          assert "kill_services_with_pidfiles(" not in rollback_stop
+          start_identity_compact = "".join(start_identity.split())
+          rollback_stop_compact = "".join(rollback_stop.split())
+          assert 'process_pidfile_read_identity_argv2(start->pidfile,"pppd",start->options_file,&identity)' in start_identity_compact
+          assert 'process_pidfile_read_identity(start->pidfile,"pppd",&identity)' not in start_identity_compact
+          assert 'kill_services_with_pidfiles_argv2(NULL,pidfiles,"pppd",start->options_file,0,5,1)' in rollback_stop_compact
+          assert "kill_services_with_pidfiles(" not in rollback_stop_compact
           assert "pppd_start_context.pidfile = wan_link_pidfile;" in net_ppp
           assert "pppd_start_context.options_file = options;" in net_ppp
           assert "ppp_wan_pppd_start_rollback,\n\t\t\t\t&pppd_start_context" in net_ppp
