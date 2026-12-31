@@ -3323,13 +3323,12 @@ launch_viptv_wan(void)
 {
 	struct nvram_transaction transaction;
 	struct wan_vlan_nvram_snapshot snapshot;
+	struct wan_viptv_config_snapshot config_snapshot;
 	int vlan_vid[2], vlan_pri, pvid_wan = 0;
 	int need_pvid, ret;
-	int viptv_mode;
 	int vlan_flags, vlan_exists, saved_errno, rollback_status;
 	char viptv_ifname[24], viptv_addr[16], viptv_mask[16], viptv_gate[16];
-	char viptv_iflast[24], vinet_iflast[24], wan_hwaddr[24];
-	char viptv_addr_setting[16], viptv_mask_setting[16], viptv_gate_setting[16];
+	char viptv_iflast[24], vinet_iflast[24];
 	struct soft_bridge_other_entry rollback_entry;
 	struct wan_viptv_ifname_publish_context ifname_context;
 	struct wan_viptv_old_vlan_context old_vlan_context;
@@ -3414,59 +3413,32 @@ launch_viptv_wan(void)
 	/* case3: CPU Internet tagged: y, CPU IPTV tagged: y (different VID) */
 	/* case4: CPU Internet tagged: n, CPU IPTV tagged: y (different VID) */
 	/* case5: CPU Internet tagged: y, CPU IPTV tagged: n */
-	ret = get_nvram_int_checked_status("viptv_mode", &viptv_mode);
+	ret = wan_viptv_config_snapshot_read(
+		wan_vlan_nvram_snapshot_begin, wan_vlan_nvram_snapshot_get,
+		wan_vlan_nvram_snapshot_end, &transaction, &config_snapshot);
 	if (ret != 0) {
-		RC_WAN_LOGMESSAGE(LOGNAME, "cannot read IPTV address mode (status=%d)", ret);
+		RC_WAN_LOGMESSAGE(LOGNAME,
+			   "cannot read IPTV address/MAC configuration snapshot (status=%d)", ret);
 		return ret;
 	}
 	viptv_gate[0] = 0;
-	if (viptv_mode == 2) {
-		/* Copy each cache-backed value before the next NVRAM lookup. */
-		ret = rc_wan_nvram_copy_value(wan_nvram_checked_get_callback, NULL,
-					      "viptv_ipaddr", viptv_addr_setting,
-					      sizeof(viptv_addr_setting));
-		if (ret == 0)
-			ret = rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,
-						      NULL, "viptv_netmask",
-						      viptv_mask_setting,
-						      sizeof(viptv_mask_setting));
-		if (ret != 0) {
-			RC_WAN_LOGMESSAGE(LOGNAME,
-				   "cannot read static IPTV address/netmask (status=%d)", ret);
-			return ret;
-		}
-
-		ret = rc_wan_nvram_copy_value(wan_nvram_checked_get_callback, NULL,
-					      "viptv_gateway", viptv_gate_setting,
-					      sizeof(viptv_gate_setting));
-		if (ret != 0) {
-			RC_WAN_LOGMESSAGE(LOGNAME,
-				   "cannot read static IPTV gateway (status=%d)", ret);
-			return ret;
-		}
-		if (!wan_viptv_static_address_is_valid(viptv_addr_setting,
-						       viptv_mask_setting) ||
-		    !wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)) {
+	if (config_snapshot.mode == 2) {
+		if (!wan_viptv_static_address_is_valid(config_snapshot.address,
+						       config_snapshot.netmask) ||
+		    !wan_viptv_static_gateway_is_valid_or_empty(config_snapshot.gateway)) {
 			RC_WAN_LOGMESSAGE(LOGNAME,
 				   "rejecting non-unicast or non-literal static IPTV address, netmask or gateway");
 			return EINVAL;
 		}
-		strcpy(viptv_addr, viptv_addr_setting);
-		strcpy(viptv_mask, viptv_mask_setting);
-		if (wan_viptv_static_gateway_is_present(viptv_gate_setting))
-			strcpy(viptv_gate, viptv_gate_setting);
+		strcpy(viptv_addr, config_snapshot.address);
+		strcpy(viptv_mask, config_snapshot.netmask);
+		if (wan_viptv_static_gateway_is_present(config_snapshot.gateway))
+			strcpy(viptv_gate, config_snapshot.gateway);
 	}
 
 	/* VLAN interface for IPTV */
 	snprintf(viptv_ifname, sizeof(viptv_ifname), "%s.%d", ifname_wan_cpu, vlan_vid[1]);
 
-	ret = rc_wan_nvram_copy_value(wan_nvram_checked_get_callback, NULL,
-				      "wan_hwaddr", wan_hwaddr,
-				      sizeof(wan_hwaddr));
-	if (ret != 0) {
-		RC_WAN_LOGMESSAGE(LOGNAME, "cannot read WAN MAC for IPTV VLAN (status=%d)", ret);
-		return ret;
-	}
 	memset(&rollback_entry, 0, sizeof(rollback_entry));
 	snprintf(rollback_entry.port_ifname, sizeof(rollback_entry.port_ifname),
 		 "%s", viptv_ifname);
@@ -3504,7 +3476,7 @@ launch_viptv_wan(void)
 	}
 
 	ret = create_vlan_iface_tracked(ifname_wan_cpu, vlan_vid[1], vlan_pri,
-					1500, wan_hwaddr, 1,
+					1500, config_snapshot.hardware_address, 1,
 					&rollback_entry.port_vlan_created);
 	if (ret != 0) {
 		saved_errno = errno;
@@ -3518,7 +3490,7 @@ launch_viptv_wan(void)
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE) {
 		ret = config_soft_bridge_wan_internal(1, vlan_vid[1], vlan_pri,
-						      viptv_ifname, wan_hwaddr,
+						      viptv_ifname, config_snapshot.hardware_address,
 						      &rollback_entry.bridge);
 		if (ret != 0) {
 			saved_errno = errno;
@@ -3553,7 +3525,7 @@ launch_viptv_wan(void)
 		return ret;
 	}
 
-	if (viptv_mode == 2) {
+	if (config_snapshot.mode == 2) {
 		struct wan_viptv_static_start_context context;
 		context.ifname = viptv_ifname;
 		context.ipaddr = viptv_addr;
@@ -3572,7 +3544,7 @@ launch_viptv_wan(void)
 		struct wan_viptv_dynamic_start_result dynamic_result;
 
 		dynamic_context.ifname = viptv_ifname;
-		dynamic_context.zeroconf = (viptv_mode == 1);
+		dynamic_context.zeroconf = (config_snapshot.mode == 1);
 		dynamic_context.rollback_entry = &rollback_entry;
 		ret = wan_viptv_dynamic_start_with_rollback(
 			&wan_viptv_dynamic_start_ops, &dynamic_context,

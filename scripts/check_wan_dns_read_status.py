@@ -914,8 +914,18 @@ require("wan_vlan_nvram_snapshot_read(" in viptv and
         "vlan_pri=snapshot.vlan_pri_iptv&0x07;" in viptv and
         'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"vlan_filter",vlan_filter,sizeof(vlan_filter))' not in viptv,
         "IPTV VLAN selector/VID/priority must use the checked transactional snapshot")
-require('get_nvram_int_checked_status("viptv_mode",' in viptv,
-        "IPTV address mode must retain its checked read")
+require("wan_viptv_config_snapshot_read(" in viptv and
+        "config_snapshot.mode==2" in viptv and
+        "config_snapshot.address" in viptv and
+        "config_snapshot.netmask" in viptv and
+        "config_snapshot.gateway" in viptv and
+        "config_snapshot.hardware_address" in viptv and
+        'get_nvram_int_checked_status("viptv_mode"' not in viptv and
+        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"viptv_ipaddr"' not in viptv and
+        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"viptv_netmask"' not in viptv and
+        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"viptv_gateway"' not in viptv and
+        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"wan_hwaddr"' not in viptv,
+        "IPTV mode/static endpoints and WAN MAC must use one checked configuration snapshot")
 require('get_wan_unit_value_copy_status(0,"viflast",vinet_iflast,sizeof(vinet_iflast))' in viptv and
         'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"viptv_ifname",viptv_iflast,sizeof(viptv_iflast))' in viptv,
         "IPTV VLAN must preserve both previous interface identities")

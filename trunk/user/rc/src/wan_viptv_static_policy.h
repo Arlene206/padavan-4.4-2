@@ -7,6 +7,7 @@
 #include "dhcp_lease_policy.h"
 #include "wan_ipv4_endpoint_policy.h"
 #include "route_status_policy.h"
+#include "wan_vlan_vid_policy.h"
 
 /* Static IPTV endpoints must be canonical unicast literals, never inet_aton
  * shorthand/octal/hex aliases. A zero/empty gateway is the no-route sentinel. */
@@ -30,6 +31,89 @@ wan_viptv_static_gateway_is_present(const char *gateway)
 	return wan_ipv4_literal_is_usable_unicast(gateway);
 }
 
+
+/*
+ * Static IPTV mode and its address tuple must be observed together. Copy
+ * transaction-backed strings before another lookup invalidates the cache;
+ * dynamic mode deliberately skips unused static-address keys.
+ */
+struct wan_viptv_config_snapshot {
+	int mode;
+	char address[16];
+	char netmask[16];
+	char gateway[16];
+	char hardware_address[24];
+};
+
+static inline int
+wan_viptv_config_snapshot_read_text(wan_vlan_nvram_get_fn get_value,
+				    void *context, const char *name,
+				    char *destination, size_t size)
+{
+	int present = 0;
+	int status;
+
+	if (!get_value || !name || !name[0] || !destination || size == 0)
+		return EINVAL;
+	destination[0] = '\0';
+	status = get_value(context, name, destination, size, &present);
+	if (status != 0)
+		return status;
+	if (present != 0 && present != 1)
+		return EIO;
+	if (!present) {
+		destination[0] = '\0';
+		return 0;
+	}
+	if (!memchr(destination, '\0', size))
+		return ENAMETOOLONG;
+	return 0;
+}
+
+static inline int
+wan_viptv_config_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
+			       wan_vlan_nvram_get_fn get_value,
+			       wan_vlan_nvram_end_fn end_transaction,
+			       void *context,
+			       struct wan_viptv_config_snapshot *snapshot)
+{
+	struct wan_viptv_config_snapshot current;
+	int status, end_status;
+
+	if (!begin_transaction || !get_value || !end_transaction || !snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	memset(&current, 0, sizeof(current));
+
+	status = begin_transaction(context);
+	if (status != 0)
+		return status;
+	status = wan_vlan_nvram_snapshot_read_integer(
+		get_value, context, "viptv_mode", &current.mode);
+	if (status == 0 && current.mode == 2)
+		status = wan_viptv_config_snapshot_read_text(
+			get_value, context, "viptv_ipaddr", current.address,
+			sizeof(current.address));
+	if (status == 0 && current.mode == 2)
+		status = wan_viptv_config_snapshot_read_text(
+			get_value, context, "viptv_netmask", current.netmask,
+			sizeof(current.netmask));
+	if (status == 0 && current.mode == 2)
+		status = wan_viptv_config_snapshot_read_text(
+			get_value, context, "viptv_gateway", current.gateway,
+			sizeof(current.gateway));
+	if (status == 0)
+		status = wan_viptv_config_snapshot_read_text(
+			get_value, context, "wan_hwaddr", current.hardware_address,
+			sizeof(current.hardware_address));
+
+	end_status = end_transaction(context);
+	if (status == 0)
+		status = end_status;
+	if (status == 0)
+		*snapshot = current;
+	return status;
+}
 
 /*
  * Preserve the first POSIX -1/errno cause across best-effort cleanup.

@@ -101,6 +101,178 @@ static const struct wan_viptv_static_ops fake_ops = {
 	fake_start_multicast
 };
 
+struct fake_viptv_config_generation {
+	const char *mode, *address, *netmask, *gateway, *hardware_address;
+};
+struct fake_viptv_config_nvram {
+	struct fake_viptv_config_generation generations[2];
+	int generation, captured_generation, mutate_after_first_read;
+	int begin_status, end_status, fail_get_at, fail_get_status;
+	int invalid_presence_at;
+	unsigned int begin_calls, end_calls, get_calls;
+	int active;
+	char names[8][32];
+};
+static int fake_viptv_config_begin(void *opaque)
+{
+	struct fake_viptv_config_nvram *fake = opaque;
+	fake->begin_calls++;
+	if (fake->begin_status) return fake->begin_status;
+	assert(!fake->active);
+	fake->active = 1;
+	fake->captured_generation = fake->generation;
+	return 0;
+}
+static int fake_viptv_config_get(void *opaque, const char *name, char *value,
+				 size_t value_size, int *present)
+{
+	struct fake_viptv_config_nvram *fake = opaque;
+	const struct fake_viptv_config_generation *g;
+	const char *stored = NULL;
+	unsigned int index = fake->get_calls++;
+	assert(fake->active && index < 8 && value && value_size && present);
+	snprintf(fake->names[index], sizeof(fake->names[index]), "%s", name);
+	value[0] = '\0';
+	*present = 0;
+	if ((int)index == fake->fail_get_at)
+		return fake->fail_get_status ? fake->fail_get_status : EIO;
+	if ((int)index == fake->invalid_presence_at) {
+		*present = 2;
+		return 0;
+	}
+	g = &fake->generations[fake->captured_generation];
+	if (!strcmp(name, "viptv_mode")) stored = g->mode;
+	else if (!strcmp(name, "viptv_ipaddr")) stored = g->address;
+	else if (!strcmp(name, "viptv_netmask")) stored = g->netmask;
+	else if (!strcmp(name, "viptv_gateway")) stored = g->gateway;
+	else if (!strcmp(name, "wan_hwaddr")) stored = g->hardware_address;
+	else return ENOENT;
+	*present = stored != NULL;
+	if (stored) {
+		if (strlen(stored) >= value_size) return ENAMETOOLONG;
+		snprintf(value, value_size, "%s", stored);
+	}
+	if (fake->mutate_after_first_read && index == 0) fake->generation = 1;
+	return 0;
+}
+static int fake_viptv_config_end(void *opaque)
+{
+	struct fake_viptv_config_nvram *fake = opaque;
+	assert(fake->active);
+	fake->active = 0;
+	fake->end_calls++;
+	return fake->end_status;
+}
+static void init_fake_viptv_config(struct fake_viptv_config_nvram *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	fake->fail_get_at = -1;
+	fake->invalid_presence_at = -1;
+	fake->generations[0].mode = "2";
+	fake->generations[0].address = "192.168.10.2";
+	fake->generations[0].netmask = "255.255.255.0";
+	fake->generations[0].gateway = "192.168.10.1";
+	fake->generations[0].hardware_address = "00:11:22:33:44:55";
+	fake->generations[1].mode = "1";
+	fake->generations[1].address = "10.0.0.2";
+	fake->generations[1].netmask = "255.0.0.0";
+	fake->generations[1].gateway = "10.0.0.1";
+	fake->generations[1].hardware_address = "66:77:88:99:aa:bb";
+}
+static int read_fake_viptv_config(struct fake_viptv_config_nvram *fake,
+				  struct wan_viptv_config_snapshot *snapshot)
+{
+	return wan_viptv_config_snapshot_read(fake_viptv_config_begin,
+		fake_viptv_config_get, fake_viptv_config_end, fake, snapshot);
+}
+static void test_viptv_static_tuple_and_mac_share_one_generation(void)
+{
+	struct fake_viptv_config_nvram fake;
+	struct wan_viptv_config_snapshot snapshot;
+	init_fake_viptv_config(&fake);
+	fake.mutate_after_first_read = 1;
+	assert(read_fake_viptv_config(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.get_calls == 5);
+	assert(!strcmp(fake.names[0], "viptv_mode"));
+	assert(!strcmp(fake.names[1], "viptv_ipaddr"));
+	assert(!strcmp(fake.names[2], "viptv_netmask"));
+	assert(!strcmp(fake.names[3], "viptv_gateway"));
+	assert(!strcmp(fake.names[4], "wan_hwaddr"));
+	assert(fake.generation == 1 && snapshot.mode == 2);
+	assert(!strcmp(snapshot.address, "192.168.10.2"));
+	assert(!strcmp(snapshot.netmask, "255.255.255.0"));
+	assert(!strcmp(snapshot.gateway, "192.168.10.1"));
+	assert(!strcmp(snapshot.hardware_address, "00:11:22:33:44:55"));
+}
+static void test_viptv_dynamic_mode_skips_unused_static_address_values(void)
+{
+	struct fake_viptv_config_nvram fake;
+	struct wan_viptv_config_snapshot snapshot;
+	init_fake_viptv_config(&fake);
+	fake.generations[0].mode = "1";
+	fake.generations[0].address = NULL;
+	fake.generations[0].netmask = NULL;
+	fake.generations[0].gateway = NULL;
+	assert(read_fake_viptv_config(&fake, &snapshot) == 0);
+	assert(fake.get_calls == 2 && fake.end_calls == 1 && !fake.active);
+	assert(!strcmp(fake.names[0], "viptv_mode"));
+	assert(!strcmp(fake.names[1], "wan_hwaddr"));
+	assert(snapshot.mode == 1 && snapshot.address[0] == '\0' &&
+	       snapshot.netmask[0] == '\0' && snapshot.gateway[0] == '\0');
+	assert(!strcmp(snapshot.hardware_address, "00:11:22:33:44:55"));
+}
+static void test_viptv_gateway_read_failure_closes_transaction_and_discards_snapshot(void)
+{
+	struct fake_viptv_config_nvram fake;
+	struct wan_viptv_config_snapshot snapshot;
+	init_fake_viptv_config(&fake);
+	memset(&snapshot, 0x7f, sizeof(snapshot));
+	fake.fail_get_at = 3;
+	fake.fail_get_status = EACCES;
+	assert(read_fake_viptv_config(&fake, &snapshot) == EACCES);
+	assert(fake.get_calls == 4 && fake.end_calls == 1 && !fake.active);
+	assert(snapshot.mode == 0 && snapshot.address[0] == '\0' &&
+	       snapshot.netmask[0] == '\0' && snapshot.gateway[0] == '\0' &&
+	       snapshot.hardware_address[0] == '\0');
+}
+static void test_viptv_snapshot_end_failure_discards_values(void)
+{
+	struct fake_viptv_config_nvram fake;
+	struct wan_viptv_config_snapshot snapshot;
+	init_fake_viptv_config(&fake);
+	memset(&snapshot, 0x7f, sizeof(snapshot));
+	fake.end_status = EIO;
+	assert(read_fake_viptv_config(&fake, &snapshot) == EIO);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.mode == 0 && snapshot.address[0] == '\0' &&
+	       snapshot.netmask[0] == '\0' && snapshot.gateway[0] == '\0' &&
+	       snapshot.hardware_address[0] == '\0');
+}
+static void test_viptv_transaction_begin_failure_skips_reads_and_end(void)
+{
+	struct fake_viptv_config_nvram fake;
+	struct wan_viptv_config_snapshot snapshot;
+	init_fake_viptv_config(&fake);
+	fake.begin_status = EBUSY;
+	assert(read_fake_viptv_config(&fake, &snapshot) == EBUSY);
+	assert(fake.get_calls == 0 && fake.end_calls == 0 && !fake.active);
+}
+static void test_viptv_snapshot_rejects_invalid_presence_and_arguments(void)
+{
+	struct fake_viptv_config_nvram fake;
+	struct wan_viptv_config_snapshot snapshot;
+	init_fake_viptv_config(&fake);
+	fake.invalid_presence_at = 0;
+	assert(read_fake_viptv_config(&fake, &snapshot) == EIO);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(wan_viptv_config_snapshot_read(NULL, fake_viptv_config_get,
+		fake_viptv_config_end, &fake, &snapshot) == EINVAL);
+	assert(wan_viptv_config_snapshot_read(fake_viptv_config_begin,
+		fake_viptv_config_get, fake_viptv_config_end, &fake, NULL) == EINVAL);
+	assert(fake.begin_calls == 2 && fake.get_calls == 1);
+}
+
 static void
 test_viptv_static_ipv4_inputs_are_canonical_and_gateway_optional(void)
 {
@@ -724,6 +896,12 @@ test_dynamic_start_rejects_incomplete_callbacks(void)
 int
 main(void)
 {
+	test_viptv_static_tuple_and_mac_share_one_generation();
+	test_viptv_dynamic_mode_skips_unused_static_address_values();
+	test_viptv_gateway_read_failure_closes_transaction_and_discards_snapshot();
+	test_viptv_snapshot_end_failure_discards_values();
+	test_viptv_transaction_begin_failure_skips_reads_and_end();
+	test_viptv_snapshot_rejects_invalid_presence_and_arguments();
 	test_viptv_static_ipv4_inputs_are_canonical_and_gateway_optional();
 	test_address_failure_does_not_publish_or_start_services();
 	test_snapshot_failure_clears_address_and_skips_routes_and_multicast();
