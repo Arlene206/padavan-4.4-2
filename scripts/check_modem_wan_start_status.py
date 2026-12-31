@@ -1207,9 +1207,13 @@ snapshot_start = WAN_SOURCE.index("wan_static_ipv4_snapshot(")
 snapshot_signature = WAN_SOURCE[snapshot_start:WAN_SOURCE.index("{", snapshot_start)]
 assert "const char *wan_addr_suffix" in snapshot_signature
 assert "const char *wan_mask_suffix" in snapshot_signature
+assert "int *man_mtu" in snapshot_signature
 snapshot_helper = "".join(body(WAN_SOURCE, "wan_static_ipv4_snapshot(").split())
 assert '"wan%d_%s",unit,wan_addr_suffix' in snapshot_helper
 assert '"wan%d_%s",unit,wan_mask_suffix' in snapshot_helper
+assert '"wan%d_man_mtu",unit' in snapshot_helper
+assert "fields[4].destination=man_mtu_text;" in snapshot_helper
+assert "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,4,man_mtu)" in snapshot_helper
 launch_wanx = "".join(body(WAN_SOURCE, "launch_wanx(").split())
 
 # launch_wanx is itself a multi-stage boundary: DHCP/ZCIP failure errno must
@@ -1320,6 +1324,8 @@ assert "test_wanx_static_man_multicast_lock_errno_survives_nested_diagnostics();
 man_snapshot_call = 'snapshot_status=wan_static_ipv4_snapshot(unit,"man_ipaddr","man_netmask",'
 assert man_snapshot_call in launch_wanx
 assert "charman_addr_storage[16],man_mask_storage[16],lan_addr[16],lan_mask[16];" in launch_wanx
+assert "lan_mask,sizeof(lan_mask),&man_mtu);" in launch_wanx
+assert 'get_wan_unit_value_int_status(unit,"man_mtu",&man_mtu)' not in launch_wanx
 assert "if(snapshot_status!=0)" in launch_wanx
 assert launch_wanx.index(man_snapshot_call) < launch_wanx.index("if(snapshot_status!=0)") < launch_wanx.index("if(!is_valid_ipv4(man_addr))")
 assert "get_wan_unit_value(unit,\"man_ipaddr\")" not in launch_wanx

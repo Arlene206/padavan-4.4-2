@@ -600,6 +600,39 @@ rc_wan_nvram_copy_snapshot(const struct rc_wan_nvram_snapshot_field *fields,
 }
 
 
+/*
+ * Decode an integer member only after its complete tuple has been copied.
+ * A malformed or overflowing member invalidates every copied field, because
+ * the remaining strings must never be consumed without their numeric peer.
+ */
+static inline int
+rc_wan_nvram_parse_snapshot_int_field(
+	const struct rc_wan_nvram_snapshot_field *fields,
+	unsigned int count, unsigned int field_index, int *value)
+{
+	unsigned int i;
+	int status;
+
+	if (!fields || count == 0 || field_index >= count || !value)
+		return EINVAL;
+	for (i = 0; i < count; ++i) {
+		if (!fields[i].param_name || !fields[i].destination ||
+		    fields[i].destination_size == 0)
+			return EINVAL;
+	}
+
+	*value = 0;
+	status = rc_wan_nvram_parse_int_value(
+		fields[field_index].destination, value);
+	if (status != 0) {
+		for (i = 0; i < count; ++i)
+			fields[i].destination[0] = '\0';
+		*value = 0;
+	}
+	return status;
+}
+
+
 typedef int (*rc_wan_nvram_set_fn)(void *context,
 				       const char *param_name,
 				       const char *value, int is_temp);

@@ -1,3 +1,9 @@
+## 2027-01-01 — include MAN MTU in the coherent WAN underlay snapshot
+
+- Product review found `launch_wanx()` independently read `wanN_man_mtu` before taking a separate NVRAM transaction for MAN IP/netmask and LAN IP/netmask. A concurrent configuration update could therefore apply an MTU from one generation to the addresses and subnet from another.
+- Extended `wan_static_ipv4_snapshot()` with an optional fifth `wanN_man_mtu` field. The copied string is decoded by a new all-or-nothing integer snapshot helper; malformed/overflowing MTU invalidates the complete tuple and returns an error. `launch_wanx()` now consumes this five-field tuple, while static IPoE retains the four-field form.
+- Added a GNU89 regression covering one five-value transaction, every read-failure position, close failure, valid integer parsing and malformed/overflowing-member invalidation. Updated WAN snapshot and modem/WAN source contracts. Local compilation was unavailable; exact-head Actions must validate this production change.
+ 
 ## 2027-01-01 — update WAN firewall startup contract for coherent selectors
 
 - Exact ED386 SHA `ed386489cd31ed96d9222cbdfc22e306d0a77728`: WAN DHCP #53032340315 PASS (including snapshot GNU89/`-Werror`/ASan/UBSan); USB modem #53032340333 PASS; Firewall Startup #53032340332 PASS; AI handoff #53032340477 PASS. WAN route #53032340328 and XY-C1 #53032340285 FAIL at the same stale assertion in `check_wan_firewall_status.py`, which expected protocol and ifname separate reads in `start_wan_internal()`; Process #53032340412 remained IN_PROGRESS at last query.

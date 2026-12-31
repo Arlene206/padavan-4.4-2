@@ -5,7 +5,9 @@ from pathlib import Path
 
 source = Path("trunk/user/rc/src/net_wan.c").read_text()
 policy = Path("trunk/user/rc/src/wan_ipv4_startup_snapshot_policy.h").read_text()
+nvram_policy = Path("trunk/user/rc/src/wan_nvram_status_policy.h").read_text()
 test = Path("trunk/user/rc/src/tests/wan_ipv4_startup_snapshot_policy.c").read_text()
+nvram_test = Path("trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
 
 def body(text, marker):
     start = text.index(marker)
@@ -51,4 +53,30 @@ assert "candidate.ifname[0] &&" in policy
 for name in ("test_startup_tuple_uses_one_transaction", "test_empty_interface_skips_unused_mode_values",
              "test_ppp_mode_failure_closes_and_discards_tuple", "test_close_failure_invalidates_complete_tuple"):
     assert name in test
+
+static_snapshot = body(source, "wan_static_ipv4_snapshot(int unit,")
+static_signature_start = source.index("wan_static_ipv4_snapshot(int unit,")
+static_signature = source[static_signature_start:source.index("{", static_signature_start)]
+static_snapshot_code = "".join(static_snapshot.split())
+assert "int *man_mtu" in static_signature
+assert "struct rc_wan_nvram_snapshot_field fields[5];" in static_snapshot
+assert '"wan%d_man_mtu",unit' in static_snapshot_code
+assert "fields[4].param_name=man_mtu_key;" in static_snapshot_code
+assert "fields[4].destination=man_mtu_text;" in static_snapshot_code
+assert "field_count=5;" in static_snapshot_code
+assert "rc_wan_nvram_copy_snapshot(fields,field_count," in static_snapshot_code
+assert "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,4,man_mtu)" in static_snapshot_code
+assert "for(i=0;i<field_count;++i)" in static_snapshot_code
+
+launch_wanx = "".join(body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)").split())
+assert 'snapshot_status=wan_static_ipv4_snapshot(unit,"man_ipaddr","man_netmask",' in launch_wanx
+assert "lan_addr,sizeof(lan_addr),lan_mask,sizeof(lan_mask),&man_mtu);" in launch_wanx
+assert 'get_wan_unit_value_int_status(unit,"man_mtu",&man_mtu)' not in launch_wanx
+assert launch_wanx.index("snapshot_status=wan_static_ipv4_snapshot(") < launch_wanx.index("if(snapshot_status!=0)") < launch_wanx.index("start_udhcpc_wan(")
+
+snapshot_parser = body(nvram_policy, "rc_wan_nvram_parse_snapshot_int_field(")
+assert "rc_wan_nvram_parse_int_value(" in snapshot_parser
+assert "fields[i].destination[0] = '\\0';" in snapshot_parser
+assert "test_transactional_man_ipv4_snapshot_includes_mtu" in nvram_test
+assert "test_transactional_man_ipv4_snapshot_includes_mtu();" in nvram_test
 print("WAN IPv4 coherent startup snapshot source contract: PASS")

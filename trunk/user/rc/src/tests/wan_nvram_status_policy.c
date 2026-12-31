@@ -1835,6 +1835,121 @@ test_transactional_snapshot_copies_coherent_tuple(void)
 }
 
 static void
+test_transactional_man_ipv4_snapshot_includes_mtu(void)
+{
+	static const char *const names[] = {
+		"wan0_man_ipaddr", "wan0_man_netmask", "lan_ipaddr",
+		"lan_netmask", "wan0_man_mtu"
+	};
+	static const char *const values[] = {
+		"198.51.100.10", "255.255.255.0", "192.0.2.10",
+		"255.255.255.0", "1420"
+	};
+	struct fake_nvram_transaction fake;
+	struct rc_wan_nvram_snapshot_field fields[5];
+	char destinations[5][64];
+	unsigned int i, fail_at;
+	int man_mtu;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = -1;
+	for (i = 0; i < 5; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+		fields[i].param_name = names[i];
+		fields[i].destination = destinations[i];
+		fields[i].destination_size = sizeof(destinations[i]);
+	}
+	assert(rc_wan_nvram_copy_snapshot(fields, 5, fake_snapshot_begin,
+					  fake_snapshot_get, fake_snapshot_end,
+					  &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.read_calls == 5 &&
+	       fake.end_calls == 1);
+	man_mtu = -1;
+	assert(rc_wan_nvram_parse_snapshot_int_field(fields, 5, 4,
+					     &man_mtu) == 0);
+	assert(man_mtu == 1420);
+	for (i = 0; i < 5; ++i)
+		assert(strcmp(destinations[i], values[i]) == 0);
+
+	/* Malformed and overflowing numeric members invalidate every peer. */
+	strcpy(destinations[4], "1420junk");
+	man_mtu = 77;
+	assert(rc_wan_nvram_parse_snapshot_int_field(fields, 5, 4,
+					     &man_mtu) == EINVAL);
+	assert(man_mtu == 0);
+	for (i = 0; i < 5; ++i)
+		assert(destinations[i][0] == '\0');
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = -1;
+	for (i = 0; i < 5; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+		fields[i].param_name = names[i];
+		fields[i].destination = destinations[i];
+		fields[i].destination_size = sizeof(destinations[i]);
+		strcpy(destinations[i], "stale");
+	}
+	assert(rc_wan_nvram_copy_snapshot(fields, 5, fake_snapshot_begin,
+					  fake_snapshot_get, fake_snapshot_end,
+					  &fake) == 0);
+	strcpy(destinations[4], "9999999999999999999999999999999999");
+	man_mtu = 77;
+	assert(rc_wan_nvram_parse_snapshot_int_field(fields, 5, 4,
+					     &man_mtu) == ERANGE);
+	assert(man_mtu == 0);
+	for (i = 0; i < 5; ++i)
+		assert(destinations[i][0] == '\0');
+
+	for (fail_at = 0; fail_at < 5; ++fail_at) {
+		memset(&fake, 0, sizeof(fake));
+		fake.read_fail_at = (int)fail_at;
+		fake.missing_at = -1;
+		fake.read_error = EACCES;
+		for (i = 0; i < 5; ++i) {
+			fake.names[i] = names[i];
+			fake.values[i] = values[i];
+			strcpy(destinations[i], "stale");
+			fields[i].param_name = names[i];
+			fields[i].destination = destinations[i];
+			fields[i].destination_size = sizeof(destinations[i]);
+		}
+		assert(rc_wan_nvram_copy_snapshot(fields, 5, fake_snapshot_begin,
+						  fake_snapshot_get, fake_snapshot_end,
+						  &fake) == EACCES);
+		assert(fake.begin_calls == 1);
+		assert(fake.read_calls == fail_at + 1);
+		assert(fake.end_calls == 1);
+		for (i = 0; i < 5; ++i)
+			assert(destinations[i][0] == '\0');
+	}
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = -1;
+	fake.end_error = EIO;
+	for (i = 0; i < 5; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+		strcpy(destinations[i], "stale");
+		fields[i].param_name = names[i];
+		fields[i].destination = destinations[i];
+		fields[i].destination_size = sizeof(destinations[i]);
+	}
+	assert(rc_wan_nvram_copy_snapshot(fields, 5, fake_snapshot_begin,
+					  fake_snapshot_get, fake_snapshot_end,
+					  &fake) == EIO);
+	assert(fake.begin_calls == 1 && fake.read_calls == 5 &&
+	       fake.end_calls == 1);
+	for (i = 0; i < 5; ++i)
+		assert(destinations[i][0] == '\0');
+}
+
+
+static void
 test_transactional_wan_route_snapshot_reads_one_generation(void)
 {
 	static const char *const names[] = {
@@ -3319,6 +3434,7 @@ main(void)
 	test_transactional_wan_route_snapshot_reads_one_generation();
 	test_transactional_dhcp_route_options_snapshot();
 	test_transactional_snapshot_copies_coherent_tuple();
+	test_transactional_man_ipv4_snapshot_includes_mtu();
 	test_transactional_snapshot_copies_modem_ras_credentials_before_cache_overwrite();
 	test_transactional_snapshot_treats_missing_key_as_empty();
 	test_transactional_snapshot_releases_lock_and_discards_partial_tuple();
