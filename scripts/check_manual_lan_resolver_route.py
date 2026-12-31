@@ -22,19 +22,22 @@ def function_body(text: str, signature: str) -> str:
 
 def main() -> None:
     manual = function_body(
-    SOURCE,
-    "static int\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,\n\t\t\t    char *gateway_ip, char *dns1_ip, char *dns2_ip)\n{",
-)
-manual_wrapper = function_body(
-    SOURCE,
-    "int\nlan_up_manual(char *lan_ifname, char *lan_dname)\n{",
-)
-manual_wrapper_compact = "".join(manual_wrapper.split())
-assert "rc_wan_nvram_copy_snapshot" not in compact(manual)
-assert "snapshot_status = rc_wan_nvram_copy_snapshot(" in manual_wrapper
-assert "return lan_up_manual_with_snapshot(" in manual_wrapper
-assert manual_wrapper_compact.index("rc_wan_nvram_copy_snapshot(") < manual_wrapper_compact.index("returnlan_up_manual_with_snapshot(")
+        SOURCE,
+        "static int\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,\n\t\t\t    char *gateway_ip, char *dns1_ip, char *dns2_ip)\n{",
+    )
+    manual_wrapper = function_body(
+        SOURCE,
+        "int\nlan_up_manual(char *lan_ifname, char *lan_dname)\n{",
+    )
+    manual_wrapper_compact = "".join(manual_wrapper.split())
     compact = "".join(manual.split())
+    assert "rc_wan_nvram_copy_snapshot" not in compact
+    assert "snapshot_status = rc_wan_nvram_copy_snapshot(" in manual_wrapper
+    assert "return lan_up_manual_with_snapshot(" in manual_wrapper
+    assert (
+        manual_wrapper_compact.index("rc_wan_nvram_copy_snapshot(")
+        < manual_wrapper_compact.index("returnlan_up_manual_with_snapshot(")
+    )
     gateway_parse = compact.index(
         "manual_lan_gateway_parse_status(gateway_ip,&gateway_valid)"
     )
