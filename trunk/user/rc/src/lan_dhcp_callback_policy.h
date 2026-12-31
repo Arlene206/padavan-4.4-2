@@ -507,6 +507,27 @@ lan_dhcp_route_transition_required(int routes_changed, int is_renew,
 }
 
 /*
+ * A unicast DHCP default route is managed by the bound transaction rather
+ * than the classless-route ownership manifest. Reconcile it on every RENEW
+ * with a valid gateway, even when the lease tuple itself is unchanged.
+ */
+static inline int
+lan_dhcp_bound_network_apply_required(int lease_changed, int is_renew,
+                                      int valid_default_gateway,
+                                      int *required)
+{
+	if (!required)
+		return EINVAL;
+	*required = 0;
+	if ((lease_changed != 0 && lease_changed != 1) ||
+	    (is_renew != 0 && is_renew != 1) ||
+	    (valid_default_gateway != 0 && valid_default_gateway != 1))
+		return EINVAL;
+	*required = lease_changed || !is_renew || valid_default_gateway;
+	return 0;
+}
+
+/*
  * The LAN event script is launched only for the LAN bridge. Do not let a
  * misrouted or forged udhcpc event apply a WAN/USB interface lease to global
  * LAN routes, resolver state, or NVRAM.

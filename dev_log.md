@@ -1,3 +1,11 @@
+## 2026-12-31 — Reconcile missing LAN DHCP default routes on unchanged renewals
+
+- Parent `d376d574dcf125be9b68fd275ce5ecd24194bd94` had 13/13 exact-head push workflows PASS. XY-C1 #53048609636 passed its host-side steps, but its production-input detector found no firmware source changes and skipped Build XY-C1, TRX verification and artifact upload; this was not a firmware L3 result.
+- LAN DHCP review found that the callback replays classless route-manifest entries after every BOUND/RENEW, while the unicast default route is intentionally excluded from that manifest and owned by `dhcp_lease_bound_apply()`. The callback previously skipped the bound transaction on an unchanged RENEW, so a vanished default route was not restored despite the existing idempotent `EEXIST` route-add contract.
+- Added `lan_dhcp_bound_network_apply_required()`: changed/new leases still apply as before, and an unchanged RENEW re-enters the existing transaction when its selected default gateway is a valid unicast address. The on-link `0.0.0.0` classless /0 sentinel remains on the classless ownership-manifest path.
+- Added LAN callback policy regression for changed/initial/unchanged-with-gateway/unchanged-without-gateway and invalid selector values; added DHCP lease transaction regression for missing-route repair, `EEXIST` idempotence and resolver-failure rollback. The WAN DHCP callback workflow now asserts these tests and the source gate.
+- Host tests were not run locally. Exact-head Actions, including an XY-C1 run that must detect this `net_lan.c` production input and complete Build/TRX/artifact, are pending on the new commit. Physical-router L4 is NOT VERIFIED.
+
 ## 2027-01-01 06:28 CST (UTC+8) — reconcile MAN tuple and static WAN source contracts
 
 - Exact parent SHA `99ea1e8bc3b62fc2ef82d9b892f3321a3d07a381`: WAN route #53048141240 / job #164263682932 failed at inline assertion line 871 because the checker expected the line-wrapped MAN endpoint tuple validator as one line. Updated the checker to compare the whitespace-compacted full assignment.

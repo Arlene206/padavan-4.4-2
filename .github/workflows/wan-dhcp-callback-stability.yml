@@ -2602,6 +2602,13 @@ jobs:
           gateway_return = lan_bound.index("return status;", gateway_reject)
           network_apply = lan_bound.index("status = dhcp_lease_bound_apply(")
           nvram_publish = lan_bound.index("status = lan_dhcp_nvram_state_publish(")
+          lan_bound_compact = "".join(lan_bound.split())
+          assert "gateway_reconcile_required=dhcp_lease_ipv4_gateway_is_valid(gateway_buf);" in lan_bound_compact
+          assert "lan_dhcp_bound_network_apply_required(is_changed,is_renew,gateway_reconcile_required,&network_apply_required)" in lan_bound_compact
+          assert "apply_gateway=gateway_changed||!is_renew||gateway_reconcile_required;" in lan_bound_compact
+          assert "if(network_apply_required){" in lan_bound_compact
+          assert "test_lan_bound_network_apply_reconciles_gateway_on_renew();" in lan_callback_test
+          assert "test_dhcp_bound_apply_reconciles_unchanged_default_gateway();" in lease_policy_test
           assert "dhcp_lease_router_option_parse(" not in lan_bound
           assert "dhcp_lease_ipv4_list_first(" not in lan_bound
           assert 'value = getenv("staticroutes");' in lan_bound

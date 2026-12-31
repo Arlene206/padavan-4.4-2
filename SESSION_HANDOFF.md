@@ -8,26 +8,25 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Current repository state
 
-- Parent main before this workflow-contract correction: `99ea1e8bc3b62fc2ef82d9b892f3321a3d07a381`.
+- Parent main: `d376d574dcf125be9b68fd275ce5ecd24194bd94`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- HTTPD security #53048141320 and AI handoff docs #53048141318 passed on `99ea1e8bc3b62fc2ef82d9b892f3321a3d07a381`; independent bounds/config/text, UDP, NFQUEUE, 802.1x, workflow-size and SSDP checks also passed.
-- WAN route #53048141240 / job #164263682932 failed at inline checker line 871, which expected a single-line static MAN host tuple call. The production invocation is strict but line-wrapped; the preceding compiled route/cleanup policy regressions passed.
-- WAN DHCP callback #53048141517 / job #164263683489 failed at inline checker line 2038, which expected the old separate IPv4/netmask predicates for static WAN. Production now validates the complete tuple with `dhcp_lease_ipv4_host_is_valid(wan_addr, wan_mask)`; the preceding WAN callback, DHCPv6 and LAN DHCP regressions passed.
-- The earlier WAN-down legacy-address assertion and MAN helper tuple-compaction assertion now pass on `99ea1e8bc3b62fc2ef82d9b892f3321a3d07a381`. This commit aligns the remaining source contracts only; no production C or C test implementation changes.
-- The production-source commit under validation remains `3d2c1e31170784338f1427dffc32b7927fce016c`. Exact-head XY-C1 build, TRX and artifact status must be checked independently; checker-only descendant pushes do not establish firmware L3.
+- Exact-head push Actions for `d376d574dcf125be9b68fd275ce5ecd24194bd94`: 13/13 workflow checks PASS, including WAN route, WAN DHCP callback, HTTPD security and AI handoff docs.
+- XY-C1 run #53048609636 on `d376d574dcf125be9b68fd275ce5ecd24194bd94` completed PASS for all host-side checks, but the production-input detector found no firmware source changes. Build XY-C1, TRX verification and artifact upload were skipped; this does NOT establish firmware L3 for later LAN DHCP work.
+- LAN DHCPv4 review found an uncovered reconciliation gap: the classless-route manifest is replayed on every BOUND/RENEW, but a unicast DHCP default route is deliberately excluded from that manifest and was only re-added when `is_changed || !is_renew`. An unchanged RENEW with a valid gateway therefore never retried a missing kernel default route.
+- This commit adds a validated network-apply policy so unchanged RENEW re-enters the existing idempotent bound transaction whenever a unicast default gateway is present. The existing route-add helper accepts `EEXIST`; two GNU89 host regression sources now cover the selection gate and unchanged-gateway add/EEXIST/rollback behavior. Exact-head Actions on this commit are the validation authority.
 
 ## Active task
 
-1. Inspect this commit's exact-head `push` Actions for WAN route, WAN DHCP callback, HTTPD security and AI handoff docs. Confirm each `head_sha`; diagnose any first failing assertion/test and repair only the demonstrated discrepancy.
-2. Check XY-C1 on the actual production-source SHA. Build XY-C1, TRX verification and artifact upload must all PASS on the same production-input SHA before recording L3.
-3. After the source-contract slice passes, continue the bounded LAN DHCPv4/Multi-WAN callback review. Static inspection found coherent AP-mode snapshots, strict host/netmask validation, DHCP route precedence, rollback and retry paths; no additional production defect is confirmed yet. Implement only a concrete defect with a regression.
+1. Inspect this commit's exact-head WAN DHCP callback and AI handoff Actions. The compiled `lan_dhcp_callback_policy.c` and `dhcp_lease_policy.c` regressions must run and PASS; fix any first failing test or source assertion before moving on.
+2. Check the exact-head XY-C1 run. Because `net_lan.c` is a production input, require the detector to report a firmware input change and Build XY-C1, Verify TRX output and artifact upload all PASS on this same SHA before recording firmware L3.
+3. Continue the remaining LAN DHCPv4/Multi-WAN callback integration review only after this slice passes. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Parent `99ea1e8bc3b62fc2ef82d9b892f3321a3d07a381`: HTTPD security and AI handoff docs passed. WAN route and WAN DHCP callback failed only at the two stale Python source assertions described above; their preceding compiled policy tests passed.
-- The production-source SHA `3d2c1e31170784338f1427dffc32b7927fce016c` adds legacy-address cleanup/rollback compatibility without relaxing fresh DHCP or configuration input validation.
-- No local checkout/compiler/host test, firmware build, TRX/artifact verification or physical-router test was run in this session. Hardware L4 remains NOT VERIFIED.
-- The completed-work archive below was restored from the previously committed handoff. There is exactly one current first-action section at the end.
+- Parent `d376d574dcf125be9b68fd275ce5ecd24194bd94`: all 13/13 exact-head push workflow checks PASS. XY-C1 #53048609636 passed host checks but skipped Build/TRX/artifact because that parent had no production input changes.
+- This commit changes LAN DHCP production callback selection, two C policy regression sources and the callback workflow contract; no local compiler or test run was available in this session.
+- No Build XY-C1, TRX or artifact result is claimed for this commit until its exact-head workflow completes. No physical-router L4 result is claimed.
+- The complete-work archive below is retained verbatim. Exactly one current `## Exact first action for the next GPT` section appears at the end.
 
 ## Mandatory handoff checkpoint
 
@@ -66,6 +65,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and this commit's exact-head `push` Actions. Start with WAN route, WAN DHCP callback, HTTPD security and AI handoff docs; confirm `head_sha` and inspect the first failing step for any failure.
-2. Check the current XY-C1 run and its actual `head_sha`. The product-source target is `3d2c1e31170784338f1427dffc32b7927fce016c`; require Build XY-C1, TRX verification and artifact upload all PASS on that same production-input SHA before recording L3.
-3. Continue the LAN DHCPv4/Multi-WAN callback integration review after CI repair, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and using complete Git blobs → one tree → one commit → expected-SHA non-forced main update for each logical slice.
+1. Fetch the live `main` SHA and inspect all push Actions on this commit. Prioritize WAN DHCP callback and AI handoff docs; verify the two new host tests and source guard passed.
+2. Inspect XY-C1 production-input detection on this exact SHA. Require a detected firmware change and Build XY-C1, TRX verification and artifact upload all PASS on the same SHA before recording L3; if detection skips, inspect the workflow path filter/detector.
+3. Continue the bounded LAN DHCPv4/Multi-WAN integration review, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and publishing each coherent source/test change as one complete tree/commit with expected-SHA non-forced main update.

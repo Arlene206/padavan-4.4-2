@@ -1421,6 +1421,50 @@ test_dhcp_lease_resolver_refresh_retries_unchanged_lease(void)
 }
 
 static void
+test_dhcp_bound_apply_reconciles_unchanged_default_gateway(void)
+{
+	struct dhcp_bound_fake fake;
+	int rollback_status, status;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.old_gateway = "192.0.2.1";
+	errno = EACCES;
+	status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		0, 0, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(status == 0);
+	assert(rollback_status == 0);
+	assert(errno == EACCES);
+	assert(strcmp(fake.events, "aP") == 0);
+
+	/* An already-present default route is an idempotent EEXIST success. */
+	memset(&fake, 0, sizeof(fake));
+	fake.old_gateway = "192.0.2.1";
+	fake.add_old_status = EEXIST;
+	status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		0, 0, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(status == 0);
+	assert(rollback_status == 0);
+	assert(strcmp(fake.events, "aP") == 0);
+
+	/* A failed resolver publication rolls back only the route it just added. */
+	memset(&fake, 0, sizeof(fake));
+	fake.old_gateway = "192.0.2.1";
+	fake.publish_status = ENOSPC;
+	status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		"192.0.2.10", "255.255.255.0", fake.old_gateway,
+		0, 0, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(status == ENOSPC);
+	assert(rollback_status == 0);
+	assert(strcmp(fake.events, "aPd") == 0);
+}
+
+
+static void
 test_dhcp_lease_bound_apply_preserves_primary_errno(void)
 {
 	struct dhcp_bound_fake fake;
@@ -1624,6 +1668,7 @@ main(void)
 	test_dhcp_gateway_options_require_unicast_next_hops();
 	test_dhcp_route_destination_normalization();
 	test_dhcp_classless_default_route_ownership();
+	test_dhcp_bound_apply_reconciles_unchanged_default_gateway();
 	test_dhcp_lease_bound_apply_preserves_primary_errno();
 	test_dhcp_legacy_gateway_cleanup_preserves_compatibility();
 	test_dhcp_bound_apply_cleans_legacy_gateway_alias();

@@ -777,6 +777,29 @@ test_lan_route_cleanup_errno_survives_followup_failures(void)
 }
 
 static void
+test_lan_bound_network_apply_reconciles_gateway_on_renew(void)
+{
+	int required = -1;
+
+	/* The default gateway is excluded from the classless-route manifest. */
+	assert(lan_dhcp_bound_network_apply_required(0, 1, 1, &required) == 0);
+	assert(required == 1);
+	/* No unicast gateway means classless/on-link routes reconcile separately. */
+	assert(lan_dhcp_bound_network_apply_required(0, 1, 0, &required) == 0);
+	assert(required == 0);
+	assert(lan_dhcp_bound_network_apply_required(1, 1, 0, &required) == 0);
+	assert(required == 1);
+	assert(lan_dhcp_bound_network_apply_required(0, 0, 0, &required) == 0);
+	assert(required == 1);
+	assert(lan_dhcp_bound_network_apply_required(2, 1, 0, &required) == EINVAL);
+	assert(required == 0);
+	assert(lan_dhcp_bound_network_apply_required(0, 1, 2, &required) == EINVAL);
+	assert(required == 0);
+	assert(lan_dhcp_bound_network_apply_required(0, 1, 1, NULL) == EINVAL);
+}
+
+
+static void
 test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple(void)
 {
 	int required = -1;
@@ -832,6 +855,7 @@ main(void)
 	test_deconfig_retry_recognizes_committed_static_metadata();
 	test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default();
 	test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple();
+	test_lan_bound_network_apply_reconciles_gateway_on_renew();
 	test_lan_route_cleanup_errno_survives_followup_failures();
 	test_deconfig_resolver_waits_for_static_gateway_route();
 	test_lan_lease_duration_requires_canonical_client_value();

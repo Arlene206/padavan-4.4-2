@@ -5165,6 +5165,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	unsigned int parsed_lease;
 	int is_changed, ip_changed, netmask_changed, gateway_changed;
 	int address_changed, apply_address, clear_address, apply_gateway;
+	int gateway_reconcile_required, network_apply_required;
 	int lease_dur = 0;
 	int status, rollback_status = 0, hosts_status = 0;
 	int transaction_errno;
@@ -5369,9 +5370,17 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	is_changed = address_changed || gateway_changed ||
 		strcmp(old_dns, lease_dns) != 0 ||
 		strcmp(old_domain, lease_domain) != 0;
+	gateway_reconcile_required =
+		dhcp_lease_ipv4_gateway_is_valid(gateway_buf);
+	status = lan_dhcp_bound_network_apply_required(
+		is_changed, is_renew, gateway_reconcile_required,
+		&network_apply_required);
+	if (status != 0)
+		return status;
 	apply_address = address_changed || !is_renew;
 	clear_address = ip_changed;
-	apply_gateway = gateway_changed || !is_renew;
+	apply_gateway = gateway_changed || !is_renew ||
+		gateway_reconcile_required;
 	lease_state[0].name = "lan_ipaddr_t";
 	lease_state[0].value = lease_ip;
 	lease_state[0].previous_value = old_ipaddr;
@@ -5438,7 +5447,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	context.lan_domain = lease_domain;
 	context.lan_dns = lease_dns;
 
-	if (is_changed || !is_renew) {
+	if (network_apply_required) {
 		status = dhcp_lease_bound_apply(
 			old_ipaddr, old_netmask, old_gateway,
 			lease_ip, lease_netmask, gateway_buf,
