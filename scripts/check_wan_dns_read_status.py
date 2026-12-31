@@ -489,14 +489,14 @@ assert not re.search(
 # generation as protocol/interface/MTU. A failed read must reject the complete
 # tuple before WAN activation; demand is then published from the captured value.
 idle_match = re.search(
-    r'i_demand\\s*=\\s*startup_snapshot\\.pppoe_idle_time\\s*;',
+    r'i_demand\s*=\s*startup_snapshot\.pppoe_idle_time\s*;',
     wan_start,
 )
 require(idle_match is not None,
         "PPPoE demand must consume the coherent startup idle-time snapshot")
 idle_position = idle_match.start()
 demand_match = re.search(
-    r'set_wan_unit_value_int_status\\s*\\(\\s*unit\\s*,\\s*"pppoe_demand",\\s*i_demand\\s*\\)\\s*;',
+    r'set_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"pppoe_demand",\s*i_demand\s*\)\s*;',
     wan_start[idle_position:],
 )
 require(demand_match is not None,
@@ -510,7 +510,7 @@ require(
 )
 require(
     not re.search(
-        r'get_wan_unit_value_int_status\\s*\\(\\s*unit\\s*,\\s*"pppoe_idletime"',
+        r'get_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"pppoe_idletime"',
         wan_start,
     )
     and 'get_wan_unit_value_int(unit, "pppoe_idletime")' not in wan_start,
