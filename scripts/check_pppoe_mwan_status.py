@@ -284,7 +284,9 @@ require(
     and "PPPoE-MWAN numeric rule inventory resolves configured table aliases: PASS" in DETECT_TEST,
     "managed policy-rule matching must require the exact generated fwmark/table pair",
 )
-route_cleanup = DETECT[DETECT.index("mwan_cleanup_policy_routes()"):DETECT.index("# Preserve the shared")]
+route_cleanup_start = DETECT.index("mwan_cleanup_policy_routes()")
+route_cleanup_end = DETECT.index("# Keep the shared /tmp/lock presence convention", route_cleanup_start)
+route_cleanup = DETECT[route_cleanup_start:route_cleanup_end]
 require(
     "ip -4 -N rule show" in route_cleanup
     and 'ip rule del fwmark "$mark" table "$table"' in route_cleanup
