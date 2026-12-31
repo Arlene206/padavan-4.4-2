@@ -36,13 +36,13 @@ Still pending when last polled:
 
 ## Active task
 
-Validate code commit `7750858428cc39f1d55747ac95b1e46642b77a08` through its WAN DHCP callback and all other exact-SHA Actions. The precursor failed only at the stale source-contract count; the duplicate local declaration was removed before the next compile run. If the corrected run fails, inspect the exact failed step/log and repair it. When Actions pass, continue DHCPv6 start-preflight recovery checks with poison present: RUNNING/UNKNOWN preflight must leave poison intact, while a proven-absent client followed by generation publication must clear it. Confirm persisted IPv6 interface ownership remains available to teardown.
+The persistent DHCPv6 marker fix passed its exact-source WAN DHCP callback regression #52896804446. Start preflight was traced: it acquires the same owner lock, checks complete process inventory, and returns on RUNNING/UNKNOWN before generation advancement; a proven ABSENT result is required to advance and clear poison. This test-only follow-up adds a fork/lock regression proving both RUNNING and UNKNOWN decisions leave the persisted marker intact, and strengthens the source contract for the preflight unlock/return ordering and lock-bit preservation. Poll its exact-SHA Actions. After validation, continue a distinct P1 service lifecycle/rollback path from the live roadmap rather than re-auditing DHCPv6.
 
 ## Exact first action for the next GPT
 
 1. Read live `main` once and confirm frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat startup recovery.
-2. Poll WAN DHCP callback run #52896804446 and all other Actions for code SHA `7750858428cc39f1d55747ac95b1e46642b77a08`. Confirm the GNU89/ASan/UBSan regression actually ran.
-3. Continue the DHCPv6 start-preflight poison recovery review while unrelated exact-SHA checks are pending; fix any failed check before moving on.
+2. Poll the exact-source WAN DHCP callback, AI handoff docs and related Actions for the new test/checker SHA. If a check fails, inspect its exact job log and repair it.
+3. Continue with a distinct P1 service lifecycle/rollback candidate; the DHCPv6 marker/preflight slice should be treated as complete once the new test passes.
 
 ## Mandatory handoff checkpoint
 

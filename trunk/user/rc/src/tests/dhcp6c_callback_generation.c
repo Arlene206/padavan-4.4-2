@@ -512,6 +512,12 @@ test_poison_marker_survives_owner_process_exit_and_owner_recovery(void)
 	assert(fd >= 0 && generation == 31UL);
 	assert(dhcp6c_callback_session_lock_is_poisoned(fd, &poisoned) == 0);
 	assert(poisoned == 1);
+	assert(dhcp6c_start_presence_status(0, 1, 0) == EBUSY);
+	assert(dhcp6c_callback_session_lock_is_poisoned(fd, &poisoned) == 0);
+	assert(poisoned == 1);
+	assert(dhcp6c_start_presence_status(0, 0, EACCES) == EACCES);
+	assert(dhcp6c_callback_session_lock_is_poisoned(fd, &poisoned) == 0);
+	assert(poisoned == 1);
 	retain_lock = 0;
 	assert(dhcp6c_callback_session_advance_with(
 		path, fd, &generation, dhcp6c_callback_session_write,

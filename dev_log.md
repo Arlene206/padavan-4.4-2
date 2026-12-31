@@ -1,3 +1,11 @@
+## 2026-12-31 — Verify DHCPv6 poison survives RUNNING and UNKNOWN start preflight
+
+- Beijing time: 2026-12-31 session checkpoint. Parent main SHA: `1ac9344d4913f6014eb978cfed8efae294014734`; resulting test/checker SHA: THIS COMMIT.
+- Extended `test_poison_marker_survives_owner_process_exit_and_owner_recovery`: after a forked one-shot owner exits with the persistent marker set, a later owner confirms both RUNNING (`EBUSY`) and UNKNOWN (`EACCES`) DHCPv6 start-presence decisions leave the marker set before generation recovery.
+- Strengthened `scripts/check_dhcp6c_start_presence.py` to require the RUNNING/UNKNOWN preflight failure branch to unlock and return before generation advancement, forbid generation advancement inside that failure branch, and verify that lock-file mode normalization occurs only after lock ownership while preserving the marker bit.
+- Production C is unchanged. The previous DHCPv6 poison implementation exact-source WAN DHCP callback run #52896804446 passed. This new test/checker commit's GNU89/ASan/UBSan run and AI docs contract are pending; no local C build or hardware L4 is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and was not modified.
+
 ## 2026-12-31 — Restore full development log history and pin DHCPv6 correction SHA
 
 - Beijing time: 2026-12-31 session checkpoint. Parent main SHA: `7750858428cc39f1d55747ac95b1e46642b77a08`; this documentation-only result is THIS COMMIT.

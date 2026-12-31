@@ -108,7 +108,22 @@ lock = body.index("session_fd = dhcp6c_callback_session_lock_owner(&generation, 
 scan = body.index('process_inventory_scan("dhcp6c", &process_snapshot)')
 release = body.index("process_snapshot_release(&process_snapshot)", scan)
 decision = body.index("dhcp6c_start_presence_status(", release)
+preflight_failure = body.index("if (presence_status != 0)", decision)
+preflight_unlock = body.index(
+    "unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);",
+    preflight_failure,
+)
+preflight_return = body.index("return -1;", preflight_unlock)
 generation = body.index("dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained)", decision)
+assert (
+    lock < scan < release < decision < preflight_failure < preflight_unlock
+    < preflight_return < generation
+)
+assert "dhcp6c_callback_session_advance(" not in body[preflight_failure:preflight_return]
+lock_policy = function_body(POLICY, "dhcp6c_callback_session_lock_with(")
+assert "if (st.st_mode & S_ISUID)" in lock_policy
+assert "lock_mode |= S_ISUID;" in lock_policy
+assert lock_policy.index("if (!locked)") < lock_policy.index("fchmod(fd, lock_mode)")
 launch = body.index('launch_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname)', generation)
 env_cleanup = body.index("dhcp6c_callback_environment_clear(", launch)
 readiness = body.index("start_status = dhcp6c_start_postcondition();", env_cleanup)
