@@ -330,6 +330,7 @@ if smartdns_process_state; then nonroot_state=0; else nonroot_state=$?; fi
 smartdns_stop_process || fail "non-root SmartDNS lookalike blocked an absent-service stop"
 [ ! -s "$KILL_LOG" ] || fail "non-root SmartDNS lookalike received a signal"
 pass "non-root exact-binary SmartDNS lookalike is excluded from stop authority"
+rm -rf "$SMARTDNS_PROC_ROOT/2360"
 
 # An unreadable or malformed UID record is UNKNOWN, never evidence of a
 # managed daemon and never permission to signal the PID.
@@ -343,6 +344,7 @@ if smartdns_stop_process; then malformed_uid_stop=0; else malformed_uid_stop=$?;
 [ "$malformed_uid_stop" -eq 2 ] || fail "malformed SmartDNS UID stop=$malformed_uid_stop"
 [ ! -s "$KILL_LOG" ] || fail "malformed SmartDNS UID record authorized a signal"
 pass "malformed SmartDNS UID status fails closed without signalling"
+rm -rf "$SMARTDNS_PROC_ROOT/2361"
 
 # A zero start-time token cannot identify a SmartDNS process generation.
 : > "$KILL_LOG"
