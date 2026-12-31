@@ -377,7 +377,15 @@ reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; 
 reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
 reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
 reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
-reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
+reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"
+grep -Fq 'ifconfig ppp1' "$LOG" || fail 'independent ppp1 probe was skipped after ppp0 failed'
+! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'
+[ ! -s "$RULES" ] || fail 'incomplete peer inventory published a private fwmark selector'
+[ ! -s "$ROUTES" ] || fail 'incomplete peer inventory published a private route table'
+! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace[[:space:]]+default[[:space:]]+via[[:space:]]' "$LOG" || fail 'incomplete peer inventory published a private route'
+! grep -Eq '^ip[[:space:]]+rule[[:space:]]+add([[:space:]]|$)' "$LOG" || fail 'incomplete peer inventory published a fwmark selector'
+! grep -Eq '^iptables[[:space:]].*[[:space:]]-A([[:space:]]|$)' "$LOG" || fail 'incomplete peer inventory published firewall rules'
+echo 'PPPoE-MWAN probes independent peers but fails closed before publishing policy on an unreadable live peer: PASS'
 reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
 reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
 # A leading-zero peer index is never generated; preserve unrelated policy tables.

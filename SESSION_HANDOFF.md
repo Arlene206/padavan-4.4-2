@@ -1,4 +1,16 @@
-## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN audit)
+## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN incomplete-inventory guard)
+
+- Development remains on `main`; this source/test/checkpoint commit is based on `6e9b3967af3d13a37a9aab2fd482561c8c9a05fd` (result SHA: THIS COMMIT). Latest production fix from the previous slice remains `dbef5c22fd7c3560579b3b3ebb01fdbf63d69668`.
+- Confirmed fail-closed gap fixed in `trunk/user/pppoe/detect.sh`: if any sysfs-present PPP peer fails its address probe, the script still checks independent peers but exits before publishing a partial set of private routes, fwmark selectors, firewall classifiers or NAT rules. It refreshes the route cache while preserving the first probe error.
+- Focused regression in `trunk/user/pppoe/tests/detect_status.sh`: the `FAIL_PPP0` case checks the PPP1 probe still occurs, preserves error 44, and asserts no private route, fwmark rule or firewall add command is emitted.
+- Workflow path filters and the WAN DHCP workflow already cover both modified PPPoE files and run `bash trunk/user/pppoe/tests/detect_status.sh`. Exact-head Actions on THIS COMMIT must be inspected; no local runtime was available, so no local shell test is claimed.
+- Checker-only predecessor `6e9b3967af3d13a37a9aab2fd482561c8c9a05fd` corrected the Process lifecycle source-check definition anchor. Process inventory #52921123950 and HTTPD #52921123900 were `in_progress` at last poll; LLTD #52921123936 and Service lifecycle ESRCH #52921123941 passed. The earlier parent Process run #52920605822 failed only because its checker matched the function prototype as the definition.
+- On production-source SHA `dbef5c22...`, WAN DHCP callback #52920518881, Process lifecycle #52920518866, and NVRAM audit #52920518856 passed; XY-C1 #52920519113 and Wireless DBDC #52920519099 remained `in_progress` at last poll. Reconcile these exact run IDs separately; do not transfer their results to this commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
+- No local checkout, local C/shell test, firmware build, TRX artifact or physical-router test was performed. Do not claim these as verified.
+- First action for the next GPT: resolve this commit SHA from live `main`, inspect all push-triggered Actions for that exact SHA and the still-pending predecessor runs above; fix any actual test failure from its log. Then continue the remaining PPPoE-MWAN launch/cleanup lifecycle review without re-auditing this completed inventory guard.
+
+## Previous handoff — 2026-12-31 (PPPoE-MWAN audit)
 
 - Current `main` before this documentation checkpoint: `cdce75fcdb4eca4cd2bf42c9140d491e65bfb3f1`; latest production-source commit remains `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`.
 - Exact-source Actions on `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`: WAN DHCP callback #52919387239 PASS (includes compiled and executed PPP IPv4 callback publication regression); NVRAM transaction boundary audit #52919387238 PASS (all 24 job steps); Process inventory #52919387180 PASS; HTTPD #52919387173 PASS; AP/router #52919387188 PASS; workflow-size #52919387226 PASS; AI handoff #52919387248 PASS.

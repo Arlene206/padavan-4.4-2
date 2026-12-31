@@ -511,6 +511,15 @@ for ((i=1; i<=PPP_COUNT; i++)); do
 	fi
 done
 
+# Do not expose a partial policy when any still-present PPP interface could
+# not be inspected. Finish probing independent peers first, then fail closed
+# before installing even one new route, selector, classifier or NAT rule.
+if [ "$MWAN_STATUS" -ne 0 ]; then
+	mwan_log "skipping PPPoE-MWAN policy installation because PPP peer inventory is incomplete"
+	mwan_run ip route flush cache
+	exit "$MWAN_STATUS"
+fi
+
 # Every PPP peer can disappear during WAN reconvergence. After retiring old
 # owned rules/tables above, do not publish empty multipath routes or selectors
 # pointing at nonexistent peers; leave the independent main default untouched.

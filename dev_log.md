@@ -1,3 +1,19 @@
+## 2026-12-31 — Correct VIPTV stop-helper definition anchor in Process lifecycle checker
+
+- Parent `main`: `ada32085d5f402a435a9b1e801084b94ba54184b`; checker-only commit: `6e9b3967af3d13a37a9aab2fd482561c8c9a05fd`.
+- Exact-head Process inventory/lifecycle run #52920605822 on the parent failed at the final source-contract assertion after C regression/build steps had passed. The definition signature matched the forward declaration as a substring; the checker now requires the function-opening brace in the definition anchor, distinguishing the real definition from the prototype.
+- This commit changed only `scripts/check_process_lifecycle_integration.py`; the subsequent exact-head Process run #52921123950 and HTTPD #52921123900 were `in_progress` at last poll. LLTD #52921123936 and Service lifecycle ESRCH #52921123941 passed.
+- No production C change. No local checkout or test runtime was available; exact-head Actions remain the validation source.
+
+## 2026-12-31 — Fail closed on incomplete PPPoE-MWAN peer inventory
+
+- Parent `main`: `6e9b3967af3d13a37a9aab2fd482561c8c9a05fd`; resulting atomic source/test/checkpoint commit: THIS COMMIT.
+- Root cause: while collecting PPP local addresses, `mwan_get_ppp_ipv4()` records an error if a PPP interface still exists in sysfs but `ifconfig` fails. The loop deliberately probes later peers, but the script previously proceeded to install all discovered private tables, fwmark rules and firewall classifiers/NAT before a final `MWAN_STATUS` check rolled the newly published policy back. This briefly exposed a partial policy from an incomplete peer snapshot.
+- Fix: keep probing independent peers, then check `MWAN_STATUS` immediately after the inventory loop. If any still-present peer was unreadable, refresh the route cache and exit with the first error before publishing any new route, selector, classifier or NAT rule.
+- Regression: the `FAIL_PPP0` fixture now proves PPP1 is still probed, the original ifconfig error is returned, no private route table/fwmark selector is written, and no route/iptables policy-add command is issued.
+- The existing WAN DHCP callback workflow path filters already include `detect.sh` and `tests/detect_status.sh`, and its job runs `bash trunk/user/pppoe/tests/detect_status.sh`; no workflow file change was needed.
+- The exact-head Actions for THIS COMMIT must be checked. At the last poll, Process checker repair #52921123950 and HTTPD #52921123900 for parent `6e9b3967...` were pending; DBEF source's XY-C1 #52920519113 and DBDC #52920519099 were also pending. No local shell test, firmware build, TRX/artifact, or hardware test is claimed.
+
 ## 2026-12-31 — Continue PPPoE-MWAN audit and reconcile NVRAM Actions
 
 - Continuity parent `main`: `cdce75fcdb4eca4cd2bf42c9140d491e65bfb3f1`; production source remains `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`.
