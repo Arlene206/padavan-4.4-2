@@ -13,6 +13,8 @@ MWAN_LOCK_SELF_PID=$BASHPID
 MWAN_LOCK_SELF_START=
 MWAN_FLUSH_FAILED=0
 MWAN_RULE_TAG="Padavan-PPPoE-MWAN"
+# Dedicated route protocol marks main-table defaults installed by this detector.
+MWAN_MAIN_ROUTE_PROTOCOL=242
 
 mwan_log() { logger -t MWAN "$*" >/dev/null 2>&1 || :; }
 
@@ -347,6 +349,121 @@ mwan_cleanup_policy_routes() {
 	done <<< "$saved"
 }
 
+# Parse only a main-table default route explicitly tagged by this detector.
+# The custom protocol distinguishes our multipath route from an independent
+# WAN default (including an unrelated route that happens to use a ppp device).
+mwan_parse_owned_main_default_route() {
+	local line="$1" i=1 field_count=0 route_protocol_seen=0
+	local gateway iface peer_index hop_count=0
+	local -a fields
+
+	MWAN_DEFAULT_ROUTE_DELETE_ARGS=(route del default)
+	read -r -a fields <<< "$line"
+	field_count=${#fields[@]}
+	[ "$field_count" -ge 6 ] || return 1
+	[ "${fields[0]}" = default ] || return 1
+
+	# iproute2 prints route-level attributes before the nexthop list. Preserve
+	# their order in the delete request so deletion is constrained to this
+	# exact route rather than every route for 0/0.
+	while [ "$i" -lt "$field_count" ]; do
+		case "${fields[i]}" in
+			proto)
+				[ "$route_protocol_seen" -eq 0 ] || return 1
+				[ "$((i + 1))" -lt "$field_count" ] || return 1
+				[ "${fields[i + 1]}" = "$MWAN_MAIN_ROUTE_PROTOCOL" ] || return 1
+				MWAN_DEFAULT_ROUTE_DELETE_ARGS+=(proto "$MWAN_MAIN_ROUTE_PROTOCOL")
+				route_protocol_seen=1
+				i=$((i + 2))
+				;;
+			scope)
+				[ "$((i + 1))" -lt "$field_count" ] || return 1
+				[ "${fields[i + 1]}" = global ] || return 1
+				MWAN_DEFAULT_ROUTE_DELETE_ARGS+=(scope global)
+				i=$((i + 2))
+				;;
+			nexthop|via)
+				break
+				;;
+			*)
+				return 1
+				;;
+		esac
+	done
+	[ "$route_protocol_seen" -eq 1 ] || return 1
+
+	if [ "$i" -lt "$field_count" ] && [ "${fields[i]}" = nexthop ]; then
+		# Multipath routes are emitted as repeated, fixed-shape nexthop
+		# groups. Do not accept extra selectors or unknown route attributes.
+		while [ "$i" -lt "$field_count" ]; do
+			[ "${fields[i]}" = nexthop ] || return 1
+			[ "$((i + 6))" -lt "$field_count" ] || return 1
+			[ "${fields[i + 1]}" = via ] || return 1
+			gateway="${fields[i + 2]}"
+			[ "${fields[i + 3]}" = dev ] || return 1
+			iface="${fields[i + 4]}"
+			[ "${fields[i + 5]}" = weight ] || return 1
+			[ "${fields[i + 6]}" = 1 ] || return 1
+			[[ "$iface" =~ ^ppp(0|[1-9][0-9]{0,2})$ ]] || return 1
+			peer_index="${iface#ppp}"
+			[ "$peer_index" -le 254 ] || return 1
+			mwan_ipv4_unicast_valid "$gateway" || return 1
+			MWAN_DEFAULT_ROUTE_DELETE_ARGS+=(nexthop via "$gateway" dev "$iface" weight 1)
+			hop_count=$((hop_count + 1))
+			i=$((i + 7))
+		done
+	else
+		# A one-peer RTA_MULTIPATH route may be rendered in its collapsed
+		# single-path form. The protocol tag still proves detector ownership.
+		[ "$((i + 3))" -lt "$field_count" ] || return 1
+		[ "${fields[i]}" = via ] || return 1
+		gateway="${fields[i + 1]}"
+		[ "${fields[i + 2]}" = dev ] || return 1
+		iface="${fields[i + 3]}"
+		i=$((i + 4))
+		[[ "$iface" =~ ^ppp(0|[1-9][0-9]{0,2})$ ]] || return 1
+		peer_index="${iface#ppp}"
+		[ "$peer_index" -le 254 ] || return 1
+		mwan_ipv4_unicast_valid "$gateway" || return 1
+		if [ "$i" -lt "$field_count" ]; then
+			[ "${fields[i]}" = weight ] || return 1
+			[ "$((i + 1))" -lt "$field_count" ] || return 1
+			[ "${fields[i + 1]}" = 1 ] || return 1
+			MWAN_DEFAULT_ROUTE_DELETE_ARGS+=(via "$gateway" dev "$iface" weight 1)
+			i=$((i + 2))
+		else
+			MWAN_DEFAULT_ROUTE_DELETE_ARGS+=(via "$gateway" dev "$iface")
+		fi
+		hop_count=1
+	fi
+
+	[ "$i" -eq "$field_count" ] && [ "$hop_count" -gt 0 ]
+}
+
+mwan_cleanup_owned_main_default_routes() {
+	local saved line rc
+
+	if saved=$(ip -4 -o route show default); then :
+	else
+		rc=$?
+		mwan_flush_fail "$rc" "ip -4 -o route show default"
+		return 0
+	fi
+
+	while IFS= read -r line || [ -n "$line" ]; do
+		[ -n "$line" ] || continue
+		# Unmarked defaults are not ours, even if they happen to egress pppN.
+		[[ " $line " == *" proto $MWAN_MAIN_ROUTE_PROTOCOL "* ]] || continue
+		if ! mwan_parse_owned_main_default_route "$line"; then
+			mwan_flush_fail 2 "cannot safely identify tagged PPPoE-MWAN main default route"
+			continue
+		fi
+		ip -4 "${MWAN_DEFAULT_ROUTE_DELETE_ARGS[@]}" >/dev/null 2>&1
+		rc=$?
+		mwan_flush_fail "$rc" "ip -4 ${MWAN_DEFAULT_ROUTE_DELETE_ARGS[*]}"
+	done <<< "$saved"
+}
+
 # ip rule show cannot reveal a route table whose rule-add failed. Enumerate all
 # routes and flush only the exact table IDs reserved by the PPPoE-MWAN owner.
 mwan_cleanup_orphan_policy_tables() {
@@ -398,6 +515,7 @@ mwan_rollback_new_policy() {
 	done
 	mwan_cleanup_orphan_policy_tables
 	mwan_cleanup_policy_routes
+	mwan_cleanup_owned_main_default_routes
 	mwan_run ip route flush cache
 }
 
@@ -508,6 +626,7 @@ mwan_flush_iptables mangle
 mwan_flush_iptables nat
 mwan_cleanup_orphan_policy_tables
 mwan_cleanup_policy_routes
+mwan_cleanup_owned_main_default_routes
 
 # Do not construct a new policy on top of stale or partially removed rules.
 # All independent cleanup attempts have completed; refresh route cache and
@@ -520,7 +639,7 @@ fi
 
 last=1
 active_count=0
-route_replace=(route replace default)
+route_replace=(route replace default proto "$MWAN_MAIN_ROUTE_PROTOCOL" scope global)
 PPP_IPS=()
 for ((i=1; i<=PPP_COUNT; i++)); do
 	count=$((i-1))
