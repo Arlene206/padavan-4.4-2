@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Product/source baseline: `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4` — live-nmbd WINS DHCP option gate. Latest main: `d3696c1b6e6e759abcd54cce2c09b32029edaf5c`; it trims roadmap size, while storage/XY-C1 Actions remain pending.
+- Product/source baseline: `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4` — live-nmbd WINS DHCP option gate. Latest main `ec6c484dee5a58030971bdce21f88f61f4c64c0f` passed AI handoff #53027709513; USB storage's last failure is a checker ordering false positive.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,15 +13,16 @@
 
 ## Active task
 
-1. Check exact-main USB storage hotplug #53027189046. It was still running into storage eject inventory regression; the iperf3 source-checker repair is in its final source-contract step.
-2. The first roadmap compaction on `d3696c1b6e6e759abcd54cce2c09b32029edaf5c` left `REFACTOR_ROADMAP.md` at 131,097 bytes, 25 above the 131,072-byte limit. This commit further compacts redundant historical prose while retaining hashes, run IDs and artifacts. AI handoff #53027519956 on d369 was IN_PROGRESS; query the replacement-SHA run.
-3. Verify XY-C1 and remaining exact-SHA workflows, then resume independent service lifecycle review.
+1. Fix the remaining iperf3 source-check ordering assertion in `scripts/check_storage_safe_remove.py`. On exact source/checker SHA `98391499c19e90cb46f68fd902bf800e538903a4`, USB storage run #53027189046 passed every preceding compile, shell and C regression but failed at checker line 2420: the contract compared both branch-local `return "$restart_stop_status"` statements against the following `func_start` as though they were one sequential token. Assert each return inside its corresponding RUNNING/UNKNOWN case instead.
+2. Re-run exact-head USB storage hotplug; the checker already verifies C enable/listener preflight, ABSENT-only recovery, lifecycle lock and error preservation.
+3. AI handoff #53027709513 on `ec6c484dee5a58030971bdce21f88f61f4c64c0f` PASS after roadmap size reduction. XY-C1 #53027189043 on the unchanged product-source tree PASS. Continue independent review after storage is green.
 
 ## Verification boundary
 
-- Exact main `6c90decd46171df6a53c83428f5f01fcd826c0ad`: 11/11 push workflows PASS, including DNSMasq #53026909983.
-- Exact main `98391499c19e90cb46f68fd902bf800e538903a4`: USB storage #53027189046 and XY-C1 #53027189043 were pending; AI handoff #53027189151 failed because roadmap was 131,366 bytes (294 over limit).
-- First compact-doc main `d3696c1b6e6e759abcd54cce2c09b32029edaf5c` measured 131,097 bytes (25 over); AI handoff #53027519956 was IN_PROGRESS at last check. This commit adds further headroom; no product source changed.
+- Exact main `ec6c484dee5a58030971bdce21f88f61f4c64c0f`: AI handoff #53027709513 PASS; roadmap byte size is below the 131,072-byte cap. XY-C1 on prior source-identical SHA `98391499c19e90cb46f68fd902bf800e538903a4`, run #53027189043 PASS.
+- USB storage #53027189046 on `98391499c19e90cb46f68fd902bf800e538903a4`: all compile/test steps before the final source contract passed. It failed only because the checker treated two branch-local early returns as one ordered token before `func_start`. The corrected assertion checks the RUNNING and UNKNOWN case bodies separately; replacement-SHA Action is pending.
+- No product C, iperf3 launcher or shell regression source changed in this checker-only correction. Firmware L3 for the current product source is only what exact-source XY-C1 evidence supports; physical L4 remains NOT VERIFIED.
+
 
 ## Completed work to avoid repeating
 
@@ -52,9 +53,9 @@
 
 ## Exact first action for the next GPT
 
-1. Query exact-SHA USB storage hotplug, AI handoff and XY-C1 Actions for current main; inspect any failure at its first causal step.
-2. Preserve the live-nmbd WINS and iperf3 ABSENT-only locked-restart contracts; continue independent source review while builds are pending.
-3. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain unchanged. Firmware L3 is exact-source only; router L4 remains NOT VERIFIED.
+1. Query exact-SHA USB storage hotplug for the iperf3 checker correction and inspect the first failure if any.
+2. Confirm the process-inventory ABSENT/RUNNING/UNKNOWN and cross-process lock regressions remain green; then inspect independent lifecycle defects.
+3. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

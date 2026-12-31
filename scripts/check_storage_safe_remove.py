@@ -2414,13 +2414,15 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
             "1)",
             "0)",
             "*)",
-            'return "$restart_stop_status"',
             "func_start",
         )
+        running_case = shell_restart.split("0)", 1)[1].split("*)", 1)[0]
+        unknown_case = shell_restart.split("*)", 1)[1].split("esac", 1)[0]
         require(all(token in shell_restart for token in restart_order) and
                 [shell_restart.index(token) for token in restart_order] ==
                 sorted(shell_restart.index(token) for token in restart_order) and
-                shell_restart.count('return "$restart_stop_status"') == 2,
+                'return "$restart_stop_status"' in running_case and
+                'return "$restart_stop_status"' in unknown_case,
                 "iperf3 restart may start after a failed stop only when process inventory confirms ABSENT")
         shell_locked = body(iperf3_script, "iperf3_run_locked()")
         lock_order = (

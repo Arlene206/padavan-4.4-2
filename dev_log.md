@@ -1,3 +1,9 @@
+## 2026-12-31 — fix iperf3 checker return-order false positive
+
+- Exact SHA `98391499c19e90cb46f68fd902bf800e538903a4`: USB storage hotplug #53027189046 passed all compile, C and shell regressions, then failed only in the new iperf3 source contract. The checker sorted two early-return statements from separate RUNNING and UNKNOWN switch cases as if both executed before the shared `func_start`.
+- Reworked the contract to check the RUNNING and UNKNOWN case bodies independently for the preserved stop error, while retaining the stop/probe/case/start order checks. Product C, launcher and regression test source unchanged; exact replacement-SHA storage workflow is the acceptance gate.
+- AI handoff #53027709513 on `ec6c484dee5a58030971bdce21f88f61f4c64c0f` PASS after reducing the roadmap to below its byte cap. No local Python execution is available or claimed.
+
 ## 2026-12-31 — reduce roadmap size after exact-head AI handoff guard
 
 - Exact main `98391499c19e90cb46f68fd902bf800e538903a4`: AI handoff #53027189151 failed only because `REFACTOR_ROADMAP.md` was 131,366 bytes, 294 bytes over its 131,072-byte hard limit.
