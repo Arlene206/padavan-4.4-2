@@ -1979,8 +1979,16 @@ jobs:
           lan_bound_compact = " ".join(lan_bound.split())
           assert '#include "dhcp_lease_policy.h"' in lan
           assert '#include "dnsmasq_domain_policy.h"' in lan
-          assert lan_bound.index("dhcp_lease_ipv4_is_valid(lease_ip)") < lan_bound.index("dhcp_lease_bound_apply(")
-          assert lan_bound.index("dhcp_lease_netmask_is_valid(lease_netmask)") < lan_bound.index("dhcp_lease_bound_apply(")
+          lan_host_validation = lan_bound.index(
+              "dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask)"
+          )
+          assert lan_host_validation < lan_bound.index("dhcp_lease_bound_apply(")
+          host_policy_start = policy.index("dhcp_lease_ipv4_host_is_valid(")
+          host_policy_end = policy.index("\\n}", host_policy_start)
+          host_policy = policy[host_policy_start:host_policy_end]
+          assert "wan_ipv4_literal_is_usable_unicast(address)" in host_policy
+          assert "dhcp_lease_netmask_is_valid(netmask)" in host_policy
+          assert "dhcp_lease_ipv4_host_validation_rejects_network_and_broadcast" in test
           gateway_select = lan_bound.index("status = dhcp_lease_gateway_option_select(")
           gateway_reject = lan_bound.index("if (status != 0)", gateway_select)
           gateway_return = lan_bound.index("return status;", gateway_reject)
