@@ -623,9 +623,20 @@ require("lan_nvram_get_int_before_vlan_apply(" not in switch_vlan_code and
         "lan_wan_bridge_iso_mode_status(" not in switch_vlan_code,
         "switch VLAN setup must consume the atomic snapshot rather than independent getters")
 
+vlan_rule_validator = body(bridge_init_policy, "rc_bridge_init_vlan_rule_status(")
+require("vid < 0 || vid > 4094" in vlan_rule_validator and
+        "priority < 0 || priority > 7" in vlan_rule_validator and
+        "tagged != 0 && tagged != 1" in vlan_rule_validator,
+        "VLAN rule preflight must enforce VID, PCP and tag argument ranges")
 vlan_transaction = body(bridge_init_policy, "rc_bridge_vlan_topology_apply(")
+preflight_loop = vlan_transaction.index("for (rule_id = 0; rule_id < rule_count; ++rule_id)")
+preflight_validate = vlan_transaction.index("status = rc_bridge_init_vlan_rule_status(", preflight_loop)
+preflight_error = vlan_transaction.index("if (status != 0)", preflight_validate)
+preflight_abort = vlan_transaction.index("return status;", preflight_error)
 quiesce = vlan_transaction.index("status = ops->power_wan(0);")
-rule_loop = vlan_transaction.index("for (rule_id = 0; rule_id < rule_count; ++rule_id)")
+rule_loop = vlan_transaction.index(
+    "for (rule_id = 0; rule_id < rule_count; ++rule_id)", preflight_abort
+)
 first_rule = vlan_transaction.index("status = ops->set_vlan_rule(", rule_loop)
 first_rule_error = vlan_transaction.index("if (status != 0)", first_rule)
 first_rule_abort = vlan_transaction.index("return status;", first_rule_error)
@@ -633,10 +644,23 @@ bridge_mode = vlan_transaction.index("status = ops->set_bridge_mode(", rule_loop
 bridge_mode_result = vlan_transaction.index(
     "return rc_bridge_init_operation_status(status, operation_errno);", bridge_mode
 )
-require(quiesce < rule_loop < first_rule < first_rule_error < first_rule_abort < bridge_mode < bridge_mode_result and
+require(preflight_loop < preflight_validate < preflight_error < preflight_abort < quiesce <
+        rule_loop < first_rule < first_rule_error < first_rule_abort < bridge_mode < bridge_mode_result and
+        vlan_transaction.count("rc_bridge_init_vlan_rule_status(") == 1 and
         vlan_transaction.count("errno = 0;") == 3 and
         vlan_transaction.count("rc_bridge_init_operation_status(") == 3,
-        "switch VLAN topology must capture callback errno, quiesce WAN first, abort on the first failed rule, and apply bridge mode last")
+        "all VLAN rules must pass preflight before WAN quiesce; callback failures still abort and bridge mode remains last")
+for marker in (
+    "test_vlan_topology_rejects_invalid_rules_before_wan_quiesce",
+    "{ 10, 0, 1 }, { -1, 0, 1 }",
+    "{ 10, 0, 1 }, { 4095, 0, 1 }",
+    "{ 10, 0, 1 }, { 20, -1, 1 }",
+    "{ 10, 0, 1 }, { 20, 8, 1 }",
+    "{ 10, 0, 1 }, { 20, 0, -1 }",
+    "{ 10, 0, 1 }, { 20, 0, 2 }",
+    "assert(switch_action_count == 0);",
+):
+    require(marker in bridge_init_test, "VLAN rule preflight regression missing " + marker)
 switch_startup = body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 switch_startup_compact = " ".join(switch_startup.split())
 require("if (switch_wan_status) *switch_wan_status = EIO;" in switch_startup_compact and

@@ -715,6 +715,30 @@ static const rc_bridge_vlan_apply_ops_t fake_vlan_errno_apply_ops = {
 };
 
 static void
+test_vlan_topology_rejects_invalid_rules_before_wan_quiesce(void)
+{
+	static const rc_bridge_vlan_rule_t invalid_rules[][2] = {
+		{ { 10, 0, 1 }, { -1, 0, 1 } },
+		{ { 10, 0, 1 }, { 4095, 0, 1 } },
+		{ { 10, 0, 1 }, { 20, -1, 1 } },
+		{ { 10, 0, 1 }, { 20, 8, 1 } },
+		{ { 10, 0, 1 }, { 20, 0, -1 } },
+		{ { 10, 0, 1 }, { 20, 0, 2 } }
+	};
+	unsigned int rule_case;
+
+	for (rule_case = 0;
+	     rule_case < sizeof(invalid_rules) / sizeof(invalid_rules[0]);
+	     ++rule_case) {
+		reset_switch_actions();
+		assert(rc_bridge_vlan_topology_apply(
+			       &fake_vlan_apply_ops, invalid_rules[rule_case],
+			       2, 3, 1) == EINVAL);
+		assert(switch_action_count == 0);
+	}
+}
+
+static void
 test_vlan_topology_quiesces_wan_before_ordered_rules_and_bridge_mode(void)
 {
 	const rc_bridge_vlan_rule_t rules[3] = {
@@ -1282,6 +1306,7 @@ main(void)
 	test_wan_bridge_port_selection_fails_closed_on_mode_read_error();
 	test_any_bridge_initialization_failure_requires_guest_ap_rollback();
 	test_bridge_add_idempotency_requires_confirmed_bridge();
+	test_vlan_topology_rejects_invalid_rules_before_wan_quiesce();
 	test_vlan_topology_quiesces_wan_before_ordered_rules_and_bridge_mode();
 	test_switch_callback_return_abis_are_normalized();
 	test_vlan_topology_stops_when_wan_quiesce_fails();

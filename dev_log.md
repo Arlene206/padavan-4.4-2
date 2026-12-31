@@ -1,3 +1,12 @@
+## 2026-12-31 — preflight the complete VLAN rule array before switch side effects
+
+- Parent: `edec3e015d1d0c4966a5a2bc197e0be70402ce5f`.
+- Fixed `rc_bridge_vlan_topology_apply()` quiescing WAN before validating later VLAN entries. Backend-only validation could reject malformed VID/PCP/tag values after WAN was down and earlier rules had already been applied.
+- Added `rc_bridge_init_vlan_rule_status()` (VID 0..4094, PCP 0..7, tag 0/1) and validate every rule before the first callback.
+- Added regression cases with invalid second entries (VID -1/4095, PCP -1/8, tag -1/2); every case requires EINVAL and zero switch actions. Updated WAN source checker ordering and test contracts.
+- Parent edec3e exact Actions: RTL8367 VLAN, MiniUPnP NFQUEUE/network/select/UDP/options/M-SEARCH, AI handoff, HTTPD security, and 802.1x all PASS. WAN route #52953489424 and Process inventory #52953359803 passed on 08df69d. New exact-SHA Actions pending after commit.
+- Local GNU89 C/Python tests NOT RUN (no checkout/runtime); no router hardware validation.
+
 ## 2026-12-31 — update RTL8367C VLAN integration checker for strict filter selector
 
 - Parent `08df69d9ba06ed0356aa7d7e10efcc808829857a`; exact run #52953359674 failed in job #163948164128, step 4 `Check VLAN, PVID and mode ioctl status propagation`. Its three C sanitizer policy binaries all passed. The Python integration checker still searched for `lan_nvram_snapshot_match_status(... "vlan_filter" ...)`, which the strict selector fix intentionally removed.

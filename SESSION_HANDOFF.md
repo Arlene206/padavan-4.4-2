@@ -1,19 +1,22 @@
 ## 2026-12-31 — repository continuation status
 
-Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; startup recovery was already completed. PR #1 remains closed/unmerged.
+Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Startup recovery was already completed. PR #1 remains closed/unmerged.
 
-Current parent: `08df69d9ba06ed0356aa7d7e10efcc808829857a`. The strict VLAN filter source/policy/tests and two core checkers are committed in `df41eafb...`. LAN bridge and wireless settle regression #52953359725 PASS on df41. The exact RTL8367C VLAN apply job #163948164128 FAILED in its Python integration checker after its three C sanitizer policy binaries passed; the checker still searched for the removed permissive `lan_nvram_snapshot_match_status(... "vlan_filter" ...)` expression. It must be updated to require the new checked value copy followed by strict selector validation, and to assert that the bridge-init C policy tests cover malformed values. The WAN route job #163948167878 was also failing before the follow-up correction to use `bridge_init_test` rather than the unrelated membership fixture; exact run for `08df69d...` should validate that correction.
+Current parent: `edec3e015d1d0c4966a5a2bc197e0be70402ce5f`. The latest exact checks on this SHA all completed PASS: RTL8367C VLAN apply #52953682177, MiniUPnP NFQUEUE #52953682172, network/lease safety #52953682233, select bounds #52953682232, AI handoff #52953682248, HTTPD security #52953682227, UDP framing #52953682287, options parser #52953682273, 802.1x #52953682211, and M-SEARCH bounds #52953682249. WAN route regression #52953489424 also completed PASS on parent `08df69d9ba06ed0356aa7d7e10efcc808829857a`; Process inventory #52953359803 completed PASS on that parent.
 
-MentoHUST fixture relocation on `a122455...` Process fail-closed #52952888728 completed PASS. Parent df41 had multiple companion jobs pending; no overall pass claim. Local tests NOT RUN (no local checkout/runtime); hardware L4 NOT VERIFIED.
+New source review found that `rc_bridge_vlan_topology_apply()` quiesced WAN before validating every rule. VID, PCP or tag errors in a later rule were only rejected by the backend callback, after WAN was off and potentially after earlier rules had changed hardware. This slice now validates the full rule array (VID 0..4094, PCP 0..7, tagged 0/1) before the first side effect, and includes six second-rule invalid-input regressions asserting that no switch callback is called.
 
-## Latest continuation handoff — update RTL8367C checker for strict VLAN selector
+No local checkout/compiler runtime is available: local C/Python tests NOT RUN. GitHub Actions are the validation source. Router hardware L4 remains NOT VERIFIED.
 
-- Parent: `08df69d9ba06ed0356aa7d7e10efcc808829857a`.
-- Exact RTL8367C job #163948164128: all three C sanitizer binaries passed (VLAN apply policy, VLAN mode policy, ordered hardware status policy), then `scripts/check_rtl8367c_vlan_apply.py` failed because it still searched for the deleted permissive filter-match snapshot.
-- Updated the integration checker to assert same-transaction checked string copy, strict selector-policy evaluation before snapshot close, absence of permissive match, and coverage in `bridge_init_policy.h` / `tests/bridge_init_policy.c`.
-- The WAN checker assertion source path was corrected in `08df69d...` from `bridge_test` to `bridge_init_test`; its exact WAN route run is running/needs confirmation.
-- Next: verify exact WAN, RTL8367C, Process and LAN Actions; repair any remaining assertion only after reading its job log. Do not weaken production checks. Continue code review after CI.
-- Frozen backup unchanged; local/hardware tests not claimed.
+## Latest continuation handoff — preflight all VLAN rules before WAN quiesce
+
+- Parent: `edec3e015d1d0c4966a5a2bc197e0be70402ce5f`.
+- Bug: `rc_bridge_vlan_topology_apply()` called `power_wan(0)` before the backend validated every rule. Malformed later entries could quiesce WAN and leave partial VLAN changes.
+- Added `rc_bridge_init_vlan_rule_status()` and an all-rules preflight loop before any callback. Valid domains match both switch backends: VID 0..4094, PCP 0..7, tag exactly 0 or 1.
+- Added a GNU89 regression with invalid second rules for VID -1/4095, PCP -1/8 and tag -1/2; each call must return EINVAL with `switch_action_count == 0`. Updated `check_wan_vlan_setup.py` to require validation before WAN power-down and to bind the regression cases.
+- Parent exact Actions on `edec3e...` all passed (see list above); WAN route and Process inventory passed on `08df69d...`. New commit should trigger WAN route and LAN bridge sanitizer suites.
+- First next task: review runtime VLAN reconfiguration after a hardware callback fails mid-apply; ensure its fail-closed WAN quiesce/retry behavior remains coherent. Do not re-audit startup/backup.
+- Local tests and router hardware validation not claimed.
 
 ## Previous continuation status — 2026-12-31
 

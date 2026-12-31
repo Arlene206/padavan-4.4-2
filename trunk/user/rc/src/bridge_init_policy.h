@@ -180,6 +180,22 @@ typedef struct {
 } rc_bridge_vlan_apply_ops_t;
 
 /*
+ * Match both switch backends' VLAN rule contract before quiescing WAN or
+ * programming any rule: VID 0..4094, PCP 0..7, and tagged exactly 0/1.
+ */
+static inline int
+rc_bridge_init_vlan_rule_status(int vid, int priority, int tagged)
+{
+	if (vid < 0 || vid > 4094)
+		return EINVAL;
+	if (priority < 0 || priority > 7)
+		return EINVAL;
+	if (tagged != 0 && tagged != 1)
+		return EINVAL;
+	return 0;
+}
+
+/*
  * Treat VLAN programming and bridge-mode selection as one forwarding-topology
  * transaction: quiesce WAN first, stop at the first failed rule, and change
  * bridge mode only after every rule has been accepted.
@@ -196,6 +212,18 @@ rc_bridge_vlan_topology_apply(const rc_bridge_vlan_apply_ops_t *ops,
 	if (!ops || !ops->power_wan || !ops->set_vlan_rule ||
 	    !ops->set_bridge_mode || !rules || rule_count == 0)
 		return EINVAL;
+
+	/*
+	 * Validate every rule up front. A malformed later rule must not leave
+	 * WAN powered down or a partially programmed VLAN table behind.
+	 */
+	for (rule_id = 0; rule_id < rule_count; ++rule_id) {
+		status = rc_bridge_init_vlan_rule_status(rules[rule_id].vid,
+						 rules[rule_id].priority,
+						 rules[rule_id].tagged);
+		if (status != 0)
+			return status;
+	}
 
 	errno = 0;
 	status = ops->power_wan(0);
