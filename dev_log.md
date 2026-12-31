@@ -1,3 +1,11 @@
+## 2026-12-31 — Make MentoHUST use the ROMFS absolute executable path
+
+- Parent fce9da9f1a3547dba895ae2ff20600b3cd128330; updated trunk/user/mentohust/scripts/mentohust.sh.
+- The Makefile installs /usr/bin/bin_mentohust, but the old start-stop-daemon -x argument was the relative name bin_mentohust. BusyBox assigns startas=execname and invokes execvp(), which made launch dependent on inherited PATH. Split process basename from the absolute executable path; retain the basename for process state/readiness/stop helpers.
+- Added executable preflight after already-running detection and before config generation, avoiding credential/config writes when the ROMFS binary is absent or not executable.
+- Added scripts/check_mentohust_binary_path.py and .github/workflows/mentohust-binary-path.yml. Local checks NOT RUN (no local checkout/runtime); exact-head Actions pending. No firmware/hardware claim.
+- Next: check exact-head workflow, then inspect OpenSSH start idempotence/concurrency.
+
 ## 2026-12-31 — PPPoE-MWAN ownership hardening and XY-C1 validation complete
 
 - Main parent: 36a98961d8f049994fae10322a2064603c9ecd88; handoff/log checkpoint only, no production runtime source changes in this commit.

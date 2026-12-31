@@ -1,29 +1,18 @@
 ## 2026-12-31 — repository continuation status
 
-Startup recovery was completed once for this development line. Only main is authorized. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 and must not be changed. PR #1 remains closed/unmerged.
+Startup recovery was completed once. Only main is authorized. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not touch. PR #1 remains closed/unmerged.
 
-Current main parent for the next change: 36a98961d8f049994fae10322a2064603c9ecd88. Recent source commits: macvlan ownership/preflight 35db3a4734ed18dcb736fe16277a9d704000512b; lifecycle mock heredoc repair 24f5d5b080e629604fe58bca13548253799f7dcf; CI source-contract alignment 36a98961d8f049994fae10322a2064603c9ecd88.
+Current main parent: fce9da9f1a3547dba895ae2ff20600b3cd128330. Source SHA 36a98961d8f049994fae10322a2064603c9ecd88 has 17/17 exact-head Actions PASS, including PPPoE, WAN route/teardown/DHCP, process inventory, VPN, IPv6, 802.1x, MiniUPnP, HTTPD, AI handoff and XY-C1 build/TRX verification. Artifact id 18323437387 (13,083,258 bytes). This is CI evidence, not physical router validation.
 
-Exact-head Actions for 36a98961d8f049994fae10322a2064603c9ecd88: 17/17 workflow runs completed successfully, all with this exact head_sha. This includes:
-- PPPoE multi-WAN lifecycle #52947947556: PASS.
-- WAN route status #52947947555, WAN interface teardown #52947947508, and WAN DHCP callback #52947947495: PASS.
-- AI handoff contract #52947947490 and IPv6 checked-read #52947947593: PASS.
-- Process lifecycle inventory #52947947519, VPN lifecycle #52947947467, 802.1x #52947947493: PASS.
-- MiniUPnP parser/SSDP/network/lease/descriptor regressions #52947947549, #52947947543, #52947947523, #52947947594, #52947947477, #52947947453: PASS.
-- HTTPD authentication/security #52947947507: PASS.
-- XY-C1 Firmware Validation #52947947567: PASS, including all host checks, Build XY-C1, Verify TRX output, and artifact upload. Artifact XY-C1-firmware-36a98961d8f049994fae10322a2064603c9ecd88 (13,083,258 bytes, not expired) was published. This is CI cross-build/TRX evidence, not physical router/hardware validation.
+No local checkout/runtime is available; local shell tests NOT RUN. The MentoHUST-specific workflow added in this commit is pending exact-head Actions.
 
-No local checkout/runtime was available, so local POSIX shell tests were NOT RUN. The CI test results above are exact-head GitHub Actions results, not local results. No hardware testing is claimed.
+## Latest continuation handoff — 2026-12-31 (MentoHUST executable path hardened)
 
-## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN ownership hardening validated)
-
-- Current parent: 36a98961d8f049994fae10322a2064603c9ecd88. Keep using only main; do not repeat startup recovery or the frozen backup/PR inventory.
-- Source result: mwan.sh tags newly created macvlans with the versioned ifalias and reads it back before configuration; validates kernel link kind; uses a bounded/private exact legacy options-file association only for untagged old links; preflights reserved names before stopping existing PPPD; rechecks configured slots after cleanup. Foreign/non-macvlan/unproven names are preserved. The lifecycle harness's mock heredoc was repaired and the Python source checker aligned with the intentional stat preflight dependency and full-index cleanup safety marker.
-- Exact current-head Actions: 17/17 PASS. PPPoE lifecycle, WAN route, WAN teardown, WAN DHCP, process inventory, VPN lifecycle, IPv6 checked-read, 802.1x, MiniUPnP, HTTPD security, and AI handoff all passed. XY-C1 workflow #52947947567 completed successfully: all host regression steps, firmware cross-build, TRX-output verification, and artifact upload PASS. Artifact id 18323437387, name XY-C1-firmware-36a98961d8f049994fae10322a2064603c9ecd88, 13,083,258 bytes. No router hardware result is implied.
-- PPPoE partial-start rollback review completed: checked the tagged-link path through MAC/up, temporary options-file write/chmod/atomic rename, PPPD launch failures, RC callback/process fencing, and ownership-aware cleanup. Existing rollback/test policy covers the inspected failure paths; XY-C1's "Verify PPPoE-MWAN cleanup fail-closed and partial launch rollback" step passed. No additional source change was justified by that review.
-- Additional focused review found no confirmed defect in the inspected process/service paths (services.c startup/stop rollback, LAN-bound service readiness, IPTV bridge preflight, NFS lifecycle, SCUTClient watchdog, MentoHUST lifecycle, OpenSSH PID reload identity, and selected storage/startup helpers). Avoid speculative edits to vendor/debian scripts unless their production call path is first proven.
-- Local shell tests were NOT RUN because no local checkout/runtime was available. Exact-head Actions are green; no physical router validation is claimed.
-- Next source task: continue the active-daemon entrypoint review by tracing how mentohust.sh is invoked and whether its relative bin_mentohust executable resolution is independent of caller working directory/PATH, then check the corresponding test/CI coverage. If the launch contract is safe, move to the OpenSSH func_start idempotence/concurrency boundary. Implement only a reproducible defect, with a regression test and exact-SHA Actions.
+- Parent: fce9da9f1a3547dba895ae2ff20600b3cd128330. Main only; do not repeat startup/backup/PR recovery.
+- Package Makefile installs the daemon at /usr/bin/bin_mentohust. BusyBox start-stop-daemon sets startas=execname and calls execvp(startas, argv), so the previous relative bin_mentohust depended on inherited PATH.
+- Script now separates mentohust_process_name=bin_mentohust (used for procfs/comm lifecycle identity) from mentohust_binary=/usr/bin/bin_mentohust (used by start-stop-daemon -x). It verifies the installed path is a regular executable after the already-running check but before generating or publishing config credentials.
+- Added scripts/check_mentohust_binary_path.py and .github/workflows/mentohust-binary-path.yml to guard the ROMFS destination, launch path, process identity, preflight order, BusyBox execvp semantics and RC caller. Local sh/checker execution NOT RUN here; exact-head workflow pending.
+- Next: inspect this SHA's workflow. On PASS, continue OpenSSH func_start idempotence/concurrency and process identity; on FAIL, inspect logs and repair.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not touch. PR #1 remains closed/unmerged.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)

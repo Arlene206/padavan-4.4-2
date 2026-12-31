@@ -3,7 +3,8 @@
 # PID 1 uses umask 0000; keep generated credentials private.
 umask 077
 
-mentohust_exec="bin_mentohust"
+mentohust_process_name="bin_mentohust"
+mentohust_binary="/usr/bin/bin_mentohust"
 PROCESS_LIFECYCLE_LIB="${PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}"
 if [ ! -r "$PROCESS_LIFECYCLE_LIB" ]; then
 	logger -st "mentohust" "process lifecycle helper is unavailable"
@@ -293,7 +294,7 @@ func_gen_conf(){
 	return 0
 }
 func_start(){
-	if pl_process_state "$mentohust_exec"; then
+	if pl_process_state "$mentohust_process_name"; then
 		func_log "Daemon is already running"
 		return 0
 	else
@@ -302,6 +303,11 @@ func_start(){
 	if [ "$process_status" -ne 1 ]; then
 		func_log "Daemon state is unknown; refusing duplicate launch"
 		return 2
+	fi
+	# Check the ROMFS-installed binary before generating or publishing credentials.
+	if [ ! -f "$mentohust_binary" ] || [ ! -x "$mentohust_binary" ]; then
+		func_log "MentoHUST executable is missing or not executable: $mentohust_binary"
+		return 127
 	fi
 	if [ -d "$bin_conf_file" ]; then
 		func_log "Refusing MentoHUST config path directory: $bin_conf_file"
@@ -323,8 +329,8 @@ func_start(){
 	fi
 
 	echo -n "Starting mentohust:..."
-	if start-stop-daemon -S -b -x "$mentohust_exec" 8>&-; then
-		if pl_wait_started "$mentohust_exec" 1 4 1; then
+	if start-stop-daemon -S -b -x "$mentohust_binary" 8>&-; then
+		if pl_wait_started "$mentohust_process_name" 1 4 1; then
 			:
 		else
 			readiness_status=$?
@@ -336,7 +342,7 @@ func_start(){
 			fi
 			# A child can appear just after the final bounded probe. Re-inventory
 			# before returning failure; pl_stop_named never signals UNKNOWN state.
-			if pl_stop_named "$mentohust_exec" 3 2; then
+			if pl_stop_named "$mentohust_process_name" 3 2; then
 				func_log "Daemon startup rollback confirmed process absent"
 			else
 				rollback_status=$?
@@ -357,7 +363,7 @@ func_start(){
 
 func_stop(){
 	echo -n "Stopping mentohust:..."
-	if pl_stop_named "$mentohust_exec" 3 2; then
+	if pl_stop_named "$mentohust_process_name" 3 2; then
 		echo "[  OK  ]"
 		func_log "Stopped"
 		return 0
