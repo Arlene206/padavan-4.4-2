@@ -6030,14 +6030,20 @@ for probe, diagnostic in (
     ("rtl8367_node_status", "RTL8367devicenodeunavailableorunsafe(status=%d)"),
     ("mtk_esw_node_status", "MediaTekswitchdevicenodeunavailableorunsafe(status=%d)"),
 ):
-    probe_gate = router_init.split("status = " + probe + "();", 1)[1].split(
-        "return INIT_ROUTER_RESULT_FATAL;", 1
-    )[0]
-    probe_gate_compact = "".join(probe_gate.split())
+    probe_call_at = router_init.index("status = " + probe + "();")
+    probe_errno_at = router_init.rfind("errno = 0;", 0, probe_call_at)
+    probe_return_at = router_init.index(
+        "return INIT_ROUTER_RESULT_FATAL;", probe_call_at
+    )
+    assert probe_errno_at >= 0
+    probe_gate_compact = "".join(
+        router_init[probe_errno_at:probe_return_at].split()
+    )
     assert probe_gate_compact.index("errno=0;") < probe_gate_compact.index(
-        "if(status!=0){intstatus_errno=rc_service_start_status_errno(status,errno);"
+        "status=" + probe + "();"
     )
     assert (
+        "if(status!=0){intstatus_errno=rc_service_start_status_errno(status,errno);"
         'logmessage(LOGNAME,"' + diagnostic + '",status);'
         "rc_service_lifecycle_restore_errno(status_errno);"
     ) in probe_gate_compact

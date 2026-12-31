@@ -1,3 +1,9 @@
+## 2026-12-30 — Fix switch-node assertion snapshot range
+
+- Parent main SHA: `f01d8689c77613bead87149ea5f310e0fbb5d65e`. The new device-node source contract searched for the pre-call `errno = 0` reset only in text after the function call. Corrected the test range to begin at the nearest reset preceding each probe and include the call, diagnostic, and restore. Production code is unchanged.
+- The production fix is `f01d8689c77613bead87149ea5f310e0fbb5d65e`; its Actions were queued at last inspection. No PASS is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Preserve errno across switch device-node preflight diagnostics
 
 - Parent main SHA: `fcf5f63fc3173f94fad49e966cce2e7044cda401`. The first two mandatory `init_router()` probes (`rtl8367_node_status()` and `mtk_esw_node_status()`) returned fatal on an unavailable/unsafe device node but their diagnostics could overwrite the original errno. Both probes now start with a clean errno snapshot, normalize positive errno / negative errno / raw `-1` conventions, and restore the captured cause after logging before returning fatal.
