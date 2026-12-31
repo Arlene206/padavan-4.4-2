@@ -90,6 +90,23 @@ ppp_wan_session_state_unlock(int fd)
 	return ppp_callback_state_file_unlock(fd);
 }
 
+/*
+ * A new generation is published after old PPP processes are stopped. Check
+ * the directory, lock inode and existing state first so a malformed or
+ * inaccessible callback-state path cannot strand a working WAN session.
+ */
+static int
+ppp_wan_session_state_preflight(void)
+{
+	int fd;
+	unsigned long current_generation;
+
+	fd = ppp_wan_session_state_lock(&current_generation, 1);
+	if (fd < 0)
+		return -1;
+	return ppp_wan_session_state_unlock(fd);
+}
+
 static int
 ppp_wan_session_generation_change(unsigned long *generation_out)
 {
@@ -1655,6 +1672,20 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 			errno = saved_errno;
 			return -1;
 		}
+	}
+
+	/*
+	 * Generation fencing after shutdown needs a valid private state directory,
+	 * lock inode and readable current generation. Validate this path now while
+	 * the existing PPP session is still intact; this does not advance the token.
+	 */
+	if (ppp_wan_session_state_preflight() != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "refusing WAN PPP launch because callback-state preflight failed (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
 	}
 
 	/*

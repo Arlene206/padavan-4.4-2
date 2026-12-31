@@ -16,6 +16,7 @@ DETECT_TEST = (ROOT / "trunk/user/pppoe/tests/detect_status.sh").read_text()
 MWAN = (ROOT / "trunk/user/pppoe/mwan.sh").read_text()
 MWAN_TEST = (ROOT / "trunk/user/pppoe/tests/mwan_lifecycle.sh").read_text()
 WAN_EXECUTABLE_PREFLIGHT_TEST = (RC / "tests/ppp_wan_executable_preflight_policy.c").read_text()
+PPP_OPTIONS_TEST = (RC / "tests/ppp_options_file.c").read_text()
 
 
 def braced_body(source, opening):
@@ -175,6 +176,26 @@ require(
     < rc_stop_pos < rc_generation_pos,
     "RC must validate PPPD and helper paths, then shell dependencies, before stop and callback fencing",
 )
+
+# The callback-state lock/read path is also a launch prerequisite. Exercise it
+# while the current session is still intact, not after killing the old PPPD set.
+state_preflight = function_body(PPP, "ppp_wan_session_state_preflight(void)")
+state_lock = state_preflight.index("ppp_wan_session_state_lock(&current_generation, 1)")
+state_unlock = state_preflight.index("ppp_wan_session_state_unlock(fd)", state_lock)
+state_preflight_call = "ppp_wan_session_state_preflight()"
+state_preflight_pos = wan_ppp_launch.index(state_preflight_call)
+l2tp_stop_pos = wan_ppp_launch.index("kill_services(svcs, 5, 1)")
+pppd_stop_pos = wan_ppp_launch.index("kill_services(svcs_pppd, 5, 1)")
+require(
+    state_lock < state_unlock
+    and "ppp_wan_session_generation_change" not in state_preflight
+    and "ppp_callback_state_file_publish" not in state_preflight
+    and rc_preflight_call_pos < state_preflight_pos
+    < l2tp_stop_pos < pppd_stop_pos < rc_generation_pos
+    and "PPP options directory readiness rejects symlink and non-directory paths: PASS" in PPP_OPTIONS_TEST,
+    "callback-state directory/lock/read prerequisites must be verified before L2TP or PPPD teardown without advancing the generation",
+)
+
 
 # Distinguish expected PPP disappearance from a real inspection failure.
 require(

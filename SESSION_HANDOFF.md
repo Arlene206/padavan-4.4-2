@@ -1,12 +1,11 @@
-## Latest continuation handoff — 2026-12-30 (Add VLAN and parent-MAC preflight regressions)
+## Latest continuation handoff — 2026-12-31 (Preflight PPP callback state before WAN session replacement)
 
-- Parent `8577dd04902639533f80a8996eca372e1431bd5b`; this atomic test/source-contract commit adds no-side-effect preservation tests for invalid VLAN selectors and a missing parent-interface MAC.
-- The previous shell helper already validates VLAN ID range and selected parent MAC before the preflight-only exit, but tests did not prove these errors occur before RC replaces the old WAN session. New regressions place an existing macvlan and `options.wan7` fixture, then verify `run_preflight` rejects `vlan_vid_cpu=../bad` and a missing `/sys/class/net/eth3/address` without network command calls or modifying old state. The source checker requires both PASS markers.
-- Parent `8577dd04902639533f80a8996eca372e1431bd5b` PPPoE multi-WAN lifecycle passed; WAN route and XY-C1 failed only at the stale NVRAM PASS-label assertion. `8577dd04902639533f80a8996eca372e1431bd5b` updates that checker. This test-path change should rerun PPPoE, WAN route and XY-C1 Actions; inspect their exact-head outcomes.
-- Full firmware/TRX and router hardware validation remain unclaimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
-- Next: after the new tests clear, continue a separate WAN lifecycle issue rather than repeat completed preflight checks.
-
+- Parent `958287593544a3e1bc80da1af4f847f66ac5e185`; this atomic fix adds a pre-stop check of the PPP callback-state directory, sidecar lock and current generation before either L2TP or multi-WAN PPPD teardown. The helper only acquires/reads/releases the lock; it does not advance or publish a generation.
+- Root cause: `launch_wan_pppd_locked()` previously stopped L2TP or all existing multi-WAN PPPD, then called `ppp_wan_session_generation_change()`. That operation first invokes `ppp_options_directory_ready("/tmp/ppp")`, opens/validates the lock inode and reads the generation file. A bad symlink/non-directory, ownership/mode issue, unreadable/corrupt state file, or unacquirable lock could therefore be discovered only after the old WAN session had been stopped. The new preflight detects those prerequisites while the old session is still intact.
+- Regression coverage: source contract requires preflight lock/read/unlock and no generation publication before both teardown call sites; the existing PPP-options test now verifies directory readiness rejects symlink and regular-file paths without modifying the target. WAN-route workflow compiles/runs this test and triggers on its header/test paths.
+- Exact-head parent `958287593544a3e1bc80da1af4f847f66ac5e185`: WAN route #52929194327, PPPoE multi-WAN #52929194284, WAN DHCP #52929194319, WAN teardown #52929194410, IPv6 #52929194270, Process #52929194259, AI handoff #52929194394, XY-C1 #52929194236 and remaining triggered suites were in progress at last poll; inspect final results. The corrected NVRAM label checker had passed the WAN-route run #52928972124 on parent `8577dd0...`; the failed prior XY-C1 run #52928714201 was only the old checker-label failure before firmware Build/TRX.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Next: check exact-head Actions for THIS COMMIT. Then continue a separate PPPoE-MWAN rollback/ownership edge, not the already-completed NVRAM configuration preflight. No local host test, firmware/TRX or physical-router result is claimed.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

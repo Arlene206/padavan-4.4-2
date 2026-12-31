@@ -1,3 +1,11 @@
+## 2026-12-31 — Preflight PPP callback-state access before stopping WAN sessions
+
+- Parent `958287593544a3e1bc80da1af4f847f66ac5e185`; atomic production/test/checker/workflow/handoff commit: THIS COMMIT.
+- Review found that `launch_wan_pppd_locked()` stopped the existing L2TP transport or the multi-WAN PPPD set before trying to acquire/read the PPP callback-state lock and generation file. The lock helper also creates/validates `/tmp/ppp`; a malformed or inaccessible directory/lock/state file could therefore cause startup failure after the working WAN had already been stopped.
+- Added `ppp_wan_session_state_preflight()`, which acquires and releases the same state lock and reads the existing generation without incrementing/publishing it. The launcher now requires this preflight before either L2TP or PPPD stop.
+- Extended the PPP options-file unit regression for regular-file and symlink directory rejection; added the test to WAN-route Actions and source contract ordering assertions. The exact-head source checker ensures the preflight does not publish a generation and precedes both teardown branches.
+- No local compile/runtime result is claimed; exact-head Actions for THIS COMMIT must validate GNU89/ASan/UBSan helper coverage and source ordering. Firmware L3 and router L4 remain unverified.
+
 ## 2026-12-30 — Cover VLAN and parent-MAC preflight preservation
 
 - Parent `8577dd04902639533f80a8996eca372e1431bd5b`; atomic PPPoE test/source-contract/log/handoff commit: THIS COMMIT.

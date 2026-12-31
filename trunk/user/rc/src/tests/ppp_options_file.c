@@ -44,6 +44,7 @@ main(void)
 {
 	char directory[] = "/tmp/ppp-options-test.XXXXXX";
 	char unsafe_directory[256], options[256], victim[256];
+	char non_directory[256], directory_symlink[256];
 	char symlink_path[256], hardlink_path[256], fifo_path[256], fail_path[256];
 	char abort_close_path[256];
 	char peers_directory[256], peer_path[256];
@@ -107,6 +108,26 @@ main(void)
 	assert(stat(unsafe_directory, &st) == 0);
 	assert((st.st_mode & (S_IWGRP | S_IWOTH)) == 0);
 	assert(rmdir(unsafe_directory) == 0);
+
+	assert(snprintf(non_directory, sizeof(non_directory), "%s/not-a-directory", directory) > 0);
+	assert(snprintf(directory_symlink, sizeof(directory_symlink), "%s/directory-link", directory) > 0);
+	fp = fopen(non_directory, "w");
+	assert(fp != NULL);
+	assert(fputs("preserve-this-file\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	errno = 0;
+	assert(ppp_options_directory_ready(non_directory) == -1);
+	assert(errno == EPERM);
+	read_exact(non_directory, "preserve-this-file\n");
+	assert(unlink(non_directory) == 0);
+
+	assert(symlink(directory, directory_symlink) == 0);
+	errno = 0;
+	assert(ppp_options_directory_ready(directory_symlink) == -1);
+	assert(errno == EPERM);
+	assert(lstat(directory, &st) == 0 && S_ISDIR(st.st_mode));
+	assert(unlink(directory_symlink) == 0);
+	puts("PPP options directory readiness rejects symlink and non-directory paths: PASS");
 
 	assert(snprintf(options, sizeof(options), "%s/options.wan0", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
