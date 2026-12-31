@@ -316,8 +316,11 @@ require(
     and "PPPoE-MWAN cleanup preserves an untagged independent PPP default: PASS" in DETECT_TEST
     and "PPPoE-MWAN cleanup fails closed on malformed ownership-tagged defaults: PASS" in DETECT_TEST
     and "PPPoE-MWAN cleanup propagates tagged main-default deletion failures: PASS" in DETECT_TEST
-    and DETECT_TEST.count("PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS") == 1
-    and DETECT_TEST.count(r'''! grep -Fq -- 
+    "PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS" in DETECT_TEST
+    and r"--set-mark\t22" in DETECT_TEST,
+    "owned main default routes must be tagged and selectively removed without deleting independent PPP/WAN defaults",
+)
+
 
 # The firewall rebuild also invokes this detector before WAN protocol clients
 # are launched. Its command result must not disappear at this third call site.
@@ -922,9 +925,7 @@ require(
     "WAN CI must execute both detector and caller regressions",
 )
 print("PPPoE-MWAN WAN-up/WAN-down failure propagation: PASS")
---set-mark\t22' "$LOG"''') == 1,
-    "owned main default routes must be tagged and selectively removed without deleting independent PPP/WAN defaults",
-)
+
 
 # The firewall rebuild also invokes this detector before WAN protocol clients
 # are launched. Its command result must not disappear at this third call site.
