@@ -4358,18 +4358,30 @@ init_router(void)
 
 #if defined (USE_RTL8367)
 	{
-		int status = rtl8367_node_status();
+		int status;
+
+		errno = 0;
+		status = rtl8367_node_status();
 		if (status != 0) {
+			int status_errno = rc_service_start_status_errno(status, errno);
+
 			logmessage(LOGNAME, "RTL8367 device node unavailable or unsafe (status=%d)", status);
+			rc_service_lifecycle_restore_errno(status_errno);
 			return INIT_ROUTER_RESULT_FATAL;
 		}
 	}
 #endif
 #if defined (USE_MTK_ESW) || defined (USE_MTK_GSW)
 	{
-		int status = mtk_esw_node_status();
+		int status;
+
+		errno = 0;
+		status = mtk_esw_node_status();
 		if (status != 0) {
+			int status_errno = rc_service_start_status_errno(status, errno);
+
 			logmessage(LOGNAME, "MediaTek switch device node unavailable or unsafe (status=%d)", status);
+			rc_service_lifecycle_restore_errno(status_errno);
 			return INIT_ROUTER_RESULT_FATAL;
 		}
 	}

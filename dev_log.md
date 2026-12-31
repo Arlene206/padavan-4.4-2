@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve errno across switch device-node preflight diagnostics
+
+- Parent main SHA: `fcf5f63fc3173f94fad49e966cce2e7044cda401`. The first two mandatory `init_router()` probes (`rtl8367_node_status()` and `mtk_esw_node_status()`) returned fatal on an unavailable/unsafe device node but their diagnostics could overwrite the original errno. Both probes now start with a clean errno snapshot, normalize positive errno / negative errno / raw `-1` conventions, and restore the captured cause after logging before returning fatal.
+- Added source-contract assertions for the isolated snapshots, status normalization, and restore ordering. No runtime policy or hardware access behavior changes.
+- Prior exact-head `fcf5f63fc3173f94fad49e966cce2e7044cda401` had the process-lifecycle checker and eleven other check runs queued at last inspection. This commit's exact-head Actions are pending. No local compiler, firmware/TRX artifact, or router hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Fix EEPROM gate source assertion condition token
 
 - Parent main SHA: `9c227b1b84842f6e5583e9b5d15fe4bcd3195984`. Manual verification of the new mandatory-gate contract found the EEPROM assertion omitted the closing parenthesis emitted by whitespace compaction for `if (eeprom_params_status != 0)`. Corrected the expected token; the production code is unchanged.

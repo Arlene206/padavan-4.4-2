@@ -6026,6 +6026,21 @@ assert "Compile and run WAN0 NVRAM initialization failure regression" in process
 print("LAN MAC/default/runtime NVRAM fail-closed boot gate: PASS")
 
 router_init = c_function_body(rc_source, "init_router(void)")
+for probe, diagnostic in (
+    ("rtl8367_node_status", "RTL8367devicenodeunavailableorunsafe(status=%d)"),
+    ("mtk_esw_node_status", "MediaTekswitchdevicenodeunavailableorunsafe(status=%d)"),
+):
+    probe_gate = router_init.split("status = " + probe + "();", 1)[1].split(
+        "return INIT_ROUTER_RESULT_FATAL;", 1
+    )[0]
+    probe_gate_compact = "".join(probe_gate.split())
+    assert probe_gate_compact.index("errno=0;") < probe_gate_compact.index(
+        "if(status!=0){intstatus_errno=rc_service_start_status_errno(status,errno);"
+    )
+    assert (
+        'logmessage(LOGNAME,"' + diagnostic + '",status);'
+        "rc_service_lifecycle_restore_errno(status_errno);"
+    ) in probe_gate_compact
 assert "nvram_setup_status = nvram_convert_misc_values();" in router_init
 assert "if (nvram_setup_status != 0)" in router_init
 failure_gate = router_init.split("if (nvram_setup_status != 0)", 1)[1].split("init_gpio_leds_buttons();", 1)[0]
