@@ -1,3 +1,9 @@
+## 2026-12-31 — bound EINTR retries in the IPv6 sysctl snapshot reader
+
+- Parent main: `e4cb2d9d734f03b53d045614aa785dff8eaab0d9`. Review found `bridge_ipv6_read_disable_state()` used an unbounded `do/while (errno == EINTR)` around the procfs `read()`; a sustained signal stream could trap LAN/WAN bridge setup indefinitely before topology mutation.
+- Added an eight-retry policy helper, bounded production read loop, GNU89 regression for the exact retry budget/non-EINTR/null-counter cases, and a source contract preventing the unbounded loop from returning. The WAN route and WAN teardown workflows already watch the production file, policy header and test; no path-filter changes were needed.
+- Exact parent e4 Process #53022722816 was IN_PROGRESS at the last check; the other 10 triggered runs completed PASS. No local checkout/C compiler/Python execution is available or claimed. Exact replacement-SHA WAN route/teardown/Process/XY-C1 validation remains required; firmware L3 and hardware L4 are NOT VERIFIED.
+
 ## 2026-12-31 — align Process lifecycle checker with WAN bridge selector result API
 
 - Parent main: `31c638cf10cf77372fed82579f7a11e5be83225f`. Exact-head Process lifecycle run #53021012909 failed in its final LAN/WAN integration checker with `ValueError: substring not found`: the assertion still searched for `switch_config_vlan(0)`, while `full_restart_wan_with_start_status()` correctly uses `switch_config_vlan_with_result(0, &switch_bridge_mode)` and forwards the selector to `config_soft_bridge_lan()`.

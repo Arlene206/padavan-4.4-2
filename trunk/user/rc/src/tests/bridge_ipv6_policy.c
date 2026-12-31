@@ -238,6 +238,28 @@ static void test_rollback_restore_mask_rejects_invalid_flags(void)
         1, 1, 2, 0, 1, 0, 1, 0, 1, 1) == 0);
 }
 
+static void test_read_eintr_retry_is_bounded(void)
+{
+    unsigned int retries = 0;
+    unsigned int i;
+
+    for (i = 0; i < BRIDGE_IPV6_READ_EINTR_RETRY_LIMIT; i++)
+        assert(bridge_ipv6_read_retry_eintr(EINTR, &retries) == 1);
+    assert(retries == BRIDGE_IPV6_READ_EINTR_RETRY_LIMIT);
+    assert(bridge_ipv6_read_retry_eintr(EINTR, &retries) == 0);
+    assert(retries == BRIDGE_IPV6_READ_EINTR_RETRY_LIMIT);
+}
+
+static void test_read_eintr_retry_ignores_other_errors(void)
+{
+    unsigned int retries = 0;
+
+    assert(bridge_ipv6_read_retry_eintr(EIO, &retries) == 0);
+    assert(bridge_ipv6_read_retry_eintr(EAGAIN, &retries) == 0);
+    assert(bridge_ipv6_read_retry_eintr(EINTR, NULL) == 0);
+    assert(retries == 0);
+}
+
 static void test_empty_lists_are_noops(void)
 {
     reset();
@@ -263,6 +285,8 @@ int main(void)
     test_rollback_restore_mask_skips_removed_vlan_and_new_bridge();
     test_rollback_restore_mask_requires_snapshot_and_disable_attempt();
     test_rollback_restore_mask_rejects_invalid_flags();
+    test_read_eintr_retry_is_bounded();
+    test_read_eintr_retry_ignores_other_errors();
     test_empty_lists_are_noops();
     puts("bridge IPv6 snapshot/disable/restore policy: PASS");
     return 0;

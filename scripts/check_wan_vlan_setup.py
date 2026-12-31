@@ -1869,6 +1869,29 @@ for marker in (
 ):
     require(marker in ipv6_reader_compact,
             "LAN IPv6 sysctl reader missing checked operation: " + marker)
+require(
+    "read_eintr_retries=0;" in ipv6_reader_compact and
+    "bridge_ipv6_read_retry_eintr(errno,&read_eintr_retries)" in ipv6_reader_compact and
+    "while(bytes_read<0&&errno==EINTR)" not in ipv6_reader_compact,
+    "IPv6 sysctl reader must use a bounded EINTR retry policy"
+)
+read_retry_policy = body(
+    bridge_ipv6_policy, "bridge_ipv6_read_retry_eintr("
+)
+read_retry_policy_compact = "".join(read_retry_policy.split())
+for marker in (
+    "if(!retry_count||saved_errno!=EINTR||",
+    "*retry_count>=BRIDGE_IPV6_READ_EINTR_RETRY_LIMIT",
+    "++*retry_count;",
+):
+    require(marker in read_retry_policy_compact,
+            "IPv6 sysctl read retry policy missing bounded condition: " + marker)
+for name in (
+    "test_read_eintr_retry_is_bounded",
+    "test_read_eintr_retry_ignores_other_errors",
+):
+    require(name in bridge_ipv6_test and name + "();" in bridge_ipv6_test,
+            "IPv6 sysctl read retry regression missing " + name)
 require("control_if_ipv6(lan_ifname, 0)" not in soft_lan_compact,
         "LAN bridge still contains an unchecked IPv6 operation")
 

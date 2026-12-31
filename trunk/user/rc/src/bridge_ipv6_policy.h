@@ -4,6 +4,20 @@
 #include <errno.h>
 #include <stddef.h>
 
+#define BRIDGE_IPV6_READ_EINTR_RETRY_LIMIT 8U
+
+/* Bound interruptions while reading a single IPv6 sysctl snapshot. */
+static inline int
+bridge_ipv6_read_retry_eintr(int saved_errno, unsigned int *retry_count)
+{
+    if (!retry_count || saved_errno != EINTR ||
+        *retry_count >= BRIDGE_IPV6_READ_EINTR_RETRY_LIMIT)
+        return 0;
+
+    ++*retry_count;
+    return 1;
+}
+
 typedef int (*bridge_ipv6_control_fn)(const char *ifname, int enable);
 
 /* Validate the entire member list before sysctl writes; stop on first error. */

@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Main product/source baseline: 31c638cf10cf77372fed82579f7a11e5be83225f — fix(wan): restore IPv6 state after bridge rollback. This is the current product/source baseline and live main at this checkpoint.
+- Main product/source baseline: e4cb2d9d734f03b53d045614aa785dff8eaab0d9 — test: align Process lifecycle WAN selector contract. Live main at this checkpoint; bounded IPv6 sysctl read retry is the active next source fix.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,9 +13,9 @@
 
 ## Active task
 
-1. Repair the exact-head Process lifecycle workflow source contract on `31c638cf10cf77372fed82579f7a11e5be83225f`. Run #53021012909 failed in “Verify LAN startup error propagation through PID 1 and LAN restart” at an obsolete assertion for `switch_config_vlan(0)`; the live `full_restart_wan_with_start_status()` correctly calls `switch_config_vlan_with_result(0, &switch_bridge_mode)` and passes that selector into `config_soft_bridge_lan()`.
-2. After the checker correction, inspect the new exact-head Process run and revisit the same-SHA XY-C1 #53021012828 and Wireless DBDC #53021012798 runs. Pending is not PASS and must not block unrelated safe work.
-3. Once the checker passes, continue a distinct bridge-state restoration review without weakening existing fail-closed membership policy.
+1. Complete the bounded EINTR fix in `bridge_ipv6_read_disable_state()`: the `/proc/sys/net/ipv6/conf/<if>/disable_ipv6` reader currently retries `read()` indefinitely when every call is interrupted.
+2. The selected slice adds an eight-retry policy helper in `bridge_ipv6_policy.h`, GNU89 regression cases for the retry limit and non-EINTR errors, and a production source-contract check. Keep the firmware reader fail-closed when the retry budget is exhausted.
+3. Inspect the replacement-SHA WAN route, WAN teardown, Process lifecycle, XY-C1 and Wireless DBDC runs. Pending Actions do not block independent work; exact-SHA MIPS build evidence is required for L3.
 
 ## Verification boundary
 
@@ -31,13 +31,15 @@
 - Exact dde3df374fcc444af6bb4340cc30042a40b35c88: WAN teardown #53019548535 PASS, including sanitizer compile/run and final LAN IPv6 rollback contract. WAN route #53019548076 failed only on stale old test names.
 - Exact fb618da7a3faf5824fd1c6fce0d2b79793fcc9d2: WAN route #53019883920 failed at the final LAN rollback locator because it searched `goto rollback;` in a whitespace-free string.
 - Exact a7783208d5c2bef0960e1f047c7c0191ee1cd9b7: all 10 push-triggered workflows PASS, including WAN route #53020176070 and AI handoff #53020176090.
-- Exact 31c638cf10cf77372fed82579f7a11e5be83225f: 38 push runs observed; 35 completed PASS, Process lifecycle #53021012909 FAILED at its final LAN/WAN integration checker, and XY-C1 #53021012828 plus Wireless DBDC #53021012798 were IN_PROGRESS. WAN route #53021012984, WAN teardown #53021012479 and AI handoff #53021012917 PASS. The Process log traceback is `ValueError: substring not found` at the stale `switch_config_vlan(0)` locator; the actual WAN restart source uses the result-returning selector API.
+- Exact 31c638cf10cf77372fed82579f7a11e5be83225f: 38 push runs observed; 35 completed PASS, Process lifecycle #53021012909 FAILED only at its stale `switch_config_vlan(0)` source locator, then the correction landed in e4cb2d9. WAN route #53021012984, WAN teardown #53021012479 and AI handoff #53021012917 PASS; XY-C1 #53021012828 and Wireless DBDC #53021012798 subsequently completed PASS on exact 31c638.
 - WAN teardown source check and GNU89/ASan/UBSan policy test are confirmed PASS on dde3df.
 - Parent-SHA 66d325c XY-C1 #53016574028: completed/success; Wireless DBDC #53016573961: completed/success. Do not attribute those run states to the current docs/checker SHA.
 - The source fix compiled and passed the shared bridge-membership regression under GNU89 -Wall -Wextra -Werror -fsanitize=address,undefined in Actions. No local checkout is mounted; no local Python run is claimed. Firmware artifact/TRX L3 and hardware L4 remain NOT VERIFIED.
 - Firmware TRX/artifact L3 and physical-router L4 are NOT VERIFIED.
 
 ## Completed work to avoid repeating
+
+- The Process lifecycle LAN/WAN restart contract now asserts the result-returning `switch_config_vlan_with_result(0, &switch_bridge_mode)` call and verifies that the selector is passed to `config_soft_bridge_lan()`. It landed in e4cb2d9; exact Process run #53022722816 was IN_PROGRESS at the last check.
 
 - switch_config_vlan_with_result() returns the bridge selector applied by the hardware. The full WAN restart checks its status and passes the same selector to config_soft_bridge_lan().
 - config_soft_bridge_lan() reads a coherent later NVRAM snapshot and rejects selector mismatch before interface probe or topology mutation.
@@ -49,9 +51,9 @@
 
 ## Exact first action for the next GPT
 
-1. Query the exact new main SHA Process lifecycle run and exact-SHA XY-C1 / Wireless DBDC runs; inspect logs first if Process fails again. Do not count IN_PROGRESS as PASS.
-2. If Process passes, inspect the next distinct LAN/WAN bridge state-restoration defect while preserving the existing fail-closed membership and IPv6 rollback gates.
-3. No local checkout or local C/Python execution is available. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED unless their own exact-source runs/device results prove otherwise.
+1. Check exact-head WAN route and WAN teardown GNU89/ASan/UBSan regression runs for the bounded IPv6 sysctl reader; also resolve Process #53022722816 and inspect the same source SHA's XY-C1 / Wireless DBDC runs.
+2. If any relevant run fails, inspect its first causal log and repair the checker/source as appropriate. Continue a separate safe stability slice rather than waiting on PENDING jobs.
+3. No local checkout or local C/Python execution is available. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED until exact-source Build + TRX + artifact and hardware evidence exist.
 
 ## Mandatory handoff checkpoint
 

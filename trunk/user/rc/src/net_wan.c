@@ -1783,6 +1783,7 @@ bridge_ipv6_read_disable_state(const char *ifname, int *disable_ipv6)
 	char path[128], buffer[16], *end;
 	int path_length, fd, status = 0;
 	ssize_t bytes_read;
+	unsigned int read_eintr_retries = 0;
 	long value;
 
 	if (!ifname || !ifname[0] || !disable_ipv6 ||
@@ -1810,7 +1811,8 @@ bridge_ipv6_read_disable_state(const char *ifname, int *disable_ipv6)
 	do {
 		errno = 0;
 		bytes_read = read(fd, buffer, sizeof(buffer) - 1);
-	} while (bytes_read < 0 && errno == EINTR);
+	} while (bytes_read < 0 &&
+		 bridge_ipv6_read_retry_eintr(errno, &read_eintr_retries));
 	if (bytes_read < 0)
 		status = errno > 0 ? errno : EIO;
 	else if (bytes_read == 0 ||
