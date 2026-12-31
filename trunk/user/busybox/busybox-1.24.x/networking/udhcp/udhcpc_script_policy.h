@@ -95,6 +95,50 @@ udhcpc6_client_id_option_matches(const uint8_t *expected_option,
 	return 1;
 }
 
+/*
+ * Advertise and Reply must carry one Server Identifier and exactly one
+ * Client Identifier matching the DUID sent by this client. Reject duplicate
+ * identity options rather than silently accepting the first occurrence.
+ */
+static inline int
+udhcpc6_message_identity_is_valid(const uint8_t *options, size_t length,
+				  const uint8_t *expected_client_id)
+{
+	const uint8_t *client_id = NULL, *server_id = NULL;
+
+	if (!udhcpc6_option_list_is_well_formed(options, length) ||
+	    !expected_client_id)
+		return 0;
+
+	while (length != 0U) {
+		size_t option_size, payload_length;
+		unsigned int code;
+
+		if (length < 4U)
+			return 0;
+		payload_length = udhcpc6_option_payload_length(options);
+		if (!udhcpc6_option_tlv_size(length, payload_length, &option_size))
+			return 0;
+		code = udhcpc6_option_code_value(options);
+		if (code == 1U) {
+			if (client_id)
+				return 0;
+			client_id = options;
+		} else if (code == 2U) {
+			if (server_id ||
+			    !udhcpc6_duid_payload_is_valid(payload_length))
+				return 0;
+			server_id = options;
+		}
+		options += option_size;
+		length -= option_size;
+	}
+
+	return server_id != NULL &&
+	       udhcpc6_client_id_option_matches(expected_client_id, client_id);
+}
+
+
 static inline int
 udhcpc6_status_code_payload_is_valid(size_t payload_length)
 {

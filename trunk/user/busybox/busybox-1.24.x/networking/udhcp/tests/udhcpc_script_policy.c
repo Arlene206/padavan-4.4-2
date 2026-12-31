@@ -1265,6 +1265,69 @@ test_dhcpv6_status_and_duid_payloads_validate_bounds(void)
 }
 
 static int
+test_dhcpv6_message_identity_requires_unique_server_and_matching_client(void)
+{
+	static const uint8_t expected_client[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t server_id[] = {
+		0, 2, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee
+	};
+	static const uint8_t client_id[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t wrong_client_id[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t valid[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55,
+		0, 2, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee
+	};
+	static const uint8_t missing_server[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t missing_client[] = {
+		0, 2, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee
+	};
+	static const uint8_t duplicate_client[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55,
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55,
+		0, 2, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee
+	};
+	static const uint8_t duplicate_server[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55,
+		0, 2, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee,
+		0, 2, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee
+	};
+	static const uint8_t mismatched_client[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0x22, 0x33, 0x44, 0x55,
+		0, 2, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee
+	};
+	static const uint8_t malformed[] = { 0, 1, 0, 10, 0, 3 };
+
+	CHECK(udhcpc6_message_identity_is_valid(
+		valid, sizeof(valid), expected_client));
+	CHECK(!udhcpc6_message_identity_is_valid(
+		missing_server, sizeof(missing_server), expected_client));
+	CHECK(!udhcpc6_message_identity_is_valid(
+		missing_client, sizeof(missing_client), expected_client));
+	CHECK(!udhcpc6_message_identity_is_valid(
+		duplicate_client, sizeof(duplicate_client), expected_client));
+	CHECK(!udhcpc6_message_identity_is_valid(
+		duplicate_server, sizeof(duplicate_server), expected_client));
+	CHECK(!udhcpc6_message_identity_is_valid(
+		mismatched_client, sizeof(mismatched_client), expected_client));
+	CHECK(!udhcpc6_message_identity_is_valid(
+		malformed, sizeof(malformed), expected_client));
+	CHECK(!udhcpc6_message_identity_is_valid(
+		valid, sizeof(valid), NULL));
+	(void)server_id;
+	(void)client_id;
+	(void)wrong_client_id;
+	return 0;
+}
+
+static int
 test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses(void)
 {
 	CHECK(udhcpc6_address_lifetimes_usable(0U, 0U) == 0);
@@ -1340,6 +1403,7 @@ int main(void)
 	    test_dhcpv6_option_lists_consume_the_exact_span() != 0 ||
 	    test_dhcpv6_status_and_duid_payloads_validate_bounds() != 0 ||
 	    test_dhcpv6_client_id_requires_exact_duid_echo() != 0 ||
+	    test_dhcpv6_message_identity_requires_unique_server_and_matching_client() != 0 ||
 	    test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses() != 0)
 		return 1;
 
