@@ -128,6 +128,37 @@ test_openvpn_legacy_positive_start_failure_is_normalized(void)
 }
 
 static void
+test_openvpn_client_legacy_start_failure_is_normalized(void)
+{
+    int failure_errno = -1;
+
+    assert(vpn_client_openvpn_start_status_normalize(
+        0, EBUSY, &failure_errno) == 0);
+    assert(failure_errno == 0);
+
+    /* Legacy boolean 1 is not EPERM; prefer the errno captured at the call. */
+    assert(vpn_client_openvpn_start_status_normalize(
+        1, EINVAL, &failure_errno) == -1);
+    assert(failure_errno == EINVAL);
+    assert(vpn_client_openvpn_start_status_normalize(
+        1, 0, &failure_errno) == -1);
+    assert(failure_errno == EIO);
+
+    /* Other positive legacy statuses can carry an errno if errno was lost. */
+    assert(vpn_client_openvpn_start_status_normalize(
+        ENOSPC, 0, &failure_errno) == -1);
+    assert(failure_errno == ENOSPC);
+
+    /* Negative RC errors keep their status and captured errno. */
+    assert(vpn_client_openvpn_start_status_normalize(
+        -1, EACCES, &failure_errno) == -1);
+    assert(failure_errno == EACCES);
+    assert(vpn_client_openvpn_start_status_normalize(
+        -1, 0, &failure_errno) == -1);
+    assert(failure_errno == EIO);
+}
+
+static void
 test_unlock_failure_is_returned_after_successful_operations(void)
 {
     assert(vpn_server_restart_first_error(0, -1) == -1);
@@ -404,6 +435,7 @@ main(void)
     test_restart_policy_read_failure_errno_is_preserved();
     test_shared_restore_failure_errno_is_preserved_after_diagnostic();
     test_openvpn_legacy_positive_start_failure_is_normalized();
+    test_openvpn_client_legacy_start_failure_is_normalized();
     test_unlock_failure_is_returned_after_successful_operations();
     test_positive_wait_status_is_not_lost();
     test_wan_restart_failure_blocks_vpn_server_start();

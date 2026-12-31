@@ -586,6 +586,7 @@ start_vpn_client_locked(void)
 	int pppd_scan_error, l2tp_scan_error;
 #if defined(APP_OPENVPN)
 	int openvpn_owner_scan_error = 0;
+	int openvpn_start_status, openvpn_start_errno;
 #endif
 	int pppd_wait_status, pppd_launch_status, pppd_launch_errno;
 	int ap_mode = 0, ap_mode_status, stop_for_ap_mode;
@@ -718,7 +719,15 @@ start_vpn_client_locked(void)
 			return -1;
 		}
 		free(config.pppd_options);
-		return start_openvpn_client();
+		/* Normalize OpenVPN's legacy positive config-failure result. */
+		errno = 0;
+		openvpn_start_status = start_openvpn_client();
+		openvpn_start_errno = errno;
+		openvpn_start_status = vpn_client_openvpn_start_status_normalize(
+			openvpn_start_status, openvpn_start_errno, &saved_errno);
+		if (openvpn_start_status != 0)
+			errno = saved_errno;
+		return openvpn_start_status;
 	}
 #endif
 

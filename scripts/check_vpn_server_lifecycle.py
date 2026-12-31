@@ -569,6 +569,7 @@ callback_test=read("trunk/user/rc/src/tests/vpn_server_callback_policy.c")
 service_start_status=read("trunk/user/rc/src/service_start_status.h")
 client_callback_policy=read("trunk/user/rc/src/vpn_client_callback_policy.h")
 client_callback_test=read("trunk/user/rc/src/tests/vpn_client_callback_policy.c")
+client_restart_policy=read("trunk/user/rc/src/vpn_client_restart_policy.h")
 restart_policy=read("trunk/user/rc/src/vpn_server_restart_policy.h")
 restart_policy_test=read("trunk/user/rc/src/tests/vpn_server_restart_policy.c")
 process_pidfile=read("trunk/user/shared/src/process_pidfile.c")
@@ -1858,6 +1859,20 @@ ordered(client_start,["vpn_server_lifecycle_lock_acquire()",
                       "vpn_server_lifecycle_lock_release(lock_fd)"],"VPN client start")
 require("safe_start_xl2tpd_locked()" in client_start_locked,
         "L2TP client must use the non-recursive locked daemon starter")
+client_openvpn_branch = client_start_locked.split(
+    "if (i_type == 2) {", 1
+)[1].split("#endif", 1)[0]
+client_openvpn_compact = "".join(client_openvpn_branch.split())
+require(
+    "free(config.pppd_options);errno=0;openvpn_start_status=start_openvpn_client();"
+    "openvpn_start_errno=errno;openvpn_start_status="
+    "vpn_client_openvpn_start_status_normalize(openvpn_start_status,"
+    "openvpn_start_errno,&saved_errno);if(openvpn_start_status!=0)"
+    "errno=saved_errno;returnopenvpn_start_status;"
+    in client_openvpn_compact and
+    "vpn_client_openvpn_start_status_normalize" in client_restart_policy and
+    "test_openvpn_client_legacy_start_failure_is_normalized" in restart_policy_test,
+    "OpenVPN client positive configuration failures must normalize to negative RC status and preserve errno")
 client_restart=body(vpn_client,"restart_vpn_client(void)")
 client_restart_locked=body(vpn_client,"restart_vpn_client_locked(void)")
 require('#include "xl2tpd_start_policy.h"' in vpn_client and
