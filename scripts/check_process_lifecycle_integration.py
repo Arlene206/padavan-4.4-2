@@ -6050,6 +6050,37 @@ restore_return_at = restore_defaults_compact.index(
 assert restore_errno_at < restore_log_at < restore_cleanup_at < restore_return_at
 assert router_init.index("nvram_need_commit = nvram_restore_defaults(&nvram_restore_optional_status);") < router_init.index("if (legacy_migration_changed)")
 
+eeprom_gate = router_init.split("eeprom_params_status = get_eeprom_params();", 1)[1].split(
+    "nvram_setup_status =", 1
+)[0]
+eeprom_gate_compact = "".join(eeprom_gate.split())
+assert (
+    "ifeeprom_params_status!=0{inteeprom_params_errno=rc_service_start_status_errno(eeprom_params_status,errno);"
+    'logmessage(LOGNAME,"Routerinitializationstopped:factoryEEPROM/NVRAMpublicationfailed(status=%d)",eeprom_params_status);'
+    "rc_service_lifecycle_restore_errno(eeprom_params_errno);returnINIT_ROUTER_RESULT_FATAL;"
+) in eeprom_gate_compact
+
+for band, wrapper in (("2.4GHz", "2g"), ("5GHz", "5g")):
+    config_call = f"gen_ralink_config_{wrapper}(0)"
+    config_gate = router_init.split("int wireless_config_status = " + config_call, 1)[1]
+    config_gate = config_gate.split("return INIT_ROUTER_RESULT_FATAL;", 1)[0]
+    config_gate_compact = "".join(config_gate.split())
+    assert (
+        "if(wireless_config_status<0){intwireless_config_errno=rc_service_start_status_errno(wireless_config_status,errno);"
+        'logmessage(LOGNAME,"Routerinitializationstopped:failedtogenerate' + band + 'wirelessconfiguration");'
+        "rc_service_lifecycle_restore_errno(wireless_config_errno);"
+    ) in config_gate_compact
+
+commit_gate = router_init.split(
+    "int nvram_commit_status = rc_nvram_commit_if_needed(", 1
+)[1].split("rwfs_mount_status =", 1)[0]
+commit_gate_compact = "".join(commit_gate.split())
+assert (
+    "if(nvram_commit_status<0){intnvram_commit_errno=rc_service_start_status_errno(nvram_commit_status,errno);"
+    'logmessage(LOGNAME,"Routerinitializationstopped:NVRAMdefaultscommitfailed");'
+    "rc_service_lifecycle_restore_errno(nvram_commit_errno);returnINIT_ROUTER_RESULT_FATAL;"
+) in commit_gate_compact
+
 legacy_nvram_policy = (
     root / "trunk/user/rc/src/rc_nvram_legacy_migration_policy.h"
 ).read_text()

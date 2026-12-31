@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve errno at remaining mandatory router configuration gates
+
+- Parent main SHA: `968ec1ceb2eb1619e669b478e29644f589fffea8`. Continued tracing mandatory `init_router()` setup gates after the NVRAM migration/default paths. Factory EEPROM publication, the 2.4/5 GHz generated wireless configuration, and the defaults commit each returned failure directly after a diagnostic; these results can be positive errno or negative errno-style/raw syscall failures, and the outer log could discard the concrete cause.
+- Each gate now snapshots a normalized cause with `rc_service_start_status_errno()`, logs the fatal stage, restores errno, and returns `INIT_ROUTER_RESULT_FATAL`. Wireless config calls are evaluated once and their existing negative-result fatal semantics are unchanged. Added source-contract checks for all four gates (EEPROM, both radios, and commit).
+- Prior exact-head `968ec1ceb2eb1619e669b478e29644f589fffea8` had 12 checker/docs runs queued; this commit's exact-head Actions are pending. No local compilation, firmware/TRX build, or router hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Correct legacy migration source-contract block boundary
 
 - Parent main SHA: `b39dbef6012759ef6181863169860417618d02c5`. Manual compact-source verification caught an assertion boundary typo in the newly added legacy migration contract: the failure errno restore is followed by the closing brace of the local scope before the helper returns. Updated the expected sequence to include that brace. Production code is unchanged.

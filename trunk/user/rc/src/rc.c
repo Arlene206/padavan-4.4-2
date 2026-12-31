@@ -4400,9 +4400,13 @@ init_router(void)
 
 	eeprom_params_status = get_eeprom_params();
 	if (eeprom_params_status != 0) {
+		int eeprom_params_errno = rc_service_start_status_errno(
+			eeprom_params_status, errno);
+
 		logmessage(LOGNAME,
 			   "Router initialization stopped: factory EEPROM/NVRAM publication failed (status=%d)",
 			   eeprom_params_status);
+		rc_service_lifecycle_restore_errno(eeprom_params_errno);
 		return INIT_ROUTER_RESULT_FATAL;
 	}
 
@@ -4420,21 +4424,46 @@ init_router(void)
 
 	init_gpio_leds_buttons();
 
-	if (rc_nvram_commit_if_needed(nvram_need_commit, &rc_nvram_ops, NULL) < 0) {
-		logmessage(LOGNAME, "Router initialization stopped: NVRAM defaults commit failed");
-		return INIT_ROUTER_RESULT_FATAL;
+	{
+		int nvram_commit_status = rc_nvram_commit_if_needed(
+			nvram_need_commit, &rc_nvram_ops, NULL);
+
+		if (nvram_commit_status < 0) {
+			int nvram_commit_errno = rc_service_start_status_errno(
+				nvram_commit_status, errno);
+
+			logmessage(LOGNAME, "Router initialization stopped: NVRAM defaults commit failed");
+			rc_service_lifecycle_restore_errno(nvram_commit_errno);
+			return INIT_ROUTER_RESULT_FATAL;
+		}
 	}
 
 	rwfs_mount_status = mount_rwfs_partition();
 
-	if (gen_ralink_config_2g(0) < 0) {
-		logmessage(LOGNAME, "Router initialization stopped: failed to generate 2.4GHz wireless configuration");
-		return INIT_ROUTER_RESULT_FATAL;
+	{
+		int wireless_config_status = gen_ralink_config_2g(0);
+
+		if (wireless_config_status < 0) {
+			int wireless_config_errno = rc_service_start_status_errno(
+				wireless_config_status, errno);
+
+			logmessage(LOGNAME, "Router initialization stopped: failed to generate 2.4GHz wireless configuration");
+			rc_service_lifecycle_restore_errno(wireless_config_errno);
+			return INIT_ROUTER_RESULT_FATAL;
+		}
 	}
 #if BOARD_HAS_5G_RADIO
-	if (gen_ralink_config_5g(0) < 0) {
-		logmessage(LOGNAME, "Router initialization stopped: failed to generate 5GHz wireless configuration");
-		return INIT_ROUTER_RESULT_FATAL;
+	{
+		int wireless_config_status = gen_ralink_config_5g(0);
+
+		if (wireless_config_status < 0) {
+			int wireless_config_errno = rc_service_start_status_errno(
+				wireless_config_status, errno);
+
+			logmessage(LOGNAME, "Router initialization stopped: failed to generate 5GHz wireless configuration");
+			rc_service_lifecycle_restore_errno(wireless_config_errno);
+			return INIT_ROUTER_RESULT_FATAL;
+		}
 	}
 #endif
 	boot_modules_status = load_wireless_modules();
