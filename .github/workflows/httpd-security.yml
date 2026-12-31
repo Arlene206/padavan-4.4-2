@@ -3747,22 +3747,15 @@ jobs:
           assert "swapoff(dev_dst)" in swapoff
           assert swapoff.index("STORAGE_SWAP_ACTIVE") < swapoff.index("swapoff(dev_dst)")
           cleanup_start = libdisk.index("umount_all_storage(void)")
-          cleanup_end = libdisk.index("try_device_swapoff(", cleanup_start)
+          cleanup_end = libdisk.index("\nint\ntry_device_swapoff", cleanup_start)
           cleanup = libdisk[cleanup_start:cleanup_end]
-          assert "storage_inventory_parse_swaps_header(line)" in cleanup
-          assert "storage_inventory_parse_swap_line(line, swap_path" in cleanup
-          assert "storage_inventory_parse_mount_line(line, devname" in cleanup
-          assert "storage_inventory_complete(swap_read_error" in cleanup
-          assert "storage_inventory_complete(mount_read_error" in cleanup
-          assert "storage_inventory_may_unmount(swapoff_status)" in cleanup
-          assert cleanup.count("ferror(fp)") == 2
-          assert cleanup.count("fclose(fp)") == 2
-          inventory_gate = cleanup.index("storage_inventory_complete(swap_read_error")
-          mount_gate = cleanup.index("storage_inventory_complete(mount_read_error")
-          first_swapoff = cleanup.index("swapoff(swap_entry->path)")
-          swapoff_gate = cleanup.index("storage_inventory_may_unmount(swapoff_status)")
-          first_umount = cleanup.index("umount(mount_entry->mountpoint)")
-          assert inventory_gate < mount_gate < first_swapoff < swapoff_gate < first_umount
+          for marker in ("fopen(PROC_SWAPS_FILE", "fopen(PROC_MOUNTS_FILE", "storage_inventory_parse_swaps_header(line)", "storage_inventory_parse_swap_line(line, swap_path", "storage_inventory_parse_mount_line(line, devname"):
+              assert marker in cleanup
+          assert cleanup.count("ferror(fp)") == cleanup.count("fclose(fp)") == 2
+          assert cleanup.index("storage_inventory_complete(swap_read_error") < cleanup.index("storage_inventory_complete(mount_read_error") < cleanup.index("disk_inventory_fallback_cleanup_is_safe")
+          assert "disk_inventory_swap_source_is_removable_block_device" in cleanup
+          assert "swapoff(" not in cleanup and "umount(" not in cleanup
+          assert "disk_inventory_fallback_cleanup_is_safe" in disk_inventory_policy and "errno = EBUSY;" in disk_inventory_policy
           for function_name in ("mdev_sd_main", "mdev_mmc_main"):
               signature = function_name + "(int argc, char **argv)"
               start = hotplug.index(signature)

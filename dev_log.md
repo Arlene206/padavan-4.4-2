@@ -1,3 +1,9 @@
+## 2026-12-31 — Close the second stale storage fallback checker
+
+- HTTPD #52868754666 on `ff7aa650101b96986199e6365336d846ef607419` passed the updated safe-eject assertion at step 27, then failed at step 30 because a separate storage-swap checker still demanded `umount_all_storage()` invoke `swapoff()` and `umount()`. The same SHA's workflow-size guard #52868754693 found the previous edit 37 bytes over the 486,400-byte limit.
+- Replace the stale step-30 assertions with complete inventory/open/read/close checks, removable-swap classification, the verification-only fallback helper, and proof that the generic function has no destructive calls. Compact the block to restore size headroom.
+- No production source change or firmware validation claim in this checker-only repair. Parent main SHA: `ff7aa650101b96986199e6365336d846ef607419`; exact-head Actions are pending.
+
 ## 2026-12-30 — Keep PPP ECP disable aliases RC-owned
 
 - Source review of bundled pppd found the ECP option table was not yet covered by the custom-text policy: `noecp` and `-ecp` both write `ecp_protent.enabled_flag`. The protocol is currently shipped as an inert stub (`enabled_flag` 0 and NULL negotiation callbacks), so this is a preventive/future-enable guard, not a claim of an active ECP downgrade path.
