@@ -1,10 +1,11 @@
-## Latest continuation handoff — 2026-12-31 (Restore test fixture after clean-boot preflight test)
+## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN preflight + handoff-log rotation)
 
-- Parent `main`: `a2c7a2aa2f3582caf635a8c34a5f0cc887644a81`; this atomic commit restores `$OPTIONS` after the clean-boot no-directory assertion, before subsequent fixture cases (result SHA: THIS COMMIT).
-- Exact-head `a2c7a2aa2f3582caf635a8c34a5f0cc887644a81`: the new clean-boot preflight assertion passed, confirming no `/tmp/ppp` dependency or side effect. The test then failed later because the deliberately deleted temporary directory was not recreated before writing the next test's options file. The harness now recreates it only after the no-directory assertions.
-- No production source change; rerun PPPoE-MWAN and WAN teardown suite on the new SHA. No full firmware or router validation claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` stays `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: confirm PPPoE, VPN, IPv6 and WAN-route exact-head regressions, then continue the next independent PPP lifecycle edge.
+- Latest product-source commit: `a2c7a2aa2f3582caf635a8c34a5f0cc887644a81`; the follow-up test-only commit is `df7e5de97028af4cd1096d66860defe7a9c2e5ab`. Exact-head tests for df7e5: WAN interface teardown PASS; MiniUPnP network/text and 802.1x PASS; WAN route, IPv6 service-type, PPPoE-MWAN and Process lifecycle were still running at last poll. AI handoff failed only because root dev_log contained 121 entries; this commit archives its oldest 100 without rewriting.
+- Current PPPoE-MWAN changes: C checks regular/executable `/usr/sbin/pppd` and (for non-L2TP multi-WAN) `/usr/bin/mwan.sh`, then invokes `mwan.sh --rc-lifecycle-locked --preflight` before killing old PPPD or rotating callback generation. The shell read-only mode checks required applets + PPPD, exits before requiring RC's deferred `/tmp/ppp`, NVRAM reads, interface changes and cleanup. Normal startup still checks private directory; cleanup-only remains independent.
+- Clean-boot regression now removes the synthetic options dir, verifies preflight neither requires nor creates it, and restores the test fixture for following cases. Parent Actions on `a2c7a2a` found the missing fixture restoration; the fix is `df7e5de`.
+- No new exact-head run is implied by this archive-only commit. Recheck the exact SHA after push. Review any failed PPPoE/VPN/IPv6/WAN-route source checks via job logs. Full firmware/TRX or router hardware validation is not claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
+- Next code audit candidate: review whether PPPoE-MWAN partial-start rollback's broad `kill_services("pppd")` can stop unrelated VPN-client PPP sessions; compare to `vpn_client.c::stop_vpn_client_ppp()` which targets the dedicated `/var/run/ppp-vpnc.pid`. Do not change behavior until ownership/lock semantics and pidfile/argv2 support are confirmed.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
