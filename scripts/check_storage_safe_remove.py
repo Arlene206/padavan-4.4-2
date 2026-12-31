@@ -2392,9 +2392,7 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
         # transaction. The C wrapper validates the selector and listener policy
         # before delegating one locked restart rather than duplicating that flow.
         compact_restart = "".join(restart_body.split())
-        read_call = (
-            'service_enabled_mode_status("vlmcsd", "vlmcsd_enable", &enabled);'
-        )
+        read_call = 'service_enabled_mode_status("vlmcsd","vlmcsd_enable",&enabled);'
         require(
             "intenabled=0;intconfig_status;" in compact_restart and
             read_call in compact_restart and
