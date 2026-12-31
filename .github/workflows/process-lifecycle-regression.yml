@@ -2237,19 +2237,37 @@ jobs:
           rollback_end = source.index("ppp_wan_multiwan_start_rollback(void *context)", rollback_start)
           rollback_stop = source[rollback_start:rollback_end]
           rollback_stop_compact = "".join(rollback_stop.split())
-          assert "intstop_status,cleanup_status,cleanup_errno;" in rollback_stop_compact
-          assert rollback_stop_compact.index("errno=0;") < rollback_stop_compact.index(
-              'cleanup_status=eval("/usr/bin/mwan.sh","--rc-lifecycle-locked","--cleanup");'
-          ) < rollback_stop_compact.index(
-              "cleanup_errno=rc_service_eval_failure_errno(cleanup_status,errno);"
+          assert "intstop_status,route_cleanup_status,route_cleanup_errno;" in rollback_stop_compact
+          assert "intcleanup_status,cleanup_errno;" in rollback_stop_compact
+          stop_call = rollback_stop_compact.index("stop_status=kill_services(services,5,1);")
+          route_cleanup = rollback_stop_compact.index(
+              'route_cleanup_status=eval("/usr/bin/detect.sh","--cleanup-only");'
           )
+          route_normalize = rollback_stop_compact.index(
+              "route_cleanup_errno=rc_service_eval_failure_errno(route_cleanup_status,errno);"
+          )
+          cleanup_eval = rollback_stop_compact.index(
+              'cleanup_status=eval("/usr/bin/mwan.sh","--rc-lifecycle-locked","--cleanup");',
+              route_cleanup,
+          )
+          cleanup_normalize = rollback_stop_compact.index(
+              "cleanup_errno=rc_service_eval_failure_errno(cleanup_status,errno);",
+              cleanup_eval,
+          )
+          assert stop_call < route_cleanup < route_normalize < cleanup_eval < cleanup_normalize
+          assert rollback_stop_compact.index("if(stop_status!=0)returnstop_status;") < route_cleanup
           assert (
-              'logmessage(LOGNAME,"Multi-WANcleanupcommandfailed'
+              'logmessage(LOGNAME,"Multi-WANroute/firewallcleanupfailed'
+              '(wait_status=%d,errno=%d)",route_cleanup_status,route_cleanup_errno);'
+          ) in rollback_stop_compact
+          assert (
+              'logmessage(LOGNAME,"Multi-WANmacvlan/credentialcleanupfailed'
               '(wait_status=%d,errno=%d)",cleanup_status,cleanup_errno);'
           ) in rollback_stop_compact
-          assert rollback_stop_compact.index("errno=cleanup_errno;") < rollback_stop_compact.index(
-              "returncleanup_errno;"
-          )
+          route_return = rollback_stop_compact.index("returnroute_cleanup_errno;")
+          cleanup_return = rollback_stop_compact.index("returncleanup_errno;")
+          assert rollback_stop_compact.index("errno=route_cleanup_errno;") < route_return < cleanup_return
+          assert rollback_stop_compact.index("errno=cleanup_errno;") < cleanup_return
           assert "returncleanup_status;" not in rollback_stop_compact
           assert "test_multiwan_cleanup_eval_wait_status_is_errno_normalized" in status_test
           print("PPP stable sidecar lock and atomic generation publication contract: PASS")

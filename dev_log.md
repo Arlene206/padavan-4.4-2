@@ -1,3 +1,7 @@
+## 2026-12-31 — refresh Process PPP rollback contract
+
+- Updated Process inline source checks for the new two-phase rollback: stop PPPD, normalize detector route/firewall cleanup, then attempt interface cleanup and preserve the first error. Parent failure was only a stale assertion; callback state C regression passed.
+
 ## 2026-12-31 — fix PPPoE rollback checker substring collision
 
 - PPPoE regression passed. WAN-route source checker matched `cleanup_status = eval(` inside `route_cleanup_status = eval(`; start the second search after the detector cleanup argument. Production code unchanged; exact-SHA Actions will revalidate.

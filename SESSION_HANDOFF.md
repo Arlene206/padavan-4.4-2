@@ -1,10 +1,9 @@
-## 2026-12-31 — latest continuation: fix PPPoE rollback source-contract offset
+## 2026-12-31 — latest continuation: update Process rollback contract for two-phase cleanup
 
-- Parent main SHA: `e6e4345b54093409c88b1a149399696d62f34aa7`. The new PPPoE-MWAN cleanup-only regression passed in Actions, proving owned routes/firewall state is removed with invalid NVRAM/br0 while unrelated selectors/tables remain. WAN route-status then failed only in the source checker: `cleanup_status = eval(` matched the suffix of `route_cleanup_status = eval(`, so the cleanup ordering check compared the same call to itself.
-- Corrected the checker to find interface/credential cleanup only after the detector cleanup argument. Production C/shell tests passed before that source-contract step.
-- Exact first action: inspect this correction's PPPoE-MWAN / WAN-route / XY-C1 Actions and the still-running Process inventory and firmware workflows; repair log-backed failures, then resume independent WAN lifecycle review.
-- e6e4345b54093409c88b1a149399696d62f34aa7: PPPoE lifecycle #52980340111 PASS; WAN route #52980340085 failed at this checker false negative; HTTPD #52980339932, AI handoff #52980340129, VPN #52980339888, IPv6 #52980339917, PPP option #52980340150, MiniUPnP NFQUEUE #52980340151 and select #52980340265 PASS. Process #52980339886, NVRAM #52980339878 and XY-C1 #52980340110 pending at last poll.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local test/build or router L3/L4 claim.
+- Main parent SHA: `aefb41a2252709fdac3b3c7dda512f795da1de89`. The PPPoE cleanup-only shell regression passed (#52980340111), and the WAN-route false-negative source assertion is corrected in `aefb41a2252709fdac3b3c7dda512f795da1de89`. Two additional stale inline CI contracts were exposed on parent `e6e4345`: XY-C1's shared PPPoE checker had the same substring-collision failure, while Process lifecycle's embedded Python still required the old one-cleanup declaration and ignored route/firewall cleanup. Updating the shared checker fixes the former; this commit updates the Process assertion to enforce kill → detector cleanup → interface cleanup, normalized errors, both diagnostics and first-error precedence.
+- On `e6e4345`, Process job also compiled and passed the PPP callback stable-lock/atomic-generation C test before its obsolete inline assertion. No production C compilation failure was observed.
+- Exact first action: inspect new Process lifecycle, WAN route, PPPoE-MWAN, XY-C1 and HTTPD Actions; fix only failures confirmed by their logs. Then continue WAN/PPPoE production review.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local test/build or hardware router L3/L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 
