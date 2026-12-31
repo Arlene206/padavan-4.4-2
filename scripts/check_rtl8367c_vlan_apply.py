@@ -416,13 +416,13 @@ for token in (
 
 vlan_wrapper = function_body(lan_rc, "switch_config_vlan(int first_call)")
 vlan_wrapper_compact = "".join(vlan_wrapper.split())
-assert "return switch_config_vlan_internal(first_call,NULL);" in vlan_wrapper_compact
+assert "returnswitch_config_vlan_internal(first_call,NULL);" in vlan_wrapper_compact
 
 result_wrapper = function_body(
     lan_rc, "switch_config_vlan_with_result(int first_call, int *bridge_mode_out)"
 )
 result_wrapper_compact = "".join(result_wrapper.split())
-assert "return switch_config_vlan_internal(first_call,bridge_mode_out);" in result_wrapper_compact
+assert "returnswitch_config_vlan_internal(first_call,bridge_mode_out);" in result_wrapper_compact
 
 # The public entry points delegate to the shared implementation; inspect the
 # internal function because it owns the snapshot and hardware-apply sequence.
