@@ -992,6 +992,20 @@ start_udpxy_locked(char *wan_ifname)
 		);
 #endif
 
+	/*
+	 * Option parsing/config preparation follows the first authorization
+	 * check. Revalidate immediately before exec so a concurrent firewall
+	 * or mode revocation cannot launch a stale-authorized relay.
+	 */
+	listener_status = services_protected_listener_start_status("UDPXY");
+	if (listener_status != 0) {
+		errno = listener_status;
+		logmessage(LOGNAME,
+			   "refusing %s launch after runtime listener authorization was revoked (status=%d)",
+			   process_name, listener_status);
+		return listener_status;
+	}
+
 	launch_status = rc_service_eval_failure_errno(launch_status, errno);
 	launch_status = iptv_proxy_confirm_started(process_name, launch_status);
 	if (launch_status != 0) {
@@ -1761,6 +1775,20 @@ start_xupnpd_locked(char *wan_ifname)
 		errno = EBUSY;
 		logmessage(LOGNAME, "xupnpd appeared before launch; refusing duplicate startup");
 		return EBUSY;
+	}
+
+	/*
+	 * Config staging and directory publication can take long enough for
+	 * runtime firewall/mode authorization to be revoked. Recheck at the
+	 * launch boundary while still holding the IPTV lifecycle lock.
+	 */
+	listener_status = services_protected_listener_start_status("XUPnPD");
+	if (listener_status != 0) {
+		errno = listener_status;
+		logmessage(LOGNAME,
+			   "refusing xupnpd launch after runtime listener authorization was revoked (status=%d)",
+			   listener_status);
+		return listener_status;
 	}
 
 	errno = 0;

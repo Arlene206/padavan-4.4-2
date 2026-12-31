@@ -222,6 +222,44 @@ assert "test_protected_listener_live_mode_gate_requires_containment" in (
 )
 assert 'services_protected_listener_start_status("UDPXY")' in NET
 assert 'services_protected_listener_start_status("XUPnPD")' in NET
+
+# Config staging happens after the first gate; require a fresh authorization
+# read at each launch boundary while the proxy lifecycle lock is still held.
+udpxy_start = body(NET, "start_udpxy_locked(char *wan_ifname)")
+udpxy_gates = [
+    index for index in range(len(udpxy_start))
+    if udpxy_start.startswith('services_protected_listener_start_status("UDPXY")', index)
+]
+assert len(udpxy_gates) == 2
+udpxy_final_gate = udpxy_gates[-1]
+udpxy_launch = min(
+    index for marker in ('eval("/usr/sbin/udpxy"', 'eval("/usr/bin/msd_lite"')
+    if (index := udpxy_start.find(marker)) >= 0
+)
+assert udpxy_gates[0] < udpxy_start.index("iptv_proxy_process_presence(")
+assert udpxy_start.index('"udpxy_clients"') < udpxy_final_gate
+assert udpxy_start.index('"udpxy_renew_period"') < udpxy_final_gate
+assert "msd_lite_config_publish(" not in udpxy_start or \\
+    udpxy_start.index("msd_lite_config_publish(") < udpxy_final_gate
+assert udpxy_final_gate < udpxy_launch
+assert "refusing %s launch after runtime listener authorization was revoked" in udpxy_start
+
+xupnpd_start = body(NET, "start_xupnpd_locked(char *wan_ifname)")
+xupnpd_gates = [
+    index for index in range(len(xupnpd_start))
+    if xupnpd_start.startswith('services_protected_listener_start_status("XUPnPD")', index)
+]
+assert len(xupnpd_gates) == 2
+xupnpd_final_gate = xupnpd_gates[-1]
+xupnpd_final_scan = xupnpd_start.rindex("xupnpd_process_presence(NULL, &scan_error)")
+xupnpd_launch = min(
+    index for marker in ('eval("/usr/bin/xupnpd")', 'system("/usr/bin/xupnpd &")')
+    if (index := xupnpd_start.find(marker)) >= 0
+)
+assert xupnpd_gates[0] < xupnpd_start.index("xupnpd_process_presence(")
+assert xupnpd_final_scan < xupnpd_final_gate < xupnpd_launch
+assert "refusing xupnpd launch after runtime listener authorization was revoked" in xupnpd_start
+
 protected_array_start = SERVICES.index(
     "services_protected_listener_boot_stop_functions[] = {"
 )
