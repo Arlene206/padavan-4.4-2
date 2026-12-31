@@ -1,12 +1,10 @@
-## Latest continuation handoff — 2026-12-31 (Repair PPPoE preflight regression fixture)
+## Latest continuation handoff — 2026-12-31 (Remove orphaned duplicate from PPPoE-MWAN lifecycle test)
 
-- Parent `673a8c8237cad70108beab8f985a968f04e7c1ce`; this atomic test-only correction repairs a malformed splice between the new line-injected-username preflight case and the pre-existing normal invalid-peer-count test.
-- Exact-head WAN interface teardown run `52928020303` on `673a8c8237cad70108beab8f985a968f04e7c1ce`: clean-boot, successful read-only config preflight, missing-applet fail-closed, missing/non-regular PPPD, all eight checked NVRAM failure-preservation cases, and invalid peer-count preflight all passed. The next test failed because the test file contained `export TEST_USER=[ ...` due a malformed replacement boundary. Replaced the entire region with three separate, syntactically complete tests: invalid peer count preflight; line-injected username preflight; original normal invalid peer-count regression.
-- No production C/shell code changed in this correction. Check exact-head PPPoE-MWAN, WAN interface teardown, WAN route, IPv6, HTTPD, VPN, AI handoff and XY-C1 Actions for this commit. Previous `673a8c8237cad70108beab8f985a968f04e7c1ce` also had several unrelated jobs still queued/in progress.
-- Current product fix remains the expanded read-only `mwan.sh --preflight` validating applets, PPPD, all eight checked NVRAM values, peer/VLAN bounds, credential quoting, MTU/MRU and parent MAC before RC's stop/fence; it exits before requiring the deferred `/tmp/ppp` directory or mutating existing interfaces/options.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
-- Next: verify the repaired shell suite and source checker, then continue a distinct lifecycle audit. No full firmware/TRX or physical router result is claimed.
-
+- Parent `bb007d8df9895bdfa0121dee479097e1d5eab42c`; this atomic test correction removes an accidental duplicate copy of the final PPPoE-MWAN lifecycle-test section. The duplicate began with an orphaned `invalid\\nplugin bad'` fragment after the complete credential-cleanup test and left an unmatched single quote at end-of-file.
+- Exact-head push Actions on parent `bb007d8df9895bdfa0121dee479097e1d5eab42c`: six failures all stopped at the same `trunk/user/pppoe/tests/mwan_lifecycle.sh:498` unmatched-quote EOF (`WAN interface teardown #52928185576`, `WAN DHCP callback #52928185551`, `PPPoE multi-WAN #52928185465`, `IPv6 service-type #52928185479`, `WAN route #52928185440`, `XY-C1 #52928185475`). No independent product failure was reported by those jobs; XY-C1 firmware Build/TRX/artifact steps were skipped. AI handoff #52928185595, Process inventory #52928185497, 802.1x and all triggered MiniUPnP jobs passed.
+- The real line-injected-username preflight regression already exists once at lines 378–386; the trailing duplicate of that and the following VLAN/sync/symlink/non-regular cleanup tests has been removed. No production code changed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Next: inspect exact-head push Actions for THIS COMMIT and resolve any remaining distinct failures. Once the test suite is green, continue a separate PPPoE-MWAN lifecycle edge without re-auditing the completed configuration preflight. No local shell suite, firmware/TRX or physical-router result is claimed.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

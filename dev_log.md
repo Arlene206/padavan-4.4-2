@@ -1,3 +1,10 @@
+## 2026-12-31 — Remove orphaned duplicate PPPoE-MWAN lifecycle test tail
+
+- Parent `bb007d8df9895bdfa0121dee479097e1d5eab42c`; atomic shell-test + handoff/log correction: THIS COMMIT.
+- Exact-head push Actions for parent `bb007d8df9895bdfa0121dee479097e1d5eab42c` had six failing jobs, all blocked by the same malformed trailing duplicate in `trunk/user/pppoe/tests/mwan_lifecycle.sh`: Bash reported an unmatched single quote at EOF (line 498). The earlier repaired username-preflight case already existed correctly at lines 378–386; the entire duplicate tail from its orphaned `invalid\\nplugin bad'` fragment through EOF was redundant.
+- Removed only that duplicate tail. This leaves one copy of the invalid-count, unsafe-credential, VLAN, sync identity, symlink and non-regular credential cleanup cases; no production code changed.
+- Parent AI handoff #52928185595, Process inventory #52928185497, 802.1x and all triggered MiniUPnP jobs passed. WAN teardown #52928185576, WAN DHCP #52928185551, PPPoE #52928185465, IPv6 #52928185479, WAN route #52928185440 and XY-C1 #52928185475 all failed at the shared shell EOF; XY-C1 Build/TRX/artifact remained skipped. Run exact-head Actions for THIS COMMIT. No local shell suite, firmware/TRX or router test is claimed.
+
 ## 2026-12-31 — Repair malformed preflight regression insertion
 
 - Parent `673a8c8237cad70108beab8f985a968f04e7c1ce`; atomic shell-test and handoff correction: THIS COMMIT.
