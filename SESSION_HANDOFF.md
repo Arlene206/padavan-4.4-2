@@ -1,3 +1,11 @@
+## 2026-12-31 — latest continuation: complete WINS configuration-generation alignment
+
+- WINS consistency fix is on main at `fc0438cf82f464a51dea9983e561f61451b28b53`: `start_wins()` revalidates `wins_enable` after both serialization locks and passes that exact value to the smb.conf header renderer and nmbd transition. The exported writer remains ABI-compatible through its checked-read wrapper.
+- Exact-head verification for `fc0438cf82f464a51dea9983e561f61451b28b53`: Samba share configuration stability #52977041458 PASS (including source contract and Samba host regressions); workflow-size guard #52977041488 PASS; AI handoff contract #52977041509 PASS; Process lifecycle inventory #52977041522 PASS. The separate Process inventory/lifecycle fail-closed regression #52977041390 and XY-C1 Firmware Validation #52977041435 were still IN_PROGRESS at last inspection.
+- Prior ttyd regression checker fix is in `dd3e47949d4e089812c74274ddd9fa1103c28c1b`; it updates the expected shell success marker. The preceding exact-head run failed only on that stale marker, while the ttyd shell regression itself passed.
+- Exact first action: inspect logs/results for #52977041390 and #52977041435. Repair only a concrete failure; while either remains pending, continue independent RC lifecycle and WAN/PPPoE review. Verify every new commit on its exact SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local compile, firmware/TRX result, XY-C1 L3 or physical-router L4 is claimed.
+
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 
 - Parent main SHA: `5e84f74ed8ab26e87cecd9dd063a4fc27e575f0f`. The exact-head Process inventory and lifecycle fail-closed run #52976242592 failed only in the Python source checker after the ttyd shell regression itself passed: `check_ttyd()` still required the pre-lock-release success marker. The separate Process lifecycle inventory run #52976242693 passed; XY-C1 Firmware Validation #52976242671 and USB storage hotplug #52976242653 were still running at the last poll.

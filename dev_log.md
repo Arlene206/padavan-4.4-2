@@ -1,3 +1,9 @@
+## 2026-12-31 — validate WINS snapshot and smb.conf/daemon generation
+
+- Commit `fc0438cf82f464a51dea9983e561f61451b28b53` fixed the WINS enable TOCTOU between startup's early check, smb.conf generation, and nmbd start/reload by revalidating after account/config serialization and passing one captured value to the renderer.
+- Exact-SHA CI: Samba share configuration stability #52977041458 PASS; Actions workflow-size guard #52977041488 PASS; AI handoff #52977041509 PASS; Process lifecycle inventory #52977041522 PASS. Process inventory/lifecycle fail-closed #52977041390 and XY-C1 firmware workflow #52977041435 were IN_PROGRESS at the time of recording.
+- No local compile, firmware/TRX build, or router hardware validation is claimed.
+
 ## 2026-12-31 — bind WINS daemon transition to its locked configuration snapshot
 
 - Parent main SHA: `dd3e47949d4e089812c74274ddd9fa1103c28c1b`. `start_wins()` keeps its initial disabled fast path, then revalidates `wins_enable` after acquiring both the account and Samba configuration locks. A failed locked read aborts closed; a value that became disabled exits without publishing or starting/reloading nmbd.
