@@ -61,7 +61,7 @@ nvram() {
   if [ "$1" = get_snapshot_checked ]; then
     [ "$2" = "--" ] || return 1
     shift 2
-    [ "$#" -gt 0 ] || return 1
+    [ "$#" -gt 0 ] && [ "$#" -le 16 ] || return 1
     printf '%s\n' "$*" >> "$TEST_SNAPSHOT_LOG"
     ald_snapshot_output=
     for ald_snapshot_key do
@@ -1537,7 +1537,7 @@ start_ald || { echo "FAIL: duplicate start returned failure" >&2; exit 1; }
 [ ! -e "$TEST_ARG_LOG" ] && [ "$TEST_TERM_COUNT" -eq 0 ] &&
 [ "$TEST_KILL_COUNT" -eq 0 ] &&
 [ "$(command cat "$TEST_SNAPSHOT_LOG")" = "aliyundrive_enable ald_host ald_port" ] || {
-  echo "FAIL: duplicate start launched, stopped, or read credentials for an existing daemon" >&2; exit 1;
+  echo "FAIL: duplicate start launched or stopped an existing daemon, or read credentials" >&2; exit 1;
 }
 
 # A disabled start request must use the same checked stop path.

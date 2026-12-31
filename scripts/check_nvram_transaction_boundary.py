@@ -216,6 +216,16 @@ def run() -> int:
     cli_workflow = cli_workflow_path.read_text(encoding="utf-8", errors="replace")
 
     cli_main = extract_function(cli_source, "main")
+    cli_snapshot = extract_function(cli_source, "nvram_cli_get_snapshot_checked")
+    snapshot_limit_match = re.search(
+        r"#define\\s+NVRAM_CLI_SNAPSHOT_MAX_FIELDS\\s+(\\d+)U?",
+        cli_policy,
+    )
+    if not snapshot_limit_match or int(snapshot_limit_match.group(1)) < 13:
+        failures.append("NVRAM CLI snapshot bound must support a thirteen-key service configuration")
+    if ("nvram_cli_snapshot_count_valid(count)" not in cli_snapshot or
+        "NVRAM_CLI_SNAPSHOT_MAX_FIELDS" not in cli_source):
+        failures.append("NVRAM CLI snapshot command must enforce the tested bounded field count")
     try:
         legacy_get = cli_main.index('if (!strcmp(*argv, "get"))')
         checked_start = cli_main.index('else if (!strcmp(*argv, "get_checked"))', legacy_get)
@@ -237,6 +247,17 @@ def run() -> int:
     except ValueError as error:
         failures.append("NVRAM CLI checked-get source contract: " + str(error))
 
+    for marker in (
+        "nvram_cli_snapshot_count_valid(size_t count)",
+        "count <= NVRAM_CLI_SNAPSHOT_MAX_FIELDS",
+    ):
+        if marker not in cli_policy:
+            failures.append("NVRAM CLI snapshot count policy is missing " + marker)
+    for marker in ("test_snapshot_count_policy_allows_complete_service_transactions",
+                   "test_snapshot_base64_supports_the_maximum_field_count",
+                   "NVRAM checked transaction snapshot count boundary: PASS"):
+        if marker not in cli_test:
+            failures.append("NVRAM CLI snapshot count regression is missing " + marker)
     for marker in ("nvram_cli_get_error_status", "api_status == 0 || api_status == 1",
                    "saved_errno > 0", "return EIO"):
         if marker not in cli_policy:

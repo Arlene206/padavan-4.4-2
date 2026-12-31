@@ -5,6 +5,15 @@
 #include <errno.h>
 #include <string.h>
 
+/* The largest current service startup transaction captures thirteen keys. */
+#define NVRAM_CLI_SNAPSHOT_MAX_FIELDS 16U
+
+static inline int
+nvram_cli_snapshot_count_valid(size_t count)
+{
+    return count > 0 && count <= NVRAM_CLI_SNAPSHOT_MAX_FIELDS;
+}
+
 /*
  * NVRAM profile and show buffers can contain Wi-Fi, VPN and administrator
  * credentials. Volatile stores prevent the compiler from removing the wipe.

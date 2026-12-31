@@ -292,7 +292,6 @@ done:
 }
 
 
-#define NVRAM_CLI_SNAPSHOT_MAX_FIELDS 8
 #define NVRAM_CLI_SNAPSHOT_OUTPUT_CAPACITY \
     (NVRAM_CLI_SNAPSHOT_MAX_FIELDS * \
      (((NVRAM_MAX_VALUE_LEN - 1 + 2) / 3) * 4) + \
@@ -343,7 +342,7 @@ nvram_cli_get_snapshot_checked(const char *const names[], size_t count)
     memset(&transaction, 0, sizeof(transaction));
     result = -1;
 
-    if (!names || count == 0 || count > NVRAM_CLI_SNAPSHOT_MAX_FIELDS) {
+    if (!names || !nvram_cli_snapshot_count_valid(count)) {
         errno = (count > NVRAM_CLI_SNAPSHOT_MAX_FIELDS) ? E2BIG : EINVAL;
         goto done;
     }

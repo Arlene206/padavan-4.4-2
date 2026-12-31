@@ -413,6 +413,40 @@ static int test_snapshot_rejects_truncation_and_clears_outputs(void)
     return 1;
 }
 
+static int test_snapshot_count_policy_allows_complete_service_transactions(void)
+{
+    CHECK(!nvram_cli_snapshot_count_valid(0));
+    CHECK(nvram_cli_snapshot_count_valid(1));
+    CHECK(nvram_cli_snapshot_count_valid(8));
+    CHECK(nvram_cli_snapshot_count_valid(13));
+    CHECK(nvram_cli_snapshot_count_valid(NVRAM_CLI_SNAPSHOT_MAX_FIELDS));
+    CHECK(!nvram_cli_snapshot_count_valid(NVRAM_CLI_SNAPSHOT_MAX_FIELDS + 1));
+    return 1;
+}
+
+static int test_snapshot_base64_supports_the_maximum_field_count(void)
+{
+    const char *values[NVRAM_CLI_SNAPSHOT_MAX_FIELDS];
+    char encoded[256];
+    size_t i;
+    size_t separators;
+
+    for (i = 0; i < NVRAM_CLI_SNAPSHOT_MAX_FIELDS; ++i)
+        values[i] = "field";
+    memset(encoded, 0xa5, sizeof(encoded));
+    CHECK(nvram_cli_snapshot_encode(values,
+                                    NVRAM_CLI_SNAPSHOT_MAX_FIELDS,
+                                    encoded, sizeof(encoded)) == 0);
+    separators = 0;
+    for (i = 0; encoded[i] != '\\0'; ++i) {
+        if (encoded[i] == ':')
+            ++separators;
+    }
+    CHECK(separators == NVRAM_CLI_SNAPSHOT_MAX_FIELDS - 1);
+    CHECK(encoded[0] != ':' && encoded[strlen(encoded) - 1] != ':');
+    return 1;
+}
+
 static int test_snapshot_base64_preserves_values_and_empty_fields(void)
 {
     const char *values[5];
@@ -457,6 +491,8 @@ int main(void)
         !test_snapshot_begin_failure_does_not_end() ||
         !test_snapshot_end_failure_discards_values() ||
         !test_snapshot_rejects_truncation_and_clears_outputs() ||
+        !test_snapshot_count_policy_allows_complete_service_transactions() ||
+        !test_snapshot_base64_supports_the_maximum_field_count() ||
         !test_snapshot_base64_preserves_values_and_empty_fields() ||
         !test_snapshot_base64_rejects_small_output())
         return 1;
@@ -464,6 +500,7 @@ int main(void)
     puts("NVRAM CLI sensitive-buffer erasure: PASS");
     puts("NVRAM CLI assignment and checked-get policy: PASS");
     puts("NVRAM restore table-key allowlist: PASS");
+    puts("NVRAM checked transaction snapshot count boundary: PASS");
     puts("NVRAM checked transaction snapshot and Base64 framing: PASS");
     return 0;
 }
