@@ -230,10 +230,19 @@ firewall_close = firewall_restart_compact.index(
     "services_set_vpn_server_runtime_start_allowed(0);"
 )
 firewall_restore = firewall_restart_compact.index("restart_firewall_rules(&router_mode)")
-firewall_grant = firewall_restart_compact.index(
-    "services_set_vpn_server_runtime_start_allowed(router_mode==1&&firewall_status==0);"
+firewall_revoke_status = firewall_restart_compact.index(
+    "vpn_revoke_status=services_set_vpn_server_runtime_start_allowed(0);"
 )
-assert firewall_close < firewall_restore < firewall_grant
+firewall_revoke_errno = firewall_restart_compact.index(
+    "vpn_revoke_errno=rc_service_start_status_errno(vpn_revoke_status,errno);",
+    firewall_revoke_status,
+)
+firewall_grant = firewall_restart_compact.index(
+    "vpn_grant_status=services_set_vpn_server_runtime_start_allowed(router_mode==1&&firewall_status==0&&vpn_revoke_status==0);"
+)
+assert firewall_close < firewall_revoke_status < firewall_revoke_errno < firewall_restore < firewall_grant
+assert "vpn_revoke_status,rc_first_service_start_status(" in firewall_restart_compact
+assert "if(vpn_revoke_status!=0)errno=vpn_revoke_errno;" in firewall_restart_compact
 
 locked_restart = body(SERVICES_EX, "restart_firewall_locked(void)")
 locked_restart_compact = compact(locked_restart)
@@ -241,10 +250,15 @@ locked_close = locked_restart_compact.index(
     "services_set_vpn_server_runtime_start_allowed(0);"
 )
 locked_restore = locked_restart_compact.index("restart_firewall_rules(&router_mode)")
-locked_grant = locked_restart_compact.index(
-    "services_set_vpn_server_runtime_start_allowed(router_mode==1&&firewall_status==0);"
+locked_revoke = locked_restart_compact.index(
+    "vpn_revoke_status=services_set_vpn_server_runtime_start_allowed(0);"
 )
-assert locked_close < locked_restore < locked_grant
+locked_grant = locked_restart_compact.index(
+    "vpn_grant_status=services_set_vpn_server_runtime_start_allowed(router_mode==1&&firewall_status==0&&vpn_revoke_status==0);"
+)
+assert locked_close < locked_revoke < locked_restore < locked_grant
+assert "return rc_first_service_start_status(" not in locked_restart_compact
+assert "status=rc_first_service_start_status(" in locked_restart_compact
 
 protected_gate = body(SERVICES, "services_protected_listener_start_status(const char *service_name)")
 assert "get_ap_mode_status(&is_ap_mode)" in protected_gate

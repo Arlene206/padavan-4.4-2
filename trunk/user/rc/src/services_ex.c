@@ -4323,6 +4323,9 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	int upnp_status;
 	int upnp_errno = 0;
 	int saved_errno = 0;
+	int vpn_revoke_status = 0, vpn_revoke_errno = 0;
+	int vpn_grant_status = 0, vpn_grant_errno = 0;
+	int firewall_errno = 0;
 	int status;
 	int is_ap_mode = 0;
 	int mode_status, mode_errno = 0;
@@ -4350,7 +4353,10 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	if (mode_status != 0 || !router_mode) {
 		/* Close both listener gates before mode-denial containment. */
 		services_set_upnp_runtime_start_allowed(0);
-		services_set_vpn_server_runtime_start_allowed(0);
+		errno = 0;
+		vpn_revoke_status = services_set_vpn_server_runtime_start_allowed(0);
+		vpn_revoke_errno = rc_service_start_status_errno(
+			vpn_revoke_status, errno);
 		if (mode_status != 0)
 			logmessage(LOGNAME,
 				   "cannot verify AP/router mode during UPnP firewall restart (status=%d errno=%d); attempting containment",
@@ -4370,9 +4376,15 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 				   "UPnP containment failed while router mode was denied or unreadable (status=%d)",
 				   upnp_status);
 		status = rc_service_start_status_with_errno(
-			firewall_status, upnp_status, upnp_errno);
+			firewall_status, vpn_revoke_status, vpn_revoke_errno);
+		status = rc_service_start_status_with_errno(
+			status, upnp_status, upnp_errno);
 		if (firewall_status != 0)
 			errno = saved_errno;
+		else if (vpn_revoke_status != 0)
+			errno = vpn_revoke_errno;
+		else if (upnp_status != 0)
+			errno = upnp_errno;
 		return miniupnpd_lifecycle_lock_finish(
 			lock_fd, status, "firewall restart mode preflight");
 	}
@@ -4393,12 +4405,19 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 
 	/* Suppress new remote listeners until the ruleset is fully restored. */
 	services_set_upnp_runtime_start_allowed(0);
-	services_set_vpn_server_runtime_start_allowed(0);
+	errno = 0;
+	vpn_revoke_status = services_set_vpn_server_runtime_start_allowed(0);
+	vpn_revoke_errno = rc_service_start_status_errno(
+		vpn_revoke_status, errno);
+	errno = 0;
 	firewall_status = restart_firewall_rules(&router_mode);
+	firewall_errno = rc_service_start_status_errno(firewall_status, errno);
 	services_set_upnp_runtime_start_allowed(
 		router_mode == 1 && firewall_status == 0);
-	services_set_vpn_server_runtime_start_allowed(
-		router_mode == 1 && firewall_status == 0);
+	errno = 0;
+	vpn_grant_status = services_set_vpn_server_runtime_start_allowed(
+		router_mode == 1 && firewall_status == 0 && vpn_revoke_status == 0);
+	vpn_grant_errno = rc_service_start_status_errno(vpn_grant_status, errno);
 	if (firewall_rules_status_out)
 		*firewall_rules_status_out = firewall_status;
 	if (firewall_status != 0)
@@ -4413,10 +4432,18 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 			logmessage(LOGNAME,
 				   "UPnP containment failed after AP/unknown-mode firewall refresh (status=%d)",
 				   upnp_status);
-		status = rc_service_start_status_with_errno(
-			firewall_status, upnp_status, upnp_errno);
-		if (firewall_status != 0)
-			errno = saved_errno;
+		status = rc_first_service_start_status(
+			vpn_revoke_status, rc_first_service_start_status(
+				firewall_status, rc_first_service_start_status(
+					vpn_grant_status, upnp_status)));
+		if (vpn_revoke_status != 0)
+			errno = vpn_revoke_errno;
+		else if (firewall_status != 0)
+			errno = firewall_errno;
+		else if (vpn_grant_status != 0)
+			errno = vpn_grant_errno;
+		else if (upnp_status != 0)
+			errno = upnp_errno;
 		return miniupnpd_lifecycle_lock_finish(
 			lock_fd, status, "firewall restart");
 	}
@@ -4429,12 +4456,21 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 			   "UPnP forward refresh incomplete after firewall restart (status=%d)",
 			   upnp_status);
 
-	if (firewall_status != 0) {
+	if (firewall_status != 0)
 		logmessage(LOGNAME, "Firewall rule refresh incomplete (status=%d)",
 			   firewall_status);
-		errno = saved_errno;
-	}
-	status = rc_first_service_start_status(firewall_status, upnp_status);
+	status = rc_first_service_start_status(
+		vpn_revoke_status, rc_first_service_start_status(
+			firewall_status, rc_first_service_start_status(
+				vpn_grant_status, upnp_status)));
+	if (vpn_revoke_status != 0)
+		errno = vpn_revoke_errno;
+	else if (firewall_status != 0)
+		errno = firewall_errno;
+	else if (vpn_grant_status != 0)
+		errno = vpn_grant_errno;
+	else if (upnp_status != 0)
+		errno = upnp_errno;
 	return miniupnpd_lifecycle_lock_finish(
 		lock_fd, status, "firewall restart");
 }
@@ -4482,18 +4518,44 @@ static int
 restart_firewall_locked(void)
 {
 	int router_mode = 0;
-	int firewall_status;
+	int firewall_status, firewall_errno = 0;
+	int vpn_revoke_status, vpn_revoke_errno;
+	int vpn_grant_status, vpn_grant_errno;
+	int upnp_status, upnp_errno;
+	int status;
 
 	/* Suppress new remote listeners until the ruleset is fully restored. */
 	services_set_upnp_runtime_start_allowed(0);
-	services_set_vpn_server_runtime_start_allowed(0);
+	errno = 0;
+	vpn_revoke_status = services_set_vpn_server_runtime_start_allowed(0);
+	vpn_revoke_errno = rc_service_start_status_errno(
+		vpn_revoke_status, errno);
+	errno = 0;
 	firewall_status = restart_firewall_rules(&router_mode);
+	firewall_errno = rc_service_start_status_errno(firewall_status, errno);
 	services_set_upnp_runtime_start_allowed(
 		router_mode == 1 && firewall_status == 0);
-	services_set_vpn_server_runtime_start_allowed(
-		router_mode == 1 && firewall_status == 0);
-	return rc_upnp_restart_after_firewall_locked(
+	errno = 0;
+	vpn_grant_status = services_set_vpn_server_runtime_start_allowed(
+		router_mode == 1 && firewall_status == 0 && vpn_revoke_status == 0);
+	vpn_grant_errno = rc_service_start_status_errno(vpn_grant_status, errno);
+	errno = 0;
+	upnp_status = rc_upnp_restart_after_firewall_locked(
 		firewall_status, router_mode, start_upnp_locked);
+	upnp_errno = rc_service_start_status_errno(upnp_status, errno);
+	status = rc_first_service_start_status(
+		vpn_revoke_status, rc_first_service_start_status(
+			firewall_status, rc_first_service_start_status(
+				vpn_grant_status, upnp_status)));
+	if (vpn_revoke_status != 0)
+		errno = vpn_revoke_errno;
+	else if (firewall_status != 0)
+		errno = firewall_errno;
+	else if (vpn_grant_status != 0)
+		errno = vpn_grant_errno;
+	else if (upnp_status != 0)
+		errno = upnp_errno;
+	return status;
 }
 
 int
