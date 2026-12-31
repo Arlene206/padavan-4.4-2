@@ -26,6 +26,7 @@ fi
 umask 077
 LC_ALL=C
 export LC_ALL
+MWAN_INTERFACE_ALIAS_PREFIX=padavan-pppoe-mwan-v1:
 MWAN_STATUS=0
 
 mwan_log() { logger -t MWAN "$*" >/dev/null 2>&1 || :; }
@@ -129,8 +130,111 @@ mwan_command_available() {
 	return 127
 }
 
-# macvlan1..macvlan255 are reserved by this PPPoE-MWAN helper. Scan the full
-# namespace so count reductions cannot orphan interfaces from old settings.
+# Names are not ownership. Require the kernel-reported link kind before
+# inspecting the versioned helper alias or a bounded legacy PPP association.
+mwan_interface_is_macvlan() {
+	mwan_interface_check_name="$1"
+	mwan_interface_details="$(ip -d link show dev "$mwan_interface_check_name" 2>/dev/null)" || return 1
+	case "$mwan_interface_details" in
+		*'
+    macvlan mode '*) return 0 ;;
+	esac
+	return 1
+}
+
+# Older releases did not tag links. A legacy link is accepted only when the
+# root/effective-uid-owned private options file names this exact interface.
+mwan_legacy_interface_options_match() {
+	mwan_legacy_interface="$1"
+	mwan_legacy_index="$2"
+	case "$mwan_legacy_index" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$mwan_legacy_index" -ge 1 ] && [ "$mwan_legacy_index" -le 255 ] || return 1
+	mwan_legacy_unit=$((mwan_legacy_index - 1))
+	mwan_legacy_file="/tmp/ppp/options.wan$mwan_legacy_unit"
+
+	if [ -L /tmp/ppp ] || [ ! -d /tmp/ppp ] || [ ! -O /tmp/ppp ]; then
+		return 1
+	fi
+	if mwan_legacy_directory_mode="$(stat -c '%a' /tmp/ppp 2>/dev/null)"; then :; else
+		return 1
+	fi
+	case "$mwan_legacy_directory_mode" in ''|*[!01234567]*) return 1 ;; esac
+	[ $((0$mwan_legacy_directory_mode & 022)) -eq 0 ] || return 1
+
+	if [ -L "$mwan_legacy_file" ] || [ ! -f "$mwan_legacy_file" ] ||
+	   [ ! -O "$mwan_legacy_file" ]; then
+		return 1
+	fi
+	if mwan_legacy_metadata="$(stat -c '%a %h %s' "$mwan_legacy_file" 2>/dev/null)"; then :; else
+		return 1
+	fi
+	case "$mwan_legacy_metadata" in ''|*[!0123456789\ ]*) return 1 ;; esac
+	IFS=' ' read -r mwan_legacy_file_mode mwan_legacy_file_links mwan_legacy_file_size mwan_legacy_extra <<EOF
+$mwan_legacy_metadata
+EOF
+	[ -z "$mwan_legacy_extra" ] || return 1
+	case "$mwan_legacy_file_mode" in ''|*[!01234567]*) return 1 ;; esac
+	case "$mwan_legacy_file_links$mwan_legacy_file_size" in *[!0123456789]*) return 1 ;; esac
+	[ "$mwan_legacy_file_links" -eq 1 ] || return 1
+	[ "$mwan_legacy_file_size" -gt 0 ] && [ "$mwan_legacy_file_size" -le 4096 ] || return 1
+	[ $((0$mwan_legacy_file_mode & 077)) -eq 0 ] || return 1
+
+	mwan_legacy_line_count=0
+	mwan_legacy_nic_count=0
+	mwan_legacy_line=
+	while IFS= read -r mwan_legacy_line || [ -n "$mwan_legacy_line" ]; do
+		mwan_legacy_line_count=$((mwan_legacy_line_count + 1))
+		[ "$mwan_legacy_line_count" -le 64 ] || return 1
+		case "$mwan_legacy_line" in
+			nic-*)
+				mwan_legacy_nic_count=$((mwan_legacy_nic_count + 1))
+				[ "$mwan_legacy_line" = "nic-$mwan_legacy_interface" ] || return 1
+				;;
+		esac
+	done < "$mwan_legacy_file"
+	[ "$mwan_legacy_nic_count" -eq 1 ]
+}
+
+mwan_interface_owned_by_helper() {
+	mwan_owned_name="$1"
+	mwan_owned_index="$2"
+	mwan_interface_is_macvlan "$mwan_owned_name" || return 1
+	mwan_owned_alias_path="/sys/class/net/$mwan_owned_name/ifalias"
+	[ -r "$mwan_owned_alias_path" ] || return 1
+	if mwan_owned_alias="$(cat "$mwan_owned_alias_path")"; then :; else
+		return 1
+	fi
+	[ "$mwan_owned_alias" = "$MWAN_INTERFACE_ALIAS_PREFIX$mwan_owned_name" ] && return 0
+	[ -z "$mwan_owned_alias" ] || return 1
+	mwan_legacy_interface_options_match "$mwan_owned_name" "$mwan_owned_index"
+}
+
+# This runs in read-only RC preflight, before PPPD is stopped. Any unverified
+# reserved name blocks teardown rather than being reclaimed speculatively.
+mwan_preflight_reserved_interfaces() {
+	[ -d /sys/class/net ] || {
+		mwan_fail 1 "cannot inspect reserved interface names: /sys/class/net"
+		return 1
+	}
+	mwan_preflight_index=1
+	while [ "$mwan_preflight_index" -le 255 ]; do
+		mwan_preflight_name="macvlan$mwan_preflight_index"
+		if [ -e "/sys/class/net/$mwan_preflight_name" ] ||
+		   [ -L "/sys/class/net/$mwan_preflight_name" ]; then
+			if mwan_interface_owned_by_helper "$mwan_preflight_name" "$mwan_preflight_index"; then
+				:
+			else
+				mwan_fail 1 "reserved interface name is occupied by an unverified device: $mwan_preflight_name"
+				return 1
+			fi
+		fi
+		mwan_preflight_index=$((mwan_preflight_index + 1))
+	done
+	return 0
+}
+
+# Scan the full namespace after PPPD shutdown. Remove only exact helper-owned
+# devices; preserve any foreign, non-macvlan, or unverifiable name collision.
 mwan_cleanup_interfaces() {
 	[ -d /sys/class/net ] || {
 		mwan_fail 1 "cannot inspect network interface inventory: /sys/class/net"
@@ -140,7 +244,8 @@ mwan_cleanup_interfaces() {
 	mwan_cleanup_index=1
 	while [ "$mwan_cleanup_index" -le 255 ]; do
 		mwan_cleanup_name="macvlan$mwan_cleanup_index"
-		if [ -d "/sys/class/net/$mwan_cleanup_name" ]; then
+		if [ -e "/sys/class/net/$mwan_cleanup_name" ] ||
+		   [ -L "/sys/class/net/$mwan_cleanup_name" ]; then
 			mwan_cleanup_found=1
 			break
 		fi
@@ -148,28 +253,52 @@ mwan_cleanup_interfaces() {
 	done
 	[ "$mwan_cleanup_found" -eq 1 ] || return 0
 	if mwan_command_available ip; then :; else
-		mwan_fail 127 "required command not found: ip (macvlan cleanup)"
-		return "$MWAN_STATUS"
+		mwan_cleanup_rc=$?
+		mwan_fail "$mwan_cleanup_rc" "required command not found: ip (macvlan cleanup)"
+		return "$mwan_cleanup_rc"
 	fi
+
 	mwan_cleanup_status=0
 	mwan_cleanup_index=1
 	while [ "$mwan_cleanup_index" -le 255 ]; do
 		mwan_cleanup_name="macvlan$mwan_cleanup_index"
-		if [ -d "/sys/class/net/$mwan_cleanup_name" ]; then
-			if ip link del "$mwan_cleanup_name" >/dev/null 2>&1; then
-				:
-			else
-				mwan_cleanup_rc=$?
-				# Ignore disappearance races only when sysfs confirms absence.
-				if [ -d "/sys/class/net/$mwan_cleanup_name" ]; then
-					mwan_fail "$mwan_cleanup_rc" "cannot remove $mwan_cleanup_name"
-					[ "$mwan_cleanup_status" -ne 0 ] || mwan_cleanup_status=$mwan_cleanup_rc
+		if [ -e "/sys/class/net/$mwan_cleanup_name" ] ||
+		   [ -L "/sys/class/net/$mwan_cleanup_name" ]; then
+			if mwan_interface_owned_by_helper "$mwan_cleanup_name" "$mwan_cleanup_index"; then
+				if ip link del "$mwan_cleanup_name" >/dev/null 2>&1; then
+					:
+				else
+					mwan_cleanup_rc=$?
+					# Ignore disappearance races only when sysfs confirms absence.
+					if [ -e "/sys/class/net/$mwan_cleanup_name" ] ||
+					   [ -L "/sys/class/net/$mwan_cleanup_name" ]; then
+						mwan_fail "$mwan_cleanup_rc" "cannot remove owned interface $mwan_cleanup_name"
+						[ "$mwan_cleanup_status" -ne 0 ] || mwan_cleanup_status=$mwan_cleanup_rc
+					fi
 				fi
+			else
+				mwan_fail 1 "preserving $mwan_cleanup_name: PPPoE-MWAN ownership not verified"
+				[ "$mwan_cleanup_status" -ne 0 ] || mwan_cleanup_status=1
 			fi
 		fi
 		mwan_cleanup_index=$((mwan_cleanup_index + 1))
 	done
 	return "$mwan_cleanup_status"
+}
+
+# Close the cleanup-to-create race: no selected name may have reappeared.
+mwan_reserved_slots_clear() {
+	mwan_slot_index=1
+	while [ "$mwan_slot_index" -le "$PPP_COUNT" ]; do
+		mwan_slot_name="macvlan$mwan_slot_index"
+		if [ -e "/sys/class/net/$mwan_slot_name" ] ||
+		   [ -L "/sys/class/net/$mwan_slot_name" ]; then
+			mwan_fail 1 "reserved PPP interface slot remains occupied after cleanup: $mwan_slot_name"
+			return 1
+		fi
+		mwan_slot_index=$((mwan_slot_index + 1))
+	done
+	return 0
 }
 
 # Remove stale credential-bearing PPP options files after every PPPD has stopped.
@@ -221,7 +350,7 @@ if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then
 	exit "$MWAN_STATUS"
 fi
 
-for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do
+for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat; do
 	if mwan_command_available "$mwan_command"; then :; else
 		mwan_die 127 "required command not found: $mwan_command"
 	fi
@@ -298,6 +427,11 @@ case "$base_mac" in
 	*) mwan_die 2 "invalid base MAC address for $ethname" ;;
 esac
 
+# Validate the full reserved namespace before RC stops existing PPPD sessions.
+if mwan_preflight_reserved_interfaces; then :; else
+	mwan_die "$MWAN_STATUS" "reserved PPPoE-MWAN interface preflight failed"
+fi
+
 # RC invokes this mode while existing PPP sessions are still preserved. Validate
 # checked NVRAM inputs and the parent interface without changing runtime state.
 if [ "$MWAN_PREFLIGHT_ONLY" -eq 1 ]; then
@@ -319,6 +453,9 @@ mwan_cleanup_options_files || :
 if [ "$MWAN_STATUS" -ne 0 ]; then
 	mwan_die "$MWAN_STATUS" "cannot reconcile old PPPoE-MWAN runtime state"
 fi
+if mwan_reserved_slots_clear; then :; else
+	mwan_die "$MWAN_STATUS" "requested PPPoE-MWAN interface slots are not empty after cleanup"
+fi
 
 base_mac_suffix=$((0x${base_mac##*:}))
 mac_suffix_value=16
@@ -330,6 +467,28 @@ while [ "$i" -le "$PPP_COUNT" ]; do
 	if ip link add link "$ethname" "$macvlan" type macvlan; then :; else
 		mwan_rc=$?
 		mwan_fail "$mwan_rc" "ip link add $macvlan"
+		i=$((i + 1))
+		continue
+	fi
+	mwan_alias_path="/sys/class/net/$macvlan/ifalias"
+	mwan_expected_alias="$MWAN_INTERFACE_ALIAS_PREFIX$macvlan"
+	if printf '%s\n' "$mwan_expected_alias" > "$mwan_alias_path" &&
+	   mwan_actual_alias="$(cat "$mwan_alias_path")" &&
+	   [ "$mwan_actual_alias" = "$mwan_expected_alias" ]; then
+		:
+	else
+		mwan_rc=$?
+		[ "$mwan_rc" -ne 0 ] || mwan_rc=1
+		mwan_fail "$mwan_rc" "cannot verify ownership tag for newly created $macvlan"
+		# This exact interface was created by the immediately preceding add.
+		if ip link del "$macvlan" >/dev/null 2>&1; then
+			:
+		else
+			mwan_cleanup_rc=$?
+			if [ -e "/sys/class/net/$macvlan" ] || [ -L "/sys/class/net/$macvlan" ]; then
+				mwan_fail "$mwan_cleanup_rc" "cannot remove untagged newly created $macvlan"
+			fi
+		fi
 		i=$((i + 1))
 		continue
 	fi

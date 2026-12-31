@@ -1,3 +1,12 @@
+## 2026-12-31 — PPPoE-MWAN reserved-name ownership and collision gates
+
+- Parent 39f64126c39813693671927e8e3f1f0f411c392e; result SHA: THIS COMMIT. Updated trunk/user/pppoe/mwan.sh, trunk/user/pppoe/tests/mwan_lifecycle.sh, scripts/check_pppoe_mwan_status.py, SESSION_HANDOFF.md and dev_log.md.
+- Removed name-only deletion. Cleanup now confirms Linux link kind with ip -d link show, then accepts only an exact versioned ifalias or an untagged legacy macvlan with a bounded, effective-UID-owned, non-symlink, single-link PPP options file, private mode, and exactly one matching nic-macvlanN line. Foreign aliases, non-macvlan links and unproven names remain untouched.
+- Added read-only reserved-name ownership preflight before RC stops existing PPPD sessions, plus a second configured-slot-empty check after cleanup and immediately before any new link creation. New links receive and read back the ownership alias before ifconfig or PPPD; failed tagging rolls back only the link just created.
+- Added lifecycle coverage for tagged/legacy ownership, foreign/mismatched/insecure/unrelated devices, read-only preflight, post-cleanup name recreation, and failed alias readback. Existing no-active-PPP-peer regression remains required by the source checker; no route-policy source was changed.
+- Local shell tests: NOT RUN (no local checkout/runtime). Exact-head PPPoE, WAN route and XY-C1 Actions are the next validation boundary. No target firmware/TRX build or hardware result is claimed.
+- Next: inspect exact-SHA Actions; fix any failure based on job logs. Then audit partial-start rollback when a tagged link later encounters MAC/up, options publication, or PPPD launch failure, ensuring PPPD is fenced/stopped before owned links and credential files are removed.
+
 ## 2026-12-31 (UTC) — continuation status
 
 PPPoE-MWAN ownership patch is NOT present on main at fcdd8d10594dc51216d076399f71c31bf2aee2f0; no source/test commit is claimed. Resume with the bounded macvlan ownership change: ifalias parent marker, secure legacy options-file proof, reserved-name preflight, post-cleanup empty-slot gate, foreign-device preservation, and no-usable-PPP-peer route regression.

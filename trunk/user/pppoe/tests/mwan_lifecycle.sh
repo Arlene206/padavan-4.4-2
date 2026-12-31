@@ -33,19 +33,40 @@ MOCK
 cat > "$BIN/ip" <<'MOCK'
 #!/bin/sh
 printf 'ip %s\n' "$*" >> "$LOG"
+if [ "$1" = -d ] && [ "$2" = link ] && [ "$3" = show ] && [ "$4" = dev ]; then
+  name=$5
+  [ -d "$SYS_NET/$name" ] || exit 36
+  if [ "$(cat "$SYS_NET/$name/kind" 2>/dev/null)" = macvlan ]; then
+    printf '7: %s@eth3: <BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state UP\n    link/ether aa:bb:cc:dd:ee:12 brd ff:ff:ff:ff:ff:ff\n    macvlan mode bridge\n' "$name"
+  else
+    printf '7: %s: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN\n    link/ether aa:bb:cc:dd:ee:12 brd ff:ff:ff:ff:ff:ff\n' "$name"
+  fi
+  exit 0
+fi
 if [ "$1" = link ] && [ "$2" = del ]; then
-  [ "${FAIL_IP_DELETE:-}" != "$3" ] || exit 33
+  [ "$FAIL_IP_DELETE" != "$3" ] || exit 33
+  rm -f "$SYS_NET/$3/ifalias" "$SYS_NET/$3/kind"
   rmdir "$SYS_NET/$3" 2>/dev/null || exit 34
+  if [ "$RECREATE_RESERVED_AFTER_DELETE" = "$3" ]; then
+    mkdir "$SYS_NET/macvlan1" || exit 37
+    printf 'ethernet\n' > "$SYS_NET/macvlan1/kind"
+    : > "$SYS_NET/macvlan1/ifalias"
+  fi
   exit 0
 fi
 if [ "$1" = link ] && [ "$2" = add ]; then
-  [ "${FAIL_IP_ADD:-}" != "$5" ] || exit 31
+  [ "$FAIL_IP_ADD" != "$5" ] || exit 31
   mkdir "$SYS_NET/$5" || exit 35
+  printf 'macvlan\n' > "$SYS_NET/$5/kind"
+  if [ "$FAIL_IFALIAS" != "$5" ]; then
+    : > "$SYS_NET/$5/ifalias"
+  else
+    ln -s /dev/null "$SYS_NET/$5/ifalias"
+  fi
   exit 0
 fi
 exit 0
-MOCK
-cat > "$BIN/ifconfig" <<'MOCK'
+MOCKcat > "$BIN/ifconfig" <<'MOCK'
 #!/bin/sh
 printf 'ifconfig %s\n' "$*" >> "$LOG"
 [ "${FAIL_IFCONFIG:-}" != "$1:$2" ] || exit 32
@@ -82,9 +103,31 @@ reset() {
   rm -rf "$SYS_NET"/macvlan*
   printf 'aa:bb:cc:dd:ee:ff\n' > "$SYS_NET/eth3/address"
   : > "$LOG"; : > "$NVRAM_LOG"
-  unset FAIL_NVRAM FAIL_NVRAM_STATUS FAIL_IP_ADD FAIL_IP_DELETE FAIL_IFCONFIG FAIL_PPPD_FILE || true
+  unset FAIL_NVRAM FAIL_NVRAM_STATUS FAIL_IP_ADD FAIL_IP_DELETE FAIL_IFCONFIG FAIL_PPPD_FILE FAIL_IFALIAS RECREATE_RESERVED_AFTER_DELETE || true
   export TEST_SYNC=0 TEST_PPP_NUM=2 TEST_VLAN_ENABLE=0 TEST_VLAN_ID=35 TEST_IPV6CP=1
   export TEST_USER=normal-user TEST_PASS=normal-pass TEST_MTU=1492 TEST_MRU=1492
+}
+fixture_macvlan() {
+  fixture_name=$1
+  mkdir -p "$SYS_NET/$fixture_name"
+  printf 'macvlan\n' > "$SYS_NET/$fixture_name/kind"
+  : > "$SYS_NET/$fixture_name/ifalias"
+}
+fixture_other_link() {
+  fixture_name=$1
+  mkdir -p "$SYS_NET/$fixture_name"
+  printf 'ethernet\n' > "$SYS_NET/$fixture_name/kind"
+  : > "$SYS_NET/$fixture_name/ifalias"
+}
+fixture_owned_macvlan() {
+  fixture_macvlan "$1"
+  printf 'padavan-pppoe-mwan-v1:%s\n' "$1" > "$SYS_NET/$1/ifalias"
+}
+fixture_legacy_options() {
+  fixture_name=$1
+  fixture_unit=$2
+  printf 'nic-%s\n' "$fixture_name" > "$OPTIONS/options.wan$fixture_unit"
+  chmod 600 "$OPTIONS/options.wan$fixture_unit"
 }
 run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 1 "$TEST_IPV6CP"; RC=$?; set -e; }
 run_cleanup() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked --cleanup; RC=$?; set -e; }
@@ -127,11 +170,12 @@ echo 'PPPoE-MWAN read-only configuration preflight works before the private PPP 
 # RC's read-only configuration preflight may read NVRAM and the parent MAC,
 # but must preserve existing interfaces, options, and runtime state.
 reset
-mkdir -p "$SYS_NET/macvlan7"
+fixture_owned_macvlan macvlan7
 printf '%s\n' 'preserve-preflight-state' > "$OPTIONS/options.wan7"
 run_preflight
 [ "$RC" -eq 0 ] || fail "read-only preflight returned $RC"
-[ ! -s "$LOG" ] || fail "read-only preflight ran network or launch commands"
+! grep -Eq '^ip link (add|del) |^ifconfig |^pppd ' "$LOG" || fail "read-only preflight changed network or launched PPPD"
+grep -Fq 'ip -d link show dev macvlan7' "$LOG" || fail "read-only preflight skipped reserved-name ownership inspection"
 [ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_READS" ] || fail "read-only preflight did not validate all checked NVRAM inputs"
 [ -d "$SYS_NET/macvlan7" ] || fail "read-only preflight removed an existing interface"
 [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-preflight-state' ] || fail "read-only preflight removed existing PPP options"
@@ -144,7 +188,7 @@ mkdir -p "$SYS_NET/macvlan7"
 printf '%s\n' 'preserve-missing-applet-state' > "$OPTIONS/options.wan7"
 PREFLIGHT_BIN="$T/preflight-bin"
 mkdir -p "$PREFLIGHT_BIN"
-for preflight_command in ip ifconfig cat awk chmod mv rm; do
+for preflight_command in ip ifconfig cat awk chmod mv rm stat; do
   if [ "$preflight_command" = ip ] || [ "$preflight_command" = ifconfig ]; then
     preflight_source="$BIN/$preflight_command"
   else
@@ -163,7 +207,7 @@ echo 'PPPoE-MWAN preflight-only mode rejects missing required applets before sta
 
 # An absent PPPD must be rejected before NVRAM reads or stale-session cleanup.
 reset
-mkdir -p "$SYS_NET/macvlan7"
+fixture_owned_macvlan macvlan7
 printf '%s\n' 'preserve-old-session' > "$OPTIONS/options.wan7"
 mv "$BIN/pppd" "$BIN/pppd.disabled"
 run
@@ -235,8 +279,15 @@ run_with_path "$T/empty-path-component:$BIN:$HOST_PATH:"
 echo 'PPPoE-MWAN resolves every PATH component with a trailing empty entry: PASS'
 
 reset
-mkdir -p "$SYS_NET/macvlan3" "$SYS_NET/macvlan4" "$SYS_NET/macvlan5" "$SYS_NET/macvlan255"
-printf '%s\n' 'stale-password' > "$OPTIONS/options.wan254"
+fixture_macvlan macvlan3
+fixture_legacy_options macvlan3 2
+fixture_macvlan macvlan4
+fixture_legacy_options macvlan4 3
+fixture_macvlan macvlan5
+fixture_legacy_options macvlan5 4
+fixture_owned_macvlan macvlan255
+fixture_legacy_options macvlan255 254
+printf '%s\n' 'stale-password' >> "$OPTIONS/options.wan254"
 printf '%s\n' 'interrupted-password' > "$OPTIONS/.options.wan254.98765"
 export TEST_PPP_NUM=2
 run
@@ -253,9 +304,12 @@ last_delete=$(grep -n '^ip link del ' "$LOG" | tail -n 1 | cut -d: -f1)
 echo 'PPPoE-MWAN removes stale high-index interfaces when PPP count shrinks: PASS'
 
 reset
-mkdir -p "$SYS_NET/macvlan7" "$SYS_NET/macvlan255"
+fixture_owned_macvlan macvlan7
+fixture_macvlan macvlan255
+fixture_legacy_options macvlan255 254
 printf '%s\n' 'password-to-remove' > "$OPTIONS/options.wan0"
 printf '%s\n' 'password-to-remove-high-index' > "$OPTIONS/options.wan255"
+printf '%s\n' 'password-to-remove-legacy-high-index' >> "$OPTIONS/options.wan254"
 printf '%s\n' 'interrupted-password' > "$OPTIONS/.options.wan254.4242"
 printf '%s\n' 'preserve symlink target' > "$T/options-target"
 ln -s "$T/options-target" "$OPTIONS/options.wan1"
@@ -274,7 +328,8 @@ run_cleanup
 echo 'PPPoE-MWAN cleanup-only mode removes interfaces and stopped PPP credentials without NVRAM or PPPD: PASS'
 
 reset
-mkdir -p "$SYS_NET/macvlan7" "$SYS_NET/macvlan255"
+fixture_owned_macvlan macvlan7
+fixture_owned_macvlan macvlan255
 export FAIL_IP_DELETE=macvlan7
 run
 [ "$RC" -eq 33 ] || fail "macvlan cleanup failure status $RC"
@@ -283,6 +338,121 @@ run
 ! grep -q '^ip link add ' "$LOG" || fail "new interface created after cleanup failure"
 ! grep -q '^pppd file ' "$LOG" || fail "PPPD launched after cleanup failure"
 echo 'PPPoE-MWAN fails closed on stale interface deletion errors: PASS'
+
+# A private, exact nic association preserves clean-boot legacy sessions in preflight.
+reset
+fixture_macvlan macvlan9
+fixture_legacy_options macvlan9 8
+run_preflight
+[ "$RC" -eq 0 ] || fail "private exact legacy association failed read-only preflight"
+[ -d "$SYS_NET/macvlan9" ] && [ -f "$OPTIONS/options.wan8" ] || fail "legacy preflight changed existing session state"
+! grep -Eq '^ip link (add|del) |^ifconfig |^pppd ' "$LOG" || fail "legacy preflight performed a mutating command"
+echo 'PPPoE-MWAN read-only preflight accepts a private exact legacy macvlan association: PASS'
+
+# A foreign alias blocks RC teardown even if a same-index file is present.
+reset
+fixture_macvlan macvlan10
+printf 'foreign-owner\n' > "$SYS_NET/macvlan10/ifalias"
+fixture_legacy_options macvlan10 9
+run_preflight
+[ "$RC" -ne 0 ] && [ -d "$SYS_NET/macvlan10" ] || fail "preflight accepted a foreign alias collision"
+! grep -Eq '^ip link (add|del) |^ifconfig |^pppd ' "$LOG" || fail "foreign collision preflight changed live state"
+echo 'PPPoE-MWAN preflight preserves and rejects foreign interface aliases: PASS'
+
+# A non-macvlan link at a reserved name is never accepted as a legacy device.
+reset
+fixture_other_link macvlan11
+fixture_legacy_options macvlan11 10
+run_preflight
+[ "$RC" -ne 0 ] && [ -d "$SYS_NET/macvlan11" ] || fail "preflight accepted a non-macvlan collision"
+! grep -Eq '^ip link (add|del) |^ifconfig |^pppd ' "$LOG" || fail "non-macvlan preflight changed live state"
+echo 'PPPoE-MWAN preflight rejects non-macvlan reserved-name collisions: PASS'
+
+# A reserved name can reappear after the cleanup scan; it must not be reused.
+reset
+fixture_owned_macvlan macvlan7
+export TEST_PPP_NUM=2 RECREATE_RESERVED_AFTER_DELETE=macvlan7
+run
+[ "$RC" -ne 0 ] || fail "startup ignored a reserved slot recreated after cleanup"
+[ -d "$SYS_NET/macvlan1" ] || fail "post-cleanup collision fixture was not recreated"
+! grep -q '^ip link add ' "$LOG" || fail "new interfaces were added after the slot collision"
+! grep -q '^ifconfig ' "$LOG" || fail "interface was configured after the slot collision"
+! grep -q '^pppd file ' "$LOG" || fail "PPPD launched after the slot collision"
+echo 'PPPoE-MWAN checks configured slots again after old-interface cleanup: PASS'
+
+# New devices receive and read back the helper tag before MAC configuration.
+reset
+export TEST_PPP_NUM=1
+run
+[ "$RC" -eq 0 ] || fail "new macvlan tagged startup status $RC"
+[ "$(cat "$SYS_NET/macvlan1/ifalias")" = 'padavan-pppoe-mwan-v1:macvlan1' ] || fail "new helper macvlan alias missing"
+grep -q '^pppd file .*options.wan0' "$LOG" || fail "PPPD did not launch after verified alias"
+echo 'PPPoE-MWAN tags new macvlans before configuration and PPPD: PASS'
+
+# Failed alias readback rolls back only the exact link created by this attempt.
+reset
+export TEST_PPP_NUM=1 FAIL_IFALIAS=macvlan1
+run
+[ "$RC" -ne 0 ] || fail "startup accepted a new macvlan with invalid alias readback"
+[ ! -e "$SYS_NET/macvlan1" ] || fail "unverified new macvlan was not rolled back"
+! grep -q '^ifconfig macvlan1 ' "$LOG" || fail "unverified macvlan was configured"
+! grep -q '^pppd file ' "$LOG" || fail "PPPD launched for unverified macvlan"
+grep -Fqx 'ip link del macvlan1' "$LOG" || fail "alias failure did not delete the newly created link"
+echo 'PPPoE-MWAN rolls back new macvlans when alias readback fails: PASS'
+
+# An exact alias and kernel kind authorize deletion.
+reset
+fixture_owned_macvlan macvlan12
+run_cleanup
+[ "$RC" -eq 0 ] && [ ! -e "$SYS_NET/macvlan12" ] || fail "tag-owned interface cleanup failed"
+echo 'PPPoE-MWAN cleanup removes an exactly tagged macvlan: PASS'
+
+# Legacy association is accepted only with exact nic and private file metadata.
+reset
+fixture_macvlan macvlan13
+fixture_legacy_options macvlan13 12
+run_cleanup
+[ "$RC" -eq 0 ] && [ ! -e "$SYS_NET/macvlan13" ] || fail "verified legacy interface cleanup failed"
+echo 'PPPoE-MWAN cleanup removes legacy macvlan with exact private nic association: PASS'
+
+# A non-empty foreign alias always overrides an otherwise matching old file.
+reset
+fixture_macvlan macvlan14
+printf 'foreign-owner\n' > "$SYS_NET/macvlan14/ifalias"
+fixture_legacy_options macvlan14 13
+run_cleanup
+[ "$RC" -ne 0 ] && [ -d "$SYS_NET/macvlan14" ] || fail "cleanup deleted a foreign-aliased macvlan"
+! grep -Fqx 'ip link del macvlan14' "$LOG" || fail "foreign alias reached delete"
+echo 'PPPoE-MWAN cleanup preserves macvlans carrying foreign aliases: PASS'
+
+# Unassociated or mismatched nic records never prove ownership.
+reset
+fixture_macvlan macvlan15
+printf 'nic-eth3\n' > "$OPTIONS/options.wan14"
+chmod 600 "$OPTIONS/options.wan14"
+run_cleanup
+[ "$RC" -ne 0 ] && [ -d "$SYS_NET/macvlan15" ] || fail "cleanup accepted a mismatched nic association"
+! grep -Fqx 'ip link del macvlan15' "$LOG" || fail "mismatched nic association reached delete"
+echo 'PPPoE-MWAN cleanup preserves untagged macvlans with mismatched nic association: PASS'
+
+# Group/world-readable PPP credential files are not valid legacy ownership proof.
+reset
+fixture_macvlan macvlan16
+fixture_legacy_options macvlan16 15
+chmod 644 "$OPTIONS/options.wan15"
+run_cleanup
+[ "$RC" -ne 0 ] && [ -d "$SYS_NET/macvlan16" ] || fail "cleanup accepted an insecure legacy options file"
+! grep -Fqx 'ip link del macvlan16' "$LOG" || fail "insecure options association reached delete"
+echo 'PPPoE-MWAN cleanup preserves untagged macvlans with insecure options files: PASS'
+
+# A same-name ethernet device is preserved even if the options file looks right.
+reset
+fixture_other_link macvlan17
+fixture_legacy_options macvlan17 16
+run_cleanup
+[ "$RC" -ne 0 ] && [ -d "$SYS_NET/macvlan17" ] || fail "cleanup deleted a non-macvlan collision"
+! grep -Fqx 'ip link del macvlan17' "$LOG" || fail "non-macvlan collision reached delete"
+echo 'PPPoE-MWAN cleanup preserves non-macvlan reserved-name collisions: PASS'
 
 reset
 printf 'aa:bb:cc:dd:ee:11\n' > "$SYS_NET/eth3/address"

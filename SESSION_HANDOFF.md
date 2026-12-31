@@ -6,19 +6,16 @@ PPPoE-MWAN ownership patch is NOT present on main at fcdd8d10594dc51216d076399f7
 
 Local shell tests were not executed in this session; do not describe them as passing. Hardware/TRX validation was not performed. Next action: inspect the exact-SHA Actions above; fix any failures before claiming the patch verified. If sourceReady is false, implement the macvlan ownership slice first. Keep changes atomic and update this handoff after the next completed slice.
 
-## Latest continuation handoff — 2026-12-31 (Fix remote VPN checker initialization; continue PPPoE-MWAN ownership audit)
+## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN reserved-name ownership and collision gates)
 
-- Parent `3c6671c1e5a5fa06c4de995588ab8921d0ddff5e`. Exact-head Firewall Startup #52943910362 failed in `scripts/check_firewall_remote_service_revocation.py` before its assertions because `HEADER = RC_HEADER.read_text()` referenced `RC_HEADER` before assignment; the path variable was set on the next line. Fixed by reading `rc.h` directly into `HEADER` and reusing that loaded content for the later prototype assertion. This is a checker-only correction; no production C behavior changes.
-- Exact-head `3c6671c1e5a5fa06c4de995588ab8921d0ddff5e` Actions: Firewall Startup failed only at the checker NameError above; 802.1X #52943910337, MiniUPnP #52943910326 and DDNSTO #52943910310 passed. XY-C1 #52943910351 and Wireless DBDC #52943910340 were in progress at last poll; XY was still at an earlier IAPP verification step, both DBDC board build steps had not started. Re-run Firewall Startup on this commit and poll the target builds for Build/TRX/artifact completion.
-- Owner's `326bcb79...` and `3c6671c1...` guard the optional-storage revoke status call and local variable for builds that omit optional storage. Do not duplicate that fix.
-- The PPPoE-MWAN no-active-peer path has been reviewed: `detect.sh` deliberately avoids replacing the independent main default route when it has zero active PPP peers; its existing regression covers that behavior. No route change is justified without better kernel evidence.
-- Next source task: harden `mwan.sh` cleanup ownership. It currently discovers stale `macvlanN` interfaces by name and removes them; Linux interface names are not an ownership marker. Inspect and implement a unique interface alias for newly created helper devices and a bounded legacy association (secure PPP options file naming that exact interface) before deleting an untagged legacy macvlan. Preserve foreign `macvlanN` devices; test owned, legacy-owned, foreign macvlan, and non-macvlan collisions using `mwan_lifecycle.sh` mocks. Extend `check_pppoe_mwan_status.py` and keep tests deterministic.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch. PR #1 remains closed/unmerged.
- 
-## Current checkpoint
-- Only `main` is authorized. Startup/backup audit was completed once; do not repeat.
-- Current source SHA `3c6671c1e5a5fa06c4de995588ab8921d0ddff5e`; checker-only fix in this commit. No local firmware build or hardware test is claimed.
-- After checker correction, continue the PPPoE-MWAN cleanup ownership hardening and run exact-SHA Actions.
+- Parent 39f64126c39813693671927e8e3f1f0f411c392e; this is a source/test/checker commit on main. Resolve the resulting SHA and exact-head Actions live; no previous SHA's PASS state transfers to this commit.
+- New macvlan devices carry the exact padavan-pppoe-mwan-v1:macvlanN ifalias, read back before ifconfig, credential publication or PPPD. Failed tagging rolls back only the device created by the current add operation.
+- Read-only RC preflight scans the reserved macvlan1..macvlan255 namespace before stopping PPPD. An occupied name must be a real Linux macvlan with the exact helper alias, or an untagged legacy macvlan backed by a bounded, effective-UID-owned, non-symlink, single-link options.wanN file that denies group/other access and contains exactly one nic-macvlanN association. Foreign aliases, non-macvlan devices, and missing/mismatched/insecure legacy records are preserved and block teardown.
+- After old-session cleanup, the configured macvlan1..macvlanN slots are checked again for absence immediately before new links are created. This closes the cleanup-to-create collision window.
+- Lifecycle/source contracts cover tagged ownership, secure legacy fallback, foreign/mismatched/insecure records, non-macvlan collisions, preflight preservation, post-cleanup slot recreation and alias-write/readback rollback. The pre-existing no-active-PPP-peer regression remains required: without a usable PPP peer, the independent main default is untouched and firewall selectors are not published. No route code changed.
+- Local tests were NOT RUN (no local repository/runtime available). Check exact push SHA for PPPoE multi-WAN lifecycle, WAN route and XY-C1 validation; no image/TRX build or hardware result is claimed.
+- Next source task after CI triage: review rollback after a new link is tagged but later ifconfig MAC/up, temporary options write/chmod/rename, or PPPD launch fails. Preserve foreign devices; fence/stop PPPD before removing owned links or secrets.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not touch. PR #1 remains closed/unmerged. Only main is authorized.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

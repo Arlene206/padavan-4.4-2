@@ -608,6 +608,54 @@ require(
 )
 
 
+# Reserved-name ownership is checked before teardown and before any new add.
+require(
+    "mwan_preflight_reserved_interfaces()" in MWAN
+    and "mwan_interface_owned_by_helper" in MWAN
+    and 'mwan_die "$MWAN_STATUS" "reserved PPPoE-MWAN interface preflight failed"' in MWAN
+    and "mwan_reserved_slots_clear()" in MWAN
+    and 'mwan_die "$MWAN_STATUS" "requested PPPoE-MWAN interface slots are not empty after cleanup"' in MWAN,
+    "reserved macvlan names must be validated before RC teardown and remain empty after cleanup",
+)
+shell_cleanup_start = MWAN.index("mwan_cleanup_interfaces() {")
+shell_cleanup_end = MWAN.index("# Remove stale credential-bearing PPP options files", shell_cleanup_start)
+shell_cleanup_body = MWAN[shell_cleanup_start:shell_cleanup_end]
+require(
+    shell_cleanup_body.index("mwan_interface_owned_by_helper") < shell_cleanup_body.index('ip link del "$mwan_cleanup_name"')
+    and "preserving $mwan_cleanup_name: PPPoE-MWAN ownership not verified" in shell_cleanup_body
+    and 'ip -d link show dev "$mwan_interface_check_name"' in MWAN
+    and "stat -c '%a %h %s' \"$mwan_legacy_file\"" in MWAN,
+    "cleanup must prove kernel macvlan type and exact safe ownership before deletion",
+)
+shell_create = MWAN.index('if ip link add link "$ethname" "$macvlan" type macvlan; then :; else')
+shell_tag_write = MWAN.index('mwan_expected_alias="$MWAN_INTERFACE_ALIAS_PREFIX$macvlan"', shell_create)
+shell_tag_readback = MWAN.index('[ "$mwan_actual_alias" = "$mwan_expected_alias" ]', shell_tag_write)
+shell_configure = MWAN.index('if ifconfig "$macvlan" hw ether', shell_tag_readback)
+require(
+    shell_create < shell_tag_write < shell_tag_readback < shell_configure
+    and "MWAN_INTERFACE_ALIAS_PREFIX=padavan-pppoe-mwan-v1:" in MWAN
+    and "for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat; do" in MWAN,
+    "new devices must be tagged and read back before any MAC/interface setup",
+)
+for marker in (
+    "PPPoE-MWAN read-only preflight accepts a private exact legacy macvlan association: PASS",
+    "PPPoE-MWAN preflight preserves and rejects foreign interface aliases: PASS",
+    "PPPoE-MWAN preflight rejects non-macvlan reserved-name collisions: PASS",
+    "PPPoE-MWAN checks configured slots again after old-interface cleanup: PASS",
+    "PPPoE-MWAN tags new macvlans before configuration and PPPD: PASS",
+    "PPPoE-MWAN rolls back new macvlans when alias readback fails: PASS",
+    "PPPoE-MWAN cleanup removes an exactly tagged macvlan: PASS",
+    "PPPoE-MWAN cleanup removes legacy macvlan with exact private nic association: PASS",
+    "PPPoE-MWAN cleanup preserves macvlans carrying foreign aliases: PASS",
+    "PPPoE-MWAN cleanup preserves untagged macvlans with mismatched nic association: PASS",
+    "PPPoE-MWAN cleanup preserves untagged macvlans with insecure options files: PASS",
+    "PPPoE-MWAN cleanup preserves non-macvlan reserved-name collisions: PASS",
+    "PPPoE-MWAN leaves the independent main default untouched when no PPP peers are active: PASS",
+):
+    require(marker in MWAN_TEST or marker in DETECT_TEST,
+            "PPPoE-MWAN ownership/empty-peer regression missing: " + marker)
+
+
 mwan_cleanup = function_body(WAN, "stop_pppoe_mwan_interfaces(void)")
 mwan_eval = mwan_cleanup.index('cleanup_status = eval("/usr/bin/mwan.sh"')
 mwan_errno = mwan_cleanup.index(
