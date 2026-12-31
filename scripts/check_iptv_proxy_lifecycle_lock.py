@@ -239,8 +239,10 @@ udpxy_launch = min(
 assert udpxy_gates[0] < udpxy_start.index("iptv_proxy_process_presence(")
 assert udpxy_start.index('"udpxy_clients"') < udpxy_final_gate
 assert udpxy_start.index('"udpxy_renew_period"') < udpxy_final_gate
-assert "msd_lite_config_publish(" not in udpxy_start or \\
-    udpxy_start.index("msd_lite_config_publish(") < udpxy_final_gate
+assert (
+    "msd_lite_config_publish(" not in udpxy_start
+    or udpxy_start.index("msd_lite_config_publish(") < udpxy_final_gate
+)
 udpxy_marker = udpxy_start.index("iptv_proxy_msd_lite_marker_publish(")
 udpxy_status_normalization = udpxy_start.index(
     "rc_service_eval_failure_errno(launch_status, errno)"
