@@ -2918,8 +2918,17 @@ ordered(vpn_server_start, [
     "openvpn_server_start_preflight()",
     "if (openvpn_preflight_status > 0)",
     "clear_vpns_lease_file()",
-    "return start_openvpn_server();",
-], "OpenVPN server preflight preserves active role and lease inventory")
+    "errno = 0;",
+    "openvpn_start_status = start_openvpn_server();",
+    "openvpn_start_errno = errno;",
+    "vpn_server_openvpn_start_status_normalize(",
+    "if (openvpn_start_status != 0)",
+    "errno = saved_errno;",
+    "return openvpn_start_status;",
+], "OpenVPN server preflight and startup status normalization")
+require("vpn_server_openvpn_start_status_normalize" in restart_policy and
+        "test_openvpn_legacy_positive_start_failure_is_normalized" in restart_policy_test,
+        "OpenVPN boot-start legacy failure normalization regression missing")
 for signature,label in (("int\nstart_openvpn_server(void)","server"),
                          ("int\nstart_openvpn_client(void)","client")):
     start_fn=body(openvpn,signature)

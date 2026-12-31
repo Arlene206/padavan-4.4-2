@@ -134,4 +134,27 @@ vpn_server_restart_should_attempt_restore_shared_xl2tpd(int stop_attempted,
 		wan_l2tp_enabled || vpnc_l2tp_enabled);
 }
 
+
+/*
+ * start_openvpn_server() has legacy positive (boolean) failure returns from
+ * configuration writers. They are not errno values: convert them to the
+ * normal -1/errno contract used by VPN boot-service aggregation.
+ */
+static inline int
+vpn_server_openvpn_start_status_normalize(int start_status, int start_errno,
+                                          int *failure_errno_out)
+{
+    if (failure_errno_out == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (start_status == 0) {
+        *failure_errno_out = 0;
+        return 0;
+    }
+
+    *failure_errno_out = start_errno > 0 ? start_errno : EIO;
+    return start_status > 0 ? -1 : start_status;
+}
+
 #endif /* VPN_SERVER_RESTART_POLICY_H */

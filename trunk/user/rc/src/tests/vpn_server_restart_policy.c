@@ -102,6 +102,32 @@ test_shared_restore_failure_errno_is_preserved_after_diagnostic(void)
 }
 
 static void
+test_openvpn_legacy_positive_start_failure_is_normalized(void)
+{
+    int failure_errno = -1;
+
+    assert(vpn_server_openvpn_start_status_normalize(
+        0, EBUSY, &failure_errno) == 0);
+    assert(failure_errno == 0);
+
+    /* Positive 1 is a legacy boolean failure, not EPERM. */
+    assert(vpn_server_openvpn_start_status_normalize(
+        1, EINVAL, &failure_errno) == -1);
+    assert(failure_errno == EINVAL);
+    assert(vpn_server_openvpn_start_status_normalize(
+        1, 0, &failure_errno) == -1);
+    assert(failure_errno == EIO);
+
+    /* Existing negative status conventions and their errno remain intact. */
+    assert(vpn_server_openvpn_start_status_normalize(
+        -1, EACCES, &failure_errno) == -1);
+    assert(failure_errno == EACCES);
+    assert(vpn_server_openvpn_start_status_normalize(
+        -1, 0, &failure_errno) == -1);
+    assert(failure_errno == EIO);
+}
+
+static void
 test_unlock_failure_is_returned_after_successful_operations(void)
 {
     assert(vpn_server_restart_first_error(0, -1) == -1);
@@ -377,6 +403,7 @@ main(void)
     test_first_errno_preserves_chronological_failure();
     test_restart_policy_read_failure_errno_is_preserved();
     test_shared_restore_failure_errno_is_preserved_after_diagnostic();
+    test_openvpn_legacy_positive_start_failure_is_normalized();
     test_unlock_failure_is_returned_after_successful_operations();
     test_positive_wait_status_is_not_lost();
     test_wan_restart_failure_blocks_vpn_server_start();

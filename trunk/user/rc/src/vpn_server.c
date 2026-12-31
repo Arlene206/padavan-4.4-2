@@ -1114,6 +1114,7 @@ start_vpn_server_locked(void)
 	FILE *fp;
 	int i, i_type, xl2tpd_status, pptpd_status, saved_errno;
 	int scan_error, openvpn_preflight_status;
+	int openvpn_start_status, openvpn_start_errno;
 	enum process_presence process_state;
 	int marker_status, rollback_status;
 	int enabled, config_status, acl_count = 0;
@@ -1185,7 +1186,15 @@ start_vpn_server_locked(void)
 			errno = saved_errno;
 			return -1;
 		}
-		return start_openvpn_server();
+		/* start_openvpn_server() still has legacy positive boolean failures. */
+		errno = 0;
+		openvpn_start_status = start_openvpn_server();
+		openvpn_start_errno = errno;
+		openvpn_start_status = vpn_server_openvpn_start_status_normalize(
+			openvpn_start_status, openvpn_start_errno, &saved_errno);
+		if (openvpn_start_status != 0)
+			errno = saved_errno;
+		return openvpn_start_status;
 	}
 #endif
 
