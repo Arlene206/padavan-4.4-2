@@ -1,3 +1,10 @@
+## 2026-12-31 — keep pre-existing WAN bridge down when rollback cannot prove port detachment
+
+- Main parent: eaf122aed3e2e031a3a50cf7fe320feb89e7e995. Source audit found a fail-open rollback path in config_soft_bridge_wan_internal(): after it shuts down an existing bridge and adds a port, a later attach/config failure can make br_add_del_if() detach fail or remain ambiguous. The rollback correctly records the port as not safely detached, but the old `else if (bridge_was_up)` unconditionally re-enabled the pre-existing bridge. The new policy only permits restoring UP when both attempted WAN/VLAN member detaches are confirmed safe; otherwise it explicitly keeps the old bridge down and reports that ownership could not be proved.
+- Added GNU89 policy regression cases for both member-detach failure directions and a workflow source contract tying the tested policy to the actual WAN rollback branch. The existing bridge-cleanup-hotplug workflow compiles bridge_membership_policy.c with ASan/UBSan; wan-teardown-stability runs the new integration contract.
+- Exact eaf122 Actions: AI handoff documentation #53014563016 PASS; MiniUPnP UDP #53014562916, SSDP framing #53014562917, network/lease input #53014562946, NFQUEUE #53014562978, select bounds #53014563042, options parser #53014562980, and 802.1x #53014563024 all PASS. Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- No local checkout is mounted; local C/Python execution is not claimed. New exact-SHA CI is required to validate the regression. Firmware artifact L3 and router hardware L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — satisfy exact end-of-session handoff checkpoint contract
 
 - Main parent: 79fe435215ef6ef68de7c5588158b05c0a9a063d. AI handoff documentation run #53014340280 failed only because SESSION_HANDOFF.md had the mandatory checkpoint heading but omitted the exact required sentence: “The checkpoint is mandatory; a document edit is conditional.” Added the sentence and retained the end-of-session live-state/action accuracy check.

@@ -40,6 +40,19 @@ expect_batch_bridge_removal(int created, int empty, int expected, const char *la
 }
 
 static void
+expect_existing_bridge_restore(int existed, int was_up, int wan_detached_safe,
+			       int bwan_detached_safe, int expected, const char *label)
+{
+	int actual = bridge_batch_can_restore_existing_bridge(
+		existed, was_up, wan_detached_safe, bwan_detached_safe);
+
+	if (actual != expected) {
+		fprintf(stderr, "%s: expected %d got %d\n", label, expected, actual);
+		exit(1);
+	}
+}
+
+static void
 expect_membership(const int *ifindices, unsigned int count, int ifindex,
 		  int expected, const char *label)
 {
@@ -405,6 +418,11 @@ main(void)
 	expect_batch_bridge_removal(0, 1, 0, "pre-existing bridge is preserved");
 	expect_batch_bridge_removal(1, 0, 0, "created non-empty bridge is preserved");
 	expect_batch_bridge_removal(1, -1, 0, "unknown bridge inventory is preserved");
+	expect_existing_bridge_restore(1, 1, 1, 1, 1, "pre-existing bridge restored after safe detach");
+	expect_existing_bridge_restore(0, 1, 1, 1, 0, "new bridge is not restored as pre-existing");
+	expect_existing_bridge_restore(1, 0, 1, 1, 0, "previously-down bridge remains down");
+	expect_existing_bridge_restore(1, 1, 0, 1, 0, "failed WAN-port detach keeps bridge down");
+	expect_existing_bridge_restore(1, 1, 1, 0, 0, "failed VLAN-port detach keeps bridge down");
 	expect_port_list_empty(empty_list, 1, 1, "single empty port inventory");
 
 	ifindices[0] = 3;

@@ -43,6 +43,19 @@ bridge_batch_can_remove_created_bridge(int created_by_call, int empty_snapshot)
 }
 
 /*
+ * Restore an existing bridge only after every attempted member attach is
+ * known detached. Unknown or failed membership cleanup must keep it down.
+ */
+static inline int
+bridge_batch_can_restore_existing_bridge(int bridge_existed, int bridge_was_up,
+						 int wan_port_detached_safe,
+						 int bwan_port_detached_safe)
+{
+	return bridge_existed && bridge_was_up &&
+		wan_port_detached_safe && bwan_port_detached_safe;
+}
+
+/*
  * Roll back a completed batch in reverse construction order. Continue after
  * individual cleanup failures and preserve the first actionable errno.
  */

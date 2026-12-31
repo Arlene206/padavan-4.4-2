@@ -2288,11 +2288,22 @@ rollback:
 			logmessage(LOGNAME, "WAN bridge %s retained because rollback could not prove ownership of all ports",
 				   br_ifname);
 		}
-	} else if (bridge_was_up) {
+	} else if (bridge_batch_can_restore_existing_bridge(
+			ownership->bridge_existed, bridge_was_up,
+			ownership->wan_port_detached_safe,
+			ownership->bwan_port_detached_safe)) {
 		cleanup_ret = ifconfig(br_ifname, IFUP, "0.0.0.0", NULL);
 		if (cleanup_ret != 0)
 			logmessage(LOGNAME, "WAN bridge %s rollback could not restore its previous UP state (status=%d)",
 				   br_ifname, cleanup_ret);
+	} else if (ownership->bridge_existed && bridge_was_up) {
+		/* Never reopen a pre-existing bridge while an attach may remain. */
+		cleanup_ret = ifconfig(br_ifname, 0, NULL, NULL);
+		if (cleanup_ret != 0)
+			logmessage(LOGNAME, "WAN bridge %s rollback could not keep pre-existing bridge down (status=%d)",
+				   br_ifname, cleanup_ret);
+		logmessage(LOGNAME, "WAN bridge %s kept down because rollback could not prove all attempted port detaches",
+			   br_ifname);
 	}
 
 	logmessage(LOGNAME, "WAN bridge %s setup failed (status=%d); rollback attempted",
