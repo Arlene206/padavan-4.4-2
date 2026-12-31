@@ -687,6 +687,47 @@ test_runtime_gateway_selection_preserves_unknown_dhcp_state(void)
 		0, 0, 1, ap_gateway, "", static_gateway, &gateway) == 0);
 	assert(gateway == static_gateway);
 
+	/* Empty and zero-address are supported "no gateway" sentinels. */
+	gateway = NULL;
+	assert(lan_dhcp_runtime_gateway_resolve(
+		1, 0, 0, "0.0.0.0", NULL, NULL, &gateway) == 0);
+	assert(strcmp(gateway, "0.0.0.0") == 0);
+	gateway = NULL;
+	assert(lan_dhcp_runtime_gateway_resolve(
+		1, 0, 0, "", NULL, NULL, &gateway) == 0);
+	assert(strcmp(gateway, "") == 0);
+
+	/* A corrupt AP gateway must not be published as runtime metadata. */
+	gateway = "stale";
+	assert(lan_dhcp_runtime_gateway_resolve(
+		1, 0, 0, "192.0.2", NULL, NULL, &gateway) == EINVAL);
+	assert(gateway == NULL);
+	gateway = "stale";
+	assert(lan_dhcp_runtime_gateway_resolve(
+		1, 0, 0, "127.0.0.1", NULL, NULL, &gateway) == EINVAL);
+	assert(gateway == NULL);
+	gateway = "stale";
+	assert(lan_dhcp_runtime_gateway_resolve(
+		1, 0, 0, "224.0.0.1", NULL, NULL, &gateway) == EINVAL);
+	assert(gateway == NULL);
+
+	/* The selected router DHCP gateway is validated before publication. */
+	gateway = "stale";
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, 0, 1, ap_gateway, "0300.0000.0002.0001",
+		static_gateway, &gateway) == EINVAL);
+	assert(gateway == NULL);
+	gateway = "stale";
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, 0, 1, ap_gateway, "0xc0000201",
+		static_gateway, &gateway) == EINVAL);
+	assert(gateway == NULL);
+	gateway = "stale";
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, 0, 1, ap_gateway, "255.255.255.255",
+		static_gateway, &gateway) == EINVAL);
+	assert(gateway == NULL);
+
 	/* An NVRAM read error is UNKNOWN, never a static-gateway selection. */
 	gateway = "stale";
 	assert(lan_dhcp_runtime_gateway_resolve(

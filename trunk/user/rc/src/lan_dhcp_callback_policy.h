@@ -426,6 +426,20 @@ lan_dhcp_hosts_refresh_ap_mode_resolve(int mode_status, int is_ap_mode,
  * as "DHCP disabled". On AP mode, retain its independent AP gateway source;
  * on router mode, propagate an unknown selector without selecting static data.
  */
+/*
+ * Runtime metadata is consumed by route/readiness decisions as well as the
+ * callback itself. Empty and 0.0.0.0 mean "no configured next hop"; any
+ * supplied address must be canonical usable unicast, not an inet_aton alias
+ * or a loopback/multicast/broadcast value from corrupted NVRAM.
+ */
+static inline int
+lan_dhcp_runtime_gateway_value_is_valid(const char *gateway)
+{
+	return gateway &&
+		(!gateway[0] || strcmp(gateway, "0.0.0.0") == 0 ||
+		 dhcp_lease_ipv4_gateway_is_valid(gateway));
+}
+
 static inline int
 lan_dhcp_runtime_gateway_resolve(int is_ap_mode, int dhcp_read_status,
 				 int dhcpd_enabled, const char *ap_gateway,
@@ -440,16 +454,20 @@ lan_dhcp_runtime_gateway_resolve(int is_ap_mode, int dhcp_read_status,
 		if (!ap_gateway)
 			return EINVAL;
 		*gateway = ap_gateway;
-		return 0;
+	} else {
+		if (dhcp_read_status != 0)
+			return dhcp_read_status;
+		if (!dhcp_gateway || !static_gateway)
+			return EINVAL;
+
+		*gateway = (dhcpd_enabled && dhcp_gateway[0]) ?
+			dhcp_gateway : static_gateway;
 	}
 
-	if (dhcp_read_status != 0)
-		return dhcp_read_status;
-	if (!dhcp_gateway || !static_gateway)
+	if (!lan_dhcp_runtime_gateway_value_is_valid(*gateway)) {
+		*gateway = NULL;
 		return EINVAL;
-
-	*gateway = (dhcpd_enabled && dhcp_gateway[0]) ?
-		dhcp_gateway : static_gateway;
+	}
 	return 0;
 }
 

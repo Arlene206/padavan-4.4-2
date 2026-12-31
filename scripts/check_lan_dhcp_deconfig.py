@@ -292,6 +292,18 @@ reset_runtime_publish = reset_lan_temp_body.index(
 )
 assert reset_tuple_guard < reset_persistent_write < reset_runtime_publish
 
+runtime_gateway_policy = c_function_body(
+    callback_policy, "lan_dhcp_runtime_gateway_resolve("
+)
+runtime_gateway_validator = c_function_body(
+    callback_policy, "lan_dhcp_runtime_gateway_value_is_valid("
+)
+assert 'strcmp(gateway, "0.0.0.0") == 0' in runtime_gateway_validator
+assert "dhcp_lease_ipv4_gateway_is_valid(gateway)" in runtime_gateway_validator
+assert "if (!lan_dhcp_runtime_gateway_value_is_valid(*gateway))" in runtime_gateway_policy
+assert "*gateway = NULL;" in runtime_gateway_policy
+assert "test_runtime_gateway_selection_preserves_unknown_dhcp_state" in callback_test
+assert "192.0.2" in callback_test and "0300.0000.0002.0001" in callback_test
 runtime_update_body = c_function_body(lan, "update_lan_status(int is_auto)")
 runtime_snapshot = runtime_update_body.index(
     "status = lan_dhcp_runtime_snapshot_copy(&snapshot);"
