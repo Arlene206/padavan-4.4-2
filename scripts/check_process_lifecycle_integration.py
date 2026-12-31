@@ -5870,12 +5870,25 @@ assert "memcpy(*value, cached_value, strlen(cached_value) + 1)" in wan0_get
 wan0_set_default = c_function_body(rc_source, "rc_wan0_nvram_set_default(")
 assert "nvram_set_temp(param_name, value)" in wan0_set_default
 assert "rc_wan_nvram_write_status(api_result, saved_errno)" in wan0_set_default
+wan0_runtime_set = c_function_body(rc_source, "set_wan0_runtime_value_status(")
+assert "if (status != 0)" in wan0_runtime_set
+assert (
+    wan0_runtime_set.index("logmessage(LOGNAME,")
+    < wan0_runtime_set.index("rc_service_lifecycle_restore_errno(status);")
+    < wan0_runtime_set.index("return status;")
+)
 wan0_init = c_function_body(rc_source, "set_wan0_vars(void)")
 assert "rc_wan_nvram_copy_missing_default(" in wan0_init
 assert "rc_wan0_nvram_get_owned" in wan0_init
 assert "rc_wan0_nvram_set_default" in wan0_init
 assert "nvram_get(" not in wan0_init
 assert "if (status != 0)" in wan0_init
+wan0_default_failure = wan0_init.split("if (status != 0)", 1)[1].split("}", 1)[0]
+assert (
+    wan0_default_failure.index("logmessage(LOGNAME,")
+    < wan0_default_failure.index("rc_service_lifecycle_restore_errno(status);")
+    < wan0_default_failure.index("return status;")
+)
 assert "return status;" in wan0_init
 assert "rc_wan_nvram_set_required_values(" in wan0_init
 for field in (

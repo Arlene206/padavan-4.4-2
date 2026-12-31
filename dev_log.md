@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve WAN0 boot setup errno across diagnostics
+
+- Parent main SHA: `1d5b810e2e22bcd981eeb00e97a025c8a56188e1`. The checked WAN0 default-copy helper and runtime-value setters return positive errno-style statuses, but both failure paths logged and returned without restoring that status to errno. The PID 1 startup gate prefers a positive errno side channel over the returned status, so diagnostic logging could replace the actual NVRAM failure cause.
+- Both paths now restore errno from the authoritative positive status after logging. The process-lifecycle source contract verifies log → errno restore → return ordering for the default-copy gate and runtime-value callback; the existing WAN0 NVRAM regression continues to cover first-failure behavior and is wired into that workflow.
+- No local compiler or firmware/TRX/hardware validation is claimed. Exact-head Actions will be checked after the atomic commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Fix switch-node assertion snapshot range
 
 - Parent main SHA: `f01d8689c77613bead87149ea5f310e0fbb5d65e`. The new device-node source contract searched for the pre-call `errno = 0` reset only in text after the function call. Corrected the test range to begin at the nearest reset preceding each probe and include the call, diagnostic, and restore. Production code is unchanged.

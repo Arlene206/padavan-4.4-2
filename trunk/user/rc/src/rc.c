@@ -627,10 +627,12 @@ set_wan0_runtime_value_status(void *context, const char *param_name,
 
 	(void)context;
 	status = set_wan_unit_value_status(0, param_name, value);
-	if (status != 0)
+	if (status != 0) {
 		logmessage(LOGNAME,
 			   "cannot initialize WAN0 runtime field %s (status=%d)",
 			   param_name ? param_name : "(null)", status);
+		rc_service_lifecycle_restore_errno(status);
+	}
 	return status;
 }
 
@@ -665,6 +667,7 @@ set_wan0_vars(void)
 			logmessage(LOGNAME,
 				   "cannot initialize WAN0 default %s (status=%d)",
 				   tmp, status);
+			rc_service_lifecycle_restore_errno(status);
 			return status;
 		}
 	}
