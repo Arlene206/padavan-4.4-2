@@ -475,21 +475,26 @@ main(int argc, char **argv)
 			const char *snapshot_names[NVRAM_CLI_SNAPSHOT_MAX_FIELDS];
 			char **snapshot_arg;
 			size_t snapshot_count;
+			int snapshot_valid;
 			snapshot_count = 0;
+			snapshot_valid = 1;
 			if (!argv[1] || strcmp(argv[1], "--") != 0) {
 				errno = EINVAL;
 				ret = -1;
+				snapshot_valid = 0;
 			} else {
 				snapshot_arg = argv + 2;
 				while (*snapshot_arg) {
 					if (snapshot_count >= NVRAM_CLI_SNAPSHOT_MAX_FIELDS) {
 						errno = E2BIG;
 						ret = -1;
+						snapshot_valid = 0;
 						break;
 					}
 					snapshot_names[snapshot_count++] = *snapshot_arg++;
 				}
-				if (nvram_cli_get_snapshot_checked(snapshot_names, snapshot_count) < 0)
+				if (snapshot_valid &&
+				    nvram_cli_get_snapshot_checked(snapshot_names, snapshot_count) < 0)
 					ret = -1;
 			}
 			if (ret < 0)
