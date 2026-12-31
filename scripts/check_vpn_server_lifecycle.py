@@ -3917,7 +3917,8 @@ pppd_start_policy_test = read(
 require('#include <process_pidfile.h>' in net_ppp and
         '#include "vpn_client_pppd_start_policy.h"' in net_ppp,
         "WAN PPP start must use shared PID-file identity and bounded readiness policies")
-require('process_pidfile_read_identity(pidfile, "pppd", &identity)' in wan_pppd_identity and
+wan_pppd_identity_compact = "".join(wan_pppd_identity.split())
+require('process_pidfile_read_identity_argv2(start->pidfile,"pppd",start->options_file,&identity)' in wan_pppd_identity_compact and
         "PROCESS_PRESENCE_UNKNOWN" in wan_pppd_identity and
         "errno > 0 ? errno : EIO" in wan_pppd_identity,
         "WAN PPP readiness must validate the link PID file and preserve unknown-state errors")
@@ -3931,16 +3932,17 @@ wan_pppd_rollback_stop = body(net_ppp,
 require("vpn_client_pppd_start_policy_rollback_after_fence(" in wan_pppd_rollback and
         "if (fence_status != 0)" in wan_pppd_rollback and
         "ppp_wan_session_generation_change(NULL)" in wan_pppd_rollback_fence and
-        "kill_services_with_pidfiles(" in wan_pppd_rollback_stop and
+        "kill_services_with_pidfiles_argv2(" in wan_pppd_rollback_stop and
         "pppd stop skipped" in wan_pppd_rollback,
         "WAN PPP rollback must refuse to stop pppd unless callback generation fencing succeeds")
 require("test_rollback_fence_failure_never_stops_pppd" in pppd_start_policy_test and
         "test_rollback_stops_only_after_successful_fence" in pppd_start_policy_test,
         "WAN PPP rollback fencing must have failure and success order regressions")
-require("kill_services_with_pidfiles(" in wan_pppd_rollback_stop and
-        '"pppd", 0, 5, 1' in wan_pppd_rollback_stop and
-        "pidfiles[0] = pidfile" in wan_pppd_rollback_stop and
-        "pidfiles[1] = NULL" in wan_pppd_rollback_stop,
+require("kill_services_with_pidfiles_argv2(" in wan_pppd_rollback_stop and
+        '"pppd", start->options_file, 0, 5, 1' in wan_pppd_rollback_stop and
+        "pidfiles[0] = start->pidfile" in wan_pppd_rollback_stop and
+        "pidfiles[1] = NULL" in wan_pppd_rollback_stop and
+        "kill_services_with_pidfiles(" not in wan_pppd_rollback_stop,
         "WAN PPP rollback stop must target only the attempted link PID-file identity")
 wan_pppd_compact = "".join(wan_pppd_start.split())
 require('"/var/run/ppp-wan%d.pid"' in wan_pppd_start and
@@ -4025,16 +4027,21 @@ require("PPP_WAN_MWAN_MAX_LINKS 255U" in net_ppp and
         "options_status.st_uid != 0" in mwan_collect and
         "options_status.st_nlink != 1" in mwan_collect and
         "(options_status.st_mode & 077) != 0" in mwan_collect and
-        '"/var/run/ppp-wan%u.pid"' in mwan_collect,
+        '"/var/run/ppp-wan%u.pid"' in mwan_collect and
+        "options_file_storage" in net_ppp and
+        "options_files" in net_ppp and
+        "context->options_files[context->count]" in mwan_collect and
+        "context->options_file_storage[context->count]" in mwan_collect,
         "Multi-WAN readiness must enumerate only a contiguous private options/PID-file set")
 require("count=$((i - 1))" in mwan and
         'options_file="/tmp/ppp/options.wan$count"' in mwan and
         "linkname wan%s\\n" in mwan and
         "ipparam %s" in mwan,
         "mwan.sh must preserve linkname numbering and pass callback ipparam to every PPPD link")
-require("process_pidfile_read_identity_set(" in mwan_identity and
-        'context->pidfiles, context->count, "pppd", scan_error' in mwan_identity,
-        "Multi-WAN readiness must validate every expected linkname PID identity")
+require("process_pidfile_read_identity_argv2_set(" in mwan_identity and
+        'context->pidfiles, context->options_files, context->count, "pppd", scan_error' in
+        "".join(mwan_identity.split()),
+        "Multi-WAN readiness must bind every linkname PID file to its matching options file")
 pidfile_batch_first_read = pidfile_batch_compact.index(
     "entries[i].read_result=process_pidfile_read("
 )
@@ -4100,6 +4107,14 @@ require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapsh
 require("process_pidfile_batch_pid_is_authorized(" in process_pidfile and
         "process_pidfile_batch_pid_is_authorized(entries,entry_count,snapshot->items[i].pid,snapshot->items[i].start_time)" in "".join(process_pidfile.split()),
         "Multi-WAN PID batch rechecks must authorize sibling processes only by validated PID/start-time authority")
+require("const char *const expected_argv2[]" in pidfile_batch and
+        "strcmp(pidfile_paths[i],pidfile_paths[j])==0" in pidfile_batch_compact and
+        "strcmp(expected_argv2[i],expected_argv2[j])==0" in pidfile_batch_compact and
+        "entries[i].pid==entries[j].pid" in pidfile_batch_compact and
+        "snapshot.count>path_count" in pidfile_batch_compact and
+        "process_identity_argv2_matches(&identity,expected_argv2[i])" in pidfile_batch_compact and
+        "process_identity_validate_with_ops(process_name,&identity,ops,context)" in pidfile_batch_compact,
+        "Multi-WAN batch identity validation must enforce a unique PID/options bijection and revalidate argv[2]")
 require("state->permanent_error" in pidfile_set_policy and
         "state->saw_retryable_unknown" in pidfile_set_policy and
         "error == EAGAIN" in pidfile_set_policy and
@@ -4107,8 +4122,12 @@ require("state->permanent_error" in pidfile_set_policy and
         "assert(error == EACCES && errno == EACCES)" in pidfile_set_test,
         "PID identity aggregation must keep permanent errors above retryable EAGAIN")
 require("process_pidfile_read_identity_set(" in pidfile_header and
-        "process_pidfile_read_identity_set(" in process_pidfile,
-        "Shared PID-file header and implementation must expose the batch API")
+        "process_pidfile_read_identity_set(" in process_pidfile and
+        "process_pidfile_read_identity_argv2_set(" in pidfile_header and
+        "process_pidfile_read_identity_argv2_set(" in process_pidfile and
+        "process_pidfile_read_identity_argv2_set_with_ops(" in pidfile_header and
+        "test_process_pidfile_argv2_identity_set" in pidfile_set_test,
+        "Shared PID-file API and fake-proc tests must expose per-link argv[2] set validation")
 require("ppp_wan_mwan_collect_link_pidfiles(&mwan_start_context)" in mwan_launch_compact and
         "ppp_wan_mwan_start_identity" in mwan_launch_compact and
         "ppp_wan_multiwan_start_rollback" in mwan_launch_compact and

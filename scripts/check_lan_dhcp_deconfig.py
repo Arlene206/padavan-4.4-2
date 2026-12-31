@@ -969,8 +969,10 @@ assert (
 
 # WAN stop covers both WAN/VIPTV clients in one PID-file batch; LAN selects
 # only br0 by argv[2], and USB WAN/AP LAN retain their dedicated helpers.
-assert (wan + lan).count('"udhcpc", 0, 30, 0') == 2
-assert (wan + lan).count('"udhcpc", IFNAME_BR, 0, 30, 0') == 1
+assert wan.count('"udhcpc", man_ifname, 0, 30, 0') == 1
+assert wan.count('"udhcpc", viptv_ifname, 0, 30, 0') == 1
+assert lan.count('"udhcpc", IFNAME_BR, 0, 30, 0') == 1
+assert '"udhcpc", 0, 30, 0' not in (wan + lan)
 assert '"udhcpc", 0, 3, 1' not in (wan + lan)
 
 # SIGTERM jumps to ret0. If a deconfig is pending, ret0 retries it rather

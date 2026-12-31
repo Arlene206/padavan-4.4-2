@@ -1,3 +1,15 @@
+## 2026-12-31 — Reconcile WAN DHCP and VPN lifecycle source contracts with scoped PPP/DHCP identity
+
+- Parent `main` SHA: `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`; resulting commit: THIS COMMIT.
+- Exact-head Actions for `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`: Process lifecycle inventory `#52915172555` PASS; PPP options file stability `#52915172747` PASS. The paired Multi-WAN PID/options fake-proc regression compiled and passed under the Process lifecycle suite, and the PPP workflow caller contract passed.
+- Two separate source-contract suites still described superseded production call signatures:
+  - WAN DHCP callback `#52915172693` failed at `scripts/check_lan_dhcp_deconfig.py:972`, expecting two name-only `"udhcpc", 0, 30, 0` calls. Current production code correctly scopes WAN to `man_ifname`, IPTV to `viptv_ifname`, and LAN to `IFNAME_BR` through argv[2]. The preceding USB-modem, interface-name, lease and LAN DHCP regressions passed.
+  - VPN server lifecycle `#52915172823` passed all C regressions and earlier source checks, then failed at `scripts/check_vpn_server_lifecycle.py:3920`, still expecting name-only PPPD identity and rollback. Direct WAN PPPD already verifies `start->options_file` through argv[2]; its rollback is likewise options-file scoped. The same checker still expected Multi-WAN's old set API and did not require the new options-file side of each link pair.
+- Updated both checkers to assert exact current scoped arguments, preserving strict counts/order and explicitly rejecting generic name-only calls. Expanded VPN source checks to require Multi-WAN options-file path pairing, unique PID/options authorities, per-process argv[2] matching/revalidation, and the new fake-proc regression. No production behavior changed in this checker-reconciliation commit.
+- On `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`, the two failing checks were the only completed failures among 24 returned workflows at last poll: 17 PASS, 2 FAIL, 5 PENDING. PENDING: Wireless DBDC cross-build `#52915172460`, NVRAM transaction audit `#52915172752`, XY-C1 Firmware Validation `#52915172567`, Process inventory/lifecycle fail-closed `#52915172476`, WAN route operation `#52915172762`. These results are exact to `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92` only.
+- No local checkout or compilation is available in this session. The preceding exact-head Actions compile/test evidence is genuine; no local firmware build, artifact or hardware test is claimed.
+- Next: inspect exact-head WAN DHCP callback and VPN server lifecycle Actions for THIS COMMIT. If either fails, retrieve the failing job log and fix the precise stale contract or real defect. Reconcile pending firmware/build Actions for the parent SHA separately; do not attribute parent results to the new SHA.
+
 ## 2026-12-31 — Bind Multi-WAN PPPD readiness to each private options file
 
 - Parent `main` SHA: `8239431610fbd69fc7303e990b4d453fe3e9e181`; resulting commit: THIS COMMIT.
