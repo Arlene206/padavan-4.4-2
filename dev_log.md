@@ -1,3 +1,9 @@
+## 2026-12-30 — Match errno-reset contracts to assignment-call boundaries
+
+- Parent main SHA: `9088ce3b1a75516a721eb4f994df59a7dd35ba42`. Production errno resets are correctly positioned immediately before the operations, but the source contract incorrectly expected the call token to follow the reset without its required assignment lvalue. Updated assertions to allow only the appropriate assignment token between reset and operation; the block-local declarations remain before the reset for GNU89 compatibility.
+- The concurrent USB-modem/WAN reset errno fix at `9088ce3b1a75516a721eb4f994df59a7dd35ba42` is preserved. This checker-only correction triggers new exact-head CI. No compiler PASS or firmware/TRX/hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Preserve errno at USB-modem and WAN-reset boot gates
 
 - Parent main SHA: `b583739d8ede2b4539b1b89b252f183bf6047fbc`. The mandatory USB-modem selection writer returns a positive errno-style status and publishes it through errno; the WAN reset helper stores its positive failure status and exposes it through `get_wan_vars_reset_status()`. The surrounding boot diagnostics logged these failures and returned without restoring errno, so the PID 1 normalizer could receive a logger-generated errno instead of the original NVRAM cause.

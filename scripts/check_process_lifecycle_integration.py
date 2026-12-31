@@ -6079,19 +6079,20 @@ for probe, diagnostic in (
     ) in probe_gate_compact
 # Every raw startup operation whose -1 result relies on errno starts
 # with an isolated snapshot; a previous successful stage must not leak errno.
-for startup_call in (
-    "nvram_convert_old_params(&legacy_migration_changed)",
-    "get_eeprom_params()",
-    "rc_nvram_commit_if_needed(",
-    "gen_ralink_config_2g(0)",
-    "gen_ralink_config_5g(0)",
+for startup_call, assignment in (
+    ("nvram_convert_old_params(&legacy_migration_changed)", "legacy_migration_status ="),
+    ("get_eeprom_params()", "eeprom_params_status ="),
+    ("rc_nvram_commit_if_needed(", "nvram_commit_status ="),
+    ("gen_ralink_config_2g(0)", "wireless_config_status ="),
+    ("gen_ralink_config_5g(0)", "wireless_config_status ="),
 ):
     startup_call_at = router_init.index(startup_call)
     startup_errno_reset_at = router_init.rfind("errno = 0;", 0, startup_call_at)
     assert startup_errno_reset_at >= 0
-    assert not router_init[
-        startup_errno_reset_at + len("errno = 0;"):startup_call_at
-    ].strip()
+    reset_to_call = "".join(
+        router_init[startup_errno_reset_at + len("errno = 0;"):startup_call_at].split()
+    )
+    assert reset_to_call == assignment.replace(" ", "")
 
 misc_init_for_snapshot = c_function_body(
     rc_source, "nvram_convert_misc_values(void)"
@@ -6099,9 +6100,10 @@ misc_init_for_snapshot = c_function_body(
 mode_config_call_at = misc_init_for_snapshot.index("rc_router_mode_nvram_configure(")
 mode_errno_reset_at = misc_init_for_snapshot.rfind("errno = 0;", 0, mode_config_call_at)
 assert mode_errno_reset_at >= 0
-assert not misc_init_for_snapshot[
-    mode_errno_reset_at + len("errno = 0;"):mode_config_call_at
-].strip()
+mode_reset_to_call = "".join(
+    misc_init_for_snapshot[mode_errno_reset_at + len("errno = 0;"):mode_config_call_at].split()
+)
+assert mode_reset_to_call == "status="
 
 assert "nvram_setup_status = nvram_convert_misc_values();" in router_init
 assert "if (nvram_setup_status != 0)" in router_init
