@@ -16,7 +16,7 @@ dhcp_wan_callback_interface_matches(const char *actual_ifname,
 				   const char *configured_ifname,
 				   const char *configured_transport_ifname)
 {
-	if (!dhcp_wan_interface_name_is_valid(actual_ifname))
+	if (!actual_ifname || !actual_ifname[0])
 		return 0;
 	if (configured_ifname && configured_ifname[0] &&
 	    strcmp(actual_ifname, configured_ifname) == 0)

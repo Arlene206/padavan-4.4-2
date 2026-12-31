@@ -159,7 +159,7 @@ assert "test_dhcp_callback_requires_current_wan_interface_identity();" in callba
 identity_start = net_wan.index(
     "wan_udhcpc_callback_interface_status(const char *callback_ifname)"
 )
-identity_end = net_wan.index("\\n}\\n", identity_start) + 2
+identity_end = net_wan.index("\n}\n", identity_start) + 2
 identity_body = " ".join(net_wan[identity_start:identity_end].split())
 assert 'get_wan_unit_value_copy_status( unit, "ifname",' in identity_body
 assert 'get_wan_unit_value_copy_status( unit, "ifname_t",' in identity_body
@@ -168,7 +168,7 @@ assert "dhcp_wan_callback_interface_matches(" in identity_body
 assert "status = ENODEV;" in identity_body
 
 callback_start = net_wan.index("udhcpc_main(int argc, char **argv)")
-callback_end = net_wan.index("\\n}\\n", callback_start) + 2
+callback_end = net_wan.index("\n}\n", callback_start) + 2
 callback_body = " ".join(net_wan[callback_start:callback_end].split())
 identity_gate = callback_body.index(
     "wan_udhcpc_callback_interface_status(wan_ifname)"
