@@ -1,3 +1,10 @@
+## 2026-12-31 — latest continuation: refresh Process workflow proxy snapshot assertions
+
+- Main at start: `2e5f1d0b3c818e415c867d91398d5491da63123d`. The earlier Process lifecycle regression failed at the inline LAN/startup contract around line 73 of its embedded Python because it still expected the pre-snapshot XUPnPD function locals and direct NVRAM reads. The same block also encoded stale UDPXY per-key reads. Production now uses two-phase transaction snapshots: a port-only early gate, listener/interface/process/binary preflights, then a full options snapshot before config generation.
+- Updated the inline Process workflow contract to assert the current transaction callback wiring, key ownership, preflight ordering, snapshot-only Lua rendering, and fault-injection test coverage for both services. This is a test-only correction; no production code changed.
+- At parent SHA `2e5f1d0b3c818e415c867d91398d5491da63123d`, the primary Process inventory job #52974724901 PASS, MiniUPnP/HTTPD/DNSMasq/802.1x/WAN-independent host checks and AI handoff PASS; Wireless DBDC #52974726009, XY-C1 Firmware Validation #52974724804, and NVRAM audit #52974724780 were still running. Recheck exact-head Actions for this correction; physical-router L4 remains NOT VERIFIED.
+- Next: inspect the exact-head Process lifecycle result, fix only concrete failures, then continue with another source defect. Frozen backup branch and PR #1 remain unchanged.
+
 ## 2026-12-31 — latest continuation: propagate the shared WINS default into DHCP
 
 - Parent main SHA: `cb013f8ec642dad086d70d30d24a27b340181b0f`. Samba share stability run #52974364423 passed on that exact SHA. Process inventory/lifecycle #52974200895 remained in progress at last poll after the checker-offset fix.

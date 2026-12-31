@@ -1,3 +1,9 @@
+## 2026-12-31 — refresh Process workflow snapshot assertions for UDPXY and XUPnPD
+
+- Earlier Process lifecycle regression failed at the embedded Python startup contract because it still required old XUPnPD locals and direct reads of `lan_ipaddr_t`, `udpxy_enable_x`, and `xupnpd_udpxy` inside the daemon body. It also expected UDPXY to read `udpxy_clients` and `udpxy_renew_period` independently. These checks no longer matched the transaction snapshot helpers.
+- Replaced those assertions with callback/key ownership checks, two-phase snapshot ordering, disabled-service behavior, preflight-before-full-snapshot ordering, and proof that the Lua URL rendering segment performs no NVRAM reads. Included the new snapshot unit-test markers.
+- Parent SHA `2e5f1d0b3c818e415c867d91398d5491da63123d`: Process inventory #52974724901 PASS; Wireless DBDC #52974726009, XY-C1 firmware validation #52974724804, and NVRAM transaction audit #52974724780 were still PENDING. No hardware L4 claim.
+
 ## 2026-12-31 — align DNSMasq WINS DHCP advertisement with Samba service default
 
 - Parent main SHA: `cb013f8ec642dad086d70d30d24a27b340181b0f`. On that exact SHA the Samba share stability run #52974364423 passed, including GNU89 policy tests and the updated source contract. Process inventory/lifecycle #52974200895 remained in progress at the last poll after its mixed-offset checker correction.
