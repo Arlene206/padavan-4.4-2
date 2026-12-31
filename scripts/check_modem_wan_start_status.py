@@ -576,10 +576,6 @@ pppoe_manual_mode_call = compact_tokens(
     "if (i_pppoe) nvram_status = rc_wan_nvram_pppoe_manual_mode_status("
     "nvram_status, i_pppoe_man, &i_pppoe_man);"
 )
-assert wan_start.count("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") == 1
-assert wan_start.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") < wan_start.index(
-    "i_pppoe_man = startup_snapshot.pppoe_manual_mode;"
-)
 assert "rc_wan_nvram_pppoe_manual_mode_status" in WAN_NVRAM_POLICY_SOURCE
 assert "test_pppoe_manual_mode_accepts_only_supported_values" in WAN_NVRAM_POLICY_TEST
 assert "rc_wan_nvram_auth_mode_status" in WAN_NVRAM_POLICY_SOURCE
@@ -587,6 +583,10 @@ assert "test_wan_auth_mode_accepts_all_ui_values" in WAN_NVRAM_POLICY_TEST
 assert "test_wan_auth_mode_rejects_invalid_and_unreadable_values" in WAN_NVRAM_POLICY_TEST
 
 wan_start = compact(body(WAN_SOURCE, "start_wan_internal(int *remote_service_status_out)"))
+assert wan_start.count("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") == 1
+assert wan_start.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)") < wan_start.index(
+    "i_pppoe_man = startup_snapshot.pppoe_manual_mode;"
+)
 assert "modem_start_status" not in wan_start
 assert "return wan_start_status;" in wan_start
 

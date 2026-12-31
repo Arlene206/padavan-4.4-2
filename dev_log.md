@@ -1,3 +1,9 @@
+## 2027-01-01 — correct secondary WAN startup snapshot checker assumptions
+
+- Base main: `1778f94b4523bd3a0556a239fed007fc9cc0148c`. Exact-head WAN DHCP #53031145244 exposed a malformed whitespace-sensitive snapshot locator plus one remaining assertion expecting the removed loose ifname read; WAN route #53031145238 passed PPP manual-mode validation but failed because its physical MTU contract still expected a separate getter. Firewall Startup #53031145182 and USB modem identity #53031145257 failed because the new modem checker assertion referenced `wan_start` before assignment. Updated these checks to assert the actual tuple read, MTU field use, snapshot-failure abort-before-activation, and PPP assignment/validation ordering.
+- AI handoff #53031145255 passed on the parent SHA. XY-C1 #53031145223 and Process fail-closed #53031145322 were IN_PROGRESS at the last query; the XY pre-build checker had not yet established firmware Build/TRX/artifact. The snapshot GNU89/`-Werror`/ASan/UBSan regression was still not reached because WAN DHCP stopped at the source contract.
+- No product C changed. No local checkout or compiler/test execution is available/claimed; this atomic checker/handoff commit requires exact-head Actions. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+ 
 ## 2027-01-01 — align WAN startup snapshot source contracts and handoff
 
 - Base main: `628acd7b04eec01309a1ff2c7800a550f42b64cc`. Exact-head push Actions exposed stale expectations after the transactional WAN startup snapshot: the WAN interface-name checker still demanded the removed loose `ifname` read; WAN DNS expected two separate PPP manual-mode reads; modem/WAN/firewall/Process checks expected the former read+validation sequence. Updated those contracts to require one startup snapshot, two PPP consumers, retained value-domain validation, restoration on validation failure and validation-before-underlay ordering. No product C changed in this milestone.

@@ -479,7 +479,10 @@ for position, match in zip(manual_positions, manual_policy_matches):
             "PPPoE manual-mode validation failure must restore WAN")
 
 assert 'get_wan_unit_value_int(unit, "pppoe_man")' not in wan_start
-assert not re.search(manual_pattern.replace("startup_snapshot\\.pppoe_manual_mode", "get_wan_unit_value_int_status"), wan_start)
+assert not re.search(
+    r'get_wan_unit_value_int_status\\s*\\(\\s*unit\\s*,\\s*"pppoe_man"',
+    wan_start,
+), "PPP manual-mode must not be read outside the coherent startup snapshot"
 idle_match = re.search(r'nvram_status\s*=\s*get_wan_unit_value_int_status\s*\(\s*unit,\s*"pppoe_idletime",\s*&i_demand\s*\)\s*;', wan_start)
 require(idle_match is not None,
         "PPPoE idle-time must use checked NVRAM reads")
@@ -536,16 +539,20 @@ require(
 )
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
-mtu_read_call = 'get_wan_unit_value_int_status(unit,"mtu",&wan_mtu)'
+snapshot_read_call = "wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)"
+mtu_snapshot_call = "wan_mtu = startup_snapshot.mtu;"
 mtu_ifup_call = 'ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL)'
-require(mtu_read_call in wan_start_compact,
-        "physical WAN MTU must use checked NVRAM reads")
-mtu_read = wan_start_compact.index(mtu_read_call)
-mtu_error = wan_start_compact.index("if(nvram_status!=0)", mtu_read)
-mtu_ifup = wan_start_compact.index(mtu_ifup_call, mtu_read)
-require(mtu_read < mtu_error < mtu_ifup and
-        "continue;" in wan_start_compact[mtu_error:mtu_ifup],
-        "physical MTU read errors must abort the unit before interface activation")
+require(snapshot_read_call in wan_start,
+        "physical WAN configuration must be read from the checked startup snapshot")
+snapshot_read = wan_start_compact.index("wan_ipv4_startup_snapshot_read(unit,&startup_snapshot)")
+snapshot_error = wan_start_compact.index("if(nvram_status!=0)", snapshot_read)
+snapshot_abort = wan_start_compact.index("continue;", snapshot_error)
+mtu_snapshot = wan_start_compact.index("wan_mtu=startup_snapshot.mtu;")
+mtu_ifup = wan_start_compact.index(mtu_ifup_call)
+require(snapshot_read < snapshot_error < snapshot_abort < mtu_snapshot < mtu_ifup,
+        "startup snapshot read/close errors must abort before physical MTU publication and interface activation")
+require('get_wan_unit_value_int_status(unit,"mtu",&wan_mtu)' not in wan_start_compact,
+        "physical WAN MTU must not be fetched outside the startup snapshot")
 assert 'get_wan_unit_value_int(unit, "man_mtu")' not in source
 assert 'get_wan_unit_value_int(unit, "mtu")' not in wan_start
 print("WAN MTU reads fail closed before MAN/physical interface activation: PASS")

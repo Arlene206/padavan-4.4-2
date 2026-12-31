@@ -29,7 +29,7 @@ wan_start = net_wan[wan_start_at:wan_start_end]
 wan_start_compact = " ".join(wan_start.split())
 assert "char wan_ifname[16], wan_ifname_nvram[16];" in wan_start
 assert "struct wan_ipv4_startup_snapshot startup_snapshot;" in wan_start
-snapshot_read = wan_start_compact.index("wan_ipv4_startup_snapshot_read( unit, &startup_snapshot)")
+snapshot_read = wan_start_compact.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)")
 snapshot_copy = wan_start_compact.index("rc_wan_nvram_copy_text( startup_snapshot.ifname, wan_ifname_nvram, sizeof(wan_ifname_nvram))")
 empty_interface = wan_start_compact.index("if (!wan_ifname_nvram[0])")
 validated_ifname = wan_start_compact.index("wan_ifname_copy( wan_ifname, sizeof(wan_ifname), wan_ifname_nvram)")
@@ -41,7 +41,7 @@ assert "cannot read configured interface name" in wan_start
 assert "invalid configured interface name" in wan_start
 assert '"aborting WAN setup for unit %d: invalid configured interface name (status=%d)", unit, ifname_status)' in wan_start_compact
 assert "if (!wan_ifname_nvram[0]) continue;" in wan_start_compact
-assert wan_start.index('get_wan_unit_value_copy_status(') < wan_start.index('if (!wan_ifname_nvram[0])') < wan_start.index('wan_ifname_copy(') < wan_start.index('ifconfig(wan_ifname, IFUP')
+assert wan_start.index('wan_ipv4_startup_snapshot_read(') < wan_start.index('rc_wan_nvram_copy_text(') < wan_start.index('if (!wan_ifname_nvram[0])') < wan_start.index('wan_ifname_copy(') < wan_start.index('ifconfig(wan_ifname, IFUP')
 assert "get_man_ifname(unit)" not in wan_start
 
 wan_start = net_wan.index("get_wan_ifname(char wan_ifname[16])")
