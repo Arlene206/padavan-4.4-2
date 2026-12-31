@@ -1,3 +1,8 @@
+## 2026-12-31 — Correct stale-lock signal fixture newline
+
+- Parent `1431cfe60d2ab63c187b67763f0bf24e5027af66`; test fixture correction only.
+- Fixed the stale owner record's `printf` format to contain one backslash-newline escape. The earlier double-escaped format would have written a literal `\n` token as an extra owner-record field, so the lock parser would classify the record as unverifiable and never enter stale-owner reclamation.
+- The EXIT-trap test now creates a genuine dead-owner record before injecting SIGTERM and the simulated recovery-guard `rmdir` failure. Exact-head Actions must execute it.
 ## 2026-12-31 — Report stale-lock recovery guard cleanup failure from EXIT trap
 
 - Parent `4d142487047796007edbf98f23e296f504a0921a`; atomic detect.sh/test/checker/handoff change.

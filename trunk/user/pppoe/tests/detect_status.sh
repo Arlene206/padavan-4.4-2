@@ -249,7 +249,7 @@ echo 'PPPoE-MWAN reclaims a lock whose owner process has exited: PASS'
 # record, the EXIT trap still owns the recovery guard. A failed rmdir must be
 # diagnosed rather than silently leaving future recovery permanently blocked.
 reset
-printf 'padavan-pppoemwan-lock-v1 999999999 1\\n' > "$LOCK"
+printf 'padavan-pppoemwan-lock-v1 999999999 1\n' > "$LOCK"
 export INTERRUPT_REAP=1 FAIL_RECOVERY_RMDIR=1
 run
 [ "$RC" -eq 143 ] || fail "interrupted lock recovery exit status $RC"
