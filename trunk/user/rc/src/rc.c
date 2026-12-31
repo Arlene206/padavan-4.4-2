@@ -1229,6 +1229,7 @@ nvram_convert_misc_values(void)
 		logmessage(LOGNAME,
 			   "Router initialization stopped: cannot clear USB modem WAN selection (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 	/*
@@ -1241,6 +1242,7 @@ nvram_convert_misc_values(void)
 		logmessage(LOGNAME,
 			   "Router initialization stopped: WAN reset failed (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 

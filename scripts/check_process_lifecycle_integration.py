@@ -5969,6 +5969,23 @@ assert "return status;" in misc_init
 
 assert "status = set_wan0_vars();" in misc_init
 assert misc_init.index("status = set_wan0_vars();") < misc_init.index("set_usb_modem_dev_wan(0, 0);")
+usb_clear_gate = misc_init.split(
+    "status = set_usb_modem_dev_wan(0, 0);", 1
+)[1].split("/* WAN reset stages", 1)[0]
+usb_clear_gate_compact = "".join(usb_clear_gate.split())
+assert (
+    'logmessage(LOGNAME,"Routerinitializationstopped:cannotclearUSBmodemWANselection(status=%d)",status);'
+    "rc_service_lifecycle_restore_errno(status);returnstatus;"
+) in usb_clear_gate_compact
+assert "reset_wan_vars();" in misc_init
+wan_reset_status_gate = misc_init.split(
+    "status = get_wan_vars_reset_status();", 1
+)[1].split("/* Setup LAN identity", 1)[0]
+wan_reset_status_gate_compact = "".join(wan_reset_status_gate.split())
+assert (
+    'logmessage(LOGNAME,"Routerinitializationstopped:WANresetfailed(status=%d)",status);'
+    "rc_service_lifecycle_restore_errno(status);returnstatus;"
+) in wan_reset_status_gate_compact
 assert "if (status != 0) return status;" in re.sub(r"\s+", " ", misc_init)
 net_wan_source = (root / "trunk/user/rc/src/net_wan.c").read_text()
 wan_reset_definition = c_function_body(net_wan_source, "reset_wan_vars_status(void)")

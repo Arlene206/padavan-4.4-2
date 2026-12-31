@@ -1,3 +1,10 @@
+## 2026-12-30 — Preserve errno at USB-modem and WAN-reset boot gates
+
+- Parent main SHA: `b583739d8ede2b4539b1b89b252f183bf6047fbc`. The mandatory USB-modem selection writer returns a positive errno-style status and publishes it through errno; the WAN reset helper stores its positive failure status and exposes it through `get_wan_vars_reset_status()`. The surrounding boot diagnostics logged these failures and returned without restoring errno, so the PID 1 normalizer could receive a logger-generated errno instead of the original NVRAM cause.
+- Both gates now restore errno from their authoritative status after logging. Extended the process-lifecycle source contract to verify diagnostic → restore → return ordering for both failures. The existing WAN NVRAM policy regression remains active in the same workflow.
+- No local compiler or firmware/TRX/hardware validation is claimed. Exact-head Actions will be checked after the atomic commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Keep isolated errno resets GNU89 declaration-safe
 
 - Parent main SHA: `5985d0d9e18a11f1771e8cb5b87ff16429c77b13`. Follow-up review found that the errno-reset lines for the defaults commit and wireless configuration calls preceded their block-local declarations. Moved the declarations to the top of each GNU89 block and left `errno = 0` directly before the operation assignment, avoiding mixed declaration/statement ordering while preserving the isolated errno snapshot.
