@@ -1,3 +1,11 @@
+## 2026-12-31 — align process lifecycle source contract with VLAN preflight
+
+- Parent: `4c432049f83459f358fdb8a84cffc6c8937c2de3`. Process lifecycle run #52954506928 failed at the Python contract in “Verify LAN startup error propagation through PID 1 and LAN restart” (job #163952111643); the only failed job step was this assertion.
+- Root cause: its old contract required WAN PHY quiesce before the first VLAN-rule loop. Production now preflights every rule with `rc_bridge_init_vlan_rule_status()`, returns before callbacks for malformed later rules, then quiesces WAN and applies the validated rules. The GNU89/ASan/UBSan regression `test_vlan_topology_rejects_invalid_rules_before_wan_quiesce()` verifies invalid second rules trigger zero switch actions.
+- Updated the workflow to verify validate → fail-fast → WAN quiesce → programming order and require the no-side-effect regression. Product C/test source is unchanged; this is a real stale CI contract repair.
+- Parent exact Actions: 10/10 workflows triggered by `4c432049f83459f358fdb8a84cffc6c8937c2de3` PASS, including WAN route #52954887395 and AI handoff #52954887414. Earlier source SHA `48fcef...` had Process run #52954506928 fail only at this stale assertion; LAN bridge #52954507118, RTL8367 VLAN #52954507030 and NVRAM audit #52954507036 PASS. DBDC #52954507177 and XY-C1 #52954507128 remain pending on that older SHA.
+- New exact-head Process lifecycle and AI handoff runs are required. Local checkout/compiler tests NOT RUN; physical router L4 NOT VERIFIED.
+
 ## 2026-12-31 — repair WAN-route source contract for boolean switch snapshot
 
 - Parent: `48fcefbe30d834cb2719a1f01206a93b8bf0efe3`; the exact WAN-route run #52954506981 failed at `scripts/check_wan_vlan_setup.py` after all preceding GNU89/ASan/UBSan policy executables, including bridge-init VLAN topology, passed.

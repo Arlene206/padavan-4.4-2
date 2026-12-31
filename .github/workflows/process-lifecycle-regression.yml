@@ -3958,7 +3958,24 @@ jobs:
           assert "errno = 0;" in vlan_transaction
           assert vlan_transaction.count("errno = 0;") == 3
           assert vlan_transaction.count("rc_bridge_init_operation_status(") == 3
-          assert vlan_transaction_compact.index("status = ops->power_wan(0);") < vlan_transaction_compact.index("for (rule_id = 0; rule_id < rule_count; ++rule_id)")
+          vlan_rule_preflight = vlan_transaction_compact.index(
+    "for (rule_id = 0; rule_id < rule_count; ++rule_id)"
+)
+vlan_rule_validation = vlan_transaction_compact.index(
+    "rc_bridge_init_vlan_rule_status(rules[rule_id].vid,"
+)
+vlan_rule_validation_failure = vlan_transaction_compact.index(
+    "if (status != 0) return status;", vlan_rule_validation
+)
+vlan_wan_quiesce = vlan_transaction_compact.index("status = ops->power_wan(0);")
+vlan_rule_programming = vlan_transaction_compact.index(
+    "status = ops->set_vlan_rule(rule_id, rules[rule_id].vid,"
+)
+assert (
+    vlan_rule_preflight < vlan_rule_validation <
+    vlan_rule_validation_failure < vlan_wan_quiesce < vlan_rule_programming
+), "all VLAN rules must be validated before WAN quiesce and programmed only afterward"
+assert "test_vlan_topology_rejects_invalid_rules_before_wan_quiesce();" in bridge_init_regression
           assert "if (status != 0) return status;" in vlan_transaction_compact
           assert "status = ops->set_bridge_mode(bridge_mode, isolated_mode);" in vlan_transaction_compact
           assert "return rc_bridge_init_operation_status(status, operation_errno);" in vlan_transaction_compact

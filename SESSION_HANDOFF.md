@@ -1,83 +1,18 @@
 ## 2026-12-31 — repository continuation status
 
-Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Startup recovery already completed; PR #1 remains closed/unmerged.
+Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Startup recovery was completed once; PR #1 remains closed/unmerged.
 
-Current main: `48fcefbe30d834cb2719a1f01206a93b8bf0efe3` (latest source slice is the switch base boolean-selector preflight, parent `731dc8ec57ff01777e02a3a6c97104ba0b2444fe`). The new slice validates `ether_jumbo`, `ether_green`, and `ether_eee` as exact 0/1 values within one NVRAM transaction before LED/PHY operations; GNU89 policy regression and bridge source contract are integrated.
+Source baseline: `48fcefbe30d834cb2719a1f01206a93b8bf0efe3` (complete VLAN-rule preflight before WAN quiesce, plus strict switch-base boolean validation). Parent main for the current CI-contract correction: `4c432049f83459f358fdb8a84cffc6c8937c2de3`; it adds the checked WAN boolean-snapshot contract follow-up only. The immutable backup and startup state do not need another audit.
 
-Exact-head LAN bridge regression #52954507118 and AI handoff #52954507027 passed on this SHA. WAN route #52954506981 failed only in the later `check_wan_vlan_setup.py` source-contract step: all preceding C regression executables, including the bridge-init ASan/UBSan test, passed. The checker still expected direct integer-reader calls in the snapshot after production correctly switched to a boolean wrapper. This follow-up repairs the contract to require exactly three boolean reads, delegation to the checked integer reader, and 0/1 selector validation. New exact-head WAN route and documentation Actions must verify the correction.
+## Latest continuation handoff — align process lifecycle contract with VLAN preflight
 
-Previous validated fixes remain: bridge wireless mode selectors 0..4; strict VLAN PCP 0..7; strict `vlan_filter` empty/0/1; and full VLAN-rule preflight before WAN quiesce. No local checkout/compiler runtime is available, so local tests NOT RUN; physical router L4 NOT VERIFIED.
-
-## Latest continuation handoff — repair WAN VLAN checker for boolean base snapshot
-
-- Parent: `48fcefbe30d834cb2719a1f01206a93b8bf0efe3`.
-- Root cause: `scripts/check_wan_vlan_setup.py` still required `lan_nvram_snapshot_int_before_switch_apply()` directly inside `lan_switch_base_nvram_snapshot()`, but the new production reader correctly calls `lan_nvram_snapshot_boolean_before_switch_apply()` for all three binary settings.
-- The contract now requires three boolean-wrapper calls, verifies that the wrapper delegates to the checked transaction-backed integer reader and validates with `rc_bridge_init_boolean_selector_status(*selector)`, and rejects the old unchecked APIs.
-- Exact parent Actions: LAN bridge #52954507118 PASS; AI handoff #52954507027 PASS; WAN route #52954506981 FAILED at the stale source-contract assertion after its preceding C policy regressions passed. New exact-head WAN route and AI handoff results are required.
-- The previous runtime VLAN reconfiguration failure/re-quiesce path was reviewed end-to-end (switch apply, caller retries, full WAN restart and policy regressions); no additional defect was confirmed. Do not reopen that slice without new evidence.
-- Next: verify exact-head WAN route and documentation checks, then continue the repository-wide P1 startup/service-lifecycle audit from the live roadmap. Do not repeat startup/backup recovery.
-- Local tests NOT RUN (no checkout/compiler); physical-router L4 NOT VERIFIED.
-
-## 2026-12-31 — repository continuation status
-
-Only `main` is writable. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Startup recovery was already completed. PR #1 remains closed/unmerged.
-
-Current parent: `edec3e015d1d0c4966a5a2bc197e0be70402ce5f`. The latest exact checks on this SHA all completed PASS: RTL8367C VLAN apply #52953682177, MiniUPnP NFQUEUE #52953682172, network/lease safety #52953682233, select bounds #52953682232, AI handoff #52953682248, HTTPD security #52953682227, UDP framing #52953682287, options parser #52953682273, 802.1x #52953682211, and M-SEARCH bounds #52953682249. WAN route regression #52953489424 also completed PASS on parent `08df69d9ba06ed0356aa7d7e10efcc808829857a`; Process inventory #52953359803 completed PASS on that parent.
-
-New source review found that `rc_bridge_vlan_topology_apply()` quiesced WAN before validating every rule. VID, PCP or tag errors in a later rule were only rejected by the backend callback, after WAN was off and potentially after earlier rules had changed hardware. This slice now validates the full rule array (VID 0..4094, PCP 0..7, tagged 0/1) before the first side effect, and includes six second-rule invalid-input regressions asserting that no switch callback is called.
-
-No local checkout/compiler runtime is available: local C/Python tests NOT RUN. GitHub Actions are the validation source. Router hardware L4 remains NOT VERIFIED.
-
-## Latest continuation handoff — preflight all VLAN rules before WAN quiesce
-
-- Parent: `edec3e015d1d0c4966a5a2bc197e0be70402ce5f`.
-- Bug: `rc_bridge_vlan_topology_apply()` called `power_wan(0)` before the backend validated every rule. Malformed later entries could quiesce WAN and leave partial VLAN changes.
-- Added `rc_bridge_init_vlan_rule_status()` and an all-rules preflight loop before any callback. Valid domains match both switch backends: VID 0..4094, PCP 0..7, tag exactly 0 or 1.
-- Added a GNU89 regression with invalid second rules for VID -1/4095, PCP -1/8 and tag -1/2; each call must return EINVAL with `switch_action_count == 0`. Updated `check_wan_vlan_setup.py` to require validation before WAN power-down and to bind the regression cases.
-- Parent exact Actions on `edec3e...` all passed (see list above); WAN route and Process inventory passed on `08df69d...`. New commit should trigger WAN route and LAN bridge sanitizer suites.
-- First next task: review runtime VLAN reconfiguration after a hardware callback fails mid-apply; ensure its fail-closed WAN quiesce/retry behavior remains coherent. Do not re-audit startup/backup.
-- Local tests and router hardware validation not claimed.
-
-## Previous continuation status — 2026-12-31
-
-Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
-
-Current parent: `41413581fb013c21fd3fa84c3aaa6156178cff1f` (`test(mentohust): update lifecycle source contract`). It updates the stale MentoHUST lifecycle checker and uses a private wrapper copy in tests while production keeps its hard-pinned executable. Exact-head Actions: Process inventory/fail-closed #52952304678 in progress at last poll; ten companion jobs (MiniUPnP variants, HTTPD, 802.1x, AI handoff and LLTD lifecycle) completed success.
-
-The previous VLAN PCP fix `b5a3496d820e1f6871c94b5a9851c28f3c20aef7` has exact-head PASS for LAN bridge #52952184784, Wireless radio #52952184565, RTL8367 VLAN apply #52952184614, Firewall Startup #52952184657, process lifecycle inventory #52952184603, NVRAM audit #52952184780, DNSMasq #52952184533, detect_link #52952184539, detect_internet #52952184596 and 802.1x #52952184715. Process fail-closed #52952184604 was cancelled after the checker-repair commit superseded it; XY-C1 #52952184704 was still running at last poll.
-
-New bridge review found that `rc_bridge_wireless_state_read()` checked NVRAM read errors but copied `rt_mode_x`/`wl_mode_x` without applying the shared 0..4 Ralink selector validator, although these fields steer AP-client/WDS cleanup. This change uses `wireless_radio_mode_x_resolve()` for both modes. Invalid values return EINVAL and clear the entire snapshot before bridge side effects. Tests cover -1, 5, INT_MIN and INT_MAX for each band.
-
-No local checkout/runtime: local shell/Python tests NOT RUN. No physical router validation claimed.
-
-## Latest continuation handoff — 2026-12-31 (validate bridge wireless mode selectors)
-
-- Parent: `41413581fb013c21fd3fa84c3aaa6156178cff1f`.
-- Shared `wireless_radio_mode_x_resolve()` now validates both `rt_mode_x` and `wl_mode_x` in the bridge snapshot. Invalid values cannot fall through AP-client/WDS cleanup checks.
-- Added tests for -1, 5, INT_MIN, INT_MAX per band; both invalid paths verify early abort and all snapshot fields reset. Updated `check_bridge_init_waits.py`; existing workflow includes all changed test/source paths.
-- Parent MentoHUST checker repair exact-head Process #52952304678 was pending; ten companion jobs passed. Prior VLAN-PCP SHA b5a3496: LAN bridge, wireless, RTL VLAN, firewall, process inventory, NVRAM audit, DNSMasq, detect_link, detect_internet and 802.1x passed; its process fail-closed was cancelled; XY-C1 was pending.
-- Next: inspect exact-SHA LAN bridge, Wireless radio and firmware actions. Local tests/hardware not claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` unchanged; PR #1 closed/unmerged.
-
-## Previous continuation status — 2026-12-31
-
-Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
-
-Current `main`: `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`. The last commit rejects persisted VLAN PCP values outside 0..7 before any switch/PHY mutation, replacing silent bit-mask truncation; boundary/overflow regression and source checker were added in the same commit. Its exact-head Actions are still running at last poll.
-
-The Process fail-closed workflow on `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d` FAILED in `scripts/check_optional_app_start_status.py`: the MentoHUST source contract expected the removed `mentohust_exec` variable even though production now correctly separates `mentohust_process_name=bin_mentohust` from hard-pinned `mentohust_binary=/usr/bin/bin_mentohust`. The preceding checked-NVRAM test passed on that SHA. This continuation updates the stale source contract and moves the checker’s full lifecycle test to a private wrapper copy with a temporary executable, preserving the production path. The Process workflow already filters this checker file.
-
-After parent `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`, exact-head runs observed in progress: Process fail-closed #52952184604, XY-C1 firmware #52952184704, process inventory #52952184603, plus several independent network/service tests. Check each current run on the exact SHA; do not carry forward pending parent status as PASS. Local shell/Python tests are NOT RUN because no local checkout/runtime is available. Physical router L4 remains NOT VERIFIED.
-
-## Latest continuation handoff — 2026-12-31 (repair MentoHUST lifecycle checker)
-
-- Parent: `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`; no startup/backup re-audit.
-- Root cause: stale contract in `check_mentohust()` asserted `pl_stop_named "$mentohust_exec"` and `pl_wait_started "$mentohust_exec"`; current production wrapper uses `mentohust_process_name` for procfs identity and `mentohust_binary` for `start-stop-daemon -x`. The Process job failed in this assertion after the checked-NVRAM auth-client regression itself passed.
-- The checker now asserts the split identity, fixed executable path, no environment override, and absolute launch argument. The lifecycle tests create an executable in their temporary directory and execute a private wrapper copy where only `/usr/bin/bin_mentohust` is substituted. All eleven checker invocations use this test copy; the successful start asserts the mock receives `-x <temporary binary>`.
-- The Process workflow already watches `scripts/check_optional_app_start_status.py`; exact-head Actions for this repair must validate the full lifecycle suite.
-- The preceding `b5a3496...` VLAN-PCP validation source change is a separate logical slice: it rejects invalid persisted priorities instead of truncating them, with boundary tests. Its exact-head CI was in progress at last poll.
-- Next: inspect exact-head Process/XY and related Actions; then resume targeted `init_bridge()` / switch VLAN and WAN-PHY readiness review, followed by another distinct code defect only when reproducible.
-- Frozen backup remains untouched; no local tests or physical-router result claimed.
+- Root cause: exact Process inventory/lifecycle run #52954506928 failed only at the static Python source-contract step “Verify LAN startup error propagation through PID 1 and LAN restart” (job #163952111643, workflow line assertion corresponding to stdin line 759). The stale assertion still required `ops->power_wan(0)` before the VLAN loop.
+- Production `rc_bridge_vlan_topology_apply()` now correctly validates every rule (including later VID/PCP/tag values) and returns before any callback; only after full preflight does it quiesce WAN, then program rules. Regression `test_vlan_topology_rejects_invalid_rules_before_wan_quiesce()` supplies invalid second rules and asserts zero switch actions.
+- The workflow contract is being corrected to assert validation + fail-fast before WAN quiesce, programming after quiesce, and presence of the no-side-effect regression. Product C source and test are unchanged in this checker-only follow-up.
+- Exact Actions: parent `4c432049f83459f358fdb8a84cffc6c8937c2de3` (the latest source/checker head before this correction) had all 10 triggered runs PASS, including WAN route #52954887395 and AI handoff #52954887414. The earlier `48fcef...` Process run #52954506928 failed only on the stale assertion; its other job steps passed. LAN bridge #52954507118, RTL8367 VLAN #52954507030, and NVRAM transaction audit #52954507036 passed on `48fcef...`.
+- Still pending on older exact SHAs: DBDC cross-build #52954507177 and XY-C1 firmware build #52954507128 on `48fcef...`; earlier corresponding runs #52954276435 and #52954276499 also remained in progress at the last poll. These do not block independent work. Do not claim firmware build PASS until completed.
+- Next: verify exact-head Process lifecycle and AI handoff Actions for this correction; then continue P1 startup/service-lifecycle audit from the live roadmap. The runtime VLAN failure/re-quiesce path was already reviewed with no additional defect confirmed; do not repeat it without new evidence.
+- Local checkout/compiler runtime unavailable, so local tests NOT RUN. CI C regression executables ran in the failed Process job before its single stale source-contract assertion. Physical-router L4 NOT VERIFIED.
 
 ## 2026-12-31 — repository continuation status
 
