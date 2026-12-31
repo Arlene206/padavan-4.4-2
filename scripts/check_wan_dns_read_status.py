@@ -1310,15 +1310,16 @@ for case in ("test_runtime_reset_snapshot_keeps_address_dns_and_mode_coherent",
     require(case in wan6_test and case + "();" in wan6_test,
             "IPv6 reset generation/failure regression missing " + case)
 
-dns_export = body(wan6_source, "build_dns6_value(char *dns6s, size_t dns6_size)")
-require("wan6_dns_config_snapshot_read_with(" in dns_export and
-        "if (status != 0)" in dns_export and
-        "snapshot.is_static != 1" in dns_export and
-        "wan6_dns_validate_static_server(snapshot.servers[i])" in dns_export and
-        dns_export.index("wan6_dns_config_snapshot_read_with(") <
+dns_export = body(
+    wan6_source,
+    "build_dns6_value(const struct wan6_startup_snapshot *snapshot,",
+)
+require("snapshot->dns_static != 1" in dns_export and
+        "wan6_dns_validate_static_server(snapshot->dns_servers[i])" in dns_export and
+        "wan6_dns_config_snapshot_read_with(" not in dns_export and
         dns_export.index("wan6_dns_validate_static_server") <
         dns_export.index("snprintf("),
-        "DNS publication must validate and format only the mode-coherent static DNS snapshot")
+        "DNS publication must validate and format the static DNS values in the WAN6 activation snapshot")
 
 
 for name in ("is_wan_addr6_static_status", "is_wan_dns6_static_status",
@@ -1553,15 +1554,18 @@ native_service_type = native_body.index("ipv6_type = startup_snapshot.ipv6_type;
 native_ra_snapshot = native_body.index("allow_ra = startup_snapshot.allow_ra;", native_service_type)
 native_privacy_snapshot = native_body.index("privacy_enabled = startup_snapshot.privacy_enabled;", native_ra_snapshot)
 native_stop_client = native_body.index("status = stop_dhcp6c();", native_privacy_snapshot)
-native_dns_publish = native_body.index("status = publish_dns6_var_status();", native_stop_client)
+native_dns_publish = native_body.index("status = publish_dns6_var_status(&startup_snapshot);", native_stop_client)
 assert native_snapshot_read < native_snapshot_error < native_snapshot_return < native_service_type < native_ra_snapshot < native_privacy_snapshot < native_stop_client < native_dns_publish
 assert "wan6_read_nvram_match_status(" not in native_body
 assert "nvram_invmatch(" not in native_body
 assert 'nvram_match("ip6_wan_priv"' not in native_body
 snapshot_policy_source = open("trunk/user/rc/src/wan6_startup_snapshot_policy.h", encoding="utf-8").read()
 assert "wan6_startup_snapshot_read_match(" in snapshot_policy_source
+assert "wan_ipv6_service_dns_static_status(" in snapshot_policy_source
+assert all(f'"ip6_dns{slot}"' in snapshot_policy_source for slot in (1, 2, 3))
 snapshot_policy_test = open("trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c", encoding="utf-8").read()
 assert "test_dhcp_flags_share_service_transaction" in snapshot_policy_test
+assert "test_dhcp_manual_dns_is_snapshotted_with_the_service_selector" in snapshot_policy_test
 assert "test_read_or_close_failure_invalidates_every_field" in snapshot_policy_test
 assert "control_if_ipv6_privacy(wan_ifname, privacy_enabled)" in native_body
 assert "control_if_ipv6_autoconf(wan_ifname, allow_ra)" in native_body
@@ -1695,10 +1699,13 @@ snapshot_assignments = (
 )
 snapshot_assignment_positions = [wan6_up_body.index(token, snapshot_return) for token in snapshot_assignments]
 snapshot_stop_client = wan6_up_body.index("status = stop_dhcp6c();", snapshot_return)
+dns_snapshot_publish = wan6_up_body.index(
+    "status = publish_dns6_var_status(&startup_snapshot);", snapshot_stop_client
+)
 require(snapshot_read < snapshot_error < snapshot_return < min(snapshot_assignment_positions) and
         snapshot_assignment_positions == sorted(snapshot_assignment_positions) and
-        max(snapshot_assignment_positions) < snapshot_stop_client,
-        "WAN IPv6 service, DHCP flags and all per-unit address values must come from the same checked snapshot before stopping DHCPv6")
+        max(snapshot_assignment_positions) < snapshot_stop_client < dns_snapshot_publish,
+        "WAN IPv6 service, DHCP flags, DNS servers and per-unit addresses must come from the same checked snapshot before stopping DHCPv6")
 require("errno = status;" in wan6_up_body,
         "WAN IPv6 startup snapshot failure must preserve the original error")
 require(wan6_up_body.index("format_ipv6_literal(wan_addr6, addr6_text") < snapshot_stop_client and
