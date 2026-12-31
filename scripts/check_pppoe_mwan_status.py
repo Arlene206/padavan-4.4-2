@@ -111,6 +111,21 @@ check_caller(
     "WAN PPPoE-MWAN reconfiguration incomplete",
 )
 
+# Normal startup must reject a missing/non-executable absolute PPPD binary
+# before checked NVRAM reads or destructive cleanup; cleanup-only mode must
+# remain available after the daemon has been stopped even without PPPD.
+cleanup_mode = MWAN.index('if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then')
+required_tools = MWAN.index("for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do")
+pppd_preflight = MWAN.index("if [ ! -x /usr/sbin/pppd ]; then")
+first_nvram = MWAN.index('if sync="$(nvram get_checked pppoesync_enable)"')
+old_state_cleanup = MWAN.index("mwan_cleanup_interfaces || :", first_nvram)
+require(
+    cleanup_mode < required_tools < pppd_preflight < first_nvram < old_state_cleanup
+    and 'mwan_die 127 "required command not executable: /usr/sbin/pppd"' in MWAN
+    and "PPPoE-MWAN validates absolute PPPD executable before NVRAM reads or stale-session cleanup: PASS" in MWAN_TEST,
+    "normal PPPoE-MWAN startup must preflight the absolute PPPD executable before state cleanup",
+)
+
 # Distinguish expected PPP disappearance from a real inspection failure.
 require(
     'MWAN_SYS_CLASS_NET="${MWAN_SYS_CLASS_NET:-/sys/class/net}"' in DETECT

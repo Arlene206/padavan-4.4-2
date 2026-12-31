@@ -103,6 +103,19 @@ reset; run_invalid_ipv6cp
 [ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "invalid IPv6CP selector reached side effects"
 echo 'PPPoE-MWAN validates IPv6CP selector before side effects: PASS'
 
+# An absent PPPD must be rejected before NVRAM reads or stale-session cleanup.
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\\n' 'preserve-old-session' > "$OPTIONS/options.wan7"
+mv "$BIN/pppd" "$BIN/pppd.disabled"
+run
+[ "$RC" -eq 127 ] || fail "missing PPPD executable status $RC"
+mv "$BIN/pppd.disabled" "$BIN/pppd"
+[ ! -s "$LOG" ] || fail "missing PPPD reached network or launch side effects"
+[ ! -s "$NVRAM_LOG" ] || fail "missing PPPD was checked after NVRAM reads"
+[ -d "$SYS_NET/macvlan7" ] || fail "missing PPPD check ran after stale interface cleanup"
+[ "$(cat "$OPTIONS/options.wan7")" = 'preserve-old-session' ] || fail "missing PPPD check removed old PPP options"
+echo 'PPPoE-MWAN validates absolute PPPD executable before NVRAM reads or stale-session cleanup: PASS'
 
 reset; run
 [ "$RC" -eq 0 ] || fail "normal start status $RC"

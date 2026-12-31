@@ -223,6 +223,12 @@ for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do
 	fi
 done
 
+# Validate the absolute executable before deleting previous PPP state or
+# publishing new macvlan interfaces/options. PATH checks do not cover pppd.
+if [ ! -x /usr/sbin/pppd ]; then
+	mwan_die 127 "required command not executable: /usr/sbin/pppd"
+fi
+
 if sync="$(nvram get_checked pppoesync_enable)"; then :; else
 	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read pppoesync_enable"
 fi

@@ -1,4 +1,17 @@
-## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN checker contract repair)
+## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN PPPD preflight)
+
+- Current main base before this commit: `8beec75e1c11f5de2a8229ba9bb444472c884c55`; the current logical slice preflights the absolute `/usr/sbin/pppd` binary before NVRAM reads and destructive PPP session cleanup (result SHA: THIS COMMIT).
+- New source change in `trunk/user/pppoe/mwan.sh`: after the cleanup-only branch and generic required applet checks, normal startup now requires `-x /usr/sbin/pppd` or returns 127 before old macvlan interfaces/options are removed. Cleanup-only remains usable without PPPD.
+- Regression in `trunk/user/pppoe/tests/mwan_lifecycle.sh`: hide the fixture PPPD binary; require status 127, no command/NVRAM side effects, and preservation of old macvlan and credential-bearing options file. Restore the fixture binary before subsequent tests.
+- Added `scripts/check_pppoe_mwan_status.py` source contract for this ordering. Check exact-head WAN route, WAN DHCP, PPPoE multi-WAN and XY-C1 Actions for THIS COMMIT.
+- Immediately preceding checker repair `8beec75e1c11f5de2a8229ba9bb444472c884c55` updates the route lifecycle contract from the retired test label to the new fail-closed peer inventory regression and asserts the guard's position before first route publication. At last poll, XY-C1 run #52921873194 was in progress; WAN route #52921873174 and multiple other jobs were queued. Verify their exact outcomes.
+- On source/test SHA `6f32c20c14dd916628ab61b5586be75112dafa29`: PPPoE multi-WAN #52921607517 PASS; WAN DHCP callback #52921607285 PASS; Process inventory #52921607333 PASS; AI handoff #52921607268 PASS; MiniUPnP UDP #52921607376 PASS; MiniUPnP NFQUEUE #52921607271 PASS; 802.1x #52921607287 PASS. WAN route #52921607215 failed only because its checker retained the obsolete test label; this was updated in 8bee.
+- Earlier checker fix `6e9b3967af3d13a37a9aab2fd482561c8c9a05fd`: Process #52921123950, HTTPD #52921123900, LLTD #52921123936, Service ESRCH #52921123941 all PASS.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch. PR #1 closed/unmerged.
+- No local checkout/test runtime, local shell/C tests, firmware/TRX result or hardware result available; use exact-head Actions only.
+- Next: poll exact-head Actions; resolve any real failure from its job logs. Continue PPPoE-MWAN launch/cleanup review after this preflight slice, without repeating earlier audits.
+
+## Previous handoff — 2026-12-31 (PPPoE-MWAN checker contract repair)
 
 - Current development branch is `main`; this atomic checker/docs commit is based on `6f32c20c14dd916628ab61b5586be75112dafa29` (result SHA: THIS COMMIT).
 - Source fix `787f0a905c54883ab1f1f17414b445cdb42b2416`: `detect.sh` fails closed after probing all peers if any still-present PPP interface cannot be inspected. No new private routes, fwmark selectors, classifier or NAT policy is emitted for an incomplete snapshot.

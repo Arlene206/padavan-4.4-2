@@ -1,3 +1,11 @@
+## 2026-12-31 — Preflight the absolute PPPD executable before PPPoE-MWAN state cleanup
+
+- Parent `main`: `8beec75e1c11f5de2a8229ba9bb444472c884c55`; atomic source/test/checker/checkpoint commit: THIS COMMIT.
+- The normal multi-WAN startup path checked PATH applets but did not validate its actual absolute launch target `/usr/sbin/pppd` until after old macvlan interfaces and credential-bearing options files had already been removed and replacements created. If the firmware image lacked an executable PPPD, the first launch returned 127 only after destructive reconciliation.
+- Added an explicit `-x /usr/sbin/pppd` preflight after the cleanup-only early return and required-applet validation, but before NVRAM reads and old-state cleanup. Cleanup-only mode intentionally remains independent of PPPD because its contract is to run after PPPD has already been stopped.
+- Regression renames the fixture's substituted absolute PPPD target, verifies status 127, no command/NVRAM operations, and preservation of an existing macvlan plus credential file; the executable is restored before subsequent cases.
+- Added a source-contract check proving normal startup order and preserving cleanup-only independence. The exact-head Actions for THIS COMMIT must be checked; no local shell test/build or hardware result is claimed.
+
 ## 2026-12-31 — Update PPPoE-MWAN lifecycle checker for fail-closed peer probe regression
 
 - Parent `main`: `6f32c20c14dd916628ab61b5586be75112dafa29`; checker-only commit: THIS COMMIT.
