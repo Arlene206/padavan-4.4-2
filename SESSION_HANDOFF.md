@@ -1,5 +1,19 @@
 # Cross-session developer handoff
 
+## Latest checkpoint — 2026-12-31
+
+- Repository: `Arlene206/padavan-4.4-2`
+- `main`: `78642057f1be300d1f4c89a26a15b770fb7fb512` (latest parent was fetched immediately before this handoff commit).
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move or force-update it.
+- Current-session source work: LAN route/resolver source-check alignment; WAN IPv4 startup snapshot now includes IPoE auth selector and PPPoE demand time; WAN/DHCP source-checker repairs; ZeroTier startup profile and Moon endpoint/identity use bounded checked NVRAM snapshots; ZeroTier static-route rows now read enable/destination/gateway together in one three-key transaction for both preflight and state publication, with malformed framing, decode, per-key read failure, invalid-index and no-partial-publish regressions.
+- Latest implementation commit: `a9cc660936d98c76c831ec7efe0dd424ea8ccc51` — `fix(zerotier): snapshot static route row selectors atomically`.
+- Exact-SHA Actions snapshot for `78642057f1be300d1f4c89a26a15b770fb7fb512`:
+- WAN IPv6 static DNS literal validation: completed/success (run 53055539355, push)
+- HTTPD Authentication and Security Regression: in_progress (run 53055539388, push)
+- WAN DHCP callback state stability regression: in_progress (run 53055539416, push)
+- Tests have been delegated to GitHub Actions; no local firmware build or router hardware test was run in this session.
+
+
 # Cross-session execution mandate
 
 Continue the same authorized maintainer work from live GitHub state; do not ask the user to repeat repository rules or select a task already specified here. Work and validate only on `main`. Each coherent multi-file change must land as one atomic main commit built from all blobs and one tree, then published with a non-forced expected-SHA update. Do not create development branches or PRs, and never modify the preserved backup branch.
@@ -28,7 +42,9 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 - Parent `7473f180dcaad6592d3c135d66b8a5b24ca852c3`: its latest push actions included Manual LAN Resolver Route and HTTPD security PASS, with XY-C1 in progress. The three stale contracts described above were observed on the earlier 7e2230 run.
 - No local checkout/compiler/test execution or physical-router L4 result is claimed. No firmware Build/TRX/artifact status is inferred from a pending run.
 - The full completed-work archive remains preserved. Exactly one current `## Exact first action for the next GPT` section appears at the end.
-
+1. Re-check the Actions runs attached to the current `main` SHA `78642057f1be300d1f4c89a26a15b770fb7fb512`; inspect the ZeroTier lifecycle job first. If it is FAIL, fetch the failing job log, repair the precise regression, add/adjust a test, and commit atomically. If it is PENDING, keep working on an independent source task rather than waiting.
+2. After exact-SHA CI is green, continue the next service lifecycle audit (AliyunDrive-WebDAV is the unstarted candidate), focusing on coherent configuration reads, fail-closed validation before stopping an existing process, readiness and rollback; add a regression only when a concrete defect is established.
+3. Keep `main` fast-forward-only with `force:false` and an `expected_sha` lease. Do not change `backup/pre-plugin-overhaul-2026-11-14`. Do not claim local build/hardware verification.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session must inspect live main, the frozen backup, exact-head Actions and the current first action. Record only facts that changed. If the handoff remains accurate, leave it untouched and do not create a no-op commit.

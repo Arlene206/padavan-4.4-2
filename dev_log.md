@@ -1,5 +1,19 @@
 ## 2026-12-31 — Align LAN route, bridge and DHCP source contracts with snapshot helper
 
+## 2026-12-31 — ZeroTier static-route row transaction
+
+- Commit: `a9cc660936d98c76c831ec7efe0dd424ea8ccc51`.
+- Added `zerotier_static_route_read_snapshot()`: each route's `zero_enable_xN`, `zero_ip_xN` and `zero_route_xN` are read through one `nvram get_snapshot_checked --` request, validated for exact three-field framing, decoded fully, and only then published to callers.
+- Reused the same helper in both static-route preflight and route-state manifest generation; malformed transport, read failures and invalid row indexes fail closed. This is a per-row transaction, not a claim that the entire route table is one global transaction (the CLI's snapshot is bounded).
+- Added shell regressions for exact selector ordering, each individual selector read failure, malformed field count/base64, clearing stale outputs on failure, and invalid indexes; extended the source checker to enforce both call sites and the helper contract.
+- Prior commits in this session also repaired WAN/LAN source contracts and added checked startup snapshots for WAN and ZeroTier startup/Moon configuration.
+- GitHub Actions for this exact SHA at commit time:
+- WAN IPv6 static DNS literal validation: completed/success (run 53055539355, push)
+- HTTPD Authentication and Security Regression: in_progress (run 53055539388, push)
+- WAN DHCP callback state stability regression: in_progress (run 53055539416, push)
+- Firmware compilation and router hardware behavior remain unverified locally; use the workflow result rather than treating source-contract coverage as a device-level test.
+
+
 - Main `7473f180dcaad6592d3c135d66b8a5b24ca852c3` follows the separate checker-format repair `17ab3126d578e5b777fe6e1a837a7788ae70366b`; Manual LAN Resolver Route #53051144307 and HTTPD security #53051144341 passed, while XY-C1 #53051144362 was pending at last observation.
 - The 7e2230 run exposed three stale source assertions: WAN route searched for manual route installation inside the wrapper; LAN bridge waits expected gateway-validation handling in the wrapper; WAN DHCP startup checker still expected the old two-argument manual call.
 - Updated WAN route to inspect `lan_up_manual_with_snapshot()`; split bridge validation between wrapper-side snapshot/input failures and helper-side gateway validation/final status; updated LAN startup call assertion to require all five passed arguments (interface, domain, gateway, DNS1, DNS2).
