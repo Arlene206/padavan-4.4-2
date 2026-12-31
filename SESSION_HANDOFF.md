@@ -1,4 +1,14 @@
-## Latest continuation handoff — 2026-12-31 (PPPD regular-file preflight)
+## Latest continuation handoff — 2026-12-31 (PPPD source checker syntax repair)
+
+- Current parent main: `849b8022f21921dcc34e9aefe68096c26f4f205a`; this checker-only commit removes a malformed comma that had put the non-regular PPPD-path assertion outside the source check's boolean expression (result SHA: THIS COMMIT).
+- Production source at `849b8022f21921dcc34e9aefe68096c26f4f205a`: `mwan.sh` requires `/usr/sbin/pppd` to be both a regular file and executable before NVRAM reads or old-state cleanup. Existing tests cover missing file and cleanup-only without PPPD; new test covers an executable directory at that path.
+- Source checker `scripts/check_pppoe_mwan_status.py` now has all three labels inside the same `require` condition. Check exact-head Actions for THIS COMMIT, particularly WAN route, PPPoE multi-WAN, WAN DHCP and XY-C1.
+- Exact predecessor `2a2b45087791eed3740fe52c36707062bf79e764`: PPPoE #52922148773 PASS (includes missing-PPPD and cleanup-only regressions); WAN DHCP #52922148850 PASS; WAN route #52922148744 PASS; Process #52922148908 PASS; AI handoff #52922148819 PASS. XY-C1 #52922148788 was still in progress at last poll.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
+- No local shell/Python test, firmware/TRX build result or hardware validation is claimed.
+- Next: poll all exact-head Actions for THIS COMMIT. If tests pass, continue with a separate PPPoE-MWAN lifecycle edge; if any fail, repair from that job's log.
+
+## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 
 - Current main parent: `2a2b45087791eed3740fe52c36707062bf79e764`; this commit strengthens the absolute PPPD check to require both a regular file and execute permission, with a directory-path regression (result SHA: THIS COMMIT).
 - Normal PPPoE-MWAN startup now validates `/usr/sbin/pppd` with `-f` and `-x` before checked NVRAM reads and destructive old-session cleanup. Cleanup-only remains before the check.

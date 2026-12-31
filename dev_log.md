@@ -1,3 +1,10 @@
+## 2026-12-31 — Repair PPPD checker condition syntax before exact-head validation
+
+- Parent `main`: `849b8022f21921dcc34e9aefe68096c26f4f205a`; checker/docs repair commit: THIS COMMIT.
+- Final source inspection caught a malformed comma in the new `scripts/check_pppoe_mwan_status.py` `require(...)` condition: the non-regular-path test assertion had been placed after the argument separator instead of inside the boolean condition. Corrected the condition so all three PPPD regression labels are checked in one expression.
+- The production `-f` plus `-x` preflight and both new shell scenarios are unchanged. Exact-head Actions for THIS COMMIT must verify checker syntax and all PPPoE paths. Parent `849b802...` runs were queued at last poll, so no failure is attributed to an observed CI result; this repair is made before their final result is known.
+- Exact parent `2a2b45087791eed3740fe52c36707062bf79e764` passed PPPoE #52922148773, WAN DHCP #52922148850, WAN route #52922148744, Process #52922148908 and AI handoff #52922148819. XY-C1 #52922148788 remained `in_progress` at last poll.
+
 ## 2026-12-31 — Require PPPD path to be a regular executable file
 
 - Parent `main`: `2a2b45087791eed3740fe52c36707062bf79e764`; atomic source/test/checker/checkpoint commit: THIS COMMIT.
