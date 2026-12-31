@@ -1,3 +1,10 @@
+## 2027-01-01 — fix remaining legacy multicast selector indexes in source checker
+
+- Exact parent main `2689b22bc813a3798d475edde2b5b8883cf8a0a0` carries the coherent `wan0_ifname` + `force_igmp` + conditional `force_mld` transaction and the first checker repair.
+- Exact WAN route Action #53036325076 compiled and ran the GNU89/`-Werror`/ASan/UBSan network sysctl policy regression, passed all earlier integration checks, then failed at the final duplicate selector-position assertion. That old assertion still expected `force_igmp` at `fields[0]` and `force_mld` at `fields[1]`; the new snapshot correctly places them at indexes 1 and 2 after `wan0_ifname` at index 0. Updated only those two stale checker indexes; the canonical assertions above already enforce all three ordered fields and destination buffers.
+- The first checker-only repair `2689b22bc813a3798d475edde2b5b8883cf8a0a0` therefore remains WAN route FAIL due this second stale assertion; replacement-SHA Actions are required. Product source `net.c` is unchanged. XY-C1 #53035982010 on production SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f` is still building; no TRX/artifact evidence yet.
+- No local checkout/compiler/test execution is claimed. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2027-01-01 — repair multicast sysctl snapshot checker after production change
 
 - Exact parent main `1c050b7c01299eaf815dd51ef8874e06d59e457f` contains the production fix: `set_igmp_mld_version()` reads `wan0_ifname`, `force_igmp`, and conditional `force_mld` in one checked NVRAM transaction, then validates the interface before sysctl writes.
