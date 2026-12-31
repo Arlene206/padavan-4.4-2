@@ -210,20 +210,35 @@ require('nvram get_checked "$1"' in nvram_get and
         "AliyunDrive must route startup reads through one checked NVRAM adapter")
 
 network_settings = function_body(launcher, "ald_load_start_network_settings_unlocked() {")
-credential_settings = function_body(launcher, "ald_load_start_credentials_unlocked() {")
 complete_settings = function_body(launcher, "ald_load_start_settings_unlocked() {")
-nvram_keys = (
-    "ald_host", "ald_port", "ald_refresh_token", "ald_auth_user",
-    "ald_auth_password", "ald_read_buffer_size", "ald_cache_size",
-    "ald_cache_ttl", "ald_root", "ald_domain_id", "ald_no_trash",
-    "ald_read_only",
+snapshot_decoder = function_body(launcher, "ald_decode_snapshot_field() {")
+snapshot_keys = (
+    "aliyundrive_enable", "ald_host", "ald_port", "ald_refresh_token",
+    "ald_auth_user", "ald_auth_password", "ald_read_buffer_size",
+    "ald_cache_size", "ald_cache_ttl", "ald_root", "ald_domain_id",
+    "ald_no_trash", "ald_read_only",
 )
-require(all(f"ald_nvram_get {key}" in (network_settings + credential_settings)
-            for key in nvram_keys) and
-        "ald_load_start_network_settings_unlocked" in complete_settings and
-        "ald_load_start_credentials_unlocked" in complete_settings and
+network_snapshot_command = "".join(
+    "nvram get_snapshot_checked -- aliyundrive_enable ald_host ald_port".split()
+)
+complete_snapshot_command = "".join(
+    ("nvram get_snapshot_checked -- " + " ".join(snapshot_keys)).split()
+)
+complete_settings_compact = "".join(complete_settings.split())
+network_settings_compact = "".join(network_settings.split())
+require("base64 -d" in snapshot_decoder and
+        "ALD_SNAPSHOT_DECODE_SENTINEL" in snapshot_decoder and
+        "ALD_SNAPSHOT_DECODED=" in snapshot_decoder and
+        network_snapshot_command in network_settings_compact and
+        complete_snapshot_command in complete_settings_compact and
+        complete_settings.count("nvram get_snapshot_checked") == 1 and
+        all(f"ald_nvram_get {key}" not in (network_settings + complete_settings)
+            for key in snapshot_keys[1:]) and
+        "ald_secure_workdir || return 1" in complete_settings and
+        complete_settings.index("ald_secure_workdir") >
+        complete_settings.index("ald_start_domain_id=") and
         'ald_nvram_get aliyundrive_enable' in (start_wrapper + restart),
-        "every AliyunDrive startup setting must fail closed on NVRAM read errors")
+        "AliyunDrive start and restart must decode one checked, generation-coherent configuration snapshot before side effects")
 
 enable_cases = start.split('case "$enable" in', 1)[1].split("\n  esac", 1)[0]
 invalid_enable_branch = enable_cases.split("\n    *)\n", 1)[1].split("\n      ;;", 1)[0]
@@ -252,9 +267,9 @@ require('-L "$ALD_WORK_DIR"' in workdir and
         'return 1' in workdir,
         "refresh-token workdir must reject symlinks, foreign ownership and hardlinks, and enforce private modes")
 
-require('ald_secure_workdir || return 1' in credential_settings and
-        credential_settings.index('ald_secure_workdir') >
-        credential_settings.index('ald_domain_id') and
+require('ald_secure_workdir || return 1' in complete_settings and
+        complete_settings.index('ald_secure_workdir') >
+        complete_settings.index('ald_start_domain_id=') and
         '"$ALD_BIN" "$@" --host "$host" --root "$root" -p "$port"' in launch and
         '--workdir "$ALD_WORK_DIR"' in launch and
         'umask 077' in launch and 'RUST_LOG=aliyundrive_webdav=warn' in launch and
@@ -521,7 +536,7 @@ require('if [ "$ald_start_status" -eq 2 ]; then' in launch and
         "only a newly launched, known-unready daemon may enter bounded cleanup")
 require('ald_process_state' in start and
         '无法确认进程状态，拒绝启动重复实例' in start and
-        start.index('ald_process_state') < start.index('ald_load_start_credentials_unlocked') and
+        start.index('ald_process_state') < start.index('ald_load_start_settings_unlocked') and
         'ald_start_loaded_config_unlocked' in start and
         '跳过重复启动' in start,
         "duplicate start must exit before reading credentials or launching another daemon")

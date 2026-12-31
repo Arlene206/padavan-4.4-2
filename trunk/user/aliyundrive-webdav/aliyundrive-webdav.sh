@@ -4,6 +4,7 @@ NAME=aliyundrive-webdav
 ALD_BIN=/usr/bin/aliyundrive-webdav
 ALD_PROC_ROOT=/proc
 ALD_WORK_DIR="/tmp/$NAME"
+ALD_SNAPSHOT_DECODE_SENTINEL="__PADAVAN_ALD_CONFIG_SNAPSHOT_END__"
 ALD_STOP_WAIT_SECONDS=5
 ALD_START_WAIT_SECONDS=10
 # dev_init provisions this owner-only lock in sticky /tmp before starting mdev.
@@ -594,6 +595,35 @@ ald_nvram_get() {
   return 1
 }
 
+# Snapshot fields use '-' for empty values and base64 for non-empty values.
+# A trailing sentinel preserves decoded newlines across command substitution.
+ald_decode_snapshot_field() {
+  [ "$#" -eq 1 ] || return 1
+  ALD_SNAPSHOT_DECODED=""
+  case "$1" in
+    -)
+      return 0
+      ;;
+    ""|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=]*)
+      return 1
+      ;;
+  esac
+
+  ald_snapshot_decoded_output="$(
+    printf '%s' "$1" | base64 -d || exit 1
+    printf '%s' "$ALD_SNAPSHOT_DECODE_SENTINEL"
+  )" || return 1
+  case "$ald_snapshot_decoded_output" in
+    *"$ALD_SNAPSHOT_DECODE_SENTINEL")
+      ALD_SNAPSHOT_DECODED=${ald_snapshot_decoded_output%"$ALD_SNAPSHOT_DECODE_SENTINEL"}
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+  return 0
+}
+
 ald_http_ready() {
   ald_http_status_line=$(
     printf 'HEAD / HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n' |
@@ -916,31 +946,217 @@ ald_kill_unlocked() {
 
 
 ald_load_start_network_settings_unlocked() {
-  if host="$(ald_nvram_get ald_host)"; then :; else return 1; fi
-  if port="$(ald_nvram_get ald_port)"; then :; else return 1; fi
-}
-
-ald_load_start_credentials_unlocked() {
-  if refresh_token="$(ald_nvram_get ald_refresh_token)"; then :; else return 1; fi
-  if auth_user="$(ald_nvram_get ald_auth_user)"; then :; else return 1; fi
-  if auth_password="$(ald_nvram_get ald_auth_password)"; then :; else return 1; fi
-  if read_buf_size="$(ald_nvram_get ald_read_buffer_size)"; then :; else return 1; fi
-  if cache_size="$(ald_nvram_get ald_cache_size)"; then :; else return 1; fi
-  if cache_ttl="$(ald_nvram_get ald_cache_ttl)"; then :; else return 1; fi
-  if root="$(ald_nvram_get ald_root)"; then :; else return 1; fi
-  if domain_id="$(ald_nvram_get ald_domain_id)"; then :; else return 1; fi
-  if [ "$domain_id" != "99999" ]; then
-    if no_trash="$(ald_nvram_get ald_no_trash)"; then :; else return 1; fi
-    if read_only="$(ald_nvram_get ald_read_only)"; then :; else return 1; fi
+  # Duplicate-start readiness needs only the listener tuple. Include enable so
+  # a concurrent disable cannot be mistaken for a healthy enabled service.
+  if ald_network_snapshot="$(nvram get_snapshot_checked -- aliyundrive_enable ald_host ald_port)"; then
+    :
+  else
+    logger -t "阿里云盘" "无法原子读取网络启动配置"
+    return 1
   fi
 
-  # Protect the upstream daemon workdir before it reads or writes persisted tokens.
-  ald_secure_workdir || return 1
+  ald_network_rest=$ald_network_snapshot
+  ald_network_field_count=1
+  while :; do
+    case "$ald_network_rest" in
+      *:*)
+        ald_network_field_count=$((ald_network_field_count + 1))
+        ald_network_rest=${ald_network_rest#*:}
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+  case "$ald_network_snapshot" in
+    :*|*::*|*:)
+      logger -t "阿里云盘" "网络启动配置快照格式无效"
+      return 1
+      ;;
+  esac
+  [ "$ald_network_field_count" -eq 3 ] || {
+    logger -t "阿里云盘" "网络启动配置快照字段数量无效"
+    return 1
+  }
+
+  ald_network_rest=$ald_network_snapshot
+  ald_network_enable_encoded=${ald_network_rest%%:*}
+  ald_network_rest=${ald_network_rest#*:}
+  ald_network_host_encoded=${ald_network_rest%%:*}
+  ald_network_port_encoded=${ald_network_rest#*:}
+
+  if ! ald_decode_snapshot_field "$ald_network_enable_encoded"; then
+    logger -t "阿里云盘" "网络启动 enable 字段解码失败"
+    return 1
+  fi
+  ald_network_enable=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_network_host_encoded"; then
+    logger -t "阿里云盘" "网络启动 host 字段解码失败"
+    return 1
+  fi
+  ald_network_host=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_network_port_encoded"; then
+    logger -t "阿里云盘" "网络启动 port 字段解码失败"
+    return 1
+  fi
+  ald_network_port=$ALD_SNAPSHOT_DECODED
+
+  if [ "$ald_network_enable" != "$enable" ]; then
+    logger -t "阿里云盘" "读取网络配置时 enable 已变化，拒绝使用混合启动状态"
+    return 1
+  fi
+  host=$ald_network_host
+  port=$ald_network_port
 }
 
 ald_load_start_settings_unlocked() {
-  ald_load_start_network_settings_unlocked || return 1
-  ald_load_start_credentials_unlocked
+  # Capture every daemon setting in one NVRAM generation. Compare the
+  # snapshot's enable selector with the initial checked read before any
+  # workdir mutation or disruption of a running daemon.
+  if ald_start_snapshot="$(nvram get_snapshot_checked -- aliyundrive_enable ald_host ald_port ald_refresh_token ald_auth_user ald_auth_password ald_read_buffer_size ald_cache_size ald_cache_ttl ald_root ald_domain_id ald_no_trash ald_read_only)"; then
+    :
+  else
+    logger -t "阿里云盘" "无法原子读取完整启动配置"
+    return 1
+  fi
+
+  ald_start_snapshot_rest=$ald_start_snapshot
+  ald_start_snapshot_field_count=1
+  while :; do
+    case "$ald_start_snapshot_rest" in
+      *:*)
+        ald_start_snapshot_field_count=$((ald_start_snapshot_field_count + 1))
+        ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+  case "$ald_start_snapshot" in
+    :*|*::*|*:)
+      logger -t "阿里云盘" "启动配置快照包含空字段"
+      return 1
+      ;;
+  esac
+  [ "$ald_start_snapshot_field_count" -eq 13 ] || {
+    logger -t "阿里云盘" "启动配置快照必须包含 13 个字段"
+    return 1
+  }
+
+  ald_start_snapshot_rest=$ald_start_snapshot
+  ald_start_enable_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_host_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_port_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_refresh_token_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_auth_user_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_auth_password_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_read_buf_size_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_cache_size_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_cache_ttl_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_root_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_domain_id_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_snapshot_rest=${ald_start_snapshot_rest#*:}
+  ald_start_no_trash_encoded=${ald_start_snapshot_rest%%:*}
+  ald_start_read_only_encoded=${ald_start_snapshot_rest#*:}
+
+  if ! ald_decode_snapshot_field "$ald_start_enable_encoded"; then
+    logger -t "阿里云盘" "启动 enable 字段解码失败"
+    return 1
+  fi
+  ald_start_enable=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_host_encoded"; then
+    logger -t "阿里云盘" "启动 host 字段解码失败"
+    return 1
+  fi
+  ald_start_host=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_port_encoded"; then
+    logger -t "阿里云盘" "启动 port 字段解码失败"
+    return 1
+  fi
+  ald_start_port=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_refresh_token_encoded"; then
+    logger -t "阿里云盘" "启动 refresh-token 字段解码失败"
+    return 1
+  fi
+  ald_start_refresh_token=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_auth_user_encoded"; then
+    logger -t "阿里云盘" "启动 auth-user 字段解码失败"
+    return 1
+  fi
+  ald_start_auth_user=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_auth_password_encoded"; then
+    logger -t "阿里云盘" "启动 auth-password 字段解码失败"
+    return 1
+  fi
+  ald_start_auth_password=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_read_buf_size_encoded"; then
+    logger -t "阿里云盘" "启动 read-buffer 字段解码失败"
+    return 1
+  fi
+  ald_start_read_buf_size=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_cache_size_encoded"; then
+    logger -t "阿里云盘" "启动 cache-size 字段解码失败"
+    return 1
+  fi
+  ald_start_cache_size=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_cache_ttl_encoded"; then
+    logger -t "阿里云盘" "启动 cache-ttl 字段解码失败"
+    return 1
+  fi
+  ald_start_cache_ttl=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_root_encoded"; then
+    logger -t "阿里云盘" "启动 root 字段解码失败"
+    return 1
+  fi
+  ald_start_root=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_domain_id_encoded"; then
+    logger -t "阿里云盘" "启动 domain-id 字段解码失败"
+    return 1
+  fi
+  ald_start_domain_id=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_no_trash_encoded"; then
+    logger -t "阿里云盘" "启动 no-trash 字段解码失败"
+    return 1
+  fi
+  ald_start_no_trash=$ALD_SNAPSHOT_DECODED
+  if ! ald_decode_snapshot_field "$ald_start_read_only_encoded"; then
+    logger -t "阿里云盘" "启动 read-only 字段解码失败"
+    return 1
+  fi
+  ald_start_read_only=$ALD_SNAPSHOT_DECODED
+
+  if [ "$ald_start_enable" != "$enable" ]; then
+    logger -t "阿里云盘" "预检期间 enable 已变化，拒绝停止或启动服务"
+    return 1
+  fi
+
+  # Publish globals only after every field has decoded successfully.
+  host=$ald_start_host
+  port=$ald_start_port
+  refresh_token=$ald_start_refresh_token
+  auth_user=$ald_start_auth_user
+  auth_password=$ald_start_auth_password
+  read_buf_size=$ald_start_read_buf_size
+  cache_size=$ald_start_cache_size
+  cache_ttl=$ald_start_cache_ttl
+  root=$ald_start_root
+  domain_id=$ald_start_domain_id
+  no_trash=$ald_start_no_trash
+  read_only=$ald_start_read_only
+
+  # Protect the upstream daemon workdir before it reads or writes persisted tokens.
+  ald_secure_workdir || return 1
 }
 
 ald_start_loaded_config_unlocked() {
@@ -1021,7 +1237,7 @@ ald_start_with_enable_unlocked() {
         return 1
       fi
 
-      ald_load_start_credentials_unlocked || return 1
+      ald_load_start_settings_unlocked || return 1
       ald_start_loaded_config_unlocked
       ;;
     ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)

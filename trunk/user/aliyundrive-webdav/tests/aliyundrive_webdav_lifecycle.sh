@@ -23,7 +23,21 @@ TEST_HTTP_LOG="$TEST_DIR/http.log"
 TEST_HTTP_READY_AFTER=1
 TEST_EXPECT_HOST="host name *; literal"
 TEST_EXPECT_PORT=8080
+TEST_DOMAIN_ID=123
+TEST_REFRESH_TOKEN="refresh token with spaces *"
+TEST_AUTH_USER="user name"
+TEST_AUTH_PASSWORD="secret with spaces ; data"
+TEST_HOST="host name *; literal"
+TEST_ROOT="/folder with spaces"
+TEST_READ_BUFFER_SIZE=64
+TEST_CACHE_SIZE=1024
+TEST_CACHE_TTL=300
+TEST_NO_TRASH=1
+TEST_READ_ONLY=1
+TEST_SNAPSHOT_ENABLE_OVERRIDE=
+TEST_SNAPSHOT_LOG="$TEST_DIR/nvram-snapshots.log"
 : > "$TEST_HTTP_LOG"
+: > "$TEST_SNAPSHOT_LOG"
 TEST_SLEEP_FAIL=0
 TEST_TERM_BEHAVIOR=stuck
 TEST_KILL_BEHAVIOR=exit
@@ -44,21 +58,56 @@ export TEST_ARG_LOG TEST_ENV_LOG
 
 logger() { :; }
 nvram() {
+  if [ "$1" = get_snapshot_checked ]; then
+    [ "$2" = "--" ] || return 1
+    shift 2
+    [ "$#" -gt 0 ] || return 1
+    printf '%s\n' "$*" >> "$TEST_SNAPSHOT_LOG"
+    ald_snapshot_output=
+    for ald_snapshot_key do
+      [ "${TEST_NVRAM_FAIL_KEY-}" != "$ald_snapshot_key" ] || return 1
+      case "$ald_snapshot_key" in
+        aliyundrive_enable)
+          if [ -n "$TEST_SNAPSHOT_ENABLE_OVERRIDE" ]; then
+            ald_snapshot_value=$TEST_SNAPSHOT_ENABLE_OVERRIDE
+          else
+            ald_snapshot_value=$TEST_ENABLE
+          fi
+          ;;
+        ald_host) ald_snapshot_value=$TEST_HOST ;;
+        ald_port) ald_snapshot_value=$TEST_EXPECT_PORT ;;
+        ald_refresh_token) ald_snapshot_value=$TEST_REFRESH_TOKEN ;;
+        ald_auth_user) ald_snapshot_value=$TEST_AUTH_USER ;;
+        ald_auth_password) ald_snapshot_value=$TEST_AUTH_PASSWORD ;;
+        ald_read_buffer_size) ald_snapshot_value=$TEST_READ_BUFFER_SIZE ;;
+        ald_cache_size) ald_snapshot_value=$TEST_CACHE_SIZE ;;
+        ald_cache_ttl) ald_snapshot_value=$TEST_CACHE_TTL ;;
+        ald_root) ald_snapshot_value=$TEST_ROOT ;;
+        ald_domain_id) ald_snapshot_value=$TEST_DOMAIN_ID ;;
+        ald_no_trash) ald_snapshot_value=$TEST_NO_TRASH ;;
+        ald_read_only) ald_snapshot_value=$TEST_READ_ONLY ;;
+        *) return 1 ;;
+      esac
+      case "$ald_snapshot_value" in
+        "") ald_snapshot_encoded=- ;;
+        *)
+          ald_snapshot_encoded="$(printf '%s' "$ald_snapshot_value" | base64 | tr -d '\n')" || return 1
+          ;;
+      esac
+      if [ -n "$ald_snapshot_output" ]; then
+        ald_snapshot_output="$ald_snapshot_output:$ald_snapshot_encoded"
+      else
+        ald_snapshot_output=$ald_snapshot_encoded
+      fi
+    done
+    printf '%s\n' "$ald_snapshot_output"
+    return 0
+  fi
+
   [ "$1" = get_checked ] || return 1
   [ "${TEST_NVRAM_FAIL_KEY-}" != "$2" ] || return 1
   case "$2" in
     aliyundrive_enable) printf '%s\n' "$TEST_ENABLE" ;;
-    ald_refresh_token) printf '%s\n' 'refresh token with spaces *' ;;
-    ald_auth_user) printf '%s\n' 'user name' ;;
-    ald_auth_password) printf '%s\n' 'secret with spaces ; data' ;;
-    ald_read_buffer_size) printf '%s\n' '64' ;;
-    ald_cache_size) printf '%s\n' '1024' ;;
-    ald_cache_ttl) printf '%s\n' '300' ;;
-    ald_host) printf '%s\n' 'host name *; literal' ;;
-    ald_port) printf '%s\n' '8080' ;;
-    ald_root) printf '%s\n' '/folder with spaces' ;;
-    ald_domain_id) printf '%s\n' '123' ;;
-    ald_no_trash|ald_read_only) printf '%s\n' '1' ;;
     *) return 1 ;;
   esac
 }
@@ -1480,13 +1529,15 @@ fi
 # A duplicate start must be a no-op before it reads credentials or launches.
 TEST_RUNNING=1
 TEST_ENABLE=1
+: > "$TEST_SNAPSHOT_LOG"
 rm -f "$TEST_ARG_LOG"
 TEST_TERM_COUNT=0
 TEST_KILL_COUNT=0
 start_ald || { echo "FAIL: duplicate start returned failure" >&2; exit 1; }
 [ ! -e "$TEST_ARG_LOG" ] && [ "$TEST_TERM_COUNT" -eq 0 ] &&
-[ "$TEST_KILL_COUNT" -eq 0 ] || {
-  echo "FAIL: duplicate start launched or stopped an existing daemon" >&2; exit 1;
+[ "$TEST_KILL_COUNT" -eq 0 ] &&
+[ "$(command cat "$TEST_SNAPSHOT_LOG")" = "aliyundrive_enable ald_host ald_port" ] || {
+  echo "FAIL: duplicate start launched, stopped, or read credentials for an existing daemon" >&2; exit 1;
 }
 
 # A disabled start request must use the same checked stop path.
@@ -1537,6 +1588,26 @@ fi
   exit 1;
 }
 TEST_ENABLE=1
+
+# A concurrent enable change between the initial getter and the coherent
+# snapshot must preserve the existing daemon for both start and restart.
+TEST_RUNNING=1
+TEST_SNAPSHOT_ENABLE_OVERRIDE=0
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+if start_ald; then
+  echo "FAIL: start accepted an enable value changed after its checked read" >&2
+  exit 1
+fi
+if restart_ald; then
+  echo "FAIL: restart accepted an enable value changed after its checked read" >&2
+  exit 1
+fi
+[ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] &&
+[ "$TEST_KILL_COUNT" -eq 0 ] || {
+  echo "FAIL: snapshot enable mismatch stopped the existing daemon" >&2; exit 1;
+}
+TEST_SNAPSHOT_ENABLE_OVERRIDE=
 
 # A failed checked-get is not an absent/disabled key; never stop a live daemon.
 TEST_RUNNING=1
@@ -1756,8 +1827,18 @@ TEST_ENABLE=1
 TEST_HTTP_MODE=ready
 : > "$TEST_HTTP_LOG"
 rm -f "$TEST_START_FAIL_FILE" "$TEST_ARG_LOG" "$TEST_RUN_MARKER"
+: > "$TEST_SNAPSHOT_LOG"
 start_ald || { echo "FAIL: enabled start failed" >&2; exit 1; }
 TEST_LAUNCH_PID=$!
+cat > "$TEST_DIR/expected-start-snapshots" <<'EXPECTED_SNAPSHOTS'
+aliyundrive_enable ald_host ald_port
+aliyundrive_enable ald_host ald_port ald_refresh_token ald_auth_user ald_auth_password ald_read_buffer_size ald_cache_size ald_cache_ttl ald_root ald_domain_id ald_no_trash ald_read_only
+EXPECTED_SNAPSHOTS
+cmp -s "$TEST_DIR/expected-start-snapshots" "$TEST_SNAPSHOT_LOG" || {
+  echo "FAIL: launch did not read listener and complete configuration snapshots in order" >&2
+  diff -u "$TEST_DIR/expected-start-snapshots" "$TEST_SNAPSHOT_LOG" >&2 || :
+  exit 1
+}
 wait "$TEST_LAUNCH_PID"
 cat > "$TEST_DIR/expected-argv" <<EXPECTED
 -I
@@ -1809,24 +1890,19 @@ cmp -s "$TEST_DIR/expected-env" "$TEST_ENV_LOG" || {
 }
 
 # The special domain profile must not inherit normal-mode optional flags.
-nvram() {
-  [ "$1" = get_checked ] || return 1
-  case "$2" in
-    aliyundrive_enable) printf '%s\n' '1' ;;
-    ald_refresh_token) printf '%s\n' 'token' ;;
-    ald_auth_user) printf '%s\n' 'user' ;;
-    ald_auth_password) printf '%s\n' 'pass' ;;
-    ald_read_buffer_size) printf '%s\n' '64' ;;
-    ald_cache_size) printf '%s\n' '1024' ;;
-    ald_cache_ttl) printf '%s\n' '300' ;;
-    ald_host) printf '%s\n' '127.0.0.1' ;;
-    ald_port) printf '%s\n' '8080' ;;
-    ald_root) printf '%s\n' '/' ;;
-    ald_domain_id) printf '%s\n' '99999' ;;
-    ald_no_trash|ald_read_only) printf '%s\n' '1' ;;
-    *) return 1 ;;
-  esac
-}
+TEST_ENABLE=1
+TEST_REFRESH_TOKEN=token
+TEST_AUTH_USER=user
+TEST_AUTH_PASSWORD=pass
+TEST_READ_BUFFER_SIZE=64
+TEST_CACHE_SIZE=1024
+TEST_CACHE_TTL=300
+TEST_HOST=127.0.0.1
+TEST_EXPECT_HOST=127.0.0.1
+TEST_ROOT=/
+TEST_DOMAIN_ID=99999
+TEST_NO_TRASH=1
+TEST_READ_ONLY=1
 TEST_RUNNING=0
 TEST_EXPECT_HOST=127.0.0.1
 TEST_EXPECT_PORT=8080
@@ -1865,7 +1941,9 @@ TEST_SLEEP_COUNT=0
 TEST_HTTP_MODE=ready
 : > "$TEST_HTTP_LOG"
 rm -f "$TEST_ARG_LOG" "$TEST_RUN_MARKER"
+: > "$TEST_SNAPSHOT_LOG"
 restart_ald || { echo "FAIL: enabled restart did not complete a stop/start transaction" >&2; exit 1; }
+[ "$(command cat "$TEST_SNAPSHOT_LOG")" = "aliyundrive_enable ald_host ald_port ald_refresh_token ald_auth_user ald_auth_password ald_read_buffer_size ald_cache_size ald_cache_ttl ald_root ald_domain_id ald_no_trash ald_read_only" ] &&
 [ "$TEST_TERM_COUNT" -eq 1 ] && [ "$TEST_KILL_COUNT" -eq 0 ] &&
 [ -f "$TEST_ARG_LOG" ] && [ -e "$TEST_RUN_MARKER" ] || {
   echo "FAIL: enabled restart did not stop once and launch the replacement daemon" >&2; exit 1;
