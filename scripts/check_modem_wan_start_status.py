@@ -625,6 +625,7 @@ assert '"wan%d_auth_mode"' in WAN_STARTUP_SNAPSHOT_POLICY_SOURCE
 assert "candidate.auth_mode" in WAN_STARTUP_SNAPSHOT_POLICY_SOURCE
 assert "test_ipoe_auth_mode_uses_startup_transaction" in WAN_STARTUP_SNAPSHOT_POLICY_TEST
 assert "test_ipoe_auth_mode_failure_invalidates_startup_tuple" in WAN_STARTUP_SNAPSHOT_POLICY_TEST
+assert "test_missing_optional_mode_values_preserve_zero_default" in WAN_STARTUP_SNAPSHOT_POLICY_TEST
 eapol_mode_guard = compact_tokens(
     "if (nvram_status == 0) "
     "auth_status = rc_wan_nvram_auth_mode_status("

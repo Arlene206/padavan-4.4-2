@@ -51,6 +51,7 @@ assert "test_pppoe_idle_time_failure_invalidates_startup_tuple" in test
 assert "candidate.auth_mode" in policy and '"wan%d_auth_mode"' in policy
 assert "test_ipoe_auth_mode_uses_startup_transaction" in test
 assert "test_ipoe_auth_mode_failure_invalidates_startup_tuple" in test
+assert "test_missing_optional_mode_values_preserve_zero_default" in test
 assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in start
 assert not re.search(r'get_wan_unit_value_copy_status\s*\(\s*unit\s*,\s*"ifname"', start)
 assert not re.search(r'get_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"(?:mtu|pppoe_man)"', start)

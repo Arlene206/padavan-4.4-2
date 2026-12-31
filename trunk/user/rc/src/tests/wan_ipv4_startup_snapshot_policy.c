@@ -241,6 +241,28 @@ static void test_pppoe_idle_time_failure_invalidates_startup_tuple(void)
 	assert(snapshot.pppoe_idle_time == 0 && snapshot.auth_mode == 0);
 }
 
+static void test_missing_optional_mode_values_preserve_zero_default(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+
+	/* Missing PPPoE demand time historically means on-demand is disabled. */
+	init_fake(&fake);
+	fake.pppoe_idle_time = NULL;
+	assert(read_snapshot(&fake, &snapshot) == 0);
+	assert(fake.read_calls == 5);
+	assert(snapshot.pppoe_manual_mode == 1);
+	assert(snapshot.pppoe_idle_time == 0);
+
+	/* Missing IPoE authentication selector retains the default mode zero. */
+	init_fake(&fake);
+	fake.proto = "dhcp";
+	fake.auth_mode = NULL;
+	assert(read_snapshot(&fake, &snapshot) == 0);
+	assert(fake.read_calls == 4);
+	assert(snapshot.auth_mode == 0);
+}
+
 static void test_protocol_parser_rejects_unknown_values(void)
 {
 	int protocol = -1;
@@ -273,6 +295,7 @@ int main(void)
 	test_ipoe_auth_mode_uses_startup_transaction();
 	test_ipoe_auth_mode_failure_invalidates_startup_tuple();
 	test_pppoe_idle_time_failure_invalidates_startup_tuple();
+	test_missing_optional_mode_values_preserve_zero_default();
 	test_protocol_parser_rejects_unknown_values();
 	puts("WAN IPv4 startup snapshot policy: PASS");
 	return 0;
