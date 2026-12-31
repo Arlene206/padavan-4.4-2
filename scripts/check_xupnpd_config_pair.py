@@ -133,11 +133,28 @@ assert "backup_paths[1] = second_backup_path" in pair_transaction
 assert "staged_files, staged_paths, destinations, backup_paths, 2, mode" in pair_transaction_compact
 assert "dnsmasq_file_publish_set_with_cleanup_status_ops(" in pair_transaction_compact
 assert "publish_fn, cleanup_status" in pair_transaction_compact
+assert "DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_RETRY(" in set_publisher
+assert "if (cleanup_status) *cleanup_status = cleanup_errno;" in set_compact
+assert "test_xupnpd_pair_reports_post_commit_backup_cleanup_failure" in test
 assert "dnsmasq_file_publish_pair_with_cleanup_status_ops(" in legacy_pair_wrapper
 assert "publish_fn, NULL" in " ".join(legacy_pair_wrapper.split())
 assert "publish_cleanup_status" in compact
 assert "xupnpd could not close unprocessed staged config stream after pair publication failure" in body
 assert "test_publish_pair_reports_unprocessed_stream_close_failure" in test
+committed_cleanup = body.index(
+    "xupnpd config pair committed but rollback snapshot cleanup failed"
+)
+common_backup_log = body.index(
+    "xupnpd obsolete common.lua rollback link retained at %s"
+)
+runtime_backup_log = body.index(
+    "xupnpd obsolete xupnpd.lua rollback link retained at %s"
+)
+post_publish_process_check = body.index(
+    "xupnpd_process_presence(NULL, &scan_error)", publish
+)
+assert publish < committed_cleanup < post_publish_process_check
+assert committed_cleanup < common_backup_log < runtime_backup_log
 
 assert "dnsmasq_file_backup_create(destinations[i], backup_paths[i])" in set_publisher
 assert "publish_fn(staged_fp, staged_paths[i], destinations[i], mode," in set_publisher

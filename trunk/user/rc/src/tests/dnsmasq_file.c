@@ -11,6 +11,15 @@ static int backup_mkstemp_failure_enabled;
 static int dnsmasq_test_backup_mkstemp(char *path);
 #define DNSMASQ_FILE_BACKUP_MKSTEMP(path) dnsmasq_test_backup_mkstemp(path)
 
+static const char *backup_cleanup_failure_prefix;
+static unsigned int backup_cleanup_failures_remaining;
+static unsigned int backup_cleanup_failure_calls;
+static int dnsmasq_test_backup_unlink(const char *path);
+static int dnsmasq_test_snapshot_set_discard_retry(
+	const char **destinations, char **backup_paths, size_t count);
+#define DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_RETRY(destinations, backup_paths, count) \
+	dnsmasq_test_snapshot_set_discard_retry(destinations, backup_paths, count)
+
 static int abort_close_call_count;
 static int abort_close_fail_call;
 static int abort_close_fail_errno;
@@ -50,6 +59,30 @@ dnsmasq_test_fsync(int fd)
 
 #define DNSMASQ_FILE_FSYNC(fd) dnsmasq_test_fsync(fd)
 #include "dnsmasq_file.h"
+
+static int
+dnsmasq_test_backup_unlink(const char *path)
+{
+	if (backup_cleanup_failure_prefix &&
+	    strncmp(path, backup_cleanup_failure_prefix,
+		    strlen(backup_cleanup_failure_prefix)) == 0) {
+		backup_cleanup_failure_calls++;
+		if (backup_cleanup_failures_remaining > 0) {
+			backup_cleanup_failures_remaining--;
+			errno = EACCES;
+			return -1;
+		}
+	}
+	return unlink(path);
+}
+
+static int
+dnsmasq_test_snapshot_set_discard_retry(
+	const char **destinations, char **backup_paths, size_t count)
+{
+	return dnsmasq_file_snapshot_set_discard_retry_with_unlink(
+		destinations, backup_paths, count, dnsmasq_test_backup_unlink);
+}
 
 static int
 dnsmasq_test_abort_close(FILE *fp)
@@ -855,6 +888,67 @@ test_xupnpd_pair_preserves_modes_and_rolls_back(void)
 }
 
 static void
+test_xupnpd_pair_reports_post_commit_backup_cleanup_failure(void)
+{
+	char directory[] = "/tmp/dnsmasq-pair-cleanup-XXXXXX";
+	char first[192], second[192], first_stage[224], second_stage[224];
+	char first_backup[256], second_backup[256], failure_prefix[256];
+	FILE *first_fp, *second_fp;
+	int cleanup_status = 0;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(first, sizeof(first), "%s/common.lua", directory) > 0);
+	assert(snprintf(second, sizeof(second), "%s/xupnpd.lua", directory) > 0);
+	assert(snprintf(first_stage, sizeof(first_stage),
+			"%s/common.stage.XXXXXX", directory) > 0);
+	assert(snprintf(second_stage, sizeof(second_stage),
+			"%s/runtime.stage.XXXXXX", directory) > 0);
+	assert(snprintf(first_backup, sizeof(first_backup),
+			"%s/common.rollback.XXXXXX", first) > 0);
+	assert(snprintf(second_backup, sizeof(second_backup),
+			"%s/runtime.rollback.XXXXXX", second) > 0);
+	assert(snprintf(failure_prefix, sizeof(failure_prefix),
+			"%s/common.rollback.", first) > 0);
+
+	first_fp = fopen(first, "w");
+	assert(first_fp != NULL && fputs("old-common\n", first_fp) >= 0);
+	assert(fclose(first_fp) == 0);
+	second_fp = fopen(second, "w");
+	assert(second_fp != NULL && fputs("old-runtime\n", second_fp) >= 0);
+	assert(fclose(second_fp) == 0);
+
+	first_fp = dnsmasq_file_open(first_stage);
+	second_fp = dnsmasq_file_open(second_stage);
+	assert(first_fp != NULL && second_fp != NULL);
+	assert(fputs("new-common\n", first_fp) >= 0);
+	assert(fputs("new-runtime\n", second_fp) >= 0);
+
+	backup_cleanup_failure_prefix = failure_prefix;
+	backup_cleanup_failures_remaining = DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_ATTEMPTS;
+	backup_cleanup_failure_calls = 0;
+	assert(dnsmasq_file_publish_pair_with_cleanup_status(
+		first_fp, first_stage, first, first_backup,
+		second_fp, second_stage, second_backup,
+		DNSMASQ_FILE_PRESERVE_MODE, &cleanup_status) == 0);
+
+	/* Committed destinations stay successful; stale backup path is surfaced. */
+	assert(cleanup_status == EACCES);
+	assert(backup_cleanup_failure_calls == DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_ATTEMPTS);
+	assert(first_backup[0] != '\0' && second_backup[0] == '\0');
+	assert(access(first_backup, F_OK) == 0);
+	read_exact(first, "new-common\n");
+	read_exact(second, "new-runtime\n");
+	read_exact(first_backup, "old-common\n");
+	assert(first_stage[0] == '\0' && second_stage[0] == '\0');
+
+	backup_cleanup_failure_prefix = NULL;
+	backup_cleanup_failures_remaining = 0;
+	assert(unlink(first_backup) == 0);
+	assert(unlink(first) == 0 && unlink(second) == 0);
+	assert(rmdir(directory) == 0);
+}
+
+static void
 test_dnsmasq_file_directory_sync_helpers(const char *directory)
 {
 	char regular[256], directory_link[256], linked_child[320];
@@ -1196,6 +1290,8 @@ main(void)
 	test_discard_preserves_path_when_unlink_fails();
 	test_snapshot_set_discard_retries_transient_unlink();
 	test_backup_mkstemp_failure_does_not_unlink_collision();
+
+	test_xupnpd_pair_reports_post_commit_backup_cleanup_failure();
 
 	assert(dnsmasq_valid_server_domain("example.com"));
 	assert(dnsmasq_valid_server_domain("sub-domain.example.co"));

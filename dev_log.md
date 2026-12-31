@@ -1,3 +1,9 @@
+## 2026-12-31 — expose committed XUPnPD backup-cleanup failures
+
+- `dnsmasq_file_publish_set_with_cleanup_status_ops()` previously ignored the result of every `dnsmasq_file_backup_discard()` after all members had committed. A persistent unlink failure left an old-config hard-link on disk while returning success and leaving `cleanup_status=0`; the XUPnD caller consequently had nothing to log.
+- Replaced the blind discard loop with the existing two-pass snapshot-set discard retry. A failed cleanup keeps the backup pathname intact, returns successful publication status, and sets the cleanup errno independently of the committed result. XUPnD now logs each retained rollback-link path after commit.
+- Added an injectable publisher cleanup seam and a regression for persistent EACCES: return remains successful, newly published files remain committed, old config backup stays readable at its preserved path, cleanup_status reports EACCES, and all other backup members are discarded. Extended the paired-config source contract.
+
 ## 2026-12-31 — align Process lifecycle contract with two-phase XUPnPD snapshot
 
 - Parent main SHA: `3081e72d5ac34f51fa1a1132e5cfadec6c882657`. For that exact commit, DNSMasq lifecycle #52972590546, WAN teardown #52972590491, UDP datagram #52972590874, select bounds #52972590556, daemon EINTR #52972590603, SSDP bounds #52972590616, AP/router mode #52972590576, MiniUPnP text safety #52972590755, Firewall startup #52972590955, AI handoff #52972590661 and MiniUPnP parser #52972590621 were PASS. Process lifecycle #52972590916 and Process inventory #52972590852 were still running at last check; several unrelated validation jobs also remained pending.

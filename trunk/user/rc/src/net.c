@@ -1746,6 +1746,19 @@ start_xupnpd_locked(char *wan_ifname)
 		errno = saved_errno;
 		return saved_errno;
 	}
+	if (publish_cleanup_status != 0) {
+		logmessage(LOGNAME,
+			   "xupnpd config pair committed but rollback snapshot cleanup failed (errno=%d)",
+			   publish_cleanup_status);
+		if (common_backup[0])
+			logmessage(LOGNAME,
+				   "xupnpd obsolete common.lua rollback link retained at %s",
+				   common_backup);
+		if (runtime_backup[0])
+			logmessage(LOGNAME,
+				   "xupnpd obsolete xupnpd.lua rollback link retained at %s",
+				   runtime_backup);
+	}
 
 	/* Config preparation can take several seconds; recheck immediately before
 	 * launch to avoid racing another RC/UI start request. */

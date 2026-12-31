@@ -754,6 +754,14 @@ dnsmasq_file_snapshot_set_discard_retry(const char **destinations,
 		destinations, backup_paths, count, unlink);
 }
 
+/* Keep post-commit backup cleanup injectable so the pair publisher can report
+ * a retained rollback hard-link without treating a committed set as failed. */
+#ifndef DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_RETRY
+#define DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_RETRY(destinations, backup_paths, count) \
+	dnsmasq_file_snapshot_set_discard_retry( \
+		destinations, backup_paths, count)
+#endif
+
 /* The set publisher tracks a rename that completed even if its following
  * directory fsync reports an error. Pair publication shares the same rollback
  * accounting so the failed member is restored along with earlier members. */
@@ -905,8 +913,16 @@ dnsmasq_file_publish_set_with_cleanup_status_ops(
         published++;
     }
 
-    for (i = 0; i < count; i++)
-        dnsmasq_file_backup_discard(backup_paths[i]);
+    /*
+     * Publication is committed once every destination has been replaced.
+     * A failed obsolete-backup unlink must not turn that into a rollback
+     * failure, but the retained recovery hard-link must be reported.
+     */
+    if (DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_RETRY(
+            destinations, backup_paths, count) != 0)
+        cleanup_errno = errno ? errno : EIO;
+    if (cleanup_status)
+        *cleanup_status = cleanup_errno;
     return 0;
 
 rollback:
