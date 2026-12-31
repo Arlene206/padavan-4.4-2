@@ -5207,8 +5207,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 			lease_netmask = nvram_state.configured_netmask;
 	}
 
-	if (!dhcp_lease_ipv4_is_valid(lease_ip) ||
-	    !dhcp_lease_netmask_is_valid(lease_netmask)) {
+	if (!dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask)) {
 		logmessage("DHCP LAN Client",
 			"bound/renew (%s) rejected invalid DHCP address/netmask",
 			lan_ifname);

@@ -631,6 +631,9 @@ assert 'value = getenv("msstaticroutes");' in bound
 assert "dhcp_lease_effective_ms_route_list(" in bound
 assert "dhcp_lease_gateway_option_select(" in bound
 assert "dhcp_lease_router_option_parse(" not in bound
+assert "dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask)" in bound
+assert "dhcp_lease_ipv4_host_validation_rejects_network_and_broadcast" in test
+assert "dhcp_lease_ipv4_host_validation_rejects_network_and_broadcast();" in test
 assert "has_routes_rfc ? lease_routes_rfc : NULL" in bound
 assert "has_routes_ms ? lease_routes_ms : NULL" in bound
 assert bound.index("dhcp_lease_gateway_option_select(") < bound.index("dhcp_lease_bound_apply(")

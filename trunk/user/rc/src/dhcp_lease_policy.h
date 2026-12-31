@@ -142,6 +142,38 @@ dhcp_lease_netmask_is_valid(const char *value)
 	return (inverse & (inverse + 1U)) == 0;
 }
 
+/*
+ * Validate a DHCP-assigned host against its subnet, not just dotted-quad
+ * syntax. Exclude the subnet/network and directed-broadcast endpoints for
+ * ordinary prefixes, while preserving both RFC 3021 /31 endpoints and /32
+ * point-to-point host addresses. The limited broadcast remains invalid.
+ */
+static inline int
+dhcp_lease_ipv4_host_is_valid(const char *address, const char *netmask)
+{
+	struct in_addr host_address, mask_address;
+	unsigned int host, mask, host_mask, network, broadcast;
+
+	if (!dhcp_lease_ipv4_is_valid(address) ||
+	    !dhcp_lease_netmask_is_valid(netmask) ||
+	    inet_pton(AF_INET, address, &host_address) != 1 ||
+	    inet_pton(AF_INET, netmask, &mask_address) != 1)
+		return 0;
+
+	host = ntohl(host_address.s_addr);
+	mask = ntohl(mask_address.s_addr);
+	if (host == 0xffffffffU)
+		return 0;
+
+	host_mask = ~mask;
+	if (host_mask <= 1U)
+		return 1;
+
+	network = host & mask;
+	broadcast = network | host_mask;
+	return host != network && host != broadcast;
+}
+
 /* Validate a whitespace-separated list of IPv4 addresses with explicit bounds. */
 static inline int
 dhcp_lease_ipv4_list_is_valid(const char *value, size_t max_length,

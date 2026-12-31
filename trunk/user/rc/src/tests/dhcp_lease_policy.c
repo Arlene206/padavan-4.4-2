@@ -1558,6 +1558,36 @@ test_dhcp_bound_apply_cleans_legacy_gateway_alias(void)
 
 
 static void
+test_dhcp_lease_ipv4_host_validation_rejects_network_and_broadcast(void)
+{
+	assert(dhcp_lease_ipv4_host_is_valid(
+		"192.0.2.10", "255.255.255.0"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"192.0.2.0", "255.255.255.0"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"192.0.2.255", "255.255.255.0"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"255.255.255.255", "255.255.255.0"));
+
+	/* RFC 3021 reserves neither /31 endpoint as network/broadcast. */
+	assert(dhcp_lease_ipv4_host_is_valid(
+		"192.0.2.0", "255.255.255.254"));
+	assert(dhcp_lease_ipv4_host_is_valid(
+		"192.0.2.1", "255.255.255.254"));
+
+	/* A /32 is a single host route; the limited broadcast is still invalid. */
+	assert(dhcp_lease_ipv4_host_is_valid(
+		"192.0.2.255", "255.255.255.255"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"255.255.255.255", "255.255.255.255"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"192.0.2.1", "255.0.255.0"));
+	assert(!dhcp_lease_ipv4_host_is_valid(NULL, "255.255.255.0"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"192.0.2.1", NULL));
+}
+
+static void
 test_dhcp_lease_status_errno_prefers_positive_status(void)
 {
 	assert(dhcp_lease_status_errno(-1, EHOSTUNREACH) == EHOSTUNREACH);
@@ -1585,6 +1615,7 @@ main(void)
 	test_dhcp_lease_bound_apply_preserves_primary_errno();
 	test_dhcp_legacy_gateway_cleanup_preserves_compatibility();
 	test_dhcp_bound_apply_cleans_legacy_gateway_alias();
+	test_dhcp_lease_ipv4_host_validation_rejects_network_and_broadcast();
 	test_dhcp_lease_status_errno_prefers_positive_status();
 	assert(dhcp_lease_ipv4_is_valid("192.0.2.1"));
 	assert(!dhcp_lease_ipv4_is_valid("0.0.0.0"));
