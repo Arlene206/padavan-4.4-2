@@ -1,3 +1,12 @@
+## 2026-12-31 — unify IPTV bridge setup with the initial VLAN snapshot
+
+- Parent main SHA: `74754c7b45a569d1efec9f7591eb040324db5dda`. Review found `launch_viptv_wan()` used `bridge_mode` without declaring or populating it in the GMAC2 build, and its initial IPTV/CPU VLAN snapshot omitted both `wan_stb_x` and `wan_stb_iso`. The later bridge setup therefore lacked a coherent selector/isolation generation.
+- Updated the initial request to include `WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE` on GMAC2 builds. The captured bridge mode and isolation are range-validated before PVID-dependent topology work, VLAN interface probing, removal or creation. The IPTV bridge call receives the validated isolation override, avoiding a separate isolation read.
+- Added `check_wan_vlan_setup.py` assertions for the initial snapshot flags, selector/isolation validation order, and captured isolation passed to the IPTV bridge. The same commit fixed an earlier checker bug: source-order searches now use a no-whitespace normalized view for no-whitespace tokens.
+- Follow-up `74754c7b45a569d1efec9f7591eb040324db5dda` moves the snapshot-flag assignment after all local declarations so the function retains GNU89 declaration ordering.
+- WAN route run #53010020495 on the preceding test state failed at the checker whitespace search; the failure is corrected in 9c9867. Exact-head 747 runs at this checkpoint: WAN route #53010630428 IN_PROGRESS, NVRAM transaction audit #53010630358 IN_PROGRESS, XY-C1 #53010630403 IN_PROGRESS, DBDC #53010630444 QUEUED, process inventory #53010630513 QUEUED.
+- AI handoff #53010235436 failed because the handoff lacked the exact conditional-update sentence; the handoff is corrected in this commit and the new exact-head run must verify it. No local tests were run because there is no mounted repository checkout; no firmware artifact or router hardware result is claimed.
+
 ## 2026-12-31 — align Process lifecycle contract with soft-bridge NVRAM snapshot
 
 - Parent main SHA: `4b4be446a026a08a04691586f9c158bcbe63f756`. The Process integration checker still required `config_soft_bridge_lan()` to call a direct checked `lan_hwaddr` getter. That is obsolete: the function obtains bridge selector, IGMP/M2U and optional MAC in `WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE`, selects `snapshot.lan_hwaddr`, and completes validation before interface probing and VLAN creation.
