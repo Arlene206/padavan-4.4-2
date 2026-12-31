@@ -1,3 +1,14 @@
+## 2026-12-31 — Persist DHCPv6 callback poison across short-lived rc applet exit
+
+- Beijing time: 2026-12-31 session checkpoint. Parent main SHA: `981b61f04f8035432ea4f37ee2d3da1a3f1ab75a`; resulting code SHA: THIS COMMIT.
+- Concrete defect: generation-write and fallback-unlink failure retained the sidecar lock only in process-local state. PPP IPv6-up/down callbacks execute through short-lived rc applets; applet exit releases the fcntl lock and destroys its poison flag, but the old generation record can remain. A later DHCPv6 callback could then acquire the lock and pass the stale generation check.
+- Added persistent poison read/write helpers using the stable lock inode's `S_ISUID` bit, with regular-file/owner/link validation, `fchmod`, `fsync` and verification. Moved lock-file permission normalization under the fcntl lock and preserved the marker bit, preventing a waiter from clearing poison before it owns the lock.
+- The DHCPv6 generation-advance wrapper now writes the marker before a poisoned owner can exit, clears it only after a fresh generation is published or the old token is removed, and retains/retries the lock if marker persistence fails. `dhcp6c_main()` checks the persistent marker after lock acquisition and before generation validation or lease side effects.
+- Added `test_poison_marker_survives_owner_process_exit_and_owner_recovery`: a forked one-shot owner exits without unlocking; another process reacquires the lock and still observes poison; a later owner advances the generation, clears poison, and verifies the old generation is rejected. Extended `.github/workflows/wan-dhcp-callback-stability.yml` source-contract assertions.
+- Validation at commit creation: the regression is wired into the existing GNU89, `-Wall -Wextra -Werror`, ASan/UBSan callback workflow, but exact new-SHA Actions have not yet run. No local compilation or physical-router result is claimed.
+- Parent SHA `981b61f04f8035432ea4f37ee2d3da1a3f1ab75a` AI handoff documentation contract #52895452729 PASS. Prior source SHA `7dca3a6df241cad5e7d86f29c060399325771268` passed its IPv6, WAN route, WAN DHCP, process/security and XY-C1/DBDC firmware runs. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
+- Next: poll the exact new SHA, fix any failing static contract/host regression, then inspect DHCPv6 start preflight recovery while poison is present.
+
 ## 2026-12-31 — Correct exact cross-session handoff heading required by validator
 
 - Beijing time: 2026-12-31 11:31 (UTC+8). Parent main SHA: `b691313ccec87e3b4d46ce949456d23495faebcd`; resulting SHA: THIS COMMIT.

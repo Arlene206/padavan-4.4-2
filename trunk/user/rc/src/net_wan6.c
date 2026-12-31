@@ -173,22 +173,55 @@ static int
 dhcp6c_callback_session_advance(int fd, unsigned long *generation,
 				int *retain_lock)
 {
-	int status;
+	int status, operation_errno, marker_status, lock_poisoned;
+	int marker_errno;
 
 	status = dhcp6c_callback_session_advance_with(
 		DHCP6C_CALLBACK_STATE_FILE, fd, generation,
 		dhcp6c_callback_session_write, dhcp6c_callback_session_invalidate,
 		retain_lock);
+	operation_errno = status != 0 ? (errno > 0 ? errno : EIO) : 0;
+
+	/* Clear persistent poison only after publishing a new token or removing the old one. */
+	if (status == 0 || (retain_lock && !*retain_lock)) {
+		marker_status = dhcp6c_callback_session_lock_is_poisoned(
+			fd, &lock_poisoned);
+		if (marker_status == 0 && lock_poisoned)
+			marker_status = dhcp6c_callback_session_lock_mark_poisoned(fd, 0);
+		if (marker_status != 0) {
+			operation_errno = errno > 0 ? errno : EIO;
+			status = -1;
+			if (retain_lock)
+				*retain_lock = 1;
+		}
+	}
+
 	if (retain_lock && *retain_lock) {
+		/*
+		 * PPP IPv6-up/down are one-shot rc applets. Do not let one exit and
+		 * release the only barrier until a process-independent marker exists.
+		 */
+		if (dhcp6c_callback_session_lock_mark_poisoned(fd, 1) != 0) {
+			marker_errno = errno > 0 ? errno : EIO;
+			logmessage("DHCPv6 WAN Client",
+				   "cannot persist callback poison marker (errno=%d); holding lock until retry succeeds",
+				   marker_errno);
+			while (dhcp6c_callback_session_lock_mark_poisoned(fd, 1) != 0)
+				sleep(1);
+		}
 		dhcp6c_callback_session_poisoned = 1;
 		dhcp6c_callback_session_retained_fd = fd;
 		if (generation)
 			dhcp6c_callback_session_retained_generation = *generation;
-	} else if (status == 0 || (retain_lock && !*retain_lock)) {
+	} else {
 		dhcp6c_callback_session_poisoned = 0;
 		if (fd == dhcp6c_callback_session_retained_fd && generation)
 			dhcp6c_callback_session_retained_generation = *generation;
 	}
+	if (status != 0)
+		errno = operation_errno;
+	else
+		errno = 0;
 	return status;
 }
 
@@ -2667,6 +2700,8 @@ int dhcp6c_main(int argc, char **argv)
 	int ipv6_type, dns6_auto, lan6_auto;
 	int callback_fd, unlock_status, callback_status = 0, saved_errno = 0;
 	int dns_status, dns_errno, settings_status, lan_addr_status, unlock_errno;
+	int callback_lock_poisoned;
+	int callback_lock_poisoned;
 	int dns_refresh_pending = 0;
 	unsigned long generation;
 	char *dns6_new;
@@ -2691,6 +2726,31 @@ int dhcp6c_main(int argc, char **argv)
 			   "refusing callback: session lock unavailable (errno=%d)",
 			   errno ? errno : EIO);
 		return -1;
+	}
+	if (dhcp6c_callback_session_lock_is_poisoned(
+		    callback_fd, &callback_lock_poisoned) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		unlock_status = dhcp6c_callback_session_unlock(callback_fd);
+		unlock_errno = unlock_status != 0 ? (errno > 0 ? errno : EIO) : 0;
+		logmessage("DHCPv6 WAN Client",
+			   "refusing callback because persistent lock state cannot be read (status=%d, unlock_errno=%d)",
+			   saved_errno, unlock_errno);
+		errno = dhcp6c_callback_primary_errno(saved_errno, unlock_errno);
+		return -1;
+	}
+	if (callback_lock_poisoned) {
+		logmessage("DHCPv6 WAN Client",
+			   "ignoring callback while persistent generation poison marker is set");
+		unlock_status = dhcp6c_callback_session_unlock(callback_fd);
+		if (unlock_status != 0) {
+			unlock_errno = errno > 0 ? errno : EIO;
+			logmessage("DHCPv6 WAN Client",
+				   "cannot release callback session lock after persistent poison check (errno=%d)",
+				   unlock_errno);
+			errno = unlock_errno;
+			return -1;
+		}
+		return 0;
 	}
 	if (!dhcp6c_callback_generation_matches(callback_generation, generation,
 						expected_ifname, callback_ifname)) {

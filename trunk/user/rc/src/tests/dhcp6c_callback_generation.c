@@ -466,6 +466,73 @@ callback_test_create_state_file(char *path, const char *contents)
 }
 
 static void
+test_poison_marker_survives_owner_process_exit_and_owner_recovery(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-poison-XXXXXX";
+	unsigned long generation, callback_generation;
+	int fd, callback_fd, poisoned, child_status, retain_lock;
+	pid_t poison_owner, callback_child;
+
+	callback_test_create_state_file(path, "31\n");
+
+	/* The PPP rc applet exits without unlocking its poisoned owner fd. */
+	poison_owner = fork();
+	assert(poison_owner >= 0);
+	if (poison_owner == 0) {
+		fd = dhcp6c_callback_session_lock(path, &generation, 0);
+		if (fd < 0 || generation != 31UL)
+			_exit(2);
+		if (dhcp6c_callback_session_lock_mark_poisoned(fd, 1) != 0)
+			_exit(3);
+		_exit(0);
+	}
+	assert(waitpid(poison_owner, &child_status, 0) == poison_owner);
+	assert(WIFEXITED(child_status) && WEXITSTATUS(child_status) == 0);
+
+	/* A callback in a different process still sees poison after lock release. */
+	callback_child = fork();
+	assert(callback_child >= 0);
+	if (callback_child == 0) {
+		callback_fd = dhcp6c_callback_session_lock(path, &callback_generation, 0);
+		if (callback_fd < 0)
+			_exit(4);
+		if (callback_generation != 31UL ||
+		    dhcp6c_callback_session_lock_is_poisoned(callback_fd, &poisoned) != 0 ||
+		    poisoned != 1)
+			_exit(5);
+		if (dhcp6c_callback_session_unlock(callback_fd) != 0)
+			_exit(6);
+		_exit(0);
+	}
+	assert(waitpid(callback_child, &child_status, 0) == callback_child);
+	assert(WIFEXITED(child_status) && WEXITSTATUS(child_status) == 0);
+
+	/* A later WAN owner publishes a fresh token before clearing poison. */
+	fd = dhcp6c_callback_session_lock(path, &generation, 0);
+	assert(fd >= 0 && generation == 31UL);
+	assert(dhcp6c_callback_session_lock_is_poisoned(fd, &poisoned) == 0);
+	assert(poisoned == 1);
+	retain_lock = 0;
+	assert(dhcp6c_callback_session_advance_with(
+		path, fd, &generation, dhcp6c_callback_session_write,
+		dhcp6c_callback_session_invalidate, &retain_lock) == 0);
+	assert(generation == 32UL && retain_lock == 0);
+	assert(dhcp6c_callback_session_lock_mark_poisoned(fd, 0) == 0);
+	assert(dhcp6c_callback_session_lock_is_poisoned(fd, &poisoned) == 0);
+	assert(poisoned == 0);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+
+	fd = dhcp6c_callback_session_lock(path, &generation, 0);
+	assert(fd >= 0 && generation == 32UL);
+	assert(dhcp6c_callback_session_lock_is_poisoned(fd, &poisoned) == 0);
+	assert(poisoned == 0);
+	assert(!dhcp6c_callback_generation_matches("31", generation, "wan0", "wan0"));
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	callback_test_cleanup_session_files(path);
+}
+
+
+static void
 callback_test_cleanup_session_files(const char *path)
 {
 	char lock_path[512];
@@ -1047,6 +1114,7 @@ int main(void)
 	test_generation_publish_failure_removes_old_callback_authority();
 	test_generation_invalidation_retries_eintr_with_a_bound();
 	test_unlink_failure_retains_lock_against_waiting_callbacks();
+	test_poison_marker_survives_owner_process_exit_and_owner_recovery();
 	test_session_unlock_success_clears_errno();
 	test_failed_stop_preserves_waiting_old_callback_generation();
 	test_successful_stop_invalidates_waiting_old_callback_generation();

@@ -1,14 +1,16 @@
 ## Current repository state
 
-## Latest checkpoint — 2026-12-31 11:19 Beijing time
+## Latest checkpoint — 2026-12-31 DHCPv6 callback poison persistence
 
-- Repository: `Arlene206/padavan-4.4-2`. This checkpoint's parent/live `main` before the documentation update is `7dca3a6df241cad5e7d86f29c060399325771268`, the latest code-bearing commit. The documentation checkpoint will create a new main SHA; the next session should inspect live `main` once and not assume this parent is still HEAD.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is read-only and unchanged. The one-time startup recovery, protocol read, main/backup check and handoff read were completed this session. Do not repeat broad recovery/audit.
-- Latest source change: `7dca3a6df241cad5e7d86f29c060399325771268` — `fix(ipv6): always tear down the authenticated PPP IPv6 session`.
-- Scope: `trunk/user/rc/src/net_ppp.c` and `scripts/check_ipv6_service_type_status.py`.
-- The exact regression is described below. Review also traced the WAN IPv4 teardown route/address snapshot and the IPv6 teardown/interface identity/SIT endpoint route cleanup. No second concrete production defect was confirmed in those paths; do not make speculative changes.
+- Repository: `Arlene206/padavan-4.4-2`. Parent/live `main` before this atomic change: `981b61f04f8035432ea4f37ee2d3da1a3f1ab75a`; resulting code SHA is recorded as `THIS COMMIT` in this handoff and must be resolved from live `main` by the next GPT.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. One-time startup recovery and protocol/handoff restore have already been completed. Do not repeat broad audits.
+- Concrete defect: `dhcp6c_callback_session_advance()` previously retained the stable sidecar lock descriptor and set process-local poison only when generation publication and fallback unlink both failed. PPP `ipv6-up/down` invoke one-shot rc applets. When such an applet exited, the kernel released its fcntl lock and its static poison flag disappeared, while the previous generation token could remain on disk. A delayed DHCPv6 callback in a later process could acquire the lock and still validate that stale generation.
+- Fix: persist poison on the stable lock inode using its `S_ISUID` mode bit; set and fsync it before a short-lived owner can exit, preserve it when a later process normalizes lock permissions, and check it after acquiring the lock but before callback generation validation or side effects. A future service owner can clear it only after publishing a fresh generation or successfully removing the old token. If the marker cannot be persisted, the owner keeps the lock and retries rather than releasing the only barrier.
+- Changed paths: `trunk/user/rc/src/dhcp6c_callback_generation_policy.h`, `trunk/user/rc/src/tests/dhcp6c_callback_generation.c`, `trunk/user/rc/src/net_wan6.c`, `.github/workflows/wan-dhcp-callback-stability.yml`, plus this handoff and `dev_log.md`.
+- Exact-base validation: AI handoff contract #52895452729 PASS on parent `981b61f04f8035432ea4f37ee2d3da1a3f1ab75a`. Older source `7dca3a6df241cad5e7d86f29c060399325771268` has its IPv6 service, WAN route, WAN DHCP, process, PPP security, NVRAM, HTTPD/AP and both XY-C1/DBDC firmware workflows PASS. These are historical evidence, not tests of this new marker change.
+- New DHCPv6 marker regression is added to the existing GNU89 `-Wall -Wextra -Werror` ASan/UBSan workflow; it has not yet run on the resulting SHA at handoff creation. No local C compilation is claimed. Poll the exact new commit before claiming PASS.
 
-## Latest production fix
+## Prior production fix — PPP IPv6 teardown
 
 `ipv6down_main()` first validates the PPP callback's generation token while holding the PPP session-state lock. It then used to check the current global `ip6_wan_if` selector and return without teardown if the current config no longer selected PPP. The selector is mutable and may already describe the next WAN config, while the authenticated callback still belongs to the old PPP generation. That early return could strand the old IPv6 runtime state.
 
@@ -34,17 +36,13 @@ Still pending when last polled:
 
 ## Active task
 
-Next inspect the DHCPv6 callback session's retained/poisoned lock lifecycle in `trunk/user/rc/src/net_wan6.c`. Concrete entry points already located:
-- `dhcp6c_callback_session_lock()` / `dhcp6c_callback_session_unlock_safe()`;
-- `dhcp6c_callback_session_poisoned`, `dhcp6c_callback_session_retained_fd`, and `dhcp6c_callback_session_retained_generation`;
-- `dhcp6c_main()`, including callback token/interface validation, snapshot reads, callback result paths, and lock release/retention.
-Trace every retain/poison/unlock transition and the callers that invalidate/restart the callback generation. Focus on a stop-success / lock-release-failure path and the later recovery route: establish whether the old generation stays rejected, the retained lock cannot be accidentally released/reacquired within the same process, and a subsequent legitimate WAN restart can clear poison and proceed without losing the persisted IPv6 interface recovery handle. Add a focused policy regression and production integration contract only if an actual unsafe or permanently wedged transition is demonstrated. Do not repeat the PPP options, PPPoE-MWAN, WAN route ownership, or previous IPv6 teardown audit.
+Validate the persistent DHCPv6 poison marker on the exact commit SHA via the WAN DHCP callback Actions workflow. On failure, read the failed job log and correct the cause; on pending, continue independent DHCPv6 start/stop recovery review. Then inspect the start preflight with a persistent poison marker across ABSENT/RUNNING/UNKNOWN process-presence outcomes: a failed preflight must leave poison intact, a successful stop/start must advance the generation and clear it, and the persisted IPv6 interface owner must remain available for teardown. Do not repeat PPP option, PPPoE-MWAN, prior WAN route ownership, or PPP IPv6 teardown work.
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` ref once; confirm the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not rerun the already-completed startup recovery.
-2. Poll XY-C1 #52893983151 and Wireless DBDC #52893983182 for exact source SHA `7dca3a6df241cad5e7d86f29c060399325771268`. If FAIL, inspect the failed job log and fix it; if PENDING, continue the independent DHCPv6 lifecycle audit rather than waiting.
-3. Read `net_wan6.c` around the complete DHCPv6 callback session lock/unlock helpers and `dhcp6c_main()`; map the poison/retention state machine before editing.
+1. Read live `main` once and confirm frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat startup recovery.
+2. Poll the new commit's `wan-dhcp-callback-stability` Actions run and any other runs attached to its exact SHA. The new persistent-poison process-exit regression is not yet validated.
+3. If those checks are pending, continue the DHCPv6 start-preflight recovery review described above; if any fail, inspect its exact job log and fix the defect before proceeding.
 
 ## Mandatory handoff checkpoint
 

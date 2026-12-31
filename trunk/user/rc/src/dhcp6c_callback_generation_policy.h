@@ -370,12 +370,72 @@ failed:
 	return -1;
 }
 
+/*
+ * PPP IPv6-up/down callbacks execute as short-lived rc applets. A retained
+ * fcntl descriptor and process-local poison flag therefore cannot protect
+ * queued callbacks after the applet exits. Persist poison in the stable
+ * sibling lock inode; check it only after acquiring that same lock.
+ */
+static int
+dhcp6c_callback_session_lock_is_poisoned(int fd, int *poisoned)
+{
+	struct stat st;
+
+	if (fd < 0 || !poisoned) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (fstat(fd, &st) != 0)
+		return -1;
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_nlink != 1) {
+		errno = EINVAL;
+		return -1;
+	}
+	*poisoned = (st.st_mode & S_ISUID) != 0;
+	errno = 0;
+	return 0;
+}
+
+static int
+dhcp6c_callback_session_lock_mark_poisoned(int fd, int poisoned)
+{
+	struct stat st;
+	mode_t lock_mode;
+
+	if (fd < 0 || (poisoned != 0 && poisoned != 1)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (fstat(fd, &st) != 0)
+		return -1;
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_nlink != 1) {
+		errno = EINVAL;
+		return -1;
+	}
+	lock_mode = S_IRUSR | S_IWUSR;
+	if (poisoned)
+		lock_mode |= S_ISUID;
+	if (fchmod(fd, lock_mode) != 0)
+		return -1;
+	if (fsync(fd) != 0)
+		return -1;
+	if (fstat(fd, &st) != 0)
+		return -1;
+	if (((st.st_mode & S_ISUID) != 0) != (poisoned != 0)) {
+		errno = EIO;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
 static int
 dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
                                   int allow_empty,
                                   dhcp6c_callback_read_operation read_operation)
 {
 	int fd, attempt, locked, saved_errno;
+	mode_t lock_mode;
 	struct stat st;
 	struct flock file_lock;
 	char lock_path[PATH_MAX];
@@ -397,8 +457,7 @@ dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
 			(st.st_uid != geteuid() ? EPERM : EMLINK);
 		goto failed;
 	}
-	if (fchmod(fd, S_IRUSR | S_IWUSR) != 0 ||
-	    fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)
+	if (fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)
 		goto failed;
 
 	memset(&file_lock, 0, sizeof(file_lock));
@@ -422,6 +481,19 @@ dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
 		errno = EBUSY;
 		goto failed;
 	}
+
+	/* Normalize permissions only while holding the lock; preserve poison. */
+	if (fstat(fd, &st) != 0)
+		goto failed_locked;
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_nlink != 1) {
+		errno = EINVAL;
+		goto failed_locked;
+	}
+	lock_mode = S_IRUSR | S_IWUSR;
+	if (st.st_mode & S_ISUID)
+		lock_mode |= S_ISUID;
+	if (fchmod(fd, lock_mode) != 0)
+		goto failed_locked;
 
 	if (dhcp6c_callback_session_read_with(
 		    path, generation, allow_empty, read_operation) != 0)
