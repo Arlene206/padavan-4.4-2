@@ -1919,7 +1919,9 @@ jobs:
           assert bound.index("dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask)") < bound.index("wan_dhcp_nvram_state_publish(")
           assert "WAN_DHCP_BOUND_SNAPSHOT_COUNT" in bound
           assert "dhcp_wan_route_transition_abort_snapshot(" in bound
-          assert "dhcp_lease_netmask_is_valid(lease_netmask)" in bound
+          host_policy_start = policy.index("dhcp_lease_ipv4_host_is_valid(")
+          host_policy_end = policy.index("\n}", host_policy_start)
+          assert "dhcp_lease_netmask_is_valid(netmask)" in policy[host_policy_start:host_policy_end]
           assert "route_result = dhcp_lease_gateway_option_select(" in bound
           assert "has_routes_rfc ? lease_routes_rfc : NULL" in bound
           assert "has_routes_ms ? lease_routes_ms : NULL" in bound

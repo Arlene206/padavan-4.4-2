@@ -8,23 +8,24 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Current repository state
 
-- Verified main: `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c`. The production change is `1c050b7c01299eaf815dd51ef8874e06d59e457f`; it snapshots `wan0_ifname`, `force_igmp`, and conditional `force_mld` within one checked NVRAM transaction before validating the interface and writing multicast sysctls.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. PR #1 remains closed and unmerged.
-- All 10 exact-head `push` Actions on main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c` completed PASS. WAN route regression #53036526628 / job #164225422998 passed every step, including the GNU89/ASan/UBSan network sysctl policy regression and WAN sysctl source integration contract.
-- Production-source XY-C1 run #53035982010 targets exact `net.c` commit `1c050b7c01299eaf815dd51ef8874e06d59e457f`; at the last poll it was still at `Build XY-C1` (in progress), with TRX verification and artifact upload pending. Firmware L3 is not yet established. Physical-router L4 remains NOT VERIFIED.
+- Live parent main: `3d2c1e31170784338f1427dffc32b7927fce016c`. The preceding source commit `fix(wan): preserve legacy address snapshots during route cleanup` restores supported legacy `inet_aton()`-style values only for cleanup/rollback paths; new DHCP leases and newly configured IPv4 endpoints continue to use strict canonical validation.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve it unchanged. PR #1 remains closed and unmerged.
+- On parent SHA `cf4de355631efc4221954b99e7cbecc4cb39fa70`, WAN route #53046906092, WAN DHCP callback #53046906332 and HTTPD security #53046906167 failed only at stale Python source assertions. Their preceding compiled policy/regression steps passed. This checker-only commit updates the three assertions to match the combined static MAN host tuple and DHCP lease host/netmask validators.
+- The latest source commit `3d2c1e31170784338f1427dffc32b7927fce016c` had 31 exact-head push workflows queued/in progress when observed, including WAN route #53047276926, WAN DHCP callback #53047276911, HTTPD security #53047277034 and XY-C1 #53047276874. These statuses must not be represented as PASS.
+- This commit changes only the three workflow contracts, this handoff and the development log; it does not modify production firmware code. The exact-head Actions triggered by this commit are the validation authority for these checker/doc changes.
 
 ## Active task
 
-1. Poll XY-C1 workflow #53035982010 and inspect its final job steps/logs. L3 is established only when Build XY-C1, TRX verification, and artifact upload all PASS on the same production source SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`. If it fails, diagnose the actual build failure and fix the source/build issue; don't treat an unrelated later docs/checker commit as the firmware SHA.
-2. While the target build is pending, continue the roadmap's bounded LAN DHCPv4/Multi-WAN callback integration review. Avoid repeating the completed MAN five-field WAN/MTU snapshot, bridge-VLAN, DHCPv6 IA publication, or multicast snapshot tasks. Only implement a concrete defect with a regression.
-3. For each source slice, run its existing exact regression via Actions, publish one atomic commit, and inspect the resulting SHA's push workflows. Keep this handoff accurate at the next checkpoint.
+1. Inspect the exact-head `push` Actions for this checker/doc commit. Confirm `head_sha` and event for WAN route, WAN DHCP callback, HTTPD security and AI handoff docs. Diagnose any first failing assertion or actual test failure; do not treat parent-SHA results as this commit's result.
+2. Inspect XY-C1 run #53047276874 for source SHA `3d2c1e31170784338f1427dffc32b7927fce016c`. L3 is established only when Build XY-C1, Verify TRX output and artifact upload all PASS on that same source SHA. If it fails, diagnose the build/artifact failure. The checker/doc-only descendant does not change the product source tree.
+3. After the CI repair slice is closed, continue the bounded LAN DHCPv4/Multi-WAN callback integration review. Avoid repeating completed static LAN/MAN/WAN host-tuple checks, MAN MTU snapshot, bridge-VLAN, DHCPv6 IA publication and multicast snapshot work. Implement only a concrete defect with a regression.
 
 ## Verification boundary
 
-- Production fix: `1c050b7c01299eaf815dd51ef8874e06d59e457f` atomically snapshots interface identity and multicast selectors. First exact production-source WAN route attempt #53035982376 and checker-only descendants #53036325076 exposed stale assertions in the Python source contract; both were corrected without changing the production source. Exact latest WAN route #53036526628 on main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c` passed the full suite, including the updated `check_network_sysctl_status.py` contract.
-- Exact main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c`: 10/10 push workflows PASS — WAN route #53036526628, AI handoff #53036526617, MiniUPnP NFQUEUE #53036526613, select descriptor bounds #53036526630, network/lease input safety #53036526600, 802.1x #53036526567, HTTPD auth/security #53036526652, MiniUPnP options parser #53036526658, SSDP M-SEARCH #53036526590, and UDP framing #53036526705.
-- Exact production source SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`: XY-C1 #53035982010 remains in progress at last poll. Build has not completed; TRX verification and artifact upload are pending. No firmware L3 claim.
-- No local checkout/compiler/test execution is claimed. Hardware/router L4 remains NOT VERIFIED.
+- The checker parent `cf4de355631efc4221954b99e7cbecc4cb39fa70` had 3 exact push workflow failures: the assertions named above. WAN DHCP's compiled interface-name, LAN DHCP deconfig, WAN startup snapshot and earlier callback policy regressions passed before the stale source-contract failure; HTTPD's DHCP lease policy executable passed before its stale assertion. The WAN route job passed all preceding compiled policy tests before the stale MAN tuple assertion.
+- Parent main `3d2c1e31170784338f1427dffc32b7927fce016c` adds the legacy-snapshot cleanup/rollback compatibility implementation and GNU89 regression cases. Its exact-head workflow set was queued/in progress at last observation; no L2/L3 claim is made from that status.
+- Replacement Actions for this checker/doc commit are pending creation by the push. Exact SHA must be checked before claiming PASS.
+- No local checkout, compiler, host test, firmware build, TRX or artifact upload was executed in this session. Physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -66,3 +67,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 1. Poll XY-C1 #53035982010 (job #164223623919) on production SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`; inspect Build XY-C1 result/log, then require Verify TRX output and upload-artifact to pass on that same run before marking L3.
 2. Continue the open LAN DHCPv4/Multi-WAN integration gap with a focused source-level defect hunt and executable regression; skip already completed MAN/MTU, bridge VLAN, DHCPv6 IA publication and multicast snapshot work.
 3. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; use atomic tree/commit and expected-SHA non-force update for every change.
+
+## Exact first action for the next GPT
+
+1. Fetch the live `main` ref and confirm this commit is its ancestor/head; then list the exact-head `push` Actions for this commit. Start with WAN route, WAN DHCP callback, HTTPD security and AI handoff docs; inspect any failed job's first failing step and fix it before calling the slice validated.
+2. Check XY-C1 run #53047276874 on source SHA `3d2c1e31170784338f1427dffc32b7927fce016c`; require Build XY-C1, TRX verification and artifact upload all PASS before recording firmware L3.
+3. Continue the LAN DHCPv4/Multi-WAN integration review only after the CI repair, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and using an atomic Git tree/commit plus expected-SHA non-force ref update for every change.

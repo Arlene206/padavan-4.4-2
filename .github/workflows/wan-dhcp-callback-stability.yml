@@ -2355,7 +2355,7 @@ jobs:
           gateway_default = gateway_helper[gateway_helper.index("/* default route via default gateway */"):gateway_helper.index("/* ... and to dns servers as well for demand ppp to work */")]
           gateway_dns = gateway_helper[gateway_helper.index("/* ... and to dns servers as well for demand ppp to work */"):]
           required_accumulate = "*gateway_route_status = route_status_accumulate(*gateway_route_status, route_status);"
-          assert "dhcp_lease_ipv4_is_valid(man_addr)" in gateway_helper
+          assert "dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask)" in gateway_helper
           assert "dhcp_lease_netmask_is_valid(man_mask)" in gateway_helper
           assert "route_status_gateway_host_route_required" in gateway_host
           assert "man_address_valid && man_netmask_valid" in gateway_host
