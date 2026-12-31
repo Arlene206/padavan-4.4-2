@@ -222,6 +222,25 @@ static void test_viptv_dynamic_mode_skips_unused_static_address_values(void)
 	       snapshot.netmask[0] == '\0' && snapshot.gateway[0] == '\0');
 	assert(!strcmp(snapshot.hardware_address, "00:11:22:33:44:55"));
 }
+static void
+test_viptv_config_snapshot_rejects_out_of_range_modes(void)
+{
+	static const char *const invalid_modes[] = { "-1", "3" };
+	struct fake_viptv_config_nvram fake;
+	struct wan_viptv_config_snapshot snapshot;
+	unsigned int i;
+
+	for (i = 0; i < sizeof(invalid_modes) / sizeof(invalid_modes[0]); ++i) {
+		init_fake_viptv_config(&fake);
+		fake.generations[0].mode = invalid_modes[i];
+		memset(&snapshot, 0x7f, sizeof(snapshot));
+		assert(read_fake_viptv_config(&fake, &snapshot) == EINVAL);
+		assert(fake.get_calls == 1 && fake.end_calls == 1 && !fake.active);
+		assert(snapshot.mode == 0 && snapshot.address[0] == '\0' &&
+		       snapshot.netmask[0] == '\0' && snapshot.gateway[0] == '\0' &&
+		       snapshot.hardware_address[0] == '\0');
+	}
+}
 static void test_viptv_gateway_read_failure_closes_transaction_and_discards_snapshot(void)
 {
 	struct fake_viptv_config_nvram fake;
@@ -898,6 +917,7 @@ main(void)
 {
 	test_viptv_static_tuple_and_mac_share_one_generation();
 	test_viptv_dynamic_mode_skips_unused_static_address_values();
+	test_viptv_config_snapshot_rejects_out_of_range_modes();
 	test_viptv_gateway_read_failure_closes_transaction_and_discards_snapshot();
 	test_viptv_snapshot_end_failure_discards_values();
 	test_viptv_transaction_begin_failure_skips_reads_and_end();

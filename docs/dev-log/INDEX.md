@@ -1,3 +1,10 @@
+## 2026-12-31 rolling-window rotation — part-099
+
+- [part-099.md](2026/12/part-099.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-31 — Distinguish batch scan assignment from argv2 revalidation in source guards** through **2026-12-31 — remove stale literal WINS default assertion from Samba CI**; 120117 UTF-8 bytes; Git blob `ac0c45c287c297e76eb998a16d78ab0c55abb6d5`.
+- The pre-rotation root `dev_log.md` contained 119 dated records (source blob `75eeb7ff8d61ba4445df9679e3076eeda932e5d0`). The oldest 100 are preserved without rewriting; the newest 19 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-099.md` | 100 | 2026-12-31 — Distinguish batch scan assignment from argv2 revalidation in source guards → 2026-12-31 — remove stale literal WINS default assertion from Samba CI | 120117 | `ac0c45c287c297e76eb998a16d78ab0c55abb6d5` |
+
 ## 2026-12-31 rolling-window rotation — part-098
 
 - [part-098.md](2026/12/part-098.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-30 — Repair handoff guard after roadmap-size failure** through **2026-12-31 — Correct process batch source-check escape handling**; 119039 UTF-8 bytes; Git blob `6a623f5e6bed6593b2ce24646472fbcecf0a46fc`.

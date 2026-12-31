@@ -167,6 +167,21 @@ def main() -> None:
         static_mask_copy < static_gateway_copy < vlan_probe
     ), "static IPTV snapshot must be validated and copied before VLAN inspection or teardown"
 
+    config_snapshot_reader = "".join(function_body(
+        viptv_policy, "wan_viptv_config_snapshot_read("
+    ).split())
+    mode_read = config_snapshot_reader.index(
+        'get_value,context,"viptv_mode",&current.mode)'
+    )
+    mode_range_check = config_snapshot_reader.index(
+        "if(status==0&&(current.mode<0||current.mode>2))", mode_read
+    )
+    first_static_read = config_snapshot_reader.index(
+        "if(status==0&&current.mode==2)", mode_range_check
+    )
+    assert mode_read < mode_range_check < first_static_read
+    assert "test_viptv_config_snapshot_rejects_out_of_range_modes" in viptv_test
+
     configure_address = "".join(function_body(
         SOURCE, "wan_viptv_static_configure_address(void *opaque)"
     ).split())
@@ -213,6 +228,7 @@ def main() -> None:
     for case in (
         "test_viptv_static_tuple_and_mac_share_one_generation",
         "test_viptv_dynamic_mode_skips_unused_static_address_values",
+        "test_viptv_config_snapshot_rejects_out_of_range_modes",
         "test_viptv_gateway_read_failure_closes_transaction_and_discards_snapshot",
         "test_viptv_snapshot_end_failure_discards_values",
         "test_snapshot_failure_clears_address_and_skips_routes_and_multicast",

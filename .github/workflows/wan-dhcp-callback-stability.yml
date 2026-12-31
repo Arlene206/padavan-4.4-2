@@ -1956,7 +1956,17 @@ jobs:
               "wan_viptv_config_snapshot_read(",
           )
           config_snapshot_policy_compact = "".join(config_snapshot_policy.split())
-          assert 'get_value,context,"viptv_mode",&current.mode)' in config_snapshot_policy_compact
+          mode_read = config_snapshot_policy_compact.index(
+              'get_value,context,"viptv_mode",&current.mode)'
+          )
+          mode_range_check = config_snapshot_policy_compact.index(
+              "if(status==0&&(current.mode<0||current.mode>2))", mode_read
+          )
+          first_static_read = config_snapshot_policy_compact.index(
+              'if(status==0&&current.mode==2)', mode_range_check
+          )
+          assert mode_read < mode_range_check < first_static_read
+          assert "test_viptv_config_snapshot_rejects_out_of_range_modes" in static_test
           assert 'get_value,context,"viptv_ipaddr",current.address' in config_snapshot_policy_compact
           assert 'get_value,context,"viptv_netmask",current.netmask' in config_snapshot_policy_compact
           assert 'get_value,context,"viptv_gateway",current.gateway' in config_snapshot_policy_compact
@@ -1990,6 +2000,7 @@ jobs:
               "test_snapshot_failure_clears_address_and_skips_routes_and_multicast",
               "test_snapshot_failure_preserves_primary_error_when_address_clear_fails",
               "test_successful_start_orders_snapshot_before_route_and_multicast",
+              "test_viptv_config_snapshot_rejects_out_of_range_modes",
               "test_route_failure_is_reported_after_recovery_state_publication",
               "test_missing_gateway_skips_default_route",
               "test_invalid_arguments_fail_before_side_effects",

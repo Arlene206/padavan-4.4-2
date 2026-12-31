@@ -90,6 +90,8 @@ wan_viptv_config_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
 		return status;
 	status = wan_vlan_nvram_snapshot_read_integer(
 		get_value, context, "viptv_mode", &current.mode);
+	if (status == 0 && (current.mode < 0 || current.mode > 2))
+		status = EINVAL;
 	if (status == 0 && current.mode == 2)
 		status = wan_viptv_config_snapshot_read_text(
 			get_value, context, "viptv_ipaddr", current.address,
