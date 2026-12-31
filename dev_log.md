@@ -1,3 +1,9 @@
+## 2026-12-31 — anchor LAN identity snapshot checker to its own failure gate
+
+- Main parent: 74ba4ae2134272590a70e6618d632c9844de3969. Exact-head Process lifecycle run #53017538695 passed the first 133 job steps and failed in the final LAN startup integration contract. The source checker selected the first `if (operation_status != 0)` in `start_lan()`, which belongs to the earlier GMAC2 bridge-mode snapshot preflight rather than the later `rc_wan_nvram_copy_snapshot()` failure path.
+- Anchored the error-gate locator after the identity snapshot call. Production `start_lan()` already returns a failed identity snapshot before LAN bridge `ifconfig`; the regression continues to verify identity fields → checked snapshot → fail-closed return → interface activation ordering. No production C behavior changed.
+- No local checkout or local Python/C execution is available/claimed. Exact replacement-SHA Process lifecycle Actions must confirm the checker correction. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — update process lifecycle checker for shared LAN/WAN VLAN snapshot
 
 - Main parent: eeec1da3e280166f212896d9dc903373c7ab9c60. Exact production parent 66d325c98d49bd450616b494064763fd47c8ad34 had Process lifecycle run #53016573959 fail only in the final LAN startup/bridge integration source checker; preceding process, procfs, service and bridge regressions passed. Traceback was ValueError: substring not found at the obsolete lan_wan_bridge_mode_status(&wan_bridge_mode) locator.
