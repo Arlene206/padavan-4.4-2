@@ -1,19 +1,19 @@
 ## 2026-12-30 — Wireless 802.1X boot rollback preserves cleanup errno through PID 1 (CLOSED — exact-source L3 PASS)
 
-- Commits `4fcff551104595d6761800b858e8c8f13cf1a4c5` and `02115b8593417f4b33e65717e7db540c8c3408d0` propagate fail-closed rollback status/errno through `start_services_once()` and PID 1. Radio-stop retry errno survives logging; startup is blocked if radio/authenticator cleanup is unconfirmed. The Process lifecycle run includes the GNU89/ASan/UBSan policy regression.
-- `services.c`, `rc.c`, `net_wifi.c` and `wireless_auth_start_rollback_policy.h` blob SHAs match between source `02115b8593417f4b33e65717e7db540c8c3408d0` and build `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`. The only intervening RC change was documentation-only `rc.h`; main `960097a495c706288330f185bc73978c44cb199e` changed workflow/checker/docs only, not C.
-- XY-C1 #52839764074 on `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`: Build/TRX/artifact PASS (#18278166813, 13,074,088 bytes, SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`). DBDC #52839764308 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds.
+- Commits `4fcff551104595d6761800b858e8c8f13cf1a4c5` and `02115b8593417f4b33e65717e7db540c8c3408d0` propagate fail-closed status/errno through `start_services_once()` and PID 1. Radio retry errno survives logging; startup stops on unconfirmed cleanup. Process lifecycle includes GNU89/ASan/UBSan regression.
+- Wireless blobs `services.c`, `rc.c`, `net_wifi.c`, `wireless_auth_start_rollback_policy.h` match at source `02115b8593417f4b33e65717e7db540c8c3408d0` and build `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`; intervening `rc.h` was docs-only, and main `960097a495c706288330f185bc73978c44cb199e` changed no C.
+- XY-C1 #52839764074 on `ccb4f56bc53e0ed53c9d9769ccc2f01471a82710`: Build/TRX/artifact PASS (#18278166813; SHA-256 `b8b35923f7b4a2e5b810f610b37472d845715d9dea60016a5b2ff2c7804b3f43`). DBDC #52839764308 passed both JCG boards.
 - Exact main `960097a495c706288330f185bc73978c44cb199e`: Process lifecycle #52841313267 completed PASS (158/158 job steps); all 11/11 push workflows PASS, no failed or pending runs. Wireless rollback firmware L3 VERIFIED; physical-router L4 NOT VERIFIED.
 
 ## 2026-12-30 — PPPoE-MWAN route/rule cleanup (CLOSED — XY-C1 L3 PASS)
 
 - Fixed orphan private-table rollback and numeric IPv4 route/rule inventory; regressions cover failed rollback, recovery ordering and named `rt_tables` aliases. Commits: 0710506, 9e60b50, d0a9a45, 0c18150; checker: 03f79a3.
-- Exact production SHA `0c18150731cf2af3e609943fa987d40320aa8be4`: XY-C1 #52825454867 PASS, including Build XY-C1, TRX verification and artifact upload. Artifact #18271049400, 13,074,628 bytes, SHA-256 `bcb0e5e58c93aadab6806c2107dfe01277cc725f0356f00039b3d91f8d864624`. Checker descendant `03f79a35334cac92e7a742ba5b86addf4b9433d8` XY-C1 #52825669484 also PASS. PPPoE-MWAN firmware L3 VERIFIED for that source slice; physical-router L4 NOT VERIFIED.
+- On production SHA `0c18150731cf2af3e609943fa987d40320aa8be4`, XY-C1 #52825454867 Build/TRX/artifact PASS (#18271049400; SHA-256 `bcb0e5e58c93aadab6806c2107dfe01277cc725f0356f00039b3d91f8d864624`). Checker descendant `03f79a35334cac92e7a742ba5b86addf4b9433d8` also passed XY-C1 #52825669484. L3 applies to this slice; L4 NOT VERIFIED.
 
 ## 2026-12-30 — Dynamic DHCP remote-listener readiness (CLOSED — exact-source L3 PASS)
 
-- Source SHA `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` separates dynamic IPoE remote-listener readiness from aggregate best-effort WAN diagnostics. A configured interface with a verified background DHCP launch remains eligible while the first lease is pending; interface/WAN-marker/DHCP failures remain fail closed.
-- Added `route_status_dynamic_wan_remote_service_status()`, production integration after firewall/EAPOL prerequisites, GNU89 regression and source contract. Local GNU89/Werror/ASan/UBSan helper harness PASS; all 29 exact-SHA Actions runs PASS.
+- Source `3e6074e83d41649f91c2826cdaa26cf3843b9a2e` separates dynamic IPoE listener readiness from best-effort WAN diagnostics: verified DHCP launch stays eligible during first-lease wait; interface/WAN-marker/DHCP failures fail closed.
+- Added `route_status_dynamic_wan_remote_service_status()` after firewall/EAPOL prerequisites, with GNU89/Werror/ASan/UBSan regression; all 29 exact-SHA Actions PASS.
 - XY-C1 #52782236367 Build/TRX/artifact PASS on this SHA (artifact #18255161405, 13,072,494 bytes, SHA-256 `98b6f8e868178ecb08cf1ba9dc24c69d89bbefb02a31f22e40714f305cb45d17`). Wireless DBDC #52782235361 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 builds. XY-C1 firmware L3 VERIFIED; physical hardware L4 NOT VERIFIED.
 - PID 1/session/reaper and shared PID-file review found no new defect. FRP stop and both backoff waits now fail closed; finish exact-SHA CI before moving to a distinct P1 service lifecycle/rollback path.
 
@@ -21,7 +21,7 @@
 ## 2026-12-29 — Prevent WAN side effects from stale PHY samples, including SIGHUP LED refresh
 
 - Commits 3bb0fd4/caf9f0c/a0a45a6/fb7e875 gate WAN/AP callbacks and LEDs on a valid PHY sample; SIGHUP preserves validity and AP/router mode changes force a fresh sample. GNU89/Werror/ASan/UBSan regressions pass.
-- PHY SHA fb7e875bb4496f1ce25a3c05655c0d304ba4784b: XY-C1 #52628349185 Build/TRX/artifact PASS (#18189144707, 13,070,338 bytes, SHA-256 6fca7fd0ce766acbe634af67a4a8df38bc29d006a3ddf6b5449872ae7b92924d); DBDC #52628349283 both boards PASS. Later EAPoL auth.c SHA ca4475becc9a75be6e72e27806f7c2a02ce2708d: XY-C1 #52711521771 Build/TRX/artifact PASS (#18225495500, 13,071,606 bytes, SHA-256 4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae); DBDC #52711521851 both boards PASS. Physical L4 NOT VERIFIED.
+- PHY `fb7e875bb4496f1ce25a3c05655c0d304ba4784b`: XY-C1 #52628349185 Build/TRX/artifact PASS (#18189144707; SHA-256 `6fca7fd0ce766acbe634af67a4a8df38bc29d006a3ddf6b5449872ae7b92924d`), DBDC #52628349283 both boards PASS. EAPoL `ca4475becc9a75be6e72e27806f7c2a02ce2708d`: XY-C1 #52711521771 Build/TRX/artifact PASS (#18225495500; SHA-256 `4e56f0736e1886cbcc70bbf97a461788a19323d9bc3cd7ff69ab2e0eb65c51ae`), DBDC #52711521851 both boards PASS. L4 NOT VERIFIED.
 
 ## 2026-12-29 — XY-C1 L3 firmware validation closed
 

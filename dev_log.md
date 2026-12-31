@@ -1,7 +1,7 @@
 ## 2026-12-31 — reduce roadmap size after exact-head AI handoff guard
 
 - Exact main `98391499c19e90cb46f68fd902bf800e538903a4`: AI handoff #53027189151 failed only because `REFACTOR_ROADMAP.md` was 131,366 bytes, 294 bytes over its 131,072-byte hard limit.
-- Shortened redundant prose in three older evidence bullets while retaining all source/build SHAs, CI run IDs, artifact hashes and board coverage. The compacted roadmap is `131097` UTF-8 bytes; exact replacement-SHA AI handoff is required.
+- First compaction reduced the roadmap to 131,097 UTF-8 bytes, still 25 over the hard limit; this follow-up shortens more redundant prose while retaining SHAs, CI run IDs, artifact hashes and board coverage (estimated 130597 UTF-8 bytes). Exact replacement-SHA AI handoff is required.
 - No product source changed. USB storage hotplug #53027189046 and XY-C1 #53027189043 were still pending at the time of this correction; no L3/L4 claims are added.
 
 ## 2026-12-31 — align storage hotplug checker with the locked iperf3 launcher
