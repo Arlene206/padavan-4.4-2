@@ -149,7 +149,6 @@ wan_vlan_nvram_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
 {
 	struct wan_vlan_nvram_snapshot current;
 	char filter[32];
-	int filter_present = 0;
 	int status, end_status;
 
 	if (!begin_transaction || !get_value || !end_transaction || !snapshot ||
@@ -188,18 +187,12 @@ wan_vlan_nvram_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
 	 * Do not let an unrelated/malformed VLAN selector or CPU VID block it.
 	 */
 	if (flags != WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE) {
-		if (status == 0) {
-			filter[0] = '\0';
-			status = get_value(context, "vlan_filter", filter,
-					   sizeof(filter), &filter_present);
-		}
-		if (status == 0) {
-			if (filter_present != 0 && filter_present != 1)
-				status = EIO;
-			else
-				current.vlan_filter_enabled =
-					filter_present && strcmp(filter, "1") == 0;
-		}
+		if (status == 0)
+			status = wan_vlan_nvram_snapshot_read_text(
+				get_value, context, "vlan_filter", filter,
+				sizeof(filter));
+		if (status == 0)
+			current.vlan_filter_enabled = strcmp(filter, "1") == 0;
 		if (status == 0 && current.vlan_filter_enabled)
 			status = wan_vlan_nvram_snapshot_read_integer(
 				get_value, context, "vlan_vid_cpu", &current.vlan_vid_cpu);
