@@ -2550,10 +2550,10 @@ print("RC logger and WAN startup status propagation and regression integration: 
 
 net_wan = (root / "trunk/user/rc/src/net_wan.c").read_text()
 viptv_stop_declaration = (
-    "static int\\nstop_udhcpc_viptv_on_interface(const char *ifname);"
+    "static int\nstop_udhcpc_viptv_on_interface(const char *ifname);"
 )
 viptv_stop_definition = (
-    "static int\\nstop_udhcpc_viptv_on_interface(const char *ifname)"
+    "static int\nstop_udhcpc_viptv_on_interface(const char *ifname)"
 )
 viptv_stop_callback = c_function_body(
     net_wan, "wan_viptv_dynamic_stop_callback(void *opaque)"
