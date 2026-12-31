@@ -6,7 +6,7 @@
 #include "lan_dhcp_callback_policy.h"
 
 static void
-test_static_lan_interface_tuple_requires_canonical_unicast_and_mask(void)
+test_static_lan_interface_tuple_requires_canonical_unicast_host_and_mask(void)
 {
 	assert(lan_dhcp_static_interface_tuple_is_valid(
 		"192.0.2.10", "255.255.255.0"));
@@ -14,6 +14,17 @@ test_static_lan_interface_tuple_requires_canonical_unicast_and_mask(void)
 		"10.0.0.1", "255.255.255.252"));
 	assert(lan_dhcp_static_interface_tuple_is_valid(
 		"198.51.100.7", "255.255.255.255"));
+	/* Both endpoints remain usable under RFC 3021 point-to-point /31. */
+	assert(lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2.10", "255.255.255.254"));
+	assert(lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2.11", "255.255.255.254"));
+
+	/* A subnet's network and directed-broadcast addresses are not hosts. */
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2.0", "255.255.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2.255", "255.255.255.0"));
 
 	/* Do not inherit inet_aton() shorthand, octal or hexadecimal forms. */
 	assert(!lan_dhcp_static_interface_tuple_is_valid(
@@ -814,7 +825,7 @@ test_lan_dhcp_callback_rejects_unexpected_interface(void)
 int
 main(void)
 {
-	test_static_lan_interface_tuple_requires_canonical_unicast_and_mask();
+	test_static_lan_interface_tuple_requires_canonical_unicast_host_and_mask();
 	test_lan_dhcp_bound_callback_requires_current_ap_dhcp_mode();
 	test_lan_dhcp_callback_rejects_unexpected_interface();
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();

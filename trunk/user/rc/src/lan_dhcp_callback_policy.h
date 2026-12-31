@@ -81,14 +81,13 @@ lan_dhcp_deconfig_metadata_is_static(
 		ms_routes && !ms_routes[0];
 }
 
-/* Static LAN values are passed to legacy ifconfig(); validate canonical
- * unicast address and contiguous netmask before any interface mutation. */
+/* Static LAN values are passed to legacy ifconfig(); require a usable host
+ * address in the configured subnet before any interface mutation. */
 static inline int
 lan_dhcp_static_interface_tuple_is_valid(const char *address,
                                          const char *netmask)
 {
-	return wan_ipv4_literal_is_usable_unicast(address) &&
-	       dhcp_lease_netmask_is_valid(netmask);
+	return dhcp_lease_ipv4_host_is_valid(address, netmask);
 }
 
 /* The static LAN identity and DHCP-only options form one deconfig commit. */

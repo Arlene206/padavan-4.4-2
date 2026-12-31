@@ -1,3 +1,9 @@
+## 2026-12-31 — reject invalid static LAN subnet endpoints
+
+- `lan_dhcp_static_interface_tuple_is_valid()` previously required canonical unicast syntax and a contiguous netmask but did not verify that the configured address was a host in that subnet. A persisted static LAN address equal to the subnet network or directed-broadcast address could therefore reach legacy `ifconfig()` from startup, runtime refresh, or DHCP deconfig restoration paths.
+- Reused the existing shared `dhcp_lease_ipv4_host_is_valid()` policy so static LAN tuples now reject subnet network/broadcast addresses while retaining the defined /31 point-to-point and /32 host behavior. Added regression coverage for both /24 boundary addresses and valid /31 endpoints; updated the LAN DHCP source contract accordingly.
+- Atomic source/test/checker commit is being published from the live main head. Exact-head Actions are pending; no local firmware compile or hardware-router test is claimed.
+
 ## 2026-12-31 — preserve legacy LAN DHCP gateway cleanup compatibility
 
 - Main parent `75a0d5a3fa8586df279f236a15a08c0a093fa1fc` contained a real renew-path compatibility fix: `dhcp_lease_bound_apply()` now uses an `inet_aton()`-compatible, non-zero prior-gateway validator for teardown only, while keeping strict canonical validation for the incoming gateway. This cleans abbreviated/octal legacy routes without deleting `0.0.0.0` on-link defaults.

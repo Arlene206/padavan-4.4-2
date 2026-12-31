@@ -281,10 +281,11 @@ deconfig = c_function_body(lan, "lan_down_auto(char *lan_ifname)")
 static_tuple_policy = c_function_body(
     callback_policy, "lan_dhcp_static_interface_tuple_is_valid("
 )
-assert "wan_ipv4_literal_is_usable_unicast(address)" in static_tuple_policy
-assert "dhcp_lease_netmask_is_valid(netmask)" in static_tuple_policy
-assert "test_static_lan_interface_tuple_requires_canonical_unicast_and_mask" in callback_test
-assert "test_static_lan_interface_tuple_requires_canonical_unicast_and_mask();" in callback_test
+assert "dhcp_lease_ipv4_host_is_valid(address, netmask)" in static_tuple_policy
+assert '"192.0.2.0"' in callback_test
+assert '"192.0.2.255"' in callback_test
+assert "test_static_lan_interface_tuple_requires_canonical_unicast_host_and_mask" in callback_test
+assert "test_static_lan_interface_tuple_requires_canonical_unicast_host_and_mask();" in callback_test
 
 lan_start_body = c_function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
 start_tuple_guard = lan_start_body.index(
