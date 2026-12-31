@@ -156,7 +156,7 @@ exec /bin/rm "$@"
 MOCK
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES PPP0_CALLS MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
-reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$SYS_NET"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_IP_EXTRA FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
+reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$LOCK.recovery" "$SYS_NET"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_IP_EXTRA FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
@@ -207,6 +207,42 @@ reset; export LAN_MASK=255.0.255.0; run
 [ "$RC" = 2 ] || fail "non-contiguous LAN netmask status $RC"
 assert_config_read_failure_preserves_policy
 echo 'PPPoE-MWAN rejects non-contiguous bridge netmasks before policy cleanup: PASS'
+
+# Owner-tagged locks left by SIGKILL are reclaimable.
+reset
+printf 'padavan-pppoemwan-lock-v1 999999999 1\n' > "$LOCK"
+run
+[ "$RC" = 0 ] || fail "dead-owner lock was not reclaimed (status $RC)"
+[ ! -e "$LOCK" ] || fail "lock remained after dead-owner recovery"
+[ ! -e "$LOCK.recovery" ] || fail "stale-lock recovery guard leaked"
+echo 'PPPoE-MWAN reclaims a lock whose owner process has exited: PASS'
+
+LOCK_OWNER_START="$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$BASHPID/stat")"
+[ -n "$LOCK_OWNER_START" ] || fail "cannot read current process start time"
+# A live PID with a different start time represents PID reuse.
+reset
+printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$BASHPID" "$((LOCK_OWNER_START + 1))" > "$LOCK"
+run
+[ "$RC" = 0 ] || fail "reused-PID lock was not reclaimed (status $RC)"
+[ ! -e "$LOCK" ] || fail "reused-PID lock remained"
+[ ! -e "$LOCK.recovery" ] || fail "PID-reuse recovery guard leaked"
+echo 'PPPoE-MWAN detects PID reuse using /proc start time: PASS'
+
+# Matching live owners and unrecognized legacy lock records are never stolen.
+reset
+printf 'padavan-pppoemwan-lock-v1 %s %s\n' "$BASHPID" "$LOCK_OWNER_START" > "$LOCK"
+run
+[ "$RC" -ne 0 ] || fail "reconciler stole matching live-owner lock"
+[ -f "$LOCK" ] || fail "matching live-owner lock was removed"
+[ ! -e "$LOCK.recovery" ] || fail "live-owner check leaked recovery guard"
+echo 'PPPoE-MWAN preserves a matching live-owner lock: PASS'
+
+reset
+: > "$LOCK"
+run
+[ "$RC" -ne 0 ] || fail "reconciler stole an unverifiable legacy lock"
+[ -f "$LOCK" ] || fail "legacy lock was removed"
+echo 'PPPoE-MWAN preserves an unverifiable legacy lock: PASS'
 
 reset; run; [ "$RC" = 0 ] || fail "normal run status $RC"; [ ! -e "$LOCK" ] || fail 'normal run leaked lock'
 grep -Fq $'iptables\t-t\tmangle\t-D\tPREROUTING\t-i\tbr0\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-j\tACCEPT' "$LOG" || fail 'exact owned mangle rule was not removed'

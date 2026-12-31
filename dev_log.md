@@ -1,3 +1,12 @@
+## 2026-12-30 — Reclaim stale PPPoE-MWAN detector locks
+
+- Parent `main` SHA: `d2e6a4b3f8de08247977def7d00c13fc2ace3d42`; resulting source/test checkpoint: THIS COMMIT.
+- Concrete defect: `detect.sh` used an empty atomic `/tmp/lock` file and a 30-second wait timeout but no owner identity or stale-lock recovery. After SIGKILL, the file remained and later PPPoE-MWAN reconciliations kept timing out.
+- Added an owner-tagged PID/start-time record, stale detection for exited/zombie owners and PID reuse, serialized/rechecked reclamation via an adjacent recovery directory, and owner validation before exit cleanup. Foreign/legacy records and matching live owners are not stolen.
+- Added regression cases for exited-owner recovery, PID-reuse recovery, matching live-owner preservation, and legacy/unverifiable-lock preservation. Existing `.github/workflows/pppoe-mwan-lifecycle.yml` already runs detector regression and `bash -n`.
+- Upgrade limitation: pre-existing empty lock files cannot be safely attributed and remain fail-closed; a stale empty file left by an older version may need one-time manual removal. No local test or router result is claimed.
+- Exact-SHA Actions are pending until publication. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## 2026-12-31 — Verify DHCPv6 poison survives RUNNING and UNKNOWN start preflight
 
 - Beijing time: 2026-12-31 session checkpoint. Parent main SHA: `1ac9344d4913f6014eb978cfed8efae294014734`; resulting test/checker SHA: THIS COMMIT.

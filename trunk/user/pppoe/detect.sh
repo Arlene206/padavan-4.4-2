@@ -3,13 +3,88 @@
 # Reconcile PPPoE multi-WAN firewall and policy routes. A missing pppN device
 # is normal during WAN reconvergence, so command failures are tracked explicitly.
 LOCKFILE="${MWAN_LOCKFILE:-/tmp/lock}"
+MWAN_LOCK_RECOVERY_DIR="${LOCKFILE}.recovery"
+MWAN_LOCK_OWNER_TAG="padavan-pppoemwan-lock-v1"
 MWAN_SYS_CLASS_NET="${MWAN_SYS_CLASS_NET:-/sys/class/net}"
 MWAN_STATUS=0
 MWAN_LOCK_OWNED=0
+MWAN_LOCK_RECOVERY_OWNED=0
+MWAN_LOCK_SELF_PID=$BASHPID
+MWAN_LOCK_SELF_START=
 MWAN_FLUSH_FAILED=0
 MWAN_RULE_TAG="Padavan-PPPoE-MWAN"
 
 mwan_log() { logger -t MWAN "$*" >/dev/null 2>&1 || :; }
+
+# /proc/PID/stat field 22 is process start time (field 20 after comm).
+mwan_process_identity() {
+	local pid="$1" stat
+	case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$pid" -gt 0 ] || return 1
+	IFS= read -r stat < "/proc/$pid/stat" || return 1
+	case "$stat" in "$pid ("*) ;; *) return 1 ;; esac
+	stat="${stat##*) }"
+	set -- $stat
+	[ "$#" -ge 20 ] || return 1
+	case "${20}" in ''|*[!0-9]*) return 1 ;; esac
+	printf '%s %s\n' "$1" "${20}"
+}
+
+# 0 = stale, 1 = same live owner, 2 = foreign/unverifiable record.
+mwan_lock_owner_is_stale() {
+	local magic owner_pid owner_start extra identity state current_start
+	IFS=' ' read -r magic owner_pid owner_start extra < "$LOCKFILE" || return 2
+	[ "$magic" = "$MWAN_LOCK_OWNER_TAG" ] || return 2
+	[ -z "$extra" ] || return 2
+	case "$owner_pid" in ''|*[!0-9]*) return 2 ;; esac
+	case "$owner_start" in ''|*[!0-9]*) return 2 ;; esac
+	[ "$owner_pid" -gt 0 ] && [ "$owner_start" -gt 0 ] || return 2
+	[ -d "/proc/$owner_pid" ] || return 0
+	identity="$(mwan_process_identity "$owner_pid")" || return 2
+	state="${identity%% *}"
+	current_start="${identity#* }"
+	case "$state" in Z|X|x) return 0 ;; esac
+	[ "$current_start" = "$owner_start" ] && return 1
+	return 0
+}
+
+mwan_lock_owner_is_self() {
+	local magic owner_pid owner_start extra
+	IFS=' ' read -r magic owner_pid owner_start extra < "$LOCKFILE" || return 1
+	[ "$magic" = "$MWAN_LOCK_OWNER_TAG" ] &&
+		[ "$owner_pid" = "$MWAN_LOCK_SELF_PID" ] &&
+		[ "$owner_start" = "$MWAN_LOCK_SELF_START" ] &&
+		[ -z "$extra" ]
+}
+
+# Serialize reclamation and recheck the owner under the exclusive guard.
+mwan_lock_reap_stale() {
+	local owner_status rc reclaimed=0
+	mkdir "$MWAN_LOCK_RECOVERY_DIR" 2>/dev/null || return 1
+	MWAN_LOCK_RECOVERY_OWNED=1
+	mwan_lock_owner_is_stale
+	owner_status=$?
+	if [ "$owner_status" -eq 0 ]; then
+		rm -f "$LOCKFILE"
+		rc=$?
+		if [ "$rc" -eq 0 ]; then
+			reclaimed=1
+			mwan_log "reclaimed stale PPPoE-MWAN lock owner"
+		else
+			mwan_fail "$rc" "cannot remove stale lock $LOCKFILE"
+		fi
+	fi
+	rmdir "$MWAN_LOCK_RECOVERY_DIR"
+	rc=$?
+	if [ "$rc" -eq 0 ]; then
+		MWAN_LOCK_RECOVERY_OWNED=0
+	else
+		mwan_fail "$rc" "cannot release lock-recovery guard $MWAN_LOCK_RECOVERY_DIR"
+		reclaimed=0
+	fi
+	[ "$reclaimed" -eq 1 ]
+}
+
 mwan_fail() {
 	local rc="$1"; shift
 	[ "$rc" -ne 0 ] || return 0
@@ -24,9 +99,21 @@ mwan_die() { local rc="$1"; shift; mwan_fail "$rc" "$*"; exit "$MWAN_STATUS"; }
 mwan_exit() {
 	local rc=$?
 	trap - EXIT
-	if [ "$MWAN_LOCK_OWNED" -eq 1 ] && ! rm -f "$LOCKFILE"; then
-		mwan_log "failed to remove lock file: $LOCKFILE"
-		[ "$rc" -ne 0 ] || rc=1
+	if [ "$MWAN_LOCK_RECOVERY_OWNED" -eq 1 ]; then
+		rmdir "$MWAN_LOCK_RECOVERY_DIR" >/dev/null 2>&1 &&
+			MWAN_LOCK_RECOVERY_OWNED=0
+	fi
+	if [ "$MWAN_LOCK_OWNED" -eq 1 ]; then
+		if mwan_lock_owner_is_self; then
+			rm -f "$LOCKFILE"
+			if [ "$?" -ne 0 ]; then
+				mwan_log "failed to remove lock file: $LOCKFILE"
+				[ "$rc" -ne 0 ] || rc=1
+			fi
+		else
+			mwan_log "lock identity changed; refusing to remove replacement: $LOCKFILE"
+			[ "$rc" -ne 0 ] || rc=1
+		fi
 	fi
 	exit "$rc"
 }
@@ -310,16 +397,30 @@ mwan_rollback_new_policy() {
 	mwan_run ip route flush cache
 }
 
-# Preserve the shared /tmp/lock convention but create it atomically and only
-# remove a lock owned by this invocation. Bound contention so a stale lock
-# left by SIGKILL cannot wedge future WAN up/down transitions indefinitely.
+# Keep the shared /tmp/lock presence convention while publishing an owner.
+for cmd in mkdir rmdir rm sleep; do
+	command -v "$cmd" >/dev/null 2>&1 || mwan_die 127 "required command not found: $cmd"
+done
+MWAN_LOCK_SELF_IDENTITY="$(mwan_process_identity "$MWAN_LOCK_SELF_PID")" ||
+	mwan_die 1 "cannot verify this process identity for $LOCKFILE"
+MWAN_LOCK_SELF_START="${MWAN_LOCK_SELF_IDENTITY#* }"
+case "$MWAN_LOCK_SELF_START" in ''|*[!0-9]*) mwan_die 1 "invalid process start time for $LOCKFILE" ;; esac
+
 MWAN_LOCK_WAIT_LIMIT=30
 MWAN_LOCK_WAITED=0
 while :; do
-	if ( set -C; : > "$LOCKFILE" ) 2>/dev/null; then MWAN_LOCK_OWNED=1; break; fi
+	if ( set -C; printf '%s %s %s\n' "$MWAN_LOCK_OWNER_TAG" "$MWAN_LOCK_SELF_PID" "$MWAN_LOCK_SELF_START" > "$LOCKFILE" ) 2>/dev/null; then
+		MWAN_LOCK_OWNED=1
+		break
+	fi
 	if [ -f "$LOCKFILE" ] && [ ! -L "$LOCKFILE" ]; then
+		mwan_lock_owner_is_stale
+		MWAN_LOCK_OWNER_STATUS=$?
+		if [ "$MWAN_LOCK_OWNER_STATUS" -eq 0 ] && mwan_lock_reap_stale; then
+			continue
+		fi
 		if [ "$MWAN_LOCK_WAITED" -ge "$MWAN_LOCK_WAIT_LIMIT" ]; then
-			mwan_die 1 "timed out after ${MWAN_LOCK_WAIT_LIMIT}s waiting for $LOCKFILE"
+			mwan_die 1 "timed out after ${MWAN_LOCK_WAIT_LIMIT}s waiting for active or unverifiable lock $LOCKFILE"
 		fi
 		sleep 1 || mwan_die 1 "sleep failed waiting for $LOCKFILE"
 		MWAN_LOCK_WAITED=$((MWAN_LOCK_WAITED + 1))

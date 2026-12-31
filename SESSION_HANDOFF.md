@@ -1,14 +1,15 @@
 ## Current repository state
 
-## Latest checkpoint — DHCPv6 persistent-marker integration correction
+## Latest checkpoint — Recover stale PPPoE-MWAN reconciliation locks
 
-- Repository: `Arlene206/padavan-4.4-2`. Corrected code-bearing commit: `7750858428cc39f1d55747ac95b1e46642b77a08`; this handoff/history restoration is documentation-only, parented by that code commit.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. One-time startup recovery and protocol/handoff restore have already been completed. Do not repeat broad audits.
-- Concrete defect: `dhcp6c_callback_session_advance()` previously retained the stable sidecar lock descriptor and set process-local poison only when generation publication and fallback unlink both failed. PPP `ipv6-up/down` invoke one-shot rc applets. When such an applet exited, the kernel released its fcntl lock and its static poison flag disappeared, while the previous generation token could remain on disk. A delayed DHCPv6 callback in a later process could acquire the lock and still validate that stale generation.
-- Fix: persist poison on the stable lock inode using its `S_ISUID` mode bit; set and fsync it before a short-lived owner can exit, preserve it when a later process normalizes lock permissions, and check it after acquiring the lock but before callback generation validation or side effects. A future service owner can clear it only after publishing a fresh generation or successfully removing the old token. If the marker cannot be persisted, the owner keeps the lock and retries rather than releasing the only barrier.
-- Changed paths: `trunk/user/rc/src/dhcp6c_callback_generation_policy.h`, `trunk/user/rc/src/tests/dhcp6c_callback_generation.c`, `trunk/user/rc/src/net_wan6.c`, `.github/workflows/wan-dhcp-callback-stability.yml`, plus this handoff and `dev_log.md`.
-- Exact-base validation: AI handoff contract #52895452729 PASS on parent `981b61f04f8035432ea4f37ee2d3da1a3f1ab75a`. Older source `7dca3a6df241cad5e7d86f29c060399325771268` has its IPv6 service, WAN route, WAN DHCP, process, PPP security, NVRAM, HTTPD/AP and both XY-C1/DBDC firmware workflows PASS. These are historical evidence, not tests of this new marker change.
-- First exact-source run #52896546298 on precursor `10bdc22c891b959a23cf973a209da65a2a39f7a0` exposed a stale count assertion in `scripts/check_dhcp6c_start_presence.py` (expected four unlock errno captures, actual five after the marker-read failure path); review also found a duplicated local declaration. Both are corrected in source commit `7750858428cc39f1d55747ac95b1e46642b77a08`. Its WAN DHCP callback run #52896804446 (job #163761804010) was IN_PROGRESS at last poll. AI handoff docs run #52896804439 was also IN_PROGRESS. No local C compilation or physical-router result is claimed.
+- Repository: `Arlene206/padavan-4.4-2`. Parent `main` SHA: `d2e6a4b3f8de08247977def7d00c13fc2ace3d42`; source/test and handoff update are part of THIS COMMIT.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. One-time startup recovery was already completed; do not repeat.
+- Concrete defect: `trunk/user/pppoe/detect.sh` created an empty `/tmp/lock` and waited at most 30 seconds, but never determined whether the owner was alive or reclaimed a stale lock. A SIGKILL left the file permanently present, so later PPPoE-MWAN route/firewall reconciliations timed out.
+- Fix: atomically publish PID plus `/proc/PID/stat` start time; recognize dead owners, zombie owners, and PID reuse; serialize stale reclamation with an adjacent `.recovery` directory and recheck owner state under that guard. Unknown/legacy records and matching live owners are preserved fail-closed. The exit trap validates its owner record before removing the lock and releases a recovery guard on normal/signal exits.
+- Upgrade limitation: pre-existing empty lock files have no verifiable owner record and are deliberately preserved rather than stolen; after upgrading, an already-stale legacy empty lock may need one-time manual removal. New version-tagged locks can be safely recovered.
+- Regression coverage: `trunk/user/pppoe/tests/detect_status.sh` covers dead-owner recovery, PID reuse, live-owner preservation, and unknown legacy-lock preservation. Existing `.github/workflows/pppoe-mwan-lifecycle.yml` runs shell syntax and detector regression; no workflow edit is needed.
+- Exact-source Actions for THIS COMMIT must be checked after publication. No local test or router validation is claimed.
+- Next: verify the PPPoE-MWAN lifecycle Actions on the resulting SHA; then continue the next distinct P1 service lifecycle/rollback task without re-auditing DHCPv6.
 
 ## Prior production fix — PPP IPv6 teardown
 
@@ -36,13 +37,13 @@ Still pending when last polled:
 
 ## Active task
 
-The persistent DHCPv6 marker fix passed its exact-source WAN DHCP callback regression #52896804446. Start preflight was traced: it acquires the same owner lock, checks complete process inventory, and returns on RUNNING/UNKNOWN before generation advancement; a proven ABSENT result is required to advance and clear poison. This test-only follow-up adds a fork/lock regression proving both RUNNING and UNKNOWN decisions leave the persisted marker intact, and strengthens the source contract for the preflight unlock/return ordering and lock-bit preservation. Poll its exact-SHA Actions. After validation, continue a distinct P1 service lifecycle/rollback path from the live roadmap rather than re-auditing DHCPv6.
+The stale-lock recovery slice is implemented in THIS COMMIT. The previous PPPoE-MWAN detector could leave a permanently blocking empty `/tmp/lock` after SIGKILL. The new lock record has PID/start-time identity, stale-owner reclamation is serialized and rechecked, and unknown legacy locks remain fail-closed. Confirm the exact-source `pppoe-mwan-lifecycle` run exercises all four new lock cases and passes. Then continue a distinct P1 service lifecycle/rollback candidate.
 
 ## Exact first action for the next GPT
 
-1. Read live `main` once and confirm frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat startup recovery.
-2. Poll the exact-source WAN DHCP callback, AI handoff docs and related Actions for the new test/checker SHA. If a check fails, inspect its exact job log and repair it.
-3. Continue with a distinct P1 service lifecycle/rollback candidate; the DHCPv6 marker/preflight slice should be treated as complete once the new test passes.
+1. Fetch live `main`, resolve THIS COMMIT, and confirm frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Startup restoration is complete; do not repeat.
+2. Inspect the push-triggered `PPPoE multi-WAN lifecycle` run for THIS COMMIT. Confirm exited-owner, PID-reuse, live-owner and legacy-lock cases ran and passed; investigate any failure from its exact job log.
+3. Continue the next distinct P1 service lifecycle/rollback source task. Do not re-audit DHCPv6, AdGuardHome, NFS, storage or VPN work already closed.
 
 ## Mandatory handoff checkpoint
 
