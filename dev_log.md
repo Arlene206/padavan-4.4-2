@@ -1,3 +1,11 @@
+## 2026-12-31 — repair MentoHUST legacy-wrapper test fixture for absolute binary path
+
+- Parent: `100848ad362c15464fd9a62a3f8f6c9ce7379551`.
+- Exact-head legacy-wrapper run #52950850016 failed at the stale-pidfile/credential shell harness with exit 127. The production preflight was working as intended; the existing harness had no `/usr/bin/bin_mentohust` fixture and exited before reaching credential assertions.
+- Kept the production default pinned to `/usr/bin/bin_mentohust`; introduced a test-injectable `MENTOHUST_BINARY` fallback and temporary executable fixture. Added negative cases for missing, directory and non-executable paths, requiring status 127 with no config publication or daemon launch.
+- Extended the MentoHUST source checker to assert the fixture and negative cases; its workflow now triggers when the shell harness changes. The legacy-wrapper workflow already covers that test path.
+- Local shell/Python tests NOT RUN (no local checkout/runtime). Exact-head Actions pending for the repair commit; no firmware or hardware claim.
+
 ## 2026-12-31 — Make MentoHUST use the ROMFS absolute executable path
 
 - Parent fce9da9f1a3547dba895ae2ff20600b3cd128330; updated trunk/user/mentohust/scripts/mentohust.sh.

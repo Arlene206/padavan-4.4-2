@@ -109,6 +109,10 @@ cat > "$TEST_BIN/pidof" <<'MOCK'
 #!/bin/sh
 exit 1
 MOCK
+cat > "$TEST_BIN/bin_mentohust" <<'MOCK'
+#!/bin/sh
+exit 0
+MOCK
 cat > "$TEST_BIN/start-stop-daemon" <<'MOCK'
 #!/bin/sh
 printf '%s\n' "$*" >> "$START_LOG"
@@ -124,6 +128,9 @@ done
 exit 98
 MOCK
 chmod 755 "$TEST_BIN/"*
+: > "$START_LOG"
+MENTOHUST_BINARY="$TEST_BIN/bin_mentohust"
+export MENTOHUST_BINARY
 
 PATH="$TEST_BIN:$PATH"
 PROCESS_LIFECYCLE_LIB="$ROOT/trunk/user/shared/scripts/process_lifecycle.sh"
@@ -251,6 +258,44 @@ mkdir -p "$TEST_TMP/config" "$TEST_TMP/storage"
 CONFIG_FILE="$TEST_TMP/config/mentohust.conf"
 BIN_CONFIG="$TEST_TMP/storage/mentohust.conf"
 MENTOHUST_STARTS_BEFORE=$(wc -l < "$START_LOG" | tr -d ' ')
+check_mentohust_binary_preflight() {
+  test_binary=$1
+  test_label=$2
+  test_config="$TEST_TMP/config/$test_label.conf"
+  test_bin_config="$TEST_TMP/storage/$test_label.conf"
+  start_count_before=$(wc -l < "$START_LOG" | tr -d ' ')
+  if MENTOHUST_BINARY="$test_binary" MENTOHUST_CONF_FILE="$test_config" \
+     MENTOHUST_BIN_CONF_FILE="$test_bin_config" \
+     sh "$ROOT/trunk/user/mentohust/scripts/mentohust.sh" start >/dev/null 2>&1; then
+    echo "FAIL: MentoHUST accepted invalid executable ($test_label)" >&2
+    exit 1
+  else
+    start_status=$?
+  fi
+  [ "$start_status" -eq 127 ] || {
+    echo "FAIL: MentoHUST invalid executable returned $start_status ($test_label), expected 127" >&2
+    exit 1
+  }
+  [ ! -e "$test_config" ] && [ ! -L "$test_config" ] &&
+    [ ! -e "$test_bin_config" ] && [ ! -L "$test_bin_config" ] || {
+    echo "FAIL: MentoHUST wrote config before rejecting invalid executable ($test_label)" >&2
+    exit 1
+  }
+  [ "$(wc -l < "$START_LOG" | tr -d ' ')" = "$start_count_before" ] || {
+    echo "FAIL: MentoHUST launched with invalid executable ($test_label)" >&2
+    exit 1
+  }
+}
+
+check_mentohust_binary_preflight "$TEST_TMP/bin/missing-bin" missing
+mkdir "$TEST_TMP/bin/not-a-binary"
+check_mentohust_binary_preflight "$TEST_TMP/bin/not-a-binary" directory
+cat > "$TEST_TMP/bin/not-executable" <<'MOCK'
+#!/bin/sh
+exit 0
+MOCK
+chmod 600 "$TEST_TMP/bin/not-executable"
+check_mentohust_binary_preflight "$TEST_TMP/bin/not-executable" non-executable
 OLD_UMASK=$(umask)
 umask 0000
 MENTOHUST_CONF_FILE="$CONFIG_FILE" MENTOHUST_BIN_CONF_FILE="$BIN_CONFIG" \

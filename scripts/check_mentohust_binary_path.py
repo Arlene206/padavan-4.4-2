@@ -7,6 +7,7 @@ SCRIPT = (ROOT / "trunk/user/mentohust/scripts/mentohust.sh").read_text()
 MAKEFILE = (ROOT / "trunk/user/mentohust/Makefile").read_text()
 SERVICES = (ROOT / "trunk/user/rc/src/services.c").read_text()
 START_STOP_DAEMON = (ROOT / "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c").read_text()
+LEGACY_TEST = (ROOT / "scripts/tests/legacy_wrapper_pidfile_safety.sh").read_text()
 EXECUTABLE = "/usr/bin/bin_mentohust"
 PROCESS_NAME = "bin_mentohust"
 
@@ -24,8 +25,16 @@ assert any(
     for line in MAKEFILE.splitlines()
 ), "ROMFS install path must match the MentoHUST executable constant"
 assert f'mentohust_process_name="{PROCESS_NAME}"' in SCRIPT
-assert f'mentohust_binary="{EXECUTABLE}"' in SCRIPT
+assert f'mentohust_binary="${{MENTOHUST_BINARY:-{EXECUTABLE}}}"' in SCRIPT
 assert "mentohust_exec=" not in SCRIPT
+assert 'MENTOHUST_BINARY="$TEST_BIN/bin_mentohust"' in LEGACY_TEST
+assert '[ "$start_status" -eq 127 ]' in LEGACY_TEST
+for invalid_binary, invalid_case in (
+    ("missing-bin", "missing"),
+    ("not-a-binary", "directory"),
+    ("not-executable", "non-executable"),
+):
+    assert f'check_mentohust_binary_preflight "$TEST_TMP/bin/{invalid_binary}" {invalid_case}' in LEGACY_TEST
 
 start = function_body(SCRIPT, "func_start(){", "\nfunc_stop(){")
 stop = function_body(SCRIPT, "func_stop(){", "\npl_lifecycle_locked=")
