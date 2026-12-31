@@ -70,6 +70,8 @@ fake_vlan_get(void *opaque, const char *name, char *value, size_t value_size,
 		stored = generation->iptv_vid;
 	else if (strcmp(name, "vlan_pri_cpu") == 0)
 		stored = generation->cpu_priority;
+	else if (strcmp(name, "vlan_pri_iptv") == 0)
+		stored = generation->iptv_priority;
 	else
 		return ENOENT;
 	if (strcmp(name, "vlan_filter") != 0)
