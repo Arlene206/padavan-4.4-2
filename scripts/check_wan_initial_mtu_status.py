@@ -500,9 +500,10 @@ man_snapshot_return = launch_wanx.index(
     "return launch_status;", man_snapshot_publish_merge
 )
 man_snapshot_call = launch_wanx[man_snapshot:man_snapshot_failure]
+man_snapshot_call_compact = "".join(man_snapshot_call.split())
 require(
-    'unit, "man_ipaddr", "man_netmask"' in man_snapshot_call
-    and "lan_addr, sizeof(lan_addr), lan_mask, sizeof(lan_mask), &man_mtu" in man_snapshot_call
+    'unit,"man_ipaddr","man_netmask"' in man_snapshot_call_compact
+    and "lan_addr,sizeof(lan_addr),lan_mask,sizeof(lan_mask),&man_mtu);" in man_snapshot_call_compact
     and 'unit, "man_mtu", &man_mtu' not in launch_wanx
     and man_snapshot < man_snapshot_failure < man_snapshot_log
     < man_snapshot_publish < man_snapshot_publish_merge < man_snapshot_return,

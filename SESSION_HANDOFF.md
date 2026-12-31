@@ -19,16 +19,16 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Active task
 
-1. Validate the corrected check_wan_dns_read_status.py contract for the five-field MAN MTU/MAN/LAN snapshot. The assertions require one transaction, strict integer-member parsing, tuple invalidation, and a single wanx_err=1 failure-publication path.
-2. Recheck exact-head WAN route Actions after this checker fix, then inspect any newly exposed failure. Confirm the MAN five-field regression continues to execute in the WAN DHCP workflow.
+1. Recheck exact-head Actions after correcting the MAN caller assertion in check_wan_initial_mtu_status.py. Its argument matcher now normalizes whitespace across the line break before &man_mtu; the production five-field transaction is unchanged.
+2. Confirm the WAN DHCP WAN NVRAM policy job still compiles/runs wan_nvram_status_policy.c with GNU89/-Werror/ASan/UBSan, including test_transactional_man_ipv4_snapshot_includes_mtu(). Investigate any first new failure on the exact main SHA.
 3. XY-C1 Build, TRX verification and artifact upload must all PASS on one exact production SHA before claiming firmware L3. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact main 020bff7b6581344960efd1ee520a7e36984be4a1: WAN route #53033479831 FAIL at the obsolete MAN MTU direct-getter assertion in check_wan_dns_read_status.py; the preceding WAN DNS-mode and PPPoE manual-mode contracts PASS. The other nine exact-head Actions PASS, including AI handoff #53033479979. The replacement contract is in this commit and awaits exact-head CI.
-- Product-source SHA f89e3be5c77949d4a8874c82a5980168a93c2a0b: WAN DHCP #53033204389 PASS, WAN IPv4 connectivity #53033204431 PASS, USB modem #53033205018 PASS, Firewall Startup #53033204600 PASS, NVRAM transaction boundary audit #53033204350 PASS, Process inventory #53033204613 PASS and AI handoff #53033204374 PASS. WAN route #53033204425 was the initial-MTU checker failure corrected in 020bff; the descendant exact checker run progressed through those checks and exposed the separate stale MAN MTU contract.
-- The WAN DHCP job's Compile and run LAN DHCP deconfig policy regression step includes the GNU89/-Werror/ASan/UBSan compile and execution of wan_nvram_status_policy.c, which contains and invokes test_transactional_man_ipv4_snapshot_includes_mtu(); that composite step PASSed on f89. The distinct WAN IPv4 startup snapshot regression step also PASSed.
-- XY-C1 #53033204689 was still IN_PROGRESS at the last query: Build XY-C1 running; TRX verification and artifact upload pending. Process integration #53033204409 was still IN_PROGRESS. No firmware L3 or hardware L4 claim is made.
+- Exact main 69369fb02454fa2f51f48cf610ea0afc5d077db7: WAN route #53033977025 FAILed in check_wan_initial_mtu_status.py at the MAN snapshot call assertion. The preceding WAN DNS-mode and PPPoE manual-mode checks PASSed. Root cause: the checker expected the fifth &man_mtu argument to be on the same line, while the C call wraps before that argument; this commit normalizes the captured call before asserting. The redundant copy of this MAN check added to check_wan_dns_read_status.py is reverted to its 020bff baseline.
+- Product-source SHA f89e3be5c77949d4a8874c82a5980168a93c2a0b: WAN DHCP #53033204389 PASS (including GNU89/-Werror/ASan/UBSan run of wan_nvram_status_policy.c and the MAN five-field regression); WAN IPv4 connectivity #53033204431 PASS; USB modem #53033205018 PASS; Firewall Startup #53033204600 PASS; NVRAM transaction boundary audit #53033204350 PASS; Process inventory #53033204613 PASS; AI handoff #53033204374 PASS. WAN route #53033204425 was the older initial-MTU checker failure fixed in 020bff.
+- The later exact checker-only SHA 020bff had WAN route #53033479831 fail only at the old MAN direct-getter assertion; the other nine Actions PASS, including AI handoff. This led to the 69369 follow-up, whose current exact-head Actions must be checked again.
+- XY-C1 #53033204689 and Process integration #53033204409 were IN_PROGRESS at the last recorded query. No firmware L3 or hardware L4 claim is made until same-source evidence is complete.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched. PR #1 remains closed/unmerged.
 
 ## Mandatory handoff checkpoint
@@ -68,6 +68,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for this checker correction. Verify the WAN route workflow passes the five-field MAN MTU snapshot contract and investigate any next failure.
-2. Confirm the WAN DHCP wan_nvram_status_policy.c step continues to compile/run the MAN five-field regression on the same production-source SHA.
-3. Recheck XY-C1 #53033204689 and Process integration #53033204409. Claim L3 only if Build, TRX and artifact all PASS on the same production SHA; preserve the frozen backup unchanged.
+1. Inspect exact-head Actions for the whitespace-normalized MAN MTU caller assertion fix. Confirm WAN route passes the physical initial MTU checker and inspect any subsequent failure.
+2. Confirm the five-field WAN NVRAM regression is still compiled and executed in the WAN DHCP workflow on its exact product-source SHA.
+3. Recheck XY-C1 #53033204689 and Process integration #53033204409. Claim L3 only if Build, TRX and artifact all PASS on one production SHA; preserve backup unchanged.

@@ -1,3 +1,8 @@
+## 2026-12-31 — normalize MAN MTU caller assertion
+
+- On exact main 69369fb02454fa2f51f48cf610ea0afc5d077db7, WAN route #53033977025 reached the final physical WAN initial-MTU contract and failed its MAN snapshot call assertion. The test searched for the fifth &man_mtu argument as one contiguous line; the C source wraps that final argument onto the following line. Normalized whitespace on the captured call before validating the five-field tuple.
+- Reverted the redundant MAN-specific block in check_wan_dns_read_status.py to its 020bff baseline. The dedicated initial-MTU checker remains the single owner of this MAN startup contract. Production code and the already-passing five-field GNU89 regression were not changed.
+ 
 ## 2026-12-31 — align MAN MTU checker with the five-field WAN snapshot
 
 - Exact main 020bff7b6581344960efd1ee520a7e36984be4a1: WAN route #53033479831 FAILed at the stale MAN MTU getter assertion in check_wan_dns_read_status.py. The preceding WAN DNS-mode and PPPoE manual-mode checks PASSed; the failure was only the old expectation for a separate MAN MTU read, removed when MAN MTU joined the MAN/LAN address transaction. Updated the checker to require the five-field snapshot, strict integer-member parsing, tuple invalidation, and one fail-closed wanx_err=1 publication path.

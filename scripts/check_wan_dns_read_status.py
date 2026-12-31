@@ -511,56 +511,31 @@ assert 'get_wan_unit_value_int(unit, "pppoe_idletime")' not in wan_start
 print("PPPoE manual-mode and demand NVRAM errors abort WAN activation: PASS")
 
 
-# MAN MTU and its address/subnet peers must come from the same NVRAM
-# transaction. Read/close/parse failures invalidate the tuple and republish
-# the WANX error marker before the caller can configure an interface/client.
+# MAN and physical WAN MTUs must be checked before any interface/client setup.
 wanx_start = " ".join(body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)").split())
 wanx_start_compact = "".join(wanx_start.split())
-man_snapshot_call = "snapshot_status = wan_static_ipv4_snapshot("
-man_snapshot_at = wanx_start.index(man_snapshot_call)
-man_snapshot_end = wanx_start.index("if (snapshot_status != 0)", man_snapshot_at)
-man_snapshot_failure = wanx_start[man_snapshot_end:]
-man_snapshot_log = man_snapshot_failure.index("cannot snapshot MAN MTU/IPv4 configuration")
-man_snapshot_cause_merge = man_snapshot_failure.index(
-    "launch_status = route_status_accumulate(launch_status, snapshot_status);"
+require('get_wan_unit_value_int_status(unit,"man_mtu",&man_mtu)' in wanx_start_compact,
+        "MAN MTU must use checked NVRAM reads")
+require(wanx_start.index("if (nvram_status != 0)") < wanx_start.index("wan_static_ipv4_snapshot("),
+        "MAN MTU read errors must stop before address snapshot/client setup")
+man_mtu_failure = wanx_start_compact.index("if(nvram_status!=0)")
+man_mtu_publish = wanx_start_compact.index(
+    'publish_status=wan_nvram_int_temp_status("wanx_err",1);',
+    man_mtu_failure,
 )
-man_snapshot_publish = man_snapshot_failure.index(
-    'publish_status = wan_nvram_int_temp_status("wanx_err", 1);'
+man_mtu_publish_merge = wanx_start_compact.index(
+    "launch_status=route_status_accumulate(launch_status,publish_status);",
+    man_mtu_publish,
 )
-man_snapshot_publish_merge = man_snapshot_failure.index(
-    "launch_status = route_status_accumulate(launch_status, publish_status);",
-    man_snapshot_publish,
+man_mtu_cause_merge = wanx_start_compact.index(
+    "launch_status=route_status_accumulate(launch_status,nvram_status);",
+    man_mtu_failure,
 )
-man_snapshot_return = man_snapshot_failure.index("return launch_status;")
-man_snapshot_call_compact = "".join(
-    wanx_start[man_snapshot_at:man_snapshot_end].split()
-)
+man_mtu_return = wanx_start_compact.index("returnlaunch_status;", man_mtu_publish_merge)
 require(
-    'unit,"man_ipaddr","man_netmask"' in man_snapshot_call_compact
-    and "lan_addr,sizeof(lan_addr),lan_mask,sizeof(lan_mask),&man_mtu);" in man_snapshot_call_compact
-    and man_snapshot_log < man_snapshot_cause_merge < man_snapshot_publish
-    < man_snapshot_publish_merge < man_snapshot_return
-    and "get_wan_unit_value_int_status(" not in wanx_start_compact
-    and "get_wan_unit_value_int(" not in wanx_start_compact,
-    "MAN MTU and MAN/LAN IPv4 must share one checked snapshot whose failure preserves the read cause and republishes wanx_err=1 before return",
-)
-
-static_snapshot_signature_at = source.index("wan_static_ipv4_snapshot(int unit,")
-static_snapshot_signature_end = source.index("{", static_snapshot_signature_at)
-static_snapshot_signature = source[static_snapshot_signature_at:static_snapshot_signature_end]
-static_snapshot = body(source, "wan_static_ipv4_snapshot(int unit,")
-static_snapshot_compact = "".join(static_snapshot.split())
-require(
-    "int *man_mtu" in static_snapshot_signature
-    and "struct rc_wan_nvram_snapshot_field fields[5];" in static_snapshot
-    and '"wan%d_man_mtu",unit' in static_snapshot_compact
-    and "fields[4].param_name=man_mtu_key;" in static_snapshot_compact
-    and "fields[4].destination=man_mtu_text;" in static_snapshot_compact
-    and "field_count=5;" in static_snapshot_compact
-    and "rc_wan_nvram_copy_snapshot(fields,field_count," in static_snapshot_compact
-    and "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,4,man_mtu)" in static_snapshot_compact
-    and "for(i=0;i<field_count;++i)" in static_snapshot_compact,
-    "MAN MTU must be captured, parsed and invalidated as part of the same five-field snapshot",
+    man_mtu_failure < man_mtu_cause_merge < man_mtu_publish
+    < man_mtu_publish_merge < man_mtu_return,
+    "MAN MTU read errors must preserve the read cause, republish wanx_err=1, and return the accumulated status",
 )
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
