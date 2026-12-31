@@ -60,14 +60,16 @@ def compact(source: str) -> str:
 
 refresh = body(SERVICES, "services_refresh_protected_listeners_runtime_policy(")
 assert "firewall_startup_policy_remote_service_runtime_refresh_allowed(" in refresh
-assert "services_set_vpn_server_runtime_start_allowed(allow_remote_listeners);" in refresh
-assert "services_stop_remote_listeners_on_revoke(allow_remote_listeners)" in refresh
+assert "remote_authorization_status" in refresh
+assert "services_set_vpn_server_runtime_start_allowed(allow_remote_listeners)" in refresh
+assert "firewall_startup_policy_remote_listener_effective_allow(" in refresh
+assert "services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed)" in refresh
 
 refresh_compact = compact(refresh)
 assert (
     "errno=0;stop_status=services_stop_protected_listeners_on_revoke(allow_listeners);"
     "stop_errno=errno;errno=0;"
-    "remote_stop_status=services_stop_remote_listeners_on_revoke(allow_remote_listeners);"
+    "remote_stop_status=services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed);"
     "remote_stop_errno=errno;"
 ) in refresh_compact
 assert refresh_compact.index("stop_errno=errno;") < refresh_compact.index("remote_stop_status=")
@@ -300,6 +302,7 @@ assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyA
 assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplytypereadfailure",config_status)' in vpn_reapply
 
 assert "int services_remote_listener_start_status(const char *service_name);" in HEADER
+assert "int services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start);" in HEADER
 remote_policy = compact(body(POLICY, "firewall_startup_policy_remote_service_runtime_refresh_allowed("))
 for token in ("boot_remote_services_allowed!=0","current_mode_read_status==0","current_is_ap_mode==0","current_firewall_status==0"):
     assert token in remote_policy
@@ -442,6 +445,8 @@ runtime_setter = body(
     SERVICES, "services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)"
 )
 assert "vpn_server_boot_start_allowed != 1" in runtime_setter
+assert "return publish_errno;" in runtime_setter
+assert "return 0;" in runtime_setter
 assert "vpn_server_runtime_restart_pending = 0;" in runtime_setter
 assert "vpn_server_runtime_restart_pending = 1;" in runtime_setter
 assert "if (vpn_server_boot_start_allowed == 1)" in runtime_setter
@@ -460,6 +465,10 @@ restore_record = refresh_compact.index(
 assert restore_gate < restore_vpn < restore_record
 assert "wireguard_restore_start_status=start_wireguard();" in refresh_compact
 assert "if(remote_restore_status==0)vpn_server_runtime_restart_pending=0;" in refresh_compact
+assert refresh_compact.index("services_set_vpn_server_runtime_start_allowed(allow_remote_listeners)") < refresh_compact.index("firewall_startup_policy_remote_listener_effective_allow(")
+assert refresh_compact.index("firewall_startup_policy_remote_listener_effective_allow(") < refresh_compact.index("services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed)")
+assert "if (remote_authorization_status != 0)" in runtime_refresh
+assert "rc_service_lifecycle_restore_errno(" in runtime_refresh
 assert "retry remains pending" in runtime_refresh
 assert "test_remote_listener_runtime_recovery_restarts_only_after_grant" in (
     (RC / "tests/firewall_startup_policy.c").read_text()

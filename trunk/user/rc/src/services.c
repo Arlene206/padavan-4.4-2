@@ -134,6 +134,8 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	int stop_status, remote_stop_status, upnp_stop_status = 0;
 	int stop_errno, remote_stop_errno, upnp_stop_errno = 0;
 	int remote_restore_status = 0, remote_restore_errno = 0;
+	int remote_authorization_status, remote_authorization_errno;
+	int remote_runtime_start_allowed;
 	int vpn_restore_start_status, vpn_restore_start_errno;
 #if defined(APP_WIREGUARD)
 	int wireguard_restore_start_status, wireguard_restore_start_errno;
@@ -142,18 +144,24 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	int incoming_errno = errno;
 
 	protected_listeners_boot_start_allowed = allow_listeners;
-	services_set_vpn_server_runtime_start_allowed(allow_remote_listeners);
+	errno = 0;
+	remote_authorization_status =
+		services_set_vpn_server_runtime_start_allowed(allow_remote_listeners);
+	remote_authorization_errno = errno;
+	remote_runtime_start_allowed =
+		firewall_startup_policy_remote_listener_effective_allow(
+			allow_remote_listeners, remote_authorization_status);
 	remote_restore_required =
 		firewall_startup_policy_remote_listener_restore_required(
 			vpn_server_runtime_restart_pending,
-			vpn_server_runtime_start_allowed);
+			remote_runtime_start_allowed);
 	services_set_upnp_runtime_start_allowed(allow_upnp);
 	errno = 0;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
 	stop_errno = errno;
 	errno = 0;
 	remote_stop_status =
-		services_stop_remote_listeners_on_revoke(allow_remote_listeners);
+		services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed);
 	remote_stop_errno = errno;
 	/*
 	 * UPnP has a dedicated lifecycle lock and is not part of the other
@@ -201,10 +209,11 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			   protected_listeners_boot_is_ap_mode,
 			   protected_listeners_boot_firewall_startup_status,
 			   mode_read_status, is_ap_mode, firewall_status);
-	if (!allow_remote_listeners)
+	if (!remote_runtime_start_allowed)
 		logmessage(LOGNAME,
-			   "keeping remote VPN listeners blocked after runtime firewall/mode refresh (boot WAN/firewall allowed=%d; current mode status=%d AP=%d firewall=%d)",
-			   vpn_server_boot_start_allowed, mode_read_status,
+			   "keeping remote VPN listeners blocked after runtime firewall/mode refresh (boot allowed=%d; firewall policy allowed=%d; authorization publish status=%d; current mode status=%d AP=%d firewall=%d)",
+			   vpn_server_boot_start_allowed, allow_remote_listeners,
+			   remote_authorization_status, mode_read_status,
 			   is_ap_mode, firewall_status);
 	if (stop_status != 0)
 		logmessage(LOGNAME,
@@ -259,7 +268,11 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 				FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
 		}
 	}
-	if (stop_status != 0) {
+	if (remote_authorization_status != 0) {
+		rc_service_lifecycle_restore_errno(
+			remote_authorization_errno > 0 ?
+			remote_authorization_errno : remote_authorization_status);
+	} else if (stop_status != 0) {
 		if (stop_status < 0)
 			rc_service_lifecycle_restore_errno(stop_errno);
 		else
@@ -280,9 +293,10 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		errno = incoming_errno;
 	}
 	return rc_first_service_start_status(
-		stop_status, rc_first_service_start_status(
-			remote_stop_status, rc_first_service_start_status(
-				upnp_stop_status, remote_restore_status)));
+		remote_authorization_status, rc_first_service_start_status(
+			stop_status, rc_first_service_start_status(
+				remote_stop_status, rc_first_service_start_status(
+					upnp_stop_status, remote_restore_status))));
 }
 
 /*
@@ -576,7 +590,7 @@ fail:
 	return -1;
 }
 
-void
+int
 services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)
 {
 	int runtime_allowed =
@@ -597,10 +611,11 @@ services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)
 			   "cannot publish WireGuard runtime authorization; refusing remote VPN startup (errno=%d)",
 			   publish_errno);
 		errno = publish_errno;
-		return;
+		return publish_errno;
 	}
 
 	vpn_server_runtime_start_allowed = runtime_allowed;
+	return 0;
 }
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);

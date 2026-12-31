@@ -412,6 +412,18 @@ firewall_startup_policy_remote_service_runtime_refresh_allowed(
 }
 
 /*
+ * A firewall-policy grant is not effective until its runtime authorization
+ * marker has also been published successfully. On publication failure, keep
+ * the remote listener stop path active even when the ruleset itself is ready.
+ */
+static inline int
+firewall_startup_policy_remote_listener_effective_allow(
+	int policy_allowed, int authorization_publish_status)
+{
+	return policy_allowed == 1 && authorization_publish_status == 0;
+}
+
+/*
  * Recheck live mode at each remote-listener launch. A queued firewall refresh
  * may not yet have revoked cached boot authorization after router-to-AP
  * transition; unknown mode is also a denial. The caller latches a denial

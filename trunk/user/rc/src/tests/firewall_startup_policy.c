@@ -280,6 +280,23 @@ test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall(void)
 }
 
 static void
+test_remote_listener_authorization_publication_failure_still_requires_revoke(void)
+{
+	assert(firewall_startup_policy_remote_listener_effective_allow(1, 0));
+	assert(!firewall_startup_policy_remote_listener_effective_allow(1, EIO));
+	assert(!firewall_startup_policy_remote_listener_effective_allow(0, 0));
+	assert(!firewall_startup_policy_remote_listener_effective_allow(0, EIO));
+	assert(!firewall_startup_policy_remote_listener_effective_allow(2, 0));
+
+	/* A failed marker publish must not trigger restart of a previously revoked listener. */
+	assert(!firewall_startup_policy_remote_listener_restore_required(
+		1, firewall_startup_policy_remote_listener_effective_allow(1, EIO)));
+	/* The pending recovery runs only after a later successful marker publish. */
+	assert(firewall_startup_policy_remote_listener_restore_required(
+		1, firewall_startup_policy_remote_listener_effective_allow(1, 0)));
+}
+
+static void
 test_remote_listener_runtime_recovery_restarts_only_after_grant(void)
 {
 	assert(!firewall_startup_policy_remote_listener_restore_required(0, 1));
@@ -648,6 +665,7 @@ main(void)
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
 	test_remote_listener_start_requires_live_router_mode();
+	test_remote_listener_authorization_publication_failure_still_requires_revoke();
 	test_remote_listener_runtime_recovery_restarts_only_after_grant();
 	test_runtime_listener_mode_state_matches_only_contained_mode();
 	test_unreadable_firewall_enable_state_blocks_wan();
