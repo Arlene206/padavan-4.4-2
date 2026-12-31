@@ -1,3 +1,10 @@
+## 2026-12-31 — Anchor HTTPD's WAN/L2TP contract after options publication
+
+- Parent `main`: `df3ca93c81bc394d83992aef46590e75a64e04c0`; atomic workflow-checker correction: THIS COMMIT.
+- Exact-head HTTPD security run `52926857262` failed in its embedded Python source-contract step. It selected `launch_phase` from the first `errno = 0;` inside the newly added read-only PPPoE dependency preflight, causing its `l2tp_start` parser to inspect the earlier L2TP stop branch instead of the later daemon launch branch.
+- Anchor `launch_phase` after `ppp_options_file_finish(fp, options)`, then select the following L2TP branch. This retains assertions that ownership markers are published before xl2tpd launch and remains stable when new preflight guards add earlier errno resets.
+- No production C behavior changed. The exact-head WAN route contract correction from `df3ca93c81bc394d83992aef46590e75a64e04c0` is still in progress; AI handoff on this parent is PASS. No firmware/TRX/hardware result is claimed.
+
 ## 2026-12-31 — Anchor multi-WAN rollback contract to the actual launch result
 
 - Parent `main`: `c5ebcbd259222a15b40c30fea7622d7071b3841a`; atomic source-checker correction: THIS COMMIT.

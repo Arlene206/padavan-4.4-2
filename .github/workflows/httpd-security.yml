@@ -5796,7 +5796,8 @@ jobs:
           assert "int stop_misc(void);" in header
           launch_pppd = body(ppp, "launch_wan_pppd_locked(int unit, int wan_proto,")
           l2tp_stop = body(launch_pppd, "if (wan_proto == IPV4_WAN_PROTO_L2TP)")
-          launch_phase = launch_pppd[launch_pppd.index("errno = 0;"):]
+          options_finish = launch_pppd.index("ppp_options_file_finish(fp, options)")
+          launch_phase = launch_pppd[options_finish:]
           l2tp_start = body(launch_phase, "if (wan_proto == IPV4_WAN_PROTO_L2TP)")
           stop_failure = body(l2tp_stop, "if (kill_services(svcs, 5, 1) != 0)")
           assert launch_pppd.count("kill_services(svcs, 5, 1)") == 1

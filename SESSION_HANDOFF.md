@@ -1,13 +1,11 @@
-## Latest continuation handoff — 2026-12-31 (Correct multi-WAN rollback checker boundary)
+## Latest continuation handoff — 2026-12-31 (Stabilize HTTPD's cross-module L2TP checker)
 
-- Current parent `main`: `c5ebcbd259222a15b40c30fea7622d7071b3841a`; this atomic checker/log/handoff commit anchors partial-start rollback assertions after the actual `mwan.sh` launch invocation.
-- The WAN route Actions on `df7e5de97028af4cd1096d66860defe7a9c2e5ab` ran the new shell lifecycle cases successfully, including clean-boot preflight, missing-applet no-side-effect, and normal cleanup. Its final Python checker failed because it selected the new earlier `if (launch_status != 0)` dependency-preflight return instead of the later daemon-launch rollback block. The checker now searches after `launch_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", callback_generation_text, ...)`.
-- Exact df7e head: PPPoE multi-WAN lifecycle PASS; IPv6 service-type checked-read PASS; WAN DHCP callback PASS; WAN interface teardown PASS; Process lifecycle inventory PASS; MiniUPnP and 802.1x suites PASS. WAN route failed only at this checker assertion. XY-C1 was still in progress at last poll.
-- AI handoff doc check initially caught root log at 121 entries. The oldest 100 were preserved chronologically in `docs/dev-log/2026/12/part-098.md`; root retains 21 previous entries plus its rotation note. The AI docs workflow on `c5ebcbd259222a15b40c30fea7622d7071b3841a` PASS.
-- The C/shell preflight changes remain: preflight PPPD and the packaged multi-WAN orchestrator before process teardown, then check required shell commands without NVRAM/network/credential side effects; preflight must not require RC's not-yet-created `/tmp/ppp`.
-- Check exact-head WAN route / PPPoE / IPv6 / VPN and AI handoff runs for this commit. No full firmware/TRX or physical router validation is claimed.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
-- Next: resume independent PPPoE-MWAN lifecycle review after this source-contract correction.
+- Parent `df3ca93c81bc394d83992aef46590e75a64e04c0`; this atomic workflow/log/handoff commit anchors the HTTPD cross-module L2TP source check after options publication (result SHA: THIS COMMIT).
+- Exact-head HTTPD security run `52926857262` failed only in its embedded Python source contract: the first `errno = 0;` is now the earlier read-only preflight, so the old checker selected the L2TP stop block instead of the subsequent daemon-launch block. It now starts after `ppp_options_file_finish(fp, options)`; ownership-marker-before-xl2tpd assertions still cover the actual launch path.
+- Exact-head `df3ca93c81bc394d83992aef46590e75a64e04c0`: AI handoff PASS; WAN route was still running after its rollback-checker anchor correction; XY-C1 also in progress. Other MiniUPnP and 802.1x workflows PASS. Check the exact-head runs for this commit.
+- PPPoE dependency checks now happen before destructive stop; clean-boot read-only mode does not require RC's deferred `/tmp/ppp` directory. Shell lifecycle tests passed on `df7e5de`; WAN-route and HTTPD source contracts needed these follow-up anchor corrections.
+- No production source change in this maintenance commit. Full firmware/TRX/router validation is not claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
