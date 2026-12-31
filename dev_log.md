@@ -1,3 +1,11 @@
+## 2026-12-31 — Restore the required verification-boundary heading in the handoff
+
+- Beijing time: 2026-12-31 13:22 (UTC+8). Parent `main` SHA: `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de`; result: THIS COMMIT.
+- AI handoff documentation run #52907283021 on `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de` failed because the refreshed handoff changed the heading to `## Historical verification boundary`, while the validator requires the canonical `## Verification boundary` section.
+- Restored the required heading and kept the source SHA explicitly labelled historical/not-current. Updated the checkpoint with exact same-SHA run states; no production source or test code changed.
+- Exact-head AI documentation and Process lifecycle checks for THIS COMMIT are PENDING until inspected. The focused Process source-order regression on the previous checker commit passed; its Actions run was still in progress. No MIPS L3 or router L4 claim.
+- Next: inspect the new exact-SHA Process and AI handoff runs; fix the first actual failure without repeating repository bootstrap.
+
 ## 2026-12-31 — Scope the firewall status aggregate assertion to the normal router path
 
 - Beijing time: 2026-12-31 13:12 (UTC+8). Parent `main` SHA: `b78114860762d295647b4db873fb4e0563d6a992`; resulting commit: THIS COMMIT.

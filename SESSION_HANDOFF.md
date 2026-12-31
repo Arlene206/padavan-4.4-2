@@ -1,30 +1,28 @@
 ## Latest session handoff — 2026-12-31
 
-- Live `main` parent for this checkpoint: `b78114860762d295647b4db873fb4e0563d6a992`; this atomic commit updates the process-lifecycle source contract and these continuity records.
-- Last production implementation relevant to this check: `c9dc1ae391e2bc2b6236457285385da7577e9b0e` (VPN gate status/errno propagation in firewall restart); production implementation file `trunk/user/rc/src/services_ex.c` is blob `2ec8b431e7fe8c76f2550b1703c43bdb1a25b5d1`. The remaining changes through `b78114860762d295647b4db873fb4e0563d6a992` are test/checker or documentation follow-ups, not new production behavior for this finding.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Exact push Actions on live `b78114860762d295647b4db873fb4e0563d6a992`: AI handoff documentation contract #52906043347 PASS; MiniUPnP network/lease text safety #52906043443 PASS; NFQUEUE SSDP framing #52906043567 PASS; UDP receive framing #52906043391 PASS; SSDP M-SEARCH bounds #52906043420 PASS; options parser #52906043372 PASS; select descriptor bounds #52906043386 PASS; 802.1x/RADIUS safety #52906043418 PASS.
-- Active failure being corrected: Process inventory and lifecycle fail-closed run #52905250336 on exact SHA `88bd38ad8c33ec6899a3a471870412117d623ca5`, job `163789431894`, failed at `scripts/check_process_lifecycle_integration.py:6365`. The run's preceding inventory, GNU89/ASan/UBSan policy and service lifecycle tests passed; the final integration assertion selected the wrong status aggregate.
-- Root cause: `.index("status = rc_first_service_start_status("` found the earlier AP/unknown-mode containment aggregate, which intentionally appears before the normal router-mode `update_upnp_locked(1)` branch. The required assertion is about the normal router path, so the checker now searches for that aggregate starting at the `refresh` offset. This is a checker-only correction; no production C changed.
-- Focused source-relative ordering regression was executed against the fetched production function and confirms both the earlier AP-mode aggregate and the later router aggregate, with lock → inventory → preflight → restore → UPnP refresh → aggregate → unlock order. The complete Python workflow script was not run locally because this session has no repository checkout.
-- Latest exact-head push result for this fix is pending until GitHub Actions starts/completes. No MIPS build, firmware artifact, or physical-router result is claimed.
+- Live `main` parent: `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de`; this documentation correction restores the required canonical verification-boundary heading.
+- Latest implementation under review remains `c9dc1ae391e2bc2b6236457285385da7577e9b0e`; production source file `trunk/user/rc/src/services_ex.c` blob `2ec8b431e7fe8c76f2550b1703c43bdb1a25b5d1`. The current checker correction is `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
+- Exact push checks for `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de`: Process inventory/lifecycle #52907283001 IN_PROGRESS at last poll; AI handoff documentation #52907283021 FAILED because this handoff heading was renamed from the validator-required `## Verification boundary`; Service lifecycle ESRCH #52907283092 IN_PROGRESS; HTTPD #52907282992 IN_PROGRESS; LLTD #52907283048 IN_PROGRESS; 802.1x #52907283368 IN_PROGRESS. MiniUPnP options #52907283153, network/lease #52907283045, NFQUEUE #52907283062, SSDP header #52907283161, UDP receive #52907283013 and select bounds #52907283148 completed PASS.
+- AI handoff failure details: job `163796003459`, `scripts/check_ai_handoff_docs.py` reported `handoff missing required section: ## Verification boundary`. This correction restores that exact heading and labels its SHA as historical, not current. No source or test behavior changed.
+- The Process checker correction remains focused and source-relative tested; no full local checkout/test suite, firmware build/artifact, or hardware L4 is claimed.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; only `main` is used for development.
-- Backup preservation is unchanged; legacy `work/*` refs remain read-only and are not development targets.
-- PR #1 (`fix/aliddns-ca-bundle-bootstrap`) is closed and unmerged. Its original head is `ba48e22609e0c81ad757b06756fe91d05f39cbf6`; its 17-commit delta touched AliDDNS CA bootstrap/HMAC, checker, workflow, Makefiles and related records. Complete path-by-path comparison against current main remains an explicit recovery follow-up; do not use the PR branch or reopen it for development.
-- Validation boundary: the process integration contract fix is L1 source-relative tested; exact-head L2 Actions is the next gate. Current production MIPS L3 and physical-router L4 are NOT VERIFIED by this checker-only commit.
+- Repository: `Arlene206/padavan-4.4-2`; development remains on `main` only.
+- The recent Process checker fix is validation-only; its exact-SHA Process workflow must pass before this status is closed.
+- PR #1 is closed and unmerged. A path-by-path inventory against its old head shows the AliDDNS HMAC helper, CA bootstrap implementation, package wiring, regression tests, workflow and source-contract work have since been carried forward and expanded on main; blob SHAs differ because main has subsequent hardening and expanded functionality. No PR branch development or cherry-pick is needed. Final confirmation for every remaining PR path is being finished read-only.
+- The required continuity files remain single-copy: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, and root `dev_log.md`.
 
 ## Active task
 
-Close the exact-SHA Process inventory/lifecycle regression failure by correcting the checker’s first-match locator without weakening its required production ordering. The production firewall restart code intentionally has multiple status aggregation paths (AP/unknown containment and normal router operation); only the normal router aggregate must be ordered after the successful firewall refresh and UPnP forward refresh.
+Resolve the two exact-head validation results for the checker/documentation follow-up: ensure the scoped firewall aggregate ordering contract passes and restore the required handoff heading. These are checker/documentation corrections only; firewall production behavior is unchanged.
 
 ## Exact first action for the next GPT
 
-1. Fetch push-triggered Actions for the new `main` SHA and inspect `Process inventory and lifecycle fail-closed regression`. If it fails, read the failing job log and repair the first causal failure; do not repeat the completed bootstrap or closed lifecycle audits.
-2. If that job passes, reconcile the exact SHA’s remaining relevant push runs and proceed to the next caller-backed P1 item in `REFACTOR_ROADMAP.md`.
-3. Finish the pending PR #1 inventory by comparing every changed path’s current-main content with the closed PR head; port only content demonstrably absent and still valid, directly to `main` with a separate atomic commit. Do not use a non-main branch.
+1. Inspect exact-SHA push run `Process inventory and lifecycle fail-closed regression` on the new main commit. If it fails, read its failing job log and correct the first causal assertion or code defect.
+2. Inspect exact-SHA `AI handoff documentation contract`; the only observed failure was the required `## Verification boundary` heading and this commit restores it.
+3. Reconcile remaining same-SHA runs. After P0 exact-SHA checks pass, proceed to the next unfinished caller-backed P1 item in `REFACTOR_ROADMAP.md`; do not repeat the completed startup audit or closed lifecycle reviews.
 
 ## Prior production fix — PPP IPv6 teardown
 
@@ -36,7 +34,7 @@ The source-contract checker now requires the down callback order:
 `ppp_wan_callback_session_enter()` → `wan6_down()` → resolver refresh,
 and rejects any `is_wan_ipv6_if_ppp` gate in `ipv6down_main()`. It continues to require the checked selector gate for `ipv6up_main()`.
 
-## Historical verification boundary — source SHA `7dca3a6df241cad5e7d86f29c060399325771268` (not current)
+## Verification boundary — historical source SHA `7dca3a6df241cad5e7d86f29c060399325771268` (not current)
 
 Completed successfully:
 - IPv6 service-type checked-read #52893983153; job `ipv6-service-type` completed PASS. It includes the PPP WAN IPv6CP checked-read regression, IPv6 teardown optional-name regression, transactional IPv6 startup and DHCPv6 snapshots, IPv6 cleanup wait-status, and the integration source checker.
