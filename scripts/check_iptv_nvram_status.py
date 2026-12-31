@@ -93,11 +93,12 @@ require('nvram_set("msd_lite_enable",iptv_proxy_msd_lite_marker_value(is_msd_lit
         "if(marker_status!=0)errno=marker_status;" in marker_publish_compact,
         "MSD Lite mode marker publication must preserve checked NVRAM write errors")
 require('#ifdefined(APP_MSD_LITE)marker_status=iptv_proxy_msd_lite_marker_publish(1);#elsemarker_status=iptv_proxy_msd_lite_marker_publish(0);#endif' in start_udpxy_compact and
+        start_udpxy_compact.index("msd_lite_config_publish(") <
         start_udpxy_compact.index("iptv_proxy_msd_lite_marker_publish(1)") <
-        start_udpxy_compact.index("msd_lite_config_publish(") and
+        start_udpxy_compact.index('eval("/usr/bin/msd_lite"') and
         start_udpxy_compact.index("iptv_proxy_msd_lite_marker_publish(0)") <
         start_udpxy_compact.index('eval("/usr/sbin/udpxy"'),
-        "each build variant must publish its own status endpoint marker before daemon setup/launch")
+        "each build variant must publish its mode marker after config preparation and before daemon launch")
 require('#include "iptv_proxy_altnet_policy.h"' in IPTV_NVRAM_POLICY and
         "iptv_proxy_altnet_normalize(settings->altnet" in IPTV_NVRAM_POLICY,
         "the checked snapshot must normalize empty altnet and reject invalid IPv4/CIDR before proxy transitions")
