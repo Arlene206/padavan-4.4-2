@@ -424,8 +424,9 @@ require("WAN_VLAN_SNAPSHOT_INCLUDE_LAN4" in wan_vid_policy and
 require("WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE" in wan_vid_policy and
         '"ether_igmp"' in wan_vid_policy and '"ether_m2u"' in wan_vid_policy and
         '"lan_hwaddr"' in wan_vid_policy and
-        "wan_vlan_nvram_snapshot_read_text" in wan_vid_policy,
-        "LAN soft-bridge settings must be copied with the bridge selector in one checked snapshot")
+        "wan_vlan_nvram_snapshot_read_text" in wan_vid_policy and
+        "if (flags != WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE)" in wan_vid_policy,
+        "LAN soft-bridge settings must use one transaction without depending on unrelated VLAN filter/CPU VID values")
 for case in (
     "test_soft_bridge_configuration_shares_one_generation",
     "test_soft_bridge_disabled_mode_skips_mac_read",

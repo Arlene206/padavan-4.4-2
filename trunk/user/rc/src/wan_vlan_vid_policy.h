@@ -175,52 +175,60 @@ wan_vlan_nvram_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
 		status = wan_vlan_nvram_snapshot_read_text(
 			get_value, context, "lan_hwaddr", current.lan_hwaddr,
 			sizeof(current.lan_hwaddr));
-	if (status == 0) {
-		filter[0] = '\0';
-		status = get_value(context, "vlan_filter", filter,
-				   sizeof(filter), &filter_present);
-	}
-	if (status == 0) {
-		if (filter_present != 0 && filter_present != 1)
-			status = EIO;
-		else
-			current.vlan_filter_enabled =
-				filter_present && strcmp(filter, "1") == 0;
-	}
-	if (status == 0 && current.vlan_filter_enabled)
-		status = wan_vlan_nvram_snapshot_read_integer(
-			get_value, context, "vlan_vid_cpu", &current.vlan_vid_cpu);
-	if (status == 0 && current.vlan_filter_enabled &&
-	    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_IPTV))
-		status = wan_vlan_nvram_snapshot_read_integer(
-			get_value, context, "vlan_vid_iptv", &current.vlan_vid_iptv);
-	if (status == 0 && current.vlan_filter_enabled &&
-	    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY))
-		status = wan_vlan_nvram_snapshot_read_integer(
-			get_value, context, "vlan_pri_cpu", &current.vlan_pri_cpu);
-	if (status == 0 && current.vlan_filter_enabled &&
-	    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY))
-		status = wan_vlan_nvram_snapshot_read_integer(
-			get_value, context, "vlan_pri_iptv", &current.vlan_pri_iptv);
-	if (status == 0 && current.vlan_filter_enabled) {
-		unsigned int port;
-		char param_name[32];
-
-		for (port = 0; port < 4 && status == 0; ++port) {
-			if (!(flags & (WAN_VLAN_SNAPSHOT_INCLUDE_LAN1 << port)))
-				continue;
-			snprintf(param_name, sizeof(param_name), "vlan_vid_lan%u",
-				 port + 1);
+	/*
+	 * LAN soft-bridge configuration has no dependency on VLAN filtering.
+	 * Do not let an unrelated/malformed VLAN selector or CPU VID block it.
+	 */
+	if (flags != WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE) {
+		if (status == 0) {
+			filter[0] = '\0';
+			status = get_value(context, "vlan_filter", filter,
+					   sizeof(filter), &filter_present);
+		}
+		if (status == 0) {
+			if (filter_present != 0 && filter_present != 1)
+				status = EIO;
+			else
+				current.vlan_filter_enabled =
+					filter_present && strcmp(filter, "1") == 0;
+		}
+		if (status == 0 && current.vlan_filter_enabled)
 			status = wan_vlan_nvram_snapshot_read_integer(
-				get_value, context, param_name,
-				&current.vlan_vid_lan[port]);
-			if (status != 0)
-				break;
-			snprintf(param_name, sizeof(param_name), "vlan_pri_lan%u",
-				 port + 1);
+				get_value, context, "vlan_vid_cpu", &current.vlan_vid_cpu);
+	}
+	if (flags != WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE) {
+		if (status == 0 && current.vlan_filter_enabled &&
+		    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_IPTV))
 			status = wan_vlan_nvram_snapshot_read_integer(
-				get_value, context, param_name,
-				&current.vlan_pri_lan[port]);
+				get_value, context, "vlan_vid_iptv", &current.vlan_vid_iptv);
+		if (status == 0 && current.vlan_filter_enabled &&
+		    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY))
+			status = wan_vlan_nvram_snapshot_read_integer(
+				get_value, context, "vlan_pri_cpu", &current.vlan_pri_cpu);
+		if (status == 0 && current.vlan_filter_enabled &&
+		    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY))
+			status = wan_vlan_nvram_snapshot_read_integer(
+				get_value, context, "vlan_pri_iptv", &current.vlan_pri_iptv);
+		if (status == 0 && current.vlan_filter_enabled) {
+			unsigned int port;
+			char param_name[32];
+	
+			for (port = 0; port < 4 && status == 0; ++port) {
+				if (!(flags & (WAN_VLAN_SNAPSHOT_INCLUDE_LAN1 << port)))
+					continue;
+				snprintf(param_name, sizeof(param_name), "vlan_vid_lan%u",
+					 port + 1);
+				status = wan_vlan_nvram_snapshot_read_integer(
+					get_value, context, param_name,
+					&current.vlan_vid_lan[port]);
+				if (status != 0)
+					break;
+				snprintf(param_name, sizeof(param_name), "vlan_pri_lan%u",
+					 port + 1);
+				status = wan_vlan_nvram_snapshot_read_integer(
+					get_value, context, param_name,
+					&current.vlan_pri_lan[port]);
+			}
 		}
 	}
 

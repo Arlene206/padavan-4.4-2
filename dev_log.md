@@ -1,3 +1,11 @@
+## 2026-12-31 — isolate soft-bridge snapshots from unrelated VLAN selector reads
+
+- Parent main SHA: `e2bbb09d2e132878bd9084bc3ba120d9c9097641`. Follow-up review found that reusing the WAN VLAN snapshot reader for `config_soft_bridge_lan()` also read `vlan_filter` and, when enabled, `vlan_vid_cpu`, although this bridge operation does not use either. That would introduce a new failure dependency on unrelated VLAN settings.
+- The snapshot reader now treats the exact `WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE` request as bridge-only: it captures mode, IGMP/M2U and optional LAN MAC in one transaction, but skips VLAN filter/CPU VID/priority/port values. Mixed-purpose requests retain the existing VLAN read path.
+- Strengthened the soft-bridge generation and disabled-mode C regressions with deliberately malformed VLAN filter/CPU VID values and exact read counts; the request must still succeed without touching those keys. Source checker now protects this independence.
+- Parent `e2bbb09d2e132878bd9084bc3ba120d9c9097641`: the WAN route run for the previous production/test commit was pending at last poll after correcting the old invalid flag literal; AI handoff was pending. No local C/Python test is available. Current exact-head Actions must confirm.
+- Firmware L3 and router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — correct invalid VLAN snapshot flag fixture
 
 - Parent main SHA: `9b8326abe5d18b839c7154167836cbc6693cf86d`. The new soft-bridge snapshot flag reserves bit `0x100`; the existing invalid-argument regression still used decimal 256, which is now a valid option. WAN route #53006125315 failed in the ASan/UBSan executable at `test_vlan_snapshot_invalid_arguments_fail_before_transaction`, line 524.

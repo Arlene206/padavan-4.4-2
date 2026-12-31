@@ -189,16 +189,18 @@ test_soft_bridge_configuration_shares_one_generation(void)
 
 	init_fake_vlan(&fake);
 	fake.mutate_after_first_read = 1;
+	/* These VLAN-only values are deliberately invalid; soft bridge does not use them. */
+	fake.generations[0].filter = "1";
+	fake.generations[0].cpu_vid = "not-an-integer";
 	assert(read_fake_vlan_snapshot(&fake,
 		WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE, &snapshot) == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
-	assert(fake.generation == 1 && fake.get_calls == 6);
+	assert(fake.generation == 1 && fake.get_calls == 4);
 	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
 	assert(strcmp(fake.names[1], "ether_igmp") == 0);
 	assert(strcmp(fake.names[2], "ether_m2u") == 0);
 	assert(strcmp(fake.names[3], "lan_hwaddr") == 0);
-	assert(strcmp(fake.names[4], "vlan_filter") == 0);
-	assert(strcmp(fake.names[5], "vlan_vid_cpu") == 0);
+	assert(snapshot.vlan_filter_enabled == 0 && snapshot.vlan_vid_cpu == 0);
 	assert(snapshot.wan_bridge_mode == 3);
 	assert(snapshot.ether_igmp == 1 && snapshot.ether_m2u == 1);
 	assert(strcmp(snapshot.lan_hwaddr, "02:11:22:33:44:55") == 0);
@@ -213,14 +215,14 @@ test_soft_bridge_disabled_mode_skips_mac_read(void)
 	init_fake_vlan(&fake);
 	fake.generations[0].bridge_mode = "0";
 	fake.generations[0].lan_hwaddr = NULL;
-	fake.generations[0].filter = "0";
+	fake.generations[0].filter = "1";
+	fake.generations[0].cpu_vid = "not-an-integer";
 	assert(read_fake_vlan_snapshot(&fake,
 		WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE, &snapshot) == 0);
-	assert(fake.get_calls == 4 && fake.end_calls == 1 && !fake.active);
+	assert(fake.get_calls == 3 && fake.end_calls == 1 && !fake.active);
 	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
 	assert(strcmp(fake.names[1], "ether_igmp") == 0);
 	assert(strcmp(fake.names[2], "ether_m2u") == 0);
-	assert(strcmp(fake.names[3], "vlan_filter") == 0);
 	assert(snapshot.wan_bridge_mode == 0);
 	assert(snapshot.ether_igmp == 1 && snapshot.ether_m2u == 1);
 	assert(snapshot.lan_hwaddr[0] == '\0');
