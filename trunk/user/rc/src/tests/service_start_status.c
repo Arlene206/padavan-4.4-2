@@ -234,6 +234,11 @@ test_boot_start_errno_aggregation_preserves_errno_and_first_failure(void)
 	assert(rc_service_start_status_with_errno(0, -1, ETIMEDOUT) == ETIMEDOUT);
 	assert(rc_service_start_status_with_errno(0, -1, 0) == EIO);
 
+	/* Encoded -errno results outrank an unrelated saved errno side channel. */
+	assert(rc_service_start_status_with_errno(0, -EINVAL, EBUSY) == EINVAL);
+	assert(rc_service_start_status_with_errno(0, -ENODEV, 0) == ENODEV);
+	assert(rc_service_start_status_with_errno(0, INT_MIN, EACCES) == EIO);
+
 	/* Sequential daemon starts must retain the first captured errno. */
 	{
 		int aggregate_status = 0;

@@ -141,7 +141,8 @@ rc_service_start_status_with_errno(int first_status, int operation_status,
 		return 0;
 	if (operation_status > 0)
 		return operation_status;
-	return operation_errno > 0 ? operation_errno : EIO;
+	/* Negative values below -1 already encode -errno; ignore stale errno. */
+	return rc_service_start_status_errno(operation_status, operation_errno);
 }
 
 /*
