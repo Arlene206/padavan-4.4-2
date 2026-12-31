@@ -1226,7 +1226,7 @@ dynamic_stop_callback = body(wan, "wan_viptv_dynamic_stop_callback(void *opaque)
 dynamic_rollback_callback = body(wan, "wan_viptv_dynamic_rollback_callback(void *opaque)")
 require("start_zcip_viptv(" in dynamic_start_callback and
         "start_udhcpc_viptv(" in dynamic_start_callback and
-        "stop_udhcpc_viptv()" in dynamic_stop_callback and
+        "stop_udhcpc_viptv_on_interface(context->ifname)" in dynamic_stop_callback and
         '"zcip-viptv"' in dynamic_stop_callback and
         "kill_services(services, 3, 1)" in dynamic_stop_callback and
         "rollback_viptv_vlan_setup(context->rollback_entry)" in dynamic_rollback_callback,

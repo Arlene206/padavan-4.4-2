@@ -1,3 +1,11 @@
+## 2026-12-31 — Update WAN VLAN regression for private interface-bound IPTV rollback
+
+- Beijing time: 2026-12-31 13:56 (UTC+8). Parent `main` SHA: `b2ad1de7621bc290034f8fc44fb1bf53406d5170`; resulting commit: THIS COMMIT.
+- WAN route operation status run #52911904888 on `a0cd18f15ab454152818f43c4b908f37bd989776` passed 45 prior compile/policy/source checks, then `scripts/check_wan_vlan_setup.py` failed its dynamic IPTV cleanup source contract. The assertion still required the public no-argument `stop_udhcpc_viptv()` wrapper inside the rollback callback.
+- Production intentionally keeps that exported ABI while the dynamic rollback callback calls the private `stop_udhcpc_viptv_on_interface(context->ifname)` helper, binding cleanup to the exact interface used for start. Updated the checker to assert that concrete helper call; the public wrapper remains separately preserved and checked by WAN teardown.
+- No production source changed. The a0cd failure is a stale source contract, not a compiler or policy-test failure. The checker fix's exact-head WAN route Actions are pending until queried. No local compile or router test is claimed.
+- Next: inspect exact-head WAN route, WAN teardown, WAN DHCP, and Workflow Guard Actions; fix any actual source failure before another interface-bound lifecycle slice.
+
 ## 2026-12-31 — Repair WAN teardown workflow's legacy DHCP selector assertions
 
 - Beijing time: 2026-12-31 13:55 (UTC+8). Parent `main` SHA: `a0cd18f15ab454152818f43c4b908f37bd989776`; resulting commit: THIS COMMIT.
