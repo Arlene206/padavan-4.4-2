@@ -14,6 +14,8 @@ on:
       - "trunk/user/xl2tpd/src/control.c"
       - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/shared/src/shutils.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ccp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ecp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/Makefile"
@@ -43,6 +45,8 @@ on:
       - "trunk/user/xl2tpd/src/control.c"
       - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/shared/src/shutils.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ccp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ecp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/Makefile"
@@ -89,6 +93,8 @@ jobs:
           pppd_options = read_source("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
           pppd_upap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/upap.c")
           pppd_auth = read_source("trunk/user/pppd/ppp-2.4.7/pppd/auth.c")
+          pppd_main = read_source("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
+          shared_shutils = read_source("trunk/user/shared/src/shutils.c")
           pppd_ccp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ccp.c")
           pppd_ecp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ecp.c")
           pppd_makefile = read_source("trunk/user/pppd/ppp-2.4.7/pppd/Makefile")
@@ -186,6 +192,16 @@ jobs:
           assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_auth
           assert "OPT_PRIO | OPT_STATIC | OPT_HIDE" in pppd_auth
           assert "test_custom_text_cannot_override_rc_selected_authentication_credentials" in ppp_policy_test
+          assert re.search(r'\{\s*"nodetach"\s*,\s*o_bool\s*,\s*&nodetach', pppd_options)
+          assert re.search(r'\{\s*"-detach"\s*,\s*o_bool\s*,\s*&nodetach', pppd_options)
+          assert re.search(r'\{\s*"updetach"\s*,\s*o_bool\s*,\s*&updetach', pppd_options)
+          assert "if (!nodetach && !updetach)" in pppd_main
+          assert "sync_wait = (ppid == NULL)" in shared_shutils
+          assert "waitpid(" in shared_shutils
+          assert 'ppp_option_text_reject_option(out, "nodetach")' in policy
+          assert 'ppp_option_text_reject_option(out, "-detach")' in policy
+          assert 'ppp_option_text_reject_option(out, "updetach")' in policy
+          assert "test_custom_text_cannot_override_rc_selected_daemon_lifecycle" in ppp_policy_test
           assert '{ "usepeerdns", o_bool, &usepeerdns,' in pppd_ipcp
           assert "if (option_values.dnsenable_x > 0)" in net
           assert 'fprintf(fp, "usepeerdns\\n");' in net

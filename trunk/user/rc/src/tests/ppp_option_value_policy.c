@@ -468,6 +468,34 @@ test_custom_text_cannot_enable_unrequested_peer_dns(void)
 }
 
 static void
+test_custom_text_cannot_override_rc_selected_daemon_lifecycle(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"nodetach",
+		"-detach",
+		"updetach",
+		"\"nodetach\"",
+		"debug no\"detach",
+		"debug up\"detach"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+
+	/* Comments cannot change whether the synchronous launcher waits. */
+	assert(ppp_option_text_escape(
+		"debug # nodetach and updetach remain RC-owned\nlcp-echo-interval 15",
+		out, sizeof(out)) == 0);
+	assert(strcmp(out,
+		"debug # nodetach and updetach remain RC-owned\nlcp-echo-interval 15") == 0);
+}
+
+static void
 test_custom_text_keeps_backslash_escapes_inert(void)
 {
 	char out[256];
@@ -866,6 +894,7 @@ main(void)
 	test_custom_text_cannot_load_pap_credentials_from_a_file();
 	test_custom_text_cannot_select_untrusted_chap_secrets_file();
 	test_custom_text_cannot_override_rc_selected_authentication_credentials();
+	test_custom_text_cannot_override_rc_selected_daemon_lifecycle();
 	test_custom_text_cannot_enable_unrequested_peer_dns();
 	test_custom_text_cannot_override_rc_selected_ccp_encryption();
 	test_custom_text_cannot_disable_rc_selected_ecp();
