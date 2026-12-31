@@ -1,3 +1,10 @@
+## 2026-12-31 — restore LAN VLAN IPv6 state after failed bridge transition
+
+- Main parent: a3a6e4d818727b2c8ca3da15d240114172f3d60d. Review of `config_soft_bridge_lan()` found that the bridge-enabled path disables IPv6 on `eth2.1` before port membership changes, but rollback restored bridge membership and the VLAN administrative UP/DOWN state without restoring the previous `disable_ipv6` sysctl. A reused pre-existing VLAN could therefore remain IPv6-disabled after the topology transition had been rolled back.
+- Added checked snapshot/restore policy helpers and tests for preserving both prior boolean states, read/write failure short-circuiting, and validation before writes. The production reader validates the interface name and parses the kernel sysctl without treating a missing/unreadable value as a default.
+- `config_soft_bridge_lan()` snapshots the VLAN state before disabling it, records that a write was attempted even if the write reports failure, and restores the prior value after topology rollback. It skips restoration if VLAN membership is ambiguous (fail closed), and skips the sysctl write if a newly created VLAN was successfully removed.
+- Added GNU89 + ASan/UBSan Actions coverage and source-order assertions in `wan-teardown-stability.yml`. No local checkout is mounted; local C compilation is not claimed. Exact replacement-SHA Actions must validate the tests and source contract. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — follow switch VLAN implementation behind compatibility wrappers
 
 - Main parent: 412e6ecdbddf2a543af64e58b3d30ac6c4cce803. Its exact-head push had 10/11 workflows PASS; Process lifecycle #53018332602 FAILED in the final LAN/WAN bridge integration checker at its switch VLAN implementation contract. The traceback was `AssertionError` at embedded checker line 857, which maps to the stale assertions expecting VLAN-rule transaction internals inside `switch_config_vlan(int first_call)`.

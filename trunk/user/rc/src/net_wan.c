@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <syslog.h>
 #include <ctype.h>
@@ -1769,6 +1770,75 @@ struct soft_bridge_other_entry {
 
 #define BRPREFIX_WAN	"brwan"
 
+#if defined (USE_IPV6)
+static int
+bridge_ipv6_read_disable_state(const char *ifname, int *disable_ipv6)
+{
+	char path[128], buffer[16], *end;
+	int path_length, fd, status = 0;
+	ssize_t bytes_read;
+	long value;
+
+	if (!ifname || !ifname[0] || !disable_ipv6 ||
+	    strlen(ifname) >= IFNAMSIZ || strchr(ifname, '/') ||
+	    strcmp(ifname, ".") == 0 || strcmp(ifname, "..") == 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	path_length = snprintf(path, sizeof(path),
+			       "/proc/sys/net/ipv6/conf/%s/disable_ipv6",
+			       ifname);
+	if (path_length < 0) {
+		errno = EIO;
+		return EIO;
+	}
+	if (path_length >= (int)sizeof(path)) {
+		errno = ENAMETOOLONG;
+		return ENAMETOOLONG;
+	}
+
+	fd = open(path, O_RDONLY);
+	if (fd < 0)
+		return errno > 0 ? errno : EIO;
+
+	do {
+		errno = 0;
+		bytes_read = read(fd, buffer, sizeof(buffer) - 1);
+	} while (bytes_read < 0 && errno == EINTR);
+	if (bytes_read < 0)
+		status = errno > 0 ? errno : EIO;
+	else if (bytes_read == 0 ||
+		 bytes_read >= (ssize_t)(sizeof(buffer) - 1))
+		status = EIO;
+	if (close(fd) != 0 && status == 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	buffer[bytes_read] = '\0';
+	errno = 0;
+	value = strtol(buffer, &end, 10);
+	if (errno != 0 || end == buffer || value < 0 || value > 1) {
+		status = EINVAL;
+	} else {
+		while (*end && isspace((unsigned char)*end))
+			++end;
+		if (*end)
+			status = EINVAL;
+	}
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	*disable_ipv6 = (int)value;
+	errno = 0;
+	return 0;
+}
+#endif
+
 static int
 config_soft_bridge_lan(int switch_bridge_mode)
 {
@@ -1781,6 +1851,10 @@ config_soft_bridge_lan(int switch_bridge_mode)
 	int ret, saved_errno, cleanup_ret;
 #if defined (USE_IPV6)
 	const char *ipv6_ifnames[1];
+	int ipv6_disable_state[1] = { 0 };
+	int ipv6_state_snapshot_valid = 0;
+	int ipv6_disable_attempted = 0;
+	int ipv6_vlan_removed = 0;
 #endif
 	int bridge_mode, bridge_enabled, vlan_flags, vlan_exists, vlan_was_up;
 	int vlan_created = 0;
@@ -1825,6 +1899,9 @@ config_soft_bridge_lan(int switch_bridge_mode)
 	bridge_enabled = bridge_mode != SWAPI_WAN_BRIDGE_DISABLE;
 	lan_hwaddr = bridge_enabled ? snapshot.lan_hwaddr : "";
 	snprintf(lan_ifname, sizeof(lan_ifname), "%s.%d", IFNAME_MAC, 1);
+#if defined (USE_IPV6)
+	ipv6_ifnames[0] = lan_ifname;
+#endif
 
 	/*
 	 * Snapshot the VLAN before changing it.  The tracked creator publishes
@@ -1849,7 +1926,19 @@ config_soft_bridge_lan(int switch_bridge_mode)
 		if (ret != 0)
 			goto rollback;
 #if defined (USE_IPV6)
-		ipv6_ifnames[0] = lan_ifname;
+		ret = bridge_ipv6_snapshot_disable_state(
+			ipv6_ifnames, 1, bridge_ipv6_read_disable_state,
+			ipv6_disable_state);
+		if (ret != 0) {
+			logmessage(LOGNAME,
+				   "LAN bridge cannot snapshot IPv6 state on %s (status=%d)",
+				   lan_ifname, ret);
+			errno = ret;
+			goto rollback;
+		}
+		ipv6_state_snapshot_valid = 1;
+		/* A failed write may still have changed the kernel sysctl. */
+		ipv6_disable_attempted = 1;
 		ret = bridge_ipv6_disable_interfaces(ipv6_ifnames, 1, control_if_ipv6);
 		if (ret != 0) {
 			logmessage(LOGNAME,
@@ -1938,6 +2027,11 @@ rollback:
 			if (cleanup_ret != 0)
 				logmessage(LOGNAME, "LAN bridge rollback could not remove new VLAN %s (status=%d)",
 					   lan_ifname, cleanup_ret);
+			else {
+#if defined (USE_IPV6)
+				ipv6_vlan_removed = 1;
+#endif
+			}
 		} else if (bridge_rollback_can_restore_interface(vlan_exists,
 								 vlan_state_safe)) {
 			cleanup_ret = vlan_was_up ?
@@ -1947,6 +2041,29 @@ rollback:
 				logmessage(LOGNAME, "LAN bridge rollback could not restore VLAN %s state (status=%d)",
 					   lan_ifname, cleanup_ret);
 		}
+#if defined (USE_IPV6)
+		/*
+		 * Restore the original sysctl after membership rollback. If the
+		 * VLAN is still ambiguously attached, keep IPv6 disabled rather
+		 * than re-enable it on an unverified bridge member.
+		 */
+		if (ipv6_disable_attempted && ipv6_state_snapshot_valid &&
+		    !ipv6_vlan_removed) {
+			if (vlan_state_safe) {
+				cleanup_ret = bridge_ipv6_restore_disable_state(
+					ipv6_ifnames, 1, ipv6_disable_state,
+					control_if_ipv6);
+				if (cleanup_ret != 0)
+					logmessage(LOGNAME,
+						   "LAN bridge rollback could not restore IPv6 disable state on %s (status=%d)",
+						   lan_ifname, cleanup_ret);
+			} else {
+				logmessage(LOGNAME,
+					   "LAN bridge rollback keeps IPv6 disabled on %s because VLAN membership is not verified",
+					   lan_ifname);
+			}
+		}
+#endif
 	} else {
 		/*
 		 * On the reverse transition, remove only the physical membership

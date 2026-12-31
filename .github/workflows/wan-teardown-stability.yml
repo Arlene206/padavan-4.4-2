@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/bridge_ipv6_policy.h"
+      - "trunk/user/rc/src/tests/bridge_ipv6_policy.c"
       - "trunk/user/rc/src/auth.c"
       - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/rc.h"
@@ -27,6 +29,8 @@ on:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/bridge_ipv6_policy.h"
+      - "trunk/user/rc/src/tests/bridge_ipv6_policy.c"
       - "trunk/user/rc/src/auth.c"
       - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/rc.h"
@@ -76,6 +80,11 @@ jobs:
             trunk/user/rc/src/tests/lan_addr6_reload_policy.c \
             -o /tmp/lan-addr6-reload-policy
           /tmp/lan-addr6-reload-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/bridge_ipv6_policy.c \
+            -o /tmp/bridge-ipv6-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/bridge-ipv6-policy
           python3 - <<'PY'
           from pathlib import Path
 
@@ -735,6 +744,8 @@ jobs:
           paths = (
               ".github/workflows/wan-teardown-stability.yml",
               "trunk/user/rc/src/net_wan.c",
+              "trunk/user/rc/src/bridge_ipv6_policy.h",
+              "trunk/user/rc/src/tests/bridge_ipv6_policy.c",
               "trunk/user/rc/src/net_lan6.c",
               "trunk/user/rc/src/lan_addr6_reload_policy.h",
               "trunk/user/rc/src/tests/lan_addr6_reload_policy.c",
@@ -801,4 +812,65 @@ jobs:
           ):
               assert name in test
           print("WAN existing-bridge rollback fail-closed contract: PASS")
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src")
+          source = (rc / "net_wan.c").read_text()
+          policy = (rc / "bridge_ipv6_policy.h").read_text()
+          test = (rc / "tests/bridge_ipv6_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError(f"unterminated function: {signature}")
+
+          lan = function_body(source, "config_soft_bridge_lan(int switch_bridge_mode)")
+          compact = "".join(lan.split())
+          snapshot = compact.index(
+              "bridge_ipv6_snapshot_disable_state(ipv6_ifnames,1,bridge_ipv6_read_disable_state,ipv6_disable_state)"
+          )
+          snapshot_valid = compact.index("ipv6_state_snapshot_valid=1;", snapshot)
+          disable_attempt = compact.index("ipv6_disable_attempted=1;", snapshot_valid)
+          disable = compact.index(
+              "bridge_ipv6_disable_interfaces(ipv6_ifnames,1,control_if_ipv6);",
+              disable_attempt,
+          )
+          rollback = compact.index("rollback:", disable)
+          restore_guard = compact.index(
+              "if(ipv6_disable_attempted&&ipv6_state_snapshot_valid&&!ipv6_vlan_removed){",
+              rollback,
+          )
+          restore_safe = compact.index("if(vlan_state_safe){", restore_guard)
+          restore = compact.index(
+              "bridge_ipv6_restore_disable_state(ipv6_ifnames,1,ipv6_disable_state,control_if_ipv6);",
+              restore_safe,
+          )
+          assert snapshot < snapshot_valid < disable_attempt < disable < rollback
+          assert rollback < restore_guard < restore_safe < restore
+          assert "ipv6_vlan_removed=1;" in compact
+          assert "keeps IPv6 disabled on" in lan
+          assert "return 0;" in function_body(
+              source, "bridge_ipv6_read_disable_state(const char *ifname, int *disable_ipv6)"
+          )
+          assert "bridge_ipv6_snapshot_disable_state" in policy
+          assert "bridge_ipv6_restore_disable_state" in policy
+          for case in (
+              "test_snapshot_and_restore_preserve_prior_states",
+              "test_snapshot_stops_when_state_read_fails",
+              "test_snapshot_rejects_non_boolean_kernel_value",
+              "test_restore_stops_at_first_failed_write",
+              "test_restore_validates_all_states_before_writes",
+          ):
+              assert case in test, f"missing bridge IPv6 regression: {case}"
+          print("LAN bridge IPv6 sysctl rollback contract: PASS")
           PY
