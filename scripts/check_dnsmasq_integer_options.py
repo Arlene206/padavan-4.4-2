@@ -28,11 +28,10 @@ def function_body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
-reader = function_body(
-    SERVICES, "dnsmasq_read_integer_range_option(const char *param_name")
-assert "nvram_get_checked(param_name, &text)" in reader
-assert "dnsmasq_nvram_integer_range_status(" in reader
-assert "errno = status;" in reader
+# These wrappers became redundant when all generated DHCP integer
+# options moved into the coherent LAN/DHCP NVRAM snapshot.
+assert "dnsmasq_read_integer_range_option(" not in SERVICES
+assert "dnsmasq_read_integer_boolean_option(" not in SERVICES
 
 prepare = function_body(
     SERVICES, "prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)")

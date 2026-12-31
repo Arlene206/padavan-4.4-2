@@ -1,3 +1,9 @@
+## 2026-12-31 20:55 UTC+8 — remove obsolete DNSMasq per-key integer readers
+
+- Parent main SHA: `91684d85af6b1f8541ae35c7d315d03b73d7dc3c`. The WINS/VLMCSD transactional selector snapshot is committed as `91684d85af6b1f8541ae35c7d315d03b73d7dc3c`; its exact-head DNSMasq lifecycle, NVRAM boundary, XY-C1 and AI handoff runs were still pending/in progress at last check. WAN-route run `52967198977` passed.
+- Source review found the old static `dnsmasq_read_integer_range_option()` and feature-guarded `dnsmasq_read_integer_boolean_option()` now had definition-only references after the DHCP lease, VLMCSD and WINS values moved into the snapshot. Removed those unused wrappers to avoid stale code and unused-static-function warnings; the checked integer policies remain used inside the snapshot helper.
+- Updated `check_dnsmasq_integer_options.py` to require the obsolete wrappers to remain absent. This is a small cleanup follow-up; it does not alter snapshot parsing or defaults. Exact-head Actions for this cleanup SHA must be checked. Local compiler unavailable; no local test result. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 20:48 UTC+8 — snapshot feature-gated DNSMasq DHCP selectors
 
 - Parent main SHA: `6777b9c5e39d5a201b172474b2e1738ddce77b7d`. The preceding WAN-route checker repair (`6777b9c5e39d5a201b172474b2e1738ddce77b7d`) passed exact-head WAN-route run `52965848652` and AI handoff run `52965848691`. XY-C1 run `52965848757` remained in progress at the last observed status; no final result is claimed.

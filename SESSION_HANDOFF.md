@@ -1,10 +1,9 @@
-## 2026-12-31 — latest continuation: unify DNSMasq WINS/VLMCSD selector snapshot
+## 2026-12-31 — latest continuation: remove unused DNSMasq integer-reader wrappers
 
-- Parent main SHA: `6777b9c5e39d5a201b172474b2e1738ddce77b7d`. The last source-contract repair on this parent passed WAN-route run `52965848652` and AI handoff run `52965848691`; XY-C1 run `52965848757` was still in progress at last observation. The DHCPv6 startup snapshot is already implemented and should not be repeated.
-- Concrete generation split: `wins_enable` and `vlmcsd_enable` were fetched after `dnsmasq_dhcp_config_nvram_snapshot_read()` had closed its transaction. This slice moves both into the DHCP/LAN transaction. WINS stays lazy when a valid snapshotted WINS IPv4 value makes its flag unnecessary; VLMCSD stays conditional on DHCP being enabled.
-- The code, three host regressions, integer-option checker, rollback checker, workflow inline contract, `dev_log.md`, and this handoff are prepared as one complete tree and one atomic commit. On commit, check exact-head DNSMasq lifecycle, AI-handoff, WAN-route and XY-C1 runs; no unverified CI claims.
-- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
-- After exact-head verification, inspect whether the IPv4 LAN/DHCP and IPv6 RA/DHCPv6 snapshots can safely share one transaction without changing failure or compatibility semantics. If this requires broad architectural changes, leave separate snapshots and proceed to another isolated P1/P2 defect. Local compiler and physical router L4 are not available here.
+- Parent SHA: `91684d85af6b1f8541ae35c7d315d03b73d7dc3c`, after WINS/VLMCSD selector reads were added to the single LAN/DHCP NVRAM snapshot. Review found both static per-key integer readers were now definition-only; remove them and pin their absence in the DNSMasq integer checker. Integer parse/validation remains in the snapshot policy helpers.
+- Previous SHA `91684d85af6b1f8541ae35c7d315d03b73d7dc3c`: WAN-route run `52967198977` PASS; DNSMasq lifecycle `52967199031`, NVRAM transaction audit `52967199117`, XY-C1 `52967199008`, and AI handoff `52967199020` were pending/in progress at last check. Don't infer results.
+- This cleanup changes services source and its checker only, plus log/handoff. Verify exact-head Actions for the new commit, then continue the IPv4/IPv6 snapshot transaction-boundary review. Local C compiler and physical router L4 unavailable.
+- Frozen backup branch remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it. PR #1 remains closed/unmerged.
 
 ## 2026-12-31 — latest continuation: fix rollback checker after unified IPv4 policy snapshot
 

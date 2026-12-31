@@ -976,59 +976,6 @@ dnsmasq_read_boolean_option(const char *param_name, int *enabled)
 }
 
 static int
-dnsmasq_read_integer_range_option(const char *param_name, int missing_value,
-				  int minimum, int maximum, int *value)
-{
-	char *text = NULL;
-	int api_result, saved_errno, status;
-
-	if (!param_name || !param_name[0] || !value || minimum > maximum) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-	errno = 0;
-	api_result = nvram_get_checked(param_name, &text);
-	saved_errno = errno;
-	status = dnsmasq_nvram_integer_range_status(
-		api_result, saved_errno, text, missing_value,
-		minimum, maximum, value);
-	if (status != 0) {
-		logmessage(LOGNAME,
-			   "cannot read or validate DNSMasq integer option '%s'; preserving last-known-good configuration (errno=%d)",
-			   param_name, status);
-		errno = status;
-	}
-	return status;
-}
-
-#if defined(APP_SMBD) || defined(APP_NMBD)
-static int
-dnsmasq_read_integer_boolean_option(const char *param_name, int *enabled)
-{
-	char *value = NULL;
-	int api_result, saved_errno, status;
-
-	if (!param_name || !param_name[0] || !enabled) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-
-	errno = 0;
-	api_result = nvram_get_checked(param_name, &value);
-	saved_errno = errno;
-	status = dnsmasq_nvram_integer_boolean_status(api_result, saved_errno,
-						       value, 0, enabled);
-	if (status != 0) {
-		logmessage(LOGNAME,
-			   "cannot read integer DNSMasq option '%s'; preserving last-known-good configuration (errno=%d)",
-			   param_name, status);
-		errno = status;
-	}
-	return status;
-}
-#endif
-
-static int
 dnsmasq_read_string_option(const char *param_name, const char *missing_value,
 			   char *destination, size_t destination_size)
 {
