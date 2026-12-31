@@ -1038,12 +1038,19 @@ assert "xupnpd_nvram_settings_snapshot_read(" in xupnpd_snapshot_reader
 assert "net_nvram_transaction_begin" in xupnpd_snapshot_reader
 assert "net_nvram_transaction_get" in xupnpd_snapshot_reader
 assert "net_nvram_transaction_end" in xupnpd_snapshot_reader
-xupnpd_settings_snapshot = xupnpd_start.index(
-    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings)"
+xupnpd_start_compact = "".join(xupnpd_start.split())
+xupnpd_initial_snapshot = xupnpd_start_compact.index(
+    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings,0)"
+)
+xupnpd_full_snapshot = xupnpd_start_compact.index(
+    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings,1)"
 )
 xupnpd_disabled_gate = xupnpd_start.index("if (!xport_enabled)")
 xupnpd_listener_gate = xupnpd_start.index(
     'services_protected_listener_start_status("XUPnPD")'
+)
+xupnpd_interface_gate = xupnpd_start.index(
+    "if (!xupnpd_config_valid_interface(wan_ifname))"
 )
 xupnpd_process_preflight = xupnpd_start.index(
     "xupnpd_process_presence(NULL, &scan_error)"
@@ -1053,9 +1060,15 @@ xupnpd_binary_check = xupnpd_start.index(
 )
 xupnpd_binary_absent = xupnpd_start.index("if (!binary_supported)", xupnpd_binary_check)
 assert (
-    xupnpd_settings_snapshot < xupnpd_disabled_gate < xupnpd_listener_gate
-    < xupnpd_process_preflight < xupnpd_binary_check < xupnpd_binary_absent
+    xupnpd_initial_snapshot < xupnpd_disabled_gate < xupnpd_listener_gate
+    < xupnpd_interface_gate < xupnpd_process_preflight
+    < xupnpd_binary_check < xupnpd_binary_absent < xupnpd_full_snapshot
 )
+assert xupnpd_start_compact.index(
+    "memcpy(lan_addr,nvram_settings.lan_addr,sizeof(lan_addr))"
+) > xupnpd_full_snapshot
+assert xupnpd_start_compact.index("udpxy_port=nvram_settings.udpxy_port;") > xupnpd_full_snapshot
+assert xupnpd_start_compact.index("udpxy_enabled=nvram_settings.udpxy_enabled;") > xupnpd_full_snapshot
 assert "xupnpd_config_valid_interface(wan_ifname)" in xupnpd_start
 assert "memcpy(lan_addr, nvram_settings.lan_addr, sizeof(lan_addr))" in xupnpd_start
 assert "udpxy_port = nvram_settings.udpxy_port;" in xupnpd_start
@@ -1075,6 +1088,8 @@ for marker in (
 for marker in (
     "test_all_launch_values_use_one_generation",
     "test_disabled_service_skips_unrelated_settings",
+    "test_port_only_preflight_skips_launch_configuration",
+    "test_second_snapshot_pins_generation_after_preflight",
     "test_missing_udp_settings_preserve_legacy_defaults",
     "test_each_required_read_failure_closes_and_invalidates",
     "test_invalid_address_ports_and_boolean_fail_closed",
@@ -1114,23 +1129,18 @@ assert "int start_xupnpd(char *wan_ifname);" in rc_header
 assert "if (fp1 == NULL)" in xupnpd_start and "if (fp2 == NULL)" in xupnpd_start
 assert '#include "xupnpd_config_file.h"' in net_source
 assert "xupnpd_config_valid_interface(wan_ifname)" in xupnpd_start
-assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," in xupnpd_start
-assert '"lan_ipaddr_t"' in xupnpd_start
-assert "xupnpd_config_valid_ipv4(lan_addr)" in xupnpd_start
-lua_udpxy = xupnpd_start.split('else if (strstr(line, "cfg.udpxy_url="))', 1)[1].split('else if (strstr(line, "cfg.daemon")', 1)[0]
-assert '"udpxy_enable_x"' in lua_udpxy
-assert "rc_wan_nvram_parse_int_value(udpxy_port_text, &udpxy_port)" in lua_udpxy
-assert '"xupnpd_udpxy"' in lua_udpxy
-lua_udpxy_compact = " ".join(lua_udpxy.split())
-assert "xupnpd_config_boolean_status( udpxy_enable_text, &udpxy_enabled)" in lua_udpxy_compact
-assert 'strcmp(udpxy_enable_text, "1") == 0' not in lua_udpxy
-assert 'nvram_get_int("udpxy_enable_x")' not in lua_udpxy
-assert 'nvram_match("xupnpd_udpxy", "1")' not in lua_udpxy
-assert "cannot read IPTV proxy port while preparing xupnpd configuration" in lua_udpxy
-assert "invalid xupnpd IPTV proxy integration selector" in lua_udpxy
-assert lua_udpxy.index('"udpxy_enable_x"') < lua_udpxy.index("rc_wan_nvram_parse_int_value")
-assert lua_udpxy.index("rc_wan_nvram_parse_int_value") < lua_udpxy.index('"xupnpd_udpxy"')
-assert lua_udpxy.index('"xupnpd_udpxy"') < lua_udpxy.index("xupnpd_config_boolean_status")
+assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," not in xupnpd_start
+for key in ('"xupnpd_enable_x"', '"lan_ipaddr_t"', '"udpxy_enable_x"', '"xupnpd_udpxy"'):
+    assert key not in xupnpd_start
+assert "xupnpd_config_valid_ipv4(lan_addr)" not in xupnpd_start
+lua_udpxy = xupnpd_start.split(
+    'else if (strstr(line, "cfg.udpxy_url="))', 1
+)[1].split('else if (strstr(line, "cfg.daemon")', 1)[0]
+assert '"udpxy_enable_x"' not in lua_udpxy
+assert '"xupnpd_udpxy"' not in lua_udpxy
+assert "rc_wan_nvram_copy_value" not in lua_udpxy
+assert "if (udpxy_port > 1023 && udpxy_enabled)" in lua_udpxy
+assert "if (udpxy_port == 0)" in lua_udpxy
 assert 'nvram_safe_get("lan_ipaddr_t")' not in xupnpd_start
 xupnpd_start_compact = " ".join(xupnpd_start.split())
 assert "xupnpd_config_tempfile_open(common_path, common_stage, sizeof(common_stage))" in xupnpd_start_compact
