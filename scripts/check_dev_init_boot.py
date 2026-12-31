@@ -920,8 +920,21 @@ assert "st->st_rdev != expected_device" in switch_policy
 assert "test_accepts_expected_root_private_character_device" in switch_test
 assert "test_rejects_wrong_type_and_device_number" in switch_test
 assert "test_rejects_symlink_permissions_and_ownership" in switch_test
-assert "int status = rtl8367_node_status();" in router
-assert "int status = mtk_esw_node_status();" in router
+for probe in ("rtl8367_node_status", "mtk_esw_node_status"):
+    probe_assignment = "status = " + probe + "();"
+    probe_at = router.index(probe_assignment)
+    status_declaration_at = router.rfind("int status;", 0, probe_at)
+    errno_reset_at = router.rfind("errno = 0;", 0, probe_at)
+    assert status_declaration_at >= 0
+    assert status_declaration_at < errno_reset_at < probe_at
+    assert not router[errno_reset_at + len("errno = 0;"):probe_at].strip()
+    probe_return_at = router.index("return INIT_ROUTER_RESULT_FATAL;", probe_at)
+    probe_failure = "".join(router[probe_at:probe_return_at].split())
+    assert (
+        "if(status!=0){intstatus_errno=rc_service_start_status_errno(status,errno);"
+        "logmessage(LOGNAME," in probe_failure
+        and "rc_service_lifecycle_restore_errno(status_errno);" in probe_failure
+    )
 assert "RTL8367 device node unavailable or unsafe" in router
 assert "MediaTek switch device node unavailable or unsafe" in router
 assert router.count("return INIT_ROUTER_RESULT_FATAL;") >= 2

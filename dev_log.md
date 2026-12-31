@@ -1,3 +1,10 @@
+## 2026-12-31 — Update boot checker for errno-safe switch preflight
+
+- Parent main SHA: `3cfe806ca44d4d9cccb2b60938147623c34c6c3d`. Process inventory/lifecycle run #52887553811 failed in `scripts/check_dev_init_boot.py`, not in the process inventory runtime tests. The source-contract checker still required `int status = rtl8367_node_status();` and the equivalent MediaTek declaration, while the committed P1 preflight fix now deliberately declares first, clears errno immediately before the call, and restores the normalized failure errno after logging.
+- Replaced the stale initializer-shape assertions with source checks for declaration-before-statement GNU89 order, isolated errno reset, one probe call, and failure-path errno restoration. Production source is unchanged.
+- No local execution of this checker is claimed in this remote GitHub-only workspace. Exact-head Process lifecycle Actions must rerun this source contract; previous SHA `66323cf546e76e009eda2b2d44d7d833783f6393` remains FAIL until a new passing exact-head run completes.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Retry networkmap refresh after any target disappears
 
 - Parent main SHA: `66323cf546e76e009eda2b2d44d7d833783f6393`. `networkmap_signal_snapshot()` previously returned success when one captured daemon returned `ESRCH` (or disappeared during second validation) as long as another captured daemon accepted SIGUSR1. The caller only performs its bounded full-inventory rescan on `ESRCH`, so a replacement generation could be omitted from an otherwise successful refresh.
