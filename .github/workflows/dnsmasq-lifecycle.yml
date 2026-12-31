@@ -1022,8 +1022,17 @@ jobs:
           assert "value_length >= destination_size" in Path("trunk/user/rc/src/dnsmasq_nvram_option_policy.h").read_text()
           assert "test_checked_string_option_and_output_preservation" in dnsmasq_nvram_test
           wins_snapshot_read = "dnsmasq_dhcp_config_nvram_snapshot_read("
+          startup_snapshot_read = "dnsmasq_startup_nvram_snapshot_read("
           assert wins_snapshot_read in prepare
-          wins_snapshot_read_at = prepare.index(wins_snapshot_read)
+          assert startup_snapshot_read in prepare
+          wins_snapshot_read_at = min(
+              prepare.index(wins_snapshot_read),
+              prepare.index(startup_snapshot_read))
+          assert "dhcp6_service_names" in prepare
+          assert "dhcp6_status = dnsmasq_dhcp6_startup_nvram_snapshot_read(" not in prepare
+          assert prepare.index("radv_enabled = dhcp6_snapshot.radv_enabled") > prepare.index(startup_snapshot_read)
+          assert prepare.index("dhcp6_mode = dhcp6_snapshot.dhcp6_mode") > prepare.index(startup_snapshot_read)
+          assert prepare.index("dhcp6_irt = dhcp6_snapshot.irt") > prepare.index(startup_snapshot_read)
           assert "wins = dhcp_nvram_snapshot.dhcp_wins;" in prepare
           assert "wins_enabled = dhcp_nvram_snapshot.wins_enabled;" in prepare
           assert "vlmcsd_mode = dhcp_nvram_snapshot.vlmcsd_mode;" in prepare

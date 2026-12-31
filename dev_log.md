@@ -1,3 +1,9 @@
+## 2026-12-31 21:31 UTC+8 — align DNSMasq rollback checks with combined startup snapshot
+
+- Parent main SHA: `5c4541bcfebf048ab43c69be80ce60cc911dbf4d`. The combined IPv4/IPv6 snapshot C regression compiled and ran successfully in DNSMasq lifecycle run `52968418005` through step 10; exact failure was only stale checker step 11 in `scripts/check_dnsmasq_start_rollback.py` (line 463 looked for removed `dnsmasq_dhcp6_startup_nvram_snapshot_read()`, producing `ValueError: substring not found`). This is a checker contract mismatch, not a C regression.
+- Updated rollback and workflow source contracts to require `dnsmasq_startup_nvram_snapshot_read()`, its error gate before config staging, DHCPv6 snapshot field consumption, and absence of the old separate IPv6 transaction. Preserved the IPv4-only fallback check.
+- This checker-only repair is `THIS COMMIT`; verify exact-head DNSMasq lifecycle, WAN-route, NVRAM boundary, AI handoff and XY-C1 runs. At the last poll, WAN-route and NVRAM boundary were still in progress. Physical router L4 NOT VERIFIED.
+
 ## 2026-12-31 21:20 UTC+8 — unify IPv4/IPv6 DNSMasq startup NVRAM snapshot
 
 - Parent main SHA: `7fe9b424460ff6ea68775e608d10b6b26cf68cb6`. WINS/VLMCSD selector capture commit `91684d85af6b1f8541ae35c7d315d03b73d7dc3c` passed DNSMasq lifecycle and AI-handoff checks; WAN-route and its route checker passed on `7fe9b424460ff6ea68775e608d10b6b26cf68cb6`. XY-C1 and NVRAM transaction boundary results were still pending at last poll.

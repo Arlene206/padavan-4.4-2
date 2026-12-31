@@ -1,10 +1,9 @@
-## 2026-12-31 — latest continuation: unify DNSMasq IPv4 and IPv6 startup snapshot
+## 2026-12-31 — latest continuation: repair DNSMasq checker for combined snapshot
 
-- Parent SHA: `7fe9b424460ff6ea68775e608d10b6b26cf68cb6`. The WINS/VLMCSD snapshot commit `91684d85af6b1f8541ae35c7d315d03b73d7dc3c` passed DNSMasq lifecycle and AI handoff. Its WAN-route follow-up on `7fe9b424460ff6ea68775e608d10b6b26cf68cb6` passed. XY-C1 and NVRAM transaction boundary were pending at last observation; do not infer final results.
-- Concrete generation race: IPv4 DHCP/LAN and IPv6 RA/DHCPv6 values were captured in separate transactions within the same DNSMasq startup. This slice introduces a combined helper that opens one transaction, invokes both readers in caller-owned mode, closes once and clears both snapshots on any failure. IPv4-only and AP-mode compatibility paths are retained.
-- Added combined host tests and updated WAN-route source assertions. New changes are `THIS COMMIT`; inspect exact-head DNSMasq lifecycle, WAN route, AI handoff, NVRAM boundary and XY-C1 Actions. No local compiler or physical router L4.
-- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
-- After verification, continue global P1/P2 regression work; do not redo completed DHCPv6 lifetime, DHCPv6 startup snapshot, or WINS/VLMCSD selector snapshot tasks.
+- Parent main SHA: `5c4541bcfebf048ab43c69be80ce60cc911dbf4d`. Combined IPv4/IPv6 startup snapshot commit `5c4541bcfebf048ab43c69be80ce60cc911dbf4d` ran the DNSMasq DHCP option C regression successfully. DNSMasq lifecycle run `52968418005` failed only in source-contract step 11: rollback checker line 463 still searched for the removed standalone DHCPv6 startup call. Log ended with `ValueError: substring not found`; all prior steps, including host regression builds/runs, passed.
+- `THIS COMMIT` updates rollback and lifecycle workflow assertions to require the unified startup snapshot and its pre-stage error gate, assert DHCPv6 fields are consumed from that snapshot, and prohibit the obsolete separate DHCPv6 read. The IPv4-only fallback remains contract-checked.
+- Next: verify this exact commit's DNSMasq lifecycle and all other exact-head Actions. At last poll WAN-route and NVRAM transaction audit on parent were in progress; recheck them. Then inspect any new real failures. Router hardware L4 NOT VERIFIED.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 closed/unmerged.
 
 ## 2026-12-31 — latest continuation: fix rollback checker after unified IPv4 policy snapshot
 

@@ -389,7 +389,13 @@ for local_name, option_name, helper in (
 ):
     assert local_name + " = dhcp_nvram_snapshot." + local_name in prepare
     assert helper + '("' + option_name + '"' not in prepare
-first_option = prepare.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
+startup_snapshot_calls = [
+    prepare.find("dnsmasq_startup_nvram_snapshot_read("),
+    prepare.find("dnsmasq_dhcp_config_nvram_snapshot_read("),
+]
+startup_snapshot_calls = [index for index in startup_snapshot_calls if index >= 0]
+assert startup_snapshot_calls, "missing checked DNSMasq startup snapshot"
+first_option = min(startup_snapshot_calls)
 assert first_option < min(snapshot_assignments)
 for side_effect in (
     "dnsmasq_dhcp_range_store_nvram_pair(",
@@ -453,17 +459,22 @@ assert "int is_dhcpd_enabled_status(int is_ap_mode, int *enabled);" in RC_H
 assert "i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;" in prepare
 assert "is_dhcpd_enabled_status(" not in prepare
 assert "is_dhcpd_enabled(is_ap_mode)" not in prepare
-dhcp_string_snapshot = prepare.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
-fill_static = prepare.index("fill_static_ethers(ipaddr, netmask)")
-assert dhcp_string_snapshot < fill_static
+dhcp_snapshot_calls = [
+    prepare.find("dnsmasq_startup_nvram_snapshot_read("),
+    prepare.find("dnsmasq_dhcp_config_nvram_snapshot_read("),
+]
+dhcp_snapshot_calls = [index for index in dhcp_snapshot_calls if index >= 0]
+assert min(dhcp_snapshot_calls) < prepare.index("fill_static_ethers(ipaddr, netmask)")
 assert 'dnsmasq_read_string_option("dhcp_wins_x"' not in prepare
 assert "dhcp_nvram_snapshot.dhcp_wins" in prepare
 
-# Service type, RA, DHCPv6 mode, IRT and options share one pre-stage snapshot.
-v6_snapshot = prepare.index("dnsmasq_dhcp6_startup_nvram_snapshot_read(")
-v6_error = prepare.index("if (dhcp6_status != 0)", v6_snapshot)
+# IPv4 DHCP/LAN and IPv6 RA/DHCPv6 values share one pre-stage NVRAM
+# transaction on IPv6 builds; IPv4-only builds use the standalone reader.
+startup_snapshot = prepare.index("dnsmasq_startup_nvram_snapshot_read(")
+startup_error = prepare.index("if (option_status != 0)", startup_snapshot)
 v6_open = prepare.index("dnsmasq_file_open(config_path)")
-assert v6_snapshot < v6_error < v6_open
+assert startup_snapshot < startup_error < v6_open
+assert "dhcp6_status = dnsmasq_dhcp6_startup_nvram_snapshot_read(" not in prepare
 for getter in (
     "get_lan_radv_enabled_status(&radv_enabled)",
     "get_lan_dhcp6s_mode_status(&dhcp6_mode)",
