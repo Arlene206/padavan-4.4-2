@@ -592,7 +592,7 @@ exit "${MOCK_SLEEP_STATUS:-0}"
         assert len(starts.read_text().splitlines()) == starts_before, (
             "vlmcsd restart launched after stop postcondition failed"
         )
-        assert "restart aborted" in log.read_text()
+        assert "restart aborted" in log.read_text().lower()
         assert signal_log.read_text().splitlines() == ["TERM:123", "KILL:123"]
 
 

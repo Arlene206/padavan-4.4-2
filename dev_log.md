@@ -1,3 +1,8 @@
+## 2026-12-31 — make VLMCSd restart log assertion case-insensitive
+
+- Exact-SHA fail-closed Process run #52978914980 reached the final optional-daemon checker after all preceding regressions passed. It failed only because the new production message starts with `Restart aborted` while an older source contract searched lowercase text. Updated the log check to normalize case; runtime behavior unchanged.
+- Iperf3 process lifecycle #52978914792, Process lifecycle inventory #52978914804 and AI handoff #52978914763 passed on parent `06fd1a351fbccdd55fce090eb5acf4c53215ce83`.
+
 ## 2026-12-31 — align restart source contracts and export Iperf3 test root
 
 - Exact-SHA Process run on `be5bab27c5b3b6f1de133cf1f940f42eec40275b` exposed stale source assertions expecting split VLMCSd/iperf3 stop/start. Updated the checker to require the new single-script restart action for both.
