@@ -15,6 +15,7 @@ on:
       - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ccp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ecp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/Makefile"
       - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
@@ -43,6 +44,7 @@ on:
       - "trunk/user/xl2tpd/src/file.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/options.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/ccp.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/ecp.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/Makefile"
       - "trunk/user/pppd/ppp-2.4.7/pppd/upap.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/auth.c"
@@ -88,6 +90,7 @@ jobs:
           pppd_upap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/upap.c")
           pppd_auth = read_source("trunk/user/pppd/ppp-2.4.7/pppd/auth.c")
           pppd_ccp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ccp.c")
+          pppd_ecp = read_source("trunk/user/pppd/ppp-2.4.7/pppd/ecp.c")
           pppd_makefile = read_source("trunk/user/pppd/ppp-2.4.7/pppd/Makefile")
           pppd_chap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/chap-new.c")
           pppd_eap = read_source("trunk/user/pppd/ppp-2.4.7/pppd/eap.c")
@@ -200,6 +203,14 @@ jobs:
               assert re.search(r'\{\s*"' + re.escape(option) + r'"\s*,\s*o_bool\s*,', pppd_ccp)
               assert f'ppp_option_text_reject_option(out, "{option}")' in policy
           assert "test_custom_text_cannot_override_rc_selected_ccp_encryption" in ppp_policy_test
+          for option in ("noecp", "-ecp"):
+              assert ('{ "' + option + '", o_bool, &ecp_protent.enabled_flag,' in pppd_ecp)
+              assert ('ppp_option_text_reject_option(out, "' + option + '")') in policy
+          assert "test_custom_text_cannot_disable_rc_selected_ecp" in ppp_policy_test
+          assert "&ecp_protent" in pppd_main
+          ecp_protent = pppd_ecp[pppd_ecp.index("struct protent ecp_protent = {"):]
+          assert "NULL, /* ecp_input, */" in ecp_protent
+          assert '\n    0,\n    "ECP",' in ecp_protent
           assert "if (explicit_remote || (remote_name[0] != 0 && rname[0] == 0))" in pppd_chap
           assert "get_secret(0, cs->name, rname, secret, &secret_len, 0)" in pppd_chap
           assert "if (explicit_remote ||" in pppd_eap

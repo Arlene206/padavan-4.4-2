@@ -1,3 +1,10 @@
+## 2026-12-30 — Keep PPP ECP disable aliases RC-owned
+
+- Source review of bundled pppd found the ECP option table was not yet covered by the custom-text policy: `noecp` and `-ecp` both write `ecp_protent.enabled_flag`. The protocol is currently shipped as an inert stub (`enabled_flag` 0 and NULL negotiation callbacks), so this is a preventive/future-enable guard, not a claim of an active ECP downgrade path.
+- Reject both aliases at the shared WAN/VPN custom-text boundary; add GNU89 token regressions for direct, embedded and quote-fragment forms while preserving comment text. Extend the focused workflow's push and pull_request path filters and source contract to track the actual `ecp.c` option table and protocol registration.
+- Parent main SHA: `6e8c83cbb12b2770682ed27e2fc38781f94fc072`. Exact-head PPP policy and dependent Actions are pending publication; no local compiler, firmware cross-build, or physical-router test is claimed.
+- Paths: `trunk/user/rc/src/ppp_option_value_policy.h`, `trunk/user/rc/src/tests/ppp_option_value_policy.c`, `.github/workflows/ppp-option-value-policy.yml`.
+
 ## 2026-12-30 — Reconcile exact-head CI and close verified P1 slices
 
 - Main `32174ea95132f48df02b0b0fc2f07d310108a044`: exact push Actions 8/8 PASS, including AI handoff docs #52844045052. This fixes the earlier #52842209809 128-KiB roadmap guard failure; current roadmap is checked below the 131,072-byte limit. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

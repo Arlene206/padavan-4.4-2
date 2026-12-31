@@ -449,7 +449,9 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	 * CHAP file opened for authentication (including @/path indirection).
 	 * remotename can select a different peer-specific CHAP secret. CCP controls
 	 * can disable MPPE, weaken its key-size/state policy, or enable MPPC; keep
-	 * those transport-security settings RC-owned. Custom text
+	 * those transport-security settings RC-owned. ECP disable aliases are also
+	 * reserved so future ECP enablement cannot be silently disabled by custom text.
+	 * Custom text
 	 * must not replace RC-owned username/password or local/remote auth identity.
 	 * Recursive includes, plugin loads and user set/unset directives bypass the
 	 * audited model or execute privileged code outside it.
@@ -498,6 +500,8 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "+mppc") != 0 ||
 	    ppp_option_text_reject_option(out, "nomppc") != 0 ||
 	    ppp_option_text_reject_option(out, "-mppc") != 0 ||
+	    ppp_option_text_reject_option(out, "noecp") != 0 ||
+	    ppp_option_text_reject_option(out, "-ecp") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_server") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_client") != 0 ||
 	    ppp_option_text_reject_option(out, "pptp_sock") != 0 ||

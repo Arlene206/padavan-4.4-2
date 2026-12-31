@@ -416,6 +416,32 @@ test_custom_text_cannot_override_rc_selected_ccp_encryption(void)
 }
 
 static void
+test_custom_text_cannot_disable_rc_selected_ecp(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"noecp",
+		"-ecp",
+		"debug noecp",
+		"debug no\"ecp\""
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\0');
+	}
+
+	/* Mentioning ECP disable aliases in comments is harmless. */
+	assert(ppp_option_text_escape(
+		"debug # noecp and -ecp remain RC-owned\nlcp-echo-interval 15",
+		out, sizeof(out)) == 0);
+	assert(strcmp(out,
+		"debug # noecp and -ecp remain RC-owned\nlcp-echo-interval 15") == 0);
+}
+
+static void
 test_custom_text_cannot_enable_unrequested_peer_dns(void)
 {
 	char out[256];
@@ -842,6 +868,7 @@ main(void)
 	test_custom_text_cannot_override_rc_selected_authentication_credentials();
 	test_custom_text_cannot_enable_unrequested_peer_dns();
 	test_custom_text_cannot_override_rc_selected_ccp_encryption();
+	test_custom_text_cannot_disable_rc_selected_ecp();
 	test_custom_text_cannot_override_rc_selected_remote_auth_identity();
 	test_custom_text_keeps_backslash_escapes_inert();
 	test_custom_text_cannot_expose_pap_passwords();
