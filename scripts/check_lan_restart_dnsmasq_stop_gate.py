@@ -120,16 +120,30 @@ infosvr_stop = restart.index("infosvr_stop_status = stop_infosvr()")
 networkmap_stop = restart.index("networkmap_stop_status = stop_networkmap()")
 upnp_stop = restart.index("upnp_stop_status = stop_upnp()")
 assert logger_stop < lltd_stop < infosvr_stop < networkmap_stop < ancillary < upnp_stop
-for status_name, errno_name in (
-    ("logger_stop_status", "logger_stop_errno"),
-    ("lltd_stop_status", "lltd_stop_errno"),
-    ("infosvr_stop_status", "infosvr_stop_errno"),
-    ("networkmap_stop_status", "networkmap_stop_errno"),
+for status_name, stop_call, errno_capture in (
+    ("logger_stop_status", "stop_logger();", "logger_stop_errno = lan_restart_stop_errno("),
+    ("lltd_stop_status", "stop_lltd();", "lltd_stop_errno = lan_restart_stop_errno("),
+    ("infosvr_stop_status", "stop_infosvr();", "infosvr_stop_errno = lan_restart_stop_errno("),
+    ("networkmap_stop_status", "stop_networkmap();", "networkmap_stop_errno = lan_restart_stop_errno("),
+    ("upnp_stop_status", "stop_upnp();", "upnp_stop_errno = upnp_stop_status > 0 ?"),
+    ("dnsmasq_status", "stop_dns_dhcpd_locked();", "dnsmasq_stop_errno = errno > 0 ? errno : EIO;"),
 ):
-    status_pos = restart.index(status_name + " = stop_", logger_stop)
-    errno_pos = restart.index(errno_name + " = lan_restart_stop_errno(", status_pos)
-    record_pos = restart.index('lan_restart_record_status(&restart_status, "stop ', errno_pos)
-    assert status_pos < errno_pos < record_pos
+    status_pos = restart.index(status_name + " = " + stop_call)
+    reset_pos = restart.rfind("errno = 0;", 0, status_pos)
+    assert reset_pos >= 0, f"{status_name} must start with an isolated errno snapshot"
+    assert not restart[reset_pos + len("errno = 0;"):status_pos].strip(), (
+        f"{status_name} must clear stale errno immediately before its stop call"
+    )
+    errno_pos = restart.index(errno_capture, status_pos)
+    assert status_pos < errno_pos
+    if status_name in (
+        "logger_stop_status", "lltd_stop_status",
+        "infosvr_stop_status", "networkmap_stop_status",
+    ):
+        record_pos = restart.index(
+            'lan_restart_record_status(&restart_status, "stop ', errno_pos
+        )
+        assert errno_pos < record_pos
 assert '#include "lan_restart_policy.h"' in lan
 policy_header = read("trunk/user/rc/src/lan_restart_policy.h")
 assert "lan_restart_ancillary_stop_error" in policy_header

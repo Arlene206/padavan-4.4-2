@@ -3156,17 +3156,21 @@ full_restart_lan(void)
 	/* Record every status-bearing stop; continue safe teardown and preserve
 	 * the first error for PID 1's incomplete-notification accounting. */
 	if (log_remote) {
+		errno = 0;
 		logger_stop_status = stop_logger();
 		logger_stop_errno = lan_restart_stop_errno(logger_stop_status, errno);
 		lan_restart_record_status(&restart_status, "stop logger", logger_stop_status);
 	}
-	lltd_stop_status = stop_lltd();
+	errno = 0;
+		lltd_stop_status = stop_lltd();
 	lltd_stop_errno = lan_restart_stop_errno(lltd_stop_status, errno);
 	lan_restart_record_status(&restart_status, "stop LLTD", lltd_stop_status);
-	infosvr_stop_status = stop_infosvr();
+	errno = 0;
+		infosvr_stop_status = stop_infosvr();
 	infosvr_stop_errno = lan_restart_stop_errno(infosvr_stop_status, errno);
 	lan_restart_record_status(&restart_status, "stop infosvr", infosvr_stop_status);
-	networkmap_stop_status = stop_networkmap();
+	errno = 0;
+		networkmap_stop_status = stop_networkmap();
 	networkmap_stop_errno = lan_restart_stop_errno(networkmap_stop_status, errno);
 	lan_restart_record_status(&restart_status, "stop networkmap", networkmap_stop_status);
 
@@ -3211,7 +3215,8 @@ full_restart_lan(void)
 		errno = restart_status > 0 ? restart_status : ancillary_stop_error;
 		return restart_status;
 	}
-	upnp_stop_status = stop_upnp();
+	errno = 0;
+		upnp_stop_status = stop_upnp();
 	upnp_stop_errno = upnp_stop_status > 0 ? upnp_stop_status :
 		(errno > 0 ? errno : EIO);
 	lan_restart_record_status(&restart_status, "stop miniupnpd", upnp_stop_status);
@@ -3247,7 +3252,8 @@ full_restart_lan(void)
 		return restart_status;
 	}
 	/* Preserve DNSMasq status for its start gate and aggregate it separately. */
-	dnsmasq_status = stop_dns_dhcpd_locked();
+	errno = 0;
+		dnsmasq_status = stop_dns_dhcpd_locked();
 	/* Preserve stop errno before logging or the follow-up process scan. */
 	dnsmasq_stop_errno = errno > 0 ? errno : EIO;
 	lan_restart_record_status(&restart_status, "stop DNSMasq", dnsmasq_status);

@@ -27,6 +27,23 @@ static void test_missing_errno_falls_back_safely(void)
 	assert(lan_restart_ancillary_stop_error(1, 1, 0, -1, EBUSY, 0, 0, 0, 0) == EIO);
 }
 
+static int stop_failure_without_setting_errno(void)
+{
+	return -1;
+}
+
+static void test_stop_errno_capture_isolated_from_previous_stage(void)
+{
+	int stop_status;
+
+	/* A previous stop may leave EBUSY; this stage must not inherit it. */
+	errno = EBUSY;
+	errno = 0;
+	stop_status = stop_failure_without_setting_errno();
+	assert(stop_status == -1);
+	assert(lan_restart_stop_errno(stop_status, errno) == EIO);
+}
+
 static void test_router_teardown_preserves_earlier_address_read_error(void)
 {
 	int conntrack_status = EACCES;
@@ -162,6 +179,7 @@ int main(void)
 	test_remote_logger_is_checked_only_when_stopped();
 	test_first_failed_stop_preserves_chronological_error();
 	test_missing_errno_falls_back_safely();
+	test_stop_errno_capture_isolated_from_previous_stage();
 	test_router_teardown_preserves_earlier_address_read_error();
 	test_ap_teardown_errno_survives_rollback_and_resume();
 	test_router_dhcp_refusal_keeps_first_errno();
