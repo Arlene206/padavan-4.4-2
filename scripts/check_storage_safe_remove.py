@@ -2396,7 +2396,7 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
             'service_enabled_mode_status("vlmcsd", "vlmcsd_enable", &enabled);'
         )
         require(
-            "int enabled=0,int config_status;" in compact_restart and
+            "intenabled=0;intconfig_status;" in compact_restart and
             read_call in compact_restart and
             compact_restart.index(read_call) < compact_restart.index("if(config_status!=0)") <
             compact_restart.index("if(enabled!=1)returnstop_vlmcsd();") <
