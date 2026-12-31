@@ -143,7 +143,8 @@ ordered(start, [
     "vpn_client_pppd_start_replay_route_lease",
     "if (!config.enabled)",
     "if (i_type == 2)",
-    "return start_openvpn_client()",
+    "openvpn_start_status = start_openvpn_client();",
+    "vpn_client_openvpn_start_status_normalize(",
     "vpn_client_clear_runtime_state_status()",
 ], "every VPN protocol must replay saved routes after both PPP owners are confirmed absent")
 
