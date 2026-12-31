@@ -1602,6 +1602,21 @@ assert (
     "lan_dhcp_deconfig_legacy_gateway_delete_required( snapshot.lease_gateway, "
     "is_valid_ipv4(snapshot.lease_gateway))"
 ) in compact(cleanup)
+deconfig_retry_state = c_function_body(
+    callback_policy, "lan_dhcp_deconfig_metadata_is_static("
+)
+assert "lease_duration && !lease_duration[0]" in deconfig_retry_state
+assert "lease_dns && !lease_dns[0]" in deconfig_retry_state
+assert "lease_wins && !lease_wins[0]" in deconfig_retry_state
+assert "legacy_routes && !legacy_routes[0]" in deconfig_retry_state
+assert "rfc_routes && !rfc_routes[0]" in deconfig_retry_state
+assert "ms_routes && !ms_routes[0]" in deconfig_retry_state
+assert "test_deconfig_retry_recognizes_committed_static_metadata" in callback_test
+assert "test_deconfig_retry_recognizes_committed_static_metadata();" in callback_test
+deconfig_retry = c_function_body(lan, "lan_down_auto(char *lan_ifname)")
+retry_guard = deconfig_retry.index("lease_metadata_already_static = lan_dhcp_deconfig_metadata_is_static(")
+gateway_delete = deconfig_retry.index("if (!lease_metadata_already_static &&")
+assert retry_guard < gateway_delete
 assert "test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default" in callback_test
 
 print("LAN DHCP and IPTV deconfig transactional retry contract: PASS")

@@ -84,6 +84,41 @@ test_deconfig_metadata_restores_static_values_and_clears_dhcp_options(void)
 }
 
 static void
+test_deconfig_retry_recognizes_committed_static_metadata(void)
+{
+	assert(lan_dhcp_deconfig_metadata_is_static(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"", "", "", "", "", ""));
+
+	/* A live lease or any remaining DHCP-only state is not post-commit. */
+	assert(!lan_dhcp_deconfig_metadata_is_static(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"", "", "3600", "", "", ""));
+	assert(!lan_dhcp_deconfig_metadata_is_static(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"192.0.2.10", "255.255.255.0", "198.51.100.1", "router.example",
+		"", "", "", "", "", ""));
+	assert(!lan_dhcp_deconfig_metadata_is_static(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"203.0.113.53", "", "", "", "", ""));
+	assert(!lan_dhcp_deconfig_metadata_is_static(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"", "", "", "10.0.0.0/8 192.0.2.1", "", ""));
+	assert(!lan_dhcp_deconfig_metadata_is_static(
+		"192.0.2.10", "255.255.255.0", "not-an-ip", "router.example",
+		"192.0.2.10", "255.255.255.0", "not-an-ip", "router.example",
+		"", "", "", "", "", ""));
+	assert(!lan_dhcp_deconfig_metadata_is_static(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"192.0.2.10", "255.255.255.0", "192.0.2.1", "router.example",
+		"", "", NULL, "", "", ""));
+}
+
+static void
 test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default(void)
 {
 	/* The manifest owns this tuple; a shared route must survive this owner. */
@@ -728,6 +763,7 @@ main(void)
 	test_static_lan_interface_tuple_requires_canonical_unicast_and_mask();
 	test_lan_dhcp_callback_rejects_unexpected_interface();
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();
+	test_deconfig_retry_recognizes_committed_static_metadata();
 	test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default();
 	test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple();
 	test_lan_route_cleanup_errno_survives_followup_failures();

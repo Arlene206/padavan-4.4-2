@@ -48,6 +48,39 @@ lan_dhcp_deconfig_legacy_gateway_delete_required(const char *gateway,
 	return strcmp(gateway, "0.0.0.0") != 0;
 }
 
+/*
+ * DECONFIG_PENDING may retry after the static tuple has been committed but
+ * update_hosts_ap() failed. In that state lan_gateway_t already contains the
+ * static gateway; deleting it as an old DHCP gateway would tear down the
+ * restored default route on every retry. Require the complete static tuple
+ * and empty DHCP-only fields before recognizing this post-commit state.
+ */
+static inline int
+lan_dhcp_deconfig_metadata_is_static(
+	const char *static_address, const char *static_netmask,
+	const char *static_gateway, const char *static_domain,
+	const char *lease_address, const char *lease_netmask,
+	const char *lease_gateway, const char *lease_domain,
+	const char *lease_dns, const char *lease_wins, const char *lease_duration,
+	const char *legacy_routes, const char *rfc_routes, const char *ms_routes)
+{
+	return dhcp_lease_ipv4_gateway_is_valid(static_gateway) &&
+		static_address && lease_address &&
+		strcmp(static_address, lease_address) == 0 &&
+		static_netmask && lease_netmask &&
+		strcmp(static_netmask, lease_netmask) == 0 &&
+		static_gateway && lease_gateway &&
+		strcmp(static_gateway, lease_gateway) == 0 &&
+		static_domain && lease_domain &&
+		strcmp(static_domain, lease_domain) == 0 &&
+		lease_dns && !lease_dns[0] &&
+		lease_wins && !lease_wins[0] &&
+		lease_duration && !lease_duration[0] &&
+		legacy_routes && !legacy_routes[0] &&
+		rfc_routes && !rfc_routes[0] &&
+		ms_routes && !ms_routes[0];
+}
+
 /* Static LAN values are passed to legacy ifconfig(); validate canonical
  * unicast address and contiguous netmask before any interface mutation. */
 static inline int

@@ -4213,6 +4213,7 @@ lan_down_auto(char *lan_ifname)
 	int lock, status, hosts_status = 0;
 	int metadata_status, metadata_rollback_status = 0;
 	int static_dns_mode, use_static_dns;
+	int lease_metadata_already_static;
 
 	/*
 	 * Restore one coherent view of the DHCP gateway and static LAN settings,
@@ -4229,6 +4230,15 @@ lan_down_auto(char *lan_ifname)
 		rc_service_lifecycle_restore_errno(snapshot_status);
 		return snapshot_status;
 	}
+
+	lease_metadata_already_static = lan_dhcp_deconfig_metadata_is_static(
+		snapshot.static_address, snapshot.static_netmask,
+		snapshot.static_gateway, snapshot.static_domain,
+		snapshot.previous_address, snapshot.previous_netmask,
+		snapshot.lease_gateway, snapshot.previous_domain,
+		snapshot.previous_dns, snapshot.previous_wins,
+		snapshot.previous_lease, snapshot.previous_routes,
+		snapshot.previous_routes_rfc, snapshot.previous_routes_ms);
 
 	if (!lan_dhcp_static_interface_tuple_is_valid(
 		    snapshot.static_address, snapshot.static_netmask)) {
@@ -4286,7 +4296,8 @@ lan_down_auto(char *lan_ifname)
 	 * issue a second raw delete for a direct classless default. The manifest
 	 * cleanup above may intentionally leave that route for another owner.
 	 */
-	if (lan_dhcp_deconfig_legacy_gateway_delete_required(
+	if (!lease_metadata_already_static &&
+	    lan_dhcp_deconfig_legacy_gateway_delete_required(
 		    snapshot.lease_gateway, is_valid_ipv4(snapshot.lease_gateway))) {
 		route_status = route_status_idempotent_delete(
 			route_del(lan_ifname, 0, "0.0.0.0",
