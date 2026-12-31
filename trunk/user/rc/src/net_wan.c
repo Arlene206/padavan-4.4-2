@@ -2480,31 +2480,9 @@ rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
 }
 
 static int
-read_soft_bridge_port_vlan_config(int port, int *vid, int *prio)
-{
-	char param_name[32];
-	int configured_vid = 0, configured_prio = 0;
-	int status;
-
-	if (port < 1 || port > 4 || !vid || !prio)
-		return EINVAL;
-	snprintf(param_name, sizeof(param_name), "vlan_vid_lan%d", port);
-	status = get_nvram_int_checked_status(param_name, &configured_vid);
-	if (status != 0)
-		return status;
-	snprintf(param_name, sizeof(param_name), "vlan_pri_lan%d", port);
-	status = get_nvram_int_checked_status(param_name, &configured_prio);
-	if (status != 0)
-		return status;
-
-	*vid = configured_vid;
-	*prio = configured_prio;
-	return 0;
-}
-
-
-static int
-config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan, const char *wan_hwaddr, int bridge_mode)
+config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan,
+			  const char *wan_hwaddr, int bridge_mode,
+			  const struct wan_vlan_nvram_snapshot *snapshot)
 {
 	struct soft_bridge_other_entry entries[4];
 	struct soft_bridge_other_entry *entry;
@@ -2514,6 +2492,40 @@ config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan, const char
 
 	for (i = 0; i < 4; i++)
 		port_vid[i] = -1;
+
+	if (!snapshot)
+		return EINVAL;
+	switch (bridge_mode) {
+	case SWAPI_WAN_BRIDGE_LAN1:
+	case SWAPI_WAN_BRIDGE_LAN1_LAN2:
+	case SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3:
+		port_vid[0] = snapshot->vlan_vid_lan[0];
+		port_pri[0] = snapshot->vlan_pri_lan[0] & 0x07;
+		break;
+	}
+	switch (bridge_mode) {
+	case SWAPI_WAN_BRIDGE_LAN2:
+	case SWAPI_WAN_BRIDGE_LAN1_LAN2:
+	case SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3:
+		port_vid[1] = snapshot->vlan_vid_lan[1];
+		port_pri[1] = snapshot->vlan_pri_lan[1] & 0x07;
+		break;
+	}
+	switch (bridge_mode) {
+	case SWAPI_WAN_BRIDGE_LAN3:
+	case SWAPI_WAN_BRIDGE_LAN3_LAN4:
+	case SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3:
+		port_vid[2] = snapshot->vlan_vid_lan[2];
+		port_pri[2] = snapshot->vlan_pri_lan[2] & 0x07;
+		break;
+	}
+	switch (bridge_mode) {
+	case SWAPI_WAN_BRIDGE_LAN4:
+	case SWAPI_WAN_BRIDGE_LAN3_LAN4:
+		port_vid[3] = snapshot->vlan_vid_lan[3];
+		port_pri[3] = snapshot->vlan_pri_lan[3] & 0x07;
+		break;
+	}
 	switch (bridge_mode) {
 	case SWAPI_WAN_BRIDGE_LAN1:
 	case SWAPI_WAN_BRIDGE_LAN1_LAN2:
@@ -2818,7 +2830,45 @@ config_vinet_wan(void)
 	const char *ifname_wan_cpu = IFNAME_MAC2;
 #endif
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
-	int bridge_mode;
+	int bridge_mode, requested_bridge_mode;
+
+	ret = get_wan_bridge_mode_status(&requested_bridge_mode);
+	if (ret != 0) {
+		logmessage(LOGNAME,
+			   "cannot read WAN bridge selector before VLAN snapshot (status=%d)",
+			   ret);
+		errno = ret;
+		return ret;
+	}
+	switch (requested_bridge_mode) {
+	case SWAPI_WAN_BRIDGE_LAN1:
+		snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_LAN1;
+		break;
+	case SWAPI_WAN_BRIDGE_LAN2:
+		snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_LAN2;
+		break;
+	case SWAPI_WAN_BRIDGE_LAN3:
+		snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_LAN3;
+		break;
+	case SWAPI_WAN_BRIDGE_LAN4:
+		snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_LAN4;
+		break;
+	case SWAPI_WAN_BRIDGE_LAN1_LAN2:
+		snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_LAN1 |
+			WAN_VLAN_SNAPSHOT_INCLUDE_LAN2;
+		break;
+	case SWAPI_WAN_BRIDGE_LAN3_LAN4:
+		snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_LAN3 |
+			WAN_VLAN_SNAPSHOT_INCLUDE_LAN4;
+		break;
+	case SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3:
+		snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_LAN1 |
+			WAN_VLAN_SNAPSHOT_INCLUDE_LAN2 |
+			WAN_VLAN_SNAPSHOT_INCLUDE_LAN3;
+		break;
+	default:
+		break;
+	}
 	snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE;
 #endif
 
@@ -2844,6 +2894,12 @@ config_vinet_wan(void)
 	if (ret != 0) {
 		errno = ret;
 		return ret;
+	}
+	if (bridge_mode != requested_bridge_mode) {
+		errno = EAGAIN;
+		logmessage(LOGNAME,
+			   "WAN bridge selector changed while preparing VLAN snapshot");
+		return EAGAIN;
 	}
 #endif
 	need_pvid = (!is_vlan_vid_valid(vlan_vid[0]) ||
@@ -3017,7 +3073,8 @@ config_vinet_wan(void)
 
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE && is_vlan_filter) {
-		ret = config_soft_bridges_other(vlan_vid[0], vlan_vid[1], pvid_wan, wan_hwaddr, bridge_mode);
+		ret = config_soft_bridges_other(vlan_vid[0], vlan_vid[1], pvid_wan,
+						      wan_hwaddr, bridge_mode, &snapshot);
 		if (ret != 0)
 			return ret;
 	}

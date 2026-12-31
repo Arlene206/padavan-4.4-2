@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -26,10 +27,16 @@ wan_vlan_vid_policy_read_failure_result(int read_status)
 #define WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY 0x02U
 #define WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE        0x04U
 #define WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY  0x08U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_LAN1             0x10U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_LAN2             0x20U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_LAN3             0x40U
+#define WAN_VLAN_SNAPSHOT_INCLUDE_LAN4             0x80U
 #define WAN_VLAN_SNAPSHOT_VALID_FLAGS \
 	(WAN_VLAN_SNAPSHOT_INCLUDE_IPTV | WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY | \
 	 WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE | \
-	 WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY)
+	 WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY | \
+	 WAN_VLAN_SNAPSHOT_INCLUDE_LAN1 | WAN_VLAN_SNAPSHOT_INCLUDE_LAN2 | \
+	 WAN_VLAN_SNAPSHOT_INCLUDE_LAN3 | WAN_VLAN_SNAPSHOT_INCLUDE_LAN4)
 
 struct wan_vlan_nvram_snapshot {
 	int vlan_filter_enabled;
@@ -38,6 +45,8 @@ struct wan_vlan_nvram_snapshot {
 	int vlan_pri_cpu;
 	int vlan_pri_iptv;
 	int wan_bridge_mode;
+	int vlan_vid_lan[4];
+	int vlan_pri_lan[4];
 };
 
 typedef int (*wan_vlan_nvram_begin_fn)(void *context);
@@ -149,6 +158,27 @@ wan_vlan_nvram_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
 	    (flags & WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY))
 		status = wan_vlan_nvram_snapshot_read_integer(
 			get_value, context, "vlan_pri_iptv", &current.vlan_pri_iptv);
+	if (status == 0 && current.vlan_filter_enabled) {
+		unsigned int port;
+		char param_name[32];
+
+		for (port = 0; port < 4 && status == 0; ++port) {
+			if (!(flags & (WAN_VLAN_SNAPSHOT_INCLUDE_LAN1 << port)))
+				continue;
+			snprintf(param_name, sizeof(param_name), "vlan_vid_lan%u",
+				 port + 1);
+			status = wan_vlan_nvram_snapshot_read_integer(
+				get_value, context, param_name,
+				&current.vlan_vid_lan[port]);
+			if (status != 0)
+				break;
+			snprintf(param_name, sizeof(param_name), "vlan_pri_lan%u",
+				 port + 1);
+			status = wan_vlan_nvram_snapshot_read_integer(
+				get_value, context, param_name,
+				&current.vlan_pri_lan[port]);
+		}
+	}
 
 	end_status = end_transaction(context);
 	if (status == 0)

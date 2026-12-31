@@ -418,6 +418,17 @@ require("if (failure_status < 0)" in wan_vid_policy and
         "negative WAN VLAN startup statuses must map back to their errno with regression coverage")
 
 for case in (
+    "test_vlan_selected_bridge_ports_share_one_generation",
+    "test_vlan_disabled_skips_selected_bridge_port_settings",
+    "test_vlan_selected_bridge_port_read_failure_closes_transaction",
+):
+    require(case in wan_vid_test and case + "();" in wan_vid_test,
+            "WAN bridge port VLAN snapshot regression missing " + case)
+require("WAN_VLAN_SNAPSHOT_INCLUDE_LAN4" in wan_vid_policy and
+        "vlan_vid_lan%u" in wan_vid_policy and
+        "vlan_pri_lan%u" in wan_vid_policy,
+        "WAN VLAN snapshot policy must read selected LAN VID/priority keys under the same transaction")
+for case in (
     "test_vlan_enabled_inputs_share_one_generation",
     "test_vlan_disabled_path_skips_unused_options",
     "test_vlan_missing_selector_preserves_disabled_default",
@@ -918,21 +929,28 @@ for key in base_keys:
             f"switch base {key} must not collapse NVRAM read errors")
 
 other = body(wan, "config_soft_bridges_other(")
-port_reader = body(wan, "read_soft_bridge_port_vlan_config(")
-require('get_nvram_int_checked_status(param_name, &configured_vid)' in port_reader and
-        'get_nvram_int_checked_status(param_name, &configured_prio)' in port_reader,
-        "active additional bridge ports must check both VID and priority")
+require("read_soft_bridge_port_vlan_config(" not in wan and
+        "get_nvram_int_checked_status(param_name, &configured_vid)" not in wan and
+        "get_nvram_int_checked_status(param_name, &configured_prio)" not in wan,
+        "additional WAN bridge port configuration must not perform late independent NVRAM reads")
 first_port_probe = other.index("get_interface_flags(port_ifname)")
 for port in range(1, 5):
-    call = f"read_soft_bridge_port_vlan_config({port},"
-    if call in other:
-        read_pos = other.index(call)
-        read_return = other.index("return ret;", read_pos)
-        require(read_pos < read_return < first_port_probe,
-                f"LAN bridge port {port} VLAN read errors must abort before interface probes")
-require('nvram_get_int("vlan_vid_lan' not in other and
-        'nvram_get_int("vlan_pri_lan' not in other,
-        "additional WAN bridge ports must not collapse NVRAM errors into fallback values")
+    require(f"port_vid[{port - 1}] = snapshot->vlan_vid_lan[{port - 1}];" in other and
+            f"port_pri[{port - 1}] = snapshot->vlan_pri_lan[{port - 1}] & 0x07;" in other,
+            f"additional WAN bridge LAN{port} must consume the preflight snapshot")
+    require(other.index(f"port_vid[{port - 1}] = snapshot->vlan_vid_lan[{port - 1}];") <
+            first_port_probe,
+            f"LAN{port} snapshot value must be selected before interface probes")
+vinet = body(wan, "config_vinet_wan(void)")
+require("get_wan_bridge_mode_status(&requested_bridge_mode)" in vinet and
+        "if (bridge_mode != requested_bridge_mode)" in vinet and
+        "errno = EAGAIN;" in vinet and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_LAN1" in vinet and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_LAN2" in vinet and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_LAN3" in vinet and
+        "WAN_VLAN_SNAPSHOT_INCLUDE_LAN4" in vinet and
+        "wan_hwaddr, bridge_mode, &snapshot)" in " ".join(vinet.split()),
+        "WAN bridge mode and selected LAN VID/priority values must be snapshotted together before any switch/interface mutation")
 
 soft_lan = body(wan, "config_soft_bridge_lan(void)")
 for marker in ("create_vlan_iface_tracked(", "br_add_del_if_tracked(",
