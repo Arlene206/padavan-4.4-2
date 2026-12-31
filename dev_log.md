@@ -1,3 +1,9 @@
+## 2026-12-31 — align storage hotplug checker with the locked iperf3 launcher
+
+- Exact d164 Actions exposed another stale checker contract: USB storage hotplug #53025450949 failed in `check_storage_safe_remove.py`, which expected `restart_iperf3()` to manually stop, scan, and start in C. The production wrapper intentionally validates the enable selector and protected-listener authorization, then delegates the complete restart to `/usr/bin/iperf3.sh`.
+- The launcher already holds `pl_lifecycle_lock_acquire iperf3` across the restart, and after a failed stop it continues only when the fresh process inventory reports ABSENT; RUNNING and UNKNOWN abort. The dedicated process-lifecycle shell regression covers this implementation.
+- Updated the source checker to validate C preflight plus shell tri-state/lock/error ordering, and added the script to storage-hotplug workflow path filters. Production C and launcher unchanged; exact replacement-SHA storage workflow will run the updated checker. No local shell/Python execution available or claimed.
+
 ## 2026-12-31 — update DNSMasq inline checker for live-nmbd WINS option
 
 - Parent main: `7fd3d7e6289938164d141e4356c639494110968f`. Exact DNSMasq lifecycle #53026219939 failed at inline Python line 498, whose assertion still required `else if (wins_enabled)`; d164's intentional WINS fix replaces that branch with `dnsmasq_wins_option_should_publish_local(wins_enabled, wins_nmbd_running)` after a positive process inventory scan.

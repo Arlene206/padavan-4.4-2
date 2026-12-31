@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Main product/source baseline: 7fd3d7e6289938164d141e4356c639494110968f — test: align DNSMasq notification contract with WINS refresh. Live main at this checkpoint; update the remaining DNSMasq inline WINS source assertion to the live-nmbd policy gate.
+- Main product/source baseline: 6c90decd46171df6a53c83428f5f01fcd826c0ad — test: align DNSMasq WINS contract with live daemon gate. Live main at this checkpoint; repair the iperf3 lifecycle source-checker contract surfaced by storage hotplug validation.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,9 +13,9 @@
 
 ## Active task
 
-1. Fix the remaining DNSMasq lifecycle inline assertion exposed on exact SHA `7fd3d7e6289938164d141e4356c639494110968f`. It still expects the old `else if (wins_enabled)` branch, which was intentionally replaced by a strict live-`nmbd` helper; the new WINS policy unit had already passed in the same workflow.
-2. Assert the current process-inventory check, live-WINS policy helper, regression registration and preservation of explicit external WINS IPv4 instead of requiring the obsolete branch.
-3. Re-run the exact-SHA DNSMasq action and inspect independent Process/Samba/Firewall, XY-C1 and DBDC results; then repair the separate stale iperf3 checker surfaced by USB storage hotplug validation.
+1. Repair the USB storage hotplug source checker exposed by exact d164 Actions #53025450949. It incorrectly treated `restart_iperf3()` like an explicit C-level optional-daemon stop/scan/start wrapper, while production deliberately delegates the entire identity-safe stop/ABSENT-recovery/start transaction to `iperf3.sh` under one lifecycle lock.
+2. Special-case iperf3 in `check_storage_safe_remove.py`: assert C-side enable/listener preflight, shell-side tri-state process confirmation before replacement start, error preservation and one-lock dispatch. Add the launcher path to storage workflow path filters.
+3. Check the exact 6c90 DNSMasq workflow once its run appears, then verify storage hotplug and dedicated process-lifecycle Actions; continue unrelated source fixes without waiting on PENDING runs.
 
 ## Verification boundary
 
@@ -42,6 +42,8 @@
 
 ## Completed work to avoid repeating
 
+- Exact d164 USB storage hotplug #53025450949 failed in `check_storage_safe_remove.py` at the generic iperf3 wrapper assertion, not in the production daemon. `restart_iperf3()` validates selector/listener policy and delegates to the already serialized `iperf3.sh` launcher, whose restart path performs complete tri-state process inventory before recovery. The current task updates this stale checker contract.
+
 - Exact d164 DNSMasq #53025451274 and replacement 7fd DNSMasq #53026219939 each passed the GNU89 DNSMasq policy and startup regressions before a stale inline source assertion at line 498 required the old `else if (wins_enabled)` form. The live-nmbd DHCP option helper is the intended replacement; update the checker, not the production code.
 
 - d1642d2 gates local WINS DHCP option 44 on a positive nmbd process inventory result, preserves explicit external WINS IPv4, and refreshes DNSMasq after boot WINS startup and `RCN_RESTART_NMBD`. Its GNU89 policy regression passed before a later stale workflow call-count assertion failed; see the active task.
@@ -67,8 +69,8 @@
 
 ## Exact first action for the next GPT
 
-1. Query the replacement-SHA DNSMasq lifecycle; the WINS source contract must validate the live nmbd scan, strict local option gate, and explicit external WINS path.
-2. Check remaining exact-SHA Process/Samba/Firewall and cross-build statuses; investigate failed assertions against the current implementation rather than weakening product fail-closed behavior.
+1. Query exact-SHA USB storage hotplug and iperf3 process-lifecycle validation for the new launcher-specific assertions; also resolve the DNSMasq run on 6c90.
+2. Inspect any new failure at its first causal assertion, preserving the current process identity, tri-state absence and serialization gates; then inspect outstanding cross-build statuses.
 3. No local checkout or local C/Python execution is available. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED until exact-source Build + TRX + artifact and hardware evidence exist.
 
 ## Mandatory handoff checkpoint

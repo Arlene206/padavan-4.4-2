@@ -157,6 +157,7 @@ media_link_policy = read("trunk/user/rc/src/storage_media_link_policy.h")
 media_link_policy_test = read("trunk/user/rc/src/tests/storage_media_link_policy.c")
 mount_link_policy_test = read("trunk/user/rc/src/tests/storage_nfs_export_policy.c")
 services = read("trunk/user/rc/src/services.c")
+iperf3_script = read("trunk/user/iperf3/iperf3.sh")
 zerotier_script = read("trunk/user/zerotier/zerotier.sh")
 zerotier_test = read("trunk/user/zerotier/tests/zerotier_lifecycle.sh")
 scutclient_script = read("trunk/user/scutclient/scripts/scutclient.sh")
@@ -2387,6 +2388,59 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                 "start_ss_with_mode(" not in restart_body,
                 "Shadowsocks restart must delegate one normalized serialized launcher transaction")
         continue
+    if name == "iperf3":
+        # iperf3 uses the same architectural boundary: C validates enable/listener
+        # policy, while the shell launcher serializes identity-safe stop, tri-state
+        # absence recovery, and replacement startup under one lifecycle lock.
+        compact_restart = "".join(restart_body.split())
+        read_call = 'service_enabled_mode_status("iperf3","iperf3_enable",&enabled);'
+        require(
+            "intenabled=0;intconfig_status;" in compact_restart and
+            read_call in compact_restart and
+            compact_restart.index(read_call) < compact_restart.index("if(config_status!=0)") <
+            compact_restart.index("if(enabled!=1)returnstop_iperf3();") <
+            compact_restart.index('config_status=services_protected_listener_start_status("iperf3");') <
+            compact_restart.index("if(config_status!=0)returnconfig_status;") <
+            compact_restart.index('returnservices_eval_script_action_status("iperf3","/usr/bin/iperf3.sh","restart");') and
+            "stop_iperf3();" in compact_restart,
+            "iperf3 must preflight enable/listener policy before delegating its locked restart"
+        )
+        shell_restart = body(iperf3_script, "func_restart()")
+        restart_order = (
+            "if func_stop; then",
+            "restart_stop_status=$?",
+            "if iperf3_process_state; then",
+            'case "$restart_process_state" in',
+            "1)",
+            "0)",
+            "*)",
+            'return "$restart_stop_status"',
+            "func_start",
+        )
+        require(all(token in shell_restart for token in restart_order) and
+                [shell_restart.index(token) for token in restart_order] ==
+                sorted(shell_restart.index(token) for token in restart_order) and
+                shell_restart.count('return "$restart_stop_status"') == 2,
+                "iperf3 restart may start after a failed stop only when process inventory confirms ABSENT")
+        shell_locked = body(iperf3_script, "iperf3_run_locked()")
+        lock_order = (
+            "pl_lifecycle_lock_acquire iperf3",
+            'case "$1" in',
+            "restart)",
+            "func_restart || action_status=$?",
+            "pl_lifecycle_lock_release",
+            'return "$action_status"',
+        )
+        require(all(token in shell_locked for token in lock_order) and
+                [shell_locked.index(token) for token in lock_order] ==
+                sorted(shell_locked.index(token) for token in lock_order) and
+                '[ "$action_status" -ne 0 ] || action_status=$release_status' in shell_locked,
+                "iperf3 lifecycle lock must cover the full restart and preserve action/release errors")
+        entrypoint = iperf3_script.rfind('case "$1" in')
+        require(entrypoint >= 0 and
+                'iperf3_run_locked "$1"' in iperf3_script[entrypoint:],
+                "iperf3 public actions must use the serialized lifecycle dispatcher")
+        continue
     if name == "vlmcsd":
         # VLMCSD's shell launcher owns the serialized stop/absence-recovery/start
         # transaction. The C wrapper validates the selector and listener policy
@@ -2405,7 +2459,7 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
             "VLMCSD restart must validate enable state/listener policy then delegate one locked launcher transaction"
         )
         continue
-    if name in ("ss_tunnel", "iperf3"):
+    if name == "ss_tunnel":
         # These optional daemons may recover from a failed stop command only
         # after a fresh, complete process inventory confirms ABSENT.
         display_name, option_name, mode_variable = mode_wrappers[name]

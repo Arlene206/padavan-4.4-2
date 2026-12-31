@@ -105,6 +105,7 @@ on:
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/libdisk/src/tests/disk_inventory_policy.c"
       - "scripts/check_storage_safe_remove.py"
+      - "trunk/user/iperf3/iperf3.sh"
       - "trunk/user/scutclient/scripts/scutclient.sh"
       - "trunk/user/mentohust/scripts/mentohust.sh"
       - "trunk/user/ttyd/ttyd.sh"
