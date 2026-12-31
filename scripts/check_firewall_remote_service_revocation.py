@@ -101,9 +101,14 @@ assert (
     "\t\treturn status;\n"
     "#endif"
 ) in body(SERVICES, "services_pending_optware_revoke_status(void)")
-assert "#if defined(USE_STORAGE)" in body(
-    HEADER, "int storage_optware_firewall_revoke_status(void);"
+storage_status_prototype = HEADER.index(
+    "int storage_optware_firewall_revoke_status(void);"
 )
+storage_status_guard = HEADER.rfind(
+    "#if defined(USE_STORAGE)", 0, storage_status_prototype
+)
+storage_status_guard_end = HEADER.index("#endif", storage_status_prototype)
+assert storage_status_guard >= 0 and storage_status_guard_end > storage_status_prototype
 
 rwfs_revoke_status = compact(
     body(COMMON_SOURCE, "rwfs_optware_firewall_revoke_status(void)")
