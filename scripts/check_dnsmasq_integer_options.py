@@ -166,6 +166,15 @@ assert vlmcsd_boot.index("vlmcsd_start_status = start_vlmcsd();") < vlmcsd_boot.
     "vlmcsd_dns_refresh_status = restart_dhcpd()"
 )
 assert "vlmcsd_dns_refresh_status" in vlmcsd_boot
+runtime_policy = function_body(
+    BOOT_SERVICES, "services_refresh_protected_listeners_runtime_policy("
+)
+assert runtime_policy.index(
+    "services_stop_protected_listeners_on_revoke(allow_listeners)"
+) < runtime_policy.index("if (!allow_listeners)") < runtime_policy.index(
+    "vlmcsd_dns_refresh_status = restart_dhcpd()"
+)
+assert "DNSMasq KMS discovery refresh after listener revocation failed" in runtime_policy
 assert compact.index("srv-host=%s.%s,%s,%d") < compact.index("is_dhcp_used=0;if(i_dhcp_enable){")
 assert '#include "samba_config_mode_policy.h"' in POLICY
 assert snapshot_call < fill_static

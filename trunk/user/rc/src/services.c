@@ -158,6 +158,9 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	int optware_status, optware_errno;
 	int listener_groups_contained;
 	int remote_restore_status = 0, remote_restore_errno = 0;
+#if defined(APP_VLMCSD)
+	int vlmcsd_dns_refresh_status = 0, vlmcsd_dns_refresh_errno = 0;
+#endif
 	int remote_authorization_status, remote_authorization_errno;
 	int remote_runtime_start_allowed;
 	int vpn_restore_start_status, vpn_restore_start_errno;
@@ -202,6 +205,24 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 				   stop_status);
 		}
 	}
+#if defined(APP_VLMCSD)
+	/*
+	 * DNSMasq owns the optional _VLMCS SRV record. A runtime firewall
+	 * revocation can stop vlmcsd without going through its explicit RC
+	 * restart handler, so rebuild DNS state after every denied transition.
+	 * The generator checks live process inventory and omits the record when
+	 * the daemon is absent or its state cannot be verified.
+	 */
+	if (!allow_listeners) {
+		errno = 0;
+		vlmcsd_dns_refresh_status = restart_dhcpd();
+		vlmcsd_dns_refresh_errno = errno;
+		if (vlmcsd_dns_refresh_status != 0)
+			logmessage(LOGNAME,
+				   "DNSMasq KMS discovery refresh after listener revocation failed (status=%d)",
+				   vlmcsd_dns_refresh_status);
+	}
+#endif
 	errno = 0;
 	remote_stop_status =
 		services_stop_remote_listeners_on_revoke(remote_runtime_start_allowed);
@@ -333,6 +354,13 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			errno = upnp_stop_errno;
 	} else if (remote_restore_status != 0) {
 		rc_service_lifecycle_restore_errno(remote_restore_errno);
+#if defined(APP_VLMCSD)
+	} else if (vlmcsd_dns_refresh_status != 0) {
+		rc_service_lifecycle_restore_errno(
+			vlmcsd_dns_refresh_errno > 0 ? vlmcsd_dns_refresh_errno :
+			(vlmcsd_dns_refresh_status > 0 ?
+			 vlmcsd_dns_refresh_status : EIO));
+#endif
 	} else {
 		errno = incoming_errno;
 	}
@@ -340,7 +368,14 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		remote_authorization_status, rc_first_service_start_status(
 			stop_status, rc_first_service_start_status(
 				remote_stop_status, rc_first_service_start_status(
-					upnp_stop_status, remote_restore_status))));
+					upnp_stop_status, rc_first_service_start_status(
+						remote_restore_status,
+#if defined(APP_VLMCSD)
+						vlmcsd_dns_refresh_status
+#else
+						0
+#endif
+					)))));
 }
 
 /*

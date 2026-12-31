@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Main product/source baseline: fec90050261a341e5d6e0911f6681bb03fc3c2b4 — fix(wan): bound IPv6 sysctl read interruptions. Live main at this checkpoint; WINS/VLMCSD DNS advertisement convergence is the active source task.
+- Main product/source baseline: 71ac52e2adc109a33fb380ec59119dd5b7d5effd — fix(dnsmasq): advertise KMS only for live VLMCSD. Live main at this checkpoint; runtime firewall-revocation DNS convergence is the active follow-up.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,9 +13,9 @@
 
 ## Active task
 
-1. Correct the boot ordering mismatch between DNSMasq KMS SRV publication and the later protected-listener-gated `start_vlmcsd()` decision. Initial DNSMasq startup occurs before `start_services_once()`; previously it advertised `_VLMCS._tcp` from `vlmcsd_enable=1` even when the listener was denied by firewall authorization or failed to start.
-2. The current atomic source slice ties the SRV record to a positive live-process inventory result and refreshes DNSMasq after the boot VLMCSD start/containment decision. GNU89 regression and source-contract checks cover absent/running/unknown daemon states and refresh ordering.
-3. Verify exact-head DNSMasq lifecycle and Process lifecycle Actions; then inspect runtime firewall revocation's DNS-SRV convergence. Keep the listener fail-closed policy intact.
+1. Complete runtime KMS DNS-SRV convergence when the firewall policy revokes protected listeners. The live-process SRV gate and post-boot refresh landed in 71ac52e, but the centralized runtime firewall refresh could stop VLMCSD without rebuilding DNSMasq.
+2. The current follow-up invokes DNSMasq regeneration after denied protected-listener transitions, checks the process inventory (absent/unknown => no SRV record), propagates refresh failures, and extends the DNSMasq source checker to enforce the order. The original fail-closed listener gates remain unchanged.
+3. Verify exact-head DNSMasq lifecycle, Process lifecycle, Firewall Startup, XY-C1 and Wireless DBDC Actions; after that, inspect whether WINS service/DNS state has a similar divergence.
 
 ## Verification boundary
 
@@ -32,6 +32,7 @@
 - Exact fb618da7a3faf5824fd1c6fce0d2b79793fcc9d2: WAN route #53019883920 failed at the final LAN rollback locator because it searched `goto rollback;` in a whitespace-free string.
 - Exact a7783208d5c2bef0960e1f047c7c0191ee1cd9b7: all 10 push-triggered workflows PASS, including WAN route #53020176070 and AI handoff #53020176090.
 - Exact 31c638cf10cf77372fed82579f7a11e5be83225f: 38 push runs observed; 35 completed PASS, Process lifecycle #53021012909 FAILED only at its stale `switch_config_vlan(0)` source locator, then the correction landed in e4cb2d9. WAN route #53021012984, WAN teardown #53021012479 and AI handoff #53021012917 PASS; XY-C1 #53021012828 and Wireless DBDC #53021012798 subsequently completed PASS on exact 31c638.
+- Exact 71ac52e2adc109a33fb380ec59119dd5b7d5effd at last query: Firewall Startup #53024432435 completed PASS; DNSMasq lifecycle #53024432761 and AI handoff #53024432361 IN_PROGRESS; XY-C1 #53024432864 IN_PROGRESS; Process lifecycle #53024432450, Wireless DBDC #53024432403 and Process inventory fail-closed #53024432366 QUEUED. These are not PASS and may be superseded by the runtime follow-up push.
 - Exact fec90050261a341e5d6e0911f6681bb03fc3c2b4: WAN route #53023067827, WAN teardown #53023067674 (including bridge IPv6 GNU89/ASan/UBSan), DNSMasq lifecycle #53023067882, Process inventory/lifecycle #53023067665 and #53023067632, NVRAM transaction audit #53023067832 and AI handoff #53023067825 completed PASS. XY-C1 #53023067743 and Wireless DBDC #53023067735 remained IN_PROGRESS at the last exact-SHA query; all pending stays NOT PASS.
 - WAN teardown source check and GNU89/ASan/UBSan policy test are confirmed PASS on dde3df.
 - Parent-SHA 66d325c XY-C1 #53016574028: completed/success; Wireless DBDC #53016573961: completed/success. Do not attribute those run states to the current docs/checker SHA.
@@ -39,6 +40,9 @@
 - Firmware TRX/artifact L3 and physical-router L4 are NOT VERIFIED.
 
 ## Completed work to avoid repeating
+
+- DNSMasq KMS SRV publication is now tied to a positive live VLMCSD process-inventory result, not merely `vlmcsd_enable`; `start_services_once()` refreshes DNSMasq after the protected-listener-gated daemon start/skip. Exact commit 71ac52e.
+- Runtime protected-listener firewall revocation now refreshes DNSMasq after denied policy transitions so a daemon stopped by centralized containment cannot leave a stale `_VLMCS._tcp` SRV record. Refresh failure is propagated independently of containment state; exact replacement-SHA Actions still required.
 
 - The Process lifecycle LAN/WAN restart contract now asserts the result-returning `switch_config_vlan_with_result(0, &switch_bridge_mode)` call and verifies that the selector is passed to `config_soft_bridge_lan()`. It landed in e4cb2d9; its exact Process run #53022722816 was later CANCELLED by the following main push, not PASS.
 - The IPv6 sysctl read loop now uses an eight-retry EINTR budget with GNU89 regression coverage and a source contract. Commit fec900 passed exact-SHA WAN teardown #53023067674 and WAN route #53023067827.
@@ -53,8 +57,8 @@
 
 ## Exact first action for the next GPT
 
-1. Query the exact current main SHA's DNSMasq lifecycle and Process lifecycle Actions for the VLMCSD live-process SRV gate and post-start refresh. Inspect failures at their first causal log; do not treat pending as PASS.
-2. Continue with runtime firewall-revocation DNS-SRV convergence once those checks pass; retain the protected-listener fail-closed authorization gates.
+1. Query the exact replacement SHA DNSMasq lifecycle and Process lifecycle runs; inspect the first causal log if either fails. Also inspect Firewall Startup, XY-C1 and Wireless DBDC runs on that exact SHA.
+2. If those pass, review the analogous WINS/DNS boot and runtime transition ordering; retain the protected-listener fail-closed authorization gates.
 3. No local checkout or local C/Python execution is available. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED until exact-source Build + TRX + artifact and hardware evidence exist.
 
 ## Mandatory handoff checkpoint

@@ -1,3 +1,9 @@
+## 2026-12-31 — refresh KMS DNS discovery after runtime firewall revocation
+
+- Parent main: `71ac52e2adc109a33fb380ec59119dd5b7d5effd`. Follow-up review found `services_refresh_protected_listeners_runtime_policy()` could stop VLMCSD through the centralized listener-revocation registry without invoking the explicit VLMCSD RC handler that refreshes DNSMasq. Its previously generated `_VLMCS._tcp` record could therefore outlive the daemon.
+- Added a runtime DNSMasq refresh after denied protected-listener transitions (under `APP_VLMCSD`). The DNS config generator re-checks process inventory and omits the SRV record for absent or unknown daemon state. Refresh failures are logged and returned through the policy result without being misclassified as listener-stop/containment failures.
+- Extended `check_dnsmasq_integer_options.py` to enforce that protected-listener revocation precedes the DNSMasq refresh. Local compilation/Python execution is unavailable and not claimed; replacement-SHA DNSMasq/Process/Firewall and target build Actions are required. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — publish KMS DNS discovery only for a live VLMCSD daemon
 
 - Parent main: `fec90050261a341e5d6e0911f6681bb03fc3c2b4`. Review found `init_router()` starts DNSMasq before `start_services_once()`, but DNSMasq emitted `_VLMCS._tcp` whenever `vlmcsd_enable == 1`. The later boot path can intentionally skip `start_vlmcsd()` when protected-listener firewall authorization is denied, or the launch can fail; that left a DNS SRV record advertising an unavailable local KMS service.
