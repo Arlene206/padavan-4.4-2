@@ -1082,6 +1082,7 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	int dhcp_proxy_dnssec_enabled = 0, option_status;
 #if defined(APP_SMBD) || defined(APP_NMBD)
 	int wins_enabled = 0;
+	int wins_nmbd_running = 0;
 #endif
 	int saved_errno, validation_errno, pool_status, pool_rollback_failed;
 	int resolv_create_status, resolv_status;
@@ -1191,6 +1192,24 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 	netmask = dhcp_nvram_snapshot.lan_netmask;
 	domain = dhcp_nvram_snapshot.lan_domain;
 	wins = dhcp_nvram_snapshot.dhcp_wins;
+#if defined(APP_SMBD) || defined(APP_NMBD)
+	if (wins_enabled && !is_valid_ipv4(wins)) {
+		struct process_snapshot nmbd_snapshot;
+		enum process_presence nmbd_presence;
+		int nmbd_scan_error;
+
+		nmbd_presence = process_inventory_scan("nmbd", &nmbd_snapshot);
+		nmbd_scan_error = nmbd_snapshot.error > 0 ?
+			nmbd_snapshot.error : EIO;
+		process_snapshot_release(&nmbd_snapshot);
+		wins_nmbd_running =
+			nmbd_presence == PROCESS_PRESENCE_RUNNING;
+		if (nmbd_presence == PROCESS_PRESENCE_UNKNOWN)
+			logmessage(LOGNAME,
+				   "cannot verify nmbd process state; omitting local WINS DHCP option (errno=%d)",
+				   nmbd_scan_error);
+	}
+#endif
 	/* This value is emitted as a raw dnsmasq directive in both router and
 	 * AP mode. Reject control characters and option separators before any
 	 * generated host/ARP file is changed. */
@@ -1400,7 +1419,8 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 		if (is_valid_ipv4(wins))
 			fprintf(fp, "dhcp-option=tag:%s,%d,%s\n", DHCPD_RANGE_DEF_TAG, 44, wins);
 #if defined(APP_SMBD) || defined(APP_NMBD)
-		else if (wins_enabled)
+		else if (dnsmasq_wins_option_should_publish_local(
+				 wins_enabled, wins_nmbd_running))
 			fprintf(fp, "dhcp-option=tag:%s,%d,%s\n", DHCPD_RANGE_DEF_TAG, 44, ipaddr);
 #endif
 		if (i_verbose == 0 || i_verbose == 2)

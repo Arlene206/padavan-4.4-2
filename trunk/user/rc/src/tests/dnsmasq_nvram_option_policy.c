@@ -1275,6 +1275,17 @@ test_vlmcsd_srv_record_requires_live_daemon(void)
 	assert(dnsmasq_vlmcsd_srv_record_should_publish(2, 1) == 0);
 }
 
+static void
+test_wins_option_requires_live_nmbd(void)
+{
+	assert(dnsmasq_wins_option_should_publish_local(1, 1) == 1);
+	assert(dnsmasq_wins_option_should_publish_local(0, 1) == 0);
+	assert(dnsmasq_wins_option_should_publish_local(1, 0) == 0);
+	/* Unknown inventory and malformed selectors are fail-closed. */
+	assert(dnsmasq_wins_option_should_publish_local(1, -1) == 0);
+	assert(dnsmasq_wins_option_should_publish_local(2, 1) == 0);
+}
+
 int
 main(void)
 {
@@ -1304,6 +1315,7 @@ main(void)
 	test_vlmcsd_selector_is_snapshotted_without_dhcp_server();
 	test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled();
 	test_vlmcsd_srv_record_requires_live_daemon();
+	test_wins_option_requires_live_nmbd();
 	test_dhcp_snapshot_feature_selector_errors_close_and_clear();
 	test_dnsmasq_startup_snapshot_uses_one_transaction_for_v4_v6_and_static_hosts();
 	test_dnsmasq_startup_snapshot_invalid_v6_clears_all_and_closes();

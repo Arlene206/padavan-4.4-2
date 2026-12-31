@@ -4711,6 +4711,7 @@ init_router(void)
 #if defined (APP_SMBD) || defined (APP_NMBD)
 	{
 		int wins_start_status, wins_start_errno;
+		int wins_dns_refresh_status, wins_dns_refresh_errno;
 
 		errno = 0;
 		wins_start_status = start_wins();
@@ -4722,6 +4723,18 @@ init_router(void)
 				   wins_start_errno > 0 ? wins_start_errno : EIO);
 		boot_services_status = rc_service_start_status_with_errno(
 			boot_services_status, wins_start_status, wins_start_errno);
+
+		/* DNSMasq was started before nmbd; converge DHCP option 44 now. */
+		errno = 0;
+		wins_dns_refresh_status = restart_dhcpd();
+		wins_dns_refresh_errno = errno;
+		if (wins_dns_refresh_status != 0)
+			logmessage(LOGNAME,
+				   "DNSMasq WINS option refresh after nmbd startup failed (status=%d)",
+				   wins_dns_refresh_status);
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, wins_dns_refresh_status,
+			wins_dns_refresh_errno);
 	}
 #endif
 
@@ -6157,6 +6170,7 @@ handle_notifications(void)
 		else if (strcmp(entry->d_name, RCN_RESTART_NMBD) == 0)
 		{
 			action_result = rc_notify_merge_action_result(action_result, restart_nmbd());
+			action_result = rc_notify_merge_action_result(action_result, restart_dhcpd());
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_WINS) == 0)
 		{

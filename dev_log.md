@@ -1,3 +1,9 @@
+## 2026-12-31 — gate local WINS DHCP option on live nmbd state
+
+- Parent main: `f15ebdff5c4225971e1ecc9e15a12943af5419a7`. DNSMasq lifecycle #53024975776 passed after the earlier checker locator fix. Follow-up review found DNSMasq starts before `start_wins()`, while option 44's local-address fallback depended only on `wins_enable`; a failed WINS config publication or `nmbd` launch could leave DHCP clients pointed at an unavailable WINS server.
+- Added a strict local-WINS policy helper and GNU89 regression cases. DNSMasq now scans nmbd process inventory only when no explicit external WINS IPv4 is configured; it emits the local LAN-IP option only for canonical enabled selector + positively RUNNING nmbd. A valid external `dhcp_wins` remains authoritative.
+- Added a boot DNSMasq refresh after `start_wins()` and a refresh after `RCN_RESTART_NMBD`; the dedicated `RCN_RESTART_WINS` path already refreshed. Extended the DNSMasq source checker for live nmbd gating and both refresh orderings. Replacement-SHA Actions required; no local compiler/Python execution available or claimed; firmware L3 and hardware L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — correct the DNSMasq lifecycle checker function locator
 
 - Exact parent main: `71ac52e2adc109a33fb380ec59119dd5b7d5effd`. DNSMasq lifecycle Action #53024432761 completed FAIL at `check_dnsmasq_integer_options.py` line 165: the checker searched for the generic `start_services_once(` token, and `function_body()` selected an earlier comment/call rather than the actual function declaration. The DNSMasq policy unit binary had compiled and run successfully before the source checker step.

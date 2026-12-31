@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
 BOOT_SERVICES = (ROOT / "trunk/user/rc/src/services.c").read_text()
+RC_BOOT = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 POLICY = (ROOT / "trunk/user/rc/src/dnsmasq_nvram_option_policy.h").read_text()
 TEST = (ROOT / "trunk/user/rc/src/tests/dnsmasq_nvram_option_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
@@ -159,6 +160,25 @@ assert "test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled();" in TEST
 assert 'process_inventory_scan("vlmcsd", &vlmcsd_snapshot)' in prepare
 assert "vlmcsd_presence == PROCESS_PRESENCE_RUNNING" in prepare
 assert "dnsmasq_vlmcsd_srv_record_should_publish(vlmcsd_mode,vlmcsd_running)" in compact
+assert 'process_inventory_scan("nmbd", &nmbd_snapshot)' in prepare
+assert "nmbd_presence == PROCESS_PRESENCE_RUNNING" in prepare
+assert "dnsmasq_wins_option_should_publish_local(wins_enabled,wins_nmbd_running)" in compact
+assert "test_wins_option_requires_live_nmbd" in TEST
+assert "test_wins_option_requires_live_nmbd();" in TEST
+assert "if(is_valid_ipv4(wins))" in compact
+router_boot = function_body(RC_BOOT, "init_router(void)")
+assert router_boot.index("dnsmasq_start_status = start_dns_dhcpd(is_ap_mode)") < router_boot.index(
+    "wins_start_status = start_wins();"
+) < router_boot.index("wins_dns_refresh_status = restart_dhcpd()")
+nmbd_notify_start = RC_BOOT.index(
+    "else if (strcmp(entry->d_name, RCN_RESTART_NMBD) == 0)"
+)
+wins_notify_start = RC_BOOT.index(
+    "else if (strcmp(entry->d_name, RCN_RESTART_WINS) == 0)",
+    nmbd_notify_start
+)
+nmbd_notify = RC_BOOT[nmbd_notify_start:wins_notify_start]
+assert nmbd_notify.index("restart_nmbd()") < nmbd_notify.index("restart_dhcpd()")
 assert "test_vlmcsd_srv_record_requires_live_daemon" in TEST
 assert "test_vlmcsd_srv_record_requires_live_daemon();" in TEST
 vlmcsd_boot = function_body(BOOT_SERVICES, "start_services_once(int is_ap_mode,")

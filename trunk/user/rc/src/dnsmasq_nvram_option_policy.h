@@ -20,6 +20,14 @@ dnsmasq_vlmcsd_srv_record_should_publish(int configured_mode,
 	return configured_mode == 1 && daemon_running == 1;
 }
 
+/* The router LAN address is a WINS endpoint only while nmbd is alive. */
+static inline int
+dnsmasq_wins_option_should_publish_local(int configured_mode,
+                                         int daemon_running)
+{
+	return configured_mode == 1 && daemon_running == 1;
+}
+
 /*
  * nvram_get_checked() returns 1 for a present value, 0 for a missing key,
  * and -1 for a backend/read/close failure. Preserve nvram_match(..., "1")
