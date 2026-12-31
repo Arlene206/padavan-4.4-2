@@ -76,6 +76,7 @@ extern int get_mount_path(const char *const pool, char **mount_path);
 extern int is_usb_storage_mounted(void);
 /* 0 = already inactive or disabled successfully; -1 = unknown state or failure. */
 extern int try_device_swapoff(const char *dev_name);
+/* Verify no untracked removable mounts/block swaps remain after per-disk removal. */
 extern int umount_all_storage(void);
 
 #endif // _DISK_INITIAL_

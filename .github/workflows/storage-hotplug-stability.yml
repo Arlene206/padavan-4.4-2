@@ -2430,6 +2430,12 @@ jobs:
           assert "disk_inventory_parse_header_line(line)" in libdisk
           assert "disk_inventory_parse_partition_line(" in libdisk
           assert "disk_inventory_parse_decimal" in disk_inventory_policy
+          assert "disk_inventory_fallback_cleanup_is_safe" in disk_inventory_policy
+          assert "disk_inventory_swap_source_is_removable_block_device" in libdisk
+          fallback_cleanup = libdisk[libdisk.index("umount_all_storage(void)"):libdisk.index("\nint\ntry_device_swapoff")]
+          assert "disk_inventory_fallback_cleanup_is_safe" in fallback_cleanup
+          assert "swapoff(" not in fallback_cleanup and "umount(" not in fallback_cleanup
+          assert "test_generic_fallback_refuses_untracked_removable_activity" in disk_inventory_test
           assert "UINT_MAX" in disk_inventory_policy and "ULLONG_MAX" in disk_inventory_policy
           assert " -8 0 10 sda" in disk_inventory_test and "18446744073709551616" in disk_inventory_test
           assert '#include "usb_inventory_policy.h"' in dev_info

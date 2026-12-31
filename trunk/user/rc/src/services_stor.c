@@ -8772,7 +8772,7 @@ safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
 	storage_apps_stopped = 1;
 	storage_eject_attempted = 1;
 
-	/* A complete empty inventory still needs the generic mounts fallback. */
+	/* Refuse any removable mount/swap that escaped the rollback snapshot. */
 	errno = 0;
 	path_status = disks_info ? umount_stor_path(disks_info, 0, NULL, do_spindown) : 0;
 	if (path_status != 0)

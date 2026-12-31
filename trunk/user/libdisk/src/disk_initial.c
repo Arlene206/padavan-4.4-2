@@ -879,41 +879,13 @@ get_mount_path(const char *const pool, char **mount_path)
 	return 0;
 }
 
-struct storage_cleanup_swap_entry {
-	char path[256];
-	struct storage_cleanup_swap_entry *next;
-};
-
-struct storage_cleanup_mount_entry {
-	char device[32];
-	char mountpoint[256];
-	struct storage_cleanup_mount_entry *next;
-};
-
-static void
-free_storage_cleanup_swap_entries(struct storage_cleanup_swap_entry *entry)
-{
-	struct storage_cleanup_swap_entry *next;
-
-	while (entry) {
-		next = entry->next;
-		free(entry);
-		entry = next;
-	}
-}
-
-static void
-free_storage_cleanup_mount_entries(struct storage_cleanup_mount_entry *entry)
-{
-	struct storage_cleanup_mount_entry *next;
-
-	while (entry) {
-		next = entry->next;
-		free(entry);
-		entry = next;
-	}
-}
-
+/*
+ * Keep the legacy API for callers, but make the post-topology fallback
+ * verification-only. The pre-eject disk snapshot cannot represent a mount or
+ * swap absent from /proc/partitions; forcibly cleaning such an entry would
+ * make firmware-abort rollback incomplete. Internal swapfiles/devices are
+ * not removable-storage targets and must never be disabled here.
+ */
 int
 umount_all_storage(void)
 {
@@ -921,15 +893,13 @@ umount_all_storage(void)
 	char line[512], swap_path[256], devname[32], mpname[256];
 	int swap_read_error, swap_close_error, swap_parse_error;
 	int mount_read_error, mount_close_error, mount_parse_error;
-	int swapoff_status, result;
-	struct storage_cleanup_swap_entry *swap_head, *swap_tail, *swap_entry;
-	struct storage_cleanup_mount_entry *mount_head, *mount_entry;
-	struct storage_cleanup_mount_entry **insert_position;
+	int swap_source_status;
+	size_t removable_swap_count, removable_mount_count;
 
-	swap_head = swap_tail = NULL;
-	mount_head = NULL;
+	removable_swap_count = 0;
+	removable_mount_count = 0;
 
-	/* First stage a complete active-swap inventory. */
+	/* Read the entire swap inventory, but count only removable block swaps. */
 	fp = fopen(PROC_SWAPS_FILE, "r");
 	if (!fp)
 		return -1;
@@ -938,108 +908,66 @@ umount_all_storage(void)
 	if (!fgets(line, sizeof(line), fp) ||
 	    storage_inventory_parse_swaps_header(line) != 0)
 		swap_parse_error = 1;
-	while (!swap_parse_error && fgets(line, sizeof(line), fp)) {
+	while (!swap_parse_error) {
+		errno = 0;
+		if (!fgets(line, sizeof(line), fp))
+			break;
 		if (storage_inventory_parse_swap_line(line, swap_path,
 						      sizeof(swap_path)) != 0) {
 			swap_parse_error = 1;
 			break;
 		}
-		swap_entry = (struct storage_cleanup_swap_entry *)malloc(sizeof(*swap_entry));
-		if (!swap_entry) {
+		swap_source_status =
+			disk_inventory_swap_source_is_removable_block_device(swap_path);
+		if (swap_source_status < 0) {
 			swap_parse_error = 1;
 			break;
 		}
-		strcpy(swap_entry->path, swap_path);
-		swap_entry->next = NULL;
-		if (swap_tail)
-			swap_tail->next = swap_entry;
-		else
-			swap_head = swap_entry;
-		swap_tail = swap_entry;
+		if (swap_source_status)
+			removable_swap_count++;
 	}
 	swap_read_error = ferror(fp);
 	swap_close_error = (fclose(fp) != 0);
 	if (!storage_inventory_complete(swap_read_error, swap_close_error,
 					swap_parse_error)) {
-		free_storage_cleanup_swap_entries(swap_head);
+		errno = EIO;
 		return -1;
 	}
 
-	/*
-	 * Stage the entire mount inventory too. No swapoff or umount is issued
-	 * until both procfs snapshots have passed parse, read and close checks.
-	 */
+	/* Validate all mount rows before deciding whether fallback is safe. */
 	fp = fopen(PROC_MOUNTS_FILE, "r");
-	if (!fp) {
-		free_storage_cleanup_swap_entries(swap_head);
+	if (!fp)
 		return -1;
-	}
 
 	mount_parse_error = 0;
-	while (fgets(line, sizeof(line), fp)) {
+	while (1) {
+		errno = 0;
+		if (!fgets(line, sizeof(line), fp))
+			break;
 		if (storage_inventory_parse_mount_line(line, devname, sizeof(devname),
 						       mpname, sizeof(mpname)) != 0) {
 			mount_parse_error = 1;
 			break;
 		}
-		if (strncmp(devname, "/dev/sd", 7) != 0 &&
-		    strncmp(devname, "/dev/mmcblk", 11) != 0)
-			continue;
-
-		mount_entry = (struct storage_cleanup_mount_entry *)malloc(sizeof(*mount_entry));
-		if (!mount_entry) {
-			mount_parse_error = 1;
-			break;
-		}
-		strcpy(mount_entry->device, devname);
-		strcpy(mount_entry->mountpoint, mpname);
-		/*
-		 * Keep the staged inventory in deepest-first order. A parent mount
-		 * is commonly listed before its nested mounts in /proc/mounts; trying
-		 * the parent first leaves it busy and turns a complete eject into a
-		 * partial failure.
-		 */
-		insert_position = &mount_head;
-		while (*insert_position &&
-		       !disk_inventory_mountpoint_precedes_unmount(
-			       mpname, (*insert_position)->mountpoint))
-			insert_position = &(*insert_position)->next;
-		mount_entry->next = *insert_position;
-		*insert_position = mount_entry;
+		if (strncmp(devname, "/dev/sd", 7) == 0 ||
+		    strncmp(devname, "/dev/mmcblk", 11) == 0)
+			removable_mount_count++;
 	}
 	mount_read_error = ferror(fp);
 	mount_close_error = (fclose(fp) != 0);
 	if (!storage_inventory_complete(mount_read_error, mount_close_error,
 					mount_parse_error)) {
-		free_storage_cleanup_swap_entries(swap_head);
-		free_storage_cleanup_mount_entries(mount_head);
+		errno = EIO;
 		return -1;
 	}
 
-	/* Release every swap first. A failed swapoff keeps storage mounted. */
-	swapoff_status = 0;
-	for (swap_entry = swap_head; swap_entry; swap_entry = swap_entry->next) {
-		if (swapoff(swap_entry->path) != 0)
-			swapoff_status = -1;
-	}
-	if (!storage_inventory_may_unmount(swapoff_status)) {
-		free_storage_cleanup_swap_entries(swap_head);
-		free_storage_cleanup_mount_entries(mount_head);
+	if (!disk_inventory_fallback_cleanup_is_safe(removable_mount_count,
+						      removable_swap_count))
 		return -1;
-	}
 
-	result = 0;
-	for (mount_entry = mount_head; mount_entry; mount_entry = mount_entry->next) {
-		if (umount(mount_entry->mountpoint) != 0) {
-			result = -1;
-		} else {
-			(void)rmdir(mount_entry->mountpoint);
-		}
-	}
-
-	free_storage_cleanup_swap_entries(swap_head);
-	free_storage_cleanup_mount_entries(mount_head);
-	return result;
+	/* The tracked per-device pass already removed all snapshotted targets. */
+	errno = 0;
+	return 0;
 }
 
 int

@@ -192,6 +192,36 @@ disk_inventory_mount_source_sd_disk(const char *source, char *disk_name,
     return 1;
 }
 
+/*
+ * Generic safe-remove fallback is allowed to succeed only after the
+ * topology-aware pass has removed every removable mount and block swap.
+ * Anything still present is absent from the rollback snapshot and must not
+ * be unmounted or swapped off here.
+ */
+static inline int
+disk_inventory_fallback_cleanup_is_safe(size_t removable_mount_count,
+                                        size_t removable_swap_count)
+{
+    if (removable_mount_count == 0 && removable_swap_count == 0) {
+        errno = 0;
+        return 1;
+    }
+    errno = EBUSY;
+    return 0;
+}
+
+/* Internal swap devices and non-device swapfiles are never eject targets. */
+static inline int
+disk_inventory_swap_source_is_removable_block_device(const char *source)
+{
+    if (!source) {
+        errno = EINVAL;
+        return -1;
+    }
+    return strncmp(source, "/dev/sd", 7) == 0 ||
+           strncmp(source, "/dev/mmcblk", 11) == 0;
+}
+
 typedef int (*disk_inventory_usb_port_fn)(const char *disk_name,
                                           void *context);
 

@@ -150,6 +150,34 @@ test_usb_mount_source_to_whole_disk_name_is_exact(void)
 }
 
 static void
+test_generic_fallback_refuses_untracked_removable_activity(void)
+{
+    errno = 0;
+    assert(disk_inventory_fallback_cleanup_is_safe(0, 0) == 1);
+    assert(errno == 0);
+
+    errno = 0;
+    assert(disk_inventory_fallback_cleanup_is_safe(1, 0) == 0);
+    assert(errno == EBUSY);
+
+    errno = 0;
+    assert(disk_inventory_fallback_cleanup_is_safe(0, 1) == 0);
+    assert(errno == EBUSY);
+
+    errno = 0;
+    assert(disk_inventory_fallback_cleanup_is_safe(2, 3) == 0);
+    assert(errno == EBUSY);
+
+    assert(disk_inventory_swap_source_is_removable_block_device("/dev/sda1") == 1);
+    assert(disk_inventory_swap_source_is_removable_block_device("/dev/mmcblk0p2") == 1);
+    assert(disk_inventory_swap_source_is_removable_block_device("/dev/zram0") == 0);
+    assert(disk_inventory_swap_source_is_removable_block_device("/swapfile") == 0);
+    errno = 0;
+    assert(disk_inventory_swap_source_is_removable_block_device(NULL) == -1);
+    assert(errno == EINVAL);
+}
+
+static void
 test_nested_mountpoints_unmount_before_parents(void)
 {
 	assert(disk_inventory_mountpoint_depth("/") == 0);
@@ -203,6 +231,7 @@ main(void)
 	assert(disk_inventory_parse_partition_line("8 1 10 sda\nextra\n", &major, &minor, &blocks, device, sizeof(device)) != 0);
 	assert(disk_inventory_parse_partition_line("4294967295 4294967295 18446744073709551615 sda\n", &major, &minor, &blocks, device, sizeof(device)) == 1);
 	assert(major == UINT_MAX && minor == UINT_MAX && blocks == ULLONG_MAX);
+	test_generic_fallback_refuses_untracked_removable_activity();
 	test_nested_mountpoints_unmount_before_parents();
 	test_usb_mount_inventory_requires_complete_rows();
 	test_usb_mount_source_to_whole_disk_name_is_exact();
