@@ -1,3 +1,9 @@
+## 2026-12-31 — correct the DNSMasq lifecycle checker function locator
+
+- Exact parent main: `71ac52e2adc109a33fb380ec59119dd5b7d5effd`. DNSMasq lifecycle Action #53024432761 completed FAIL at `check_dnsmasq_integer_options.py` line 165: the checker searched for the generic `start_services_once(` token, and `function_body()` selected an earlier comment/call rather than the actual function declaration. The DNSMasq policy unit binary had compiled and run successfully before the source checker step.
+- Corrected the locator to the concrete definition signature `start_services_once(int is_ap_mode,`. No product C change in this commit. Exact replacement-SHA DNSMasq lifecycle is the required regression gate; local Python execution is not available/claimed.
+- The runtime firewall-revocation DNSMasq refresh remains implemented in a71f728; its exact-source checks are pending/restarted by this correction. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — refresh KMS DNS discovery after runtime firewall revocation
 
 - Parent main: `71ac52e2adc109a33fb380ec59119dd5b7d5effd`. Follow-up review found `services_refresh_protected_listeners_runtime_policy()` could stop VLMCSD through the centralized listener-revocation registry without invoking the explicit VLMCSD RC handler that refreshes DNSMasq. Its previously generated `_VLMCS._tcp` record could therefore outlive the daemon.

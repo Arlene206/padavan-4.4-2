@@ -161,7 +161,7 @@ assert "vlmcsd_presence == PROCESS_PRESENCE_RUNNING" in prepare
 assert "dnsmasq_vlmcsd_srv_record_should_publish(vlmcsd_mode,vlmcsd_running)" in compact
 assert "test_vlmcsd_srv_record_requires_live_daemon" in TEST
 assert "test_vlmcsd_srv_record_requires_live_daemon();" in TEST
-vlmcsd_boot = function_body(BOOT_SERVICES, "start_services_once(")
+vlmcsd_boot = function_body(BOOT_SERVICES, "start_services_once(int is_ap_mode,")
 assert vlmcsd_boot.index("vlmcsd_start_status = start_vlmcsd();") < vlmcsd_boot.index(
     "vlmcsd_dns_refresh_status = restart_dhcpd()"
 )
