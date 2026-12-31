@@ -1596,7 +1596,7 @@ reset_wan_vars_status(void)
 	    wan_proto == IPV4_WAN_PROTO_PPTP ||
 	    wan_proto == IPV4_WAN_PROTO_L2TP) {
 		int manual_address_valid =
-			dhcp_wan_manual_endpoint_address_is_valid(man_addr);
+			dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask);
 		int manual_netmask_valid = dhcp_lease_netmask_is_valid(man_mask);
 
 		proto_status = set_nvram_value_status(
@@ -4073,8 +4073,7 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 	} else {
 		int man_err = 0, gateway_route_status = 0, route_status, address_status, mtu_status = 0;
 		
-		if (!dhcp_wan_manual_endpoint_address_is_valid(man_addr) ||
-		    !dhcp_lease_netmask_is_valid(man_mask)) {
+		if (!dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask)) {
 			man_err = 1;
 			launch_status = EINVAL;
 			logmessage(LOGNAME, "invalid static WAN IPv4 address or netmask on %s",
@@ -6483,7 +6482,8 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 	if (!gateway_route_required)
 		return 0;
 
-	man_address_valid = dhcp_wan_manual_endpoint_address_is_valid(man_addr);
+	man_address_valid = dhcp_wan_manual_endpoint_tuple_is_valid(
+		man_addr, man_mask);
 	man_netmask_valid = dhcp_lease_netmask_is_valid(man_mask);
 	if (!man_address_valid || !man_netmask_valid) {
 		status = route_status_accumulate(status, EINVAL);

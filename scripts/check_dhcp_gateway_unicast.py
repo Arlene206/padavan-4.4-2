@@ -10,6 +10,8 @@ LAN = (SRC / "net_lan.c").read_text()
 WAN = (SRC / "net_wan.c").read_text()
 NET = (SRC / "net.c").read_text()
 ENDPOINT = (SRC / "wan_ipv4_endpoint_policy.h").read_text()
+WAN_INTERFACE_POLICY = (SRC / "dhcp_wan_interface_policy.h").read_text()
+WAN_INTERFACE_TEST = (SRC / "tests/dhcp_wan_interface_policy.c").read_text()
 DHCP_CLIENT = (ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpc.c").read_text()
 
 
@@ -90,9 +92,33 @@ def main() -> None:
     assert "has_routes_rfc?lease_routes_rfc:NULL" in lan_bound
     assert "has_routes_ms?lease_routes_ms:NULL" in lan_bound
     assert lan_bound.index("dhcp_lease_gateway_option_select(") < lan_bound.index("dhcp_lease_bound_apply(")
+    # A static MAN endpoint is a subnet host tuple, not just a unicast
+    # literal. Reject its network/broadcast addresses before ifconfig or
+    # route publication while preserving /31 and /32 host semantics.
+    man_tuple = compact(body(
+        WAN_INTERFACE_POLICY, "dhcp_wan_manual_endpoint_tuple_is_valid("
+    ))
+    assert "dhcp_lease_ipv4_host_is_valid(address,netmask)" in man_tuple
+    assert "dhcp_wan_manual_endpoint_tuple_is_valid" in WAN
+    man_launch = compact(body(
+        WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"
+    ))
+    assert (
+        man_launch.index("if(!dhcp_wan_manual_endpoint_tuple_is_valid(man_addr,man_mask))")
+        < man_launch.index("address_status=ifconfig(man_ifname,IFUP,man_addr,man_mask);")
+    )
+    man_routes = compact(body(WAN, "add_man_gateway_routes("))
+    assert (
+        "man_address_valid=dhcp_wan_manual_endpoint_tuple_is_valid(man_addr,man_mask);"
+        in man_routes
+    )
+    assert '"192.0.2.0"' in WAN_INTERFACE_TEST
+    assert '"192.0.2.255"' in WAN_INTERFACE_TEST
+    assert "test_wan_manual_endpoint_tuple_requires_subnet_host();" in WAN_INTERFACE_TEST
+
     # MAN host/DNS gateway route operations must not trust merely
     # syntactically valid but non-unicast static address snapshots.
-    assert "man_address_valid=dhcp_wan_manual_endpoint_address_is_valid(man_addr);" in compact(WAN)
+    assert "man_address_valid=dhcp_wan_manual_endpoint_tuple_is_valid(man_addr,man_mask);" in compact(WAN)
     assert (
         "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,dhcp_wan_manual_endpoint_address_is_valid(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
         in compact(WAN)

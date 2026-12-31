@@ -62,6 +62,19 @@ dhcp_wan_manual_endpoint_address_is_valid(const char *address)
 }
 
 /*
+ * A static MAN endpoint is an address/netmask tuple, not just an IPv4
+ * literal. Reject subnet network and directed-broadcast addresses before
+ * publishing or applying the configured WAN address. /31 and /32 semantics
+ * are inherited from the shared DHCP host-address validator.
+ */
+static inline int
+dhcp_wan_manual_endpoint_tuple_is_valid(const char *address,
+					const char *netmask)
+{
+	return dhcp_lease_ipv4_host_is_valid(address, netmask);
+}
+
+/*
  * The pppoe_man selector has no meaning for PPTP/L2TP. A missing legacy
  * PPPoE-only key must not prevent those protocols' independent MAN checks.
  */

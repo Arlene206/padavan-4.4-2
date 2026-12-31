@@ -1,3 +1,9 @@
+## 2026-12-31 — validate static MAN address/netmask host tuples
+
+- Static MAN startup and runtime NVRAM publication accepted any canonical unicast address plus a contiguous netmask, including the subnet network and directed-broadcast address. Reused `dhcp_lease_ipv4_host_is_valid()` through a MAN tuple policy helper; invalid tuples are no longer published as the active MAN endpoint or passed to `ifconfig()`, and MAN host/DNS gateway-route preparation requires a valid host tuple.
+- Added GNU89 policy regression cases for /24 network/broadcast rejection and valid /31 and /32 endpoint behavior. The teardown path intentionally keeps its legacy syntax checks so old route metadata remains removable.
+- Exact-head Actions are pending; no local compiler run or hardware-router test is claimed.
+
 ## 2026-12-31 — reject invalid static LAN subnet endpoints
 
 - `lan_dhcp_static_interface_tuple_is_valid()` previously required canonical unicast syntax and a contiguous netmask but did not verify that the configured address was a host in that subnet. A persisted static LAN address equal to the subnet network or directed-broadcast address could therefore reach legacy `ifconfig()` from startup, runtime refresh, or DHCP deconfig restoration paths.

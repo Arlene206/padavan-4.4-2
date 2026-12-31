@@ -117,6 +117,38 @@ test_wan_manual_endpoint_address_requires_usable_unicast(void)
 }
 
 static void
+test_wan_manual_endpoint_tuple_requires_subnet_host(void)
+{
+	assert(dhcp_wan_manual_endpoint_tuple_is_valid(
+		"192.0.2.10", "255.255.255.0"));
+	assert(dhcp_wan_manual_endpoint_tuple_is_valid(
+		"10.0.0.1", "255.255.255.252"));
+	assert(dhcp_wan_manual_endpoint_tuple_is_valid(
+		"192.0.2.10", "255.255.255.254"));
+	assert(dhcp_wan_manual_endpoint_tuple_is_valid(
+		"192.0.2.11", "255.255.255.254"));
+	assert(dhcp_wan_manual_endpoint_tuple_is_valid(
+		"198.51.100.7", "255.255.255.255"));
+
+	assert(!dhcp_wan_manual_endpoint_tuple_is_valid(
+		"192.0.2.0", "255.255.255.0"));
+	assert(!dhcp_wan_manual_endpoint_tuple_is_valid(
+		"192.0.2.255", "255.255.255.0"));
+	assert(!dhcp_wan_manual_endpoint_tuple_is_valid(
+		"192.0.2.10", "255.0.255.0"));
+	assert(!dhcp_wan_manual_endpoint_tuple_is_valid(
+		"192.0.2", "255.255.255.0"));
+	assert(!dhcp_wan_manual_endpoint_tuple_is_valid(
+		"127.0.0.1", "255.255.255.0"));
+	assert(!dhcp_wan_manual_endpoint_tuple_is_valid(
+		"224.0.0.1", "255.255.255.0"));
+	assert(!dhcp_wan_manual_endpoint_tuple_is_valid(
+		NULL, "255.255.255.0"));
+	assert(!dhcp_wan_manual_endpoint_tuple_is_valid(
+		"192.0.2.10", NULL));
+}
+
+static void
 test_wan_manual_selector_is_pppoe_only(void)
 {
 	assert(dhcp_wan_callback_manual_selector_required("pppoe"));
@@ -613,6 +645,7 @@ main(void)
 	test_iptv_callback_requires_published_interface_identity();
 	test_iptv_callback_requires_current_dynamic_mode();
 	test_wan_manual_endpoint_address_requires_usable_unicast();
+	test_wan_manual_endpoint_tuple_requires_subnet_host();
 	test_wan_manual_selector_is_pppoe_only();
 	test_wan_callback_mode_tracks_current_protocol_and_manual_state();
 	test_restore_previous_valid_address();
