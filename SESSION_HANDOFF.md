@@ -1,9 +1,9 @@
-## 2026-12-31 — latest continuation: update Process rollback contract for two-phase cleanup
+## 2026-12-31 — latest continuation: update Process integration contract for atomic daemon restart
 
-- Main parent SHA: `aefb41a2252709fdac3b3c7dda512f795da1de89`. The PPPoE cleanup-only shell regression passed (#52980340111), and the WAN-route false-negative source assertion is corrected in `aefb41a2252709fdac3b3c7dda512f795da1de89`. Two additional stale inline CI contracts were exposed on parent `e6e4345`: XY-C1's shared PPPoE checker had the same substring-collision failure, while Process lifecycle's embedded Python still required the old one-cleanup declaration and ignored route/firewall cleanup. Updating the shared checker fixes the former; this commit updates the Process assertion to enforce kill → detector cleanup → interface cleanup, normalized errors, both diagnostics and first-error precedence.
-- On `e6e4345`, Process job also compiled and passed the PPP callback stable-lock/atomic-generation C test before its obsolete inline assertion. No production C compilation failure was observed.
-- Exact first action: inspect new Process lifecycle, WAN route, PPPoE-MWAN, XY-C1 and HTTPD Actions; fix only failures confirmed by their logs. Then continue WAN/PPPoE production review.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local test/build or hardware router L3/L4 claim.
+- Main parent SHA: `2a99eb30648ef7c23f1b5eba3bdaee0e54ac2bee`. Process fail-closed #52980941594 passed its source/compile shell tests but failed late in `scripts/check_process_lifecycle_integration.py`: its optional-listener integration loop still required direct C `stop_status → optional_daemon_presence → start_*_with_mode` for VLMCSd/iperf3. Their implementation was deliberately moved into one script action to hold a single lifecycle lock across all three phases.
+- Updated the integration contract to keep that C-side check for Shadowsocks tunnel, and require VLMCSd/iperf3 to perform checked enable read → disabled stop path → protected-listener preflight → `services_eval_script_action_status(...,"restart")`. Their scripts and shell state/interleaving tests already pin complete ABSENT-only recovery under lock.
+- Exact first action: check the next Process fail-closed run plus PPPoE/WAN-route/XY-C1 exact-SHA jobs; fix log-backed failures. The PPPoE cleanup regression and WAN-route status workflow passed on `aefb41a2252709fdac3b3c7dda512f795da1de89`; Process was corrected in `2a99eb30648ef7c23f1b5eba3bdaee0e54ac2bee`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local compile/firmware build or router L3/L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 

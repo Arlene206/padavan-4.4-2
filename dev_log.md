@@ -1,3 +1,7 @@
+## 2026-12-31 — align Process integration checks with atomic VLMCSd/iperf3 restart
+
+- Updated the integration checker to keep the direct C stop/re-probe contract for Shadowsocks, while requiring VLMCSd/iperf3 to use checked enable, disabled stop, listener preflight and one locked script restart action. Their shell tests cover ABSENT-only recovery and cross-process serialization.
+
 ## 2026-12-31 — refresh Process PPP rollback contract
 
 - Updated Process inline source checks for the new two-phase rollback: stop PPPD, normalize detector route/firewall cleanup, then attempt interface cleanup and preserve the first error. Parent failure was only a stale assertion; callback state C regression passed.

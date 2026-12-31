@@ -5330,33 +5330,59 @@ for statement in (
     assert statement not in standalone_boot_calls
 print("Optional RC daemon startup status propagation and feature guards: PASS")
 
-# Optional protected listeners already expose their post-stop process scan via
-# optional_daemon_policy. Restart callers must re-probe after a nonzero stop
-# result and start only when a fresh complete inventory confirms ABSENT.
-for signature, daemon, stop_name, start_name, label in (
-    ("restart_ss_tunnel(void)", "ss-tunnel", "stop_ss_tunnel()", "start_ss_tunnel_with_mode(ss_tunnel_mode)", "Shadowsocks tunnel"),
-    ("restart_vlmcsd(void)", "vlmcsd", "stop_vlmcsd()", "start_vlmcsd_with_mode(enabled)", "vlmcsd"),
-    ("restart_iperf3(void)", "iperf3", "stop_iperf3()", "start_iperf3_with_mode(enabled)", "iperf3"),
+# The Shadowsocks tunnel still performs stop/re-probe/start in its C lifecycle
+# policy. VLMCSd and iperf3 delegate restart to one script transaction so their
+# per-daemon lock spans stop, complete absence verification and replacement start.
+ss_tunnel_restart = c_function_body(services_source, "restart_ss_tunnel(void)")
+stop_call = ss_tunnel_restart.index("stop_status = stop_ss_tunnel()")
+presence_check = ss_tunnel_restart.index(
+    'process_state = optional_daemon_presence("ss-tunnel", &scan_error);',
+    stop_call,
+)
+restart_gate = ss_tunnel_restart.index(
+    "optional_daemon_restart_can_start(stop_status, process_state)",
+    presence_check,
+)
+start_call = ss_tunnel_restart.index("start_ss_tunnel_with_mode(ss_tunnel_mode)", restart_gate)
+assert stop_call < presence_check < restart_gate < start_call
+assert "optional_daemon_stop_failure_errno(" in ss_tunnel_restart[restart_gate:start_call]
+assert "PROCESS_PRESENCE_ABSENT" in ss_tunnel_restart
+assert "PROCESS_PRESENCE_UNKNOWN" in ss_tunnel_restart
+assert "if (ss_tunnel_mode != 1)" in ss_tunnel_restart
+assert "return stop_status;" in ss_tunnel_restart
+assert "complete process inventory confirms absence; continuing restart" in ss_tunnel_restart
+
+for signature, daemon, enable_key in (
+    ("restart_vlmcsd(void)", "vlmcsd", "vlmcsd_enable"),
+    ("restart_iperf3(void)", "iperf3", "iperf3_enable"),
 ):
     restart_body = c_function_body(services_source, signature)
-    stop_call = restart_body.index("stop_status = " + stop_name)
-    presence_check = restart_body.index(
-        'process_state = optional_daemon_presence("' + daemon + '", &scan_error);',
-        stop_call,
+    compact_restart = "".join(restart_body.split())
+    config_read = (
+        'service_enabled_mode_status("' + daemon + '","' +
+        enable_key + '",&enabled);'
     )
-    restart_gate = restart_body.index(
-        "optional_daemon_restart_can_start(stop_status, process_state)",
-        presence_check,
+    config_gate = "if(config_status!=0)"
+    disabled_gate = "if(enabled!=1)returnstop_" + daemon + "();"
+    listener_gate = (
+        'services_protected_listener_start_status("' + daemon + '")'
     )
-    start_call = restart_body.index(start_name, restart_gate)
-    assert stop_call < presence_check < restart_gate < start_call
-    assert "optional_daemon_stop_failure_errno(" in restart_body[restart_gate:start_call]
-    assert "PROCESS_PRESENCE_ABSENT" in restart_body
-    assert "PROCESS_PRESENCE_UNKNOWN" in restart_body or "process_state" in restart_body
-    disabled_gate = "if (ss_tunnel_mode != 1)" if daemon == "ss-tunnel" else "if (enabled != 1)"
-    assert disabled_gate in restart_body
-    assert "return stop_status;" in restart_body
-    assert "complete process inventory confirms absence; continuing restart" in restart_body
+    restart_action = (
+        'services_eval_script_action_status("' + daemon +
+        '","/usr/bin/' + daemon + '.sh","restart")'
+    )
+    assert config_read in compact_restart
+    assert config_gate in compact_restart
+    assert disabled_gate in compact_restart
+    assert listener_gate in compact_restart
+    assert restart_action in compact_restart
+    assert compact_restart.index(config_read) < compact_restart.index(config_gate)
+    assert compact_restart.index(config_gate) < compact_restart.index(disabled_gate)
+    assert compact_restart.index(disabled_gate) < compact_restart.index(listener_gate)
+    assert compact_restart.index(listener_gate) < compact_restart.index(restart_action)
+    assert "stop_status" not in compact_restart
+    assert "optional_daemon_presence" not in compact_restart
+    assert "start_" + daemon + "_with_mode" not in compact_restart
 
     config_gate = restart_body.index("if (config_status != 0)")
     config_log = restart_body.index("logmessage(", config_gate)
