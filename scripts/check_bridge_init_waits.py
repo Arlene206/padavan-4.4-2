@@ -862,12 +862,28 @@ for diagnostic, restore, ret in (
     assert log_at < restore_at < return_at
 
 
-manual_resolver = function_body(lan, "lan_up_manual(char *lan_ifname, char *lan_dname)")
+manual_wrapper = function_body(
+    lan, "int\\nlan_up_manual(char *lan_ifname, char *lan_dname)\\n{"
+)
 for diagnostic, restore, returned in (
     ("refusing unsafe manual LAN resolver domain",
      "rc_service_lifecycle_restore_errno(EINVAL);", "return EINVAL;"),
     ("cannot snapshot manual LAN resolver inputs before configuration",
-     "rc_service_lifecycle_restore_errno(gateway_status);", "return gateway_status;"),
+     "rc_service_lifecycle_restore_errno(snapshot_status);", "return snapshot_status;"),
+):
+    log_at = manual_wrapper.index(diagnostic)
+    restore_at = manual_wrapper.index(restore, log_at)
+    return_at = manual_wrapper.index(returned, restore_at)
+    assert log_at < restore_at < return_at
+
+manual_resolver = function_body(
+    lan, "static int\\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,\\n\\t\\t\\t    char *gateway_ip, char *dns1_ip, char *dns2_ip)\\n{"
+)
+for diagnostic, restore, returned in (
+    ("refusing unsafe manual LAN resolver domain",
+     "rc_service_lifecycle_restore_errno(EINVAL);", "return EINVAL;"),
+    ("manual LAN resolver snapshot is incomplete",
+     "rc_service_lifecycle_restore_errno(EINVAL);", "return EINVAL;"),
     ("refusing non-unicast or malformed manual LAN gateway",
      "rc_service_lifecycle_restore_errno(gateway_status);", "return gateway_status;"),
 ):

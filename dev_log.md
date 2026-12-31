@@ -1,3 +1,10 @@
+## 2026-12-31 — Align LAN route, bridge and DHCP source contracts with snapshot helper
+
+- Main `7473f180dcaad6592d3c135d66b8a5b24ca852c3` follows the separate checker-format repair `17ab3126d578e5b777fe6e1a837a7788ae70366b`; Manual LAN Resolver Route #53051144307 and HTTPD security #53051144341 passed, while XY-C1 #53051144362 was pending at last observation.
+- The 7e2230 run exposed three stale source assertions: WAN route searched for manual route installation inside the wrapper; LAN bridge waits expected gateway-validation handling in the wrapper; WAN DHCP startup checker still expected the old two-argument manual call.
+- Updated WAN route to inspect `lan_up_manual_with_snapshot()`; split bridge validation between wrapper-side snapshot/input failures and helper-side gateway validation/final status; updated LAN startup call assertion to require all five passed arguments (interface, domain, gateway, DNS1, DNS2).
+- These are checker and handoff updates only. The 7-field production C change and its GNU89 regression remain unchanged. Exact-head replacement Actions are required; no local compiler/test, Build/TRX/artifact or hardware L4 claim is made.
+
 ## 2026-12-31 — Align manual LAN resolver checker with snapshot-consuming helper
 
 - Exact main `7e2230b8182cf576916ff443d53834c282d85801` exposed a stale assertion in Manual LAN Resolver Route: the checker still expected the public two-argument `lan_up_manual()` body to contain all gateway/resolver side effects. AP static startup now uses `lan_up_manual_with_snapshot()`; the public function remains as a compatibility wrapper that takes its own checked resolver snapshot and delegates.

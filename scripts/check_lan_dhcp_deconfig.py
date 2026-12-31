@@ -1455,7 +1455,7 @@ for operation, diagnostic in (
      'logmessage(LOGNAME,"LANDHCPclientlaunchfailed'),
     ("operation_status=notify_run_detect_internet(60);",
      'logmessage(LOGNAME,"LANInternetmonitorstartupincomplete'),
-    ("operation_status=lan_up_manual(lan_ifname,lan_dname);",
+    ("operation_status=lan_up_manual_with_snapshot(lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2);",
      'logmessage(LOGNAME,"manualLANgateway/resolversetupfailed'),
     ("operation_status=add_static_lan_routes(lan_ifname);",
      'logmessage(LOGNAME,"LANstaticrouteinstallationfailed'),
