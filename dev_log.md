@@ -1,3 +1,12 @@
+## 2026-12-31 — Bind WAN and IPTV DHCP teardown to their published interfaces
+
+- Beijing time: 2026-12-31 14:0x (UTC+8). Parent `main` SHA: `106a65029b163b893d9cd4eeeefbac0193aa1746`; resulting commit: THIS COMMIT.
+- Caller review found the main `stop_wan_locked()` path still passed the WAN and IPTV PID files as one name-only `udhcpc` set. If one stale PID-file path referred to a live client on the other interface, the generic process-name selector could release and terminate the wrong DHCP client.
+- Changed WAN and IPTV RELEASE/stop operations to separate `signal_services_with_pidfiles_argv2()` and `kill_services_with_pidfiles_argv2()` transactions, bound respectively to the exact configured WAN interface and the checked/published `viptv_ifname`. Empty/unconfigured interface identities are not used as stop authority; a foreign-interface process is left untouched. The checked IPTV identity is read before teardown side effects.
+- Also made the single-PID-file stop helper interface-scoped, pass the producer interface from the IPTV rollback context, and resolve WAN unit stop identity through the checked `wanN_ifname` setting. Updated the WAN DHCP workflow's source-contract ordering and selector assertions. Existing Process PID-file regression verifies that a PID-file alias to a live foreign-interface process is ABSENT for the expected interface.
+- Exact-head Process and product Actions for `106a65029b163b893d9cd4eeeefbac0193aa1746` are still running at this checkpoint; this commit's Actions are pending. No local compile, firmware build or router L4 is claimed.
+- Next: inspect exact-head WAN DHCP/Process Actions for the per-interface teardown; then continue the next unfinished network lifecycle slice.
+
 ## 2026-12-31 — Scope detached LAN DHCP startup readiness to its interface
 
 - Beijing time: 2026-12-31 13:5x (UTC+8). Parent `main` SHA: `565aab1727da81253fe65409bcdc2aff49c5a7ab`; resulting commit: THIS COMMIT.

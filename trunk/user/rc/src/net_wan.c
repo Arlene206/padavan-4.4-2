@@ -3275,7 +3275,7 @@ wan_viptv_dynamic_stop_callback(void *opaque)
 		char *services[] = { "zcip-viptv", NULL };
 		return kill_services(services, 3, 1);
 	}
-	return stop_udhcpc_viptv();
+	return stop_udhcpc_viptv(context->ifname);
 }
 
 static int
@@ -5267,7 +5267,7 @@ stop_wan_locked(void)
 	int is_usb_modem, is_ndis_modem = 0;
 	int manual_ifname_is_current_wan = 0;
 	int pause_status, pause_errno, resume_status;
-	int operation_status, iptv_stop_status;
+	int operation_status, iptv_stop_status, dhcp_clients_to_stop = 0;
 	int iptv_lock_fd = -1;
 	int operation_errno = 0, resume_errno, abort_errno;
 	int stop_errno = 0, proto_errno = 0, ifdown_errno = 0;
@@ -5277,6 +5277,7 @@ stop_wan_locked(void)
 #endif
 	char man_ifname[16], man_ifname_nvram[16];
 	char wan_ifname_nvram[16], wan_ifname_temp[16] = "";
+	char viptv_ifname_nvram[24], viptv_ifname[24];
 	const char *usbnet_ifname;
 	char* svcs_ppp[] = {
 		"ip-up", "ip-down",
@@ -5289,8 +5290,11 @@ stop_wan_locked(void)
 		"ntpd", "inadyn", "zcip-viptv", "zcip", "pppoe-relay",
 		"detect_wan", NULL
 	};
-	const char *udhcpc_pidfiles[] = {
-		"/var/run/udhcpc0.pid", "/var/run/udhcpc_viptv.pid", NULL
+	const char *wan_udhcpc_pidfiles[] = {
+		"/var/run/udhcpc0.pid", NULL
+	};
+	const char *viptv_udhcpc_pidfiles[] = {
+		"/var/run/udhcpc_viptv.pid", NULL
 	};
 
 	unit = 0;
@@ -5360,6 +5364,33 @@ stop_wan_locked(void)
 			   ifname_status);
 		errno = ifname_status;
 		return ifname_status;
+	}
+	/*
+	 * The IPTV DHCP client is launched on the separately published VLAN or
+	 * bridge identity. Resolve it before any teardown side effect so its
+	 * PID-file authority can be checked against the same argv[2].
+	 */
+	ifname_status = rc_wan_nvram_copy_value(
+		wan_nvram_checked_get_callback, NULL, "viptv_ifname",
+		viptv_ifname_nvram, sizeof(viptv_ifname_nvram));
+	if (ifname_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing WAN teardown because IPTV interface identity cannot be read (status=%d)",
+			   ifname_status);
+		errno = ifname_status;
+		return ifname_status;
+	}
+	viptv_ifname[0] = '\0';
+	if (viptv_ifname_nvram[0]) {
+		ifname_status = wan_ifname_copy(
+			viptv_ifname, sizeof(viptv_ifname), viptv_ifname_nvram);
+		if (ifname_status != 0) {
+			logmessage(LOGNAME,
+				   "refusing WAN teardown because IPTV interface identity is invalid (status=%d)",
+				   ifname_status);
+			errno = ifname_status;
+			return ifname_status;
+		}
 	}
 	errno = 0;
 	pause_status = notify_pause_detect_internet();
@@ -5462,26 +5493,51 @@ stop_wan_locked(void)
 		}
 	}
 #endif
-	/* Preflight the complete WAN/VIPTV PID-file set before releasing either client. */
-	errno = 0;
-	operation_status = signal_services_with_pidfiles(
-		udhcpc_pidfiles, "udhcpc", SIGUSR2);
-	if (operation_status != 0) {
-		stop_errno = wan_teardown_first_error_errno(
-			stop_errno, operation_status, errno);
-		logmessage(LOGNAME,
-			   "refusing WAN teardown: WAN/VIPTV DHCP PID identity set is unknown or changed");
-		stop_status = -1;
-		goto abort_resume_detect;
+	/*
+	 * Resolve each DHCP PID-file against the interface that launched it.
+	 * A stale WAN PID file must never authorize release/termination of an
+	 * IPTV client (or another udhcpc instance), and vice versa.
+	 */
+	if (man_ifname[0]) {
+		errno = 0;
+		operation_status = signal_services_with_pidfiles_argv2(
+			wan_udhcpc_pidfiles, "udhcpc", man_ifname, SIGUSR2);
+		if (operation_status != 0) {
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, operation_status, errno);
+			logmessage(LOGNAME,
+				   "refusing WAN teardown: WAN DHCP PID identity on %s is unknown or changed",
+				   man_ifname);
+			stop_status = -1;
+			goto abort_resume_detect;
+		}
+		dhcp_clients_to_stop++;
 	}
-	errno = 0;
-	if (service_wait_microseconds(300000U) != 0) {
-		stop_status = errno > 0 ? errno : EIO;
-		stop_errno = wan_teardown_first_error_errno(
-			stop_errno, stop_status, errno);
-		logmessage(LOGNAME, "refusing WAN teardown: DHCP deconfig grace wait failed (status=%d)",
-			   stop_status);
-		goto abort_resume_detect;
+	if (viptv_ifname[0]) {
+		errno = 0;
+		operation_status = signal_services_with_pidfiles_argv2(
+			viptv_udhcpc_pidfiles, "udhcpc", viptv_ifname, SIGUSR2);
+		if (operation_status != 0) {
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, operation_status, errno);
+			logmessage(LOGNAME,
+				   "refusing WAN teardown: IPTV DHCP PID identity on %s is unknown or changed",
+				   viptv_ifname);
+			stop_status = -1;
+			goto abort_resume_detect;
+		}
+		dhcp_clients_to_stop++;
+	}
+	if (dhcp_clients_to_stop) {
+		errno = 0;
+		if (service_wait_microseconds(300000U) != 0) {
+			stop_status = errno > 0 ? errno : EIO;
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, stop_status, errno);
+			logmessage(LOGNAME, "refusing WAN teardown: DHCP deconfig grace wait failed (status=%d)",
+				   stop_status);
+			goto abort_resume_detect;
+		}
 	}
 	/*
 	 * udhcpc owns retries for a failed deconfig callback (default -A is 20s).
@@ -5489,15 +5545,33 @@ stop_wan_locked(void)
 	 * on timeout. Stop unrelated WAN daemons separately so they retain the
 	 * normal bounded TERM/KILL policy.
 	 */
-	errno = 0;
-	operation_status = kill_services_with_pidfiles(
-		NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0);
-	if (operation_status != 0) {
-		stop_errno = wan_teardown_first_error_errno(
-			stop_errno, operation_status, errno);
-		logmessage(LOGNAME, "refusing WAN interface teardown while DHCP deconfig is active or unknown");
-		stop_status = -1;
-		goto abort_resume_detect;
+	if (man_ifname[0]) {
+		errno = 0;
+		operation_status = kill_services_with_pidfiles_argv2(
+			NULL, wan_udhcpc_pidfiles, "udhcpc", man_ifname, 0, 30, 0);
+		if (operation_status != 0) {
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, operation_status, errno);
+			logmessage(LOGNAME,
+				   "refusing WAN interface teardown while WAN DHCP deconfig on %s is active or unknown",
+				   man_ifname);
+			stop_status = -1;
+			goto abort_resume_detect;
+		}
+	}
+	if (viptv_ifname[0]) {
+		errno = 0;
+		operation_status = kill_services_with_pidfiles_argv2(
+			NULL, viptv_udhcpc_pidfiles, "udhcpc", viptv_ifname, 0, 30, 0);
+		if (operation_status != 0) {
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, operation_status, errno);
+			logmessage(LOGNAME,
+				   "refusing WAN interface teardown while IPTV DHCP deconfig on %s is active or unknown",
+				   viptv_ifname);
+			stop_status = -1;
+			goto abort_resume_detect;
+		}
 	}
 	/*
 	 * All WAN/VIPTV udhcpc callbacks have exited before this point. Their
@@ -12607,12 +12681,43 @@ int start_zcip_viptv(char *man_ifname)
 }
 
 static int
-stop_udhcpc_pidfile(const char *path)
+wan_udhcpc_read_expected_ifname(int unit, char ifname[16])
+{
+	char configured_ifname[16];
+	int status;
+
+	if (!ifname) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	status = get_wan_unit_value_copy_status(
+		unit, "ifname", configured_ifname, sizeof(configured_ifname));
+	if (status != 0)
+		goto failed;
+	if (!configured_ifname[0]) {
+		status = ENOENT;
+		goto failed;
+	}
+	status = wan_ifname_copy(ifname, 16, configured_ifname);
+	if (status != 0)
+		goto failed;
+	errno = 0;
+	return 0;
+
+failed:
+	if (status <= 0)
+		status = EIO;
+	errno = status;
+	return status;
+}
+
+static int
+stop_udhcpc_pidfile(const char *path, const char *expected_ifname)
 {
 	const char *pidfiles[2];
 	int signal_status, signal_errno, wait_status = 0, status;
 
-	if (!path || !path[0]) {
+	if (!path || !path[0] || !expected_ifname || !expected_ifname[0]) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -12623,9 +12728,11 @@ stop_udhcpc_pidfile(const char *path)
 	 * WAN and IPTV clients are not started with -R. SIGTERM alone exits a
 	 * BOUND BusyBox client without running deconfig, leaving its address,
 	 * routes and lease metadata installed. Request RELEASE/deconfig first.
+	 * The PID-file authority must also match the interface passed as argv[2].
 	 */
 	errno = 0;
-	signal_status = process_pidfile_signal(path, "udhcpc", SIGUSR2);
+	signal_status = signal_services_with_pidfiles_argv2(
+		pidfiles, "udhcpc", expected_ifname, SIGUSR2);
 	signal_errno = errno;
 	if (udhcpc_stop_release_wait_required(signal_status)) {
 		wait_status = service_wait_microseconds(UDHCPC_STOP_DECONFIG_GRACE_US);
@@ -12640,21 +12747,22 @@ stop_udhcpc_pidfile(const char *path)
 				signal_errno = EIO;
 			errno = signal_errno;
 			logmessage(LOGNAME,
-				   "refusing DHCP client stop for %s: PID identity is unknown (errno=%d)",
-				   path, signal_errno);
+				   "refusing DHCP client stop for %s on %s: PID identity is unknown (errno=%d)",
+				   path, expected_ifname, signal_errno);
 			rc_service_lifecycle_restore_errno(signal_errno);
 			return -1;
 		}
 		errno = status;
 		logmessage(LOGNAME,
-			   "refusing DHCP client stop for %s: deconfig grace wait failed (status=%d)",
-			   path, status);
+			   "refusing DHCP client stop for %s on %s: deconfig grace wait failed (status=%d)",
+			   path, expected_ifname, status);
 		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
 	/* Never SIGKILL udhcpc while its lease cleanup may be retrying. */
-	return kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0);
+	return kill_services_with_pidfiles_argv2(
+		NULL, pidfiles, "udhcpc", expected_ifname, 0, 30, 0);
 }
 
 int renew_udhcpc_wan(int unit)
@@ -12685,18 +12793,35 @@ int release_udhcpc_wan(int unit)
 
 int stop_udhcpc_wan(int unit)
 {
-	char pidfile[32];
-	int length;
+	char pidfile[32], wan_ifname[16];
+	int length, status;
 
 	length = snprintf(pidfile, sizeof(pidfile), "/var/run/udhcpc%d.pid", unit);
 	if (length < 0 || length >= (int)sizeof(pidfile)) {
 		errno = ENAMETOOLONG;
 		return -1;
 	}
-	return stop_udhcpc_pidfile(pidfile);
+	status = wan_udhcpc_read_expected_ifname(unit, wan_ifname);
+	if (status != 0)
+		return status;
+	return stop_udhcpc_pidfile(pidfile, wan_ifname);
 }
 
-int stop_udhcpc_viptv(void)
+int stop_udhcpc_viptv(const char *ifname)
 {
-	return stop_udhcpc_pidfile("/var/run/udhcpc_viptv.pid");
+	char validated_ifname[24];
+	int status;
+
+	if (!ifname || !ifname[0]) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	status = wan_ifname_copy(
+		validated_ifname, sizeof(validated_ifname), ifname);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	return stop_udhcpc_pidfile(
+		"/var/run/udhcpc_viptv.pid", validated_ifname);
 }
