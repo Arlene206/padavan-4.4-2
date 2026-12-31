@@ -139,11 +139,11 @@ def main() -> None:
     runtime_publisher = region(
         source,
         "static int\nservices_publish_vpn_server_runtime_authorization(int allow)",
-        "\nvoid\nservices_set_vpn_server_runtime_start_allowed",
+        "\nint\nservices_set_vpn_server_runtime_start_allowed",
     )
     runtime_setter = region(
         source,
-        "void\nservices_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)",
+        "int\nservices_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)",
         "\nstatic int optional_daemon_start_status",
     )
     runtime_auth = region(
@@ -168,8 +168,10 @@ def main() -> None:
     )
     require(
         "services_publish_vpn_server_runtime_authorization(runtime_allowed)" in runtime_setter and
-        "vpn_server_runtime_start_allowed = 0;" in runtime_setter,
-        "runtime authorization publication failure must deny future RC starts",
+        "vpn_server_runtime_start_allowed = 0;" in runtime_setter and
+        "return publish_errno;" in runtime_setter and
+        "return 0;" in runtime_setter,
+        "runtime authorization publication failure must deny future RC starts and propagate its status",
     )
     require(
         "WG_RUNTIME_AUTH_FILE=/tmp/.wireguard.runtime-authorized" in launcher and
