@@ -1520,7 +1520,7 @@ jobs:
           assert 'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",expected_ifname,SIGUSR2)' in stop_pidfile_compact
           assert 'kill_services_with_pidfiles_argv2(NULL,pidfiles,"udhcpc",expected_ifname,0,30,0)' in stop_pidfile_compact
           assert "process_pidfile_signal(" not in stop_pidfile
-          stop_viptv = body(source, "int stop_udhcpc_viptv(const char *ifname)")
+          stop_viptv = body(source, "stop_udhcpc_viptv_on_interface(const char *ifname)")
           assert "stop_udhcpc_pidfile(" in stop_viptv
           assert "validated_ifname" in stop_viptv
           stop_wan = body(source, "stop_wan_locked(void)")
@@ -2239,7 +2239,7 @@ jobs:
           dynamic_launch = "ret = wan_viptv_dynamic_start_with_rollback("
           assert "return start_zcip_viptv((char *)context->ifname);" in dynamic_start
           assert "return start_udhcpc_viptv((char *)context->ifname);" in dynamic_start
-          assert "stop_udhcpc_viptv(context->ifname)" in dynamic_stop
+          assert "stop_udhcpc_viptv_on_interface(context->ifname)" in dynamic_stop
           assert '"zcip-viptv"' in dynamic_stop and '"zcip"' not in dynamic_stop
           assert "kill_services(services, 3, 1)" in dynamic_stop
           zcip_viptv_start = body(source, "int start_zcip_viptv(char *man_ifname)")

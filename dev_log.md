@@ -1,3 +1,11 @@
+## 2026-12-31 — Preserve the legacy IPTV stop API while enforcing interface-scoped authority
+
+- Beijing time: 2026-12-31 14:0x (UTC+8). Parent `main` SHA: `79e7f51909e58d798533f3bda73edb10f1862395`; resulting commit: THIS COMMIT.
+- Kept the existing exported `stop_udhcpc_viptv(void)` ABI intact instead of changing its signature. The public wrapper now obtains and validates the checked/published `viptv_ifname`; the rollback callback uses a private interface-explicit helper with the exact interface it launched.
+- Updated the WAN workflow's source contract for the private helper and preserved public wrapper. The underlying interface-scoped PID-file selector and per-interface WAN teardown from parent `79e7f51909e58d798533f3bda73edb10f1862395` remain unchanged.
+- Exact-head WAN DHCP and Process Actions are PENDING until queried. No local compile or firmware/router test is claimed.
+- Next: verify the WAN/Process CI for the scoped teardown and then review remaining path-based DHCP renew/release entry points.
+
 ## 2026-12-31 — Bind WAN and IPTV DHCP teardown to their published interfaces
 
 - Beijing time: 2026-12-31 14:0x (UTC+8). Parent `main` SHA: `106a65029b163b893d9cd4eeeefbac0193aa1746`; resulting commit: THIS COMMIT.

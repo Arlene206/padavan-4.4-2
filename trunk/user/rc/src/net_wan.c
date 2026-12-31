@@ -3275,7 +3275,7 @@ wan_viptv_dynamic_stop_callback(void *opaque)
 		char *services[] = { "zcip-viptv", NULL };
 		return kill_services(services, 3, 1);
 	}
-	return stop_udhcpc_viptv(context->ifname);
+	return stop_udhcpc_viptv_on_interface(context->ifname);
 }
 
 static int
@@ -12807,7 +12807,8 @@ int stop_udhcpc_wan(int unit)
 	return stop_udhcpc_pidfile(pidfile, wan_ifname);
 }
 
-int stop_udhcpc_viptv(const char *ifname)
+static int
+stop_udhcpc_viptv_on_interface(const char *ifname)
 {
 	char validated_ifname[24];
 	int status;
@@ -12824,4 +12825,28 @@ int stop_udhcpc_viptv(const char *ifname)
 	}
 	return stop_udhcpc_pidfile(
 		"/var/run/udhcpc_viptv.pid", validated_ifname);
+}
+
+int stop_udhcpc_viptv(void)
+{
+	char ifname_nvram[24], ifname[24];
+	int status;
+
+	status = rc_wan_nvram_copy_value(
+		wan_nvram_checked_get_callback, NULL, "viptv_ifname",
+		ifname_nvram, sizeof(ifname_nvram));
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	if (!ifname_nvram[0]) {
+		errno = 0;
+		return 0;
+	}
+	status = wan_ifname_copy(ifname, sizeof(ifname), ifname_nvram);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	return stop_udhcpc_viptv_on_interface(ifname);
 }

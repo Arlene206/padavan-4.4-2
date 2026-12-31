@@ -380,7 +380,7 @@ int renew_udhcpc_wan(int unit);
 int release_udhcpc_wan(int unit);
 int stop_udhcpc_wan(int unit);
 int start_udhcpc_viptv(char *man_ifname);
-int stop_udhcpc_viptv(const char *ifname);
+int stop_udhcpc_viptv(void);
 int start_zcip_wan(char *wan_ifname);
 int start_zcip_viptv(char *man_ifname);
 
