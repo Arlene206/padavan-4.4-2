@@ -213,9 +213,11 @@ void FAST_FUNC read_leases(const char *file)
 	unsigned i = 0;
 #endif
 
-	fd = open_or_warn(file, O_RDONLY);
-	if (fd < 0)
+	fd = udhcp_lease_file_open_readonly(file);
+	if (fd < 0) {
+		bb_perror_msg("cannot safely open DHCP lease file %s", file);
 		return;
+	}
 
 	{
 		ssize_t read_count = full_read(fd, &written_at, sizeof(written_at));

@@ -11,6 +11,8 @@ xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_te
 
 read_start = files_c.index("void FAST_FUNC read_leases(const char *file)")
 read_body = files_c[read_start:]
+assert "udhcp_lease_file_open_readonly(file)" in read_body
+assert "open_or_warn(file, O_RDONLY)" not in read_body
 header_read = read_body.index("read_count = full_read(fd, &written_at")
 header_status = read_body.index("udhcp_lease_file_read_status(read_count", header_read)
 header_error = read_body.index("empty or truncated lease file header", header_status)
@@ -28,6 +30,10 @@ for token in (
     "UDHCP_LEASE_FILE_READ_EOF = 0",
     "UDHCP_LEASE_FILE_READ_COMPLETE = 1",
     "if ((size_t)bytes_read != expected_size)",
+    "udhcp_lease_file_open_readonly(const char *path)",
+    "O_RDONLY | O_NOFOLLOW | O_NONBLOCK",
+    "fstat(fd, &st)",
+    "S_ISREG(st.st_mode)",
 ):
     assert token in policy
 
@@ -37,6 +43,11 @@ for token in (
     "test_read_errors_are_rejected",
     "udhcp_lease_file_read_status(31, 32)",
     "udhcp_lease_file_read_status(-1, 8)",
+    "test_read_open_accepts_only_regular_non_symlink_files",
+    "symlink(regular, link_path)",
+    "mkfifo(fifo_path, 0600)",
+    "errno == ELOOP",
+    "errno == EINVAL",
 ):
     assert token in test
 
