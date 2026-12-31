@@ -1,3 +1,11 @@
+## 2026-12-31 — Reject exhausted PPP callback generation before stopping WAN sessions
+
+- Parent `ac711eae8fe75c763335c0544525e2e6d677b40f`; atomic production/test/source-checker/workflow/handoff commit: THIS COMMIT.
+- Found an overflow edge in the previous callback-state preflight: a valid state file at `ULONG_MAX` passed directory/lock/read checks, but `ppp_wan_session_generation_change()` cannot increment it. The overflow was therefore discovered only after the old PPPD/L2TP session had been stopped.
+- Extended preflight to call `ppp_callback_generation_next()` while holding the callback-state lock. If generation is exhausted, it preserves `ERANGE`, releases the lock and returns before teardown; successful preflight still only reads and unlocks, with no publish.
+- Added a `ULONG_MAX` / `ERANGE` regression to the existing callback-state C fixture, a source-contract assertion in `check_pppoe_mwan_status.py`, and the corresponding assertion in the WAN DHCP workflow's embedded checker. The workflow already compiles and executes the C fixture.
+- Parent exact-head PPPoE lifecycle #52929721548, WAN route #52929721546, WAN DHCP #52929721629, Process inventory #52929721754, AI handoff #52929721617, HTTPD #52929721522, all listed MiniUPnP and 802.1x runs passed. XY-C1 #52929721619 was still in progress at last poll. This commit requires exact-head Actions verification; no local test or firmware result is claimed.
+
 ## 2026-12-31 — Fix false-positive PPPoE-MWAN static-client regression assertion
 
 - Parent `ba2bd4195ea624c3c4f8c2819f6c11019ec5c627`; atomic test + source-contract + handoff/log commit: THIS COMMIT.

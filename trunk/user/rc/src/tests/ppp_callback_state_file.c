@@ -143,6 +143,10 @@ main(void)
 	assert(ppp_callback_generation_initial_state_allowed(1, 1));
 	assert(ppp_callback_generation_next(42, &next_generation) == 0);
 	assert(next_generation == 43);
+	errno = 0;
+	assert(ppp_callback_generation_next(ULONG_MAX, &next_generation) == -1);
+	assert(errno == ERANGE);
+	puts("PPP callback generation overflow is rejected before lifecycle replacement: PASS");
 	assert(ppp_callback_generation_format(next_generation, formatted,
 					      sizeof(formatted)) == 0);
 	assert(strcmp(formatted, "43") == 0);

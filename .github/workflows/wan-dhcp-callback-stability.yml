@@ -1739,6 +1739,15 @@ jobs:
           # PPP callbacks hold a stable sidecar lock while reading and atomically
           # replacing the separate generation data file.
           session_lock = body(ppp_source, "ppp_wan_session_state_lock(unsigned long *generation, int allow_empty)")
+          state_preflight = body(ppp_source, "ppp_wan_session_state_preflight(void)")
+          state_next = state_preflight.index("ppp_callback_generation_next(current_generation, &next_generation)")
+          state_error_unlock = state_preflight.index("ppp_wan_session_state_unlock(fd)", state_next)
+          state_success_unlock = state_preflight.rindex("ppp_wan_session_state_unlock(fd)")
+          assert state_next < state_error_unlock < state_success_unlock
+          assert "saved_errno = errno ? errno : ERANGE" in state_preflight
+          assert "ppp_callback_state_file_publish" not in state_preflight
+          assert "ppp_callback_generation_next(ULONG_MAX, &next_generation)" in state_test
+          assert "PPP callback generation overflow is rejected before lifecycle replacement: PASS" in state_test
           state_read = body(ppp_state_policy, "ppp_callback_state_file_read(")
           state_publish = body(ppp_state_policy, "ppp_callback_state_file_publish(")
           assert '#include <process_io_retry_policy.h>' in ppp_state_policy

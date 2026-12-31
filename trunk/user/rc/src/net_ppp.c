@@ -98,12 +98,18 @@ ppp_wan_session_state_unlock(int fd)
 static int
 ppp_wan_session_state_preflight(void)
 {
-	int fd;
-	unsigned long current_generation;
+	int fd, saved_errno;
+	unsigned long current_generation, next_generation;
 
 	fd = ppp_wan_session_state_lock(&current_generation, 1);
 	if (fd < 0)
 		return -1;
+	if (ppp_callback_generation_next(current_generation, &next_generation) != 0) {
+		saved_errno = errno ? errno : ERANGE;
+		(void)ppp_wan_session_state_unlock(fd);
+		errno = saved_errno;
+		return -1;
+	}
 	return ppp_wan_session_state_unlock(fd);
 }
 
