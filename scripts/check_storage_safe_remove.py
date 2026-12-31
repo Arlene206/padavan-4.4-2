@@ -2047,7 +2047,7 @@ for name, script in (
         require(expected_action in normalized,
                 "RC stop must normalize the shell-owned lifecycle result: " + name)
         shell_source = scutclient_script if name == "scutclient" else mentohust_script
-        executable = "$scutclient_exec" if name == "scutclient" else "$mentohust_exec"
+        executable = "$scutclient_exec" if name == "scutclient" else "$mentohust_process_name"
         stop_script = body(shell_source, "func_stop()")
         require(('pl_stop_named "' + executable + '" 3 2') in stop_script and
                 'stop_status=$?' in stop_script and
