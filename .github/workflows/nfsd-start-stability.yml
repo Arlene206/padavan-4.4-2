@@ -108,6 +108,20 @@ jobs:
           assert nfs_start_gate < nfs_export_publish
           assert "if(authorization_status!=0)returnauthorization_status;" in nfs_start_compact
 
+          nfs_reload = function_body(service, "reload_nfsd_enabled_locked(int enabled)")
+          nfs_reload_compact = "".join(nfs_reload.split())
+          nfs_reload_gate = nfs_reload_compact.index(
+              'services_protected_listener_start_status("NFS")'
+          )
+          nfs_reload_publish = nfs_reload_compact.index("write_nfsd_exports()")
+          nfs_reload_command = nfs_reload_compact.index(
+              'eval("/usr/bin/nfsd.sh","reload")'
+          )
+          assert nfs_reload_gate < nfs_reload_publish < nfs_reload_command
+          assert "if(authorization_status!=0)" in nfs_reload_compact
+          assert "errno=failure_errno;return-1;" in nfs_reload_compact
+          assert "NFS reload skipped because listener authorization is not verified" in nfs_reload
+
           mount_status = function_body(script, "func_mount_status()")
           assert 'awk -v mountpoint="$expected_mountpoint"' in mount_status
           assert "$2 == mountpoint" in mount_status

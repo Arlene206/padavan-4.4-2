@@ -4294,12 +4294,29 @@ run_nfsd(void)
 static int
 reload_nfsd_enabled_locked(int enabled)
 {
+	int authorization_status;
 	int export_status;
 	int command_status;
 	int failure_errno;
 
 	if (!enabled)
 		return 0;
+
+	/*
+	 * Reload republishes the kernel export table, so it is a privileged
+	 * listener transition just like start. Do not let a stale/manual reload
+	 * widen NFS access while live firewall authorization is unverified.
+	 */
+	authorization_status = services_protected_listener_start_status("NFS");
+	if (authorization_status != 0) {
+		failure_errno = storage_nfs_export_failure_errno(
+			authorization_status, errno);
+		logmessage("Storage",
+			   "NFS reload skipped because listener authorization is not verified (status=%d)",
+			   authorization_status);
+		errno = failure_errno;
+		return -1;
+	}
 
 	errno = 0;
 	export_status = write_nfsd_exports();
