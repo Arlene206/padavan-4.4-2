@@ -1,3 +1,14 @@
+## 2026-12-31 — Align DHCP lifecycle checkers with argv[2]-scoped PID identity
+
+- Parent `main` SHA: `e4b9258a04d290c60a415019029712eca8a2d686`; resulting commit: THIS COMMIT.
+- Reconciled three stale test contracts exposed by exact-SHA Actions after interface-bound DHCP identity changes:
+  - `scripts/check_lan_dhcp_deconfig.py` now requires the detached-client readiness probe to match `ifname` through `process_pidfile_read_identity_argv2()`, rejecting the old name-only reader.
+  - `scripts/check_process_lifecycle_integration.py` now requires WAN stop/release helpers to use the expected interface with argv[2]-scoped PID inventory, and requires public renew/release wrappers to use the checked-interface signal helper rather than `process_pidfile_signal()`.
+  - `.github/workflows/wan-teardown-stability.yml` now verifies `stop_udhcpc_pidfile(path, expected_ifname)` uses scoped RELEASE, bounded grace wait and scoped no-force termination in that order.
+- Causal failures: WAN DHCP callback run `#52911904878` asserted the pre-change name-only startup readiness probe; Process inventory run `#52911904902` asserted generic WAN pidfile signalling/termination; WAN teardown run `#52912166097` failed at the stale private stop-helper contract after its preceding DHCP policy and LAN IPv6 checks passed.
+- This commit changes checker contracts only; production source is unchanged. Exact-head WAN DHCP, Process, WAN teardown and Workflow Guard Actions remain to be checked. No local cross-build or router validation is claimed.
+- Next: inspect exact-SHA results, repair any distinct remaining workflow assertion, then continue reviewing non-DHCP lifecycle edges.
+
 ## 2026-12-31 — Restore complete repository tree after commit-tree construction error
 
 - Parent `main` SHA: `89b4a508212dcc0ba0df93e752ed8116f651d29e`; intact source tree restored from parent `b2ad1de7621bc290034f8fc44fb1bf53406d5170`.

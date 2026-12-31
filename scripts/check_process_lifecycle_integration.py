@@ -2584,13 +2584,26 @@ assert "*interface_teardown_started = 0;" in lan_stop
 assert "if (ap_dhcp_stop_status == 0 && interface_teardown_started)" in lan_stop
 assert "*interface_teardown_started = 1;" in lan_stop
 lan_restart = net_lan_dhcp.split("int\nfull_restart_lan(void)", 1)[1]
-wan_dhcp_noforce_stop = 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)'
+wan_stop_compact = "".join(wan_dhcp_stop.split())
+wan_dhcp_release = 'signal_services_with_pidfiles_argv2(pidfiles, "udhcpc", expected_ifname, SIGUSR2)'
+wan_dhcp_noforce_stop = 'kill_services_with_pidfiles_argv2(NULL, pidfiles, "udhcpc", expected_ifname, 0, 30, 0)'
+assert wan_dhcp_release in wan_dhcp_stop
 assert wan_dhcp_noforce_stop in wan_dhcp_stop
-assert 'process_pidfile_signal(pidfile, "udhcpc", SIGUSR1)' in net_wan_dhcp
-assert 'process_pidfile_signal(pidfile, "udhcpc", SIGUSR2)' in net_wan_dhcp
+assert "process_pidfile_signal(" not in wan_dhcp_stop
+assert "signal_services_with_pidfiles(" not in wan_dhcp_stop
+assert "kill_services_with_pidfiles(" not in wan_dhcp_stop
+wan_signal_helper = c_function_body(net_wan_dhcp, "signal_udhcpc_wan(")
+wan_signal_compact = "".join(wan_signal_helper.split())
+assert "wan_udhcpc_read_expected_ifname(unit,wan_ifname)" in wan_signal_compact
+assert 'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",wan_ifname,signal_number)' in wan_signal_compact
+assert "signal_number!=SIGUSR1&&signal_number!=SIGUSR2" in wan_signal_compact
+wan_renew = c_function_body(net_wan_dhcp, "int renew_udhcpc_wan(int unit)")
+wan_release = c_function_body(net_wan_dhcp, "int release_udhcpc_wan(int unit)")
+assert "signal_udhcpc_wan(unit,SIGUSR1)" in "".join(wan_renew.split())
+assert "signal_udhcpc_wan(unit,SIGUSR2)" in "".join(wan_release.split())
 wan_stop_compact = "".join(wan_dhcp_stop.split())
 wan_identity_log = wan_stop_compact.index(
-    "refusingDHCPclientstopfor%s:PIDidentityisunknown(errno=%d)"
+    "refusingDHCPclientstopfor%son%s:PIDidentityisunknown(errno=%d)"
 )
 wan_identity_restore = wan_stop_compact.index(
     "rc_service_lifecycle_restore_errno(signal_errno);", wan_identity_log
@@ -2598,7 +2611,7 @@ wan_identity_restore = wan_stop_compact.index(
 wan_identity_return = wan_stop_compact.index("return-1;", wan_identity_restore)
 assert wan_identity_log < wan_identity_restore < wan_identity_return
 wan_wait_log = wan_stop_compact.index(
-    "refusingDHCPclientstopfor%s:deconfiggracewaitfailed(status=%d)"
+    "refusingDHCPclientstopfor%son%s:deconfiggracewaitfailed(status=%d)"
 )
 wan_wait_restore = wan_stop_compact.index(
     "rc_service_lifecycle_restore_errno(status);", wan_wait_log

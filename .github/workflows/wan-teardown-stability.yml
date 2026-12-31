@@ -623,14 +623,19 @@ jobs:
           stop_udhcpc = function_body(source, "stop_udhcpc_pidfile(")
           start_wan_dhcp = function_body(source, "int start_udhcpc_wan(")
           start_viptv_dhcp = function_body(source, "int start_udhcpc_viptv(")
-          release_signal = 'process_pidfile_signal(path, "udhcpc", SIGUSR2)'
-          terminate_client = 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)'
+          stop_udhcpc_compact = "".join(stop_udhcpc.split())
+          release_signal = 'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",expected_ifname,SIGUSR2)'
+          terminate_client = 'kill_services_with_pidfiles_argv2(NULL,pidfiles,"udhcpc",expected_ifname,0,30,0)'
           assert '"-R"' not in start_wan_dhcp and '"-R"' not in start_viptv_dhcp
-          assert release_signal in stop_udhcpc
+          assert release_signal in stop_udhcpc_compact
+          assert terminate_client in stop_udhcpc_compact
           assert "udhcpc_stop_release_wait_required(signal_status)" in stop_udhcpc
           assert "udhcpc_stop_release_status(" in stop_udhcpc
-          assert stop_udhcpc.index(release_signal) < stop_udhcpc.index("service_wait_microseconds(")
-          assert stop_udhcpc.index("service_wait_microseconds(") < stop_udhcpc.index(terminate_client)
+          assert stop_udhcpc_compact.index(release_signal) < stop_udhcpc_compact.index("service_wait_microseconds(")
+          assert stop_udhcpc_compact.index("service_wait_microseconds(") < stop_udhcpc_compact.index(terminate_client)
+          assert "process_pidfile_signal(" not in stop_udhcpc
+          assert "signal_services_with_pidfiles(" not in stop_udhcpc
+          assert "kill_services_with_pidfiles(" not in stop_udhcpc
           assert "if (signal_status != 0)" in stop_udhcpc
           assert "refusing DHCP client stop" in stop_udhcpc
           assert "#define UDHCPC_STOP_DECONFIG_GRACE_US 300000U" in udhcpc_stop_policy
