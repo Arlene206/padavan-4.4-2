@@ -1,3 +1,9 @@
+## 2026-12-31 — update process lifecycle checker for shared LAN/WAN VLAN snapshot
+
+- Main parent: eeec1da3e280166f212896d9dc903373c7ab9c60. Exact production parent 66d325c98d49bd450616b494064763fd47c8ad34 had Process lifecycle run #53016573959 fail only in the final LAN startup/bridge integration source checker; preceding process, procfs, service and bridge regressions passed. Traceback was ValueError: substring not found at the obsolete lan_wan_bridge_mode_status(&wan_bridge_mode) locator.
+- Production init_bridge() already moved to lan_switch_vlan_nvram_snapshot() so WAN bridge member selection and switch VLAN programming use one checked generation. Updated the integration contract to require router-mode guard → snapshot read → snapshot validity/mode publication → rc_bridge_init_wan_port_uses_vlan() fail-closed result → wireless preflight, and confirmed the same snapshot is forwarded into switch_config_vlan().
+- This is a checker-only correction; production behavior is unchanged. Exact replacement-SHA Process lifecycle validation is required. No local checkout or local Python run is available/claimed. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — clear stale WAN bridge-port isolation on mode changes
 
 - Main parent: f8081f72f2c191574e4124ffa48a8882d0b71b0f. Source review found config_soft_bridge_wan_internal() only wrote sysfs brport/isolate_mode=1 for the BETWEEN mode and never wrote 0 for NONE/other modes. The function reuses existing bridge/VLAN interfaces and br_add_del_if_tracked() supports already-attached members, so per-port state can survive a mode change; disabling isolation then left stale inter-port isolation enabled.
