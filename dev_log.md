@@ -1,3 +1,9 @@
+## 2026-12-30 — Align source-contract strings with whitespace compaction
+
+- Parent main SHA: `8b9ff67ebd235e64ab4ed3365fb4475510efe5d0` (the concurrent LAN restart stop-errno commit `8b9ff67ebd235e64ab4ed3365fb4475510efe5d0` is retained). The source contract compacts C bodies with `''.join(body.split())`, which also removes spaces from string literals. Corrected only the expected router-mode and SSID diagnostic tokens to use the same normalization.
+- Production errno-preservation changes remain in `81bb5b288d14b224a3bdbcc45c3c42d4b5ee5943`; the process-lifecycle Actions for exact heads are still being checked. No PASS is claimed for the new assertions until the corrected checker runs in Actions.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Preserve errno on all logged early exits in router NVRAM setup
 
 - Parent main SHA: `b430038471e890d977af4d282dfa49387178b669`. Continued the P1 startup-result review through `nvram_convert_misc_values()`. In addition to the WLAN setter case fixed in the parent, the checked router-mode read, router-mode publication, and both SSID `char_to_ascii()` failure branches logged before returning without restoring their primary errno. The read helper returns a positive normalized status; the publication callback can return `-1/errno`; SSID conversion saves errno into a positive status before logging.
