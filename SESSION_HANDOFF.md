@@ -1,6 +1,17 @@
 # Cross-session developer handoff
 
+# Cross-session execution mandate
+
+This repository is maintained continuously across ChatGPT conversations. Each session resumes the same development effort rather than starting a new audit. Recover once, then execute. Every complete logical change must land as one atomic main commit; for a multi-file change, create all blobs, one Git tree and one commit before advancing main with a non-forced compare-and-swap against the expected SHA. Before context exhaustion, finish and commit the current safe slice, record verified tests and exact-head Actions, and leave the next actionable task. Do not stop at analysis or planning, and do not ask the user what to do next.
+
 ## Latest checkpoint — 2026-12-31
+
+## Current repository state
+
+- Re-fetch `main` at the start of every session and immediately before each ref update; its live SHA is authoritative.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Use complete Git trees for multi-file logical changes and fast-forward-only expected-SHA main updates.
+
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Main parent before this atomic AliyunDrive fix: `96b720ced0c7ba61c62ace3593560f6df97128da`.
