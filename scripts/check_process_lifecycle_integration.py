@@ -6032,6 +6032,21 @@ for key in (
 ):
     assert key in lan_temp_reset
 assert "rc_wan_nvram_set_required_values(" in lan_temp_reset
+assert "lan_default_subnet_publish_with(" in lan_temp_reset
+assert '#include "lan_subnet_default_policy.h"' in net_lan_notification
+lan_subnet_policy = (root / "trunk/user/rc/src/lan_subnet_default_policy.h").read_text()
+lan_subnet_test = (root / "trunk/user/rc/src/tests/lan_subnet_default_policy.c").read_text()
+assert 'values[0].param_name = "lan_netmask";' in lan_subnet_policy
+assert 'values[1].param_name = "lan_ipaddr";' in lan_subnet_policy
+assert "test_failed_address_write_keeps_address_retry_sentinel" in lan_subnet_test
+assert "test_failed_mask_write_does_not_publish_address" in lan_subnet_test
+wan_dhcp_workflow = (root / ".github/workflows/wan-dhcp-callback-stability.yml").read_text()
+for path in (
+    "trunk/user/rc/src/lan_subnet_default_policy.h",
+    "trunk/user/rc/src/tests/lan_subnet_default_policy.c",
+):
+    assert wan_dhcp_workflow.count('"' + path + '"') == 2
+assert "Compile and run LAN default subnet retry ordering regression" in wan_dhcp_workflow
 assert "if (status != 0)" in lan_temp_reset
 
 lan_mac_at = misc_init.index("status = reset_lan_vars_status();")

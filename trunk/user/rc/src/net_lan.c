@@ -40,6 +40,7 @@
 #include "lan_udhcpc_hostname_policy.h"
 #include "lan_dhcp_callback_policy.h"
 #include "wan_nvram_status_policy.h"
+#include "lan_subnet_default_policy.h"
 #include "route_status_policy.h"
 #include "manual_lan_resolver_policy.h"
 #include "service_wait_policy.h"
@@ -2101,8 +2102,9 @@ reset_lan_temp_status(void)
 		goto failed;
 
 	/*
-	 * Preserve the legacy defaulting rules, but never continue with a
-	 * partially written persistent address/mask pair.
+	 * Preserve the legacy defaulting rules. When the address is absent,
+	 * publish the mask first and the address last: the still-empty address
+	 * remains the retry sentinel if the second NVRAM write fails.
 	 */
 	if (!lan_ipaddr[0]) {
 		status = rc_wan_nvram_copy_text(DEF_LAN_ADDR, lan_ipaddr,
@@ -2113,10 +2115,11 @@ reset_lan_temp_status(void)
 					       sizeof(lan_netmask));
 		if (status != 0)
 			goto failed;
-		persistent_values[persistent_count].param_name = "lan_ipaddr";
-		persistent_values[persistent_count++].value = lan_ipaddr;
-		persistent_values[persistent_count].param_name = "lan_netmask";
-		persistent_values[persistent_count++].value = lan_netmask;
+		status = lan_default_subnet_publish_with(
+			lan_ipaddr, lan_netmask, lan_nvram_set_value_status,
+			(void *)&persistent_context);
+		if (status != 0)
+			goto failed;
 	} else if (!lan_netmask[0]) {
 		status = rc_wan_nvram_copy_text(DEF_LAN_MASK, lan_netmask,
 					       sizeof(lan_netmask));
