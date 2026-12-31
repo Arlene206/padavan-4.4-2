@@ -1,3 +1,11 @@
+## 2026-12-30 — VPN authorization, IPTV launch gates, DHCP and process-inventory follow-up
+
+- Updated the process-inventory static integration checker after the VPN runtime authorization changes. The checker now requires revoke and regrant status propagation, the regrant fail-closed condition, and first-error/errno selection instead of the superseded firewall/UPnP-only aggregate.
+- Main commit: `88bd38ad8c33ec6899a3a471870412117d623ca5` (`test(rc): align process inventory firewall checker with VPN gate`), parent `6d0d844fa401aa2504aba390b5c3845b5f37155b`.
+- The exact Actions statuses at this handoff are recorded in `SESSION_HANDOFF.md`; any non-completed run remains PENDING.
+- The source fixes covered in the preceding session entries include VPN runtime/boot authorization error propagation, immediate IPTV protected-listener revalidation before daemon exec, safe and size-bounded udhcp lease-file reads, DHCPv6 retry floors and message identity validation, and PPPoE MWAN lock-owner regression coverage.
+- Next: recheck Process Inventory #52905250336 on the exact main SHA, fix any remaining failure from its job log, then proceed to the next unfinished P1 task without repeating bootstrap.
+
 ## 2026-12-30 — Make PPPoE-MWAN live-lock regression independent of the test shell
 
 - Parent main SHA: `486678f650b6d97de7428f6bab22e7d727471b9b`; source/test follow-up commit: THIS COMMIT.

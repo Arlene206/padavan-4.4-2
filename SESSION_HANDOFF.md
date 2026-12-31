@@ -1,3 +1,21 @@
+## Latest session handoff — 2026-12-30
+
+- Main HEAD at handoff: `88bd38ad8c33ec6899a3a471870412117d623ca5` (parent `6d0d844fa401aa2504aba390b5c3845b5f37155b`; commit: `test(rc): align process inventory firewall checker with VPN gate`).
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
+- Latest atomic fix: `scripts/check_process_lifecycle_integration.py` now checks the VPN runtime revoke/regrant result and errno propagation in `restart_firewall_with_upnp_lifecycle_lock_status()`, replacing an obsolete firewall/UPnP-only first-error assertion. No source behavior changed in this last commit.
+- Exact Actions observations for the latest main commit / adjacent miniupnpd workflow runs:
+- Process inventory and lifecycle fail-closed regression #52905250336: completed / failure (head 88bd38ad8c33).
+- LLTD daemon lifecycle stability regression #52905250292: completed / success (head 88bd38ad8c33).
+- Service lifecycle ESRCH race regression #52905250250: completed / success (head 88bd38ad8c33).
+- HTTPD Authentication and Security Regression #52905250274: completed / success (head 88bd38ad8c33).
+- miniupnpd atomic configuration publication regression #52904488654: completed / success (head 7c2815e42d4e).
+- AI handoff documentation contract #52904488725: completed / success (head 7c2815e42d4e).
+- GitHub Actions Workflow File Size Guard #52904488722: completed / success (head 7c2815e42d4e).
+- HTTPD Authentication and Security Regression #52904488675: completed / success (head 7c2815e42d4e).
+- Earlier source slices in this session: VPN runtime/boot authorization publication failures now propagate through startup and firewall restart status; IPTV xupnpd/UDPXY launch paths recheck runtime authorization immediately before launch and publish the mode marker only after the final gate; PPPoE MWAN lock owner PID test captures `BASHPID` in the parent shell; udhcp lease-file reads reject symlinks and special files and bound input size; DHCPv6 zero-timeout retries are throttled and Reply/Advertise identity options are required to be unique and match the client DUID.
+- First task for the next session: recheck the exact-SHA Actions entries above, beginning with Process Inventory #52905250336. If it failed, read the failing job log and fix the remaining stale assertion or source defect; do not re-run the startup audit. Then continue the next unfinished P1 item in `REFACTOR_ROADMAP.md`.
+- Keep the established loop: source change → focused regression → one complete tree/commit → non-force expected-SHA update → exact-SHA Actions inspection. Treat any `in_progress` run as PENDING, not PASS.
+
 ## Current repository state
 
 ## Latest checkpoint — Verify PPPoE-MWAN live-owner lock handling
