@@ -1,11 +1,11 @@
-## Latest continuation handoff — 2026-12-30 (Add PPP password-injection preflight regression)
+## Latest continuation handoff — 2026-12-31 (Remove duplicated PPPoE-MWAN detector regression block)
 
-- Parent `4908988119828d02c859ac78d78df54d3eb6994d`; this atomic test/checker/log/handoff commit adds a password-specific newline-injection regression.
-- The helper already validates both `userid` and `userpw` through `mwan_pppd_quote` before the read-only preflight exit, but only username line injection was separately tested. New test sets the mocked `wan_pppoe_passwd` to an embedded newline while a previous macvlan and options file exist; it expects configuration failure and verifies both pieces of old session state remain untouched.
-- The Python source contract requires the new password-specific PASS marker in addition to existing username, VLAN, parent-MAC, peer-count, NVRAM and applet preservation tests.
-- No production C/shell behavior changed. Check exact-head PPPoE/WAN route/WAN teardown/IPv6/HTTPD/VPN/XY-C1 Actions. No full firmware/TRX/hardware success is implied.
+- Parent `442d642ac195777e4e52471ebcd1ae3a25c2f601`; this test cleanup removes a trailing 140-line block that was byte-for-byte identical to the earlier test block at lines 390–529. It added no distinct coverage and repeated the same route, lock, rollback, and static-client assertions. The source checker now requires one retained static-client-unavailable regression and its one correctly quoted negative grep assertion.
+- Exact-head `442d642ac195777e4e52471ebcd1ae3a25c2f601`: PPPoE lifecycle #52930210285 PASS; WAN route #52930210282 PASS; WAN DHCP callback #52930210329 PASS; WAN interface teardown #52930210322 PASS; Process inventory #52930210351 PASS; IPv6 service type #52930210345 PASS; HTTPD #52930210321 PASS; AI handoff #52930210296 PASS; 802.1x #52930210443 PASS; all triggered MiniUPnP suites PASS. XY-C1 firmware #52930210357 remained in progress at last poll; its result is not claimed.
+- Parent `442d642ac195777e4e52471ebcd1ae3a25c2f601` also contains the password newline-injection test commit. Exact-head PPPoE and route workflows passed after that change.
+- No production runtime code changed in this cleanup. No local shell result, firmware/TRX artifact or physical-router result is claimed.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-
+- Next: inspect exact-head Actions for THIS COMMIT; then continue the independent PPPoE-MWAN lock-recovery edge review. Avoid re-auditing NVRAM, PPPD executable or callback-generation preflight.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

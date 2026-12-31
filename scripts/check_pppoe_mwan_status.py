@@ -254,8 +254,8 @@ require(
     and "leaving main default route unchanged" in DETECT
     and 'if [ -z "${PPP_IPS[if_value]:-}" ]; then' in DETECT
     and "PPPoE-MWAN leaves the independent main default untouched when no PPP peers are active: PASS" in DETECT_TEST
-    and DETECT_TEST.count("PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS") == 2
-    and DETECT_TEST.count(r'''! grep -Fq -- $'--set-mark\t22' "$LOG"''') == 2,
+    and DETECT_TEST.count("PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS") == 1
+    and DETECT_TEST.count(r'''! grep -Fq -- $'--set-mark\t22' "$LOG"''') == 1,
     "do not publish default-route or static-client marks for missing PPP peers",
 )
 

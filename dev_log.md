@@ -1,3 +1,11 @@
+## 2026-12-31 — Remove exact duplicate PPPoE-MWAN detector regression block
+
+- Parent `442d642ac195777e4e52471ebcd1ae3a25c2f601`; atomic test/checker/handoff cleanup: THIS COMMIT.
+- Detected two copies of the same 140-line region in `trunk/user/pppoe/tests/detect_status.sh`: lines 606–745 were byte-for-byte identical to lines 390–529. The duplicate repeated the same lock recovery, policy rollback, peer-down and static-client-unavailable cases, including the same output marker.
+- Removed only the second exact copy. Tightened `scripts/check_pppoe_mwan_status.py` to require exactly one retained static-client-unavailable case and one correctly quoted negative grep assertion.
+- Parent exact-head PPPoE #52930210285, WAN route #52930210282, WAN DHCP #52930210329, WAN interface teardown #52930210322, Process #52930210351, IPv6 #52930210345, HTTPD #52930210321, AI handoff #52930210296, 802.1x #52930210443 and all triggered MiniUPnP suites passed. XY-C1 #52930210357 was still in progress at last poll; verify current commit's Actions independently.
+- No production source changed; no local shell or firmware/router result is claimed.
+
 ## 2026-12-30 — Cover password line injection in PPPoE-MWAN preflight
 
 - Parent `4908988119828d02c859ac78d78df54d3eb6994d`; atomic lifecycle-test/checker/log/handoff commit: THIS COMMIT.
