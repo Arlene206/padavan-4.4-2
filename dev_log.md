@@ -1,3 +1,10 @@
+## 2026-12-31 — Fix false-positive PPPoE-MWAN static-client regression assertion
+
+- Parent `ba2bd4195ea624c3c4f8c2819f6c11019ec5c627`; atomic test + source-contract + handoff/log commit: THIS COMMIT.
+- Investigation of recurring `grep: client: No such file or directory` warnings found a malformed second static-client negative grep in `trunk/user/pppoe/tests/detect_status.sh`. Shell quoting split the human-readable failure message into grep path arguments; `! grep-error` then passed the assertion, creating a false negative.
+- Repaired the post-all-peers-down fixture to use the exact valid fixed-string tab-delimited check as the first fixture. Kept both fixtures. Tightened `scripts/check_pppoe_mwan_status.py` to require two PASS markers and two identical valid grep commands. Confirmed WAN-route workflow already path-filters and executes this script.
+- Parent exact-head WAN route #52929352887 and the listed PPP/IPv6/Process/HTTPD/VPN/MiniUPnP/802.1x suites passed. NVRAM transaction, Process inventory sub-run, XY-C1 and Wireless DBDC were still running at last poll; verify the final state for this commit. No production code changed and no local test or firmware result is claimed.
+
 ## 2026-12-31 — Preflight PPP callback-state access before stopping WAN sessions
 
 - Parent `958287593544a3e1bc80da1af4f847f66ac5e185`; atomic production/test/checker/workflow/handoff commit: THIS COMMIT.
