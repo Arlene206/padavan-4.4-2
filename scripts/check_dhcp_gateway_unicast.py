@@ -90,6 +90,22 @@ def main() -> None:
     assert "has_routes_rfc?lease_routes_rfc:NULL" in lan_bound
     assert "has_routes_ms?lease_routes_ms:NULL" in lan_bound
     assert lan_bound.index("dhcp_lease_gateway_option_select(") < lan_bound.index("dhcp_lease_bound_apply(")
+    # MAN host/DNS gateway route operations must not trust merely
+    # syntactically valid but non-unicast static address snapshots.
+    assert "man_address_valid=dhcp_wan_manual_endpoint_address_is_valid(man_addr);" in compact(WAN)
+    assert (
+        "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,dhcp_wan_manual_endpoint_address_is_valid(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
+        in compact(WAN)
+    )
+    assert (
+        "if(dhcp_wan_manual_endpoint_address_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask))"
+        in compact(WAN)
+    )
+    assert (
+        "dhcp_wan_manual_endpoint_address_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(word,man_addr,man_mask)"
+        in compact(WAN)
+    )
+
     wan_bound = compact(body(WAN, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"))
     assert wan_bound.index("dhcp_lease_gateway_option_select(") < wan_bound.index("rc_wan_nvram_copy_snapshot(")
 

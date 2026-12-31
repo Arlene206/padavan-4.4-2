@@ -6483,7 +6483,7 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 	if (!gateway_route_required)
 		return 0;
 
-	man_address_valid = dhcp_lease_ipv4_is_valid(man_addr);
+	man_address_valid = dhcp_wan_manual_endpoint_address_is_valid(man_addr);
 	man_netmask_valid = dhcp_lease_netmask_is_valid(man_mask);
 	if (!man_address_valid || !man_netmask_valid) {
 		status = route_status_accumulate(status, EINVAL);
@@ -6786,7 +6786,7 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 
 	route_status = dhcp_wan_route_transition_man_gateway_snapshot_status(
 		man_gate, 1,
-		dhcp_lease_ipv4_is_valid(man_addr),
+		dhcp_wan_manual_endpoint_address_is_valid(man_addr),
 		dhcp_lease_netmask_is_valid(man_mask));
 	if (route_status != 0) {
 		status = route_status_accumulate(status, route_status);
@@ -6796,7 +6796,7 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 	}
 
 	if (dhcp_lease_ipv4_gateway_is_valid(man_gate)) {
-		if (dhcp_lease_ipv4_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
+		if (dhcp_wan_manual_endpoint_address_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
 		    !is_same_subnet(man_gate, man_addr, man_mask)) {
 			route_status = route_del(man_ifname, 2, man_gate, NULL, "255.255.255.255");
 			if (!dhcp_lease_route_delete_is_ok(route_status)) {
@@ -6814,7 +6814,7 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 						   is_man_dns_auto, is_modem_active)) {
 			foreach(word, man_dns, next) {
 				if (resolver_ipv4_nameserver_is_usable(word) && inet_addr(word) != inet_addr(man_gate) &&
-				    dhcp_lease_ipv4_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
+				    dhcp_wan_manual_endpoint_address_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
 				    !is_same_subnet(word, man_addr, man_mask)) {
 					route_status = route_del(man_ifname, 2, word, man_gate, "255.255.255.255");
 					if (!dhcp_lease_route_delete_is_ok(route_status)) {
