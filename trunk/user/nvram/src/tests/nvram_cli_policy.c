@@ -179,6 +179,269 @@ static int test_table_key_match_rejects_substring_and_malformed_names(void)
     return 1;
 }
 
+
+#define SNAPSHOT_TEST_FIELDS 3
+
+static const char *const snapshot_test_names[SNAPSHOT_TEST_FIELDS] = {
+    "first", "second", "third"
+};
+
+struct snapshot_test_context {
+    const char *live_values[SNAPSHOT_TEST_FIELDS];
+    const char *captured_values[SNAPSHOT_TEST_FIELDS];
+    int begin_calls;
+    int get_calls;
+    int end_calls;
+    int flip_live_after_first_get;
+    int fail_begin;
+    int fail_get_at;
+    int fail_end;
+};
+
+static int snapshot_test_begin(void *opaque)
+{
+    struct snapshot_test_context *context;
+    size_t i;
+
+    context = (struct snapshot_test_context *)opaque;
+    ++context->begin_calls;
+    if (context->fail_begin) {
+        errno = EBUSY;
+        return -1;
+    }
+    for (i = 0; i < SNAPSHOT_TEST_FIELDS; ++i)
+        context->captured_values[i] = context->live_values[i];
+    return 0;
+}
+
+static int snapshot_test_get(void *opaque, const char *name,
+                             const char **value)
+{
+    struct snapshot_test_context *context;
+    size_t i;
+
+    context = (struct snapshot_test_context *)opaque;
+    ++context->get_calls;
+    if (context->fail_get_at == context->get_calls) {
+        errno = EACCES;
+        return -1;
+    }
+    for (i = 0; i < SNAPSHOT_TEST_FIELDS; ++i) {
+        if (strcmp(name, snapshot_test_names[i]) == 0) {
+            if (context->flip_live_after_first_get && context->get_calls == 1) {
+                context->live_values[0] = "generation-B-first";
+                context->live_values[1] = "generation-B-second";
+                context->live_values[2] = "generation-B-third";
+            }
+            *value = context->captured_values[i];
+            return *value ? 1 : 0;
+        }
+    }
+    errno = ENOENT;
+    return -1;
+}
+
+static int snapshot_test_end(void *opaque)
+{
+    struct snapshot_test_context *context;
+
+    context = (struct snapshot_test_context *)opaque;
+    ++context->end_calls;
+    if (context->fail_end) {
+        errno = EIO;
+        return -1;
+    }
+    return 0;
+}
+
+static void snapshot_test_reset(struct snapshot_test_context *context)
+{
+    memset(context, 0, sizeof(*context));
+    context->live_values[0] = "generation-A-first";
+    context->live_values[1] = "generation-A-second";
+    context->live_values[2] = "generation-A-third";
+}
+
+static int snapshot_test_read(struct snapshot_test_context *context,
+                              char first[64], char second[64], char third[64])
+{
+    char *destinations[SNAPSHOT_TEST_FIELDS];
+    size_t sizes[SNAPSHOT_TEST_FIELDS];
+    struct nvram_cli_snapshot_ops ops;
+
+    destinations[0] = first;
+    destinations[1] = second;
+    destinations[2] = third;
+    sizes[0] = 64;
+    sizes[1] = 64;
+    sizes[2] = 64;
+    ops.begin = snapshot_test_begin;
+    ops.get = snapshot_test_get;
+    ops.end = snapshot_test_end;
+    return nvram_cli_snapshot_read(snapshot_test_names, destinations, sizes,
+                                   SNAPSHOT_TEST_FIELDS, &ops, context);
+}
+
+static int test_snapshot_uses_one_transaction_generation(void)
+{
+    struct snapshot_test_context context;
+    char first[64], second[64], third[64];
+
+    snapshot_test_reset(&context);
+    context.flip_live_after_first_get = 1;
+    memset(first, 0xa5, sizeof(first));
+    memset(second, 0xa5, sizeof(second));
+    memset(third, 0xa5, sizeof(third));
+
+    CHECK(snapshot_test_read(&context, first, second, third) == 0);
+    CHECK(strcmp(first, "generation-A-first") == 0);
+    CHECK(strcmp(second, "generation-A-second") == 0);
+    CHECK(strcmp(third, "generation-A-third") == 0);
+    CHECK(strcmp(context.live_values[0], "generation-B-first") == 0);
+    CHECK(context.begin_calls == 1);
+    CHECK(context.get_calls == SNAPSHOT_TEST_FIELDS);
+    CHECK(context.end_calls == 1);
+    return 1;
+}
+
+static int test_snapshot_missing_value_is_empty(void)
+{
+    struct snapshot_test_context context;
+    char first[64], second[64], third[64];
+
+    snapshot_test_reset(&context);
+    context.live_values[1] = NULL;
+    memset(first, 0xa5, sizeof(first));
+    memset(second, 0xa5, sizeof(second));
+    memset(third, 0xa5, sizeof(third));
+
+    CHECK(snapshot_test_read(&context, first, second, third) == 0);
+    CHECK(strcmp(first, "generation-A-first") == 0);
+    CHECK(strcmp(second, "") == 0);
+    CHECK(strcmp(third, "generation-A-third") == 0);
+    CHECK(context.begin_calls == 1 && context.end_calls == 1);
+    return 1;
+}
+
+static int test_snapshot_read_failure_ends_and_clears_all_outputs(void)
+{
+    struct snapshot_test_context context;
+    char first[64], second[64], third[64];
+
+    snapshot_test_reset(&context);
+    context.fail_get_at = 2;
+    memset(first, 0xa5, sizeof(first));
+    memset(second, 0xa5, sizeof(second));
+    memset(third, 0xa5, sizeof(third));
+
+    errno = 0;
+    CHECK(snapshot_test_read(&context, first, second, third) < 0);
+    CHECK(errno == EACCES);
+    CHECK(first[0] == '\0' && second[0] == '\0' && third[0] == '\0');
+    CHECK(context.begin_calls == 1 && context.get_calls == 2);
+    CHECK(context.end_calls == 1);
+    return 1;
+}
+
+static int test_snapshot_begin_failure_does_not_end(void)
+{
+    struct snapshot_test_context context;
+    char first[64], second[64], third[64];
+
+    snapshot_test_reset(&context);
+    context.fail_begin = 1;
+    memset(first, 0xa5, sizeof(first));
+    memset(second, 0xa5, sizeof(second));
+    memset(third, 0xa5, sizeof(third));
+
+    errno = 0;
+    CHECK(snapshot_test_read(&context, first, second, third) < 0);
+    CHECK(errno == EBUSY);
+    CHECK(first[0] == '\0' && second[0] == '\0' && third[0] == '\0');
+    CHECK(context.begin_calls == 1);
+    CHECK(context.get_calls == 0 && context.end_calls == 0);
+    return 1;
+}
+
+static int test_snapshot_end_failure_discards_values(void)
+{
+    struct snapshot_test_context context;
+    char first[64], second[64], third[64];
+
+    snapshot_test_reset(&context);
+    context.fail_end = 1;
+    memset(first, 0xa5, sizeof(first));
+    memset(second, 0xa5, sizeof(second));
+    memset(third, 0xa5, sizeof(third));
+
+    errno = 0;
+    CHECK(snapshot_test_read(&context, first, second, third) < 0);
+    CHECK(errno == EIO);
+    CHECK(first[0] == '\0' && second[0] == '\0' && third[0] == '\0');
+    CHECK(context.begin_calls == 1 && context.end_calls == 1);
+    return 1;
+}
+
+static int test_snapshot_rejects_truncation_and_clears_outputs(void)
+{
+    struct snapshot_test_context context;
+    char first[64], second[8], third[64];
+    char *destinations[SNAPSHOT_TEST_FIELDS];
+    size_t sizes[SNAPSHOT_TEST_FIELDS];
+    struct nvram_cli_snapshot_ops ops;
+
+    snapshot_test_reset(&context);
+    destinations[0] = first;
+    destinations[1] = second;
+    destinations[2] = third;
+    sizes[0] = sizeof(first);
+    sizes[1] = sizeof(second);
+    sizes[2] = sizeof(third);
+    ops.begin = snapshot_test_begin;
+    ops.get = snapshot_test_get;
+    ops.end = snapshot_test_end;
+    memset(first, 0xa5, sizeof(first));
+    memset(second, 0xa5, sizeof(second));
+    memset(third, 0xa5, sizeof(third));
+
+    errno = 0;
+    CHECK(nvram_cli_snapshot_read(snapshot_test_names, destinations, sizes,
+                                  SNAPSHOT_TEST_FIELDS, &ops, &context) < 0);
+    CHECK(errno == ENOSPC);
+    CHECK(first[0] == '\0' && second[0] == '\0' && third[0] == '\0');
+    CHECK(context.end_calls == 1);
+    return 1;
+}
+
+static int test_snapshot_base64_preserves_values_and_empty_fields(void)
+{
+    const char *values[5];
+    char encoded[128];
+
+    values[0] = "";
+    values[1] = "hello\n";
+    values[2] = "abc";
+    values[3] = "f";
+    values[4] = "world";
+    CHECK(nvram_cli_snapshot_encode(values, 5, encoded, sizeof(encoded)) == 0);
+    CHECK(strcmp(encoded, "-:aGVsbG8K:YWJj:Zg==:d29ybGQ=") == 0);
+    return 1;
+}
+
+static int test_snapshot_base64_rejects_small_output(void)
+{
+    const char *values[1];
+    char encoded[5];
+
+    values[0] = "hello";
+    memset(encoded, 0xa5, sizeof(encoded));
+    errno = 0;
+    CHECK(nvram_cli_snapshot_encode(values, 1, encoded, sizeof(encoded)) < 0);
+    CHECK(errno == ENOSPC);
+    CHECK(encoded[0] == '\0' && encoded[sizeof(encoded) - 1] == '\0');
+    return 1;
+}
+
 int main(void)
 {
     if (!test_checked_get_error_status() ||
@@ -187,11 +450,20 @@ int main(void)
         !test_max_value_length_boundary() ||
         !test_exact_buffer_boundary() ||
         !test_table_key_match_accepts_exact_and_decimal_indexed_names() ||
-        !test_table_key_match_rejects_substring_and_malformed_names())
+        !test_table_key_match_rejects_substring_and_malformed_names() ||
+        !test_snapshot_uses_one_transaction_generation() ||
+        !test_snapshot_missing_value_is_empty() ||
+        !test_snapshot_read_failure_ends_and_clears_all_outputs() ||
+        !test_snapshot_begin_failure_does_not_end() ||
+        !test_snapshot_end_failure_discards_values() ||
+        !test_snapshot_rejects_truncation_and_clears_outputs() ||
+        !test_snapshot_base64_preserves_values_and_empty_fields() ||
+        !test_snapshot_base64_rejects_small_output())
         return 1;
     puts("NVRAM CLI maximum assignment boundary: PASS");
     puts("NVRAM CLI sensitive-buffer erasure: PASS");
     puts("NVRAM CLI assignment and checked-get policy: PASS");
     puts("NVRAM restore table-key allowlist: PASS");
+    puts("NVRAM checked transaction snapshot and Base64 framing: PASS");
     return 0;
 }

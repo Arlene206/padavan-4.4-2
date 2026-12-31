@@ -46,7 +46,7 @@
 
 static void usage(void)
 {
-	printf("Usage: nvram [get name] [get_checked name] [set name=value] [settmp name=value] [unset name]\n"
+	printf("Usage: nvram [get name] [get_checked name] [get_snapshot_checked -- name ...] [set name=value] [settmp name=value] [unset name]\n"
 	       "             [show] [showall] [clear] [save fn] [restore fn] [commit]\n");
 	exit(1);
 }
@@ -291,6 +291,104 @@ done:
 	return result;
 }
 
+
+#define NVRAM_CLI_SNAPSHOT_MAX_FIELDS 8
+#define NVRAM_CLI_SNAPSHOT_OUTPUT_CAPACITY \
+    (NVRAM_CLI_SNAPSHOT_MAX_FIELDS * \
+     (((NVRAM_MAX_VALUE_LEN - 1 + 2) / 3) * 4) + \
+     (NVRAM_CLI_SNAPSHOT_MAX_FIELDS - 1) + 1)
+
+static int
+nvram_cli_snapshot_transaction_begin(void *context)
+{
+    return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+
+static int
+nvram_cli_snapshot_transaction_get(void *context, const char *name,
+                                    const char **value_out)
+{
+    char *value;
+    int status;
+
+    value = NULL;
+    status = nvram_transaction_get((struct nvram_transaction *)context,
+                                   name, &value);
+    *value_out = value;
+    return status;
+}
+
+static int
+nvram_cli_snapshot_transaction_end(void *context)
+{
+    return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+static int
+nvram_cli_get_snapshot_checked(const char *const names[], size_t count)
+{
+    struct nvram_transaction transaction;
+    struct nvram_cli_snapshot_ops ops;
+    char values[NVRAM_CLI_SNAPSHOT_MAX_FIELDS][NVRAM_MAX_VALUE_LEN];
+    char encoded[NVRAM_CLI_SNAPSHOT_OUTPUT_CAPACITY];
+    char *destinations[NVRAM_CLI_SNAPSHOT_MAX_FIELDS];
+    size_t destination_sizes[NVRAM_CLI_SNAPSHOT_MAX_FIELDS];
+    const char *value_pointers[NVRAM_CLI_SNAPSHOT_MAX_FIELDS];
+    size_t i;
+    int result;
+    int saved_errno;
+
+    memset(values, 0, sizeof(values));
+    memset(encoded, 0, sizeof(encoded));
+    memset(&transaction, 0, sizeof(transaction));
+    result = -1;
+
+    if (!names || count == 0 || count > NVRAM_CLI_SNAPSHOT_MAX_FIELDS) {
+        errno = (count > NVRAM_CLI_SNAPSHOT_MAX_FIELDS) ? E2BIG : EINVAL;
+        goto done;
+    }
+
+    for (i = 0; i < count; ++i) {
+        if (!names[i] || !names[i][0] ||
+            strlen(names[i]) >= NVRAM_MAX_PARAM_LEN) {
+            errno = EINVAL;
+            goto done;
+        }
+        destinations[i] = values[i];
+        destination_sizes[i] = sizeof(values[i]);
+        value_pointers[i] = values[i];
+    }
+
+    ops.begin = nvram_cli_snapshot_transaction_begin;
+    ops.get = nvram_cli_snapshot_transaction_get;
+    ops.end = nvram_cli_snapshot_transaction_end;
+    if (nvram_cli_snapshot_read(names, destinations, destination_sizes,
+                                count, &ops, &transaction) < 0)
+        goto done;
+
+    for (i = 0; i < count; ++i)
+        value_pointers[i] = values[i];
+    if (nvram_cli_snapshot_encode(value_pointers, count,
+                                  encoded, sizeof(encoded)) < 0)
+        goto done;
+
+    if (fputs(encoded, stdout) == EOF ||
+        fputc('\n', stdout) == EOF || fflush(stdout) == EOF) {
+        if (errno == 0)
+            errno = EIO;
+        goto done;
+    }
+    result = 0;
+
+done:
+    saved_errno = errno;
+    nvram_cli_secure_clear(values, sizeof(values));
+    nvram_cli_secure_clear(encoded, sizeof(encoded));
+    if (result < 0)
+        errno = saved_errno > 0 ? saved_errno : EIO;
+    return result;
+}
+
 static int nvram_show(int show_all)
 {
 	char *name, *buf;
@@ -372,6 +470,31 @@ main(int argc, char **argv)
 			} else if (ret == 0) {
 				ret = -1;
 			}
+		}
+		else if (!strcmp(*argv, "get_snapshot_checked")) {
+			const char *snapshot_names[NVRAM_CLI_SNAPSHOT_MAX_FIELDS];
+			char **snapshot_arg;
+			size_t snapshot_count;
+			snapshot_count = 0;
+			if (!argv[1] || strcmp(argv[1], "--") != 0) {
+				errno = EINVAL;
+				ret = -1;
+			} else {
+				snapshot_arg = argv + 2;
+				while (*snapshot_arg) {
+					if (snapshot_count >= NVRAM_CLI_SNAPSHOT_MAX_FIELDS) {
+						errno = E2BIG;
+						ret = -1;
+						break;
+					}
+					snapshot_names[snapshot_count++] = *snapshot_arg++;
+				}
+				if (nvram_cli_get_snapshot_checked(snapshot_names, snapshot_count) < 0)
+					ret = -1;
+			}
+			if (ret < 0)
+				perror("nvram get_snapshot_checked");
+			break;
 		}
 		else if (!strcmp(*argv, "settmp")) {
 			if (*++argv) {
