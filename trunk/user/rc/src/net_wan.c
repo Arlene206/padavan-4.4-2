@@ -3325,7 +3325,7 @@ launch_viptv_wan(void)
 	struct wan_vlan_nvram_snapshot snapshot;
 	int vlan_vid[2], vlan_pri, pvid_wan = 0;
 	int need_pvid, ret;
-	int is_vlan_filter, viptv_mode;
+	int viptv_mode;
 	int vlan_flags, vlan_exists, saved_errno, rollback_status;
 	char viptv_ifname[24], viptv_addr[16], viptv_mask[16], viptv_gate[16];
 	char viptv_iflast[24], vinet_iflast[24], wan_hwaddr[24];
@@ -3350,7 +3350,7 @@ launch_viptv_wan(void)
 			   "cannot read IPTV VLAN configuration snapshot (status=%d)", ret);
 		return ret;
 	}
-	is_vlan_filter = snapshot.vlan_filter_enabled;
+	
 	vlan_vid[0] = snapshot.vlan_vid_cpu;
 	vlan_vid[1] = snapshot.vlan_vid_iptv;
 	vlan_pri = snapshot.vlan_pri_iptv & 0x07;
