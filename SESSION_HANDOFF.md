@@ -1,28 +1,28 @@
 ## Latest session handoff — 2026-12-31
 
-- Live `main` parent: `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de`; this documentation correction restores the required canonical verification-boundary heading.
-- Latest implementation under review remains `c9dc1ae391e2bc2b6236457285385da7577e9b0e`; production source file `trunk/user/rc/src/services_ex.c` blob `2ec8b431e7fe8c76f2550b1703c43bdb1a25b5d1`. The current checker correction is `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de`.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
-- Exact push checks for `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de`: Process inventory/lifecycle #52907283001 IN_PROGRESS at last poll; AI handoff documentation #52907283021 FAILED because this handoff heading was renamed from the validator-required `## Verification boundary`; Service lifecycle ESRCH #52907283092 IN_PROGRESS; HTTPD #52907282992 IN_PROGRESS; LLTD #52907283048 IN_PROGRESS; 802.1x #52907283368 IN_PROGRESS. MiniUPnP options #52907283153, network/lease #52907283045, NFQUEUE #52907283062, SSDP header #52907283161, UDP receive #52907283013 and select bounds #52907283148 completed PASS.
-- AI handoff failure details: job `163796003459`, `scripts/check_ai_handoff_docs.py` reported `handoff missing required section: ## Verification boundary`. This correction restores that exact heading and labels its SHA as historical, not current. No source or test behavior changed.
-- The Process checker correction remains focused and source-relative tested; no full local checkout/test suite, firmware build/artifact, or hardware L4 is claimed.
+- Live `main` parent for this checkpoint: `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5`. The immediately preceding commit `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5` only repaired the PPP options workflow checker and updated the log; the latest product-source change remains `a951698b505e12631c1d6dcb718919fc4d2f697b`.
+- The WAN PPP single-link child check now binds readiness and rollback to the exact private options path. The next product-source gap is the Multi-WAN identity-set path, which still checks PID files only by process name and therefore does not bind each link to its own `options.wanN`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Exact-head validation evidence: WAN DHCP callback run #52913630733 on `a951698b505e12631c1d6dcb718919fc4d2f697b` failed only at the stale whitespace-sensitive assertion in `scripts/check_lan_dhcp_deconfig.py:466`; the relevant preceding compile and policy checks passed. This commit corrects that assertion. Its new exact-head Actions are not yet available. On `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5`, PPP options file stability #52913788256 was IN_PROGRESS, AI handoff documentation #52913788350 passed, and Workflow File Size Guard #52913788253 was IN_PROGRESS. These results are historical to their stated SHA.
+- No local repository checkout or local compile was available in this session. No full firmware build, downloadable firmware artifact or hardware/router test is claimed.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development remains on `main` only.
-- The recent Process checker fix is validation-only; its exact-SHA Process workflow must pass before this status is closed.
-- PR #1 is closed and unmerged. A path-by-path inventory against its old head shows the AliDDNS HMAC helper, CA bootstrap implementation, package wiring, regression tests, workflow and source-contract work have since been carried forward and expanded on main; blob SHAs differ because main has subsequent hardening and expanded functionality. No PR branch development or cherry-pick is needed. Final confirmation for every remaining PR path is being finished read-only.
-- The required continuity files remain single-copy: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, and root `dev_log.md`.
+- Latest product-source baseline: `a951698b505e12631c1d6dcb718919fc4d2f697b` (`trunk/user/rc/src/net_ppp.c` single-WAN PPPD argv[2] readiness/rollback scope).
+- Current live main before this atomic checker repair: `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5`; no source change was made by the intervening PPP checker commit.
+- PR #1 remains closed and unmerged. The named backup branch is immutable and is not a development workspace.
+- The canonical continuity files remain `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md` and root `dev_log.md`.
 
 ## Active task
 
-Resolve the two exact-head validation results for the checker/documentation follow-up: ensure the scoped firewall aggregate ordering contract passes and restore the required handoff heading. These are checker/documentation corrections only; firewall production behavior is unchanged.
+1. Repair the exact-head WAN DHCP checker mismatch caused by its whitespace-compaction convention. The source call is already correctly interface-scoped; do not alter production DHCP behavior for this failure.
+2. Continue the next source-backed PPP defect: Multi-WAN detached-child readiness must pair every PID file with its corresponding private options file and verify `pppd` argv[2] for that link. The current `process_pidfile_read_identity_set()` checks name/PID identities without per-link argv[2] binding.
+3. Keep Multi-WAN rollback behavior unchanged unless the implementation review demonstrates a separate defect; its broad stop is transaction cleanup after a callback-generation fence.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA push run `Process inventory and lifecycle fail-closed regression` on the new main commit. If it fails, read its failing job log and correct the first causal assertion or code defect.
-2. Inspect exact-SHA `AI handoff documentation contract`; the only observed failure was the required `## Verification boundary` heading and this commit restores it.
-3. Reconcile remaining same-SHA runs. After P0 exact-SHA checks pass, proceed to the next unfinished caller-backed P1 item in `REFACTOR_ROADMAP.md`; do not repeat the completed startup audit or closed lifecycle reviews.
+Fetch live `main`, then inspect the push-triggered WAN DHCP callback workflow run for THIS COMMIT by exact `head_sha`. Read the failing job log if it is not PASS; the expected checker assertion now includes the space after the opening parenthesis produced by `compact()`. Once that exact-head check passes, implement the Multi-WAN PID/options pair validation in `net_ppp.c`, add a regression/source contract to the PPP options workflow, and commit it as one complete tree/commit before updating `main` with non-forced `expected_sha`.
 
 ## Prior production fix — PPP IPv6 teardown
 

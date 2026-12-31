@@ -1,3 +1,11 @@
+## 2026-12-31 — Match LAN DHCP readiness source contract to multiline argv2 call
+
+- Parent `main` SHA: `e7a1024c3aafe39299ca8b1bf7432f1421df4aa5`; resulting commit: THIS COMMIT.
+- Exact-head WAN DHCP callback run #52913630733 on `a951698b505e12631c1d6dcb718919fc4d2f697b` compiled and passed the USB modem, interface-name, DHCP lease, LAN callback and WAN NVRAM policy regressions, then failed in `scripts/check_lan_dhcp_deconfig.py:466`. The assertion searched for `argv2(pidfile`, but `udhcpc_start_readiness.h` deliberately breaks the call after the opening parenthesis; the checker’s `compact()` joins whitespace with a single space, producing `argv2( pidfile`.
+- Corrected that single stale source-contract assertion. Production `udhcpc_start_and_verify()` already calls `process_pidfile_read_identity_argv2(pidfile, "udhcpc", ifname, &identity)`, so the interface-scoped PID/start-time authorization and its fail-closed behavior remain unchanged. This is a checker-only repair; no product source changed.
+- No local checkout/compilation was available. The fix is committed atomically with the log and handoff; exact-head WAN DHCP Actions for THIS COMMIT are pending and must validate the corrected checker. No firmware build or router test is claimed.
+- Next: inspect the exact-head WAN DHCP run; then implement the separate Multi-WAN PPP readiness gap by binding every `/var/run/ppp-wanN.pid` identity to its matching `/tmp/ppp/options.wanN` argv[2], with regression coverage.
+
 ## 2026-12-31 — Make PPP startup checker function boundaries independent of escaped newlines
 
 - Parent `main` SHA: `a951698b505e12631c1d6dcb718919fc4d2f697b`; resulting commit: THIS COMMIT.
