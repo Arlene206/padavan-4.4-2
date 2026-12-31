@@ -60,6 +60,20 @@ test_dhcp_entrypoint_rejects_missing_interface_environment(void)
 	assert(dhcp_wan_interface_name_is_valid("eth3.35"));
 }
 static void
+test_dhcp_callback_requires_current_wan_interface_identity(void)
+{
+	assert(dhcp_wan_callback_interface_matches("eth0", "eth0", "eth3"));
+	assert(dhcp_wan_callback_interface_matches("eth3", "eth0", "eth3"));
+	assert(dhcp_wan_callback_interface_matches("eth3.35", "", "eth3.35"));
+	assert(!dhcp_wan_callback_interface_matches("eth1", "eth0", "eth3"));
+	assert(!dhcp_wan_callback_interface_matches("eth0.1", "eth0", "eth3"));
+	assert(!dhcp_wan_callback_interface_matches(NULL, "eth0", "eth3"));
+	assert(!dhcp_wan_callback_interface_matches("", "eth0", "eth3"));
+	assert(!dhcp_wan_callback_interface_matches("eth0", "", ""));
+	assert(!dhcp_wan_callback_interface_matches("eth0", NULL, NULL));
+}
+
+static void
 test_restore_previous_valid_address(void)
 {
 	struct fake_interface fake = { 0, 0, 0, "", 0 };
@@ -519,6 +533,7 @@ int
 main(void)
 {
 	test_dhcp_entrypoint_rejects_missing_interface_environment();
+	test_dhcp_callback_requires_current_wan_interface_identity();
 	test_restore_previous_valid_address();
 	test_restore_previous_first_lease_clears_interface();
 	test_restore_previous_invalid_mask_clears_interface();

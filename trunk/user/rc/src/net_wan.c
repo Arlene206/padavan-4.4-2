@@ -12607,14 +12607,80 @@ udhcpc_viptv_noack(char *man_ifname)
 	return 0;
 }
 
+static int
+wan_udhcpc_callback_interface_status(const char *callback_ifname)
+{
+	char ifname_text[16], ifname_t_text[16];
+	char configured_ifname[16], configured_transport_ifname[16];
+	int unit, status;
+
+	if (!dhcp_wan_interface_name_is_valid(callback_ifname))
+		return EINVAL;
+
+	/*
+	 * get_wan_unit() retains a legacy unit-0 fallback for unknown names.
+	 * Re-read both legitimate launch identities through the checked NVRAM
+	 * API, then reject stale/foreign callbacks before any route or lease work.
+	 */
+	unit = get_wan_unit((char *)callback_ifname);
+	status = get_wan_unit_value_copy_status(
+		unit, "ifname", ifname_text, sizeof(ifname_text));
+	if (status != 0)
+		goto failed;
+	status = get_wan_unit_value_copy_status(
+		unit, "ifname_t", ifname_t_text, sizeof(ifname_t_text));
+	if (status != 0)
+		goto failed;
+
+	configured_ifname[0] = '\0';
+	configured_transport_ifname[0] = '\0';
+	if (ifname_text[0]) {
+		status = wan_ifname_copy(
+			configured_ifname, sizeof(configured_ifname), ifname_text);
+		if (status != 0)
+			goto failed;
+	}
+	if (ifname_t_text[0]) {
+		status = wan_ifname_copy(
+			configured_transport_ifname,
+			sizeof(configured_transport_ifname), ifname_t_text);
+		if (status != 0)
+			goto failed;
+	}
+
+	if (!dhcp_wan_callback_interface_matches(
+		    callback_ifname, configured_ifname,
+		    configured_transport_ifname)) {
+		status = ENODEV;
+		goto failed;
+	}
+	errno = 0;
+	return 0;
+
+failed:
+	if (status <= 0)
+		status = EIO;
+	errno = status;
+	return status;
+}
+
 int
 udhcpc_main(int argc, char **argv)
 {
-	int ret = 0;
+	int ret = 0, identity_status;
 	char *wan_ifname = safe_getenv("interface");
 
 	if (argc < 2 || !argv[1] || !dhcp_wan_interface_name_is_valid(wan_ifname))
 		return EINVAL;
+
+	identity_status = wan_udhcpc_callback_interface_status(wan_ifname);
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing WAN DHCP callback on %s because current interface identity is not verified (status=%d)",
+			   wan_ifname, identity_status);
+		errno = identity_status;
+		return identity_status;
+	}
 
 	umask(0000);
 

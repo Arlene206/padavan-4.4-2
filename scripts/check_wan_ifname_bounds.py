@@ -148,4 +148,34 @@ assert "signal_udhcpc_wan(unit,SIGUSR1)" in "".join(renew_body.split())
 assert "signal_udhcpc_wan(unit,SIGUSR2)" in "".join(release_body.split())
 assert "process_pidfile_signal(" not in renew_body + release_body
 
+# A stale udhcpc process must not use get_wan_unit()'s unit-0 fallback to
+# publish routes or lease metadata after the configured WAN interface changes.
+callback_policy = (RC / "dhcp_wan_interface_policy.h").read_text()
+callback_test = (RC / "tests/dhcp_wan_interface_policy.c").read_text()
+assert "dhcp_wan_callback_interface_matches(" in callback_policy
+assert "test_dhcp_callback_requires_current_wan_interface_identity" in callback_test
+assert "test_dhcp_callback_requires_current_wan_interface_identity();" in callback_test
+
+identity_start = net_wan.index(
+    "wan_udhcpc_callback_interface_status(const char *callback_ifname)"
+)
+identity_end = net_wan.index("\\n}\\n", identity_start) + 2
+identity_body = " ".join(net_wan[identity_start:identity_end].split())
+assert 'get_wan_unit_value_copy_status( unit, "ifname",' in identity_body
+assert 'get_wan_unit_value_copy_status( unit, "ifname_t",' in identity_body
+assert "wan_ifname_copy(" in identity_body
+assert "dhcp_wan_callback_interface_matches(" in identity_body
+assert "status = ENODEV;" in identity_body
+
+callback_start = net_wan.index("udhcpc_main(int argc, char **argv)")
+callback_end = net_wan.index("\\n}\\n", callback_start) + 2
+callback_body = " ".join(net_wan[callback_start:callback_end].split())
+identity_gate = callback_body.index(
+    "wan_udhcpc_callback_interface_status(wan_ifname)"
+)
+assert identity_gate < callback_body.index("umask(0000)") < callback_body.index(
+    '!strcmp(argv[1], "deconfig")'
+)
+assert "refusing WAN DHCP callback" in callback_body
+
 print("WAN interface-name bounds and PPPoE configuration/argv contracts: PASS")

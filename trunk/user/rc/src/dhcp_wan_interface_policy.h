@@ -5,6 +5,26 @@
 
 #include "dhcp_lease_policy.h"
 
+/*
+ * A WAN DHCP script may outlive a WAN reconfiguration. Never let an old
+ * client callback fall through get_wan_unit()'s legacy unit-0 fallback and
+ * apply its lease to the current WAN namespace. The current logical/manual
+ * interface and transport interface are both valid launch identities.
+ */
+static inline int
+dhcp_wan_callback_interface_matches(const char *actual_ifname,
+				   const char *configured_ifname,
+				   const char *configured_transport_ifname)
+{
+	if (!dhcp_wan_interface_name_is_valid(actual_ifname))
+		return 0;
+	if (configured_ifname && configured_ifname[0] &&
+	    strcmp(actual_ifname, configured_ifname) == 0)
+		return 1;
+	return configured_transport_ifname && configured_transport_ifname[0] &&
+		strcmp(actual_ifname, configured_transport_ifname) == 0;
+}
+
 /* safe_getenv() may return NULL; never pass it to strlen() unguarded. */
 static inline int
 dhcp_wan_interface_name_is_valid(const char *ifname)
