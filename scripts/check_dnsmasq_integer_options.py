@@ -208,9 +208,9 @@ assert "nvram_snapshot->entries[j].ip" in static_host_builder
 assert "nvram_snapshot->entries[j].hostname" in static_host_builder
 assert "nvram_get_int(" not in static_host_builder
 assert "nvram_safe_get(" not in static_host_builder
-assert "nvram_snapshot.entries[j].mac" in static_host_builder
-assert "nvram_snapshot.entries[j].ip" in static_host_builder
-assert "nvram_snapshot.entries[j].hostname" in static_host_builder
+assert "nvram_snapshot->entries[j].mac" in static_host_builder
+assert "nvram_snapshot->entries[j].ip" in static_host_builder
+assert "nvram_snapshot->entries[j].hostname" in static_host_builder
 for marker in (
     "test_success_copies_rotating_cache_values_atomically",
     "test_missing_keys_keep_disabled_and_empty_defaults",
