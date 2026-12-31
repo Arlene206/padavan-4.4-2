@@ -270,7 +270,7 @@ static void test_viptv_snapshot_rejects_invalid_presence_and_arguments(void)
 		fake_viptv_config_end, &fake, &snapshot) == EINVAL);
 	assert(wan_viptv_config_snapshot_read(fake_viptv_config_begin,
 		fake_viptv_config_get, fake_viptv_config_end, &fake, NULL) == EINVAL);
-	assert(fake.begin_calls == 2 && fake.get_calls == 1);
+	assert(fake.begin_calls == 1 && fake.get_calls == 1);
 }
 
 static void
