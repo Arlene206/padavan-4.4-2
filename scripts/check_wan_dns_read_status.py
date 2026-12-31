@@ -11,6 +11,8 @@ resolver_policy_header = (ROOT / "trunk/user/rc/src/wan_resolver_refresh_policy.
 resolver_policy_test = (ROOT / "trunk/user/rc/src/tests/wan_resolver_refresh_policy.c").read_text()
 route_policy = (ROOT / "trunk/user/rc/src/wan_route_flush_policy.h").read_text()
 route_test = (ROOT / "trunk/user/rc/src/tests/wan_route_flush_policy.c").read_text()
+viptv_static_policy = (ROOT / "trunk/user/rc/src/wan_viptv_static_policy.h").read_text()
+viptv_static_test = (ROOT / "trunk/user/rc/src/tests/wan_viptv_static_policy.c").read_text()
 
 
 def code_characters(text, start):
@@ -929,14 +931,24 @@ require("wan_viptv_config_snapshot_read(" in viptv and
 require('get_wan_unit_value_copy_status(0,"viflast",vinet_iflast,sizeof(vinet_iflast))' in viptv and
         'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"viptv_ifname",viptv_iflast,sizeof(viptv_iflast))' in viptv,
         "IPTV VLAN must preserve both previous interface identities")
-for key, destination in (
-    ("viptv_ipaddr", "viptv_addr_setting"),
-    ("viptv_netmask", "viptv_mask_setting"),
-    ("viptv_gateway", "viptv_gate_setting"),
-    ("wan_hwaddr", "wan_hwaddr"),
+require("status = begin_transaction(context);" in viptv_static_policy and
+        "end_status = end_transaction(context);" in viptv_static_policy and
+        '"viptv_mode"' in viptv_static_policy and
+        '"viptv_ipaddr"' in viptv_static_policy and
+        '"viptv_netmask"' in viptv_static_policy and
+        '"viptv_gateway"' in viptv_static_policy and
+        '"wan_hwaddr"' in viptv_static_policy and
+        "current.mode == 2" in viptv_static_policy,
+        "IPTV address mode/static tuple/WAN MAC must be copied from one transaction")
+for case in (
+    "test_viptv_static_tuple_and_mac_share_one_generation",
+    "test_viptv_dynamic_mode_skips_unused_static_address_values",
+    "test_viptv_gateway_read_failure_closes_transaction_and_discards_snapshot",
+    "test_viptv_snapshot_end_failure_discards_values",
+    "test_viptv_transaction_begin_failure_skips_reads_and_end",
 ):
-    require(f'"{key}"' in viptv and f'{destination},sizeof({destination})' in viptv,
-            "IPTV VLAN setting must be copied before cache reuse: " + key)
+    require(case in viptv_static_test and case + "();" in viptv_static_test,
+            "IPTV configuration snapshot regression missing " + case)
 assert 'get_wan_unit_value(0,"viflast")' not in viptv
 for key in ("vlan_filter", "viptv_ifname", "viptv_ipaddr",
             "viptv_netmask", "viptv_gateway", "wan_hwaddr"):
