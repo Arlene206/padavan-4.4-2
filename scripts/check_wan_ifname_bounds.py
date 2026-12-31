@@ -164,11 +164,12 @@ identity_start = net_wan.index(
 )
 identity_end = net_wan.index("\n}\n", identity_start) + 2
 identity_body = " ".join(net_wan[identity_start:identity_end].split())
-assert '"wan%d_ifname"' in identity_body
-assert '"wan%d_ifname_t"' in identity_body
-assert '"wan%d_proto"' in identity_body
-assert '"wan%d_pppoe_man"' in identity_body
-assert '"wan%d_man_ipaddr"' in identity_body
+assert "wan_callback_nvram_key(" in identity_body
+assert '"ifname"' in identity_body
+assert '"ifname_t"' in identity_body
+assert '"proto"' in identity_body
+assert '"pppoe_man"' in identity_body
+assert '"man_ipaddr"' in identity_body
 assert "rc_wan_nvram_copy_snapshot(" in identity_body
 assert "dhcp_wan_callback_mode_matches(" in identity_body
 assert "dhcp_wan_callback_interface_matches(" in identity_body
