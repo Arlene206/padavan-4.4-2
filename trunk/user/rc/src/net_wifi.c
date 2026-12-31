@@ -5164,11 +5164,11 @@ start_8021x_wl(void)
 		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
 	if (interface_status != 0) {
 		interface_status = -interface_status;
-		errno = interface_status;
+		errno = -interface_status;
 		logmessage(LOGNAME,
 			   "5GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
 			   interface_status);
-		errno = interface_status;
+		errno = -interface_status;
 		return interface_status;
 	}
 	main_ap_was_ready = main_ap_ready;
@@ -5218,22 +5218,22 @@ start_8021x_wl(void)
 		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
 	if (interface_status != 0) {
 		interface_status = -interface_status;
-		errno = interface_status;
+		errno = -interface_status;
 		logmessage(LOGNAME,
 			   "5GHz 802.1X startup deferred: cannot confirm main AP interface (status=%d)",
 			   interface_status);
-		errno = interface_status;
+		errno = -interface_status;
 		return interface_status;
 	}
 	interface_status = wireless_radio_main_ap_recheck_status(
 		main_ap_was_ready, main_ap_ready);
 	if (interface_status != 0) {
 		interface_status = -interface_status;
-		errno = interface_status;
+		errno = -interface_status;
 		logmessage(LOGNAME,
 			   "5GHz 802.1X startup aborted: main AP went down during VIF discovery (status=%d)",
 			   interface_status);
-		errno = interface_status;
+		errno = -interface_status;
 		return interface_status;
 	}
 	if (main_ap_ready) {
@@ -5339,11 +5339,11 @@ start_8021x_rt(void)
 		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
 	if (interface_status != 0) {
 		interface_status = -interface_status;
-		errno = interface_status;
+		errno = -interface_status;
 		logmessage(LOGNAME,
 			   "2.4GHz 802.1X startup deferred: cannot inspect main AP interface (status=%d)",
 			   interface_status);
-		errno = interface_status;
+		errno = -interface_status;
 		return interface_status;
 	}
 	main_ap_was_ready = main_ap_ready;
@@ -5389,22 +5389,22 @@ start_8021x_rt(void)
 		interface_flags, interface_error, ENODEV, IFF_UP, &main_ap_ready);
 	if (interface_status != 0) {
 		interface_status = -interface_status;
-		errno = interface_status;
+		errno = -interface_status;
 		logmessage(LOGNAME,
 			   "2.4GHz 802.1X startup deferred: cannot confirm main AP interface (status=%d)",
 			   interface_status);
-		errno = interface_status;
+		errno = -interface_status;
 		return interface_status;
 	}
 	interface_status = wireless_radio_main_ap_recheck_status(
 		main_ap_was_ready, main_ap_ready);
 	if (interface_status != 0) {
 		interface_status = -interface_status;
-		errno = interface_status;
+		errno = -interface_status;
 		logmessage(LOGNAME,
 			   "2.4GHz 802.1X startup aborted: main AP went down during VIF discovery (status=%d)",
 			   interface_status);
-		errno = interface_status;
+		errno = -interface_status;
 		return interface_status;
 	}
 	if (main_ap_ready) {

@@ -229,11 +229,23 @@ for signature, prefix, band in (
     ):
         diagnostic_at = startup.index(diagnostic)
         log_at = startup.rfind("logmessage(", 0, diagnostic_at)
-        errno_before = startup.rfind("errno = " + variable + ";", 0, log_at)
-        errno_after = startup.index("errno = " + variable + ";", diagnostic_at)
+        if variable == "interface_status":
+            # RC status is negative errno; errno itself must remain positive.
+            errno_expression = "-interface_status"
+            normalized_at = startup.rfind("interface_status = -interface_status;", 0, log_at)
+            require(normalized_at >= 0,
+                    f"{band} interface failure must use the negative RC status convention")
+        else:
+            errno_expression = variable
+        errno_assignment = "errno = " + errno_expression + ";"
+        errno_before = startup.rfind(errno_assignment, 0, log_at)
+        errno_after = startup.index(errno_assignment, diagnostic_at)
         return_at = startup.index("return " + variable + ";", errno_after)
-        require(errno_before >= 0, f"{band} {variable} status must be captured before diagnostics")
+        require(errno_before >= 0, f"{band} {variable} errno must be captured before diagnostics")
         require(log_at < diagnostic_at < errno_after < return_at,
-                f"{band} {diagnostic} must restore errno before returning")
+                f"{band} {diagnostic} must restore positive errno before returning")
+        if variable == "interface_status":
+            require("errno = interface_status;" not in startup[normalized_at:return_at],
+                    f"{band} {diagnostic} must not assign negative RC status to errno")
 
 print("Wireless 802.1X boot rollback source and caller contract: PASS")
