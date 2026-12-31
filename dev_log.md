@@ -1,3 +1,10 @@
+## 2026-12-31 — fix WAN callback workflow IPTV test-file assertion scope
+
+- Parent main SHA: `bec8dbe133c4eb85ef7c28db88aedcc589cd177c`. Exact callback run #53005384586 failed at Python line 1512 with `NameError: name 'static_test' is not defined`: the new mode-regression assertion ran before the workflow assigned `static_test` at line 1540. Updated the early assertion to read the test file directly; the later shared `static_test` variable remains used by the original checks.
+- All preceding compile/regression steps in #53005384586 passed, including `Compile and run static IPTV startup status regression`. The failure was in the checker variable reference, not in the C mode-guard regression.
+- Parent `bec8dbe133c4eb85ef7c28db88aedcc589cd177c` exact WAN route #53005384948 and WAN teardown #53005384619 were still in progress at last poll; Process inventory #53005384722 and the workflow-size/AI-handoff checks were also pending. Recheck the new commit's exact-head Actions rather than reusing parent results.
+- No local C/Python tests were run. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — reject unsupported IPTV startup modes and align callback snapshot contracts
 
 - Parent main SHA: `1a7c0ae0035ce3a2c8caf26b15359dfdf1304131`. UI-supported modes are DHCP (0), ZeroConf (1) and Static IP (2); the transactional reader accepted arbitrary integers, allowing corrupted -1/3 values to fall through to the dynamic DHCP branch. It now rejects values outside 0..2 immediately after the selector read and before dependent settings or WAN MAC.

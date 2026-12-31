@@ -1966,7 +1966,7 @@ jobs:
               'if(status==0&&current.mode==2)', mode_range_check
           )
           assert mode_read < mode_range_check < first_static_read
-          assert "test_viptv_config_snapshot_rejects_out_of_range_modes" in static_test
+          assert "test_viptv_config_snapshot_rejects_out_of_range_modes" in (rc / "tests/wan_viptv_static_policy.c").read_text()
           assert 'get_value,context,"viptv_ipaddr",current.address' in config_snapshot_policy_compact
           assert 'get_value,context,"viptv_netmask",current.netmask' in config_snapshot_policy_compact
           assert 'get_value,context,"viptv_gateway",current.gateway' in config_snapshot_policy_compact
