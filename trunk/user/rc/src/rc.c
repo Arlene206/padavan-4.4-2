@@ -1020,6 +1020,7 @@ nvram_convert_misc_values(void)
 	sw_mode = (api_result == 1) ? rc_router_mode_parse(sw_mode_value) : 0;
 
 	/* Publish a complete router-mode policy before any dependent boot setup. */
+	errno = 0;
 	status = rc_router_mode_nvram_configure(
 		sw_mode, rc_nvram_policy_set, NULL, &sw_mode);
 	if (status != 0) {
@@ -4390,6 +4391,7 @@ init_router(void)
 	}
 #endif
 
+	errno = 0;
 	legacy_migration_status = nvram_convert_old_params(&legacy_migration_changed);
 	if (legacy_migration_status != 0) {
 		int legacy_migration_errno = rc_service_start_status_errno(
@@ -4413,6 +4415,7 @@ init_router(void)
 	if (legacy_migration_changed)
 		nvram_need_commit = 1;
 
+	errno = 0;
 	eeprom_params_status = get_eeprom_params();
 	if (eeprom_params_status != 0) {
 		int eeprom_params_errno = rc_service_start_status_errno(
@@ -4440,6 +4443,7 @@ init_router(void)
 	init_gpio_leds_buttons();
 
 	{
+		errno = 0;
 		int nvram_commit_status = rc_nvram_commit_if_needed(
 			nvram_need_commit, &rc_nvram_ops, NULL);
 
@@ -4456,6 +4460,7 @@ init_router(void)
 	rwfs_mount_status = mount_rwfs_partition();
 
 	{
+		errno = 0;
 		int wireless_config_status = gen_ralink_config_2g(0);
 
 		if (wireless_config_status < 0) {
@@ -4469,6 +4474,7 @@ init_router(void)
 	}
 #if BOARD_HAS_5G_RADIO
 	{
+		errno = 0;
 		int wireless_config_status = gen_ralink_config_5g(0);
 
 		if (wireless_config_status < 0) {

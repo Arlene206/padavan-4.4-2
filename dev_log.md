@@ -1,3 +1,10 @@
+## 2026-12-30 — Isolate errno before mandatory router setup operations
+
+- Parent main SHA: `462a8677007f8bc5cec436b2835a36f1149456d1` (retaining the intervening WAN0 boot errno fix at `462a8677007f8bc5cec436b2835a36f1149456d1`). Added clean errno boundaries before legacy migration, factory EEPROM publication, NVRAM defaults commit, both wireless configuration writers, and checked router-mode NVRAM publication. Without clearing errno, a successful earlier stage could leave a stale positive value that gets mistaken for a later raw `-1` failure's cause.
+- Extended the process-lifecycle source contract to require each reset to be immediately adjacent to its operation call. These resets do not change success/failure decisions; they isolate each operation's errno side channel.
+- Prior exact-head `1d5b810e2e22bcd981eeb00e97a025c8a56188e1` had 12 push checks queued at last inspection. This rebased commit's exact-head Actions are pending. No local compiler, firmware/TRX build, or hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Preserve WAN0 boot setup errno across diagnostics
 
 - Parent main SHA: `1d5b810e2e22bcd981eeb00e97a025c8a56188e1`. The checked WAN0 default-copy helper and runtime-value setters return positive errno-style statuses, but both failure paths logged and returned without restoring that status to errno. The PID 1 startup gate prefers a positive errno side channel over the returned status, so diagnostic logging could replace the actual NVRAM failure cause.
