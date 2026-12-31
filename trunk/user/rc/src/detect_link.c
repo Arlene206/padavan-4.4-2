@@ -33,6 +33,7 @@
 #include <gpioutils.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include "detect_link_instance_lock_policy.h"
 #include "rc_led_nvram_policy.h"
 #include "usb_modem_wan_policy.h"

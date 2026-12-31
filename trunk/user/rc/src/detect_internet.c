@@ -28,6 +28,7 @@
 #include <sys/select.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include <nvram_linux.h>
 #include "rc_integer_parse_policy.h"
 #include "detect_internet_instance_lock_policy.h"

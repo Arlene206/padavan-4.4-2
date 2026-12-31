@@ -1514,6 +1514,7 @@ assert "process_pidfile_write" in pidfile_header
 assert "process_pidfile_signal" in pidfile_header
 
 detect_internet_source = (root / "trunk/user/rc/src/detect_internet.c").read_text()
+assert '#include "service_start_status.h"' in detect_internet_source
 detect_internet_start_recovery = c_function_body(
     detect_internet_source,
     "detect_internet_start_failure_recover(int start_status, int start_errno, const char *phase)"
@@ -1556,6 +1557,7 @@ assert 'process_pidfile_signal("/var/run/detect_internet.pid", "detect_internet"
 assert 'kill_pidfile_s("/var/run/detect_internet.pid"' not in httpd_source
 
 detect_link_source = (root / "trunk/user/rc/src/detect_link.c").read_text()
+assert '#include "service_start_status.h"' in detect_link_source
 detect_link_start_recovery = c_function_body(
     detect_link_source,
     "detect_link_start_failure_recover(int start_status, int start_errno, const char *phase)"
