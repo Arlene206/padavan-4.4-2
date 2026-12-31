@@ -404,6 +404,18 @@ init_sync_recovery_shell_shutdown_pending(void *context)
 	return signal_state.shutdown_pending != 0;
 }
 
+/*
+ * Do not let synchronous recovery-shell supervision consume PID 1's ordinary
+ * event signals. Return to the main loop while keeping the child registered.
+ */
+static int
+init_sync_recovery_shell_queued_work_pending(void *context)
+{
+	(void)context;
+	return signal_state.usr1_pending || signal_state.alarm_pending ||
+		signal_state.reap_pending || signal_state.console_shell_reaped;
+}
+
 static void
 init_sync_recovery_shell_record_reaped(void *context, pid_t pid)
 {
@@ -439,6 +451,7 @@ static const struct pid1_sync_child_wait_ops init_sync_recovery_shell_wait_ops =
 	init_sync_recovery_shell_waitpid,
 	init_sync_recovery_shell_backoff,
 	init_sync_recovery_shell_shutdown_pending,
+	init_sync_recovery_shell_queued_work_pending,
 	init_sync_recovery_shell_record_reaped,
 	init_sync_recovery_shell_record_reap_pending,
 	init_sync_recovery_shell_report_wait_error,

@@ -9,6 +9,7 @@ struct pid1_sync_child_wait_ops {
 	pid_t (*waitpid_fn)(pid_t pid, int *status, int options, void *context);
 	int (*backoff_fn)(void *context);
 	int (*shutdown_pending_fn)(void *context);
+	int (*queued_work_pending_fn)(void *context);
 	void (*record_reaped_fn)(void *context, pid_t pid);
 	void (*record_reap_pending_fn)(void *context);
 	void (*report_wait_error_fn)(void *context, int error);
@@ -29,7 +30,8 @@ pid1_sync_child_wait_with(
 	int blocking_wait = 0;
 
 	if (child_pid <= 0 || !ops || !ops->waitpid_fn || !ops->backoff_fn ||
-	    !ops->shutdown_pending_fn || !ops->record_reaped_fn ||
+	    !ops->shutdown_pending_fn || !ops->queued_work_pending_fn ||
+	    !ops->record_reaped_fn ||
 	    !ops->record_reap_pending_fn || !ops->report_wait_error_fn ||
 	    !ops->report_backoff_error_fn) {
 		errno = EINVAL;
@@ -58,6 +60,15 @@ pid1_sync_child_wait_with(
 			errno = EINTR;
 			return -1;
 		}
+		/*
+		 * Keep PID 1 responsive when a signal handler queued ordinary work
+		 * while this synchronous console-child wait was in progress.
+		 */
+		if (ops->queued_work_pending_fn(context)) {
+			ops->record_reap_pending_fn(context);
+			errno = EINTR;
+			return -1;
+		}
 
 		if (!blocking_wait &&
 		    (waited_pid == 0 || (waited_pid < 0 && wait_error == EINTR))) {
@@ -72,6 +83,11 @@ pid1_sync_child_wait_with(
 				 * signal. Preserve shutdown instead of blocking here.
 				 */
 				if (ops->shutdown_pending_fn(context)) {
+					ops->record_reap_pending_fn(context);
+					errno = EINTR;
+					return -1;
+				}
+				if (ops->queued_work_pending_fn(context)) {
 					ops->record_reap_pending_fn(context);
 					errno = EINTR;
 					return -1;

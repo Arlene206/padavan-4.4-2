@@ -1,14 +1,17 @@
-## Latest continuation handoff — 2026-12-31 (Correct checked-NVRAM linker contract test)
+## Latest continuation handoff — 2026-12-31 (Yield PID 1 synchronous shell wait to queued work)
 
-- Parent `2402b8fbeb69e5977b280a65dbd11b24c4f67dee`; production API fix in that parent exports `get_nvram_match_checked_status()` from `net_wan.c` and declares it in `rc.h`, resolving the exact MIPS undefined symbol observed on the earlier source SHA.
-- Exact-head WAN-route #52937047599 FAILED at the new source-contract assertion. All preceding WAN route C regressions, including the route-policy sanitizer test, passed; the full `mwan_lifecycle.sh` suite also passed. The failure was in the checker itself: its Python literals contained a double-escaped `\\n`, so it searched for literal backslash-n instead of the newline separating the C return type and function name. This commit corrects the literals to Python newline escapes; no production C behavior changed.
-- Exact-parent WAN DHCP callback #52937047106 PASS; AI handoff docs #52937047286 PASS. XY-C1 #52937047735 and Wireless DBDC #52937046956 were still in progress at last poll on `2402b8fbeb69e5977b280a65dbd11b24c4f67dee`; inspect both exact run IDs, including actual Build/TRX/artifact steps. Those runs are the target-link evidence for the production API fix.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch. PR #1 remains closed/unmerged; its older CA/HMAC implementation is superseded by main.
-- Next: validate the corrected checker on this commit, poll XY-C1/DBDC on the parent source SHA, and continue the remaining PPPoE-MWAN launch/cleanup boundary review. Do not claim MIPS L3 unless the relevant board build and firmware/TRX/artifact steps pass on one exact source SHA.
-
+- Parent `d4ba780da07dfa62c49dc5e01a055619dcb9fb5a`; this atomic slice fixes a liveness gap in PID 1's interactive recovery-shell fallback. If SIGCHLD mask preparation failed, `run_shell()` switched to synchronous child supervision. After interrupted bounded backoff, the wait policy could switch to blocking `waitpid()` and retry every EINTR indefinitely, swallowing queued SIGUSR1 notifications and SIGALRM retry work until the interactive shell exited.
+- Added an explicit queued-work callback to the synchronous wait contract. The production callback observes `usr1_pending`, `alarm_pending`, `reap_pending`, and `console_shell_reaped`; when pending work is seen the waiter records a deferred reap and returns EINTR to PID 1, retaining the registered child PID. Shutdown remains on its separate higher-priority callback, and the existing no-event blocking-EINTR retry behavior remains covered.
+- Added host regressions for an event during interrupted backoff (must not enter blocking waitpid) and an event interrupting blocking waitpid (must return to PID 1). `check_pid1_signal_contract.py` now checks the production event callback and both regression cases.
+- Firewall/NAT boot-vs-rebuild audit found no justified new lock: initial default filter/NAT restores in `init_router()` occur before `start_services_once()`; runtime `restart_firewall()` from short-lived applets is deferred to PID 1's serialized notification loop, while full rebuild transactions retain their existing lifecycle locks. No source change was warranted for that race hypothesis.
+- PPPoE-MWAN fix chain: production API link fix `2402b8fbeb69e5977b280a65dbd11b24c4f67dee`; checker newline correction `d4ba780da07dfa62c49dc5e01a055619dcb9fb5a`. Exact-head WAN route #52937428778 and AI handoff #52937428649 PASS on `d4ba...`.
+- Exact-source firmware evidence still pending at last poll: XY-C1 #52937428667 is on `d4ba...`, Build XY-C1 in progress and TRX/artifact pending. Wireless DBDC #52937046956 is on `2402...`; JCG-Q10Pro / MT7915 Build+TRX+artifact PASS, while JCG-836PRO / MT7615 build remains in progress. Poll exact run IDs and do not label L3 until the complete required build/TRX/artifact set passes on one SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch. PR #1 remains closed/unmerged; old CA/HMAC changes are superseded.
+ 
 ## Current checkpoint
-- Only `main` is authorized. The checked-matcher export is in the parent; this commit is a focused source-contract correction plus handoff/log reconciliation.
-- No local shell/C tests or firmware image were generated in this session. Exact-head GitHub Actions are the current test evidence; physical-router L4 remains unverified.
+- Only `main` is authorized. This commit contains PID 1 sync wait policy, production callback, two host regressions, source contract, and this handoff/log update.
+- No local shell/C test, firmware build, TRX artifact, or physical-router result is claimed. Exact-head GitHub Actions are the validation source.
+- First next task: inspect this commit's PID 1 emergency-wait and init/mdev Actions, the exact-head XY-C1 firmware run, and remaining MT7615 DBDC job. Diagnose actual job failures; then continue distinct PID 1 startup/service lifecycle call paths without repeating the boot/firewall audit above.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

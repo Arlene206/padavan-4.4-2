@@ -13,6 +13,7 @@ struct fake_wait_step {
 	pid_t result;
 	int error;
 	int options;
+	int queue_work;
 };
 
 struct fake_sync_wait {
@@ -25,6 +26,8 @@ struct fake_sync_wait {
 	unsigned int backoff_index;
 	int shutdown_pending;
 	int shutdown_on_backoff_failure;
+	int queued_work_pending;
+	int queued_work_on_backoff_failure;
 	unsigned int reaped_count;
 	unsigned int reap_pending_count;
 	unsigned int wait_error_count;
@@ -42,6 +45,14 @@ fake_add_wait(struct fake_sync_wait *fake, pid_t result, int error, int options)
 	fake->wait_steps[fake->wait_count].error = error;
 	fake->wait_steps[fake->wait_count].options = options;
 	fake->wait_count++;
+}
+
+static void
+fake_add_wait_with_work(struct fake_sync_wait *fake, pid_t result,
+			int error, int options, int queue_work)
+{
+	fake_add_wait(fake, result, error, options);
+	fake->wait_steps[fake->wait_count - 1U].queue_work = queue_work;
 }
 
 static void
@@ -64,6 +75,8 @@ fake_waitpid(pid_t pid, int *status, int options, void *context)
 	assert(fake->wait_index < fake->wait_count);
 	step = &fake->wait_steps[fake->wait_index++];
 	assert(options == step->options);
+	if (step->queue_work)
+		fake->queued_work_pending = 1;
 	errno = step->error;
 	return step->result;
 }
@@ -78,6 +91,8 @@ fake_backoff(void *context)
 	errno = fake->backoff_error[index];
 	if (fake->backoff_status[index] != 0 && fake->shutdown_on_backoff_failure)
 		fake->shutdown_pending = 1;
+	if (fake->backoff_status[index] != 0 && fake->queued_work_on_backoff_failure)
+		fake->queued_work_pending = 1;
 	return fake->backoff_status[index];
 }
 
@@ -87,6 +102,14 @@ fake_shutdown_pending(void *context)
 	struct fake_sync_wait *fake = (struct fake_sync_wait *)context;
 
 	return fake->shutdown_pending;
+}
+
+static int
+fake_queued_work_pending(void *context)
+{
+	struct fake_sync_wait *fake = (struct fake_sync_wait *)context;
+
+	return fake->queued_work_pending;
 }
 
 static void
@@ -128,6 +151,7 @@ static const struct pid1_sync_child_wait_ops fake_ops = {
 	fake_waitpid,
 	fake_backoff,
 	fake_shutdown_pending,
+	fake_queued_work_pending,
 	fake_record_reaped,
 	fake_record_reap_pending,
 	fake_report_wait_error,
@@ -256,6 +280,46 @@ test_blocking_wait_retries_eintr_without_returning_to_wnohang_polling(void)
 }
 
 static void
+test_queued_work_during_interrupted_backoff_returns_to_pid1(void)
+{
+	struct fake_sync_wait fake;
+
+	fake_init(&fake);
+	fake.queued_work_on_backoff_failure = 1;
+	fake_add_wait(&fake, 0, 0, WNOHANG);
+	fake_add_backoff(&fake, -1, EINTR);
+
+	errno = 0;
+	assert(pid1_sync_child_wait_with(FAKE_CHILD_PID, &fake_ops, &fake) == -1);
+	assert(errno == EINTR);
+	assert(fake.wait_index == 1U);
+	assert(fake.backoff_index == 1U);
+	assert(fake.queued_work_pending == 1);
+	assert(fake.reaped_count == 0U);
+	assert(fake.reap_pending_count == 1U);
+}
+
+static void
+test_queued_work_interrupting_blocking_wait_returns_to_pid1(void)
+{
+	struct fake_sync_wait fake;
+
+	fake_init(&fake);
+	fake_add_wait(&fake, 0, 0, WNOHANG);
+	fake_add_backoff(&fake, -1, EINTR);
+	fake_add_wait_with_work(&fake, -1, EINTR, 0, 1);
+
+	errno = 0;
+	assert(pid1_sync_child_wait_with(FAKE_CHILD_PID, &fake_ops, &fake) == -1);
+	assert(errno == EINTR);
+	assert(fake.wait_index == 2U);
+	assert(fake.backoff_index == 1U);
+	assert(fake.queued_work_pending == 1);
+	assert(fake.reaped_count == 0U);
+	assert(fake.reap_pending_count == 1U);
+}
+
+static void
 test_shutdown_request_schedules_reap_and_returns(void)
 {
 	struct fake_sync_wait fake;
@@ -359,6 +423,15 @@ test_invalid_pid_or_ops_are_rejected(void)
 	errno = 0;
 	assert(pid1_sync_child_wait_with(FAKE_CHILD_PID, NULL, &fake) == -1);
 	assert(errno == EINVAL);
+	{
+		struct pid1_sync_child_wait_ops invalid_ops = fake_ops;
+
+		invalid_ops.queued_work_pending_fn = NULL;
+		errno = 0;
+		assert(pid1_sync_child_wait_with(
+				FAKE_CHILD_PID, &invalid_ops, &fake) == -1);
+		assert(errno == EINVAL);
+	}
 }
 
 int
@@ -370,6 +443,8 @@ main(void)
 	test_positive_backoff_status_is_preserved_without_errno();
 	test_interrupted_wnohang_switches_to_blocking_wait();
 	test_blocking_wait_retries_eintr_without_returning_to_wnohang_polling();
+	test_queued_work_during_interrupted_backoff_returns_to_pid1();
+	test_queued_work_interrupting_blocking_wait_returns_to_pid1();
 	test_shutdown_request_schedules_reap_and_returns();
 	test_shutdown_during_backoff_schedules_reap_without_blocking();
 	test_nonblocking_wait_error_schedules_pid1_reap_without_retry();

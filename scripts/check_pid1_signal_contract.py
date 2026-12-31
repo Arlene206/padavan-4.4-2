@@ -298,6 +298,19 @@ assert "backoff_status!=0" in sync_wait_compact
 assert "blocking_wait=1;" in sync_wait_compact
 assert "blocking_wait&&waited_pid<0&&wait_error==EINTR" in sync_wait_compact
 assert "record_reap_pending_fn(context)" in sync_wait_compact
+
+assert "ops->queued_work_pending_fn(context)" in sync_wait_compact
+queued_work = body(init, "init_sync_recovery_shell_queued_work_pending(")
+for token in (
+    "signal_state.usr1_pending",
+    "signal_state.alarm_pending",
+    "signal_state.reap_pending",
+    "signal_state.console_shell_reaped",
+):
+    assert token in queued_work
+assert "init_sync_recovery_shell_queued_work_pending" in init
+assert "test_queued_work_during_interrupted_backoff_returns_to_pid1" in sync_wait_test
+assert "test_queued_work_interrupting_blocking_wait_returns_to_pid1" in sync_wait_test
 assert "return init_sync_recovery_shell_wait_backoff();" in body(init, "init_sync_recovery_shell_backoff(")
 sync_reaped = "".join(body(init, "init_sync_recovery_shell_record_reaped(").split())
 sync_pending = "".join(body(init, "init_sync_recovery_shell_record_reap_pending(").split())
