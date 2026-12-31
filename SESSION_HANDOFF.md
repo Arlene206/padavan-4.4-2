@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: correct DNSMasq rollback source contract
+
+The DNSMasq workflow on `f910e87f90fbc7b58b0eca993d39f8cb9cde9186` completed all preceding C regression stages successfully, including the new `dnsmasq_nvram_option_policy.c` test and `check_dnsmasq_integer_options.py`. It then failed in `scripts/check_dnsmasq_start_rollback.py` line 439 because the checker still required the old independent `is_dhcpd_enabled_status()` call in `prepare_dns_dhcpd()`. The source now correctly uses the unified `dhcp_nvram_snapshot.dhcp_enabled`; checker updated to assert that value and require the unified snapshot before static-host publication.
+
+Earlier exact-head LAN/route checkers also required adaptation for the same snapshot refactor; their repair is committed as `430a78748d17c81a6d61f9b19025c3f1adec4c50`. Verify all exact-head Actions for the current fix SHA, particularly DNSMasq, WAN DHCP and WAN route. Local checkout/compiler unavailable; no local test claim. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains untouched. Continue with other exact-head failures, then review DHCP lease/options for remaining split config generations. Router L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: synchronize LAN/DNSMasq static regression guards
 
 Parent main SHA: `f910e87f90fbc7b58b0eca993d39f8cb9cde9186`. CI logs exposed two integration-checker assumptions left behind by the earlier NVRAM snapshot edits: the WAN DHCP callback checker demanded the old separate LAN protocol getter, and the WAN route workflow expected the previous DNSMasq snapshot boundary comment. The checker now requires `lan_proto_x` in the four-field LAN identity snapshot, followed by match/resolve from its copied value; the route workflow's slice marker now matches the updated DNSMasq snapshot comment.

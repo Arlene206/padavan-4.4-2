@@ -1,3 +1,10 @@
+## 2026-12-31 — update DNSMasq rollback guard for unified selector snapshot
+
+- Parent main SHA: `430a78748d17c81a6d61f9b19025c3f1adec4c50`.
+- The exact-head DNSMasq run for `f910e87f90fbc7b58b0eca993d39f8cb9cde9186` passed the new DHCP snapshot C unit test and `check_dnsmasq_integer_options.py`, then failed in `check_dnsmasq_start_rollback.py` because it still required `prepare_dns_dhcpd()` to call the old independent `is_dhcpd_enabled_status()`.
+- Updated the rollback checker to require `dhcp_nvram_snapshot.dhcp_enabled` and enforce that the unified snapshot precedes static-host publication. Other consumers' status checks remain covered separately.
+- Failure was a stale Python source assertion; no C compile/test failure. Exact-head DNSMasq Actions must verify this repair. Local tests NOT RUN; router L4 NOT VERIFIED.
+
 ## 2026-12-31 — align LAN and WAN regression guards with transactional snapshots
 
 - Parent main SHA: `f910e87f90fbc7b58b0eca993d39f8cb9cde9186`.

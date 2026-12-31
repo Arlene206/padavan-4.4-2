@@ -436,16 +436,14 @@ assert "is_dhcpd_enabled_status(is_ap_mode, &enabled)" in legacy_dhcp_enable
 assert "nvram_match(" not in legacy_dhcp_enable and "nvram_invmatch(" not in legacy_dhcp_enable
 
 assert "int is_dhcpd_enabled_status(int is_ap_mode, int *enabled);" in RC_H
-assert "option_status = is_dhcpd_enabled_status(is_ap_mode, &i_dhcp_enable);" in prepare
-assert "if (option_status != 0) return option_status;" in prepare
+assert "i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;" in prepare
+assert "is_dhcpd_enabled_status(" not in prepare
 assert "is_dhcpd_enabled(is_ap_mode)" not in prepare
-dhcp_enable_check = prepare.index("is_dhcpd_enabled_status(")
 dhcp_string_snapshot = prepare.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
 fill_static = prepare.index("fill_static_ethers(ipaddr, netmask)")
-assert dhcp_enable_check < dhcp_string_snapshot < fill_static
+assert dhcp_string_snapshot < fill_static
 assert 'dnsmasq_read_string_option("dhcp_wins_x"' not in prepare
 assert "dhcp_nvram_snapshot.dhcp_wins" in prepare
-assert prepare.index("is_dhcpd_enabled_status(") < prepare.index("fill_static_ethers(ipaddr, netmask)")
 
 # DHCPv6 enablement, mode, IRT and values must be checked before config staging.
 radv_read = prepare.index("get_lan_radv_enabled_status(&radv_enabled)")
