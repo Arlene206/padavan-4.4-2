@@ -35,6 +35,7 @@ TEST_CACHE_TTL=300
 TEST_NO_TRASH=1
 TEST_READ_ONLY=1
 TEST_SNAPSHOT_ENABLE_OVERRIDE=
+TEST_SNAPSHOT_FAIL_KEY=
 TEST_SNAPSHOT_LOG="$TEST_DIR/nvram-snapshots.log"
 : > "$TEST_HTTP_LOG"
 : > "$TEST_SNAPSHOT_LOG"
@@ -65,6 +66,7 @@ nvram() {
     printf '%s\n' "$*" >> "$TEST_SNAPSHOT_LOG"
     ald_snapshot_output=
     for ald_snapshot_key do
+      [ "${TEST_SNAPSHOT_FAIL_KEY-}" != "$ald_snapshot_key" ] || return 1
       [ "${TEST_NVRAM_FAIL_KEY-}" != "$ald_snapshot_key" ] || return 1
       case "$ald_snapshot_key" in
         aliyundrive_enable)
@@ -1587,6 +1589,61 @@ fi
   echo "FAIL: malformed enable selector stopped or relaunched the healthy daemon" >&2
   exit 1;
 }
+# A stale disabled read must not stop a service after NVRAM re-enables it.
+TEST_RUNNING=1
+TEST_ENABLE=0
+TEST_SNAPSHOT_ENABLE_OVERRIDE=1
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+if start_ald; then
+  echo "FAIL: start accepted a stale disabled selector after re-enablement" >&2
+  exit 1
+fi
+[ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] || {
+  echo "FAIL: changed disabled-start selector stopped the existing service" >&2
+  exit 1
+}
+TEST_RUNNING=1
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+if restart_ald; then
+  echo "FAIL: restart accepted a stale disabled selector after re-enablement" >&2
+  exit 1
+fi
+[ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] || {
+  echo "FAIL: changed disabled-restart selector stopped the existing service" >&2
+  exit 1
+}
+TEST_SNAPSHOT_ENABLE_OVERRIDE=
+
+# An unreadable disabled-selector snapshot is UNKNOWN, never permission to stop.
+TEST_RUNNING=1
+TEST_ENABLE=0
+TEST_SNAPSHOT_FAIL_KEY=aliyundrive_enable
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+if start_ald; then
+  echo "FAIL: start accepted an unreadable disabled-selector snapshot" >&2
+  exit 1
+fi
+[ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] || {
+  echo "FAIL: unreadable disabled-start selector stopped the existing service" >&2
+  exit 1
+}
+TEST_RUNNING=1
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+if restart_ald; then
+  echo "FAIL: restart accepted an unreadable disabled-selector snapshot" >&2
+  exit 1
+fi
+[ "$TEST_RUNNING" -eq 1 ] && [ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] || {
+  echo "FAIL: unreadable disabled-restart selector stopped the existing service" >&2
+  exit 1
+}
+TEST_SNAPSHOT_FAIL_KEY=
+TEST_ENABLE=1
+
 TEST_ENABLE=1
 
 # A concurrent enable change between the initial getter and the coherent

@@ -212,6 +212,7 @@ require('nvram get_checked "$1"' in nvram_get and
 network_settings = function_body(launcher, "ald_load_start_network_settings_unlocked() {")
 complete_settings = function_body(launcher, "ald_load_start_settings_unlocked() {")
 snapshot_decoder = function_body(launcher, "ald_decode_snapshot_field() {")
+enable_snapshot = function_body(launcher, "ald_confirm_enable_snapshot_unlocked() {")
 snapshot_keys = (
     "aliyundrive_enable", "ald_host", "ald_port", "ald_refresh_token",
     "ald_auth_user", "ald_auth_password", "ald_read_buffer_size",
@@ -242,12 +243,31 @@ require("base64 -d" in snapshot_decoder and
 
 enable_cases = start.split('case "$enable" in', 1)[1].split("\n  esac", 1)[0]
 invalid_enable_branch = enable_cases.split("\n    *)\n", 1)[1].split("\n      ;;", 1)[0]
+disabled_start_branch = enable_cases.split(
+    "\\n    ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)\\n", 1)[1].split("\\n      ;;", 1)[0]
+restart_enable_cases = restart.split('case "$enable" in', 1)[1].split("\\n  esac", 1)[0]
+disabled_restart_branch = restart_enable_cases.split(
+    "\\n    ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)\\n", 1)[1].split("\\n      ;;", 1)[0]
+require("nvram get_snapshot_checked -- aliyundrive_enable" in enable_snapshot and
+        "ald_decode_snapshot_field" in enable_snapshot and
+        '[ "$ALD_SNAPSHOT_DECODED" != "$1" ]' in enable_snapshot and
+        'ald_confirm_enable_snapshot_unlocked "$enable"' in disabled_start_branch and
+        'ald_confirm_enable_snapshot_unlocked "$enable"' in disabled_restart_branch,
+        "disabled start and restart must revalidate a checked enable snapshot before stopping the service")
+
 require("1|on|true|yes|enabled)" in enable_cases and
         "''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)" in enable_cases and
         "NVRAM enable selector is invalid; preserving current service" in invalid_enable_branch and
         "return 1" in invalid_enable_branch and
         "ald_kill_unlocked" not in invalid_enable_branch,
         "only explicit disabled values may stop AliyunDrive; malformed selectors must preserve the existing service")
+require("TEST_SNAPSHOT_ENABLE_OVERRIDE=1" in test and
+        "TEST_SNAPSHOT_FAIL_KEY=aliyundrive_enable" in test and
+        "changed disabled-start selector stopped the existing service" in test and
+        "changed disabled-restart selector stopped the existing service" in test and
+        "unreadable disabled-start selector stopped the existing service" in test and
+        "unreadable disabled-restart selector stopped the existing service" in test,
+        "lifecycle regression must cover changed and unreadable disabled-selector snapshots")
 require("TEST_ENABLE=unexpected" in test and
         "FAIL: malformed enable selector stopped or relaunched the healthy daemon" in test,
         "lifecycle regression must prove malformed enable values do not stop or relaunch a healthy daemon")

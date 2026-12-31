@@ -624,6 +624,36 @@ ald_decode_snapshot_field() {
   return 0
 }
 
+
+# Revalidate the disable selector in a checked transaction immediately before
+# stopping. A stale initial get must not stop a service after re-enablement.
+ald_confirm_enable_snapshot_unlocked() {
+  [ "$#" -eq 1 ] || return 1
+  if ald_enable_snapshot="$(nvram get_snapshot_checked -- aliyundrive_enable)"; then
+    :
+  else
+    logger -t "阿里云盘" "无法重新读取 enable 快照，保留现有服务"
+    return 1
+  fi
+
+  # A one-key snapshot is a single base64 field and therefore has no colon.
+  case "$ald_enable_snapshot" in
+    ""|*:*)
+      logger -t "阿里云盘" "enable 快照格式无效，保留现有服务"
+      return 1
+      ;;
+  esac
+  if ! ald_decode_snapshot_field "$ald_enable_snapshot"; then
+    logger -t "阿里云盘" "enable 快照解码失败，保留现有服务"
+    return 1
+  fi
+  if [ "$ALD_SNAPSHOT_DECODED" != "$1" ]; then
+    logger -t "阿里云盘" "enable 配置已变化，拒绝停止现有服务"
+    return 1
+  fi
+  return 0
+}
+
 ald_http_ready() {
   ald_http_status_line=$(
     printf 'HEAD / HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n' |
@@ -1241,6 +1271,7 @@ ald_start_with_enable_unlocked() {
       ald_start_loaded_config_unlocked
       ;;
     ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)
+      ald_confirm_enable_snapshot_unlocked "$enable" || return 1
       ald_kill_unlocked
       ;;
     *)
@@ -1269,6 +1300,7 @@ ald_restart_unlocked() {
       ald_start_loaded_config_unlocked
       ;;
     ''|0|off|false|no|disabled|OFF|FALSE|NO|DISABLED)
+      ald_confirm_enable_snapshot_unlocked "$enable" || return 1
       ald_kill_unlocked
       ;;
     *)

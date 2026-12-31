@@ -2,44 +2,35 @@
 
 ## Latest checkpoint — 2026-12-31
 
-- Repository: `Arlene206/padavan-4.4-2`
-- `main` before this documentation commit: `9d0aa2ac9ea01aec9f580412ff75a7d0bbd6541b` (`test(zerotier): parse shell startup function boundaries safely`).
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not move or force-update it.
-- Latest code work: WAN startup snapshot now captures IPoE authentication and PPPoE demand time; WAN/DHCP and LAN source-contract checkers were updated; ZeroTier startup profile and Moon endpoint/identity use checked NVRAM snapshots; static-route enable/destination/gateway and `zero_staticnum_x` are now fetched and validated as a four-key per-row snapshot, rejecting row-count generation changes. The route table as a whole is not one transaction because the CLI snapshot operation is bounded.
-- Latest source/test commits: `a9cc660936d98c76c831ec7efe0dd424ea8ccc51` (three-selector route-row snapshot) and `9d0aa2ac9ea01aec9f580412ff75a7d0bbd6541b` (`test(zerotier): parse shell startup function boundaries safely`).
-- Exact-SHA Actions snapshot for `9d0aa2ac9ea01aec9f580412ff75a7d0bbd6541b`:
-- HTTPD Authentication and Security Regression: in_progress (run 53055863119, push)
-- ZeroTier lifecycle stability regression: in_progress (run 53055863124, push)
-- No local firmware build or router hardware test was run; use Actions for the source/test results and keep device verification explicitly open.
-
-## Current repository state
-
-- Live parent main: `7473f180dcaad6592d3c135d66b8a5b24ca852c3`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Commit `17ab3126d578e5b777fe6e1a837a7788ae70366b` fixed indentation in `check_manual_lan_resolver_route.py`; Manual LAN Resolver Route #53051144307 and HTTPD security #53051144341 passed. XY-C1 #53051144362 on that SHA was still running at last poll.
-- The 7e2230 production source change keeps the AP static-startup 7-field NVRAM snapshot and the public `lan_up_manual()` compatibility wrapper. Exact 7e2230 workflows exposed three additional stale contracts:
-  - WAN route #53050842825: route setup was moved from the public wrapper to `lan_up_manual_with_snapshot()`.
-  - LAN bridge waits #53050842690: the public wrapper handles input validation and resolver snapshot errors; gateway parse and resolver publication status remain in the snapshot-consuming helper.
-  - WAN DHCP callback #53050842745: `start_lan()` now invokes `lan_up_manual_with_snapshot()` with the resolver fields included in its original transaction.
-- This commit fixes only those three checker contracts. No product C/test code changes; the seven-field C snapshot regression itself had passed before the WAN DHCP source checker failed.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main parent before this atomic AliyunDrive fix: `96b720ced0c7ba61c62ace3593560f6df97128da`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved and unchanged.
+- Latest verified NVRAM/Aliyun baseline: `c4024957bcfe23c123b7425f11e4e04896ded3bc` raised the checked CLI snapshot limit to 16 fields so the 13-key AliyunDrive startup transaction fits. AliyunDrive lifecycle run #53056648969 passed all steps; XY-C1 run #53056648907 passed Build XY-C1, TRX verification and artifact upload (L3 for that production source baseline).
+- Exact-head push Actions on parent `96b720ced0c7ba61c62ace3593560f6df97128da`: Process lifecycle inventory #53056723604, NVRAM profile file durability #53056723496, HTTPD security #53056723270, XY-C1 validation #53056723378, and NVRAM transaction boundary audit #53056723213 all PASS. On that test-only descendant the XY-C1 Build/TRX/artifact steps were skipped; the preceding `c4024957` production build is the L3 evidence. Physical-router L4 remains NOT VERIFIED.
+- Current atomic change: disabled AliyunDrive start/restart now revalidate `aliyundrive_enable` via a one-field checked snapshot immediately before stopping. Snapshot read/decode/format errors or a changed selector preserve the existing service. Regression coverage includes a concurrent re-enable and a failed snapshot for both entry points.
+- The resulting main SHA and its exact-head push Actions must be fetched from GitHub; no result for this change is presumed.
 
 ## Active task
 
-1. Validate exact-head Actions for WAN route, LAN bridge waits and WAN DHCP callback. Also confirm Manual LAN Resolver Route's already-fixed checker remains green.
-2. Inspect XY-C1 for production SHA `7e2230b8182cf576916ff443d53834c282d85801`. Require Build XY-C1, Verify TRX output and artifact upload all PASS on that same SHA before recording firmware L3.
-3. Continue the bounded Network/Router-state P1 review only after the checker slice is green. Hardware L4 remains NOT VERIFIED.
+1. Inspect exact-head `push` Actions for the new main SHA, prioritizing AliyunDrive WebDAV lifecycle. Require shell syntax, bundled MIPSel QEMU CLI, lifecycle regression and source/RC checker to pass. If any failure occurs, inspect its first causal step and repair on main with a new atomic commit.
+2. Once this slice passes, continue the repository-wide user-space stability review from `REFACTOR_ROADMAP.md`; avoid repeating the already completed AliyunDrive startup snapshot audit.
+3. Keep main fast-forward-only using `force:false` and `expected_sha`; never modify the frozen backup. No local router test or L4 claim is made.
 
 ## Verification boundary
 
-- Parent `7473f180dcaad6592d3c135d66b8a5b24ca852c3`: its latest push actions included Manual LAN Resolver Route and HTTPD security PASS, with XY-C1 in progress. The three stale contracts described above were observed on the earlier 7e2230 run.
-- No local checkout/compiler/test execution or physical-router L4 result is claimed. No firmware Build/TRX/artifact status is inferred from a pending run.
-- The full completed-work archive remains preserved. Exactly one current `## Exact first action for the next GPT` section appears at the end.
-1. Re-check GitHub Actions for the exact code SHA `9d0aa2ac9ea01aec9f580412ff75a7d0bbd6541b`; inspect the ZeroTier lifecycle workflow first. If any job fails, fetch its log, fix the specific regression, add a regression test, then commit and re-check the new SHA. If PENDING, do not wait; work on an independent service lifecycle task.
-2. Once CI is green, audit AliyunDrive-WebDAV startup/stop behavior (or locate the correct module path first): require one coherent checked config read, reject invalid selectors before stopping a live instance, verify readiness, and preserve rollback. Implement only a reproduced defect.
-3. Keep main fast-forward-only using `force:false` and `expected_sha`. Do not modify the frozen backup branch. Do not claim local build or device verification.
+- AliyunDrive exact-SHA lifecycle test passed on `c4024957bcfe23c123b7425f11e4e04896ded3bc`; the current disabled-selector race regression is pending its own exact-main Actions.
+- XY-C1 Build/TRX/artifact passed on `c4024957bcfe23c123b7425f11e4e04896ded3bc`; that proves L3 for the NVRAM snapshot-bound change, not hardware behavior. The later `96b720c` test-only SHA had host checks pass while firmware build steps were skipped.
+- No local checkout or compiler/test execution is available in this session. Physical router L4 is NOT VERIFIED.
+
+## Exact first action for the next GPT
+
+1. Fetch live `main` and inspect `push` Actions whose `head_sha` exactly matches it. Check the AliyunDrive WebDAV lifecycle job first; confirm the disabled-selector mismatch and unreadable-snapshot regressions pass.
+2. If that workflow fails, fetch its first failing step log, fix the specific source/test contract, and publish one atomic main commit. If pending, continue an independent P1 stability item rather than waiting.
+3. After the AliyunDrive slice is green, resume the highest-priority unfinished user-space stability item in `REFACTOR_ROADMAP.md`. Keep L3/L4 claims tied to the exact source SHA.
+
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session must inspect live main, the frozen backup, exact-head Actions and the current first action. Record only facts that changed. If the handoff remains accurate, leave it untouched and do not create a no-op commit.
+Before ending, compare the live main SHA, frozen backup, exact-head Actions, validation boundary, active task and first action against this file. Update only if materially stale; do not create a no-op or SHA-synchronization commit.
 
 ## Completed work to avoid repeating
 
@@ -71,9 +62,3 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 - Existing source contracts cover selector function signatures and the switch/bridge/PHY execution order. The new bridge policy tests cover unsafe existing-bridge reactivation after failed WAN/VLAN detach.
 - WAN bridge setup derives desired `isolate_mode` from the current isolation selector and writes it to both WAN and WAN-side VLAN bridge ports, clearing stale mode when BETWEEN is disabled.
 - WAN bridge IPv6 rollback now snapshots prior member and secondary-bridge `disable_ipv6` values; local and batch rollback restore only existing interfaces with confirmed safe detach/membership, skip removed VLANs/new bridges, and leave ambiguous members disabled. The GNU89/ASan/UBSan policy test is covered by exact-SHA WAN teardown Actions #53021012479.
-
-## Exact first action for the next GPT
-
-1. Fetch live `main` and inspect exact-head Actions after this checker alignment. Prioritize WAN route, LAN bridge waits and WAN DHCP callback; check their first failed step and confirm the seven-field GNU89 regression.
-2. Check XY-C1 against production SHA `7e2230b8182cf576916ff443d53834c282d85801`. Require Build XY-C1, TRX verification and artifact upload all PASS on the same SHA before claiming firmware L3.
-3. Continue bounded Network/Router-state P1 review after the checker slice closes, preserving backup `72f4f157a084f8184b9597ca5bf334b8080e5807` and publishing each logical change as complete blobs → one tree → one commit → expected-SHA nonforced main update.

@@ -1,3 +1,10 @@
+## 2026-12-31 — Revalidate AliyunDrive disabled selector before stopping service
+
+- Based on main `96b720ced0c7ba61c62ace3593560f6df97128da`, the AliyunDrive start/restart disabled branch trusted an earlier checked scalar read and called `ald_kill_unlocked()` without confirming that `aliyundrive_enable` was still disabled. A concurrent re-enable between the read and stop could therefore terminate a service against the current configuration.
+- Added a one-field `get_snapshot_checked` revalidation immediately before both disabled stop paths. Malformed, unreadable, undecodable or changed snapshots fail closed and preserve the current daemon.
+- Added lifecycle regressions for changed-to-enabled and unreadable disabled snapshots across both start and restart, plus source-contract enforcement. Exact-head Actions for the resulting main commit must validate this change; no local test, current-commit CI or hardware result is assumed.
+- Prior production baseline `c4024957bcfe23c123b7425f11e4e04896ded3bc`: AliyunDrive lifecycle run #53056648969 PASS; XY-C1 run #53056648907 passed Build XY-C1, TRX verification and artifact upload. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-31 — Align LAN route, bridge and DHCP source contracts with snapshot helper
 
 ## 2026-12-31 — ZeroTier route-count generation guard
