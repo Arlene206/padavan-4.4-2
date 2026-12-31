@@ -978,7 +978,7 @@ require("get_wan_bridge_mode_status(&requested_bridge_mode)" in vinet and
         "WAN_VLAN_SNAPSHOT_INCLUDE_LAN2" in vinet and
         "WAN_VLAN_SNAPSHOT_INCLUDE_LAN3" in vinet and
         "WAN_VLAN_SNAPSHOT_INCLUDE_LAN4" in vinet and
-        "wan_hwaddr, bridge_mode, &snapshot)" in vinet_compact,
+        "wan_hwaddr, bridge_mode, &snapshot, bridge_entries, &bridge_entry_count)" in vinet_compact,
         "WAN bridge mode and selected LAN VID/priority values must be snapshotted together before any switch/interface mutation")
 isolation_validate = vinet_no_ws.index(
     "rc_wan_nvram_int_range_status(0,snapshot.wan_bridge_isolation,0,2,SWAPI_WAN_BWAN_ISOLATION_NONE,&bwan_isolation)"
