@@ -5206,8 +5206,7 @@ start_wan_internal(int *remote_service_status_out)
 					logmessage(LOGNAME,
 						   "cannot snapshot static WAN/LAN IPv4 configuration on %s (status=%d)",
 						   wan_ifname, snapshot_status);
-				} else if (!dhcp_lease_ipv4_is_valid(wan_addr) ||
-					   !dhcp_lease_netmask_is_valid(wan_mask)) {
+				} else if (!dhcp_lease_ipv4_host_is_valid(wan_addr, wan_mask)) {
 					wan_err = 1;
 					wan_start_status = rc_first_service_start_status(
 						wan_start_status, EINVAL);

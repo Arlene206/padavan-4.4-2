@@ -1098,7 +1098,7 @@ assert "test_ras_pppoe_physical_setup_error_survives_ras_launch" in WAN_TEST
 assert "test_ras_tunnel_physical_setup_error_aborts_before_ras_launch" in WAN_TEST
 wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))
 
-static_man_validation = "if (!dhcp_lease_ipv4_is_valid(man_addr) || !dhcp_lease_netmask_is_valid(man_mask))"
+static_man_validation = "if (!dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask))"
 assert static_man_validation in wanx, "static MAN must reject malformed IPv4 address/netmask"
 man_invalid_pos = wanx.index(static_man_validation)
 man_subnet_pos = wanx.index("else if (is_same_subnet2(man_addr, lan_addr, man_mask, lan_mask))")
@@ -1198,8 +1198,8 @@ snapshot_call = static_config.index("snapshot_status = wan_static_ipv4_snapshot(
 assert "char wan_addr[16], wan_mask[16], lan_addr[16], lan_mask[16];" in static_config
 assert "nvram_safe_get(" not in static_config and "get_wan_unit_value(" not in static_config
 assert "if (snapshot_status != 0)" in static_config
-assert static_config.index("wan_start_status, snapshot_status);") < static_config.index("if (!dhcp_lease_ipv4_is_valid(wan_addr)")
-invalid_config = "if (!dhcp_lease_ipv4_is_valid(wan_addr) || !dhcp_lease_netmask_is_valid(wan_mask))"
+assert static_config.index("wan_start_status, snapshot_status);") < static_config.index("if (!dhcp_lease_ipv4_host_is_valid(wan_addr, wan_mask))")
+invalid_config = "if (!dhcp_lease_ipv4_host_is_valid(wan_addr, wan_mask))"
 assert invalid_config in static_config and snapshot_call < static_config.index(invalid_config), (
     "static WAN IPoE must take a checked coherent NVRAM snapshot before validating or configuring addresses"
 )

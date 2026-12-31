@@ -1,3 +1,9 @@
+## 2026-12-31 — reject invalid static WAN subnet endpoints and repair CI contract
+
+- Static WAN IPoE still validated only IPv4 syntax and netmask shape before applying `ifconfig()`, allowing a configured subnet network or directed-broadcast address. Replaced that check with the shared host-in-subnet validator; this complements the static MAN host-tuple validation in the preceding commit.
+- The exact XY-C1 run for `a9a4945` also exposed a stale source assertion in `check_modem_wan_start_status.py`: it expected the pre-refactor MAN syntax check. Updated the checker for the MAN tuple helper and static IPoE host validator. The failure occurred before `Build XY-C1`, so no image was produced by that run.
+- Existing shared DHCP lease policy regressions cover network/broadcast rejection and /31-/32 host semantics. Exact-head Actions are pending; no local firmware build or hardware-router test is claimed.
+
 ## 2026-12-31 — validate static MAN address/netmask host tuples
 
 - Static MAN startup and runtime NVRAM publication accepted any canonical unicast address plus a contiguous netmask, including the subnet network and directed-broadcast address. Reused `dhcp_lease_ipv4_host_is_valid()` through a MAN tuple policy helper; invalid tuples are no longer published as the active MAN endpoint or passed to `ifconfig()`, and MAN host/DNS gateway-route preparation requires a valid host tuple.
