@@ -912,13 +912,20 @@ require("reset_man_vars_status();" in reset and
         'reset_failure_context = "MAN/virtual IPTV route snapshot";' in reset and
         "goto reset_failed;" in reset,
         "WAN activation must stop if MAN route snapshot clearing fails")
-man_publish = reset.split('if (wan_proto == IPV4_WAN_PROTO_PPPOE ||', 1)[1].split("mac_buf[0] = 0;", 1)[0]
+man_publish = reset.split('if (wan_proto == IPV4_WAN_PROTO_PPPOE ||', 1)[1].split(
+    "proto_status = set_wan_unit_credential_params_status(", 1
+)[0]
+man_publish_compact = "".join(man_publish.split())
 for marker in (
-    'set_nvram_value_status("wanx_ipaddr", man_addr)',
-    'set_nvram_value_status("wanx_netmask", man_mask)',
-    'set_nvram_value_status("wanx_gateway", man_gate)',
+    "proto_status=set_nvram_value_status(\"wanx_ipaddr\",manual_address_valid?man_addr:\"0.0.0.0\");",
+    'if(proto_status==0&&manual_address_valid&&manual_netmask_valid)proto_status=set_nvram_value_status("wanx_netmask",man_mask);',
+    'if(proto_status==0&&manual_address_valid&&manual_netmask_valid&&dhcp_lease_ipv4_gateway_is_valid(man_gate))proto_status=set_nvram_value_status("wanx_gateway",man_gate);',
 ):
-    require(marker in man_publish, f"global MAN endpoint publication must check NVRAM write: {marker}")
+    require(marker in man_publish_compact,
+            f"global MAN endpoint publication must validate and check NVRAM write: {marker}")
+require("intmanual_address_valid=dhcp_wan_manual_endpoint_address_is_valid(man_addr);" in man_publish_compact and
+        "intmanual_netmask_valid=dhcp_lease_netmask_is_valid(man_mask);" in man_publish_compact,
+        "global MAN endpoint publication must use canonical address and netmask validation")
 require('reset_failure_context = "global MAN route endpoint snapshot";' in man_publish and
         "goto reset_failed;" in man_publish,
         "global MAN route endpoint write failure must block protocol activation")
