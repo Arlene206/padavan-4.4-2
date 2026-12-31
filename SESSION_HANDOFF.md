@@ -8,22 +8,23 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Current repository state
 
-- Main before this checker-only repair: `2689b22bc813a3798d475edde2b5b8883cf8a0a0` (tree `19cf10c4588a74f610ec670f864aa733e246548d`). Production snapshot change is `1c050b7c01299eaf815dd51ef8874e06d59e457f`; the newer `2689b22bc813a3798d475edde2b5b8883cf8a0a0` only updated checker/docs/roadmap.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed and unmerged.
-- The old MAN five-field snapshot L3 evidence on `f89e3be5c77949d4a8874c82a5980168a93c2a0b` does not validate the new multicast production source. Physical-router L4 remains NOT VERIFIED.
+- Verified main: `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c`. The production change is `1c050b7c01299eaf815dd51ef8874e06d59e457f`; it snapshots `wan0_ifname`, `force_igmp`, and conditional `force_mld` within one checked NVRAM transaction before validating the interface and writing multicast sysctls.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. PR #1 remains closed and unmerged.
+- All 10 exact-head `push` Actions on main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c` completed PASS. WAN route regression #53036526628 / job #164225422998 passed every step, including the GNU89/ASan/UBSan network sysctl policy regression and WAN sysctl source integration contract.
+- Production-source XY-C1 run #53035982010 targets exact `net.c` commit `1c050b7c01299eaf815dd51ef8874e06d59e457f`; at the last poll it was still at `Build XY-C1` (in progress), with TRX verification and artifact upload pending. Firmware L3 is not yet established. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Fix the second stale assertion in `check_network_sysctl_status.py`: the exact replacement Action revealed it still requires `force_igmp` at `fields[0]` and `force_mld` at `fields[1]`, although `wan0_ifname` now occupies index 0. The correct selector indexes are 1 and 2; the earlier assertions already validate all three field names and destinations.
-2. Commit this checker-only correction atomically with updated handoff/log, then verify WAN route on that exact SHA. Its network sysctl C regression compiled and passed; the Python integration checker still failed at the duplicate obsolete assertion.
-3. Poll XY-C1 #53035982010 on production SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`; require Build, TRX verification and artifact upload all PASS before claiming L3. Continue independent tasks while Actions are pending.
+1. Poll XY-C1 workflow #53035982010 and inspect its final job steps/logs. L3 is established only when Build XY-C1, TRX verification, and artifact upload all PASS on the same production source SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`. If it fails, diagnose the actual build failure and fix the source/build issue; don't treat an unrelated later docs/checker commit as the firmware SHA.
+2. While the target build is pending, continue the roadmap's bounded LAN DHCPv4/Multi-WAN callback integration review. Avoid repeating the completed MAN five-field WAN/MTU snapshot, bridge-VLAN, DHCPv6 IA publication, or multicast snapshot tasks. Only implement a concrete defect with a regression.
+3. For each source slice, run its existing exact regression via Actions, publish one atomic commit, and inspect the resulting SHA's push workflows. Keep this handoff accurate at the next checkpoint.
 
 ## Verification boundary
 
-- Production fix at `1c050b7c01299eaf815dd51ef8874e06d59e457f` snapshots `wan0_ifname`, `force_igmp`, and conditional `force_mld` within one checked NVRAM transaction, then validates the interface before path construction/sysctl writes.
-- WAN route #53035982376 on `1c050b7c01299eaf815dd51ef8874e06d59e457f` passed the network sysctl C regression but failed at a stale checker clause that still required the removed standalone getter. First checker repair commit `2689b22bc813a3798d475edde2b5b8883cf8a0a0` removed that clause, but exact WAN route #53036325076 then failed on another duplicate stale index assertion for `force_igmp`/`force_mld`. The current change only corrects those old indexes; new-SHA verification is pending.
-- XY-C1 #53035982010 is running on production source SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`; at last poll, Build XY-C1 was in progress and TRX/artifact steps were pending. No new-source firmware L3 claim yet.
-- No local checkout/compiler/test execution is claimed. Router hardware L4 remains NOT VERIFIED.
+- Production fix: `1c050b7c01299eaf815dd51ef8874e06d59e457f` atomically snapshots interface identity and multicast selectors. First exact production-source WAN route attempt #53035982376 and checker-only descendants #53036325076 exposed stale assertions in the Python source contract; both were corrected without changing the production source. Exact latest WAN route #53036526628 on main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c` passed the full suite, including the updated `check_network_sysctl_status.py` contract.
+- Exact main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c`: 10/10 push workflows PASS — WAN route #53036526628, AI handoff #53036526617, MiniUPnP NFQUEUE #53036526613, select descriptor bounds #53036526630, network/lease input safety #53036526600, 802.1x #53036526567, HTTPD auth/security #53036526652, MiniUPnP options parser #53036526658, SSDP M-SEARCH #53036526590, and UDP framing #53036526705.
+- Exact production source SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`: XY-C1 #53035982010 remains in progress at last poll. Build has not completed; TRX verification and artifact upload are pending. No firmware L3 claim.
+- No local checkout/compiler/test execution is claimed. Hardware/router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -62,6 +63,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head WAN route Action after this second checker correction. Require the C regression and `check_network_sysctl_status.py` to pass, then investigate any distinct failure.
-2. Poll XY-C1 #53035982010 on production SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`; only Build + TRX verify + artifact upload PASS establishes firmware L3 for this production change.
-3. Continue another bounded source task while independent workflows are pending; do not repeat completed MAN MTU work. Preserve the frozen backup unchanged.
+1. Poll XY-C1 #53035982010 (job #164223623919) on production SHA `1c050b7c01299eaf815dd51ef8874e06d59e457f`; inspect Build XY-C1 result/log, then require Verify TRX output and upload-artifact to pass on that same run before marking L3.
+2. Continue the open LAN DHCPv4/Multi-WAN integration gap with a focused source-level defect hunt and executable regression; skip already completed MAN/MTU, bridge VLAN, DHCPv6 IA publication and multicast snapshot work.
+3. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; use atomic tree/commit and expected-SHA non-force update for every change.

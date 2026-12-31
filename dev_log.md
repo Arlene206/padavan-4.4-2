@@ -1,3 +1,10 @@
+## 2027-01-01 — exact WAN route pass; update cross-session checkpoint
+
+- Verified main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head push Actions on main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c`: 10/10 PASS. WAN route #53036526628 / job #164225422998 passed every step, including the network sysctl GNU89/ASan/UBSan policy regression and the multicast source checker with its two obsolete assertions removed.
+- The coherent multicast NVRAM snapshot production fix remains in `1c050b7c01299eaf815dd51ef8874e06d59e457f`. XY-C1 #53035982010 is still targeting that production SHA; last poll showed Build XY-C1 in progress and TRX verification/artifact upload pending. Do not mark firmware L3 until all three succeed on that run.
+- No local checkout/compiler/test run is claimed. Router hardware L4 remains NOT VERIFIED. Next source backlog slice: focused LAN DHCPv4/Multi-WAN callback integration review, excluding completed MAN/MTU and multicast snapshot tasks.
+
 ## 2027-01-01 — fix remaining legacy multicast selector indexes in source checker
 
 - Exact parent main `2689b22bc813a3798d475edde2b5b8883cf8a0a0` carries the coherent `wan0_ifname` + `force_igmp` + conditional `force_mld` transaction and the first checker repair.
