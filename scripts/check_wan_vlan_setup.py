@@ -405,6 +405,18 @@ require("status = begin_transaction(context);" in wan_vid_policy and
         "current.vlan_filter_enabled" in wan_vid_policy and
         "WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE" in wan_vid_policy,
         "WAN VLAN policy must read selector and dependent values under one transaction")
+require("return read_status > 0 ? -read_status : read_status;" in wan_vid_policy and
+        "wan_vlan_vid_policy_read_failure_result(EIO) == -EIO" in wan_vid_test and
+        "wan_vlan_vid_policy_read_failure_result(ENODEV) == -ENODEV" in wan_vid_test,
+        "WAN VLAN ID read-error mapping must have negative-errno regression coverage")
+require("if (failure_status < 0)" in wan_vid_policy and
+        "return -failure_status;" in wan_vid_policy and
+        "return failure_status > 0 ? failure_status : EIO;" in wan_vid_policy and
+        "wan_vlan_vid_policy_failure_errno(-EIO) == EIO" in wan_vid_test and
+        "wan_vlan_vid_policy_failure_errno(-EINVAL) == EINVAL" in wan_vid_test and
+        "wan_vlan_vid_policy_failure_errno(0) == EIO" in wan_vid_test,
+        "negative WAN VLAN startup statuses must map back to their errno with regression coverage")
+
 for case in (
     "test_vlan_enabled_inputs_share_one_generation",
     "test_vlan_disabled_path_skips_unused_options",
