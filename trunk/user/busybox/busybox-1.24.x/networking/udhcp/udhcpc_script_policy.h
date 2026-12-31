@@ -65,6 +65,36 @@ udhcpc6_duid_payload_is_valid(size_t payload_length)
 	return payload_length >= 3U && payload_length <= 130U;
 }
 
+/*
+ * A server must echo this client's DUID in Advertise and Reply messages.
+ * Compare the complete Client Identifier option payload, not only its
+ * DUID type, and reject absent, malformed, or differently sized options.
+ */
+static inline int
+udhcpc6_client_id_option_matches(const uint8_t *expected_option,
+				 const uint8_t *received_option)
+{
+	size_t expected_length, received_length, i;
+
+	if (!expected_option || !received_option ||
+	    udhcpc6_option_code_value(expected_option) != 1U ||
+	    udhcpc6_option_code_value(received_option) != 1U)
+		return 0;
+
+	expected_length = udhcpc6_option_payload_length(expected_option);
+	received_length = udhcpc6_option_payload_length(received_option);
+	if (!udhcpc6_duid_payload_is_valid(expected_length) ||
+	    !udhcpc6_duid_payload_is_valid(received_length) ||
+	    expected_length != received_length)
+		return 0;
+
+	for (i = 0; i < expected_length; ++i) {
+		if (expected_option[4U + i] != received_option[4U + i])
+			return 0;
+	}
+	return 1;
+}
+
 static inline int
 udhcpc6_status_code_payload_is_valid(size_t payload_length)
 {

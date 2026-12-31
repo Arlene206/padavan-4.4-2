@@ -236,6 +236,26 @@ assert "D6_OPT_CLIENTID" in d6_validator and "udhcpc6_duid_payload_is_valid(payl
 assert "D6_OPT_SERVERID" in d6_validator
 assert "D6_OPT_STATUS_CODE" in d6_validator and "udhcpc6_status_code_payload_is_valid(payload_length)" in d6_validator
 duid_validator = function_body(policy, "udhcpc6_duid_payload_is_valid(")
+client_id_matcher = function_body(policy, "udhcpc6_client_id_option_matches(")
+assert "udhcpc6_duid_payload_is_valid(expected_length)" in client_id_matcher
+assert "udhcpc6_duid_payload_is_valid(received_length)" in client_id_matcher
+assert "expected_length != received_length" in client_id_matcher
+assert "expected_option[4U + i] != received_option[4U + i]" in client_id_matcher
+d6_unique_find = function_body(d6_dhcpc, "static void *d6_find_unique_option(")
+assert "if (found)" in d6_unique_find and "return NULL;" in d6_unique_find
+d6_identity_start = d6_dhcpc.index("type_is_ok:")
+d6_identity_end = d6_dhcpc.index(
+    "option = d6_find_option(packet.d6_options, packet_end, D6_OPT_STATUS_CODE);",
+    d6_identity_start,
+)
+d6_identity_checks = d6_dhcpc[d6_identity_start:d6_identity_end]
+assert d6_identity_checks.index("D6_OPT_SERVERID") < d6_identity_checks.index("D6_OPT_CLIENTID")
+assert "d6_find_unique_option(" in d6_identity_checks
+assert "udhcpc6_client_id_option_matches(" in d6_identity_checks
+assert "client_config.clientid" in d6_identity_checks
+assert d6_identity_end < d6_dhcpc.index('d6_run_script(&packet, "nak"', d6_identity_end)
+assert "test_dhcpv6_client_id_requires_exact_duid_echo" in test
+assert "test_dhcpv6_client_id_requires_exact_duid_echo() != 0" in test
 assert "payload_length >= 3U" in duid_validator and "payload_length <= 130U" in duid_validator
 assert "test_dhcpv6_status_and_duid_payloads_validate_bounds" in test
 assert "test_dhcpv6_status_and_duid_payloads_validate_bounds() != 0" in test

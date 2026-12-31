@@ -1213,6 +1213,40 @@ test_dhcpv6_option_lists_consume_the_exact_span(void)
 }
 
 static int
+test_dhcpv6_client_id_requires_exact_duid_echo(void)
+{
+	static const uint8_t expected[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t matching[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t mismatched_duid[] = {
+		0, 1, 0, 10, 0, 3, 0, 1, 0x02, 0xaa, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t mismatched_type[] = {
+		0, 1, 0, 10, 0, 4, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t wrong_option_code[] = {
+		0, 2, 0, 10, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t wrong_length[] = {
+		0, 1, 0, 9, 0, 3, 0, 1, 0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t short_duid[] = { 0, 1, 0, 2, 0, 3 };
+
+	CHECK(udhcpc6_client_id_option_matches(expected, matching));
+	CHECK(!udhcpc6_client_id_option_matches(expected, mismatched_duid));
+	CHECK(!udhcpc6_client_id_option_matches(expected, mismatched_type));
+	CHECK(!udhcpc6_client_id_option_matches(expected, wrong_option_code));
+	CHECK(!udhcpc6_client_id_option_matches(expected, wrong_length));
+	CHECK(!udhcpc6_client_id_option_matches(expected, short_duid));
+	CHECK(!udhcpc6_client_id_option_matches(NULL, matching));
+	CHECK(!udhcpc6_client_id_option_matches(expected, NULL));
+	return 0;
+}
+
+static int
 test_dhcpv6_status_and_duid_payloads_validate_bounds(void)
 {
 	/* RFC 8415 §11.1: 1..128 identifier octets follow the 16-bit DUID type. */
@@ -1305,6 +1339,7 @@ int main(void)
 	    test_dhcpv6_tlv_lengths_are_bounded() != 0 ||
 	    test_dhcpv6_option_lists_consume_the_exact_span() != 0 ||
 	    test_dhcpv6_status_and_duid_payloads_validate_bounds() != 0 ||
+	    test_dhcpv6_client_id_requires_exact_duid_echo() != 0 ||
 	    test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses() != 0)
 		return 1;
 

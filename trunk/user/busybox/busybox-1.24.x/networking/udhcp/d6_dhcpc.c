@@ -174,6 +174,34 @@ static void *d6_find_option(uint8_t *option, uint8_t *option_end, unsigned code)
 	}
 	return found;
 }
+static void *d6_find_unique_option(uint8_t *option, uint8_t *option_end,
+				    unsigned code)
+{
+	size_t remaining;
+	uint8_t *found = NULL;
+
+	if (!d6_option_list_is_well_formed(option, option_end, 0U))
+		return NULL;
+	remaining = (size_t)(option_end - option);
+	while (remaining != 0U) {
+		size_t option_size, payload_length;
+
+		if (remaining < 4U)
+			return NULL;
+		payload_length = udhcpc6_option_payload_length(option);
+		if (!udhcpc6_option_tlv_size(remaining, payload_length, &option_size))
+			return NULL;
+		if (udhcpc6_option_code_value(option) == code) {
+			if (found)
+				return NULL;
+			found = option;
+		}
+		option += option_size;
+		remaining -= option_size;
+	}
+	return found;
+}
+
 static void *d6_copy_option(uint8_t *option, uint8_t *option_end, unsigned code)
 {
 	uint8_t *opt = d6_find_option(option, option_end, code);
@@ -1496,11 +1524,33 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				uint16_t status_code;
 				uint32_t preferred_lifetime, valid_lifetime;
 				struct d6_option *option;
+				struct d6_option *server_id_option, *client_id_option;
 				uint8_t *iaaddr_cursor, *iaaddr_end;
 				size_t option_size, ia_na_payload_length;
 				struct in6_addr *reply_ipv6;
 				int iaaddr_found, iaaddr_malformed;
  type_is_ok:
+				/*
+				 * Advertise and Reply require an unambiguous Server ID.
+				 * This client always sends Client ID, so the server must
+				 * echo the same DUID before any status code can change the
+				 * configured lease or invoke event scripts.
+				 */
+				server_id_option = d6_find_unique_option(
+					packet.d6_options, packet_end, D6_OPT_SERVERID);
+				if (!server_id_option) {
+					bb_error_msg("missing or duplicate DHCPv6 server ID, ignoring packet");
+					continue;
+				}
+				client_id_option = d6_find_unique_option(
+					packet.d6_options, packet_end, D6_OPT_CLIENTID);
+				if (!udhcpc6_client_id_option_matches(
+					    (const uint8_t *)client_config.clientid,
+					    (const uint8_t *)client_id_option)) {
+					bb_error_msg("missing, duplicate, or mismatched DHCPv6 client ID, ignoring packet");
+					continue;
+				}
+
 				option = d6_find_option(packet.d6_options, packet_end, D6_OPT_STATUS_CODE);
 				if (option) {
 					move_from_unaligned16(status_code, option->data);
