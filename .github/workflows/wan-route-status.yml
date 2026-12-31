@@ -1628,7 +1628,7 @@ jobs:
           assert "case SIOCDELRT:" in route_ioctl and "fib_table_delete(tb, &cfg)" in route_ioctl
           assert "if (cfg->fc_oif || cfg->fc_gw)" in nexthop_match
           assert "cfg->fc_oif == fi->fib_nh->nh_oif" in nexthop_match
-          assert "cfg->fc_gw  == fi->fib_nh->nh_gw" in nexthop_match
+          assert "cfg->fc_gw == fi->fib_nh->nh_gw" in nexthop_match
           assert "fib_nh_match(cfg, fi) == 0" in fib_delete
           assert "fib_remove_alias(t, tp, l, fa_to_delete);" in fib_delete
           assert "case NETDEV_DOWN:" in sync_down and "RTNH_F_DEAD" in sync_down

@@ -1,3 +1,9 @@
+## 2026-12-31 — Align WAN-down status checker with pre-teardown PPPoE-MWAN snapshot
+
+- Parent `816847fa5af54e3c57c3288e1ebf518a4398ccee`; atomic checker/workflow/handoff update.
+- Exact-head WAN route #52931793879 failed at `scripts/check_wan_detect_wan_status.py`: the checker expected a second checked `pppoemwan_enable` read after the WAN post-down hook. The production fix deliberately moved the sole checked read earlier, before legacy default-route deletion, to prevent teardown from removing a shared PPPoE-MWAN multipath route. The checker now asserts checked-read/error handling before route deletion while retaining detector reconciliation after the post-down hook.
+- Corrected the embedded kernel source literal to match actual Linux 4.4 `fib_nh_match()` (`cfg->fc_gw == fi->fib_nh->nh_gw`). The old double-space assertion was a test-contract typo. No production runtime code changed.
+- Exact-head current Actions must confirm the checker sequence and the newly corrected kernel source assertion.
 ## 2026-12-31 — Update WAN PPPoE-MWAN checked-read source contract
 
 - Parent `919dc4b0d21605512baafb02467984757c8dc3e3`; atomic checker/handoff correction.

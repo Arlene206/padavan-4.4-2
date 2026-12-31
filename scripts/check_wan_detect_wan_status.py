@@ -308,28 +308,31 @@ require(
     and "check_if_file_exist(script_postw)" not in down_hook,
     "post-down script lookup must distinguish absence from unexpected stat errors",
 )
-later_mwan_read = down_hook.index(
-    "pppoemwan_status = get_nvram_match_checked_status(", down_hook_log
+mwan_read = down_hook.index(
+    "pppoemwan_status = get_nvram_match_checked_status("
 )
-later_mwan_error = down_hook.index(
-    "if (pppoemwan_status != 0)", later_mwan_read
+mwan_error = down_hook.index(
+    "if (pppoemwan_status != 0)", mwan_read
 )
-later_mwan_error_merge = down_hook.index(
+mwan_error_merge = down_hook.index(
     "status = route_status_accumulate(status, pppoemwan_status);",
-    later_mwan_error,
+    mwan_error,
 )
-later_mwan_enabled = down_hook.index(
-    "else if (pppoemwan_enabled)", later_mwan_error
+legacy_default_delete = down_hook.index(
+    'route_status = route_del(wan_ifname, 1, "0.0.0.0", wan_gate, "0.0.0.0");'
 )
-later_mwan_eval = down_hook.index(
-    'route_status = eval("/usr/bin/detect.sh");', later_mwan_enabled
+mwan_enabled = down_hook.index(
+    "if (pppoemwan_status == 0 && pppoemwan_enabled)", mwan_error_merge
 )
-down_return = down_hook.index("return status;", later_mwan_eval)
+mwan_eval = down_hook.index(
+    'route_status = eval("/usr/bin/detect.sh");', mwan_enabled
+)
+down_return = down_hook.index("return status;", mwan_eval)
 require(
     'nvram_match("pppoemwan_enable", "1")' not in down_hook
-    and down_hook_log < later_mwan_read < later_mwan_error
-    < later_mwan_error_merge < later_mwan_enabled < later_mwan_eval < down_return,
-    "post-down hook failure must be aggregated before checked PPPoE-MWAN detection and WAN return",
+    and mwan_read < mwan_error < mwan_error_merge < legacy_default_delete
+    and down_hook_log < mwan_enabled < mwan_eval < down_return,
+    "WAN-down must snapshot PPPoE-MWAN mode before route teardown and reconcile after the post-down hook",
 )
 
 
