@@ -1,3 +1,12 @@
+## 2026-12-31 — Align detect-internet LAN DHCP teardown contract with interface-scoped PID identity
+
+- Beijing time: 2026-12-31 13:42 (UTC+8). Parent `main` SHA: `a83161f38e0f6399df4084af34f50fec35e64be7`; resulting commit: THIS COMMIT.
+- The exact-head Detect Internet Signal run #52909767989 on the LAN argv[2] lifecycle change failed in its embedded source-contract check: it still required the former unscoped `process_pidfile_signal()`, ENOENT/ESRCH exception branch and name-only stop helper. The production `stop_udhcpc_lan()` had already moved to `signal_services_with_pidfiles_argv2()` / `kill_services_with_pidfiles_argv2()` and `IFNAME_BR`.
+- Updated only the inline checker in `.github/workflows/detect-internet-signal-stability.yml` to assert br0-scoped signal and stop, fail-closed identity error/errno restoration, mandatory grace wait, and ordering; explicitly reject the legacy name-only calls. No production source changed.
+- The LAN deconfig checker and Process integration checker have already been aligned in preceding commits `77c01bbd6af41e86500677b0139829fa11165096` and `a83161f38e0f6399df4084af34f50fec35e64be7`. Their exact-head WAN DHCP and Process workflows are tracked separately; the latter was IN_PROGRESS at this checkpoint. This commit's exact-head Actions are PENDING until queried.
+- No local checkout, full local test execution, MIPS firmware/TRX build or router L4 is claimed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Next: inspect exact-head Detect Internet and Process Actions; fix the first causal failure, then continue the next unfinished P1 source item.
+
 ## 2026-12-31 — Restore the required verification-boundary heading in the handoff
 
 - Beijing time: 2026-12-31 13:22 (UTC+8). Parent `main` SHA: `f3ee337e1502fb63a28e77a7e0d37ddc481eb4de`; result: THIS COMMIT.
