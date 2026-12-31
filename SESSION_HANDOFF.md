@@ -1,5 +1,23 @@
 ## 2026-12-31 — repository continuation status
 
+Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
+
+Current `main`: `a122455dd074f8269e4bfdc69075d3f30c829ac1`. Commit `a122455...` relocates the MentoHUST temporary executable fixture into `check_mentohust()`; exact-head process regression is queued and needs verification. The bridge wireless selector validation from `7112628...` is present; its LAN bridge regression and companion jobs passed on that SHA.
+
+WAN route operation status #52952661807 failed only at the static `scripts/check_wan_vlan_setup.py` check: it still expected the removed three-bit truncation of VLAN PCP. Production now explicitly rejects PCP outside 0..7 before switch/PHY writes, with boundary tests. This follow-up updates the stale checker; no production behavior is changed by this slice. Parent `a122455...` exact-head Actions include Process and companion suites queued/in progress; re-poll all exact-SHA runs after the checker adjustment.
+
+Known next code issue, not yet fixed: WAN UI `Advanced_WAN_Content.asp` exposes only `vlan_filter` values `0` and `1`, but runtime snapshot compares only against `1` and treats malformed values such as `2`, `-1` or `01` as disabled rather than aborting. Implement strict canonical selector validation before switch/PHY effects after this checker is green. Local shell/Python tests NOT RUN (no local checkout/runtime); physical router L4 NOT VERIFIED.
+
+## Latest continuation handoff — align WAN VLAN checker with strict PCP validation
+
+- Parent: `a122455dd074f8269e4bfdc69075d3f30c829ac1`. The exact WAN route run #52952661807 failed at job #163945867323, step 50 `Verify WAN VLAN and bridge error propagation`.
+- The failure is stale source-contract logic: `scripts/check_wan_vlan_setup.py` required `vlan_pri[...] &= 0x07`, but the production fix intentionally removed lossy masking and calls `rc_bridge_init_vlan_priority_status()` for each read value. Invalid values (negative, >7, extremes) now abort before hardware writes. The bridge regression already covers those values.
+- Updated the WAN VLAN checker to enforce checked read before range validation, no three-bit masking, an explicit fail-closed diagnostic, and the regression marker.
+- Next: inspect exact-head Actions for this checker repair and MentoHUST checker relocation. Then implement strict `vlan_filter` radio-value validation (exact empty/0/1 only; reject other strings).
+- Preserve concurrent bridge wireless selector change; frozen backup untouched. No local or hardware tests claimed.
+
+## 2026-12-31 — repository continuation status
+
 Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
 
 Latest bridge selector fix: `7112628e331bb269845128f2a515c545c513b49f`. It applies the existing 0..4 Ralink mode_x resolver to both bridge radio mode selectors; invalid values abort and clear the snapshot before bridge side effects. Added negative selector regression tests and source-checker coverage.

@@ -1,3 +1,10 @@
+## 2026-12-31 — update WAN VLAN checker for strict PCP validation
+
+- Parent `a122455dd074f8269e4bfdc69075d3f30c829ac1`; WAN route operation run #52952661807 failed at job #163945867323 step 50, `Verify WAN VLAN and bridge error propagation`.
+- Diagnosis from the exact job log: `scripts/check_wan_vlan_setup.py` still asserted that each VLAN priority was masked with `& 0x07`. Production no longer truncates invalid persisted PCP values; it calls `rc_bridge_init_vlan_priority_status()` after each checked read and rejects values outside 0..7 before switch/PHY side effects.
+- Updated the checker to assert the checked-read → validation order, absence of masking, fail-closed diagnostic and existence of boundary regression coverage. Production source is unchanged in this slice.
+- Local checks NOT RUN (no checkout/runtime); exact-head WAN route and process workflow reruns required.
+
 ## 2026-12-31 — repair MentoHUST lifecycle test fixture scope
 
 - Parent: `7112628e331bb269845128f2a515c545c513b49f`; Process regression #52952304678 failed at job #163944786141 in `check_scutclient()`.
