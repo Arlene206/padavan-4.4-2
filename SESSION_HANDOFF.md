@@ -19,14 +19,14 @@ Before context exhaustion, complete the active safe slice, inspect exact-head `p
 
 ## Active task
 
-1. Finish aligning the three existing source-contract checkers with the WAN IPv4 startup snapshot. The first correction exposed secondary stale assumptions: `check_wan_ifname_bounds.py` still had one direct-getter ordering assertion; `check_wan_dns_read_status.py` still required a separate MTU read; `check_modem_wan_start_status.py` placed its new source assertion before `wan_start` was initialized. Keep the C change intact.
-2. Verify the GNU89/`-Werror`/ASan/UBSan snapshot regression and all affected exact-head `push` Actions. On `1778f94b4523bd3a0556a239fed007fc9cc0148c`, WAN DHCP and WAN route failed at these stale contracts; Firewall Startup and USB modem identity hit the misplaced assertion; AI handoff passed. XY-C1 and Process were still running at the last query.
-3. After the exact-head red checks are cleared, continue P1 router-state consistency with another evidence-backed startup decision. Do not reopen completed LAN/DNSMasq/WINS or iperf3 work.
+1. Complete the remaining WAN snapshot source-contract fixes: correct the malformed raw-regex in `check_wan_dns_read_status.py`, account for the single direct NVRAM-status aggregation replacing one old VLAN-result count in `check_modem_wan_start_status.py`, and update the WAN DHCP inline MTU assertion to require use of `startup_snapshot.mtu` plus the earlier snapshot-failure abort. Keep production C unchanged.
+2. Verify the GNU89/`-Werror`/ASan/UBSan snapshot regression and all affected exact-head `push` Actions. On exact checker-only SHA `dea7eb6d04df2f2e5e892b9b39e067244ce28fd0`, the WAN DHCP snapshot C regression PASSed; WAN DHCP later failed an obsolete MTU getter assertion; WAN route failed due malformed regex; Firewall, USB modem and Process failed the aggregate-count assertion; AI handoff PASSed. XY-C1 failed pre-build, with Build/TRX/artifact all SKIPPED.
+3. After exact-head red checks clear, continue P1 router-state consistency with another evidence-backed startup decision. Do not reopen completed LAN/DNSMasq/WINS or iperf3 work.
 
 ## Verification boundary
 
-- Exact source SHA `628acd7b04eec01309a1ff2c7800a550f42b64cc` remains the product baseline. On checker-only main SHA `1778f94b4523bd3a0556a239fed007fc9cc0148c`: WAN DHCP #53031145244 FAIL at a malformed snapshot-read locator in `check_wan_ifname_bounds.py`; WAN route #53031145238 passed the updated PPP mode block then FAIL at its stale physical-MTU getter expectation; Firewall Startup #53031145182 and USB modem identity #53031145257 FAIL at a `NameError` caused by placing the new assertion before `wan_start` initialization; AI handoff #53031145255 PASS. XY-C1 #53031145223 and Process fail-closed #53031145322 were IN_PROGRESS at the last query. These are test-source failures; this commit corrects the remaining assertions.
-- The WAN DHCP workflow still stopped before compiling/running the new GNU89/`-Werror`/ASan/UBSan snapshot regression. XY-C1 had not yet completed pre-build validation; no firmware Build/TRX/artifact or L3 result can be claimed. Physical-router L4 remains NOT VERIFIED.
+- Product-source SHA `628acd7b04eec01309a1ff2c7800a550f42b64cc` remains unchanged; checker-only main SHA `dea7eb6d04df2f2e5e892b9b39e067244ce28fd0` has 15 exact-head push runs. WAN DHCP #53031430242: GNU89/`-Werror`/ASan/UBSan WAN IPv4 startup snapshot regression PASS; later inline source contract FAIL because it still required the removed standalone physical-MTU getter. WAN route #53031430293 FAIL due an invalid raw-regex escape in the PPP manual-mode anti-pattern check. Firewall Startup #53031430353, USB modem identity #53031430561 and Process fail-closed #53031430321 FAIL at `check_modem_wan_start_status.py`'s stale 57 aggregation count; the snapshot error now aggregates `nvram_status` directly and the remaining `vlan_result` sites number 56. AI handoff #53031430422 PASS; the other listed non-target workflows PASS.
+- XY-C1 #53031430325 FAILed pre-build at an RC aggregation checker. Build XY-C1, TRX verification and artifact upload were all SKIPPED; no firmware L3 claim is supported. Snapshot host regression PASS is established only by WAN DHCP #53031430242 on the same unchanged product-source SHA. Physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
 
 
@@ -67,7 +67,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the next main SHA. The updated WAN interface-name, WAN DNS/MTU, modem, firewall, Process and AI contracts must complete; confirm the snapshot C regression ran rather than being skipped. Investigate the first failed step on any remaining red workflow.
-2. Confirm whether XY-C1 Build XY-C1, TRX verification and artifact upload executed. A checker-only push is not expected to trigger the expensive build; do not bypass the firmware-input detector. The next genuine firmware-source milestone must carry the L3 validation.
+1. Inspect exact-head Actions for the next main SHA. Confirm the WAN callback's snapshot regression still passes and the corrected checker and inline MTU contract proceed further; investigate the first new causal failure in WAN route, modem, firewall, Process or XY-C1.
+2. Confirm whether XY-C1 Build XY-C1, TRX verification and artifact upload execute. The previous checker-only run skipped all three; do not bypass the firmware-input detector.
 3. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. No L3/L4 claim unless exact-source build and hardware evidence exist.
 

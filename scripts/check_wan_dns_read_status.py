@@ -480,7 +480,7 @@ for position, match in zip(manual_positions, manual_policy_matches):
 
 assert 'get_wan_unit_value_int(unit, "pppoe_man")' not in wan_start
 assert not re.search(
-    r'get_wan_unit_value_int_status\\s*\\(\\s*unit\\s*,\\s*"pppoe_man"',
+    r'get_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"pppoe_man"',
     wan_start,
 ), "PPP manual-mode must not be read outside the coherent startup snapshot"
 idle_match = re.search(r'nvram_status\s*=\s*get_wan_unit_value_int_status\s*\(\s*unit,\s*"pppoe_idletime",\s*&i_demand\s*\)\s*;', wan_start)

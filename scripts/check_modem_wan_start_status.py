@@ -1367,12 +1367,19 @@ assert "wan_start_status = rc_first_service_start_status" in ipoe_branch[dhcp_po
 
 aggregate_pattern = r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*vlan_result\s*\)\s*;"
 aggregate_matches = list(re.finditer(aggregate_pattern, wan_start))
-# Checked NVRAM failures, WISP association gates, USB RAS rollback,
-# physical-IFUP publication, fatal preflight aborts, UPnP interface
-# migration failures and static-WAN core-route publication all feed
-# first-error aggregation. The IPoE AP-client recovery path adds its
-# checked firewall-restore result as one additional aggregation site.
-assert len(aggregate_matches) == 57
+# The coherent startup tuple now contributes its NVRAM status directly
+# before the existing set_wan_unit_error_status() aggregation. All remaining
+# WISP, PPP rollback, interface and route publication failures still aggregate
+# their vlan_result independently.
+snapshot_read_at = wan_start.index("wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)")
+snapshot_error_at = wan_start.index("if (nvram_status != 0)", snapshot_read_at)
+snapshot_continue_at = wan_start.index("continue;", snapshot_error_at)
+snapshot_error_block = wan_start[snapshot_error_at:snapshot_continue_at]
+assert "wan_start_status = rc_first_service_start_status(wan_start_status, nvram_status);" in snapshot_error_block
+assert "vlan_result = set_wan_unit_error_status(unit, 1);" in snapshot_error_block
+assert "wan_start_status = rc_first_service_start_status(wan_start_status, vlan_result);" in snapshot_error_block
+assert snapshot_read_at < snapshot_error_at < snapshot_continue_at
+assert len(aggregate_matches) == 56
 
 # Each checked protocol/interface pair publication failure retains both
 # results: the failed NVRAM write and the physical-WAN recovery attempt.
