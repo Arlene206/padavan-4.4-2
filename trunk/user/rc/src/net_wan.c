@@ -1770,7 +1770,7 @@ struct soft_bridge_other_entry {
 #define BRPREFIX_WAN	"brwan"
 
 static int
-config_soft_bridge_lan(void)
+config_soft_bridge_lan(int switch_bridge_mode)
 {
 	struct nvram_transaction transaction;
 	struct wan_vlan_nvram_snapshot snapshot;
@@ -1808,6 +1808,14 @@ config_soft_bridge_lan(void)
 	if (ret != 0) {
 		logmessage(LOGNAME,
 			   "invalid WAN bridge mode in LAN topology snapshot (status=%d)",
+			   ret);
+		errno = ret;
+		return ret;
+	}
+	ret = wan_vlan_bridge_mode_match_status(switch_bridge_mode, bridge_mode);
+	if (ret != 0) {
+		logmessage(LOGNAME,
+			   "WAN bridge selector changed between switch VLAN and LAN bridge snapshots (status=%d)",
 			   ret);
 		errno = ret;
 		return ret;
@@ -7535,6 +7543,7 @@ full_restart_wan_with_start_status(int *remote_service_status_out)
 	int reset_status;
 	int static_lan_route_status;
 	int switch_vlan_status;
+	int switch_bridge_mode = SWAPI_WAN_BRIDGE_DISABLE;
 	int switch_vlan_quiesce_status;
 	int wan_restore_quiesce_status;
 	int route_flush_status;
@@ -7725,7 +7734,7 @@ full_restart_wan_with_start_status(int *remote_service_status_out)
 		logmessage(LOGNAME,
 			   "WAN switch restart continues after detect_link reset notification failed (status=%d)",
 			   detect_link_status);
-	switch_vlan_status = switch_config_vlan(0);
+	switch_vlan_status = switch_config_vlan_with_result(0, &switch_bridge_mode);
 	if (switch_vlan_status != 0) {
 		switch_vlan_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(
 			switch_vlan_status, phy_ports_wan_power);
@@ -7744,7 +7753,7 @@ full_restart_wan_with_start_status(int *remote_service_status_out)
 			   status);
 		return wan_start_abort_with_error_state(status);
 	}
-	status = config_soft_bridge_lan();
+	status = config_soft_bridge_lan(switch_bridge_mode);
 	if (status != 0) {
 		logmessage(LOGNAME, "aborting full WAN restart because LAN bridge VLAN setup failed (status=%d)",
 			   status);

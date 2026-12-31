@@ -292,6 +292,7 @@ int switch_config_base(void);
 int switch_config_storm(void);
 int switch_config_link(void);
 int switch_config_vlan(int first_call);
+int switch_config_vlan_with_result(int first_call, int *bridge_mode_out);
 int restart_switch_config_vlan(void);
 int update_ether_leds(void);
 int  is_vlan_vid_valid(int vlan_vid);

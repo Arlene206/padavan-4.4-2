@@ -23,6 +23,16 @@ wan_vlan_vid_policy_read_failure_result(int read_status)
 	return read_status > 0 ? -read_status : read_status;
 }
 
+/* Both stages of a WAN topology restart must use the same bridge selector. */
+static inline int
+wan_vlan_bridge_mode_match_status(int switch_bridge_mode, int bridge_mode)
+{
+	if (switch_bridge_mode < 0 || switch_bridge_mode > 7 ||
+	    bridge_mode < 0 || bridge_mode > 7)
+		return EINVAL;
+	return switch_bridge_mode == bridge_mode ? 0 : EAGAIN;
+}
+
 #define WAN_VLAN_SNAPSHOT_INCLUDE_IPTV     0x01U
 #define WAN_VLAN_SNAPSHOT_INCLUDE_PRIORITY 0x02U
 #define WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE        0x04U

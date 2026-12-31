@@ -1755,8 +1755,8 @@ switch_config_storm(void)
 	return rc_bridge_init_result(&storm_status);
 }
 
-int
-switch_config_vlan(int first_call)
+static int
+switch_config_vlan_internal(int first_call, int *bridge_mode_out)
 {
 	rc_bridge_vlan_rule_t vlan_rules[SWAPI_VLAN_RULE_NUM];
 	int operation_status;
@@ -1773,6 +1773,9 @@ switch_config_vlan(int first_call)
 	int vlan_pri[SWAPI_VLAN_RULE_NUM] = {0};
 	int vlan_tag[SWAPI_VLAN_RULE_NUM] = {0};
 	unsigned int vrule;
+
+	if (bridge_mode_out)
+		*bridge_mode_out = SWAPI_WAN_BRIDGE_DISABLE;
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	if (lan_switch_vlan_snapshot_override_valid) {
 		lan_switch_vlan_snapshot_override_valid = 0;
@@ -1893,7 +1896,25 @@ switch_config_vlan(int first_call)
 	}
 #endif
 
+	if (bridge_mode_out)
+		*bridge_mode_out = bridge_mode;
 	return 0;
+}
+
+int
+switch_config_vlan_with_result(int first_call, int *bridge_mode_out)
+{
+	if (!bridge_mode_out) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return switch_config_vlan_internal(first_call, bridge_mode_out);
+}
+
+int
+switch_config_vlan(int first_call)
+{
+	return switch_config_vlan_internal(first_call, NULL);
 }
 
 int

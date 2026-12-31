@@ -339,13 +339,17 @@ require('get_nvram_int_checked_status("wan_stb_iso", &configured_isolation)' in 
         "rc_wan_nvram_int_range_status(" in iso_reader,
         "WAN bridge isolation must use checked reads and retain the no-isolation fallback")
 
-soft_lan = body(wan, "config_soft_bridge_lan(void)")
+soft_lan = body(wan, "config_soft_bridge_lan(int switch_bridge_mode)")
 soft_lan_code = " ".join(soft_lan.split())
 soft_snapshot = soft_lan_code.index("wan_vlan_nvram_snapshot_read(")
 soft_snapshot_error = soft_lan_code.index("if (ret != 0)", soft_snapshot)
 soft_snapshot_return = soft_lan_code.index("return ret;", soft_snapshot_error)
 soft_mode_validation = soft_lan_code.index("rc_wan_nvram_int_range_status(", soft_snapshot_return)
-soft_igmp = soft_lan_code.index("igmp_snoop = snapshot.ether_igmp;", soft_mode_validation)
+soft_mode_match = soft_lan_code.index(
+    "wan_vlan_bridge_mode_match_status(switch_bridge_mode, bridge_mode)",
+    soft_mode_validation
+)
+soft_igmp = soft_lan_code.index("igmp_snoop = snapshot.ether_igmp;", soft_mode_match)
 soft_m2u = soft_lan_code.index("wired_m2u = snapshot.ether_m2u;", soft_igmp)
 soft_bridge_enabled = soft_lan_code.index("bridge_enabled = bridge_mode != SWAPI_WAN_BRIDGE_DISABLE;", soft_m2u)
 soft_hwaddr_use = soft_lan_code.index(
@@ -353,10 +357,11 @@ soft_hwaddr_use = soft_lan_code.index(
 )
 first_lan_probe = soft_lan_code.index("vlan_flags = get_interface_flags(lan_ifname);")
 require(soft_snapshot < soft_snapshot_error < soft_snapshot_return <
-        soft_mode_validation < soft_igmp < soft_m2u < soft_bridge_enabled <
+        soft_mode_validation < soft_mode_match < soft_igmp < soft_m2u < soft_bridge_enabled <
         soft_hwaddr_use < first_lan_probe,
         "LAN bridge selector, multicast and MAC settings must share one checked snapshot before VLAN inspection")
 require("WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE" in soft_lan and
+        "wan_vlan_bridge_mode_match_status(switch_bridge_mode, bridge_mode)" in soft_lan and
         'get_nvram_int_checked_status("ether_igmp"' not in soft_lan and
         'get_nvram_int_checked_status("ether_m2u"' not in soft_lan and
         "get_wan_bridge_mode_status(&bridge_mode)" not in soft_lan and
@@ -404,6 +409,7 @@ require("if (!memchr(text, '\\0', sizeof(text)))" in wan_vid_policy and
         'wan_vlan_nvram_snapshot_read_text(\n\t\t\t\tget_value, context, "vlan_filter"' in wan_vid_policy,
         "WAN VLAN integer and filter readers must bound callback buffers before parsing")
 for case in (
+    "test_wan_bridge_mode_must_match_switch_snapshot",
     "test_vlan_bridge_isolation_shares_one_generation",
     "test_vlan_bridge_disabled_skips_isolation_read",
     "test_vlan_bridge_isolation_read_failure_discards_snapshot",
@@ -411,6 +417,7 @@ for case in (
     require(case in wan_vid_test and case + "();" in wan_vid_test,
             "WAN bridge isolation snapshot regression missing " + case)
 require("return read_status > 0 ? -read_status : read_status;" in wan_vid_policy and
+        "wan_vlan_bridge_mode_match_status" in wan_vid_policy and
         "wan_vlan_vid_policy_read_failure_result(EIO) == -EIO" in wan_vid_test and
         "wan_vlan_vid_policy_read_failure_result(ENODEV) == -ENODEV" in wan_vid_test,
         "WAN VLAN ID read-error mapping must have negative-errno regression coverage")
@@ -633,7 +640,7 @@ for old_read in ('nvram_get_int("ether_igmp")','nvram_get_int("ether_m2u")',
     require(old_read not in config_bridge_code and old_read not in bridge_snapshot_code,
             f"LAN bridge must not perform independent NVRAM reads for {old_read}")
 
-switch_vlan = body(lan, "switch_config_vlan(int first_call)")
+switch_vlan = body(lan, "switch_config_vlan_internal(int first_call, int *bridge_mode_out)")
 switch_vlan_code = " ".join(switch_vlan.split())
 require("int status;" in switch_vlan_code,
         "switch VLAN snapshot status must be declared locally")
@@ -1016,7 +1023,7 @@ require(viptv_mode_validate < viptv_iso_validate < viptv_pvid_read < viptv_vlan_
         "get_wan_bridge_iso_mode_status(&bwan_isolation)" not in viptv,
         "IPTV bridge setup must validate selector/isolation from the same VLAN generation before interface changes and reuse the captured isolation value")
 
-soft_lan = body(wan, "config_soft_bridge_lan(void)")
+soft_lan = body(wan, "config_soft_bridge_lan(int switch_bridge_mode)")
 for marker in ("create_vlan_iface_tracked(", "br_add_del_if_tracked(",
                "remove_vlan_iface(", "brport_set_m2u(", "rollback:",
                "bridge_rollback_can_remove_created_vlan(",
@@ -1305,13 +1312,17 @@ require(old_vlan_policy.index("ops->clear_identity(context)") <
         old_vlan_policy.index("ops->restore_identity(context)"),
         "old IPTV VLAN removal must clear identity first and restore it if interface removal fails")
 restart = body(wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
-lan_bridge_call = restart.index("status = config_soft_bridge_lan();")
+switch_vlan_apply = restart.index(
+    "switch_vlan_status = switch_config_vlan_with_result(0, &switch_bridge_mode);"
+)
+lan_bridge_call = restart.index("status = config_soft_bridge_lan(switch_bridge_mode);")
 lan_bridge_gate = restart.index("if (status != 0)", lan_bridge_call)
 lan_bridge_log = restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
 lan_bridge_return = restart.index("return wan_start_abort_with_error_state(status);", lan_bridge_log)
 wan_restart = restart.index("wan_start_status = start_wan_with_remote_service_status(")
-require(lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_return < wan_restart,
-        "full WAN restart must preserve LAN-side VLAN bridge setup failure before WAN startup")
+require(switch_vlan_apply < lan_bridge_call < lan_bridge_gate < lan_bridge_log <
+        lan_bridge_return < wan_restart,
+        "full WAN restart must pass the applied switch selector to LAN bridge setup and preserve its failure before WAN startup")
 
 push, pr = workflow.split("  pull_request:", 1)
 pr = pr.split("\njobs:", 1)[0]

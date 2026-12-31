@@ -193,6 +193,20 @@ read_fake_vlan_snapshot(struct fake_vlan_nvram *fake, unsigned int flags,
 }
 
 static void
+test_wan_bridge_mode_must_match_switch_snapshot(void)
+{
+	assert(wan_vlan_bridge_mode_match_status(0, 0) == 0);
+	assert(wan_vlan_bridge_mode_match_status(3, 3) == 0);
+	assert(wan_vlan_bridge_mode_match_status(7, 7) == 0);
+	assert(wan_vlan_bridge_mode_match_status(3, 6) == EAGAIN);
+	assert(wan_vlan_bridge_mode_match_status(0, 7) == EAGAIN);
+	assert(wan_vlan_bridge_mode_match_status(-1, 0) == EINVAL);
+	assert(wan_vlan_bridge_mode_match_status(8, 0) == EINVAL);
+	assert(wan_vlan_bridge_mode_match_status(0, -1) == EINVAL);
+	assert(wan_vlan_bridge_mode_match_status(0, 8) == EINVAL);
+}
+
+static void
 test_soft_bridge_configuration_shares_one_generation(void)
 {
 	struct fake_vlan_nvram fake;
@@ -686,6 +700,7 @@ main(void)
 	assert(wan_vlan_vid_policy_failure_errno(-EINVAL) == EINVAL);
 	assert(wan_vlan_vid_policy_failure_errno(ENODEV) == ENODEV);
 	assert(wan_vlan_vid_policy_failure_errno(0) == EIO);
+	test_wan_bridge_mode_must_match_switch_snapshot();
 	test_soft_bridge_configuration_shares_one_generation();
 	test_soft_bridge_disabled_mode_skips_mac_read();
 	test_soft_bridge_snapshot_failure_discards_all_values();
