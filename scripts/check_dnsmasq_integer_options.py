@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Pin checked DHCP integer snapshots before DNSMasq mutates generated files."""
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,11 +51,13 @@ for key in (
     "dhcp_all_servers", "dhcp_strict_order",
     "dhcp_stop_dns_rebind", "dhcp_proxy_dnssec",
 ):
-    reader = re.compile(
-        r"dnsmasq_read_[A-Za-z0-9_]*option\\s*\\(\\s*['\"]"
-        + re.escape(key) + r"['\"]"
-    )
-    assert not reader.search(prepare), key
+    for helper in (
+        "dnsmasq_read_integer_range_option",
+        "dnsmasq_read_boolean_option",
+        "dnsmasq_read_integer_boolean_option",
+        "dnsmasq_read_string_option",
+    ):
+        assert helper + '("' + key + '"' not in compact, (helper, key)
 assert 'nvram_get_int("dhcp_verbose")' not in prepare
 assert 'nvram_get_int("dhcp_lease")' not in prepare
 

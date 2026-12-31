@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: replace broken checker regex with compact token checks
+
+The exact-head DNSMasq run for `74df8c64b705db6b9882357f2b62efe57368431b` compiled/passed the C host regression and failed in `check_dnsmasq_integer_options.py` because the new regex was over-escaped (`re.PatternError: missing ), unterminated subpattern`). Replaced it with deterministic string checks against whitespace-compacted `prepare_dns_dhcpd()`, enumerating the relevant helper names and seven DHCP snapshot keys. This also removes the unnecessary `re` import. Exact-head CI must verify this correction before marking DNSMasq slice passed.
+
+Local checkout/compiler unavailable; no local test claim. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` untouched. Next source slice: combine the three separate IPv6 RA/DHCP mode/IRT reads with the DHCPv6 option snapshot; then review feature-gated WINS/VLMCSD inputs. Hardware/router L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: key-aware DNSMasq snapshot assertion
 
 The DNSMasq snapshot checker was corrected in commit `c85f6ffcc37adc1e0e03ce622e388bb51459f466`, but its exact-head Actions list returned zero runs despite the path-filtered checker script being listed; CI verification of that script-only change is therefore still outstanding. A second refinement now uses a regex over every `dnsmasq_read_*option` helper to prohibit separate reads only for the seven snapshot-owned DHCP keys. This handles the real `dnsmasq_read_integer_boolean_option` spelling and leaves feature-gated WINS/VLMCSD explicitly outside the snapshot. The previous 19d Actions run confirmed the C snapshot unit regression compiled and passed before the checker failed.

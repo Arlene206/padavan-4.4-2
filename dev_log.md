@@ -1,3 +1,10 @@
+## 2026-12-31 — repair DNSMasq checker regex compilation failure
+
+- Parent main SHA: `74df8c64b705db6b9882357f2b62efe57368431b`.
+- Exact-head DNSMasq run `52961856369` compiled and passed `dnsmasq_nvram_option_policy.c`, then the key-aware checker crashed while compiling its regex: over-escaped grouping/whitespace tokens produced `re.PatternError: missing ), unterminated subpattern`.
+- Removed the fragile regex and now compare the whitespace-compacted function against explicit helper/key pairs. The checks still cover all seven snapshot-owned DHCP inputs while excluding WINS/VLMCSD.
+- This was solely a Python checker failure; no C regression failed. Exact-head Actions for this repair must be checked. Local execution unavailable; router L4 NOT VERIFIED.
+
 ## 2026-12-31 — make DNSMasq snapshot checker key-aware
 
 - Parent main SHA: `c85f6ffcc37adc1e0e03ce622e388bb51459f466`.

@@ -674,6 +674,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
    - 2026-12-31: The unified DNSMasq IPv4 snapshot now includes all five router DHCP security flags plus lease and verbosity, with mode/default/range behavior covered by host tests; next inspect WINS/vlmcsd generation coupling.
    - 2026-12-31: Its first exact-head follow-up exposed a checker false positive on unrelated `vlmcsd_enable`; the lease/verbosity/five-DHCP-flag assertions now target only snapshot-owned inputs. WINS/VLMCSD remain separate review scope.
    - 2026-12-31: Checker now matches all `dnsmasq_read_*option` helpers by key rather than assuming a specific helper name; verify exact-head CI.
+   - 2026-12-31: First regex-based key-aware checker attempt failed to compile; replaced with compact helper/key token assertions.
 
 5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier, NFS state-table and exports publication now have alias/race guards with host regression coverage. Continue on distinct unsafe-path, partial-write, durability and rollback defects.
 
