@@ -6151,7 +6151,7 @@ for band, wrapper in (("2.4GHz", "2g"), ("5GHz", "5g")):
     ) in config_gate_compact
 
 commit_gate = router_init.split(
-    "int nvram_commit_status = rc_nvram_commit_if_needed(", 1
+    "nvram_commit_status = rc_nvram_commit_if_needed(", 1
 )[1].split("rwfs_mount_status =", 1)[0]
 commit_gate_compact = "".join(commit_gate.split())
 assert (
