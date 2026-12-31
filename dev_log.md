@@ -1,3 +1,10 @@
+## 2026-12-31 — narrow DNSMasq snapshot checker to owned DHCP fields
+
+- Parent main SHA: `19d1cd13d5880930da8d650166976a3d1b158c80`.
+- Exact-head DNSMasq run `52961386440` compiled and passed the updated `dnsmasq_nvram_option_policy.c` host regression, then failed at `check_dnsmasq_integer_options.py:47`. The new assertion banned every `dnsmasq_read_integer_range_option()` call from `prepare_dns_dhcpd()`, unintentionally including the unrelated feature-gated `vlmcsd_enable` selector.
+- Narrowed the source contract to prohibit independent reads only for DHCP lease/verbosity and the five DHCP policy booleans owned by the new unified snapshot. Feature-gated WINS/VLMCSD remain explicitly outside this snapshot slice and are queued for separate review.
+- This is a regression-checker false positive; no C failure. The DNSMasq run's preceding host compile/test passed. Exact-head Actions for this fix must be checked. Local tests NOT RUN; router L4 NOT VERIFIED.
+
 ## 2026-12-31 — snapshot DNSMasq policy flags and lease timing atomically
 
 - Parent main SHA: `d229a2f3ad5b5b4ead39ccae6b1626e4c0883238`.
