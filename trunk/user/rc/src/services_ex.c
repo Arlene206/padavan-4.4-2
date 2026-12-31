@@ -1333,6 +1333,12 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 			    "expand-hosts\n", domain);
 	}
 
+#if defined(APP_VLMCSD)
+	/* KMS discovery is DNS service state, not a DHCP lease option. */
+	if (!is_ap_mode && vlmcsd_mode == 1)
+		fprintf(fp, "srv-host=%s.%s,%s,%d\n", "_VLMCS", "_tcp", ipaddr, 1688);
+#endif
+
 	is_dhcp_used = 0;
 	if (i_dhcp_enable) {
 		fprintf(fp, "dhcp-range=set:%s,%s,%s,%s,%d\n",
@@ -1378,10 +1384,6 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 #if defined(APP_SMBD) || defined(APP_NMBD)
 		else if (wins_enabled)
 			fprintf(fp, "dhcp-option=tag:%s,%d,%s\n", DHCPD_RANGE_DEF_TAG, 44, ipaddr);
-#endif
-#if defined(APP_VLMCSD)
-		if (vlmcsd_mode == 1)	
-			fprintf(fp, "srv-host=%s.%s,%s,%d\n", "_VLMCS", "_tcp", ipaddr, 1688);
 #endif
 		if (i_verbose == 0 || i_verbose == 2)
 			fprintf(fp, "quiet-dhcp\n");

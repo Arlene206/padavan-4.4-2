@@ -636,6 +636,49 @@ test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features(void)
 }
 
 static void
+test_vlmcsd_selector_is_snapshotted_without_dhcp_server(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot snapshot;
+
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "0");
+	fake_dhcp_nvram_add(&fake, "vlmcsd_enable", "1");
+	fake_dhcp_nvram_add(&fake, "lan_ipaddr", "192.168.1.1");
+	fake_dhcp_nvram_add(&fake, "lan_netmask", "255.255.255.0");
+	fake_dhcp_nvram_add(&fake, "lan_domain", "router.example");
+
+	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.read_calls == 11);
+	assert(snapshot.dhcp_enabled == 0);
+	assert(snapshot.vlmcsd_mode == 1);
+	assert(snapshot.wins_enabled == 0);
+}
+
+
+static void
+test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled(void)
+{
+	struct fake_dhcp_nvram fake;
+	struct dnsmasq_dhcp_config_nvram_snapshot snapshot, zero;
+
+	memset(&zero, 0, sizeof(zero));
+	fake_dhcp_nvram_init(&fake);
+	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "0");
+	fake_dhcp_nvram_add(&fake, "vlmcsd_enable", "not-an-integer");
+	fake_dhcp_nvram_add(&fake, "lan_ipaddr", "192.168.1.1");
+	fake_dhcp_nvram_add(&fake, "lan_netmask", "255.255.255.0");
+	fake_dhcp_nvram_add(&fake, "lan_domain", "router.example");
+	memset(&snapshot, 0xa5, sizeof(snapshot));
+
+	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == EINVAL);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(memcmp(&snapshot, &zero, sizeof(snapshot)) == 0);
+}
+
+
+static void
 test_dhcp_snapshot_feature_selector_errors_close_and_clear(void)
 {
 	struct fake_dhcp_nvram fake;
@@ -1247,6 +1290,8 @@ main(void)
 	test_dhcp_snapshot_captures_feature_selectors_in_one_generation();
 	test_missing_wins_selector_uses_samba_default();
 	test_dhcp_snapshot_skips_unused_wins_selector_and_disabled_features();
+	test_vlmcsd_selector_is_snapshotted_without_dhcp_server();
+	test_vlmcsd_selector_errors_fail_closed_when_dhcp_disabled();
 	test_dhcp_snapshot_feature_selector_errors_close_and_clear();
 	test_dnsmasq_startup_snapshot_uses_one_transaction_for_v4_v6_and_static_hosts();
 	test_dnsmasq_startup_snapshot_invalid_v6_clears_all_and_closes();

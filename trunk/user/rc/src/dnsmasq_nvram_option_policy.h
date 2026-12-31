@@ -343,8 +343,8 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 	}
 
 	/*
-	 * Feature-gated selectors affect DHCP directives. Keep them in the same
-	 * snapshot, while retaining the lazy WINS lookup for a valid WINS IP.
+	 * WINS controls DHCP option 44; VLMCSD controls a DNS SRV record. Keep
+	 * each selector in this startup snapshot, independent of DHCP mode.
 	 */
 	if (status == 0 && dhcp_enabled && read_wins_enable &&
 	    !wins_ipv4_validator(snapshot->dhcp_wins)) {
@@ -354,7 +354,7 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 		status = dnsmasq_nvram_integer_boolean_status(
 			api_result, saved_errno, value, SAMBA_WINS_ENABLE_DEFAULT, &snapshot->wins_enabled);
 	}
-	if (status == 0 && dhcp_enabled && read_vlmcsd_mode) {
+	if (status == 0 && read_vlmcsd_mode) {
 		errno = 0;
 		api_result = get_value(context, "vlmcsd_enable", &value);
 		saved_errno = errno;
