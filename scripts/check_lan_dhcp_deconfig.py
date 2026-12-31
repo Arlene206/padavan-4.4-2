@@ -279,6 +279,37 @@ start_ifconfig = lan_start_body.index(
 assert start_tuple_guard < start_ifconfig
 assert "refusing invalid static LAN address/netmask before interface activation" in lan_start_body
 
+reset_lan_temp_body = c_function_body(lan, "reset_lan_temp_status(void)")
+reset_tuple_guard = reset_lan_temp_body.index(
+    "if (!lan_dhcp_static_interface_tuple_is_valid(lan_ipaddr, lan_netmask))"
+)
+reset_persistent_write = reset_lan_temp_body.index(
+    "rc_wan_nvram_set_required_values("
+)
+reset_runtime_publish = reset_lan_temp_body.index(
+    "rc_wan_nvram_set_required_values(",
+    reset_persistent_write + 1,
+)
+assert reset_tuple_guard < reset_persistent_write < reset_runtime_publish
+
+runtime_update_body = c_function_body(lan, "update_lan_status(int is_auto)")
+runtime_snapshot = runtime_update_body.index(
+    "status = lan_dhcp_runtime_snapshot_copy(&snapshot);"
+)
+runtime_tuple_guard = runtime_update_body.index(
+    "if (!lan_dhcp_static_interface_tuple_is_valid("
+)
+runtime_gateway_resolve = runtime_update_body.index(
+    "status = lan_dhcp_runtime_gateway_resolve("
+)
+runtime_metadata_publish = runtime_update_body.index(
+    "status = lan_dhcp_nvram_state_publish("
+)
+assert (
+    runtime_snapshot < runtime_tuple_guard
+    < runtime_gateway_resolve < runtime_metadata_publish
+)
+
 ifconfig_call = deconfig.index("ifconfig_status = ifconfig(")
 ifconfig_errno = deconfig.index("operation_errno = errno;", ifconfig_call)
 ifconfig_failure = deconfig.index("if (status != 0)", ifconfig_errno)

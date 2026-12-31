@@ -2259,6 +2259,13 @@ reset_lan_temp_status(void)
 		persistent_values[persistent_count++].value = lan_netmask;
 	}
 
+	if (!lan_dhcp_static_interface_tuple_is_valid(lan_ipaddr, lan_netmask)) {
+		status = EINVAL;
+		logmessage(LOGNAME,
+			   "refusing to publish invalid static LAN address/netmask as runtime state");
+		goto failed;
+	}
+
 	if (persistent_count != 0) {
 		status = rc_wan_nvram_set_required_values(
 			persistent_values, persistent_count,
@@ -4577,6 +4584,16 @@ update_lan_status(int is_auto)
 			   status);
 		rc_service_lifecycle_restore_errno(status);
 		return status;
+	}
+
+	if (!lan_dhcp_static_interface_tuple_is_valid(
+		    snapshot.static_address, snapshot.static_netmask)) {
+		status = EINVAL;
+		errno = EINVAL;
+		logmessage(LOGNAME,
+			   "LAN status update refused invalid static address/netmask");
+		rc_service_lifecycle_restore_errno(EINVAL);
+		return EINVAL;
 	}
 
 	status = lan_dhcp_runtime_gateway_resolve(
