@@ -4321,7 +4321,7 @@ wait_ppp_up(char *ppp_ifname, int unit)
 	}
 
 	/* Stimulate link up */
-	if (is_valid_ipv4(ppp_gate))
+	if (dhcp_lease_ipv4_gateway_is_valid(ppp_gate))
 		eval("ping", "-c1", ppp_gate);
 
 	return 0;
@@ -7697,7 +7697,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 	}
 
 	/* Flush conntrack only when the checked previous WAN address is valid. */
-	if (wan_addr_status == 0 && is_valid_ipv4(wan_addr)) {
+	if (wan_addr_status == 0 && dhcp_lease_ipv4_is_valid(wan_addr)) {
 		route_status = flush_conntrack_table(wan_addr);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
@@ -10121,7 +10121,7 @@ get_wan_gateway_available_status(int *available)
 
 	read_status = get_wan_unit_value_copy_status(
 		0, "gateway", gateway, sizeof(gateway));
-	is_gateway = (read_status == 0) ? is_valid_ipv4(gateway) : 0;
+	is_gateway = (read_status == 0) ? dhcp_lease_ipv4_gateway_is_valid(gateway) : 0;
 	status = wan_ipv4_gateway_lookup_status(
 		read_status, is_gateway, available);
 	if (status != 0)
@@ -10221,7 +10221,7 @@ udhcpc_deconfig(char *wan_ifname, int is_zcip)
 				logmessage(log_prefix,
 					   "cannot read MAN old address for conntrack cleanup (status=%d)",
 					   man_addr_status);
-			} else if (is_valid_ipv4(man_addr)) {
+			} else if (dhcp_lease_ipv4_is_valid(man_addr)) {
 				conntrack_status = flush_conntrack_table(man_addr);
 				if (conntrack_status != 0)
 					logmessage(log_prefix, "MAN conntrack cleanup failed (status=%d)",

@@ -35,6 +35,17 @@ def main() -> None:
     assert "get_wan_unit_value_copy_status(" in wan
     assert "get_wan_ip4_available_status(" in wan
     assert "get_wan_gateway_available_status(" in wan
+    assert "if (dhcp_lease_ipv4_gateway_is_valid(ppp_gate))" in wan
+    assert (
+        "is_gateway = (read_status == 0) ? dhcp_lease_ipv4_gateway_is_valid(gateway) : 0;"
+        in wan
+    )
+    assert (
+        "if (wan_addr_status == 0 && dhcp_lease_ipv4_is_valid(wan_addr)) {"
+        in wan
+    )
+    assert "} else if (dhcp_lease_ipv4_is_valid(man_addr)) {" in wan
+    assert "is_gateway = (read_status == 0) ? is_valid_ipv4(gateway) : 0;" not in wan
     assert "get_wan_ip4_available_status" in rc_header
     assert "get_wan_gateway_available_status" in rc_header
 
