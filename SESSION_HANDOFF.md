@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: repair exact-head DNSMasq checker failure
+
+The `9b274f1aa917792871cdc1c7f177c01a99ffe8d4` DNSMasq workflow failed only at `scripts/check_dnsmasq_integer_options.py`: a new ordering assertion searched un-compacted source for a function call split across lines. Earlier host C compile/test steps, including the updated `dnsmasq_nvram_option_policy.c`, passed. The checker now uses the existing whitespace-compacted `prepare_dns_dhcpd()` body for every offset comparison. Follow-up fix commit must receive its own exact-head Actions inspection; do not treat the failed parent run as a source/test failure.
+
+The source change still co-locates router/AP DHCP selector reads with the LAN/DHCP tuple transaction. Local checkout/compiler execution is unavailable; no local test claim. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains untouched. First next action: inspect the follow-up commit's DNSMasq lifecycle run and other exact-head Actions, diagnose any remaining failure from job logs, then continue the NVRAM-generation review. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: DNSMasq selector/LAN generation consistency
 
 Parent main SHA: `39eb30136710fec532e2bff5dee83f9870c5c4cb`. `prepare_dns_dhcpd()` now gets DHCP enable state from the same NVRAM transaction that snapshots LAN IP, mask, domain and optional DHCP pool settings. Router mode includes `dhcp_enable_x`; AP mode includes `lan_dhcpd_x` and conditionally `lan_proto_x`, preserving the legacy missing-key behavior and avoiding protocol reads when AP DHCP is disabled. Host regressions cover AP enable/disable, missing protocol, and read-failure cleanup; DNSMasq workflow static checks were updated.

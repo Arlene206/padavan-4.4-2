@@ -84,13 +84,13 @@ for marker in (
 ):
     assert marker in TEST and marker + "();" in TEST, marker
 
-snapshot_call = prepare.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
+snapshot_call = compact.index("dnsmasq_dhcp_config_nvram_snapshot_read(")
 assert "i_dhcp_enable = dhcp_nvram_snapshot.dhcp_enabled;" in prepare
 assert "is_dhcpd_enabled_status(" not in prepare
-assert snapshot_call < prepare.index('dnsmasq_read_integer_range_option("dhcp_lease"')
-fill_static = prepare.index("fill_static_ethers(")
-router_hosts = prepare.index("update_hosts_router(")
-config_stage = prepare.index("dnsmasq_file_open(config_path)")
+assert snapshot_call < compact.index('dnsmasq_read_integer_range_option("dhcp_lease"')
+fill_static = compact.index("fill_static_ethers(")
+router_hosts = compact.index("update_hosts_router(")
+config_stage = compact.index("dnsmasq_file_open(config_path)")
 assert snapshot_call < fill_static < router_hosts < config_stage
 
 for key in (
@@ -107,7 +107,7 @@ for token in (
 ):
     assert token in prepare, token
 assert 'nvram_get_int("vlmcsd_enable")' not in prepare
-assert prepare.index('"vlmcsd_enable"') < fill_static
+assert compact.index('"vlmcsd_enable"') < fill_static
 
 for token in (
     "api_result == 0",

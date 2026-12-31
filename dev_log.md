@@ -1,3 +1,10 @@
+## 2026-12-31 — fix DNSMasq source checker whitespace assumption
+
+- Parent main SHA: `9b274f1aa917792871cdc1c7f177c01a99ffe8d4`.
+- Exact-head DNSMasq Actions run `52960284911` failed in `scripts/check_dnsmasq_integer_options.py`, not in C compilation or the new host regression. The checker compared a whitespace-sensitive call spelling against `prepare_dns_dhcpd()`, whose valid multiline formatting split the function name and the `"dhcp_lease"` argument.
+- Updated the checker to use its existing whitespace-compacted function body consistently for snapshot/lease/file-publication ordering offsets. No firmware source behavior changed in this CI repair.
+- DNSMasq host C regression and earlier steps passed; the failed source checker is now scheduled for exact-head rerun after this atomic commit. Local tests NOT RUN (no local clone/compiler); firmware L4 NOT VERIFIED.
+
 ## 2026-12-31 — make DNSMasq DHCP selector part of its LAN snapshot
 
 - Parent main SHA: `39eb30136710fec532e2bff5dee83f9870c5c4cb`.
