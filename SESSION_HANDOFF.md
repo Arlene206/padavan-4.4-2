@@ -1,27 +1,27 @@
 ## Latest checkpoint — 2026-12-31 (evening)
 
-- Live `main`: `2689dbab0914d3c1319b8e5b4d049a7877b3c930`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only). Startup recovery was completed earlier; do not repeat it.
-- This development sequence contains the following relevant atomic source commits:
+- This checkpoint is anchored to parent `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e`, which is a handoff-only commit; last code-bearing main commit remains `09249c84bee73d9ecf156c54e036dccdd40a204e`. The checkpoint edit itself advances `main`; at the next session start, read the live ref once and continue from it rather than assuming this parent is still HEAD.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only). Startup recovery was completed earlier; do not repeat it.
+- Relevant atomic source commits:
   - `462a8677007f8bc5cec436b2835a36f1149456d1` — preserve positive errno from WAN0 runtime/default NVRAM setup after diagnostics.
   - `9088ce3b1a75516a721eb4f994df59a7dd35ba42` — preserve errno across mandatory USB-modem selection and WAN reset failure logs.
   - `66323cf546e76e009eda2b2d44d7d833783f6393` — on service-lifecycle ESRCH, rescan the complete selector inventory so a respawned same-name process is reported as CHANGED/EAGAIN.
   - `09249c84bee73d9ecf156c54e036dccdd40a204e` — make any vanished networkmap snapshot member invalidate the refresh batch and trigger the bounded full-inventory retry.
-  - `2689dbab0914d3c1319b8e5b4d049a7877b3c930` — documentation-only checkpoint refresh; no production source changes.
-- Exact-head CI as of the latest poll:
-  - Service lifecycle ESRCH race #52887553802 on `66323cf`: PASS (completed successfully).
+- Exact-head CI at last poll:
+  - Service lifecycle ESRCH race #52887553802 on `66323cf`: PASS.
   - Process inventory/lifecycle #52887553811 on `66323cf`: IN_PROGRESS.
   - XY-C1 Firmware Validation #52887554010 on `66323cf`: QUEUED.
   - Networkmap signal lifecycle #52887752411 on `09249c84`: QUEUED.
   - AI handoff contract #52887752460 on `09249c84`: CANCELLED after a later push.
-  No other PASS/FAIL is inferred from queued or in-progress states.
-- Continued P1 WAN/IPv6 review through route-flush caller behavior and native IPv6 startup/teardown. No reproducible production defect was confirmed in that slice, so no speculative source change or test-only commit was made. Continue the wider state-consistency audit from the exact source head.
-- Direct host compilation was not run. GitHub Actions are the test execution path for the named commits. No firmware Build/TRX/artifact or physical-router validation is claimed.
-- All source commits used complete Git trees and non-forced expected-SHA ref updates. The frozen backup remains untouched.
+  - AI handoff contract #52888756108 on parent `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e`: QUEUED.
+  Queued/in-progress checks are not PASS or FAIL.
+- Continued P1 WAN/IPv6 review through route-flush caller behavior and native IPv6 startup/teardown. No reproducible production defect was confirmed in that slice, so no speculative source change or test-only commit was made.
+- Direct host compilation was not run. No firmware Build/TRX/artifact or physical-router validation is claimed. All source commits use complete Git trees and non-forced expected-SHA ref updates; frozen backup remains untouched.
 
 ### First task for the next session
 
-1. Poll #52887752411 (networkmap), #52887553811 (process inventory/lifecycle), and #52887554010 (XY-C1) against their exact head SHAs. Inspect logs and repair any FAIL; do not wait on queued or in-progress jobs.
-2. Continue the P1 WAN route/address and IPv6 state-consistency audit from `2689dbab0914d3c1319b8e5b4d049a7877b3c930`; avoid repeating the completed PPP option, service-lifecycle ESRCH, and networkmap partial-ESRCH fixes.
+1. Poll #52888756108 for this handoff checkpoint, #52887752411 for networkmap, and #52887553811 / #52887554010 for process inventory and XY-C1. Inspect exact failing job logs; do not wait on queued jobs.
+2. Continue the P1 WAN route/address and IPv6 state-consistency audit from the live ref after reading it. Avoid repeating the completed PPP option, service-lifecycle ESRCH, networkmap partial-ESRCH, and startup errno work.
 
 # Session Handoff
 
@@ -31,10 +31,10 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `2689dbab0914d3c1319b8e5b4d049a7877b3c930`.
+- Parent at this checkpoint refresh: `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e` (handoff-only); last code-bearing commit: `09249c84bee73d9ecf156c54e036dccdd40a204e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Startup recovery was completed once. Do not repeat absent evidence of branch movement.
-- Current main includes the committed service-lifecycle ESRCH and networkmap partial-ESRCH fixes; the latest commit only refreshes this handoff.
+- Startup recovery was completed once. At the next session start, inspect live `main` once and do not repeat the recovery audit absent branch movement.
+- Source tree includes the committed service-lifecycle ESRCH and networkmap partial-ESRCH fixes; this checkpoint only changes handoff documentation.
 
 ## Active task
 - P1 service lifecycle: the process-name notification path rescans the selector inventory after ESRCH, detects a replacement generation, and returns CHANGED/EAGAIN instead of silently missing the respawned same-name process. Exact regression #52887553802 is PASS.
@@ -44,13 +44,13 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Verification boundary
 - `66323cf546e76e009eda2b2d44d7d833783f6393`: Service lifecycle ESRCH race #52887553802 PASS; Process inventory/lifecycle #52887553811 IN_PROGRESS; XY-C1 Firmware Validation #52887554010 QUEUED.
-- `09249c84bee73d9ecf156c54e036dccdd40a204e`: Networkmap signal lifecycle #52887752411 QUEUED; AI handoff contract #52887752460 CANCELLED after a later push.
-- `2689dbab0914d3c1319b8e5b4d049a7877b3c930`: documentation-only checkpoint refresh; no production-source regression was executed by that commit.
+- `09249c84bee73d9ecf156c54e036dccdd40a204e`: Networkmap signal lifecycle #52887752411 QUEUED; AI handoff contract #52887752460 CANCELLED.
+- `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e`: AI handoff documentation contract #52888756108 QUEUED.
 - Direct host compilation was not run. No firmware Build/TRX/artifact or physical-router validation is claimed.
 
 ## Exact first action for the next GPT
-1. Poll #52887752411 for `09249c84bee73d9ecf156c54e036dccdd40a204e`, and #52887553811 / #52887554010 for `66323cf546e76e009eda2b2d44d7d833783f6393`. On FAIL, inspect the exact failing job logs and repair; while queued/in-progress, continue independent source work.
-2. Continue P1 WAN/IPv6 route/address ownership and rollback audit from live `main` `2689dbab0914d3c1319b8e5b4d049a7877b3c930`. Do not redo startup recovery, PPP option hardening, or the completed service ESRCH and networkmap fixes.
+1. Read the live `main` ref once, then poll #52888756108 for the handoff parent `1ef729c5a3e8c64c2d96a4b2d928e24de6e6631e`, #52887752411 for networkmap source `09249c84`, and #52887553811 / #52887554010 for source `66323cf`.
+2. Repair exact-head failures from job logs. While jobs are queued/in-progress, continue the P1 WAN/IPv6 route/address ownership and rollback audit from the latest code-bearing source. Do not repeat startup recovery or completed PPP/service/networkmap slices.
 
 ## Mandatory handoff checkpoint
 
