@@ -1,3 +1,9 @@
+## 2026-12-31 — Make PPP startup checker function boundaries independent of escaped newlines
+
+- Parent `main` SHA: `a951698b505e12631c1d6dcb718919fc4d2f697b`; resulting commit: THIS COMMIT.
+- Corrected two boundary searches in the PPP options-file workflow's inline Python checker. The prior strings encoded a literal backslash+n rather than a newline, which would make the source checker raise `ValueError` when locating the next function. They now locate the unique following function names directly, without relying on newline escaping.
+- Production code is unchanged. The exact-head PPP options workflow from `a951698b505e12631c1d6dcb718919fc4d2f697b` is still queued; this correction must be checked on its own SHA.
+
 ## 2026-12-31 — Scope detached single-WAN PPPD readiness and rollback to its options file
 
 - Parent `main` SHA: `9764031a10898f8e4ec945ab6407931573db8073`; resulting commit: THIS COMMIT.

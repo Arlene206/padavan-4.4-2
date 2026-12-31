@@ -68,11 +68,11 @@ jobs:
           net_ppp_compact = "".join(net_ppp.split())
           start_identity = net_ppp[
               net_ppp.index("ppp_wan_pppd_start_identity(void *context"):
-              net_ppp.index("static int\\nppp_wan_pppd_start_wait", net_ppp.index("ppp_wan_pppd_start_identity(void *context"))
+              net_ppp.index("ppp_wan_pppd_start_wait(", net_ppp.index("ppp_wan_pppd_start_identity(void *context"))
           ]
           rollback_stop = net_ppp[
               net_ppp.index("ppp_wan_pppd_start_rollback_stop(void *context"):
-              net_ppp.index("static int\\nppp_wan_pppd_start_rollback(void *context", net_ppp.index("ppp_wan_pppd_start_rollback_stop(void *context"))
+              net_ppp.index("ppp_wan_pppd_start_rollback(void *context", net_ppp.index("ppp_wan_pppd_start_rollback_stop(void *context"))
           ]
           assert 'process_pidfile_read_identity_argv2(start->pidfile, "pppd", start->options_file, &identity)' in start_identity
           assert 'process_pidfile_read_identity(start->pidfile, "pppd", &identity)' not in start_identity
