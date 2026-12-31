@@ -51,4 +51,4 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 
 # Cross-session execution mandate
 
-Continue implementation across conversations. Pending Actions do not stop independent work. Make one complete tree and one commit per multi-file logical fix; update main non-forced with expected_sha. Never force-push or mutate frozen backup. Record actual tests/Actions, preserve and index history, and never claim unobserved results.
+Continue implementation across conversations. Pending Actions do not stop independent work. Make one complete tree and one commit per multi-file logical fix. Every logical task lands as one atomic main commit; update main non-forced with expected_sha. Never force-push or mutate frozen backup. Record actual tests/Actions, preserve and index history, and never claim unobserved results.

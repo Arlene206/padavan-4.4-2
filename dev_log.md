@@ -1,3 +1,9 @@
+## 2026-12-31 — restore exact atomic-commit handoff contract phrase
+
+- Parent main SHA: `d9886f0a61bd7904220b7115dc1e06b08c428a60`. AI handoff check #53006483398 failed because the continuity text described a complete tree and one commit but omitted the validator's exact required phrase “one atomic main commit”. The handoff now explicitly states that every logical task lands as one atomic main commit.
+- WAN route run #53006483375 passed after invalid flag fixture 256 was changed to 512 in `e2bbb09d2e132878bd9084bc3ba120d9c9097641`. This is a documentation-contract correction only.
+- The new soft-bridge-only snapshot Action was queued at last poll; exact-head route and AI handoff Actions still need verification. No local tests, firmware L3 or router L4 are claimed.
+
 ## 2026-12-31 — isolate soft-bridge snapshots from unrelated VLAN selector reads
 
 - Parent main SHA: `e2bbb09d2e132878bd9084bc3ba120d9c9097641`. Follow-up review found that reusing the WAN VLAN snapshot reader for `config_soft_bridge_lan()` also read `vlan_filter` and, when enabled, `vlan_vid_cpu`, although this bridge operation does not use either. That would introduce a new failure dependency on unrelated VLAN settings.
