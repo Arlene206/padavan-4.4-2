@@ -103,6 +103,35 @@ for marker in (
 ):
     assert marker in capture_macro_compact, marker
 bridge_compact = " ".join(bridge.split())
+# The WAN bridge member, switch programming and later multicast port must all
+# use the selector captured before topology mutation.
+startup_snapshot_read = bridge.index("lan_switch_vlan_nvram_snapshot(")
+wan_member_select = bridge.index("rc_bridge_init_wan_port_uses_vlan(", startup_snapshot_read)
+switch_snapshot_publish = bridge.index(
+    "lan_switch_vlan_snapshot_override = vlan_config_snapshot;", wan_member_select
+)
+switch_vlan_call = bridge.index("switch_config_vlan(1)", switch_snapshot_publish)
+assert startup_snapshot_read < wan_member_select < switch_snapshot_publish < switch_vlan_call
+assert "lan_wan_bridge_mode_status(" not in bridge
+switch_snapshot_apply = function_body(lan, "switch_config_vlan(int first_call)")
+assert "if (lan_switch_vlan_snapshot_override_valid)" in switch_snapshot_apply
+assert "memcpy(vlan_vid, lan_switch_vlan_snapshot_override.vlan_vid" in switch_snapshot_apply
+assert "lan_switch_vlan_snapshot_override_valid = 0;" in switch_snapshot_apply
+mode_publish = bridge_compact.index(
+    "rc_bridge_init_mode_snapshot_publish(&lan_startup_bridge_mode_snapshot"
+)
+assert switch_vlan_call < mode_publish
+startup_mode_take = function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
+startup_mode_take_compact = "".join(startup_mode_take.split())
+mode_take = startup_mode_take_compact.index(
+    "rc_bridge_init_mode_snapshot_take(&lan_startup_bridge_mode_snapshot"
+)
+config_call = startup_mode_take_compact.index("operation_status=config_bridge(is_ap_mode);")
+assert mode_take < startup_mode_take_compact.index("if(!lan_bridge_start_allowed)") < config_call
+assert "lan_bridge_config_mode_override=bridge_mode_override;" in startup_mode_take_compact
+config_bridge_body = function_body(lan, "config_bridge(int is_ap_mode)")
+assert "lan_bridge_config_mode_override_valid" in config_bridge_body
+assert "lan_bridge_config_mode_override" in config_bridge_body
 switch_reconcile = function_body(policy, "rc_bridge_init_switch_phy_reconcile(")
 switch_reconcile_compact = " ".join(switch_reconcile.split())
 assert "status = rc_bridge_init_switch_power_status(power_all, 1);" in switch_reconcile_compact

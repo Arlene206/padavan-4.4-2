@@ -602,6 +602,45 @@ test_wan_bridge_port_selection_fails_closed_on_mode_read_error(void)
 }
 
 static void
+test_startup_bridge_mode_snapshot_is_reused_once(void)
+{
+	rc_bridge_init_mode_snapshot_t snapshot;
+	int bridge_mode = -1;
+	int valid = -1;
+	int uses_vlan = -1;
+
+	rc_bridge_init_mode_snapshot_reset(&snapshot, 0);
+	assert(rc_bridge_init_mode_snapshot_publish(&snapshot, 0, 3, 0) == 0);
+	assert(rc_bridge_init_mode_snapshot_take(&snapshot, 0, 0,
+						 &bridge_mode, &valid) == 0);
+	assert(valid == 1 && bridge_mode == 3);
+	assert(rc_bridge_init_wan_port_uses_vlan(0, bridge_mode, 0,
+						 &uses_vlan) == 0);
+	assert(uses_vlan == 1);
+
+	/* The startup selector is consumed once; later calls must read afresh. */
+	assert(rc_bridge_init_mode_snapshot_take(&snapshot, 0, 0,
+						 &bridge_mode, &valid) == 0);
+	assert(valid == 0 && bridge_mode == 0);
+
+	assert(rc_bridge_init_mode_snapshot_publish(&snapshot, EACCES, 3, 0) == EACCES);
+	assert(snapshot.valid == 0);
+	assert(rc_bridge_init_mode_snapshot_take(&snapshot, 0, 0,
+						 &bridge_mode, &valid) == 0);
+	assert(valid == 0 && bridge_mode == 0);
+
+	assert(rc_bridge_init_mode_snapshot_publish(&snapshot, 0, 8, 0) == EINVAL);
+	assert(snapshot.valid == 0);
+	assert(rc_bridge_init_mode_snapshot_publish(&snapshot, 0, 6, 0) == 0);
+	assert(rc_bridge_init_mode_snapshot_take(&snapshot, 1, 0,
+						 &bridge_mode, &valid) == 0);
+	assert(valid == 0 && bridge_mode == 0);
+	assert(rc_bridge_init_mode_snapshot_take(&snapshot, 2, 0,
+						 &bridge_mode, &valid) == EINVAL);
+	assert(snapshot.valid == 0);
+}
+
+static void
 test_any_bridge_initialization_failure_requires_guest_ap_rollback(void)
 {
 	static const char * const failed_operations[] = {
@@ -1317,6 +1356,7 @@ main(void)
 	test_wireless_config_generation_failure_reaches_bridge_status();
 	test_reload_marker_write_failures_are_reported_and_aggregated();
 	test_wan_bridge_port_selection_fails_closed_on_mode_read_error();
+	test_startup_bridge_mode_snapshot_is_reused_once();
 	test_any_bridge_initialization_failure_requires_guest_ap_rollback();
 	test_bridge_add_idempotency_requires_confirmed_bridge();
 	test_vlan_topology_rejects_invalid_rules_before_wan_quiesce();

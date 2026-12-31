@@ -154,6 +154,68 @@ rc_bridge_init_wan_port_uses_vlan(int mode_status, int bridge_mode,
 	return 0;
 }
 
+/*
+ * Carry the validated WAN bridge selector from the initial switch VLAN
+ * transaction through the later LAN multicast setup. It is deliberately
+ * one-shot: later independent bridge reconfiguration must take a fresh view.
+ */
+typedef struct {
+	int bridge_mode;
+	int valid;
+} rc_bridge_init_mode_snapshot_t;
+
+static inline void
+rc_bridge_init_mode_snapshot_reset(rc_bridge_init_mode_snapshot_t *snapshot,
+                                   int disabled_mode)
+{
+	if (!snapshot)
+		return;
+	snapshot->bridge_mode = disabled_mode;
+	snapshot->valid = 0;
+}
+
+static inline int
+rc_bridge_init_mode_snapshot_publish(rc_bridge_init_mode_snapshot_t *snapshot,
+                                     int snapshot_status, int bridge_mode,
+                                     int disabled_mode)
+{
+	if (!snapshot)
+		return EINVAL;
+	rc_bridge_init_mode_snapshot_reset(snapshot, disabled_mode);
+	if (snapshot_status != 0)
+		return snapshot_status > 0 ? snapshot_status : EIO;
+	if (bridge_mode < 0 || bridge_mode > 7)
+		return EINVAL;
+	snapshot->bridge_mode = bridge_mode;
+	snapshot->valid = 1;
+	return 0;
+}
+
+static inline int
+rc_bridge_init_mode_snapshot_take(rc_bridge_init_mode_snapshot_t *snapshot,
+                                  int is_ap_mode, int disabled_mode,
+                                  int *bridge_mode, int *valid)
+{
+	if (!snapshot || !bridge_mode || !valid)
+		return EINVAL;
+	*bridge_mode = disabled_mode;
+	*valid = 0;
+	if (is_ap_mode != 0 && is_ap_mode != 1) {
+		rc_bridge_init_mode_snapshot_reset(snapshot, disabled_mode);
+		return EINVAL;
+	}
+	if (!is_ap_mode && snapshot->valid) {
+		if (snapshot->bridge_mode < 0 || snapshot->bridge_mode > 7) {
+			rc_bridge_init_mode_snapshot_reset(snapshot, disabled_mode);
+			return EINVAL;
+		}
+		*bridge_mode = snapshot->bridge_mode;
+		*valid = 1;
+	}
+	rc_bridge_init_mode_snapshot_reset(snapshot, disabled_mode);
+	return 0;
+}
+
 /* An existing bridge is success only when a kernel bridge-port query confirms it. */
 static inline int
 rc_bridge_init_add_bridge_result(int add_status, int add_errno,

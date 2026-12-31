@@ -72,6 +72,23 @@
 
 static char udhcpc_lan_state[16] = {0};
 
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+typedef struct {
+	int bridge_mode;
+	int bwan_isolation;
+	int is_vlan_filter;
+	int vlan_vid[SWAPI_VLAN_RULE_NUM];
+	int vlan_pri[SWAPI_VLAN_RULE_NUM];
+	int vlan_tag[SWAPI_VLAN_RULE_NUM];
+} lan_switch_vlan_config_snapshot_t;
+
+static lan_switch_vlan_config_snapshot_t lan_switch_vlan_snapshot_override;
+static int lan_switch_vlan_snapshot_override_valid;
+static rc_bridge_init_mode_snapshot_t lan_startup_bridge_mode_snapshot;
+static int lan_bridge_config_mode_override;
+static int lan_bridge_config_mode_override_valid;
+#endif
+
 /* start_lan() must not re-enable a bridge whose required topology failed. */
 static int lan_bridge_start_allowed;
 static int lan_bridge_start_block_status = EIO;
@@ -153,21 +170,6 @@ lan_nvram_get_match_status(const char *param_name, const char *expected,
 		stored_value = "";
 	return rc_wan_nvram_match_status(0, stored_value, expected, matches);
 }
-
-static int
-lan_wan_bridge_mode_status(int *bridge_mode)
-{
-	int configured_mode = 0;
-	int status;
-
-	if (!bridge_mode)
-		return EINVAL;
-	status = lan_nvram_get_int_status("wan_stb_x", &configured_mode);
-	return rc_wan_nvram_int_range_status(status, configured_mode, 0, 7,
-					     SWAPI_WAN_BRIDGE_DISABLE,
-					     bridge_mode);
-}
-
 
 /*
  * Read switch VLAN settings from one NVRAM generation. These helpers use the
@@ -783,6 +785,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	int wan_bridge_mode = SWAPI_WAN_BRIDGE_DISABLE;
 	int wan_port_uses_vlan = 0;
+	lan_switch_vlan_config_snapshot_t vlan_config_snapshot;
+	int vlan_config_snapshot_valid = 0;
 #endif
 #if !defined(USE_RT3352_MII)
 	int rt_mode_x = 0;
@@ -795,6 +799,12 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	char lan_hwaddr[24];
 
 	rc_bridge_init_status_reset(&bridge_status);
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	rc_bridge_init_mode_snapshot_reset(
+		&lan_startup_bridge_mode_snapshot, SWAPI_WAN_BRIDGE_DISABLE);
+	lan_switch_vlan_snapshot_override_valid = 0;
+	lan_bridge_config_mode_override_valid = 0;
+#endif
 	lan_bridge_start_allowed = 0;
 	lan_bridge_start_block_status = EIO;
 	lan_interface_start_status = EIO;
@@ -803,19 +813,29 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	/*
-	 * The router-mode bridge member depends on wan_stb_x. The legacy getter
-	 * maps a failed checked read to DISABLE, which can attach eth2 instead of
-	 * eth2.1. Resolve it before touching the switch or network interfaces.
+	 * The WAN bridge member and switch VLAN rules must come from the same
+	 * checked NVRAM generation. Reusing this snapshot prevents eth2/eth2.1
+	 * selection from racing a later wan_stb_x read in switch_config_vlan().
 	 */
 	if (!is_ap_mode) {
-		operation_status = lan_wan_bridge_mode_status(&wan_bridge_mode);
+		operation_status = lan_switch_vlan_nvram_snapshot(
+			&vlan_config_snapshot.bridge_mode,
+			&vlan_config_snapshot.bwan_isolation,
+			&vlan_config_snapshot.is_vlan_filter,
+			vlan_config_snapshot.vlan_vid,
+			vlan_config_snapshot.vlan_pri,
+			vlan_config_snapshot.vlan_tag);
+		if (operation_status == 0) {
+			vlan_config_snapshot_valid = 1;
+			wan_bridge_mode = vlan_config_snapshot.bridge_mode;
+		}
 		operation_status = rc_bridge_init_wan_port_uses_vlan(
 			operation_status, wan_bridge_mode, SWAPI_WAN_BRIDGE_DISABLE,
 			&wan_port_uses_vlan);
 		if (operation_status != 0) {
 			errno = operation_status > 0 ? operation_status : EIO;
 			logmessage(LOGNAME,
-				   "cannot select LAN bridge WAN member before bridge setup (status=%d)",
+				   "cannot select LAN bridge WAN member from the checked switch VLAN snapshot (status=%d)",
 				   operation_status);
 			rc_service_lifecycle_restore_errno(operation_status);
 			return operation_status;
@@ -872,8 +892,17 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 
 	if (!is_ap_mode)
 	{
-		/* set switch bridge mode and vlan isolation */
+		/* Set bridge mode and VLAN rules from the preflight generation. */
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+		if (vlan_config_snapshot_valid) {
+			lan_switch_vlan_snapshot_override = vlan_config_snapshot;
+			lan_switch_vlan_snapshot_override_valid = 1;
+		}
+#endif
 		RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(1));
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+		lan_switch_vlan_snapshot_override_valid = 0;
+#endif
 		switch_config_status = rc_first_service_start_status(
 			switch_config_status, operation_status);
 		rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);
@@ -1409,6 +1438,19 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		rc_bridge_init_bridge_up_block_status_after_guest_rollback(
 			bridge_required_status, bridge_wait_status,
 			guest_rollback_status);
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	if (lan_bridge_start_block_status == 0 && !is_ap_mode &&
+	    vlan_config_snapshot_valid) {
+		operation_status = rc_bridge_init_mode_snapshot_publish(
+			&lan_startup_bridge_mode_snapshot, 0,
+			vlan_config_snapshot.bridge_mode, SWAPI_WAN_BRIDGE_DISABLE);
+		if (operation_status != 0) {
+			lan_bridge_start_block_status = operation_status;
+			rc_bridge_init_record(&bridge_status,
+				"cache startup WAN bridge selector", operation_status);
+		}
+	}
+#endif
 	if (lan_bridge_start_block_status == 0) {
 		lan_bridge_start_allowed = 1;
 		RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(IFNAME_BR, IFUP, NULL, NULL));
@@ -1449,7 +1491,9 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 static int
 lan_bridge_multicast_nvram_snapshot(int is_ap_mode, int *igmp_snoop,
                                     int *wired_m2u, int *mr_enable,
-                                    int *igmp_static_port, int *bridge_mode)
+                                    int *igmp_static_port, int *bridge_mode,
+                                    int bridge_mode_override_valid,
+                                    int bridge_mode_override)
 {
 	struct nvram_transaction transaction;
 	int status, end_status;
@@ -1462,6 +1506,8 @@ lan_bridge_multicast_nvram_snapshot(int is_ap_mode, int *igmp_snoop,
 	*bridge_mode = SWAPI_WAN_BRIDGE_DISABLE;
 #else
 	(void)bridge_mode;
+	(void)bridge_mode_override_valid;
+	(void)bridge_mode_override;
 #endif
 	*mr_enable = 0;
 	*igmp_static_port = -1;
@@ -1484,9 +1530,17 @@ lan_bridge_multicast_nvram_snapshot(int is_ap_mode, int *igmp_snoop,
 		status = lan_nvram_snapshot_int_status(
 			&transaction, "ether_uport", igmp_static_port);
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
-	if (status == 0 && !is_ap_mode)
-		status = lan_wan_bridge_mode_snapshot_status(
-			&transaction, bridge_mode);
+	if (status == 0 && !is_ap_mode) {
+		if (bridge_mode_override_valid) {
+			if (bridge_mode_override < 0 || bridge_mode_override > 7)
+				status = EINVAL;
+			else
+				*bridge_mode = bridge_mode_override;
+		} else {
+			status = lan_wan_bridge_mode_snapshot_status(
+				&transaction, bridge_mode);
+		}
+	}
 #endif
 
 	errno = 0;
@@ -1528,11 +1582,17 @@ config_bridge(int is_ap_mode)
         is_ap_mode, &igmp_snoop, &wired_m2u, &mr_enable,
         &igmp_static_port,
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
-        &bridge_mode
+        &bridge_mode,
+        lan_bridge_config_mode_override_valid,
+        lan_bridge_config_mode_override
 #else
-        NULL
+        NULL,
+        0, 0
 #endif
     );
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+    lan_bridge_config_mode_override_valid = 0;
+#endif
     if (status != 0) {
         logmessage(LOGNAME,
                    "cannot read LAN bridge multicast configuration from one NVRAM snapshot (status=%d)",
@@ -1713,15 +1773,31 @@ switch_config_vlan(int first_call)
 	int vlan_pri[SWAPI_VLAN_RULE_NUM] = {0};
 	int vlan_tag[SWAPI_VLAN_RULE_NUM] = {0};
 	unsigned int vrule;
-	status = lan_switch_vlan_nvram_snapshot(
-		&bridge_mode, &bwan_isolation, &is_vlan_filter,
-		vlan_vid, vlan_pri, vlan_tag);
-	if (status != 0) {
-		logmessage(LOGNAME,
-			   "switch VLAN configuration aborted because its NVRAM snapshot is incomplete (status=%d)",
-			   status);
-		errno = status;
-		return status;
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	if (lan_switch_vlan_snapshot_override_valid) {
+		lan_switch_vlan_snapshot_override_valid = 0;
+		bridge_mode = lan_switch_vlan_snapshot_override.bridge_mode;
+		bwan_isolation = lan_switch_vlan_snapshot_override.bwan_isolation;
+		is_vlan_filter = lan_switch_vlan_snapshot_override.is_vlan_filter;
+		memcpy(vlan_vid, lan_switch_vlan_snapshot_override.vlan_vid,
+		       sizeof(vlan_vid));
+		memcpy(vlan_pri, lan_switch_vlan_snapshot_override.vlan_pri,
+		       sizeof(vlan_pri));
+		memcpy(vlan_tag, lan_switch_vlan_snapshot_override.vlan_tag,
+		       sizeof(vlan_tag));
+	} else
+#endif
+	{
+		status = lan_switch_vlan_nvram_snapshot(
+			&bridge_mode, &bwan_isolation, &is_vlan_filter,
+			vlan_vid, vlan_pri, vlan_tag);
+		if (status != 0) {
+			logmessage(LOGNAME,
+				   "switch VLAN configuration aborted because its NVRAM snapshot is incomplete (status=%d)",
+				   status);
+			errno = status;
+			return status;
+		}
 	}
 	if (is_vlan_filter) {
 #if defined(USE_MTK_ESW)
@@ -2516,10 +2592,30 @@ start_lan(int is_ap_mode, int do_wait)
 	int metadata_status = 0;
 	int lan_proto_dhcp = 0;
 	int lan_proto_status;
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	int bridge_mode_override = SWAPI_WAN_BRIDGE_DISABLE;
+	int bridge_mode_override_valid = 0;
+#endif
 #if defined (USE_IPV6)
 	int ipv6_type, ipv6_type_status;
 #endif
 
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	operation_status = rc_bridge_init_mode_snapshot_take(
+		&lan_startup_bridge_mode_snapshot, is_ap_mode,
+		SWAPI_WAN_BRIDGE_DISABLE,
+		&bridge_mode_override, &bridge_mode_override_valid);
+	if (operation_status != 0) {
+		lan_bridge_start_allowed = 0;
+		lan_bridge_start_block_status = operation_status;
+		lan_interface_start_status = operation_status;
+		errno = operation_status;
+		logmessage(LOGNAME,
+			   "cannot consume startup WAN bridge selector snapshot (status=%d)",
+			   operation_status);
+		return operation_status;
+	}
+#endif
 	/* Until this attempt configures br0, dependent LAN services stay blocked. */
 	lan_interface_start_status = EIO;
 	if (!lan_bridge_start_allowed) {
@@ -2734,7 +2830,14 @@ start_lan(int is_ap_mode, int do_wait)
 #endif
 
 	errno = 0;
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	lan_bridge_config_mode_override = bridge_mode_override;
+	lan_bridge_config_mode_override_valid = bridge_mode_override_valid;
+#endif
 	operation_status = config_bridge(is_ap_mode);
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	lan_bridge_config_mode_override_valid = 0;
+#endif
 	rc_service_start_record_first_failure(
 		&start_status, &start_errno, operation_status, errno);
 	if (start_status != 0)

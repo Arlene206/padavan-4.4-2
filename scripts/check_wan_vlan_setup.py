@@ -603,8 +603,11 @@ require(snapshot_call < snapshot_error < snapshot_return < first_apply,
         "LAN bridge NVRAM snapshot failures must abort before bridge configuration")
 require("lan_wan_bridge_mode_snapshot_status(&transaction,bridge_mode)" in bridge_snapshot_compact and
         "get_wan_bridge_mode()" not in bridge_snapshot_code and
-        "lan_wan_bridge_mode_status(&bridge_mode)" not in config_bridge_code,
-        "GMAC2 LAN bridge port selection must use checked WAN bridge mode from the same snapshot")
+        "lan_wan_bridge_mode_status(&bridge_mode)" not in config_bridge_code and
+        "bridge_mode_override_valid" in bridge_snapshot_code and
+        "if(status==0&&!is_ap_mode){if(bridge_mode_override_valid)" in bridge_snapshot_compact and
+        "lan_bridge_config_mode_override_valid" in config_bridge_code,
+        "GMAC2 LAN bridge multicast must reuse the startup switch VLAN snapshot selector instead of rereading wan_stb_x")
 for old_read in ('nvram_get_int("ether_igmp")','nvram_get_int("ether_m2u")',
                  'nvram_get_int("ether_uport")','nvram_match("mr_enable_x", "1")',
                  'lan_nvram_get_int_status("ether_igmp"', 'lan_nvram_get_int_status("ether_m2u"',
