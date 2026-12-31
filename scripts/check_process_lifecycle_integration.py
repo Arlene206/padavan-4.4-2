@@ -850,7 +850,8 @@ interface_snapshot = udpxy_start.index("wan_ifname_copy(validated_wan_ifname,")
 interface_fail_closed = udpxy_start.index("if (interface_status != 0)")
 assert "return interface_status;" in udpxy_start
 assert disabled_gate < listener_gate < interface_snapshot < interface_fail_closed < process_preflight
-assert "msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port)" in udpxy_start
+assert "msd_lite_config_publish(" in udpxy_start
+assert "src_conf, msd_lite_conf, validated_wan_ifname, port" in udpxy_start
 assert '"-m", validated_wan_ifname' in udpxy_start
 udpxy_launch = udpxy_start.index('launch_status = eval("/usr/sbin/udpxy"')
 assert interface_fail_closed < udpxy_launch
@@ -862,8 +863,8 @@ assert "process_state == PROCESS_PRESENCE_UNKNOWN" in udpxy_start
 assert "process_state != PROCESS_PRESENCE_ABSENT" in udpxy_start
 assert 'launch_status = eval("/usr/bin/msd_lite"' in udpxy_start
 assert 'launch_status = eval("/usr/sbin/udpxy"' in udpxy_start
-# Both firmware variants must publish the persisted endpoint selector through
-# the checked helper before either daemon-specific configuration or launch.
+# Both firmware variants publish the persisted endpoint selector through
+# the checked helper after configuration and a final runtime authorization check.
 marker_publish = c_function_body(
     net_source, "iptv_proxy_msd_lite_marker_publish(int is_msd_lite)"
 )
@@ -883,10 +884,15 @@ assert ("#ifdefined(APP_MSD_LITE)"
         "#endif") in udpxy_start_compact
 assert "if (marker_status != 0)" in udpxy_start
 assert "cannot publish IPTV proxy daemon type marker; refusing startup" in udpxy_start
+config_publish_call = udpxy_start.index("msd_lite_config_publish(")
+final_listener_gate = udpxy_start.rindex(
+    'services_protected_listener_start_status("UDPXY")'
+)
 marker_publish_call = udpxy_start.index("iptv_proxy_msd_lite_marker_publish(1)")
-assert marker_publish_call < udpxy_start.index("msd_lite_config_publish(")
+assert config_publish_call < final_listener_gate < marker_publish_call
 assert marker_publish_call < udpxy_start.index('eval("/usr/bin/msd_lite"')
 assert marker_publish_call < udpxy_start.index('eval("/usr/sbin/udpxy"')
+assert final_listener_gate < udpxy_start.index("launch_status = eval(")
 udpxy_eval_call = udpxy_start.index("launch_status = eval(")
 udpxy_eval_normalize = udpxy_start.index(
     "launch_status = rc_service_eval_failure_errno(launch_status, errno);"
@@ -899,7 +905,7 @@ assert "launch_status = iptv_proxy_confirm_started(process_name, launch_status);
 assert '"%s launch/readiness failed (status=%d errno=%d)"' in udpxy_start
 assert udpxy_start.count("if (launch_status != 0)") == 1
 preflight = udpxy_start.index("iptv_proxy_process_presence((void *)process_name, &scan_error)")
-assert preflight < udpxy_start.index("msd_lite_config_publish(")
+assert preflight < config_publish_call < final_listener_gate
 assert preflight < udpxy_start.index('eval("/usr/bin/msd_lite"')
 assert preflight < udpxy_start.index('eval("/usr/sbin/udpxy"')
 assert "return launch_status;" in udpxy_start
