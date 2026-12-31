@@ -4443,8 +4443,10 @@ init_router(void)
 	init_gpio_leds_buttons();
 
 	{
+		int nvram_commit_status;
+
 		errno = 0;
-		int nvram_commit_status = rc_nvram_commit_if_needed(
+		nvram_commit_status = rc_nvram_commit_if_needed(
 			nvram_need_commit, &rc_nvram_ops, NULL);
 
 		if (nvram_commit_status < 0) {
@@ -4460,8 +4462,10 @@ init_router(void)
 	rwfs_mount_status = mount_rwfs_partition();
 
 	{
+		int wireless_config_status;
+
 		errno = 0;
-		int wireless_config_status = gen_ralink_config_2g(0);
+		wireless_config_status = gen_ralink_config_2g(0);
 
 		if (wireless_config_status < 0) {
 			int wireless_config_errno = rc_service_start_status_errno(
@@ -4474,8 +4478,10 @@ init_router(void)
 	}
 #if BOARD_HAS_5G_RADIO
 	{
+		int wireless_config_status;
+
 		errno = 0;
-		int wireless_config_status = gen_ralink_config_5g(0);
+		wireless_config_status = gen_ralink_config_5g(0);
 
 		if (wireless_config_status < 0) {
 			int wireless_config_errno = rc_service_start_status_errno(

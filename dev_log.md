@@ -1,3 +1,9 @@
+## 2026-12-30 — Keep isolated errno resets GNU89 declaration-safe
+
+- Parent main SHA: `5985d0d9e18a11f1771e8cb5b87ff16429c77b13`. Follow-up review found that the errno-reset lines for the defaults commit and wireless configuration calls preceded their block-local declarations. Moved the declarations to the top of each GNU89 block and left `errno = 0` directly before the operation assignment, avoiding mixed declaration/statement ordering while preserving the isolated errno snapshot.
+- The source-contract reset-order checks are unchanged and still require immediate adjacency to each call. This is a source compatibility correction; no compiler PASS is claimed until Actions run.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Isolate errno before mandatory router setup operations
 
 - Parent main SHA: `462a8677007f8bc5cec436b2835a36f1149456d1` (retaining the intervening WAN0 boot errno fix at `462a8677007f8bc5cec436b2835a36f1149456d1`). Added clean errno boundaries before legacy migration, factory EEPROM publication, NVRAM defaults commit, both wireless configuration writers, and checked router-mode NVRAM publication. Without clearing errno, a successful earlier stage could leave a stale positive value that gets mistaken for a later raw `-1` failure's cause.
