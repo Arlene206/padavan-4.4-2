@@ -1,3 +1,10 @@
+## 2026-12-31 — latest continuation: repair UDPXY snapshot CI contracts
+
+- Current main before this correction: `e82ef8b6e635d21996de0fda9754a78cb0b25094`. The new transactional launch snapshot test compiled and ran in the WAN-route job; its first CI failure was the Python source checker looking for a whitespace-free call while the C invocation includes a space after the opening parenthesis. A second lifecycle checker still expected the UDPXY NVRAM key names inside `start_udpxy_locked()`, although they correctly moved into the new snapshot policy helper.
+- Corrected both checker contracts to assert the transaction snapshot ordering and inspect the new policy header. Added the snapshot helper and regression test to Process lifecycle push/PR path filters so future changes trigger the contract job.
+- Exact-head WAN-route #52971006976 and WAN teardown #52971006455 failed solely in those obsolete checker assertions; their preceding C policy tests passed. Process lifecycle #52971006511 was still running at the last poll. Workflow-size guard #52971006998 passed. The latest exact-head Actions after this checker-only fix must be checked before treating the slice as complete.
+- Next implementation task remains XUPnPD's mixed-generation NVRAM config read: combine `xupnpd_enable_x`, `lan_ipaddr_t`, `udpxy_enable_x`, and `xupnpd_udpxy` into one checked transaction before building the paired Lua config. Frozen backup remains unchanged; router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: keep UDPXY launch settings in one NVRAM generation
 
 - Parent main SHA: `c7cf5e649defc1d6442b08697167e55147cb619e`. Exact-head push Actions for that SHA: 11/11 completed PASS, including DNSMasq lifecycle #52968706969 and AI handoff #52968706824. The parent DNSMasq combined IPv4/IPv6 startup snapshot checker is now verified. On parent SHA `5c4541bcfebf048ab43c69be80ce60cc911dbf4d`, XY-C1 #52968418013 and Wireless DBDC #52968417990 were still in progress at last poll; both are independent of this host/source slice.

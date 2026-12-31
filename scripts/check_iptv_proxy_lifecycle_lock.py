@@ -10,6 +10,7 @@ SERVICES = (RC / "services.c").read_text()
 RC_H = (RC / "rc.h").read_text()
 LOCK = (RC / "iptv_proxy_lifecycle_lock.h").read_text()
 IPTV_POLICY = (RC / "iptv_proxy_nvram_policy.h").read_text()
+UDPXY_SNAPSHOT_POLICY = (RC / "iptv_proxy_udpxy_nvram_snapshot_policy.h").read_text()
 TEST = (RC / "tests/iptv_proxy_lifecycle_lock.c").read_text()
 IPTV_TEST = (RC / "tests/iptv_proxy_nvram_policy.c").read_text()
 RETRY = (RC / "lifecycle_lock_retry_policy.h").read_text()
@@ -236,9 +237,18 @@ udpxy_launch = min(
     index for marker in ('eval("/usr/sbin/udpxy"', 'eval("/usr/bin/msd_lite"')
     if (index := udpxy_start.find(marker)) >= 0
 )
-assert udpxy_gates[0] < udpxy_start.index("iptv_proxy_process_presence(")
-assert udpxy_start.index('"udpxy_clients"') < udpxy_final_gate
-assert udpxy_start.index('"udpxy_renew_period"') < udpxy_final_gate
+udpxy_initial_snapshot = udpxy_start.index(
+    "net_iptv_proxy_udpxy_nvram_snapshot_read("
+)
+udpxy_process_scan = udpxy_start.index("iptv_proxy_process_presence(")
+udpxy_full_snapshot = udpxy_start.index(
+    "net_iptv_proxy_udpxy_nvram_snapshot_read(",
+    udpxy_initial_snapshot + 1,
+)
+assert udpxy_initial_snapshot < udpxy_gates[0] < udpxy_process_scan
+assert udpxy_process_scan < udpxy_full_snapshot < udpxy_final_gate
+for marker in ('"udpxy_enable_x"', '"udpxy_clients"', '"udpxy_renew_period"'):
+    assert marker in UDPXY_SNAPSHOT_POLICY, marker
 assert (
     "msd_lite_config_publish(" not in udpxy_start
     or udpxy_start.index("msd_lite_config_publish(") < udpxy_final_gate

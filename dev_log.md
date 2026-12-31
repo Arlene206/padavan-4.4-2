@@ -1,3 +1,9 @@
+## 2026-12-31 — correct snapshot-aware CI source contracts
+
+- UDPXY snapshot production code and its new ASan/UBSan unit test were added in `e82ef8b6e635d21996de0fda9754a78cb0b25094`. Exact-head WAN-route #52971006976 failed at `scripts/check_udpxy_startup.py` because its compact-source assertion omitted the space after the snapshot call's opening parenthesis. WAN teardown #52971006455 then failed because `check_iptv_proxy_lifecycle_lock.py` still searched for `udpxy_clients` and `udpxy_renew_period` in the daemon function after those keys moved into the policy helper. The Process lifecycle workflow was still in progress at last check.
+- Updated both checkers to assert initial and full snapshot ordering, source key ownership in the helper, and the final pre-launch gate. Added the new policy and regression test to Process lifecycle push/PR filters.
+- Exact-head Actions to inspect for this correction: WAN-route, WAN teardown, Process lifecycle, and Workflow File Size Guard. No test or CI pass is inferred from static editing alone.
+
 ## 2026-12-31 — snapshot UDPXY enable/launch NVRAM values atomically
 
 - Parent main SHA: `c7cf5e649defc1d6442b08697167e55147cb619e`; the DNSMasq combined-startup-snapshot checker fix passed all 11 exact-head push workflows (#52968706969 DNSMasq lifecycle, #52968706824 AI handoff among them). Parent XY-C1 #52968418013 and Wireless DBDC #52968417990 were still running when last checked; they are unrelated to this slice.

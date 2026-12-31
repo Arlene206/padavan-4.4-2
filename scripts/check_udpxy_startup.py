@@ -251,11 +251,11 @@ for marker in (
     assert marker in snapshot_test, marker
 startup_compact = " ".join(startup.split())
 initial_snapshot = startup_compact.index(
-    "net_iptv_proxy_udpxy_nvram_snapshot_read(&launch_snapshot, 0)"
+    "net_iptv_proxy_udpxy_nvram_snapshot_read( &launch_snapshot, 0)"
 )
 process_scan = startup_compact.index("iptv_proxy_process_presence((void *)process_name, &scan_error)")
 full_snapshot = startup_compact.index(
-    "net_iptv_proxy_udpxy_nvram_snapshot_read(&launch_snapshot, 1)"
+    "net_iptv_proxy_udpxy_nvram_snapshot_read( &launch_snapshot, 1)"
 )
 clients_normalize = startup_compact.index('snprintf(udpxy_clients, sizeof(udpxy_clients), "%u"')
 refresh_normalize = startup_compact.index('snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u"')
