@@ -1,3 +1,9 @@
+## 2026-12-31 — align Process lifecycle checker with WAN bridge selector result API
+
+- Parent main: `31c638cf10cf77372fed82579f7a11e5be83225f`. Exact-head Process lifecycle run #53021012909 failed in its final LAN/WAN integration checker with `ValueError: substring not found`: the assertion still searched for `switch_config_vlan(0)`, while `full_restart_wan_with_start_status()` correctly uses `switch_config_vlan_with_result(0, &switch_bridge_mode)` and forwards the selector to `config_soft_bridge_lan()`.
+- Updated the workflow contract to require the result-returning API and verify selector forwarding/order. Product C source is unchanged. Exact replacement-SHA Process validation is required; no local checkout or local Python execution is available/claimed.
+- On parent 31c638: WAN route #53021012984, WAN teardown #53021012479 and AI handoff #53021012917 PASS; Process #53021012909 FAIL; XY-C1 #53021012828 and Wireless DBDC #53021012798 were IN_PROGRESS. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — restore WAN bridge IPv6 sysctl state on rollback
 
 - Exact main parent: a7783208d5c2bef0960e1f047c7c0191ee1cd9b7. WAN route Actions #53020176070 and AI handoff #53020176090 both PASS after the compact LAN rollback locator correction; all 10 push-triggered workflows on a778 completed successfully.
