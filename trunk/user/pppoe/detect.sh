@@ -433,6 +433,24 @@ while :; do
 	fi
 done
 
+MWAN_CLEANUP_ONLY=0
+[ "${1:-}" != "--cleanup-only" ] || MWAN_CLEANUP_ONLY=1
+if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then
+	for cmd in iptables iptables-save ip awk; do
+		command -v "$cmd" >/dev/null 2>&1 || mwan_die 127 "required command not found: $cmd"
+	done
+
+	# Rollback runs after PPPD has stopped and callback generations are fenced.
+	# Remove exact owner-tagged policy state even if NVRAM or br0 is unreadable.
+	mwan_log "cleaning owned PPPoE-MWAN route and firewall state after failed launch"
+	mwan_flush_iptables mangle
+	mwan_flush_iptables nat
+	mwan_cleanup_orphan_policy_tables
+	mwan_cleanup_policy_routes
+	mwan_run ip route flush cache
+	exit "$MWAN_STATUS"
+fi
+
 for cmd in nvram ifconfig iptables iptables-save ip awk; do
 	command -v "$cmd" >/dev/null 2>&1 || mwan_die 127 "required command not found: $cmd"
 done

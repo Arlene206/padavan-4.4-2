@@ -1288,22 +1288,44 @@ static int
 ppp_wan_multiwan_start_rollback_stop(void *context)
 {
 	char *services[] = { "pppd", NULL };
-	int stop_status, cleanup_status, cleanup_errno;
+	int stop_status, route_cleanup_status, route_cleanup_errno;
+	int cleanup_status, cleanup_errno;
 
 	(void)context;
 	stop_status = kill_services(services, 5, 1);
 	if (stop_status != 0)
 		return stop_status;
 
+	/*
+	 * The callback generation was fenced already, so stale ip-down hooks for
+	 * partial PPP sessions are intentionally ignored. Remove their owner-tagged
+	 * route/firewall state explicitly before deleting macvlans and credentials.
+	 */
+	errno = 0;
+	route_cleanup_status = eval("/usr/bin/detect.sh", "--cleanup-only");
+	route_cleanup_errno = rc_service_eval_failure_errno(
+		route_cleanup_status, errno);
+	if (route_cleanup_errno != 0)
+		logmessage(LOGNAME,
+			   "Multi-WAN route/firewall cleanup failed (wait_status=%d, errno=%d)",
+			   route_cleanup_status, route_cleanup_errno);
+
 	/* Keep secrets and macvlans until every partial PPP daemon has stopped. */
 	errno = 0;
 	cleanup_status = eval(
 		"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup");
 	cleanup_errno = rc_service_eval_failure_errno(cleanup_status, errno);
-	if (cleanup_errno != 0) {
+	if (cleanup_errno != 0)
 		logmessage(LOGNAME,
-			   "Multi-WAN cleanup command failed (wait_status=%d, errno=%d)",
+			   "Multi-WAN macvlan/credential cleanup failed (wait_status=%d, errno=%d)",
 			   cleanup_status, cleanup_errno);
+
+	/* Attempt both independent cleanups, but retain the first failure. */
+	if (route_cleanup_errno != 0) {
+		errno = route_cleanup_errno;
+		return route_cleanup_errno;
+	}
+	if (cleanup_errno != 0) {
 		errno = cleanup_errno;
 		return cleanup_errno;
 	}

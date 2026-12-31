@@ -1,3 +1,8 @@
+## 2026-12-31 — clean stale PPPoE-MWAN policy on failed multi-WAN startup
+
+- After rollback fences callback generations, old ip-down hooks are rejected; prior rollback stopped PPPD and removed macvlans/credentials but missed owner-tagged routes/firewall installed by a fast partial peer. Added locked `detect.sh --cleanup-only` and invoke it after successful PPPD stop, before interface cleanup, bypassing NVRAM/br0 reads and preserving unrelated routes/rules.
+- Added state-isolation regression and source order contract. No local test/C build is claimed; exact-SHA Actions are the validation gate.
+
 ## 2026-12-31 — align HTTPD Samba header source contract with WINS renderer split
 
 - Exact-head HTTPD security run #52979397871 failed in an inline source assertion because it anchored workgroup/NetBIOS safety checks at the public wrapper after WINS renderer extraction. Updated the contract to anchor at `write_smb_conf_header_with_wins_enabled()` and independently require the ABI wrapper to follow it. Production behavior unchanged.

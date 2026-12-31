@@ -771,6 +771,11 @@ fence_call = mwan_rollback_function.index(
 fence_check = mwan_rollback_function.index("if (fence_status != 0)")
 stop_check = mwan_rollback_function.index("else if (stop_status != 0)")
 stop_call = mwan_stop.index("kill_services(services, 5, 1)")
+route_cleanup_eval = mwan_stop.index("route_cleanup_status = eval(")
+route_cleanup_detector = mwan_stop.index(
+    '"/usr/bin/detect.sh", "--cleanup-only"',
+    route_cleanup_eval,
+)
 cleanup_eval = mwan_stop.index("cleanup_status = eval(")
 cleanup_interfaces = mwan_stop.index(
     '"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup"',
@@ -787,7 +792,7 @@ require(
 )
 require(
     fence_call < fence_check < stop_check
-    and stop_call < cleanup_eval < cleanup_interfaces
+    and stop_call < route_cleanup_eval < route_cleanup_detector < cleanup_eval < cleanup_interfaces
     and rollback_call < restore_errno
     and "ppp_wan_multiwan_start_rollback_fence" in mwan_rollback_function
     and "ppp_wan_multiwan_start_rollback_stop" in mwan_rollback_function
@@ -795,6 +800,22 @@ require(
     and "launch_mode->multiwan_enabled" in launch_failure[mwan_gate_start:mwan_gate_open]
     and "if (stop_status != 0)" in mwan_stop,
     "partial multi-WAN launch failure must fence callbacks, stop PPPD, then clean macvlans only after stop succeeds",
+)
+require(
+    'MWAN_CLEANUP_ONLY=0' in DETECT
+    and '[ "${1:-}" != "--cleanup-only" ] || MWAN_CLEANUP_ONLY=1' in DETECT
+    and 'if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then' in DETECT
+    and "mwan_cleanup_orphan_policy_tables" in DETECT
+    and "mwan_cleanup_policy_routes" in DETECT
+    and 'exit "$MWAN_STATUS"' in DETECT,
+    "detector cleanup-only mode must reuse exact-owner route/firewall cleanup before normal NVRAM/bridge validation",
+)
+require(
+    'bash "$SCRIPT" --cleanup-only' in DETECT_TEST
+    and 'export FAIL_NVRAM=pppoe_num FAIL_BR0=1' in DETECT_TEST
+    and "cleanup-only mode removed an unrelated policy rule" in DETECT_TEST
+    and "cleanup-only mode removed an unrelated route table" in DETECT_TEST,
+    "cleanup-only regression must bypass failed config reads without deleting unrelated routes",
 )
 require(
     "ppp_wan_session_generation_change(NULL)" not in mwan_rollback

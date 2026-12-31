@@ -184,6 +184,7 @@ chmod +x "$BIN"/*
 export PATH="$BIN:$PATH" LOG LOGGER_LOG LOCK PWNED SLEEP_LOG RULES ROUTES PPP0_CALLS MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
 reset() { /bin/rm -f "$LOCK" "$LOG" "$LOGGER_LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$LOCK.recovery" "$SYS_NET"; : > "$LOG"; : > "$LOGGER_LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_IP_EXTRA FAIL_CLEANUP FAIL_RECOVERY_RMDIR INTERRUPT_REAP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
+run_cleanup_only() { set +e; bash "$SCRIPT" --cleanup-only; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
 	if grep -Eq '^iptables[[:space:]]+-t[[:space:]]+(mangle|nat)[[:space:]]+(-D|-A)([[:space:]]|$)' "$LOG"; then
@@ -565,3 +566,21 @@ awk -F '\t' '$1 == "iptables" && $2 == "-t" && $3 == "mangle" && $4 == "-A" && $
 echo 'PPPoE-MWAN limits every managed mangle PREROUTING classifier to br0 ingress: PASS'
 echo 'PPPoE-MWAN cleanup deletes only rules with the exact owner comment: PASS'
 
+
+# Callback generation fencing makes late ip-down hooks stale. Failed-start
+# rollback must still remove exact owned policy without current config reads.
+reset
+printf '21 210\n77 777\n' > "$RULES"
+printf '210 198.51.100.2 ppp0\n777 203.0.113.1 ppp1\n' > "$ROUTES"
+export FAIL_NVRAM=pppoe_num FAIL_BR0=1
+run_cleanup_only
+[ "$RC" = 0 ] || fail "cleanup-only mode depended on invalid PPP/NVRAM/bridge config (status $RC)"
+! grep -Fxq '21 210' "$RULES" || fail "cleanup-only mode retained the owned PPPoE-MWAN fwmark rule"
+grep -Fxq '77 777' "$RULES" || fail "cleanup-only mode removed an unrelated policy rule"
+! grep -Eq '^210[[:space:]]' "$ROUTES" || fail "cleanup-only mode retained the owned PPPoE-MWAN route table"
+grep -Eq '^777[[:space:]]' "$ROUTES" || fail "cleanup-only mode removed an unrelated route table"
+grep -Fq $'iptables\t-t\tmangle\t-D\tPREROUTING\t-i\tbr0\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-j\tACCEPT' "$LOG" || fail "cleanup-only mode skipped owned mangle rule removal"
+grep -Fq $'iptables\t-t\tnat\t-D\tPOSTROUTING\t-o\tppp2\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-j\tFULLCONENAT' "$LOG" || fail "cleanup-only mode skipped owned NAT rule removal"
+grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail "cleanup-only mode skipped route-cache refresh"
+[ ! -e "$LOCK" ] || fail "cleanup-only mode leaked detector lock"
+echo 'PPPoE-MWAN failed-start rollback cleans owned policy without NVRAM/bridge preflight: PASS'

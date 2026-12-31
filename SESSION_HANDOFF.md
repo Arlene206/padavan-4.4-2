@@ -1,9 +1,10 @@
-## 2026-12-31 — latest continuation: fix Samba header checker after WINS renderer extraction
+## 2026-12-31 — latest continuation: clean owned PPPoE-MWAN policy after failed launch
 
-- Main parent SHA: `8b7236aa8275201879b727c09082f4fd078a1d73`. Exact-head HTTPD security run #52979397871 failed only in its inline Samba share source contract: it located the public `write_smb_conf_header(FILE *)` wrapper, but the workgroup/NetBIOS safety guards now correctly live in `write_smb_conf_header_with_wins_enabled(FILE *, int)`, extracted for the WINS single-snapshot fix. Updated the source contract to anchor on the renderer and separately assert that the ABI wrapper remains after it. This is a stale CI assertion, not a production runtime failure.
-- Exact SHA `8b7236aa8275201879b727c09082f4fd078a1d73`: AI handoff PASS; MiniUPnP options parser, NFQUEUE, UDP receive, SSDP search header, select bounds, network/lease safety, 802.1X and LLTD lifecycle PASS. Process fail-closed #52979397812 was still IN_PROGRESS at the last poll.
-- Exact first action: check this correction's Actions, especially HTTPD security and Process inventory/lifecycle fail-closed. Repair any concrete remaining log failure, then continue PPPoE-MWAN partial-start rollback review.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local compile, firmware build or router L3/L4 claim.
+- Main parent SHA: `a6f7a9f735b1f9894197ce7aab2680e9dbbbad14`. Confirmed rollback gap: after a multi-WAN launch failure, C fences callback generations, stops partial PPPD, then removes macvlans/credentials. Because stale ip-down callbacks are correctly ignored after fencing, previously connected partial peers could leave their tagged firewall rules, fwmark selectors and private route tables behind.
+- Added `detect.sh --cleanup-only`, using the detector's owner-checked lock and exact-tag/exact-table cleanup without requiring current NVRAM, br0 or PPP inventory. RC rollback invokes it after successful PPPD stop and before link/secret cleanup, attempts both cleanup phases, and preserves the first error.
+- Added a regression with invalid `pppoe_num`/br0 proving owned policy is removed while foreign rules/tables survive, plus C/source contracts for fence → stop → route/firewall cleanup → link/secret cleanup.
+- Exact first action: inspect this commit's PPPoE-MWAN lifecycle and XY-C1 firmware Actions; fix only a log-backed failure. Poll HTTPD security #52979397871 follow-up and Process fail-closed #52979397812 descendants. Prior current-head MiniUPnP, LLTD, 802.1X and AI handoff suites passed on `8b7236aa8275201879b727c09082f4fd078a1d73`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. No local shell/C execution, firmware/TRX build or router L3/L4 claim.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 
