@@ -525,14 +525,52 @@ assert "stop_errno, unlock_errno" in SOURCE
 callback_body = function_body(SOURCE, "int dhcp6c_main(")
 callback_compact = "".join(callback_body.split())
 assert "intdns_status,dns_errno,settings_status,lan_addr_status,unlock_errno;" in callback_compact
-# Both early-exit branches also own the callback lock. Cover all four
-# unlock paths, including stale-generation and non-DHCPv6 callbacks.
+# The poison read failure, stale-generation, non-DHCPv6, settings snapshot,
+# and final callback paths capture unlock errno. The persistent-poison branch
+# has its own explicit unlock-failure diagnostic.
 assert callback_compact.count(
     "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;"
-) == 4
+) == 5
+assert callback_compact.count(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);"
+) == 6
 
+poison_read = callback_compact.index(
+    "if(dhcp6c_callback_session_lock_is_poisoned("
+)
+poison_argument = callback_compact.index("&callback_lock_poisoned", poison_read)
+poison_read_unlock = callback_compact.index(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);", poison_read
+)
+poison_read_errno = callback_compact.index(
+    "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;",
+    poison_read_unlock,
+)
+poison_read_primary = callback_compact.index(
+    "errno=dhcp6c_callback_primary_errno(saved_errno,unlock_errno);",
+    poison_read_errno,
+)
+poison_read_return = callback_compact.index("return-1;", poison_read_primary)
+poison_gate = callback_compact.index("if(callback_lock_poisoned){", poison_read_return)
+poison_unlock = callback_compact.index(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);", poison_gate
+)
+poison_unlock_failure = callback_compact.index(
+    "if(unlock_status!=0){", poison_unlock
+)
+poison_unlock_errno = callback_compact.index(
+    "unlock_errno=errno>0?errno:EIO;", poison_unlock_failure
+)
+poison_unlock_return = callback_compact.index("return-1;", poison_unlock_errno)
+poison_ignored_return = callback_compact.index("return0;", poison_unlock_return)
 stale_generation = callback_compact.index(
     "if(!dhcp6c_callback_generation_matches("
+)
+assert (
+    poison_read < poison_argument < poison_read_unlock < poison_read_errno
+    < poison_read_primary < poison_read_return < poison_gate < poison_unlock
+    < poison_unlock_failure < poison_unlock_errno < poison_unlock_return
+    < poison_ignored_return < stale_generation
 )
 stale_unlock = callback_compact.index(
     "unlock_status=dhcp6c_callback_session_unlock(callback_fd);",

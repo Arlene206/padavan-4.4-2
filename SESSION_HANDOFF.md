@@ -1,14 +1,14 @@
 ## Current repository state
 
-## Latest checkpoint — 2026-12-31 DHCPv6 callback poison persistence
+## Latest checkpoint — DHCPv6 persistent-marker integration correction
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent/live `main` before this atomic change: `981b61f04f8035432ea4f37ee2d3da1a3f1ab75a`; resulting code SHA is recorded as `THIS COMMIT` in this handoff and must be resolved from live `main` by the next GPT.
+- Repository: `Arlene206/padavan-4.4-2`. Parent/live `main` before the correction is `10bdc22c891b959a23cf973a209da65a2a39f7a0`; resulting corrected source SHA is recorded as `THIS COMMIT` and must be resolved from live `main` by the next GPT.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. One-time startup recovery and protocol/handoff restore have already been completed. Do not repeat broad audits.
 - Concrete defect: `dhcp6c_callback_session_advance()` previously retained the stable sidecar lock descriptor and set process-local poison only when generation publication and fallback unlink both failed. PPP `ipv6-up/down` invoke one-shot rc applets. When such an applet exited, the kernel released its fcntl lock and its static poison flag disappeared, while the previous generation token could remain on disk. A delayed DHCPv6 callback in a later process could acquire the lock and still validate that stale generation.
 - Fix: persist poison on the stable lock inode using its `S_ISUID` mode bit; set and fsync it before a short-lived owner can exit, preserve it when a later process normalizes lock permissions, and check it after acquiring the lock but before callback generation validation or side effects. A future service owner can clear it only after publishing a fresh generation or successfully removing the old token. If the marker cannot be persisted, the owner keeps the lock and retries rather than releasing the only barrier.
 - Changed paths: `trunk/user/rc/src/dhcp6c_callback_generation_policy.h`, `trunk/user/rc/src/tests/dhcp6c_callback_generation.c`, `trunk/user/rc/src/net_wan6.c`, `.github/workflows/wan-dhcp-callback-stability.yml`, plus this handoff and `dev_log.md`.
 - Exact-base validation: AI handoff contract #52895452729 PASS on parent `981b61f04f8035432ea4f37ee2d3da1a3f1ab75a`. Older source `7dca3a6df241cad5e7d86f29c060399325771268` has its IPv6 service, WAN route, WAN DHCP, process, PPP security, NVRAM, HTTPD/AP and both XY-C1/DBDC firmware workflows PASS. These are historical evidence, not tests of this new marker change.
-- New DHCPv6 marker regression is added to the existing GNU89 `-Wall -Wextra -Werror` ASan/UBSan workflow; it has not yet run on the resulting SHA at handoff creation. No local C compilation is claimed. Poll the exact new commit before claiming PASS.
+- First exact-source run #52896546298 exposed one stale integration assertion: `scripts/check_dhcp6c_start_presence.py` still expected four callback unlock errno captures after the new persistent-marker read failure branch added a fifth. The source patch also contained a duplicated local declaration, found during review before the compile step. Both are corrected in this commit; the WAN DHCP callback workflow must be rerun on this exact SHA. No local C compilation or physical-router result is claimed.
 
 ## Prior production fix — PPP IPv6 teardown
 
@@ -36,13 +36,13 @@ Still pending when last polled:
 
 ## Active task
 
-Validate the persistent DHCPv6 poison marker on the exact commit SHA via the WAN DHCP callback Actions workflow. On failure, read the failed job log and correct the cause; on pending, continue independent DHCPv6 start/stop recovery review. Then inspect the start preflight with a persistent poison marker across ABSENT/RUNNING/UNKNOWN process-presence outcomes: a failed preflight must leave poison intact, a successful stop/start must advance the generation and clear it, and the persisted IPv6 interface owner must remain available for teardown. Do not repeat PPP option, PPPoE-MWAN, prior WAN route ownership, or PPP IPv6 teardown work.
+Validate this corrective commit through the WAN DHCP callback and all other exact-SHA Actions. The first run failed only at the stale source-contract count; the duplicate local declaration was also removed before compiling again. If the next run fails, inspect the exact failed step/log and correct it. When Actions pass, continue DHCPv6 start-preflight recovery checks with a poison marker present: RUNNING/UNKNOWN preflight must leave poison intact, while a proven-absent client followed by generation publication must clear it. Confirm persisted IPv6 interface ownership remains available to teardown.
 
 ## Exact first action for the next GPT
 
 1. Read live `main` once and confirm frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat startup recovery.
-2. Poll the new commit's `wan-dhcp-callback-stability` Actions run and any other runs attached to its exact SHA. The new persistent-poison process-exit regression is not yet validated.
-3. If those checks are pending, continue the DHCPv6 start-preflight recovery review described above; if any fail, inspect its exact job log and fix the defect before proceeding.
+2. Poll the WAN DHCP callback run and all other Actions for the corrected source SHA. Confirm the GNU89/ASan/UBSan regression actually ran.
+3. Continue the DHCPv6 start-preflight poison recovery review while unrelated exact-SHA checks are pending; fix any failed check before moving on.
 
 ## Mandatory handoff checkpoint
 

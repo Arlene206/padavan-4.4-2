@@ -2701,7 +2701,6 @@ int dhcp6c_main(int argc, char **argv)
 	int callback_fd, unlock_status, callback_status = 0, saved_errno = 0;
 	int dns_status, dns_errno, settings_status, lan_addr_status, unlock_errno;
 	int callback_lock_poisoned;
-	int callback_lock_poisoned;
 	int dns_refresh_pending = 0;
 	unsigned long generation;
 	char *dns6_new;
