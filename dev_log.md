@@ -1,3 +1,15 @@
+## 2026-12-31 — Reject non-unicast PPP IPCP WAN endpoints
+
+- Production parent: `c7eeb05926f126eb1073b329cf5309f68241c372`.
+- Source commit: `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7` (`fix(ppp): reject non-unicast IPCP WAN endpoints`).
+- Root cause: `ppp_wan_ipup_apply_address()` previously accepted any canonical nonzero IPv4 literal for local and peer IPCP endpoints. Because these values are installed on the WAN interface and published to NVRAM before route setup, class-zero, loopback, multicast and class-E addresses could become live WAN endpoints.
+- Fix: require `wan_ipv4_literal_is_usable_unicast()` for both local and remote IPCP addresses. This reuses the existing shared WAN endpoint contract and preserves private/link-local unicast.
+- Regression: test both local and peer positions for `0.1.2.3`, `127.0.0.1`, `224.0.0.1`, `240.0.0.1`, and `255.255.255.255`; each must return `EINVAL` without applying or publishing. Add a positive link-local case.
+- Workflow contract updated to require the unicast guard and all regression vectors. Exact-source WAN DHCP callback run #52919387239 PASS; the PPP IPv4 callback publication compile/run step passed. The whole WAN DHCP callback job succeeded.
+- Additional exact-source Actions: HTTPD #52919387173, Process inventory #52919387180, workflow-size #52919387226, AP/router #52919387188, and AI handoff #52919387248 PASS. XY-C1 #52919387179, Wireless DBDC #52919387121, and NVRAM audit #52919387238 remained IN_PROGRESS at log time.
+- No local build, XY-C1 Build/TRX/artifact result, MIPS runtime or hardware/router test is claimed. No change to the frozen backup branch.
+- Next source task: continue PPPoE-MWAN/multi-WAN review from this committed baseline, without reopening the now-fixed IPCP validation slice.
+
 ## 2026-12-31 — Reconcile Process Actions and continue Firewall/NAT source audit
 
 - Parent `main` SHA: `b449a6c82704f5d6653349dce502726d2c9d003c`; resulting commit: THIS COMMIT (continuity-only).

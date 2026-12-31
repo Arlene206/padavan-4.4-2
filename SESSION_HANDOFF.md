@@ -1,23 +1,27 @@
-## Latest session handoff — 2026-12-31
+## Latest session handoff — 2026-12-31 (PPP IPCP endpoint validation)
 
-- Live development branch: `main`, parent SHA before this checkpoint: `b449a6c82704f5d6653349dce502726d2c9d003c`.
-- Exact push-triggered Actions for `b449a6c82704f5d6653349dce502726d2c9d003c`: 12 run(s); all 12 completed SUCCESS. The Process inventory/lifecycle run #52917306206 also completed SUCCESS. No workflow result is inferred from a different SHA.
-- Latest production/process integration correction: `b449a6c82704f5d6653349dce502726d2c9d003c` updates `scripts/check_process_lifecycle_integration.py` to match the already-correct interface-scoped DHCP RELEASE/termination path in `stop_wan_locked()`. It requires WAN and IPTV argv[2] interface scoping, the deconfig grace period, correct teardown order, and rejects obsolete name-only calls. This was checker-only; no production source changed in that commit.
-- Main Actions detail:
-- MiniUPnP options parser whitespace and pointer safety #52917306241: completed/success
-- Service lifecycle ESRCH race regression #52917306277: completed/success
-- MiniUPnP UDP datagram receive framing regression #52917306294: completed/success
-- MiniUPnP SSDP M-SEARCH header bounds regression #52917306198: completed/success
-- LLTD daemon lifecycle stability regression #52917306231: completed/success
-- MiniUPnP select descriptor bounds regression #52917306295: completed/success
-- AI handoff documentation contract #52917306209: completed/success
-- MiniUPnP NFQUEUE SSDP packet framing regression #52917306244: completed/success
-- 802.1x event-loop, descriptor and RADIUS safety #52917306329: completed/success
-- MiniUPnP network and lease text input safety #52917306341: completed/success
-- HTTPD Authentication and Security Regression #52917306228: completed/success
-- Process inventory and lifecycle fail-closed regression #52917306206: completed/success
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (expected immutable SHA: `72f4f157a084f8184b9597ca5bf334b8080e5807`). Do not modify it. PR #1 remains closed/unmerged.
-- No working local checkout or target build was available. Do not claim local compilation, firmware/TRX/artifact, or router/hardware validation.
+- Live development branch: `main`; latest source commit: `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7` (parent `c7eeb05926f126eb1073b329cf5309f68241c372`).
+- Confirmed defect fixed: PPPD IPCP `IPLOCAL` / `IPREMOTE` values were checked only for IPv4 syntax/nonzero, then configured on the WAN interface and published to NVRAM. This admitted class-zero, loopback, multicast and class-E literals. `ppp_wan_ipup_apply_address()` now requires `wan_ipv4_literal_is_usable_unicast()` for both endpoints before any interface or NVRAM side effect. Private and link-local unicast remain valid.
+- Regression adds invalid endpoint cases for `0.1.2.3`, `127.0.0.1`, `224.0.0.1`, `240.0.0.1`, and `255.255.255.255` in both local and peer positions, verifies no callback side effects, and confirms link-local IPCP values remain accepted.
+- Exact-source WAN DHCP Actions run #52919387239 completed SUCCESS. Its “Compile and run PPP IPv4 callback publication regression” step completed SUCCESS; the entire `wan-dhcp-callback` job completed SUCCESS. The workflow also completed all its later PPP callback, DHCPv6 and LAN DHCP checks.
+- Other exact-source Actions at this checkpoint: HTTPD #52919387173 PASS; Process inventory #52919387180 PASS; workflow-size #52919387226 PASS; AP/router #52919387188 PASS; AI handoff contract #52919387248 PASS. XY-C1 #52919387179, Wireless DBDC #52919387121, and NVRAM audit #52919387238 were still IN_PROGRESS. No failure was observed. Recheck these exact SHA runs before making any L3 claim.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
+- No local checkout was available. Do not claim local C compilation, firmware/TRX/artifact validation, MIPS runtime, or router/hardware testing. The C regression was compiled and run by the exact-source GitHub Actions job above.
+
+## Current source task / next actions
+
+1. Poll the three still-running exact-source Actions listed above. Investigate any genuine FAIL by its own job logs; do not treat PENDING as failure or infer results from another SHA.
+2. Continue the partial PPPoE-MWAN / multi-WAN policy-routing slice from the current source. The PPP ip-up trust boundary is now covered; do not re-audit the fixed IPCP endpoint validation. Look for a concrete remaining failure/rollback/identity defect, implement only when evidenced, and add a focused regression.
+3. Keep the current firmware boundary honest: XY-C1 L3 requires successful Build, TRX verification and artifact upload on the same production source SHA. Wireless DBDC and physical-router L4 are separate evidence.
+
+## This session's source commit
+
+- `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`: `fix(ppp): reject non-unicast IPCP WAN endpoints`.
+- Atomic source/test/workflow tree contains exactly:
+  - `trunk/user/rc/src/ppp_wan_ipup_policy.h`
+  - `trunk/user/rc/src/tests/ppp_wan_ipup_policy.c`
+  - `.github/workflows/wan-dhcp-callback-stability.yml`
+- Commit was created from complete blobs/tree and moved `main` with non-force expected-SHA update. No per-file intermediate commits and no backup-branch mutation.
 
 ## Current repository state
 
