@@ -1,4 +1,14 @@
-## Latest session handoff — 2026-12-31 (PPP IPCP endpoint validation)
+## Latest continuation handoff — 2026-12-31 (PPPoE-MWAN audit)
+
+- Current `main` before this documentation checkpoint: `cdce75fcdb4eca4cd2bf42c9140d491e65bfb3f1`; latest production-source commit remains `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`.
+- Exact-source Actions on `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`: WAN DHCP callback #52919387239 PASS (includes compiled and executed PPP IPv4 callback publication regression); NVRAM transaction boundary audit #52919387238 PASS (all 24 job steps); Process inventory #52919387180 PASS; HTTPD #52919387173 PASS; AP/router #52919387188 PASS; workflow-size #52919387226 PASS; AI handoff #52919387248 PASS.
+- Still running at this checkpoint, exact same source SHA: XY-C1 Firmware Validation #52919387179 and Wireless DBDC production cross-build #52919387121. Both were last observed `in_progress`, with no failure recorded. Recheck their exact run IDs; do not infer L3 or DBDC success.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
+- Continued read-only PPPoE-MWAN inspection: `trunk/user/pppoe/detect.sh` owner-tagged process lock/recovery guard, iptables-save rule tokenization and exact comment ownership, reserved policy-table discovery, route flush-before-rule-delete ordering, rollback/retry behavior; `mwan.sh` and `net_ppp.c` private options staging, partial-start rollback/callback fence, 0600/root-owned options/PID-file identity validation, and PPPD start verification. Existing fault-injection tests cover command failures, cleanup retry, stale/orphan tables, PID reuse/live owner, invalid NVRAM and address handling. No additional production defect was confirmed, so no source patch was fabricated.
+- This continuation performed remote source inspection only. No local checkout/runtime is available; no local tests, local C compile, firmware/TRX/MIPS build, or physical-router test was performed. The CI PASS claims above are only the named exact-SHA Actions.
+- First action for the next GPT: recheck XY-C1 #52919387179 and DBDC #52919387121 for source SHA `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`; then continue source review of the PPPoE-MWAN callback/lifecycle interaction and the remaining `mwan.sh` launch/cleanup failure boundaries. Only implement a concrete reproduced or source-proven defect with a focused regression.
+
+## Previous handoff — 2026-12-31 (PPP IPCP endpoint validation)
 
 - Live development branch: `main`; latest source commit: `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7` (parent `c7eeb05926f126eb1073b329cf5309f68241c372`).
 - Confirmed defect fixed: PPPD IPCP `IPLOCAL` / `IPREMOTE` values were checked only for IPv4 syntax/nonzero, then configured on the WAN interface and published to NVRAM. This admitted class-zero, loopback, multicast and class-E literals. `ppp_wan_ipup_apply_address()` now requires `wan_ipv4_literal_is_usable_unicast()` for both endpoints before any interface or NVRAM side effect. Private and link-local unicast remain valid.

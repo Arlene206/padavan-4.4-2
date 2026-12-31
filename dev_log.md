@@ -1,3 +1,12 @@
+## 2026-12-31 — Continue PPPoE-MWAN audit and reconcile NVRAM Actions
+
+- Continuity parent `main`: `cdce75fcdb4eca4cd2bf42c9140d491e65bfb3f1`; production source remains `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`.
+- Rechecked exact-source Actions: NVRAM transaction boundary audit #52919387238 is now completed SUCCESS (24/24 steps, including legacy migration preflight, checked-get CLI, ioctl/close/errno, descriptor CLOEXEC, value-cache erasure, concurrent commit snapshot order, unlocked snapshot and flash rehash/rollback). Earlier exact-source WAN DHCP callback #52919387239, Process inventory #52919387180, HTTPD #52919387173, AP/router #52919387188, workflow-size #52919387226 and AI handoff #52919387248 are PASS.
+- XY-C1 Firmware Validation #52919387179 and Wireless DBDC production cross-build #52919387121 remain `in_progress` at this checkpoint on the same source SHA. No failure observed; recheck before making firmware/DBDC claims.
+- Read-only continuation through PPPoE-MWAN `detect.sh`, `mwan.sh` and RC `net_ppp.c`: verified owner-tagged lock identity/reclamation, bounded wait, exact iptables comment ownership, safe iptables-save tokenization, reserved policy route-table discovery and flush-before-selector-delete, failure-preserving cleanup/retry, staging/permission checks for options.wanN, callback generation fence before partial PPPD termination, PID-file/argv[2] process identity. Existing tests already exercise many rollback and error cases. No new source defect was established; no product code or tests were changed.
+- No local checkout was available, so no standalone shell/C tests or local build were run. Do not conflate Actions jobs with local build or hardware validation. Backup branch remained untouched.
+- Next: poll the two still-running exact-source Actions, then continue the PPPoE-MWAN callback/lifecycle and remaining launch/cleanup failure-boundary review. Change code only for a concrete defect with a focused regression.
+
 ## 2026-12-31 — Reject non-unicast PPP IPCP WAN endpoints
 
 - Production parent: `c7eeb05926f126eb1073b329cf5309f68241c372`.
