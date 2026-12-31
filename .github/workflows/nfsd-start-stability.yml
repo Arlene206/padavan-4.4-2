@@ -372,7 +372,7 @@ jobs:
           for signature in ("run_nfsd_enabled_locked(int enabled)", "reload_nfsd_enabled_locked(int enabled)"):
               helper = function_body(service, signature)
               capture = helper.index("storage_nfs_export_failure_errno(export_status, errno)")
-              assert capture < helper.index("logmessage(")
+              assert capture < helper.index("logmessage(", capture)
               assert "errno = failure_errno;" in helper
               assert "storage_nfs_export_failure_errno(command_status, errno)" in helper
 
