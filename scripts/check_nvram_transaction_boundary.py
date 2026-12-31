@@ -248,8 +248,9 @@ def run() -> int:
                    "NVRAM CLI assignment and checked-get policy: PASS"):
         if marker not in cli_test:
             failures.append("checked-get regression is missing " + marker)
-    if ("Compile and run checked-get NVRAM CLI status regression" not in cli_workflow or
-        "trunk/user/nvram/src/tests/nvram_cli_policy.c" not in cli_workflow):
+    if ("Compile and run checked-get and transactional snapshot NVRAM CLI regression" not in cli_workflow or
+        "trunk/user/nvram/src/tests/nvram_cli_policy.c" not in cli_workflow or
+        '"$RUNNER_TEMP/nvram-cli-policy"' not in cli_workflow):
         failures.append("NVRAM workflow must compile and execute checked-get regression")
 
     # Profile buffers and snapshots contain credentials; every release path
