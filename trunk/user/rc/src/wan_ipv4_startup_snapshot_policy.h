@@ -13,6 +13,7 @@ struct wan_ipv4_startup_snapshot {
 	char ifname[WAN_IPV4_STARTUP_IFNAME_SIZE];
 	int mtu;
 	int pppoe_manual_mode;
+	int auth_mode;
 };
 
 /* Capture the selector, interface and mode-dependent values as one NVRAM generation. */
@@ -27,7 +28,8 @@ wan_ipv4_startup_snapshot_read_with(
 {
 	struct wan_ipv4_startup_snapshot candidate;
 	char proto_name[64], ifname_name[64], mtu_name[64], manual_name[64];
-	char mtu_text[16], manual_text[16];
+	char auth_mode_name[64];
+	char mtu_text[16], manual_text[16], auth_mode_text[16];
 	int length, api_result, saved_errno, status, end_status;
 
 	if (!snapshot)
@@ -56,6 +58,11 @@ wan_ipv4_startup_snapshot_read_with(
 	if (length < 0)
 		return errno > 0 ? errno : EIO;
 	if ((size_t)length >= sizeof(manual_name))
+		return ENAMETOOLONG;
+	length = snprintf(auth_mode_name, sizeof(auth_mode_name), "wan%d_auth_mode", unit);
+	if (length < 0)
+		return errno > 0 ? errno : EIO;
+	if ((size_t)length >= sizeof(auth_mode_name))
 		return ENAMETOOLONG;
 
 	errno = 0;
@@ -86,6 +93,17 @@ wan_ipv4_startup_snapshot_read_with(
 		if (status == 0)
 			status = rc_wan_nvram_parse_int_value(
 				manual_text, &candidate.pppoe_manual_mode);
+	}
+	/* IPoE authentication belongs to the same protocol/interface generation. */
+	if (status == 0 && candidate.ifname[0] &&
+	    (strcmp(candidate.proto, "dhcp") == 0 ||
+	     strcmp(candidate.proto, "static") == 0)) {
+		status = rc_wan_nvram_copy_value(
+			get_value, context, auth_mode_name,
+			auth_mode_text, sizeof(auth_mode_text));
+		if (status == 0)
+			status = rc_wan_nvram_parse_int_value(
+				auth_mode_text, &candidate.auth_mode);
 	}
 
 	errno = 0;

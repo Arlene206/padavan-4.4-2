@@ -42,6 +42,11 @@ assert "wan_ipv4_startup_protocol_parse(" in start
 assert "startup_snapshot.proto" in start and "startup_snapshot.ifname" in start
 assert "wan_mtu = startup_snapshot.mtu;" in start
 assert start.count("startup_snapshot.pppoe_manual_mode") == 2
+assert "wan_auth_mode = startup_snapshot.auth_mode;" in start
+assert 'get_wan_unit_value_int_status(unit,"auth_mode"' not in "".join(start.split())
+assert "candidate.auth_mode" in policy and '"wan%d_auth_mode"' in policy
+assert "test_ipoe_auth_mode_uses_startup_transaction" in test
+assert "test_ipoe_auth_mode_failure_invalidates_startup_tuple" in test
 assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in start
 assert not re.search(r'get_wan_unit_value_copy_status\s*\(\s*unit\s*,\s*"ifname"', start)
 assert not re.search(r'get_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"(?:mtu|pppoe_man)"', start)

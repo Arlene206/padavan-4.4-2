@@ -5310,9 +5310,9 @@ start_wan_internal(int *remote_service_status_out)
 				continue;
 			}
 
-			/* Start eapol authenticator */
-			nvram_status = get_wan_unit_value_int_status(
-				unit, "auth_mode", &wan_auth_mode);
+			/* Start eapol from the protocol/interface startup snapshot. */
+			wan_auth_mode = startup_snapshot.auth_mode;
+			nvram_status = 0;
 			auth_status = nvram_status;
 			if (nvram_status == 0)
 				auth_status = rc_wan_nvram_auth_mode_status(
