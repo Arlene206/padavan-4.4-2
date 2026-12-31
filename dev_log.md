@@ -1,3 +1,9 @@
+## 2026-12-31 (UTC) — continuation status
+
+PPPoE-MWAN ownership patch is NOT present on main at fcdd8d10594dc51216d076399f71c31bf2aee2f0; no source/test commit is claimed. Resume with the bounded macvlan ownership change: ifalias parent marker, secure legacy options-file proof, reserved-name preflight, post-cleanup empty-slot gate, foreign-device preservation, and no-usable-PPP-peer route regression.
+
+Local shell tests not run; hardware/TRX validation not performed. Next: inspect exact-SHA Actions, then address any failure; implement the macvlan ownership slice first if absent.
+
 ## 2026-12-31 — Fix remote VPN revocation checker initialization order
 
 - Parent `3c6671c1e5a5fa06c4de995588ab8921d0ddff5e`; `Firewall Startup Stability Regression` #52943910362 failed at `Verify remote VPN listener runtime authorization and revocation` with Python `NameError: name 'RC_HEADER' is not defined`. The script assigned `HEADER = RC_HEADER.read_text()` before assigning `RC_HEADER`. Replaced it with a direct `(RC / "rc.h").read_text()` and reused `HEADER` for the later prototype check. No production source changed.

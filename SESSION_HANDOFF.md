@@ -1,3 +1,11 @@
+## 2026-12-31 (UTC) — autonomous development handoff
+
+Startup recovery was completed once. `main` is `fcdd8d10594dc51216d076399f71c31bf2aee2f0`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` is `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not move it). Current commit parent: `0ecd9a367802ce0b7d31a57339398c715c01750d`.
+
+PPPoE-MWAN ownership patch is NOT present on main at fcdd8d10594dc51216d076399f71c31bf2aee2f0; no source/test commit is claimed. Resume with the bounded macvlan ownership change: ifalias parent marker, secure legacy options-file proof, reserved-name preflight, post-cleanup empty-slot gate, foreign-device preservation, and no-usable-PPP-peer route regression.
+
+Local shell tests were not executed in this session; do not describe them as passing. Hardware/TRX validation was not performed. Next action: inspect the exact-SHA Actions above; fix any failures before claiming the patch verified. If sourceReady is false, implement the macvlan ownership slice first. Keep changes atomic and update this handoff after the next completed slice.
+
 ## Latest continuation handoff — 2026-12-31 (Fix remote VPN checker initialization; continue PPPoE-MWAN ownership audit)
 
 - Parent `3c6671c1e5a5fa06c4de995588ab8921d0ddff5e`. Exact-head Firewall Startup #52943910362 failed in `scripts/check_firewall_remote_service_revocation.py` before its assertions because `HEADER = RC_HEADER.read_text()` referenced `RC_HEADER` before assignment; the path variable was set on the next line. Fixed by reading `rc.h` directly into `HEADER` and reusing that loaded content for the later prototype assertion. This is a checker-only correction; no production C behavior changes.
