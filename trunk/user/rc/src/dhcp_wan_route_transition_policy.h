@@ -38,13 +38,14 @@ struct dhcp_wan_route_transition_ops {
 };
 
 /*
- * Previous lease metadata is untrusted NVRAM input. Never feed a malformed,
- * loopback, multicast or reserved gateway into route deletion or rollback.
+ * Previous lease metadata may contain inet_aton() aliases from earlier
+ * firmware. Accept them only for route teardown/rollback, while continuing
+ * to reject malformed, loopback, multicast and reserved gateway addresses.
  */
 static inline int
 dhcp_wan_route_transition_old_gateway_is_valid(const char *gateway)
 {
-	return dhcp_lease_ipv4_gateway_is_valid(gateway);
+	return wan_ipv4_legacy_literal_is_usable_unicast(gateway);
 }
 
 /*

@@ -6785,7 +6785,7 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 
 	route_status = dhcp_wan_route_transition_man_gateway_snapshot_status(
 		man_gate, 1,
-		dhcp_wan_manual_endpoint_address_is_valid(man_addr),
+		wan_ipv4_legacy_literal_is_usable_unicast(man_addr),
 		dhcp_lease_netmask_is_valid(man_mask));
 	if (route_status != 0) {
 		status = route_status_accumulate(status, route_status);
@@ -6794,8 +6794,8 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 			   man_ifname, route_status);
 	}
 
-	if (dhcp_lease_ipv4_gateway_is_valid(man_gate)) {
-		if (dhcp_wan_manual_endpoint_address_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
+	if (dhcp_wan_route_transition_old_gateway_is_valid(man_gate)) {
+		if (wan_ipv4_legacy_literal_is_usable_unicast(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
 		    !is_same_subnet(man_gate, man_addr, man_mask)) {
 			route_status = route_del(man_ifname, 2, man_gate, NULL, "255.255.255.255");
 			if (!dhcp_lease_route_delete_is_ok(route_status)) {
@@ -6813,7 +6813,7 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 						   is_man_dns_auto, is_modem_active)) {
 			foreach(word, man_dns, next) {
 				if (resolver_ipv4_nameserver_is_usable(word) && inet_addr(word) != inet_addr(man_gate) &&
-				    dhcp_wan_manual_endpoint_address_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
+				    wan_ipv4_legacy_literal_is_usable_unicast(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
 				    !is_same_subnet(word, man_addr, man_mask)) {
 					route_status = route_del(man_ifname, 2, word, man_gate, "255.255.255.255");
 					if (!dhcp_lease_route_delete_is_ok(route_status)) {
@@ -7563,7 +7563,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 
 	gateway_valid = 0;
 	if (wan_gate_status == 0) {
-		route_status = wan_ipv4_gateway_snapshot_status(wan_gate);
+		route_status = wan_ipv4_legacy_gateway_snapshot_cleanup_status(wan_gate);
 		if (route_status != 0) {
 			status = route_status_accumulate(status, route_status);
 			logmessage(LOGNAME,
@@ -7594,7 +7594,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static,
 		}
 
 		if (ppp_index < 0 && wan_addr_status == 0 && wan_mask_status == 0) {
-			address_valid = dhcp_lease_ipv4_is_valid(wan_addr);
+			address_valid = wan_ipv4_legacy_literal_is_usable_unicast(wan_addr);
 			if (!address_valid) {
 				status = route_status_accumulate(status, EINVAL);
 				logmessage(LOGNAME,
@@ -10379,7 +10379,7 @@ wan_dhcp_restore_old_address(void *opaque)
 	struct wan_dhcp_route_transition_context *context =
 		(struct wan_dhcp_route_transition_context *)opaque;
 
-	if (dhcp_lease_ipv4_is_valid(context->old_ip) &&
+	if (wan_ipv4_legacy_literal_is_usable_unicast(context->old_ip) &&
 	    dhcp_lease_netmask_is_valid(context->old_mask))
 		return wan_dhcp_interface_set(context->interface_context,
 					      context->old_ip, context->old_mask);
@@ -10408,7 +10408,7 @@ wan_dhcp_restore_old_routes(void *opaque)
 	    dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway) :
 	    dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)) {
 		if (context->restore_host_route && context->old_host_route_removed &&
-		    dhcp_lease_ipv4_is_valid(context->old_ip) &&
+		    wan_ipv4_legacy_literal_is_usable_unicast(context->old_ip) &&
 		    dhcp_lease_netmask_is_valid(context->old_mask) &&
 		    !is_same_subnet((char *)context->old_gateway,
 				    (char *)context->old_ip,
@@ -10874,7 +10874,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	 * replacement lease if deleting that inventory fails: restore the old
 	 * interface address and every route, then let udhcpc retry the callback. */
 	remove_old_host_route = dhcp_wan_route_transition_old_gateway_is_valid(old_gateway) &&
-		dhcp_lease_ipv4_is_valid(old_ip) &&
+		wan_ipv4_legacy_literal_is_usable_unicast(old_ip) &&
 		dhcp_lease_netmask_is_valid(old_mask) &&
 		!is_same_subnet(old_gateway, old_ip, old_mask);
 	remove_old_dhcp_routes = is_man || modem_unit_id == 2 ||

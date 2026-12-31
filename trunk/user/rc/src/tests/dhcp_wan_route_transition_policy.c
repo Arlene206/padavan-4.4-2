@@ -136,6 +136,10 @@ test_previous_gateway_cleanup_requires_usable_unicast(void)
 {
 	assert(dhcp_wan_route_transition_old_gateway_is_valid("192.0.2.1"));
 	assert(dhcp_wan_route_transition_old_gateway_is_valid("10.0.0.1"));
+	/* Prior firmware snapshots may use inet_aton() shorthand/octal forms. */
+	assert(dhcp_wan_route_transition_old_gateway_is_valid("192.0.2"));
+	assert(dhcp_wan_route_transition_old_gateway_is_valid(
+		"0300.0000.0002.0001"));
 	assert(!dhcp_wan_route_transition_old_gateway_is_valid(NULL));
 	assert(!dhcp_wan_route_transition_old_gateway_is_valid(""));
 	assert(!dhcp_wan_route_transition_old_gateway_is_valid("0.0.0.0"));
@@ -154,6 +158,8 @@ test_old_gateway_snapshot_requires_empty_or_safe_value(void)
 		"192.0.2.1", 0) == 0);
 	assert(dhcp_wan_route_transition_old_gateway_snapshot_status(
 		"192.0.2.1", 1) == 0);
+	assert(dhcp_wan_route_transition_old_gateway_snapshot_status(
+		"192.0.2", 0) == 0);
 	assert(dhcp_wan_route_transition_old_gateway_snapshot_status(
 		"0.0.0.0", 1) == 0);
 	assert(dhcp_wan_route_transition_old_gateway_snapshot_status(
@@ -181,6 +187,8 @@ test_man_gateway_snapshot_requires_complete_address_tuple(void)
 		"0.0.0.0", 1, 0, 0) == 0);
 	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
 		"192.0.2.1", 1, 1, 1) == 0);
+	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
+		"192.0.2", 1, 1, 1) == 0);
 	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(
 		"192.0.2.1", 0, 1, 1) == 0);
 	assert(dhcp_wan_route_transition_man_gateway_snapshot_status(

@@ -40,6 +40,32 @@ wan_ipv4_literal_is_usable_unicast(const char *text)
 	       wan_ipv4_address_is_usable_unicast(&address);
 }
 
+/*
+ * Previous firmware persisted some IPv4 values using inet_aton() spellings.
+ * Reuse that parser only when removing/restoring old state. The resulting
+ * address must still be usable unicast; new configuration stays canonical.
+ */
+static inline int
+wan_ipv4_legacy_literal_is_usable_unicast(const char *text)
+{
+	struct in_addr address;
+
+	return text && text[0] &&
+	       inet_aton(text, &address) != 0 &&
+	       wan_ipv4_address_is_usable_unicast(&address);
+}
+
+/* Empty and the exact all-zero sentinel denote no separate gateway route. */
+static inline int
+wan_ipv4_legacy_gateway_snapshot_cleanup_status(const char *text)
+{
+	if (!text)
+		return EINVAL;
+	if (!text[0] || strcmp(text, "0.0.0.0") == 0)
+		return 0;
+	return wan_ipv4_legacy_literal_is_usable_unicast(text) ? 0 : EINVAL;
+}
+
 
 /*
  * WAN route snapshots may contain an empty gateway or the all-zero direct

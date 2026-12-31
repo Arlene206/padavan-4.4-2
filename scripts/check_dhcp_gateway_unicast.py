@@ -10,6 +10,8 @@ LAN = (SRC / "net_lan.c").read_text()
 WAN = (SRC / "net_wan.c").read_text()
 NET = (SRC / "net.c").read_text()
 ENDPOINT = (SRC / "wan_ipv4_endpoint_policy.h").read_text()
+ROUTE_TRANSITION_POLICY = (SRC / "dhcp_wan_route_transition_policy.h").read_text()
+ROUTE_TRANSITION_TEST = (SRC / "tests/dhcp_wan_route_transition_policy.c").read_text()
 WAN_INTERFACE_POLICY = (SRC / "dhcp_wan_interface_policy.h").read_text()
 WAN_INTERFACE_TEST = (SRC / "tests/dhcp_wan_interface_policy.c").read_text()
 DHCP_CLIENT = (ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpc.c").read_text()
@@ -119,18 +121,38 @@ def main() -> None:
     # MAN host/DNS gateway route operations must not trust merely
     # syntactically valid but non-unicast static address snapshots.
     assert "man_address_valid=dhcp_wan_manual_endpoint_tuple_is_valid(man_addr,man_mask);" in compact(WAN)
+    legacy_literal = compact(body(ENDPOINT, "wan_ipv4_legacy_literal_is_usable_unicast("))
+    assert "inet_aton(text,&address)!=0" in legacy_literal
+    assert "wan_ipv4_address_is_usable_unicast(&address)" in legacy_literal
+    legacy_snapshot = compact(body(ENDPOINT, "wan_ipv4_legacy_gateway_snapshot_cleanup_status("))
+    assert 'strcmp(text,"0.0.0.0")==0' in legacy_snapshot
+    assert "wan_ipv4_legacy_literal_is_usable_unicast(text)?0:EINVAL" in legacy_snapshot
+    old_gateway = compact(body(ROUTE_TRANSITION_POLICY, "dhcp_wan_route_transition_old_gateway_is_valid("))
+    assert "wan_ipv4_legacy_literal_is_usable_unicast(gateway)" in old_gateway
+    assert '"192.0.2"' in ROUTE_TRANSITION_TEST
+    assert '"0300.0000.0002.0001"' in ROUTE_TRANSITION_TEST
     assert (
-        "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,dhcp_wan_manual_endpoint_address_is_valid(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
+        "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,wan_ipv4_legacy_literal_is_usable_unicast(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
         in compact(WAN)
     )
     assert (
-        "if(dhcp_wan_manual_endpoint_address_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask))"
+        "if(wan_ipv4_legacy_literal_is_usable_unicast(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask))"
         in compact(WAN)
     )
     assert (
-        "dhcp_wan_manual_endpoint_address_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(word,man_addr,man_mask)"
+        "wan_ipv4_legacy_literal_is_usable_unicast(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(word,man_addr,man_mask)"
         in compact(WAN)
     )
+    wan_down = compact(body(WAN, "wan_down_internal(char *wan_ifname, int unit, int is_static,"))
+    assert "wan_ipv4_legacy_gateway_snapshot_cleanup_status(wan_gate)" in wan_down
+    assert "wan_ipv4_legacy_literal_is_usable_unicast(wan_addr)" in wan_down
+    old_address_restore = compact(body(WAN, "wan_dhcp_restore_old_address(void *opaque)"))
+    assert "wan_ipv4_legacy_literal_is_usable_unicast(context->old_ip)" in old_address_restore
+    old_route_restore = compact(body(WAN, "wan_dhcp_restore_old_routes(void *opaque)"))
+    assert "wan_ipv4_legacy_literal_is_usable_unicast(context->old_ip)" in old_route_restore
+    wan_bound = compact(body(WAN, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"))
+    assert "wan_ipv4_legacy_literal_is_usable_unicast(old_ip)" in wan_bound
+    assert "dhcp_lease_ipv4_host_is_valid(lease_ip,lease_netmask)" in wan_bound
 
     wan_bound = compact(body(WAN, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"))
     assert wan_bound.index("dhcp_lease_gateway_option_select(") < wan_bound.index("rc_wan_nvram_copy_snapshot(")

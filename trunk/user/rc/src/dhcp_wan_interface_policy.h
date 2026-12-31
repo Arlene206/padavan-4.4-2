@@ -141,7 +141,7 @@ dhcp_wan_interface_restore_previous(
 	if (!ops || !ops->clear_address || !ops->set_address)
 		return EINVAL;
 
-	if (dhcp_lease_ipv4_is_valid(old_ipaddr) &&
+	if (wan_ipv4_legacy_literal_is_usable_unicast(old_ipaddr) &&
 	    dhcp_lease_netmask_is_valid(old_netmask))
 		return ops->set_address(context, old_ipaddr, old_netmask);
 	return ops->clear_address(context);
@@ -172,7 +172,7 @@ dhcp_wan_interface_apply(const char *old_ipaddr, const char *old_netmask,
 	    (clear_before_set != 0 && clear_before_set != 1))
 		return EINVAL;
 
-	old_address_valid = dhcp_lease_ipv4_is_valid(old_ipaddr) &&
+	old_address_valid = wan_ipv4_legacy_literal_is_usable_unicast(old_ipaddr) &&
 		dhcp_lease_netmask_is_valid(old_netmask);
 
 	if (clear_before_set) {

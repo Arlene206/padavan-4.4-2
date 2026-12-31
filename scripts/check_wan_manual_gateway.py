@@ -293,12 +293,20 @@ def main() -> None:
         "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto);",
         gateway_fallback,
     )
-    host_route_gate = compact_down.index(
-        "dhcp_wan_manual_endpoint_address_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask)",
+    route_gateway_gate = compact_down.index(
+        "if(dhcp_wan_route_transition_old_gateway_is_valid(man_gate))",
         protocol_read,
     )
+    host_route_gate = compact_down.index(
+        "wan_ipv4_legacy_literal_is_usable_unicast(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask)",
+        route_gateway_gate,
+    )
     dns_loop = compact_down.index("foreach(word,man_dns,next)", host_route_gate)
-    assert snapshot_failure < gateway_fallback < protocol_read < host_route_gate < dns_loop
+    assert (
+        "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,wan_ipv4_legacy_literal_is_usable_unicast(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
+        in compact_down
+    )
+    assert snapshot_failure < gateway_fallback < protocol_read < route_gateway_gate < host_route_gate < dns_loop
     assert "cannot read MAN gateway fallback during teardown" in man_down
 
     multicast_stop = compact_down.index(
