@@ -227,7 +227,7 @@ firewall_restart = body(
 )
 firewall_restart_compact = compact(firewall_restart)
 firewall_close = firewall_restart_compact.index(
-    "services_set_vpn_server_runtime_start_allowed(0);"
+    "services_set_upnp_runtime_start_allowed(0);"
 )
 firewall_restore = firewall_restart_compact.index("restart_firewall_rules(&router_mode)")
 firewall_revoke_status = firewall_restart_compact.index(
@@ -247,7 +247,7 @@ assert "if(vpn_revoke_status!=0)errno=vpn_revoke_errno;" in firewall_restart_com
 locked_restart = body(SERVICES_EX, "restart_firewall_locked(void)")
 locked_restart_compact = compact(locked_restart)
 locked_close = locked_restart_compact.index(
-    "services_set_vpn_server_runtime_start_allowed(0);"
+    "services_set_upnp_runtime_start_allowed(0);"
 )
 locked_restore = locked_restart_compact.index("restart_firewall_rules(&router_mode)")
 locked_revoke = locked_restart_compact.index(
