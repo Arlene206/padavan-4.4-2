@@ -66,6 +66,7 @@ printf '123 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 1000\n' > "$
 [ ! -e "$ADBYBY_PROC_ROOT/123" ] || exit 0
 mv "$proc_entry" "$ADBYBY_PROC_ROOT/123"
 STUB
+chmod +x "$tmp/bin/publish-test-proc-entry"
 
 cat > "$tmp/bin/sleep" <<'STUB'
 #!/bin/sh
