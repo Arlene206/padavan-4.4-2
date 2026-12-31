@@ -1,3 +1,12 @@
+## 2026-12-31 — Repair PPPoE-MWAN source-contract drift found in exact-SHA Actions
+
+- Parent `24f5d5b080e629604fe58bca13548253799f7dcf`; this atomic change fixes two CI contract mismatches without changing runtime behavior.
+- `scripts/check_pppoe_mwan_status.py` previously searched for the old required-applet loop ending in `rm; do`, while source preflight correctly includes `stat` for safe legacy options-file metadata validation. Updated the checker anchor to the exact `...rm stat; do` loop.
+- Restored the exact `count reductions cannot orphan` source marker beside the full `macvlan1..macvlan255` cleanup scan. The existing WAN teardown source contract uses it to guard count-reduction cleanup.
+- Parent exact-SHA Actions: PPPoE #52947350139 PASS; WAN DHCP #52947350093 PASS; AI handoff #52947350066 PASS; IPv6 checked-read #52947350163 PASS. WAN route #52947350086 and XY-C1 #52947350338 failed at the stale applet checker anchor; WAN teardown #52947350210 failed at the missing cleanup comment marker. The PPPoE lifecycle step inside the teardown workflow passed before its static contract failed. XY-C1 host checks passed before its source checker failed; cross-build/TRX was skipped.
+- Local tests NOT RUN (no local checkout/runtime). Fresh exact-head Actions are required for this commit. No firmware image/TRX or hardware validation is claimed.
+- Next: inspect exact-head workflows, then complete the partial-start rollback audit and add regression coverage only if existing RC rollback does not cover all post-tag failures.
+
 ## 2026-12-31 — Fix lifecycle mock heredoc separator before CI completion
 
 - Parent 35db3a4734ed18dcb736fe16277a9d704000512b; the immediately preceding source commit is 35db3a4734ed18dcb736fe16277a9d704000512b. Diff review caught a missing newline between the mock ip heredoc terminator and the following mock ifconfig heredoc (MOCKcat). Corrected the separator in trunk/user/pppoe/tests/mwan_lifecycle.sh; no production logic changed.

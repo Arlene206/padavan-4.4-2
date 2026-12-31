@@ -233,6 +233,7 @@ mwan_preflight_reserved_interfaces() {
 	return 0
 }
 
+# The full index scan ensures count reductions cannot orphan old helper links.
 # Scan the full namespace after PPPD shutdown. Remove only exact helper-owned
 # devices; preserve any foreign, non-macvlan, or unverifiable name collision.
 mwan_cleanup_interfaces() {

@@ -171,7 +171,7 @@ require(
 # inputs before C stops the old PPPD set. It must not require RC's deferred
 # /tmp/ppp directory or mutate interfaces/credential files.
 cleanup_mode = MWAN.index('if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then')
-required_tools = MWAN.index("for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do")
+required_tools = MWAN.index("for mwan_command in nvram ip ifconfig cat awk chmod mv rm stat; do")
 pppd_preflight = MWAN.index("if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then")
 config_keys = (
     "pppoesync_enable", "pppoe_num", "vlan_filter", "vlan_vid_cpu",
