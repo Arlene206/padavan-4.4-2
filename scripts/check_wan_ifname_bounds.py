@@ -153,6 +153,18 @@ assert "process_pidfile_signal(" not in renew_body + release_body
 callback_policy = (RC / "dhcp_wan_interface_policy.h").read_text()
 callback_test = (RC / "tests/dhcp_wan_interface_policy.c").read_text()
 assert "dhcp_wan_callback_mode_matches(" in callback_policy
+assert "dhcp_wan_callback_manual_selector_required(" in callback_policy
+assert "test_wan_manual_selector_is_pppoe_only" in callback_test
+assert "test_wan_manual_selector_is_pppoe_only();" in callback_test
+
+manual_selector_helper = callback_policy[
+    callback_policy.index("dhcp_wan_callback_manual_selector_required("):
+    callback_policy.index("\n}", callback_policy.index("dhcp_wan_callback_manual_selector_required("))
+]
+assert 'strcmp(configured_proto, "pppoe") == 0' in manual_selector_helper
+assert 'strcmp(proto_text, "pptp")' not in manual_selector_helper
+assert 'strcmp(proto_text, "l2tp")' not in manual_selector_helper
+
 assert "test_wan_callback_mode_tracks_current_protocol_and_manual_state" in callback_test
 assert "test_wan_callback_mode_tracks_current_protocol_and_manual_state();" in callback_test
 assert "dhcp_wan_callback_interface_matches(" in callback_policy
@@ -164,6 +176,7 @@ identity_start = net_wan.index(
 )
 identity_end = net_wan.index("\n}\n", identity_start) + 2
 identity_body = " ".join(net_wan[identity_start:identity_end].split())
+assert "dhcp_wan_callback_manual_selector_required(proto_text)" in identity_body
 assert "wan_callback_nvram_key(" in identity_body
 assert '"ifname"' in identity_body
 assert '"ifname_t"' in identity_body

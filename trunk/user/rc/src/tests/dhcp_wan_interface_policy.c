@@ -99,6 +99,18 @@ test_iptv_callback_requires_current_dynamic_mode(void)
 }
 
 static void
+test_wan_manual_selector_is_pppoe_only(void)
+{
+	assert(dhcp_wan_callback_manual_selector_required("pppoe"));
+	assert(!dhcp_wan_callback_manual_selector_required("dhcp"));
+	assert(!dhcp_wan_callback_manual_selector_required("pptp"));
+	assert(!dhcp_wan_callback_manual_selector_required("l2tp"));
+	assert(!dhcp_wan_callback_manual_selector_required("static"));
+	assert(!dhcp_wan_callback_manual_selector_required(""));
+	assert(!dhcp_wan_callback_manual_selector_required(NULL));
+}
+
+static void
 test_wan_callback_mode_tracks_current_protocol_and_manual_state(void)
 {
 	assert(dhcp_wan_callback_mode_matches("dhcp", 0, 0, 0));
@@ -582,6 +594,7 @@ main(void)
 	test_dhcp_callback_requires_current_wan_interface_identity();
 	test_iptv_callback_requires_published_interface_identity();
 	test_iptv_callback_requires_current_dynamic_mode();
+	test_wan_manual_selector_is_pppoe_only();
 	test_wan_callback_mode_tracks_current_protocol_and_manual_state();
 	test_restore_previous_valid_address();
 	test_restore_previous_first_lease_clears_interface();

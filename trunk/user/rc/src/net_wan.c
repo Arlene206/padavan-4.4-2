@@ -12685,9 +12685,7 @@ wan_interface_callback_status(const char *callback_ifname, int required_mode)
 	if (status != 0)
 		goto failed;
 
-	if (strcmp(proto_text, "pppoe") == 0 ||
-	    strcmp(proto_text, "pptp") == 0 ||
-	    strcmp(proto_text, "l2tp") == 0) {
+	if (dhcp_wan_callback_manual_selector_required(proto_text)) {
 		status = rc_wan_nvram_parse_int_value(
 			manual_mode_text, &pppoe_manual_mode);
 		if (status != 0)

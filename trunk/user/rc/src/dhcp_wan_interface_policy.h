@@ -51,6 +51,17 @@ dhcp_viptv_callback_mode_matches(int configured_mode, int required_mode)
 }
 
 /*
+ * The pppoe_man selector has no meaning for PPTP/L2TP. A missing legacy
+ * PPPoE-only key must not prevent those protocols' independent MAN checks.
+ */
+static inline int
+dhcp_wan_callback_manual_selector_required(const char *configured_proto)
+{
+	return configured_proto != NULL &&
+		strcmp(configured_proto, "pppoe") == 0;
+}
+
+/*
  * Current WAN protocol and manual underlay mode determine which detached
  * address client is still authorized to publish. Mode 0 is DHCP; mode 1 is
  * ZeroConf. Static IPoE and static MAN settings have no dynamic callback.
