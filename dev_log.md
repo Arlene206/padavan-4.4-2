@@ -1,3 +1,10 @@
+## 2026-12-30 — Revalidate complete service inventory after ESRCH notifications
+
+- Parent main SHA: `65e0b657f6be1802c574e4833dac372f8581b28d`. A failed identity-bound signal with `ESRCH` previously treated an absent captured PID/start-time identity as proof that the service selector was absent. For process-name targets that validation checks only the captured PID; it does not detect a replacement daemon already running under the same name. Notification callers could therefore report success while silently missing the replacement generation.
+- Added a fresh, selector-aware inventory check before accepting ESRCH as benign. Any identity outside the original target snapshot now returns `SERVICE_LIFECYCLE_CHANGED/EAGAIN`; an unknown or malformed inventory remains fail-closed; only a complete inventory with no replacement can confirm absence. PID-file targets retain their authoritative PID-file read path.
+- Added a deterministic notification regression that injects `kill(...)=ESRCH` while a replacement generation is present, plus a CI source contract requiring the full rescan. The GNU89/ASan/UBSan service-lifecycle workflow is the exact-head execution path.
+- No local compilation or firmware/TRX/hardware validation is claimed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Match errno-reset contracts to assignment-call boundaries
 
 - Parent main SHA: `9088ce3b1a75516a721eb4f994df59a7dd35ba42`. Production errno resets are correctly positioned immediately before the operations, but the source contract incorrectly expected the call token to follow the reset without its required assignment lvalue. Updated assertions to allow only the appropriate assignment token between reset and operation; the block-local declarations remain before the reset for GNU89 compatibility.

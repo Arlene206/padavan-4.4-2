@@ -14,6 +14,8 @@ struct fake_service {
 	int stop_on_kill;
 	int term_signal_error;
 	int disappear_on_term_signal;
+	int notification_signal_error;
+	int change_identity_after_notification;
 	int initial_unknown;
 	int scan_error;
 	int unknown_after_term;
@@ -240,6 +242,12 @@ fake_signal(void *opaque, const struct process_identity *identity,
 		} else {
 			context->notification_signals++;
 			context->last_notification_signal = signal_number;
+			if (service->notification_signal_error > 0) {
+				if (service->change_identity_after_notification)
+					service->identity.start_time++;
+				errno = service->notification_signal_error;
+				return -1;
+			}
 		}
 		return 0;
 	}
@@ -1178,6 +1186,30 @@ test_unknown_notification_inventory_sends_zero_signals(void)
 	assert(context.term_signals == 0 && context.kill_signals == 0);
 }
 
+
+static void
+test_esrch_notification_rejects_replacement_generation(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "ntpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "ntpd";
+	service.present = 1;
+	service.notification_signal_error = ESRCH;
+	service.change_identity_after_notification = 1;
+	fake_setup(&context, &service, 1);
+
+	errno = 0;
+	assert(service_lifecycle_notify(names, SIGHUP, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
+	assert(context.notification_signals == 1);
+	assert(context.last_notification_signal == SIGHUP);
+	assert(service.present == 1);
+}
+
 static void
 test_changed_notification_preserves_eagain_after_snapshot_release(void)
 {
@@ -1660,6 +1692,7 @@ main(void)
 	test_identity_bound_notification_preflights_all_targets();
 	test_pidfile_notification_preflights_all_targets();
 	test_unknown_notification_inventory_sends_zero_signals();
+	test_esrch_notification_rejects_replacement_generation();
 	test_changed_notification_preserves_eagain_after_snapshot_release();
 	test_unknown_notification_preserves_inventory_errno();
 	test_unknown_notification_preserves_validation_errno();

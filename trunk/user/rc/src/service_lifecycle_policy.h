@@ -323,6 +323,56 @@ service_lifecycle_target_contains(const struct service_lifecycle_target *target,
 	return 0;
 }
 
+
+/*
+ * kill(2) returning ESRCH proves only that the captured PID could not be
+ * signalled. Recheck the complete selector inventory before treating the
+ * captured generation as gone: a same-name replacement may already exist.
+ */
+static inline enum service_lifecycle_result
+service_lifecycle_confirm_esrch_absence(
+	const struct service_lifecycle_target *target,
+	const struct service_lifecycle_ops *ops, void *context,
+	const struct process_identity *identity)
+{
+	struct process_snapshot current;
+	enum process_presence state;
+	size_t i;
+	int identity_still_present = 0;
+	int saved_errno;
+
+	memset(&current, 0, sizeof(current));
+	state = service_lifecycle_scan_target(target, ops, context, &current);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		saved_errno = current.error > 0 ? current.error :
+			(errno > 0 ? errno : EIO);
+		process_snapshot_release(&current);
+		errno = saved_errno;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+	if (!service_lifecycle_snapshot_matches_presence(state, &current)) {
+		process_snapshot_release(&current);
+		errno = EIO;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+
+	for (i = 0; i < current.count; i++) {
+		if (!service_lifecycle_target_contains(target, &current.items[i])) {
+			process_snapshot_release(&current);
+			errno = EAGAIN;
+			return SERVICE_LIFECYCLE_CHANGED;
+		}
+		if (service_lifecycle_identity_equal(&current.items[i], identity))
+			identity_still_present = 1;
+	}
+
+	saved_errno = identity_still_present ? ESRCH : 0;
+	process_snapshot_release(&current);
+	errno = saved_errno;
+	return identity_still_present ? SERVICE_LIFECYCLE_FAILED :
+		SERVICE_LIFECYCLE_STOPPED;
+}
+
 static inline void
 service_lifecycle_release_targets(struct service_lifecycle_target *targets,
 				  size_t count)
@@ -517,8 +567,14 @@ service_lifecycle_signal_targets(struct service_lifecycle_target *targets,
 						&targets[i], ops, context,
 						&targets[i].initial.items[j]);
 					if (state == PROCESS_PRESENCE_ABSENT) {
-						errno = 0;
-						continue;
+						result = service_lifecycle_confirm_esrch_absence(
+							&targets[i], ops, context,
+							&targets[i].initial.items[j]);
+						if (result == SERVICE_LIFECYCLE_STOPPED) {
+							errno = 0;
+							continue;
+						}
+						goto done;
 					}
 					if (state == PROCESS_PRESENCE_UNKNOWN) {
 						result = SERVICE_LIFECYCLE_UNKNOWN;

@@ -61,6 +61,14 @@ jobs:
           assert "state == PROCESS_PRESENCE_ABSENT" in source
           assert "state == PROCESS_PRESENCE_UNKNOWN" in source
           assert "errno = signal_errno;" in source
+          helper_start = policy.index("service_lifecycle_confirm_esrch_absence(")
+          helper_end = policy.index(
+              "static inline void\nservice_lifecycle_release_targets", helper_start
+          )
+          esrch_helper = policy[helper_start:helper_end]
+          assert "service_lifecycle_scan_target(" in esrch_helper
+          assert "service_lifecycle_target_contains(" in esrch_helper
+          assert "SERVICE_LIFECYCLE_CHANGED" in esrch_helper
           assert "test_esrch_after_signal_race_is_confirmed_absent" in test
           assert "test_esrch_after_signal_race_is_confirmed_absent();" in test
           assert "test_esrch_without_confirmed_exit_remains_failure" in test
@@ -69,6 +77,8 @@ jobs:
           assert "test_esrch_pidfile_target_confirms_process_exit();" in test
           assert "test_esrch_pidfile_recheck_rejects_replacement_generation" in test
           assert "test_esrch_pidfile_recheck_rejects_replacement_generation();" in test
+          assert "test_esrch_notification_rejects_replacement_generation" in test
+          assert "test_esrch_notification_rejects_replacement_generation();" in test
           common_source = Path("trunk/user/rc/src/common_ex.c").read_text()
           inadyn_source = Path("trunk/user/rc/src/services_ex.c").read_text()
           usb_source = Path("trunk/user/rc/src/services_usb.c").read_text()
