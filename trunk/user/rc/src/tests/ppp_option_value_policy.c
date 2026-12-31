@@ -350,6 +350,40 @@ test_custom_text_cannot_override_rc_selected_remote_auth_identity(void)
 }
 
 static void
+test_custom_text_cannot_prime_ipv6_colon_allowance_with_domain_value(void)
+{
+	char out[256];
+	const char *const blocked[] = {
+		"domain ipv6 :auth.attacker.example",
+		"domain=ipv6 :auth.attacker.example",
+		"debug do\\"main\\" ipv6 :auth.attacker.example",
+		"domain \\"ipv6\\" :auth.attacker.example"
+	};
+	size_t i;
+
+	/*
+	 * The unsafe-token scanner permits a colon-bearing token after the ipv6
+	 * option so IPv6CP interface identifiers remain usable. Without reserving
+	 * domain, its free-form argument can be the literal "ipv6"; the following
+	 * colon token is then misclassified as an IPv6CP argument even though pppd
+	 * parses it as IPCP's wildcard IP-address option and copies its hostname
+	 * into remote_name for CHAP secret lookup.
+	 */
+	for (i = 0; i < sizeof(blocked) / sizeof(blocked[0]); ++i) {
+		errno = 0;
+		assert(ppp_option_text_escape(blocked[i], out, sizeof(out)) == -1);
+		assert(errno == EPERM && out[0] == '\\0');
+	}
+
+	/* IPv6CP's actual comma-delimited identifier option remains available. */
+	assert(ppp_option_text_escape("ipv6 ::1", out, sizeof(out)) == 0);
+	assert(ppp_option_text_escape("ipv6 ::1,::2", out, sizeof(out)) == 0);
+	assert(ppp_option_text_escape(
+		"debug # domain ipv6 :auth.attacker.example is inert\\nlcp-echo-interval 15",
+		out, sizeof(out)) == 0);
+}
+
+static void
 test_custom_text_cannot_override_rc_selected_authentication_credentials(void)
 {
 	char out[256];
@@ -962,6 +996,7 @@ main(void)
 	test_custom_text_cannot_load_privileged_plugins();
 	test_custom_text_cannot_load_pap_credentials_from_a_file();
 	test_custom_text_cannot_select_untrusted_chap_secrets_file();
+	test_custom_text_cannot_prime_ipv6_colon_allowance_with_domain_value();
 	test_custom_text_cannot_override_rc_selected_authentication_credentials();
 	test_custom_text_cannot_override_rc_selected_auth_negotiation();
 	test_custom_text_cannot_override_rc_selected_daemon_lifecycle();

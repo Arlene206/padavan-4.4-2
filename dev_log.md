@@ -1,3 +1,11 @@
+## 2026-12-31 — Close domain-value priming of the IPv6 colon exception
+
+- Parent main SHA: `7365de4893d38c078c062e0756cccc1506becc40`; exact PPP option policy #52875194158 PASS and AI handoff docs #52875194164 PASS on this parent.
+- Audit found `domain ipv6 :peer.example` can fool the unsafe-token scanner: `domain` consumes the word `ipv6` as its arbitrary string value, but the scanner marks the next colon token as an allowed IPv6CP argument. PPPD instead resolves it through IPCP's wildcard `IP addresses` handler, which can set `remote_name` and change CHAP secret lookup.
+- Added `domain` to the shared WAN/VPN custom-text denylist; regression covers whitespace, equals, split-quoted and comments, and retains valid `ipv6` identifier options. Workflow asserts the actual PPPD `domain` option declaration and deny rule.
+- Paths: `trunk/user/rc/src/ppp_option_value_policy.h`, `trunk/user/rc/src/tests/ppp_option_value_policy.c`, `.github/workflows/ppp-option-value-policy.yml`, `SESSION_HANDOFF.md`, `dev_log.md`.
+- New exact-head CI pending publication. No local compile, MIPS build, firmware image or router hardware test claimed.
+
 ## 2026-12-31 — Correct C escaping in PPP auth-negotiation regression
 
 - Parent main SHA: `4072f0835701684355d6ede0045e5ffe1e2cf6fa`. Source review caught two-backslash quote fragments, literal backslash-`n`, and a double-backslash NUL character constant in the new regression before accepting its CI result.

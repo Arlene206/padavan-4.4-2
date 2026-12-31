@@ -196,6 +196,9 @@ jobs:
           assert "OPT_PRIO | OPT_PRIV | OPT_STATIC" in pppd_auth
           assert "OPT_PRIO | OPT_STATIC | OPT_HIDE" in pppd_auth
           assert "test_custom_text_cannot_override_rc_selected_authentication_credentials" in ppp_policy_test
+          assert '{ "domain", o_special, (void *)setdomain,' in pppd_options
+          assert 'ppp_option_text_reject_option(out, "domain")' in policy
+          assert "test_custom_text_cannot_prime_ipv6_colon_allowance_with_domain_value" in ppp_policy_test
           auth_policy_options = (
               "auth", "noauth", "require-pap", "+pap", "require-chap", "+chap",
               "require-mschap", "+mschap", "require-mschap-v2", "+mschap-v2",
