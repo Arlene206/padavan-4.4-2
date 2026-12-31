@@ -1,3 +1,12 @@
+## 2026-12-31 — Scope WAN DHCP renew and release notifications by interface
+
+- Beijing time: 2026-12-31 13:53 (UTC+8). Parent `main` SHA: `07d348d55952ac9529309458b647c62dd26cac2b`; resulting commit: THIS COMMIT.
+- Caller inspection found `renew_udhcpc_wan()` and `release_udhcpc_wan()` still used name-only `process_pidfile_signal()`. The link-restored renewal call is reached only after checked WAN configuration reads, but the final PID-file signal itself did not verify that the target `udhcpc` had the configured WAN interface in argv[2].
+- Added one internal WAN signal helper that resolves the checked `wanN_ifname`, validates it, then sends SIGUSR1/SIGUSR2 through `signal_services_with_pidfiles_argv2()`. Both public APIs preserve their signatures and now refuse unknown or foreign-interface PID-file targets; unsupported signal numbers are rejected.
+- Extended `scripts/check_wan_ifname_bounds.py` to require scoped helper usage and reject legacy name-only signalling. Its existing WAN DHCP workflow path filter already includes this checker and `net_wan.c`. The lower-level argv[2] PID-file inventory regression is covered by the Process suite.
+- Exact-head Firewall and WAN teardown Actions for `07d348d55952ac9529309458b647c62dd26cac2b` were queued at this checkpoint. This commit's WAN/Process/Firewall runs must be inspected after publication. No local compile or router test is claimed.
+- Next: verify the exact-SHA WAN and Process regressions; then inspect any remaining PID-file-only service-control call sites that act on interface-bound processes.
+
 ## 2026-12-31 — Align IPTV lifecycle-lock checker with per-interface DHCP teardown
 
 - Beijing time: 2026-12-31 13:52 (UTC+8). Parent `main` SHA: `04d56513d1b634d28f43af828f047fe5b96de960`; resulting commit: THIS COMMIT.

@@ -12765,30 +12765,39 @@ stop_udhcpc_pidfile(const char *path, const char *expected_ifname)
 		NULL, pidfiles, "udhcpc", expected_ifname, 0, 30, 0);
 }
 
-int renew_udhcpc_wan(int unit)
+static int
+signal_udhcpc_wan(int unit, int signal_number)
 {
-	char pidfile[32];
-	int length;
+	char pidfile[32], wan_ifname[16];
+	const char *pidfiles[2];
+	int length, status;
 
+	if (signal_number != SIGUSR1 && signal_number != SIGUSR2) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 	length = snprintf(pidfile, sizeof(pidfile), "/var/run/udhcpc%d.pid", unit);
 	if (length < 0 || length >= (int)sizeof(pidfile)) {
 		errno = ENAMETOOLONG;
 		return -1;
 	}
-	return process_pidfile_signal(pidfile, "udhcpc", SIGUSR1);
+	status = wan_udhcpc_read_expected_ifname(unit, wan_ifname);
+	if (status != 0)
+		return status;
+	pidfiles[0] = pidfile;
+	pidfiles[1] = NULL;
+	return signal_services_with_pidfiles_argv2(
+		pidfiles, "udhcpc", wan_ifname, signal_number);
+}
+
+int renew_udhcpc_wan(int unit)
+{
+	return signal_udhcpc_wan(unit, SIGUSR1);
 }
 
 int release_udhcpc_wan(int unit)
 {
-	char pidfile[32];
-	int length;
-
-	length = snprintf(pidfile, sizeof(pidfile), "/var/run/udhcpc%d.pid", unit);
-	if (length < 0 || length >= (int)sizeof(pidfile)) {
-		errno = ENAMETOOLONG;
-		return -1;
-	}
-	return process_pidfile_signal(pidfile, "udhcpc", SIGUSR2);
+	return signal_udhcpc_wan(unit, SIGUSR2);
 }
 
 int stop_udhcpc_wan(int unit)

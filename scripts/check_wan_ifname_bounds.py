@@ -122,4 +122,24 @@ snapshot_start = policy.index("wan_ifname_snapshot_status(")
 snapshot_end = policy.index("\n}", snapshot_start)
 snapshot = policy[snapshot_start:snapshot_end]
 assert "read_status > 0 ? read_status : EIO" in snapshot
+# WAN DHCP renewal and release must be bound to the same configured
+# interface used by start_udhcpc_wan(), not just a PID-file path/name.
+signal_start = net_wan.index("\nstatic int\nsignal_udhcpc_wan(")
+signal_end = net_wan.index("\nint renew_udhcpc_wan(int unit)", signal_start)
+signal_helper = net_wan[signal_start:signal_end]
+signal_compact = "".join(signal_helper.split())
+assert "wan_udhcpc_read_expected_ifname(unit,wan_ifname)" in signal_compact
+assert "signal_services_with_pidfiles_argv2(" in signal_compact
+assert 'pidfiles,"udhcpc",wan_ifname,signal_number' in signal_compact
+assert 'signal_number!=SIGUSR1&&signal_number!=SIGUSR2' in signal_compact
+assert "process_pidfile_signal(" not in signal_helper
+renew_start = net_wan.index("\nint renew_udhcpc_wan(int unit)")
+release_start = net_wan.index("\nint release_udhcpc_wan(int unit)", renew_start)
+stop_start = net_wan.index("\nint stop_udhcpc_wan(int unit)", release_start)
+renew_body = net_wan[renew_start:release_start]
+release_body = net_wan[release_start:stop_start]
+assert "signal_udhcpc_wan(unit,SIGUSR1)" in "".join(renew_body.split())
+assert "signal_udhcpc_wan(unit,SIGUSR2)" in "".join(release_body.split())
+assert "process_pidfile_signal(" not in renew_body + release_body
+
 print("WAN interface-name bounds and PPPoE configuration/argv contracts: PASS")
