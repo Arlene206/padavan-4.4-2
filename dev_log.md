@@ -1,3 +1,7 @@
+## 2026-12-31 — correct cleanup regression publisher call signature
+
+- DNSMasq lifecycle on the cleanup implementation first failed under `-Werror` because the test call to `dnsmasq_file_publish_pair_with_cleanup_status()` omitted the second destination argument. Added the missing second destination path. The previous fixture-path correction is retained; next commit must be verified by the DNSMasq lifecycle job.
+
 ## 2026-12-31 — correct rollback cleanup regression fixture paths
 
 - Corrected the new pair-publication cleanup test to place backup templates and the mock failure-prefix under the actual temporary directory (not under the common.lua / xupnpd.lua files). This was caught by direct test-source review before treating the prior commit's queued CI as a pass.

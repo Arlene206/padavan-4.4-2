@@ -928,7 +928,7 @@ test_xupnpd_pair_reports_post_commit_backup_cleanup_failure(void)
 	backup_cleanup_failure_calls = 0;
 	assert(dnsmasq_file_publish_pair_with_cleanup_status(
 		first_fp, first_stage, first, first_backup,
-		second_fp, second_stage, second_backup,
+		second_fp, second_stage, second, second_backup,
 		DNSMASQ_FILE_PRESERVE_MODE, &cleanup_status) == 0);
 
 	/* Committed destinations stay successful; stale backup path is surfaced. */

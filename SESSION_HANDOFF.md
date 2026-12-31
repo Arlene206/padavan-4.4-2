@@ -1,3 +1,7 @@
+## 2026-12-31 — correct XUPnPD pair cleanup test call signature
+
+- Exact-head DNSMasq lifecycle for the initial cleanup-regression commit failed at compile time: the new pair publisher test omitted the second destination argument. Added the missing destination path. This is a test harness compile error, not a production helper failure; re-check the new exact SHA before treating the regression as passing.
+
 ## 2026-12-31 — correct rollback-cleanup test path fixture
 
 - Follow-up review caught that the injected post-commit cleanup test built rollback templates beneath the destination filenames instead of the temporary test directory. Corrected both backup templates and the failure-prefix matcher to use the existing temporary directory. The first cleanup commit remains subject to exact-head CI; this fixture correction is committed separately before relying on the result.
