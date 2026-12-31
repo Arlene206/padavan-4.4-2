@@ -1,3 +1,12 @@
+## 2026-12-31 — Cover stale LAN PID-file aliases to live WAN udhcpc instances
+
+- Beijing time: 2026-12-31 13:46 (UTC+8). Parent `main` SHA: `6a83c2d70d617d843acc5b206e385cb70054c1cf`; resulting commit: THIS COMMIT.
+- Extended `test_process_pidfile_argv2_scopes_interface_identity()` with the authority-path collision case: the LAN PID-file path contains the exact PID/start-time generation of a live `udhcpc -i eth3`, but a `br0` lookup must still return ABSENT with cleared errno after the complete two-snapshot recheck. This guards against accidentally treating a foreign-interface process as LAN ownership.
+- Existing adjacent cases continue to require ABSENT for a foreign-interface process with no PID file, UNKNOWN/EAGAIN for an orphaned `br0` process, and RUNNING only for a matching published `br0` PID/start-time identity.
+- The test is part of `.github/workflows/process-lifecycle-regression.yml`; exact-head Process Actions are PENDING until queried. No production source changed and no local compile is claimed.
+- Prior validation: exact Detect Internet run #52910365086 PASS on `6a83c2d70d617d843acc5b206e385cb70054c1cf`; Process integration run #52910279070 PASS on checker descendant `a83161f38e0f6399df4084af34f50fec35e64be7`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Next: inspect exact-head Process run for the new foreign-interface PID-file regression, then continue a distinct P1 caller-backed lifecycle or network-state defect.
+
 ## 2026-12-31 — Align detect-internet LAN DHCP teardown contract with interface-scoped PID identity
 
 - Beijing time: 2026-12-31 13:42 (UTC+8). Parent `main` SHA: `a83161f38e0f6399df4084af34f50fec35e64be7`; resulting commit: THIS COMMIT.

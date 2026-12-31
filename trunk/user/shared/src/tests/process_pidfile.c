@@ -996,6 +996,27 @@ test_process_pidfile_argv2_scopes_interface_identity(void)
 	assert(errno == 0);
 	assert(fake.inventory_scans == 2);
 
+	/*
+	 * A stale LAN PID-file path must not turn a live WAN client into a LAN
+	 * owner, even if the file currently names that exact process generation.
+	 */
+	fd = open(pidfile_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(fd >= 0);
+	length = snprintf(record, sizeof(record), "%ld %llu\n",
+			  (long)fake.process.pid, 98765ULL);
+	assert(length > 0 && (size_t)length < sizeof(record));
+	assert(write(fd, record, (size_t)length) == length);
+	assert(close(fd) == 0);
+	fake.inventory_scans = 0;
+	errno = EINTR;
+	state = process_pidfile_read_identity_argv2_with_ops(
+		pidfile_path, "udhcpc", "br0", &identity,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_ABSENT);
+	assert(errno == 0);
+	assert(fake.inventory_scans == 2);
+	assert(unlink(pidfile_path) == 0);
+
 	/* An orphaned br0 process without the LAN PID file remains UNKNOWN. */
 	fake.inventory_scans = 0;
 	pidfile_identity_fake_process_set_argv(
