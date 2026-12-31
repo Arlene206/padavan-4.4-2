@@ -1,3 +1,11 @@
+## 2026-12-30 — Reconcile PPP, storage fallback CI and firmware-abort restore audit
+
+- PPP ECP-disable aliases remain reserved in shared custom WAN/VPN PPP text; exact PPP option policy #52868226858 PASS. The exact 7f1 DBDC run #52868226672 later completed PASS for both MT7915 and MT7615 board builds.
+- HTTPD checker-only commit `56381d2a5cd61cfa85bec748eb0919c9d4b21e5d` fixes the second duplicate stale assertion for verification-only storage fallback. Exact HTTPD #52869149470 and workflow-size guard #52869149450 PASS; all 10 exact-head push workflows queried for 56381 completed PASS.
+- Audited storage firmware-abort restore implementation and existing host regressions. No concrete defect found in identity checks, fresh pre/post-ADD activity confirmation, independent whole-disk/partition restore, missing snapshot-active partition rejection, or first-error aggregation. The remaining integration gap is to trace every firmware updater caller/abort branch and prove snapshot transfer/consumption exactly once.
+- XY-C1 #52868419489 on descendant `dd859f1ee46d52e57d9a9bb76d33e3a6b0a6d325` was still `in_progress` at last poll; no L3 PASS claimed. No physical-router L4 test performed.
+- Main parent for this handoff-only commit: `56381d2a5cd61cfa85bec748eb0919c9d4b21e5d`.
+
 ## 2026-12-31 — Close the second stale storage fallback checker
 
 - HTTPD #52868754666 on `ff7aa650101b96986199e6365336d846ef607419` passed the updated safe-eject assertion at step 27, then failed at step 30 because a separate storage-swap checker still demanded `umount_all_storage()` invoke `swapoff()` and `umount()`. The same SHA's workflow-size guard #52868754693 found the previous edit 37 bytes over the 486,400-byte limit.
