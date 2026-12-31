@@ -116,6 +116,45 @@ check_caller(
     "if (pppoemwan_status == 0 && pppoemwan_enabled)",
 )
 
+ppp_route_restore = function_body(
+    PPP, "preset_wan_ppp_routes(char *ppp_ifname, int unit)"
+)
+mwan_read = ppp_route_restore.index(
+    "pppoemwan_status = get_nvram_match_checked_status("
+)
+mwan_read_error = ppp_route_restore.index(
+    "if (pppoemwan_status != 0)", mwan_read
+)
+mwan_read_merge = ppp_route_restore.index(
+    "status = route_status_accumulate(status, pppoemwan_status);",
+    mwan_read_error,
+)
+legacy_gate = ppp_route_restore.index(
+    "route_status_legacy_ppp_default_route_add_allowed(",
+    mwan_read_error,
+)
+primary_read = ppp_route_restore.index(
+    'get_wan_unit_value_int_status(unit, "primary", &primary)', legacy_gate
+)
+legacy_add = ppp_route_restore.index(
+    'route_add(ppp_ifname, 1, "0.0.0.0", "0.0.0.0", "0.0.0.0")',
+    primary_read,
+)
+static_restore = ppp_route_restore.index(
+    "add_static_wan_routes(ppp_ifname)", legacy_add
+)
+require(
+    mwan_read < mwan_read_error < mwan_read_merge < legacy_gate
+    < primary_read < legacy_add < static_restore
+    and '"pppoemwan_enable", "1", &pppoemwan_enabled' in
+        ppp_route_restore[mwan_read:mwan_read + 160]
+    and "skipping legacy PPP default-route restoration" in ppp_route_restore
+    and "cannot read PPPoE-MWAN enable setting before restoring PPP routes" in ppp_route_restore
+    and "test_pppoe_mwan_does_not_restore_a_legacy_peer_default_route" in
+        (RC / "tests/route_status_policy.c").read_text(),
+    "PPP-down must not reinstall a legacy default through a disconnected MWAN peer and must still restore independent static routes",
+)
+
 # The read-only mode validates dependencies and all shell-level launch
 # inputs before C stops the old PPPD set. It must not require RC's deferred
 # /tmp/ppp directory or mutate interfaces/credential files.

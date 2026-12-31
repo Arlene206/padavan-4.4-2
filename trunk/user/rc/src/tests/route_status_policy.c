@@ -532,6 +532,17 @@ test_wan_teardown_resolver_and_queue_errno_survive_later_actions(void)
 }
 
 
+
+static void
+test_pppoe_mwan_does_not_restore_a_legacy_peer_default_route(void)
+{
+	assert(route_status_legacy_ppp_default_route_add_allowed(0, 0));
+	assert(!route_status_legacy_ppp_default_route_add_allowed(0, 1));
+	assert(!route_status_legacy_ppp_default_route_add_allowed(EIO, 0));
+	assert(!route_status_legacy_ppp_default_route_add_allowed(EACCES, 1));
+	puts("PPPoE-MWAN shared default-route ownership policy: PASS");
+}
+
 int
 main(void)
 {
@@ -557,6 +568,7 @@ main(void)
 	test_vpn_server_restart_uses_remote_wan_readiness();
 	test_vpn_route_idempotence_does_not_hide_real_failures();
 	test_wan_gateway_route_add_accepts_existing_routes();
+	test_pppoe_mwan_does_not_restore_a_legacy_peer_default_route();
 	test_vpn_server_remote_route_failure_survives_later_callback_work();
 	test_vpn_server_custom_hook_failure_is_not_hidden();
 	test_wan_gateway_host_route_cleanup_matches_setup_conditions();

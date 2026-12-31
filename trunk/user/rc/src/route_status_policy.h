@@ -182,4 +182,16 @@ route_status_dynamic_wan_remote_service_status(int wan_interface_configured,
 	return wan_error ? EIO : 0;
 }
 
+/*
+ * PPPoE-MWAN owns the shared main-table default route. The per-peer PPP
+ * teardown callback must not recreate a legacy default through a link that
+ * has already gone down; an unreadable enable setting is fail-closed too.
+ */
+static inline int
+route_status_legacy_ppp_default_route_add_allowed(int pppoemwan_read_status,
+						   int pppoemwan_enabled)
+{
+	return pppoemwan_read_status == 0 && !pppoemwan_enabled;
+}
+
 #endif

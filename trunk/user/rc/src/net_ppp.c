@@ -2210,25 +2210,40 @@ launch_wan_pppd(int unit, int wan_proto)
 int
 preset_wan_ppp_routes(char *ppp_ifname, int unit)
 {
-	int status = 0, route_status, primary = 0;
+	int status = 0, route_status, pppoemwan_status;
+	int pppoemwan_enabled = 0, primary = 0;
 
-	/* Do not guess whether this link owns the default route on read failure. */
-	route_status = get_wan_unit_value_int_status(unit, "primary", &primary);
-	if (route_status != 0) {
+	pppoemwan_status = get_nvram_match_checked_status(
+		"pppoemwan_enable", "1", &pppoemwan_enabled);
+	if (pppoemwan_status != 0) {
 		logmessage(LOGNAME,
-			   "cannot read WAN primary-route setting for unit %d (status=%d)",
-			   unit, route_status);
-		status = route_status_accumulate(status, route_status);
-	} else if (primary == 1) {
-		route_status = route_add(ppp_ifname, 1, "0.0.0.0", "0.0.0.0", "0.0.0.0");
-		route_status = route_status_idempotent_add(route_status);
-		status = route_status_accumulate(status, route_status);
-		if (route_status != 0)
-			logmessage(LOGNAME, "failed to restore PPP default route on %s (error=%d)",
-				   ppp_ifname, route_status);
+			   "cannot read PPPoE-MWAN enable setting before restoring PPP routes (status=%d)",
+			   pppoemwan_status);
+		status = route_status_accumulate(status, pppoemwan_status);
+	} else if (!route_status_legacy_ppp_default_route_add_allowed(
+			   pppoemwan_status, pppoemwan_enabled)) {
+		logmessage(LOGNAME,
+			   "skipping legacy PPP default-route restoration on %s because PPPoE-MWAN owns the shared default",
+			   ppp_ifname);
+	} else {
+		/* Outside PPPoE-MWAN, preserve the configured primary PPP default. */
+		route_status = get_wan_unit_value_int_status(unit, "primary", &primary);
+		if (route_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot read WAN primary-route setting for unit %d (status=%d)",
+				   unit, route_status);
+			status = route_status_accumulate(status, route_status);
+		} else if (primary == 1) {
+			route_status = route_add(ppp_ifname, 1, "0.0.0.0", "0.0.0.0", "0.0.0.0");
+			route_status = route_status_idempotent_add(route_status);
+			status = route_status_accumulate(status, route_status);
+			if (route_status != 0)
+				logmessage(LOGNAME, "failed to restore PPP default route on %s (error=%d)",
+					   ppp_ifname, route_status);
+		}
 	}
 
-	/* Continue installing interface-dependent routes after a prior failure. */
+	/* Static routes remain independent and are attempted even when MWAN state is unreadable. */
 	route_status = add_static_wan_routes(ppp_ifname);
 	status = route_status_accumulate(status, route_status);
 	if (route_status != 0)
