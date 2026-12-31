@@ -1,3 +1,7 @@
+## 2026-12-31 — Fix remote VPN revocation checker initialization order
+
+- Parent `3c6671c1e5a5fa06c4de995588ab8921d0ddff5e`; `Firewall Startup Stability Regression` #52943910362 failed at `Verify remote VPN listener runtime authorization and revocation` with Python `NameError: name 'RC_HEADER' is not defined`. The script assigned `HEADER = RC_HEADER.read_text()` before assigning `RC_HEADER`. Replaced it with a direct `(RC / "rc.h").read_text()` and reused `HEADER` for the later prototype check. No production source changed.
+- On the parent SHA, 802.1X #52943910337, MiniUPnP #52943910326 and DDNSTO #52943910310 passed; XY-C1 #52943910351 and DBDC #52943910340 were pending. Exact-head Actions for this correction must verify the checker and firmware source.
 ## 2026-12-31 — Gate NFS export reload on verified firewall authorization; reconcile CI
 
 - Current production NFS change introduced by owner commit `53f744fbf72bf7b6c7fd2b096a2ee0ab10c35c39`: `reload_nfsd_enabled_locked()` now checks `services_protected_listener_start_status("NFS")` before rewriting exports and invoking `nfsd.sh reload`; a denied/unverified listener returns the authorization errno without widening the kernel export table. Owner follow-up `45737a8743cffff2a6b412e578c93749772ac0bb` corrected the workflow's failure-errno source assertion to search after the export-failure log rather than matching the earlier authorization log.

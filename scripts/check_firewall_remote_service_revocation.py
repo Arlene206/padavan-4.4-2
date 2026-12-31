@@ -7,11 +7,10 @@ RC = ROOT / "trunk/user/rc/src"
 SERVICES = (RC / "services.c").read_text()
 VPN = (RC / "vpn_server.c").read_text()
 POLICY = (RC / "firewall_startup_policy.h").read_text()
-HEADER = RC_HEADER.read_text()
+HEADER = (RC / "rc.h").read_text()
 WAN_SOURCE = (RC / "net_wan.c").read_text()
 STORAGE_SOURCE = (RC / "services_stor.c").read_text()
 COMMON_SOURCE = (RC / "common_ex.c").read_text()
-RC_HEADER = (RC / "rc.h")
 SERVICES_EX = (RC / "services_ex.c").read_text()
 ROUTER_SOURCE = (RC / "rc.c").read_text()
 
@@ -102,7 +101,7 @@ assert (
     "#endif"
 ) in body(SERVICES, "services_pending_optware_revoke_status(void)")
 assert "#if defined(USE_STORAGE)" in body(
-    (RC / "rc.h").read_text(), "int storage_optware_firewall_revoke_status(void);"
+    HEADER, "int storage_optware_firewall_revoke_status(void);"
 )
 
 rwfs_revoke_status = compact(
