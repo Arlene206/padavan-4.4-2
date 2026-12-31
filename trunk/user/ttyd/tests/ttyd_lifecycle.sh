@@ -78,12 +78,19 @@ export MOCK_TTYD_PORT="" MOCK_START_STATUS=0 MOCK_START_APPEARS=1
 export MOCK_TERM_STATE=absent MOCK_KILL_STATE=absent MOCK_TERM_STATUS=0 MOCK_KILL_STATUS=0 MOCK_SLEEP_STATUS=0
 export MOCK_SLEEP_FAIL_FIRST=0 MOCK_SLEEP_FIRST_STATUS=42
 export MOCK_NVRAM_GET_STATUS=0 MOCK_NVRAM_SET_STATUS=0 MOCK_NVRAM_COMMIT_STATUS=0
+export MOCK_LOCK_RELEASE_STATUS=0
 REAL_PROCESS_LIFECYCLE_LIB="$LIB"
 export REAL_PROCESS_LIFECYCLE_LIB
 PL_PROC_ROOT="$PROC_ROOT"
 export PL_PROC_ROOT
 cat > "$TEST_TMP/process_lifecycle.sh" <<'WRAPPER'
 . "$REAL_PROCESS_LIFECYCLE_LIB" || exit 127
+pl_lifecycle_lock_release()
+{
+	printf 'lock-release\n' >> "$MOCK_EVENTS"
+	exec 8>&-
+	return "$MOCK_LOCK_RELEASE_STATUS"
+}
 pl_signal_pid()
 {
 	mock_signal_name=$1
@@ -122,6 +129,17 @@ reset()
 }
 run(){ /bin/sh "$SCRIPT" "$1"; }
 kills(){ grep -c '^signal:' "$EVENTS" 2>/dev/null || :; }
+
+# A successful action still reports lifecycle-lock release failure.
+echo absent > "$STATE"; reset
+MOCK_TTYD_PORT=4444; MOCK_START_STATUS=0; MOCK_START_APPEARS=1
+MOCK_LOCK_RELEASE_STATUS=47; export MOCK_TTYD_PORT MOCK_START_STATUS MOCK_START_APPEARS MOCK_LOCK_RELEASE_STATUS
+if run start; then fail "successful start hid lifecycle lock release failure"; else rc=$?; fi
+[ "$rc" -eq 47 ] && [ -s "$START_LOG" ] &&
+ grep -q "Cannot release ttyd lifecycle lock (status=47)" "$EVENTS" &&
+ [ "$(grep -c '^lock-release$' "$EVENTS")" -eq 1 ] ||
+ fail "successful start did not propagate lock release failure"
+MOCK_LOCK_RELEASE_STATUS=0; export MOCK_LOCK_RELEASE_STATUS
 
 # ABSENT is a no-op; stop does not read or commit NVRAM.
 echo absent > "$STATE"; reset
@@ -259,11 +277,15 @@ run restart || fail "verified restart failed"
 
 # A failed checked read is not an empty/default setting; do not mutate or launch.
 echo absent > "$STATE"; reset
-MOCK_TTYD_PORT=""; MOCK_NVRAM_GET_STATUS=43; export MOCK_TTYD_PORT MOCK_NVRAM_GET_STATUS
+MOCK_TTYD_PORT=""; MOCK_NVRAM_GET_STATUS=43; MOCK_LOCK_RELEASE_STATUS=48
+export MOCK_TTYD_PORT MOCK_NVRAM_GET_STATUS MOCK_LOCK_RELEASE_STATUS
 if run start; then fail "NVRAM read failure was accepted as an empty port"; else rc=$?; fi
 [ "$rc" -eq 43 ] && [ "$(cat "$NVRAM_LOG")" = "get_checked ttyd_port" ] &&
- [ ! -s "$START_LOG" ] || fail "NVRAM read failure defaulted, committed or started ttyd"
-MOCK_NVRAM_GET_STATUS=0; export MOCK_NVRAM_GET_STATUS
+ [ ! -s "$START_LOG" ] &&
+ grep -q "Cannot release ttyd lifecycle lock (status=48)" "$EVENTS" ||
+ fail "primary NVRAM error was replaced or operation had side effects"
+MOCK_NVRAM_GET_STATUS=0; MOCK_LOCK_RELEASE_STATUS=0
+export MOCK_NVRAM_GET_STATUS MOCK_LOCK_RELEASE_STATUS
 
 # NVRAM write/commit failures prevent launch.
 echo absent > "$STATE"; reset
@@ -275,4 +297,4 @@ MOCK_NVRAM_SET_STATUS=0; MOCK_NVRAM_COMMIT_STATUS=42; export MOCK_NVRAM_SET_STAT
 if run start; then fail "NVRAM commit failure accepted"; else rc=$?; fi
 [ "$rc" -eq 42 ] && [ ! -s "$START_LOG" ] || fail "NVRAM commit failure started ttyd"
 
-echo "ttyd tri-state lifecycle, checked NVRAM, detached-child readiness, restart gate and initialization regression: PASS"
+echo "ttyd tri-state lifecycle, checked NVRAM, detached-child readiness, restart gate, initialization and lock-release status regression: PASS"

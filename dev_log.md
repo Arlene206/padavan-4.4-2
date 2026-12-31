@@ -1,3 +1,10 @@
+## 2026-12-31 — propagate ttyd lifecycle-lock release failures
+
+- Parent main SHA: `1eac41b3e5a7381dd617f1d7d6527bd891c15da0`. Process lifecycle run #52975377059 for that exact SHA completed SUCCESS (job #164021236763); this included the ttyd checked-NVRAM regression and the broader Process lifecycle source-contract checks.
+- Fixed a concrete exit-status loss in `trunk/user/ttyd/ttyd.sh`: the final `pl_lifecycle_lock_release` result was ignored, so a successful start/stop/restart could return zero despite failing to close its lifecycle lock descriptor. The script now logs and returns the release error when the requested action succeeded, while preserving the original operation error if both fail.
+- Extended `ttyd_lifecycle.sh` with an injected release-failure case after successful start and a dual-failure case proving an NVRAM read error remains primary. The test mock still closes fd 8 before returning the injected status, so child descriptor-leak checks retain their real behavior.
+- Workflow already path-filters both ttyd production script and regression test. No local shell execution was available; validate with exact-head Process lifecycle Actions. Firmware/TRX and physical-router L4 are not claimed.
+
 ## 2026-12-31 — normalize Process source contract consistently
 
 - Fixed the test-only Process workflow assertions to remove all whitespace before matching C function calls, option assignments, and the XUPnPD Lua branch selector. This eliminates false negatives caused by spaces after commas/parentheses. Production code was not modified.

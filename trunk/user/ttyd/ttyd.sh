@@ -106,5 +106,15 @@ restart)
 	;;
 *) echo "Usage: $0 { start | stop | restart }"; action_status=2 ;;
 esac
-[ "$pl_lifecycle_locked" -eq 0 ] || pl_lifecycle_lock_release
+if [ "$pl_lifecycle_locked" -ne 0 ]; then
+	if pl_lifecycle_lock_release; then
+		:
+	else
+		release_status=$?
+		func_log "Cannot release ttyd lifecycle lock (status=$release_status)"
+		if [ "$action_status" -eq 0 ]; then
+			action_status=$release_status
+		fi
+	fi
+fi
 exit "$action_status"
