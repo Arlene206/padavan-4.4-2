@@ -5067,19 +5067,6 @@ start_wan_internal(int *remote_service_status_out)
 			
 			/* Derive demand from the same PPPoE startup generation. */
 			i_demand = startup_snapshot.pppoe_idle_time;
-			nvram_status = 0;
-			if (nvram_status != 0) {
-				wan_start_status = rc_first_service_start_status(
-					wan_start_status, nvram_status);
-				logmessage(LOGNAME,
-					   "aborting WAN PPP startup: cannot read PPP idle-time setting (status=%d)",
-					   nvram_status);
-				vlan_result = restore_wan_after_firewall_failure(
-					unit, wan_ifname);
-				wan_start_status = rc_first_service_start_status(
-					wan_start_status, vlan_result);
-				continue;
-			}
 			if (!i_pppoe || i_demand < 0)
 				i_demand = 0;
 			

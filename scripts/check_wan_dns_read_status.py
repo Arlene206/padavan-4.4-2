@@ -7,6 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "trunk/user/rc/src/net_wan.c").read_text()
 policy = (ROOT / "trunk/user/rc/src/wan_nvram_status_policy.h").read_text()
 test = (ROOT / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
+startup_snapshot_policy = (ROOT / "trunk/user/rc/src/wan_ipv4_startup_snapshot_policy.h").read_text()
+startup_snapshot_test = (ROOT / "trunk/user/rc/src/tests/wan_ipv4_startup_snapshot_policy.c").read_text()
 resolver_policy_header = (ROOT / "trunk/user/rc/src/wan_resolver_refresh_policy.h").read_text()
 resolver_policy_test = (ROOT / "trunk/user/rc/src/tests/wan_resolver_refresh_policy.c").read_text()
 route_policy = (ROOT / "trunk/user/rc/src/wan_route_flush_policy.h").read_text()
@@ -483,31 +485,45 @@ assert not re.search(
     r'get_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"pppoe_man"',
     wan_start,
 ), "PPP manual-mode must not be read outside the coherent startup snapshot"
-idle_match = re.search(r'nvram_status\s*=\s*get_wan_unit_value_int_status\s*\(\s*unit,\s*"pppoe_idletime",\s*&i_demand\s*\)\s*;', wan_start)
+# PPPoE manual-mode and demand values belong to the same checked startup
+# generation as protocol/interface/MTU. A failed read must reject the complete
+# tuple before WAN activation; demand is then published from the captured value.
+idle_match = re.search(
+    r'i_demand\\s*=\\s*startup_snapshot\\.pppoe_idle_time\\s*;',
+    wan_start,
+)
 require(idle_match is not None,
-        "PPPoE idle-time must use checked NVRAM reads")
-idle_read = idle_match.group(0)
+        "PPPoE demand must consume the coherent startup idle-time snapshot")
 idle_position = idle_match.start()
 demand_match = re.search(
-    r'set_wan_unit_value_int_status\s*\(\s*unit,\s*"pppoe_demand",\s*i_demand\s*\)\s*;',
+    r'set_wan_unit_value_int_status\\s*\\(\\s*unit\\s*,\\s*"pppoe_demand",\\s*i_demand\\s*\\)\\s*;',
     wan_start[idle_position:],
 )
 require(demand_match is not None,
-        "PPPoE demand publication must follow the checked idle-time read")
-idle_end = idle_position + demand_match.start()
-idle_failure = wan_start[idle_position:idle_end]
-restore_start = idle_failure.find("restore_wan_after_firewall_failure(")
-restore_end = idle_failure.find(")", restore_start) if restore_start >= 0 else -1
-restore_call = (
-    "".join(idle_failure[restore_start:restore_end + 1].split())
-    if restore_end >= 0 else ""
+        "PPPoE demand publication must follow the startup idle-time snapshot")
+require(
+    "pppoe_idle_time" in startup_snapshot_policy
+    and '"wan%d_pppoe_idletime"' in startup_snapshot_policy
+    and "candidate.pppoe_idle_time" in startup_snapshot_policy
+    and "test_pppoe_idle_time_failure_invalidates_startup_tuple" in startup_snapshot_test,
+    "PPPoE idle-time must be captured and failure-tested in the startup transaction",
 )
-continue_position = idle_failure.find("continue;")
-require("if (nvram_status != 0)" in idle_failure and
-        restore_call == "restore_wan_after_firewall_failure(unit,wan_ifname)" and
-        continue_position > restore_start >= 0,
-        "PPPoE idle-time read failure must restore WAN before demand publication")
-assert 'get_wan_unit_value_int(unit, "pppoe_idletime")' not in wan_start
+require(
+    not re.search(
+        r'get_wan_unit_value_int_status\\s*\\(\\s*unit\\s*,\\s*"pppoe_idletime"',
+        wan_start,
+    )
+    and 'get_wan_unit_value_int(unit, "pppoe_idletime")' not in wan_start,
+    "PPPoE idle-time must not be fetched outside the startup transaction",
+)
+snapshot_failure_end = wan_start.find("continue;", snapshot_read)
+snapshot_failure = wan_start[snapshot_read:snapshot_failure_end + len("continue;")]
+require(
+    snapshot_failure_end >= 0
+    and "if (nvram_status != 0)" in snapshot_failure
+    and "set_wan_unit_error_status(unit, 1)" in snapshot_failure,
+    "failed PPPoE startup snapshot must publish WAN error and skip activation",
+)
 print("PPPoE manual-mode and demand NVRAM errors abort WAN activation: PASS")
 
 
