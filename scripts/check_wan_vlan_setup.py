@@ -1034,9 +1034,11 @@ require('#include "bridge_membership_policy.h"' in wan and
         "config_soft_bridge_wan_internal(" in wan and
         "config_soft_bridge_wan(" in wan,
         "WAN bridge transaction policy must be available to the RC batch coordinator")
-require("config_soft_bridge_wan_internal(br_id, vid, prio, wan_ifname," in wan and
-        "wan_hwaddr, NULL);" in wan,
-        "legacy WAN bridge callers must retain the compatibility wrapper")
+require("config_soft_bridge_wan(int br_id, int vid, int prio," in wan and
+        "return config_soft_bridge_wan_internal(br_id, vid, prio, wan_ifname," in wan and
+        "wan_hwaddr, 1, bwan_isolation," in wan and
+        "NULL);" in wan,
+        "WAN bridge wrapper must pass its checked isolation value as an explicit snapshot override")
 for marker in ("br_add_del_bridge(", "br_set_stp(", "br_set_fd(",
                "br_set_param_int(", "set_interface_hwaddr(", "set_interface_mtu(",
                "create_vlan_iface_tracked(", "br_add_del_if_tracked(", "brport_set_param_int(",
