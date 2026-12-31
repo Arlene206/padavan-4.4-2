@@ -13,9 +13,9 @@
 
 ## Active task
 
-1. Fix the remaining iperf3 source-check ordering assertion in `scripts/check_storage_safe_remove.py`. On exact source/checker SHA `98391499c19e90cb46f68fd902bf800e538903a4`, USB storage run #53027189046 passed every preceding compile, shell and C regression but failed at checker line 2420: the contract compared both branch-local `return "$restart_stop_status"` statements against the following `func_start` as though they were one sequential token. Assert each return inside its corresponding RUNNING/UNKNOWN case instead.
-2. Re-run exact-head USB storage hotplug; the checker already verifies C enable/listener preflight, ABSENT-only recovery, lifecycle lock and error preservation.
-3. AI handoff #53027709513 on `ec6c484dee5a58030971bdce21f88f61f4c64c0f` PASS after roadmap size reduction. XY-C1 #53027189043 on the unchanged product-source tree PASS. Continue independent review after storage is green.
+1. Select the next unresolved P1 from `REFACTOR_ROADMAP.md`; do not repeat the completed WINS, VLMCSD, IPv6 rollback, or iperf3 checker work below.
+2. Begin with a targeted source/test pair, confirm the relevant caller and failure path, then implement only a demonstrable defect with a regression assertion.
+3. Keep checking the exact commit SHA Actions after each atomic source/test change. The storage checker correction is now included in main SHA `e9a7f6385a91637a6ff827dcf187cd0e41928dc1`; use its exact run state above rather than reviving the older failed SHA.
 
 ## Verification boundary
 
@@ -25,6 +25,10 @@
 
 
 ## Completed work to avoid repeating
+
+- Exact main SHA `e9a7f6385a91637a6ff827dcf187cd0e41928dc1`: storage hotplug #53027855563 success; XY-C1 #53027855530 success; AI handoff #53027855582 success. XY-C1 build/TRX steps: Install build dependencies=success; Verify Firefly configure failures stop the build=success; Build XY-C1=skipped; Verify TRX output=skipped.
+- The iperf3 restart source checker now models branch-local RUNNING/UNKNOWN returns correctly: only ABSENT may continue to `func_start`; single lifecycle lock and error preservation remain enforced.
+
 
 - Exact d164 USB storage hotplug #53025450949 failed in `check_storage_safe_remove.py` at the generic iperf3 wrapper assertion, not in the production daemon. `restart_iperf3()` validates selector/listener policy and delegates to the already serialized `iperf3.sh` launcher, whose restart path performs complete tri-state process inventory before recovery. The current task updates this stale checker contract.
 
@@ -53,16 +57,6 @@
 
 ## Exact first action for the next GPT
 
-1. Query exact-SHA USB storage hotplug for the iperf3 checker correction and inspect the first failure if any.
-2. Confirm the process-inventory ABSENT/RUNNING/UNKNOWN and cross-process lock regressions remain green; then inspect independent lifecycle defects.
-3. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Router L4 remains NOT VERIFIED.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Inspect live main, exact-head Actions and the frozen backup marker before ending; record material state changes and the next first action.
-
-Before context exhaustion, every session MUST inspect live main, exact-head Actions and the frozen backup marker, then record material status changes and the next concrete source task. Finish the current safe slice and publish one atomic main commit before exhaustion. Every logical task lands as one atomic main commit. A handoff document edit is conditional on material change; do not create no-op commits.
-
-# Cross-session execution mandate
-
-Continue implementation across conversations. Pending Actions do not block independent work. For multi-file tasks, create one complete Git tree and one commit; advance main non-forced with expected_sha. Never force-push or mutate the frozen backup.
+1. Read the remaining P1 entries in `REFACTOR_ROADMAP.md` and choose the next independent unresolved source defect; no further WINS/VLMCSD/iperf3 checker re-audit is needed.
+2. Add a regression test and update the relevant workflow source contract before committing. Query exact-head Actions; do not treat queued or skipped firmware build steps as PASS.
+3. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at its recorded SHA; do not modify it. Firmware L3 and physical-router L4 remain NOT VERIFIED unless exact-source TRX and device evidence exist.

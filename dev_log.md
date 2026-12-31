@@ -1,3 +1,9 @@
+## 2026-12-31 — confirm iperf3 checker correction and exact-head Actions
+
+- Current main at checkpoint: `e9a7f6385a91637a6ff827dcf187cd0e41928dc1`. The iperf3 shell restart checker now distinguishes branch-local early returns: RUNNING returns before the UNKNOWN case, UNKNOWN returns before replacement start, and ABSENT alone proceeds to `func_start`.
+- Exact e9a7 run results: USB storage hotplug #53027855563=success; XY-C1 #53027855530=success; AI handoff #53027855582=success. XY-C1 firmware Build/TRX steps were Install build dependencies=success; Verify Firefly configure failures stop the build=success; Build XY-C1=skipped; Verify TRX output=skipped; a green workflow does not by itself establish L3 if those steps were skipped.
+- The next pass should select an unresolved P1 from the roadmap and avoid repeating the already corrected WINS/VLMCSD/iperf3 checker work. No local checkout or local Python/C/shell execution is available or claimed.
+
 ## 2026-12-31 — fix iperf3 checker return-order false positive
 
 - Exact SHA `98391499c19e90cb46f68fd902bf800e538903a4`: USB storage hotplug #53027189046 passed all compile, C and shell regressions, then failed only in the new iperf3 source contract. The checker sorted two early-return statements from separate RUNNING and UNKNOWN switch cases as if both executed before the shared `func_start`.
