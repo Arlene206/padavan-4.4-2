@@ -1575,7 +1575,7 @@ jobs:
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -I trunk/user/rc/src trunk/user/rc/src/tests/detect_internet_nvram_policy.c -o /tmp/detect-internet-nvram-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detect-internet-nvram-policy
-      - name: Compile and run nested storage mount unmount ordering regression
+      - name: Compile and verify rollback-safe generic storage eject fallback
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
@@ -1587,14 +1587,17 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/libdisk/src/disk_initial.c").read_text()
+          policy = Path("trunk/user/libdisk/src/disk_inventory_policy.h").read_text()
+          tests = Path("trunk/user/libdisk/src/tests/disk_inventory_policy.c").read_text()
           start = source.index("int\numount_all_storage(void)")
           body = source[start:source.index("\n}\n", start)]
-          assert "disk_inventory_mountpoint_precedes_unmount(" in body
-          assert "insert_position = &mount_head;" in body
-          assert body.index("disk_inventory_mountpoint_precedes_unmount(") < body.index(
-              "umount(mount_entry->mountpoint)"
-          )
-          print("Bulk storage eject stages deepest mountpoints before parent unmounts: PASS")
+          assert "disk_inventory_fallback_cleanup_is_safe" in body
+          assert "disk_inventory_swap_source_is_removable_block_device" in body
+          assert "PROC_SWAPS_FILE" in body and "PROC_MOUNTS_FILE" in body
+          assert "swapoff(" not in body and "umount(" not in body
+          assert "disk_inventory_fallback_cleanup_is_safe" in policy
+          assert "test_generic_fallback_refuses_untracked_removable_activity" in tests
+          print("Generic storage eject refuses unsnapshotted removable mounts/swaps: PASS")
           PY
       - name: Verify SQLite cross-configure arguments
         run: python3 scripts/tests/test_libsqlite_configure_args.py
