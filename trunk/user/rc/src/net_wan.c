@@ -2799,12 +2799,15 @@ config_vinet_wan(void)
 #endif
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	struct soft_bridge_other_entry bridge_entries[4];
+	struct soft_bridge_other_entry primary_bridge_entry;
 	unsigned int bridge_entry_count = 0;
 	int bridge_mode, requested_bridge_mode;
 	int bwan_isolation = SWAPI_WAN_BWAN_ISOLATION_NONE;
+	int primary_bridge_attempted = 0;
 	int bridge_rollback_status, bridge_failure_errno;
 
 	memset(bridge_entries, 0, sizeof(bridge_entries));
+	memset(&primary_bridge_entry, 0, sizeof(primary_bridge_entry));
 
 	ret = get_wan_bridge_mode_status(&requested_bridge_mode);
 	if (ret != 0) {
@@ -3064,12 +3067,14 @@ config_vinet_wan(void)
 			goto rollback_other_bridges;
 	}
 	if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE) {
-		ret = config_soft_bridge_wan(0, vlan_vid[0], vlan_pri, vinet_ifname, wan_hwaddr,
-					       bwan_isolation);
+		ret = config_soft_bridge_wan_internal(
+			0, vlan_vid[0], vlan_pri, vinet_ifname, wan_hwaddr,
+			1, bwan_isolation, &primary_bridge_entry.bridge);
 		if (ret != 0) {
 			logmessage(LOGNAME, "WAN bridge brwan0 setup failed (status=%d)", ret);
 			goto rollback_other_bridges;
 		}
+		primary_bridge_attempted = 1;
 		snprintf(vinet_ifname, sizeof(vinet_ifname), "%s%d", BRPREFIX_WAN, 0);
 	}
 #endif
@@ -3106,6 +3111,14 @@ config_vinet_wan(void)
 rollback_other_bridges:
 	bridge_failure_errno = errno > 0 ? errno :
 		wan_vlan_vid_policy_failure_errno(ret);
+	if (primary_bridge_attempted) {
+		bridge_rollback_status = rollback_soft_bridge_other_batch(
+			&primary_bridge_entry, 1);
+		if (bridge_rollback_status != 0)
+			RC_WAN_LOGMESSAGE(LOGNAME,
+					 "WAN startup failed (status=%d); primary bridge rollback was incomplete (status=%d)",
+					 ret, bridge_rollback_status);
+	}
 	bridge_rollback_status = rollback_soft_bridge_other_batch(
 		bridge_entries, bridge_entry_count);
 	if (bridge_rollback_status != 0)

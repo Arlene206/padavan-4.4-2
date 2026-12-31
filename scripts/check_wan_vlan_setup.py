@@ -992,7 +992,7 @@ isolation_validate = vinet_no_ws.index(
 )
 first_wan_mutation = vinet_no_ws.index("hw_vlan_tx_map(6,vlan_vid[0])")
 bridge_apply = vinet_no_ws.index(
-    "config_soft_bridge_wan(0,vlan_vid[0],vlan_pri,vinet_ifname,wan_hwaddr,bwan_isolation)"
+    "config_soft_bridge_wan_internal(0,vlan_vid[0],vlan_pri,vinet_ifname,wan_hwaddr,1,bwan_isolation,&primary_bridge_entry.bridge)"
 )
 require(isolation_validate < first_wan_mutation < bridge_apply,
         "WAN bridge isolation must be validated from the same NVRAM generation before switch/interface mutations and reused by bridge setup")
@@ -1168,7 +1168,12 @@ require("struct soft_bridge_other_entry bridge_entries[4];" in vinet and
         "goto rollback_other_bridges;" in vinet and
         "rollback_other_bridges:" in vinet and
         "rollback_soft_bridge_other_batch(" in vinet and
-        "ret = config_soft_bridge_wan(" in vinet and
+        "ret = config_soft_bridge_wan_internal(" in vinet and
+        "primary_bridge_attempted = 1;" in vinet and
+        "&primary_bridge_entry.bridge" in vinet and
+        "rollback_soft_bridge_other_batch(\n\t\t\t&primary_bridge_entry, 1);" in vinet and
+        vinet.index("rollback_soft_bridge_other_batch(\n\t\t\t&primary_bridge_entry, 1);") <
+        vinet.index("rollback_soft_bridge_other_batch(\n\t\tbridge_entries, bridge_entry_count);") and
         "return ret;" in vinet,
         "config_vinet_wan must retain additional bridge ownership and roll back the batch on later startup failure")
 viflast_publish = vinet.index('ret = set_wan_unit_value_status(0, "viflast", vlan_iflast);')
