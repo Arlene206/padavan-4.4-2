@@ -1039,7 +1039,8 @@ jobs:
           assert "wins = dhcp_nvram_snapshot.dhcp_wins;" in prepare
           assert "wins_enabled = dhcp_nvram_snapshot.wins_enabled;" in prepare
           assert "vlmcsd_mode = dhcp_nvram_snapshot.vlmcsd_mode;" in prepare
-          assert "read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode" in prepare
+          prepare_compact = " ".join(prepare.split())
+          assert "read_wins_enable, wins_ipv4_validator, read_vlmcsd_mode" in prepare_compact
           assert 'dnsmasq_read_integer_boolean_option("wins_enable"' not in prepare
           assert 'dnsmasq_read_integer_range_option("vlmcsd_enable"' not in prepare
           assert startup_snapshot_read_at < prepare.index("fill_static_ethers(ipaddr, netmask, &static_host_nvram_snapshot)")
