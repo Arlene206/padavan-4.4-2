@@ -43,7 +43,7 @@ networkmap_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 {
 	size_t i;
 	int saved_errno;
-	int signalled = 0;
+	int signalled = 0, vanished = 0;
 	enum process_presence state;
 
 	if (!snapshot || !validate || !send_signal || sig <= 0) {
@@ -73,16 +73,20 @@ networkmap_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 	for (i = 0; i < snapshot->count; i++) {
 		errno = 0;
 		state = validate(context, &snapshot->items[i]);
-		if (state == PROCESS_PRESENCE_ABSENT)
+		if (state == PROCESS_PRESENCE_ABSENT) {
+			vanished = 1;
 			continue;
+		}
 		if (state != PROCESS_PRESENCE_RUNNING) {
 			errno = errno ? errno : EIO;
 			return -1;
 		}
 		if (send_signal(context, snapshot->items[i].pid, sig) != 0) {
 			saved_errno = errno ? errno : EIO;
-			if (saved_errno == ESRCH)
+			if (saved_errno == ESRCH) {
+				vanished = 1;
 				continue;
+			}
 			errno = saved_errno;
 			return -1;
 		}
@@ -90,10 +94,14 @@ networkmap_signal_snapshot(const struct process_snapshot *snapshot, int sig,
 	}
 
 	/*
-	 * A successful inventory does not mean a refresh happened: every
-	 * snapshotted daemon may have exited between the scan and its signal.
-	 * Let the caller rescan and start a replacement when the generation is gone.
+	 * Any captured generation that disappears between preflight and signal
+	 * invalidates the snapshot. Force the caller to rescan the complete
+	 * process inventory even when another captured daemon was signalled.
 	 */
+	if (vanished) {
+		errno = ESRCH;
+		return -1;
+	}
 	if (!signalled) {
 		errno = ESRCH;
 		return -1;

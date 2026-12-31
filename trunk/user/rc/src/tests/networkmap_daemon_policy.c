@@ -212,10 +212,29 @@ main(void)
 		fake_init(&fake, states, 4);
 		fake.signal_error = ESRCH;
 		fake.signal_error_pid = 101;
+		errno = 0;
 		assert(networkmap_signal_snapshot(&snapshot, SIGUSR1, fake_validate,
-						  fake_send_signal, &fake) == 0);
+						  fake_send_signal, &fake) == -1);
+		assert(errno == ESRCH);
 		assert(fake.signal_attempt_count == 2 && fake.signal_count == 1);
 		assert(fake.attempted_pids[0] == 101 && fake.attempted_pids[1] == 202);
+		assert(fake.signalled_pids[0] == 202);
+	}
+
+
+	{
+		const enum process_presence states[] = {
+			PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING,
+			PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING
+		};
+		struct fake_networkmap fake;
+		fake_init(&fake, states, 4);
+		errno = 0;
+		assert(networkmap_signal_snapshot(&snapshot, SIGUSR1, fake_validate,
+						  fake_send_signal, &fake) == -1);
+		assert(errno == ESRCH);
+		assert(fake.signal_attempt_count == 1 && fake.signal_count == 1);
+		assert(fake.attempted_pids[0] == 202);
 		assert(fake.signalled_pids[0] == 202);
 	}
 

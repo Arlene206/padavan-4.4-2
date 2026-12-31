@@ -621,8 +621,11 @@ assert "NETWORKMAP_REFRESH_RETRY_ATTEMPTS 3" in daemon_policy
 assert "for (attempt = 0; attempt < NETWORKMAP_REFRESH_RETRY_ATTEMPTS; attempt++)" in restart
 assert "if (saved_errno != ESRCH)" in restart
 refresh_signal = function_body(daemon_policy, "networkmap_signal_snapshot(")
-assert "int signalled = 0;" in refresh_signal
+assert "int signalled = 0, vanished = 0;" in refresh_signal
 assert "signalled = 1;" in refresh_signal
+assert refresh_signal.count("vanished = 1;") == 2
+assert "if (vanished)" in refresh_signal
+assert refresh_signal.index("if (vanished)") < refresh_signal.index("return 0;")
 assert "if (!signalled)" in refresh_signal
 assert "errno = ESRCH;" in refresh_signal
 assert "start_networkmap(0);" not in restart

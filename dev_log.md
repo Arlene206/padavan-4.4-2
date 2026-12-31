@@ -1,3 +1,9 @@
+## 2026-12-30 — Retry networkmap refresh after any target disappears
+
+- Parent main SHA: `66323cf546e76e009eda2b2d44d7d833783f6393`. `networkmap_signal_snapshot()` previously returned success when one captured daemon returned `ESRCH` (or disappeared during second validation) as long as another captured daemon accepted SIGUSR1. The caller only performs its bounded full-inventory rescan on `ESRCH`, so a replacement generation could be omitted from an otherwise successful refresh.
+- Any disappearance in the captured group now invalidates that snapshot and returns `ESRCH`, even when other targets were already signalled. The existing caller then rescans the complete inventory on its bounded retry path. Added regressions for both syscall-level ESRCH and disappearance between validation and signal, and tightened the source contract.
+- Tests execute through the networkmap signal workflow. No local compile, firmware/TRX, or hardware validation is claimed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Revalidate complete service inventory after ESRCH notifications
 
 - Parent main SHA: `65e0b657f6be1802c574e4833dac372f8581b28d`. A failed identity-bound signal with `ESRCH` previously treated an absent captured PID/start-time identity as proof that the service selector was absent. For process-name targets that validation checks only the captured PID; it does not detect a replacement daemon already running under the same name. Notification callers could therefore report success while silently missing the replacement generation.
