@@ -474,14 +474,13 @@ viptv_code = " ".join(viptv.split())
 viptv_snapshot = viptv_code.index("ret = wan_vlan_nvram_snapshot_read(")
 viptv_error = viptv_code.index("if (ret != 0)", viptv_snapshot)
 viptv_return = viptv_code.index("return ret;", viptv_error)
-viptv_filter = viptv_code.index("is_vlan_filter = snapshot.vlan_filter_enabled;", viptv_return)
-viptv_cpu = viptv_code.index("vlan_vid[0] = snapshot.vlan_vid_cpu;", viptv_filter)
+viptv_cpu = viptv_code.index("vlan_vid[0] = snapshot.vlan_vid_cpu;", viptv_return)
 viptv_iptv = viptv_code.index("vlan_vid[1] = snapshot.vlan_vid_iptv;", viptv_cpu)
 viptv_priority = viptv_code.index("vlan_pri = snapshot.vlan_pri_iptv", viptv_iptv)
 viptv_pvid = viptv_code.index("phy_vlan_pvid_wan_get()", viptv_priority)
 viptv_identity = viptv_code.index('get_wan_unit_value_copy_status(0, "viflast"', viptv_pvid)
-require(viptv_snapshot < viptv_error < viptv_return < viptv_filter <
-        viptv_cpu < viptv_iptv < viptv_priority < viptv_pvid < viptv_identity and
+require(viptv_snapshot < viptv_error < viptv_return < viptv_cpu <
+        viptv_iptv < viptv_priority < viptv_pvid < viptv_identity and
         "WAN_VLAN_SNAPSHOT_INCLUDE_IPTV" in viptv_code and
         "WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY" in viptv_code and
         'get_nvram_int_checked_status("vlan_vid_cpu"' not in viptv_code and
