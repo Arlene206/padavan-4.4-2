@@ -99,7 +99,7 @@ test_iptv_callback_requires_current_dynamic_mode(void)
 }
 
 static void
-test_wan_manual_endpoint_address_uses_canonical_ipv4(void)
+test_wan_manual_endpoint_address_requires_usable_unicast(void)
 {
 	assert(dhcp_wan_manual_endpoint_address_is_valid("192.0.2.10"));
 	assert(dhcp_wan_manual_endpoint_address_is_valid("10.0.0.1"));
@@ -107,6 +107,11 @@ test_wan_manual_endpoint_address_uses_canonical_ipv4(void)
 	assert(!dhcp_wan_manual_endpoint_address_is_valid("0300.0000.0002.0012"));
 	assert(!dhcp_wan_manual_endpoint_address_is_valid("0xc000020a"));
 	assert(!dhcp_wan_manual_endpoint_address_is_valid("0.0.0.0"));
+	assert(!dhcp_wan_manual_endpoint_address_is_valid("0.1.2.3"));
+	assert(!dhcp_wan_manual_endpoint_address_is_valid("127.0.0.1"));
+	assert(!dhcp_wan_manual_endpoint_address_is_valid("224.0.0.1"));
+	assert(!dhcp_wan_manual_endpoint_address_is_valid("240.0.0.1"));
+	assert(dhcp_wan_manual_endpoint_address_is_valid("169.254.1.2"));
 	assert(!dhcp_wan_manual_endpoint_address_is_valid(""));
 	assert(!dhcp_wan_manual_endpoint_address_is_valid(NULL));
 }
@@ -607,7 +612,7 @@ main(void)
 	test_dhcp_callback_requires_current_wan_interface_identity();
 	test_iptv_callback_requires_published_interface_identity();
 	test_iptv_callback_requires_current_dynamic_mode();
-	test_wan_manual_endpoint_address_uses_canonical_ipv4();
+	test_wan_manual_endpoint_address_requires_usable_unicast();
 	test_wan_manual_selector_is_pppoe_only();
 	test_wan_callback_mode_tracks_current_protocol_and_manual_state();
 	test_restore_previous_valid_address();

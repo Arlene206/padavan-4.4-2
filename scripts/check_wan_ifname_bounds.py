@@ -194,8 +194,12 @@ assert (
 )
 
 assert "dhcp_wan_manual_endpoint_address_is_valid" in callback_policy
-assert "test_wan_manual_endpoint_address_uses_canonical_ipv4" in callback_test
-assert "test_wan_manual_endpoint_address_uses_canonical_ipv4();" in callback_test
+assert (
+    "return wan_ipv4_literal_is_usable_unicast(address);"
+    in callback_policy
+)
+assert "test_wan_manual_endpoint_address_requires_usable_unicast" in callback_test
+assert "test_wan_manual_endpoint_address_requires_usable_unicast();" in callback_test
 
 launch_start = net_wan.index(
     "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"
@@ -203,6 +207,7 @@ launch_start = net_wan.index(
 launch_end = net_wan.index("\n}\n", launch_start) + 2
 launch_body = " ".join(net_wan[launch_start:launch_end].split())
 assert "dhcp_wan_manual_endpoint_address_is_valid(man_addr)" in launch_body
+assert "if (!dhcp_wan_manual_endpoint_address_is_valid(man_addr) ||" in launch_body
 assert "dhcp_lease_netmask_is_valid(man_mask)" in launch_body
 assert "is_valid_ipv4(man_addr)" not in launch_body
 assert "is_valid_ipv4(man_mask)" not in launch_body

@@ -4073,7 +4073,7 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 	} else {
 		int man_err = 0, gateway_route_status = 0, route_status, address_status, mtu_status = 0;
 		
-		if (!dhcp_lease_ipv4_is_valid(man_addr) ||
+		if (!dhcp_wan_manual_endpoint_address_is_valid(man_addr) ||
 		    !dhcp_lease_netmask_is_valid(man_mask)) {
 			man_err = 1;
 			launch_status = EINVAL;

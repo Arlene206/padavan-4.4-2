@@ -58,7 +58,7 @@ dhcp_viptv_callback_mode_matches(int configured_mode, int required_mode)
 static inline int
 dhcp_wan_manual_endpoint_address_is_valid(const char *address)
 {
-	return dhcp_lease_ipv4_is_valid(address);
+	return wan_ipv4_literal_is_usable_unicast(address);
 }
 
 /*
