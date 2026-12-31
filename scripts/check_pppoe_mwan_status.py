@@ -116,7 +116,7 @@ check_caller(
 # remain available after the daemon has been stopped even without PPPD.
 cleanup_mode = MWAN.index('if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then')
 required_tools = MWAN.index("for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do")
-pppd_preflight = MWAN.index("if [ ! -x /usr/sbin/pppd ]; then")
+pppd_preflight = MWAN.index("if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then")
 first_nvram = MWAN.index('if sync="$(nvram get_checked pppoesync_enable)"')
 old_state_cleanup = MWAN.index("mwan_cleanup_interfaces || :", first_nvram)
 require(
@@ -124,6 +124,7 @@ require(
     and 'mwan_die 127 "required command not executable: /usr/sbin/pppd"' in MWAN
     and "PPPoE-MWAN validates absolute PPPD executable before NVRAM reads or stale-session cleanup: PASS" in MWAN_TEST
     and "PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS" in MWAN_TEST,
+    and "PPPoE-MWAN rejects a non-regular PPPD path before session cleanup: PASS" in MWAN_TEST,
     "normal PPPoE-MWAN startup must preflight the absolute PPPD executable before state cleanup",
 )
 

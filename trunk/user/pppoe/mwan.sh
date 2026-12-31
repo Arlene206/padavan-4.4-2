@@ -225,7 +225,7 @@ done
 
 # Validate the absolute executable before deleting previous PPP state or
 # publishing new macvlan interfaces/options. PATH checks do not cover pppd.
-if [ ! -x /usr/sbin/pppd ]; then
+if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then
 	mwan_die 127 "required command not executable: /usr/sbin/pppd"
 fi
 

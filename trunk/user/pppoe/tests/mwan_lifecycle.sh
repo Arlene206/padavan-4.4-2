@@ -128,6 +128,22 @@ mv "$BIN/pppd.disabled" "$BIN/pppd"
 echo 'PPPoE-MWAN validates absolute PPPD executable before NVRAM reads or stale-session cleanup: PASS'
 echo 'PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS'
 
+# -x alone also accepts an executable directory; require a regular file.
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\n' 'preserve-old-session' > "$OPTIONS/options.wan7"
+mv "$BIN/pppd" "$BIN/pppd.real"
+mkdir "$BIN/pppd"
+run
+[ "$RC" -eq 127 ] || fail "directory at PPPD path status $RC"
+rmdir "$BIN/pppd"
+mv "$BIN/pppd.real" "$BIN/pppd"
+[ ! -s "$LOG" ] || fail "non-regular PPPD path reached network or launch side effects"
+[ ! -s "$NVRAM_LOG" ] || fail "non-regular PPPD path was checked after NVRAM reads"
+[ -d "$SYS_NET/macvlan7" ] || fail "non-regular PPPD path check ran after stale interface cleanup"
+[ "$(cat "$OPTIONS/options.wan7")" = 'preserve-old-session' ] || fail "non-regular PPPD path removed old PPP options"
+echo 'PPPoE-MWAN rejects a non-regular PPPD path before session cleanup: PASS'
+
 reset; run
 [ "$RC" -eq 0 ] || fail "normal start status $RC"
 [ "$(cat "$NVRAM_LOG")" = "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username\nwan_pppoe_passwd\nwan_pppoe_mtu\nwan_pppoe_mru')" ] || fail "successful startup did not perform each checked NVRAM read exactly once in order"

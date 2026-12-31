@@ -1,4 +1,15 @@
-## Latest continuation handoff — 2026-12-31 (PPPD preflight fixture correction)
+## Latest continuation handoff — 2026-12-31 (PPPD regular-file preflight)
+
+- Current main parent: `2a2b45087791eed3740fe52c36707062bf79e764`; this commit strengthens the absolute PPPD check to require both a regular file and execute permission, with a directory-path regression (result SHA: THIS COMMIT).
+- Normal PPPoE-MWAN startup now validates `/usr/sbin/pppd` with `-f` and `-x` before checked NVRAM reads and destructive old-session cleanup. Cleanup-only remains before the check.
+- Tests cover absent PPPD, executable-directory path, preservation of old macvlan and credentials on normal-start preflight failure, and successful cleanup-only operation with PPPD absent. Source contract asserts the order and test labels.
+- Exact parent `2a2b45087791eed3740fe52c36707062bf79e764`: PPPoE #52922148773 PASS; WAN DHCP #52922148850 PASS; WAN route #52922148744 PASS; Process #52922148908 PASS; AI handoff #52922148819 PASS. XY-C1 #52922148788 still `in_progress` at last poll. Check exact-head Actions for THIS COMMIT.
+- Older 8bee checker-fix exact WAN route #52921873174 PASS; its XY-C1 #52921873194 was still running. The earlier 6f run had PPPoE #52921607517 and WAN DHCP #52921607285 PASS; WAN route failed from stale checker label, corrected in 8bee.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
+- No local test runtime, shell/C test, firmware/TRX build artifact or hardware/router validation is claimed.
+- Next: poll exact-head PPPoE, WAN DHCP, WAN route, Process and XY-C1 Actions; inspect any failures. Continue separate PPPoE-MWAN lifecycle review; do not re-audit the completed peer inventory and PPPD preflight fixes.
+
+## Previous handoff — 2026-12-31 (PPPD preflight fixture correction)
 
 - Current main before this test-only commit: `c92cb0aed8619aac389f4ce658aeaba3f71e697e`; this commit corrects the test fixture newline and covers cleanup-only operation while PPPD is missing (result SHA: THIS COMMIT).
 - Production preflight `c92cb0aed8619aac389f4ce658aeaba3f71e697e`: normal `mwan.sh` checks executable `/usr/sbin/pppd` before checked NVRAM reads or deleting old macvlans/options. Cleanup-only branch remains before the PPPD check.

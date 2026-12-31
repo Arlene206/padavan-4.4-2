@@ -1,3 +1,12 @@
+## 2026-12-31 — Require PPPD path to be a regular executable file
+
+- Parent `main`: `2a2b45087791eed3740fe52c36707062bf79e764`; atomic source/test/checker/checkpoint commit: THIS COMMIT.
+- Tightened the normal-start preflight from `-x` alone to `-f && -x`. POSIX `test -x` also returns true for an executable directory, which is not a runnable PPPD program; that corrupted path could otherwise pass preflight and fail only after old PPP state was removed.
+- Added a regression with an executable directory at the substituted PPPD path. It requires status 127 and preservation of old macvlan/options state with no NVRAM or launch/network operations. The existing absent-file regression and cleanup-only-without-PPPD regression remain.
+- Updated the source-contract checker to require both regular-file and executable checks plus the new test. Exact-head PPPoE, WAN DHCP, WAN route, Process, XY-C1 and documentation Actions for THIS COMMIT must be checked.
+- Parent `2a2b45087791eed3740fe52c36707062bf79e764` exact-head results: PPPoE multi-WAN #52922148773 PASS (includes both missing-PPPD and cleanup-only-without-PPPD tests); WAN DHCP #52922148850 PASS; WAN route #52922148744 PASS; Process inventory #52922148908 PASS; AI handoff #52922148819 PASS. XY-C1 #52922148788 was still `in_progress`; other non-PPPoE workflows were still running. On parent `c92cb0a...`, PPPoE/WAN DHCP/WAN route failed only on the malformed test fixture newline (the source preflight itself was not implicated); corrected fixture SHA `2a2b450...` passed all three.
+- No local shell test or firmware build is claimed.
+
 ## 2026-12-31 — Correct PPPD preflight test fixture and cover cleanup-only without PPPD
 
 - Parent `main`: `c92cb0aed8619aac389f4ce658aeaba3f71e697e`; test/checker/docs commit: THIS COMMIT.
