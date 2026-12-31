@@ -1,38 +1,44 @@
-## 2027-01-01 — align initial WAN MTU checker with coherent startup snapshot
+## 2026-12-31 — align MAN MTU checker with the five-field WAN snapshot
+
+- Exact main 020bff7b6581344960efd1ee520a7e36984be4a1: WAN route #53033479831 FAILed at the stale MAN MTU getter assertion in check_wan_dns_read_status.py. The preceding WAN DNS-mode and PPPoE manual-mode checks PASSed; the failure was only the old expectation for a separate MAN MTU read, removed when MAN MTU joined the MAN/LAN address transaction. Updated the checker to require the five-field snapshot, strict integer-member parsing, tuple invalidation, and one fail-closed wanx_err=1 publication path.
+- The other nine exact-head runs on 020bff PASSed, including AI handoff #53033479979. On production source SHA f89e3be5c77949d4a8874c82a5980168a93c2a0b, WAN DHCP #53033204389 and NVRAM transaction boundary audit #53033204350 PASSed. The WAN DHCP composite deconfig step contains the GNU89/-Werror/ASan/UBSan compile and execution of wan_nvram_status_policy.c, including the five-field MAN snapshot regression. XY-C1 #53033204689 and Process integration #53033204409 were still IN_PROGRESS at the last query.
+- Corrected the seven most recent development-log headings from the accidental future date 2027-01-01 to the actual session date 2026-12-31. No product C changed in this follow-up; exact-head Actions are required.
+
+## 2026-12-31 — align initial WAN MTU checker with coherent startup snapshot
 
 - Exact source SHA `f89e3be5c77949d4a8874c82a5980168a93c2a0b`: WAN DHCP #53033204389 PASS, WAN IPv4 connectivity #53033204431 PASS, USB modem #53033205018 PASS, Firewall Startup #53033204600 PASS, AI handoff #53033204374 PASS, and Process inventory #53033204613 PASS. WAN route #53033204425 FAILed in `check_wan_initial_mtu_status.py` because it still searched for the removed independent protocol and physical-MTU getters; the production path now reads and parses protocol/interface/MTU from one checked snapshot and uses `startup_snapshot.mtu`. The Process fail-closed integration #53033204409 and NVRAM transaction audit #53033204350 remained in progress at the last query. XY-C1 Build/TRX/artifact were pending.
 - Updated the initial-MTU checker to assert snapshot read/parse, error-marker publication, interface-name consumption and MTU ordering, plus the combined MAN MTU/MAN/LAN snapshot failure path. No production C changed in this checker-only follow-up.
  
-## 2027-01-01 — include MAN MTU in the coherent WAN underlay snapshot
+## 2026-12-31 — include MAN MTU in the coherent WAN underlay snapshot
 
 - Product review found `launch_wanx()` independently read `wanN_man_mtu` before taking a separate NVRAM transaction for MAN IP/netmask and LAN IP/netmask. A concurrent configuration update could therefore apply an MTU from one generation to the addresses and subnet from another.
 - Extended `wan_static_ipv4_snapshot()` with an optional fifth `wanN_man_mtu` field. The copied string is decoded by a new all-or-nothing integer snapshot helper; malformed/overflowing MTU invalidates the complete tuple and returns an error. `launch_wanx()` now consumes this five-field tuple, while static IPoE retains the four-field form.
 - Added a GNU89 regression covering one five-value transaction, every read-failure position, close failure, valid integer parsing and malformed/overflowing-member invalidation. Updated WAN snapshot and modem/WAN source contracts. Local compilation was unavailable; exact-head Actions must validate this production change.
  
-## 2027-01-01 — update WAN firewall startup contract for coherent selectors
+## 2026-12-31 — update WAN firewall startup contract for coherent selectors
 
 - Exact ED386 SHA `ed386489cd31ed96d9222cbdfc22e306d0a77728`: WAN DHCP #53032340315 PASS (including snapshot GNU89/`-Werror`/ASan/UBSan); USB modem #53032340333 PASS; Firewall Startup #53032340332 PASS; AI handoff #53032340477 PASS. WAN route #53032340328 and XY-C1 #53032340285 FAIL at the same stale assertion in `check_wan_firewall_status.py`, which expected protocol and ifname separate reads in `start_wan_internal()`; Process #53032340412 remained IN_PROGRESS at last query.
 - Updated the WAN firewall contract to require the reset-failure latch before global setup, then one checked protocol/interface snapshot and parse before per-unit activation. It now explicitly rejects reintroduction of the removed separate ifname getter. XY-C1's Build, TRX and artifact upload were SKIPPED on ED386, so no firmware L3 validation is claimed. No product C changed in this checker-only commit.
  
-## 2027-01-01 — align extracted WAN protocol parser and snapshot status checker
+## 2026-12-31 — align extracted WAN protocol parser and snapshot status checker
 
 - Base main: `0189ab58bfa8b2c1fc91045fc1bf2c92987deeca`. WAN DHCP #53032014251 PASSed, including the new GNU89/`-Werror`/ASan/UBSan WAN startup snapshot regression. The WAN route checker still demanded protocol comparisons directly inside `get_wan_unit_proto_checked_status()`, but the production parser deliberately delegates to the shared `wan_ipv4_startup_protocol_parse()`; updated the checker to verify the checked text read and the five-protocol whitelist plus unknown-value rejection in that shared helper.
 - USB modem #53032014248, Firewall #53032014408 and Process #53032014273 exposed only a whitespace-normalization mismatch in the new snapshot-status first-error assertion: the compact body preserves one space following the function's opening parenthesis. Corrected the source-contract string without weakening the expected direct NVRAM error and VLAN error aggregation.
 - XY-C1 #53032014414 was still running at the last query, with Build XY-C1, TRX verification and artifact upload IN_PROGRESS. No product code changed in this checker/handoff commit; L3 only after all three exact-source steps PASS, and physical-router L4 remains NOT VERIFIED.
  
-## 2027-01-01 — repair remaining WAN snapshot checker contracts
+## 2026-12-31 — repair remaining WAN snapshot checker contracts
 
 - Base main: `dea7eb6d04df2f2e5e892b9b39e067244ce28fd0`; product-source baseline remains `628acd7b04eec01309a1ff2c7800a550f42b64cc`. Exact WAN DHCP run #53031430242 passed the GNU89/`-Werror`/ASan/UBSan WAN IPv4 startup snapshot regression, then failed at an inline checker still expecting the removed direct physical-MTU NVRAM read. Updated that assertion to require the earlier transaction read/error-abort and the later `wan_mtu = startup_snapshot.mtu` use.
 - WAN route #53031430293 failed at an invalid double-escaped raw regex in the manual-mode anti-pattern check; corrected to valid single-escaped regex syntax. Firewall Startup #53031430353, USB modem identity #53031430561 and Process fail-closed #53031430321 failed because the modem checker expected 57 `vlan_result` aggregation sites, while the coherent snapshot contributes `nvram_status` directly and leaves 56 such sites. The test now checks both paths and the observed count.
 - XY-C1 #53031430325 failed before firmware build; Build XY-C1, TRX verification and artifact upload were SKIPPED. AI handoff #53031430422 PASS. No product C changed in this checker-only commit. Exact-head replacement Actions remain required; physical-router L4 NOT VERIFIED.
  
-## 2027-01-01 — correct secondary WAN startup snapshot checker assumptions
+## 2026-12-31 — correct secondary WAN startup snapshot checker assumptions
 
 - Base main: `1778f94b4523bd3a0556a239fed007fc9cc0148c`. Exact-head WAN DHCP #53031145244 exposed a malformed whitespace-sensitive snapshot locator plus one remaining assertion expecting the removed loose ifname read; WAN route #53031145238 passed PPP manual-mode validation but failed because its physical MTU contract still expected a separate getter. Firewall Startup #53031145182 and USB modem identity #53031145257 failed because the new modem checker assertion referenced `wan_start` before assignment. Updated these checks to assert the actual tuple read, MTU field use, snapshot-failure abort-before-activation, and PPP assignment/validation ordering.
 - AI handoff #53031145255 passed on the parent SHA. XY-C1 #53031145223 and Process fail-closed #53031145322 were IN_PROGRESS at the last query; the XY pre-build checker had not yet established firmware Build/TRX/artifact. The snapshot GNU89/`-Werror`/ASan/UBSan regression was still not reached because WAN DHCP stopped at the source contract.
 - No product C changed. No local checkout or compiler/test execution is available/claimed; this atomic checker/handoff commit requires exact-head Actions. Firmware L3 and physical-router L4 remain NOT VERIFIED.
  
-## 2027-01-01 — align WAN startup snapshot source contracts and handoff
+## 2026-12-31 — align WAN startup snapshot source contracts and handoff
 
 - Base main: `628acd7b04eec01309a1ff2c7800a550f42b64cc`. Exact-head push Actions exposed stale expectations after the transactional WAN startup snapshot: the WAN interface-name checker still demanded the removed loose `ifname` read; WAN DNS expected two separate PPP manual-mode reads; modem/WAN/firewall/Process checks expected the former read+validation sequence. Updated those contracts to require one startup snapshot, two PPP consumers, retained value-domain validation, restoration on validation failure and validation-before-underlay ordering. No product C changed in this milestone.
 - The exact-head AI handoff check also found its required `# Cross-session execution mandate` heading absent. Added the explicit one-atomic-main-commit and before-context-exhaustion continuation rules, and corrected the live handoff to list the failed exact-SHA checks and actual validation boundary.
