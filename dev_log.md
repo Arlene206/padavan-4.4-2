@@ -1,3 +1,10 @@
+## 2026-12-31 — Align HTTPD security workflow WAN teardown checks with scoped DHCP authority
+
+- Parent `main` SHA: `8e46b9eb4345380b88778168c0a5de1cc500f43c`; resulting commit: THIS COMMIT.
+- HTTPD Authentication and Security Regression run `#52912166136` on `b2ad1de7621bc290034f8fc44fb1bf53406d5170` failed in its final bounded-service/WAN-stop checker: `ValueError: substring not found` in the inline Python script. Inspection found this job had a second independent copy of the old generic `signal_services_with_pidfiles()` and `kill_services_with_pidfiles()` assertions, although `stop_wan_locked()` now uses separate WAN and IPTV argv[2]-scoped calls.
+- Updated both duplicated checker sections in `.github/workflows/httpd-security.yml` to require the WAN `man_ifname` and IPTV `viptv_ifname` RELEASE/stop calls, the grace wait, and the existing IPTV-lock/proxy/interface ordering. The workflow now explicitly rejects the old name-only selector calls.
+- No production source changed. This addresses a stale source-contract failure rather than changing HTTPD authentication behavior. The exact-head HTTPD Action for this commit remains pending; no local compile or router test is claimed.
+
 ## 2026-12-31 — Normalize whitespace in WAN DHCP selector source-contract assertions
 
 - Parent `main` SHA: `dcd945117627e7c6a1156b448136e12579f89039`; resulting commit: THIS COMMIT.

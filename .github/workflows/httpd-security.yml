@@ -5592,10 +5592,26 @@ jobs:
           assert "iptv_proxy_lifecycle_lock_release(" not in wan_stop_compact
           assert 'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")' in wan_stop_compact
           stop_compact = "".join(stop_wan.split())
-          dhcp_signal = stop_compact.index("operation_status=signal_services_with_pidfiles(")
-          dhcp_grace = stop_compact.index("service_wait_microseconds(300000U)", dhcp_signal)
-          dhcp_stop = stop_compact.index("operation_status=kill_services_with_pidfiles(", dhcp_grace)
-          iptv_lock_acquire = stop_compact.index("iptv_lock_fd=iptv_proxy_lifecycle_lock_acquire();", dhcp_stop)
+          dhcp_signal_wan = stop_compact.index(
+              'operation_status=signal_services_with_pidfiles_argv2(wan_udhcpc_pidfiles,"udhcpc",man_ifname,SIGUSR2);'
+          )
+          dhcp_signal_viptv = stop_compact.index(
+              'operation_status=signal_services_with_pidfiles_argv2(viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,SIGUSR2);'
+          )
+          dhcp_grace = stop_compact.index(
+              "service_wait_microseconds(300000U)", dhcp_signal_viptv
+          )
+          dhcp_stop_wan = stop_compact.index(
+              'operation_status=kill_services_with_pidfiles_argv2(NULL,wan_udhcpc_pidfiles,"udhcpc",man_ifname,0,30,0);',
+              dhcp_grace,
+          )
+          dhcp_stop_viptv = stop_compact.index(
+              'operation_status=kill_services_with_pidfiles_argv2(NULL,viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,0,30,0);',
+              dhcp_stop_wan,
+          )
+          iptv_lock_acquire = stop_compact.index(
+              "iptv_lock_fd=iptv_proxy_lifecycle_lock_acquire();", dhcp_stop_viptv
+          )
           iptv_proxy_stop = stop_compact.index(
               "iptv_stop_status=stop_iptv_proxies_locked_for_wan_teardown();",
               iptv_lock_acquire,
@@ -5619,7 +5635,8 @@ jobs:
               "resume_status=notify_run_detect_internet(2);", abort_unlock
           )
           assert (
-              dhcp_signal < dhcp_grace < dhcp_stop < iptv_lock_acquire
+              dhcp_signal_wan < dhcp_signal_viptv < dhcp_grace
+              < dhcp_stop_wan < dhcp_stop_viptv < iptv_lock_acquire
               < iptv_proxy_stop < wan_daemon_kill < interface_teardown
               < clear_state < success_unlock
           )
@@ -5641,14 +5658,29 @@ jobs:
               assert pause_call < pause_gate < pause_return < callback_fence
           assert "if (ipv6_status != 0)" in stop_wan
           assert stop_wan.index("if (ipv6_status != 0)") < stop_wan.index("clear_wan_state_status();")
-          callback_fence = stop_wan.index("refusing WAN interface teardown while DHCPv6 callback fencing is incomplete")
-          wan_release = stop_wan.index("operation_status = signal_services_with_pidfiles(")
-          assert 'process_pidfile_signal(udhcpc_pidfiles[0]' not in stop_wan
-          assert 'process_pidfile_signal(udhcpc_pidfiles[1]' not in stop_wan
-          wan_dhcp_stop = stop_wan.index("operation_status = kill_services_with_pidfiles(")
-          wan_daemon_stop = stop_wan.index("operation_status = kill_services(svcs_wan, 3, 1);")
-          interface_teardown = stop_wan.index("wan_teardown_ifdown_interfaces(")
-          assert callback_fence < wan_release < wan_dhcp_stop < wan_daemon_stop < interface_teardown
+          callback_fence = stop_compact.index(
+              "refusingWANinterfaceteardownwhileDHCPv6callbackfencingisincomplete"
+          )
+          wan_release = stop_compact.index(
+              'operation_status=signal_services_with_pidfiles_argv2(wan_udhcpc_pidfiles,"udhcpc",man_ifname,SIGUSR2);'
+          )
+          viptv_release = stop_compact.index(
+              'operation_status=signal_services_with_pidfiles_argv2(viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,SIGUSR2);'
+          )
+          assert "process_pidfile_signal(" not in stop_compact
+          assert "signal_services_with_pidfiles(" not in stop_compact
+          wan_dhcp_stop = stop_compact.index(
+              'operation_status=kill_services_with_pidfiles_argv2(NULL,wan_udhcpc_pidfiles,"udhcpc",man_ifname,0,30,0);'
+          )
+          viptv_dhcp_stop = stop_compact.index(
+              'operation_status=kill_services_with_pidfiles_argv2(NULL,viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,0,30,0);'
+          )
+          wan_daemon_stop = stop_compact.index("operation_status=kill_services(svcs_wan,3,1);")
+          interface_teardown = stop_compact.index("wan_teardown_ifdown_interfaces(")
+          assert (
+              callback_fence < wan_release < viptv_release < wan_dhcp_stop
+              < viptv_dhcp_stop < wan_daemon_stop < interface_teardown
+          )
           final_status = "stop_status = wan_teardown_first_error_status("
           callback_cleanup = "callback_cleanup_status = remove_cb_links("
           final_gate = "if (stop_status != 0)"
