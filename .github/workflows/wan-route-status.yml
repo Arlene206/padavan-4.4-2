@@ -1655,7 +1655,7 @@ jobs:
           assert "fib_nh_match(cfg, fi) == 0" in fib_delete
           assert "fib_remove_alias(t, tp, l, fa_to_delete);" in fib_delete
           assert "case NETDEV_DOWN:" in sync_down and "RTNH_F_DEAD" in sync_down
-          assert "route_replace=(route replace default)" in mwan_detect
+          assert 'route_replace=(route replace default proto "$MWAN_MAIN_ROUTE_PROTOCOL" scope global)' in mwan_detect
           assert 'if mwan_run_checked ip "${route_replace[@]}"; then' in mwan_detect
           assert "test_transactional_wan_route_snapshot_reads_one_generation" in wan_nvram_test
           assert "route_status_wan_gateway_host_route_required" in route_status_test
