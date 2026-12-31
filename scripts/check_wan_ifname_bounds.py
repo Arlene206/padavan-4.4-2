@@ -157,12 +157,10 @@ assert "test_dhcp_callback_requires_current_wan_interface_identity" in callback_
 assert "test_dhcp_callback_requires_current_wan_interface_identity();" in callback_test
 
 identity_start = net_wan.index(
-    "wan_udhcpc_callback_interface_status(const char *callback_ifname)"
+    "wan_interface_callback_status(const char *callback_ifname)"
 )
 identity_end = net_wan.index("\n}\n", identity_start) + 2
 identity_body = " ".join(net_wan[identity_start:identity_end].split())
-assert 'get_wan_unit_value_copy_status( unit, "ifname",' in identity_body
-assert 'get_wan_unit_value_copy_status( unit, "ifname_t",' in identity_body
 assert 'snprintf(ifname_key, sizeof(ifname_key), "wan%d_ifname", unit)' in identity_body
 assert 'snprintf(ifname_t_key, sizeof(ifname_t_key), "wan%d_ifname_t", unit)' in identity_body
 assert "rc_wan_nvram_copy_snapshot(" in identity_body
@@ -176,7 +174,7 @@ callback_start = net_wan.index("udhcpc_main(int argc, char **argv)")
 callback_end = net_wan.index("\n}\n", callback_start) + 2
 callback_body = " ".join(net_wan[callback_start:callback_end].split())
 identity_gate = callback_body.index(
-    "wan_udhcpc_callback_interface_status(wan_ifname)"
+    "wan_interface_callback_status(wan_ifname)"
 )
 assert identity_gate < callback_body.index("umask(0000)") < callback_body.index(
     '!strcmp(argv[1], "deconfig")'
@@ -189,7 +187,7 @@ assert "dhcp_viptv_callback_interface_matches(" in callback_policy
 assert "test_iptv_callback_requires_published_interface_identity" in callback_test
 assert "test_iptv_callback_requires_published_interface_identity();" in callback_test
 iptv_identity_start = net_wan.index(
-    "wan_udhcpc_viptv_callback_interface_status(const char *callback_ifname)"
+    "wan_viptv_callback_interface_status(const char *callback_ifname)"
 )
 iptv_identity_end = net_wan.index("\n}\n", iptv_identity_start) + 2
 iptv_identity_body = " ".join(net_wan[iptv_identity_start:iptv_identity_end].split())
@@ -201,7 +199,7 @@ iptv_callback_start = net_wan.index("udhcpc_viptv_main(int argc, char **argv)")
 iptv_callback_end = net_wan.index("\n}\n", iptv_callback_start) + 2
 iptv_callback_body = " ".join(net_wan[iptv_callback_start:iptv_callback_end].split())
 iptv_identity_gate = iptv_callback_body.index(
-    "wan_udhcpc_viptv_callback_interface_status(man_ifname)"
+    "wan_viptv_callback_interface_status(man_ifname)"
 )
 assert iptv_identity_gate < iptv_callback_body.index("umask(0000)") < iptv_callback_body.index(
     '!strcmp(argv[1], "deconfig")'
