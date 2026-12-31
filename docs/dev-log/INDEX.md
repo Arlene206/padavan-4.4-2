@@ -1,4 +1,5 @@
 ## 2026-12-31 rolling-window rotation — part-099
+- 2026-12-31 — [ZeroTier route-count generation guard](../../dev_log.md#2026-12-31--zerotier-route-count-generation-guard)
 - 2026-12-31 — [ZeroTier static-route row transaction](../../dev_log.md#2026-12-31--zerotier-static-route-row-transaction)
 
 - [part-099.md](2026/12/part-099.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-31 — Distinguish batch scan assignment from argv2 revalidation in source guards** through **2026-12-31 — remove stale literal WINS default assertion from Samba CI**; 120117 UTF-8 bytes; Git blob `ac0c45c287c297e76eb998a16d78ab0c55abb6d5`.

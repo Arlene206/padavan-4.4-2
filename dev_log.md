@@ -1,5 +1,18 @@
 ## 2026-12-31 — Align LAN route, bridge and DHCP source contracts with snapshot helper
 
+## 2026-12-31 — ZeroTier route-count generation guard
+
+- Commit: `9d0aa2ac9ea01aec9f580412ff75a7d0bbd6541b` (`test(zerotier): parse shell startup function boundaries safely`).
+- Extended the bounded static-route snapshot from three row selectors to four: `zero_staticnum_x`, `zero_enable_xN`, `zero_ip_xN`, and `zero_route_xN`.
+- The reader verifies that the row count still matches the count used to enumerate the route loop; otherwise it clears every published output and fails closed. Both preflight and route-state publication pass the expected count.
+- Expanded the fake NVRAM snapshot to cover count reads, injected failures for all four fields, malformed field-count/base64 responses, and invalid indexes. Added a changed-count regression and static source-checker requirements.
+- Snapshot is per row plus the enumerated count; it does not claim to atomically capture all rows as one table. The NVRAM CLI's bounded snapshot size is respected.
+- Exact-SHA Actions at commit time:
+- HTTPD Authentication and Security Regression: in_progress (run 53055863119, push)
+- ZeroTier lifecycle stability regression: in_progress (run 53055863124, push)
+- Firmware build and real-router validation remain open.
+
+
 ## 2026-12-31 — ZeroTier static-route row transaction
 
 - Commit: `a9cc660936d98c76c831ec7efe0dd424ea8ccc51`.
