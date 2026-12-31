@@ -1,3 +1,9 @@
+## 2026-12-31 — satisfy the handoff checkpoint validator wording
+
+- Parent main SHA: `dda0bc9d536baec100801fa610998403013ad0e9`. AI handoff run #53010828969 on 88e2246 passed the missing conditional-document-edit sentence after the prior correction, then failed because the handoff did not explicitly say “Before context exhaustion”. The mandatory checkpoint now includes that required phrase.
+- WAN route run #53010630428 on 74754c failed in the source checker because its old compatibility-wrapper assertion expected the pre-isolation-override call signature. That checker assertion is corrected in `dda0bc9d536baec100801fa610998403013ad0e9`; exact-head WAN route #53010917936 is queued at last poll.
+- No production code changed in this documentation-contract correction. No local C/Python test was run. Current exact-head build and regression results remain subject to the next Actions poll.
+
 ## 2026-12-31 — unify IPTV bridge setup with the initial VLAN snapshot
 
 - Parent main SHA: `74754c7b45a569d1efec9f7591eb040324db5dda`. Review found `launch_viptv_wan()` used `bridge_mode` without declaring or populating it in the GMAC2 build, and its initial IPTV/CPU VLAN snapshot omitted both `wan_stb_x` and `wan_stb_iso`. The later bridge setup therefore lacked a coherent selector/isolation generation.

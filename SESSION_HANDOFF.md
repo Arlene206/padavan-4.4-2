@@ -44,7 +44,7 @@
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect live main, relevant exact-head Actions and the backup marker; record any material status change and the next concrete source task. If the facts and first action remain accurate, explicitly conclude with no file change and no commit; do not create a no-op commit.
+Before context exhaustion, every session MUST perform this checkpoint and verify the facts below. The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect live main, relevant exact-head Actions and the backup marker; record any material status change and the next concrete source task. If the facts and first action remain accurate, explicitly conclude with no file change and no commit; do not create a no-op commit.
 
 # Cross-session execution mandate
 
