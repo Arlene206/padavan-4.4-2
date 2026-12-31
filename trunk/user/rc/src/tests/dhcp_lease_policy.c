@@ -1569,6 +1569,18 @@ test_dhcp_lease_ipv4_host_validation_rejects_network_and_broadcast(void)
 	assert(!dhcp_lease_ipv4_host_is_valid(
 		"255.255.255.255", "255.255.255.0"));
 
+	/* A syntactically valid literal must still be usable unicast. */
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"0.1.2.3", "255.255.255.0"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"127.0.0.1", "255.255.255.0"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"224.0.0.1", "255.255.255.0"));
+	assert(!dhcp_lease_ipv4_host_is_valid(
+		"240.0.0.1", "255.255.255.0"));
+	assert(dhcp_lease_ipv4_host_is_valid(
+		"169.254.1.2", "255.255.255.0"));
+
 	/* RFC 3021 reserves neither /31 endpoint as network/broadcast. */
 	assert(dhcp_lease_ipv4_host_is_valid(
 		"192.0.2.0", "255.255.255.254"));

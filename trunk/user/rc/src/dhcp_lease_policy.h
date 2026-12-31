@@ -154,7 +154,7 @@ dhcp_lease_ipv4_host_is_valid(const char *address, const char *netmask)
 	struct in_addr host_address, mask_address;
 	unsigned int host, mask, host_mask, network, broadcast;
 
-	if (!dhcp_lease_ipv4_is_valid(address) ||
+	if (!wan_ipv4_literal_is_usable_unicast(address) ||
 	    !dhcp_lease_netmask_is_valid(netmask) ||
 	    inet_pton(AF_INET, address, &host_address) != 1 ||
 	    inet_pton(AF_INET, netmask, &mask_address) != 1)
