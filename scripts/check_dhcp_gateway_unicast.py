@@ -64,7 +64,7 @@ def main() -> None:
     add_new = transaction.index("status=ops->add_route(context,new_gateway)")
     assert preflight < delete_old < add_new
     legacy_cleanup = compact(body(
-        POLICY, "static inline int\\ndhcp_lease_legacy_gateway_is_valid_for_cleanup("
+        POLICY, "dhcp_lease_legacy_gateway_is_valid_for_cleanup("
     ))
     assert "inet_aton(gateway,&address)!=0" in legacy_cleanup
     assert "address.s_addr!=INADDR_ANY" in legacy_cleanup
