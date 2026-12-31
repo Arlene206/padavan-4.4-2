@@ -1,15 +1,14 @@
-## Latest continuation handoff — 2026-12-31 (Export checked NVRAM matcher for PPP route restoration)
+## Latest continuation handoff — 2026-12-31 (Correct checked-NVRAM linker contract test)
 
-- Parent `1be428c3272d38c66cd371eb8a0a0bb30cc84194`; production source baseline under validation `6121976fc103d2660ebd6e8f71f692237c505e95`. That PPPoE-MWAN peer-teardown change prevents a disconnected PPP peer from restoring the shared default route.
-- Exact-source run evidence on `6121976fc103d2660ebd6e8f71f692237c505e95`: WAN-route #52934048655 initially failed the route-policy regression because its test file omitted stdio (fixed by the later include-only `75b1062...`); XY-C1 #52934048603 and Wireless DBDC #52934048648 failed the MIPS link with `undefined reference to get_nvram_match_checked_status`. The helper was `static` in `net_wan.c`, although `net_ppp.c` called it across translation units without a public declaration.
-- This atomic fix removes internal linkage from the checked matcher and declares it in `rc.h`. The PPPoE-MWAN checker now rejects a regression to file-local linkage or a missing shared-header prototype. Existing WAN-route regression covers the fail-closed route decision; the production cross-build is the integration proof.
-- Latest parent-only validations on `1be428c3272d38c66cd371eb8a0a0bb30cc84194`: WAN route #52934323759 PASS; HTTPD #52934323718 PASS; AI handoff #52934323801 PASS; workflow-size #52934323725 PASS. XY-C1 #52934323747 completed host-only: Build XY-C1, TRX verification and artifact upload were SKIPPED, so this is not L3. The parent has no current exact-source MIPS build proof.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch. PR #1 remains closed/unmerged; its old CA/HMAC changes are substantially superseded by current main's session-based HMAC helper, broader CA boot-status regression, and expanded transport workflow. Do not replay the stale PR wholesale.
-- Next: validate this commit's exact-head Actions first, especially XY-C1 and both Wireless DBDC board builds; verify Build/TRX/artifact steps actually ran before making an L3 claim. Then continue the remaining PPPoE-MWAN startup/cleanup review without repeating peer inventory, checked route ownership, or PPPD preflight.
+- Parent `2402b8fbeb69e5977b280a65dbd11b24c4f67dee`; production API fix in that parent exports `get_nvram_match_checked_status()` from `net_wan.c` and declares it in `rc.h`, resolving the exact MIPS undefined symbol observed on the earlier source SHA.
+- Exact-head WAN-route #52937047599 FAILED at the new source-contract assertion. All preceding WAN route C regressions, including the route-policy sanitizer test, passed; the full `mwan_lifecycle.sh` suite also passed. The failure was in the checker itself: its Python literals contained a double-escaped `\\n`, so it searched for literal backslash-n instead of the newline separating the C return type and function name. This commit corrects the literals to Python newline escapes; no production C behavior changed.
+- Exact-parent WAN DHCP callback #52937047106 PASS; AI handoff docs #52937047286 PASS. XY-C1 #52937047735 and Wireless DBDC #52937046956 were still in progress at last poll on `2402b8fbeb69e5977b280a65dbd11b24c4f67dee`; inspect both exact run IDs, including actual Build/TRX/artifact steps. Those runs are the target-link evidence for the production API fix.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch. PR #1 remains closed/unmerged; its older CA/HMAC implementation is superseded by main.
+- Next: validate the corrected checker on this commit, poll XY-C1/DBDC on the parent source SHA, and continue the remaining PPPoE-MWAN launch/cleanup boundary review. Do not claim MIPS L3 unless the relevant board build and firmware/TRX/artifact steps pass on one exact source SHA.
 
 ## Current checkpoint
-- Only `main` is an authorized development ref. Latest code/test/handoff edits in this commit; no local checkout or local test runner is available through the connector.
-- No local C compile, local shell test, firmware image, TRX, artifact, or physical-router result is claimed. Exact-head Actions are the next validation source.
+- Only `main` is authorized. The checked-matcher export is in the parent; this commit is a focused source-contract correction plus handoff/log reconciliation.
+- No local shell/C tests or firmware image were generated in this session. Exact-head GitHub Actions are the current test evidence; physical-router L4 remains unverified.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

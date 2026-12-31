@@ -108,8 +108,8 @@ def check_caller(signature, direction, diagnostic, enabled_branch):
 # Keep it externally linked and declared in the shared RC header; a file-local
 # static definition compiles with an implicit declaration and fails MIPS link.
 require(
-    "static int\\nget_nvram_match_checked_status(" not in WAN
-    and "\\nint\\nget_nvram_match_checked_status(" in WAN
+    "static int\nget_nvram_match_checked_status(" not in WAN
+    and "\nint\nget_nvram_match_checked_status(" in WAN
     and "int get_nvram_match_checked_status(const char *param_name," in RC_HEADER
     and "const char *expected, int *matches);" in RC_HEADER,
     "checked NVRAM match helper used across net_wan.c/net_ppp.c must be externally linked and declared in rc.h",

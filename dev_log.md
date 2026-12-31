@@ -1,3 +1,8 @@
+## 2026-12-31 — Correct checked-NVRAM linkage checker newline escapes
+
+- Parent `2402b8fbeb69e5977b280a65dbd11b24c4f67dee`; atomic validation/handoff/log correction: THIS COMMIT.
+- WAN route #52937047599 failed only at the newly added cross-translation-unit linkage source contract. The checker had `\\n` Python escapes, which search for a literal backslash followed by `n` rather than the source's actual newline. Changed them to `\n` escapes. Earlier C policy tests and the complete PPPoE-MWAN shell lifecycle regression passed before the checker failed.
+- No production source behavior changed. Exact-parent WAN DHCP callback #52937047106 and AI handoff #52937047286 passed; XY-C1 #52937047735 and Wireless DBDC #52937046956 remained in progress. Exact-head WAN-route and documentation Actions must rerun this correction; the parent target builds must be polled separately.
 ## 2026-12-31 — Export checked NVRAM matcher for PPP WAN route restore
 
 - Parent `1be428c3272d38c66cd371eb8a0a0bb30cc84194`; atomic C linkage/header/source-contract/handoff/log commit: THIS COMMIT.
