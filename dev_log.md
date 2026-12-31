@@ -1,3 +1,10 @@
+## 2026-12-31 — repair WAN DHCP callback workflow for transactional IPTV snapshot
+
+- Parent main SHA: 2c222917fa3ed1343014d36e18060d6713a77f59. WAN DHCP callback run #53003415126 failed only at the tail of its large source-contract step: assertions at lines 1462–1491 still required the pre-snapshot `viptv_mode`, `viptv_*_setting` locals and three independent reads. The checked production path now reads mode, static tuple and WAN MAC in one `wan_viptv_config_snapshot_read()` transaction and validates/copies before interface inspection; existing C regressions passed earlier in that run.
+- Updated the workflow contract to assert the coherent snapshot, fail-closed read, validation/copy ordering before VLAN probe and old-VLAN cleanup, and the snapshot helper's requested keys. Existing callback and static IPTV policy checks remain.
+- Parent `f3d42849e01e17230bd5630eae640a1204fd75fd`: WAN route #53003754657 and WAN teardown #53003754613 PASS; handoff documentation cap failure was corrected by `2c222917fa3ed1343014d36e18060d6713a77f59`, whose AI handoff and all triggered push workflows PASS.
+- No local test execution is available. Re-run exact-head WAN DHCP callback, WAN route and WAN teardown Actions; firmware L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — compact handoff after exact-head CI size failure
 
 - WAN route, WAN teardown, HTTPD, 802.1x and all MiniUPnP regressions passed on `f3d42849e01e17230bd5630eae640a1204fd75fd`. AI handoff validation failed solely because `SESSION_HANDOFF.md` was 65,647 bytes (111 bytes over the 65,536-byte cap); compacted the newest handoff entry without deleting historical records.

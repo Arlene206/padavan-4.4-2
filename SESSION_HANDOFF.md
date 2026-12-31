@@ -1,9 +1,9 @@
-## 2026-12-31 — WAN VLAN/bridge and IPTV snapshot continuation
+## 2026-12-31 — latest continuation: repair WAN callback IPTV snapshot contract
 
-- Current main: `f3d42849e01e17230bd5630eae640a1204fd75fd`. This slice now snapshots WAN VLAN selectors/VIDs/priorities and selected bridge LAN VID/priorities in one NVRAM generation before network mutation; it also snapshots IPTV static mode/address/netmask/gateway/WAN MAC and removes late independent port reads. Snapshot/read/close and mixed-generation regressions are included.
-- Exact-head Actions: WAN route #53003754657, WAN teardown #53003754613, HTTPD #53003754596, 802.1x #53003754528 and MiniUPnP regressions #53003754558/#53003754592/#53003754603/#53003754611/#53003754620/#53003754630 PASS. AI handoff #53003754589 failed only because this file was 65,647 bytes, 111 above its 65,536-byte cap; this entry is being compacted.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local build, firmware/TRX, XY-C1 L3 or router L4 is claimed.
-- First action: recheck the AI handoff contract on this compaction commit, then verify the exact parent firmware-build result for the WAN/bridge code and continue from any real failures. Preserve the backup and small-step expected-SHA commits.
+- Parent main SHA: 2c222917fa3ed1343014d36e18060d6713a77f59. Exact WAN DHCP callback #53003415126 passed all compiled C regressions but failed at line 1462 of its inline source check, which still expected pre-snapshot `viptv_mode` and independent `viptv_*_setting` reads. The workflow now checks the transactional IPTV tuple/MAC snapshot and validation before VLAN mutation.
+- Parent `f3d42849e01e17230bd5630eae640a1204fd75fd`: WAN route #53003754657 and WAN teardown #53003754613 PASS; handoff documentation limit issue fixed by `2c222917fa3ed1343014d36e18060d6713a77f59`, and its AI-handoff plus all triggered workflows PASS.
+- Exact first action: inspect this commit's WAN DHCP callback, WAN route and WAN teardown push Actions. Repair only concrete log-backed failures, then continue the WAN VLAN/bridge snapshot review.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local C test, firmware L3 or router L4 is claimed.
 
 ## 2026-12-31 — latest continuation: correct ttyd lifecycle regression checker
 

@@ -1916,37 +1916,53 @@ jobs:
           static_start = body(source, "launch_viptv_wan(void)")
           static_policy = body((rc / "wan_viptv_static_policy.h").read_text(),
                                "wan_viptv_static_start(")
-          assert "if (viptv_mode == 2)" in static_start
-          static_mode = static_start.index("if (viptv_mode == 2)")
-          static_gateway_read = static_start.index('"viptv_gateway", viptv_gate_setting,', static_mode)
-          static_gateway_error = static_start.index("if (ret != 0)", static_gateway_read)
-          static_gateway_return = static_start.index("return ret;", static_gateway_error)
-          static_validation = static_start.index("if (!wan_viptv_static_address_is_valid(", static_gateway_return)
-          static_address_copy = static_start.index("strcpy(viptv_addr, viptv_addr_setting);", static_validation)
-          static_mask_copy = static_start.index("strcpy(viptv_mask, viptv_mask_setting);", static_address_copy)
-          static_gateway_copy = static_start.index("strcpy(viptv_gate, viptv_gate_setting);", static_mask_copy)
+          static_start_compact = "".join(static_start.split())
+          config_snapshot_read = static_start_compact.index("wan_viptv_config_snapshot_read(")
+          snapshot_error_gate = static_start_compact.index("if(ret!=0){", config_snapshot_read)
+          snapshot_error_return = static_start_compact.index("returnret;", snapshot_error_gate)
+          static_mode = static_start_compact.index("if(config_snapshot.mode==2){", snapshot_error_return)
+          static_address_validation = static_start_compact.index(
+              "wan_viptv_static_address_is_valid(config_snapshot.address,config_snapshot.netmask)",
+              static_mode,
+          )
+          static_gateway_validation = static_start_compact.index(
+              "!wan_viptv_static_gateway_is_valid_or_empty(config_snapshot.gateway)",
+              static_address_validation,
+          )
+          static_address_copy = static_start_compact.index(
+              "strcpy(viptv_addr,config_snapshot.address);", static_gateway_validation
+          )
+          static_mask_copy = static_start_compact.index(
+              "strcpy(viptv_mask,config_snapshot.netmask);", static_address_copy
+          )
+          static_gateway_copy = static_start_compact.index(
+              "strcpy(viptv_gate,config_snapshot.gateway);", static_mask_copy
+          )
+          vlan_probe = static_start_compact.index("vlan_flags=get_interface_flags(viptv_ifname);")
           old_vlan_cleanup = static_start.index("/* Remove a no-longer-used VLAN")
           static_call = static_start.index("wan_viptv_static_start(")
-          assert static_mode < static_gateway_read < static_gateway_error < static_gateway_return < static_validation < static_address_copy < static_mask_copy < static_gateway_copy < old_vlan_cleanup < static_call
-          assert "!wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)" in static_start[static_validation:static_address_copy]
-          assert "return EINVAL;" in static_start[static_validation:static_address_copy]
-          static_start_compact = "".join(static_start.split())
-          for key, target in (
-              ("viptv_ipaddr", "viptv_addr_setting"),
-              ("viptv_netmask", "viptv_mask_setting"),
-              ("viptv_gateway", "viptv_gate_setting"),
-          ):
-              assert (
-                  'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"'
-                  + key + '",' + target + ',sizeof(' + target + '))'
-              ) in static_start_compact
-          assert "if(ret!=0)returnret;" in static_start_compact
-          assert "strlen(viptv_addr_setting)" not in static_start
-          assert "strlen(viptv_mask_setting)" not in static_start
-          assert "strlen(viptv_gate_setting)" not in static_start
-          assert "return ret;" in static_start[static_call:]
+          assert (
+              config_snapshot_read < snapshot_error_gate < snapshot_error_return < static_mode <
+              static_address_validation < static_gateway_validation < static_address_copy <
+              static_mask_copy < static_gateway_copy < vlan_probe
+          )
+          assert vlan_probe < old_vlan_cleanup < static_call
+          assert "cannot read IPTV address/MAC configuration snapshot" in static_start
+          assert "return EINVAL;" in static_start[static_mode:static_address_copy]
           assert "wan_viptv_static_start(wan_viptv_static_gateway_is_present(viptv_gate)," in static_start
           assert "IPTV VLAN or service setup incomplete" in source
+          config_snapshot_policy = body(
+              (rc / "wan_viptv_static_policy.h").read_text(),
+              "wan_viptv_config_snapshot_read(",
+          )
+          config_snapshot_policy_compact = "".join(config_snapshot_policy.split())
+          assert 'get_value,context,"viptv_mode",&current.mode)' in config_snapshot_policy_compact
+          assert 'get_value,context,"viptv_ipaddr",current.address' in config_snapshot_policy_compact
+          assert 'get_value,context,"viptv_netmask",current.netmask' in config_snapshot_policy_compact
+          assert 'get_value,context,"viptv_gateway",current.gateway' in config_snapshot_policy_compact
+          assert 'get_value,context,"wan_hwaddr",current.hardware_address' in config_snapshot_policy_compact
+          for stale_local in ("viptv_addr_setting", "viptv_mask_setting", "viptv_gate_setting"):
+              assert stale_local not in static_start
 
           set_address = body(source,
                              "wan_viptv_static_configure_address(void *opaque)")
