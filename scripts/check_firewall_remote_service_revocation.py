@@ -86,6 +86,10 @@ assert "firewall_startup_policy_listener_groups_contained(" in refresh_compact
 pending_optware = compact(
     body(SERVICES, "services_pending_optware_revoke_status(void)")
 )
+assert (
+    "#if defined(USE_NAND_FLASH) || defined(USE_STORAGE)\n"
+    "int status;"
+) in body(SERVICES, "services_pending_optware_revoke_status(void)")
 assert "rwfs_optware_firewall_revoke_status()" in pending_optware
 assert "#if defined(USE_NAND_FLASH)" in body(
     SERVICES, "services_pending_optware_revoke_status(void)"

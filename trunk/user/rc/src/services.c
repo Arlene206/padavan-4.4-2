@@ -114,7 +114,9 @@ static int services_stop_remote_listeners_on_revoke(int allow_remote_listeners);
 static int
 services_pending_optware_revoke_status(void)
 {
+#if defined(USE_NAND_FLASH) || defined(USE_STORAGE)
 	int status;
+#endif
 	int incoming_errno = errno;
 
 #if defined(USE_NAND_FLASH)
