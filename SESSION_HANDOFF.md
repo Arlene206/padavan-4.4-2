@@ -1,29 +1,28 @@
 ## Latest session handoff — 2026-12-31
 
-- Current parent `main` SHA: `f1fe9171fb834d016f3b1867f511e59d9a376587`.
-- Latest product-source change remains `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`: Multi-WAN PPPD startup readiness binds each `ppp-wanN.pid` to its matching private `options.wanN` through argv[2]. Its dedicated Process inventory #52915172555 and PPP options #52915172747 tests passed on that exact product SHA.
-- Previous checker reconciliation commit `f1fe9171fb834d016f3b1867f511e59d9a376587` corrected VPN's compact call string and WAN DHCP's mixed-coordinate ordering check.
-- At last exact-head poll for `f1fe917`: 13 workflows found; 7 completed PASS, 0 completed FAIL, 6 PENDING. Relevant Process lifecycle fail-closed #52915856831, WAN DHCP callback #52915856792, and VPN lifecycle #52915856915 were still IN_PROGRESS. Other pending runs: HTTPD security #52915856776, MiniUPnP options parser #52915856835, Workflow File Size Guard #52915856986.
-- Direct inspection found the Process workflow's latest indentation-sensitive Python assertions were stored with doubled backslash escapes and would search for literal backslashes, not newline/tab characters. This commit replaces them with an exact count of two plain scan assignments plus one separate validation assignment; exact-head Actions must verify it.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed and unmerged. Do not modify the backup.
-- No local checkout/compile is available. Do not claim local firmware build, TRX artifact or hardware/router test.
+- Current parent `main` SHA: `be34f74cbce6981c782df31e1cf1255392dbdab1`.
+- Product-source change still being verified: `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`, which binds every Multi-WAN PPPD PID file to its exact private options file using argv[2]. Its dedicated Process inventory #52915172555 and PPP options #52915172747 both passed on that exact SHA.
+- Exact-head results for previous checker SHA `f1fe9171fb834d016f3b1867f511e59d9a376587`: 13/13 completed, 11 PASS and 2 FAIL. WAN DHCP callback #52915856792 PASS. Process lifecycle #52915856831 and VPN lifecycle #52915856915 both failed only at source-guard substring counts after their C regressions passed.
+- Root cause: `validation_state = ops ?` contains the substring `state = ops ?`; both guards counted it as another scan. This commit replaces substring counts with line-start checks requiring two genuine scan assignments and separately asserts the one validation assignment.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed and unmerged.
+- No local checkout/compile is available. Do not claim local firmware Build/TRX, artifacts or hardware/router tests.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development remains on `main`.
-- Current parent before this small workflow-only fix: `f1fe9171fb834d016f3b1867f511e59d9a376587`.
-- The product implementation to validate remains the Multi-WAN PPP per-link options/PID argv[2] pairing from `83fd5f7`.
-- Canonical continuity files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, and root `dev_log.md`.
+- Repository: `Arlene206/padavan-4.4-2`; branch `main`.
+- Current parent before this source-checker repair: `be34f74cbce6981c782df31e1cf1255392dbdab1`.
+- This change touches only the Process workflow, VPN checker and continuity notes; production sources are unchanged.
+- Canonical continuity files remain `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, and root `dev_log.md`.
 
 ## Active task
 
-1. Inspect Process lifecycle fail-closed, WAN DHCP callback, and VPN server lifecycle Actions for THIS commit by exact SHA.
-2. Fix any real remaining checker/test issue using its job log; don't infer PASS from parent runs.
-3. Poll the other pending parent workflows only for their own SHA and record their result accurately.
+1. Check exact-head Process lifecycle fail-closed and VPN server lifecycle Actions for THIS commit.
+2. Their prior C compile/regressions passed; verify the revised line-based source checks.
+3. Fix any additional concrete failure from its job log; do not weaken lifecycle identity, revalidation, or ordering requirements.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, query push-triggered Actions for its exact SHA, and inspect Process lifecycle, WAN DHCP callback, and VPN lifecycle first. If one fails, fetch its failed job log and repair the exact failing assertion/behavior. Continue with the remaining pending Actions independently.
+Fetch live `main` and inspect push-triggered Actions for its exact SHA. Check Process lifecycle and VPN lifecycle first; if either fails, retrieve the failed job log and repair the precise remaining assertion or implementation defect. Then check the remaining Actions for the same SHA.
 
 ## Prior production fix — PPP IPv6 teardown
 

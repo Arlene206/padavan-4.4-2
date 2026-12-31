@@ -4091,8 +4091,13 @@ require(pidfile_batch_recheck < pidfile_batch_recheck_scan <
         pidfile_batch_recheck_confirm < pidfile_batch_recheck_release <
         pidfile_batch_initial_release < pidfile_batch_aggregate,
         "Multi-WAN PID absence rechecks must share one post-validation inventory before aggregate state is finalized")
+pidfile_batch_state_scans = [
+    line for line in pidfile_batch.splitlines()
+    if line.lstrip().startswith("state = ops ?")
+]
 require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapshot);") == 2 and
-        pidfile_batch_compact.count("state=ops?") == 2 and
+        len(pidfile_batch_state_scans) == 2 and
+        pidfile_batch.count("validation_state = ops ?") == 1 and
         pidfile_batch_compact.count("process_inventory_scan_with_ops(") == 3 and
         pidfile_batch_compact.count("if(retry_missing_snapshot){") == 1 and
         pidfile_batch_first_read < pidfile_batch_first_scan <

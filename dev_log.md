@@ -1,3 +1,13 @@
+## 2026-12-31 — Distinguish batch scan assignment from argv2 revalidation in source guards
+
+- Parent `main` SHA: `be34f74cbce6981c782df31e1cf1255392dbdab1`; resulting commit: THIS COMMIT.
+- Exact-head Actions for `f1fe9171fb834d016f3b1867f511e59d9a376587` completed 13/13 workflows: 11 PASS and 2 FAIL. WAN DHCP callback #52915856792 PASS; unrelated 802.1X, HTTPD, MiniUPnP, docs and workflow-size checks also passed.
+- Process lifecycle fail-closed #52915856831 compiled and passed its preceding C regressions, then failed the workflow assertion for `batch.count("state = ops ?") == 3`. The source checker’s raw substring accounting is ambiguous because `validation_state = ops ?` contains the suffix `state = ops ?`; the intended invariant is two actual scan assignments and one separate argv[2] identity revalidation.
+- VPN server lifecycle #52915856915 passed its OpenVPN, PPTP and WAN PPP identity/rollback checks, then failed a related compacted-string assertion expecting only two occurrences of `state=ops?`. The validation assignment is a third substring occurrence, not a third scan.
+- Replaced both fragile substring counts with line-based checks requiring exactly two lines whose left-trimmed text begins with `state = ops ?`, and separately require exactly one `validation_state = ops ?`. Existing assertions for two initial ordinary scans, three instrumented inventory scans, one ENOENT refresh, and scan/recheck ordering remain intact.
+- This is checker-only; production C is unchanged. Exact-head Actions for THIS commit must validate it. No local checkout or compilation is available; no firmware build, artifact or router test is claimed.
+- Next: inspect exact-head Process lifecycle and VPN lifecycle runs for THIS commit; then address any further concrete log-backed failures without weakening the inventory/identity invariants.
+
 ## 2026-12-31 — Correct process batch source-check escape handling
 
 - Parent `main` SHA: `f1fe9171fb834d016f3b1867f511e59d9a376587`; resulting commit: THIS COMMIT.
