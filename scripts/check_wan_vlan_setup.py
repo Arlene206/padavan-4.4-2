@@ -1098,8 +1098,8 @@ require("ownership->wan_port_detached_safe = 1" in rollback and
 
 soft_other = body(wan, "config_soft_bridges_other(")
 require("int\nconfig_soft_bridges_other(" in wan and
-        "struct soft_bridge_other_entry *entries" in soft_other and
-        "unsigned int *entry_count_out" in soft_other and
+        "struct soft_bridge_other_entry *entries" in wan and
+        "unsigned int *entry_count_out)" in wan and
         "*entry_count_out = (unsigned int)entry_count;" in soft_other and
         "create_vlan_iface_tracked(" in soft_other and
         "config_soft_bridge_wan_internal(" in soft_other and
