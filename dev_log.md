@@ -1,3 +1,10 @@
+## 2026-12-31 — align LAN and WAN regression guards with transactional snapshots
+
+- Parent main SHA: `f910e87f90fbc7b58b0eca993d39f8cb9cde9186`.
+- Exact-head CI exposed two stale source contracts after the NVRAM snapshot refactors: `check_lan_dhcp_deconfig.py` still required a standalone `lan_nvram_get_match_status("lan_proto_x")` call, and `wan-route-status.yml` still sliced DHCPv6 preflight using the old DNSMasq snapshot comment.
+- Updated the LAN checker to require the AP protocol selector inside `identity_fields[3]`, before the single `rc_wan_nvram_copy_snapshot()`, and require resolution only from the copied value. Updated the route workflow to use the new DNSMasq snapshot boundary marker.
+- The first checker failure was in Python static assertions, not C compilation; WAN route regression failed at a missing comment marker, not a runtime test. Exact-head reruns pending after this atomic commit. Local build NOT RUN; router L4 NOT VERIFIED.
+
 ## 2026-12-31 — fix DNSMasq source checker whitespace assumption
 
 - Parent main SHA: `9b274f1aa917792871cdc1c7f177c01a99ffe8d4`.

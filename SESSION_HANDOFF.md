@@ -1,3 +1,9 @@
+## 2026-12-31 — latest continuation: synchronize LAN/DNSMasq static regression guards
+
+Parent main SHA: `f910e87f90fbc7b58b0eca993d39f8cb9cde9186`. CI logs exposed two integration-checker assumptions left behind by the earlier NVRAM snapshot edits: the WAN DHCP callback checker demanded the old separate LAN protocol getter, and the WAN route workflow expected the previous DNSMasq snapshot boundary comment. The checker now requires `lan_proto_x` in the four-field LAN identity snapshot, followed by match/resolve from its copied value; the route workflow's slice marker now matches the updated DNSMasq snapshot comment.
+
+This is a test-contract repair, not a firmware runtime fix. The previous DNSMasq helper C unit regression compiled and passed, but its Python source checker failed until compact-offset fix in `f910e87f90fbc7b58b0eca993d39f8cb9cde9186`. Exact-head actions for this repair must be checked, along with still-pending parent workflows. Local checkout/compiler remains unavailable; no local test claim. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains untouched. Next action: inspect WAN DHCP callback, WAN route, DNSMasq, AI docs and other exact-head Actions; fix any failing job from logs. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: repair exact-head DNSMasq checker failure
 
 The `9b274f1aa917792871cdc1c7f177c01a99ffe8d4` DNSMasq workflow failed only at `scripts/check_dnsmasq_integer_options.py`: a new ordering assertion searched un-compacted source for a function call split across lines. Earlier host C compile/test steps, including the updated `dnsmasq_nvram_option_policy.c`, passed. The checker now uses the existing whitespace-compacted `prepare_dns_dhcpd()` body for every offset comparison. Follow-up fix commit must receive its own exact-head Actions inspection; do not treat the failed parent run as a source/test failure.

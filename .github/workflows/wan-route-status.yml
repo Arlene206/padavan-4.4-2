@@ -2483,7 +2483,7 @@ jobs:
           dhcp6_preflight_start = dnsmasq_start.index(
               "/* Check RA/DHCPv6 state and snapshot every DHCPv6 option before staging. */")
           dhcp6_preflight_end = dnsmasq_start.index(
-              "/* Snapshot every LAN/IPv4-DHCP string before generated files are touched. */",
+              "/* LAN identity, DHCP selector and optional pool values share one snapshot. */",
               dhcp6_preflight_start)
           dhcp6_preflight = dnsmasq_start[dhcp6_preflight_start:dhcp6_preflight_end]
           assert "get_lan_dhcp6s_irt_status(&dhcp6_irt)" in dhcp6_preflight

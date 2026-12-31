@@ -1357,18 +1357,25 @@ for operation, diagnostic in (
     assert call_at < record_at < log_at
 
 lan_start_compact = "".join(lan_start.split())
-protocol_read = 'lan_proto_status=lan_nvram_get_match_status("lan_proto_x","1",&lan_proto_dhcp);'
+protocol_field = 'identity_fields[3].param_name="lan_proto_x";'
+identity_snapshot = 'operation_status=rc_wan_nvram_copy_snapshot(identity_fields,identity_count,lan_dhcp_snapshot_begin,lan_dhcp_snapshot_get,lan_dhcp_snapshot_end,&identity_transaction);'
+protocol_match = 'lan_proto_status=rc_wan_nvram_match_status(0,lan_proto_text,"1",&lan_proto_dhcp);'
 protocol_resolve = 'lan_proto_status=lan_dhcp_ap_mode_resolve(lan_proto_status,lan_proto_dhcp,&lan_proto_dhcp);'
 protocol_error = "if(lan_proto_status!=0)"
 protocol_dhcp = "elseif(lan_proto_dhcp)"
 manual_setup = "operation_status=lan_up_manual(lan_ifname,lan_dname);"
-assert protocol_read in lan_start_compact
+assert protocol_field in lan_start_compact
+assert identity_snapshot in lan_start_compact
+assert protocol_match in lan_start_compact
 assert protocol_resolve in lan_start_compact
+assert 'lan_nvram_get_match_status("lan_proto_x"' not in lan_start_compact
 assert 'nvram_match("lan_proto_x","1")' not in lan_start_compact
 assert protocol_error in lan_start_compact
 assert protocol_dhcp in lan_start_compact
 assert manual_setup in lan_start_compact
-assert lan_start_compact.index(protocol_read) < lan_start_compact.index(protocol_resolve)
+assert lan_start_compact.index(protocol_field) < lan_start_compact.index(identity_snapshot)
+assert lan_start_compact.index(identity_snapshot) < lan_start_compact.index(protocol_match)
+assert lan_start_compact.index(protocol_match) < lan_start_compact.index(protocol_resolve)
 assert lan_start_compact.index(protocol_resolve) < lan_start_compact.index(protocol_error)
 assert lan_start_compact.index(protocol_error) < lan_start_compact.index(protocol_dhcp)
 assert lan_start_compact.index(protocol_dhcp) < lan_start_compact.index(manual_setup)

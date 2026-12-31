@@ -669,6 +669,7 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
    - 2026-12-31: AP `start_lan()` now includes `lan_proto_x` in the same NVRAM transaction as LAN IP/mask/domain; regression asserts selector-before-snapshot ordering and rejects a separate selector read. Continue reviewing other multi-key startup decisions for generation mixing.
    - 2026-12-31: DNSMasq preparation now resolves router/AP DHCP enable selectors inside the same NVRAM transaction as LAN identity and optional DHCP pool values; AP selector missing-key defaults and short-circuit behavior are covered by host tests.
    - 2026-12-31: Its first exact-head DNSMasq run passed the new host C regression but exposed a whitespace-sensitive ordering assertion in `check_dnsmasq_integer_options.py`; follow-up fix uses compacted source offsets and awaits its own exact-head CI.
+   - 2026-12-31: WAN DHCP and WAN route CI guards were also updated for the same snapshot-boundary refactor: the LAN protocol checker now expects the selector inside the NVRAM tuple, and the route checker uses the renamed DNSMasq snapshot marker.
 
 5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier, NFS state-table and exports publication now have alias/race guards with host regression coverage. Continue on distinct unsafe-path, partial-write, durability and rollback defects.
 
