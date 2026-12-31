@@ -1,28 +1,58 @@
 ## Latest session handoff — 2026-12-31
 
-- Current parent `main` SHA: `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`.
-- Latest product-source implementation remains `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`: Multi-WAN PPPD startup verifies each `ppp-wanN.pid` against the exact private `options.wanN` argv[2] using a shared process inventory. Dedicated Process inventory #52915172555 and PPP options #52915172747 passed on that product SHA.
-- Exact-head Actions for `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`: 11 PASS, 1 FAIL. Process inventory/lifecycle #52916663759 passed 131 compile/regression/source checks and failed only at `scripts/check_process_lifecycle_integration.py:2793`, where an obsolete assertion expected name-only DHCP signal/stop calls.
-- Current `stop_wan_locked()` performs argv[2]-scoped RELEASE for WAN and IPTV clients, waits 300 ms, then argv[2]-scoped termination for each before ordinary WAN daemon shutdown. The helper scopes by `expected_ifname`. This commit updates the integration checker to require those calls and their order, and reject generic name-only calls.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. Do not modify the backup.
-- No working local checkout/compile is available. Do not claim a local firmware build/TRX, artifact or hardware/router test.
+- Live development branch: `main`, parent SHA before this checkpoint: `b449a6c82704f5d6653349dce502726d2c9d003c`.
+- Exact push-triggered Actions for `b449a6c82704f5d6653349dce502726d2c9d003c`: 12 run(s); all 12 completed SUCCESS. The Process inventory/lifecycle run #52917306206 also completed SUCCESS. No workflow result is inferred from a different SHA.
+- Latest production/process integration correction: `b449a6c82704f5d6653349dce502726d2c9d003c` updates `scripts/check_process_lifecycle_integration.py` to match the already-correct interface-scoped DHCP RELEASE/termination path in `stop_wan_locked()`. It requires WAN and IPTV argv[2] interface scoping, the deconfig grace period, correct teardown order, and rejects obsolete name-only calls. This was checker-only; no production source changed in that commit.
+- Main Actions detail:
+- MiniUPnP options parser whitespace and pointer safety #52917306241: completed/success
+- Service lifecycle ESRCH race regression #52917306277: completed/success
+- MiniUPnP UDP datagram receive framing regression #52917306294: completed/success
+- MiniUPnP SSDP M-SEARCH header bounds regression #52917306198: completed/success
+- LLTD daemon lifecycle stability regression #52917306231: completed/success
+- MiniUPnP select descriptor bounds regression #52917306295: completed/success
+- AI handoff documentation contract #52917306209: completed/success
+- MiniUPnP NFQUEUE SSDP packet framing regression #52917306244: completed/success
+- 802.1x event-loop, descriptor and RADIUS safety #52917306329: completed/success
+- MiniUPnP network and lease text input safety #52917306341: completed/success
+- HTTPD Authentication and Security Regression #52917306228: completed/success
+- Process inventory and lifecycle fail-closed regression #52917306206: completed/success
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (expected immutable SHA: `72f4f157a084f8184b9597ca5bf334b8080e5807`). Do not modify it. PR #1 remains closed/unmerged.
+- No working local checkout or target build was available. Do not claim local compilation, firmware/TRX/artifact, or router/hardware validation.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development branch `main`.
-- Current parent before this integration-checker repair: `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`.
-- This atomic change touches only `scripts/check_process_lifecycle_integration.py` and continuity records; no production source changes.
+- Repository: `Arlene206/padavan-4.4-2`; default/development branch `main`.
+- Current parent before this continuity checkpoint: `b449a6c82704f5d6653349dce502726d2c9d003c`; its tree SHA was `b722842ecad679086d137e9edea59912345ddcbf`.
+- Production source baseline includes the multi-WAN PPPD exact `argv[2]` identity validation and the IPv6 PPP teardown generation fence documented below. This checkpoint adds continuity records only.
 - Canonical continuity files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, root `dev_log.md`.
 
-## Active task
+## Active task — Firewall / NAT / Netfilter
 
-1. Check exact-head Process inventory/lifecycle and all other Actions for THIS commit.
-2. If another checker fails, inspect its job log and reconcile the specific source contract, preserving interface-scoped PID authority and deconfig grace ordering.
-3. Continue other independent source defects once current Actions are reconciled; do not wait idle on PENDING runs.
+Continue the partial Firewall/NAT/Netfilter roadmap slice from the live production source. The current core restore path uses table snapshots, reverse-order rollback, persistent snapshot cleanup tracking, private rule-file staging, lifecycle serialization around `start_firewall_ex()`, checked rp_filter snapshot/compare-and-restore, and private hook staging.
+
+This session reviewed the transaction state machine, snapshot file helpers, rule-file creation/flush/cleanup, hook staging/cleanup registry, lifecycle lock, rp_filter policy, and the boot default-table restore callers. No new production defect was confirmed, so no product-source change was made. Do not invent a code change merely to create a commit.
+
+Relevant live source blobs at the reviewed parent:
+- `firewall_ex.c`: `01ca66630514fa95935fd940274832d1eacfc6eb`
+- `firewall_restore_transaction.h`: `b4a1476e9682713df4de086c8134cd1ae081efe8`
+- `firewall_snapshot_file.h`: `b557af82139bbe414a7718e4ad9ff50f8ece7231`
+- `firewall_rule_file.h`: `0e90c23e554d48fcee04848c38cf88ea870ffa8a`
+- `firewall_hook_file.h`: `fc88a354a0f6308f8cef573bbf57a38e05fec0ee`
+- `firewall_lifecycle_lock.h`: `64cc73555f45186a5af1cda9ab139549ff4ed849`
+- rp_filter policy/test were inspected; exact production code includes guarded interface presence, a complete 0..2 parser, compare-and-restore, and fail-closed forwarding behavior.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect push-triggered Actions for its exact SHA. Check Process inventory/lifecycle first. If it fails, read the job log and fix the exact failing integration assertion or implementation defect; then inspect other exact-head Actions and continue the next source-backed repair.
+1. Fetch live `main` and inspect push-triggered Actions for that exact SHA; never assume it is still `b449a6c82704f5d6653349dce502726d2c9d003c`.
+2. Continue the Firewall/NAT/Netfilter audit at `firewall_ex.c`: verify the boot-time standalone default restores in `rc.c` remain sequenced safely against the locked full rebuild path, using actual call paths/process execution rather than assuming an unproven race. Then continue any remaining unreviewed firewall rule/hook call paths and implement only a concrete defect with a focused regression.
+3. Use the established atomic Git data transaction for any multi-file fix; update the dev log and this handoff with actual tests and exact-SHA Actions. Pending runs do not block independent work.
+
+## Verification boundary for this session
+
+- The exact parent Actions listed above are observed as completed SUCCESS; this includes the Process inventory/lifecycle workflow that was previously pending/stale in the prior handoff.
+- This session performed remote source inspection only. It did not run C host tests, a local firmware build, XY-C1 cross-build/TRX verification, or router/hardware tests.
+- No new production-source defect was confirmed in the reviewed firewall slice; there is no product-source commit from this session.
+- Next session must update this checkpoint only when task, SHA, validation boundary, blocker, or first action materially changes.
 
 ## Prior production fix — PPP IPv6 teardown
 

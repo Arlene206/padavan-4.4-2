@@ -1,3 +1,25 @@
+## 2026-12-31 — Reconcile Process Actions and continue Firewall/NAT source audit
+
+- Parent `main` SHA: `b449a6c82704f5d6653349dce502726d2c9d003c`; resulting commit: THIS COMMIT (continuity-only).
+- Exact push-triggered Actions for the parent SHA: 12 runs; 12/12 completed SUCCESS. Process inventory/lifecycle #52917306206 completed SUCCESS. Per-run states:
+- MiniUPnP options parser whitespace and pointer safety #52917306241: completed/success
+- Service lifecycle ESRCH race regression #52917306277: completed/success
+- MiniUPnP UDP datagram receive framing regression #52917306294: completed/success
+- MiniUPnP SSDP M-SEARCH header bounds regression #52917306198: completed/success
+- LLTD daemon lifecycle stability regression #52917306231: completed/success
+- MiniUPnP select descriptor bounds regression #52917306295: completed/success
+- AI handoff documentation contract #52917306209: completed/success
+- MiniUPnP NFQUEUE SSDP packet framing regression #52917306244: completed/success
+- 802.1x event-loop, descriptor and RADIUS safety #52917306329: completed/success
+- MiniUPnP network and lease text input safety #52917306341: completed/success
+- HTTPD Authentication and Security Regression #52917306228: completed/success
+- Process inventory and lifecycle fail-closed regression #52917306206: completed/success
+- The prior handoff described the Process checker as pending and referenced the earlier 11 PASS / 1 FAIL state on `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`. The checker correction was already committed as `b449a6c82704f5d6653349dce502726d2c9d003c`; its exact-head Actions are now fully reconciled.
+- Reviewed the firewall restore transaction state machine, table snapshot fd helpers, private rule-file lifecycle, staged privileged hook copy/cleanup registry, lifecycle lock and rp_filter compare/restore boundary. Files inspected include `firewall_ex.c`, `firewall_restore_transaction.h`, `firewall_snapshot_file.h`, `firewall_rule_file.h`, `firewall_hook_file.h`, `firewall_lifecycle_lock.h`, and the rp_filter policy/test/checker. No new production defect was confirmed. No production source or regression file was changed.
+- No local C tests or build were run in this session because no checkout/runtime is available. Do not infer local host, MIPS, TRX, artifact, or router/hardware validation from Actions on this parent SHA.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup or PR changes.
+- Next: continue the Firewall/NAT/Netfilter review by validating the actual sequencing and callers for boot-time standalone default table restores versus the locked full rebuild path; only change code if a concrete concurrency or lifecycle defect is established. Then proceed to other independent partial source-backed work.
+
 ## 2026-12-31 — Align process integration guard with interface-scoped DHCP teardown
 
 - Parent `main` SHA: `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`; resulting commit: THIS COMMIT.
