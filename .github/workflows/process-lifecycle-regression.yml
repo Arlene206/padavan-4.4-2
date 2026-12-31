@@ -3436,7 +3436,11 @@ jobs:
           assert "test_udpxy_launch_options_are_owned_across_reads" in bridge_init_regression
           assert "operation_status = ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk);" in start_lan
           assert "operation_status = start_udhcpc_lan(lan_ifname);" in start_lan
-          assert "operation_status = lan_up_manual(lan_ifname, lan_dname);" in start_lan
+          start_lan_compact = "".join(start_lan.split())
+          assert (
+              "operation_status=lan_up_manual_with_snapshot("
+              "lan_ifname,lan_dname,lan_gateway,lan_dns1,lan_dns2);"
+          ) in start_lan_compact
           assert "operation_status = add_static_lan_routes(lan_ifname);" in start_lan
           assert '#include "udhcpc_script_link_policy.h"' in lan
           assert "operation_status = rc_udhcpc_script_link_ensure(" in start_lan
