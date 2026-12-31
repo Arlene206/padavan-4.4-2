@@ -699,7 +699,7 @@ jobs:
           fallback_netmask_error = callback_compact.index("if(netmask_read_status!=0)", fallback_netmask_read)
           fallback_netmask_return = callback_compact.index("returnnetmask_read_status;", fallback_netmask_error)
           fallback_netmask_assign = callback_compact.index("lease_netmask=lease_netmask_storage;", fallback_netmask_return)
-          fallback_netmask_validate = callback_compact.index("dhcp_lease_netmask_is_valid(lease_netmask)")
+          fallback_netmask_validate = callback_compact.index("dhcp_lease_ipv4_host_is_valid(lease_ip,lease_netmask)")
           fallback_tuple_snapshot = callback_compact.index("rc_wan_nvram_copy_snapshot(")
           assert fallback_netmask_read < fallback_netmask_error < fallback_netmask_return < fallback_netmask_assign < fallback_netmask_validate < fallback_tuple_snapshot
           assert "test_dhcp_fallback_netmask_survives_previous_tuple_reads" in Path("trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
