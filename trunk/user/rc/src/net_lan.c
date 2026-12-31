@@ -2687,6 +2687,15 @@ start_lan(int is_ap_mode, int do_wait)
 		return lan_interface_start_status;
 	}
 
+	if (!lan_dhcp_static_interface_tuple_is_valid(lan_ipaddr, lan_netmsk)) {
+		lan_interface_start_status = EINVAL;
+		errno = EINVAL;
+		logmessage(LOGNAME,
+			   "refusing invalid static LAN address/netmask before interface activation");
+		rc_service_lifecycle_restore_errno(EINVAL);
+		return EINVAL;
+	}
+
 	/* Bring up and configure the LAN bridge before any dependent LAN service. */
 	errno = 0;
 	operation_status = ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk);
@@ -4212,6 +4221,16 @@ lan_down_auto(char *lan_ifname)
 			   lan_ifname, snapshot_status);
 		rc_service_lifecycle_restore_errno(snapshot_status);
 		return snapshot_status;
+	}
+
+	if (!lan_dhcp_static_interface_tuple_is_valid(
+		    snapshot.static_address, snapshot.static_netmask)) {
+		errno = EINVAL;
+		logmessage("DHCP LAN Client",
+			   "invalid static LAN address/netmask on %s during deconfig; retaining lease state",
+			   lan_ifname);
+		rc_service_lifecycle_restore_errno(EINVAL);
+		return EINVAL;
 	}
 
 	/* Use the same strict NVRAM integer parser as lease-bound resolver

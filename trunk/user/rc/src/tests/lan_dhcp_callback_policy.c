@@ -6,6 +6,39 @@
 #include "lan_dhcp_callback_policy.h"
 
 static void
+test_static_lan_interface_tuple_requires_canonical_unicast_and_mask(void)
+{
+	assert(lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2.10", "255.255.255.0"));
+	assert(lan_dhcp_static_interface_tuple_is_valid(
+		"10.0.0.1", "255.255.255.252"));
+	assert(lan_dhcp_static_interface_tuple_is_valid(
+		"198.51.100.7", "255.255.255.255"));
+
+	/* Do not inherit inet_aton() shorthand, octal or hexadecimal forms. */
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2", "255.255.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"0300.0000.0002.0012", "255.255.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"0xc000020a", "255.255.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"127.0.0.1", "255.255.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"224.0.0.1", "255.255.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"0.0.0.0", "255.255.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2.10", "0.0.0.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2.10", "255.0.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(
+		"192.0.2.10", "255.255.255"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid(NULL, "255.255.255.0"));
+	assert(!lan_dhcp_static_interface_tuple_is_valid("192.0.2.10", NULL));
+}
+
+static void
 test_deconfig_metadata_restores_static_values_and_clears_dhcp_options(void)
 {
 	struct dhcp_lease_nvram_value values[LAN_DHCP_DECONFIG_METADATA_COUNT];
@@ -692,6 +725,7 @@ test_lan_dhcp_callback_rejects_unexpected_interface(void)
 int
 main(void)
 {
+	test_static_lan_interface_tuple_requires_canonical_unicast_and_mask();
 	test_lan_dhcp_callback_rejects_unexpected_interface();
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();
 	test_deconfig_legacy_gateway_cleanup_skips_manifest_direct_default();

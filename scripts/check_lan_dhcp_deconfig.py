@@ -126,6 +126,10 @@ end = lan.index("return 0;", start)
 cleanup = lan[start:end]
 snapshot_call = cleanup.index("snapshot_status = lan_dhcp_deconfig_snapshot(")
 snapshot_failure = cleanup.index("if (snapshot_status != 0)", snapshot_call)
+static_tuple_guard = cleanup.index(
+    "if (!lan_dhcp_static_interface_tuple_is_valid(",
+    snapshot_failure,
+)
 route_owner_cleanup = cleanup.index('route_status = del_dhcp_routes_by_prefix("lanv_", lan_ifname, 0)', snapshot_failure)
 route_delete = cleanup.index("route_status = route_status_idempotent_delete(", route_owner_cleanup)
 static_restore = cleanup.index("ifconfig_status = ifconfig(lan_ifname, IFUP,")
@@ -156,7 +160,7 @@ final_status_update = cleanup.index(
 )
 failure = cleanup.index("if (status != 0)", final_status_update)
 assert (
-    snapshot_call < snapshot_failure < route_owner_cleanup < route_delete < static_restore <
+    snapshot_call < snapshot_failure < static_tuple_guard < route_owner_cleanup < route_delete < static_restore <
     status_update < static_gateway_restore < static_gateway_add <
     resolver_gate < resolver_gate_status < resolver_gate_return <
     resolver_stage < final_status_update < failure
@@ -256,6 +260,25 @@ assert "assert(errno == EIO);" in compact(test)
 assert "assert(errno == EACCES);" in compact(test)
 
 deconfig = c_function_body(lan, "lan_down_auto(char *lan_ifname)")
+
+static_tuple_policy = c_function_body(
+    callback_policy, "lan_dhcp_static_interface_tuple_is_valid("
+)
+assert "wan_ipv4_literal_is_usable_unicast(address)" in static_tuple_policy
+assert "dhcp_lease_netmask_is_valid(netmask)" in static_tuple_policy
+assert "test_static_lan_interface_tuple_requires_canonical_unicast_and_mask" in callback_test
+assert "test_static_lan_interface_tuple_requires_canonical_unicast_and_mask();" in callback_test
+
+lan_start_body = c_function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
+start_tuple_guard = lan_start_body.index(
+    "if (!lan_dhcp_static_interface_tuple_is_valid(lan_ipaddr, lan_netmsk))"
+)
+start_ifconfig = lan_start_body.index(
+    "operation_status = ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk);"
+)
+assert start_tuple_guard < start_ifconfig
+assert "refusing invalid static LAN address/netmask before interface activation" in lan_start_body
+
 ifconfig_call = deconfig.index("ifconfig_status = ifconfig(")
 ifconfig_errno = deconfig.index("operation_errno = errno;", ifconfig_call)
 ifconfig_failure = deconfig.index("if (status != 0)", ifconfig_errno)

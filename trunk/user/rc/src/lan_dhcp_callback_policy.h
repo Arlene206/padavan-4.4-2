@@ -48,6 +48,16 @@ lan_dhcp_deconfig_legacy_gateway_delete_required(const char *gateway,
 	return strcmp(gateway, "0.0.0.0") != 0;
 }
 
+/* Static LAN values are passed to legacy ifconfig(); validate canonical
+ * unicast address and contiguous netmask before any interface mutation. */
+static inline int
+lan_dhcp_static_interface_tuple_is_valid(const char *address,
+                                         const char *netmask)
+{
+	return wan_ipv4_literal_is_usable_unicast(address) &&
+	       dhcp_lease_netmask_is_valid(netmask);
+}
+
 /* The static LAN identity and DHCP-only options form one deconfig commit. */
 #define LAN_DHCP_DECONFIG_METADATA_COUNT 10
 
