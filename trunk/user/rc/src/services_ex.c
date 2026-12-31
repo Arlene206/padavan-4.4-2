@@ -82,6 +82,7 @@
 #include "samba_process_policy.h"
 #include "samba_config_transaction.h"
 #include "samba_config_mode_policy.h"
+#include "samba_wins_config_snapshot_policy.h"
 #include "wan_nvram_status_policy.h"
 #include <arpa/inet.h>
 #include <net/if.h>
@@ -90,6 +91,7 @@
 #include <sys/socket.h>
 #include <syslog.h>
 #include <unistd.h>
+extern char *sanity_hostname(char *hname);
 #endif
 
 #define DHCPD_STATIC_MAX	64
@@ -2422,124 +2424,64 @@ samba_ex_read_boolean_status(const char *name, int missing_value,
 			     int *enabled);
 
 static int
-samba_ex_read_local_master_status(int *local_master)
+samba_ex_nvram_transaction_begin(void *context)
 {
-	char *value = NULL;
-	int api_result, saved_errno, read_status, parsed = 0;
-	int status;
-
-	if (!local_master) {
-		errno = EINVAL;
-		return -1;
-	}
-	*local_master = 0;
-	errno = 0;
-	api_result = nvram_get_checked("st_samba_lmb", &value);
-	saved_errno = errno;
-	read_status = rc_wan_nvram_read_int_status(
-		api_result, saved_errno, value, 0, &parsed);
-	status = samba_local_master_value_status(
-		read_status, parsed, local_master);
-	if (status != 0)
-		errno = status;
-	return status == 0 ? 0 : -1;
+	return nvram_transaction_begin((struct nvram_transaction *)context);
 }
 
 static int
-samba_ex_nvram_get(void *context, const char *param_name, char **value)
+samba_ex_nvram_transaction_get(void *context, const char *param_name,
+			       char **value)
 {
-	(void)context;
-	return nvram_get_checked(param_name, value);
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     param_name, value);
 }
 
+static int
+samba_ex_nvram_transaction_end(void *context)
+{
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
 
 static int
-samba_ex_copy_nvram_value(const char *param_name, char *destination,
-			  size_t destination_size)
+samba_ex_hostname_valid(const char *hostname)
 {
-	return rc_wan_nvram_copy_value(samba_ex_nvram_get, NULL, param_name,
-				       destination, destination_size);
+	return is_valid_hostname((char *)hostname);
 }
 
 static int
 write_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)
 {
-	int i_lmb;
-	int dhcp_enabled = 0, dhcp_status;
-	int is_ap_mode, ap_mode_status, value_status;
-	char workgroup[NVRAM_MAX_VALUE_LEN + 1];
-	char computer_name[NVRAM_MAX_VALUE_LEN + 1];
-	char wins_server[NVRAM_MAX_VALUE_LEN + 1];
+	struct nvram_transaction transaction;
+	struct samba_wins_config_snapshot snapshot;
+	int value_status;
 	char *p_computer_name, *p_workgroup, *p_res_order;
 
 	if (!fp)
 		return -1;
-	if (wins_enabled != 0 && wins_enabled != 1) {
+	if (wins_enabled != -1 && wins_enabled != 0 && wins_enabled != 1) {
 		errno = EINVAL;
 		return -1;
 	}
 
-	if (!wins_enabled) {
-		ap_mode_status = get_ap_mode_status(&is_ap_mode);
-		if (ap_mode_status != 0) {
-			logmessage("Samba Server",
-				   "cannot determine AP/router mode; refusing smb.conf header publication (errno %d)",
-				   ap_mode_status);
-			errno = ap_mode_status;
-			return -1;
-		}
-		dhcp_status = is_dhcpd_enabled_status(is_ap_mode, &dhcp_enabled);
-		if (dhcp_status != 0) {
-			logmessage("Samba Server",
-				   "cannot read DHCP enable state; refusing smb.conf header publication (errno %d)",
-				   dhcp_status);
-			errno = dhcp_status;
-			return -1;
-		}
-	}
-
-	if (samba_ex_read_local_master_status(&i_lmb) != 0) {
-		int read_error = errno ? errno : EIO;
+	memset(&transaction, 0, sizeof(transaction));
+	value_status = samba_wins_config_snapshot_read(
+		&snapshot, wins_enabled, samba_ex_nvram_transaction_begin,
+		samba_ex_nvram_transaction_get, samba_ex_nvram_transaction_end,
+		&transaction, samba_ex_hostname_valid);
+	if (value_status != 0) {
+		int read_error = errno > 0 ? errno : value_status;
 
 		logmessage("Samba Server",
-			   "cannot read or validate local-master mode; refusing smb.conf header publication (errno %d)",
+			   "cannot capture a coherent WINS configuration snapshot; refusing smb.conf header publication (errno %d)",
 			   read_error);
 		errno = read_error;
 		return -1;
 	}
 
-	/* Copy cache-backed values before the next NVRAM lookup overwrites them. */
-	value_status = samba_ex_copy_nvram_value("st_samba_workgroup",
-						 workgroup, sizeof(workgroup));
-	if (value_status != 0) {
-		logmessage("Samba Server",
-			   "cannot read workgroup; refusing smb.conf header publication (status=%d)",
-			   value_status);
-		errno = value_status;
-		return -1;
-	}
-	value_status = rc_wan_nvram_copy_text(get_our_hostname(),
-					      computer_name, sizeof(computer_name));
-	if (value_status != 0) {
-		logmessage("Samba Server",
-			   "cannot copy computer name; refusing smb.conf header publication (status=%d)",
-			   value_status);
-		errno = value_status;
-		return -1;
-	}
-	if (!wins_enabled && dhcp_enabled) {
-		value_status = samba_ex_copy_nvram_value("dhcp_wins_x",
-							 wins_server, sizeof(wins_server));
-		if (value_status != 0) {
-			logmessage("Samba Server",
-				   "cannot read DHCP WINS server; refusing smb.conf header publication (status=%d)",
-				   value_status);
-			errno = value_status;
-			return -1;
-		}
-	}
-	p_workgroup = workgroup;
-	p_computer_name = computer_name;
+	wins_enabled = snapshot.wins_enabled;
+	p_workgroup = snapshot.workgroup;
+	p_computer_name = sanity_hostname(snapshot.hostname);
 
 	/* NVRAM/hostname data must not inject additional smb.conf directives. */
 	if (!samba_config_value_is_safe(p_workgroup))
@@ -2555,9 +2497,9 @@ write_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)
 	fprintf(fp, "netbios name = %s\n", p_computer_name);
 	fprintf(fp, "server string = %s\n", p_computer_name);
 
-	if (i_lmb == 0) {
+	if (snapshot.local_master == 0) {
 		fprintf(fp, "local master = %s\n", "no");
-	} else if (i_lmb == 1) {
+	} else if (snapshot.local_master == 1) {
 		fprintf(fp, "local master = %s\n", "yes");
 		fprintf(fp, "os level = %d\n", 128);
 	} else {
@@ -2569,9 +2511,9 @@ write_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)
 
 	if (wins_enabled) {
 		fprintf(fp, "wins support = %s\n", "yes");
-	} else if (dhcp_enabled) {
-		if (is_valid_ipv4(wins_server)) {
-			fprintf(fp, "wins server = %s\n", wins_server);
+	} else if (snapshot.dhcp_enabled) {
+		if (is_valid_ipv4(snapshot.dhcp_wins)) {
+			fprintf(fp, "wins server = %s\n", snapshot.dhcp_wins);
 			p_res_order = "lmhosts wins hosts bcast";
 		}
 	}
@@ -2604,21 +2546,9 @@ write_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)
 int
 write_smb_conf_header(FILE *fp)
 {
-	int wins_enabled;
-
 	if (!fp)
 		return -1;
-	if (samba_ex_read_boolean_status("wins_enable", SAMBA_WINS_ENABLE_DEFAULT,
-					 &wins_enabled) != 0) {
-		int read_error = errno ? errno : EIO;
-
-		logmessage("Samba Server",
-			   "cannot read WINS enable state; refusing smb.conf header publication (errno %d)",
-			   read_error);
-		errno = read_error;
-		return -1;
-	}
-	return write_smb_conf_header_with_wins_enabled(fp, wins_enabled);
+	return write_smb_conf_header_with_wins_enabled(fp, -1);
 }
 
 int

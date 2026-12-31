@@ -25,6 +25,8 @@ on:
       - "trunk/user/rc/src/samba_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/samba_config_mode_policy.h"
+      - "trunk/user/rc/src/samba_wins_config_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/samba_wins_config_snapshot_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/tests/samba_config_mode_policy.c"
@@ -78,6 +80,8 @@ on:
       - "trunk/user/rc/src/tests/service_connection_limit_policy.c"
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/samba_config_mode_policy.h"
+      - "trunk/user/rc/src/samba_wins_config_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/samba_wins_config_snapshot_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/tests/samba_config_mode_policy.c"
@@ -182,6 +186,11 @@ jobs:
             trunk/user/rc/src/tests/samba_config_mode_policy.c \
             -o /tmp/samba-config-mode-policy
           /tmp/samba-config-mode-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/samba_wins_config_snapshot_policy.c \
+            -o /tmp/samba-wins-config-snapshot-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/samba-wins-config-snapshot-policy
           cc -std=gnu89 -Wall -Wextra -Werror \
             -I trunk/user/rc/src \
             trunk/user/rc/src/tests/service_connection_limit_policy.c \
@@ -223,6 +232,9 @@ jobs:
           fastpath_test = Path("trunk/user/rc/src/tests/samba_fastpath_policy.c").read_text()
           config_mode_policy = Path("trunk/user/rc/src/samba_config_mode_policy.h").read_text()
           config_mode_test = Path("trunk/user/rc/src/tests/samba_config_mode_policy.c").read_text()
+          wins_snapshot_policy = Path("trunk/user/rc/src/samba_wins_config_snapshot_policy.h").read_text()
+          wins_snapshot_test = Path("trunk/user/rc/src/tests/samba_wins_config_snapshot_policy.c").read_text()
+          ap_mode_policy = Path("trunk/user/shared/src/ap_mode_read_policy.h").read_text()
           nvram_policy = Path("trunk/user/rc/src/wan_nvram_status_policy.h").read_text()
           nvram_policy_test = Path("trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
           share_policy = Path("trunk/user/rc/src/samba_share_policy.h").read_text()
@@ -249,29 +261,51 @@ jobs:
           assert "ferror(fp)" in header_writer
           header_body_compact = "".join(header_body.split())
           header_writer_compact = "".join(header_writer.split())
-          wins_header_read = 'samba_ex_read_boolean_status("wins_enable",SAMBA_WINS_ENABLE_DEFAULT,&wins_enabled)'
-          assert wins_header_read in header_body_compact
-          assert "write_smb_conf_header_with_wins_enabled(fp,wins_enabled)" in header_body_compact
-          assert "samba_ex_read_boolean_status" not in header_writer
+          assert "write_smb_conf_header_with_wins_enabled(fp,-1)" in header_body_compact
+          assert "samba_ex_read_boolean_status" not in header_body
           assert 'nvram_get_int("wins_enable")' not in header_body_compact + header_writer_compact
-          header_read = header_body_compact.index(wins_header_read)
-          header_error = header_body_compact.index("errno=read_error;return-1;", header_read)
-          local_read = "samba_ex_read_local_master_status(&i_lmb)"
-          assert local_read in header_writer_compact
-          local_read_offset = header_writer_compact.index(local_read)
-          local_error_offset = header_writer_compact.index("errno=read_error;return-1;", local_read_offset)
-          header_first_write = header_writer_compact.index('fprintf(fp,"[global]')
-          assert header_read < header_error
-          assert local_read_offset < local_error_offset < header_first_write
-          assert "if(wins_enabled!=0&&wins_enabled!=1)" in header_writer_compact
-          assert 'nvram_get_int("st_samba_lmb")' not in header_writer_compact
-          assert services.index("samba_ex_read_boolean_status(const char *name, int missing_value,") < services.index("write_smb_conf_header(FILE *fp)")
-          local_reader = function_body(services, "samba_ex_read_local_master_status(int *local_master)")
-          assert 'nvram_get_checked("st_samba_lmb", &value)' in local_reader
-          assert "rc_wan_nvram_read_int_status(" in local_reader
-          assert "samba_local_master_value_status(" in local_reader
-          assert "errno = status;" in local_reader
-          assert services.index("samba_ex_read_local_master_status(int *local_master)") < services.index("write_smb_conf_header(FILE *fp)")
+          assert "if(wins_enabled!=-1&&wins_enabled!=0&&wins_enabled!=1)" in header_writer_compact
+          assert "samba_wins_config_snapshot_read(" in header_writer
+          assert "samba_ex_nvram_transaction_begin" in header_writer
+          assert "samba_ex_nvram_transaction_get" in header_writer
+          assert "samba_ex_nvram_transaction_end" in header_writer
+          assert "samba_ex_hostname_valid" in header_writer
+          assert "sanity_hostname(snapshot.hostname)" in header_writer
+          assert "snapshot.local_master" in header_writer
+          assert "snapshot.workgroup" in header_writer
+          assert "snapshot.hostname" in header_writer
+          assert "snapshot.dhcp_wins" in header_writer
+          assert "get_ap_mode_status" not in header_writer
+          assert "is_dhcpd_enabled_status" not in header_writer
+          assert "samba_ex_read_local_master_status" not in services
+          assert "samba_ex_copy_nvram_value" not in services
+          assert "samba_ex_nvram_get" not in services
+          assert "SAMBA_WINS_ENABLE_DEFAULT" in config_mode_policy
+          assert "SAMBA_WINS_ENABLE_DEFAULT == 1" in config_mode_test
+          assert "samba_local_master_value_status" in config_mode_policy
+          assert "samba_local_master_value_status(EIO, 2, &enabled)" in config_mode_test
+          assert "samba_local_master_value_status(0, 2, &enabled)" in config_mode_test
+          assert "samba_local_master_value_status(0, 3, &enabled)" in config_mode_test
+          assert "rc_ap_mode_read_status" in ap_mode_policy
+          assert "samba_wins_config_snapshot_read" in wins_snapshot_policy
+          for nvram_key in (
+              '"wins_enable"', '"wan_route_x"', '"dhcp_enable_x"',
+              '"lan_dhcpd_x"', '"lan_proto_x"', '"st_samba_lmb"',
+              '"st_samba_workgroup"', '"computer_name"', '"productid"',
+              '"dhcp_wins_x"',
+          ):
+              assert nvram_key in wins_snapshot_policy
+          for test_case in (
+              "test_wins_enabled_uses_one_snapshot_and_skips_dhcp_inputs",
+              "test_router_dhcp_wins_server_is_copied",
+              "test_ap_dhcp_semantics_match_dnsmasq",
+              "test_hostname_fallback_is_copied_under_same_transaction",
+              "test_expected_wins_decision_must_match_snapshot",
+              "test_checked_reads_and_transaction_end_fail_closed",
+              "test_invalid_values_do_not_publish_partial_snapshot",
+              "test_begin_failure_does_not_call_end",
+          ):
+              assert test_case + "();" in wins_snapshot_test
           assert "SAMBA_WINS_ENABLE_DEFAULT" in config_mode_policy
           assert "SAMBA_WINS_ENABLE_DEFAULT == 1" in config_mode_test
           assert "samba_local_master_value_status" in config_mode_policy

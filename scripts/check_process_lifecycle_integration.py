@@ -6783,28 +6783,31 @@ assert "start_status > 0 ? start_status" not in dnsmasq_rollback_body
 assert "start_status, start_errno, dnsmasq_rollback_stop" in dnsmasq_rollback_body
 
 samba_header = c_function_body(services_source, "write_smb_conf_header(FILE *fp)")
-assert "get_ap_mode_status(&is_ap_mode)" in samba_header
-assert "is_dhcpd_enabled_status(is_ap_mode, &dhcp_enabled)" in samba_header
-samba_nvram_get = c_function_body(
-    services_source, "samba_ex_nvram_get(void *context, const char *param_name, char **value)"
+samba_header_compact = "".join(samba_header.split())
+assert "write_smb_conf_header_with_wins_enabled(fp,-1)" in samba_header_compact
+samba_header_writer = c_function_body(
+    services_source,
+    "write_smb_conf_header_with_wins_enabled(FILE *fp, int wins_enabled)",
 )
-assert "return nvram_get_checked(param_name, value);" in samba_nvram_get
-samba_nvram_copy = c_function_body(
-    services_source, "samba_ex_copy_nvram_value(const char *param_name, char *destination,"
-)
-assert "rc_wan_nvram_copy_value(" in samba_nvram_copy
-samba_header_compact = " ".join(samba_header.split())
-for key, destination in (
-    ("st_samba_workgroup", "workgroup"),
-    ("dhcp_wins_x", "wins_server"),
+assert "samba_wins_config_snapshot_read(" in samba_header_writer
+assert "snapshot.local_master" in samba_header_writer
+assert "snapshot.workgroup" in samba_header_writer
+assert "snapshot.hostname" in samba_header_writer
+assert "snapshot.dhcp_wins" in samba_header_writer
+assert "sanity_hostname(snapshot.hostname)" in samba_header_writer
+assert "get_ap_mode_status(&is_ap_mode)" not in samba_header_writer
+assert "is_dhcpd_enabled_status(is_ap_mode, &dhcp_enabled)" not in samba_header_writer
+for transaction_adapter in (
+    "samba_ex_nvram_transaction_begin",
+    "samba_ex_nvram_transaction_get",
+    "samba_ex_nvram_transaction_end",
 ):
-    assert 'samba_ex_copy_nvram_value("' + key + '",' in samba_header_compact
-    assert destination + ", sizeof(" + destination + ")" in samba_header_compact
-assert "rc_wan_nvram_copy_text(get_our_hostname()," in samba_header_compact
-assert "p_workgroup = workgroup;" in samba_header
-assert "p_computer_name = computer_name;" in samba_header
-assert 'nvram_safe_get("st_samba_workgroup")' not in samba_header
-assert 'nvram_safe_get("dhcp_wins_x")' not in samba_header
+    assert transaction_adapter in samba_header_writer
+assert "samba_ex_nvram_get(void *context" not in services_source
+assert "samba_ex_copy_nvram_value(" not in services_source
+assert 'nvram_safe_get("st_samba_workgroup")' not in samba_header_writer
+assert 'nvram_safe_get("dhcp_wins_x")' not in samba_header_writer
+
 
 # Samba's generated config is explicitly bound to br0. Gate every nmbd
 # lifecycle path on confirmed LAN readiness, before any publication, signal,
