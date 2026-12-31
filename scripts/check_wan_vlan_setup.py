@@ -1833,7 +1833,7 @@ lan_disable_attempt = soft_lan_compact.index("ipv6_disable_attempted=1;", lan_sn
 lan_call = "bridge_ipv6_disable_interfaces(ipv6_ifnames,1,control_if_ipv6)"
 lan_pos = soft_lan_compact.index(lan_call, lan_disable_attempt)
 lan_gate = soft_lan_compact.index("if(ret!=0)", lan_pos)
-lan_abort = soft_lan_compact.index("goto rollback;", lan_gate)
+lan_abort = soft_lan_compact.index("gotorollback;", lan_gate)
 lan_attach = soft_lan_compact.index("br_add_del_if_tracked(")
 require(
     soft_lan_compact.index("create_vlan_iface_tracked(") <

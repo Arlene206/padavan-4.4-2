@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Main product/source baseline: 66d325c98d49bd450616b494064763fd47c8ad34 — fix(wan): clear stale bridge port isolation mode. Current main source parent for this slice: a3a6e4d818727b2c8ca3da15d240114172f3d60d — test: inspect switch VLAN transaction implementation.
+- Main product/source baseline: 66d325c98d49bd450616b494064763fd47c8ad34 — fix(wan): clear stale bridge port isolation mode. Latest main: fb618da7a3faf5824fd1c6fce0d2b79793fcc9d2 — test: update WAN VLAN IPv6 rollback contract.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,9 +13,9 @@
 
 ## Active task
 
-1. Check exact-head WAN route Actions for the updated VLAN source checker; prior run #53019548076 failed only on stale bridge IPv6 test names.
-2. Confirm WAN teardown #53019548535 remains PASS, including GNU89/ASan/UBSan policy test and the new rollback static contract.
-3. Continue LAN bridge activation/rollback review only for an independently reproducible defect; don't repeat completed WAN selector/isolation work.
+1. Check exact-head WAN route Actions for the compact rollback locator correction; #53019883920 failed only because a whitespace-free source string was searched with spaces.
+2. Continue auditing WAN bridge IPv6 rollback after preserving per-interface sysctl state on the LAN path.
+3. Recheck exact-head Process lifecycle and firmware cross-build results separately; no pending run is a PASS.
 
 ## Verification boundary
 
@@ -28,7 +28,9 @@
 - Exact 74ba4ae2134272590a70e6618d632c9844de3969: 10/11 push workflows PASS; Process lifecycle #53017538695 exposed a stale LAN bridge selector locator.
 - Exact 412e6ecdbddf2a543af64e58b3d30ac6c4cce803: 10/11 push workflows PASS; Process lifecycle #53018332602 failed at its stale switch VLAN wrapper-body assertion.
 - Exact a3a6e4d818727b2c8ca3da15d240114172f3d60d: switch VLAN checker now reads the internal apply function, with explicit legacy/result wrapper delegation contracts. Process lifecycle #53019103742 was still in progress at the last query; follow up on its exact-head result.
-- Exact dde3df374fcc444af6bb4340cc30042a40b35c88: the bridge IPv6 snapshot/disable/restore regression passed in WAN teardown run #53019548535, including sanitizer compile/run and the final LAN IPv6 rollback contract. WAN route #53019548076 failed only because `scripts/check_wan_vlan_setup.py` still referenced the old test names; this checker-only correction is the next commit. Inventory run #53019548046 and workflow-size guard #53019548638 PASS.
+- Exact dde3df374fcc444af6bb4340cc30042a40b35c88: WAN teardown #53019548535 PASS, including sanitizer compile/run and final LAN IPv6 rollback contract. WAN route #53019548076 failed only on stale old test names.
+- Exact fb618da7a3faf5824fd1c6fce0d2b79793fcc9d2: WAN route #53019883920 passed the policy compiles and pre-existing source checks but failed at the final LAN rollback locator because it searched `goto rollback;` in a whitespace-free string. This is corrected in the current checker commit; its exact-SHA run remains pending.
+- WAN teardown source check and GNU89/ASan/UBSan policy test are confirmed PASS on dde3df.
 - Parent-SHA 66d325c XY-C1 #53016574028: completed/success; Wireless DBDC #53016573961: completed/success. Do not attribute those run states to the current docs/checker SHA.
 - The source fix compiled and passed the shared bridge-membership regression under GNU89 -Wall -Wextra -Werror -fsanitize=address,undefined in Actions. No local checkout is mounted; no local Python run is claimed. Firmware artifact/TRX L3 and hardware L4 remain NOT VERIFIED.
 - Firmware TRX/artifact L3 and physical-router L4 are NOT VERIFIED.
@@ -44,9 +46,9 @@
 
 ## Exact first action for the next GPT
 
-1. Query exact-head WAN route and WAN teardown runs for the checker update; inspect only remaining failing assertion/logs.
-2. Check exact-head Process lifecycle and production cross-build results independently.
-3. Continue LAN bridge activation/rollback review for a concrete state-restoration defect after the Actions correction is verified.
+1. Query exact-head WAN route run triggered by the compact locator correction; diagnose any next assertion without changing production code unless a real source defect is found.
+2. Inspect WAN bridge member/bridge IPv6 rollback: current config_soft_bridge_wan_internal() disables IPv6 on WAN, WAN-side VLAN, and (for br_id >= 2) bridge interfaces, but its rollback path does not restore pre-existing sysctl values.
+3. Preserve safe detach guards; only restore each interface after its membership is confirmed detached, and do not re-enable IPv6 on ambiguous members or removed interfaces.
 
 ## Mandatory handoff checkpoint
 

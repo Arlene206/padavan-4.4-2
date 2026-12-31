@@ -1,3 +1,10 @@
+## 2026-12-31 — fix compact LAN bridge rollback locator
+
+- Exact parent: fb618da7a3faf5824fd1c6fce0d2b79793fcc9d2. The updated WAN route run #53019883920 passed all preceding compiled regressions and progressed through the source contract checks, then failed because the new checker removes all whitespace from `soft_lan_compact` but still searched for the spaced token `goto rollback;`. The production source contains the correct rollback jump; this was a checker normalization mismatch.
+- Updated the locator to search for `gotorollback;` in the whitespace-free source view. No product source behavior changed. A new exact-SHA WAN route run is required to validate the full checker.
+- WAN teardown #53019548535 on parent dde3df completed SUCCESS, including the GNU89 + ASan/UBSan bridge IPv6 snapshot/disable/restore test and the final rollback source contract.
+- No local checkout is mounted; local test execution is not claimed. Firmware artifact/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — update WAN VLAN checker for IPv6 state rollback coverage
 
 - Exact parent SHA: dde3df374fcc444af6bb4340cc30042a40b35c88. WAN interface teardown run #53019548535 compiled the new bridge IPv6 policy tests under GNU89 + ASan/UBSan and passed all of its source checks, including the new LAN IPv6 snapshot/restore ordering contract.
