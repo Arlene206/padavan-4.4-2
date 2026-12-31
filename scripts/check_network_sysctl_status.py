@@ -87,8 +87,8 @@ require("get_wan_unit_value_copy_status(" not in igmp,
         "multicast interface identity must not be read outside its selector transaction")
 require("char ifname[IFNAMSIZ]" in NET and
         "get_man_ifname(0)" not in igmp and
-        'get_wan_unit_value_copy_status(0,"ifname",ifname_text' in igmp_compact,
-        "multicast sysctl must reject unchecked cache-backed WAN interface reads")
+        "get_wan_unit_value_copy_status(" not in igmp,
+        "multicast sysctl must use only the coherent checked WAN interface snapshot")
 require("wan_ifname_copy(" in igmp,
         "multicast sysctl must validate interface token bounds before constructing sysctl paths")
 require("test_multicast_interface_name_validation" in TEST and
