@@ -6342,7 +6342,17 @@ assert "restart_firewall_rules(&router_mode)" in firewall_restart_compact
 assert "if (!router_mode)" in firewall_restart_compact
 assert "update_upnp_locked(1)" in firewall_restart_compact
 assert "update_upnp_locked(0)" in firewall_restart_compact
-assert "status = rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart_compact
+# VPN runtime authorization is a separate fail-closed step around the
+# firewall transaction. Its revoke must succeed before a later regrant is
+# attempted, and both statuses participate in the returned first error.
+assert "vpn_revoke_status = services_set_vpn_server_runtime_start_allowed(0);" in firewall_restart_compact
+assert "vpn_grant_status = services_set_vpn_server_runtime_start_allowed(" in firewall_restart_compact
+assert "router_mode == 1 && firewall_status == 0 && vpn_revoke_status == 0" in firewall_restart_compact
+assert "status = rc_service_start_status_with_errno( firewall_status, vpn_revoke_status, vpn_revoke_errno);" in firewall_restart_compact
+assert "status = rc_first_service_start_status( vpn_revoke_status," in firewall_restart_compact
+assert "if (vpn_revoke_status != 0) errno = vpn_revoke_errno;" in firewall_restart_compact
+assert "else if (firewall_status != 0) errno = firewall_errno;" in firewall_restart_compact
+assert "else if (vpn_grant_status != 0) errno = vpn_grant_errno;" in firewall_restart_compact
 assert "errno = saved_errno;" in firewall_restart_compact
 assert 'return miniupnpd_lifecycle_lock_finish( lock_fd, status, "firewall restart");' in firewall_restart_compact
 lock = firewall_restart_compact.index("miniupnpd_lifecycle_lock_acquire()")
