@@ -396,8 +396,17 @@ require("status = begin_transaction(context);" in wan_vid_policy and
         "end_status = end_transaction(context);" in wan_vid_policy and
         '"vlan_filter"' in wan_vid_policy and '"vlan_vid_cpu"' in wan_vid_policy and
         "current.vlan_filter_enabled" in wan_vid_policy and
-        "WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE" in wan_vid_policy,
-        "WAN VLAN policy must read selector and dependent values under one transaction")
+        "WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE" in wan_vid_policy and
+        '"wan_stb_iso"' in wan_vid_policy and
+        "current.wan_bridge_isolation" in wan_vid_policy,
+        "WAN VLAN policy must read bridge mode, isolation and dependent values under one transaction")
+for case in (
+    "test_vlan_bridge_isolation_shares_one_generation",
+    "test_vlan_bridge_disabled_skips_isolation_read",
+    "test_vlan_bridge_isolation_read_failure_discards_snapshot",
+):
+    require(case in wan_vid_test and case + "();" in wan_vid_test,
+            "WAN bridge isolation snapshot regression missing " + case)
 require("return read_status > 0 ? -read_status : read_status;" in wan_vid_policy and
         "wan_vlan_vid_policy_read_failure_result(EIO) == -EIO" in wan_vid_test and
         "wan_vlan_vid_policy_read_failure_result(ENODEV) == -ENODEV" in wan_vid_test,
@@ -951,6 +960,7 @@ for port in range(1, 5):
             first_port_probe,
             f"LAN{port} snapshot value must be selected before interface probes")
 vinet = body(wan, "config_vinet_wan(void)")
+vinet_compact = " ".join(vinet.split())
 require("get_wan_bridge_mode_status(&requested_bridge_mode)" in vinet and
         "if (bridge_mode != requested_bridge_mode)" in vinet and
         "errno = EAGAIN;" in vinet and
@@ -958,8 +968,21 @@ require("get_wan_bridge_mode_status(&requested_bridge_mode)" in vinet and
         "WAN_VLAN_SNAPSHOT_INCLUDE_LAN2" in vinet and
         "WAN_VLAN_SNAPSHOT_INCLUDE_LAN3" in vinet and
         "WAN_VLAN_SNAPSHOT_INCLUDE_LAN4" in vinet and
-        "wan_hwaddr, bridge_mode, &snapshot)" in " ".join(vinet.split()),
+        "wan_hwaddr, bridge_mode, &snapshot)" in vinet_compact,
         "WAN bridge mode and selected LAN VID/priority values must be snapshotted together before any switch/interface mutation")
+isolation_validate = vinet_compact.index(
+    "rc_wan_nvram_int_range_status(0,snapshot.wan_bridge_isolation,0,2,SWAPI_WAN_BWAN_ISOLATION_NONE,&bwan_isolation)"
+)
+first_wan_mutation = vinet_compact.index("hw_vlan_tx_map(6,vlan_vid[0])")
+bridge_apply = vinet_compact.index(
+    "config_soft_bridge_wan(0,vlan_vid[0],vlan_pri,vinet_ifname,wan_hwaddr,bwan_isolation)"
+)
+require(isolation_validate < first_wan_mutation < bridge_apply,
+        "WAN bridge isolation must be validated from the same NVRAM generation before switch/interface mutations and reused by bridge setup")
+soft_wan = body(wan, "config_soft_bridge_wan_internal(")
+require("get_wan_bridge_iso_mode_status(&bwan_isolation)" in soft_wan and
+        "if (isolation_override_valid)" in soft_wan,
+        "standalone bridge callers retain checked isolation reads while the main WAN path reuses its snapshot")
 
 soft_lan = body(wan, "config_soft_bridge_lan(void)")
 for marker in ("create_vlan_iface_tracked(", "br_add_del_if_tracked(",

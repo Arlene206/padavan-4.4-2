@@ -2048,6 +2048,7 @@ disassembly_bridges_wan(void)
 static int
 config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_ifname,
 				const char *wan_hwaddr,
+				int isolation_override_valid, int isolation_override,
 				struct soft_bridge_wan_ownership *ownership_out)
 {
 	struct soft_bridge_wan_ownership local_ownership;
@@ -2067,8 +2068,15 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 	int bwan_attach_attempted = 0, bwan_port_added = 0;
 	int bwan_isolation = SWAPI_WAN_BWAN_ISOLATION_NONE;
 
+	if (isolation_override_valid != 0 && isolation_override_valid != 1)
+		return EINVAL;
 	if (br_id < 2) {
-		ret = get_wan_bridge_iso_mode_status(&bwan_isolation);
+		if (isolation_override_valid)
+			ret = rc_wan_nvram_int_range_status(
+				0, isolation_override, 0, 2,
+				SWAPI_WAN_BWAN_ISOLATION_NONE, &bwan_isolation);
+		else
+			ret = get_wan_bridge_iso_mode_status(&bwan_isolation);
 		if (ret != 0) {
 			logmessage(LOGNAME,
 				   "cannot read WAN bridge isolation mode before topology changes (status=%d)",
@@ -2287,10 +2295,11 @@ rollback:
 
 static int
 config_soft_bridge_wan(int br_id, int vid, int prio, const char *wan_ifname,
-		       const char *wan_hwaddr)
+		       const char *wan_hwaddr, int bwan_isolation)
 {
 	return config_soft_bridge_wan_internal(br_id, vid, prio, wan_ifname,
-					       wan_hwaddr, NULL);
+					       wan_hwaddr, 1, bwan_isolation,
+					       NULL);
 }
 static int
 rollback_soft_bridge_other_entry(struct soft_bridge_other_entry *entry)
@@ -2548,7 +2557,8 @@ config_soft_bridges_other(int vinet_vid, int viptv_vid, int pvid_wan,
 			goto rollback;
 		}
 		ret = config_soft_bridge_wan_internal(br_id, port_vid[i], port_pri[i],
-						      port_ifname, wan_hwaddr,
+						      port_ifname, wan_hwaddr, 0,
+						      SWAPI_WAN_BWAN_ISOLATION_NONE,
 						      &entry->bridge);
 		if (ret != 0) {
 			logmessage(LOGNAME, "LAN bridge setup failed for %s (status=%d)",
@@ -2756,6 +2766,7 @@ config_vinet_wan(void)
 #endif
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	int bridge_mode, requested_bridge_mode;
+	int bwan_isolation = SWAPI_WAN_BWAN_ISOLATION_NONE;
 
 	ret = get_wan_bridge_mode_status(&requested_bridge_mode);
 	if (ret != 0) {
@@ -2825,6 +2836,16 @@ config_vinet_wan(void)
 		logmessage(LOGNAME,
 			   "WAN bridge selector changed while preparing VLAN snapshot");
 		return EAGAIN;
+	}
+	ret = rc_wan_nvram_int_range_status(
+		0, snapshot.wan_bridge_isolation, 0, 2,
+		SWAPI_WAN_BWAN_ISOLATION_NONE, &bwan_isolation);
+	if (ret != 0) {
+		errno = ret;
+		logmessage(LOGNAME,
+			   "invalid WAN bridge isolation in VLAN configuration snapshot (status=%d)",
+			   ret);
+		return ret;
 	}
 #endif
 	need_pvid = (!is_vlan_vid_valid(vlan_vid[0]) ||
@@ -3004,7 +3025,8 @@ config_vinet_wan(void)
 			return ret;
 	}
 	if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE) {
-		ret = config_soft_bridge_wan(0, vlan_vid[0], vlan_pri, vinet_ifname, wan_hwaddr);
+		ret = config_soft_bridge_wan(0, vlan_vid[0], vlan_pri, vinet_ifname, wan_hwaddr,
+					       bwan_isolation);
 		if (ret != 0) {
 			logmessage(LOGNAME, "WAN bridge brwan0 setup failed (status=%d)", ret);
 			return ret;
@@ -3473,6 +3495,7 @@ launch_viptv_wan(void)
 	if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE) {
 		ret = config_soft_bridge_wan_internal(1, vlan_vid[1], vlan_pri,
 						      viptv_ifname, config_snapshot.hardware_address,
+						      0, SWAPI_WAN_BWAN_ISOLATION_NONE,
 						      &rollback_entry.bridge);
 		if (ret != 0) {
 			saved_errno = errno;

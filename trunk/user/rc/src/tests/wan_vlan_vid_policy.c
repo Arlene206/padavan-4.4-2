@@ -12,6 +12,7 @@ struct fake_vlan_generation {
 	const char *cpu_priority;
 	const char *iptv_priority;
 	const char *bridge_mode;
+	const char *bridge_isolation;
 	const char *ether_igmp;
 	const char *ether_m2u;
 	const char *lan_hwaddr;
@@ -69,6 +70,8 @@ fake_vlan_get(void *opaque, const char *name, char *value, size_t value_size,
 	generation = &fake->generations[fake->captured_generation];
 	if (strcmp(name, "wan_stb_x") == 0)
 		stored = generation->bridge_mode;
+	else if (strcmp(name, "wan_stb_iso") == 0)
+		stored = generation->bridge_isolation;
 	else if (strcmp(name, "vlan_filter") == 0) {
 		stored = generation->filter;
 		*present = generation->filter_present;
@@ -142,6 +145,7 @@ init_fake_vlan(struct fake_vlan_nvram *fake)
 	fake->generations[0].cpu_priority = "5";
 	fake->generations[0].iptv_priority = "6";
 	fake->generations[0].bridge_mode = "3";
+	fake->generations[0].bridge_isolation = "2";
 	fake->generations[0].ether_igmp = "1";
 	fake->generations[0].ether_m2u = "1";
 	fake->generations[0].lan_hwaddr = "02:11:22:33:44:55";
@@ -160,6 +164,7 @@ init_fake_vlan(struct fake_vlan_nvram *fake)
 	fake->generations[1].cpu_priority = "7";
 	fake->generations[1].iptv_priority = "2";
 	fake->generations[1].bridge_mode = "6";
+	fake->generations[1].bridge_isolation = "1";
 	fake->generations[1].ether_igmp = "0";
 	fake->generations[1].ether_m2u = "0";
 	fake->generations[1].lan_hwaddr = "02:aa:bb:cc:dd:ee";
@@ -244,6 +249,65 @@ test_soft_bridge_snapshot_failure_discards_all_values(void)
 	assert(snapshot.wan_bridge_mode == 0);
 	assert(snapshot.ether_igmp == 0 && snapshot.ether_m2u == 0);
 	assert(snapshot.lan_hwaddr[0] == '\0');
+}
+
+static void
+test_vlan_bridge_isolation_shares_one_generation(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.mutate_after_first_read = 1;
+	assert(read_fake_vlan_snapshot(&fake, WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE,
+				       &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.generation == 1 && fake.get_calls == 4);
+	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
+	assert(strcmp(fake.names[1], "wan_stb_iso") == 0);
+	assert(strcmp(fake.names[2], "vlan_filter") == 0);
+	assert(strcmp(fake.names[3], "vlan_vid_cpu") == 0);
+	assert(snapshot.wan_bridge_mode == 3);
+	assert(snapshot.wan_bridge_isolation == 2);
+	assert(snapshot.vlan_vid_cpu == 101);
+}
+
+static void
+test_vlan_bridge_disabled_skips_isolation_read(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	fake.generations[0].bridge_mode = "0";
+	fake.generations[0].bridge_isolation = NULL;
+	assert(read_fake_vlan_snapshot(&fake, WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE,
+				       &snapshot) == 0);
+	assert(fake.get_calls == 3);
+	assert(strcmp(fake.names[0], "wan_stb_x") == 0);
+	assert(strcmp(fake.names[1], "vlan_filter") == 0);
+	assert(strcmp(fake.names[2], "vlan_vid_cpu") == 0);
+	assert(snapshot.wan_bridge_mode == 0);
+	assert(snapshot.wan_bridge_isolation == 0);
+}
+
+static void
+test_vlan_bridge_isolation_read_failure_discards_snapshot(void)
+{
+	struct fake_vlan_nvram fake;
+	struct wan_vlan_nvram_snapshot snapshot;
+
+	init_fake_vlan(&fake);
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	fake.fail_get_at = 1;
+	assert(read_fake_vlan_snapshot(&fake, WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE,
+				       &snapshot) == EIO);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.get_calls == 2);
+	assert(strcmp(fake.names[1], "wan_stb_iso") == 0);
+	assert(snapshot.wan_bridge_mode == 0);
+	assert(snapshot.wan_bridge_isolation == 0);
+	assert(snapshot.vlan_filter_enabled == 0);
 }
 
 static void
@@ -551,6 +615,9 @@ main(void)
 	test_soft_bridge_configuration_shares_one_generation();
 	test_soft_bridge_disabled_mode_skips_mac_read();
 	test_soft_bridge_snapshot_failure_discards_all_values();
+	test_vlan_bridge_isolation_shares_one_generation();
+	test_vlan_bridge_disabled_skips_isolation_read();
+	test_vlan_bridge_isolation_read_failure_discards_snapshot();
 	test_vlan_enabled_inputs_share_one_generation();
 	test_vlan_disabled_path_skips_unused_options();
 	test_vlan_missing_selector_preserves_disabled_default();

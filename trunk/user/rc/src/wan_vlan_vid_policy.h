@@ -47,6 +47,7 @@ struct wan_vlan_nvram_snapshot {
 	int vlan_pri_cpu;
 	int vlan_pri_iptv;
 	int wan_bridge_mode;
+	int wan_bridge_isolation;
 	int ether_igmp;
 	int ether_m2u;
 	char lan_hwaddr[18];
@@ -164,6 +165,11 @@ wan_vlan_nvram_snapshot_read(wan_vlan_nvram_begin_fn begin_transaction,
 		status = wan_vlan_nvram_snapshot_read_integer(
 			get_value, context, "wan_stb_x", &current.wan_bridge_mode);
 	}
+	if (status == 0 && (flags & WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE) &&
+	    current.wan_bridge_mode != 0)
+		status = wan_vlan_nvram_snapshot_read_integer(
+			get_value, context, "wan_stb_iso",
+			&current.wan_bridge_isolation);
 	if (status == 0 && (flags & WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE))
 		status = wan_vlan_nvram_snapshot_read_integer(
 			get_value, context, "ether_igmp", &current.ether_igmp);
