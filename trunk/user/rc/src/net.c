@@ -65,6 +65,7 @@
 #include "nat_helper_settings_policy.h"
 #include "nat_offload_settings_policy.h"
 #include "xupnpd_config_file.h"
+#include "xupnpd_nvram_settings_policy.h"
 #include "config_file_sync.h"
 #include "xupnpd_config_directory_copy_policy.h"
 #include "dnsmasq_file.h"
@@ -215,6 +216,18 @@ net_iptv_proxy_udpxy_nvram_snapshot_read(
 	return iptv_proxy_udpxy_nvram_snapshot_read(
 		snapshot, net_nvram_transaction_begin, net_nvram_transaction_get,
 		net_nvram_transaction_end, &transaction, read_launch_options);
+}
+
+
+static int
+net_xupnpd_nvram_settings_snapshot_read(
+	struct xupnpd_nvram_settings *settings)
+{
+	struct nvram_transaction transaction;
+
+	return xupnpd_nvram_settings_snapshot_read(
+		settings, net_nvram_transaction_begin, net_nvram_transaction_get,
+		net_nvram_transaction_end, &transaction);
 }
 
 
@@ -1319,7 +1332,8 @@ stop_xupnpd(void)
 static int
 start_xupnpd_locked(char *wan_ifname)
 {
-	int i, xport = 0, xport_status, xport_enabled, has_daemon, launch_status;
+	int i, xport = 0, xport_status, xport_enabled, udpxy_port = 0;
+	int udpxy_enabled = 0, has_daemon, launch_status;
 	int listener_status;
 	int config_status, saved_errno, sync_status, config_fd, scan_error, path_length;
 	int launch_errno, binary_status, binary_supported = 0;
@@ -1327,7 +1341,8 @@ start_xupnpd_locked(char *wan_ifname)
 	enum process_presence process_state;
 	int copy_storage, directory_status, copy_status, publish_cleanup_status;
 	FILE *fp1 = NULL, *fp2 = NULL, *fp3 = NULL, *fp4 = NULL;
-	char tmp1[128], tmp2[128], line[256], lan_addr[16], xport_text[16];
+	char tmp1[128], tmp2[128], line[256], lan_addr[16];
+	struct xupnpd_nvram_settings nvram_settings;
 	char common_path[128] = "", runtime_path[128] = "";
 	char common_stage[160] = "", runtime_stage[160] = "";
 	char common_backup[192] = "", runtime_backup[192] = "";
@@ -1337,29 +1352,26 @@ start_xupnpd_locked(char *wan_ifname)
 	char *xdir2[] = { "plugins", "profiles", NULL };
 	char *xlua[] = { "_http", "_m3u", "_main", "_mime", "_soap", "_ssdp", "_webapp", NULL };
 
-	/* A missing/empty enable port remains the legacy disabled value (0). */
-	xport_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
-					       "xupnpd_enable_x", xport_text,
-					       sizeof(xport_text));
-	if (xport_status == 0)
-		xport_status = rc_wan_nvram_parse_int_value(xport_text, &xport);
+	/*
+	 * The HTTP port, LAN address, UDPXY port, and UI integration switch all
+	 * feed the generated Lua pair. Capture them together to avoid publishing
+	 * a mixed-generation configuration during a concurrent UI save.
+	 */
+	xport_status = net_xupnpd_nvram_settings_snapshot_read(&nvram_settings);
 	if (xport_status != 0) {
 		errno = xport_status;
 		logmessage(LOGNAME,
-			   "cannot read xupnpd enable-port selector (status=%d)",
+			   "cannot read coherent xupnpd launch settings (status=%d)",
 			   xport_status);
 		return xport_status;
 	}
-	xport_status = iptv_proxy_enable_port_status(xport, &xport_enabled);
-	if (xport_status != 0) {
-		errno = xport_status;
-		logmessage(LOGNAME,
-			   "refusing xupnpd startup: configured port is out of range (%d)",
-			   xport);
-		return xport_status;
-	}
+	xport = nvram_settings.http_port;
+	xport_enabled = nvram_settings.http_enabled;
 	if (!xport_enabled)
 		return 0;
+	memcpy(lan_addr, nvram_settings.lan_addr, sizeof(lan_addr));
+	udpxy_port = nvram_settings.udpxy_port;
+	udpxy_enabled = nvram_settings.udpxy_enabled;
 
 	/* Protect the XUPnPD HTTP listener with the shared firewall authorization. */
 	listener_status = services_protected_listener_start_status("XUPnPD");
@@ -1367,19 +1379,6 @@ start_xupnpd_locked(char *wan_ifname)
 		return listener_status;
 
 	if (!xupnpd_config_valid_interface(wan_ifname))
-		return EINVAL;
-
-	config_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
-						"lan_ipaddr_t", lan_addr,
-						sizeof(lan_addr));
-	if (config_status != 0) {
-		errno = config_status;
-		logmessage(LOGNAME,
-			   "cannot read AP LAN address for xupnpd configuration (status=%d)",
-			   config_status);
-		return config_status;
-	}
-	if (!xupnpd_config_valid_ipv4(lan_addr))
 		return EINVAL;
 
 	/* A complete procfs inventory is required before touching the live PID
@@ -1655,51 +1654,7 @@ start_xupnpd_locked(char *wan_ifname)
 			snprintf(line, sizeof(line), "cfg.http_port=%d\n", xport);
 		else if (strstr(line, "cfg.udpxy_url=")) {
 			char *lua_rem = "--";
-			char udpxy_port_text[16], udpxy_enable_text[8];
-			int udpxy_port = 0, udpxy_status, udpxy_enabled;
 
-			udpxy_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
-							"udpxy_enable_x", udpxy_port_text,
-							sizeof(udpxy_port_text));
-			if (udpxy_status == 0)
-				udpxy_status = rc_wan_nvram_parse_int_value(udpxy_port_text, &udpxy_port);
-			if (udpxy_status != 0) {
-				config_status = udpxy_status;
-				errno = config_status;
-				logmessage(LOGNAME, "cannot read IPTV proxy port while preparing xupnpd configuration (status=%d)",
-					   config_status);
-				break;
-			}
-			udpxy_status = iptv_proxy_enabled_ports_distinct_status(
-				xport, udpxy_port);
-			if (udpxy_status != 0) {
-				config_status = udpxy_status;
-				errno = config_status;
-				logmessage(LOGNAME,
-					   "XUPnPD and UDPXY HTTP ports conflict or are invalid (status=%d)",
-					   config_status);
-				break;
-			}
-			udpxy_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
-							"xupnpd_udpxy", udpxy_enable_text,
-							sizeof(udpxy_enable_text));
-			if (udpxy_status != 0) {
-				config_status = udpxy_status;
-				errno = config_status;
-				logmessage(LOGNAME, "cannot read xupnpd IPTV proxy integration setting (status=%d)",
-					   config_status);
-				break;
-			}
-			udpxy_status = xupnpd_config_boolean_status(
-				udpxy_enable_text, &udpxy_enabled);
-			if (udpxy_status != 0) {
-				config_status = udpxy_status;
-				errno = config_status;
-				logmessage(LOGNAME,
-					   "invalid xupnpd IPTV proxy integration selector (status=%d)",
-					   config_status);
-				break;
-			}
 			if (udpxy_port > 1023 && udpxy_enabled)
 				lua_rem = "";
 			if (udpxy_port == 0)

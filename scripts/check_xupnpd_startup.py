@@ -15,6 +15,8 @@ detached_policy = (RC / "detached_daemon_start_policy.h").read_text()
 daemon_test = (RC / "tests/xupnpd_daemon_policy.c").read_text()
 port_policy = (RC / "iptv_proxy_enable_port_policy.h").read_text()
 port_test = (RC / "tests/iptv_proxy_enable_port_policy.c").read_text()
+settings_policy = (RC / "xupnpd_nvram_settings_policy.h").read_text()
+settings_test = (RC / "tests/xupnpd_nvram_settings_policy.c").read_text()
 
 
 def function_body(text, signature):
@@ -59,10 +61,43 @@ def function_body(text, signature):
 
 startup = function_body(source, "start_xupnpd_locked(char *wan_ifname)")
 startup_compact = "".join(startup.split())
+settings_snapshot = startup_compact.index(
+    "net_xupnpd_nvram_settings_snapshot_read(&nvram_settings)"
+)
 disabled_gate = startup_compact.index("if(!xport_enabled)")
 listener_gate = startup_compact.index('services_protected_listener_start_status("XUPnPD")')
 process_scan = startup_compact.index("xupnpd_process_presence(NULL,&scan_error)")
-assert disabled_gate < listener_gate < process_scan
+assert settings_snapshot < disabled_gate < listener_gate < process_scan
+assert "memcpy(lan_addr,nvram_settings.lan_addr,sizeof(lan_addr))" in startup_compact
+assert "udpxy_port=nvram_settings.udpxy_port;" in startup_compact
+assert "udpxy_enabled=nvram_settings.udpxy_enabled;" in startup_compact
+snapshot_reader = function_body(source, "net_xupnpd_nvram_settings_snapshot_read(")
+assert "xupnpd_nvram_settings_snapshot_read(" in snapshot_reader
+assert "net_nvram_transaction_begin" in snapshot_reader
+assert "net_nvram_transaction_get" in snapshot_reader
+assert "net_nvram_transaction_end" in snapshot_reader
+for marker in (
+    '"xupnpd_enable_x"',
+    '"lan_ipaddr_t"',
+    '"udpxy_enable_x"',
+    '"xupnpd_udpxy"',
+    "rc_wan_nvram_copy_value",
+    "iptv_proxy_enabled_ports_distinct_status",
+    "xupnpd_config_valid_ipv4",
+    "xupnpd_config_boolean_status",
+    "end_transaction(context)",
+):
+    assert marker in settings_policy, marker
+for marker in (
+    "test_all_launch_values_use_one_generation",
+    "test_disabled_service_skips_unrelated_settings",
+    "test_missing_udp_settings_preserve_legacy_defaults",
+    "test_each_required_read_failure_closes_and_invalidates",
+    "test_invalid_address_ports_and_boolean_fail_closed",
+    "test_begin_and_end_failures_are_reported",
+    "XUPnPD launch NVRAM snapshot regression: PASS",
+):
+    assert marker in settings_test, marker
 tempfile_open = function_body(header, "xupnpd_config_tempfile_open(")
 assert "xupnpd_config_ensure_directory(dir_dst, 0755)" in startup
 assert "xupnpd_config_directory_trusted_validate(dir_dst, geteuid())" in startup
@@ -216,10 +251,15 @@ lua_udpxy = startup[lua_udpxy_start:lua_udpxy_end]
 # C style formatting may wrap a call across lines; compare a whitespace-free
 # view so the contract verifies semantics rather than source layout.
 lua_udpxy_compact = "".join(lua_udpxy.split())
-port_guard = "iptv_proxy_enabled_ports_distinct_status(xport,udpxy_port)"
+settings_compact = "".join(settings_policy.split())
+port_guard = "iptv_proxy_enabled_ports_distinct_status(settings->http_port,udpxy_port)"
 url_publish = 'snprintf(line,sizeof(line),"%scfg.udpxy_url='
-assert port_guard in lua_udpxy_compact
-assert lua_udpxy_compact.index(port_guard) < lua_udpxy_compact.index(url_publish)
+assert port_guard in settings_compact
+assert 'if(udpxy_port>1023&&udpxy_enabled)lua_rem="";' in lua_udpxy_compact
+assert 'if(udpxy_port==0)udpxy_port=4022;' in lua_udpxy_compact
+assert "udpxy_enable_x" not in lua_udpxy
+assert "xupnpd_udpxy" not in lua_udpxy
+assert lua_udpxy_compact.index('if(udpxy_port==0)') < lua_udpxy_compact.index(url_publish)
 port_policy_compact = "".join(port_policy.split())
 assert "first_enabled&&second_enabled&&first_port==second_port" in port_policy_compact
 assert "first_enabled && second_enabled && first_port == second_port" in port_policy

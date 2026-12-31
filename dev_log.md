@@ -1,3 +1,9 @@
+## 2026-12-31 — capture XUPnPD's generated Lua inputs in one NVRAM transaction
+
+- Parent main SHA: `4db222d33aa34aeb0a6a1e72a1374a237968886a`. `start_xupnpd_locked()` read `xupnpd_enable_x`, `lan_ipaddr_t`, `udpxy_enable_x`, and `xupnpd_udpxy` through separate NVRAM transactions, with the latter two read while generating `cfg.udpxy_url`. A concurrent UI save could mix generations inside a pair of generated configuration files.
+- Added `xupnpd_nvram_settings_policy.h` to read the enabled HTTP port, LAN IPv4 address, UDPXY port and integration boolean under one transaction. Disabled XUPnPD still exits after reading only its own port. Validated values are stored before config staging and reused by the whole writer. Added fake NVRAM transaction tests for generation pinning, disabled-key skipping, missing legacy defaults, backend failures, invalid IP/ports/boolean, duplicate listeners and transaction errors.
+- Updated `scripts/check_xupnpd_startup.py` and WAN-route workflow source filters/compiler steps. Hardware build/router test is not yet verified; exact-head Actions must report the host tests.
+
 ## 2026-12-31 — correct snapshot-aware CI source contracts
 
 - UDPXY snapshot production code and its new ASan/UBSan unit test were added in `e82ef8b6e635d21996de0fda9754a78cb0b25094`. Exact-head WAN-route #52971006976 failed at `scripts/check_udpxy_startup.py` because its compact-source assertion omitted the space after the snapshot call's opening parenthesis. WAN teardown #52971006455 then failed because `check_iptv_proxy_lifecycle_lock.py` still searched for `udpxy_clients` and `udpxy_renew_period` in the daemon function after those keys moved into the policy helper. The Process lifecycle workflow was still in progress at last check.

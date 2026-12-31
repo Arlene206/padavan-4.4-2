@@ -1,3 +1,10 @@
+## 2026-12-31 — latest continuation: make XUPnPD launch configuration generation-consistent
+
+- Parent main SHA: `4db222d33aa34aeb0a6a1e72a1374a237968886a`. Found `start_xupnpd_locked()` reading `xupnpd_enable_x`, `lan_ipaddr_t`, `udpxy_enable_x`, and `xupnpd_udpxy` in separate transactions, including two NVRAM reads inside the staged Lua line loop. A UI save during staging could generate an HTTP port, LAN address, UDPXY URL port and integration flag from unrelated generations.
+- This slice replaces those reads with one checked transaction snapshot (while retaining a one-key disabled-service fast path), validates the address/port pair and UI boolean, and carries the captured values through both generated files. The Lua writer no longer reads NVRAM. Added GNU89 ASan/UBSan fake-transaction tests and updated XUPnPD source checker plus WAN-route workflow.
+- Follow-up CI correction commit `4db222d33aa34aeb0a6a1e72a1374a237968886a` corrected UDPXY snapshot-aware checker assertions; exact-head WAN-route, WAN teardown, Process and file-size runs for that correction were pending at last observation. Check the latest SHA's Actions; don't infer PASS from queued states.
+- Next: inspect XUPnPD's paired-file commit/recovery path and make sure the snapshot protects every generated Lua value; then continue independent WAN/PPPoE/IPv6 defects. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` remains untouched; router hardware L4 NOT VERIFIED.
+
 ## 2026-12-31 — latest continuation: repair UDPXY snapshot CI contracts
 
 - Current main before this correction: `e82ef8b6e635d21996de0fda9754a78cb0b25094`. The new transactional launch snapshot test compiled and ran in the WAN-route job; its first CI failure was the Python source checker looking for a whitespace-free call while the C invocation includes a space after the opening parenthesis. A second lifecycle checker still expected the UDPXY NVRAM key names inside `start_udpxy_locked()`, although they correctly moved into the new snapshot policy helper.
