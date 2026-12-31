@@ -88,7 +88,8 @@ assert "return launch_status;" in startup
 # Reject malformed or oversized caller interfaces before process inventory,
 # MSD Lite configuration publication, or either daemon launch.
 startup_compact = " ".join(startup.split())
-assert "char port_text[16], validated_wan_ifname[16];" in startup
+assert "char validated_wan_ifname[16];" in startup
+assert "struct iptv_proxy_udpxy_nvram_snapshot launch_snapshot;" in startup
 assert "int port = 0, port_status, port_enabled, interface_status, listener_status;" in startup
 ifname_validation = startup_compact.index(
     "interface_status = wan_ifname_copy(validated_wan_ifname, sizeof(validated_wan_ifname), wan_ifname)"
@@ -205,6 +206,8 @@ assert "if (interface_status != 0)" in igmpproxy_start_compact
 
 option_policy = (RC / "iptv_proxy_udpxy_option_policy.h").read_text()
 option_test = (RC / "tests/iptv_proxy_udpxy_option_policy.c").read_text()
+snapshot_policy = (RC / "iptv_proxy_udpxy_nvram_snapshot_policy.h").read_text()
+snapshot_test = (RC / "tests/iptv_proxy_udpxy_nvram_snapshot_policy.c").read_text()
 udpxy_options = (ROOT / "trunk/user/udpxy/src/uopt.h").read_text()
 assert "MIN_CLIENT_COUNT       = 1;" in udpxy_options
 assert "MAX_CLIENT_COUNT       = 5000;" in udpxy_options
@@ -219,19 +222,51 @@ assert "period != 0 && period < IPTV_PROXY_UDPXY_MCAST_REFRESH_MIN" in option_po
 assert 'check_clients("2147483648", ERANGE, 0U)' in option_test
 assert 'check_refresh("65536", ERANGE, 0U)' in option_test
 assert "UDPXY launcher option validation regression: PASS" in option_test
-clients_read = startup.index('"udpxy_clients"')
-clients_parse = startup.index("iptv_proxy_udpxy_clients_status(")
-refresh_read = startup.index('"udpxy_renew_period"')
-refresh_parse = startup.index("iptv_proxy_udpxy_mcast_refresh_status(")
-clients_normalize = startup.index('snprintf(udpxy_clients, sizeof(udpxy_clients), "%u"')
-refresh_normalize = startup.index('snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u"')
+snapshot_reader = function_body(net, "net_iptv_proxy_udpxy_nvram_snapshot_read(")
+assert "iptv_proxy_udpxy_nvram_snapshot_read(" in snapshot_reader
+assert "net_nvram_transaction_begin" in snapshot_reader
+assert "net_nvram_transaction_get" in snapshot_reader
+assert "net_nvram_transaction_end" in snapshot_reader
+for marker in (
+    '"udpxy_enable_x"',
+    '"udpxy_clients"',
+    '"udpxy_renew_period"',
+    "iptv_proxy_enable_port_status",
+    "iptv_proxy_udpxy_clients_status",
+    "iptv_proxy_udpxy_mcast_refresh_status",
+    "end_transaction(context)",
+    "memset(snapshot, 0, sizeof(*snapshot))",
+):
+    assert marker in snapshot_policy, marker
+for marker in (
+    "test_full_snapshot_remains_one_generation",
+    "test_disabled_snapshot_skips_optional_options",
+    "test_msd_lite_snapshot_skips_udp_options",
+    "test_missing_optional_options_keep_legacy_defaults",
+    "test_each_required_read_failure_invalidates_and_closes",
+    "test_invalid_input_fails_closed_before_optional_reads",
+    "test_begin_and_end_errors_are_reported",
+    "UDPXY transactional launch NVRAM snapshot regression: PASS",
+):
+    assert marker in snapshot_test, marker
+startup_compact = " ".join(startup.split())
+initial_snapshot = startup_compact.index(
+    "net_iptv_proxy_udpxy_nvram_snapshot_read(&launch_snapshot, 0)"
+)
+process_scan = startup_compact.index("iptv_proxy_process_presence((void *)process_name, &scan_error)")
+full_snapshot = startup_compact.index(
+    "net_iptv_proxy_udpxy_nvram_snapshot_read(&launch_snapshot, 1)"
+)
+clients_normalize = startup_compact.index('snprintf(udpxy_clients, sizeof(udpxy_clients), "%u"')
+refresh_normalize = startup_compact.index('snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u"')
 launch = startup.index('eval("/usr/sbin/udpxy"')
 msd_launch = startup.index('eval("/usr/bin/msd_lite"')
 msd_config = startup.index("msd_lite_config_publish(")
 final_authorization_gate = startup.rindex('services_protected_listener_start_status("UDPXY")')
 marker_publish = startup.index("iptv_proxy_msd_lite_marker_publish(")
-assert clients_read < clients_parse < refresh_read < refresh_parse
-assert refresh_parse < clients_normalize < refresh_normalize < final_authorization_gate
+assert initial_snapshot < startup_compact.index("if (!port_enabled)") < process_scan
+assert process_scan < full_snapshot < clients_normalize < refresh_normalize < final_authorization_gate
+assert '"udpxy_clients"' not in startup and '"udpxy_renew_period"' not in startup
 assert msd_config < final_authorization_gate < marker_publish < msd_launch
 assert final_authorization_gate < marker_publish < launch
 

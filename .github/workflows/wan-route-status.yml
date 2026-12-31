@@ -27,6 +27,8 @@ on:
       - "trunk/user/rc/src/static_route_policy.h"
       - "trunk/user/rc/src/tests/static_route_policy.c"
       - "trunk/user/rc/src/iptv_proxy_nvram_policy.h"
+      - "trunk/user/rc/src/iptv_proxy_udpxy_nvram_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/iptv_proxy_udpxy_nvram_snapshot_policy.c"
       - "trunk/user/rc/src/iptv_proxy_altnet_policy.h"
       - "trunk/user/rc/src/tests/iptv_proxy_nvram_policy.c"
       - "trunk/user/rc/src/igmpproxy_config_file.h"
@@ -205,6 +207,8 @@ on:
       - "trunk/user/rc/src/static_route_policy.h"
       - "trunk/user/rc/src/tests/static_route_policy.c"
       - "trunk/user/rc/src/iptv_proxy_nvram_policy.h"
+      - "trunk/user/rc/src/iptv_proxy_udpxy_nvram_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/iptv_proxy_udpxy_nvram_snapshot_policy.c"
       - "trunk/user/rc/src/iptv_proxy_altnet_policy.h"
       - "trunk/user/rc/src/tests/iptv_proxy_nvram_policy.c"
       - "trunk/user/rc/src/igmpproxy_config_file.h"
@@ -732,6 +736,15 @@ jobs:
             trunk/user/rc/src/tests/iptv_proxy_nvram_policy.c \
             -o /tmp/iptv-proxy-nvram-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/iptv-proxy-nvram-policy
+      - name: Compile and run coherent UDPXY launch snapshot regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/iptv_proxy_udpxy_nvram_snapshot_policy.c \
+            -o /tmp/iptv-proxy-udpxy-nvram-snapshot
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/iptv-proxy-udpxy-nvram-snapshot
       - name: Compile and run IGMP proxy configuration parser regression
         run: |
           set -eu

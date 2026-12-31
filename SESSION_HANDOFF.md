@@ -1,3 +1,10 @@
+## 2026-12-31 — latest continuation: keep UDPXY launch settings in one NVRAM generation
+
+- Parent main SHA: `c7cf5e649defc1d6442b08697167e55147cb619e`. Exact-head push Actions for that SHA: 11/11 completed PASS, including DNSMasq lifecycle #52968706969 and AI handoff #52968706824. The parent DNSMasq combined IPv4/IPv6 startup snapshot checker is now verified. On parent SHA `5c4541bcfebf048ab43c69be80ce60cc911dbf4d`, XY-C1 #52968418013 and Wireless DBDC #52968417990 were still in progress at last poll; both are independent of this host/source slice.
+- Found UDPXY startup read `udpxy_enable_x`, `udpxy_clients`, and `udpxy_renew_period` through separate NVRAM transactions. A concurrent UI save could therefore combine an enable port, client limit and multicast-refresh period from different configuration generations.
+- This slice adds a checked single-transaction snapshot for the enabled port and option tuple, keeps the disabled-service and MSD Lite no-extra-option behavior, and adds GNU89 ASan/UBSan fault-injection coverage for generation pinning, missing defaults, read/parse failures and transaction-close failures. The workflow's UDPXY startup contract now requires snapshot-before-launch ordering.
+- Next: inspect the analogous XUPnPD enable-port/LAN-address/config inputs for generation mixing; then verify exact-head WAN-route, Process, AI and XY-C1 Actions for this commit. Router hardware L4 NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` remains untouched; PR #1 remains closed/unmerged.
+
 ## 2026-12-31 — latest continuation: repair DNSMasq checker for combined snapshot
 
 - Parent main SHA: `5c4541bcfebf048ab43c69be80ce60cc911dbf4d`. Combined IPv4/IPv6 startup snapshot commit `5c4541bcfebf048ab43c69be80ce60cc911dbf4d` ran the DNSMasq DHCP option C regression successfully. DNSMasq lifecycle run `52968418005` failed only in source-contract step 11: rollback checker line 463 still searched for the removed standalone DHCPv6 startup call. Log ended with `ValueError: substring not found`; all prior steps, including host regression builds/runs, passed.

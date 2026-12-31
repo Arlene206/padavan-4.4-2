@@ -1,3 +1,10 @@
+## 2026-12-31 — snapshot UDPXY enable/launch NVRAM values atomically
+
+- Parent main SHA: `c7cf5e649defc1d6442b08697167e55147cb619e`; the DNSMasq combined-startup-snapshot checker fix passed all 11 exact-head push workflows (#52968706969 DNSMasq lifecycle, #52968706824 AI handoff among them). Parent XY-C1 #52968418013 and Wireless DBDC #52968417990 were still running when last checked; they are unrelated to this slice.
+- Review found `start_udpxy_locked()` read `udpxy_enable_x`, `udpxy_clients`, and `udpxy_renew_period` separately, allowing a concurrent UI save to produce a mixed-generation launch configuration. Added a transaction-backed snapshot: first read the enable port only so disabled services retain their no-op path and process/interface checks remain before optional option parsing; once the daemon is confirmed absent, enabled UDPXY captures the port, client limit, and refresh interval together. MSD Lite continues to skip UDPXY-only options.
+- Added injected GNU89 snapshot tests for generation pinning, disabled and MSD Lite key skipping, legacy missing defaults, per-field read/parse errors, and begin/end failures. Updated the startup source checker and WAN-route workflow to compile/run the regression with ASan/UBSan.
+- Local clone/compiler unavailable; no local compile claim. Exact-head Actions for the new commit are required, especially WAN route and XY-C1. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-31 21:31 UTC+8 — align DNSMasq rollback checks with combined startup snapshot
 
 - Parent main SHA: `5c4541bcfebf048ab43c69be80ce60cc911dbf4d`. The combined IPv4/IPv6 snapshot C regression compiled and ran successfully in DNSMasq lifecycle run `52968418005` through step 10; exact failure was only stale checker step 11 in `scripts/check_dnsmasq_start_rollback.py` (line 463 looked for removed `dnsmasq_dhcp6_startup_nvram_snapshot_read()`, producing `ValueError: substring not found`). This is a checker contract mismatch, not a C regression.

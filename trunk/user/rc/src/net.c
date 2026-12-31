@@ -48,6 +48,7 @@
 #include "iptv_proxy_nvram_policy.h"
 #include "iptv_proxy_enable_port_policy.h"
 #include "iptv_proxy_udpxy_option_policy.h"
+#include "iptv_proxy_udpxy_nvram_snapshot_policy.h"
 #include "iptv_proxy_lifecycle_lock.h"
 #include "service_start_status.h"
 #include "vlan_interface_policy.h"
@@ -201,6 +202,19 @@ static int
 net_nvram_transaction_end(void *context)
 {
 	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+
+static int
+net_iptv_proxy_udpxy_nvram_snapshot_read(
+	struct iptv_proxy_udpxy_nvram_snapshot *snapshot,
+	int read_launch_options)
+{
+	struct nvram_transaction transaction;
+
+	return iptv_proxy_udpxy_nvram_snapshot_read(
+		snapshot, net_nvram_transaction_begin, net_nvram_transaction_get,
+		net_nvram_transaction_end, &transaction, read_launch_options);
 }
 
 
@@ -849,7 +863,7 @@ iptv_proxy_msd_lite_marker_publish(int is_msd_lite)
 static int
 start_udpxy_locked(char *wan_ifname)
 {
-	char port_text[16], validated_wan_ifname[16];
+	char validated_wan_ifname[16];
 	int port = 0, port_status, port_enabled, interface_status, listener_status;
 	int launch_status, scan_error = 0, saved_errno, launch_errno, marker_status;
 #if defined (APP_MSD_LITE)
@@ -857,36 +871,27 @@ start_udpxy_locked(char *wan_ifname)
 #else
 	char udpxy_port[16], udpxy_clients[16], udpxy_renew_period[16];
 	unsigned int udpxy_clients_value, udpxy_renew_period_value;
-	int config_status;
 #endif
 	enum process_presence process_state;
 	const char *process_name;
+	struct iptv_proxy_udpxy_nvram_snapshot launch_snapshot;
 
 	/*
-	 * A failed NVRAM read is not the same as a disabled service. Preserve
-	 * the historical missing/empty default (port 0), but fail closed on
-	 * backend errors, malformed values and ports outside the TCP/UDP range.
+	 * Read the enable port first so disabled services remain a no-op. Enabled
+	 * UDPXY launch options are read again, together with the port, after the
+	 * interface and process preflights have passed.
 	 */
-	port_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
-					      "udpxy_enable_x", port_text,
-					      sizeof(port_text));
-	if (port_status == 0)
-		port_status = rc_wan_nvram_parse_int_value(port_text, &port);
+	port_status = net_iptv_proxy_udpxy_nvram_snapshot_read(
+		&launch_snapshot, 0);
 	if (port_status != 0) {
 		errno = port_status;
 		logmessage(LOGNAME,
-			   "cannot read IPTV proxy port selector (status=%d)",
+			   "cannot read IPTV proxy port snapshot (status=%d)",
 			   port_status);
 		return port_status;
 	}
-	port_status = iptv_proxy_enable_port_status(port, &port_enabled);
-	if (port_status != 0) {
-		errno = port_status;
-		logmessage(LOGNAME,
-			   "refusing IPTV proxy startup: configured port is out of range (%d)",
-			   port);
-		return port_status;
-	}
+	port = launch_snapshot.port;
+	port_enabled = launch_snapshot.port_enabled;
 	if (!port_enabled)
 		return 0;
 
@@ -929,6 +934,32 @@ start_udpxy_locked(char *wan_ifname)
 		return saved_errno;
 	}
 
+#if !defined (APP_MSD_LITE)
+	/*
+	 * Capture the enabled port and both UDPXY options in one transaction.
+	 * This second snapshot prevents a UI update between the individual
+	 * legacy reads from mixing launch settings from different generations.
+	 */
+	port_status = net_iptv_proxy_udpxy_nvram_snapshot_read(
+		&launch_snapshot, 1);
+	if (port_status != 0) {
+		errno = port_status;
+		logmessage(LOGNAME,
+			   "cannot read coherent UDPXY launch settings (status=%d)",
+			   port_status);
+		return port_status;
+	}
+	if (!launch_snapshot.port_enabled)
+		return 0;
+	port = launch_snapshot.port;
+	udpxy_clients_value = launch_snapshot.clients;
+	udpxy_renew_period_value = launch_snapshot.mcast_refresh;
+	/* Pass canonical, already range-checked decimals to udpxy's atoi parser. */
+	snprintf(udpxy_clients, sizeof(udpxy_clients), "%u", udpxy_clients_value);
+	snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u",
+		 udpxy_renew_period_value);
+	snprintf(udpxy_port, sizeof(udpxy_port), "%d", port);
+#endif
 
 #if defined (APP_MSD_LITE)
 	{
@@ -944,32 +975,7 @@ start_udpxy_locked(char *wan_ifname)
 		}
 	}
 #else
-	config_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
-						"udpxy_clients", udpxy_clients,
-						sizeof(udpxy_clients));
-	if (config_status == 0)
-		config_status = iptv_proxy_udpxy_clients_status(
-			udpxy_clients, &udpxy_clients_value);
-	if (config_status == 0)
-		config_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
-							"udpxy_renew_period", udpxy_renew_period,
-							sizeof(udpxy_renew_period));
-	if (config_status == 0)
-		config_status = iptv_proxy_udpxy_mcast_refresh_status(
-			udpxy_renew_period, &udpxy_renew_period_value);
-	if (config_status != 0) {
-		errno = config_status;
-		logmessage(LOGNAME,
-			   "cannot validate udpxy launch options (status=%d)",
-			   config_status);
-		return config_status;
-	}
-	/* Pass canonical, already range-checked decimals to udpxy's atoi parser. */
-	snprintf(udpxy_clients, sizeof(udpxy_clients), "%u", udpxy_clients_value);
-	snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u",
-		 udpxy_renew_period_value);
-	snprintf(udpxy_port, sizeof(udpxy_port), "%d", port);
-
+	/* UDPXY launch options were validated from the transaction snapshot above. */
 #endif
 
 	/*
