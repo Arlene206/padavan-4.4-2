@@ -1,3 +1,9 @@
+## 2026-12-31 — satisfy exact end-of-session handoff checkpoint contract
+
+- Main parent: 79fe435215ef6ef68de7c5588158b05c0a9a063d. AI handoff documentation run #53014340280 failed only because SESSION_HANDOFF.md had the mandatory checkpoint heading but omitted the exact required sentence: “The checkpoint is mandatory; a document edit is conditional.” Added the sentence and retained the end-of-session live-state/action accuracy check.
+- On exact parent SHA 79fe435215ef6ef68de7c5588158b05c0a9a063d, WAN teardown #53014340429 PASS, workflow-size #53014340277 PASS, HTTPD #53014340290 PASS, 802.1x #53014340291 PASS, and six MiniUPnP runs #53014340458, #53014340406, #53014340380, #53014340386, #53014340436 and #53014340394 PASS. AI handoff #53014340280 was the only failure.
+- This is a documentation-contract correction only. The new exact-head AI handoff and workflow-size Actions must confirm it. No local checkout is mounted; local Python validation is not claimed. Firmware L3 and router hardware L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — require switch selector success before WAN bridge teardown
 
 - Main parent: a71431558557ae9083f0f0ab75647fc47074c53e. Production selector hand-off from 94b67d48d376821128277780738ca660022a2549 is now explicitly tracked by the WAN teardown source contract: switch_config_vlan_with_result() must succeed before WAN bridge disassembly, and config_soft_bridge_lan() must consume the same switch-applied selector.
