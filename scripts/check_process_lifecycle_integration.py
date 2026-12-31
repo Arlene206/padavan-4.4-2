@@ -6134,7 +6134,7 @@ eeprom_gate = router_init.split("eeprom_params_status = get_eeprom_params();", 1
 )[0]
 eeprom_gate_compact = "".join(eeprom_gate.split())
 assert (
-    "ifeeprom_params_status!=0){inteeprom_params_errno=rc_service_start_status_errno(eeprom_params_status,errno);"
+    "if(eeprom_params_status!=0){inteeprom_params_errno=rc_service_start_status_errno(eeprom_params_status,errno);"
     'logmessage(LOGNAME,"Routerinitializationstopped:factoryEEPROM/NVRAMpublicationfailed(status=%d)",eeprom_params_status);'
     "rc_service_lifecycle_restore_errno(eeprom_params_errno);returnINIT_ROUTER_RESULT_FATAL;"
 ) in eeprom_gate_compact
