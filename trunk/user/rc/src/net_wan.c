@@ -53,6 +53,7 @@
 #include "iptv_proxy_lifecycle_lock.h"
 #include "route_status_policy.h"
 #include "wan_nvram_status_policy.h"
+#include "wan_ipv4_startup_snapshot_policy.h"
 #include "wan_vlan_vid_policy.h"
 #include "vlan_interface_policy.h"
 #include "modem_wan_start_policy.h"
@@ -504,6 +505,18 @@ wan_nvram_transaction_end_callback(void *context)
 		return -1;
 	}
 	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+static int
+wan_ipv4_startup_snapshot_read(int unit,
+			       struct wan_ipv4_startup_snapshot *snapshot)
+{
+	struct nvram_transaction transaction;
+
+	return wan_ipv4_startup_snapshot_read_with(
+		unit, wan_nvram_transaction_begin_callback,
+		wan_nvram_transaction_get_callback,
+		wan_nvram_transaction_end_callback, &transaction, snapshot);
 }
 
 
@@ -1205,20 +1218,10 @@ get_wan_unit_proto_checked_status(int unit, int *wan_proto)
 	if (status != 0)
 		return status;
 
-	if (strcmp(proto_text, "pppoe") == 0)
-		*wan_proto = IPV4_WAN_PROTO_PPPOE;
-	else if (strcmp(proto_text, "pptp") == 0)
-		*wan_proto = IPV4_WAN_PROTO_PPTP;
-	else if (strcmp(proto_text, "l2tp") == 0)
-		*wan_proto = IPV4_WAN_PROTO_L2TP;
-	else if (strcmp(proto_text, "dhcp") == 0)
-		*wan_proto = IPV4_WAN_PROTO_IPOE_DHCP;
-	else if (strcmp(proto_text, "static") == 0)
-		*wan_proto = IPV4_WAN_PROTO_IPOE_STATIC;
-	else
-		return EINVAL;
-
-	return 0;
+	return wan_ipv4_startup_protocol_parse(
+		proto_text, IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+		IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+		IPV4_WAN_PROTO_IPOE_STATIC, wan_proto);
 }
 
 /*
@@ -4603,6 +4606,7 @@ start_wan_internal(int *remote_service_status_out)
 	for (unit = 0; unit < 1; unit++)
 	{
 		int static_address_cleanup_failed = 0;
+		struct wan_ipv4_startup_snapshot startup_snapshot;
 #if defined (USE_IPV6)
 		static_ipoe_mtu_status = 0;
 #endif
@@ -4610,14 +4614,23 @@ start_wan_internal(int *remote_service_status_out)
 		int is_usb_modem = 0;
 #endif
 
-		nvram_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
+		/*
+		 * Read protocol, interface and mode-dependent settings from one
+		 * NVRAM generation; independent reads can mix concurrent updates.
+		 */
+		nvram_status = wan_ipv4_startup_snapshot_read(unit, &startup_snapshot);
+		if (nvram_status == 0)
+			nvram_status = wan_ipv4_startup_protocol_parse(
+				startup_snapshot.proto, IPV4_WAN_PROTO_PPPOE,
+				IPV4_WAN_PROTO_PPTP, IPV4_WAN_PROTO_L2TP,
+				IPV4_WAN_PROTO_IPOE_DHCP,
+				IPV4_WAN_PROTO_IPOE_STATIC, &wan_proto);
 		if (nvram_status != 0) {
 			wan_start_status = rc_first_service_start_status(
 				wan_start_status, nvram_status);
 			logmessage(LOGNAME,
-				   "aborting WAN setup for unit %d: cannot read configured protocol (status=%d)",
+				   "aborting WAN setup for unit %d: cannot read coherent startup configuration (status=%d)",
 				   unit, nvram_status);
-			
 			vlan_result = set_wan_unit_error_status(unit, 1);
 			wan_start_status = rc_first_service_start_status(
 				wan_start_status, vlan_result);
@@ -4630,8 +4643,9 @@ start_wan_internal(int *remote_service_status_out)
 		 * Preserve the legacy empty/unconfigured interface behavior, but make
 		 * backend errors and invalid interface tokens visible to PID 1.
 		 */
-		ifname_status = get_wan_unit_value_copy_status(
-			unit, "ifname", wan_ifname_nvram, sizeof(wan_ifname_nvram));
+		ifname_status = rc_wan_nvram_copy_text(
+			startup_snapshot.ifname, wan_ifname_nvram,
+			sizeof(wan_ifname_nvram));
 		if (ifname_status != 0) {
 			wan_start_status = rc_first_service_start_status(
 				wan_start_status, ifname_status);
@@ -4681,20 +4695,7 @@ start_wan_internal(int *remote_service_status_out)
 #endif
 		
 		/* Read the configured MTU before applying the physical default. */
-		nvram_status = get_wan_unit_value_int_status(
-			unit, "mtu", &wan_mtu);
-		if (nvram_status != 0) {
-			wan_start_status = rc_first_service_start_status(
-				wan_start_status, nvram_status);
-			logmessage(LOGNAME,
-				   "aborting WAN setup for unit %d: cannot read configured MTU (status=%d)",
-				   unit, nvram_status);
-			
-			vlan_result = set_wan_unit_error_status(unit, 1);
-			wan_start_status = rc_first_service_start_status(
-				wan_start_status, vlan_result);
-			continue;
-		}
+		wan_mtu = startup_snapshot.mtu;
 
 		/*
 		 * Static IPoE applies its requested MTU later, immediately before
@@ -4814,9 +4815,9 @@ start_wan_internal(int *remote_service_status_out)
 					int i_pppoe, i_pppoe_man, wanx_status;
 					
 					i_pppoe = (wan_proto == IPV4_WAN_PROTO_PPPOE) ? 1 : 0;
-					nvram_status = get_wan_unit_value_int_status(
-						unit, "pppoe_man", &i_pppoe_man);
-					if (nvram_status == 0 && i_pppoe)
+					i_pppoe_man = startup_snapshot.pppoe_manual_mode;
+					nvram_status = 0;
+					if (i_pppoe)
 						nvram_status = rc_wan_nvram_pppoe_manual_mode_status(
 							nvram_status, i_pppoe_man, &i_pppoe_man);
 					if (nvram_status != 0) {
@@ -4962,9 +4963,9 @@ start_wan_internal(int *remote_service_status_out)
 			}
 			
 			i_pppoe = (wan_proto == IPV4_WAN_PROTO_PPPOE) ? 1 : 0;
-			nvram_status = get_wan_unit_value_int_status(
-				unit, "pppoe_man", &i_pppoe_man);
-			if (nvram_status == 0 && i_pppoe)
+			i_pppoe_man = startup_snapshot.pppoe_manual_mode;
+			nvram_status = 0;
+			if (i_pppoe)
 				nvram_status = rc_wan_nvram_pppoe_manual_mode_status(
 					nvram_status, i_pppoe_man, &i_pppoe_man);
 			if (nvram_status != 0) {

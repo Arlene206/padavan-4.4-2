@@ -1,3 +1,9 @@
+## 2026-12-31 — snapshot WAN IPv4 startup selectors as one NVRAM generation
+
+- Replaced separate `wanN_proto`, `wanN_ifname`, `wanN_mtu` and PPP manual-mode reads in `start_wan_internal()` with one checked transaction. MTU and PPP mode reads are skipped when the interface is unconfigured, preserving the previous no-op path. Failed reads or transaction close invalidate the whole tuple before interface side effects.
+- Extracted protocol mapping to a host-testable policy. Added GNU89 regression cases for transaction ordering, empty-interface behavior, PPP selector inclusion, bounded copies, unknown protocol rejection and read/close rollback. WAN callback and XY-C1 workflows include the helper/test; exact-head Actions pending.
+- Parent `261b71f2a7f96a99bc8bbf3b145195c8e366ad5c`: seven triggered checks passed; AI handoff #53029379355 failed because the handoff lacked its mandatory accuracy-checkpoint section. Parent e9 XY-C1 was host-only: Build/TRX/artifact were skipped, so it is not L3 evidence. Physical router L4 NOT VERIFIED.
+
 ## 2026-12-31 — confirm iperf3 checker correction and exact-head Actions
 
 - Current main at checkpoint: `e9a7f6385a91637a6ff827dcf187cd0e41928dc1`. The iperf3 shell restart checker now distinguishes branch-local early returns: RUNNING returns before the UNKNOWN case, UNKNOWN returns before replacement start, and ABSENT alone proceeds to `func_start`.

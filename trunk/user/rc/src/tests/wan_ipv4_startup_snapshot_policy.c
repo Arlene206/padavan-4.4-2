@@ -1,0 +1,217 @@
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include "wan_ipv4_startup_snapshot_policy.h"
+
+struct fake_nvram {
+	int active, begin_calls, end_calls, read_calls, fail_read_at;
+	int read_errno, begin_errno, end_errno;
+	const char *proto, *ifname, *mtu, *pppoe_manual_mode;
+	char names[4][64];
+};
+
+static int fake_begin(void *opaque)
+{
+	struct fake_nvram *fake = (struct fake_nvram *)opaque;
+	++fake->begin_calls;
+	if (fake->begin_errno) {
+		errno = fake->begin_errno;
+		return -1;
+	}
+	if (fake->active) {
+		errno = EBUSY;
+		return -1;
+	}
+	fake->active = 1;
+	return 0;
+}
+
+static int fake_get(void *opaque, const char *name, char **value)
+{
+	struct fake_nvram *fake = (struct fake_nvram *)opaque;
+	const char *stored = NULL;
+	int index = fake->read_calls++;
+	assert(fake->active);
+	assert(index < 4);
+	snprintf(fake->names[index], sizeof(fake->names[index]), "%s", name);
+	if (index == fake->fail_read_at) {
+		errno = fake->read_errno ? fake->read_errno : EIO;
+		return -1;
+	}
+	if (strcmp(name, "wan0_proto") == 0)
+		stored = fake->proto;
+	else if (strcmp(name, "wan0_ifname") == 0)
+		stored = fake->ifname;
+	else if (strcmp(name, "wan0_mtu") == 0)
+		stored = fake->mtu;
+	else if (strcmp(name, "wan0_pppoe_man") == 0)
+		stored = fake->pppoe_manual_mode;
+	else
+		return 2;
+	if (!stored) {
+		*value = NULL;
+		return 0;
+	}
+	*value = (char *)stored;
+	return 1;
+}
+
+static int fake_end(void *opaque)
+{
+	struct fake_nvram *fake = (struct fake_nvram *)opaque;
+	++fake->end_calls;
+	assert(fake->active);
+	fake->active = 0;
+	if (fake->end_errno) {
+		errno = fake->end_errno;
+		return -1;
+	}
+	return 0;
+}
+
+static void init_fake(struct fake_nvram *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	fake->fail_read_at = -1;
+	fake->proto = "pppoe";
+	fake->ifname = "eth2";
+	fake->mtu = "1492";
+	fake->pppoe_manual_mode = "1";
+}
+
+static int read_snapshot(struct fake_nvram *fake,
+			 struct wan_ipv4_startup_snapshot *snapshot)
+{
+	return wan_ipv4_startup_snapshot_read_with(
+		0, fake_begin, fake_get, fake_end, fake, snapshot);
+}
+
+static void test_startup_tuple_uses_one_transaction(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	assert(read_snapshot(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
+	assert(fake.read_calls == 4);
+	assert(strcmp(fake.names[0], "wan0_proto") == 0);
+	assert(strcmp(fake.names[1], "wan0_ifname") == 0);
+	assert(strcmp(fake.names[2], "wan0_mtu") == 0);
+	assert(strcmp(fake.names[3], "wan0_pppoe_man") == 0);
+	assert(strcmp(snapshot.proto, "pppoe") == 0);
+	assert(strcmp(snapshot.ifname, "eth2") == 0);
+	assert(snapshot.mtu == 1492 && snapshot.pppoe_manual_mode == 1);
+}
+
+static void test_empty_interface_skips_unused_mode_values(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	fake.proto = "pppoe";
+	fake.ifname = "";
+	fake.mtu = NULL;
+	fake.pppoe_manual_mode = NULL;
+	fake.fail_read_at = 2;
+	fake.read_errno = EACCES;
+	assert(read_snapshot(&fake, &snapshot) == 0);
+	assert(fake.read_calls == 2);
+	assert(snapshot.ifname[0] == '\0');
+	assert(snapshot.mtu == 0 && snapshot.pppoe_manual_mode == 0);
+}
+
+static void test_read_failure_closes_and_discards_partial_tuple(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	fake.fail_read_at = 1;
+	fake.read_errno = EACCES;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_snapshot(&fake, &snapshot) == EACCES);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.proto[0] == '\0' && snapshot.ifname[0] == '\0');
+	assert(snapshot.mtu == 0 && snapshot.pppoe_manual_mode == 0);
+}
+
+static void test_ppp_mode_failure_closes_and_discards_tuple(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	fake.fail_read_at = 3;
+	fake.read_errno = EACCES;
+	assert(read_snapshot(&fake, &snapshot) == EACCES);
+	assert(fake.end_calls == 1 && !fake.active);
+	assert(snapshot.proto[0] == '\0');
+}
+
+static void test_close_failure_invalidates_complete_tuple(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	fake.end_errno = EIO;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_snapshot(&fake, &snapshot) == EIO);
+	assert(fake.end_calls == 1);
+	assert(snapshot.proto[0] == '\0' && snapshot.ifname[0] == '\0');
+	assert(snapshot.mtu == 0 && snapshot.pppoe_manual_mode == 0);
+}
+
+static void test_begin_failure_does_not_read_or_end(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	fake.begin_errno = EBUSY;
+	assert(read_snapshot(&fake, &snapshot) == EBUSY);
+	assert(fake.read_calls == 0 && fake.end_calls == 0);
+	assert(snapshot.proto[0] == '\0');
+}
+
+static void test_oversized_interface_invalidates_tuple(void)
+{
+	struct fake_nvram fake;
+	struct wan_ipv4_startup_snapshot snapshot;
+	init_fake(&fake);
+	fake.ifname = "abcdefghijklmnop";
+	assert(read_snapshot(&fake, &snapshot) == ENAMETOOLONG);
+	assert(fake.end_calls == 1);
+	assert(snapshot.proto[0] == '\0' && snapshot.ifname[0] == '\0');
+}
+
+static void test_protocol_parser_rejects_unknown_values(void)
+{
+	int protocol = -1;
+	assert(wan_ipv4_startup_protocol_parse("pppoe", 10, 11, 12, 13, 14, &protocol) == 0);
+	assert(protocol == 10);
+	assert(wan_ipv4_startup_protocol_parse("pptp", 10, 11, 12, 13, 14, &protocol) == 0);
+	assert(protocol == 11);
+	assert(wan_ipv4_startup_protocol_parse("l2tp", 10, 11, 12, 13, 14, &protocol) == 0);
+	assert(protocol == 12);
+	assert(wan_ipv4_startup_protocol_parse("dhcp", 10, 11, 12, 13, 14, &protocol) == 0);
+	assert(protocol == 13);
+	assert(wan_ipv4_startup_protocol_parse("static", 10, 11, 12, 13, 14, &protocol) == 0);
+	assert(protocol == 14);
+	assert(wan_ipv4_startup_protocol_parse("DHCP", 10, 11, 12, 13, 14, &protocol) == EINVAL);
+	assert(protocol == 0);
+	assert(wan_ipv4_startup_protocol_parse(NULL, 10, 11, 12, 13, 14, &protocol) == EINVAL);
+	assert(protocol == 0);
+	assert(wan_ipv4_startup_protocol_parse("dhcp", 10, 11, 12, 13, 14, NULL) == EINVAL);
+}
+
+int main(void)
+{
+	test_startup_tuple_uses_one_transaction();
+	test_empty_interface_skips_unused_mode_values();
+	test_read_failure_closes_and_discards_partial_tuple();
+	test_ppp_mode_failure_closes_and_discards_tuple();
+	test_close_failure_invalidates_complete_tuple();
+	test_begin_failure_does_not_read_or_end();
+	test_oversized_interface_invalidates_tuple();
+	test_protocol_parser_rejects_unknown_values();
+	puts("WAN IPv4 startup snapshot policy: PASS");
+	return 0;
+}

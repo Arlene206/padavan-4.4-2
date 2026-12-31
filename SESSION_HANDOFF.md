@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Product/source baseline: `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4` — live-nmbd WINS DHCP option gate. Latest main `ec6c484dee5a58030971bdce21f88f61f4c64c0f` passed AI handoff #53027709513; USB storage's last failure is a checker ordering false positive.
+- Product/source baseline: `d1642d22ea9932d22c9a7d82aaf087e3e09a9fc4` — WINS DHCP option gated by live nmbd. Main `261b71f2a7f96a99bc8bbf3b145195c8e366ad5c` had AI handoff #53029379355 fail because its mandatory end-of-session checkpoint section was absent; the other seven triggered checks passed.
 - Selector-generation production change: ancestor 94b67d48d376821128277780738ca660022a2549. Later commits corrected WAN route, LAN bridge-wait, modem-start and Process-integration source contracts for the new switch selector API.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. Preserve unchanged. PR #1 remains closed and unmerged.
 - WAN isolation convergence fix in 66d325c98d49bd450616b494064763fd47c8ad34: WAN route #53016574063, bridge membership/teardown #53016574201, AI handoff #53016574041 and NVRAM transaction #53016574060 PASS. Its Process run #53016573959 failed on the earlier stale LAN selector locator, corrected at 74ba4ae2134272590a70e6618d632c9844de3969.
@@ -13,16 +13,21 @@
 
 ## Active task
 
-1. Select the next unresolved P1 from `REFACTOR_ROADMAP.md`; do not repeat the completed WINS, VLMCSD, IPv6 rollback, or iperf3 checker work below.
-2. Begin with a targeted source/test pair, confirm the relevant caller and failure path, then implement only a demonstrable defect with a regression assertion.
-3. Keep checking the exact commit SHA Actions after each atomic source/test change. The storage checker correction is now included in main SHA `e9a7f6385a91637a6ff827dcf187cd0e41928dc1`; use its exact run state above rather than reviving the older failed SHA.
+1. Validate the transactional WAN IPv4 startup snapshot on exact current main. It pins `wanN_proto`, `wanN_ifname`, conditional `wanN_mtu`, and PPP manual-mode selector values in one NVRAM transaction; separate reads could combine settings from different generations.
+2. Verify the GNU89/Werror/ASan/UBSan regression, source contract, WAN DHCP callback Action and XY-C1 firmware validation. The prior green XY-C1 workflow was host-only and skipped Build XY-C1/TRX/artifact, so it did not prove firmware L3.
+3. Continue P1 router-state consistency with a separate evidence-backed startup decision; do not reopen completed LAN/DNSMasq/WINS or iperf3 work.
 
 ## Verification boundary
 
-- Exact main `ec6c484dee5a58030971bdce21f88f61f4c64c0f`: AI handoff #53027709513 PASS; roadmap byte size is below the 131,072-byte cap. XY-C1 on prior source-identical SHA `98391499c19e90cb46f68fd902bf800e538903a4`, run #53027189043 PASS.
-- USB storage #53027189046 on `98391499c19e90cb46f68fd902bf800e538903a4`: all compile/test steps before the final source contract passed. It failed only because the checker treated two branch-local early returns as one ordered token before `func_start`. The corrected assertion checks the RUNNING and UNKNOWN case bodies separately; replacement-SHA Action is pending.
-- No product C, iperf3 launcher or shell regression source changed in this checker-only correction. Firmware L3 for the current product source is only what exact-source XY-C1 evidence supports; physical L4 remains NOT VERIFIED.
+- Exact main `261b71f2a7f96a99bc8bbf3b145195c8e366ad5c`: AI handoff #53029379355 FAIL because the mandatory checkpoint section was absent; the other seven push-triggered Actions completed PASS.
+- Parent `e9a7f6385a91637a6ff827dcf187cd0e41928dc1`: USB storage #53027855563 PASS. XY-C1 #53027855530 ended success in host-only mode, but Build XY-C1, TRX verification and artifact upload were SKIPPED; no firmware L3 claim is supported.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- The WAN IPv4 startup snapshot change has no exact-head CI result yet. Physical-router L4 remains NOT VERIFIED.
 
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session must inspect live main, the frozen backup, exact-head Actions and the current first action. Record only facts that changed. If the handoff remains accurate, leave it untouched and do not create a no-op commit.
 
 ## Completed work to avoid repeating
 
@@ -57,6 +62,7 @@
 
 ## Exact first action for the next GPT
 
-1. Read the remaining P1 entries in `REFACTOR_ROADMAP.md` and choose the next independent unresolved source defect; no further WINS/VLMCSD/iperf3 checker re-audit is needed.
-2. Add a regression test and update the relevant workflow source contract before committing. Query exact-head Actions; do not treat queued or skipped firmware build steps as PASS.
-3. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at its recorded SHA; do not modify it. Firmware L3 and physical-router L4 remain NOT VERIFIED unless exact-source TRX and device evidence exist.
+1. Query exact-SHA WAN DHCP callback and XY-C1 runs; inspect the first failed step and log. Confirm whether firmware Build/TRX/artifact actually ran rather than trusting workflow-level success.
+2. Check the new snapshot test for transaction begin/read/end semantics, empty-interface short-circuit, mode-only selector read and invalidation on read/close failure.
+3. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. L3 is exact-source-only; physical L4 remains NOT VERIFIED.
+
