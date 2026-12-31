@@ -438,7 +438,7 @@ static int test_snapshot_base64_supports_the_maximum_field_count(void)
                                     NVRAM_CLI_SNAPSHOT_MAX_FIELDS,
                                     encoded, sizeof(encoded)) == 0);
     separators = 0;
-    for (i = 0; encoded[i] != '\\0'; ++i) {
+    for (i = 0; encoded[i] != '\0'; ++i) {
         if (encoded[i] == ':')
             ++separators;
     }

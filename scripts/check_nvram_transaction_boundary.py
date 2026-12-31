@@ -218,7 +218,7 @@ def run() -> int:
     cli_main = extract_function(cli_source, "main")
     cli_snapshot = extract_function(cli_source, "nvram_cli_get_snapshot_checked")
     snapshot_limit_match = re.search(
-        r"#define\\s+NVRAM_CLI_SNAPSHOT_MAX_FIELDS\\s+(\\d+)U?",
+        r"#define\s+NVRAM_CLI_SNAPSHOT_MAX_FIELDS\s+(\d+)U?",
         cli_policy,
     )
     if not snapshot_limit_match or int(snapshot_limit_match.group(1)) < 13:
