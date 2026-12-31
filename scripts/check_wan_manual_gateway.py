@@ -294,7 +294,7 @@ def main() -> None:
         gateway_fallback,
     )
     host_route_gate = compact_down.index(
-        "dhcp_lease_ipv4_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask)",
+        "dhcp_wan_manual_endpoint_address_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask)",
         protocol_read,
     )
     dns_loop = compact_down.index("foreach(word,man_dns,next)", host_route_gate)

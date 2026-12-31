@@ -1916,7 +1916,7 @@ jobs:
           bound_start = wan.index("udhcpc_bound(char *wan_ifname, int is_renew_mode)")
           bound_end = wan.index("udhcpc_viptv_bound(", bound_start)
           bound = wan[bound_start:bound_end]
-          assert bound.index("dhcp_lease_ipv4_is_valid(lease_ip)") < bound.index("wan_dhcp_nvram_state_publish(")
+          assert bound.index("dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask)") < bound.index("wan_dhcp_nvram_state_publish(")
           assert "WAN_DHCP_BOUND_SNAPSHOT_COUNT" in bound
           assert "dhcp_wan_route_transition_abort_snapshot(" in bound
           assert "dhcp_lease_netmask_is_valid(lease_netmask)" in bound
