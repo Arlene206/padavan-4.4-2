@@ -1,3 +1,11 @@
+## 2026-12-31 — validate bridge wireless mode selectors before interface changes
+
+- Parent: `41413581fb013c21fd3fa84c3aaa6156178cff1f`.
+- Fixed bridge startup reading `rt_mode_x`/`wl_mode_x` without the shared 0..4 selector validator. Invalid values could pass checked-read and be treated as default modes by AP-client/WDS cleanup decisions.
+- Both requested selectors now pass through `wireless_radio_mode_x_resolve()`; any invalid mode yields EINVAL and clears all snapshot fields before bridge setup. Added -1, 5, INT_MIN, INT_MAX tests per radio and checker assertions.
+- Parent Process fail-closed #52952304678 was in progress; ten companion Actions passed. Previous VLAN PCP commit b5a3496 had LAN bridge, Wireless radio, RTL VLAN, Firewall, process lifecycle inventory, NVRAM audit, DNSMasq, detect_link, detect_internet and 802.1x PASS; process fail-closed cancelled, XY-C1 still pending.
+- Local tests NOT RUN; no physical router validation claimed.
+
 ## 2026-12-31 — Repair MentoHUST lifecycle checker after executable/process identity split
 
 - Parent `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`; Process fail-closed run on ancestor `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d` failed in the static `check_mentohust()` contract because it still expected `mentohust_exec`. The preceding auth-client checked-NVRAM shell regression passed, including the status-47 failure path.

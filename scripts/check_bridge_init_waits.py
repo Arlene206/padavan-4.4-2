@@ -999,4 +999,18 @@ for marker in (
 ):
     assert marker in test, marker
 
+# Invalid Ralink mode_x selectors cannot fall through AP-client/WDS cleanup gates.
+assert '#include "wireless_radio_policy.h"' in policy
+assert 'status, state->rt_mode_x, &state->rt_mode_x' in policy
+assert 'status, state->wl_mode_x, &state->wl_mode_x' in policy
+assert "wireless_radio_mode_x_resolve(" in policy
+for marker in (
+    "test_bridge_wireless_mode_selectors_reject_unknown_values",
+    "static const int invalid_modes[] = { -1, 5, INT_MIN, INT_MAX };",
+    "fixture.calls == 2", "fixture.calls == 4",
+    "state.rt_radio_on == 0 && state.rt_mode_x == 0",
+    "state.wl_radio_on == 0 && state.wl_mode_x == 0",
+):
+    assert marker in test, marker
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")

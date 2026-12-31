@@ -173,6 +173,41 @@ test_bridge_wireless_selectors_are_snapshotted_before_startup(void)
 }
 
 static void
+test_bridge_wireless_mode_selectors_reject_unknown_values(void)
+{
+	static const int invalid_modes[] = { -1, 5, INT_MIN, INT_MAX };
+	struct bridge_wireless_reader_fixture fixture;
+	rc_bridge_wireless_state_t state;
+	unsigned int i;
+
+	for (i = 0; i < sizeof(invalid_modes) / sizeof(invalid_modes[0]); ++i) {
+		memset(&fixture, 0, sizeof(fixture));
+		fixture.values[0] = 1;
+		fixture.values[1] = invalid_modes[i];
+		fixture.values[2] = 1;
+		fixture.values[3] = 3;
+		memset(&state, 0x7f, sizeof(state));
+		assert(rc_bridge_wireless_state_read(
+			       fake_bridge_wireless_reader, &fixture, 1, 1, &state) == EINVAL);
+		assert(fixture.calls == 2);
+		assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
+		assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
+
+		memset(&fixture, 0, sizeof(fixture));
+		fixture.values[0] = 1;
+		fixture.values[1] = 3;
+		fixture.values[2] = 1;
+		fixture.values[3] = invalid_modes[i];
+		memset(&state, 0x7f, sizeof(state));
+		assert(rc_bridge_wireless_state_read(
+			       fake_bridge_wireless_reader, &fixture, 1, 1, &state) == EINVAL);
+		assert(fixture.calls == 4);
+		assert(state.rt_radio_on == 0 && state.rt_mode_x == 0);
+		assert(state.wl_radio_on == 0 && state.wl_mode_x == 0);
+	}
+}
+
+static void
 test_bridge_wireless_selector_failure_aborts_and_clears_snapshot(void)
 {
 	static const char * const failed_keys[4] = {
@@ -1196,6 +1231,7 @@ main(void)
 {
 	test_vlan_priority_snapshot_rejects_truncating_values();
 	test_bridge_wireless_selectors_are_snapshotted_before_startup();
+	test_bridge_wireless_mode_selectors_reject_unknown_values();
 	test_bridge_wireless_selector_failure_aborts_and_clears_snapshot();
 	test_manual_lan_gateway_snapshot_survives_dns_reads();
 	test_router_hostname_domain_snapshot_survives_ipv6_reads();

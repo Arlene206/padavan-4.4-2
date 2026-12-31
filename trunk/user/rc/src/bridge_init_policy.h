@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <limits.h>
+#include "wireless_radio_policy.h"
 
 typedef struct {
 	int first_status;
@@ -44,6 +45,8 @@ rc_bridge_wireless_state_read(rc_bridge_wireless_int_reader_fn read_int,
 		goto fail;
 	if (read_rt_mode) {
 		status = read_int(context, "rt_mode_x", &state->rt_mode_x);
+		status = wireless_radio_mode_x_resolve(
+			status, state->rt_mode_x, &state->rt_mode_x);
 		if (status != 0)
 			goto fail;
 	}
@@ -52,6 +55,8 @@ rc_bridge_wireless_state_read(rc_bridge_wireless_int_reader_fn read_int,
 		if (status != 0)
 			goto fail;
 		status = read_int(context, "wl_mode_x", &state->wl_mode_x);
+		status = wireless_radio_mode_x_resolve(
+			status, state->wl_mode_x, &state->wl_mode_x);
 		if (status != 0)
 			goto fail;
 	}

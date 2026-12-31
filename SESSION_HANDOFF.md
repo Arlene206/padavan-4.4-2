@@ -2,6 +2,27 @@
 
 Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
 
+Current parent: `41413581fb013c21fd3fa84c3aaa6156178cff1f` (`test(mentohust): update lifecycle source contract`). It updates the stale MentoHUST lifecycle checker and uses a private wrapper copy in tests while production keeps its hard-pinned executable. Exact-head Actions: Process inventory/fail-closed #52952304678 in progress at last poll; ten companion jobs (MiniUPnP variants, HTTPD, 802.1x, AI handoff and LLTD lifecycle) completed success.
+
+The previous VLAN PCP fix `b5a3496d820e1f6871c94b5a9851c28f3c20aef7` has exact-head PASS for LAN bridge #52952184784, Wireless radio #52952184565, RTL8367 VLAN apply #52952184614, Firewall Startup #52952184657, process lifecycle inventory #52952184603, NVRAM audit #52952184780, DNSMasq #52952184533, detect_link #52952184539, detect_internet #52952184596 and 802.1x #52952184715. Process fail-closed #52952184604 was cancelled after the checker-repair commit superseded it; XY-C1 #52952184704 was still running at last poll.
+
+New bridge review found that `rc_bridge_wireless_state_read()` checked NVRAM read errors but copied `rt_mode_x`/`wl_mode_x` without applying the shared 0..4 Ralink selector validator, although these fields steer AP-client/WDS cleanup. This change uses `wireless_radio_mode_x_resolve()` for both modes. Invalid values return EINVAL and clear the entire snapshot before bridge side effects. Tests cover -1, 5, INT_MIN and INT_MAX for each band.
+
+No local checkout/runtime: local shell/Python tests NOT RUN. No physical router validation claimed.
+
+## Latest continuation handoff — 2026-12-31 (validate bridge wireless mode selectors)
+
+- Parent: `41413581fb013c21fd3fa84c3aaa6156178cff1f`.
+- Shared `wireless_radio_mode_x_resolve()` now validates both `rt_mode_x` and `wl_mode_x` in the bridge snapshot. Invalid values cannot fall through AP-client/WDS cleanup checks.
+- Added tests for -1, 5, INT_MIN, INT_MAX per band; both invalid paths verify early abort and all snapshot fields reset. Updated `check_bridge_init_waits.py`; existing workflow includes all changed test/source paths.
+- Parent MentoHUST checker repair exact-head Process #52952304678 was pending; ten companion jobs passed. Prior VLAN-PCP SHA b5a3496: LAN bridge, wireless, RTL VLAN, firewall, process inventory, NVRAM audit, DNSMasq, detect_link, detect_internet and 802.1x passed; its process fail-closed was cancelled; XY-C1 was pending.
+- Next: inspect exact-SHA LAN bridge, Wireless radio and firmware actions. Local tests/hardware not claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` unchanged; PR #1 closed/unmerged.
+
+## Previous continuation status — 2026-12-31
+
+Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
+
 Current `main`: `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`. The last commit rejects persisted VLAN PCP values outside 0..7 before any switch/PHY mutation, replacing silent bit-mask truncation; boundary/overflow regression and source checker were added in the same commit. Its exact-head Actions are still running at last poll.
 
 The Process fail-closed workflow on `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d` FAILED in `scripts/check_optional_app_start_status.py`: the MentoHUST source contract expected the removed `mentohust_exec` variable even though production now correctly separates `mentohust_process_name=bin_mentohust` from hard-pinned `mentohust_binary=/usr/bin/bin_mentohust`. The preceding checked-NVRAM test passed on that SHA. This continuation updates the stale source contract and moves the checker’s full lifecycle test to a private wrapper copy with a temporary executable, preserving the production path. The Process workflow already filters this checker file.
