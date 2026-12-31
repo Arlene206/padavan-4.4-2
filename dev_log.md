@@ -1,3 +1,10 @@
+## 2026-12-31 — Make PPPoE test reset recreate its private fixture directory
+
+- Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`; atomic lifecycle-test/log/handoff commit: THIS COMMIT.
+- The XY-C1 cross-build Actions log on `df7e5de` reported a later fixture write to `$OPTIONS/options.wan7` while the directory was absent. The test reset helper removed files but assumed the directory still existed; clean-boot preflight intentionally removes it. Every `reset` now recreates the ordinary fixture directory before clearing files. The clean-boot case still removes it after reset and verifies the read-only preflight neither requires nor creates it.
+- No production source changed. Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`: HTTPD Authentication/Security PASS and AI handoff PASS; WAN route and XY-C1 were in progress at last poll; the completed MiniUPnP jobs and workflow-size guard passed.
+- No firmware/TRX or router hardware success is claimed; the XY-C1 failure was in the host lifecycle test fixture before firmware cross-build completion.
+
 ## 2026-12-31 — Anchor HTTPD's WAN/L2TP contract after options publication
 
 - Parent `main`: `df3ca93c81bc394d83992aef46590e75a64e04c0`; atomic workflow-checker correction: THIS COMMIT.

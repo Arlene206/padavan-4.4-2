@@ -1,11 +1,11 @@
-## Latest continuation handoff — 2026-12-31 (Stabilize HTTPD's cross-module L2TP checker)
+## Latest continuation handoff — 2026-12-31 (Restore PPP options fixture in each test reset)
 
-- Parent `df3ca93c81bc394d83992aef46590e75a64e04c0`; this atomic workflow/log/handoff commit anchors the HTTPD cross-module L2TP source check after options publication (result SHA: THIS COMMIT).
-- Exact-head HTTPD security run `52926857262` failed only in its embedded Python source contract: the first `errno = 0;` is now the earlier read-only preflight, so the old checker selected the L2TP stop block instead of the subsequent daemon-launch block. It now starts after `ppp_options_file_finish(fp, options)`; ownership-marker-before-xl2tpd assertions still cover the actual launch path.
-- Exact-head `df3ca93c81bc394d83992aef46590e75a64e04c0`: AI handoff PASS; WAN route was still running after its rollback-checker anchor correction; XY-C1 also in progress. Other MiniUPnP and 802.1x workflows PASS. Check the exact-head runs for this commit.
-- PPPoE dependency checks now happen before destructive stop; clean-boot read-only mode does not require RC's deferred `/tmp/ppp` directory. Shell lifecycle tests passed on `df7e5de`; WAN-route and HTTPD source contracts needed these follow-up anchor corrections.
-- No production source change in this maintenance commit. Full firmware/TRX/router validation is not claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
+- Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`; this atomic correction changes only `mwan_lifecycle.sh` test setup plus log/handoff. Each `reset` now runs `mkdir -p "$OPTIONS"` before clearing option files. Later test cases no longer depend on the previous test having left the directory intact.
+- The clean-boot preflight case remains meaningful: it calls `reset`, explicitly removes `$OPTIONS`, invokes the read-only check, and asserts that the path remains absent. The next `reset` recreates the test fixture.
+- XY-C1 host cross-build run `52926431805` on `df7e5de97028af4cd1096d66860defe7a9c2e5ab` failed at a subsequent `options.wan7` fixture write after reset; this commit addresses the reset helper centrally. Recheck PPPoE, WAN teardown, IPv6 checked-read, WAN route and XY-C1 exact-head Actions.
+- Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`: HTTPD Authentication/Security PASS; AI handoff PASS; MiniUPnP jobs and Actions size guard PASS; WAN route and XY-C1 were still pending at last poll. No full firmware/TRX or router hardware validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Next: verify the shell reset fixture and C source contracts on exact-head CI, then continue PPPoE-MWAN partial-start/ownership review.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)

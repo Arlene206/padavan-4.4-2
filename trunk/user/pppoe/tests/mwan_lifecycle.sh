@@ -72,6 +72,9 @@ grep -q 'mwan_command_available()' "$SCRIPT" || fail "PATH-based required applet
 } < "$SCRIPT" > "$RUN_SCRIPT"
 export PATH="$BIN:$PATH" LOG NVRAM_LOG SYS_NET
 reset() {
+  # Restore the private options directory after clean-boot tests deliberately
+  # remove it; each reset starts from a normal pre-existing-session fixture.
+  mkdir -p "$OPTIONS"
   rm -f "$OPTIONS"/options.wan* "$OPTIONS"/.options.wan*
   rm -rf "$SYS_NET"/macvlan*
   printf 'aa:bb:cc:dd:ee:ff\n' > "$SYS_NET/eth3/address"
