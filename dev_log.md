@@ -1,3 +1,12 @@
+## 2026-12-31 08:54 UTC+8 — Repair PPP reconnect-policy comment regression fixture
+
+- Main parent: `cc0a703e189ee6b7da6baaac62e79a22e2699186`; last PPP production-source baseline: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`.
+- The retry-policy comment fixture used a literal backslash-`n` instead of a newline, so it never tested parsing after a comment. Corrected both input and expected C strings and added after-comment rejection cases for `persist`, `nopersist`, `maxfail`, and `holdoff`.
+- Paths: `trunk/user/rc/src/tests/ppp_option_value_policy.c`, `SESSION_HANDOFF.md`, `dev_log.md`. Production source unchanged.
+- Prior exact-head PPP run #52872036260 (`930c9f23d2ac23f47f43501106b7e2b57e6dbf36`; https://github.com/Arlene206/padavan-4.4-2/actions/runs/52872036260) failed at the test assertion after successful compilation; the callback/identity source checker was skipped. Exact-head PPP policy and AI handoff docs runs for THIS COMMIT: pending verification.
+- No local host compile, target firmware build, artifact, or router hardware test was run.
+- Next: verify this commit's exact-head PPP policy run, then audit auth/noauth and PAP/CHAP/MSCHAP/EAP controls against RC-owned policy.
+
 ## 2026-12-30 — PPP custom-option lifecycle and reconnect policy
 
 - Code snapshot: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`.

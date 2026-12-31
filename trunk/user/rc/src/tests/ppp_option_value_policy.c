@@ -500,10 +500,16 @@ test_custom_text_cannot_override_rc_selected_retry_policy(void)
 {
 	char out[256];
 	const char *const blocked[] = {
+		"persist",
+		"nopersist",
 		"maxfail 1",
 		"maxfail 0",
 		"holdoff 0",
-		"holdoff 300"
+		"holdoff 300",
+		"debug # persist remains comment text\npersist",
+		"debug # nopersist remains comment text\nnopersist",
+		"debug # maxfail remains comment text\nmaxfail 1",
+		"debug # holdoff remains comment text\nholdoff 0"
 	};
 	size_t i;
 
@@ -515,10 +521,10 @@ test_custom_text_cannot_override_rc_selected_retry_policy(void)
 
 	/* Comments do not change RC-owned reconnect policy. */
 	assert(ppp_option_text_escape(
-		"debug # persist/maxfail/holdoff remain RC-owned\\nlcp-echo-interval 15",
+		"debug # persist/maxfail/holdoff remain RC-owned\nlcp-echo-interval 15",
 		out, sizeof(out)) == 0);
 	assert(strcmp(out,
-		"debug # persist/maxfail/holdoff remain RC-owned\\nlcp-echo-interval 15") == 0);
+		"debug # persist/maxfail/holdoff remain RC-owned\nlcp-echo-interval 15") == 0);
 }
 
 static void

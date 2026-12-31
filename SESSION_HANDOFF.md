@@ -1,17 +1,16 @@
-## Latest checkpoint — 2026-12-30
+## Latest checkpoint — 2026-12-31
 
-- Live `main` before this checkpoint commit: `887985b0f7b1c96095051787834ccc5e4a61c35a`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- PPP ECP guard `7f1d08b95cdf5e3effc81904e9309b16cd282935`: exact PPP option policy #52868226858 SUCCESS; GNU89 tokenization regression and RC-owned callback/identity checker passed. ECP remains an inert stub; guard is preventive.
-- DBDC #52868226672 on exact production SHA `7f1d08b95cdf5e3effc81904e9309b16cd282935` SUCCESS for both JCG-Q10Pro/MT7915_DBDC and JCG-836PRO/MT7615_DBDC.
-- XY-C1 #52868419489 on descendant `dd859f1ee46d52e57d9a9bb76d33e3a6b0a6d325` SUCCESS: all source/host checks, Build XY-C1, TRX verification and artifact upload passed. Artifact #18290557337, 13,076,190 bytes. This is L3 CI evidence, not physical-router L4.
-- HTTPD repair `56381d2a5cd61cfa85bec748eb0919c9d4b21e5d`: exact HTTPD #52869149470 PASS, workflow-size guard #52869149450 PASS, and all 10 queried exact-head push Actions PASS. Follow-on docs commit `0b2026591dacf23ce000905189f908a3fd813d3e` had all 8 triggered exact-head Actions PASS (AI handoff contract included).
-- Storage firmware-abort integration trace in `rc.c::flash_firmware()` found no missed or double storage restore: failed/partial eject restores returned snapshot once; all post-eject aborts (IPTV stop, misc stop, persistence, wait, MTD write) restore the retained snapshot once; successful flash frees it without restore.
-- Follow-up service rollback mapping audit: `stop_services_without_usb_printer(0)` stops only daemons represented in the firmware service snapshot (including optional apps and IPTV); separately stopped PPPoE relay, UPnP, USB printer group and VPN endpoints also have dedicated snapshot slots and corresponding restore handlers. `stop_misc()` partial-stop members are restored by `firmware_update_restore_misc_services()`. Snapshot completeness is enforced by the ALL_MASK policy and restore order reverses teardown. No concrete mismatch found; no production change justified.
-- Commit `887985b0f7b1c96095051787834ccc5e4a61c35a` is handoff-only and its path-filtered push query returned no runs. No physical-router L4 claim.
+- Live `main` before this atomic test/documentation commit: `cc0a703e189ee6b7da6baaac62e79a22e2699186`. The last PPP production-source baseline is `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`; the intervening `cc0a703e` commit only records the prior handoff. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Active slice: repair the PPP reconnect-policy token regression fixture. Exact push run #52872036260 for code SHA `930c9f23d2ac23f47f43501106b7e2b57e6dbf36` failed in the GNU89/ASan/UBSan test at the retry-policy comment assertion (job #163679621057). Compilation succeeded; the callback/identity source checker was skipped.
+- Root cause was test data, not the policy implementation: the C fixture encoded `\\n` as a literal backslash plus `n`, so the comment never ended; the expected output had the same invalid spelling. The test now uses a real newline in both strings and adds cases proving `persist`, `nopersist`, `maxfail`, and `holdoff` are still rejected when they occur after a comment line.
+- This commit changes the regression test and these handoff/log records only; no production C behavior is changed. Exact-head PPP policy and AI handoff documentation Actions for this commit must be checked after the ref update. No local host compile, MIPS firmware build, or router hardware validation is claimed.
+- Startup recovery was completed once. `main` remains the sole development branch; the frozen backup remains untouched.
 
 ### First task for the next session
 
-Continue with a bounded audit of PID 1's `start_services_once()` startup rollback and fatal/non-fatal service classification. Compare every service whose start can fail against the rollback stack and verify failed starts are unwound without leaving partially exposed listeners or runtime markers. Add a focused regression only for a demonstrated mismatch. Avoid repeating the completed ECP, PPP callback/identity, HTTPD duplicate checker, DBDC/XY-C1 L3, storage eject/restore and firmware-update rollback audits. Keep `main` as sole work branch; leave backup frozen.
+1. Check push-triggered Actions for the new live `main` SHA, especially `PPP option value policy` and `AI handoff documentation contract`. Do not count run #52872036260 on the old SHA as validation of this test correction.
+2. If PPP policy passes, continue the PPP authentication-negotiation audit: compare `auth`/`noauth` and PAP/CHAP/MSCHAP/EAP require/refuse flags with the RC-generated options and peer-identity rules. Block only demonstrated overrides of RC-owned policy. If the new run fails, inspect its first causal failure before moving on; if pending, continue independent audit work rather than waiting.
+3. Preserve the existing main-only, complete-tree, one-commit-per-logical-slice workflow. No force-push or backup-branch writes.
 
 # Session Handoff
 
@@ -21,25 +20,24 @@ This repository is one continuing development stream across GPT conversations. R
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` before this handoff commit: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Branch writes are complete-tree, atomic commits followed by expected-SHA non-force ref updates.
-- Startup recovery and branch audit were completed once for this session; do not repeat unless refs have changed.
+- `main` parent for the current atomic test/handoff repair: `cc0a703e189ee6b7da6baaac62e79a22e2699186`.
+- Last PPP production-source baseline: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`; the PPP custom-option policy, callback identity, transport channel restrictions and daemon/reconnect lifecycle guards are already in this main ancestry.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Branch recovery completed once for this session. Develop and validate on `main` only.
+
 ## Active task
-- PPP custom option security is enforced centrally for WAN and VPN writers: secrets/credentials and peer identity, PPP command/plugin/channel/device controls, CCP/MPPE/MPPC, peer DNS opt-in, and the IPCP wildcard remote-identity side channel are protected.
-- The current lifecycle slice rejects `nodetach`, `-detach`, and `updetach`: otherwise a custom config can suppress/delay pppd daemonization while RC's synchronous `eval()` waits for the child, blocking startup.
-- Lifecycle regression coverage includes raw and quoted forms; the CI source contract binds the policy to pppd's option table, `main.c` detach condition, and the shared synchronous wait implementation.
-- RC-generated reconnect controls also blocked in custom text: `persist`, `nopersist`, `maxfail`, `holdoff`. The workflow checks that the generated settings still exist and are covered.
-- Code snapshot for this handoff: `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`.
+- Correct the retry-policy regression fixture in `trunk/user/rc/src/tests/ppp_option_value_policy.c`: C test strings now contain a real newline so the pppd comment ends and following active options are parsed. The blocked cases cover `persist`, `nopersist`, `maxfail`, and `holdoff` after comment lines.
+- Production policy code is unchanged by this correction. Keep the shared WAN/VPN custom-text denylist and existing tokenization coverage intact.
+
 ## Verification boundary
-- Actions for exact code SHA `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`: PPP option value policy: failure (run 52872036260)
-- Do not claim regression PASS until the PPP policy workflow for the code SHA is completed successfully.
-- No hardware/router firmware build or live WAN/VPN interoperability result is asserted here.
+- Prior exact-source run #52872036260, head `930c9f23d2ac23f47f43501106b7e2b57e6dbf36`, failed only at the retry-policy fixture assertion during the GNU89/ASan/UBSan test; compilation passed and the subsequent callback/identity checker was skipped.
+- New exact-head PPP policy and AI handoff documentation runs for this atomic commit: pending publication/verification. No local compiler execution, MIPS target build, firmware artifact, or physical-router L4 result is claimed.
+
 ## Exact first action for the next GPT
-1. Refresh `main` and inspect Actions for the code SHA recorded above and the latest handoff commit. Other concurrent sessions may have advanced `main`.
-2. Resolve any PPP policy or workflow-size failure from its exact failing job log; do not rerun blindly or infer PASS from PENDING.
-3. After PASS, audit PPP authentication negotiation options (`auth`/`noauth`, PAP/CHAP/MSCHAP/EAP require/refuse flags) against RC-generated settings. Only block options that demonstrably bypass or weaken RC-owned policy.
-4. Continue with one atomic source + regression + workflow-contract commit at a time; verify each exact SHA.
+1. Read the live `main` SHA and inspect its push runs for the PPP policy test and AI handoff docs workflows. Match `head_sha` exactly.
+2. On PPP PASS, audit authentication-negotiation options against the RC-generated settings and peer-identity policy. On FAIL, inspect the exact failing job log; on PENDING, continue independent work.
+3. Keep the next repair bounded to one atomic commit, then verify its exact SHA.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending a session, inspect the live repository/branch state and poll Actions for the latest relevant source SHA. Reconcile relevant PENDING-to-PASS/FAIL transitions and keep the first action accurate. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no no-op commit.
