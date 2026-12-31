@@ -7,6 +7,7 @@ RC = ROOT / "trunk/user/rc/src"
 FIREWALL = (RC / "firewall_ex.c").read_text()
 WAN = (RC / "net_wan.c").read_text()
 PPP = (RC / "net_ppp.c").read_text()
+RC_HEADER = (RC / "rc.h").read_text()
 XL2TP_POLICY = (RC / "xl2tpd_start_policy.h").read_text()
 XL2TP_TEST = (RC / "tests/xl2tpd_start_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/wan-route-status.yml").read_text()
@@ -102,6 +103,17 @@ def check_caller(signature, direction, diagnostic, enabled_branch):
         direction + " must not use an unchecked gate and must return accumulated status",
     )
 
+
+# The checked matcher is implemented in net_wan.c but consumed by net_ppp.c.
+# Keep it externally linked and declared in the shared RC header; a file-local
+# static definition compiles with an implicit declaration and fails MIPS link.
+require(
+    "static int\\nget_nvram_match_checked_status(" not in WAN
+    and "\\nint\\nget_nvram_match_checked_status(" in WAN
+    and "int get_nvram_match_checked_status(const char *param_name," in RC_HEADER
+    and "const char *expected, int *matches);" in RC_HEADER,
+    "checked NVRAM match helper used across net_wan.c/net_ppp.c must be externally linked and declared in rc.h",
+)
 
 check_caller(
     "wan_up_internal_with_route_status(char *wan_ifname, int unit,",

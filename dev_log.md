@@ -1,3 +1,9 @@
+## 2026-12-31 — Export checked NVRAM matcher for PPP WAN route restore
+
+- Parent `1be428c3272d38c66cd371eb8a0a0bb30cc84194`; atomic C linkage/header/source-contract/handoff/log commit: THIS COMMIT.
+- The PPPoE-MWAN teardown guard added in `6121976fc103d2660ebd6e8f71f692237c505e95` called `get_nvram_match_checked_status()` from `net_ppp.c`, but the sole implementation in `net_wan.c` had internal `static` linkage and no declaration in `rc.h`. Exact-source MIPS link failed in XY-C1 #52934048603 and both Wireless DBDC board jobs in #52934048648 with an undefined reference.
+- Removed `static` from the one implementation and published its prototype in `rc.h`; the PPPoE-MWAN source checker now enforces the cross-translation-unit declaration/linkage contract. No runtime policy semantics changed.
+- The parent WAN-route test #52934323759 passed; parent XY-C1 #52934323747 was host-only because Build/TRX/artifact steps were skipped. Exact-head Actions for THIS COMMIT must prove the exported symbol links in XY-C1 and both DBDC builds. No local tests, firmware/TRX artifacts, or hardware results are claimed.
 ## 2026-12-31 — Make PPPoE-MWAN caller checker phase-aware
 
 - Parent `a8246e00a5ea6b70aabe6c433af4201c120f12ad`; atomic Python source-contract + handoff/log correction.

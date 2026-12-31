@@ -320,7 +320,7 @@ get_nvram_int_checked_status(const char *param_name, int *value)
 }
 
 
-static int
+int
 get_nvram_match_checked_status(const char *param_name,
 			       const char *expected, int *matches)
 {

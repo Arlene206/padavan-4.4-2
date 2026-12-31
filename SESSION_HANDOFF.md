@@ -1,10 +1,15 @@
-## Latest continuation handoff — 2026-12-31 (Make PPPoE caller checker phase-aware)
+## Latest continuation handoff — 2026-12-31 (Export checked NVRAM matcher for PPP route restoration)
 
-- Parent `a8246e00a5ea6b70aabe6c433af4201c120f12ad`; PPPoE lifecycle #52933660974 PASS and WAN DHCP callback #52933660864 PASS, including all detector shell cases and callback-state regressions. WAN-route #52933660920 failed only at `scripts/check_pppoe_mwan_status.py`: its shared `check_caller()` still required `else if (pppoemwan_enabled)` for both directions, but WAN-down now correctly gates on the checked snapshot with `if (pppoemwan_status == 0 && pppoemwan_enabled)`. Updated the checker to accept the branch expression per direction: WAN-up retains its original disabled no-op branch; WAN-down must use the checked-read status.
-- The preceding test-only change `a8246e00a5ea6b70aabe6c433af4201c120f12ad` isolated all logger output to `$LOGGER_LOG`; both the stale recovery-guard and timeout diagnostic checks now pass without contaminating the network command transcript. WAN-down stale duplicate ordering assertion was removed in commit `3271f268...`, with earlier hook ordering and MWAN snapshot ordering checks preserved.
-- XY-C1 firmware run #52933661013 was still running at last poll; inspect its result separately. Check exact-head Actions for THIS COMMIT. No local test, TRX artifact or physical-router result is claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: validate PPPoE, WAN-route, WAN-DHCP and XY-C1 Actions for this SHA, then move to the next independently evidenced defect.
+- Parent `1be428c3272d38c66cd371eb8a0a0bb30cc84194`; production source baseline under validation `6121976fc103d2660ebd6e8f71f692237c505e95`. That PPPoE-MWAN peer-teardown change prevents a disconnected PPP peer from restoring the shared default route.
+- Exact-source run evidence on `6121976fc103d2660ebd6e8f71f692237c505e95`: WAN-route #52934048655 initially failed the route-policy regression because its test file omitted stdio (fixed by the later include-only `75b1062...`); XY-C1 #52934048603 and Wireless DBDC #52934048648 failed the MIPS link with `undefined reference to get_nvram_match_checked_status`. The helper was `static` in `net_wan.c`, although `net_ppp.c` called it across translation units without a public declaration.
+- This atomic fix removes internal linkage from the checked matcher and declares it in `rc.h`. The PPPoE-MWAN checker now rejects a regression to file-local linkage or a missing shared-header prototype. Existing WAN-route regression covers the fail-closed route decision; the production cross-build is the integration proof.
+- Latest parent-only validations on `1be428c3272d38c66cd371eb8a0a0bb30cc84194`: WAN route #52934323759 PASS; HTTPD #52934323718 PASS; AI handoff #52934323801 PASS; workflow-size #52934323725 PASS. XY-C1 #52934323747 completed host-only: Build XY-C1, TRX verification and artifact upload were SKIPPED, so this is not L3. The parent has no current exact-source MIPS build proof.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch. PR #1 remains closed/unmerged; its old CA/HMAC changes are substantially superseded by current main's session-based HMAC helper, broader CA boot-status regression, and expanded transport workflow. Do not replay the stale PR wholesale.
+- Next: validate this commit's exact-head Actions first, especially XY-C1 and both Wireless DBDC board builds; verify Build/TRX/artifact steps actually ran before making an L3 claim. Then continue the remaining PPPoE-MWAN startup/cleanup review without repeating peer inventory, checked route ownership, or PPPD preflight.
+
+## Current checkpoint
+- Only `main` is an authorized development ref. Latest code/test/handoff edits in this commit; no local checkout or local test runner is available through the connector.
+- No local C compile, local shell test, firmware image, TRX, artifact, or physical-router result is claimed. Exact-head Actions are the next validation source.
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 
