@@ -1,7 +1,8 @@
 #!/bin/sh
 
 # This helper is an RC-internal continuation: the caller owns the shared VPN
-# lifecycle barrier and has already stopped PPPD with a checked postcondition.
+# lifecycle barrier. Read-only preflight precedes PPPD stop; launch and cleanup
+# run in their respective post-stop lifecycle phases.
 MWAN_CLEANUP_ONLY=0
 MWAN_PREFLIGHT_ONLY=0
 MWAN_CALLBACK_GENERATION=
@@ -232,18 +233,6 @@ if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then
 	mwan_die 127 "required command not executable: /usr/sbin/pppd"
 fi
 
-# RC can run this mode before stopping an existing PPP session. It proves
-# dependencies only: no NVRAM reads, interface changes, PPP launches, or cleanup.
-if [ "$MWAN_PREFLIGHT_ONLY" -eq 1 ]; then
-	exit 0
-fi
-
-# RC creates and validates this private directory before invoking this helper.
-if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then
-	mwan_die 1 "private PPP options directory is unavailable"
-fi
-
-
 if sync="$(nvram get_checked pppoesync_enable)"; then :; else
 	mwan_rc=$?; mwan_die "$mwan_rc" "cannot read pppoesync_enable"
 fi
@@ -298,16 +287,6 @@ if quoted_pass="$(mwan_pppd_quote "$userpw")"; then :; else
 fi
 usermtu="$(mwan_mtu_normalize "$raw_mtu")"
 usermru="$(mwan_mtu_normalize "$raw_mru")"
-
-# Reconcile old interfaces and secret-bearing options before replacement.
-# Attempt both cleanups even if one fails, but never start PPPD on top of an
-# incomplete previous-session cleanup.
-mwan_cleanup_interfaces || :
-mwan_cleanup_options_files || :
-if [ "$MWAN_STATUS" -ne 0 ]; then
-	mwan_die "$MWAN_STATUS" "cannot reconcile old PPPoE-MWAN runtime state"
-fi
-
 # Validate the parent address before creating interfaces. The generated
 # macvlan suffix sequence must never reuse the parent interface MAC.
 if base_mac="$(cat "/sys/class/net/$ethname/address")"; then :; else
@@ -318,6 +297,29 @@ case "$base_mac" in
 	[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]) ;;
 	*) mwan_die 2 "invalid base MAC address for $ethname" ;;
 esac
+
+# RC invokes this mode while existing PPP sessions are still preserved. Validate
+# checked NVRAM inputs and the parent interface without changing runtime state.
+if [ "$MWAN_PREFLIGHT_ONLY" -eq 1 ]; then
+	exit 0
+fi
+
+# RC creates and validates this private directory before invoking this helper.
+if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then
+	mwan_die 1 "private PPP options directory is unavailable"
+fi
+
+
+
+# Reconcile old interfaces and secret-bearing options before replacement.
+# Attempt both cleanups even if one fails, but never start PPPD on top of an
+# incomplete previous-session cleanup.
+mwan_cleanup_interfaces || :
+mwan_cleanup_options_files || :
+if [ "$MWAN_STATUS" -ne 0 ]; then
+	mwan_die "$MWAN_STATUS" "cannot reconcile old PPPoE-MWAN runtime state"
+fi
+
 base_mac_suffix=$((0x${base_mac##*:}))
 mac_suffix_value=16
 

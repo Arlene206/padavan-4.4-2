@@ -7,6 +7,9 @@ trap 'rm -rf "$T"' EXIT HUP INT TERM
 fail() { echo "FAIL: $*" >&2; exit 1; }
 BIN="$T/bin"; OPTIONS="$T/ppp"; SYS_NET="$T/sys/class/net"
 LOG="$T/commands.log"; NVRAM_LOG="$T/nvram.log"; RUN_SCRIPT="$T/mwan-test.sh"
+EXPECTED_MWAN_READS="$(printf '%s\n' \
+  pppoesync_enable pppoe_num vlan_filter vlan_vid_cpu \
+  wan_pppoe_username wan_pppoe_passwd wan_pppoe_mtu wan_pppoe_mru)"
 mkdir -p "$BIN" "$OPTIONS" "$SYS_NET/eth3"
 printf 'aa:bb:cc:dd:ee:ff\n' > "$SYS_NET/eth3/address"
 cat > "$BIN/nvram" <<'MOCK'
@@ -115,23 +118,24 @@ rm -rf "$OPTIONS"
 run_preflight
 [ "$RC" -eq 0 ] || fail "preflight required a not-yet-created PPP directory (status $RC)"
 [ ! -e "$OPTIONS" ] || fail "preflight created the private PPP directory"
-[ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "clean-boot preflight had side effects"
+[ ! -s "$LOG" ] || fail "clean-boot preflight ran network commands"
+[ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_READS" ] || fail "clean-boot preflight did not validate all checked NVRAM inputs"
 # Restore the normal harness fixture for the following startup test cases.
 mkdir -p "$OPTIONS"
-echo 'PPPoE-MWAN preflight-only mode does not require the deferred private PPP directory: PASS'
+echo 'PPPoE-MWAN read-only configuration preflight works before the private PPP directory exists: PASS'
 
-# RC's read-only dependency preflight must preserve old PPP state and avoid
-# all NVRAM, interface, and process-launch operations.
+# RC's read-only configuration preflight may read NVRAM and the parent MAC,
+# but must preserve existing interfaces, options, and runtime state.
 reset
 mkdir -p "$SYS_NET/macvlan7"
 printf '%s\n' 'preserve-preflight-state' > "$OPTIONS/options.wan7"
 run_preflight
 [ "$RC" -eq 0 ] || fail "read-only preflight returned $RC"
 [ ! -s "$LOG" ] || fail "read-only preflight ran network or launch commands"
-[ ! -s "$NVRAM_LOG" ] || fail "read-only preflight read NVRAM"
+[ "$(cat "$NVRAM_LOG")" = "$EXPECTED_MWAN_READS" ] || fail "read-only preflight did not validate all checked NVRAM inputs"
 [ -d "$SYS_NET/macvlan7" ] || fail "read-only preflight removed an existing interface"
 [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-preflight-state' ] || fail "read-only preflight removed existing PPP options"
-echo 'PPPoE-MWAN preflight-only mode succeeds without NVRAM or teardown side effects: PASS'
+echo 'PPPoE-MWAN read-only configuration preflight preserves old interfaces and credentials: PASS'
 
 # Missing required applets must be discovered before RC tears down an active
 # PPP session. Deliberately omit nvram from this restricted PATH.
@@ -332,7 +336,20 @@ echo 'PPPoE-MWAN does not launch PPPD on a failed macvlan: PASS'
 
 check_nvram_failure() {
   local key=$1 status=$2 expected_reads=$3
-  reset; export FAIL_NVRAM="$key" FAIL_NVRAM_STATUS="$status"; run
+  reset
+  mkdir -p "$SYS_NET/macvlan7"
+  printf '%s\n' 'preserve-nvram-failure-state' > "$OPTIONS/options.wan7"
+  export FAIL_NVRAM="$key" FAIL_NVRAM_STATUS="$status"
+  run_preflight
+  [ "$RC" -eq "$status" ] || fail "preflight $key read returned $RC, expected $status"
+  [ "$(cat "$NVRAM_LOG")" = "$expected_reads" ] || fail "preflight $key read sequence mismatch: $(cat "$NVRAM_LOG")"
+  [ ! -s "$LOG" ] || fail "preflight $key read failure reached network or PPPD side effects: $(cat "$LOG")"
+  [ -d "$SYS_NET/macvlan7" ] || fail "preflight $key read failure removed an existing interface"
+  [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-nvram-failure-state' ] || fail "preflight $key read failure removed existing PPP options"
+
+  reset
+  export FAIL_NVRAM="$key" FAIL_NVRAM_STATUS="$status"
+  run
   [ "$RC" -eq "$status" ] || fail "$key read returned $RC, expected $status"
   [ "$(cat "$NVRAM_LOG")" = "$expected_reads" ] || fail "$key read sequence mismatch: $(cat "$NVRAM_LOG")"
   [ ! -s "$LOG" ] || fail "$key read failure reached network or PPPD side effects: $(cat "$LOG")"
@@ -346,7 +363,78 @@ check_nvram_failure wan_pppoe_username 45 "$(printf 'pppoesync_enable\npppoe_num
 check_nvram_failure wan_pppoe_passwd 46 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username\nwan_pppoe_passwd')"
 check_nvram_failure wan_pppoe_mtu 47 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username\nwan_pppoe_passwd\nwan_pppoe_mtu')"
 check_nvram_failure wan_pppoe_mru 48 "$(printf 'pppoesync_enable\npppoe_num\nvlan_filter\nvlan_vid_cpu\nwan_pppoe_username\nwan_pppoe_passwd\nwan_pppoe_mtu\nwan_pppoe_mru')"
-echo "PPPoE-MWAN checked NVRAM reads fail closed before interface and credential changes: PASS"
+echo "PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS"
+
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\n' 'preserve-invalid-count-state' > "$OPTIONS/options.wan7"
+export TEST_PPP_NUM=not-a-number
+run_preflight
+[ "$RC" -eq 2 ] || fail "preflight accepted invalid PPP count (status $RC)"
+[ ! -s "$LOG" ] || fail "invalid PPP count preflight changed network state"
+[ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-invalid-count-state' ] || fail "invalid PPP count preflight damaged old session state"
+echo 'PPPoE-MWAN preflight rejects invalid PPP count before replacing existing sessions: PASS'
+
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\n' 'preserve-invalid-user-state' > "$OPTIONS/options.wan7"
+export TEST_USER=[ "$RC" -eq 2 ] || fail "invalid PPP count status $RC"
+! grep -q '^ip link add ' "$LOG" || fail "interface changed with invalid count"
+echo 'PPPoE-MWAN validates PPP count before interface changes: PASS'
+
+reset; export TEST_VLAN_ENABLE=1 TEST_VLAN_ID=../bad; run
+[ "$RC" -eq 2 ] || fail "invalid VLAN status $RC"
+! grep -q '^ip link add ' "$LOG" || fail "interface changed with invalid VLAN"
+echo 'PPPoE-MWAN validates VLAN interface input: PASS'
+
+reset; export TEST_SYNC=1 TEST_PPP_NUM=1; run
+[ "$RC" -eq 0 ] || fail "sync PPP status $RC"
+grep -Fqx 'syncppp 1' "$OPTIONS/options.wan0" || fail "syncppp option missing"
+grep -Fqx 'linkname wan0' "$OPTIONS/options.wan0" || fail "linkname mismatch"
+grep -Fqx 'ipparam 1' "$OPTIONS/options.wan0" || fail "sync PPP callback generation missing"
+echo 'PPPoE-MWAN sync mode keeps per-session link identity: PASS'
+
+reset
+printf '%s\n' 'do not follow this symlink' > "$T/victim"
+ln -s "$T/victim" "$OPTIONS/options.wan0"
+run
+[ "$RC" -eq 0 ] || fail "startup did not reconcile a stale symlink options path"
+[ ! -L "$OPTIONS/options.wan0" ] || fail "startup retained a stale credential-file symlink"
+[ -f "$OPTIONS/options.wan0" ] || fail "startup did not publish a regular replacement options file"
+[ "$(cat "$T/victim")" = 'do not follow this symlink' ] || fail "startup cleanup followed a credential-file symlink"
+grep -q 'pppd file .*options.wan0' "$LOG" || fail "PPPD did not launch with the replacement regular options file"
+echo 'PPPoE-MWAN unlinks stale credential symlinks without following targets before replacement: PASS'
+# Startup reconciliation fails closed on a stale non-regular credential path:
+# do not create any new macvlans or launch any PPPD until it is removed.
+reset
+mkdir "$OPTIONS/options.wan0"
+run
+[ "$RC" -ne 0 ] || fail "startup accepted a directory at the managed options path"
+[ -d "$OPTIONS/options.wan0" ] || fail "startup removed or replaced a non-regular options directory"
+[ -z "$(find "$OPTIONS/options.wan0" -mindepth 1 -print -quit)" ] || fail "startup wrote credentials inside the directory"
+! grep -q '^ip link add ' "$LOG" || fail "startup created macvlans before stale credential cleanup completed"
+! grep -q '^pppd file ' "$LOG" || fail "startup launched PPPD after stale credential cleanup failed"
+echo 'PPPoE-MWAN fails closed on stale non-regular credential paths before creating interfaces or launching PPPD: PASS'
+
+# Keep removing other files even when one managed path is unsafe.
+rmdir "$OPTIONS/options.wan0" || fail "previous path-safety test did not leave its empty directory"
+reset
+mkdir "$OPTIONS/options.wan0"
+printf '%s\n' 'independent-password' > "$OPTIONS/options.wan1"
+run_cleanup
+[ "$RC" -ne 0 ] || fail "cleanup-only mode accepted a directory as a credential file"
+[ -d "$OPTIONS/options.wan0" ] || fail "cleanup-only mode removed a non-regular options directory"
+[ ! -e "$OPTIONS/options.wan1" ] || fail "cleanup-only mode skipped an independent regular credential file"
+[ ! -s "$NVRAM_LOG" ] || fail "non-regular cleanup path caused an NVRAM read"
+! grep -q '^pppd ' "$LOG" || fail "non-regular cleanup path launched PPPD"
+echo 'PPPoE-MWAN credential cleanup refuses non-regular paths and continues independent removals: PASS'
+
+invalid\nplugin bad'
+run_preflight
+[ "$RC" -eq 2 ] || fail "preflight accepted line-injected PPP username (status $RC)"
+[ ! -s "$LOG" ] || fail "invalid username preflight changed network state"
+[ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-invalid-user-state' ] || fail "invalid username preflight damaged old session state"
+echo 'PPPoE-MWAN preflight rejects unsafe credentials before replacing existing sessions: PASS'
 
 reset; export TEST_PPP_NUM=not-a-number; run
 [ "$RC" -eq 2 ] || fail "invalid PPP count status $RC"

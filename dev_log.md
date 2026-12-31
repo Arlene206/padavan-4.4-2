@@ -1,3 +1,11 @@
+## 2026-12-31 — Validate PPPoE-MWAN configuration before stopping old sessions
+
+- Parent `3d1cec0da93eb0b0164101481f7203d881369e38`; atomic shell/C-contract/test/log/handoff commit: THIS COMMIT.
+- End-to-end review found the read-only `--preflight` mode validated only command presence and PPPD. The eight checked multi-WAN NVRAM settings (sync, peer count, VLAN selectors, credentials, MTU/MRU), credential quoting, and parent-interface MAC validation still occurred only in the normal helper invocation after RC had stopped old PPPD and advanced callback generation. Those failures could strand a working WAN.
+- Moved the preflight-only exit after all eight checked reads, value validation, username/password quoting checks, MTU/MRU normalization and parent MAC read/format validation. It remains before the deferred `/tmp/ppp` requirement and before interface/options cleanup, interface creation, file publication or PPPD launch.
+- Each of the eight injected checked-read failures is tested through preflight while preserving an existing macvlan and PPP options file, then again through normal startup. Added invalid peer-count and line-injected username preservation cases; clean-boot still proves `/tmp/ppp` need not exist. Source checker enforces config validation < early exit < directory check < cleanup.
+- Parent `3d1cec0da93eb0b0164101481f7203d881369e38`: PPPoE multi-WAN lifecycle and WAN route passed; XY-C1 cross-build had passed the PPPoE-MWAN lifecycle step and remained in progress at last poll. Recheck exact-head runs. No full TRX or router hardware result is claimed.
+
 ## 2026-12-31 — Make PPPoE test reset recreate its private fixture directory
 
 - Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`; atomic lifecycle-test/log/handoff commit: THIS COMMIT.

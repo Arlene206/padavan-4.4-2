@@ -1639,8 +1639,8 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	}
 
 	/*
-	 * Prove the shell orchestrator's PATH applets are available before the
-	 * destructive process stop. This mode reads no NVRAM or old session state.
+	 * Validate shell applets, checked multi-WAN configuration and parent
+	 * interface before the destructive process stop. This mode is read-only.
 	 */
 	if (wan_proto != IPV4_WAN_PROTO_L2TP &&
 	    launch_mode->multiwan_enabled) {

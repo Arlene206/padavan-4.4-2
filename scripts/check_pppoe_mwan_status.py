@@ -112,28 +112,45 @@ check_caller(
     "WAN PPPoE-MWAN reconfiguration incomplete",
 )
 
-# The read-only mode checks the command set and PPPD binary without
-# requiring /tmp/ppp: RC creates that private directory only after fencing.
+# The read-only mode validates dependencies and all shell-level launch
+# inputs before C stops the old PPPD set. It must not require RC's deferred
+# /tmp/ppp directory or mutate interfaces/credential files.
 cleanup_mode = MWAN.index('if [ "$MWAN_CLEANUP_ONLY" -eq 1 ]; then')
 required_tools = MWAN.index("for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do")
 pppd_preflight = MWAN.index("if [ ! -f /usr/sbin/pppd ] || [ ! -x /usr/sbin/pppd ]; then")
+config_keys = (
+    "pppoesync_enable", "pppoe_num", "vlan_filter", "vlan_vid_cpu",
+    "wan_pppoe_username", "wan_pppoe_passwd", "wan_pppoe_mtu", "wan_pppoe_mru",
+)
+config_reads = [MWAN.index(f"nvram get_checked {key}") for key in config_keys]
+config_validation = MWAN.index('if [ "$PPP_COUNT" -lt 1 ] || [ "$PPP_COUNT" -gt 255 ]; then')
+username_quote = MWAN.index('if quoted_user="$(mwan_pppd_quote "$userid")"; then :; else')
+password_quote = MWAN.index('if quoted_pass="$(mwan_pppd_quote "$userpw")"; then :; else')
+parent_mac_read = MWAN.index('if base_mac="$(cat "/sys/class/net/$ethname/address")"; then :; else')
+parent_mac_validate = MWAN.index('case "$base_mac" in')
+parent_mac_invalid = MWAN.index('mwan_die 2 "invalid base MAC address for $ethname"')
 preflight_only = MWAN.index('if [ "$MWAN_PREFLIGHT_ONLY" -eq 1 ]; then')
 preflight_only_end = MWAN.index("\nfi", preflight_only)
 ppp_directory_preflight = MWAN.index('if [ ! -d /tmp/ppp ] || [ -L /tmp/ppp ]; then')
-first_nvram = MWAN.index('if sync="$(nvram get_checked pppoesync_enable)"')
-old_state_cleanup = MWAN.index("mwan_cleanup_interfaces || :", first_nvram)
+first_cleanup = MWAN.index("mwan_cleanup_interfaces || :", ppp_directory_preflight)
 require(
-    cleanup_mode < required_tools < pppd_preflight < preflight_only
-    < ppp_directory_preflight < first_nvram < old_state_cleanup
+    cleanup_mode < required_tools < pppd_preflight
+    and config_reads == sorted(config_reads)
+    and max(config_reads) < config_validation < username_quote < password_quote
+    < parent_mac_read < parent_mac_validate < parent_mac_invalid < preflight_only
+    < ppp_directory_preflight < first_cleanup
     and '[ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--preflight" ]' in MWAN
     and "exit 0" in MWAN[preflight_only:preflight_only_end]
     and 'mwan_die 127 "required command not found: $mwan_command"' in MWAN
     and 'mwan_die 127 "required command not executable: /usr/sbin/pppd"' in MWAN
-    and "PPPoE-MWAN preflight-only mode does not require the deferred private PPP directory: PASS" in MWAN_TEST
-    and "PPPoE-MWAN preflight-only mode succeeds without NVRAM or teardown side effects: PASS" in MWAN_TEST
+    and "PPPoE-MWAN read-only configuration preflight works before the private PPP directory exists: PASS" in MWAN_TEST
+    and "PPPoE-MWAN read-only configuration preflight preserves old interfaces and credentials: PASS" in MWAN_TEST
+    and "PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS" in MWAN_TEST
+    and "PPPoE-MWAN preflight rejects invalid PPP count before replacing existing sessions: PASS" in MWAN_TEST
+    and "PPPoE-MWAN preflight rejects unsafe credentials before replacing existing sessions: PASS" in MWAN_TEST
     and "PPPoE-MWAN preflight-only mode rejects missing required applets before state changes: PASS" in MWAN_TEST
     and "PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS" in MWAN_TEST,
-    "preflight-only must validate applets and PPPD without requiring RC's deferred /tmp/ppp directory",
+    "preflight must validate all shell launch input before destructive teardown",
 )
 
 # RC validates executable type, then helper dependencies, before teardown/fencing.

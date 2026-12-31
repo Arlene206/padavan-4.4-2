@@ -1,11 +1,12 @@
-## Latest continuation handoff — 2026-12-31 (Restore PPP options fixture in each test reset)
+## Latest continuation handoff — 2026-12-31 (Preflight full PPPoE-MWAN launch configuration)
 
-- Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`; this atomic correction changes only `mwan_lifecycle.sh` test setup plus log/handoff. Each `reset` now runs `mkdir -p "$OPTIONS"` before clearing option files. Later test cases no longer depend on the previous test having left the directory intact.
-- The clean-boot preflight case remains meaningful: it calls `reset`, explicitly removes `$OPTIONS`, invokes the read-only check, and asserts that the path remains absent. The next `reset` recreates the test fixture.
-- XY-C1 host cross-build run `52926431805` on `df7e5de97028af4cd1096d66860defe7a9c2e5ab` failed at a subsequent `options.wan7` fixture write after reset; this commit addresses the reset helper centrally. Recheck PPPoE, WAN teardown, IPv6 checked-read, WAN route and XY-C1 exact-head Actions.
-- Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`: HTTPD Authentication/Security PASS; AI handoff PASS; MiniUPnP jobs and Actions size guard PASS; WAN route and XY-C1 were still pending at last poll. No full firmware/TRX or router hardware validation is claimed.
+- Parent `3d1cec0da93eb0b0164101481f7203d881369e38`; this atomic commit extends `mwan.sh --preflight` from dependency-only checks to all read-only multi-WAN launch inputs.
+- Defect: before this commit the eight checked NVRAM fields, peer count/VLAN validation, username/password quoting, and parent-interface MAC read were deferred until normal helper invocation—after RC had already stopped the existing PPPD set and rotated callback generation. Read errors, invalid count/VLAN/credentials or a missing parent interface could still strand the previous session.
+- Preflight now validates all eight NVRAM inputs, normalized PPP count/VLAN, safely quoted credentials, MTU/MRU normalization and selected parent MAC. It returns before the not-yet-created `/tmp/ppp` requirement, interface/options cleanup, link changes, publication or PPPD launch. Normal startup performs the same checks, then validates the private directory and reconciles runtime state.
+- Tests expect eight checked NVRAM reads during successful read-only preflight; all eight injected read failures are tested with preservation of an existing macvlan/options file, followed by the original normal-start failures. Added invalid peer-count and line-injected username preservation cases. Clean-boot still verifies no `/tmp/ppp` requirement. Source detector checks config validation < preflight exit < private-directory check < cleanup and C preflight < stop < callback fence.
+- Parent `3d1cec0da93eb0b0164101481f7203d881369e38`: PPPoE multi-WAN lifecycle PASS; WAN route PASS; XY-C1 had passed through the PPPoE-MWAN lifecycle step but was still running at last poll. Check exact-head PPPoE/WAN-route/IPv6/VPN/HTTPD/XY-C1 workflows for this commit. No TRX or hardware test is implied.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: verify the shell reset fixture and C source contracts on exact-head CI, then continue PPPoE-MWAN partial-start/ownership review.
+- Next: use exact-head CI to catch integration issues, then continue another independent WAN lifecycle edge.
 
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
