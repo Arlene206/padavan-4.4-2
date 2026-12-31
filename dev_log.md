@@ -1,3 +1,12 @@
+## 2026-12-31 — Verify PPP domain-scanner repair and close option-argument audit
+
+- Main SHA at start: 4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf; frozen backup unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- PPP policy #52875911373 PASS for exact head: tokenization regression and RC callback/identity checker succeeded. AI handoff contract #52875911407 PASS; process inventory #52875911354 PASS; XY-C1 validation #52875911385 PASS.
+- The preceding domain-fix parent PPP run #52875828952 failed only while compiling malformed generated C test escapes. Commit 4730c5d corrected quote, NUL and newline literals; the exact-head PASS validates the production domain deny rule and regression.
+- All 17 push workflows returned for this SHA completed success. XY-C1 workflow was host-only: target build/TRX/artifact steps were skipped; no firmware image or hardware validation is claimed.
+- Audited active pppd general/protocol tables and configured PPTP, PPPoE and PPPoL2TP plugins for additional free-form values that could prime the IPv6 colon exception. domain was the only further active case found. PPPoATM is excluded from plugin SUBDIRS; IPXCP and multilink are disabled by the shipped Makefile. No speculative deny rules added.
+- Next: audit xl2tpd PPPoL2TP kernel socket versus PTY fallback and pppd option-priority handling for channel/callback identity overrides before making further changes.
+
 ## 2026-12-31 — Correct C escaping in domain/IPv6 regression
 
 - Parent main SHA: `8044de1c5d1aad6d60e136be1ce009518efc76a6`; it contains the production `domain` deny rule and source contract. Review caught malformed generated C literals in its new test: doubled quote escapes, doubled NUL escape and a literal backslash-`n`.

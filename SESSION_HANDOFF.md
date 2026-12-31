@@ -1,15 +1,16 @@
 ## Latest checkpoint — 2026-12-31
 
-- Main parent for the domain-scanner test-literal correction: `8044de1c5d1aad6d60e136be1ce009518efc76a6`. Production fix is already in that parent: common WAN/VPN custom PPP text now rejects `domain`, preventing its free-form value `ipv6` from priming the scanner's colon exception before IPCP wildcard address parsing.
-- Source review of the new regression caught generator escaping mistakes: split-quote tokens had double backslashes, the NUL assertion had a double-backslash character constant, and the comment fixture used literal backslash-`n`. This follow-up corrects only the test literals; the production deny rule and Python source contract are unchanged.
-- Parent exact-head PPP run #52875828952 for `8044de1c5d1aad6d60e136be1ce009518efc76a6` was queued at last observation; do not treat it as PASS or validation of the corrected fixture. Exact-head PPP and AI handoff documentation runs for the new SHA must be checked.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Continue main-only with full-tree atomic commits.
+- Current main: 4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf. Exact-head PPP option policy run #52875911373 PASS (head SHA matches): GNU89/ASan/UBSan tokenization regression and RC-owned PPP callback/identity checker both succeeded. Exact-head AI handoff documentation run #52875911407 PASS.
+- Production fix in 8044de1c blocks the domain option because its free-form value could prime the custom-text scanner's IPv6 colon exception, causing the following :peer.example token to be parsed by IPCP's wildcard IP-address handler and set remote_name. Its initial PPP run #52875828952 failed only because the new C regression had malformed generated quote/NUL/newline escapes. Commit 4730c5d corrected those test literals; the exact-head PPP run above now passes.
+- Option-argument audit covered compiled pppd core, enabled protocol tables, and selected PPTP/PPPoE/PPPoL2TP plugin option declarations. No other active free-form argument that can prime ipv6_argument_pending was found. PPPoATM is not included in plugin SUBDIRS; IPXCP/multilink are disabled in the shipped pppd Makefile. Keep the domain deny rule and valid ipv6 <local>,<remote> syntax; do not block benign link tuning without a concrete parser path.
+- All 17 push workflows returned for this commit have completed success, including process-inventory/fail-closed, NVRAM transaction, WAN route, VPN lifecycle, HTTPD, MiniUPnP, 802.1X and XY-C1 validation. The XY-C1 job was host-only: Build XY-C1, TRX verification and artifact-upload steps were skipped. This is not a firmware-image or hardware result.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify. Startup branch recovery was completed once. Continue main-only with complete-tree atomic commits and expected-SHA non-force updates.
 
 ### First task for the next session
 
-1. Inspect parent PPP run #52875828952 and the corrected commit's exact-head PPP policy + AI docs runs. Only a PASS whose `head_sha` matches the corrected SHA validates the test.
-2. On PASS, continue auditing arbitrary string-valued pppd/channel options that can prime `ipv6_argument_pending`; keep legitimate IPv6CP comma-delimited identifiers available.
-3. Continue to separate host Actions from MIPS firmware and router hardware validation.
+1. Audit the remaining PPPoL2TP and xl2tpd userspace-fallback option path for transport/channel identity changes caused by custom text, focusing on the socket-FD option, LNS mode, tunnel/session metadata, and interface naming. Confirm option-priority ordering in pppd before adding a deny rule; add a regression only for a demonstrated override.
+2. If that audit finds no override, move to the next actionable source defect on the existing roadmap rather than expanding deny lists speculatively. Re-check exact-head Actions for every new SHA.
+3. Keep host workflow results separate from cross-build/image and physical-router L4 validation.
 
 # Session Handoff
 
@@ -18,25 +19,29 @@
 This repository is one continuing development stream across GPT conversations. Resume from live Git history and this checkpoint; do not repeat completed audits or ask the user to choose the next task. Use one atomic main commit per logical source/test slice. For multi-file work, create all blobs, one complete Git tree and one commit, then move main with a non-forced expected-SHA compare-and-swap. Before context exhaustion, finish the current safe slice, validate its exact SHA as far as Actions permit, and leave an accurate handoff.
 
 ## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for this test-only correction: `8044de1c5d1aad6d60e136be1ce009518efc76a6`.
-- The parent production commit blocks `domain` in the shared custom-text policy and includes the workflow assertion tying the deny rule to PPPD's free-form `domain` option and regression function.
-- Source review caught invalid C escaping in the new domain regression before accepting CI: double-backslash quote fragments, double-backslash NUL, and a literal backslash-`n`. This commit corrects those exact test literals only.
-- Parent exact PPP run #52875828952 was queued at last poll. Corrected commit's exact-head PPP policy and AI docs runs are pending publication/verification.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch.
+- Repository: Arlene206/padavan-4.4-2.
+- Main at this checkpoint: 4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; no backup writes.
+- The domain-value/IPv6-scanner production correction is in ancestor 8044de1c5d1aad6d60e136be1ce009518efc76a6; current main includes test fixture correction 4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf.
+- PPP exact-head run #52875911373 PASS; AI handoff docs #52875911407 PASS; process inventory #52875911354 PASS; XY-C1 validation #52875911385 PASS. The parent PPP run #52875828952 failed during C test compilation due malformed test literal escaping, not a production-source failure; the corrected test is covered by the passing exact-head run.
+- All 17 push workflows for this SHA completed success. XY-C1 validation was host-only; target firmware build, TRX verification and artifact upload were skipped. No firmware image or hardware L4 result is claimed.
+- Startup recovery completed once; do not repeat branch audits without evidence of ref movement.
 
-## Active task
-- Verify the fixed C regression for `domain ipv6 :auth.attacker.example`, equals and split-quoted spellings; comment mentions must remain inert. Valid `ipv6 ::1,::2` configuration must remain accepted.
-- Production custom-text policy now reserves `domain` so the option's string argument cannot masquerade as an IPv6CP option name and bypass IPCP remote-name validation.
+## Completed PPP custom-option audit
+- Reserved authentication negotiation options auth/noauth, PAP/CHAP/MS-CHAP/EAP require/refuse names and aliases; regression and workflow source contract pass.
+- Reserved domain, whose free-form argument could set the scanner's ipv6_argument_pending state and allow a subsequent colon token into IPCP's wildcard address parser, changing CHAP remote-name lookup.
+- Confirmed show-password, secret-file/identity, plugin/callback, logging redirection, tty-channel command, PPTP/PPPoE endpoint and PPPoL2TP interface-name/LNS-mode controls are already reserved. Existing tests cover quote splitting, equals syntax, comments and real IPv6CP address pairs.
+- Audited active pppd general/protocol tables and selected PPTP, PPPoE and PPPoL2TP plugins. No further active free-form argument capable of priming the IPv6 colon exception was found. PPPoATM is excluded from plugin SUBDIRS; IPXCP and multilink are disabled in the shipped pppd Makefile. Do not add speculative deny rules.
+- login, papcrypt, enable-session and allow-ip were reviewed under the RC-generated noauth baseline; no demonstrated ability to weaken peer validation was found. Leave them available.
 
 ## Verification boundary
-- Parent #8044de1c5d1aad6d60e136be1ce009518efc76a6: its exact PPP run #52875828952 was queued at last poll, not PASS.
-- New corrected commit's exact-head PPP and AI handoff docs runs must be checked by SHA. No local compiler, target firmware build, image artifact, or router L4 test claimed.
+- Exact main SHA 4730c5d861dde85fdda707b28fd7e7b9b3ff7eaf: PPP option value policy #52875911373 PASS; AI handoff documentation #52875911407 PASS; 17 of 17 push workflows completed success.
+- XY-C1 validation #52875911385 PASS, but firmware build, TRX verification and artifact upload were skipped. No local MIPS build, firmware image or physical-router hardware validation is claimed.
 
 ## Exact first action for the next GPT
-1. Inspect run #52875828952 and this corrected commit's exact-head PPP/AI docs runs.
-2. On PASS, continue searching other arbitrary string argument options that can prime the IPv6 colon exception; on FAIL, inspect first causal job step.
-3. Keep main-only atomic complete-tree commits; no force-push or backup branch writes.
+1. Inspect xl2tpd's kernel PPPoL2TP launch and userspace PTY fallback against pppd option priorities; identify whether custom PPP text can alter the selected channel or callback identity.
+2. Only block a transport option when the option parser/priority path demonstrates that it can override an RC-owned value; add a regression and workflow contract.
+3. Keep the next source/test/workflow change atomic, update this handoff and verify Actions for that exact SHA.
 
 ## Mandatory handoff checkpoint
 
