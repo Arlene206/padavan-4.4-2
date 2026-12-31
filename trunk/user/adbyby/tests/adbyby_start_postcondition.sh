@@ -54,6 +54,19 @@ esac
 exit 2
 STUB
 
+
+cat > "$tmp/bin/publish-test-proc-entry" <<'STUB'
+#!/bin/sh
+set -eu
+proc_entry="$ADBYBY_PROC_ROOT/.123.fixture"
+rm -rf "$proc_entry"
+mkdir -p "$proc_entry"
+ln -sf "$PROG_PATH/adbyby" "$proc_entry/exe"
+printf '123 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 1000\n' > "$proc_entry/stat"
+[ ! -e "$ADBYBY_PROC_ROOT/123" ] || exit 0
+mv "$proc_entry" "$ADBYBY_PROC_ROOT/123"
+STUB
+
 cat > "$tmp/bin/sleep" <<'STUB'
 #!/bin/sh
 printf 'sleep:%s\n' "$*" >> "$ADBYBY_TEST_EVENTS"
@@ -64,10 +77,9 @@ printf 'sleep:%s\n' "$*" >> "$ADBYBY_TEST_EVENTS"
 # The delayed pidof test makes the fake daemon appear only after two confirmed
 # ABSENT probes. Publish a complete synthetic procfs identity at that point.
 if [ "$ADBYBY_TEST_PIDOF_MODE" = delayed ] &&
-   [ "$(cat "$ADBYBY_TEST_POLL_FILE")" -ge "$ADBYBY_TEST_ABSENT_POLLS" ]; then
-	mkdir -p "$ADBYBY_PROC_ROOT/123"
-	ln -sf "$PROG_PATH/adbyby" "$ADBYBY_PROC_ROOT/123/exe"
-	printf '123 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 1000\n' > "$ADBYBY_PROC_ROOT/123/stat"
+   [ "$(cat "$ADBYBY_TEST_POLL_FILE")" -ge "$ADBYBY_TEST_ABSENT_POLLS" ] &&
+   [ ! -d "$ADBYBY_PROC_ROOT/123" ]; then
+	publish-test-proc-entry
 fi
 STUB
 
@@ -110,10 +122,9 @@ cat > "$PROG_PATH/adbyby" <<'DAEMON'
 #!/bin/sh
 printf 'daemon-launch\n' >> "$ADBYBY_TEST_EVENTS"
 if [ "$ADBYBY_TEST_DAEMON_MODE" = running ]; then
-	# Publish complete procfs identity before the fake pidof reports RUNNING.
-	mkdir -p "$ADBYBY_PROC_ROOT/123"
-	ln -sf "$PROG_PATH/adbyby" "$ADBYBY_PROC_ROOT/123/exe"
-	printf '123 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 1000\n' > "$ADBYBY_PROC_ROOT/123/stat"
+	# Publish a complete synthetic proc entry in one rename so the process
+	# scanner cannot observe a numeric PID directory without its stat file.
+	publish-test-proc-entry
 	printf 'running\n' > "$ADBYBY_TEST_STATE"
 fi
 exit 0
@@ -146,7 +157,7 @@ reset_events()
 # satisfy readiness using the previous run's stale PID generation.
 reset_daemon_fixture()
 {
-	rm -rf "$ADBYBY_PROC_ROOT/123"
+	rm -rf "$ADBYBY_PROC_ROOT/123" "$ADBYBY_PROC_ROOT/.123.fixture"
 	rm -f "$state_file"
 }
 fail()
