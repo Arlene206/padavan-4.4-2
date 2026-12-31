@@ -31,7 +31,7 @@ while end < len(SOURCE):
 require(depth == 0, "build_dns6_value body must be complete")
 builder = SOURCE[opening + 1:end]
 
-validation = "status = wan6_dns_validate_static_server(snapshot.servers[i]);"
+validation = "status = wan6_dns_validate_static_server(snapshot->dns_servers[i]);"
 assertion = "written = snprintf(dns6s, dns6_size,"
 require(validation in builder, "each static DNS slot must be validated")
 require(builder.index(validation) < builder.index(assertion),
@@ -195,12 +195,18 @@ assert "test_dns_mode_and_servers_share_one_nvram_generation" in TEST
 assert "test_automatic_dns_mode_does_not_read_static_servers" in TEST
 assert "test_dns_mode_snapshot_fails_closed_on_partial_read" in TEST
 
-dns_builder = extract_body(SOURCE, "build_dns6_value(char *dns6s, size_t dns6_size)")
+dns_builder = extract_body(
+    SOURCE,
+    "build_dns6_value(const struct wan6_startup_snapshot *snapshot,",
+)
 dns_builder_compact = "".join(dns_builder.split())
-assert "wan6_dns_config_snapshot_read_with(" in dns_builder_compact
+assert "snapshot->dns_static!=1" in dns_builder_compact
+assert "snapshot->dns_servers[i]" in dns_builder_compact
+assert "wan6_dns_config_snapshot_read_with(" not in dns_builder_compact
 assert "is_wan_dns6_static_status(" not in dns_builder_compact
 assert "wan6_dns_copy_config_snapshot(" not in dns_builder_compact
-assert "snapshot.is_static!=1" in dns_builder_compact
+assert "status=wan6_dns_validate_static_server(snapshot->dns_servers[i]);" in dns_builder_compact
+assert "status=publish_dns6_var_status(&startup_snapshot);" in SOURCE.replace(" ", "").replace("\t", "")
 
 # The legacy DHCPv6 DNS callback returns -1 and exposes the checked
 # validation/publication error through errno. Preserve it after logmessage.
