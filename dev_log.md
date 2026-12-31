@@ -1,3 +1,9 @@
+## 2026-12-30 — Fix EEPROM gate source assertion condition token
+
+- Parent main SHA: `9c227b1b84842f6e5583e9b5d15fe4bcd3195984`. Manual verification of the new mandatory-gate contract found the EEPROM assertion omitted the closing parenthesis emitted by whitespace compaction for `if (eeprom_params_status != 0)`. Corrected the expected token; the production code is unchanged.
+- Exact-head Actions for `9c227b1b84842f6e5583e9b5d15fe4bcd3195984` were queued at last inspection, so this correction precedes the process-lifecycle run where possible. No PASS is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
+
 ## 2026-12-30 — Preserve errno at remaining mandatory router configuration gates
 
 - Parent main SHA: `968ec1ceb2eb1619e669b478e29644f589fffea8`. Continued tracing mandatory `init_router()` setup gates after the NVRAM migration/default paths. Factory EEPROM publication, the 2.4/5 GHz generated wireless configuration, and the defaults commit each returned failure directly after a diagnostic; these results can be positive errno or negative errno-style/raw syscall failures, and the outer log could discard the concrete cause.
