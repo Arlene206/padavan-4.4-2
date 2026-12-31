@@ -1,3 +1,9 @@
+## 2026-12-31 — preserve legacy LAN DHCP gateway cleanup compatibility
+
+- Main parent `75a0d5a3fa8586df279f236a15a08c0a093fa1fc` contained a real renew-path compatibility fix: `dhcp_lease_bound_apply()` now uses an `inet_aton()`-compatible, non-zero prior-gateway validator for teardown only, while keeping strict canonical validation for the incoming gateway. This cleans abbreviated/octal legacy routes without deleting `0.0.0.0` on-link defaults.
+- Added GNU89 policy regressions for canonical, abbreviated, octal, zero, malformed and empty legacy values, plus route-delete and rollback event ordering. The exact SHA `75a0d5a3fa8586df279f236a15a08c0a093fa1fc` WAN DHCP Actions compiled and passed `dhcp_lease_policy.c`, `lan_dhcp_callback_policy.c`, and `wan_nvram_status_policy.c` under `-Wall -Wextra -Werror` with ASan/UBSan; the run then failed in `check_lan_dhcp_deconfig.py` because its `compact()` helper normalizes whitespace to single spaces, while the two new expressions incorrectly asserted whitespace-free strings.
+- Corrected only those two source-checker literals to match the checker's actual normalization. The production policy and test files are unchanged in this follow-up. Exact replacement-SHA WAN DHCP Actions are required; no full firmware or hardware-router validation is claimed.
+
 ## 2027-01-01 — exact WAN route pass; update cross-session checkpoint
 
 - Verified main `a1d989c5b2680c0e6b39a0e9d01b1edc26f38f3c`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

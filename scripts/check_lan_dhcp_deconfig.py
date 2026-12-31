@@ -1632,8 +1632,8 @@ assert "is_valid_ipv4(ap_gateway)" in lan
 legacy_bound_gateway_cleanup = compact(c_function_body(
     policy, "static inline int\ndhcp_lease_legacy_gateway_is_valid_for_cleanup("
 ))
-assert "inet_aton(gateway,&address)!=0" in legacy_bound_gateway_cleanup
-assert "address.s_addr!=INADDR_ANY" in legacy_bound_gateway_cleanup
+assert "inet_aton(gateway, &address) != 0" in legacy_bound_gateway_cleanup
+assert "address.s_addr != INADDR_ANY" in legacy_bound_gateway_cleanup
 assert "dhcp_lease_legacy_gateway_is_valid_for_cleanup(old_gateway)" in bound_apply
 assert "dhcp_lease_ipv4_gateway_is_valid(new_gateway)" in bound_apply
 assert "test_dhcp_legacy_gateway_cleanup_preserves_compatibility" in test
