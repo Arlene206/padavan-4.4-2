@@ -1375,9 +1375,9 @@ snapshot_read_at = wan_start.index("wan_ipv4_startup_snapshot_read(unit, &startu
 snapshot_error_at = wan_start.index("if (nvram_status != 0)", snapshot_read_at)
 snapshot_continue_at = wan_start.index("continue;", snapshot_error_at)
 snapshot_error_block = wan_start[snapshot_error_at:snapshot_continue_at]
-assert "wan_start_status = rc_first_service_start_status(wan_start_status, nvram_status);" in snapshot_error_block
+assert "wan_start_status = rc_first_service_start_status( wan_start_status, nvram_status);" in snapshot_error_block
 assert "vlan_result = set_wan_unit_error_status(unit, 1);" in snapshot_error_block
-assert "wan_start_status = rc_first_service_start_status(wan_start_status, vlan_result);" in snapshot_error_block
+assert "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);" in snapshot_error_block
 assert snapshot_read_at < snapshot_error_at < snapshot_continue_at
 assert len(aggregate_matches) == 56
 

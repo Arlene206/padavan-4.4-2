@@ -1,3 +1,9 @@
+## 2027-01-01 — align extracted WAN protocol parser and snapshot status checker
+
+- Base main: `0189ab58bfa8b2c1fc91045fc1bf2c92987deeca`. WAN DHCP #53032014251 PASSed, including the new GNU89/`-Werror`/ASan/UBSan WAN startup snapshot regression. The WAN route checker still demanded protocol comparisons directly inside `get_wan_unit_proto_checked_status()`, but the production parser deliberately delegates to the shared `wan_ipv4_startup_protocol_parse()`; updated the checker to verify the checked text read and the five-protocol whitelist plus unknown-value rejection in that shared helper.
+- USB modem #53032014248, Firewall #53032014408 and Process #53032014273 exposed only a whitespace-normalization mismatch in the new snapshot-status first-error assertion: the compact body preserves one space following the function's opening parenthesis. Corrected the source-contract string without weakening the expected direct NVRAM error and VLAN error aggregation.
+- XY-C1 #53032014414 was still running at the last query, with Build XY-C1, TRX verification and artifact upload IN_PROGRESS. No product code changed in this checker/handoff commit; L3 only after all three exact-source steps PASS, and physical-router L4 remains NOT VERIFIED.
+ 
 ## 2027-01-01 — repair remaining WAN snapshot checker contracts
 
 - Base main: `dea7eb6d04df2f2e5e892b9b39e067244ce28fd0`; product-source baseline remains `628acd7b04eec01309a1ff2c7800a550f42b64cc`. Exact WAN DHCP run #53031430242 passed the GNU89/`-Werror`/ASan/UBSan WAN IPv4 startup snapshot regression, then failed at an inline checker still expecting the removed direct physical-MTU NVRAM read. Updated that assertion to require the earlier transaction read/error-abort and the later `wan_mtu = startup_snapshot.mtu` use.

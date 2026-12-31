@@ -44,6 +44,7 @@ bridge_init_policy = (rc / "bridge_init_policy.h").read_text()
 bridge_init_test = (rc / "tests/bridge_init_policy.c").read_text()
 vlan_test = (rc / "tests/vlan_interface_policy.c").read_text()
 wan_nvram_policy = (rc / "wan_nvram_status_policy.h").read_text()
+wan_ipv4_startup_policy = (rc / "wan_ipv4_startup_snapshot_policy.h").read_text()
 service_start_status = (rc / "service_start_status.h").read_text()
 service_start_status_test = (rc / "tests/service_start_status.c").read_text()
 dhcp_retry_policy = (rc / "dhcp_wan_route_transition_policy.h").read_text()
@@ -1557,11 +1558,17 @@ wan_proto_reader = body(
     "get_wan_unit_proto_checked_status(int unit, int *wan_proto)"
 )
 wan_proto_reader_code = " ".join(wan_proto_reader.split())
+wan_proto_policy = body(
+    wan_ipv4_startup_policy,
+    "wan_ipv4_startup_protocol_parse("
+)
+wan_proto_policy_code = " ".join(wan_proto_policy.split())
 require('get_wan_unit_value_copy_status( unit, "proto", proto_text, sizeof(proto_text))' in wan_proto_reader_code and
-        all(f'strcmp(proto_text, "{proto}") == 0' in wan_proto_reader_code
+        "return wan_ipv4_startup_protocol_parse(" in wan_proto_reader_code and
+        all(f'strcmp(proto_text, "{proto}") == 0' in wan_proto_policy_code
             for proto in ("pppoe", "pptp", "l2tp", "dhcp", "static")) and
-        "return EINVAL;" in wan_proto_reader_code,
-        "WAN reset protocol parser must use checked text and reject unknown values")
+        "return EINVAL;" in wan_proto_policy_code,
+        "WAN reset protocol parser must use checked text and shared whitelist must reject unknown values")
 wan_reset = body(wan, "reset_wan_vars_status(void)")
 wan_reset_code = " ".join(wan_reset.split())
 checked_proto_read = "get_wan_unit_proto_checked_status(unit, &wan_proto)"
