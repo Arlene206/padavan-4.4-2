@@ -206,8 +206,15 @@ launch_start = net_wan.index(
 )
 launch_end = net_wan.index("\n}\n", launch_start) + 2
 launch_body = " ".join(net_wan[launch_start:launch_end].split())
+# The basic literal check remains for callback-mode selection, while
+# static MAN configuration must validate the complete host/netmask tuple
+# before any MTU, address or route operation.
 assert "dhcp_wan_manual_endpoint_address_is_valid(man_addr)" in launch_body
-assert "if (!dhcp_wan_manual_endpoint_address_is_valid(man_addr) ||" in launch_body
+static_man_validation = "if (!dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask))"
+assert static_man_validation in launch_body
+assert launch_body.index(static_man_validation) < launch_body.index(
+    "address_status = ifconfig(man_ifname, IFUP, man_addr, man_mask);"
+)
 assert "dhcp_lease_netmask_is_valid(man_mask)" in launch_body
 assert "is_valid_ipv4(man_addr)" not in launch_body
 assert "is_valid_ipv4(man_mask)" not in launch_body

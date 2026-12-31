@@ -1,3 +1,9 @@
+## 2026-12-31 — align WAN interface-name contract with static MAN tuple validation
+
+- Exact e3880fb Actions exposed two stale source assertions after the static MAN tuple hardening: WAN DHCP callback #53045794328 stopped in `check_wan_ifname_bounds.py` because it still expected the old standalone-address condition; WAN teardown #53045794572 stopped in the older `check_wan_manual_gateway.py` host-route expression. The latter checker has since been reconciled on main by a separate checker-only commit (8fce0b1); its live assertion now matches the retained teardown predicate.
+- Updated `check_wan_ifname_bounds.py` to require the new `dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask)` guard and prove it precedes the static MAN `ifconfig()` call. The dynamic callback-mode address check and teardown behavior are left unchanged.
+- This is a checker-only change. Exact replacement-head WAN callback/teardown Actions are required; no local GNU89 compile, full firmware build, or hardware-router test is claimed.
+
 ## 2026-12-31 — reject invalid static WAN subnet endpoints and repair CI contract
 
 - Static WAN IPoE still validated only IPv4 syntax and netmask shape before applying `ifconfig()`, allowing a configured subnet network or directed-broadcast address. Replaced that check with the shared host-in-subnet validator; this complements the static MAN host-tuple validation in the preceding commit.
