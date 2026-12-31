@@ -1,3 +1,11 @@
+## 2026-12-31 20:35 UTC+8 — align WAN-route checker with unified DNSMasq DHCPv6 snapshot
+
+- Parent main SHA: `5a61738887c19db787832c421104ce2533f531f5`. Its production change added a single checked DNSMasq IPv6 startup snapshot covering `ip6_service`, RA enablement, DHCPv6 mode, the LAN auto/address/prefix inputs used to derive IRT, DNS server and stateful range options.
+- Exact-head push Actions for `5a61738887c19db787832c421104ce2533f531f5`: 23/24 completed workflows PASS. WAN route run `52963428981` failed only in its final source-contract step (job `163981617501`, step 72); all 71 preceding steps passed. The inline checker still looked for an obsolete comment and the former independent `get_lan_dhcp6s_mode_status()` / `get_lan_dhcp6s_irt_status()` calls, although `prepare_dns_dhcpd()` now consumes `dnsmasq_dhcp6_startup_nvram_snapshot_read()`.
+- Updated `.github/workflows/wan-route-status.yml` to verify the actual snapshot call, NVRAM access callbacks/context, ordered snapshot field publication, and absence of the old independent readers. This is a stale-checker repair; no product C code changed. Change is `THIS COMMIT`.
+- On the same source SHA, DNSMasq lifecycle run `52963429012` PASS; Process inventory/lifecycle, NVRAM boundary, WAN DHCP callback and other triggered regression runs passed. XY-C1 run `52963429171` PASS including Build XY-C1, TRX verification and artifact upload (L3 evidence for `5a61738887c19db787832c421104ce2533f531f5`). Physical router L4 NOT VERIFIED.
+- Local checkout/compiler unavailable; local tests NOT RUN. Verify the corrected WAN-route workflow and AI handoff checks on this commit's exact push SHA. Then continue the DNSMasq review at the feature-gated WINS/VLMCSD selectors; do not repeat the completed IPv6 snapshot work.
+
 ## 2026-12-31 — update DNSMasq rollback checker for atomic IPv4 policy snapshot
 
 - Parent main SHA: `609b63709bc48f26fb8e35eea360ce4a35742888`.

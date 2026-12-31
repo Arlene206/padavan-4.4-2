@@ -2476,21 +2476,30 @@ jobs:
           assert "check_if_file_exist(script_inet)" not in internet_state_hook
           assert "test_unexpected_stat_failures_are_propagated" in file_presence_test
 
-          # RA-only preferred lifetime must use the checked static/dynamic
-          # snapshot before DNSMasq staging; the legacy -1/0 wrapper is unsafe.
+          # RA, service mode, static/dynamic lifetime inputs and DHCPv6 options
+          # are captured together before DNSMasq configuration staging.
           dnsmasq_start = body(
               services_ex, "prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)")
-          dhcp6_preflight_start = dnsmasq_start.index(
-              "/* Check RA/DHCPv6 state and snapshot every DHCPv6 option before staging. */")
-          dhcp6_preflight_end = dnsmasq_start.index(
-              "/* LAN identity, DHCP selector and optional pool values share one snapshot. */",
-              dhcp6_preflight_start)
-          dhcp6_preflight = dnsmasq_start[dhcp6_preflight_start:dhcp6_preflight_end]
-          assert "get_lan_dhcp6s_irt_status(&dhcp6_irt)" in dhcp6_preflight
-          assert "dhcp6_mode > 0" not in dhcp6_preflight
-          assert dhcp6_preflight.index("get_lan_dhcp6s_mode_status") < dhcp6_preflight.index(
-              "get_lan_dhcp6s_irt_status") < dhcp6_preflight.index(
-                  "dnsmasq_dhcp6_nvram_snapshot_read")
+          dhcp6_snapshot_call = dnsmasq_start.index(
+              "dhcp6_status = dnsmasq_dhcp6_startup_nvram_snapshot_read(")
+          dhcp6_snapshot_call_end = dnsmasq_start.index(
+              "if (dhcp6_status != 0)", dhcp6_snapshot_call)
+          dhcp6_snapshot_callsite = dnsmasq_start[
+              dhcp6_snapshot_call:dhcp6_snapshot_call_end]
+          assert "dnsmasq_static_host_nvram_begin" in dhcp6_snapshot_callsite
+          assert "dnsmasq_static_host_nvram_get" in dhcp6_snapshot_callsite
+          assert "dnsmasq_static_host_nvram_end" in dhcp6_snapshot_callsite
+          assert "&dhcp_nvram_transaction" in dhcp6_snapshot_callsite
+          snapshot_radv = dnsmasq_start.index(
+              "radv_enabled = dhcp6_snapshot.radv_enabled", dhcp6_snapshot_call)
+          snapshot_mode = dnsmasq_start.index(
+              "dhcp6_mode = dhcp6_snapshot.dhcp6_mode", snapshot_radv)
+          snapshot_irt = dnsmasq_start.index(
+              "dhcp6_irt = dhcp6_snapshot.irt", snapshot_mode)
+          assert dhcp6_snapshot_call < snapshot_radv < snapshot_mode < snapshot_irt
+          assert "get_lan_dhcp6s_mode_status(" not in dnsmasq_start
+          assert "get_lan_dhcp6s_irt_status(" not in dnsmasq_start
+          assert "dnsmasq_dhcp6_nvram_snapshot_read(" not in dnsmasq_start
           assert "if (dhcp6_mode == 0)" in dnsmasq_start
           assert "int i_pref_lifetime = dhcp6_irt;" in dnsmasq_start
           assert "is_lan_addr6_static()" not in dnsmasq_start
