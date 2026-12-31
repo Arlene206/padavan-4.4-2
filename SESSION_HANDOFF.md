@@ -1,28 +1,28 @@
 ## Latest session handoff — 2026-12-31
 
-- Current parent `main` SHA: `0a0ff2b5a82b07aa93021c22119cccda0e61f14b`.
-- Latest production change remains `83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92`: Multi-WAN PPP readiness pairs each generated `ppp-wanN.pid` with its private `options.wanN` and validates argv[2].
-- Exact-head Actions for `0a0ff2b5a82b07aa93021c22119cccda0e61f14b`: 9 PASS, 1 FAIL (VPN #52916146529), 2 PENDING (Process #52916146429, HTTPD #52916146235) at last poll. VPN C and earlier source-contract regressions passed; only its final guard searched the parameter declaration in `body()` output, which excludes the signature. This commit moves the declaration assertion to the complete source file.
-- Previous checker line-based scan-count fix on `0a0ff2b` is still awaiting exact-head Process run; no PASS/FAIL result was known at last poll.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged. Do not modify backup.
-- No local checkout or compile is available. No firmware build, TRX artifact or hardware test is claimed.
+- Current parent main SHA: a2d5ce46a4c0ac9efe4323bbed8917e841dbe9ef.
+- Latest product-source work remains 83fd5f7ed0d5ed4d0d27de37ca7d93d3611eaf92, adding Multi-WAN PID/options argv[2] pairing. Dedicated Process inventory #52915172555 and PPP options #52915172747 passed on that exact source SHA.
+- Previous checker SHA 0a0ff2b5a82b07aa93021c22119cccda0e61f14b completed 12/12 workflows: 10 PASS, 2 FAIL. VPN #52916146529 failed only because its source checker looked for a function parameter in body() output; follow-up a2d5ce46a4c0ac9efe4323bbed8917e841dbe9ef fixed it and its VPN #52916348926 plus all 10 triggered workflows PASS.
+- Process #52916146429 on 0a0ff2b passed all compile/regression steps and failed only at the stale source integration count in scripts/check_process_lifecycle_integration.py:1397: its state=ops? substring count included the new separate argv[2] revalidation. This commit changes the check to count only actual scan-assignment lines and separately requires the validation assignment.
+- Backup backup/pre-plugin-overhaul-2026-11-14 remains frozen at 72f4f157a084f8184b9597ca5bf334b8080e5807; PR #1 closed/unmerged; do not touch backup.
+- No local checkout/compile is available. No firmware/TRX, artifact or hardware/router test is claimed.
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`, working on `main`.
-- Current parent before this small checker correction: `0a0ff2b5a82b07aa93021c22119cccda0e61f14b`.
-- This change alters only `scripts/check_vpn_server_lifecycle.py` and continuity docs; no production C changes.
-- Canonical handoff files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, root `dev_log.md`.
+- Repository Arlene206/padavan-4.4-2; work branch main.
+- Current parent before this source integration checker correction: a2d5ce46a4c0ac9efe4323bbed8917e841dbe9ef.
+- This change updates only scripts/check_process_lifecycle_integration.py and continuity notes. Production source is unchanged.
+- Canonical continuity files remain SESSION_HANDOFF.md, REFACTOR_ROADMAP.md, and root dev_log.md.
 
 ## Active task
 
-1. Check exact-head VPN lifecycle for this commit; the final argv[2] batch declaration check now inspects the whole source file.
-2. Check Process lifecycle for `0a0ff2b` independently; its line-based two-scan/one-revalidation assertion should now distinguish the assignments.
-3. Resolve any remaining source-check failure from its exact job log and poll HTTPD #52916146235 as parent evidence only.
+1. Check exact-head Process lifecycle and all dependent workflows for THIS commit.
+2. Verify the source integration contract now distinguishes two genuine state scans from one validation-state call.
+3. Fix any further real log-backed failure without weakening the existing identity or retry checks.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; inspect exact-head VPN lifecycle and Process lifecycle runs. For failures, retrieve job logs. Separately record Process #52916146429 and HTTPD #52916146235 for parent `0a0ff2b5a82b07aa93021c22119cccda0e61f14b`; don't attribute those parent results to a newer SHA.
+Fetch live main and inspect its exact-head push Actions. The required first check is Process inventory/lifecycle, with its job log available if it fails. Then check every other workflow triggered by this commit; don't carry results from SHA a2d5ce4 forward.
 
 ## Prior production fix — PPP IPv6 teardown
 

@@ -1393,11 +1393,16 @@ pidfile_batch_identity_check = pidfile_identity_set_compact.index(
     "process_pidfile_read_identity_from_snapshot(",
     pidfile_batch_refresh_scan,
 )
+pidfile_batch_state_scans = [
+    line for line in pidfile_identity_set_body.splitlines()
+    if line.lstrip().startswith("state = ops ?")
+]
 assert (
     pidfile_identity_set_compact.count(
         "process_inventory_scan(process_name,&snapshot);"
     ) == 2
-    and pidfile_identity_set_compact.count("state=ops?") == 2
+    and len(pidfile_batch_state_scans) == 2
+    and pidfile_identity_set_compact.count("validation_state=ops?") == 1
     and pidfile_identity_set_compact.count("process_inventory_scan_with_ops(") == 3
     and pidfile_identity_set_compact.count("if(retry_missing_snapshot){") == 1
     and pidfile_batch_first_read < pidfile_batch_first_scan

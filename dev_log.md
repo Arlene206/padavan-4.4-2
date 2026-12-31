@@ -1,3 +1,12 @@
+## 2026-12-31 — Update shared PID batch source integration for separate argv2 revalidation
+
+- Parent main SHA: a2d5ce46a4c0ac9efe4323bbed8917e841dbe9ef; resulting commit: THIS COMMIT.
+- Exact-head results for 0a0ff2b5a82b07aa93021c22119cccda0e61f14b: 10 PASS, 2 FAIL, no pending. VPN lifecycle #52916146529 failed its final source assertion because the extracted C function body excludes the signature; fixed and exact SHA a2d5ce46a4c0ac9efe4323bbed8917e841dbe9ef VPN lifecycle #52916348926 PASS. HTTPD #52916146235 PASS.
+- Process lifecycle #52916146429 compiled and passed every C regression, then failed scripts/check_process_lifecycle_integration.py:1397: the integration checker still expected exactly two substring occurrences of state=ops?. The new argv[2] revalidation assignment adds a third occurrence while the two procfs inventory scan assignments are unchanged.
+- Updated the integration checker to count only raw source lines whose left-trimmed text begins with state = ops ?, requiring exactly two, and independently require one validation_state = ops ?. All existing inventory scan, ENOENT refresh, PID-file recheck and absence-confirmation ordering constraints remain in place.
+- This is checker-only; no production behavior changes. The new exact-head Process lifecycle run for THIS commit must validate the source integration contract. No local checkout or compilation is available; no firmware/TRX or hardware test is claimed.
+- Next: inspect exact-head Process lifecycle and related workflows for THIS commit. If another assertion fails, use the job log and preserve the lifecycle invariants.
+
 ## 2026-12-31 — Check VPN batch API declaration in the complete source file
 
 - Parent `main` SHA: `0a0ff2b5a82b07aa93021c22119cccda0e61f14b`; resulting commit: THIS COMMIT.
