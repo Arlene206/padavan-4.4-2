@@ -1,3 +1,11 @@
+## 2026-12-31 — Remove duplicate PPPoE-MWAN assertion that expected partial policy after probe failure
+
+- Parent main: `787f0a905c54883ab1f1f17414b445cdb42b2416`; resulting test/checkpoint commit: THIS COMMIT.
+- Exact-head PPPoE multi-WAN lifecycle run #52921333389 and WAN DHCP callback run #52921333261 both reached the new regression and all preceding checks passed, then failed in a second, older duplicate `FAIL_PPP0` scenario at the bottom of `detect_status.sh`. That duplicate still expected PPP1's address to appear in route-policy logs when PPP0's interface probe failed, contradicting the newly-required fail-closed behavior.
+- The earlier consolidated `FAIL_PPP0` regression in the same test file passed on both runs: PPP1 was probed independently, error 44 was preserved, and no private tables, selectors, routes or firewall rules were published. Removed only the obsolete duplicate failure-case and duplicate absent-PPP1 case; no production code changed.
+- The separate PPP callback identity C regression, PPPoE-MWAN lifecycle shell tests, and preceding detect-status cases passed on the failed run. Re-run exact-head Actions for THIS COMMIT; do not treat the parent failures as a production-source regression.
+- Process inventory/lifecycle #52921333260 was still in progress on `787f0a905c54883ab1f1f17414b445cdb42b2416`; predecessor checker fix #52921123950 was also pending. XY-C1 #52921333204 remained in progress on current main. No local shell test/build or hardware result is claimed.
+
 ## 2026-12-31 — Correct VIPTV stop-helper definition anchor in Process lifecycle checker
 
 - Parent `main`: `ada32085d5f402a435a9b1e801084b94ba54184b`; checker-only commit: `6e9b3967af3d13a37a9aab2fd482561c8c9a05fd`.
