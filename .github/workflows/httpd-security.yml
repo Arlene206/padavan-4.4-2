@@ -2261,8 +2261,12 @@ jobs:
           tv_start = wan.index("udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)")
           tv_end = wan.index("zcip_bound(", tv_start)
           tv_bound = wan[tv_start:tv_end]
-          assert "dhcp_lease_ipv4_is_valid(ip)" in tv_bound
-          assert "dhcp_lease_netmask_is_valid(nm)" in tv_bound
+          assert "dhcp_lease_ipv4_host_is_valid(ip, nm)" in tv_bound
+          tv_host_validation = tv_bound.index("dhcp_lease_ipv4_host_is_valid(ip, nm)")
+          assert tv_host_validation < tv_bound.index('value = getenv("staticroutes");')
+          tv_host_policy_start = policy.index("dhcp_lease_ipv4_host_is_valid(")
+          tv_host_policy_end = policy.index("\\n}", tv_host_policy_start)
+          assert "dhcp_lease_netmask_is_valid(netmask)" in policy[tv_host_policy_start:tv_host_policy_end]
           assert "dhcp_wan_route_transition_apply(" in tv_bound
           tv_rfc_read = tv_bound.index('value = getenv("staticroutes");')
           tv_rfc_validation = tv_bound.index("dhcp_lease_classless_route_list_is_valid(rt_rfc, 128U, 1)", tv_rfc_read)

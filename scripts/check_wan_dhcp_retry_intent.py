@@ -385,11 +385,14 @@ require(
 )
 man_down = function_region("man_down_internal")
 require(
-    "if (dhcp_lease_ipv4_gateway_is_valid(man_gate))" in man_down,
-    "MAN teardown validates persisted default gateway before route deletion",
+    "if (dhcp_wan_route_transition_old_gateway_is_valid(man_gate))" in man_down and
+    "wan_ipv4_legacy_literal_is_usable_unicast(man_addr)" in man_down and
+    '"192.0.2"' in TRANSITION_TEST and
+    '"0300.0000.0002.0001"' in TRANSITION_TEST,
+    "MAN teardown accepts legacy IPv4 snapshots only for safe old-route cleanup",
 )
 require(
-    "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,dhcp_wan_manual_endpoint_address_is_valid(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
+    "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,wan_ipv4_legacy_literal_is_usable_unicast(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
     in "".join(man_down.split()) and
     "preserving route metadata for retry" in man_down,
     "MAN teardown retains route metadata when its gateway/address/netmask snapshot is incomplete",

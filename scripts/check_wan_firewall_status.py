@@ -1091,10 +1091,11 @@ for gateway_case in ("192.0.2", "0300.0000.0002", "0xC0000201",
     require(gateway_case in endpoint_test,
             "strict gateway snapshot regression missing case: " + gateway_case)
 wan_down_gateway = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
-require("wan_ipv4_gateway_snapshot_status(wan_gate)" in wan_down_gateway and
+require("wan_ipv4_legacy_gateway_snapshot_cleanup_status(wan_gate)" in wan_down_gateway and
+        "wan_ipv4_legacy_literal_is_usable_unicast(wan_addr)" in wan_down_gateway and
         "refusing invalid WAN gateway snapshot" in wan_down_gateway and
         "gateway_valid = wan_gate[0]" in wan_down_gateway,
-        "WAN-down must apply the same strict gateway policy before route deletion")
+        "WAN-down must accept legacy gateway/address spellings only for safe teardown cleanup")
 for unchecked_read in (
     'get_wan_unit_value(unit,"ipaddr")',
     'get_wan_unit_value(unit,"netmask")',
