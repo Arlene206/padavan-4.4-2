@@ -220,6 +220,28 @@ void FAST_FUNC read_leases(const char *file)
 	}
 
 	{
+		struct stat st;
+		int stat_status = fstat(fd, &st);
+
+		if (stat_status != 0) {
+			int saved_errno = errno ? errno : EIO;
+
+			close(fd);
+			errno = saved_errno;
+			bb_perror_msg("cannot inspect DHCP lease file %s", file);
+			return;
+		}
+		if (!udhcp_lease_file_size_within_limit(st.st_size,
+				server_config.max_leases, sizeof(written_at),
+				sizeof(lease))) {
+			close(fd);
+			errno = EFBIG;
+			bb_error_msg("DHCP lease file exceeds configured record limit: %s", file);
+			return;
+		}
+	}
+
+	{
 		ssize_t read_count = full_read(fd, &written_at, sizeof(written_at));
 		int read_status = udhcp_lease_file_read_status(read_count,
 				sizeof(written_at));

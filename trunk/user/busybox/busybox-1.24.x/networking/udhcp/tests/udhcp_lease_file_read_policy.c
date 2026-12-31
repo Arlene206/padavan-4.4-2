@@ -40,6 +40,17 @@ test_read_errors_are_rejected(void)
 }
 
 static void
+test_file_size_is_bounded_by_the_configured_record_capacity(void)
+{
+    assert(udhcp_lease_file_size_within_limit(8, 2, 8, 32));
+    assert(udhcp_lease_file_size_within_limit(40, 2, 8, 32));
+    assert(udhcp_lease_file_size_within_limit(72, 2, 8, 32));
+    assert(!udhcp_lease_file_size_within_limit(73, 2, 8, 32));
+    assert(!udhcp_lease_file_size_within_limit(-1, 2, 8, 32));
+    assert(!udhcp_lease_file_size_within_limit(8, (size_t)-1, 8, 32));
+}
+
+static void
 test_read_open_accepts_only_regular_non_symlink_files(void)
 {
     char directory[] = "/tmp/udhcp-lease-read.XXXXXX";
@@ -92,7 +103,8 @@ main(void)
     test_complete_header_and_record();
     test_eof_is_distinct_from_truncation();
     test_read_errors_are_rejected();
+    test_file_size_is_bounded_by_the_configured_record_capacity();
     test_read_open_accepts_only_regular_non_symlink_files();
-    puts("DHCP lease file framing and safe-open policy regression: PASS");
+    puts("DHCP lease file framing, size-bound and safe-open policy regression: PASS");
     return 0;
 }

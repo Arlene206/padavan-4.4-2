@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -66,6 +67,26 @@ udhcp_lease_file_open_readonly(const char *path)
     }
 
     return fd;
+}
+
+/*
+ * The writer can serialize at most max_records records. Reject oversized
+ * input before iterating it so an untrusted/stale lease file cannot make
+ * DHCP startup spend unbounded time skipping records the writer could never
+ * have produced.
+ */
+static inline int
+udhcp_lease_file_size_within_limit(off_t file_size, size_t max_records,
+                                   size_t header_size, size_t record_size)
+{
+    size_t maximum_size;
+
+    if (file_size < 0 || record_size == 0 ||
+        max_records > ((size_t)-1 - header_size) / record_size)
+        return 0;
+
+    maximum_size = header_size + max_records * record_size;
+    return (uintmax_t)file_size <= (uintmax_t)maximum_size;
 }
 
 #endif /* UDHCP_LEASE_FILE_READ_POLICY_H */
