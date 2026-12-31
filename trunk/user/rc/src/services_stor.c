@@ -156,6 +156,7 @@ static int storage_optware_started;
 static int storage_optware_revoke_pending;
 static int storage_optware_revoke_restart_pending;
 static int storage_optware_revoke_complete;
+static int storage_optware_revoke_contained;
 static int storage_optware_revoke_group_ready;
 static pid_t storage_optware_revoke_pid = -1;
 static int storage_optware_revoke_result_fd = -1;
@@ -215,6 +216,7 @@ static int storage_optware_revoke_publish_restart(void)
  int write_status, saved_errno;
  if (!storage_optware_revoke_restart_pending) {
   storage_optware_revoke_pending=0;
+  storage_optware_revoke_contained=0;
   storage_optware_revoke_complete=0;
   storage_optware_revoke_attempts=0;
   storage_optware_revoke_retry_at=0;
@@ -236,6 +238,7 @@ static int storage_optware_revoke_publish_restart(void)
   storage_optware_revoke_restart_pending=0;
   storage_optware_revoke_pending=0;
   storage_optware_revoke_complete=0;
+  storage_optware_revoke_contained=0;
   storage_optware_revoke_attempts=0;
   storage_optware_revoke_retry_at=0;
   storage_optware_revoke_cleanup_pending=0;
@@ -476,9 +479,16 @@ static int storage_optware_revoke_finish(int result_status)
        storage_optware_revoke_cleanup_status)) {
    storage_optware_started=0;
    storage_optware_revoke_complete=1;
+   storage_optware_revoke_contained=1;
    storage_optware_revoke_retry_at=0;
    storage_optware_revoke_cleanup_status=0;
    logmessage("Storage","removable Optware service hooks stopped and worker group fully reaped after firewall authorization revocation");
+   /*
+    * The firewall refresh which queued this worker deliberately stayed
+    * UNVERIFIED. Reconcile only after the process group and stop hooks are
+    * confirmed complete; another Optware revoke group may still be pending.
+    */
+   (void)services_reconcile_protected_listener_boot_mode();
    init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
    return 0;
   }
@@ -512,6 +522,12 @@ static int storage_optware_revoke_finish(int result_status)
 
 int request_storage_optware_firewall_revoke(void)
 {
+ if(storage_optware_revoke_contained)
+  return storage_optware_revoke_listener_stop_status(1,1);
+ if(storage_optware_revoke_pending) {
+  errno=EBUSY;
+  return storage_optware_revoke_listener_stop_status(1,0);
+ }
  if(!storage_optware_revoke_pending) {
   storage_optware_revoke_restart_pending=storage_optware_started ||
     storage_optware_result_fd>=0 || storage_optware_start_ack_pending;
@@ -528,7 +544,8 @@ int request_storage_optware_firewall_revoke(void)
   logmessage("Storage","queuing deferred removable Optware stop after protected-listener authorization was revoked");
  }
  init_schedule_alarm_earliest(1U);
- return 0;
+ errno=EBUSY;
+ return storage_optware_revoke_listener_stop_status(1,0);
 }
 
 static void storage_optware_revoke_retry(void)
@@ -539,6 +556,8 @@ static void storage_optware_revoke_retry(void)
  unsigned int interruptions=0,delay;
  long now;
  if(!storage_optware_revoke_pending) return;
+ if(storage_optware_revoke_contained)
+  (void)services_reconcile_protected_listener_boot_mode();
  auth_status=services_protected_listener_start_status("removable-storage Optware services");
  if(storage_optware_revoke_cleanup_pending) {
   (void)storage_optware_revoke_finish(storage_optware_revoke_cleanup_status);

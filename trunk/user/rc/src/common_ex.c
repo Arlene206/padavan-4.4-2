@@ -37,6 +37,7 @@
 
 #include "storage_optware_start_policy.h"
 #include "storage_optware_revoke_policy.h"
+#include "storage_optware_revoke_policy.h"
 #include "hotplug_action_policy.h"
 #include "storage_rwfs_mount_policy.h"
 #include "service_start_status.h"
@@ -1433,6 +1434,7 @@ static int rwfs_optware_result_fd = -1;
 static int rwfs_optware_control_fd = -1;
 static int rwfs_optware_start_pending = 0;
 static int rwfs_optware_revoke_pending = 0;
+static int rwfs_optware_revoke_contained = 0;
 static int rwfs_optware_revoke_restart_pending = 0;
 static int rwfs_optware_revoke_worker_active = 0;
 static int rwfs_optware_revoke_worker_result = STORAGE_OPTWARE_START_CHILD_NONE;
@@ -1781,6 +1783,13 @@ retry_rwfs_optware(void)
 	long now;
 
 	/*
+	 * Revisit runtime containment after asynchronous completion. Other
+	 * protected listener groups may still be pending from the same refresh.
+	 */
+	if (rwfs_optware_revoke_contained)
+		(void)services_reconcile_protected_listener_boot_mode();
+
+	/*
 	 * Firewall revocation must run user-owned init.d stop hooks, not merely
 	 * terminate the worker that launched opt-mount.sh. PID 1 retires the old
 	 * startup worker, runs opt-revoke.sh in a fresh private worker, and only
@@ -1896,6 +1905,7 @@ retry_rwfs_optware(void)
 		rwfs_optware_revoke_worker_result = STORAGE_OPTWARE_START_CHILD_NONE;
 		rwfs_optware_revoke_retry_backoff = 0;
 		rwfs_optware_revoke_pending = 0;
+		rwfs_optware_revoke_contained = 1;
 		rwfs_optware_start_pending =
 			storage_optware_mtd_revoke_resume_allowed(
 				rwfs_optware_revoke_restart_pending, stop_status);
@@ -1906,6 +1916,7 @@ retry_rwfs_optware(void)
 			rwfs_optware_schedule_retry();
 			rwfs_optware_schedule_result_poll();
 		}
+		(void)services_reconcile_protected_listener_boot_mode();
 		return 1;
 	}
 
@@ -1974,6 +1985,7 @@ retry_rwfs_optware(void)
 		rwfs_optware_schedule_result_poll();
 		return 1;
 	}
+	rwfs_optware_revoke_contained = 0;
 	if (rwfs_optware_start_worker(0) != 0) {
 		logmessage(LOGNAME, "MTD Optware startup worker could not be relaunched; will retry");
 		rwfs_optware_schedule_retry();
@@ -2053,6 +2065,7 @@ int start_rwfs_optware(void)
 		rwfs_optware_schedule_result_poll();
 		return 0;
 	}
+	rwfs_optware_revoke_contained = 0;
 	rwfs_optware_start_pending = 1;
 	start_status = rwfs_optware_start_worker(0);
 	if (start_status != 0) {
@@ -2299,8 +2312,12 @@ stop_rwfs_optware(void)
 int
 request_rwfs_optware_firewall_revoke(void)
 {
-	if (rwfs_optware_revoke_pending)
-		return 0;
+	if (rwfs_optware_revoke_contained)
+		return storage_optware_revoke_listener_stop_status(1, 1);
+	if (rwfs_optware_revoke_pending) {
+		errno = EBUSY;
+		return storage_optware_revoke_listener_stop_status(1, 0);
+	}
 
 	rwfs_optware_revoke_restart_pending =
 		rwfs_optware_start_pending || rwfs_optware_worker_pid > 0 ||
@@ -2313,7 +2330,8 @@ request_rwfs_optware_firewall_revoke(void)
 		   "queuing deferred MTD Optware stop after protected-listener authorization was revoked");
 	rwfs_optware_schedule_retry();
 	rwfs_optware_schedule_result_poll();
-	return 0;
+	errno = EBUSY;
+	return storage_optware_revoke_listener_stop_status(1, 0);
 }
 #else
 inline int mount_rwfs_partition(void) { return 0; }

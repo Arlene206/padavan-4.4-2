@@ -249,6 +249,10 @@ jobs:
           startup_test = (root / "tests/firewall_startup_policy.c").read_text()
           lan = (root / "net_lan.c").read_text()
           net = (root / "net.c").read_text()
+          common = (root / "common_ex.c").read_text()
+          storage = (root / "services_stor.c").read_text()
+          revoke_policy = (root / "storage_optware_revoke_policy.h").read_text()
+          revoke_test = (root / "tests/storage_optware_revoke_policy.c").read_text()
 
           assert "firewall_startup_policy_protected_listeners_boot_allowed" in policy
           assert "firewall_startup_policy_protected_listeners_boot_allowed_checked" in policy
@@ -262,6 +266,30 @@ jobs:
           assert "protected_listeners_boot_mode_read_status" in services
           assert "firewall_startup_policy_stop_protected_listeners_if_denied" in policy
           assert "int services_refresh_protected_listeners_runtime_policy(" in header
+
+          assert "storage_optware_revoke_listener_stop_status" in revoke_policy
+          assert "return stop_required && !stop_complete ? EBUSY : 0;" in revoke_policy
+          assert "test_listener_stop_waits_for_async_containment" in revoke_test
+          for source, signature, contained in (
+              (common, "request_rwfs_optware_firewall_revoke(void)", "rwfs_optware_revoke_contained"),
+              (storage, "request_storage_optware_firewall_revoke(void)", "storage_optware_revoke_contained"),
+          ):
+              request = source.split(signature, 1)[1].split("\n}", 1)[0]
+              assert contained in request
+              assert "storage_optware_revoke_listener_stop_status" in request
+          rwfs_retry = common.split("retry_rwfs_optware(void)", 1)[1].split("\n}", 1)[0]
+          assert "rwfs_optware_revoke_contained = 1;" in rwfs_retry
+          assert "services_reconcile_protected_listener_boot_mode();" in rwfs_retry
+          assert "rwfs_optware_revoke_contained = 0;" in common
+          storage_finish = storage.split(
+              "static int storage_optware_revoke_finish(int result_status)", 1
+          )[1].split("\n}", 1)[0]
+          assert "storage_optware_revoke_contained=1;" in storage_finish
+          assert "services_reconcile_protected_listener_boot_mode();" in storage_finish
+          storage_retry = storage.split(
+              "static void storage_optware_revoke_retry(void)", 1
+          )[1].split("\n}", 1)[0]
+          assert "if(storage_optware_revoke_contained)" in storage_retry
 
           runtime_refresh = services.split(
               "services_refresh_protected_listeners_runtime_policy(", 1

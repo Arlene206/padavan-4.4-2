@@ -1,8 +1,23 @@
 #ifndef PADAVAN_STORAGE_OPTWARE_REVOKE_POLICY_H
 #define PADAVAN_STORAGE_OPTWARE_REVOKE_POLICY_H
+
+#include <errno.h>
 #define STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS 30U
 #define STORAGE_OPTWARE_REVOKE_RETRY_SECONDS 5U
 #define STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS 3U
+
+/*
+ * Firewall startup may proceed only after asynchronous Optware revocation
+ * has finished its hooks and retired the complete private worker group.
+ * Accepting a deferred-work request is not proof of containment.
+ */
+static inline int
+storage_optware_revoke_listener_stop_status(int stop_required,
+                                            int stop_complete)
+{
+	return stop_required && !stop_complete ? EBUSY : 0;
+}
+
 static inline int storage_optware_revoke_start_allowed(int revoke_pending,int active,int complete,unsigned int attempts,long now,long retry_at)
 {
  if (!revoke_pending || active || complete || attempts >= STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) return 0;

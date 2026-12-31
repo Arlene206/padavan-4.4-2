@@ -1,7 +1,391 @@
-## 2026-12-31 — Keep PID 1 responsive during synchronous recovery-shell wait
 
-- Parent `d4ba780da07dfa62c49dc5e01a055619dcb9fb5a`; focused production fix plus two deterministic host regressions and source-contract coverage.
-- When SIGCHLD masking fails before launching PID 1's interactive recovery shell, `run_shell()` uses synchronous child wait. Its interrupted-backoff fallback switched to blocking `waitpid()`; because it retried EINTR without inspecting queued ordinary signal state, SIGUSR1 notifications and SIGALRM deferred work could remain pending until a long-lived shell exited.
-- Added `queued_work_pending_fn` to `pid1_sync_child_wait_ops`; production callback checks `usr1_pending`, `alarm_pending`, `reap_pending`, and `console_shell_reaped`. A pending event schedules the normal-context child drain and returns EINTR to the PID1 event loop. Shutdown priority and no-event blocking EINTR retry semantics are unchanged.
-- Added regressions for queued work during failed backoff and during an EINTR from blocking waitpid. Extended `scripts/check_pid1_signal_contract.py` to assert callback integration and both cases. Exact-head PID1 Actions are pending after this commit; no local C test is claimed.
-- Unrelated exact-source firmware Actions remain pending: XY-C1 #52937428667 on `d4ba...` (Build in progress); DBDC #52937046956 on `2402...` (MT7915 full build/TRX/artifact PASS, MT7615 build still in progress). WAN route #52937428778 and AI handoff #52937428649 on `d4ba...` PASS.
+## 2026-12-31 — Require completed Optware process-group revocation before firewall containment succeeds
+
+- Parent `38a54bfce03b35870cff45fb7d7dddb77d10bbcd`; focused C lifecycle change plus sanitizer policy regression and source-contract integration.
+- Both `request_rwfs_optware_firewall_revoke()` and `request_storage_optware_firewall_revoke()` only queued PID1 work but returned zero. The firewall policy treats zero from every stop hook as proof that protected listeners are contained, so a refresh could leave `UNVERIFIED` and mark the router/AP runtime state contained before `opt-revoke.sh` finished or its process group was gone.
+- Both callbacks now return `EBUSY` until stop hooks have succeeded and the private worker group is fully retired. Completion latches prevent duplicate revocation while an authorized deferred restart is pending; latches clear only when the authorization gate allows restart. PID1 retry/completion paths re-run protected-listener reconciliation so the runtime state can leave `UNVERIFIED` only after all containment groups finish.
+- Added `storage_optware_revoke_listener_stop_status()` with sanitizer assertions for inactive, queued/incomplete and completed work. The firewall-startup workflow now checks both callback implementations, their completion latches and the reconciliation edges. Exact-head Actions for this commit are pending; no local test run is claimed.
+- Also restored the full `dev_log.md` archive from parent `d4ba780da07dfa62c49dc5e01a055619dcb9fb5a` after exact-head AI handoff #52938631634 failed on `38a54bf...`: the previous commit's handoff write accidentally omitted the previous log contents. Restored 48 historical records and added the two newest continuation records; exact-head AI handoff must pass.
+
+## 2026-12-31 — Yield PID 1 synchronous recovery-shell wait to queued work
+
+- Parent `d4ba780da07dfa62c49dc5e01a055619dcb9fb5a`; commit `38a54bfce03b35870cff45fb7d7dddb77d10bbcd` added queued-work awareness to the synchronous PID1 child-wait fallback, with regressions for events during backoff and interrupted blocking waitpid. PID1 emergency-wait #52938631594, mdev security #52938631682, notification queue #52938631840, process lifecycle #52938631591 and USB storage #52938631665 passed on that SHA.
+- AI handoff #52938631634 failed because that commit's `dev_log.md` update accidentally overwrote the 376-line historic log archive with one new record. This correction restores the parent archive and explicitly preserves all previous entries.
+- XY-C1 #52938631686 and Wireless DBDC #52938631527 were still in progress on `38a54bf...`; verify both complete Build/TRX/artifact paths before claiming target firmware validation.
+
+## 2026-12-31 — Correct checked-NVRAM linkage checker newline escapes
+
+- Parent `2402b8fbeb69e5977b280a65dbd11b24c4f67dee`; atomic validation/handoff/log correction: THIS COMMIT.
+- WAN route #52937047599 failed only at the newly added cross-translation-unit linkage source contract. The checker had `\\n` Python escapes, which search for a literal backslash followed by `n` rather than the source's actual newline. Changed them to `\n` escapes. Earlier C policy tests and the complete PPPoE-MWAN shell lifecycle regression passed before the checker failed.
+- No production source behavior changed. Exact-parent WAN DHCP callback #52937047106 and AI handoff #52937047286 passed; XY-C1 #52937047735 and Wireless DBDC #52937046956 remained in progress. Exact-head WAN-route and documentation Actions must rerun this correction; the parent target builds must be polled separately.
+## 2026-12-31 — Export checked NVRAM matcher for PPP WAN route restore
+
+- Parent `1be428c3272d38c66cd371eb8a0a0bb30cc84194`; atomic C linkage/header/source-contract/handoff/log commit: THIS COMMIT.
+- The PPPoE-MWAN teardown guard added in `6121976fc103d2660ebd6e8f71f692237c505e95` called `get_nvram_match_checked_status()` from `net_ppp.c`, but the sole implementation in `net_wan.c` had internal `static` linkage and no declaration in `rc.h`. Exact-source MIPS link failed in XY-C1 #52934048603 and both Wireless DBDC board jobs in #52934048648 with an undefined reference.
+- Removed `static` from the one implementation and published its prototype in `rc.h`; the PPPoE-MWAN source checker now enforces the cross-translation-unit declaration/linkage contract. No runtime policy semantics changed.
+- The parent WAN-route test #52934323759 passed; parent XY-C1 #52934323747 was host-only because Build/TRX/artifact steps were skipped. Exact-head Actions for THIS COMMIT must prove the exported symbol links in XY-C1 and both DBDC builds. No local tests, firmware/TRX artifacts, or hardware results are claimed.
+## 2026-12-31 — Make PPPoE-MWAN caller checker phase-aware
+
+- Parent `a8246e00a5ea6b70aabe6c433af4201c120f12ad`; atomic Python source-contract + handoff/log correction.
+- Exact-head `a8246e00a5ea6b70aabe6c433af4201c120f12ad`: PPPoE lifecycle and WAN DHCP callback both passed. WAN-route failed only because `scripts/check_pppoe_mwan_status.py::check_caller()` still searched for `else if (pppoemwan_enabled)` in WAN-down after the route-safety fix had intentionally changed that branch to `if (pppoemwan_status == 0 && pppoemwan_enabled)`.
+- Updated the shared checker helper to accept the exact branch form for each phase. WAN-up still requires `else if (pppoemwan_enabled)`; WAN-down requires the status-gated checked snapshot. No production C or shell behavior changed.
+- XY-C1 firmware run #52933661013 remained in progress at last poll. Validate exact-head Actions for this commit; no local tests or firmware/router output are claimed.
+## 2026-12-31 — Capture all logger diagnostics in a separate test transcript
+
+- Parent `3271f26802a176f67b75ad6361e80db7586104d7`; atomic regression-test correction.
+- The prior `$LOGGER_LOG` change filtered logger calls to only the recovery-guard failure message. CI then reached the independent foreign-lock timeout regression and failed because that test still searched `$LOG` for the logger message `timed out after 30s waiting for active or unverifiable lock`.
+- Updated the fake logger to capture all logger messages in `$LOGGER_LOG`; moved the lock-timeout diagnostic assertion there as well. `$LOG` now contains only fake network command invocations, so the no-network-command assertion remains precise while both logger diagnostics are testable.
+- No production source changed. Exact-head Actions for this commit must run the full detector suite and WAN-route/DHCP source checks.
+## 2026-12-31 — Isolate stale-lock EXIT diagnostics and remove duplicate WAN-down checker assertion
+
+- Parent `fa2beb8f6d346029d52aa564814e2fbb99fae773`; atomic shell-test + Python-checker + handoff/log correction.
+- PPPoE lifecycle test logs on the previous head showed the interrupted stale-lock recovery assertion itself passed, but the following foreign-lock contention test failed with `commands ran without acquiring the shared lock`. Root cause: a new logger mock appended all logger messages to `$LOG`, which is the fake `ip`/`iptables` command transcript. Added `$LOGGER_LOG`; logger mock records only the recovery-guard cleanup diagnostic there, and the test checks that file. Existing command assertions continue to use an uncontaminated `$LOG`.
+- WAN-route CI failed at a second, redundant `require()` in `check_wan_detect_wan_status.py`. Removed that stale duplicate block; the earlier post-down hook-order contract and the preceding MWAN snapshot/order contract remain intact.
+- No production source changed. No local test execution is claimed; exact-head PPPoE lifecycle and WAN-route Actions must validate this commit.
+## 2026-12-31 — Correct stale-lock signal fixture newline
+
+- Parent `1431cfe60d2ab63c187b67763f0bf24e5027af66`; test fixture correction only.
+- Fixed the stale owner record's `printf` format to contain one backslash-newline escape. The earlier double-escaped format would have written a literal `\n` token as an extra owner-record field, so the lock parser would classify the record as unverifiable and never enter stale-owner reclamation.
+- The EXIT-trap test now creates a genuine dead-owner record before injecting SIGTERM and the simulated recovery-guard `rmdir` failure. Exact-head Actions must execute it.
+## 2026-12-31 — Report stale-lock recovery guard cleanup failure from EXIT trap
+
+- Parent `4d142487047796007edbf98f23e296f504a0921a`; atomic detect.sh/test/checker/handoff change.
+- `mwan_exit()` attempted to remove an owned `$LOCKFILE.recovery` directory but silently ignored `rmdir` failure. If a signal interrupts `mwan_lock_reap_stale()` after the stale owner record is removed but before the normal guard release, the EXIT trap can leave the recovery directory behind and future stale-lock recovery will be blocked without a diagnostic.
+- EXIT cleanup now logs the failed guard path and converts a zero exit status to failure. Added a signal-injection test with mocked `rm`/`rmdir` and captured logger output, plus a source-checker assertion. The test deliberately leaves the simulated failed guard in place until fixture reset.
+- No local shell run was possible through the GitHub connector. Exact-head Actions for THIS COMMIT must execute the regression.
+## 2026-12-31 — Fix stale WAN-down checker variable references
+
+- Parent `729d4a98efaa6cb0490565371401f634a7118230`; atomic Python checker/handoff follow-up.
+- WAN-route run #52932094042 got past the revised early checked-read assertion but then raised `NameError` in the subsequent post-down ordering contract, which still referenced the removed `later_mwan_*` identifiers. Updated the assertion to use `mwan_read`, `mwan_error`, `mwan_error_merge`, `mwan_enabled`, and `mwan_eval` and to preserve post-down hook → detector → return ordering.
+- No production C change. Re-run exact-head WAN-route Actions for this commit.
+## 2026-12-31 — Align WAN-down status checker with pre-teardown PPPoE-MWAN snapshot
+
+- Parent `816847fa5af54e3c57c3288e1ebf518a4398ccee`; atomic checker/workflow/handoff update.
+- Exact-head WAN route #52931793879 failed at `scripts/check_wan_detect_wan_status.py`: the checker expected a second checked `pppoemwan_enable` read after the WAN post-down hook. The production fix deliberately moved the sole checked read earlier, before legacy default-route deletion, to prevent teardown from removing a shared PPPoE-MWAN multipath route. The checker now asserts checked-read/error handling before route deletion while retaining detector reconciliation after the post-down hook.
+- Corrected the embedded kernel source literal to match actual Linux 4.4 `fib_nh_match()` (`cfg->fc_gw == fi->fib_nh->nh_gw`). The old double-space assertion was a test-contract typo. No production runtime code changed.
+- Exact-head current Actions must confirm the checker sequence and the newly corrected kernel source assertion.
+## 2026-12-31 — Update WAN PPPoE-MWAN checked-read source contract
+
+- Parent `919dc4b0d21605512baafb02467984757c8dc3e3`; atomic checker/handoff correction.
+- Exact-head WAN-route workflow #52931566475 failed at `scripts/check_wan_dns_read_status.py`: it asserted the old `else if (pppoemwan_enabled)` branch for both WAN-up and WAN-down. The production change intentionally uses `if (pppoemwan_status == 0 && pppoemwan_enabled)` for WAN-down after moving the one checked read ahead of the legacy route-delete decision. WAN-up remains unchanged.
+- Split the expected branch form by event phase and preserved assertions for checked read, status propagation, detector invocation and ordering. The failure was a stale source contract; it was not a C build/test failure. Exact-head Actions for THIS COMMIT must validate the updated checker and multipath kernel contract.
+## 2026-12-31 — Initialize PPPoE-MWAN read output before fail-closed route decision
+
+- Parent `45e3b23d1f10af00f21d7fec09cb68132fe8c794`; atomic C declaration/source-contract/handoff follow-up.
+- The multipath-safe policy gates `pppoemwan_enabled` on the checked read status. Initialized the output variable anyway so the inline policy helper never evaluates an indeterminate C value on an NVRAM read error.
+- Added a workflow source assertion for the initialization. Exact-head WAN route run #52931566475 was still in progress on the parent commit; check both that run and this follow-up commit's Actions. No local test or firmware/router result is claimed.
+## 2026-12-31 — Preserve PPPoE-MWAN multipath default during peer teardown
+
+- Parent `d028af720d204188a043d8e81e0ff31eba1706ea`; atomic net_wan/policy/unit-test/CI-contract/handoff commit: THIS COMMIT.
+- Confirmed a destructive interaction with this repository's Linux 4.4 kernel: `route_del()` uses `SIOCDELRT` with gateway and output device. The ioctl fills `fc_oif/fc_gw`; `fib_nh_match()` tests only the first nexthop in a multipath `fib_info`; `fib_table_delete()` removes the entire route alias. A down callback for the first PPP peer can delete the shared default for every peer before PPPoE-MWAN reconciliation.
+- Guarded the legacy per-interface delete in `wan_down_internal()`: take one checked `pppoemwan_enable` snapshot before route teardown; skip the ioctl for PPP links when PPPoE-MWAN is enabled or its mode is unknown. `detect.sh` subsequently replaces the default with the remaining active PPP peers. Non-PPP and ordinary non-MWAN PPP cleanup retain the old path.
+- Added a GNU89 host policy regression for the decision matrix and expanded WAN-route Actions to pin the ioctl/nexthop/fib-alias semantics, NETDEV_DOWN dead-hop handling and detector replace operation.
+- No local compile/runtime or router result is claimed. Exact-head Actions for THIS COMMIT must validate the policy and embedded source contract.
+## 2026-12-31 — Remove second set of duplicated PPPoE-MWAN detector cases
+
+- Parent `ab0d9ebb2c80eb266346e9c5d0c09f86420a71b3`; atomic test/handoff/log cleanup: THIS COMMIT.
+- After removing the exact duplicate 140-line tail in the prior commit, the detector test still contained a 71-line repeated region (original lines 535–605). Its three exact test sequences duplicated earlier ranges: 36 lines of idempotence/peer-down and cleanup snapshot cases, 26 lines of rule/table cleanup-retry cases, and 6 lines of generic route/firewall failure cases.
+- Removed that repeated region; the retained sparse-peer regression, normal idempotence/peer-down tests and all cleanup failure/retry cases remain once. Verified the PPPoE lifecycle workflow includes and executes `detect_status.sh`; the existing checker still enforces one static-client missing-peer fixture and correct grep assertion.
+- Parent `ab0d9ebb2c80eb266346e9c5d0c09f86420a71b3` Actions were mostly queued/in progress; see handoff. No local shell or firmware/router result is claimed.
+
+## 2026-12-31 — Remove exact duplicate PPPoE-MWAN detector regression block
+
+- Parent `442d642ac195777e4e52471ebcd1ae3a25c2f601`; atomic test/checker/handoff cleanup: THIS COMMIT.
+- Detected two copies of the same 140-line region in `trunk/user/pppoe/tests/detect_status.sh`: lines 606–745 were byte-for-byte identical to lines 390–529. The duplicate repeated the same lock recovery, policy rollback, peer-down and static-client-unavailable cases, including the same output marker.
+- Removed only the second exact copy. Tightened `scripts/check_pppoe_mwan_status.py` to require exactly one retained static-client-unavailable case and one correctly quoted negative grep assertion.
+- Parent exact-head PPPoE #52930210285, WAN route #52930210282, WAN DHCP #52930210329, WAN interface teardown #52930210322, Process #52930210351, IPv6 #52930210345, HTTPD #52930210321, AI handoff #52930210296, 802.1x #52930210443 and all triggered MiniUPnP suites passed. XY-C1 #52930210357 was still in progress at last poll; verify current commit's Actions independently.
+- No production source changed; no local shell or firmware/router result is claimed.
+
+## 2026-12-30 — Cover password line injection in PPPoE-MWAN preflight
+
+- Parent `4908988119828d02c859ac78d78df54d3eb6994d`; atomic lifecycle-test/checker/log/handoff commit: THIS COMMIT.
+- The helper already applies the same safe-quoting validation to PPP username and password before the preflight-only return. Existing regression coverage explicitly injected a newline into the username but did not independently exercise the password input.
+- Added a separate password newline-injection case with a pre-existing macvlan and `options.wan7` file. Read-only preflight must return the configuration error while preserving both. The source checker requires the new PASS marker.
+- No production runtime behavior changed. Exact-head PPPoE, WAN-route, WAN teardown, IPv6, HTTPD, VPN and XY-C1 Actions must validate the added case; no full firmware/TRX or hardware result is claimed.
+
+## 2026-12-31 — Reject exhausted PPP callback generation before stopping WAN sessions
+
+- Parent `ac711eae8fe75c763335c0544525e2e6d677b40f`; atomic production/test/source-checker/workflow/handoff commit: THIS COMMIT.
+- Found an overflow edge in the previous callback-state preflight: a valid state file at `ULONG_MAX` passed directory/lock/read checks, but `ppp_wan_session_generation_change()` cannot increment it. The overflow was therefore discovered only after the old PPPD/L2TP session had been stopped.
+- Extended preflight to call `ppp_callback_generation_next()` while holding the callback-state lock. If generation is exhausted, it preserves `ERANGE`, releases the lock and returns before teardown; successful preflight still only reads and unlocks, with no publish.
+- Added a `ULONG_MAX` / `ERANGE` regression to the existing callback-state C fixture, a source-contract assertion in `check_pppoe_mwan_status.py`, and the corresponding assertion in the WAN DHCP workflow's embedded checker. The workflow already compiles and executes the C fixture.
+- Parent exact-head PPPoE lifecycle #52929721548, WAN route #52929721546, WAN DHCP #52929721629, Process inventory #52929721754, AI handoff #52929721617, HTTPD #52929721522, all listed MiniUPnP and 802.1x runs passed. XY-C1 #52929721619 was still in progress at last poll. This commit requires exact-head Actions verification; no local test or firmware result is claimed.
+
+## 2026-12-31 — Fix false-positive PPPoE-MWAN static-client regression assertion
+
+- Parent `ba2bd4195ea624c3c4f8c2819f6c11019ec5c627`; atomic test + source-contract + handoff/log commit: THIS COMMIT.
+- Investigation of recurring `grep: client: No such file or directory` warnings found a malformed second static-client negative grep in `trunk/user/pppoe/tests/detect_status.sh`. Shell quoting split the human-readable failure message into grep path arguments; `! grep-error` then passed the assertion, creating a false negative.
+- Repaired the post-all-peers-down fixture to use the exact valid fixed-string tab-delimited check as the first fixture. Kept both fixtures. Tightened `scripts/check_pppoe_mwan_status.py` to require two PASS markers and two identical valid grep commands. Confirmed WAN-route workflow already path-filters and executes this script.
+- Parent exact-head WAN route #52929352887 and the listed PPP/IPv6/Process/HTTPD/VPN/MiniUPnP/802.1x suites passed. NVRAM transaction, Process inventory sub-run, XY-C1 and Wireless DBDC were still running at last poll; verify the final state for this commit. No production code changed and no local test or firmware result is claimed.
+
+## 2026-12-31 — Preflight PPP callback-state access before stopping WAN sessions
+
+- Parent `958287593544a3e1bc80da1af4f847f66ac5e185`; atomic production/test/checker/workflow/handoff commit: THIS COMMIT.
+- Review found that `launch_wan_pppd_locked()` stopped the existing L2TP transport or the multi-WAN PPPD set before trying to acquire/read the PPP callback-state lock and generation file. The lock helper also creates/validates `/tmp/ppp`; a malformed or inaccessible directory/lock/state file could therefore cause startup failure after the working WAN had already been stopped.
+- Added `ppp_wan_session_state_preflight()`, which acquires and releases the same state lock and reads the existing generation without incrementing/publishing it. The launcher now requires this preflight before either L2TP or PPPD stop.
+- Extended the PPP options-file unit regression for regular-file and symlink directory rejection; added the test to WAN-route Actions and source contract ordering assertions. The exact-head source checker ensures the preflight does not publish a generation and precedes both teardown branches.
+- No local compile/runtime result is claimed; exact-head Actions for THIS COMMIT must validate GNU89/ASan/UBSan helper coverage and source ordering. Firmware L3 and router L4 remain unverified.
+
+## 2026-12-30 — Cover VLAN and parent-MAC preflight preservation
+
+- Parent `8577dd04902639533f80a8996eca372e1431bd5b`; atomic PPPoE test/source-contract/log/handoff commit: THIS COMMIT.
+- The read-only helper already validates the VLAN selector range and reads/formats the selected parent-interface MAC before returning to RC, but regression coverage only asserted peer-count and credential failures. Added explicit preflight cases for malformed VLAN ID and a missing parent MAC while a prior macvlan and options file are present; both must fail without network commands or deleting the old state.
+- Extended `check_pppoe_mwan_status.py` to require both test markers, ensuring the preflight preservation checks cannot silently disappear.
+- Parent exact-head `8577dd04902639533f80a8996eca372e1431bd5b`: PPPoE lifecycle PASS, while WAN route and XY-C1 had failed only because the detector expected the superseded checked-NVRAM test label. That label contract was corrected in `8577dd04902639533f80a8996eca372e1431bd5b`; this test commit triggers the PPPoE, WAN-route and XY-C1 validation paths again.
+- No production runtime behavior changed in this slice; firmware/TRX and hardware results are not claimed.
+
+## 2026-12-30 — Align WAN-route detector with expanded PPPoE preflight regression
+
+- Parent `c1213ca82228676fc805a0c42cf6c107db42f503`; atomic source-checker/log/handoff commit: THIS COMMIT.
+- Exact-head PPPoE multi-WAN lifecycle, WAN DHCP callback, WAN interface teardown, IPv6 service-type, Process lifecycle, AI handoff, and triggered MiniUPnP/802.1x workflows passed on `c1213ca82228676fc805a0c42cf6c107db42f503`. WAN route failed only in `scripts/check_pppoe_mwan_status.py`: it still required the old test output label from before the NVRAM-failure helper was expanded to exercise both preflight and normal startup while preserving prior sessions.
+- Updated that source-contract assertion to require the current test label, `PPPoE-MWAN preflight and startup checked NVRAM failures preserve prior sessions and fail closed: PASS`. The shell suite itself completed all test cases successfully on the parent.
+- XY-C1 firmware validation `52928714201` was still in progress at last poll; no TRX/build success is claimed until its final conclusion is checked.
+- No production C or shell runtime behavior changed.
+
+## 2026-12-31 — Remove orphaned duplicate PPPoE-MWAN lifecycle test tail
+
+- Parent `bb007d8df9895bdfa0121dee479097e1d5eab42c`; atomic shell-test + handoff/log correction: THIS COMMIT.
+- Exact-head push Actions for parent `bb007d8df9895bdfa0121dee479097e1d5eab42c` had six failing jobs, all blocked by the same malformed trailing duplicate in `trunk/user/pppoe/tests/mwan_lifecycle.sh`: Bash reported an unmatched single quote at EOF (line 498). The earlier repaired username-preflight case already existed correctly at lines 378–386; the entire duplicate tail from its orphaned `invalid\\nplugin bad'` fragment through EOF was redundant.
+- Removed only that duplicate tail. This leaves one copy of the invalid-count, unsafe-credential, VLAN, sync identity, symlink and non-regular credential cleanup cases; no production code changed.
+- Parent AI handoff #52928185595, Process inventory #52928185497, 802.1x and all triggered MiniUPnP jobs passed. WAN teardown #52928185576, WAN DHCP #52928185551, PPPoE #52928185465, IPv6 #52928185479, WAN route #52928185440 and XY-C1 #52928185475 all failed at the shared shell EOF; XY-C1 Build/TRX/artifact remained skipped. Run exact-head Actions for THIS COMMIT. No local shell suite, firmware/TRX or router test is claimed.
+
+## 2026-12-31 — Repair malformed preflight regression insertion
+
+- Parent `673a8c8237cad70108beab8f985a968f04e7c1ce`; atomic shell-test and handoff correction: THIS COMMIT.
+- Exact-head WAN interface teardown run `52928020303` executed all eight checked-NVRAM preflight failure cases successfully and passed the new invalid peer-count preflight case. It then failed because the preceding test-edit operation had spliced the line-injected-username case into the middle of the existing normal invalid-count test, leaving `export TEST_USER=[ ...` and causing Bash to report invalid identifiers.
+- Rebuilt that test section as three independent cases: invalid peer count in read-only preflight with old session preservation, line-injected username in read-only preflight with old session preservation, and the original normal-start invalid peer-count regression. No production source changed.
+- Other exact-head `673a8c8` workflows were queued/in progress at last poll; recheck PPPoE, WAN route, IPv6, HTTPD, VPN and XY-C1 after this test-only correction. No firmware/TRX or router validation is claimed.
+
+## 2026-12-31 — Validate PPPoE-MWAN configuration before stopping old sessions
+
+- Parent `3d1cec0da93eb0b0164101481f7203d881369e38`; atomic shell/C-contract/test/log/handoff commit: THIS COMMIT.
+- End-to-end review found the read-only `--preflight` mode validated only command presence and PPPD. The eight checked multi-WAN NVRAM settings (sync, peer count, VLAN selectors, credentials, MTU/MRU), credential quoting, and parent-interface MAC validation still occurred only in the normal helper invocation after RC had stopped old PPPD and advanced callback generation. Those failures could strand a working WAN.
+- Moved the preflight-only exit after all eight checked reads, value validation, username/password quoting checks, MTU/MRU normalization and parent MAC read/format validation. It remains before the deferred `/tmp/ppp` requirement and before interface/options cleanup, interface creation, file publication or PPPD launch.
+- Each of the eight injected checked-read failures is tested through preflight while preserving an existing macvlan and PPP options file, then again through normal startup. Added invalid peer-count and line-injected username preservation cases; clean-boot still proves `/tmp/ppp` need not exist. Source checker enforces config validation < early exit < directory check < cleanup.
+- Parent `3d1cec0da93eb0b0164101481f7203d881369e38`: PPPoE multi-WAN lifecycle and WAN route passed; XY-C1 cross-build had passed the PPPoE-MWAN lifecycle step and remained in progress at last poll. Recheck exact-head runs. No full TRX or router hardware result is claimed.
+
+## 2026-12-31 — Make PPPoE test reset recreate its private fixture directory
+
+- Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`; atomic lifecycle-test/log/handoff commit: THIS COMMIT.
+- The XY-C1 cross-build Actions log on `df7e5de` reported a later fixture write to `$OPTIONS/options.wan7` while the directory was absent. The test reset helper removed files but assumed the directory still existed; clean-boot preflight intentionally removes it. Every `reset` now recreates the ordinary fixture directory before clearing files. The clean-boot case still removes it after reset and verifies the read-only preflight neither requires nor creates it.
+- No production source changed. Parent `913251b54d1b0dadcc3788ed655350bc7b2d2511`: HTTPD Authentication/Security PASS and AI handoff PASS; WAN route and XY-C1 were in progress at last poll; the completed MiniUPnP jobs and workflow-size guard passed.
+- No firmware/TRX or router hardware success is claimed; the XY-C1 failure was in the host lifecycle test fixture before firmware cross-build completion.
+
+## 2026-12-31 — Anchor HTTPD's WAN/L2TP contract after options publication
+
+- Parent `main`: `df3ca93c81bc394d83992aef46590e75a64e04c0`; atomic workflow-checker correction: THIS COMMIT.
+- Exact-head HTTPD security run `52926857262` failed in its embedded Python source-contract step. It selected `launch_phase` from the first `errno = 0;` inside the newly added read-only PPPoE dependency preflight, causing its `l2tp_start` parser to inspect the earlier L2TP stop branch instead of the later daemon launch branch.
+- Anchor `launch_phase` after `ppp_options_file_finish(fp, options)`, then select the following L2TP branch. This retains assertions that ownership markers are published before xl2tpd launch and remains stable when new preflight guards add earlier errno resets.
+- No production C behavior changed. The exact-head WAN route contract correction from `df3ca93c81bc394d83992aef46590e75a64e04c0` is still in progress; AI handoff on this parent is PASS. No firmware/TRX/hardware result is claimed.
+
+## 2026-12-31 — Anchor multi-WAN rollback contract to the actual launch result
+
+- Parent `main`: `c5ebcbd259222a15b40c30fea7622d7071b3841a`; atomic source-checker correction: THIS COMMIT.
+- Exact-head WAN route run `52926431608` passed the shell lifecycle regressions and all earlier C policy tests, then failed in `check_pppoe_mwan_status.py`: its first `if (launch_status != 0)` is now the new read-only dependency-preflight guard, not the later multi-WAN daemon launch failure branch.
+- Anchor the rollback-order contract at the actual `mwan.sh` invocation carrying `callback_generation_text`, and search for the subsequent launch-result branch. This keeps the checker focused on partial daemon-start rollback and avoids confusing the pre-teardown guard with launch rollback.
+- The clean-boot regression and missing-applet preservation tests both passed in the WAN route log; the PPPoE-MWAN and IPv6 service-type workflows on `df7e5de` also passed. The exact-head AI handoff run on `c5ebcbd` passed after the part-098 rolling log archive.
+- No production C/shell behavior changed. Full firmware/TRX and router hardware validation remain unclaimed.
+
+## 2026-12-31 — Rotate the development log (part-098)
+
+- The AI handoff Actions check on `df7e5de97028af4cd1096d66860defe7a9c2e5ab` caught root `dev_log.md` at 121 dated records; the repository contract requires archiving batches of 100 and keeping the newest records in the root.
+- Preserved the oldest 100 complete records without editing their content in `docs/dev-log/2026/12/part-098.md`, chronological order; Git blob `6a623f5e6bed6593b2ce24646472fbcecf0a46fc` (119039 UTF-8 bytes). The 21 newest existing records remain in `dev_log.md`.
+- This maintenance commit restores the root-window invariant; it does not change product code. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen.
+
+## 2026-12-31 — Restore shell test fixture after clean-boot case
+
+- Parent `main`: `a2c7a2aa2f3582caf635a8c34a5f0cc887644a81`; atomic test-fixture correction: THIS COMMIT.
+- Exact-head PPPoE-MWAN and WAN-interface-teardown runs showed the new clean-boot preflight case itself passed, but the test harness then attempted to write the next case's options fixture after the intentionally removed `$OPTIONS` directory had not been restored. Restore the directory only after all clean-boot assertions have confirmed preflight did not create it.
+- No production source changed. The separate PPPoE and WAN-teardown Actions should be rechecked on this commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+
+## 2026-12-31 — Keep clean-boot dependency preflight independent of /tmp/ppp
+
+- Parent `main`: `229f9f87dc0cd4604d0e1c905344f38353b4c261`; atomic shell/C/test/source-checker/handoff correction: THIS COMMIT.
+- Lifecycle ordering review found `ppp_options_directory_ready("/tmp/ppp")` is called by RC only after the old-session stop and callback-generation update. The preceding shell preflight therefore must not require this directory, which may not exist on a clean boot.
+- Moved the private-directory guard behind the `--preflight` early exit. Dependency-only mode checks required PATH applets and absolute PPPD only; ordinary startup still validates the private directory before NVRAM/reconciliation. Added a clean-boot regression that removes the test PPP directory and requires preflight to succeed without recreating it or causing side effects.
+- Moved C's shell dependency invocation after both regular-executable checks (`/usr/sbin/pppd` and `/usr/bin/mwan.sh`) while keeping it before process stop and callback fencing. Updated source contracts for this complete order.
+- Parent `229f9f87dc0cd4604d0e1c905344f38353b4c261` CI exposed the over-escaped printf fixture and a stale VPN source-order offset; both were corrected in `229f9f87dc0cd4604d0e1c905344f38353b4c261`. This clean-boot case still requires exact-head Actions verification.
+- No local full shell harness, firmware build, TRX artifact or router validation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+
+## 2026-12-31 — Correct CI regressions for read-only PPPoE-MWAN preflight
+
+- Parent `main`: `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1`; atomic test/source-checker correction: THIS COMMIT.
+- Exact-head Actions exposed two related integration issues. The new shell test wrote literal `\\n` because its fixture format string was over-escaped, so the test falsely reported the preserved options file changed. Corrected both fixture format strings to emit ordinary newlines.
+- The new RC preflight inserted an earlier `if (launch_status != 0)` in `launch_wan_pppd_locked`; `check_vpn_server_lifecycle.py` still selected the first such condition when checking the later xl2tpd launch rollback. Its source-order lookup now starts after `safe_start_xl2tpd_locked()`, so it validates the actual daemon-launch failure path instead of the earlier PPPoE dependency preflight.
+- Parent `df091c8d0cc2949ec44d0f62f4af7c26da2a6aa1` Actions failures: PPPoE multi-WAN lifecycle (#52925917822) and IPv6 service-type checked-read (#52925917896) both stopped at the same shell regression assertion; VPN server lifecycle (#52925917826) failed the stale source-order checker. No production compile/runtime failure was reported in those logs. This correction's exact-head runs are still pending.
+- No local execution of the full test harness is claimed. The correction is limited to the two test format strings and the source-checker search anchor.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+
+## 2026-12-31 — Preflight PPPoE-MWAN applets before stopping the active WAN
+
+- Parent `main`: `4fe919fe17e24606acc7c802e1b215cb29507dc3`; atomic shell/C/test/checker/log/handoff commit: THIS COMMIT.
+- The C caller validates both executable paths, but the shell orchestrator itself discovered missing PATH applets only after RC had stopped the old PPPD set. A damaged image missing `nvram`, `ip`, `ifconfig`, `awk`, or another required command could still strand the WAN.
+- Added RC-only `--preflight` mode to `mwan.sh`. It checks the required applet set, absolute PPPD path and private `/tmp/ppp` directory, then exits without checked NVRAM reads, interface changes, launches, or credential cleanup. RC runs it before stopping PPPD or advancing callback generation; ordinary launch repeats full validation.
+- Shell regressions assert successful preflight has no side effects and missing `nvram` returns 127 while preserving an old macvlan and its options file. Source checker enforces shell preflight < first NVRAM read and RC preflight < PPPD stop < generation update.
+- Parent exact-head `4fe919fe17e24606acc7c802e1b215cb29507dc3`: WAN route #52925379354 PASS, WAN DHCP #52925379369 PASS, Process lifecycle #52925379427 PASS, AI handoff #52925379395 PASS and workflow-size #52925379520 PASS. XY-C1 #52925379335 remained in progress at last poll. Poll this commit's exact-head PPPoE, WAN route, WAN DHCP, Process, AI handoff, XY-C1 and workflow-size runs.
+- No local run of this new shell/C integration or full firmware/hardware validation is claimed. Prior generic executable C policy test passed in parent WAN-route Actions.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; not modified.
+
+## 2026-12-31 — Preflight the PPPoE-MWAN launcher before replacing WAN sessions
+
+- Parent `main`: `2e9742b13c3e25d2652141b181f98f911399d82d`; atomic source/test/checker/workflow/handoff commit: THIS COMMIT.
+- Follow-on call-path review found a second destructive gap: the PPPoE-MWAN branch executes the packaged `/usr/bin/mwan.sh`, installed by `trunk/user/pppoe/Makefile`, only after the old PPPD set is stopped and its callback generation is fenced. A missing, non-regular or non-executable helper would therefore still strand the WAN even though PPPD itself is valid.
+- Generalized the regular-executable policy and now preflight both `/usr/sbin/pppd` for non-L2TP launches and `/usr/bin/mwan.sh` for PPPoE-MWAN launches before either stop or generation change. The launcher check is conditional on non-L2TP multi-WAN mode; L2TP and single-WAN paths do not gain a new dependency.
+- Renamed the policy/test to describe generic WAN PPP executable validation; its GNU89/ASan/UBSan regression exercises executable, non-executable, directory, missing, symlink, NULL and empty paths. The WAN route source contract verifies both checks and their guards precede teardown.
+- Previous exact-head `2e9742b13c3e25d2652141b181f98f911399d82d`: WAN DHCP callback #52925121571 PASS; Process lifecycle #52925121556 PASS; WAN route #52925121858 and XY-C1 #52925121800 were still in progress at last poll. This SHA's Actions must be checked independently.
+- Full repository checkout/firmware build/hardware test is not available in this connector environment; no such result is claimed. The prior generic-equivalent C policy regression was compiled/run in a temporary host scratch directory with GNU89, Werror, ASan and UBSan.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it was not modified.
+
+## 2026-12-31 — Preflight PPPD before replacing an existing WAN session
+
+- Parent `main`: `2910848e1c9117eea405839cada7db3ec85d4e37`; atomic source/test/checker/workflow/handoff commit: THIS COMMIT.
+- End-to-end lifecycle review found the absolute PPPD guard in `mwan.sh` was only local to the shell helper: RC had already stopped the current PPPD set and advanced its callback generation before executing that helper. A missing binary or an executable directory therefore still destroyed the old working WAN session before returning a launch error.
+- Added a shared C preflight policy matching the helper's `-f` plus `-x` contract (including normal symlink dereference). Every non-L2TP WAN PPP start now validates `/usr/sbin/pppd` after read-only option snapshot validation but before any prior-session stop or callback-generation change. The shell helper keeps its own last-moment check; cleanup-only still does not require PPPD.
+- Added GNU89/ASan/UBSan regression coverage for executable, non-executable, directory, missing, symlink, NULL and empty paths. The WAN route workflow compiles/runs it; the PPPoE-MWAN source checker verifies RC preflight ordering against stop/fence and requires the regression label.
+- No local checkout/test execution was available in this connector session. Exact-head Actions for THIS COMMIT are PENDING until queried; no compiler, firmware/TRX or hardware result is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it was not modified. Continue with another independent PPPoE-MWAN lifecycle edge after exact-head CI.
+
+## 2026-12-31 — Repair PPPD checker condition syntax before exact-head validation
+
+- Parent `main`: `849b8022f21921dcc34e9aefe68096c26f4f205a`; checker/docs repair commit: THIS COMMIT.
+- Final source inspection caught a malformed comma in the new `scripts/check_pppoe_mwan_status.py` `require(...)` condition: the non-regular-path test assertion had been placed after the argument separator instead of inside the boolean condition. Corrected the condition so all three PPPD regression labels are checked in one expression.
+- The production `-f` plus `-x` preflight and both new shell scenarios are unchanged. Exact-head Actions for THIS COMMIT must verify checker syntax and all PPPoE paths. Parent `849b802...` runs were queued at last poll, so no failure is attributed to an observed CI result; this repair is made before their final result is known.
+- Exact parent `2a2b45087791eed3740fe52c36707062bf79e764` passed PPPoE #52922148773, WAN DHCP #52922148850, WAN route #52922148744, Process #52922148908 and AI handoff #52922148819. XY-C1 #52922148788 remained `in_progress` at last poll.
+
+## 2026-12-31 — Require PPPD path to be a regular executable file
+
+- Parent `main`: `2a2b45087791eed3740fe52c36707062bf79e764`; atomic source/test/checker/checkpoint commit: THIS COMMIT.
+- Tightened the normal-start preflight from `-x` alone to `-f && -x`. POSIX `test -x` also returns true for an executable directory, which is not a runnable PPPD program; that corrupted path could otherwise pass preflight and fail only after old PPP state was removed.
+- Added a regression with an executable directory at the substituted PPPD path. It requires status 127 and preservation of old macvlan/options state with no NVRAM or launch/network operations. The existing absent-file regression and cleanup-only-without-PPPD regression remain.
+- Updated the source-contract checker to require both regular-file and executable checks plus the new test. Exact-head PPPoE, WAN DHCP, WAN route, Process, XY-C1 and documentation Actions for THIS COMMIT must be checked.
+- Parent `2a2b45087791eed3740fe52c36707062bf79e764` exact-head results: PPPoE multi-WAN #52922148773 PASS (includes both missing-PPPD and cleanup-only-without-PPPD tests); WAN DHCP #52922148850 PASS; WAN route #52922148744 PASS; Process inventory #52922148908 PASS; AI handoff #52922148819 PASS. XY-C1 #52922148788 was still `in_progress`; other non-PPPoE workflows were still running. On parent `c92cb0a...`, PPPoE/WAN DHCP/WAN route failed only on the malformed test fixture newline (the source preflight itself was not implicated); corrected fixture SHA `2a2b450...` passed all three.
+- No local shell test or firmware build is claimed.
+
+## 2026-12-31 — Correct PPPD preflight test fixture and cover cleanup-only without PPPD
+
+- Parent `main`: `c92cb0aed8619aac389f4ce658aeaba3f71e697e`; test/checker/docs commit: THIS COMMIT.
+- Review of the newly added fixture caught an escaped-format typo: its `printf` format contained two literal backslashes, so the preserved options-file content comparison would fail even though the production preflight was correct. Corrected the fixture to write a real newline.
+- Extended the same regression to prove cleanup-only mode continues to work while the PPPD executable is absent: it removes the already-stopped session's managed macvlan and credential file, performs no NVRAM read and does not try to launch PPPD. The executable is restored before later test cases.
+- Strengthened the source-contract checker to require both normal-start preflight and cleanup-only independence assertions.
+- Exact-head Actions for prior SHA `c92cb0a...` were queued at last poll: PPPoE multi-WAN #52922015206, WAN DHCP #52922015248, WAN route #52922015383, XY-C1 #52922015285, Process #52922015284, AI handoff #52922015260. Recheck those exact runs for their outcome; this fixture correction will be exercised on the next main SHA. No local test/build or hardware result is claimed.
+
+## 2026-12-31 — Preflight the absolute PPPD executable before PPPoE-MWAN state cleanup
+
+- Parent `main`: `8beec75e1c11f5de2a8229ba9bb444472c884c55`; atomic source/test/checker/checkpoint commit: THIS COMMIT.
+- The normal multi-WAN startup path checked PATH applets but did not validate its actual absolute launch target `/usr/sbin/pppd` until after old macvlan interfaces and credential-bearing options files had already been removed and replacements created. If the firmware image lacked an executable PPPD, the first launch returned 127 only after destructive reconciliation.
+- Added an explicit `-x /usr/sbin/pppd` preflight after the cleanup-only early return and required-applet validation, but before NVRAM reads and old-state cleanup. Cleanup-only mode intentionally remains independent of PPPD because its contract is to run after PPPD has already been stopped.
+- Regression renames the fixture's substituted absolute PPPD target, verifies status 127, no command/NVRAM operations, and preservation of an existing macvlan plus credential file; the executable is restored before subsequent cases.
+- Added a source-contract check proving normal startup order and preserving cleanup-only independence. The exact-head Actions for THIS COMMIT must be checked; no local shell test/build or hardware result is claimed.
+
+## 2026-12-31 — Update PPPoE-MWAN lifecycle checker for fail-closed peer probe regression
+
+- Parent `main`: `6f32c20c14dd916628ab61b5586be75112dafa29`; checker-only commit: THIS COMMIT.
+- Exact-head WAN route operation run #52921607215 failed at `scripts/check_pppoe_mwan_status.py`, after the updated consolidated PPPoE peer-probe regression itself passed. The checker still demanded the previous test label `PPPoE-MWAN reports ifconfig errors ...`, which belonged to the removed duplicate case. The retained regression now has a stronger name and asserts independent ppp1 probing, first-error propagation and zero route/rule/firewall publication.
+- Updated the source-contract checker to require the new regression label and explicitly assert that the `MWAN_STATUS` inventory guard follows the full probe loop and precedes the first private route publication, refreshes the route cache and exits with the first probe status.
+- No production behavior changed. The exact-head WAN route Actions for THIS COMMIT and the pending XY-C1 firmware validation on the previous SHA must be checked. No local test or firmware result is claimed.
+
+## 2026-12-31 — Remove duplicate PPPoE-MWAN assertion that expected partial policy after probe failure
+
+- Parent main: `787f0a905c54883ab1f1f17414b445cdb42b2416`; resulting test/checkpoint commit: THIS COMMIT.
+- Exact-head PPPoE multi-WAN lifecycle run #52921333389 and WAN DHCP callback run #52921333261 both reached the new regression and all preceding checks passed, then failed in a second, older duplicate `FAIL_PPP0` scenario at the bottom of `detect_status.sh`. That duplicate still expected PPP1's address to appear in route-policy logs when PPP0's interface probe failed, contradicting the newly-required fail-closed behavior.
+- The earlier consolidated `FAIL_PPP0` regression in the same test file passed on both runs: PPP1 was probed independently, error 44 was preserved, and no private tables, selectors, routes or firewall rules were published. Removed only the obsolete duplicate failure-case and duplicate absent-PPP1 case; no production code changed.
+- The separate PPP callback identity C regression, PPPoE-MWAN lifecycle shell tests, and preceding detect-status cases passed on the failed run. Re-run exact-head Actions for THIS COMMIT; do not treat the parent failures as a production-source regression.
+- Process inventory/lifecycle #52921333260 was still in progress on `787f0a905c54883ab1f1f17414b445cdb42b2416`; predecessor checker fix #52921123950 was also pending. XY-C1 #52921333204 remained in progress on current main. No local shell test/build or hardware result is claimed.
+
+## 2026-12-31 — Correct VIPTV stop-helper definition anchor in Process lifecycle checker
+
+- Parent `main`: `ada32085d5f402a435a9b1e801084b94ba54184b`; checker-only commit: `6e9b3967af3d13a37a9aab2fd482561c8c9a05fd`.
+- Exact-head Process inventory/lifecycle run #52920605822 on the parent failed at the final source-contract assertion after C regression/build steps had passed. The definition signature matched the forward declaration as a substring; the checker now requires the function-opening brace in the definition anchor, distinguishing the real definition from the prototype.
+- This commit changed only `scripts/check_process_lifecycle_integration.py`; the subsequent exact-head Process run #52921123950 and HTTPD #52921123900 were `in_progress` at last poll. LLTD #52921123936 and Service lifecycle ESRCH #52921123941 passed.
+- No production C change. No local checkout or test runtime was available; exact-head Actions remain the validation source.
+
+## 2026-12-31 — Fail closed on incomplete PPPoE-MWAN peer inventory
+
+- Parent `main`: `6e9b3967af3d13a37a9aab2fd482561c8c9a05fd`; resulting atomic source/test/checkpoint commit: THIS COMMIT.
+- Root cause: while collecting PPP local addresses, `mwan_get_ppp_ipv4()` records an error if a PPP interface still exists in sysfs but `ifconfig` fails. The loop deliberately probes later peers, but the script previously proceeded to install all discovered private tables, fwmark rules and firewall classifiers/NAT before a final `MWAN_STATUS` check rolled the newly published policy back. This briefly exposed a partial policy from an incomplete peer snapshot.
+- Fix: keep probing independent peers, then check `MWAN_STATUS` immediately after the inventory loop. If any still-present peer was unreadable, refresh the route cache and exit with the first error before publishing any new route, selector, classifier or NAT rule.
+- Regression: the `FAIL_PPP0` fixture now proves PPP1 is still probed, the original ifconfig error is returned, no private route table/fwmark selector is written, and no route/iptables policy-add command is issued.
+- The existing WAN DHCP callback workflow path filters already include `detect.sh` and `tests/detect_status.sh`, and its job runs `bash trunk/user/pppoe/tests/detect_status.sh`; no workflow file change was needed.
+- The exact-head Actions for THIS COMMIT must be checked. At the last poll, Process checker repair #52921123950 and HTTPD #52921123900 for parent `6e9b3967...` were pending; DBEF source's XY-C1 #52920519113 and DBDC #52920519099 were also pending. No local shell test, firmware build, TRX/artifact, or hardware test is claimed.
+
+## 2026-12-31 — Continue PPPoE-MWAN audit and reconcile NVRAM Actions
+
+- Continuity parent `main`: `cdce75fcdb4eca4cd2bf42c9140d491e65bfb3f1`; production source remains `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7`.
+- Rechecked exact-source Actions: NVRAM transaction boundary audit #52919387238 is now completed SUCCESS (24/24 steps, including legacy migration preflight, checked-get CLI, ioctl/close/errno, descriptor CLOEXEC, value-cache erasure, concurrent commit snapshot order, unlocked snapshot and flash rehash/rollback). Earlier exact-source WAN DHCP callback #52919387239, Process inventory #52919387180, HTTPD #52919387173, AP/router #52919387188, workflow-size #52919387226 and AI handoff #52919387248 are PASS.
+- XY-C1 Firmware Validation #52919387179 and Wireless DBDC production cross-build #52919387121 remain `in_progress` at this checkpoint on the same source SHA. No failure observed; recheck before making firmware/DBDC claims.
+- Read-only continuation through PPPoE-MWAN `detect.sh`, `mwan.sh` and RC `net_ppp.c`: verified owner-tagged lock identity/reclamation, bounded wait, exact iptables comment ownership, safe iptables-save tokenization, reserved policy route-table discovery and flush-before-selector-delete, failure-preserving cleanup/retry, staging/permission checks for options.wanN, callback generation fence before partial PPPD termination, PID-file/argv[2] process identity. Existing tests already exercise many rollback and error cases. No new source defect was established; no product code or tests were changed.
+- No local checkout was available, so no standalone shell/C tests or local build were run. Do not conflate Actions jobs with local build or hardware validation. Backup branch remained untouched.
+- Next: poll the two still-running exact-source Actions, then continue the PPPoE-MWAN callback/lifecycle and remaining launch/cleanup failure-boundary review. Change code only for a concrete defect with a focused regression.
+
+## 2026-12-31 — Reject non-unicast PPP IPCP WAN endpoints
+
+- Production parent: `c7eeb05926f126eb1073b329cf5309f68241c372`.
+- Source commit: `a9e8c71fe15a44ed92b7652332ba5fd1ceaf5df7` (`fix(ppp): reject non-unicast IPCP WAN endpoints`).
+- Root cause: `ppp_wan_ipup_apply_address()` previously accepted any canonical nonzero IPv4 literal for local and peer IPCP endpoints. Because these values are installed on the WAN interface and published to NVRAM before route setup, class-zero, loopback, multicast and class-E addresses could become live WAN endpoints.
+- Fix: require `wan_ipv4_literal_is_usable_unicast()` for both local and remote IPCP addresses. This reuses the existing shared WAN endpoint contract and preserves private/link-local unicast.
+- Regression: test both local and peer positions for `0.1.2.3`, `127.0.0.1`, `224.0.0.1`, `240.0.0.1`, and `255.255.255.255`; each must return `EINVAL` without applying or publishing. Add a positive link-local case.
+- Workflow contract updated to require the unicast guard and all regression vectors. Exact-source WAN DHCP callback run #52919387239 PASS; the PPP IPv4 callback publication compile/run step passed. The whole WAN DHCP callback job succeeded.
+- Additional exact-source Actions: HTTPD #52919387173, Process inventory #52919387180, workflow-size #52919387226, AP/router #52919387188, and AI handoff #52919387248 PASS. XY-C1 #52919387179, Wireless DBDC #52919387121, and NVRAM audit #52919387238 remained IN_PROGRESS at log time.
+- No local build, XY-C1 Build/TRX/artifact result, MIPS runtime or hardware/router test is claimed. No change to the frozen backup branch.
+- Next source task: continue PPPoE-MWAN/multi-WAN review from this committed baseline, without reopening the now-fixed IPCP validation slice.
+
+## 2026-12-31 — Reconcile Process Actions and continue Firewall/NAT source audit
+
+- Parent `main` SHA: `b449a6c82704f5d6653349dce502726d2c9d003c`; resulting commit: THIS COMMIT (continuity-only).
+- Exact push-triggered Actions for the parent SHA: 12 runs; 12/12 completed SUCCESS. Process inventory/lifecycle #52917306206 completed SUCCESS. Per-run states:
+- MiniUPnP options parser whitespace and pointer safety #52917306241: completed/success
+- Service lifecycle ESRCH race regression #52917306277: completed/success
+- MiniUPnP UDP datagram receive framing regression #52917306294: completed/success
+- MiniUPnP SSDP M-SEARCH header bounds regression #52917306198: completed/success
+- LLTD daemon lifecycle stability regression #52917306231: completed/success
+- MiniUPnP select descriptor bounds regression #52917306295: completed/success
+- AI handoff documentation contract #52917306209: completed/success
+- MiniUPnP NFQUEUE SSDP packet framing regression #52917306244: completed/success
+- 802.1x event-loop, descriptor and RADIUS safety #52917306329: completed/success
+- MiniUPnP network and lease text input safety #52917306341: completed/success
+- HTTPD Authentication and Security Regression #52917306228: completed/success
+- Process inventory and lifecycle fail-closed regression #52917306206: completed/success
+- The prior handoff described the Process checker as pending and referenced the earlier 11 PASS / 1 FAIL state on `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`. The checker correction was already committed as `b449a6c82704f5d6653349dce502726d2c9d003c`; its exact-head Actions are now fully reconciled.
+- Reviewed the firewall restore transaction state machine, table snapshot fd helpers, private rule-file lifecycle, staged privileged hook copy/cleanup registry, lifecycle lock and rp_filter compare/restore boundary. Files inspected include `firewall_ex.c`, `firewall_restore_transaction.h`, `firewall_snapshot_file.h`, `firewall_rule_file.h`, `firewall_hook_file.h`, `firewall_lifecycle_lock.h`, and the rp_filter policy/test/checker. No new production defect was confirmed. No production source or regression file was changed.
+- No local C tests or build were run in this session because no checkout/runtime is available. Do not infer local host, MIPS, TRX, artifact, or router/hardware validation from Actions on this parent SHA.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup or PR changes.
+- Next: continue the Firewall/NAT/Netfilter review by validating the actual sequencing and callers for boot-time standalone default table restores versus the locked full rebuild path; only change code if a concrete concurrency or lifecycle defect is established. Then proceed to other independent partial source-backed work.
+
+## 2026-12-31 — Align process integration guard with interface-scoped DHCP teardown
+
+- Parent `main` SHA: `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`; resulting commit: THIS COMMIT.
+- Exact-head Actions for `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d`: 11 PASS, 1 FAIL. Process inventory/lifecycle #52916663759 completed 131 preceding steps, including shared PID-file regression builds/tests and process lifecycle fail-closed checks, then failed at `scripts/check_process_lifecycle_integration.py:2793`.
+- The sole failure was a stale integration assertion for legacy name-only DHCP signal/stop calls. Current `stop_wan_locked()` correctly scopes WAN and IPTV DHCP clients separately to `man_ifname` and `viptv_ifname`, waits 300 ms for deconfig cleanup, then performs argv[2]-scoped stops before stopping ordinary WAN daemons. The helper `stop_udhcpc_pidfile(path, expected_ifname)` applies the same interface identity to RELEASE and termination.
+- Ported the already passing WAN teardown contract from `scripts/check_lan_dhcp_deconfig.py` into the Process integration checker, retaining strict call ordering and explicit rejection of generic name-only calls. No product source changed.
+- All other 11 exact-head workflows on `05271a1015ab44d2748a5fcf08e4ca02d6f5cd2d` passed. This new checker-only commit must be validated on its own exact-head Actions. No local checkout/compile is available; no local firmware build, TRX artifact or hardware/router test is claimed.
+- Next: inspect exact-head Process inventory/lifecycle and all related Actions for THIS commit; fix any further log-backed assertion mismatch without weakening interface/PID identity requirements.
+
+## 2026-12-31 — Update shared PID batch source integration for separate argv2 revalidation
+
+- Parent main SHA: a2d5ce46a4c0ac9efe4323bbed8917e841dbe9ef; resulting commit: THIS COMMIT.
+- Exact-head results for 0a0ff2b5a82b07aa93021c22119cccda0e61f14b: 10 PASS, 2 FAIL, no pending. VPN lifecycle #52916146529 failed its final source assertion because the extracted C function body excludes the signature; fixed and exact SHA a2d5ce46a4c0ac9efe4323bbed8917e841dbe9ef VPN lifecycle #52916348926 PASS. HTTPD #52916146235 PASS.
+- Process lifecycle #52916146429 compiled and passed every C regression, then failed scripts/check_process_lifecycle_integration.py:1397: the integration checker still expected exactly two substring occurrences of state=ops?. The new argv[2] revalidation assignment adds a third occurrence while the two procfs inventory scan assignments are unchanged.
+- Updated the integration checker to count only raw source lines whose left-trimmed text begins with state = ops ?, requiring exactly two, and independently require one validation_state = ops ?. All existing inventory scan, ENOENT refresh, PID-file recheck and absence-confirmation ordering constraints remain in place.
+- This is checker-only; no production behavior changes. The new exact-head Process lifecycle run for THIS commit must validate the source integration contract. No local checkout or compilation is available; no firmware/TRX or hardware test is claimed.
+- Next: inspect exact-head Process lifecycle and related workflows for THIS commit. If another assertion fails, use the job log and preserve the lifecycle invariants.
+
+## 2026-12-31 — Check VPN batch API declaration in the complete source file
+
+- Parent `main` SHA: `0a0ff2b5a82b07aa93021c22119cccda0e61f14b`; resulting commit: THIS COMMIT.
+- Exact-head Actions for `0a0ff2b5a82b07aa93021c22119cccda0e61f14b` at last poll: 9 PASS, 1 FAIL, 2 PENDING. VPN server lifecycle #52916146529 failed only at the final Multi-WAN batch validator assertion; its OpenVPN/PPTP and direct WAN PPP identity/rollback tests all passed. Process lifecycle #52916146429 and HTTPD authentication #52916146235 were still IN_PROGRESS.
+- Root cause is in the checker, not production: `body()` deliberately returns only the contents inside a C function's braces, excluding its signature. The checker looked for the `expected_argv2[]` parameter declaration inside `pidfile_batch`, so it could never match. Changed that one declaration-presence check to search the complete `process_pidfile` source file, while all implementation checks remain against the extracted batch body.
+- No product code changed. The earlier Multi-WAN fake-proc regression remains PASS on exact production SHA `83fd5f7`; this source-contract correction needs its own exact-head Actions validation.
+- Next: inspect exact-head VPN and Process lifecycle runs for THIS commit; then repair only further log-backed assertion mismatches.
+
+## 2026-12-31 — Distinguish batch scan assignment from argv2 revalidation in source guards
+
+- Parent `main` SHA: `be34f74cbce6981c782df31e1cf1255392dbdab1`; resulting commit: THIS COMMIT.
+- Exact-head Actions for `f1fe9171fb834d016f3b1867f511e59d9a376587` completed 13/13 workflows: 11 PASS and 2 FAIL. WAN DHCP callback #52915856792 PASS; unrelated 802.1X, HTTPD, MiniUPnP, docs and workflow-size checks also passed.
+- Process lifecycle fail-closed #52915856831 compiled and passed its preceding C regressions, then failed the workflow assertion for `batch.count("state = ops ?") == 3`. The source checker’s raw substring accounting is ambiguous because `validation_state = ops ?` contains the suffix `state = ops ?`; the intended invariant is two actual scan assignments and one separate argv[2] identity revalidation.
+- VPN server lifecycle #52915856915 passed its OpenVPN, PPTP and WAN PPP identity/rollback checks, then failed a related compacted-string assertion expecting only two occurrences of `state=ops?`. The validation assignment is a third substring occurrence, not a third scan.
+- Replaced both fragile substring counts with line-based checks requiring exactly two lines whose left-trimmed text begins with `state = ops ?`, and separately require exactly one `validation_state = ops ?`. Existing assertions for two initial ordinary scans, three instrumented inventory scans, one ENOENT refresh, and scan/recheck ordering remain intact.
+- This is checker-only; production C is unchanged. Exact-head Actions for THIS commit must validate it. No local checkout or compilation is available; no firmware build, artifact or router test is claimed.
+- Next: inspect exact-head Process lifecycle and VPN lifecycle runs for THIS commit; then address any further concrete log-backed failures without weakening the inventory/identity invariants.
+

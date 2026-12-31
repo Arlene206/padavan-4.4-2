@@ -6,6 +6,15 @@
 #include "storage_optware_start_policy.h"
 
 static void
+test_listener_stop_waits_for_async_containment(void)
+{
+        assert(storage_optware_revoke_listener_stop_status(0, 0) == 0);
+        assert(storage_optware_revoke_listener_stop_status(0, 1) == 0);
+        assert(storage_optware_revoke_listener_stop_status(1, 0) == EBUSY);
+        assert(storage_optware_revoke_listener_stop_status(1, 1) == 0);
+}
+
+static void
 test_revoke_start_gate(void)
 {
         assert(!storage_optware_revoke_start_allowed(0, 0, 0, 0, 1, 0));
@@ -122,6 +131,7 @@ test_mtd_lookup_errors_are_not_optional_absence(void)
 int
 main(void)
 {
+        test_listener_stop_waits_for_async_containment();
         test_revoke_start_gate();
         test_deadline_and_process_group_ownership();
         test_kill_request_is_not_process_group_cleanup_completion();
@@ -129,6 +139,6 @@ main(void)
         test_mtd_revoke_worker_timeout_gate();
         test_mtd_revoke_worker_completion();
         test_mtd_lookup_errors_are_not_optional_absence();
-        puts("Removable Optware revoke ownership, deadline, retry and resume gates: PASS");
+        puts("Removable Optware revoke containment, ownership, deadline and retry gates: PASS");
         return 0;
 }
