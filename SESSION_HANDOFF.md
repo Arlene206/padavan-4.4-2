@@ -1,54 +1,50 @@
 # Cross-session developer handoff
 
-## 2026-12-31 — latest continuation: isolate LAN soft-bridge snapshot from VLAN-only inputs
+## 2026-12-31 — latest continuation: bridge snapshot CI contract and IPTV bridge snapshot
 
-- Parent main SHA: `e2bbb09d2e132878bd9084bc3ba120d9c9097641`. The checked snapshot path now avoids reading `vlan_filter` and `vlan_vid_cpu` when the caller requests only `WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE`. Those values do not participate in LAN bridge membership or multicast setup, so their errors must not block this operation.
-- Soft-bridge regressions now provide malformed VLAN-only settings and assert the bridge snapshot succeeds with only its own keys read. The same generation, disabled-MAC and read-failure tests remain.
-- Parent WAN route #53006483375 and AI handoff #53006483398 were in progress at last poll. Check this commit's exact-head Actions.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local tests, firmware L3 or router L4 are claimed.
+- Current main parent for this checker correction: `4b4be446a026a08a04691586f9c158bcbe63f756`. Latest preceding production commit `d8bc96d6774358be1ce9970a62ac08784f86cd41` captures WAN bridge mode, isolation and dependent VLAN fields in one transaction; `4b4be446a026a08a04691586f9c158bcbe63f756` updates C test read counts/order for the added `wan_stb_iso` field.
+- LAN bridge-wait static contracts are aligned: `8b694945df2436f28fe284179856c6aad1cb047f` fixed the selector-snapshot marker, and `50f91262898d3d9ff2c49ee50e666589177d3636` fixed the renamed diagnostic. Exact-head bridge-wait run #53009878116 PASS.
+- WAN route run #53009759287 on d8bc96 failed in the sanitizer C regression because expected get counts/order did not include the new isolation read. Main commit 4b4be updates those assertions. Exact-head WAN route #53010020495 was IN_PROGRESS at last poll.
+- Process lifecycle #53009088693 on e308975 failed on an obsolete direct checked `lan_hwaddr` getter assertion in `config_soft_bridge_lan()`. The function now gets selector, IGMP/M2U and optional MAC through `WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE`, selects `snapshot.lan_hwaddr`, and does so before interface probing or VLAN creation. The checker correction now asserts this real contract. Exact-head process lifecycle #53010020438 was IN_PROGRESS at last poll.
+- WAN teardown #53009758925 on d8bc96 PASS. XY-C1 #53009759295 and DBDC #53009759242 were still IN_PROGRESS at last poll; new builds may supersede them.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged. No local test, firmware artifact or router hardware result is claimed.
 
 ## Current source task / next actions
 
-1. Inspect exact-head WAN route, WAN teardown and WAN DHCP callback Actions; repair concrete failures.
-2. Continue checking other bridge transitions for split-generation NVRAM reads.
-3. Pending Actions do not block independent source work.
+1. Verify exact-head process lifecycle and WAN route Actions for the most recent main SHA; investigate any new failures.
+2. Fix `launch_viptv_wan()` under `USE_GMAC2_TO_GPHY/USE_GMAC2_TO_GSW`: include bridge selector and isolation in its initial transactional VLAN snapshot, validate both before topology side effects, and pass the checked isolation override to `config_soft_bridge_wan_internal()`. The current call uses an undeclared `bridge_mode` identifier and does not reuse the coherent isolation snapshot.
+3. Keep each production fix and its regression contract in one atomic main commit; retain the frozen backup.
 
-## This session's source commit
+## Current task: LAN soft-bridge snapshot checker
 
-- THIS COMMIT, parent `e2bbb09d2e132878bd9084bc3ba120d9c9097641`: remove unnecessary VLAN filter/CPU VID dependencies from soft-bridge-only snapshots and strengthen tests/checker to guarantee this isolation.
-
-## Current repository state
-
-- Repository `Arlene206/padavan-4.4-2`; branch `main`; resolve new head from live ref.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 closed/unmerged.
-- Continuity files: `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md`, `dev_log.md` and indexed archives.
-
-## Active task — WAN VLAN bridge configuration
-
-LAN soft-bridge mode, IGMP, M2U and optional MAC are read in one checked transaction. The soft-bridge-only request does not read unrelated VLAN selector, CPU VID or port settings. MAC is selected before interface probing. Continue reviewing remaining bridge consumers only.
+- Replace the direct MAC getter expectation with checks that `config_soft_bridge_lan()` requests the exact soft-bridge snapshot, uses `snapshot.lan_hwaddr`, validates captured mode, and completes these operations before interface probe and VLAN creation.
+- This is checker maintenance only; production behavior is unchanged in this commit.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head WAN route/teardown/callback Actions.
-2. Inspect exact failed job logs; do not reintroduce VLAN-only reads in soft-bridge mode.
-3. Continue source audit for other topology changes using multiple NVRAM generations.
+1. Fetch live main SHA and exact-head Actions before any write.
+2. Inspect WAN route #53010020495 and process lifecycle #53010020438, or their newer exact-head replacements.
+3. Continue the `launch_viptv_wan()` coherent snapshot fix after resolving observed CI failures.
 
 ## Verification boundary
 
-- Parent `e2bbb09d2e132878bd9084bc3ba120d9c9097641` WAN route and AI handoff were pending at last poll.
-- This commit strengthens host C regressions and the checker, but no local test was run. Exact-head WAN route Actions must confirm.
-- No firmware Build/TRX/artifact or physical-router test is claimed.
+- No local checkout is mounted for pre-commit execution, so no local C/Python test is claimed.
+- Bridge-wait run #53009878116 PASS.
+- WAN route for d8bc96 failed the old test count assertion; corrected count/order fixtures are in 4b4, exact-head WAN route #53010020495 pending at last poll.
+- Process lifecycle #53010020438 pending at last poll; its prior source-contract failure is addressed here.
+- No firmware Build/TRX artifact or physical-router L3/L4 result is claimed.
 
 ## Completed work to avoid repeating
 
-- IPTV settings and WAN bridge VID/priority are captured transactionally.
-- LAN soft-bridge mode/IGMP/M2U/MAC now share one transaction and ignore unrelated VLAN-only settings.
-- Historical PPP/DNSMasq/MiniUPnP/daemon work remains in the dev log.
+- WAN bridge selector, isolation, CPU/IPTV VID, priority and selected LAN-port VLAN settings are captured coherently where requested.
+- LAN soft-bridge mode, IGMP/M2U and optional MAC share a dedicated transaction without unrelated VLAN filter/CPU VID dependencies.
+- LAN bridge WAN member, switch VLAN setup and later multicast port reuse one validated startup selector snapshot.
+- Historical PPP/DNSMasq/MiniUPnP/daemon lifecycle work remains in the development log.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, preserve the source SHA, exact-head Actions, test evidence and first next action.
+Before context exhaustion, preserve source SHA, exact-head Actions, test evidence, and first next action.
 
 # Cross-session execution mandate
 
-Continue implementation across conversations. Pending Actions do not stop independent work. Make one complete tree and one commit per multi-file logical fix. Every logical task lands as one atomic main commit; update main non-forced with expected_sha. Never force-push or mutate frozen backup. Record actual tests/Actions, preserve and index history, and never claim unobserved results.
+Continue implementation across conversations. Pending Actions do not block independent work. Make one complete tree and one commit per multi-file logical fix. Every logical task lands as one atomic main commit; update main non-forced with expected_sha. Never force-push or mutate the frozen backup.

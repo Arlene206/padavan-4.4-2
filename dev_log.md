@@ -1,3 +1,10 @@
+## 2026-12-31 — align Process lifecycle contract with soft-bridge NVRAM snapshot
+
+- Parent main SHA: `4b4be446a026a08a04691586f9c158bcbe63f756`. The Process integration checker still required `config_soft_bridge_lan()` to call a direct checked `lan_hwaddr` getter. That is obsolete: the function obtains bridge selector, IGMP/M2U and optional MAC in `WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE`, selects `snapshot.lan_hwaddr`, and completes validation before interface probing and VLAN creation.
+- Replaced the stale getter assertion with the exact soft-bridge flag, snapshot MAC source, rejection of alternate unchecked getters, and snapshot/validation/probe/VLAN-create ordering.
+- Bridge-wait run #53009878116 on 50f912 PASS. WAN route #53009759287 on d8bc96 failed because read-count expectations omitted the new isolation key; main commit 4b4be updates count/order assertions and WAN route #53010020495 was IN_PROGRESS at last poll. Process lifecycle #53010020438 on 4b4 was IN_PROGRESS at last poll; its predecessor #53009088693 failed at this obsolete getter check. WAN teardown #53009758925 on d8bc96 PASS.
+- No local test was run because no repository checkout is mounted. No firmware TRX or physical-router result is claimed.
+
 ## 2026-12-31 — restore exact atomic-commit handoff contract phrase
 
 - Parent main SHA: `d9886f0a61bd7904220b7115dc1e06b08c428a60`. AI handoff check #53006483398 failed because the continuity text described a complete tree and one commit but omitted the validator's exact required phrase “one atomic main commit”. The handoff now explicitly states that every logical task lands as one atomic main commit.

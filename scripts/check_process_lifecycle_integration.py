@@ -3585,9 +3585,16 @@ for path in (
     assert '"{}"'.format(path) in dnsmasq_workflow, "DNSMasq workflow missing {}".format(path)
 assert "Compile and run DNSMasq reload identity policy regression" in dnsmasq_workflow
 lan_bridge_setup = c_function_body(net_wan, "config_soft_bridge_lan(void)")
-assert 'rc_wan_nvram_copy_value(\n\t\t\twan_nvram_checked_get_callback, NULL, "lan_hwaddr"' in lan_bridge_setup
+lan_bridge_snapshot = lan_bridge_setup.index("wan_vlan_nvram_snapshot_read(")
+lan_bridge_validate = lan_bridge_setup.index("rc_wan_nvram_int_range_status(", lan_bridge_snapshot)
+lan_bridge_probe = lan_bridge_setup.index("get_interface_flags(lan_ifname)", lan_bridge_validate)
+lan_bridge_vlan_create = lan_bridge_setup.index("create_vlan_iface_tracked(", lan_bridge_probe)
+assert "WAN_VLAN_SNAPSHOT_INCLUDE_SOFT_BRIDGE" in lan_bridge_setup
+assert "snapshot.lan_hwaddr" in lan_bridge_setup
+assert 'lan_hwaddr = bridge_enabled ? snapshot.lan_hwaddr : "";' in lan_bridge_setup
+assert "wan_nvram_checked_get_callback" not in lan_bridge_setup
 assert 'nvram_safe_get("lan_hwaddr")' not in lan_bridge_setup
-assert lan_bridge_setup.index('rc_wan_nvram_copy_value(') < lan_bridge_setup.index('create_vlan_iface_tracked(')
+assert lan_bridge_snapshot < lan_bridge_validate < lan_bridge_probe < lan_bridge_vlan_create
 
 vlan_setup = c_function_body(net_wan, "config_vinet_wan(void)")
 assert 'get_wan_unit_value_copy_status(\n\t\t0, "viflast"' in vlan_setup
