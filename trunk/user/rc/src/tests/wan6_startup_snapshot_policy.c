@@ -10,11 +10,13 @@ static const struct entry p6rd[] = {
 	{"ip6_service","6rd"},{"wan1_ipaddr","198.51.100.10"},
 	{"wan1_gateway","198.51.100.1"},{"wan1_addr6","2001:db8:1234::/32"},
 	{"wan0_6rd_size","24"},{"wan0_6rd_relay","192.0.2.1"},
-	{"ip6_sit_mtu","1480"},{"ip6_sit_ttl","65"}
+	{"ip6_sit_mtu","1480"},{"ip6_sit_ttl","65"},
+	{"ip6_dns1","2001:db8::53"},{"ip6_dns2","2001:db8::54"},{"ip6_dns3",""}
 };
 static const struct entry pstatic[] = {
 	{"ip6_service","static"},{"wan1_addr6","2001:db8:200::1/64"},
-	{"wan1_gate6","2001:db8:200::fe"}
+	{"wan1_gate6","2001:db8:200::fe"},
+	{"ip6_dns1","2001:db8:200::53"},{"ip6_dns2","2001:db8:200::54"},{"ip6_dns3",""}
 };
 static const struct entry pdhcp[] = {
 	{"ip6_service","dhcp6"},{"ip6_wan_dhcp","0"},
@@ -42,7 +44,13 @@ static const struct entry p6rd_flag[] = {
 	{"ip6_service","6rd"},{"ip6_6rd_dhcp","0"}
 };
 static const struct entry pdhcp_dns_flag[] = {
-	{"ip6_service","dhcp6"},{"ip6_dns_auto","0"}
+	{"ip6_service","dhcp6"},{"ip6_dns_auto","0"},
+	{"ip6_dns1","2001:db8:400::53"},{"ip6_dns2","2001:db8:400::54"},{"ip6_dns3",""}
+};
+static const struct entry pdhcp_dns_flag_noncanonical[] = {
+	{"ip6_service","dhcp6"},{"ip6_wan_dhcp","0"},
+	{"ip6_dns_auto","00"},{"ip6_lan_auto","1"},{"ip6_wan_priv","1"},
+	{"ip6_dns1","2001:db8:400::53"},{"ip6_dns2","2001:db8:400::54"},{"ip6_dns3",""}
 };
 static const struct entry pdisabled[] = {{"ip6_service","unknown"}};
 
@@ -65,6 +73,7 @@ profile(struct fake *f, const struct entry **items, unsigned int *count)
 	case 7: *items=pdhcp_missing; *count=sizeof(pdhcp_missing)/sizeof(pdhcp_missing[0]); break;
 	case 8: *items=p6rd_flag; *count=sizeof(p6rd_flag)/sizeof(p6rd_flag[0]); break;
 	case 9: *items=pdhcp_dns_flag; *count=sizeof(pdhcp_dns_flag)/sizeof(pdhcp_dns_flag[0]); break;
+	case 10: *items=pdhcp_dns_flag_noncanonical; *count=sizeof(pdhcp_dns_flag_noncanonical)/sizeof(pdhcp_dns_flag_noncanonical[0]); break;
 	default: *items=pdisabled; *count=sizeof(pdisabled)/sizeof(pdisabled[0]); break;
 	}
 }
@@ -178,13 +187,15 @@ test_6rd_snapshot_is_coherent_across_generation_change(void)
 	struct fake f;struct wan6_startup_snapshot s;
 	memset(&f,0,sizeof(f));f.active=0;f.flip=1;f.next=1;
 	assert(read_snapshot(&f,&s)==0);
-	assert(f.active==1&&f.begins==1&&f.ends==1&&f.gets==8&&f.outside==0);
+	assert(f.active==1&&f.begins==1&&f.ends==1&&f.gets==11&&f.outside==0);
 	assert(s.ipv6_type==V6_6RD);
 	assert(strcmp(s.wan_addr4,"198.51.100.10")==0);
 	assert(strcmp(s.wan_gate4,"198.51.100.1")==0);
 	assert(strcmp(s.wan_addr6,"2001:db8:1234::/32")==0);
 	assert(s.sixrd_size4==24&&strcmp(s.sit_relay,"192.0.2.1")==0);
 	assert(s.sit_mtu==1480&&s.sit_ttl==65);
+	assert(s.dns_static==1&&strcmp(s.dns_servers[0],"2001:db8::53")==0);
+	assert(strcmp(s.dns_servers[1],"2001:db8::54")==0&&s.dns_servers[2][0]=='\0');
 }
 static void
 test_native_static_address_pair_is_snapshotted_atomically(void)
@@ -192,14 +203,17 @@ test_native_static_address_pair_is_snapshotted_atomically(void)
 	struct fake f;struct wan6_startup_snapshot s;
 	memset(&f,0,sizeof(f));f.active=1;
 	assert(read_snapshot(&f,&s)==0);
-	assert(f.begins==1&&f.ends==1&&f.gets==3&&f.outside==0);
+	assert(f.begins==1&&f.ends==1&&f.gets==6&&f.outside==0);
 	assert(s.ipv6_type==V6_STATIC);
 	assert(strcmp(s.wan_addr6,"2001:db8:200::1/64")==0);
 	assert(strcmp(s.wan_gate6,"2001:db8:200::fe")==0);
-	memset(&f,0,sizeof(f));f.active=1;f.fail_key="wan1_gate6";f.fail_errno=EACCES;
+	assert(s.dns_static==1&&strcmp(s.dns_servers[0],"2001:db8:200::53")==0);
+	assert(strcmp(s.dns_servers[1],"2001:db8:200::54")==0);
+	memset(&f,0,sizeof(f));f.active=1;f.fail_key="ip6_dns2";f.fail_errno=EACCES;
 	memset(&s,0x5a,sizeof(s));
 	assert(read_snapshot(&f,&s)==EACCES&&f.ends==1);
 	assert(s.ipv6_type==V6_DISABLED&&s.wan_addr6[0]=='\0'&&s.wan_gate6[0]=='\0');
+	assert(s.dns_static==0&&s.dns_servers[0][0]=='\0');
 }
 static void
 test_dhcp_flags_share_service_transaction(void)
@@ -209,6 +223,7 @@ test_dhcp_flags_share_service_transaction(void)
 	assert(read_snapshot(&f,&s)==0&&f.gets==5);
 	assert(s.ipv6_type==V6_DHCP6&&s.allow_ra&&s.wan_priv_enabled&&s.privacy_enabled);
 	assert(s.wan_dhcp_enabled==0&&s.dns6_auto==1&&s.lan6_auto==0);
+	assert(s.dns_static==0&&s.dns_servers[0][0]=='\0');
 	assert(f.begins==1&&f.ends==1&&f.outside==0);
 
 	memset(&f,0,sizeof(f));f.active=7;
@@ -240,6 +255,32 @@ test_sit_relay_settings_are_snapshotted(void)
 	assert(strcmp(s.sit_relay,"192.0.2.30")==0);
 }
 static void
+test_dhcp_manual_dns_is_snapshotted_with_the_service_selector(void)
+{
+	struct fake f;
+	struct wan6_startup_snapshot s;
+
+	memset(&f, 0, sizeof(f));
+	f.active = 9;
+	f.flip = 1;
+	f.next = 2;
+	assert(read_snapshot(&f, &s) == 0);
+	assert(f.active == 2 && f.locked == 9);
+	assert(f.begins == 1 && f.ends == 1 && f.gets == 8 && f.outside == 0);
+	assert(s.ipv6_type == V6_DHCP6 && s.dns6_auto == 0);
+	assert(s.dns_static == 1);
+	assert(strcmp(s.dns_servers[0], "2001:db8:400::53") == 0);
+	assert(strcmp(s.dns_servers[1], "2001:db8:400::54") == 0);
+
+	memset(&f, 0, sizeof(f));
+	f.active = 10;
+	assert(read_snapshot(&f, &s) == 0);
+	assert(f.gets == 5);
+	assert(s.dns6_auto == 0 && s.dns_static == 0);
+	assert(s.dns_servers[0][0] == '\0');
+}
+
+static void
 test_disabled_mode_reads_no_address_fields(void)
 {
 	struct fake f;struct wan6_startup_snapshot s;
@@ -259,6 +300,7 @@ test_read_or_close_failure_invalidates_every_field(void)
 	memset(&s,0x5a,sizeof(s));
 	assert(read_snapshot(&f,&s)==EIO&&f.ends==1);
 	assert(s.ipv6_type==V6_DISABLED&&s.wan_addr6[0]=='\0'&&s.wan_gate6[0]=='\0');
+	assert(s.dns_static==0&&s.dns_servers[0][0]=='\0');
 }
 int
 main(void)
@@ -267,6 +309,7 @@ main(void)
 	test_6rd_snapshot_is_coherent_across_generation_change();
 	test_native_static_address_pair_is_snapshotted_atomically();
 	test_dhcp_flags_share_service_transaction();
+	test_dhcp_manual_dns_is_snapshotted_with_the_service_selector();
 	test_sit_relay_settings_are_snapshotted();
 	test_disabled_mode_reads_no_address_fields();
 	test_read_or_close_failure_invalidates_every_field();

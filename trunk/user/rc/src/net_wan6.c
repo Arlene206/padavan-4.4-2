@@ -337,40 +337,27 @@ format_ipv6_literal(const char *input, char *output, size_t output_size,
 }
 
 static int
-build_dns6_value(char *dns6s, size_t dns6_size)
+build_dns6_value(const struct wan6_startup_snapshot *snapshot,
+		 char *dns6s, size_t dns6_size)
 {
-	static const char *const service_names[] = {
-		"static", "dhcp6", "6in4", "6to4", "6rd"
-	};
-	struct nvram_transaction transaction;
-	struct wan6_dns_config_snapshot snapshot;
 	int status, written;
 	unsigned int i;
 
-	if (!dns6s || dns6_size == 0)
+	if (!snapshot || !dns6s || dns6_size == 0)
 		return EINVAL;
 	dns6s[0] = '\0';
-	status = wan6_dns_config_snapshot_read_with(
-		service_names,
-		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
-		IPV6_DISABLED, IPV6_NATIVE_STATIC, IPV6_NATIVE_STATIC,
-		IPV6_NATIVE_DHCP6, IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
-		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
-		wan6_snapshot_transaction_end, &transaction, &snapshot);
-	if (status != 0)
-		return status;
-	if (snapshot.is_static != 1)
+	if (snapshot->dns_static != 1)
 		return 0;
 
-	for (i = 0; i < WAN6_DNS_CONFIG_VALUE_COUNT; ++i) {
-		status = wan6_dns_validate_static_server(snapshot.servers[i]);
+	for (i = 0; i < WAN6_STARTUP_DNS_VALUE_COUNT; ++i) {
+		status = wan6_dns_validate_static_server(snapshot->dns_servers[i]);
 		if (status != 0)
 			return status;
 	}
 
 	written = snprintf(dns6s, dns6_size, "%s %s %s",
-			   snapshot.servers[0], snapshot.servers[1],
-			   snapshot.servers[2]);
+			   snapshot->dns_servers[0], snapshot->dns_servers[1],
+			   snapshot->dns_servers[2]);
 	if (written < 0 || (size_t)written >= dns6_size) {
 		dns6s[0] = '\0';
 		return ENAMETOOLONG;
@@ -380,12 +367,12 @@ build_dns6_value(char *dns6s, size_t dns6_size)
 }
 
 static int
-publish_dns6_var_status(void)
+publish_dns6_var_status(const struct wan6_startup_snapshot *snapshot)
 {
 	char dns6s[INET6_ADDRSTRLEN * 3 + 4];
 	int status;
 
-	status = build_dns6_value(dns6s, sizeof(dns6s));
+	status = build_dns6_value(snapshot, dns6s, sizeof(dns6s));
 	if (status != 0)
 		return status;
 	return set_wan_unit_value_status(0, "dns6", dns6s);
@@ -2152,7 +2139,7 @@ int wan6_up(char *wan_ifname, int unit)
 		return 0;
 
 	errno = 0;
-	status = publish_dns6_var_status();
+	status = publish_dns6_var_status(&startup_snapshot);
 	if (status != 0) {
 		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",

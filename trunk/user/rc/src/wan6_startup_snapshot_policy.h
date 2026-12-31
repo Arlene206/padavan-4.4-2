@@ -4,11 +4,14 @@
 #include <stdio.h>
 #include <string.h>
 #include "ipv6_service_type_policy.h"
+#include "wan_ipv6_service_policy.h"
 #include "wan6_dhcp_flags_policy.h"
 #include "wan_nvram_status_policy.h"
 
 #define WAN6_STARTUP_VALUE_SIZE 64
 #define WAN6_STARTUP_INTEGER_TEXT_SIZE 32
+#define WAN6_STARTUP_DNS_VALUE_COUNT 3U
+#define WAN6_STARTUP_DNS_VALUE_SIZE 64
 
 struct wan6_startup_snapshot {
 	int ipv6_type;
@@ -21,6 +24,8 @@ struct wan6_startup_snapshot {
 	int sixrd_size4;
 	int sit_mtu;
 	int sit_ttl;
+	int dns_static;
+	char dns_servers[WAN6_STARTUP_DNS_VALUE_COUNT][WAN6_STARTUP_DNS_VALUE_SIZE];
 	char wan_addr4[WAN6_STARTUP_VALUE_SIZE];
 	char wan_gate4[WAN6_STARTUP_VALUE_SIZE];
 	char wan_addr6[WAN6_STARTUP_VALUE_SIZE];
@@ -124,6 +129,12 @@ wan6_startup_snapshot_read_with(
 {
 	struct wan6_startup_snapshot candidate;
 	char *service_value = NULL;
+	char dns_auto_value[WAN6_STARTUP_INTEGER_TEXT_SIZE] = {0};
+	static const char *const dns_names[WAN6_STARTUP_DNS_VALUE_COUNT] = {
+		"ip6_dns1", "ip6_dns2", "ip6_dns3"
+	};
+	unsigned int dns_index;
+	int dns_auto_is_manual = 0;
 	int api_result, saved_errno, status, end_status;
 	int dhcp_flags[3];
 
@@ -156,8 +167,17 @@ wan6_startup_snapshot_read_with(
 			get_value, context, "ip6_wan_dhcp", &dhcp_flags[0]);
 		if (status != 0)
 			goto close_transaction;
-		status = wan6_startup_snapshot_read_integer(
-			get_value, context, "ip6_dns_auto", &dhcp_flags[1]);
+		status = wan6_startup_snapshot_read_value(
+			get_value, context, "ip6_dns_auto",
+			dns_auto_value, sizeof(dns_auto_value));
+		if (status != 0)
+			goto close_transaction;
+		status = rc_wan_nvram_parse_int_value(
+			dns_auto_value, &dhcp_flags[1]);
+		if (status != 0)
+			goto close_transaction;
+		status = rc_wan_nvram_match_status(
+			0, dns_auto_value, "0", &dns_auto_is_manual);
 		if (status != 0)
 			goto close_transaction;
 		status = wan6_startup_snapshot_read_integer(
@@ -248,6 +268,25 @@ wan6_startup_snapshot_read_with(
 			get_value, context, "ip6_sit_ttl", &candidate.sit_ttl);
 		if (status != 0)
 			goto close_transaction;
+	}
+
+	/* DNS mode and static resolvers belong to this same activation epoch. */
+	status = wan_ipv6_service_dns_static_status(
+		0, candidate.ipv6_type, disabled_type, native_static_type,
+		native_dhcp_type, sixin4_type, six2four_type, sixrd_type,
+		0, dns_auto_is_manual, &candidate.dns_static);
+	if (status != 0)
+		goto close_transaction;
+	if (candidate.dns_static == 1) {
+		for (dns_index = 0;
+		     dns_index < WAN6_STARTUP_DNS_VALUE_COUNT; ++dns_index) {
+			status = wan6_startup_snapshot_read_value(
+				get_value, context, dns_names[dns_index],
+				candidate.dns_servers[dns_index],
+				sizeof(candidate.dns_servers[dns_index]));
+			if (status != 0)
+				goto close_transaction;
+		}
 	}
 
 close_transaction:

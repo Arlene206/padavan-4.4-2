@@ -427,11 +427,17 @@ dns_flag = snapshot_reader.index('"ip6_dns_auto"')
 lan_flag = snapshot_reader.index('"ip6_lan_auto"')
 address_branch = snapshot_reader.index("candidate.ipv6_type == sixin4_type")
 transaction_close = snapshot_reader.index("end_transaction(context)")
-assert service_read < native_flags < dns_flag < lan_flag < address_branch < transaction_close
+dns_static_decision = snapshot_reader.index("wan_ipv6_service_dns_static_status(")
+dns_first_value = snapshot_reader.index('"ip6_dns1"')
+assert service_read < native_flags < dns_flag < lan_flag < address_branch
+assert address_branch < dns_static_decision < dns_first_value < transaction_close
 assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in snapshot_reader
 assert "candidate.dns6_auto = dhcp_flags[1]" in snapshot_reader
 assert "candidate.lan6_auto = dhcp_flags[2]" in snapshot_reader
+assert 'rc_wan_nvram_match_status(0,dns_auto_value,"0",&dns_auto_is_manual)' in "".join(snapshot_reader.split())
+assert "candidate.dns_servers[dns_index]" in snapshot_reader
 assert "test_dhcp_flags_share_service_transaction" in wan6_snapshot_test
+assert "test_dhcp_manual_dns_is_snapshotted_with_the_service_selector" in wan6_snapshot_test
 assert 'context, 0, "gate6"' in snapshot_reader
 assert '"ip6_6in4_remote"' in snapshot_reader and '"ip6_6to4_relay"' in snapshot_reader
 assert '"ip6_sit_mtu"' in snapshot_reader and '"ip6_sit_ttl"' in snapshot_reader
@@ -1354,8 +1360,18 @@ for diagnostic in (
     return_at = wan6_up_compact.index("returnEINVAL;", restore_at)
     assert capture_at < log_at < restore_at < return_at
 
+dns_builder = function_body(wan6, "static int" + chr(10) + "build_dns6_value(")
+dns_publisher = function_body(wan6, "static int" + chr(10) + "publish_dns6_var_status(")
+assert "snapshot->dns_static" in dns_builder
+assert "snapshot->dns_servers[i]" in dns_builder
+assert "wan6_dns_config_snapshot_read_with(" not in dns_builder
+assert "build_dns6_value(snapshot" in dns_publisher
+assert "wan6_dns_config_snapshot_read_with(" not in dns_publisher
+assert "publish_dns6_var_status(&startup_snapshot)" in wan6_up_compact
+assert "publish_dns6_var_status()" not in wan6_up_compact
+
 assert_wan6_up_error_order(
-    "errno=0;status=publish_dns6_var_status();",
+    "errno=0;status=publish_dns6_var_status(&startup_snapshot);",
     "if(status!=0){",
     "failure_errno=status>0?status:(errno>0?errno:EIO);",
     'logmessage("WANIPv6","failedtopublishconfiguredDNSstatebeforestartup(status=%d)",status);',
