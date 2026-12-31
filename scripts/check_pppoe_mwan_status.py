@@ -15,6 +15,7 @@ DETECT = (ROOT / "trunk/user/pppoe/detect.sh").read_text()
 DETECT_TEST = (ROOT / "trunk/user/pppoe/tests/detect_status.sh").read_text()
 MWAN = (ROOT / "trunk/user/pppoe/mwan.sh").read_text()
 MWAN_TEST = (ROOT / "trunk/user/pppoe/tests/mwan_lifecycle.sh").read_text()
+PPPD_PREFLIGHT_TEST = (RC / "tests/ppp_wan_pppd_preflight_policy.c").read_text()
 
 
 def braced_body(source, opening):
@@ -126,6 +127,29 @@ require(
     and "PPPoE-MWAN cleanup-only mode remains operational without the PPPD executable: PASS" in MWAN_TEST
     and "PPPoE-MWAN rejects a non-regular PPPD path before session cleanup: PASS" in MWAN_TEST,
     "normal PPPoE-MWAN startup must preflight the absolute PPPD executable before state cleanup",
+)
+
+# The RC path must preflight the absolute daemon before stopping the current
+# pppd set or rotating the callback token. mwan.sh's own check is too late to
+# protect the old live session because RC invokes it only after those steps.
+wan_ppp_launch = function_body(PPP, "launch_wan_pppd_locked(int unit, int wan_proto,")
+rc_pppd_preflight = 'ppp_wan_pppd_preflight_status("/usr/sbin/pppd")'
+rc_preflight_pos = wan_ppp_launch.index(rc_pppd_preflight)
+rc_stop_pos = wan_ppp_launch.index("kill_services(svcs_pppd, 5, 1)")
+rc_generation_pos = wan_ppp_launch.index(
+    "ppp_wan_session_generation_change(&callback_generation)"
+)
+require(
+    '#include "ppp_wan_pppd_preflight_policy.h"' in PPP
+    and 'if (wan_proto != IPV4_WAN_PROTO_L2TP)' in wan_ppp_launch[
+        max(0, rc_preflight_pos - 220):rc_pppd_preflight and rc_preflight_pos
+    ]
+    and rc_preflight_pos < rc_stop_pos < rc_generation_pos
+    and 'if (saved_errno != 0)' in wan_ppp_launch[rc_preflight_pos:rc_stop_pos]
+    and 'errno = saved_errno;' in wan_ppp_launch[rc_preflight_pos:rc_stop_pos]
+    and 'return -1;' in wan_ppp_launch[rc_preflight_pos:rc_stop_pos]
+    and "PPPD regular executable preflight rejects missing, non-regular and non-executable paths: PASS" in PPPD_PREFLIGHT_TEST,
+    "RC must validate the absolute PPPD executable before any old-session stop or callback-generation change",
 )
 
 # Distinguish expected PPP disappearance from a real inspection failure.

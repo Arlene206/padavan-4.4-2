@@ -1,3 +1,12 @@
+## 2026-12-31 — Preflight PPPD before replacing an existing WAN session
+
+- Parent `main`: `2910848e1c9117eea405839cada7db3ec85d4e37`; atomic source/test/checker/workflow/handoff commit: THIS COMMIT.
+- End-to-end lifecycle review found the absolute PPPD guard in `mwan.sh` was only local to the shell helper: RC had already stopped the current PPPD set and advanced its callback generation before executing that helper. A missing binary or an executable directory therefore still destroyed the old working WAN session before returning a launch error.
+- Added a shared C preflight policy matching the helper's `-f` plus `-x` contract (including normal symlink dereference). Every non-L2TP WAN PPP start now validates `/usr/sbin/pppd` after read-only option snapshot validation but before any prior-session stop or callback-generation change. The shell helper keeps its own last-moment check; cleanup-only still does not require PPPD.
+- Added GNU89/ASan/UBSan regression coverage for executable, non-executable, directory, missing, symlink, NULL and empty paths. The WAN route workflow compiles/runs it; the PPPoE-MWAN source checker verifies RC preflight ordering against stop/fence and requires the regression label.
+- No local checkout/test execution was available in this connector session. Exact-head Actions for THIS COMMIT are PENDING until queried; no compiler, firmware/TRX or hardware result is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it was not modified. Continue with another independent PPPoE-MWAN lifecycle edge after exact-head CI.
+
 ## 2026-12-31 — Repair PPPD checker condition syntax before exact-head validation
 
 - Parent `main`: `849b8022f21921dcc34e9aefe68096c26f4f205a`; checker/docs repair commit: THIS COMMIT.

@@ -1,12 +1,13 @@
-## Latest continuation handoff — 2026-12-31 (PPPD source checker syntax repair)
+## Latest continuation handoff — 2026-12-31 (RC-side PPPD preflight before session replacement)
 
-- Current parent main: `849b8022f21921dcc34e9aefe68096c26f4f205a`; this checker-only commit removes a malformed comma that had put the non-regular PPPD-path assertion outside the source check's boolean expression (result SHA: THIS COMMIT).
-- Production source at `849b8022f21921dcc34e9aefe68096c26f4f205a`: `mwan.sh` requires `/usr/sbin/pppd` to be both a regular file and executable before NVRAM reads or old-state cleanup. Existing tests cover missing file and cleanup-only without PPPD; new test covers an executable directory at that path.
-- Source checker `scripts/check_pppoe_mwan_status.py` now has all three labels inside the same `require` condition. Check exact-head Actions for THIS COMMIT, particularly WAN route, PPPoE multi-WAN, WAN DHCP and XY-C1.
-- Exact predecessor `2a2b45087791eed3740fe52c36707062bf79e764`: PPPoE #52922148773 PASS (includes missing-PPPD and cleanup-only regressions); WAN DHCP #52922148850 PASS; WAN route #52922148744 PASS; Process #52922148908 PASS; AI handoff #52922148819 PASS. XY-C1 #52922148788 was still in progress at last poll.
+- Parent `main`: `2910848e1c9117eea405839cada7db3ec85d4e37`; this atomic commit adds C PPPD preflight, its regression, source-contract and CI wiring (result SHA: THIS COMMIT).
+- Confirmed cross-layer gap: `mwan.sh` already rejects absent/non-regular/non-executable `/usr/sbin/pppd`, but RC used to stop existing PPPD and rotate the callback generation before invoking that helper. Therefore the shell preflight did not preserve the currently working WAN session when PPPD was missing.
+- `net_ppp.c` now checks the actual absolute pppd path for every non-L2TP PPP launch after read-only config validation and before any PPPD stop or callback-generation change. The reusable helper follows symlinks (same as shell `-f/-x`), requires a regular file, and requires execute access. L2TP remains exempt because its launch path is not pppd. The shell-side last-moment check and cleanup-only path remain unchanged.
+- Added `ppp_wan_pppd_preflight_policy.h` and `tests/ppp_wan_pppd_preflight_policy.c`; the test covers executable, non-executable, directory, missing path, executable symlink, NULL and empty input. `wan-route-status.yml` now compiles/runs this test with GNU89, Werror, ASan and UBSan. `check_pppoe_mwan_status.py` checks RC preflight < previous PPPD stop < callback generation update and the new regression label.
+- No local shell/C/Python test execution is claimed. Check exact-head push Actions for this SHA, especially WAN route status, PPPoE-MWAN lifecycle, WAN DHCP callback, Process lifecycle, XY-C1 firmware validation and AI handoff. PENDING means continue other independent tasks; inspect actual failed job logs if any.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. PR #1 remains closed/unmerged.
-- No local shell/Python test, firmware/TRX build result or hardware validation is claimed.
-- Next: poll all exact-head Actions for THIS COMMIT. If tests pass, continue with a separate PPPoE-MWAN lifecycle edge; if any fail, repair from that job's log.
+- First next task after CI review: audit a separate PPPoE-MWAN lifecycle edge (do not repeat the completed PPPD shell or RC preflight work).
+
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

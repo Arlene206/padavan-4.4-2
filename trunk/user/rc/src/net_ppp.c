@@ -38,6 +38,7 @@
 #include "vpn_server_lifecycle_lock.h"
 #include "route_status_policy.h"
 #include "ppp_options_file.h"
+#include "ppp_wan_pppd_preflight_policy.h"
 #include "ppp_wan_option_policy.h"
 #include "wan_ifname_policy.h"
 #include "ppp_option_value_policy.h"
@@ -1600,6 +1601,22 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		if (saved_errno != 0) {
 			logmessage(LOGNAME,
 				   "refusing PPPoE launch because interface snapshot is unavailable or invalid (status=%d)",
+				   saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+	}
+
+	/*
+	 * Check the actual pppd executable before stopping existing WAN sessions
+	 * or invalidating their callback generation. The shell helper repeats the
+	 * check immediately before launch, but it runs after this lifecycle gate.
+	 */
+	if (wan_proto != IPV4_WAN_PROTO_L2TP) {
+		saved_errno = ppp_wan_pppd_preflight_status("/usr/sbin/pppd");
+		if (saved_errno != 0) {
+			logmessage(LOGNAME,
+				   "refusing WAN PPP launch because /usr/sbin/pppd is not a regular executable (errno=%d)",
 				   saved_errno);
 			errno = saved_errno;
 			return -1;
