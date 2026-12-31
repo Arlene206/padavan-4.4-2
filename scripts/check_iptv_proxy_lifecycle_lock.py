@@ -335,13 +335,26 @@ assert 'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")' in wan
 
 wan_stop = body(NET_WAN, "stop_wan_locked(void)")
 wan_stop_compact = "".join(wan_stop.split())
-dhcp_signal = wan_stop_compact.index("signal_services_with_pidfiles(")
-dhcp_grace = wan_stop_compact.index("service_wait_microseconds(300000U)", dhcp_signal)
-dhcp_stop = wan_stop_compact.index(
-    'kill_services_with_pidfiles(NULL,udhcpc_pidfiles,"udhcpc",0,30,0)',
+dhcp_signal_wan = wan_stop_compact.index(
+    'signal_services_with_pidfiles_argv2(wan_udhcpc_pidfiles,"udhcpc",man_ifname,SIGUSR2)'
+)
+dhcp_signal_viptv = wan_stop_compact.index(
+    'signal_services_with_pidfiles_argv2(viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,SIGUSR2)'
+)
+dhcp_grace = wan_stop_compact.index(
+    "service_wait_microseconds(300000U)", dhcp_signal_viptv
+)
+dhcp_stop_wan = wan_stop_compact.index(
+    'kill_services_with_pidfiles_argv2(NULL,wan_udhcpc_pidfiles,"udhcpc",man_ifname,0,30,0)',
     dhcp_grace,
 )
-iptv_acquire = wan_stop_compact.index("iptv_proxy_lifecycle_lock_acquire()", dhcp_stop)
+dhcp_stop_viptv = wan_stop_compact.index(
+    'kill_services_with_pidfiles_argv2(NULL,viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,0,30,0)',
+    dhcp_stop_wan,
+)
+iptv_acquire = wan_stop_compact.index(
+    "iptv_proxy_lifecycle_lock_acquire()", dhcp_stop_viptv
+)
 iptv_stop_position = wan_stop_compact.index(
     "stop_iptv_proxies_locked_for_wan_teardown()", iptv_acquire
 )
@@ -363,7 +376,12 @@ abort_release = wan_stop_compact.index(
 resume_monitor = wan_stop_compact.index(
     "notify_run_detect_internet(2)", abort_release
 )
-assert dhcp_signal < dhcp_grace < dhcp_stop < iptv_acquire < iptv_stop_position
+assert (
+    dhcp_signal_wan < dhcp_signal_viptv < dhcp_grace <
+    dhcp_stop_wan < dhcp_stop_viptv < iptv_acquire < iptv_stop_position
+)
+assert "signal_services_with_pidfiles(" not in wan_stop_compact
+assert "kill_services_with_pidfiles(" not in wan_stop_compact
 assert iptv_stop_position < wan_daemon_stop_position < ifdown < clear_state < success_release < success_return
 assert abort_label < abort_release < resume_monitor
 assert "intiptv_lock_fd=-1;" in wan_stop_compact

@@ -1,3 +1,11 @@
+## 2026-12-31 — Align IPTV lifecycle-lock checker with per-interface DHCP teardown
+
+- Beijing time: 2026-12-31 13:52 (UTC+8). Parent `main` SHA: `04d56513d1b634d28f43af828f047fe5b96de960`; resulting commit: THIS COMMIT.
+- Firewall Startup Stability run #52911389934 on `79e7f51909e58d798533f3bda73edb10f1862395` failed at `scripts/check_iptv_proxy_lifecycle_lock.py:338`: its WAN teardown assertion still searched for the old generic `signal_services_with_pidfiles()` and `kill_services_with_pidfiles()` calls, while production had been converted to separate argv[2]-scoped WAN and IPTV transactions. Earlier IPTV NVRAM and ZeroConf stop checks passed; later compile/regression steps were skipped after the checker exception.
+- Updated the checker to require WAN argv[2]=`man_ifname` and IPTV argv[2]=`viptv_ifname` signal/stop transactions, deconfig grace wait, and acquisition of the IPTV proxy lock only after both client stops. It now rejects generic name-only signal/stop helpers.
+- No production source changed in this repair. Exact-head Firewall, WAN and Process Actions on parent `04d56513d1b634d28f43af828f047fe5b96de960` were queued/pending; this commit's runs must be checked independently. No local test, cross-build or router test is claimed.
+- Next: inspect exact-head Firewall and WAN teardown checks; fix any new causal failure, then review remaining path-based DHCP renew/release selectors.
+
 ## 2026-12-31 — Preserve the legacy IPTV stop API while enforcing interface-scoped authority
 
 - Beijing time: 2026-12-31 14:0x (UTC+8). Parent `main` SHA: `79e7f51909e58d798533f3bda73edb10f1862395`; resulting commit: THIS COMMIT.
