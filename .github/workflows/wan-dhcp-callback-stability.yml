@@ -1582,9 +1582,13 @@ jobs:
           assert "return ENOSPC;" in ipup_dns_build
           assert "return invalid_input ? EINVAL : 0;" in ipup_dns_build
           ipup_apply = body(ipup_policy, "ppp_wan_ipup_apply_address(")
-          assert "dhcp_lease_ipv4_is_valid(ipaddr)" in ipup_apply
-          assert "dhcp_lease_ipv4_is_valid(remote_ip)" in ipup_apply
+          assert "wan_ipv4_literal_is_usable_unicast(ipaddr)" in ipup_apply
+          assert "wan_ipv4_literal_is_usable_unicast(remote_ip)" in ipup_apply
           assert "dhcp_lease_netmask_is_valid(netmask)" in ipup_apply
+          assert "test_usable_link_local_ipcp_addresses_are_allowed" in ipup_test
+          for address in ("0.1.2.3", "127.0.0.1", "224.0.0.1",
+                          "240.0.0.1", "255.255.255.255"):
+              assert address in ipup_test
           assert ipup_apply.index("ops->set_interface_address(context, ipaddr, netmask)") < ipup_apply.index("ops->publish_address(context, ipaddr, netmask)")
           assert "if (status != 0)\n\t\treturn status;" in ipup_apply
           ipup_set = body(ppp_source, "ppp_wan_ipup_set_interface_address(")

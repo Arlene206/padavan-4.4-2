@@ -70,6 +70,8 @@ ppp_wan_ipup_dns_build(char *output, size_t output_size,
  * tuple. Failed publication clears the new interface address and propagates
  * the original NVRAM error so WAN routes are not created from mixed state.
  */
+/* IPCP local/peer addresses are installed and published as WAN endpoints.
+ * Require canonical usable unicast literals; private/link-local remain valid. */
 static inline int
 ppp_wan_ipup_apply_address(const char *ipaddr, const char *remote_ip,
 			   const char *netmask, const struct ppp_wan_ipup_ops *ops,
@@ -77,8 +79,8 @@ ppp_wan_ipup_apply_address(const char *ipaddr, const char *remote_ip,
 {
 	int status;
 
-	if (!ipaddr || !*ipaddr || !dhcp_lease_ipv4_is_valid(ipaddr) ||
-	    !remote_ip || !*remote_ip || !dhcp_lease_ipv4_is_valid(remote_ip) ||
+	if (!ipaddr || !*ipaddr || !wan_ipv4_literal_is_usable_unicast(ipaddr) ||
+	    !remote_ip || !*remote_ip || !wan_ipv4_literal_is_usable_unicast(remote_ip) ||
 	    !netmask || !*netmask || !dhcp_lease_netmask_is_valid(netmask) ||
 	    !ops || !ops->set_interface_address || !ops->publish_address ||
 	    !ops->clear_interface_address) {

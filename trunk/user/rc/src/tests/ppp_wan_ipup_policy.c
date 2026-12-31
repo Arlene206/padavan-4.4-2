@@ -77,6 +77,18 @@ test_success_applies_before_publishing(void)
 }
 
 static void
+test_usable_link_local_ipcp_addresses_are_allowed(void)
+{
+	struct fake_ipup fake = { 0, 0, 0, "", "", "" };
+
+	assert(ppp_wan_ipup_apply_address("169.254.10.1", "169.254.10.2",
+					  "255.255.255.255", &fake_ops, &fake) == 0);
+	assert(strcmp(fake.events, "CP") == 0);
+	assert(strcmp(fake.ipaddr, "169.254.10.1") == 0);
+	assert(strcmp(fake.netmask, "255.255.255.255") == 0);
+}
+
+static void
 test_interface_failure_preserves_published_state(void)
 {
 	struct fake_ipup fake = { EIO, 0, 0, "", "192.0.2.9", "255.255.255.255" };
@@ -198,7 +210,15 @@ test_missing_ipcp_addresses_are_rejected(void)
 static void
 test_invalid_ipcp_values_have_no_side_effects(void)
 {
+	static const char *const non_unicast_addresses[] = {
+		"0.1.2.3",
+		"127.0.0.1",
+		"224.0.0.1",
+		"240.0.0.1",
+		"255.255.255.255"
+	};
 	struct fake_ipup fake = { 0, 0, 0, "", "", "" };
+	size_t i;
 
 	assert(ppp_wan_ipup_apply_address("not-an-ip", "198.51.100.1",
 					  "255.255.255.255", &fake_ops, &fake) == EINVAL);
@@ -212,6 +232,16 @@ test_invalid_ipcp_values_have_no_side_effects(void)
 					  "255.0.255.0", &fake_ops, &fake) == EINVAL);
 	assert(ppp_wan_ipup_apply_address("198.051.100.2", "198.51.100.1",
 					  "255.255.255.255", &fake_ops, &fake) == EINVAL);
+
+	for (i = 0; i < sizeof(non_unicast_addresses) /
+		     sizeof(non_unicast_addresses[0]); ++i) {
+		assert(ppp_wan_ipup_apply_address(non_unicast_addresses[i],
+					  "198.51.100.1", "255.255.255.255",
+					  &fake_ops, &fake) == EINVAL);
+		assert(ppp_wan_ipup_apply_address("198.51.100.2",
+					  non_unicast_addresses[i], "255.255.255.255",
+					  &fake_ops, &fake) == EINVAL);
+	}
 	assert(fake.events[0] == '\0');
 	assert(fake.ipaddr[0] == '\0');
 	assert(fake.netmask[0] == '\0');
@@ -230,6 +260,7 @@ int
 main(void)
 {
 	test_success_applies_before_publishing();
+	test_usable_link_local_ipcp_addresses_are_allowed();
 	test_dns_list_build_accepts_optional_values_and_deduplicates();
 	test_dns_list_drops_malformed_values_without_discarding_valid_servers();
 	test_interface_failure_preserves_published_state();
