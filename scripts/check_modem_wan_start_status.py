@@ -1327,7 +1327,7 @@ assert "charman_addr_storage[16],man_mask_storage[16],lan_addr[16],lan_mask[16];
 assert "lan_mask,sizeof(lan_mask),&man_mtu);" in launch_wanx
 assert 'get_wan_unit_value_int_status(unit,"man_mtu",&man_mtu)' not in launch_wanx
 assert "if(snapshot_status!=0)" in launch_wanx
-assert launch_wanx.index(man_snapshot_call) < launch_wanx.index("if(snapshot_status!=0)") < launch_wanx.index("if(!is_valid_ipv4(man_addr))")
+assert launch_wanx.index(man_snapshot_call) < launch_wanx.index("if(snapshot_status!=0)") < launch_wanx.index("if(!dhcp_wan_manual_endpoint_address_is_valid(man_addr))")
 assert "get_wan_unit_value(unit,\"man_ipaddr\")" not in launch_wanx
 assert "get_wan_unit_value(unit,\"man_netmask\")" not in launch_wanx
 assert "nvram_safe_get(\"lan_ipaddr\")" not in launch_wanx
