@@ -1162,6 +1162,18 @@ def check_scutclient():
     with tempfile.TemporaryDirectory(prefix="scutclient-lifecycle-") as tmp:
         base = Path(tmp)
         bin_dir = mock_bin(base / "bin")
+        # Host CI has no ROMFS mount. Exercise a private wrapper copy with
+        # only the hard-pinned production executable path redirected.
+        production_binary = '/usr/bin/bin_mentohust'
+        assert source.count('mentohust_binary="' + production_binary + '"') == 1
+        test_binary = base / "bin_mentohust"
+        test_binary.write_text("#!/bin/sh\\nexit 0\\n")
+        test_binary.chmod(0o755)
+        test_script = base / "mentohust-test.sh"
+        test_script.write_text(source.replace(
+            'mentohust_binary="' + production_binary + '"',
+            'mentohust_binary="' + str(test_binary) + '"'
+        ))
         proc_root = base / "proc"
         (proc_root / "1").mkdir(parents=True)
         proc_stat_fields = " ".join(["0"] * 18 + ["1000"])
@@ -1316,6 +1328,9 @@ exit 0
         started = run(["/bin/sh", str(SCUT_SCRIPT), "start"], env)
         assert started.returncode == 0, started.stderr
         assert state.read_text().strip() == "running"
+        assert "-x " + str(test_binary) in start_log.read_text(), (
+            "MentoHUST must launch the absolute test-copy executable"
+        )
         starts_before = len(start_log.read_text().splitlines())
         duplicate = run(["/bin/sh", str(SCUT_SCRIPT), "start"], env)
         assert duplicate.returncode == 0, duplicate.stderr
@@ -1468,11 +1483,15 @@ MENTOHUST_SCRIPT = ROOT / "trunk/user/mentohust/scripts/mentohust.sh"
 def check_mentohust():
     source = MENTOHUST_SCRIPT.read_text()
     assert '. "$PROCESS_LIFECYCLE_LIB" || exit 127' in source
-    assert 'pl_stop_named "$mentohust_exec" 3 2' in source
-    assert 'pl_wait_started "$mentohust_exec" 1 4 1' in source
+    assert 'mentohust_process_name="bin_mentohust"' in source
+    assert 'mentohust_binary="/usr/bin/bin_mentohust"' in source
+    assert "MENTOHUST_BINARY" not in source
+    assert 'pl_stop_named "$mentohust_process_name" 3 2' in source
+    assert 'pl_wait_started "$mentohust_process_name" 1 4 1' in source
+    assert 'start-stop-daemon -S -b -x "$mentohust_binary"' in source
     assert source.index("if start-stop-daemon ") < source.index(
-        'if pl_wait_started "$mentohust_exec" 1 4 1'
-    ) < source.index('if pl_stop_named "$mentohust_exec" 3 2')
+        'if pl_wait_started "$mentohust_process_name" 1 4 1'
+    ) < source.index('if pl_stop_named "$mentohust_process_name" 3 2')
     assert "primary_status=$readiness_status" in source
     with tempfile.TemporaryDirectory(prefix="mentohust-lifecycle-") as tmp:
         base = Path(tmp)
@@ -1584,7 +1603,7 @@ exit "$MOCK_SLEEP_STATUS"
             "PL_LIFECYCLE_LOCK_ROOT": str(base),
         })
 
-        failed_start = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
+        failed_start = run(["/bin/sh", str(test_script), "start"], env)
         assert failed_start.returncode == 43, (
             f"mentohust must propagate launch status 43, got {failed_start.returncode}"
         )
@@ -1592,18 +1611,18 @@ exit "$MOCK_SLEEP_STATUS"
         assert state.read_text().strip() == "absent"
 
         env["MOCK_START_STATUS"] = "0"
-        started = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
+        started = run(["/bin/sh", str(test_script), "start"], env)
         assert started.returncode == 0, started.stderr
         assert state.read_text().strip() == "running"
         starts_before = len(start_log.read_text().splitlines())
-        duplicate = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
+        duplicate = run(["/bin/sh", str(test_script), "start"], env)
         assert duplicate.returncode == 0, duplicate.stderr
         assert len(start_log.read_text().splitlines()) == starts_before
 
         # A PID-scoped signal may report an error after the target exits;
         # the verified ABSENT postcondition remains authoritative.
         signal_log.write_text("")
-        stopped = run(["/bin/sh", str(MENTOHUST_SCRIPT), "stop"], env)
+        stopped = run(["/bin/sh", str(test_script), "stop"], env)
         assert stopped.returncode == 0, stopped.stderr
         assert "[  OK  ]" in stopped.stdout
         assert state.read_text().strip() == "absent"
@@ -1619,7 +1638,7 @@ exit "$MOCK_SLEEP_STATUS"
         sleep_count.write_text("0")
         pidof_count = Path(env["MOCK_PIDOF_COUNT_FILE"])
         pidof_count.write_text("0")
-        missing_child = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
+        missing_child = run(["/bin/sh", str(test_script), "start"], env)
         assert missing_child.returncode == 1, f"mentohust accepted absent child: {missing_child.returncode}"
         assert "startup readiness timed out" in log.read_text()
         assert "Daemon startup rollback confirmed process absent" in log.read_text()
@@ -1632,7 +1651,7 @@ exit "$MOCK_SLEEP_STATUS"
         pidof_count.write_text("0")
         sleep_count.write_text("0")
         signal_log.write_text("")
-        late_child = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
+        late_child = run(["/bin/sh", str(test_script), "start"], env)
         assert late_child.returncode == 1, "MentoHUST replaced readiness failure with rollback success"
         assert state.read_text().strip() == "absent"
         assert signal_log.read_text().splitlines() == ["TERM:456"]
@@ -1647,7 +1666,7 @@ exit "$MOCK_SLEEP_STATUS"
         pidof_count.write_text("0")
         sleep_count.write_text("0")
         signal_log.write_text("")
-        cleanup_failed = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
+        cleanup_failed = run(["/bin/sh", str(test_script), "start"], env)
         assert cleanup_failed.returncode == 1
         assert "Daemon startup rollback incomplete (primary_status=1, rollback_status=1)" in log.read_text()
         assert signal_log.read_text().splitlines() == ["TERM:456", "KILL:456"]
@@ -1660,12 +1679,12 @@ exit "$MOCK_SLEEP_STATUS"
         stop_count_before = len(signal_log.read_text().splitlines())
         sleep_count.write_text("0")
         env["MOCK_SLEEP_APPEARS_AFTER"] = "2"
-        delayed_child = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
+        delayed_child = run(["/bin/sh", str(test_script), "start"], env)
         assert delayed_child.returncode == 0, delayed_child.stderr
         assert state.read_text().strip() == "running"
         assert sleep_count.read_text().strip() == "2"
         signal_log.write_text("")
-        stopped_delayed = run(["/bin/sh", str(MENTOHUST_SCRIPT), "stop"], env)
+        stopped_delayed = run(["/bin/sh", str(test_script), "stop"], env)
         assert signal_log.read_text().splitlines() == ["TERM:456"]
         assert stopped_delayed.returncode == 0, stopped_delayed.stderr
         assert state.read_text().strip() == "absent"
@@ -1675,7 +1694,7 @@ exit "$MOCK_SLEEP_STATUS"
         sleep_count.write_text("0")
         pidof_count.write_text("0")
         stop_count_before = len(signal_log.read_text().splitlines())
-        unknown_child = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
+        unknown_child = run(["/bin/sh", str(test_script), "start"], env)
         assert unknown_child.returncode == 2, f"mentohust accepted UNKNOWN child: {unknown_child.returncode}"
         assert "startup readiness could not be verified" in log.read_text()
         assert "Daemon startup rollback incomplete (primary_status=2, rollback_status=2)" in log.read_text()
@@ -1688,7 +1707,7 @@ exit "$MOCK_SLEEP_STATUS"
         starts_before = len(start_log.read_text().splitlines())
         stops_before = len(signal_log.read_text().splitlines())
         for action in ("stop", "restart"):
-            result = run(["/bin/sh", str(MENTOHUST_SCRIPT), action], env)
+            result = run(["/bin/sh", str(test_script), action], env)
             assert result.returncode == 2, (
                 f"mentohust {action} must reject UNKNOWN, got {result.returncode}"
             )

@@ -1,3 +1,11 @@
+## 2026-12-31 — Repair MentoHUST lifecycle checker after executable/process identity split
+
+- Parent `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`; Process fail-closed run on ancestor `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d` failed in the static `check_mentohust()` contract because it still expected `mentohust_exec`. The preceding auth-client checked-NVRAM shell regression passed, including the status-47 failure path.
+- Updated the source contract to assert `mentohust_process_name=bin_mentohust` for procfs identity, hard-pinned `mentohust_binary=/usr/bin/bin_mentohust` for exec, no environment override, and the `start-stop-daemon -x` argument.
+- The checker’s lifecycle test now creates a temporary executable and runs a private copy of the production wrapper with only the absolute binary path redirected. Eleven start/stop/restart scenarios use this copy; successful launch verifies the mock received the temporary absolute `-x` path.
+- Exact-head `b5a3496d820e1f6871c94b5a9851c28f3c20aef7` CI runs were still in progress at last poll, including Process #52952184604 and XY-C1 #52952184704. No local Python/shell or hardware validation is claimed.
+- Next: exact-SHA CI; then continue the separate init_bridge/VLAN/WAN-PHY review.
+
 ## 2026-12-31 — reject truncated persisted VLAN priorities before switch programming
 
 - Parent: `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d`.

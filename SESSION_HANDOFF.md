@@ -2,6 +2,26 @@
 
 Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
 
+Current `main`: `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`. The last commit rejects persisted VLAN PCP values outside 0..7 before any switch/PHY mutation, replacing silent bit-mask truncation; boundary/overflow regression and source checker were added in the same commit. Its exact-head Actions are still running at last poll.
+
+The Process fail-closed workflow on `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d` FAILED in `scripts/check_optional_app_start_status.py`: the MentoHUST source contract expected the removed `mentohust_exec` variable even though production now correctly separates `mentohust_process_name=bin_mentohust` from hard-pinned `mentohust_binary=/usr/bin/bin_mentohust`. The preceding checked-NVRAM test passed on that SHA. This continuation updates the stale source contract and moves the checker’s full lifecycle test to a private wrapper copy with a temporary executable, preserving the production path. The Process workflow already filters this checker file.
+
+After parent `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`, exact-head runs observed in progress: Process fail-closed #52952184604, XY-C1 firmware #52952184704, process inventory #52952184603, plus several independent network/service tests. Check each current run on the exact SHA; do not carry forward pending parent status as PASS. Local shell/Python tests are NOT RUN because no local checkout/runtime is available. Physical router L4 remains NOT VERIFIED.
+
+## Latest continuation handoff — 2026-12-31 (repair MentoHUST lifecycle checker)
+
+- Parent: `b5a3496d820e1f6871c94b5a9851c28f3c20aef7`; no startup/backup re-audit.
+- Root cause: stale contract in `check_mentohust()` asserted `pl_stop_named "$mentohust_exec"` and `pl_wait_started "$mentohust_exec"`; current production wrapper uses `mentohust_process_name` for procfs identity and `mentohust_binary` for `start-stop-daemon -x`. The Process job failed in this assertion after the checked-NVRAM auth-client regression itself passed.
+- The checker now asserts the split identity, fixed executable path, no environment override, and absolute launch argument. The lifecycle tests create an executable in their temporary directory and execute a private wrapper copy where only `/usr/bin/bin_mentohust` is substituted. All eleven checker invocations use this test copy; the successful start asserts the mock receives `-x <temporary binary>`.
+- The Process workflow already watches `scripts/check_optional_app_start_status.py`; exact-head Actions for this repair must validate the full lifecycle suite.
+- The preceding `b5a3496...` VLAN-PCP validation source change is a separate logical slice: it rejects invalid persisted priorities instead of truncating them, with boundary tests. Its exact-head CI was in progress at last poll.
+- Next: inspect exact-head Process/XY and related Actions; then resume targeted `init_bridge()` / switch VLAN and WAN-PHY readiness review, followed by another distinct code defect only when reproducible.
+- Frozen backup remains untouched; no local tests or physical-router result claimed.
+
+## 2026-12-31 — repository continuation status
+
+Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
+
 This slice starts from `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d`. The current source review found a checked-configuration gap in `lan_switch_vlan_nvram_snapshot()`: six persisted VLAN PCP values were silently truncated with `& 0x07`. Invalid values (for example 8 or -1) could therefore be accepted as a different valid hardware priority, bypassing the MTK/RTL backend's explicit 0..7 validation. The snapshot now rejects out-of-range priorities with EINVAL before it closes the NVRAM transaction and before switch/PHY changes. Added boundary/overflow regression coverage and source-contract assertions.
 
 Parent exact Actions at last poll: MentoHUST #52951683793 PASS; Legacy wrapper #52951683792 PASS; HTTPD #52951683878 PASS; 802.1x #52951683925 PASS; MiniUPnP #52951683814, #52951683777, #52951683801, #52951683839, #52951683775 and #52951683830 PASS; AI handoff #52951683869 PASS; workflow-size guard #52951683773 PASS. Process inventory and lifecycle fail-closed #52951683822, USB storage #52951683798, and XY-C1 #52951683821 were in progress at last poll. The earlier `c18efc9...` process-inventory run failed at checked-NVRAM auth-client fixture; `5619fc1...` added an isolated source-copy fixture, and that exact-head process run still needed its final result.
