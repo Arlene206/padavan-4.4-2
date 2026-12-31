@@ -137,15 +137,90 @@ def main() -> None:
     assert "refusing invalid MAN gateway snapshot" in gateway
     viptv_policy = (ROOT / "trunk/user/rc/src/wan_viptv_static_policy.h").read_text()
     viptv_test = (ROOT / "trunk/user/rc/src/tests/wan_viptv_static_policy.c").read_text()
-    require_static = (
-        "wan_viptv_static_address_is_valid(viptv_addr_setting," in SOURCE and
-        "wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)" in SOURCE and
-        "wan_viptv_static_gateway_is_present(viptv_gate)" in SOURCE and
-        "wan_viptv_static_gateway_is_present(context->gateway)" in SOURCE and
-        "wan_viptv_static_address_is_valid(context->ipaddr, context->netmask)" in SOURCE and
-        "wan_viptv_static_gateway_is_present(context->gateway)" in SOURCE
+    viptv_launch = function_body(SOURCE, "launch_viptv_wan(void)")
+    launch_compact = "".join(viptv_launch.split())
+    config_snapshot = launch_compact.index("wan_viptv_config_snapshot_read(")
+    snapshot_error_gate = launch_compact.index("if(ret!=0){", config_snapshot)
+    snapshot_error_return = launch_compact.index("returnret;", snapshot_error_gate)
+    static_mode = launch_compact.index("if(config_snapshot.mode==2)", snapshot_error_return)
+    static_address_validation = launch_compact.index(
+        "wan_viptv_static_address_is_valid(config_snapshot.address,config_snapshot.netmask)",
+        static_mode,
     )
-    assert require_static, "static IPTV must validate address/netmask and optional gateway before publication and route add"
+    static_gateway_validation = launch_compact.index(
+        "wan_viptv_static_gateway_is_valid_or_empty(config_snapshot.gateway)",
+        static_address_validation,
+    )
+    static_address_copy = launch_compact.index(
+        "strcpy(viptv_addr,config_snapshot.address);", static_gateway_validation
+    )
+    static_mask_copy = launch_compact.index(
+        "strcpy(viptv_mask,config_snapshot.netmask);", static_address_copy
+    )
+    static_gateway_copy = launch_compact.index(
+        "strcpy(viptv_gate,config_snapshot.gateway);", static_mask_copy
+    )
+    vlan_probe = launch_compact.index("vlan_flags=get_interface_flags(viptv_ifname);")
+    assert (
+        config_snapshot < snapshot_error_gate < snapshot_error_return < static_mode <
+        static_address_validation < static_gateway_validation < static_address_copy <
+        static_mask_copy < static_gateway_copy < vlan_probe
+    ), "static IPTV snapshot must be validated and copied before VLAN inspection or teardown"
+
+    configure_address = "".join(function_body(
+        SOURCE, "wan_viptv_static_configure_address(void *opaque)"
+    ).split())
+    address_validation = configure_address.index(
+        "!wan_viptv_static_address_is_valid(context->ipaddr,context->netmask)"
+    )
+    address_ifconfig = configure_address.index(
+        "returnifconfig(context->ifname,IFUP,context->ipaddr,context->netmask);"
+    )
+    assert address_validation < address_ifconfig
+
+    publish_snapshot = "".join(function_body(
+        SOURCE, "wan_viptv_static_publish_snapshot(void *opaque)"
+    ).split())
+    publish_address_validation = publish_snapshot.index(
+        "!wan_viptv_static_address_is_valid(context->ipaddr,context->netmask)"
+    )
+    publish_gateway_validation = publish_snapshot.index(
+        "!wan_viptv_static_gateway_is_valid_or_empty(context->gateway)"
+    )
+    publish_call = publish_snapshot.index(
+        "returnwan_dhcp_nvram_publish_values(names,values,3);"
+    )
+    assert publish_address_validation < publish_gateway_validation < publish_call
+
+    add_static_route = "".join(function_body(
+        SOURCE, "wan_viptv_static_add_default_route(void *opaque)"
+    ).split())
+    route_gateway_gate = add_static_route.index(
+        "!wan_viptv_static_gateway_is_present(context->gateway)"
+    )
+    route_add = add_static_route.index("route_add(context->ifname,10,")
+    assert route_gateway_gate < route_add
+
+    static_start = "".join(function_body(
+        viptv_policy, "wan_viptv_static_start("
+    ).split())
+    address_configure = static_start.index("ops->configure_address(context)")
+    snapshot_publish = static_start.index("ops->publish_snapshot(context)")
+    route_start = static_start.index("ops->add_default_route(context)")
+    multicast_start = static_start.index("ops->start_multicast(context)")
+    assert address_configure < snapshot_publish < route_start < multicast_start
+
+    for case in (
+        "test_viptv_static_tuple_and_mac_share_one_generation",
+        "test_viptv_dynamic_mode_skips_unused_static_address_values",
+        "test_viptv_gateway_read_failure_closes_transaction_and_discards_snapshot",
+        "test_viptv_snapshot_end_failure_discards_values",
+        "test_snapshot_failure_clears_address_and_skips_routes_and_multicast",
+        "test_snapshot_failure_preserves_primary_error_when_address_clear_fails",
+        "test_successful_start_orders_snapshot_before_route_and_multicast",
+        "test_missing_gateway_skips_default_route",
+    ):
+        assert case in viptv_test, "static IPTV snapshot/startup regression missing: " + case
     assert '#include "wan_ipv4_endpoint_policy.h"' in viptv_policy
     assert "wan_ipv4_literal_is_usable_unicast(address)" in viptv_policy
     assert "wan_ipv4_literal_is_usable_unicast(gateway)" in viptv_policy

@@ -1,3 +1,10 @@
+## 2026-12-31 — align static IPTV gateway checker with transactional configuration snapshot
+
+- Parent main SHA: `b3acc36b53cd78a086453ffdb10eef20e05d07b5`. WAN route run #53003145844 on prior checker SHA `9e5dd891f84185af1b377af1d621b13c91e63354` and WAN teardown run #53003414879 on this parent both reached the same stale assertion in `scripts/check_wan_manual_gateway.py`: it still searched for removed `viptv_addr_setting` / `viptv_gate_setting` locals after the transactional IPTV snapshot refactor.
+- Updated the semantic contract to check the snapshot read and fail-closed gate, address/netmask plus optional-gateway validation before VLAN probe/teardown, callback validation before ifconfig/NVRAM publication/route add, lifecycle operation ordering, and existing snapshot/startup regressions. Production source is unchanged.
+- Earlier WAN route run #53002721069 on `fa621b5e94b1881b3f89946c95b3139fd57cef54` first exposed stale `check_wan_vlan_setup.py` assumptions; `9e5dd891f84185af1b377af1d621b13c91e63354` corrected that separate contract. The static IPTV ASan/UBSan regression passed there before the checker failed.
+- No local checkout or local C/Python test execution is available. Validate this correction through exact-head WAN-route and WAN-teardown push Actions; target firmware L3 and router L4 remain NOT VERIFIED.
+
 ## 2026-12-31 — align Process integration checks with atomic VLMCSd/iperf3 restart
 
 - Updated the integration checker to keep the direct C stop/re-probe contract for Shadowsocks, while requiring VLMCSd/iperf3 to use checked enable, disabled stop, listener preflight and one locked script restart action. Their shell tests cover ABSENT-only recovery and cross-process serialization.
