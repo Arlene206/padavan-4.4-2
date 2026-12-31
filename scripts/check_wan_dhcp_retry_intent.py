@@ -389,7 +389,7 @@ require(
     "MAN teardown validates persisted default gateway before route deletion",
 )
 require(
-    "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,dhcp_lease_ipv4_is_valid(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
+    "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,dhcp_wan_manual_endpoint_address_is_valid(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
     in "".join(man_down.split()) and
     "preserving route metadata for retry" in man_down,
     "MAN teardown retains route metadata when its gateway/address/netmask snapshot is incomplete",

@@ -923,7 +923,7 @@ for marker in (
 ):
     require(marker in man_publish_compact,
             f"global MAN endpoint publication must validate and check NVRAM write: {marker}")
-require("intmanual_address_valid=dhcp_wan_manual_endpoint_address_is_valid(man_addr);" in man_publish_compact and
+require("intmanual_address_valid=dhcp_wan_manual_endpoint_tuple_is_valid(man_addr,man_mask);" in man_publish_compact and
         "intmanual_netmask_valid=dhcp_lease_netmask_is_valid(man_mask);" in man_publish_compact,
         "global MAN endpoint publication must use canonical address and netmask validation")
 require('reset_failure_context = "global MAN route endpoint snapshot";' in man_publish and

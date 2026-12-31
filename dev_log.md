@@ -1,3 +1,9 @@
+## 2026-12-31 — reconcile WAN DHCP and firewall source contracts
+
+- Exact-head Actions for `9131eece` isolated two stale source-contract assertions after the earlier static MAN host-tuple validation and AP-mode lease snapshot changes. WAN DHCP callback run `53046194156` passed the compiled interface-name regression, then failed because `check_wan_dhcp_retry_intent.py` still expected the previous `dhcp_lease_ipv4_is_valid(man_addr)` snapshot expression. WAN route-status/teardown run `53046081724` similarly stopped at `check_wan_firewall_status.py`, which still expected the prior standalone MAN address predicate.
+- Updated the assertions to match the live production code: the MAN teardown metadata guard uses `dhcp_wan_manual_endpoint_address_is_valid(man_addr)`; global MAN endpoint publication uses the stricter `dhcp_wan_manual_endpoint_tuple_is_valid(man_addr, man_mask)`. No production source changed in this checker-only repair.
+- Re-run exact-head WAN callback, route-status, teardown and XY-C1 workflows after this commit. The prior XY-C1 build at `139e5082` passed, but it predates static MAN/IPoE and later checker changes and is not evidence for the current source head.
+
 ## 2026-12-31 — align WAN interface-name contract with static MAN tuple validation
 
 - Exact e3880fb Actions exposed two stale source assertions after the static MAN tuple hardening: WAN DHCP callback #53045794328 stopped in `check_wan_ifname_bounds.py` because it still expected the old standalone-address condition; WAN teardown #53045794572 stopped in the older `check_wan_manual_gateway.py` host-route expression. The latter checker has since been reconciled on main by a separate checker-only commit (8fce0b1); its live assertion now matches the retained teardown predicate.
