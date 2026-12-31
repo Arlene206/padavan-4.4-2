@@ -1,3 +1,8 @@
+## 2026-12-31 — compact handoff after exact-head CI size failure
+
+- WAN route, WAN teardown, HTTPD, 802.1x and all MiniUPnP regressions passed on `f3d42849e01e17230bd5630eae640a1204fd75fd`. AI handoff validation failed solely because `SESSION_HANDOFF.md` was 65,647 bytes (111 bytes over the 65,536-byte cap); compacted the newest handoff entry without deleting historical records.
+- The same code lineage adds a coherent NVRAM snapshot for bridge-selected LAN VID/priority fields and removes the post-mutation per-port reads. Exact-head validation is recorded above; firmware build and physical router remain unverified until their specific checks finish.
+
 ## 2026-12-31 — align static IPTV gateway checker with transactional configuration snapshot
 
 - Parent main SHA: `b3acc36b53cd78a086453ffdb10eef20e05d07b5`. WAN route run #53003145844 on prior checker SHA `9e5dd891f84185af1b377af1d621b13c91e63354` and WAN teardown run #53003414879 on this parent both reached the same stale assertion in `scripts/check_wan_manual_gateway.py`: it still searched for removed `viptv_addr_setting` / `viptv_gate_setting` locals after the transactional IPTV snapshot refactor.
