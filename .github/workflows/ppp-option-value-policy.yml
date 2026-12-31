@@ -364,6 +364,9 @@ jobs:
           generated_user = launch.index('ppp_options_write_quoted(fp, "user"')
           generated_password = launch.index('ppp_options_write_quoted(fp, "password"')
           assert generated_user < generated_password < custom_options
+          assert ('fprintf(fp, "maxfail ' in net) or ('fprintf(fp, "maxfail ' in vpn_client)
+          assert ('fprintf(fp, "holdoff ' in net) or ('fprintf(fp, "holdoff ' in vpn_client)
+          assert "test_custom_text_cannot_override_rc_selected_retry_policy" in ppp_policy_test
           rc_ccp_lines = (
               'fprintf(fp, "nomppe nomppc\\n");',
               'fprintf(fp, "+mppe\\n");',

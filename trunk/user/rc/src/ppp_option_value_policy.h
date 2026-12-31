@@ -475,6 +475,8 @@ ppp_option_text_escape(const char *value, char *out, size_t out_size)
 	    ppp_option_text_reject_option(out, "user") != 0 ||
 	    ppp_option_text_reject_option(out, "password") != 0 ||
 	    ppp_option_text_reject_option(out, "usehostname") != 0 ||
+	    ppp_option_text_reject_option(out, "holdoff") != 0 ||
+	    ppp_option_text_reject_option(out, "maxfail") != 0 ||
 	    ppp_option_text_reject_option(out, "nodetach") != 0 ||
 	    ppp_option_text_reject_option(out, "-detach") != 0 ||
 	    ppp_option_text_reject_option(out, "updetach") != 0 ||
