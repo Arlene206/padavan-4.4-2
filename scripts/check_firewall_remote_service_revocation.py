@@ -11,6 +11,7 @@ HEADER = (RC / "rc.h").read_text()
 WAN_SOURCE = (RC / "net_wan.c").read_text()
 STORAGE_SOURCE = (RC / "services_stor.c").read_text()
 SERVICES_EX = (RC / "services_ex.c").read_text()
+ROUTER_SOURCE = (RC / "rc.c").read_text()
 
 
 def body(source: str, signature: str) -> str:
@@ -183,7 +184,26 @@ for token in (
     assert token in boot_preflight
 
 boot_setter = body(SERVICES, "services_set_vpn_server_boot_start_allowed(")
-assert "services_set_vpn_server_runtime_start_allowed(" in boot_setter
+assert "return services_set_vpn_server_runtime_start_allowed(" in boot_setter
+assert "void services_set_vpn_server_boot_start_allowed" not in HEADER
+assert "int services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start);" in HEADER
+router_boot = body(ROUTER_SOURCE, "init_router(void)")
+router_boot_compact = compact(router_boot)
+boot_auth_call = router_boot_compact.index(
+    "vpn_server_boot_authorization_status=services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);"
+)
+boot_auth_errno = router_boot_compact.index(
+    "vpn_server_boot_authorization_errno=errno;", boot_auth_call
+)
+boot_auth_record = router_boot_compact.index(
+    "boot_services_status=rc_service_start_status_with_errno(boot_services_status,vpn_server_boot_authorization_status,vpn_server_boot_authorization_errno);",
+    boot_auth_errno,
+)
+boot_containment = router_boot_compact.index("services_prepare_boot_listener_policy(")
+assert boot_auth_call < boot_auth_errno < boot_auth_record < boot_containment
+assert "VPN boot authorization publication failed" in router_boot
+assert "int vpn_server_boot_authorization_status = 0;" in router_boot
+assert "int vpn_server_boot_authorization_errno = 0;" in router_boot
 runtime_setter = body(
     SERVICES, "services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)"
 )

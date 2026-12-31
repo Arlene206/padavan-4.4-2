@@ -496,11 +496,11 @@ services_upnp_start_authorization_status(void)
 	return status;
 }
 
-void
+int
 services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)
 {
 	vpn_server_boot_start_allowed = allow_vpn_server_start != 0;
-	services_set_vpn_server_runtime_start_allowed(
+	return services_set_vpn_server_runtime_start_allowed(
 		vpn_server_boot_start_allowed);
 }
 

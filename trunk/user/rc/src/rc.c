@@ -4347,6 +4347,8 @@ init_router(void)
 	int firewall_startup_status = 0, upnp_start_allowed;
 	int boot_scripts_start_allowed;
 	int vpn_server_start_allowed;
+	int vpn_server_boot_authorization_status = 0;
+	int vpn_server_boot_authorization_errno = 0;
 	int wireless_auth_rollback_status = 0;
 	int wireless_auth_rollback_errno = 0;
 	int switch_wan_status = EIO;
@@ -4843,7 +4845,18 @@ init_router(void)
 			ap_mode_status, is_ap_mode, firewall_startup_status);
 	vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(
 		is_ap_mode, firewall_startup_status, wan_remote_service_status);
-	services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);
+	errno = 0;
+	vpn_server_boot_authorization_status =
+		services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);
+	vpn_server_boot_authorization_errno = errno;
+	if (vpn_server_boot_authorization_status != 0)
+		logmessage(LOGNAME,
+			   "VPN boot authorization publication failed; keeping remote VPN startup denied (status=%d errno=%d)",
+			   vpn_server_boot_authorization_status,
+			   vpn_server_boot_authorization_errno);
+	boot_services_status = rc_service_start_status_with_errno(
+		boot_services_status, vpn_server_boot_authorization_status,
+		vpn_server_boot_authorization_errno);
 	upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(
 		is_ap_mode, firewall_startup_status, wan_remote_service_status);
 	services_set_upnp_boot_start_allowed(upnp_start_allowed);
