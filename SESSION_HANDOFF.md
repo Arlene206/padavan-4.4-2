@@ -1,3 +1,5 @@
+## Current repository state
+
 ## Latest checkpoint — 2026-12-31 11:19 Beijing time
 
 - Repository: `Arlene206/padavan-4.4-2`. This checkpoint's parent/live `main` before the documentation update is `7dca3a6df241cad5e7d86f29c060399325771268`, the latest code-bearing commit. The documentation checkpoint will create a new main SHA; the next session should inspect live `main` once and not assume this parent is still HEAD.
@@ -16,7 +18,7 @@ The source-contract checker now requires the down callback order:
 `ppp_wan_callback_session_enter()` → `wan6_down()` → resolver refresh,
 and rejects any `is_wan_ipv6_if_ppp` gate in `ipv6down_main()`. It continues to require the checked selector gate for `ipv6up_main()`.
 
-## Exact-source validation — source SHA `7dca3a6df241cad5e7d86f29c060399325771268`
+## Verification boundary — source SHA `7dca3a6df241cad5e7d86f29c060399325771268`
 
 Completed successfully:
 - IPv6 service-type checked-read #52893983153; job `ipv6-service-type` completed PASS. It includes the PPP WAN IPv6CP checked-read regression, IPv6 teardown optional-name regression, transactional IPv6 startup and DHCPv6 snapshots, IPv6 cleanup wait-status, and the integration source checker.
@@ -30,7 +32,7 @@ Still pending when last polled:
 - Wireless DBDC cross-build #52893983182; both JCG-Q10Pro / BOARD_MT7915_DBDC and JCG-836PRO / BOARD_MT7615_DBDC firmware builds were in progress. TRX verification and artifact upload had not completed.
 - Pending is not PASS or FAIL. Poll those exact runs; inspect logs if either fails. No local host compilation was run directly in this session. No firmware/TRX/artifact success or physical-router L4 is claimed.
 
-## Active task — DHCPv6 callback lifecycle recovery
+## Active task
 
 Next inspect the DHCPv6 callback session's retained/poisoned lock lifecycle in `trunk/user/rc/src/net_wan6.c`. Concrete entry points already located:
 - `dhcp6c_callback_session_lock()` / `dhcp6c_callback_session_unlock_safe()`;
@@ -38,11 +40,17 @@ Next inspect the DHCPv6 callback session's retained/poisoned lock lifecycle in `
 - `dhcp6c_main()`, including callback token/interface validation, snapshot reads, callback result paths, and lock release/retention.
 Trace every retain/poison/unlock transition and the callers that invalidate/restart the callback generation. Focus on a stop-success / lock-release-failure path and the later recovery route: establish whether the old generation stays rejected, the retained lock cannot be accidentally released/reacquired within the same process, and a subsequent legitimate WAN restart can clear poison and proceed without losing the persisted IPv6 interface recovery handle. Add a focused policy regression and production integration contract only if an actual unsafe or permanently wedged transition is demonstrated. Do not repeat the PPP options, PPPoE-MWAN, WAN route ownership, or previous IPv6 teardown audit.
 
-### Exact first action for the next session
+## Exact first action for the next GPT
 
 1. Read the live `main` ref once; confirm the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not rerun the already-completed startup recovery.
 2. Poll XY-C1 #52893983151 and Wireless DBDC #52893983182 for exact source SHA `7dca3a6df241cad5e7d86f29c060399325771268`. If FAIL, inspect the failed job log and fix it; if PENDING, continue the independent DHCPv6 lifecycle audit rather than waiting.
 3. Read `net_wan6.c` around the complete DHCPv6 callback session lock/unlock helpers and `dhcp6c_main()`; map the poison/retention state machine before editing.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. This is a cross-conversation engineering handoff and every session MUST inspect the live repository state before ending, then reconcile the exact current source SHA and relevant Actions state.
+
+Before context exhaustion, preserve the first actionable task, source SHA, test evidence and unresolved CI boundary. Use one atomic main commit for each logical source/test or justified documentation repair. Do not create a no-op commit. If the checkpoint facts and first action are already accurate, leave the file untouched. A relevant exact-head Action moving from PENDING to PASS/FAIL is checkpoint information and must be reconciled before handoff.
 
 # Session Handoff — execution rules
 

@@ -1,3 +1,10 @@
+## 2026-12-31 — Repair mandatory end-of-session handoff checkpoint contract
+
+- Beijing time: 2026-12-31 11:23 (UTC+8). Parent main SHA: `a0b07eeac08bbbddcacce3e17101d18ee72235cb`; resulting documentation SHA: THIS COMMIT.
+- The exact-head AI handoff documentation workflow #52894939022 failed because the current handoff did not require the mandatory end-of-session accuracy checkpoint. Its validator reported: `current handoff does not require an end-of-session accuracy checkpoint`. No source/build tests failed in this run.
+- Updated `SESSION_HANDOFF.md` to include the required current-state, verification-boundary, active-task, next-GPT action and mandatory checkpoint contract. Included the exact statement that the checkpoint is mandatory while an edit is conditional, and retained the no-op anti-churn rule.
+- This is a validator-driven documentation correction; no production source changed. The new exact-SHA AI handoff contract run must be polled before this checkpoint can be marked PASS. Backup remains read-only.
+
 ## 2026-12-31 — Always tear down the authenticated PPP IPv6 session
 
 - Beijing time: 2026-12-31 11:19 (UTC+8). Parent main SHA: `63a61e7b219388347d1270eec4ec7f5d7c9bbf6e`; resulting source SHA: `7dca3a6df241cad5e7d86f29c060399325771268`.
