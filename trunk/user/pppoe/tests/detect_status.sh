@@ -614,7 +614,6 @@ grep -Fq $'iptables\t-t\tnat\t-D\tPOSTROUTING\t-o\tppp2\t-m\tcomment\t--comment\
 grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail "cleanup-only mode skipped route-cache refresh"
 [ ! -e "$LOCK" ] || fail "cleanup-only mode leaked detector lock"
 echo 'PPPoE-MWAN failed-start rollback cleans owned policy without NVRAM/bridge preflight: PASS'
-grep -Eq '^ip[[:space:]]+-4[[:space:]]+route[[:space:]]+del[[:space:]]+default[[:space:]]+proto[[:space:]]+242' "$LOG" || fail 'owned route deletion was not issued'
 
 # Static-client selections may only target a peer whose route and fwmark
 # selector were installed in this invocation.
@@ -665,7 +664,18 @@ grep -Fq $'iptables\t-t\tnat\t-D\tPOSTROUTING\t-o\tppp2\t-m\tcomment\t--comment\
 grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail "cleanup-only mode skipped route-cache refresh"
 [ ! -e "$LOCK" ] || fail "cleanup-only mode leaked detector lock"
 echo 'PPPoE-MWAN failed-start rollback cleans owned policy without NVRAM/bridge preflight: PASS'
-ip\troute\tflush\tcache' "$LOG" || fail 'route cache was not refreshed after all-down cleanup'
+# Once all PPP peers disappear, cleanup retires only the owned tagged main
+# route and leaves independent routes untouched.
+reset
+printf '%s\n' 'default proto 242 scope global nexthop via 198.51.100.2 dev ppp0 weight 1 nexthop via 203.0.113.2 dev ppp1 weight 1' > "$MAIN_DEFAULTS"
+printf '%s\n' 'default proto dhcp via 192.0.2.1 dev eth0' >> "$MAIN_DEFAULTS"
+/bin/rmdir "$SYS_NET/ppp0" "$SYS_NET/ppp1"
+run
+[ "$RC" = 0 ] || fail "all PPP peers unavailable status $RC"
+! grep -Fq 'proto 242' "$MAIN_DEFAULTS" || fail 'owned main default route was not removed'
+grep -Fxq 'default proto dhcp via 192.0.2.1 dev eth0' "$MAIN_DEFAULTS" || fail 'independent WAN default was removed'
+grep -Fq $'ip\t-4\troute\tdel\tdefault\tproto\t242\tscope\tglobal' "$LOG" || fail 'owned main route deletion was not issued'
+grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail 'route cache was not refreshed after all-down cleanup'
 echo 'PPPoE-MWAN removes only its tagged main default and preserves the independent WAN default when no PPP peers are active: PASS'
 
 # Static-client selections may only target a peer whose route and fwmark
