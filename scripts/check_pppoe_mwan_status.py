@@ -316,7 +316,7 @@ require(
     and "PPPoE-MWAN cleanup preserves an untagged independent PPP default: PASS" in DETECT_TEST
     and "PPPoE-MWAN cleanup fails closed on malformed ownership-tagged defaults: PASS" in DETECT_TEST
     and "PPPoE-MWAN cleanup propagates tagged main-default deletion failures: PASS" in DETECT_TEST
-    "PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS" in DETECT_TEST
+    and "PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS" in DETECT_TEST
     and r"--set-mark\t22" in DETECT_TEST,
     "owned main default routes must be tagged and selectively removed without deleting independent PPP/WAN defaults",
 )
