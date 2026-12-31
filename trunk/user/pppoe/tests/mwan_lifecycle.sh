@@ -378,7 +378,16 @@ echo 'PPPoE-MWAN preflight rejects invalid PPP count before replacing existing s
 reset
 mkdir -p "$SYS_NET/macvlan7"
 printf '%s\n' 'preserve-invalid-user-state' > "$OPTIONS/options.wan7"
-export TEST_USER=[ "$RC" -eq 2 ] || fail "invalid PPP count status $RC"
+export TEST_USER=$'invalid\nplugin bad'
+run_preflight
+[ "$RC" -eq 2 ] || fail "preflight accepted line-injected PPP username (status $RC)"
+[ ! -s "$LOG" ] || fail "invalid username preflight changed network state"
+[ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-invalid-user-state' ] || fail "invalid username preflight damaged old session state"
+echo 'PPPoE-MWAN preflight rejects unsafe credentials before replacing existing sessions: PASS'
+
+# Retain the original normal-start invalid-count regression as a separate case.
+reset; export TEST_PPP_NUM=not-a-number; run
+[ "$RC" -eq 2 ] || fail "invalid PPP count status $RC"
 ! grep -q '^ip link add ' "$LOG" || fail "interface changed with invalid count"
 echo 'PPPoE-MWAN validates PPP count before interface changes: PASS'
 

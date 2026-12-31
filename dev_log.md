@@ -1,3 +1,10 @@
+## 2026-12-31 — Repair malformed preflight regression insertion
+
+- Parent `673a8c8237cad70108beab8f985a968f04e7c1ce`; atomic shell-test and handoff correction: THIS COMMIT.
+- Exact-head WAN interface teardown run `52928020303` executed all eight checked-NVRAM preflight failure cases successfully and passed the new invalid peer-count preflight case. It then failed because the preceding test-edit operation had spliced the line-injected-username case into the middle of the existing normal invalid-count test, leaving `export TEST_USER=[ ...` and causing Bash to report invalid identifiers.
+- Rebuilt that test section as three independent cases: invalid peer count in read-only preflight with old session preservation, line-injected username in read-only preflight with old session preservation, and the original normal-start invalid peer-count regression. No production source changed.
+- Other exact-head `673a8c8` workflows were queued/in progress at last poll; recheck PPPoE, WAN route, IPv6, HTTPD, VPN and XY-C1 after this test-only correction. No firmware/TRX or router validation is claimed.
+
 ## 2026-12-31 — Validate PPPoE-MWAN configuration before stopping old sessions
 
 - Parent `3d1cec0da93eb0b0164101481f7203d881369e38`; atomic shell/C-contract/test/log/handoff commit: THIS COMMIT.
