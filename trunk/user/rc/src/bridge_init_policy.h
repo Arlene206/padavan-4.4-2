@@ -507,4 +507,14 @@ rc_bridge_init_inic_isolation_reset_status(int reset_required,
 		return 0;
 	return reset_status > 0 ? reset_status : EIO;
 }
+/*
+ * VLAN PCP occupies three bits. Reject invalid persisted selectors instead
+ * of silently aliasing them to another priority before backend validation.
+ */
+static inline int
+rc_bridge_init_vlan_priority_status(int priority)
+{
+	return priority >= 0 && priority <= 7 ? 0 : EINVAL;
+}
+
 #endif /* RC_BRIDGE_INIT_POLICY_H */

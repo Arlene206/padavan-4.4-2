@@ -1,3 +1,11 @@
+## 2026-12-31 — reject truncated persisted VLAN priorities before switch programming
+
+- Parent: `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d`.
+- Fixed `lan_switch_vlan_nvram_snapshot()` silently masking persisted `vlan_pri_*` values with `& 0x07`. This accepted out-of-range values as different valid hardware priorities and bypassed the backend's 0..7 argument guards.
+- Added `rc_bridge_init_vlan_priority_status()`, applied it to each snapshot priority before any PHY/VLAN operation, and added boundary/overflow regression tests plus source-checker assertions. Invalid selectors return EINVAL before hardware configuration.
+- Parent exact-head: MentoHUST, Legacy wrapper, HTTPD, 802.1x, AI handoff, workflow-size guard and six MiniUPnP checks PASS; process fail-closed, USB hotplug and XY-C1 remained running at last poll. New source commit requires exact-SHA Actions.
+- Local shell/Python tests NOT RUN (no local checkout/runtime). No physical router claim.
+
 ## 2026-12-31 — Keep MentoHUST executable selection pinned in production
 
 - Parent `c18efc969e24edc75e2a1addee530e9956f5fbf1`; restored the hard-coded ROMFS path `/usr/bin/bin_mentohust` in the production wrapper and removed the general `MENTOHUST_BINARY` environment override. This prevents a caller's inherited environment from selecting an alternate daemon executable.

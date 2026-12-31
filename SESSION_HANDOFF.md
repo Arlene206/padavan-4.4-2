@@ -2,6 +2,24 @@
 
 Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
 
+This slice starts from `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d`. The current source review found a checked-configuration gap in `lan_switch_vlan_nvram_snapshot()`: six persisted VLAN PCP values were silently truncated with `& 0x07`. Invalid values (for example 8 or -1) could therefore be accepted as a different valid hardware priority, bypassing the MTK/RTL backend's explicit 0..7 validation. The snapshot now rejects out-of-range priorities with EINVAL before it closes the NVRAM transaction and before switch/PHY changes. Added boundary/overflow regression coverage and source-contract assertions.
+
+Parent exact Actions at last poll: MentoHUST #52951683793 PASS; Legacy wrapper #52951683792 PASS; HTTPD #52951683878 PASS; 802.1x #52951683925 PASS; MiniUPnP #52951683814, #52951683777, #52951683801, #52951683839, #52951683775 and #52951683830 PASS; AI handoff #52951683869 PASS; workflow-size guard #52951683773 PASS. Process inventory and lifecycle fail-closed #52951683822, USB storage #52951683798, and XY-C1 #52951683821 were in progress at last poll. The earlier `c18efc9...` process-inventory run failed at checked-NVRAM auth-client fixture; `5619fc1...` added an isolated source-copy fixture, and that exact-head process run still needed its final result.
+
+No local checkout/runtime is available: local shell/Python tests NOT RUN. No physical router/hardware validation is claimed.
+
+## Latest continuation handoff — 2026-12-31 (reject truncated persisted VLAN priorities)
+
+- Parent: `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d`; only main may be advanced. No startup/backup re-audit.
+- Source defect: `lan_switch_vlan_nvram_snapshot()` masked persisted `vlan_pri_*` values with `& 0x07`, silently aliasing invalid values (8 -> 0 and -1 -> 7) before the MTK/RTL 3-bit range validators could see them.
+- The snapshot now checks each value against 0..7 and returns EINVAL before any switch/PHY side effect. Added a GNU89 policy helper, regression boundaries (0, 7, -1, 8, 256, INT_MIN, INT_MAX), and checker assertions that integration no longer masks the value.
+- Parent `5619fc1d462f4cf9d6c8c9d36687ba39ebd6616d` exact-head MentoHUST, Legacy wrapper, HTTPD, 802.1x, AI handoff, workflow-size guard, and six MiniUPnP checks completed PASS. Process fail-closed #52951683822, USB hotplug #52951683798 and XY-C1 #52951683821 were pending at last poll; inspect the new source commit's exact runs.
+- Local tests and hardware validation are not claimed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+
+## Previous continuation status — 2026-12-31
+
+Startup recovery was completed once. Only `main` is authorized. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed/unmerged.
+
 Current `main` before this hardening slice: `c18efc969e24edc75e2a1addee530e9956f5fbf1`. The absolute ROMFS daemon path is `/usr/bin/bin_mentohust`; the process identity remains `bin_mentohust`. On this parent, MentoHUST path regression #52951421046 and Legacy wrapper #52951420956 PASS, as do AI handoff, workflow-size guard, HTTPD, 802.1x and all listed MiniUPnP runs (12 completed PASS total). Process inventory regression #52951421011 and process lifecycle inventory #52951420949, USB storage #52951420960, and XY-C1 #52951421136 were still in progress at last poll.
 
 The prior `100848ad...` process workflow failure was a fixture mismatch: the auth-client NVRAM harness lacked the fixed ROMFS binary, so the production wrapper correctly returned 127 before the injected NVRAM failure could return 47. The first fixture-repair commit used a production environment override to exercise preflight failures. This slice removes that override so daemon selection is immutable, while using test-only wrapper copies with temporary executable paths in both test harnesses. It retains absent, directory and non-executable preflight cases.

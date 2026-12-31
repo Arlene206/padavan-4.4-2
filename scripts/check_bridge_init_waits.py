@@ -976,4 +976,27 @@ final_return = vlan_restart.rindex("return start_status;")
 assert first_return_restore < first_return
 assert final_restore < final_return
 
+
+# Validate the persisted three-bit VLAN PCP before any switch/PHY side effect.
+vlan_snapshot = function_body(
+    lan, "lan_switch_vlan_nvram_snapshot(int *bridge_mode,"
+)
+assert "return priority >= 0 && priority <= 7 ? 0 : EINVAL;" in policy
+assert "vlan_pri[vlan_pri_indexes[i]] &= 0x07;" not in vlan_snapshot
+assert (
+    "status = rc_bridge_init_vlan_priority_status(" in vlan_snapshot
+    and "invalid switch VLAN priority %s before hardware programming" in vlan_snapshot
+)
+for marker in (
+    "test_vlan_priority_snapshot_rejects_truncating_values",
+    "rc_bridge_init_vlan_priority_status(0) == 0",
+    "rc_bridge_init_vlan_priority_status(7) == 0",
+    "rc_bridge_init_vlan_priority_status(-1) == EINVAL",
+    "rc_bridge_init_vlan_priority_status(8) == EINVAL",
+    "rc_bridge_init_vlan_priority_status(256) == EINVAL",
+    "rc_bridge_init_vlan_priority_status(INT_MIN) == EINVAL",
+    "rc_bridge_init_vlan_priority_status(INT_MAX) == EINVAL",
+):
+    assert marker in test, marker
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")

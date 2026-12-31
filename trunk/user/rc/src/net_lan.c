@@ -354,7 +354,15 @@ lan_switch_vlan_nvram_snapshot(int *bridge_mode, int *bwan_isolation,
 				&vlan_pri[vlan_pri_indexes[i]]);
 			if (status != 0)
 				goto snapshot_done;
-			vlan_pri[vlan_pri_indexes[i]] &= 0x07;
+			status = rc_bridge_init_vlan_priority_status(
+				vlan_pri[vlan_pri_indexes[i]]);
+			if (status != 0) {
+				logmessage(LOGNAME,
+					   "invalid switch VLAN priority %s before hardware programming (value=%d)",
+					   vlan_pri_names[i],
+					   vlan_pri[vlan_pri_indexes[i]]);
+				goto snapshot_done;
+			}
 		}
 		for (i = 0; i < sizeof(vlan_tag_names) / sizeof(vlan_tag_names[0]); ++i) {
 			status = lan_nvram_snapshot_int_before_vlan_apply(

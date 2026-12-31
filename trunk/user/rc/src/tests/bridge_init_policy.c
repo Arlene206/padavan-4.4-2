@@ -137,6 +137,18 @@ fake_bridge_wireless_reader(void *opaque, const char *name, int *value)
 }
 
 static void
+test_vlan_priority_snapshot_rejects_truncating_values(void)
+{
+	assert(rc_bridge_init_vlan_priority_status(0) == 0);
+	assert(rc_bridge_init_vlan_priority_status(7) == 0);
+	assert(rc_bridge_init_vlan_priority_status(-1) == EINVAL);
+	assert(rc_bridge_init_vlan_priority_status(8) == EINVAL);
+	assert(rc_bridge_init_vlan_priority_status(256) == EINVAL);
+	assert(rc_bridge_init_vlan_priority_status(INT_MIN) == EINVAL);
+	assert(rc_bridge_init_vlan_priority_status(INT_MAX) == EINVAL);
+}
+
+static void
 test_bridge_wireless_selectors_are_snapshotted_before_startup(void)
 {
 	static const char * const expected_keys[4] = {
@@ -1182,6 +1194,7 @@ test_guest_isolation_aggregate_errno_is_preserved(void)
 int
 main(void)
 {
+	test_vlan_priority_snapshot_rejects_truncating_values();
 	test_bridge_wireless_selectors_are_snapshotted_before_startup();
 	test_bridge_wireless_selector_failure_aborts_and_clears_snapshot();
 	test_manual_lan_gateway_snapshot_survives_dns_reads();
