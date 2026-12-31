@@ -385,6 +385,19 @@ run_preflight
 [ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-invalid-user-state' ] || fail "invalid username preflight damaged old session state"
 echo 'PPPoE-MWAN preflight rejects unsafe credentials before replacing existing sessions: PASS'
 
+# A line-injected PPP password must be rejected just like a username before
+# the current session's interface and options file are replaced.
+reset
+mkdir -p "$SYS_NET/macvlan7"
+printf '%s\n' 'preserve-invalid-password-state' > "$OPTIONS/options.wan7"
+TEST_PASS="$(printf 'invalid\nplugin bad')"
+export TEST_PASS
+run_preflight
+[ "$RC" -eq 2 ] || fail "preflight accepted line-injected PPP password (status $RC)"
+[ ! -s "$LOG" ] || fail "invalid password preflight changed network state"
+[ -d "$SYS_NET/macvlan7" ] && [ "$(cat "$OPTIONS/options.wan7")" = 'preserve-invalid-password-state' ] || fail "invalid password preflight damaged old session state"
+echo 'PPPoE-MWAN preflight rejects unsafe password before replacing existing sessions: PASS'
+
 # Invalid VLAN selection must fail before replacing an existing session.
 reset
 mkdir -p "$SYS_NET/macvlan7"

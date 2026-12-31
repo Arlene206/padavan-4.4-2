@@ -1,11 +1,11 @@
-## Latest continuation handoff — 2026-12-31 (Reject exhausted PPP callback generation before WAN teardown)
+## Latest continuation handoff — 2026-12-30 (Add PPP password-injection preflight regression)
 
-- Parent `ac711eae8fe75c763335c0544525e2e6d677b40f`; this atomic follow-up closes an edge in the new callback-state preflight. A syntactically valid state file containing `ULONG_MAX` could be read and locked successfully, but the subsequent generation increment would fail with `ERANGE` only after the existing PPPD/L2TP session had been stopped. Preflight now calls `ppp_callback_generation_next()` while holding the state lock, unlocks and preserves the overflow errno on failure, and never publishes or advances the generation.
-- Regression: `ppp_callback_state_file.c` exercises `ULONG_MAX` -> `ERANGE`; PPPoE source checker and WAN-DHCP workflow's embedded source contract require the incrementability check and lock release before either teardown. The WAN-DHCP workflow already compiles/runs this state-file fixture and path-filters all changed C/test/workflow files.
-- Exact-head `ac711eae8fe75c763335c0544525e2e6d677b40f`: PPPoE lifecycle #52929721548 PASS; WAN route #52929721546 PASS; WAN DHCP callback #52929721629 PASS; Process inventory #52929721754 PASS; AI handoff #52929721617 PASS; HTTPD #52929721522 PASS; MiniUPnP select #52929721609, options #52929721494, network/lease #52929721580, UDP #52929721555, NFQUEUE #52929721570 and M-SEARCH #52929721506 PASS; 802.1x #52929721707 PASS. XY-C1 firmware #52929721619 remained in progress at last poll; inspect final result. No firmware/TRX artifact is claimed.
-- Prior commit `ac711eae8fe75c763335c0544525e2e6d677b40f` also fixed the malformed static-client grep assertion; both static-client cases are preserved and checked.
+- Parent `4908988119828d02c859ac78d78df54d3eb6994d`; this atomic test/checker/log/handoff commit adds a password-specific newline-injection regression.
+- The helper already validates both `userid` and `userpw` through `mwan_pppd_quote` before the read-only preflight exit, but only username line injection was separately tested. New test sets the mocked `wan_pppoe_passwd` to an embedded newline while a previous macvlan and options file exist; it expects configuration failure and verifies both pieces of old session state remain untouched.
+- The Python source contract requires the new password-specific PASS marker in addition to existing username, VLAN, parent-MAC, peer-count, NVRAM and applet preservation tests.
+- No production C/shell behavior changed. Check exact-head PPPoE/WAN route/WAN teardown/IPv6/HTTPD/VPN/XY-C1 Actions. No full firmware/TRX/hardware success is implied.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Next: inspect exact-head Actions for THIS COMMIT, then continue the independent PPPoE-MWAN rollback/ownership review. Do not repeat configuration, executable or callback-state directory preflight work already completed.
+
 
 ## Previous handoff — 2026-12-31 (PPPD regular-file preflight)
 

@@ -1,3 +1,10 @@
+## 2026-12-30 — Cover password line injection in PPPoE-MWAN preflight
+
+- Parent `4908988119828d02c859ac78d78df54d3eb6994d`; atomic lifecycle-test/checker/log/handoff commit: THIS COMMIT.
+- The helper already applies the same safe-quoting validation to PPP username and password before the preflight-only return. Existing regression coverage explicitly injected a newline into the username but did not independently exercise the password input.
+- Added a separate password newline-injection case with a pre-existing macvlan and `options.wan7` file. Read-only preflight must return the configuration error while preserving both. The source checker requires the new PASS marker.
+- No production runtime behavior changed. Exact-head PPPoE, WAN-route, WAN teardown, IPv6, HTTPD, VPN and XY-C1 Actions must validate the added case; no full firmware/TRX or hardware result is claimed.
+
 ## 2026-12-31 — Reject exhausted PPP callback generation before stopping WAN sessions
 
 - Parent `ac711eae8fe75c763335c0544525e2e6d677b40f`; atomic production/test/source-checker/workflow/handoff commit: THIS COMMIT.
