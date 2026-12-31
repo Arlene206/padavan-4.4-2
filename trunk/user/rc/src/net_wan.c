@@ -10646,8 +10646,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		}
 		lease_netmask = lease_netmask_storage;
 	}
-	if (!dhcp_lease_ipv4_is_valid(lease_ip) ||
-	    !dhcp_lease_netmask_is_valid(lease_netmask)) {
+	if (!dhcp_lease_ipv4_host_is_valid(lease_ip, lease_netmask)) {
 		logmessage(log_prefix, "%s (%s) rejected invalid DHCP address/netmask",
 			udhcpc_state, wan_ifname);
 		return EINVAL;
@@ -11210,7 +11209,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	ip = value ? trim_r(value) : "";
 	value = getenv("subnet");
 	nm = value ? trim_r(value) : "255.255.0.0";
-	if (!dhcp_lease_ipv4_is_valid(ip) || !dhcp_lease_netmask_is_valid(nm)) {
+	if (!dhcp_lease_ipv4_host_is_valid(ip, nm)) {
 		logmessage(log_prefix, "%s (%s) rejected invalid DHCP address/netmask",
 			udhcpc_state, man_ifname);
 		return EINVAL;

@@ -93,6 +93,20 @@ def main() -> None:
     wan_bound = compact(body(WAN, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"))
     assert wan_bound.index("dhcp_lease_gateway_option_select(") < wan_bound.index("rc_wan_nvram_copy_snapshot(")
 
+    wan_bound = compact(body(WAN, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"))
+    wan_host_validation = wan_bound.index(
+        "if(!dhcp_lease_ipv4_host_is_valid(lease_ip,lease_netmask))"
+    )
+    assert wan_host_validation < wan_bound.index("dhcp_lease_effective_duration_seconds(")
+    assert wan_host_validation < wan_bound.index("wan_dhcp_interface_set(")
+
+    iptv_bound = compact(body(WAN, "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)"))
+    iptv_host_validation = iptv_bound.index(
+        "if(!dhcp_lease_ipv4_host_is_valid(ip,nm))"
+    )
+    assert iptv_host_validation < iptv_bound.index('value=getenv("staticroutes");')
+    assert iptv_host_validation < iptv_bound.index("wan_dhcp_interface_set(")
+
     assert "test_dhcp_gateway_options_require_unicast_next_hops" in TEST
     assert "192.0.2.1 224.0.0.1" in TEST
     assert "test_dhcp_route_destination_normalization" in TEST
