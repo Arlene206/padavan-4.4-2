@@ -961,6 +961,7 @@ for port in range(1, 5):
             f"LAN{port} snapshot value must be selected before interface probes")
 vinet = body(wan, "config_vinet_wan(void)")
 vinet_compact = " ".join(vinet.split())
+vinet_no_ws = "".join(vinet.split())
 require("get_wan_bridge_mode_status(&requested_bridge_mode)" in vinet and
         "if (bridge_mode != requested_bridge_mode)" in vinet and
         "errno = EAGAIN;" in vinet and
@@ -970,11 +971,11 @@ require("get_wan_bridge_mode_status(&requested_bridge_mode)" in vinet and
         "WAN_VLAN_SNAPSHOT_INCLUDE_LAN4" in vinet and
         "wan_hwaddr, bridge_mode, &snapshot)" in vinet_compact,
         "WAN bridge mode and selected LAN VID/priority values must be snapshotted together before any switch/interface mutation")
-isolation_validate = vinet_compact.index(
+isolation_validate = vinet_no_ws.index(
     "rc_wan_nvram_int_range_status(0,snapshot.wan_bridge_isolation,0,2,SWAPI_WAN_BWAN_ISOLATION_NONE,&bwan_isolation)"
 )
-first_wan_mutation = vinet_compact.index("hw_vlan_tx_map(6,vlan_vid[0])")
-bridge_apply = vinet_compact.index(
+first_wan_mutation = vinet_no_ws.index("hw_vlan_tx_map(6,vlan_vid[0])")
+bridge_apply = vinet_no_ws.index(
     "config_soft_bridge_wan(0,vlan_vid[0],vlan_pri,vinet_ifname,wan_hwaddr,bwan_isolation)"
 )
 require(isolation_validate < first_wan_mutation < bridge_apply,
@@ -983,6 +984,28 @@ soft_wan = body(wan, "config_soft_bridge_wan_internal(")
 require("get_wan_bridge_iso_mode_status(&bwan_isolation)" in soft_wan and
         "if (isolation_override_valid)" in soft_wan,
         "standalone bridge callers retain checked isolation reads while the main WAN path reuses its snapshot")
+
+viptv = body(wan, "launch_viptv_wan(void)")
+viptv_compact = "".join(viptv.split())
+require("intbridge_mode=SWAPI_WAN_BRIDGE_DISABLE;" in viptv_compact and
+        "snapshot_flags=WAN_VLAN_SNAPSHOT_INCLUDE_IPTV|WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY;" in viptv_compact and
+        "snapshot_flags|=WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE;" in viptv_compact and
+        "snapshot_flags,&snapshot" in viptv_compact,
+        "IPTV VLAN startup must capture bridge selectors in its initial transactional VLAN snapshot")
+viptv_mode_validate = viptv_compact.index(
+    "rc_wan_nvram_int_range_status(0,snapshot.wan_bridge_mode,0,7,SWAPI_WAN_BRIDGE_DISABLE,&bridge_mode)"
+)
+viptv_iso_validate = viptv_compact.index(
+    "rc_wan_nvram_int_range_status(0,snapshot.wan_bridge_isolation,0,2,SWAPI_WAN_BWAN_ISOLATION_NONE,&bwan_isolation)"
+)
+viptv_pvid_read = viptv_compact.index("phy_vlan_pvid_wan_get()")
+viptv_vlan_probe = viptv_compact.index("get_interface_flags(viptv_ifname)")
+viptv_bridge_apply = viptv_compact.index(
+    "config_soft_bridge_wan_internal(1,vlan_vid[1],vlan_pri,viptv_ifname,config_snapshot.hardware_address,1,bwan_isolation,&rollback_entry.bridge)"
+)
+require(viptv_mode_validate < viptv_iso_validate < viptv_pvid_read < viptv_vlan_probe < viptv_bridge_apply and
+        "get_wan_bridge_iso_mode_status(&bwan_isolation)" not in viptv,
+        "IPTV bridge setup must validate selector/isolation from the same VLAN generation before interface changes and reuse the captured isolation value")
 
 soft_lan = body(wan, "config_soft_bridge_lan(void)")
 for marker in ("create_vlan_iface_tracked(", "br_add_del_if_tracked(",

@@ -3328,7 +3328,14 @@ launch_viptv_wan(void)
 	struct nvram_transaction transaction;
 	struct wan_vlan_nvram_snapshot snapshot;
 	struct wan_viptv_config_snapshot config_snapshot;
+	unsigned int snapshot_flags = WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
+		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY;
 	int vlan_vid[2], vlan_pri, pvid_wan = 0;
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	int bridge_mode = SWAPI_WAN_BRIDGE_DISABLE;
+	int bwan_isolation = SWAPI_WAN_BWAN_ISOLATION_NONE;
+	snapshot_flags |= WAN_VLAN_SNAPSHOT_INCLUDE_BRIDGE;
+#endif
 	int need_pvid, ret;
 	int vlan_flags, vlan_exists, saved_errno, rollback_status;
 	char viptv_ifname[24], viptv_addr[16], viptv_mask[16], viptv_gate[16];
@@ -3346,14 +3353,40 @@ launch_viptv_wan(void)
 	ret = wan_vlan_nvram_snapshot_read(
 		wan_vlan_nvram_snapshot_begin, wan_vlan_nvram_snapshot_get,
 		wan_vlan_nvram_snapshot_end, &transaction,
-		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV |
-		WAN_VLAN_SNAPSHOT_INCLUDE_IPTV_PRIORITY, &snapshot);
+		snapshot_flags, &snapshot);
 	if (ret != 0) {
 		RC_WAN_LOGMESSAGE(LOGNAME,
 			   "cannot read IPTV VLAN configuration snapshot (status=%d)", ret);
 		return ret;
 	}
-	
+#if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
+	/*
+	 * IPTV bridge membership and port isolation must be derived from the
+	 * same NVRAM generation as the IPTV/CPU VLAN identifiers. Validate both
+	 * before probing, removing or creating any VLAN interface.
+	 */
+	ret = rc_wan_nvram_int_range_status(
+		0, snapshot.wan_bridge_mode, 0, 7,
+		SWAPI_WAN_BRIDGE_DISABLE, &bridge_mode);
+	if (ret != 0) {
+		errno = ret;
+		RC_WAN_LOGMESSAGE(LOGNAME,
+			   "invalid WAN bridge selector in IPTV VLAN snapshot (status=%d)",
+			   ret);
+		return ret;
+	}
+	ret = rc_wan_nvram_int_range_status(
+		0, snapshot.wan_bridge_isolation, 0, 2,
+		SWAPI_WAN_BWAN_ISOLATION_NONE, &bwan_isolation);
+	if (ret != 0) {
+		errno = ret;
+		RC_WAN_LOGMESSAGE(LOGNAME,
+			   "invalid WAN bridge isolation in IPTV VLAN snapshot (status=%d)",
+			   ret);
+		return ret;
+	}
+#endif
+
 	vlan_vid[0] = snapshot.vlan_vid_cpu;
 	vlan_vid[1] = snapshot.vlan_vid_iptv;
 	vlan_pri = snapshot.vlan_pri_iptv & 0x07;
@@ -3495,7 +3528,7 @@ launch_viptv_wan(void)
 	if (bridge_mode != SWAPI_WAN_BRIDGE_DISABLE) {
 		ret = config_soft_bridge_wan_internal(1, vlan_vid[1], vlan_pri,
 						      viptv_ifname, config_snapshot.hardware_address,
-						      0, SWAPI_WAN_BWAN_ISOLATION_NONE,
+						      1, bwan_isolation,
 						      &rollback_entry.bridge);
 		if (ret != 0) {
 			saved_errno = errno;
