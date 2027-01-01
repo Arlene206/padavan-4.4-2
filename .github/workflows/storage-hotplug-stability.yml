@@ -1852,7 +1852,19 @@ jobs:
           assert "storage_service_start_firewall_refresh_needed(" in storage_start
           assert "torrent_run_before, torrent_run_after, torrent_run_started)" in storage_start
           assert "aria_run_before, aria_run_after, aria_run_started)" in storage_start
-          assert storage_start.count("rc_first_service_start_status(") == 8
+          # Samba hotplug WINS refresh adds one more first-error aggregation.
+          assert storage_start.count("rc_first_service_start_status(") == 9
+          nmbd_before = storage_start.index('nmbd_before_presence = process_inventory_scan("nmbd"')
+          samba_start = storage_start.index("service_status = run_samba();", nmbd_before)
+          nmbd_after = storage_start.index('nmbd_after_presence = process_inventory_scan("nmbd"', samba_start)
+          wins_change = storage_start.index("if (samba_nmbd_presence_may_have_changed(", nmbd_after)
+          wins_selector = storage_start.index('wins_selector_status = samba_read_boolean_status("wins_enable", 1, &wins_enabled);', wins_change)
+          wins_refresh = storage_start.index("wins_refresh_status = notify_rc_status(RCN_RESTART_DHCPD);", wins_selector)
+          wins_aggregate = storage_start.index("start_status = rc_first_service_start_status(", wins_refresh)
+          assert nmbd_before < samba_start < nmbd_after < wins_change < wins_selector < wins_refresh < wins_aggregate
+          assert "start_status, wins_refresh_status);" in storage_start[wins_aggregate:]
+          assert "process_snapshot_release(&nmbd_before_snapshot);" in storage_start[wins_refresh:]
+          assert "process_snapshot_release(&nmbd_after_snapshot);" in storage_start[wins_refresh:]
           assert "firewall_status = restart_firewall();" in storage_start
           assert "start_status = rc_first_service_start_status(start_status, firewall_status);" in storage_start
           assert storage_start.index("firewall_status = restart_firewall();") < storage_start.index("return start_status;")

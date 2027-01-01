@@ -1,3 +1,8 @@
+## 2027-01-01 — Fix stale USB hotplug first-error source contract after Samba WINS refresh
+
+- Exact-source USB hotplug run `53133342677` passed all compilation and executable regressions, then failed only at the source checker assertion that `start_stor_apps()` had eight `rc_first_service_start_status()` calls. The storage-hotplug Samba WINS refresh correctly adds a ninth call to aggregate DHCP-notification failure. Updated the contract to expect nine and verify ordering from nmbd pre/post inventory through wins_enable read, DHCP refresh, first-error aggregation and release of both snapshots.
+- The current docs baseline `92753b07...` passed AI handoff contract `53133720073`; root handoff=4,761 bytes and roadmap=128,517 bytes. USB checker fix must be revalidated on its own SHA.
+
 ## 2027-01-01 — Satisfy exact AI handoff atomic-commit contract
 
 - The AI handoff workflow on documentation SHA `6476d99a83270401dd4d7c7a40efdaa5bcd23159` passed both byte limits (roadmap 128,517 bytes; handoff 4,374 bytes) but failed the checker because it requires the exact literal `one atomic main commit`, not just equivalent wording. Added the literal rule and refreshed the handoff's PASS/FAIL/PENDING run references for source SHA `ab29e773...`.
