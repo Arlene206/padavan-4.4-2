@@ -1,3 +1,13 @@
+## 2027-01-01 — Ignore PID 1's no-op SIGHUP event to prevent useless wakeups
+
+- Parent main: `1dfbce3d838b2b737f32fd67457ee7adf44ac029`. The preceding review correction established that vendored Linux 4.4 marks global/container child reapers SIGNAL_UNKILLABLE and ignores their ordinary default-disposition signals; the earlier “SIGHUP can kill PID 1” theory was false and was reverted.
+- A distinct, source-backed event-loop issue remains: PID 1 installed `catch_sig_event` for SIGHUP, but `pid1_signal_record_event()` only queues SIGUSR1 and SIGALRM. The queued-work wait mask also excludes SIGHUP, so this no-op handler can interrupt `sigsuspend()` without creating work. The synchronous recovery-child wait retries EINTR in blocking mode while no queued work is pending, so repeated SIGHUP delivery can produce repeated no-progress wakeups.
+- Select `SIG_IGN` for SIGHUP through a small tested signal-disposition policy helper. SIGUSR1/SIGUSR2/SIGALRM retain the existing handler. If installing SIG_IGN fails, the original default disposition is ignored by the target kernel for PID 1; SIGHUP remains an optional setup status and does not gate router startup. `reset_signals()` continues to reset event signals to SIG_DFL in the recovery-shell child.
+- Added a C regression that installs the policy-selected SIGHUP action, raises SIGHUP, proves the catch handler is not called, restores the prior disposition and verifies the other event signals still select the event handler. Extended `check_pid1_signal_contract.py` to verify production wiring.
+- Pre-commit in-memory source/test/checker assertions: PASS. No local checkout is mounted, so the GNU89/ASan/UBSan binary and Python checker were not executed locally. Exact-SHA Actions are required. No firmware/TRX or hardware L4 evidence is claimed.
+
+---
+
 ## 2027-01-01 — Revert the SIGHUP PID 1 false-positive
 
 - The previous commit `e1e9e57d260be9d7778076c7fc8bf99dc1af443c` added an SIGHUP handler-status/block gate based on an incorrect assumption that a failed SIGHUP handler installation would expose PID 1 to the default terminating action.

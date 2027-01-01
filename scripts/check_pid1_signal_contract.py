@@ -95,11 +95,17 @@ assert "signals_event[i]==SIGUSR1" in setup_compact
 assert "status=init_signal_install_status(0,signals_event[i],&sa)" in setup_compact
 assert "*sigusr1_status=status" in setup_compact
 assert "*sigusr1_status=mask_status" in setup_compact
-event_handler_start = init.index("sa.sa_handler = catch_sig_event;")
+event_handler_start = init.index("/* Work event handlers only set their corresponding sig_atomic_t flags. */")
 event_handler_end = init.index("return first_status;", event_handler_start)
 event_handler_setup = init[event_handler_start:event_handler_end]
 assert "&sa.sa_mask, signals_event_required, ARRAY_SIZE(signals_event_required)" in event_handler_setup
 assert "&sa.sa_mask, signals_shutdown, ARRAY_SIZE(signals_shutdown)" in event_handler_setup
+event_handler_setup_compact = "".join(event_handler_setup.split())
+assert "sa.sa_handler=pid1_signal_event_disposition(signals_event[i],catch_sig_event)" in event_handler_setup_compact
+sighup_disposition = body(policy, "pid1_signal_event_disposition(")
+assert "return signal_number == SIGHUP ? SIG_IGN : event_handler;" in sighup_disposition
+assert "test_sighup_uses_ignore_disposition" in pid1_test
+assert "test_sighup_uses_ignore_disposition();" in pid1_test
 assert "handle_sig_fatal((int)signal_state.shutdown_signal);" in main_loop
 assert "signal_state.shutdown_pending && !shutdown_handled" in main_loop
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK);" in main_loop

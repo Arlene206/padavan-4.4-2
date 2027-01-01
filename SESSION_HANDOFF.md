@@ -3,21 +3,21 @@
 ## Verified repository state
 
 - Repository: Arlene206/padavan-4.4-2
-- Main immediately before this corrective change: e1e9e57d260be9d7778076c7fc8bf99dc1af443c
+- Main before this source change: 1dfbce3d838b2b737f32fd67457ee7adf44ac029
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged; do not move).
 - Startup recovery and branch inventory were completed once earlier in this development pass. Do not repeat unless an expected-SHA update fails or new evidence requires it.
 
-## SIGHUP review correction
+## PID 1 SIGHUP findings
 
-- Commit e1e9e57d260be9d7778076c7fc8bf99dc1af443c temporarily added a new SIGHUP status/block gate. Reassessment of the exact vendored Linux 4.4 source disproved the assumed failure mode: kernel/fork.c sets SIGNAL_UNKILLABLE for every global/container child reaper; include/linux/sched.h documents it as the init fatal-signal guard; kernel/signal.c ignores ordinary default-disposition signals for SIGNAL_UNKILLABLE tasks. An unhandled default SIGHUP therefore does not terminate PID 1 on this target.
-- The corrective change restores the original init.c, PID 1 C regression, and signal checker blobs. The SIGHUP special gate was unnecessary and is removed; no target behavior change is intended.
-- e1e9 exact Actions: PID 1 emergency wait run #53106838950 failed only at scripts/check_pid1_signal_contract.py line 147 because the checker still expected init_signals()'s original four arguments; its synchronous wait C regression and signal-policy compile/test steps passed. mdev security run #53106838888 failed at scripts/check_dev_init_boot.py line 582 on the same stale signature contract, after its C policy tests passed. Notification queue #53106838906 and handoff docs #53106838922 passed. The corrective SHA must be checked independently.
-- Kernel evidence is in the tracked repository itself: trunk/linux-4.4.x/kernel/fork.c around lines 1662–1665, trunk/linux-4.4.x/include/linux/sched.h line 816, and trunk/linux-4.4.x/kernel/signal.c lines 68–78 and 2309–2320.
+- Commit e1e9e57d260be9d7778076c7fc8bf99dc1af443c temporarily added an SIGHUP safety gate on a false premise. The vendored Linux 4.4 kernel sets SIGNAL_UNKILLABLE for global/container child reapers and ignores ordinary default-disposition signals for them. That code and its test/checker additions were reverted by 1dfbce3d838b2b737f32fd67457ee7adf44ac029. Do not reintroduce the “SIGHUP can kill PID 1” claim.
+- A separate event-loop issue was identified: SIGHUP was installed with catch_sig_event, but pid1_signal_record_event() creates no work flag for it. SIGHUP is excluded from the main wait mask, so a delivered no-op handler can interrupt sigsuspend() or the synchronous waitpid fallback without causing the loop to do work. The current source change uses SIG_IGN for SIGHUP to eliminate these useless wakeups while keeping SIGUSR1/SIGUSR2/SIGALRM behavior unchanged.
+- The C regression raises SIGHUP under the policy-selected SIG_IGN action and asserts the old handler is not called. The source checker validates the helper wiring. Exact commit SHA and Actions status must be filled after the push.
+- e1e9 exact Actions failed at two stale checkers because of its unnecessary init_signals() signature change: PID 1 wait #53106838950 at check_pid1_signal_contract.py:147; mdev #53106838888 at check_dev_init_boot.py:582. Their C policy tests passed. Notification queue #53106838906 and handoff docs #53106838922 passed. The corrective commit 1dfbce3d838b2b737f32fd67457ee7adf44ac029 had no exact-head run visible at the last poll; check the new source commit's exact Actions.
 - No local compile, firmware/TRX build, or physical-router L4 validation is claimed.
 
 ## First task for the next continuation
 
-Check exact-SHA Actions on the corrective commit. Confirm the PID 1 emergency wait checker and mdev boot checker pass with the restored four-argument init_signals() contract. Then continue the distinct PID 1 process/session/wait audit from the roadmap and existing C policy tests; do not revive the disproven SIGHUP theory or repeat the completed startup recovery/LAN/MiniUPnP reviews.
+Check exact-SHA Actions for the new SIGHUP-ignore commit, especially PID 1 emergency shutdown/wait and mdev boot contract workflows. Fix real failures from their first failing log. Then continue P1 process/session/wait and service-lifecycle review from the roadmap; do not repeat startup recovery, LAN/MiniUPnP review, or the disproven SIGHUP default-action theory.
 
 ## Continuation rules
 

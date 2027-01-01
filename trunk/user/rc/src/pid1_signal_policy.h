@@ -474,6 +474,18 @@ pid1_signal_event_failure_is_optional(int signal_number)
 	return signal_number == SIGHUP || signal_number == SIGUSR2;
 }
 
+
+/*
+ * SIGHUP carries no PID 1 work. SIG_IGN prevents it from waking sigsuspend()
+ * or interrupting the synchronous recovery-child wait without side effects.
+ */
+static inline void (*pid1_signal_event_disposition(
+	int signal_number, void (*event_handler)(int)))(int)
+{
+	return signal_number == SIGHUP ? SIG_IGN : event_handler;
+}
+
+
 /*
  * SIGUSR2 has a terminating default disposition. Its failed no-op handler
  * installation is recoverable only when PID 1 successfully blocks it.

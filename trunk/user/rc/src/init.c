@@ -802,9 +802,8 @@ init_signals(int *sigusr1_status, int *sigchld_handler_status,
 	 * Do not merge this status into first_status, which gates router startup.
 	 */
 
-	/* Event handlers only set their corresponding sig_atomic_t flags. */
+	/* Work event handlers only set their corresponding sig_atomic_t flags. */
 	memset(&sa, 0, sizeof(sa));
-	sa.sa_handler = catch_sig_event;
 	mask_status = init_signal_set_empty(&sa.sa_mask,
 					    "initialize event signal mask");
 	if (mask_status == 0)
@@ -818,6 +817,8 @@ init_signals(int *sigusr1_status, int *sigchld_handler_status,
 			"initialize event signal mask");
 	if (mask_status == 0) {
 		for (i = 0; i < ARRAY_SIZE(signals_event); i++) {
+			sa.sa_handler = pid1_signal_event_disposition(
+				signals_event[i], catch_sig_event);
 			status = init_signal_install_status(0, signals_event[i], &sa);
 			if (signals_event[i] == SIGUSR1)
 				*sigusr1_status = status;

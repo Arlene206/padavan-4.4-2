@@ -742,6 +742,41 @@ test_console_shell_fork_failure_errno_survives_perror(void)
 	assert(errno == EBUSY);
 }
 
+
+static volatile sig_atomic_t fake_sighup_handler_calls;
+
+static void
+fake_sighup_event_handler(int signal_number)
+{
+	(void)signal_number;
+	fake_sighup_handler_calls++;
+}
+
+static void
+test_sighup_uses_ignore_disposition(void)
+{
+	struct sigaction action, old_action;
+
+	memset(&action, 0, sizeof(action));
+	action.sa_handler = pid1_signal_event_disposition(
+		SIGHUP, fake_sighup_event_handler);
+	assert(action.sa_handler == SIG_IGN);
+	assert(sigemptyset(&action.sa_mask) == 0);
+	assert(sigaction(SIGHUP, &action, &old_action) == 0);
+
+	fake_sighup_handler_calls = 0;
+	assert(raise(SIGHUP) == 0);
+	assert(fake_sighup_handler_calls == 0);
+
+	assert(sigaction(SIGHUP, &old_action, NULL) == 0);
+	assert(pid1_signal_event_disposition(
+		SIGUSR1, fake_sighup_event_handler) == fake_sighup_event_handler);
+	assert(pid1_signal_event_disposition(
+		SIGUSR2, fake_sighup_event_handler) == fake_sighup_event_handler);
+	assert(pid1_signal_event_disposition(
+		SIGALRM, fake_sighup_event_handler) == fake_sighup_event_handler);
+}
+
 static void
 test_optional_event_signal_failure_classification(void)
 {
@@ -1318,6 +1353,7 @@ main(void)
 	test_console_shell_async_mode_uses_handler_or_polling();
 	test_console_shell_sigchld_mask_is_required_only_with_handler();
 	test_console_shell_fork_failure_errno_survives_perror();
+	test_sighup_uses_ignore_disposition();
 	test_optional_event_signal_failure_classification();
 	test_sigusr2_requires_handler_or_successful_block();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
