@@ -8,36 +8,28 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Main before this WAN regression repair: `b7884856aab02d5bf87956b7f4f2d9a23d2755a6`. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
-- This parent contains the source-contract alignment for the refactored WAN preflight snapshot and PPP launch interface. Exact b788 push results confirmed Firewall Startup #53065938952 PASS, VPN lifecycle #53065938899 PASS, USB modem #53065938900 PASS, HTTPD security #53065938868 PASS, 802.1x #53065938969 PASS, and the observed MiniUPnP regressions PASS.
-- Exact b788 WAN DHCP callback #53065938941 failed while compiling `wan_ipv4_startup_snapshot_policy.c`: the test compile command omitted `-I trunk/user/shared/src`, although the WAN snapshot header includes the existing shared `ap_mode_read_policy.h`. This is a host-test include-path defect, not a missing production header or a WAN C regression.
-- Exact b788 WAN route #53065938908 failed `check_wan_dns_read_status.py`: its final startup-snapshot assertion still expected the old per-unit `wan_ipv4_startup_snapshot_read(unit, ...)`; the implementation reads unit 0 once before any WAN side effects. The rest of that checker's DNS and PPPoE manual-mode assertions passed.
-- Exact b788 AI handoff #53065938905 failed because the handoff did not contain the required literal `one atomic main commit`; execution rule was semantically present but not expressed with the validator's canonical phrase.
-- Exact b788 XY-C1 #53065938918 and Process inventory #53065938915 were in progress at last check. They must be polled on their exact SHA; do not infer an outcome.
-- No local compiler execution, L3 firmware/TRX/artifact validation, or hardware L4 validation is claimed.
+- Parent SHA for the current include-path correction: `4442e741593dbc2c094a7d08b45565ddf3c87e47`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- WAN IPv4 startup captures `wan_route_x` before WAN-only configuration reads, skips WAN-only keys in AP mode, and is intended to reuse one function-scope snapshot through the WAN loop. The immediate source review removed a shadowing loop-local snapshot and fixed malformed `\0` test literals.
+- The latest exact-head WAN checks exposed an include-path failure: the host test build could not resolve `ap_mode_read_policy.h` when included from `wan_ipv4_startup_snapshot_policy.h`. This correction uses a path relative to the header, removing dependency on workflow-specific include flags.
+- Additional exact-head checks on the parent also exposed stale contracts in WAN DNS/read, modem lifecycle, VPN lifecycle, firewall startup and AI handoff documentation. The downstream PPP API is `launch_wan_pppd(unit, wan_proto, wan_ifname)` and the WAN startup snapshot is read once before the WAN loop; all related checkers must match those interfaces without relaxing behavior.
+- No local compilation, target build/TRX/artifact validation or physical-router L4 result is claimed.
 
 ## Active task
 
-1. Repair the exact b788 WAN callback test include path, WAN DNS source checker expectation, and handoff validator wording. Add direct unit coverage for the shared AP-mode read policy.
-2. After this commit, check push Actions for its exact SHA. Triage first causal failures and keep pending jobs separate from PASS/FAIL results.
-3. Poll the outstanding exact b788 XY-C1 and Process inventory runs, #53065938918 and #53065938915.
-4. Once these WAN checks pass, resume the independent review of delayed boot services and arbitrary startup scripts that depend on the mode Boolean cached by `init_router()`.
+1. Validate the relative shared-header include on exact-head WAN IPv4/DHCP/route workflows; retrieve the first compiler or checker failure and fix it.
+2. Reconcile any remaining stale `check_wan_dns_read_status.py`, modem/VPN/firewall and AI handoff assertions with the actual current source contract.
+3. Inspect the latest XY-C1 Build/TRX/artifact chain on the newest production SHA. Claim L3 only if all stages PASS on that same SHA.
 
 ## Verification boundary
 
-- Exact b788 WAN DHCP callback #53065938941: earlier policy/checker steps passed; host compile failed solely because the test command did not include the shared header directory.
-- Exact b788 WAN route #53065938908: NAT helper, PPP demand-address and DNS/manual-mode assertions passed; stale per-unit snapshot source assertion failed.
-- Exact b788 AI handoff #53065938905: validator found only the missing canonical phrase `one atomic main commit`.
-- Exact b788 Firewall Startup #53065938952, VPN #53065938899, USB modem #53065938900, HTTPD #53065938868 and 802.1x #53065938969 passed. MiniUPnP SSDP #53065938865, select #53065938947, text-input #53065938953, NFQUEUE #53065938901, options parser #53065938890 and UDP framing #53065938846 also passed.
-- XY-C1 #53065938918 and Process inventory #53065938915 were still running at last poll; no result claimed.
-- No local tests/compile, actual firmware L3 build, or physical router L4 validation claimed.
+- Parent exact-head WAN jobs were not all PASS: the WAN IPv4 host compile failed on the unresolved shared AP-mode header; the WAN route and WAN callback source checks and documentation workflow also reported failures needing first-cause triage.
+- No local test/compile or hardware validation has been performed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, frozen backup and exact-head push runs. Verify this repair commit is live and inspect its WAN callback, WAN route and AI handoff Actions first.
-2. Finish polling b788 XY-C1 #53065938918 and Process inventory #53065938915.
-3. Continue the delayed boot-service / cached AP-router mode review only after the exact-SHA WAN checks are green; avoid repeating completed WAN snapshot and checker investigations.
-
+1. Fetch live `main`; inspect exact-head WAN IPv4 startup policy, WAN DNS/read, WAN callback, WAN route and AI handoff runs for the current include-path correction.
+2. Retrieve logs for any failure and fix the precise first cause. Keep the one-snapshot-before-side-effects invariant.
+3. Verify the XY-C1 Build/TRX/artifact chain on one exact production SHA before making any L3 claim.
 ## Mandatory handoff checkpoint
 
 Before ending, reconcile the live main SHA, frozen backup, exact-head Actions, validation boundary, active task and first action against this file. Update only if materially stale; never create a no-op SHA-synchronization commit.

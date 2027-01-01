@@ -1,3 +1,9 @@
+## 2026-12-31 — Make WAN AP-mode policy include self-contained for host tests
+
+- The exact-head WAN IPv4 startup policy compile failed because the host test compiler could not resolve `ap_mode_read_policy.h` from `trunk/user/rc/src/wan_ipv4_startup_snapshot_policy.h` using the test's narrower include search path.
+- Changed the header to include the shared policy by a path relative to its own location (`../../shared/src/ap_mode_read_policy.h`). This avoids depending on a caller-specific `-I trunk/user/shared/src` flag and keeps production/test consumers resolving the same helper definitions.
+- This is a compile-path fix only; exact-head WAN IPv4, WAN callback, WAN route and XY-C1 Actions must validate it. No local compile is claimed.
+
 ## 2026-12-31 — Repair WAN snapshot host regression and exact-SHA source contracts
 
 - Exact b788485 WAN DHCP callback #53065938941 reached the WAN startup snapshot policy compile and failed because its standalone host command omitted the shared include root, even though the production header correctly includes shared `ap_mode_read_policy.h`. Added `-I trunk/user/shared/src` to that test compile command and direct unit assertions for bridge/router parsing, missing-key compatibility, read failures and snapshot mismatch.
