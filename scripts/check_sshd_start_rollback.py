@@ -185,11 +185,11 @@ assert restart.count("stop_sshd_unlocked()") == 1
 stop_call = restart.index("stop_status = stop_sshd_unlocked();")
 stop_inventory = restart.index("stopped_state = sshd_process_presence(&scan_error);", stop_call)
 stop_gate = restart.index("sshd_start_after_stop_allowed(stop_status, stopped_state)", stop_inventory)
-launch = restart.index("start_status = start_sshd_with_mode(sshd_mode);")
+launch = restart.index("start_status = start_sshd_with_mode(sshd_mode, 1);")
 assert stop_call < stop_inventory < stop_gate < launch
 assert "both daemon inventories confirm absence; continuing restart" in restart
 assert "if (stop_status != 0) {\n\t\t\tlogmessage" not in restart
-assert "start_status = start_sshd_with_mode(sshd_mode);" in restart
+assert "start_status = start_sshd_with_mode(sshd_mode, 1);" in restart
 assert "sshd_process_states_read(&scan_error, &dropbear_state," in restart
 assert "final_postcondition_satisfied =" in restart
 assert "sshd_restart_mode_postcondition(" in restart

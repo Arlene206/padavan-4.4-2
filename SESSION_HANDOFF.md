@@ -1,10 +1,9 @@
-# 2027-01-01 接力状态（SSH selected-binary preflight）
+# 2027-01-01 接力状态（SSH checker exact-call 修正）
 
-- main parent：`63b12b377e8435c2f9e67cfd457626dac34c1fe7`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，只读。
-- SSH #53123704967 在 `49e88d0...` 的 policy/rollback/lock/PID/host-key shell 测试 PASS；source checker 因旧签名 FAIL。#33072 同步修复专用 checker，#63b12 又同步修复 Telnetd、SSH firewall、PID1 queue 这三个旧签名消费者。
-- #63b12 的 post-write review 发现 SSH firewall 的 restart 调用断言曾误标 flag=0；本提交改为 flag=1，并给 PID1 queue workflow 增加 restart flag=1 检查。start wrapper 保持 flag=0。
-- predecessor `49e88d0...` 的 FRP lifecycle #53123704948 与 process inventory #53123704968 PASS；AI docs #53123704980 先前因 handoff UTF-8 超过 65,536 bytes FAIL，随后 #33072 已压到限制内。XY-C1 #53123704961 上次仍在 Build，L3 未确认。
-- 下一项：检查这些修复 SHA 的 SSH / telnetd / PID1 queue / SSH firewall / AI docs exact-head Actions，再推进新源码缺陷。无真实路由器 L4 声明。
+- main parent: `5d4749f786c03686d11d1bd10dc5b4d1ffe49800`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
+- SSH run #53123971990 failed only in source checker: restart call assertions still expected the removed one-argument helper. C policy, rollback, lock, PID identity and OpenSSH preservation shell tests all passed. This commit updates both restart assertions to flag 1; normal start remains flag 0.
+- On SHA `5d4749f...`: PID1 queue #53124157889 and AI docs #53124157894 PASS; process inventory #53124157830 was still checking ZeroTier. Several unrelated MiniUPnP and 802.1x workflows also PASS. No hardware L4 claim.
+- Next: check this commit's SSH and docs exact-head runs; then inspect the remaining process-inventory result and continue another evidenced source fix.
 
 ---
 

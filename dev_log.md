@@ -1,3 +1,8 @@
+## 2027-01-01 — Fix remaining SSH restart source-checker calls
+
+- SSH rollback workflow #53123971990 on `33072c0e532d8311df8cf968a875db371364e4f8` passed policy compilation, rollback/lock/PID tests and the OpenSSH missing/non-executable preservation regression, but the source checker failed because two restart assertions still expected the obsolete one-argument `start_sshd_with_mode` invocation. Updated both to the actual preflight-complete call with flag 1; the normal-start assertions remain flag 0.
+- Follow-up exact-head SSH and AI documentation Actions pending.
+
 ## 2027-01-01 — Correct normal-start and restart flag assertions
 
 - In `63b12b377e8435c2f9e67cfd457626dac34c1fe7`, both remaining assertions had been rewritten to expect the normal-start flag (0). Corrected the explicit restart assertion to require flag (1), and added the same restart-call contract to the PID 1 notification workflow. Production C source is unchanged.
