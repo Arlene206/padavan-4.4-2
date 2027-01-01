@@ -2470,7 +2470,7 @@ jobs:
           assert 'get_wan_unit_value(unit,"hostname")' not in wan_dhcp_start_compact
           assert 'get_wan_unit_value(unit,"vci")' not in wan_dhcp_start_compact
           assert wan_dhcp_start_compact.count("if(option_status!=0)") == 1
-          assert wan_dhcp_start_compact.count("returnoption_status;") == 1
+          assert wan_dhcp_start_compact.count("returnoption_status;") == 3
           assert wan_dhcp_start_compact.index(option_snapshot_call) < wan_dhcp_start_compact.index("option_snapshot.hostname[0]") < wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]")
           assert wan_dhcp_start_compact.index("option_snapshot.vendor_class[0]") < wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)")
           assert wan_dhcp_start_compact.index("sanity_hostname(option_snapshot.hostname)") < wan_dhcp_start_compact.index("udhcpc_start_and_verify(")

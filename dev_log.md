@@ -1,3 +1,8 @@
+## 2026-12-31 — Correct WAN DHCP source contract return-count expectation
+
+- The first rerun after aligning the embedded WAN DHCP source contract passed the earlier checks but failed at the next source assertion: it expected one `return option_status`, while the safe key-format validation adds one early return for each generated NVRAM key plus the snapshot failure return (three total).
+- Corrected the validation count to three. No runtime source change was needed; exact-head CI rerun remains the gate.
+
 ## 2026-12-31 — Update WAN DHCP workflow contract for atomic option snapshot
 
 - Exact-head WAN DHCP workflow #53061224282 for `2f6b6208a6840f3db0cadae48ef1e30ee7927187` failed at its embedded source-contract step, not at compilation: the workflow still asserted the former two scalar hostname/VCI reads and two error gates. The new three-key transaction intentionally removes those getters and has one snapshot error gate.
