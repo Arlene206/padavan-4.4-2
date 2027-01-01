@@ -2346,7 +2346,7 @@ jobs:
           assert "return start_udhcpc_viptv((char *)context->ifname);" in dynamic_start
           assert "stop_udhcpc_viptv_on_interface(context->ifname)" in dynamic_stop
           assert '"zcip-viptv"' in dynamic_stop and '"zcip"' not in dynamic_stop
-          assert "kill_services(services, 3, 1)" in dynamic_stop
+          assert "kill_services(services, 30, 0)" in dynamic_stop
           zcip_viptv_start = body(source, "int start_zcip_viptv(char *man_ifname)")
           zcip_viptv_compact = "".join(zcip_viptv_start.split())
           zcip_viptv_eval = zcip_viptv_compact.index(

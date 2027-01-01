@@ -1,3 +1,10 @@
+## 2027-01-02 — Fix embedded WAN DHCP workflow contract for graceful ZeroConf stop
+
+- Base SHA: `23c04bbba41a010ff6fa2554bc1e33be3fa5d612`; resulting commit: THIS COMMIT (one duplicated inline workflow assertion plus handoff/log update; no production C changes).
+- The exact `23c04bb` WAN DHCP callback run #53191146860 failed at the workflow's embedded Python source contract (job #164716569399, assertion line 1858). All 36 preceding test/compile/source checks passed, including the ZeroConf shutdown GNU89/ASan/UBSan regression and the WAN retry-intent checker; the embedded workflow block still expected `kill_services(services, 3, 1)` in `wan_viptv_dynamic_stop_callback()`.
+- Production `net_wan.c` correctly uses bounded non-forced `kill_services(services, 30, 0)`. Updated the embedded contract to the actual graceful-stop behavior. WAN route run #53191146878 already PASS on `23c04bb`; the other exact runs shown in the same push batch (AI docs, MiniUPnP test families, 802.1X and HTTPD) also PASS.
+- No production source behavior is changed. Local checkout/toolchain and physical router remain unavailable; current-source XY-C1 Build/TRX/artifact and router L4 are NOT VERIFIED.
+
 ## 2027-01-02 — Align WAN DHCP retry and VLAN source contracts with graceful ZeroConf stop
 
 - Base SHA: `a4a4d257c235bde09f6648b0b5da359ef8bd85bd`; resulting commit: THIS COMMIT (two host source-contract corrections and current handoff checkpoint; no production C changes).
