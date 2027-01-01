@@ -1,3 +1,14 @@
+## 2027-01-02 — Restore mandatory handoff checkpoint and record firewall restore errno fix
+
+- Main source parent: 39afa78ecd8b672205e4e309bebd1c89a4890ba7. Current documentation commit repairs the handoff contract and records CI state; no product source changes.
+- Exact Firewall Startup #53198393451 PASS on 39afa78. The new firewall restore callback snapshots errno immediately after doSystem(), performs diagnostic logging, then returns a status whose errno still represents the original command failure. Its focused GNU89 regression and workflow source-contract step passed.
+- AI handoff documentation contract #53198288108 (f4edac3) and #53198393527 (39afa78) failed because SESSION_HANDOFF.md omitted the required mandatory end-of-session checkpoint heading/wording. This commit restores the required section and exact headings; validate its own exact-head run before calling the docs contract repaired.
+- Service lifecycle snapshot-release errno regression #53198143190 PASS on 18ce03a; process inventory/fail-closed #53198143157 and inventory audit #53198143171 also completed PASS on 18ce03a. XY-C1 #53198143183 was host-only (firmware build/TRX/artifact skipped).
+- Other 39afa78 exact runs PASS: process lifecycle inventory #53198393513, IPv6 service-type #53198393458, AP/router #53198393524, HTTPD #53198393552, FULLCONENAT #53198393463, VPN #53198393549, WAN DHCP #53198393501, workflow-size guard #53198393468. XY-C1 #53198393537, DBDC #53198393508, NVRAM #53198393502 and WAN route #53198393526 remained in progress at checkpoint.
+- No local toolchain or hardware router is available. Current production L3 and hardware L4 are not claimed.
+
+---
+
 ## 2027-01-02 — Preserve service lifecycle probe errno across snapshot release
 
 - Beijing time: 2027-01-02 04:56 (UTC+8).
