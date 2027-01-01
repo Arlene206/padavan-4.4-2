@@ -4019,13 +4019,17 @@ jobs:
           assert "nvram_wlan_get(" not in inic
           ap_rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int mode_x, int ap_mode_snapshot,")
           ap_compact = "".join(ap_rt.split())
-          ap_read = 'wireless_nvram_get_text_status("rt_auth_mode",&auth_mode)'
-          ap_resolve = "wireless_auth_mode_resolve_status(auth_mode_status,auth_mode,&requires_8021x)"
+          ap_snapshot = "wireless_inic_start_config_snapshot_read(&inic_snapshot)"
           inic_start = "start_inic_mii(inic_enabled,radio_on,requires_8021x,cleanup_failure_status_out)"
-          assert ap_read in ap_compact and ap_resolve in ap_compact
-          assert "cannot read authentication mode" in ap_rt
-          assert ap_compact.index(ap_read) < ap_compact.index(inic_start)
-          assert ap_compact.index("return-auth_mode_status;") < ap_compact.index(inic_start)
+          assert ap_snapshot in ap_compact
+          assert "inic_enabled=inic_snapshot.inic_enabled;" in ap_compact
+          assert "requires_8021x=inic_snapshot.requires_8021x;" in ap_compact
+          ap_snapshot_failure = ap_compact.index("if(operation_status!=0)", ap_compact.index(ap_snapshot))
+          ap_snapshot_return = ap_compact.index("return-operation_status;", ap_snapshot_failure)
+          assert ap_compact.index(ap_snapshot) < ap_snapshot_failure < ap_snapshot_return < ap_compact.index(inic_start)
+          assert 'wireless_nvram_get_text_status("rt_auth_mode"' not in ap_rt
+          assert "wireless_auth_mode_resolve_status(" not in ap_rt
+          assert "cannot read coherent startup configuration" in ap_rt
           assert "is_need_8021x(nvram_wlan_get" not in ap_rt
           assert "if (!auth_mode)" in function_body(source, "int is_need_8021x(char *auth_mode)")
           assert "if (!auth_mode)" in policy

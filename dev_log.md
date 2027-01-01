@@ -1,3 +1,12 @@
+## 2027-01-01 — Align iNIC 802.1X auth-mode contract with the shared snapshot
+
+- Base SHA: `1d596203a9e0d5ad883d1f838d66201de9255c3f`; resulting commit: THIS COMMIT.
+- After the first checker-repair commit, Wireless radio state #53179398577 passed its updated duplicate iNIC scalar-read contract and earlier guest/auth policy regressions, then failed at workflow step 12 (embedded Python line 72 / workflow line 4025).
+- Root cause: a second, independent 802.1X source-contract block still required `wireless_nvram_get_text_status("rt_auth_mode", &auth_mode)` and `wireless_auth_mode_resolve_status()` inside `start_wifi_ap_rt_internal()`. The current implementation intentionally obtains `inic_disable` and `rt_auth_mode` together via `wireless_inic_start_config_snapshot_read(&inic_snapshot)`, then consumes `inic_enabled` and `requires_8021x`. Updated the contract to enforce the new coherent snapshot, field copies and fail-closed return before `start_inic_mii()`, while rejecting the removed independent auth-mode read.
+- USB modem workflow #53179398628 was queued/in progress on parent SHA `1d596203...`; AI handoff #53179398578 and workflow-size guard #53179398651 PASS. XY-C1 #53179398648 was still in progress. Process lifecycle #53178833390 PASS on the preceding product SHA; DBDC #53178833264 remained pending/in progress on that original SHA.
+- Workflow-only checker correction; no production C changed. Local host tests NOT RUN. Target firmware / L4 hardware NOT VERIFIED.
+- Next: verify Wireless through its remaining C and source tests, USB MAN contract, AI/size and XY-C1 on THIS COMMIT; then continue P1 service-lifecycle/network-state review.
+
 ## 2027-01-01 — Align wireless iNIC and USB modem MAN source contracts with snapshot code
 
 - Base SHA: `a3a642f2f960251a7534aff3143c3dfe121cd9d7`; resulting commit: THIS COMMIT.
