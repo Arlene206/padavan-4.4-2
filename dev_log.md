@@ -1,3 +1,10 @@
+## 2027-01-01 10:50:06 UTC+8 — Repair wireless/process bridge snapshot source contracts
+
+- Base `main`: `b4a0f5635301bd18087f3050f86294aed60499fd`; resulting commit: THIS COMMIT. Wireless radio state #53077748189 failed in its inline Python source-contract block with `SyntaxError: unterminated string literal` after guest LAN policy tests passed. The malformed signatures came from AP/APCLI/WDS function-body locators; repaired with source-accurate prefixes: AP uses `mode_x`, APCLI/WDS use `mode_snapshot_valid/mode_snapshot`. Replaced obsolete AP public/cleanup checks with current mode-read, mode-snapshot, RT AP-mode resolution and cleanup-result assertions.
+- Process lifecycle #53077748093 failed its bridge startup status check because the checker expected `start_wifi_ap_rt_with_cleanup_status`, while current `init_bridge()` calls `start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(rt_radio_on, rt_mode_x, is_ap_mode, ...)`. Updated all six AP/WDS/APCLI call expectations, cleanup wrapper names and RT AP result ordering to the live snapshot-aware interface.
+- AI handoff contract #53077748083 failed because the prior handoff lacked the exact mandatory accuracy-checkpoint statement/section headings. Restored validator-required text. WAN DHCP callback #53077748125 PASS; WAN route operation status #53077748109 PASS. XY-C1 #53077748142 remained in `Build XY-C1` at last poll; TRX verification and artifact upload were pending.
+- New checker contracts were cross-checked against current `net_wifi.c` and `net_lan.c`. Local Python/host execution NOT RUN (no local checkout). Exact push Actions for this commit are PENDING. Firmware L3 NOT VERIFIED; physical-router L4 NOT VERIFIED.
+
 ## 2027-01-01 10:44:55 UTC+8 — Align APCLI mode-snapshot source contracts
 
 - Base `main`: `7889ab5f66e054b55b017ab39dac9840114284e7`; resulting commit: THIS COMMIT. APCLI bridge startup forwards the RT/WL mode captured by `init_bridge()` through `mode_snapshot_valid/mode_snapshot`. The helper reuses that selector while reading remaining SSID/WISP/AutoConnect/AP-mode inputs in its NVRAM transaction; legacy wrappers still use their independent checked read path.

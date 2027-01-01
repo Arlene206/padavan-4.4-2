@@ -1638,8 +1638,11 @@ jobs:
                    ("wireless_bridge_membership_record(&all_started, ifname_apcli,", "ApCliAutoConnect")),
               )),
           ):
-              signature = (name + "(int radio_on, int mode_snapshot_valid,
-                           if name.startswith(("start_wifi_apcli", "start_wifi_ap")) else name + "(int radio_on)")
+              signature = (
+                  name + "(int radio_on, int mode_snapshot_valid,"
+                  if name.startswith("start_wifi_apcli")
+                  else name + "(int radio_on, int mode_x,"
+              )
               body = function_body(source, signature)
               compact_body = "".join(body.split())
               for gate, effects in gates:
@@ -1665,8 +1668,7 @@ jobs:
               ("start_wifi_apcli_rt_internal", "bridge_managed"),
           ):
               body = function_body(
-                  source, name + "(int radio_on, int mode_snapshot_valid,
-              )
+                  source, name + "(int radio_on, int mode_snapshot_valid,")
               compact = "".join(body.split())
               status_order = (
                   "errno=0;",
@@ -1698,8 +1700,7 @@ jobs:
               ("start_wifi_ap_rt_internal", "IFNAME_2G_MAIN"),
           ):
               body = function_body(
-                  source, name + "(int radio_on, int mode_snapshot_valid,
-              )
+                  source, name + "(int radio_on, int mode_x,")
               compact = "".join(body.split())
               status_order = (
                   "errno=0;",
@@ -1936,7 +1937,7 @@ jobs:
           assert auto_connect_compact.index(auto_connect_normalize) < auto_connect_compact.index("if(status!=0){")
           assert auto_connect_compact.index("if(status!=0){") < auto_connect_compact.index("errno=-status;")
           for name in ("start_wifi_apcli_wl_internal", "start_wifi_apcli_rt_internal"):
-              body = function_body(source, name + "(int radio_on, int mode_snapshot_valid,)
+              body = function_body(source, name + "(int radio_on, int mode_snapshot_valid,")
               if name == "start_wifi_apcli_rt_internal":
                   cleanup_decl = body.index("int cleanup_status = 0, autoconnect_status;")
                   output_reset = body.index("if (cleanup_failure_status_out)")
@@ -1964,7 +1965,7 @@ jobs:
                   "IFNAME_2G_WDS1", "IFNAME_2G_WDS0",
               )),
           ):
-              body = function_body(source, name + "(int radio_on, int mode_snapshot_valid,)
+              body = function_body(source, name + "(int radio_on, int mode_snapshot_valid,")
               assert "return;" not in body and "return -EIO;" not in body, (
                   f"{name}: one WDS failure must not block remaining WDS interfaces"
               )
@@ -2715,9 +2716,11 @@ jobs:
               "start_wifi_wds_rt_internal", "start_wifi_wds_wl_internal",
               "start_wifi_apcli_rt_internal", "start_wifi_apcli_wl_internal",
           ):
-              signature = (name + "(int radio_on, int mode_snapshot_valid,
-                           if name.startswith(("start_wifi_ap", "start_wifi_apcli", "start_wifi_wds"))
-                           else name + "(int radio_on)")
+              signature = (
+                  name + "(int radio_on, int mode_x,"
+                  if name.startswith("start_wifi_ap_")
+                  else name + "(int radio_on, int mode_snapshot_valid,"
+              )
               body = function_body(source, signature)
               compact_body = "".join(body.split())
               assert "br_add_del_if(" not in body, f"{name}: unchecked bridge call remains"
@@ -2731,7 +2734,7 @@ jobs:
               ("start_wifi_wds_rt_internal", ("IFNAME_2G_WDS3", "IFNAME_2G_WDS2", "IFNAME_2G_WDS1", "IFNAME_2G_WDS0")),
               ("start_wifi_wds_wl_internal", ("IFNAME_5G_WDS3", "IFNAME_5G_WDS2", "IFNAME_5G_WDS1", "IFNAME_5G_WDS0")),
           ):
-              body = function_body(source, name + "(int radio_on, int mode_snapshot_valid,)
+              body = function_body(source, name + "(int radio_on, int mode_snapshot_valid,")
               compact_body = "".join(body.split())
               assert compact_body.count("wireless_bridge_membership_record(&all_started,") == 4
               for ifname in ifnames:
@@ -2744,7 +2747,7 @@ jobs:
               ("start_wifi_wds_wl_internal", 1, "wireless_wl_wds_ifnames", "IFNAME_5G"),
               ("start_wifi_wds_rt_internal", 0, "wireless_rt_wds_ifnames", "IFNAME_2G"),
           ):
-              wds_body = function_body(source, name + "(int radio_on, int mode_snapshot_valid,)
+              wds_body = function_body(source, name + "(int radio_on, int mode_snapshot_valid,")
               compact_wds = "".join(wds_body.split())
               for iface_index, array_index, suffix in (
                   (3, 0, "WDS3"), (2, 1, "WDS2"),
@@ -3662,14 +3665,31 @@ jobs:
               ("start_wifi_ap_rt", "start_wifi_ap_rt_internal"),
           ):
               public_body = "".join(function_body(source, public_name + "(int radio_on)").split())
-              assert f"return{internal_name}(radio_on,NULL);" in public_body
               status_body = "".join(function_body(source, public_name + "_with_cleanup_status(int radio_on,").split())
+              snapshot_name = public_name + "_with_mode_snapshot_and_cleanup_status"
+              snapshot_body = "".join(function_body(source, snapshot_name + "(").split())
+              assert "wireless_ap_startup_mode_read_status(" in public_body
               assert "if(!cleanup_failure_status_out)return-EINVAL;" in status_body
               assert "*cleanup_failure_status_out=0;" in status_body
-              assert f"return{internal_name}(radio_on,cleanup_failure_status_out);" in status_body
-              internal_body = "".join(function_body(
-                  source, internal_name + "(int radio_on, int mode_snapshot_valid,
-              ).split())
+              assert "wireless_ap_startup_mode_read_status(" in status_body
+              assert "if(!cleanup_failure_status_out)return-EINVAL;" in snapshot_body
+              assert "*cleanup_failure_status_out=0;" in snapshot_body
+              assert "wireless_ap_startup_mode_snapshot_status(" in snapshot_body
+              if public_name == "start_wifi_ap_wl":
+                  assert "returnstart_wifi_ap_wl_internal(radio_on,mode_x,NULL);" in public_body
+                  assert "returnstart_wifi_ap_wl_internal(radio_on,mode_x,cleanup_failure_status_out);" in status_body
+                  assert "returnstart_wifi_ap_wl_internal(radio_on,mode_x,cleanup_failure_status_out);" in snapshot_body
+                  internal_signature = "start_wifi_ap_wl_internal(int radio_on, int mode_x,"
+                  assert '"5GHz AP","wl_mode_x"' in public_body
+              else:
+                  assert "wireless_ap_startup_ap_mode_read_status(&is_ap_mode)" in public_body
+                  assert "returnstart_wifi_ap_rt_internal(radio_on,mode_x,is_ap_mode,NULL);" in public_body
+                  assert "wireless_ap_startup_ap_mode_read_status(&is_ap_mode)" in status_body
+                  assert "returnstart_wifi_ap_rt_internal(radio_on,mode_x,is_ap_mode,cleanup_failure_status_out);" in status_body
+                  assert "wireless_ap_startup_ap_mode_resolve(0,ap_mode_snapshot,&resolved_ap_mode)" in snapshot_body
+                  assert "returnstart_wifi_ap_rt_internal(radio_on,mode_x,resolved_ap_mode,cleanup_failure_status_out);" in snapshot_body
+                  internal_signature = "start_wifi_ap_rt_internal(int radio_on, int mode_x, int ap_mode_snapshot,"
+              internal_body = "".join(function_body(source, internal_signature).split())
               assert "if(cleanup_status!=0&&cleanup_failure_status_out)" in internal_body
               if public_name == "start_wifi_ap_wl":
                   assert "*cleanup_failure_status_out=cleanup_status;" in internal_body

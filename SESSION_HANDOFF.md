@@ -1,37 +1,35 @@
-# Cross-session developer handoff
-
 # Cross-session execution mandate
 
-Recover the live repository once, then execute. Every logical change is one atomic commit on `main`, followed by exact-SHA push Actions inspection. Do not stop at analysis or ask the user for another task.
-
-## Latest checkpoint — 2027-01-01 10:44:55 UTC+8
+Continue repository work as one persistent developer. Each logical slice uses one atomic main commit, tests before commit and exact-SHA push Actions after commit. Pending Actions do not block independent work. Do not ask the user what to do next.
 
 ## Current repository state
 
-- Parent `main` before this checker commit: `7889ab5f66e054b55b017ab39dac9840114284e7`; this commit contains two checker fixes, the log entry and this checkpoint. Fetch live `main` on takeover to get its resulting exact SHA.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Existing `work/*` refs are legacy inventory only: do not switch to, update or delete them. `main` is the only development branch. No PRs.
-- APCLI startup carries the already-validated RT/WL mode from `init_bridge()` through `mode_snapshot_valid/mode_snapshot`. Snapshot-aware bridge wrappers forward `(radio_on,1,mode_x,...)`; legacy public/cleanup wrappers forward `(radio_on,0,0,...)` and retain their independent checked snapshot. Remaining SSID/WISP/AutoConnect/AP-mode reads stay in the APCLI transaction and fail closed.
-- This commit updates `scripts/check_guest_lan_isolation_status.py` (normalizes the multiline RT AP call; aligns all three APCLI internal function-body locators, snapshot call, wrapper delegation and mode-snapshot validation) and `scripts/check_modem_wan_start_status.py` (same API/transaction contract and legacy/new wrapper delegation). Production C and workflow files are unchanged.
-- Bridge wireless selector capture and AP/WDS/APCLI snapshot forwarding are already implemented in the current source tree; see the root `dev_log.md` and preceding implementation/checker commits through `e6735eb`.
+- Parent `main`: `b4a0f5635301bd18087f3050f86294aed60499fd`; this commit repairs Wireless and Process lifecycle source-contract workflows and restores the required handoff checkpoint. Fetch live `main` at the next takeover to resolve this commit's exact SHA.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Existing `work/*` refs are historical inventory only; do not switch to, update or delete them. `main` is the sole development branch. No PRs.
+- APCLI bridge startup reuses the checked RT/WL mode selector captured by `init_bridge()` through `mode_snapshot_valid/mode_snapshot`; WDS uses that same captured selector. AP startup has a distinct `mode_x` API, and RT AP additionally accepts the captured AP/router mode. Legacy public APIs retain their checked read path.
+- This commit repairs `.github/workflows/wireless-radio-state.yml`: closes malformed inline Python function-signature literals, separates AP `mode_x` from APCLI/WDS `mode_snapshot_valid`, repairs mixed bridge-membership selectors and checks current AP public/cleanup/snapshot wrappers. It also repairs `.github/workflows/process-lifecycle-regression.yml` to expect the six snapshot-aware AP/WDS/APCLI startup calls, cleanup reporting and RT AP result ordering. Production C is unchanged.
+- Predecessor `b4a0f5635301bd18087f3050f86294aed60499fd` updated the guest-LAN and modem/WAN checkers for the APCLI snapshot-aware internals/wrappers.
 
-## Validation state
+## Active task
 
-- Exact parent Wireless radio-state run #53077259021 on `e6735eb43880cc5da43c5b1a62d628d89397d38e` failed at `scripts/check_guest_lan_isolation_status.py:827`. Guest policy binaries, bridge membership test and earlier source checks printed PASS; the causal failure was the multiline RT AP wrapper assertion. This commit normalizes the assertion and updates the remaining stale APCLI checks in that checker.
-- Exact parent XY-C1 run #53077258985 failed at `scripts/check_modem_wan_start_status.py:3112` on the removed APCLI internal signature. GNU89/Werror/ASan/UBSan policy tests and prior WAN/firewall contracts printed PASS. Build XY-C1, TRX and artifact were skipped; this commit aligns the checker with the new mode-snapshot API.
-- Parent `main` `7889ab5f66e054b55b017ab39dac9840114284e7` exact push Actions for MiniUPnP M-SEARCH, UDP framing, select bounds, options parser, NFQUEUE, lease/network text, 802.1x and AI handoff were completed SUCCESS at last poll. They do not exercise the changed wireless/WAN checker blocks.
-- New checker assertions were cross-checked against current `net_wifi.c`; local Python/host execution NOT RUN (no local checkout). Exact-head push Actions for THIS COMMIT must be fetched next.
-- Firmware L3 NOT VERIFIED: no same-SHA Build + TRX verification + artifact upload pass. Physical-router L4 NOT VERIFIED.
+Close the bridge wireless snapshot validation slice. The b4 Wireless failure was an inline Python syntax error, not a production C failure; Process lifecycle still asserted against an obsolete AP cleanup wrapper. Both source contracts are updated here. Once their exact-head runs pass, move to a distinct unfinished priority item in `REFACTOR_ROADMAP.md`.
 
-## Active task and exact first action
+## Verification boundary
 
-1. Fetch live `main` and exact `push` Actions for this checker commit. Inspect Wireless radio-state and XY-C1 first-failing steps, plus any WAN/Process jobs running the same checkers.
-2. Repair the first causal mismatch without weakening the contract; continue to a fresh exact-head push run.
-3. Verify the APCLI checks pass and XY-C1 reaches firmware detection. Only claim L3 if Build, TRX verification and artifact upload all pass on one exact production-source SHA.
-4. When this slice is green, resume a distinct unfinished priority task in `REFACTOR_ROADMAP.md`; do not repeat bridge/APCLI mode snapshot review without new evidence.
+- Exact b4a0f5635301bd18087f3050f86294aed60499fd Wireless radio state #53077748189 FAILED with `SyntaxError: unterminated string literal` in the inline source checker (stdin line 1137), after guest LAN policy tests and earlier guest/bridge source contracts passed. The malformed AP/APCLI/WDS signature locators and stale AP wrapper expectations are repaired in this commit.
+- Exact b4a0f5635301bd18087f3050f86294aed60499fd Process lifecycle #53077748093 FAILED at the bridge startup status assertion: expected `start_wifi_ap_rt_with_cleanup_status`, but live `init_bridge()` uses the snapshot-aware wrapper. Updated the checker for the RT/WL AP, WDS and APCLI wrapper calls.
+- Exact b4a0f5635301bd18087f3050f86294aed60499fd AI handoff #53077748083 FAILED because the handoff omitted the required accuracy-checkpoint statement and section headings; those exact required strings are restored here.
+- WAN DHCP callback #53077748125 and WAN route status #53077748109 PASSED. XY-C1 #53077748142 remained in Build XY-C1 at last poll; TRX and artifact upload were pending.
+- Workflow source contracts were compared against current `net_wifi.c` and `net_lan.c`. Local Python/host execution NOT RUN (no local checkout). Exact-head Actions for THIS COMMIT are PENDING.
+- Firmware L3 NOT VERIFIED until Build, TRX verification and artifact upload all pass on one exact production-input SHA. Physical-router L4 NOT VERIFIED.
+
+## Exact first action for the next GPT
+
+Fetch live `main` and exact `push` Actions for that SHA. Inspect Wireless radio state, Process lifecycle and AI handoff first-failure status; verify XY-C1 Build, TRX and artifact upload. Repair the first causal regression, then continue a distinct unfinished roadmap task.
 
 ## Mandatory handoff checkpoint
 
-Before stopping, reconcile live `main`, frozen backup, exact current-head Actions, validation boundary and first next action. Keep `dev_log.md` newest-first and rotate only at its documented threshold. Update the roadmap only for material module status/priority changes. No side branches, force push or PR.
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live `main`, the frozen backup, exact-head Actions, validation boundary and the exact next action. Update this file only when one of those facts materially changes; if it remains accurate, leave it untouched and make no no-op commit.
 
 ## Completed work to avoid repeating
 
