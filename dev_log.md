@@ -883,3 +883,9 @@ Verification limitation: no physical router hardware/L4 test was available. Do n
 - No production firmware/TRX artifact or physical-router verification claimed.
 - Next source-review task: PID 1 synchronous child wait and signal/wakeup semantics; implement only after confirming a reproducible defect.
 
+
+## 2027-01-01 — Correct Aria2 workflow trigger path coverage
+
+- Exact Aria2 lifecycle run #53115847541 on `3cc995f4d46aa6ea214338f77a17cc8a9dafc4e6` passed shell syntax, the Python source contract, shared lifecycle-lock ownership/contention, checked-NVRAM restart preflight, and process/PID-reuse regressions. Review then found a separate trigger defect: the NVRAM regression path was duplicated under `push` and missing under `pull_request`; the previous checker counted two aggregate occurrences and accepted the misplacement.
+- Removed the duplicate push entry, added the missing pull-request entry, and strengthened the checker to require every required path exactly once in each trigger-specific block. No production source changed. Exact-head Actions on the replacement SHA must validate the corrected checker and filter.
+

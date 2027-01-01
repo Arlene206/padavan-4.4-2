@@ -274,8 +274,12 @@ required_paths = (
     "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
     "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
 )
+push_paths = workflow.split("  push:\n    paths:\n", 1)[1].split("\n  pull_request:", 1)[0]
+pull_request_paths = workflow.split("  pull_request:\n    paths:\n", 1)[1].split("\n\npermissions:", 1)[0]
 for path in required_paths:
-    assert workflow.count(f'"{path}"') == 2, f"missing push/PR path filter: {path}"
+    path_entry = f'"{path}"'
+    assert push_paths.count(path_entry) == 1, f"push path filter must contain {path} exactly once"
+    assert pull_request_paths.count(path_entry) == 1, f"pull_request path filter must contain {path} exactly once"
 
 # The package daemon controller shares the Optware mount/eject lock.
 # Busy/unknown is deliberately status 2, not "confirmed absent" (1).
