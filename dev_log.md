@@ -1,3 +1,8 @@
+## 2027-01-01 — Make USB hotplug WINS source contract whitespace-safe
+
+- USB run `53133879944` on `8c1d58a...` passed all compile, GNU89, ASan/UBSan and BusyBox ash steps, then failed only at embedded Python line 890 with `ValueError: substring not found`. The checker searched for single-line `process_inventory_scan("nmbd",...)` tokens, but valid C formatting split the call across lines.
+- Verified the production `start_stor_apps()` block contains all ten tokens after whitespace compaction in the expected order and has nine first-error aggregations. Updated the checker to normalize whitespace before each locator; no production source changed. Must confirm exact-SHA USB regression on the new commit.
+
 ## 2027-01-01 — Fix stale USB hotplug first-error source contract after Samba WINS refresh
 
 - Exact-source USB hotplug run `53133342677` passed all compilation and executable regressions, then failed only at the source checker assertion that `start_stor_apps()` had eight `rc_first_service_start_status()` calls. The storage-hotplug Samba WINS refresh correctly adds a ninth call to aggregate DHCP-notification failure. Updated the contract to expect nine and verify ordering from nmbd pre/post inventory through wins_enable read, DHCP refresh, first-error aggregation and release of both snapshots.

@@ -2,39 +2,40 @@
 
 ## Current repository state
 
-- 当前 `main` 文档修复基线：`92753b070af0986c5de28e179f0b38db463a9dbd`。最近源码验证基线：`ab29e773721d024976deb931d6fb294d52d1d422`（storage hotplug Samba start 后 WINS DHCP refresh）。
+- 当前 `main` 源码基线：`c7aadc0f89ccedff64925cbfe2939fd26b79f46e`（`fix(rc): gate VPN autostart on authorization publication`）。
 - 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读。
-- 源码修复回顾：boot-mode read error 后 protected AP listener 能在 live AP 恢复且全部 listener groups 已 containment 后转为 AP_CONTAINED；router 仍需可靠 grant，VPN/UPnP fail-closed。Storage hotplug 的 `run_samba()` 现在前后扫描 nmbd；presence changed/UNKNOWN 且 WINS enabled/selector unknown 时由 PID 1 排队 DNSMasq refresh，并聚合队列错误、释放 snapshots。
-- Samba regression #53133342729 与 storage checked-enable regression #53133342714 均 PASS。
+- 已落地的关键源码修复：
+  1. boot-mode NVRAM 读取失败后，live AP 恢复时可在所有 listener groups 完成 containment 后恢复本地 protected listeners；router grants、VPN/UPnP 继续 fail-closed（`66b14a7...`）。
+  2. storage hotplug 的 Samba `run_samba()` 前后核对 nmbd tri-state；presence changed/UNKNOWN 时重新读 WINS selector 并按需排队 DNSMasq option 44 refresh，传播 first error、释放 snapshot（`ab29e77...`）。
+  3. 用户 autostart hook 可绕开受保护的 `start_vpn_server()` gate；现在只有 VPN boot authorization marker 成功发布后，才把 allow=1 传给 `autostart.sh`（`c7aadc0...`）。VPN server lifecycle exact-SHA regression PASS。
 
 ## Active task
 
-- 已修复 AI docs contract 的两个实际失败：roadmap 大小从 131,135 压到 128,517 bytes；handoff 加入 checker 要求的确切字面规则 `one atomic main commit`。新文档 SHA `92753b07...` 的 AI handoff contract #53133720073 PASS（handoff 4,761 bytes）。
-- 当前发现 USB storage hotplug workflow #53133342677 在源码 SHA `ab29e773...` 失败。所有该 job 的编译、GNU89/ASan/UBSan 回归和其它 source checks 均通过；唯一失败是 `storage_start.count("rc_first_service_start_status(") == 8`。新的 Samba/WINS hotplug error aggregation 正确增加第 9 次调用，因此旧断言未更新。本提交将计数修为 9，并检查 nmbd before/after -> run_samba -> wins selector -> DHCP refresh -> first-error aggregation -> both snapshot releases 的顺序。
-- 不重复审计已关闭的 AP listener、NFS、Aria2 或 Samba restart slices。下一项 source work 继续 P1 caller-backed RC/service lifecycle；但先让当前 USB workflow 在新 exact-SHA CI 上 PASS。
+- USB storage hotplug checker 修复：SHA `8c1d58a...` 的 USB run `53133879944` 在全部 C/GNU89/ASan/UBSan regressions、BusyBox 1.24.2 ash lifecycle tests 及先前 source contracts 通过后，于 embedded Python line 890 抛 `ValueError: substring not found`。根因是 C 的 nmbd process inventory 函数实参跨行，checker 使用单行 `str.index(...)`，并非生产源码行为失败。
+- 本提交把 `start_stor_apps()` 局部内容先做 whitespace compaction，再按无空白符的调用 token 检查 nmbd-before -> run_samba -> nmbd-after -> presence comparison -> wins_enable -> DHCP notification -> first-error aggregation -> 两个 snapshot release；同时保留 9 次聚合调用断言。已核实所有 token 均存在且顺序正确。新 exact-SHA USB workflow 必须 PASS 才算完成。
+- 上一轮 USB run #53133879944 的执行细节：storage-hotplug job；GNU89、ASan/UBSan、BusyBox ash 等步骤 PASS；只有最后 whole storage caller graph source contract fail。此为 checker false negative。
+- 不重复审计已关闭的 AP listener、Samba WINS、NFS、Aria2 或 Optware 切片。P1 下一方向继续具体 RC/service lifecycle caller/callee 追踪，确认缺陷后补回归。
 
 ## Verification boundary
 
-源码 SHA `ab29e773...`：
-- PASS：Samba share configuration stability #53133342729；Storage application checked enable #53133342714；Process inventory/lifecycle fail-closed #53133342554；NVRAM transaction boundary audit #53133342768；Firewall Startup #53133342542；Process lifecycle inventory #53133342683；AP/router checked consumers #53133342636；Storage daemon errno #53133342520；NFS lifecycle #53133342644；Aria2 #53133342742；Transmission #53133342591；HTTPD #53133342674；MiniDLNA #53133342595；vsftpd #53133342671；Firefly #53133342485；libdisk #53133342504；shared POSIX lock #53133342526；IPv6 checked-read #53133342758；workflow size guard #53133342806。
-- FAIL：USB storage hotplug #53133342677，唯一失败为陈旧的 source-checker 调用次数断言（8 vs 新源码 9），不是编译、主机回归或真实 storage source behavior。修正后必须检查当前提交 exact-SHA USB workflow。
-- PENDING：XY-C1 firmware validation #53133342635、Wireless DBDC production cross-build #53133342546；都针对旧源码 SHA `ab29e773...`，不能把结果转记到本 docs/checker SHA。Build/TRX/artifact 同 SHA 全 PASS 才能宣称固件 L3。
-- 文档 SHA `92753b07...`：AI handoff #53133720073 PASS；802.1x safety #53133720074 PASS；六项 MiniUPnP/SSDP bounds/parser regression #53133720070/#53133720128/#53133720169/#53133720180/#53133720171/#53133720613 全 PASS。
-- 无本地交叉编译器或物理路由器；未声明硬件 L4。
+针对源 SHA `ab29e773...` 的现有 PASS：Samba share #53133342729、Storage checked enable #53133342714、Process lifecycle fail-closed #53133342554、NVRAM transaction audit #53133342768、Firewall Startup #53133342542、NFS lifecycle #53133342644、Aria2 #53133342742、以及之前 handoff 记录中的其它 service/network regression。不要将旧 SHA 的结果转记到新 commit。
+- SHA `8c1d58a...`：AI handoff #53133879984 PASS；Workflow size guard #53133880003 PASS；storage workflow syntax #53133879874 PASS；HTTPD #53133879822 PASS；MiniUPnP 六项 #53133879829/#53133879901/#53133879881/#53133879934/#53133879902/#53133879921 PASS；802.1x #53133879885 PASS；USB #53133879944 FAIL，唯一原因是上述 whitespace-sensitive checker locator。
+- 源 SHA `c7aadc0...` exact-head actions：VPN server lifecycle #53134340643 PASS；DNS Forwarder #53134340753 PASS；802.1x #53134340617 PASS；Wireless radio #53134340793 PASS；iNIC #53134340756 PASS；storage leaf #53134340741 PASS；rstats #53134340830 PASS；networkmap #53134340754 PASS。USB #53134340800 was IN_PROGRESS at last poll; other NVRAM, MTD, Inadyn, DNSMasq, HTTPD, process inventory, WAN ARP, DBDC, XY-C1 and related jobs are still queued/in progress at last poll.
+- 无本地 router/MIPS toolchain/checkout；不声明本地编译、固件 L3 或硬件 L4。生产构建以同一 SHA 的 Build/TRX/artifact 结果为准。
 
 ## Exact first action for the next GPT
 
-1. 读取新 main SHA，确认 USB workflow source contract 对新的第 9 次 first-error aggregation 进行了精确检查；检查该 SHA 的 exact-head USB storage hotplug Actions。
-2. 若 USB workflow FAIL，读完整日志并修真正因；PENDING 不阻塞独立工作。
-3. 继续 P1 RC/service lifecycle，围绕一条明确 caller/callee 发现可复现缺陷后补回归、修源码、原子提交并核对 exact-SHA Actions。
+1. 读取新 main SHA，检查该 SHA 的 exact-head `USB storage hotplug stability regression`。如 FAIL，先读完整 job log，修复真实错误。
+2. 继续 poll 源 SHA `c7aadc0...` 的 pending Actions；不要把其结果误记到后续 SHA。
+3. 回到 P1 RC/service lifecycle caller-backed 审查；一个确定性缺陷一个源码+回归原子提交，逐 SHA 核查 Actions。PENDING 不阻塞独立任务。
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. 每次结束前核对 live main、源码基线、exact-head Actions、验证边界和第一项下一任务；若仍准确则不改文档。
+The checkpoint is mandatory; a document edit is conditional. 每次结束前核对 live main、源码基线、exact-head Actions、验证边界和下一项；若仍准确则不改文档。
 
 ## Continuous execution rules
 
-- 仅在 `main` 开发。每个逻辑切片必须使用 one atomic main commit：先创建全部 blobs 和一个 tree，再创建单一 commit，以 expected SHA + non-forced compare-and-swap 更新；禁止逐文件半成品提交和 force push。
+- 仅在 `main` 开发。每个逻辑切片必须使用 one atomic main commit：先完整创建所有 blobs 和一个 tree，再创建单一 commit，以 expected SHA + non-forced compare-and-swap 更新；禁止逐文件半成品提交和 force push。
 - PENDING 不阻塞独立工作；FAIL 先读完整日志再查因。绝不虚报测试、提交、构建或硬件结果。
-- Before context exhaustion，完成安全切片、验证、提交并准确记录下一项任务；不要询问用户下一步或要求重复授权。
-- 历史 handoff 从 Git history/既有索引恢复；archive/index 只读，不创建日常快照。
+- Before context exhaustion，完成安全切片、验证、提交并准确记录下一项；不要询问用户下一步或要求重复授权。
+- 历史 handoff 从 Git history 恢复；既有 archive/index 只读，不创建日常快照。
