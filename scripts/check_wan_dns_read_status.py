@@ -753,7 +753,7 @@ require(snapshot_begin < snapshot_gateway < snapshot_dns < snapshot_proto <
 require("wan_man_gateway_route_snapshot_read(unit,&snapshot)" in add_man_routes_compact,
         "MAN route creation must consume the coherent snapshot")
 require("if(snapshot_status!=0)" in add_man_routes_compact and
-        "return snapshot_status;" in add_man_routes_compact,
+        "returnsnapshot_status;" in add_man_routes_compact,
         "MAN route creation must stop on an incomplete required snapshot")
 for stale in (
     "get_wan_unit_value_int_status(unit,\"dnsenable_x\",&dns_enabled)",
