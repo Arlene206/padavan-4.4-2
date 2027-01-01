@@ -4,30 +4,29 @@ Continue repository work as one persistent developer. Each logical task uses one
 
 ## Current repository state — 2027-01-01
 
-- Main was f9175c8df56302ecb234f21e6e1bf7e933445091 immediately before this workflow-contract correction. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
-- Exact WAN route #53098232699 on f9175c8 reached 72/74 steps, then failed in the workflow's embedded source checker at its `wanx = body(...)` locator. The prior checker-only f917 commit correctly fixed `scripts/check_dhcp_gateway_unicast.py`; that test passed. The remaining stale locator was directly in `.github/workflows/wan-route-status.yml` line ~2082 and still required the old four-argument one-line `launch_wanx` signature. Production declares a fifth `startup_snapshot` parameter on the following line. This commit updates only that inline locator; all MAN route ordering assertions stay unchanged.
-- Exact f917 other runs: AI handoff documentation, HTTPD authentication/security, 802.1x, and MiniUPnP select, NFQUEUE, M-SEARCH, options whitespace, text input and UDP framing all PASS. XY-C1 #53098232830 was still running; its job had completed setup/build-dependency installation and was progressing through source contracts, with Build/TRX/artifact pending at last check.
-- Product C baseline remains 4c51c6ac750b4f7335a1bf43005d61e3f728e44b. DBDC #53095400263 passed both JCG boards. XY-C1 L3 for 4c51 is NOT VERIFIED until one exact product-source SHA succeeds Build, TRX verification and artifact upload. Earlier 72803 XY-C1 L3 pass does not cover later WAN snapshot C changes. Physical hardware L4 NOT VERIFIED.
-- The prior six commits since initial handoff have been checker/workflow/handoff/log alignment only; this follow-up also changes no product C. After WAN checker gates pass, next task is a distinct P1 source-level service lifecycle/startup-result defect with regression coverage, not more speculative audits.
-- Legacy PR #1 remains closed/unmerged; OpenSSL3 EVP_MAC/OSSL_PARAM HMAC proposal requires target toolchain and secret-handling validation before any port.
+- Main was 3af18a1dd21efdf7cce4c4929569903d86bf10c4 immediately before this LAN startup identity fix. Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- WAN checker alignment is complete: exact WAN route #53098496633 PASS on SHA 3af18a1dd21efdf7cce4c4929569903d86bf10c4. AI handoff docs #53098496573 and 802.1x #53098496602 PASS. Recheck other exact 3af workflows rather than relying on an earlier PENDING snapshot.
+- Exact XY-C1 #53098496607 on SHA 3af was SUCCESS, but Build XY-C1, TRX verification and artifact upload were all SKIPPED; no artifacts were produced. It is not firmware L3 evidence. Production source `4c51c6ac750b4f7335a1bf43005d61e3f728e44b` has DBDC #53095400263 PASS on both JCG boards, but XY-C1 L3 for 4c51 remains NOT VERIFIED until same-source Build/TRX/artifact pass. Older 72803 pass does not validate 4c51; hardware L4 NOT VERIFIED.
+- New product defect addressed in this slice: `start_lan()` applies br0 address/netmask/route mode from one NVRAM transaction, then AP DHCP, AP manual and router paths refresh published metadata from a second transaction. An intervening config write could leave physical br0 on the old tuple while runtime `lan_ipaddr_t`/`lan_netmask_t` describes a new tuple. Startup-aware refresh now compares address/netmask/route mode; mismatch returns EAGAIN, marks `lan_interface_start_status` failed and blocks dependent LAN services. Public non-startup `update_lan_status()` and `lan_up_manual()` wrappers preserve their unpinned compatibility behavior.
+- Added pure policy tests for exact match, address/netmask/route-mode mismatch, partial expected tuple, empty runtime tuple and legacy all-NULL behavior. `lan-bridge-init-waits.yml` now runs GNU89/-Werror/ASan/UBSan policy regression and `check_lan_runtime_snapshot.py` for the new files.
+- Legacy PR #1 is closed/unmerged; OpenSSL3 EVP_MAC/OSSL_PARAM HMAC work needs target OpenSSL/uClibc and secret-handling verification before any port.
 
 ## Active task
 
-1. Verify exact-head WAN route Actions for this workflow locator fix. Confirm the embedded checker passes and inspect the next first failing assertion if any.
-2. Inspect exact f917 XY-C1 completion and confirm whether Build/TRX/artifact actually ran; don't infer from the host-check step. Same-source DBDC/XY-C1 L3 is still the gating goal.
-3. Once WAN route is green, move on to a reproducible P1 RC/PID1 or service lifecycle source defect and implement a focused GNU89/-Werror/ASan/UBSan regression in an atomic commit.
-4. Review PR #1 CA/HMAC code only for separately verified target-compatible improvements.
+1. Verify this commit's exact `lan-bridge-init-waits` and dependent Actions. Diagnose first exact failing step; don't claim C/Python success until that step passes.
+2. Continue distinct P1 source-level startup/service lifecycle work after LAN snapshot consistency is validated; one reproducible defect and focused regression per atomic commit.
+3. Keep XY-C1 L3 for production source 4c51 marked NOT VERIFIED until an exact-source Build, TRX verification and artifact upload pass; DBDC is already PASS both boards.
+4. Review PR #1 only for independently verified target-compatible AliDDNS CA/HMAC changes.
 
 ## Verification boundary
 
-- This commit changes `.github/workflows/wan-route-status.yml`, `SESSION_HANDOFF.md` and `dev_log.md`; no product C or C regression source changes.
-- In-memory preflight confirms the workflow marker is updated exactly once, the old one-line marker is absent, and the production multiline signature prefix exists. The actual embedded Python script is only verified by exact-head GitHub Actions; local Python/C execution is unavailable.
-- Exact f917 WAN route failed at the stale inline locator after preceding AP-client, WAN initial MTU, and manual gateway checks passed. The corresponding script checker fix passed its stage; the remaining inline locator is now corrected.
-- DBDC L3 for 4c51 PASS both boards. XY-C1 L3 for 4c51 NOT VERIFIED until Build/TRX/artifact success on one exact production-source SHA. Hardware L4 NOT VERIFIED.
+- This commit changes `net_lan.c`, `lan_dhcp_callback_policy.h`, its C regression, `check_lan_runtime_snapshot.py`, `lan-bridge-init-waits.yml`, handoff and dev log in one complete Git tree/commit.
+- In-memory preflight verifies coherent runtime snapshot → exact expected br0 address/netmask/route comparison → mismatch readiness failure → later runtime-mode/gateway metadata publication. Direct AP-DHCP/router refreshes and AP-manual resolver helper receive the original startup tuple. Local C/Python tests are unavailable without a working checkout/toolchain; exact-head Actions are the execution gate.
+- WAN route #53098496633 PASS. DBDC L3 on source 4c51 PASS both boards. XY-C1 L3 for 4c51 and physical hardware L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen archive. Inspect exact-head WAN route and XY-C1 Actions for this workflow fix; first resolve any new WAN contract failure. If route is PASS, stop spending work on locator drift and proceed with a concrete P1 service lifecycle source defect plus regression.
+Fetch live main and frozen backup. Inspect exact push Actions for this LAN startup identity regression, especially GNU89/-Werror/ASan/UBSan and `check_lan_runtime_snapshot.py`. Fix the first exact failure, then continue another distinct P1 source defect. XY-C1 #53098496607 was host-only (Build/TRX/artifact skipped); do not call it a firmware build.
 
 ## Mandatory handoff checkpoint
 

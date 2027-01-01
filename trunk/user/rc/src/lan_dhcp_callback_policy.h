@@ -570,4 +570,36 @@ lan_dhcp_callback_interface_matches(const char *actual_interface,
 		strcmp(actual_interface, expected_interface) == 0;
 }
 
+
+/*
+ * start_lan() configures br0 from an earlier NVRAM snapshot, then refreshes
+ * published runtime identity from a new snapshot. Refuse to publish a
+ * different address/mask/route generation over the interface already set up.
+ * Callers without an expected tuple retain the legacy refresh behavior.
+ */
+static inline int
+lan_dhcp_runtime_snapshot_matches_startup_interface(
+	const char *startup_address, const char *startup_netmask,
+	const char *startup_route_mode, const char *snapshot_address,
+	const char *snapshot_netmask, const char *snapshot_route_mode)
+{
+	if (!startup_address && !startup_netmask && !startup_route_mode)
+		return 0;
+
+	if (!startup_address || !startup_address[0] ||
+	    !startup_netmask || !startup_netmask[0] ||
+	    !startup_route_mode || !startup_route_mode[0] ||
+	    !snapshot_address || !snapshot_address[0] ||
+	    !snapshot_netmask || !snapshot_netmask[0] ||
+	    !snapshot_route_mode || !snapshot_route_mode[0])
+		return EINVAL;
+
+	if (strcmp(startup_address, snapshot_address) != 0 ||
+	    strcmp(startup_netmask, snapshot_netmask) != 0 ||
+	    strcmp(startup_route_mode, snapshot_route_mode) != 0)
+		return EAGAIN;
+
+	return 0;
+}
+
 #endif /* PADAVAN_LAN_DHCP_CALLBACK_POLICY_H */

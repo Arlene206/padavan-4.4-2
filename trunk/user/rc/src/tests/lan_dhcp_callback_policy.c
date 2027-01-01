@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stddef.h>
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -712,6 +713,33 @@ test_runtime_gateway_mode_uses_coherent_snapshot(void)
 		0, 1, NULL, &is_ap_mode, NULL) == EINVAL);
 }
 
+
+static void
+test_runtime_snapshot_must_match_configured_interface_generation(void)
+{
+	const char *address = "192.0.2.1";
+	const char *netmask = "255.255.255.0";
+	const char *route_mode = "IP_Routed";
+
+	assert(lan_dhcp_runtime_snapshot_matches_startup_interface(
+		address, netmask, route_mode, address, netmask, route_mode) == 0);
+	assert(lan_dhcp_runtime_snapshot_matches_startup_interface(
+		address, netmask, route_mode, "192.0.2.2", netmask,
+		route_mode) == EAGAIN);
+	assert(lan_dhcp_runtime_snapshot_matches_startup_interface(
+		address, netmask, route_mode, address, "255.255.0.0",
+		route_mode) == EAGAIN);
+	assert(lan_dhcp_runtime_snapshot_matches_startup_interface(
+		address, netmask, route_mode, address, netmask,
+		"IP_Bridged") == EAGAIN);
+	assert(lan_dhcp_runtime_snapshot_matches_startup_interface(
+		address, NULL, route_mode, address, netmask, route_mode) == EINVAL);
+	assert(lan_dhcp_runtime_snapshot_matches_startup_interface(
+		address, netmask, route_mode, address, netmask, "") == EINVAL);
+	assert(lan_dhcp_runtime_snapshot_matches_startup_interface(
+		NULL, NULL, NULL, NULL, NULL, NULL) == 0);
+}
+
 static void
 test_runtime_gateway_selection_preserves_unknown_dhcp_state(void)
 {
@@ -906,6 +934,7 @@ main(void)
 	test_host_refresh_treats_unknown_mode_as_ap();
 	test_runtime_metadata_refresh_prepares_atomic_four_key_tuple();
 	test_runtime_gateway_mode_uses_coherent_snapshot();
+	test_runtime_snapshot_must_match_configured_interface_generation();
 	test_runtime_gateway_selection_preserves_unknown_dhcp_state();
 	test_successful_lease_commit_ignores_ancillary_refresh_failure();
 	test_watchdog_and_monitor_notification_failures_are_ancillary();

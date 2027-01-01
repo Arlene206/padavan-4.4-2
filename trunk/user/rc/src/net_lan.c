@@ -2666,8 +2666,10 @@ lan_interface_readiness_status(void)
 }
 
 static int
-lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,
-			    char *gateway_ip, char *dns1_ip, char *dns2_ip);
+lan_up_manual_with_snapshot(char *, char *, char *, char *, char *,
+			    const char *, const char *, const char *);
+static int
+update_lan_status_with_startup_identity(int, const char *, const char *, const char *);
 
 int
 start_lan(int is_ap_mode, int do_wait)
@@ -2860,7 +2862,8 @@ start_lan(int is_ap_mode, int do_wait)
 			if (operation_status == 0) {
 				/* early fill XXX_t fields */
 				errno = 0;
-				metadata_status = update_lan_status(0);
+				metadata_status = update_lan_status_with_startup_identity(
+					0, lan_ipaddr, lan_netmsk, wan_route_mode);
 				rc_service_start_record_first_failure(
 					&start_status, &start_errno, metadata_status, errno);
 				if (metadata_status != 0)
@@ -2910,7 +2913,8 @@ start_lan(int is_ap_mode, int do_wait)
 			/* manual config lan gateway and dns */
 			errno = 0;
 			operation_status = lan_up_manual_with_snapshot(
-			lan_ifname, lan_dname, lan_gateway, lan_dns1, lan_dns2);
+				lan_ifname, lan_dname, lan_gateway, lan_dns1, lan_dns2,
+				lan_ipaddr, lan_netmsk, wan_route_mode);
 			rc_service_start_record_first_failure(
 				&start_status, &start_errno, operation_status, errno);
 			if (operation_status != 0)
@@ -2938,7 +2942,8 @@ start_lan(int is_ap_mode, int do_wait)
 
 		/* Publish all runtime identity fields as one rollback-capable tuple. */
 		errno = 0;
-		metadata_status = update_lan_status(0);
+		metadata_status = update_lan_status_with_startup_identity(
+					0, lan_ipaddr, lan_netmsk, wan_route_mode);
 		rc_service_start_record_first_failure(
 			&start_status, &start_errno, metadata_status, errno);
 		if (metadata_status != 0)
@@ -3820,7 +3825,10 @@ full_restart_lan(void)
 
 static int
 lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,
-			    char *gateway_ip, char *dns1_ip, char *dns2_ip)
+			    char *gateway_ip, char *dns1_ip, char *dns2_ip,
+			    const char *startup_address,
+			    const char *startup_netmask,
+			    const char *startup_route_mode)
 {
 	FILE *fp;
 	int lock, saved_errno, notify_status, gateway_status;
@@ -3952,7 +3960,8 @@ lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,
 	status = rc_first_service_start_status(status, notify_status);
 
 	/* Publish all four runtime identity fields transactionally. */
-	metadata_status = update_lan_status(0);
+	metadata_status = update_lan_status_with_startup_identity(
+		0, startup_address, startup_netmask, startup_route_mode);
 	if (metadata_status != 0)
 		logmessage(LOGNAME,
 			   "manual LAN runtime metadata publication failed (status=%d)",
@@ -4009,7 +4018,8 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 	}
 
 	return lan_up_manual_with_snapshot(
-		lan_ifname, lan_dname, gateway_ip, dns1_ip, dns2_ip);
+		lan_ifname, lan_dname, gateway_ip, dns1_ip, dns2_ip,
+		NULL, NULL, NULL);
 }
 
 
@@ -4691,8 +4701,11 @@ lan_dhcp_runtime_snapshot_copy(struct lan_dhcp_runtime_snapshot *snapshot)
 }
 
 
-int
-update_lan_status(int is_auto)
+static int
+update_lan_status_with_startup_identity(int is_auto,
+					     const char *startup_address,
+					     const char *startup_netmask,
+					     const char *startup_route_mode)
 {
 	struct lan_dhcp_runtime_snapshot snapshot;
 	struct dhcp_lease_nvram_value values[LAN_DHCP_STATUS_METADATA_COUNT];
@@ -4712,6 +4725,21 @@ update_lan_status(int is_auto)
 	if (status != 0) {
 		logmessage(LOGNAME,
 			   "cannot snapshot LAN runtime metadata (status=%d)",
+			   status);
+		rc_service_lifecycle_restore_errno(status);
+		return status;
+	}
+
+	status = lan_dhcp_runtime_snapshot_matches_startup_interface(
+		startup_address, startup_netmask, startup_route_mode,
+		snapshot.static_address, snapshot.static_netmask,
+		snapshot.route_mode);
+	if (status != 0) {
+		/* br0 was configured from a different NVRAM generation. */
+		lan_interface_start_status = status;
+		errno = status;
+		logmessage(LOGNAME,
+			   "LAN configuration changed after br0 setup; refusing to publish a different runtime identity (status=%d)",
 			   status);
 		rc_service_lifecycle_restore_errno(status);
 		return status;
@@ -4773,6 +4801,13 @@ update_lan_status(int is_auto)
 	}
 
 	return status;
+}
+
+int
+update_lan_status(int is_auto)
+{
+	return update_lan_status_with_startup_identity(
+		is_auto, NULL, NULL, NULL);
 }
 
 static int

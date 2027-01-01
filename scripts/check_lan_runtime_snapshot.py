@@ -72,21 +72,35 @@ for index, key in (
     assert f'fields[{index}].param_name="{key}";' in snapshot_compact
 assert "rc_wan_nvram_copy_snapshot(fields,11," in snapshot_compact
 
-update = function_body(SOURCE, "update_lan_status(int is_auto)")
+update = function_body(SOURCE, "update_lan_status_with_startup_identity(int is_auto,")
 update_compact = "".join(update.split())
 assert "get_ap_mode_status(" not in update
 assert "is_dhcpd_enabled_status(" not in update
 snapshot_read = update.index("lan_dhcp_runtime_snapshot_copy(&snapshot)")
+identity_match = update.index("lan_dhcp_runtime_snapshot_matches_startup_interface(")
+identity_fail_closed = update.index("lan_interface_start_status = status;", identity_match)
 mode_read = update.index("rc_ap_mode_read_status(")
 mode_resolve = update.index("lan_dhcp_runtime_mode_resolve(")
 gateway_resolve = update.index("lan_dhcp_runtime_gateway_resolve(")
 metadata_publish = update.index("lan_dhcp_nvram_state_publish(")
-assert snapshot_read < mode_read < mode_resolve < gateway_resolve < metadata_publish
-assert "snapshot.route_mode" in update
+assert snapshot_read < identity_match < identity_fail_closed < mode_read < mode_resolve < gateway_resolve < metadata_publish
+assert "startup_address" in update and "startup_netmask" in update and "startup_route_mode" in update
+assert "snapshot.static_address" in update and "snapshot.static_netmask" in update and "snapshot.route_mode" in update
 assert "snapshot.dhcp_enabled" in update
-assert "lan_dhcp_runtime_mode_resolve" in POLICY
-assert 'strcmp(dhcp_enabled_value, "1") == 0' in POLICY
+legacy_update = function_body(SOURCE, "\\nint\\nupdate_lan_status(int is_auto)\\n{")
+assert "update_lan_status_with_startup_identity(is_auto,NULL,NULL,NULL)" in "".join(legacy_update.split())
+startup = function_body(SOURCE, "start_lan(int is_ap_mode, int do_wait)")
+assert startup.count("update_lan_status_with_startup_identity(") == 2
+assert "lan_ipaddr, lan_netmsk, wan_route_mode" in startup
+assert "lan_up_manual_with_snapshot(" in startup
+manual = function_body(SOURCE, "lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,")
+assert "update_lan_status_with_startup_identity(0,startup_address,startup_netmask,startup_route_mode)" in "".join(manual.split())
+public_manual = function_body(SOURCE, "lan_up_manual(char *lan_ifname, char *lan_dname)")
+assert "lan_up_manual_with_snapshot(lan_ifname,lan_dname,gateway_ip,dns1_ip,dns2_ip,NULL,NULL,NULL)" in "".join(public_manual.split())
+assert "lan_dhcp_runtime_snapshot_matches_startup_interface" in POLICY
 assert "test_runtime_gateway_mode_uses_coherent_snapshot" in TEST
 assert "test_runtime_gateway_mode_uses_coherent_snapshot();" in TEST
+assert "test_runtime_snapshot_must_match_configured_interface_generation" in TEST
+assert "test_runtime_snapshot_must_match_configured_interface_generation();" in TEST
 
 print("LAN runtime AP/router and DHCP selectors share one NVRAM snapshot: PASS")
