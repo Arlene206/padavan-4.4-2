@@ -78,4 +78,33 @@ wan_ipv4_led_state_status(int link_up,
 	return 0;
 }
 
+
+enum wan_ipv4_ip_interface_source {
+	WAN_IPV4_IP_INTERFACE_MANUAL = 0,
+	WAN_IPV4_IP_INTERFACE_CONFIGURED = 1,
+	WAN_IPV4_IP_INTERFACE_PPP = 2
+};
+
+/* Select the legacy lookup device from one coherent WAN configuration tuple. */
+static inline int
+wan_ipv4_ip_interface_source_resolve(int only_broadband_wan,
+                                     int is_usb_modem,
+                                     int is_ppp_protocol,
+                                     int configured_ppp_index,
+                                     int *source)
+{
+	if (!source || (is_usb_modem != 0 && is_usb_modem != 1) ||
+	    (is_ppp_protocol != 0 && is_ppp_protocol != 1))
+		return EINVAL;
+	*source = WAN_IPV4_IP_INTERFACE_MANUAL;
+	if (!only_broadband_wan && is_usb_modem) {
+		*source = WAN_IPV4_IP_INTERFACE_CONFIGURED;
+		return 0;
+	}
+	if (is_ppp_protocol)
+		*source = configured_ppp_index >= 0 ?
+			WAN_IPV4_IP_INTERFACE_CONFIGURED :
+			WAN_IPV4_IP_INTERFACE_PPP;
+	return 0;
+}
 #endif /* WAN_IPV4_CONNECTIVITY_POLICY_H */

@@ -10127,76 +10127,135 @@ failed:
 in_addr_t
 get_wan_ip4(int only_broadband_wan)
 {
-	int unit = 0;
-	int status, is_ap_mode, is_usb_modem = 0, wan_proto;
-	char man_ifname[16], man_ifname_nvram[16], ifname_temp[16];
+	struct nvram_transaction transaction;
+	char modem_key[32];
+	char ifname_temp[16], modem_dev_text[32], proto_text[32];
+	char manual_ifname_nvram[16], manual_ifname[16];
+	char *route_mode_value = NULL;
 	const char *ifname = NULL;
+	int status, api_result, saved_errno, end_status;
+	int transaction_started = 0, is_ap_mode = 0;
+	int modem_devnum = 0, is_usb_modem = 0, wan_proto = 0;
+	int is_ppp_protocol = 0, configured_ppp_index = -1;
+	int source = WAN_IPV4_IP_INTERFACE_MANUAL;
 
-	status = get_ap_mode_status(&is_ap_mode);
-	if (status != 0) {
-		errno = status;
+	ifname_temp[0] = '\0';
+	modem_dev_text[0] = '\0';
+	proto_text[0] = '\0';
+	manual_ifname_nvram[0] = '\0';
+	manual_ifname[0] = '\0';
+	status = usb_modem_wan_format_nvram_key(0, modem_key, sizeof(modem_key));
+	if (status != 0)
+		goto failed;
+
+	errno = 0;
+	api_result = wan_nvram_transaction_begin_callback(&transaction);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		goto failed;
+	transaction_started = 1;
+
+	/* AP/router mode and WAN identity must belong to one NVRAM generation. */
+	errno = 0;
+	api_result = wan_nvram_transaction_get_callback(
+		&transaction, "wan_route_x", &route_mode_value);
+	saved_errno = errno;
+	status = rc_ap_mode_read_status(api_result, saved_errno,
+					route_mode_value, &is_ap_mode);
+	if (status == 0 && !is_ap_mode)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			"wan0_ifname_t", ifname_temp, sizeof(ifname_temp));
+	if (status == 0 && !is_ap_mode && !only_broadband_wan)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			modem_key, modem_dev_text, sizeof(modem_dev_text));
+	if (status == 0 && !is_ap_mode && !only_broadband_wan)
+		status = usb_modem_wan_parse_devnum_status(
+			1, 0, modem_dev_text, &modem_devnum);
+	if (status == 0 && !is_ap_mode)
+		is_usb_modem = modem_devnum != 0;
+
+	if (status == 0 && !is_ap_mode &&
+	    (only_broadband_wan || !is_usb_modem)) {
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			"wan0_proto", proto_text, sizeof(proto_text));
+		if (status == 0)
+			status = wan_ipv4_startup_protocol_parse(
+				proto_text, IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+				IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+				IPV4_WAN_PROTO_IPOE_STATIC, &wan_proto);
+		if (status == 0)
+			is_ppp_protocol =
+				wan_proto == IPV4_WAN_PROTO_PPPOE ||
+				wan_proto == IPV4_WAN_PROTO_PPTP ||
+				wan_proto == IPV4_WAN_PROTO_L2TP;
+	}
+	if (status == 0 && !is_ap_mode) {
+		configured_ppp_index = ppp_ifindex(ifname_temp);
+		status = wan_ipv4_ip_interface_source_resolve(
+			only_broadband_wan != 0, is_usb_modem,
+			is_ppp_protocol, configured_ppp_index, &source);
+	}
+	if (status == 0 && !is_ap_mode) {
+		switch (source) {
+		case WAN_IPV4_IP_INTERFACE_CONFIGURED:
+			ifname = ifname_temp;
+			break;
+		case WAN_IPV4_IP_INTERFACE_PPP:
+			ifname = IFNAME_PPP;
+			break;
+		case WAN_IPV4_IP_INTERFACE_MANUAL:
+			status = rc_wan_nvram_copy_value(
+				wan_nvram_transaction_get_callback, &transaction,
+				"wan0_ifname", manual_ifname_nvram,
+				sizeof(manual_ifname_nvram));
+			if (status == 0)
+				status = wan_ifname_copy(manual_ifname,
+					sizeof(manual_ifname), manual_ifname_nvram);
+			if (status == 0)
+				ifname = manual_ifname;
+			break;
+		default:
+			status = EINVAL;
+			break;
+		}
+	}
+	if (status == 0 && !is_ap_mode && !ifname)
+		status = EINVAL;
+
+	errno = 0;
+	api_result = wan_nvram_transaction_end_callback(&transaction);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	transaction_started = 0;
+	if (status == 0)
+		status = end_status;
+	if (status != 0)
+		goto failed;
+	if (is_ap_mode) {
+		errno = 0;
 		return INADDR_ANY;
 	}
-	if (is_ap_mode)
-		return INADDR_ANY;
-
-	status = get_wan_unit_value_copy_status(unit, "ifname_t",
-					       ifname_temp, sizeof(ifname_temp));
-	if (status != 0) {
-		errno = status;
-		return INADDR_ANY;
-	}
-
-	if (!only_broadband_wan) {
-		status = get_usb_modem_wan_status(unit, &is_usb_modem);
-		if (status != 0) {
-			errno = status;
-			return INADDR_ANY;
-		}
-	}
-	if (!only_broadband_wan && is_usb_modem) {
-		ifname = ifname_temp;
-	} else {
-		status = get_wan_unit_proto_checked_status(unit, &wan_proto);
-		if (status != 0) {
-			errno = status;
-			return INADDR_ANY;
-		}
-		if (wan_proto == IPV4_WAN_PROTO_PPPOE ||
-		    wan_proto == IPV4_WAN_PROTO_PPTP ||
-		    wan_proto == IPV4_WAN_PROTO_L2TP) {
-			if (ppp_ifindex(ifname_temp) >= 0)
-				ifname = ifname_temp;
-			else
-				ifname = IFNAME_PPP;
-		}
-	}
-
-	/*
-	 * A modem or PPP interface overrides the configured manual interface.
-	 * Only read wan0_ifname when that fallback is actually selected; a
-	 * nvram_safe_get()-backed getter would hide backend errors as an empty
-	 * interface and can make callers mistake a read failure for no WAN IP.
-	 */
-	if (ifname == NULL) {
-		status = get_wan_unit_value_copy_status(
-			unit, "ifname", man_ifname_nvram, sizeof(man_ifname_nvram));
-		if (status != 0) {
-			errno = status;
-			return INADDR_ANY;
-		}
-		status = wan_ifname_copy(
-			man_ifname, sizeof(man_ifname), man_ifname_nvram);
-		if (status != 0) {
-			errno = status;
-			return INADDR_ANY;
-		}
-		ifname = man_ifname;
-	}
-
+	errno = 0;
 	return get_interface_addr4(ifname);
-}
 
+failed:
+	if (transaction_started) {
+		errno = 0;
+		api_result = wan_nvram_transaction_end_callback(&transaction);
+		saved_errno = errno;
+		end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+		if (status == 0)
+			status = end_status;
+	}
+	if (status <= 0)
+		status = EIO;
+	errno = status;
+	return INADDR_ANY;
+}
 int
 get_wan_ip4_available_status(int only_broadband_wan, int *available)
 {

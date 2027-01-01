@@ -165,6 +165,33 @@ test_led_state_requires_a_complete_known_snapshot(void)
 }
 
 
+
+
+static int
+test_ip_interface_source_uses_coherent_modem_and_protocol_state(void)
+{
+	int source = -1;
+	CHECK(wan_ipv4_ip_interface_source_resolve(0, 1, 0, -1, &source) == 0);
+	CHECK(source == WAN_IPV4_IP_INTERFACE_CONFIGURED);
+	CHECK(wan_ipv4_ip_interface_source_resolve(0, 1, 1, -1, &source) == 0);
+	CHECK(source == WAN_IPV4_IP_INTERFACE_CONFIGURED);
+	/* Broadband-only lookups ignore modem ownership and use protocol. */
+	CHECK(wan_ipv4_ip_interface_source_resolve(1, 1, 1, -1, &source) == 0);
+	CHECK(source == WAN_IPV4_IP_INTERFACE_PPP);
+	CHECK(wan_ipv4_ip_interface_source_resolve(1, 1, 1, 0, &source) == 0);
+	CHECK(source == WAN_IPV4_IP_INTERFACE_CONFIGURED);
+	CHECK(wan_ipv4_ip_interface_source_resolve(0, 0, 1, -1, &source) == 0);
+	CHECK(source == WAN_IPV4_IP_INTERFACE_PPP);
+	CHECK(wan_ipv4_ip_interface_source_resolve(0, 0, 1, 0, &source) == 0);
+	CHECK(source == WAN_IPV4_IP_INTERFACE_CONFIGURED);
+	CHECK(wan_ipv4_ip_interface_source_resolve(0, 0, 0, -1, &source) == 0);
+	CHECK(source == WAN_IPV4_IP_INTERFACE_MANUAL);
+	CHECK(wan_ipv4_ip_interface_source_resolve(0, 2, 0, -1, &source) == EINVAL);
+	CHECK(wan_ipv4_ip_interface_source_resolve(0, 0, 2, -1, &source) == EINVAL);
+	CHECK(wan_ipv4_ip_interface_source_resolve(0, 0, 0, -1, NULL) == EINVAL);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -174,6 +201,7 @@ main(void)
 	CHECK(test_legacy_gateway_cleanup_preserves_old_aliases() == 0);
 	CHECK(test_gateway_route_decision_preserves_classless_direct_default() == 0);
 	CHECK(test_led_state_requires_a_complete_known_snapshot() == 0);
+	CHECK(test_ip_interface_source_uses_coherent_modem_and_protocol_state() == 0);
 	puts("WAN IPv4 connectivity status policy: PASS");
 	return 0;
 }

@@ -960,33 +960,32 @@ require(ifname_t_read in wan_ifname and modem_read in wan_ifname and
 assert 'nvram_get_int("modem_type")' not in wan_ifname
 
 wan_ip4 = "".join(body(source, "get_wan_ip4(int only_broadband_wan)").split())
-require("ifname=NULL" in wan_ip4 and
-        "get_wan_unit_value_copy_status(unit,\"ifname_t\",ifname_temp,sizeof(ifname_temp))" in wan_ip4 and
-        "if(ifname==NULL)" in wan_ip4 and
-        "get_wan_unit_value_copy_status(unit,\"ifname\",man_ifname_nvram,sizeof(man_ifname_nvram))" in wan_ip4 and
-        "wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)" in wan_ip4 and
-        "ifname=man_ifname" in wan_ip4 and
-        "get_man_ifname(unit)" not in wan_ip4 and
-        "man_ifname_value" not in wan_ip4,
-        "WAN IP lookup must read and validate manual interface only after modem/PPP selection")
-ip4_modem_read_at = wan_ip4.index("status=get_usb_modem_wan_status(unit,&is_usb_modem)")
-ip4_modem_error_at = wan_ip4.index("if(status!=0){errno=status;returnINADDR_ANY;}", ip4_modem_read_at)
-ip4_modem_select_at = wan_ip4.index("if(!only_broadband_wan&&is_usb_modem)")
-require(ip4_modem_read_at < ip4_modem_error_at < ip4_modem_select_at,
-        "WAN IP lookup must preserve modem identity read errors before selecting the transport")
-assert "char*ifname_temp=get_wan_unit_value(unit,\"ifname_t\")" not in wan_ip4
-ip4_modem_select_at = wan_ip4.index("if(!only_broadband_wan&&is_usb_modem)")
-ip4_proto_read_at = wan_ip4.index("status=get_wan_unit_proto_checked_status(unit,&wan_proto)")
-ip4_manual_gate_at = wan_ip4.index("if(ifname==NULL)")
-ip4_manual_read_at = wan_ip4.index("get_wan_unit_value_copy_status(unit,\"ifname\",man_ifname_nvram,sizeof(man_ifname_nvram))")
-ip4_manual_copy_at = wan_ip4.index("wan_ifname_copy(man_ifname,sizeof(man_ifname),man_ifname_nvram)")
-ip4_manual_assign_at = wan_ip4.index("ifname=man_ifname")
-ip4_addr_lookup_at = wan_ip4.index("returnget_interface_addr4(ifname)")
-require(ip4_modem_select_at < ip4_manual_gate_at < ip4_manual_read_at <
-        ip4_manual_copy_at < ip4_manual_assign_at < ip4_addr_lookup_at and
-        ip4_proto_read_at < ip4_manual_gate_at and
-        "errno=status" in wan_ip4,
-        "WAN IP lookup must select modem/PPP before checked manual fallback and preserve read errors")
+require("wan_nvram_transaction_begin_callback(&transaction)" in wan_ip4 and
+        'wan_nvram_transaction_get_callback(&transaction,"wan_route_x",&route_mode_value)' in wan_ip4 and
+        "rc_ap_mode_read_status(api_result,saved_errno,route_mode_value,&is_ap_mode)" in wan_ip4 and
+        'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname_t",ifname_temp,sizeof(ifname_temp))' in wan_ip4 and
+        "usb_modem_wan_format_nvram_key(0,modem_key,sizeof(modem_key))" in wan_ip4 and
+        "usb_modem_wan_parse_devnum_status(1,0,modem_dev_text,&modem_devnum)" in wan_ip4 and
+        'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_proto",proto_text,sizeof(proto_text))' in wan_ip4 and
+        "wan_ipv4_ip_interface_source_resolve(" in wan_ip4 and
+        'rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,"wan0_ifname",manual_ifname_nvram,sizeof(manual_ifname_nvram))' in wan_ip4 and
+        "wan_nvram_transaction_end_callback(&transaction)" in wan_ip4 and
+        "get_wan_unit_value_copy_status(" not in wan_ip4 and
+        "get_usb_modem_wan_status(" not in wan_ip4 and
+        "get_wan_unit_proto_checked_status(" not in wan_ip4,
+        "WAN IP lookup must resolve AP/modem/protocol/interface from one transaction")
+ip4_order = (
+    wan_ip4.index("wan_nvram_transaction_begin_callback(&transaction)") <
+    wan_ip4.index('wan_nvram_transaction_get_callback(&transaction,"wan_route_x",&route_mode_value)') <
+    wan_ip4.index('"wan0_ifname_t"') <
+    wan_ip4.index("modem_key,modem_dev_text") <
+    wan_ip4.index('"wan0_proto"') <
+    wan_ip4.index("wan_ipv4_ip_interface_source_resolve(") <
+    wan_ip4.index('"wan0_ifname"') <
+    wan_ip4.index("wan_nvram_transaction_end_callback(&transaction)") <
+    wan_ip4.index("get_interface_addr4(ifname)")
+)
+require(ip4_order, "WAN IP lookup must close the identity transaction before querying the selected interface")
 require("test_wan_interface_names_survive_shared_cache_overwrite" in test,
         "WAN interface-name cache overwrite regression missing")
 
@@ -999,16 +998,6 @@ require(dns_proto in dns_snapshot_policy and
         "get_wan_unit_value_int_status(" not in dns_status and
         "get_wan_proto(unit)" not in dns_status,
         "WAN DNS mode must reject unknown protocol before applying its legacy DNS fallback")
-
-wan_ip4 = "".join(body(source, "get_wan_ip4(int only_broadband_wan)").split())
-ip4_proto_read = "status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
-ip4_proto_read_at = wan_ip4.index(ip4_proto_read)
-ip4_proto_error_gate = "if(status!=0){errno=status;returnINADDR_ANY;}"
-ip4_proto_error_at = wan_ip4.index(ip4_proto_error_gate, ip4_proto_read_at)
-require(ip4_proto_read in wan_ip4 and
-        ip4_proto_read_at < ip4_proto_error_at < wan_ip4.index("get_interface_addr4(ifname)") and
-        "get_wan_proto(unit)" not in wan_ip4,
-        "WAN IP lookup must fail closed when protocol identity is unreadable")
 
 require("get_usb_modem_wan(" not in source,
         "WAN networking code must not consume the lossy legacy modem boolean API")
