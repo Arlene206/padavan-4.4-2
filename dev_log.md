@@ -1,3 +1,8 @@
+## 2027-01-01 — 修复 handoff root 文档超限并恢复单一活跃 checkpoint
+
+- SHA `66b14a7a2e04db4ec0284f015ea0f5323e3a9cfc` 的 AI handoff contract 因 `SESSION_HANDOFF.md` 达 67,518 bytes、超过 65,536-byte hard limit 而失败。根因是 root 中累积多个重复/过期 checkpoint，不是 archive integrity 问题。
+- 按协议将 root handoff 收敛为一个当前可恢复 checkpoint，明确源码基线、exact-SHA PASS/FAIL/PENDING、验证边界和下一项任务；旧版本由 Git history 保留，既有 `docs/handoffs` archive/index 未改且未新建 routine snapshot。源码未变；新 exact-head AI workflow 待核验。
+
 ## 2027-01-01 — Recover protected AP listeners after an unreadable boot-mode snapshot
 
 - Runtime firewall containment already allowed a currently verified AP to authorize local protected listeners even when boot mode could not be read; however, services_reconcile_protected_listener_boot_mode() returned early on that boot error, and services_refresh_protected_listeners_runtime_policy() refused to promote the runtime mode state unless the boot read had succeeded. The state stayed UNVERIFIED, so protected local management listeners could remain blocked for the whole uptime after NVRAM/mode reads recovered.
