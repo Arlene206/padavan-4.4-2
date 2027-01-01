@@ -1,14 +1,15 @@
-# 2027-01-01 接力状态（WAN IPv6 临时地址隐私清理）
+# 2027-01-01 接力状态（WAN IPv6 隐私清理 / Git tree 恢复）
 
-- main parent: `0dc1fc8c73e5b36f717040e825b906a407e504c3`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- 修复 `wan6_down()` 未复位 native WAN 的 `use_tempaddr`：native DHCPv6 启动可将该 sysctl 设为 2，停用/迁移时旧路径只清 RA/autoconf 与地址，留下内核隐私地址策略。现在对请求接口及保存的旧 native 接口复位为 0，跳过 SIT；失败并入既有 first-error 聚合。
-- 新增 teardown policy 回归和 exact-source checker 约束；由现有 IPv6 service-type workflow 编译/运行。
-- PPPD 生产 SHA `bc9d734d53301cdfea998fa885ca95836a082f83` 的 XY-C1 run #53125438214 已 PASS；当前父 SHA `0dc1fc8c73e5b36f717040e825b906a407e504c3` process inventory #53125632016 PASS（159 steps，attempt 2）。新提交的 IPv6 Actions 需按新 SHA 重查。
+- 当前 main：`50c45159e55ce361f0c0c7e869c4cab8724df886`；源码差异基线：`0dc1fc8c73e5b36f717040e825b906a407e504c3`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- `wan6_down()` 现对请求及保存的旧 native WAN 接口将 `use_tempaddr` 复位为 0，跳过 SIT；失败并入既有 first-error 聚合。新增 policy C 测试与 IPv6 source checker。
+- Git tree 恢复说明：`ce126768...` 中间提交因 Git 插件 `create_tree(base_tree_sha=...)` 未保留未列出的条目，曾短暂只留下 4 个根条目；已由 `50c45159...` 从 `0dc1...` 的完整目录树逐层重建并恢复。Compare `0dc1...`→`50c45159...` 确认仅 6 个预期文件修改、无文件删除，根目录 15 项齐全。以后每层 tree 必须显式传入该目录全部条目，自底向上创建；禁止依赖 `base_tree_sha` 隐式保留。提交后验证 compare 文件清单和根目录。
+- 新 SHA Actions：IPv6 service-type #53127100916 QUEUED；process inventory #53127100830 IN_PROGRESS；WAN6 native rollback #53127102536 QUEUED；XY-C1 #53127102689 QUEUED；另有 254 个 exact-SHA workflows 被触发，尚未取得这些主门禁 PASS/FAIL。
+- 历史验收：process inventory #53125632016 在 `0dc1...` PASS（159 steps）；PPPD SHA `bc9d734d...` 的 XY-C1 #53125438214 PASS。不能代替新 SHA。
 - 无本地编译器/路由器，不声称本地编译或设备验证。
 
 ## 下一项
-1. 检查新 SHA 的 IPv6 service-type workflow 与 process inventory；FAIL 时读首个失败日志修复。
-2. 继续一个有源码和回归证据的独立 P1 缺陷；不重复已完成审计。
+1. 继续检查 `50c45159...` 的 IPv6、process、XY-C1 workflow；FAIL 时读取第一个失败步骤日志并修复。
+2. 继续独立、可回归测试的源码缺陷；不重复已完成审计。
 
 ---
 

@@ -1,3 +1,10 @@
+## 2027-01-01 — Recover complete Git tree after create_tree base-tree omission
+
+- The first WAN IPv6 privacy teardown commit `ce126768995753ef16e25fb590c288dc83bc0edd` was created using `create_tree(base_tree_sha=...)`; despite the supplied base SHA, the resulting root tree retained only the explicitly listed paths, removing other tracked tree entries in that intermediate commit.
+- Immediately repaired main with `50c45159e55ce361f0c0c7e869c4cab8724df886`: rebuilt every affected directory tree bottom-up from the complete original tree entries, applying the six intended blobs, and fast-forwarded with expected SHA. Compared `0dc1fc8c...` to `50c45159...`: exactly six intended modified files, no removals; root directory again has all 15 entries. The frozen backup branch was not touched.
+- Future Git tree updates must explicitly provide the complete entry list for each changed directory (including unchanged sibling blobs/subtrees), rebuild bottom-up, and verify the compare file list plus root contents before considering the commit complete. Do not rely on `base_tree_sha` to merge omitted entries in this connector.
+- Exact-SHA workflows triggered on `50c45159...`: 254 queued/in-progress runs observed; IPv6 service-type #53127100916 queued, process inventory #53127100830 in progress, WAN6 native rollback #53127102536 queued, XY-C1 #53127102689 queued. No results claimed yet.
+
 ## 2027-01-01 — Reset native WAN temporary-address privacy state during IPv6 teardown
 
 - Confirmed the asymmetry in `net_wan6.c`: native static/DHCPv6 startup calls `control_if_ipv6_privacy()`, which writes `net/ipv6/conf/<if>/use_tempaddr`; `wan6_down()` disabled RA/autoconf and removed addresses/routes but never reset this per-interface sysctl. Disabling IPv6 or migrating away from a native WAN could therefore leave the old interface's temporary-address policy configured.
