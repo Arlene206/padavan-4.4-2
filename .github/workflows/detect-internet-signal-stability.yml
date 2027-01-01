@@ -23,6 +23,8 @@ on:
       - "trunk/user/rc/src/tests/detect_internet_signal_policy.c"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/udhcpc_stop_policy.h"
+      - "trunk/user/rc/src/tests/udhcpc_stop_policy.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/rc.h"
@@ -48,6 +50,8 @@ on:
       - "trunk/user/rc/src/tests/detect_internet_signal_policy.c"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/udhcpc_stop_policy.h"
+      - "trunk/user/rc/src/tests/udhcpc_stop_policy.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/rc.h"
@@ -707,40 +711,47 @@ jobs:
           lan_release = lan_dhcp_stop_compact.index(
               'signal_services_with_pidfiles_argv2(pidfiles,"udhcpc",IFNAME_BR,SIGUSR2)'
           )
+          stop_policy = (rc / "udhcpc_stop_policy.h").read_text()
+          stop_policy_test = (rc / "tests/udhcpc_stop_policy.c").read_text()
+          assert '#include "udhcpc_stop_policy.h"' in lan
+          stop_policy_compact = "".join(stop_policy.split())
+          assert "#defineUDHCPC_STOP_DECONFIG_GRACE_US300000U" in stop_policy_compact
+          assert "returnsignal_status==0;" in stop_policy_compact
+          assert "if(signal_errno==ENOENT||signal_errno==ESRCH)return0;" in stop_policy_compact
+          assert "test_missing_or_exited_client_does_not_block_stop" in stop_policy_test
+          assert "test_unknown_pid_identity_fails_closed" in stop_policy_test
           lan_signal_errno = lan_dhcp_stop_compact.index(
-              "signal_errno=errno>0?errno:EIO;", lan_release
+              "signal_errno=signal_status==0?0:(errno>0?errno:EIO);", lan_release
+          )
+          lan_wait_required = lan_dhcp_stop_compact.index(
+              "if(!udhcpc_stop_release_wait_required(signal_status))", lan_signal_errno
+          )
+          lan_missing_status = lan_dhcp_stop_compact.index(
+              "udhcpc_stop_release_status(signal_status,signal_errno,0)", lan_wait_required
           )
           lan_identity_log = lan_dhcp_stop_compact.index(
               "refusingLANDHCPstop:interface-scopedPIDidentityisunknown(errno=%d)",
-              lan_signal_errno,
+              lan_missing_status,
           )
           lan_identity_restore = lan_dhcp_stop_compact.index(
               "rc_service_lifecycle_restore_errno(signal_errno);",
               lan_identity_log,
           )
-          lan_identity_return = lan_dhcp_stop_compact.index(
-              "return-1;", lan_identity_restore
-          )
-          assert lan_release < lan_signal_errno < lan_identity_log < lan_identity_restore < lan_identity_return
-          assert "signal_errno!=ENOENT&&signal_errno!=ESRCH" not in lan_dhcp_stop_compact
+          lan_identity_return = lan_dhcp_stop_compact.index("return-1;", lan_identity_restore)
+          assert lan_release < lan_signal_errno < lan_wait_required < lan_missing_status < lan_identity_log < lan_identity_restore < lan_identity_return
           assert "process_pidfile_signal(" not in lan_dhcp_stop
           assert "signal_services_with_pidfiles(" not in lan_dhcp_stop
           assert "kill_services_with_pidfiles(" not in lan_dhcp_stop
-          lan_release_wait = lan_dhcp_stop_compact.index("service_wait_microseconds(300000U)")
+          lan_release_wait = lan_dhcp_stop_compact.index("service_wait_microseconds(UDHCPC_STOP_DECONFIG_GRACE_US)")
           lan_wait_failure = lan_dhcp_stop_compact.index("if(wait_status!=0)", lan_release_wait)
-          lan_wait_errno = lan_dhcp_stop_compact.index(
-              "wait_status=errno>0?errno:EIO;", lan_wait_failure
-          )
-          lan_wait_log = lan_dhcp_stop_compact.index(
-              "refusingLANDHCPstop:deconfiggracewaitfailed(status=%d)",
-              lan_wait_errno,
-          )
-          lan_wait_return = lan_dhcp_stop_compact.index("returnwait_status;", lan_wait_log)
-          lan_noforce_stop = lan_dhcp_stop_compact.index(
-              'kill_services_with_pidfiles_argv2(NULL,pidfiles,"udhcpc",IFNAME_BR,0,30,0)'
-          )
-          assert lan_identity_return < lan_release_wait < lan_wait_failure < lan_wait_errno < lan_wait_log < lan_wait_return < lan_noforce_stop
-          assert "errno=wait_status;" in lan_dhcp_stop_compact
+          lan_wait_errno = lan_dhcp_stop_compact.index("wait_status=errno>0?errno:EIO;", lan_wait_failure)
+          lan_wait_status = lan_dhcp_stop_compact.index("udhcpc_stop_release_status(signal_status,signal_errno,wait_status);", lan_wait_errno)
+          lan_wait_log = lan_dhcp_stop_compact.index("refusingLANDHCPstop:deconfiggracewaitfailed(status=%d)", lan_wait_status)
+          lan_wait_errno_restore = lan_dhcp_stop_compact.index("errno=release_status;", lan_wait_log)
+          lan_wait_return = lan_dhcp_stop_compact.index("returnrelease_status;", lan_wait_errno_restore)
+          lan_noforce_stop = lan_dhcp_stop_compact.index('kill_services_with_pidfiles_argv2(NULL,pidfiles,"udhcpc",IFNAME_BR,0,30,0)')
+          assert lan_identity_return < lan_release_wait < lan_wait_failure < lan_wait_errno < lan_wait_status < lan_wait_log < lan_wait_errno_restore < lan_wait_return < lan_noforce_stop
+          assert "service_wait_microseconds(300000U)" not in lan_dhcp_stop_compact
           assert "usleep(300000)" not in lan_dhcp_stop
           assert lan_stop.index("notify_pause_detect_internet()") < lan_stop_call < preflight_failure
           assert preflight_failure < preflight_resume < preflight_return < ifdown
@@ -768,6 +779,8 @@ jobs:
               "trunk/user/rc/src/tests/detect_internet_signal_policy.c",
               "trunk/user/rc/src/net_wan.c",
               "trunk/user/rc/src/net_lan.c",
+              "trunk/user/rc/src/udhcpc_stop_policy.h",
+              "trunk/user/rc/src/tests/udhcpc_stop_policy.c",
               "trunk/user/rc/src/rc.c",
               "trunk/user/rc/src/services.c",
               "trunk/user/rc/src/rc.h",
