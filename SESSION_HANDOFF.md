@@ -2,26 +2,45 @@
 
 ## Repository state
 - Repository: Arlene206/padavan-4.4-2
-- `main` parent for this source fix: `14c190708661f8911ad0f9908206d871e7f92dc1`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Startup protocol, branch inventory and legacy PR state were recovered once; do not repeat without new evidence.
-- Parent exact-head Process inventory/lifecycle regression run #53109655534 completed SUCCESS on `14c190708661f8911ad0f9908206d871e7f92dc1`: all 158 steps passed, including GNU89/`-Werror`/ASan/UBSan scanner compile, procfs fault injection, corrected source-contract step and downstream lifecycle integration. Its AI handoff, workflow-size guard, HTTPD security, MiniUPnP and 802.1x workflows also passed.
+- Product-source commit: `cd71a7c5106acbd397b2eeac8cd042b703566d8a` — BusyBox procps scanner comm first-byte correction.
+- `main` parent for this handoff checkpoint: `cd71a7c5106acbd397b2eeac8cd042b703566d8a`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- Startup protocol, branch inventory and old PR state were recovered once. Do not repeat the startup audit without new evidence.
+- No local checkout/test runner is present in this environment. Do not claim local build/test results. Remote exact-head Actions are the verification source.
 
-## BusyBox procps defect fixed
-- `procps_stat_comm_bounds()` returns `comm_start = open_paren + 1`, the first byte of the command name; the parser regression checks exact returned bytes.
-- Production `procps_scan()` incorrectly copied `comm1 + 1` into `sp->comm`, dropping the first character of every process name. The source checker enforced the incorrect offset, so parser-unit tests alone did not catch the scanner integration bug.
-- Changed the scanner to copy `comm1` unchanged. Updated `scripts/check_busybox_procps_stat.py` to require the exact parser pointer and reject the old offset. Added a complete empty-comm stat record test for PID-bound start_time parsing.
+## Source fix completed
+- `procps_stat_comm_bounds()` returns `comm_start = open_paren + 1`, the first byte of the process command name. Its parser test validates the exact pointer and bytes.
+- The production `procps_scan()` caller incorrectly copied `comm1 + 1` into `sp->comm`, silently dropping the first character from every `/proc/PID/stat` comm value. This broke exact process-name matching across BusyBox consumers including `find_pid_by_name()`, `pgrep/pkill` helpers and name-based `killall` paths. The source checker had reinforced the same wrong offset.
+- Commit `cd71a7c5106acbd397b2eeac8cd042b703566d8a` changes the scanner copy to use `comm1` unchanged, tightens `scripts/check_busybox_procps_stat.py` to require that pointer and reject `comm1 + 1`, and adds an empty-comm stat/start-time parser fixture. No other production source changed in this slice.
+- A focused follow-up audit of the BusyBox process-name caller graph and PID 1 recovery-shell synchronous wait/event loop found no second reproducible defect. Do not reopen those reviewed paths without new evidence.
+
+## Exact-head Actions on product-source SHA cd71a7c5106acbd397b2eeac8cd042b703566d8a
+PASS:
+- BusyBox procps stat parser stability regression #53110260323 — 48/48 job steps.
+- Process lifecycle inventory #53110260282 — 5/5.
+- Process inventory and lifecycle fail-closed regression #53110260356 — 158/158.
+- USB storage hotplug stability regression #53110260275 — 70/70.
+- NVRAM transaction boundary audit #53110260285 — 25/25.
+- AI handoff documentation contract #53110260278.
+- HTTPD authentication/security #53110260293.
+- 802.1x event-loop/descriptor/RADIUS #53110260373.
+- MiniUPnP NFQUEUE packet framing #53110260381, network/lease text input #53110260358, select descriptor bounds #53110260299, SSDP header bounds #53110260313, UDP datagram framing #53110260322, and options parser whitespace/pointer safety #53110260316.
+PENDING, no failure observed:
+- XY-C1 Firmware Validation #53110260280 is on this exact `head_sha`; 59/66 steps have passed, and step 60 “Build XY-C1” is still running. TRX verification (step 61) and artifact upload (step 62) are pending. Do not claim firmware L3 until Build, TRX and artifact upload all PASS on this product-source SHA. No physical-router L4 claim.
 
 ## First task next
-Fetch the new live `main` SHA and inspect exact-`head_sha` Actions. Require the BusyBox procps stat parser stability workflow (GNU89/`-Werror`/ASan/UBSan tests and production source contract) and Process inventory/lifecycle regression to pass on the new SHA. Diagnose the first causal failure from its logs. Then continue an independent evidence-backed process-lifecycle or BusyBox defect; preserve the frozen backup.
+1. Fetch the live `main` SHA and exact-head push Actions. This handoff-only checkpoint may create a docs successor commit; firmware evidence above is specifically for the unchanged product-source SHA `cd71a7c5106acbd397b2eeac8cd042b703566d8a`.
+2. Continue/poll XY-C1 run #53110260280. If Build/TRX/artifact all pass, record exact artifact metadata and claim only source-build L3. If any step fails, inspect the first failed step/job log and fix only the actual cause.
+3. Once XY-C1 is closed, resume the next distinct P1 item in the roadmap (RC/PID1 startup-result propagation or service lifecycle/rollback), but require new source-backed evidence; do not repeat LAN identity, MiniUPnP, WAN snapshot, PID1 SIGHUP or the just-reviewed recovery-shell wait paths.
 
 ## Verification boundary
-- Static in-memory preflight passed for the exact comm-copy correction, source-contract guard and new empty-comm PID/start_time regression. No local checkout is available, so local C compilation, sanitizer execution, Python checker runs and `scripts/check_ai_handoff_docs.py` were NOT RUN.
-- Fresh exact-head Actions are required for this source change. No MIPS/uClibc firmware/TRX or physical-router L4 validation is claimed.
-- The parent Process inventory/lifecycle run #53109655534 was PASS (158/158) before this source fix and does not validate it.
+- Static preflight for the procps pointer correction, source-checker guard and empty-comm parser regression passed before commit.
+- Exact-head BusyBox procps regression, Process inventory/lifecycle, USB storage hotplug and NVRAM audit all PASS as listed above.
+- No local GNU89/ASan/UBSan build, Python checker or documentation validator was executed in this runtime. Exact Actions evidence is remote.
+- XY-C1 Build/TRX/artifact still PENDING on the exact product-source SHA. Firmware L3 and hardware L4 are NOT YET VERIFIED.
 
 ## Commit discipline
-One complete Git tree and one parent per logical fix. Advance `main` only with `force=false` and `expected_sha` matching the fetched parent. Do not modify the frozen backup.
+One complete Git tree and one parent per logical task. Update `main` only with `force=false` and `expected_sha` equal to the fetched parent. Keep the frozen backup untouched. Preserve the repository's mandatory end-of-session checkpoint and cross-session handoff instructions below.
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 

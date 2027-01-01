@@ -1,3 +1,14 @@
+## 2027-01-01 — Record BusyBox procps fix and exact-head validation checkpoint
+
+- Product-source SHA: `cd71a7c5106acbd397b2eeac8cd042b703566d8a`; handoff/log update parent: `cd71a7c5106acbd397b2eeac8cd042b703566d8a`. The scanner now copies `procps_stat_comm_bounds()`'s exact first-command-byte pointer; the Python source contract rejects the former `comm1 + 1` off-by-one and the C parser suite now includes a valid empty-comm PID/start-time fixture.
+- Exact-head Actions on the product SHA: BusyBox procps stat regression #53110260323 PASS (48/48); process inventory/lifecycle fail-closed #53110260356 PASS (158/158); process lifecycle inventory #53110260282 PASS (5/5); USB storage hotplug #53110260275 PASS (70/70); NVRAM boundary audit #53110260285 PASS (25/25); AI handoff #53110260278, HTTPD #53110260293, 802.1x #53110260373 and all six listed MiniUPnP packet/parser tests PASS.
+- XY-C1 Firmware Validation #53110260280 is exact-head and still IN_PROGRESS at 59/66; Build step 60 is running, TRX verification and artifact upload are pending, with no failure observed. No firmware L3 or router hardware L4 claim until the exact-source Build/TRX/upload steps finish.
+- Targeted continuation review of the BusyBox process-name callers and PID 1 synchronous recovery-shell/event-loop paths did not find another confirmed defect; no speculative source edit was made. No local checkout or local GNU89/ASan/UBSan/Python/docs-validator execution is available.
+- First task next: poll #53110260280 and investigate its first failed step if any; then continue a distinct evidence-backed P1 RC/PID1 result-propagation or service-lifecycle item. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Result: THIS HANDOFF CHECKPOINT COMMIT.
+
+---
+
 ## 2027-01-01 — Fix BusyBox procps comm first-byte loss
 
 - Parent main: `14c190708661f8911ad0f9908206d871e7f92dc1`. The stat parser returns `comm_start` at the first command byte (`open_paren + 1`), and its regression checks the exact bounds/bytes. Production `procps_scan()` incorrectly passed `comm1 + 1` to `safe_strncpy`, dropping the first character from every scanned process. The source-contract checker had preserved the same wrong offset and masked the integration defect.
