@@ -1,3 +1,8 @@
+## 2027-01-01 — Restore required end-of-session handoff checkpoint
+
+- Parent main: 87a473a064ea12c665c470a4553714e28d39b671. Exact AI handoff documentation run #53093575097 on 58282abe5d60f18490ca7f7ba88e4403dbafd697 failed because SESSION_HANDOFF.md no longer contained the mandatory end-of-session accuracy checkpoint heading/text. The checkpoint section had been removed while replacing the stale state block; this was a documentation-contract regression, not a source/test failure.
+- Restored the full mandatory checkpoint rule and updated the handoff's live-main value, active Actions and next-step ordering. The AI docs run #53093702331 on 87a473a064ea12c665c470a4553714e28d39b671 was still in progress at the last poll; this commit should re-trigger the contract.
+- Handoff and dev_log only; no production code or workflow logic changed. Exact AI docs result after the restoration is pending.
 ## 2027-01-01 — Align WAN teardown checker with atomic NVRAM snapshot
 
 - Parent main: 58282abe5d60f18490ca7f7ba88e4403dbafd697. Exact WAN DHCP callback run #53093319710 on production commit 72803a83e30ef8bda8dfc418b61379c7e1a34586 failed at step 36, inline Python line 1116, after preceding WAN callback, PPP, LAN and new snapshot assertions executed. The obsolete assertion still required an independent rc_wan_nvram_copy_value() read of viptv_ifname in stop_wan_locked().

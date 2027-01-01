@@ -4,19 +4,20 @@ Continue repository work as one persistent developer. Each logical task must use
 
 ## Current repository state — 2027-01-01
 
-- Main parent for this workflow-checker correction: 58282abe5d60f18490ca7f7ba88e4403dbafd697. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Live main at this checkpoint: 87a473a064ea12c665c470a4553714e28d39b671; the WAN checker update is in that commit. The previous Process checker alignment is 58282abe5d60f18490ca7f7ba88e4403dbafd697. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
 - WAN teardown production/test implementation remains in 72803a83e30ef8bda8dfc418b61379c7e1a34586: stop_wan_locked() captures modem identity/type, manual/transport/IPTV interfaces and WAN protocol in one NVRAM transaction before teardown side effects. The exact WAN callback workflow #53093319710 on that SHA failed at step 36 after earlier regression checks passed.
 - The first WAN failure is a stale source assertion in .github/workflows/wan-dhcp-callback-stability.yml: it still required rc_wan_nvram_copy_value(..., "viptv_ifname", ...) inside stop_wan_locked(), although the new snapshot intentionally removes that separate read. The same checker already requires the snapshot and forbids independent NVRAM getters. This correction replaces the old requirement with explicit snapshot-backed IPTV/protocol checks.
-- Process checker KMS alignment is committed at 58282abe5d60f18490ca7f7ba88e4403dbafd697. Exact Process Lifecycle run #53093575137 on that SHA was PENDING at the last poll; earlier failure #53092635675 on ee3f23f was solely the previous KMS diagnostic expectation.
+- Process checker KMS alignment is committed at 58282abe5d60f18490ca7f7ba88e4403dbafd697. Exact Process Lifecycle run #53093575137 on that SHA was IN_PROGRESS after the first nine lifecycle gates passed. AI handoff docs run #53093575097 on that SHA failed because this checkpoint section had been omitted from the rewritten handoff; the required section is restored here. Exact AI docs run #53093702331 on 87a473a was IN_PROGRESS at last poll.
 - On the 72803 production tree, XY-C1 #53093319521 and DBDC #53093319725 were still IN_PROGRESS at last observation; XY-C1 was progressing through host preflight checks before its production-input detector/build, and both DBDC board jobs had completed setup/preflight with cross-build steps pending. No firmware L3 claim.
 - b058 source validation: XY-C1 #53091910056 completed host-only with Build/TRX SKIPPED; DBDC #53091910060 completed successfully on both boards. Those results do not validate the newer WAN teardown source.
 
 ## Active task
 
-1. Verify this exact-head WAN DHCP callback rerun after the inline source checker correction. Inspect its first failed step and logs before any further edits.
-2. Inspect exact Process Lifecycle #53093575137 on 58282abe5d60f18490ca7f7ba88e4403dbafd697; verify the KMS checker alignment and earlier C regressions.
-3. Inspect XY-C1 #53093319521 Build → TRX verification → artifact upload and DBDC #53093319725 on production tree 72803a83e30ef8bda8dfc418b61379c7e1a34586.
-4. Continue the roadmap P1 startup-result/service-lifecycle queue after these independent CI gates are reconciled.
+1. Inspect the exact-head WAN DHCP callback run triggered by commit 87a473a064ea12c665c470a4553714e28d39b671; verify the snapshot-backed stop_wan source contract passes.
+2. Inspect Process Lifecycle #53093575137 on 58282abe5d60f18490ca7f7ba88e4403dbafd697; verify the KMS checker alignment and all later regression gates.
+3. Verify the restored mandatory checkpoint with the exact-head AI handoff docs run following this correction; earlier #53093575097 failed on the omitted checkpoint section.
+4. Inspect XY-C1 #53093319521 Build → TRX verification → artifact upload and DBDC #53093319725 on production tree 72803a83e30ef8bda8dfc418b61379c7e1a34586.
+5. Continue the roadmap P1 startup-result/service-lifecycle queue after these independent CI gates are reconciled.
 
 ## Verification boundary
 
@@ -27,7 +28,11 @@ Continue repository work as one persistent developer. Each logical task must use
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup. Then inspect the exact-head WAN DHCP callback run triggered by this workflow correction. If it fails, diagnose the earliest failing assertion; after it passes, check Process Lifecycle #53093575137 and the source-bearing XY-C1/DBDC build/TRX/artifact results.
+Fetch live main and the frozen backup. Then inspect the exact-head WAN DHCP callback and AI handoff documentation runs triggered by the recent checker/handoff fixes. Diagnose the first failure before editing. Follow with Process Lifecycle #53093575137 and the source-bearing XY-C1/DBDC build/TRX/artifact results.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, every session MUST inspect live main, the frozen backup branch, exact-head Actions, the firmware/hardware validation boundary and the precise first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
 
 ## Completed work to avoid repeating
 
