@@ -223,6 +223,7 @@ snapshot_policy = body(policy, "ppp_wan_option_config_snapshot_read(")
 require('read_text(context, "proto", actual_protocol' in snapshot_policy and
         'read_text(context, "ifname", actual_ifname' in snapshot_policy and
         "ppp_wan_option_startup_identity_status(" in snapshot_policy and
+        "is_pppoe, is_pptp, read_text, context, text_values" in snapshot_policy and
         snapshot_policy.index('read_text(context, "proto"') <
         snapshot_policy.index('read_text(context, "ifname"') <
         snapshot_policy.index("ppp_wan_option_values_read("),

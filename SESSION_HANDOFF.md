@@ -8,30 +8,29 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- PPP generation-consistency source commit: `791bd2788ef655aae96954ab39bff3972019c6ea`; this follow-up completes the single invalid-mode test invocation missed in the first signature migration.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Exact 9603b DNSMasq #53059885118, AI docs #53059885185, size guard #53059885176 and WAN route #53059885077 PASS. XY-C1 #53059885051 host tests PASS; Build was still running and TRX/artifact pending.
-- PPP fix checks `wanN_proto` and `wanN_ifname` in the later PPP option transaction before reading any options, and carries the original interface through the locked launch; changes return EAGAIN before side effects.
-- Post-commit call-site audit found the invalid-mode regression still lacked the new expected-interface parameter. This follow-up updates that call, fixes one indentation issue and pins the argument in the static checker.
-- CI for this follow-up SHA is pending. No local compiler or physical-router L4 claim.
+- Main parent for this follow-up: `f0a5e883a593087bc4d3f2c8703a03e66e3dfb85`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PPP generation-consistency change is in `791bd2788ef655aae96954ab39bff3972019c6ea`; follow-up `f0a5e883a593087bc4d3f2c8703a03e66e3dfb85` migrated the last invalid-mode test call to the new API.
+- Exact 791bd WAN route regression #53060806797 FAILED at compile time. Compiler identified (1) the new snapshot helper called `ppp_wan_option_text_values_read()` with four rather than five arguments, omitting `is_pptp`; (2) the invalid-mode test had not yet passed the new expected-interface argument. The latter is fixed in f0a5e8; this follow-up fixes the missing `is_pptp` and pins its forwarding in the source checker.
+- Exact f0a5e8 WAN route regression #53061004357 was IN_PROGRESS at last poll. XY-C1 #53061004401 was IN_PROGRESS with Build XY-C1 pending, TRX and artifact pending. AI docs #53061004428 queued; process inventory #53061004292 running. No L3 or L4 claim.
+- No local checkout/compiler execution is available.
 
 ## Active task
 
-1. Inspect exact-head WAN route status / PPP option Actions for the identity guard and invalid-mode test migration.
-2. Inspect exact-head XY-C1 Build/TRX/artifact before claiming L3.
-3. Continue P1 startup/rollback generation consistency review.
+1. Inspect exact-head WAN route regression after the missing is_pptp fix; resolve any first failing compiler/checker/test issue.
+2. Inspect exact-head XY-C1 Build/TRX/artifact; require all PASS on the same source SHA for L3.
+3. Continue P1 startup/rollback generation-consistency review.
 
 ## Verification boundary
 
-- 9603b DNSMasq, AI docs, file-size guard and WAN route status PASS.
-- 9603b XY-C1 host tests PASS; Build pending at last poll.
-- 791bd PPP identity change and the follow-up call-site fix await exact-SHA CI. Physical-router L4 NOT VERIFIED.
+- 791bd WAN route Actions failed at compile time due to missing `is_pptp` argument and old invalid-mode test API call.
+- f0a5e8 fixed the invalid-mode test API call; its WAN route job #53061004357 was in progress before this correction.
+- This correction is not yet committed or CI-verified. Physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect latest PPP WAN route-status Actions.
+1. Fetch live main and inspect latest WAN route status regression. Confirm the text-values helper receives both mode flags, then fix its first new failure.
 2. Inspect exact-head XY-C1 Build, TRX and artifact upload.
-3. Resume another distinct P1 snapshot/rollback defect.
+3. Resume next distinct P1 startup/rollback consistency defect.
 
 ## Mandatory handoff checkpoint
 

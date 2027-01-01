@@ -1,3 +1,8 @@
+## 2026-12-31 — Fix PPP snapshot text reader argument forwarding
+
+- The 791bd WAN route run #53060806797 failed at compile time: the new snapshot path called `ppp_wan_option_text_values_read()` with four arguments, omitting the existing `is_pptp` mode flag required by its five-argument declaration. The same compiler run also reported the invalid-mode test signature mismatch; that was corrected in follow-up f0a5e883a593087bc4d3f2c8703a03e66e3dfb85.
+- Passed both `is_pppoe` and `is_pptp` to the text reader and updated the source checker to pin that forwarding. Exact-SHA WAN regression will verify the correction.
+
 ## 2026-12-31 — Complete invalid-mode PPP snapshot API migration
 
 - Post-commit call-site audit found the invalid-mode regression still called `ppp_wan_option_config_snapshot_read()` without the new expected-interface argument. Updated it so all nine test calls use the current signature.

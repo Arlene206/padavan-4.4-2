@@ -226,7 +226,7 @@ ppp_wan_option_config_snapshot_read(
 			is_pppoe, is_pptp, is_l2tp, read_int, context, option_values);
 	if (status == 0)
 		status = ppp_wan_option_text_values_read(
-			is_pppoe, read_text, context, text_values);
+			is_pppoe, is_pptp, read_text, context, text_values);
 
 	end_status = end_transaction(context);
 	if (status == 0)
