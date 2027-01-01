@@ -1,3 +1,9 @@
+## 2026-12-31 — Snapshot WAN DHCP startup options in one NVRAM generation
+
+- Found that `start_udhcpc_wan()` read unit hostname, vendor class and global dynamic-route request flag in three separate checked reads. A UI update between them could launch a client with an option tuple that never existed as one configuration generation.
+- Added a single three-key `rc_wan_nvram_copy_snapshot()` policy for `wanN_hostname`, `wanN_vci` and `dr_enable_x`. Existing empty/missing defaults are retained; any read or transaction-close error clears the tuple and prevents udhcpc launch.
+- Added success, each optional-key absence, each-key failure and transaction-close failure tests to the existing WAN NVRAM policy suite. Extended the retry-intent source checker to reject a return to independent scalar getters. Exact-head WAN DHCP Actions will provide regression results; no local compile/test or router result is claimed.
+
 ## 2026-12-31 — Fix PPP snapshot text reader argument forwarding
 
 - The 791bd WAN route run #53060806797 failed at compile time: the new snapshot path called `ppp_wan_option_text_values_read()` with four arguments, omitting the existing `is_pptp` mode flag required by its five-argument declaration. The same compiler run also reported the invalid-mode test signature mismatch; that was corrected in follow-up f0a5e883a593087bc4d3f2c8703a03e66e3dfb85.

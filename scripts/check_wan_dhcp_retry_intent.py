@@ -93,6 +93,36 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
 verify_callback("udhcpc_bound", "wan_ifname", "prefix")
 verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
 
+# DHCP startup options must be selected from a single coherent NVRAM state.
+WAN_NVRAM_POLICY = (
+    ROOT / "trunk/user/rc/src/wan_nvram_status_policy.h"
+).read_text()
+WAN_NVRAM_TEST = (
+    ROOT / "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
+).read_text()
+wan_start_begin = source.index("int start_udhcpc_wan(")
+wan_start_end = source.index("\nint start_udhcpc_viptv(", wan_start_begin)
+wan_start = source[wan_start_begin:wan_start_end]
+require(
+    '"wan%d_hostname"' in wan_start and '"wan%d_vci"' in wan_start and
+    '"dr_enable_x"' in wan_start and
+    "rc_wan_udhcpc_option_snapshot_read_with(" in wan_start and
+    "option_snapshot.hostname" in wan_start and
+    "option_snapshot.vendor_class" in wan_start and
+    "option_snapshot.request_dynamic_routes" in wan_start and
+    "get_wan_unit_value_copy_status(" not in wan_start and
+    "get_nvram_match_checked_status(" not in wan_start,
+    "WAN udhcpc startup uses one transactional hostname/VCI/dynamic-route option snapshot",
+)
+require(
+    "rc_wan_udhcpc_option_snapshot_read_with(" in WAN_NVRAM_POLICY and
+    "test_transactional_udhcpc_start_options_snapshot()" in WAN_NVRAM_TEST and
+    "fake.read_error = EACCES;" in WAN_NVRAM_TEST and
+    "fake.end_error = EIO;" in WAN_NVRAM_TEST and
+    "for (missing_at = 0; missing_at < 3; ++missing_at)" in WAN_NVRAM_TEST,
+    "WAN DHCP option snapshot has missing-key, per-key read-failure and transaction-close regressions",
+)
+
 # BOUND snapshots trim route text before storing it, while DHCP RENEW permits a
 # single harmless trailing separator. Both renew paths must compare the
 # canonical route content rather than spuriously rerunning the destructive

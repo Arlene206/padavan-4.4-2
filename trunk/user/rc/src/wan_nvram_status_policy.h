@@ -600,6 +600,69 @@ rc_wan_nvram_copy_snapshot(const struct rc_wan_nvram_snapshot_field *fields,
 }
 
 
+#define RC_WAN_UDHCPC_OPTION_TEXT_SIZE 256
+
+struct rc_wan_udhcpc_option_snapshot {
+	char hostname[RC_WAN_UDHCPC_OPTION_TEXT_SIZE];
+	char vendor_class[RC_WAN_UDHCPC_OPTION_TEXT_SIZE];
+	int request_dynamic_routes;
+};
+
+/*
+ * Hostname, vendor class and dynamic-route request are one DHCP startup
+ * decision. Keep them in one transaction so a concurrent UI update cannot
+ * combine values from different NVRAM generations.
+ */
+static inline int
+rc_wan_udhcpc_option_snapshot_read_with(
+	const char *hostname_param_name, const char *vendor_class_param_name,
+	const char *dynamic_routes_param_name,
+	struct rc_wan_udhcpc_option_snapshot *snapshot,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context)
+{
+	char dynamic_routes_text[RC_WAN_UDHCPC_OPTION_TEXT_SIZE];
+	struct rc_wan_nvram_snapshot_field fields[3];
+	int request_dynamic_routes, status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	if (!hostname_param_name || !hostname_param_name[0] ||
+	    !vendor_class_param_name || !vendor_class_param_name[0] ||
+	    !dynamic_routes_param_name || !dynamic_routes_param_name[0] ||
+	    strcmp(hostname_param_name, vendor_class_param_name) == 0 ||
+	    strcmp(hostname_param_name, dynamic_routes_param_name) == 0 ||
+	    strcmp(vendor_class_param_name, dynamic_routes_param_name) == 0)
+		return EINVAL;
+
+	fields[0].param_name = hostname_param_name;
+	fields[0].destination = snapshot->hostname;
+	fields[0].destination_size = sizeof(snapshot->hostname);
+	fields[1].param_name = vendor_class_param_name;
+	fields[1].destination = snapshot->vendor_class;
+	fields[1].destination_size = sizeof(snapshot->vendor_class);
+	fields[2].param_name = dynamic_routes_param_name;
+	fields[2].destination = dynamic_routes_text;
+	fields[2].destination_size = sizeof(dynamic_routes_text);
+
+	status = rc_wan_nvram_copy_snapshot(
+		fields, 3, begin_transaction, get_value, end_transaction, context);
+	if (status != 0)
+		return status;
+
+	status = rc_wan_nvram_match_status(
+		0, dynamic_routes_text, "1", &request_dynamic_routes);
+	if (status != 0) {
+		memset(snapshot, 0, sizeof(*snapshot));
+		return status;
+	}
+	snapshot->request_dynamic_routes = request_dynamic_routes;
+	return 0;
+}
+
+
 /*
  * Decode an integer member only after its complete tuple has been copied.
  * A malformed or overflowing member invalidates every copied field, because

@@ -13098,15 +13098,15 @@ zcip_viptv_main(int argc, char **argv)
 
 int start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)
 {
-	int dr_enable_value = 0;
-	int dr_enable_status;
+	struct nvram_transaction option_transaction;
+	struct rc_wan_udhcpc_option_snapshot option_snapshot;
+	int index, is_man, option_status, key_length;
 #if defined (USE_IPV6)
 	int ipv6_type, ipv6_type_status;
 #endif
 
-	int index, is_man, option_status;
 	char log_prefix[32], pidfile[32] = {0};
-	char wan_hostname[256], wan_vci[256];
+	char hostname_key[32], vendor_class_key[32];
 	char *dhcp_argv[] = {
 		"/sbin/udhcpc",
 		"-i", wan_ifname,
@@ -13141,51 +13141,53 @@ int start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)
 		dhcp_argv[index++] = "-d";	/* Background after run (new patch for udhcpc) */
 
 	/*
-	 * get_wan_unit_value() returns a pointer into the shared NVRAM cache.
-	 * Reading the vendor class can overwrite the hostname before udhcpc
-	 * consumes argv. Keep both option strings in checked owned buffers.
+	 * These three keys determine the command-line option set as one startup
+	 * decision. Do not combine separate getters from different NVRAM states.
 	 */
-	option_status = get_wan_unit_value_copy_status(
-		unit, "hostname", wan_hostname, sizeof(wan_hostname));
-	if (option_status != 0) {
-		logmessage(LOGNAME,
-			   "cannot read WAN DHCP hostname for unit %d (status=%d)",
-			   unit, option_status);
+	if (unit < 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	key_length = snprintf(hostname_key, sizeof(hostname_key),
+			      "wan%d_hostname", unit);
+	if (key_length < 0 || (size_t)key_length >= sizeof(hostname_key)) {
+		option_status = key_length < 0 ? (errno ? errno : EIO) : ENAMETOOLONG;
 		errno = option_status;
 		return option_status;
 	}
-	option_status = get_wan_unit_value_copy_status(
-		unit, "vci", wan_vci, sizeof(wan_vci));
+	key_length = snprintf(vendor_class_key, sizeof(vendor_class_key),
+			      "wan%d_vci", unit);
+	if (key_length < 0 || (size_t)key_length >= sizeof(vendor_class_key)) {
+		option_status = key_length < 0 ? (errno ? errno : EIO) : ENAMETOOLONG;
+		errno = option_status;
+		return option_status;
+	}
+	option_status = rc_wan_udhcpc_option_snapshot_read_with(
+		hostname_key, vendor_class_key, "dr_enable_x", &option_snapshot,
+		wan_nvram_transaction_begin_callback,
+		wan_nvram_transaction_get_callback,
+		wan_nvram_transaction_end_callback, &option_transaction);
 	if (option_status != 0) {
 		logmessage(LOGNAME,
-			   "cannot read WAN DHCP vendor class for unit %d (status=%d)",
+			   "cannot read coherent WAN DHCP option snapshot for unit %d (status=%d)",
 			   unit, option_status);
 		errno = option_status;
 		return option_status;
 	}
 
-	if (wan_hostname[0]) {
+	if (option_snapshot.hostname[0]) {
 		dhcp_argv[index++] = "-H";
-		dhcp_argv[index++] = sanity_hostname(wan_hostname);
+		dhcp_argv[index++] = sanity_hostname(option_snapshot.hostname);
 	}
 
-	if (wan_vci[0]) {
+	if (option_snapshot.vendor_class[0]) {
 		dhcp_argv[index++] = "-V";
-		dhcp_argv[index++] = wan_vci;
+		dhcp_argv[index++] = option_snapshot.vendor_class;
 	}
 
 	dhcp_argv[index++] = "-O26";	/* "mtu" */
 
-	dr_enable_status = get_nvram_match_checked_status(
-		"dr_enable_x", "1", &dr_enable_value);
-	if (dr_enable_status != 0) {
-		logmessage(LOGNAME,
-			   "cannot read dynamic-route enable flag before DHCP option setup (status=%d)",
-			   dr_enable_status);
-		errno = dr_enable_status;
-		return dr_enable_status;
-	}
-	if (dr_enable_value) {
+	if (option_snapshot.request_dynamic_routes) {
 		dhcp_argv[index++] = "-O33";	/* "routes" */
 		dhcp_argv[index++] = "-O121";	/* "staticroutes" */
 		dhcp_argv[index++] = "-O249";	/* "msstaticroutes" */

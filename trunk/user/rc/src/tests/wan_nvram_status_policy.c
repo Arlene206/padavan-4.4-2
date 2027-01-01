@@ -2206,6 +2206,109 @@ test_transactional_snapshot_treats_missing_key_as_empty(void)
 }
 
 static void
+test_transactional_udhcpc_start_options_snapshot(void)
+{
+	static const char *const names[] = {
+		"wan0_hostname", "wan0_vci", "dr_enable_x"
+	};
+	static const char *const values[] = {
+		"router-host", "MSFT 5.0", "1"
+	};
+	struct fake_nvram_transaction fake;
+	struct rc_wan_udhcpc_option_snapshot snapshot;
+	unsigned int i, fail_at, missing_at;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = -1;
+	for (i = 0; i < 3; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+	}
+	assert(rc_wan_udhcpc_option_snapshot_read_with(
+		names[0], names[1], names[2], &snapshot,
+		fake_snapshot_begin, fake_snapshot_get, fake_snapshot_end,
+		&fake) == 0);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 3);
+	assert(fake.end_calls == 1);
+	assert(strcmp(snapshot.hostname, values[0]) == 0);
+	assert(strcmp(snapshot.vendor_class, values[1]) == 0);
+	assert(snapshot.request_dynamic_routes == 1);
+
+	/* Each missing key preserves the old empty/false default. */
+	for (missing_at = 0; missing_at < 3; ++missing_at) {
+		memset(&fake, 0, sizeof(fake));
+		fake.read_fail_at = -1;
+		fake.missing_at = (int)missing_at;
+		for (i = 0; i < 3; ++i) {
+			fake.names[i] = names[i];
+			fake.values[i] = values[i];
+		}
+		assert(rc_wan_udhcpc_option_snapshot_read_with(
+			names[0], names[1], names[2], &snapshot,
+			fake_snapshot_begin, fake_snapshot_get, fake_snapshot_end,
+			&fake) == 0);
+		assert(fake.begin_calls == 1);
+		assert(fake.read_calls == 3);
+		assert(fake.end_calls == 1);
+		assert(strcmp(snapshot.hostname,
+			      missing_at == 0 ? "" : values[0]) == 0);
+		assert(strcmp(snapshot.vendor_class,
+			      missing_at == 1 ? "" : values[1]) == 0);
+		assert(snapshot.request_dynamic_routes == (missing_at == 2 ? 0 : 1));
+	}
+
+	/* Every read error releases the transaction and clears the whole tuple. */
+	for (fail_at = 0; fail_at < 3; ++fail_at) {
+		memset(&fake, 0, sizeof(fake));
+		fake.read_fail_at = (int)fail_at;
+		fake.read_error = EACCES;
+		fake.missing_at = -1;
+		for (i = 0; i < 3; ++i) {
+			fake.names[i] = names[i];
+			fake.values[i] = values[i];
+		}
+		strcpy(snapshot.hostname, "stale-host");
+		strcpy(snapshot.vendor_class, "stale-vci");
+		snapshot.request_dynamic_routes = 1;
+		assert(rc_wan_udhcpc_option_snapshot_read_with(
+			names[0], names[1], names[2], &snapshot,
+			fake_snapshot_begin, fake_snapshot_get, fake_snapshot_end,
+			&fake) == EACCES);
+		assert(fake.begin_calls == 1);
+		assert(fake.read_calls == fail_at + 1);
+		assert(fake.end_calls == 1);
+		assert(snapshot.hostname[0] == '\0');
+		assert(snapshot.vendor_class[0] == '\0');
+		assert(snapshot.request_dynamic_routes == 0);
+	}
+
+	memset(&fake, 0, sizeof(fake));
+	fake.read_fail_at = -1;
+	fake.missing_at = -1;
+	fake.end_error = EIO;
+	for (i = 0; i < 3; ++i) {
+		fake.names[i] = names[i];
+		fake.values[i] = values[i];
+	}
+	strcpy(snapshot.hostname, "stale-host");
+	strcpy(snapshot.vendor_class, "stale-vci");
+	snapshot.request_dynamic_routes = 1;
+	assert(rc_wan_udhcpc_option_snapshot_read_with(
+		names[0], names[1], names[2], &snapshot,
+		fake_snapshot_begin, fake_snapshot_get, fake_snapshot_end,
+		&fake) == EIO);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 3);
+	assert(fake.end_calls == 1);
+	assert(snapshot.hostname[0] == '\0');
+	assert(snapshot.vendor_class[0] == '\0');
+	assert(snapshot.request_dynamic_routes == 0);
+}
+
+
+static void
 test_transactional_snapshot_releases_lock_and_discards_partial_tuple(void)
 {
 	struct fake_nvram_transaction fake;
@@ -3498,6 +3601,7 @@ main(void)
 	test_transactional_man_ipv4_snapshot_includes_mtu();
 	test_transactional_snapshot_copies_modem_ras_credentials_before_cache_overwrite();
 	test_transactional_snapshot_treats_missing_key_as_empty();
+	test_transactional_udhcpc_start_options_snapshot();
 	test_transactional_snapshot_releases_lock_and_discards_partial_tuple();
 	test_transactional_snapshot_rejects_oversized_field_and_releases_lock();
 	test_transactional_snapshot_begin_failure_does_not_read_or_end();
