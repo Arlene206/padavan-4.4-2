@@ -663,7 +663,7 @@ eapol_start_internal = compact_tokens(
 )
 assert "start_auth_eapol_internal(NULL,unit,0,1)" in eapol_restore_entry
 assert "eapol_start_config_snapshot_select_ifname(" in eapol_start_internal
-assert "if(usesnapshot_ifname)" in eapol_start_internal
+assert "if(use_snapshot_ifname)" in eapol_start_internal
 kabinet_auth_validation = compact_tokens(
     body(AUTH_SOURCE, "auth_kabinet_validate_gateway(void *context, const char *gateway)")
 )
