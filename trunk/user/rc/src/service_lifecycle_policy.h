@@ -837,7 +837,10 @@ service_lifecycle_probe_targets(struct service_lifecycle_target *targets,
 					&targets[i], ops, context,
 					&targets[i].initial.items[j]);
 				if (identity_state == PROCESS_PRESENCE_UNKNOWN) {
+					int saved_errno = errno > 0 ? errno : EIO;
+
 					process_snapshot_release(&current);
+					errno = saved_errno;
 					return SERVICE_LIFECYCLE_UNKNOWN;
 				}
 				if (identity_state == PROCESS_PRESENCE_RUNNING) {
@@ -855,7 +858,11 @@ service_lifecycle_probe_targets(struct service_lifecycle_target *targets,
 				absence_result = service_lifecycle_confirm_probe_absence(
 					&targets[i], ops, context);
 				if (absence_result != SERVICE_LIFECYCLE_STOPPED) {
+					int saved_errno = service_lifecycle_result_errno(
+						absence_result, errno);
+
 					process_snapshot_release(&current);
+					errno = saved_errno;
 					return absence_result;
 				}
 			}

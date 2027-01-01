@@ -7806,6 +7806,7 @@ print("RC service-stop aggregators preserve the first failing errno: PASS")
 lifecycle_policy_source = (root / "trunk/user/rc/src/service_lifecycle_policy.h").read_text()
 preflight_func = c_function_body(lifecycle_policy_source, "service_lifecycle_preflight(")
 probe_func = c_function_body(lifecycle_policy_source, "service_lifecycle_probe_targets(")
+probe_compact = "".join(probe_func.split())
 wait_func = c_function_body(lifecycle_policy_source, "service_lifecycle_wait_for_exit(")
 stop_wrapper = c_function_body(lifecycle_policy_source, "service_lifecycle_stop(char *service_names[]")
 notify_wrapper = c_function_body(lifecycle_policy_source, "service_lifecycle_notify(char *service_names[]")
@@ -7836,6 +7837,14 @@ assert notify_wrapper_compact.index("service_lifecycle_release_targets(targets,c
 assert notify_wrapper_compact.index("errno=saved_errno;") < notify_wrapper_compact.index("returnresult;")
 assert "errno = EAGAIN;" in preflight_func
 assert "errno = EAGAIN;" in probe_func
+assert (
+    "intsaved_errno=errno>0?errno:EIO;process_snapshot_release(&current);"
+    "errno=saved_errno;returnSERVICE_LIFECYCLE_UNKNOWN;"
+) in probe_compact
+assert (
+    "intsaved_errno=service_lifecycle_result_errno(absence_result,errno);"
+    "process_snapshot_release(&current);errno=saved_errno;returnabsence_result;"
+) in probe_compact
 assert "errno = ETIMEDOUT;" in wait_func
 assert stop_wrapper.index("saved_errno = errno;") < stop_wrapper.index("service_lifecycle_release_targets(targets, count);")
 assert stop_wrapper.index("service_lifecycle_release_targets(targets, count);") < stop_wrapper.index("errno = saved_errno;")
@@ -7843,6 +7852,8 @@ policy_errno_test = (root / "trunk/user/rc/src/tests/service_lifecycle_policy.c"
 assert "test_pidfile_only_targets_do_not_require_process_scan" in policy_errno_test
 assert "test_new_pid_during_preflight_is_eagain" in policy_errno_test
 assert "test_changed_notification_preserves_eagain_after_snapshot_release" in policy_errno_test
+assert "test_unknown_wait_probe_preserves_validation_errno_after_snapshot_release" in policy_errno_test
+assert "test_probe_absence_confirmation_preserves_eagain_after_snapshot_release" in policy_errno_test
 assert "snapshot->release_items = fake_release;" in policy_errno_test
 assert "context.release_errno = EBUSY;" in policy_errno_test
 assert "assert(errno == EAGAIN);" in policy_errno_test

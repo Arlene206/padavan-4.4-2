@@ -83,6 +83,10 @@ jobs:
           assert "test_esrch_pidfile_recheck_rejects_replacement_generation();" in test
           assert "test_esrch_notification_rejects_replacement_generation" in test
           assert "test_esrch_notification_rejects_replacement_generation();" in test
+          assert "test_unknown_wait_probe_preserves_validation_errno_after_snapshot_release" in test
+          assert "test_unknown_wait_probe_preserves_validation_errno_after_snapshot_release();" in test
+          assert "test_probe_absence_confirmation_preserves_eagain_after_snapshot_release" in test
+          assert "test_probe_absence_confirmation_preserves_eagain_after_snapshot_release();" in test
           common_source = Path("trunk/user/rc/src/common_ex.c").read_text()
           inadyn_source = Path("trunk/user/rc/src/services_ex.c").read_text()
           usb_source = Path("trunk/user/rc/src/services_usb.c").read_text()

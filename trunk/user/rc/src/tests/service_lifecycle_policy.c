@@ -1365,6 +1365,65 @@ test_unknown_notification_preserves_validation_errno(void)
 }
 
 static void
+test_unknown_wait_probe_preserves_validation_errno_after_snapshot_release(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "httpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "httpd";
+	service.present = 1;
+	service.stop_on_term = 1;
+	service.validate_unknown_after_term = 1;
+	service.validate_error = EACCES;
+	fake_setup(&context, &service, 1);
+	context.release_errno = EBUSY;
+
+	errno = 0;
+	assert(service_lifecycle_stop(names, 2, 1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_UNKNOWN);
+	assert(errno == EACCES);
+	assert(context.term_signals == 1 && context.kill_signals == 0);
+	assert(context.total_sleeps == 0);
+}
+
+
+static void
+test_probe_absence_confirmation_preserves_eagain_after_snapshot_release(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "pppd";
+	service.present = 1;
+	service.pidfile_path = "/var/run/ppp10.pid";
+	service.pidfile_present = 1;
+	service.pidfile_remove_on_term = 1;
+	service.stop_on_term = 1;
+	service.pidfile_reappear_after_reads = 10;
+	fake_setup(&context, &service, 1);
+	service.pidfile_replacement_identity = service.identity;
+	service.pidfile_replacement_identity.pid = 200;
+	service.pidfile_replacement_identity.start_time = 2000;
+	memset(&target, 0, sizeof(target));
+	target.name = service.name;
+	target.pidfile = service.pidfile_path;
+	context.release_errno = EBUSY;
+
+	errno = 0;
+	assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
+					      2, 0) == SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
+	assert(context.term_signals == 1 && context.kill_signals == 0);
+	assert(service.present == 1 && service.pidfile_present == 1);
+	process_snapshot_release(&target.initial);
+}
+
+
+static void
 test_unknown_identity_preflight_sends_zero_notification_signals(void)
 {
 	struct fake_service service;
@@ -1781,6 +1840,8 @@ main(void)
 	test_changed_notification_preserves_eagain_after_snapshot_release();
 	test_unknown_notification_preserves_inventory_errno();
 	test_unknown_notification_preserves_validation_errno();
+	test_unknown_wait_probe_preserves_validation_errno_after_snapshot_release();
+	test_probe_absence_confirmation_preserves_eagain_after_snapshot_release();
 	test_unknown_identity_preflight_sends_zero_notification_signals();
 	test_notification_api_rejects_stop_and_unsupported_signals();
 	test_pidfile_replacement_after_old_exit_blocks_stop_success();
