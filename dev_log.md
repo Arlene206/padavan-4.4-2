@@ -1,3 +1,13 @@
+## 2027-01-01 — Correct WireGuard restart failure injection status
+
+- Parent main: `787599137ad6eb71a0a21972486cec217ddf1ce8`; exact WireGuard lifecycle run #53113375320 failed at its shell fixture, after POSIX syntax checks passed.
+- The failure was caused by the new test overriding `WG_TEST_NVRAM_FAIL_KEY=wireguard_peerip` while inheriting the fixture's `WG_TEST_NVRAM_FAIL_STATUS=0`. The mock NVRAM command thus returned success with an empty value and the production validator correctly returned status 2; the fixture expected an injected status 1.
+- Set the failure status explicitly to 1 for that restart-only fault injection. Strengthened `check_wireguard_boot_start.py` to reject this class of ineffective zero-status failure injection.
+- AI handoff #53113375307, WireGuard private configuration staging #53113375005, and process inventory #53113375003 passed on the source SHA; process inventory fail-closed #53113374997 was still running at the previous poll. Fresh exact-head WireGuard and docs Actions are required for this correction commit. No local tests were run.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Preserve an active WireGuard tunnel when restart preflight fails
 
 - Parent main: `cb2a7784cedff896b2058d0749088fda25b23eb2`. The locked WireGuard restart path previously ran `stop_wg` before runtime authorization and before reading all required replacement settings. A transient checked-NVRAM/utility failure could remove the working tunnel and then prevent its replacement from starting.

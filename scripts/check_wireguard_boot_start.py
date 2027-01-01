@@ -170,6 +170,7 @@ def main() -> None:
     )
     require(
         "WG_TEST_NVRAM_FAIL_KEY=wireguard_peerip" in wireguard_test and
+        "WG_TEST_NVRAM_FAIL_STATUS=1" in wireguard_test and
         "failed replacement-config preflight removed the working interface" in wireguard_test and
         "failed replacement-config preflight performed a tunnel teardown" in wireguard_test,
         "WireGuard lifecycle regression must preserve the active tunnel when replacement config is unavailable",

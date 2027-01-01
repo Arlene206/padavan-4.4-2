@@ -557,7 +557,7 @@ assert_packet_mark_rules
 # currently working tunnel, and reuses the captured values after teardown.
 : > "$WG_TEST_EVENTS"
 : > "$WG_TEST_NVRAM_LOG"
-if WG_TEST_NVRAM_FAIL_KEY=wireguard_peerip /bin/sh "$script" restart; then status=0; else status=$?; fi
+if WG_TEST_NVRAM_FAIL_KEY=wireguard_peerip WG_TEST_NVRAM_FAIL_STATUS=1 /bin/sh "$script" restart; then status=0; else status=$?; fi
 assert_status 1 "$status"
 grep -Fqx 'wireguard_peerip' "$WG_TEST_NVRAM_LOG" || fail "restart did not reach the final required setting preflight"
 [ -f "$WG_TEST_INTERFACE" ] || fail "failed replacement-config preflight removed the working interface"
