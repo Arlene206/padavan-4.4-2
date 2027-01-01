@@ -1,3 +1,10 @@
+## 2027-01-01 — Refuse Redsocks restart when replacement config is unavailable
+
+- Found that Redsocks `restart` always ran `func_stop && func_start`, while `func_start` deliberately returns success without launching when the config file is missing and no replacement server/port was supplied. The explicit stop therefore turned an unconfigured-start no-op into a false-success outage for an existing daemon.
+- Added `func_restart()` to reject the missing-config/no-arguments case before teardown and delegate configured restarts to `func_start()`, which already validates config paths and replacement arguments before its own stop/start transaction.
+- Added a dedicated shell regression for missing config, symlink config, invalid replacement IPv4 input, and a valid restart's exactly-once stop/launch behavior. Added a push/PR Actions workflow for shell syntax and focused runtime regression.
+- The new shell regression has not been executed locally; the exact-SHA Redsocks workflow is the runtime verification gate.
+
 ## 2027-01-01 — Load ttyd restart regression fixture in integration checker
 
 - Exact Process lifecycle run `#53117871051` on `c5618c459e4a7e8f7ddcdeb788b8c2d15ba5d412` completed with 133 passing steps and one source-checker failure. The ttyd shell restart regression (step 90) and shared lifecycle/source status contract (step 91) passed; the failure at step 132 was a Python `NameError`: three newly added assertions referenced `ttyd_lifecycle_test` without loading that fixture.

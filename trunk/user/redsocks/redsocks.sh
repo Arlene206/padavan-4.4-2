@@ -1134,6 +1134,18 @@ func_stop(){
 	return 1
 }
 
+func_restart()
+{
+	# func_start owns the stop/start transaction, but it intentionally treats
+	# an unconfigured start as a no-op. Do not stop a live daemon and then turn
+	# that no-op into a false-success restart.
+	if [ ! -f "$REDSOCKS_CONF" ] && [ -z "$ARG2" ] && [ -z "$ARG3" ]; then
+		logger -t "$BINARY_NAME" "restart refused: config file is missing"
+		return 1
+	fi
+	func_start
+}
+
 if [ "${RED_SOCKS_TEST_MODE:-0}" != 1 ]; then
 case "$ARG1" in
 start)
@@ -1149,7 +1161,7 @@ clean)
 	func_clean
 	;;
 restart)
-	func_stop && func_start
+	func_restart
 	;;
 *)
 	echo "Usage: $0 {start [ ARG2:Server IP ARG3:Server PORT ]|stop|iptables [ ARG1:Server IP ]|restart}"
