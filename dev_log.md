@@ -1,3 +1,8 @@
+## 2027-01-01 11:13:00 UTC+8 — Separate raw and compacted VPN listener assertions
+
+- Base `main`: `7b25e8089fba046461745838dfba7e29d8b9900e`; resulting commit: THIS COMMIT. Exact parent Firewall Startup run #53080547281 failed at line 345 because the compact-token change had also rewritten a raw-source assertion to `"VPNserver"`; the actual C source correctly contains `"VPN server"`. Restored the raw `vpn_start_body` and `vpn_reapply_body` assertions to the source spelling, while retaining `"VPNserver"` only for the two checks against whitespace-compacted function bodies. This keeps listener authorization coverage and normalized execution ordering independently checked.
+- Exact parent VPN lifecycle #53080547267 log reached the process-presence tail and had no reported error at the last log read; query job status before classifying it. No production source changed. Local Python execution unavailable (no local checkout / DNS failure); exact-head Actions validate the checker correction.
+
 ## 2027-01-01 11:12:00 UTC+8 — Align VPN lifecycle checkers with transactional startup snapshot
 
 - Base `main`: `c29fc0388b9f0009974296b9bcc5f2103967a796`; resulting commit: THIS COMMIT. Exact parent VPN lifecycle run #53080383423 failed in `scripts/check_vpn_server_lifecycle.py:932` because the ordered startup/reapply/PPTP checks still required `vpn_server_read_type_status(&i_type)`. Updated those checks and the corresponding fail-closed phase labels to the shared transactional snapshot helper; the separate type-reader helper remains checked for its other consumers.
