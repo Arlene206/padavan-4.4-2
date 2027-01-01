@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/gpio-scan-cache-regression.yml"
       - "trunk/user/shared/src/gpioutils.c"
+      - "trunk/user/shared/src/gpioutils.h"
       - "trunk/user/shared/src/gpio_scan_cache_policy.h"
       - "trunk/user/shared/tests/gpio_scan_cache_policy.c"
       - "scripts/check_gpio_scan_cache.py"
@@ -13,6 +14,7 @@ on:
     paths:
       - ".github/workflows/gpio-scan-cache-regression.yml"
       - "trunk/user/shared/src/gpioutils.c"
+      - "trunk/user/shared/src/gpioutils.h"
       - "trunk/user/shared/src/gpio_scan_cache_policy.h"
       - "trunk/user/shared/tests/gpio_scan_cache_policy.c"
       - "scripts/check_gpio_scan_cache.py"

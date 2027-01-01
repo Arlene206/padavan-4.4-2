@@ -2,6 +2,8 @@
 #define __gpioutils_h_
 
 extern const char* led_to_name(int led);
+/* Returns 0 with a complete mask, or an errno-style discovery failure. */
+extern int search_gpio_led_status(int *mask);
 extern int search_gpio_led(void);
 extern int search_gpio_btn(void);
 

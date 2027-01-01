@@ -4166,9 +4166,12 @@ rc_led_control_one(int gpio_led, int flag)
 	const char *led_option = NULL;
 	int front_led_x = 1;
 	int front_led_all, led_front_t;
-	int status;
+	int found_leds, status;
 
-	if (!(search_gpio_led() & gpio_led))
+	status = search_gpio_led_status(&found_leds);
+	if (status != 0)
+		return status;
+	if (!(found_leds & gpio_led))
 		return 0;
 
 	switch (gpio_led) {

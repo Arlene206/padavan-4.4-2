@@ -19,6 +19,10 @@ on:
       - "trunk/user/rc/src/gpio_pins.h"
       - "trunk/user/rc/src/gpio_led_write_policy.h"
       - "trunk/user/rc/src/tests/gpio_led_write_policy.c"
+      - "trunk/user/shared/src/gpioutils.c"
+      - "trunk/user/shared/src/gpioutils.h"
+      - "trunk/user/shared/src/gpio_scan_cache_policy.h"
+      - "trunk/user/shared/tests/gpio_scan_cache_policy.c"
   pull_request:
     paths:
       - ".github/workflows/rc-led-nvram.yml"
@@ -35,6 +39,10 @@ on:
       - "trunk/user/rc/src/gpio_pins.h"
       - "trunk/user/rc/src/gpio_led_write_policy.h"
       - "trunk/user/rc/src/tests/gpio_led_write_policy.c"
+      - "trunk/user/shared/src/gpioutils.c"
+      - "trunk/user/shared/src/gpioutils.h"
+      - "trunk/user/shared/src/gpio_scan_cache_policy.h"
+      - "trunk/user/shared/tests/gpio_scan_cache_policy.c"
 
 permissions:
   contents: read
@@ -81,6 +89,10 @@ jobs:
           gpio_header = Path("trunk/user/rc/src/gpio_pins.h").read_text()
           gpio_policy = Path("trunk/user/rc/src/gpio_led_write_policy.h").read_text()
           gpio_test = Path("trunk/user/rc/src/tests/gpio_led_write_policy.c").read_text()
+          gpio_utils_source = Path("trunk/user/shared/src/gpioutils.c").read_text()
+          gpio_utils_header = Path("trunk/user/shared/src/gpioutils.h").read_text()
+          gpio_scan_policy = Path("trunk/user/shared/src/gpio_scan_cache_policy.h").read_text()
+          gpio_scan_test = Path("trunk/user/shared/tests/gpio_scan_cache_policy.c").read_text()
           wan_source = Path("trunk/user/rc/src/net_wan.c").read_text()
           detect_source = Path("trunk/user/rc/src/detect_link.c").read_text()
           detect_policy = Path("trunk/user/rc/src/detect_link_nvram_policy.h").read_text()
@@ -116,6 +128,19 @@ jobs:
                       if depth == 0:
                           return gpio_source[brace + 1:pos]
               raise AssertionError("unterminated GPIO function: " + signature)
+
+          def gpio_utils_function_body(signature):
+              start = gpio_utils_source.index(signature)
+              brace = gpio_utils_source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(gpio_utils_source)):
+                  if gpio_utils_source[pos] == "{":
+                      depth += 1
+                  elif gpio_utils_source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return gpio_utils_source[brace + 1:pos]
+              raise AssertionError("unterminated shared GPIO function: " + signature)
 
           def detect_function_body(signature):
               start = detect_source.index(signature)
@@ -163,8 +188,29 @@ jobs:
 
 
           control = function_body("rc_led_control_one(int gpio_led, int flag)")
+          scan_call = control.index("status = search_gpio_led_status(&found_leds)")
+          scan_error = control.index("if (status != 0)", scan_call)
+          scan_mask = control.index("if (!(found_leds & gpio_led))", scan_error)
+          assert scan_call < scan_error < scan_mask
+          assert "search_gpio_led(" not in control
+          led_status = gpio_utils_function_body("search_gpio_led_status(int *mask)")
+          assert "gpio_scan_cache_read_status(" in led_status
+          assert "errno = status;" in led_status and "errno = saved_errno;" in led_status
+          led_discovery = gpio_utils_function_body(
+              "gpio_scan_led_devices(void *context, int *discovered_mask)"
+          )
+          assert "opendir(leds_dir)" in led_discovery and "closedir(dp)" in led_discovery
+          assert "if (scan_status != 0)" in led_discovery
+          assert "extern int search_gpio_led_status(int *mask);" in gpio_utils_header
+          assert "gpio_scan_cache_read_status(" in gpio_scan_policy
+          for marker in ("test_checked_scan_returns_failure_and_retries",
+                         "test_checked_scan_caches_empty_success",
+                         "test_checked_scan_normalizes_negative_failure",
+                         "test_checked_scan_rejects_null_arguments"):
+              assert marker in gpio_scan_test
           gpio_write_call = control.index("status = gpio_led_set(gpio_led, flag)")
           gpio_write_check = control.index("if (status != 0)", gpio_write_call)
+          assert scan_mask < gpio_write_call
           assert gpio_write_call < gpio_write_check < control.index("return 0;", gpio_write_check)
           gpio_set = gpio_function_body("gpio_led_set(int led, int value)")
           assert "return gpio_led_write_status(" in gpio_set
