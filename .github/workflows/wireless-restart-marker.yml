@@ -185,7 +185,7 @@ jobs:
                   "restart_wifi_wl(int radio_on, int need_reload_conf)",
                   "stop_wifi_all_wl()",
                   "stop_wifi_all_rt()",
-                  "wireless_radio_restart_target_status(0, &rt_radio_on)",
+                  "mode_snapshot_status = wireless_restart_start_snapshot_status(",
                   "wireless_restart_restore_band_with_authenticator(1,radio_on,\"primary\")",
                   "wireless_restart_recover_after_stop_failure(0, rt_radio_on)",
                   "stop_8021x_wl()",
@@ -196,7 +196,7 @@ jobs:
                   "restart_wifi_rt(int radio_on, int need_reload_conf)",
                   "stop_wifi_all_rt()",
                   "stop_wifi_all_wl()",
-                  "wireless_radio_restart_target_status(1, &wl_radio_on)",
+                  "mode_snapshot_status = wireless_restart_start_snapshot_status(",
                   "wireless_restart_restore_band_with_authenticator(0,radio_on,\"primary\")",
                   "wireless_restart_recover_after_stop_failure(1, wl_radio_on)",
                   "stop_8021x_rt()",
@@ -206,7 +206,17 @@ jobs:
           ):
               function = body(signature)
               compact = "".join(function.split())
-              assert compact.index(target_read.replace(" ", "")) < compact.index(primary_stop.replace(" ", ""))
+              snapshot_call = "mode_snapshot_status=wireless_restart_start_snapshot_status("
+              assert snapshot_call in compact
+              assert "!!need_reload_conf" in compact
+              assert "wireless_radio_restart_target_status(" not in compact
+              if signature.startswith("restart_wifi_wl"):
+                  assert "&radio_on,&snapshot_rt_radio_on," in compact
+                  assert "rt_radio_on=snapshot_rt_radio_on;" in compact
+              else:
+                  assert "&snapshot_wl_radio_on,&radio_on," in compact
+                  assert "wl_radio_on=snapshot_wl_radio_on;" in compact
+              assert compact.index(snapshot_call) < compact.index(primary_stop.replace(" ", ""))
               assert primary_restore.replace(" ", "") in compact
               assert peer_restore.replace(" ", "") in compact
 

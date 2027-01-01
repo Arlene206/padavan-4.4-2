@@ -10,8 +10,21 @@ def read(relative):
 
 
 def function_body(source, signature):
-    start = source.index(signature)
-    brace = source.index("{", start)
+    start = 0
+    while True:
+        start = source.find(signature, start)
+        if start < 0:
+            raise AssertionError("missing function: " + signature)
+        signature_end = start + len(signature)
+        brace = source.find("{", signature_end)
+        search_end = brace if brace >= 0 else len(source)
+        semicolon = source.find(";", signature_end, search_end)
+        if semicolon >= 0:
+            start = signature_end
+            continue
+        if brace < 0:
+            raise AssertionError("missing function body: " + signature)
+        break
     depth = 0
     pos = brace
     state = "code"
