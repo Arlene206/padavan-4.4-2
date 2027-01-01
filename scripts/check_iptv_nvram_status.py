@@ -265,22 +265,30 @@ require('"239.0.0.0/9"' in policy_test and
         "single-digit CIDR prefixes within the valid range must remain accepted")
 
 
-# The IPTV ZeroConf client intentionally uses a distinct proc identity. Keep
-# that identity consistent across launch, rollback and full WAN teardown.
+# ZeroConf monitors must gracefully drain their synchronous callbacks before
+# full WAN teardown takes the IPTV lifecycle lock. Other WAN daemons remain in
+# the later, lock-protected inventory; do not conflate the two stop phases.
 wan_services_start = WAN_SOURCE.index("char* svcs_wan[] = {")
 wan_services_end = WAN_SOURCE.index("};", wan_services_start)
 wan_services = WAN_SOURCE[wan_services_start:wan_services_end]
-require('"zcip-viptv"' in wan_services and '"zcip"' in wan_services,
-        "full WAN stop inventory must stop both IPTV and broadband ZeroConf monitors")
+zcip_services_start = WAN_SOURCE.index("char* svcs_zcip[] = {")
+zcip_services_end = WAN_SOURCE.index("};", zcip_services_start)
+zcip_services = WAN_SOURCE[zcip_services_start:zcip_services_end]
+require('"zcip-viptv"' in zcip_services and '"zcip"' in zcip_services,
+        "full WAN stop must gracefully drain both IPTV and broadband ZeroConf monitors")
+require('"zcip-viptv"' not in wan_services and '"zcip"' not in wan_services,
+        "ZeroConf monitors must not be stopped again after taking the IPTV lock")
 wan_stop_start = WAN_SOURCE.index("stop_wan_locked(void)")
+zcip_stop_call = WAN_SOURCE.find("kill_services(svcs_zcip, 30, 0)", wan_stop_start)
+iptv_lock_call = WAN_SOURCE.find("iptv_proxy_lifecycle_lock_acquire()", wan_stop_start)
 wan_stop_call = WAN_SOURCE.find("kill_services(svcs_wan, 3, 1)", wan_stop_start)
-require(wan_stop_call >= 0,
-        "full WAN teardown must apply the service inventory that includes both ZeroConf monitors")
+require(0 <= zcip_stop_call < iptv_lock_call < wan_stop_call,
+        "ZeroConf callbacks must drain before the IPTV lock and remaining WAN daemon stop")
 
 dynamic_stop_start = WAN_SOURCE.index("wan_viptv_dynamic_stop_callback(void *opaque)")
 dynamic_stop_body = WAN_SOURCE[dynamic_stop_start:dynamic_stop_start + 500]
-require('"zcip-viptv"' in dynamic_stop_body and "kill_services(services, 3, 1)" in dynamic_stop_body,
-        "IPTV ZeroConf rollback must stop the renamed IPTV monitor")
+require('"zcip-viptv"' in dynamic_stop_body and "kill_services(services, 30, 0)" in dynamic_stop_body,
+        "IPTV ZeroConf rollback must drain callbacks without force-killing the monitor")
 
 zcip_start_start = WAN_SOURCE.index("int start_zcip_viptv(char *man_ifname)")
 zcip_start_body = WAN_SOURCE[zcip_start_start:zcip_start_start + 400]

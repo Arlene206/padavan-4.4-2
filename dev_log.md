@@ -1,3 +1,12 @@
+## 2027-01-02 — Align ZeroConf lifecycle source contracts with graceful pre-lock drain
+
+- Beijing time: 2027-01-02 03:52 (UTC+8).
+- Base SHA: `bb03e3faaa57b197a7aaf6850313fa8ffac597df`; resulting commit: THIS COMMIT (two stale checker contracts plus handoff; no further production source changes).
+- WAN DHCP callback run #53190462992 on `bb03e3f` compiled and ran the new GNU89/ASan/UBSan ZeroConf shutdown regression successfully, and `scripts/check_wan_zcip_lifecycle.py` passed. It then failed at `scripts/check_iptv_nvram_status.py`, whose old contract required both ZeroConf processes inside `svcs_wan[]` and a force-kill stop. WAN teardown run #53190463172 failed at its embedded equivalent assertion; the preceding DHCP release and LAN IPv6/bridge IPv6 tests passed.
+- Updated both contracts to require the two process identities in the separate `svcs_zcip[]` list, a bounded non-forced stop before the IPTV lifecycle lock, exclusion from the later `svcs_wan[]` list, and the dynamic IPTV rollback's non-forced stop. Existing proxy lock/identity stop ordering and remaining WAN daemon stop ordering are preserved.
+- Exact-head validation of THIS COMMIT is required for both WAN DHCP callback and WAN teardown workflows. Current production firmware build and physical-router L4 remain unverified; no local checkout build is available.
+- Next: check both exact-head Actions, then recheck the pending process-lifecycle, storage-hotplug and DBDC jobs from parent `bb03e3f`; continue a distinct caller-backed lifecycle defect.
+
 ## 2027-01-02 — Close manual wireless PID 1 dispatch verification
 
 - Base SHA: `c3e70006baf629a0c7cedc05fd7b74809bea4ce3`; resulting commit: `879d64e403638632c0129e06e14b90741bff732d` (wireless workflow source-contract correction).

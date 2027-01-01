@@ -174,8 +174,12 @@ jobs:
 
           stop = function_body(source, "stop_wan_locked(void)")
           wan_daemons = stop.split("char* svcs_wan[]", 1)[1].split("};", 1)[0]
+          zcip_daemons = stop.split("char* svcs_zcip[]", 1)[1].split("};", 1)[0]
           for daemon in ("zcip-viptv", "zcip"):
-              assert f'"{daemon}"' in wan_daemons, f"WAN teardown omits {daemon}"
+              assert f'"{daemon}"' in zcip_daemons, f"WAN teardown omits graceful {daemon} stop"
+              assert f'"{daemon}"' not in wan_daemons, (
+                  f"{daemon} must not be stopped again after the IPTV lifecycle lock"
+              )
           # IPTV proxies are stopped through their shared lifecycle lock and
           # identity-checked adapter, not the raw WAN daemon name-wide kill.
           stop_compact = "".join(stop.split())
@@ -217,8 +221,11 @@ jobs:
               'kill_services_with_pidfiles_argv2(NULL,viptv_udhcpc_pidfiles,"udhcpc",viptv_ifname,0,30,0)',
               dhcp_stop_wan,
           )
+          zcip_drain = stop_compact.index(
+              "kill_services(svcs_zcip,30,0)", dhcp_stop_viptv
+          )
           iptv_acquire = stop_compact.index(
-              "iptv_proxy_lifecycle_lock_acquire()", dhcp_stop_viptv
+              "iptv_proxy_lifecycle_lock_acquire()", zcip_drain
           )
           iptv_stop = stop_compact.index(
               "stop_iptv_proxies_locked_for_wan_teardown()", iptv_acquire
@@ -238,7 +245,7 @@ jobs:
           )
           assert (
               dhcp_signal_wan < dhcp_signal_viptv < dhcp_grace <
-              dhcp_stop_wan < dhcp_stop_viptv < iptv_acquire < iptv_stop
+              dhcp_stop_wan < dhcp_stop_viptv < zcip_drain < iptv_acquire < iptv_stop
           )
           assert "signal_services_with_pidfiles(" not in stop_compact
           assert "kill_services_with_pidfiles(" not in stop_compact

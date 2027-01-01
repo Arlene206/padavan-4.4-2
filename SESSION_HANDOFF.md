@@ -2,35 +2,35 @@
 
 ## Current repository state
 
-- Live `main`: `879d64e403638632c0129e06e14b90741bff732d` (parent `c3e70006baf629a0c7cedc05fd7b74809bea4ce3`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not write to it.
-- The production source tree at `879d64e` is identical to the production tree at `2f1e7eecdf46186d52ec8be9311c4bd42f919b64`: the compare from `2f1e7e` to `879d64e` contains only workflow, checker, roadmap, handoff and dev-log changes; no production C source changed. The four `notify_rc.h` changes in `2f1e7e` only add token-separating spaces to event macro definitions.
-- L3 evidence: exact production-source SHA `2f1e7e` passed XY-C1 Build, TRX verification and artifact upload in run #53185931321. Artifact #18419853368, 13,099,245 bytes. Exact-head `879d64e` run #53187013720 succeeded as a host-only validation because no firmware production input changed; Build/TRX/artifact steps were skipped. The older full-build result applies because the production source tree is unchanged, but do not claim an artifact produced for `879d64e`. Physical-router L4 is NOT VERIFIED.
-- Exact `879d64e` Actions: Wireless radio state #53187013703 PASS (including all manual radio/guest dispatch contracts); AI handoff docs #53187013780 PASS; workflow file-size guard #53187013705 PASS; HTTPD security #53187013745 PASS; XY-C1 host-only #53187013720 SUCCESS. No failing exact-head run was observed.
-- Parent `c3e7000` results: WAN DHCP callback #53186862598 PASS; NVRAM transaction audit #53186862543 PASS; process inventory #53186862092 PASS; runtime NVRAM reset #53186862147 PASS; LAN bridge/wireless wait #53186862483 PASS; manual LAN resolver route #53186862073 PASS; WAN route #53186862139 PASS; DNSMasq #53186862556 PASS; Firewall Startup #53186862617 PASS; Samba share #53186862535 PASS; the remaining listed core regressions also passed. Wireless #53186862458 failed only at the stale GPIO callback source assertion, corrected on `879d64e`. DBDC builds #53186862417 completed successfully for both JCG-836PRO and JCG-Q10Pro. XY-C1 #53186862541 was still in progress at the last poll; recheck only if it matters to the current task.
-- MiniDLNA notification-header dependency was added to its push/PR filters in `e0db48ee0ead74bbc328b079bd32bff5f8da3ce3`; MiniDLNA configuration snapshot run #53186344385 PASS on that exact workflow-change SHA.
-- A stricter AP gateway cleanup experiment in `97b25d3` was fully reverted by `c3e7000`: legacy cleanup deliberately accepts historical abbreviated IPv4 route strings so older persisted routes remain removable. Do not reintroduce that gate without a compatibility-preserving design. Dedicated LAN route-failure and bridge/wireless checks passed on `c3e7000`.
-- No local checkout/toolchain or physical router is available. GitHub-hosted tests and Actions are the available verification surface; never claim local compilation or L4 hardware testing.
+- Live `main` at this handoff: `bb03e3faaa57b197a7aaf6850313fa8ffac597df` (parent `dc6ca7b73468a6d998eeb7977ed960067afce6c7`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- The prior manual wireless PID 1 dispatch slice was completed at `879d64e403638632c0129e06e14b90741bff732d`; its exact Wireless radio-state workflow #53187013703 PASS. Earlier production firmware build proof remains XY-C1 run #53185931321 on source SHA `2f1e7eecdf46186d52ec8be9311c4bd42f919b64`, artifact #18419853368 (13,099,245 bytes). Do not claim a firmware artifact for later commits.
+- Current source commit `bb03e3f` changes BusyBox `zcip` shutdown and WAN teardown ordering. Its exact WAN DHCP callback run #53190462992 failed only in the pre-existing `scripts/check_iptv_nvram_status.py` source contract, which still required ZeroConf names inside the later `svcs_wan[]` list and expected forced `kill_services(...,3,1)`. The new design deliberately moves both monitors into `svcs_zcip[]`, drains them using `kill_services(svcs_zcip,30,0)` before taking the IPTV lifecycle lock, and keeps other daemons in `svcs_wan[]`. The new GNU89/ASan/UBSan callback-drain regression and `check_wan_zcip_lifecycle.py` both PASS in that failed run.
+- Exact WAN teardown run #53190463172 on `bb03e3f` also failed at its embedded workflow assertion requiring both ZeroConf names in `svcs_wan[]`; preceding DHCP release, LAN IPv6 and bridge IPv6 policy tests passed. This commit updates both stale source contracts to validate the pre-lock graceful drain and post-lock non-ZeroConf inventory.
+- The process-lifecycle run #53190462629 and storage-hotplug #53190463175 were still in progress at last poll; DBDC builds #53190463028 were also in progress. Recheck exact SHA results after this correction. WAN interface inventory run #53190462945 passed.
+- No local checkout/toolchain or physical router is available. The GitHub-hosted regression ran successfully for the new C test and source checker; no production BusyBox firmware build or physical L4 validation is established.
 
 ## Active task
 
-### Manual wireless controls are serialized through PID 1
+### Drain ZeroConf callback children before WAN teardown
 
-- The production implementation routes radio power, radio enable and guest-enable controls from the short-lived `rc` applets and all six GPIO button callbacks through named `notify_rc_status()` events. PID 1 executes the checked operations and merges the result into its notification status. The old direct per-process driver restart/bridge mutation path is removed from those entry points.
-- `2f1e7e` fixed four malformed macro separators; `4b2df87` aligned the guest-isolation checker with the queued guest aliases; `7d0e041` aligned the CLI operation/status checker; `879d64e` aligned the six GPIO callback checker. The latest exact wireless run #53187013703 passed. The corresponding contracts cover all 18 manual event definitions, 14 CLI aliases and six GPIO callback mappings.
-- The next implementation slice is a caller-backed WAN DHCP/ZeroConf callback generation review, starting at `wan_interface_callback_status()`, `udhcpc_bound()`, `udhcpc_renew()` and `wan_dhcp_renew_state_snapshot()`. Determine whether a WAN configuration change between identity verification and lease-state snapshot can still allow a stale callback to mutate the active interface or NVRAM. Reproduce the interleaving with a deterministic policy/host regression before changing production code; do not presume a race from the separate helper calls alone.
+- BusyBox `zcip` runs synchronous rc-script callbacks using `spawn_and_wait()`. A generic SIGTERM to the monitor alone could otherwise leave a callback child alive while WAN teardown proceeds.
+- The source change in `bb03e3f` installs a SIGTERM latch and nonblocking, close-on-exec self-pipe; the monitor polls that pipe and checks the stop request after callbacks, allowing `spawn_and_wait()` to reap an in-flight callback before monitor exit.
+- `stop_wan_locked()` now drains both `zcip-viptv` and `zcip` non-forcibly before acquiring the IPTV lifecycle lock. On timeout/error, teardown fails closed and resumes Internet detection. The later daemon list excludes both monitor names. The IPTV dynamic rollback callback also uses a bounded non-forced stop.
+- The signal/callback child ordering regression is `trunk/user/busybox/busybox-1.24.x/networking/tests/zcip_shutdown_policy.c`; the source contract is `scripts/check_wan_zcip_lifecycle.py`. Both passed in run #53190462992. The monitor's existing `spawn_and_wait(argv + 1)` semantics are retained.
+- Separate WAN identity-to-lease snapshot review did not establish a concrete stale-callback generation race: stop/restart drains the matching udhcpc callback before later WAN variable reset/reselection. Do not invent a production race without deterministic reproduction.
 
 ## Verification boundary
 
-- The exact current wireless checker and its full workflow PASS on `879d64e` (#53187013703). MiniDLNA header-trigger coverage PASS on `e0db48e` (#53186344385).
-- The full XY-C1 Build/TRX/artifact proof is run #53185931321 on production source SHA `2f1e7e`, artifact #18419853368. Current `879d64e` adds no production source changes relative to that source tree. The `879d64e` XY-C1 run #53187013720 was host-only and did not produce a new firmware artifact.
-- WAN DHCP callback failure #53186563545 from the older, reverted `97b25d3` attempt is superseded: the corresponding callback regression passed on `c3e7000` in #53186862598. Do not keep triaging the obsolete failure.
-- No physical router L4 test has been performed. Keep the frozen backup unchanged.
+- The new ZCIP host regression compiled with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan and ran PASS in WAN callback job #164714405413 (run #53190462992). `scripts/check_wan_zcip_lifecycle.py` also PASS.
+- The same run failed later at `scripts/check_iptv_nvram_status.py` because its old daemon inventory/forced-kill expectations had not been updated; no ZCIP regression failure occurred.
+- WAN teardown run #53190463172 failed at the old embedded `svcs_wan[]` assertion. Exact corrective SHA must be checked in WAN DHCP and WAN teardown workflows.
+- Current production firmware build, XY-C1/TRX packaging and physical-router L4 are NOT VERIFIED for `bb03e3f`.
 
 ## Exact first action for the next GPT
 
-1. Read the current live `main` ref once and inspect only Actions relevant to the active callback slice; the last known head is `879d64e403638632c0129e06e14b90741bff732d`.
-2. Trace `wan_interface_callback_status()` through `udhcpc_bound()` and `udhcpc_renew()`, including the lease snapshot and the transaction boundaries. Establish whether a stale callback can pass the identity gate and still apply/publish lease state from a later WAN configuration generation.
-3. If a concrete interleaving is proven, add a deterministic regression, implement the smallest safe source fix, run focused host/Actions tests, atomically commit one complete tree and check the exact commit SHA. If not proven, record the negative result and move to another independent P1 caller.
+1. Check the exact-head WAN DHCP callback and WAN teardown Actions for the checker correction commit. Confirm the new graceful pre-lock ZeroConf drain, updated IPTV inventory contract, and teardown order all PASS.
+2. Recheck process-lifecycle #53190462629, storage-hotplug #53190463175 and DBDC builds #53190463028 for their exact `bb03e3f` outcomes; diagnose any FAIL from full job logs.
+3. Continue a distinct caller-backed service-lifecycle or network-state defect after reviewing all ZeroConf stop callers and verifying no stale source contract remains.
 
 ## Mandatory handoff checkpoint
 
