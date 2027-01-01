@@ -64,14 +64,6 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
         f"{name} publishes the final lease/route/MTU result after applying the lease",
     )
     overlap = re.search(
-        r"overlaps_lan\\s*=\\s*is_same_subnet2\\s*\\([^;]*?\\)\\s*;\\s*"
-        r"previous_overlaps_lan\\s*=\\s*-1\\s*;\\s*"
-        r"if\\s*\\(\\s*dhcp_lease_ipv4_host_is_valid\\s*"
-        r"\\(\\s*old_ip\\s*,\\s*old_mask\\s*\\)\\s*&&\\s*"
-        r"dhcp_lease_ipv4_host_is_valid\\s*"
-        r"\\(\\s*lan_ip\\s*,\\s*lan_nm\\s*\\)\\s*\\)\\s*"
-        r"\\{\\s*previous_overlaps_lan\\s*=\\s*is_same_subnet2\\s*"
-        r"\\([^;]*?\\)\\s*;\\s*\\}\\s*"
         r"if\\s*\\(\\s*dhcp_wan_bound_overlap_is_rejected_renewal\\s*"
         r"\\(\\s*overlaps_lan\\s*,\\s*is_renew_mode\\s*,\\s*"
         r"previous_overlaps_lan\\s*\\)\\s*\\)\\s*"
@@ -85,10 +77,24 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
             "retry remains pending" in overlap.group("preserve"),
             f"{name} rejects overlapping RENEW only while the previous address is proven safe")
     overlap_compact = "".join(body.split())
+    overlap_assignment = overlap_compact.find("overlaps_lan=is_same_subnet2(")
+    unknown_assignment = overlap_compact.find("previous_overlaps_lan=-1;", overlap_assignment)
+    previous_guard = overlap_compact.find(
+        "if(dhcp_lease_ipv4_host_is_valid(old_ip,old_mask)&&dhcp_lease_ipv4_host_is_valid(lan_ip,lan_nm))",
+        unknown_assignment,
+    )
+    previous_compare = overlap_compact.find(
+        "previous_overlaps_lan=is_same_subnet2(old_ip,lan_ip,old_mask,lan_nm);",
+        previous_guard,
+    )
+    policy_gate = overlap_compact.find(
+        "if(dhcp_wan_bound_overlap_is_rejected_renewal(overlaps_lan,is_renew_mode,previous_overlaps_lan)){",
+        previous_compare,
+    )
     require(
-        "previous_overlaps_lan=-1;" in overlap_compact and
-        "if(dhcp_lease_ipv4_host_is_valid(old_ip,old_mask)&&dhcp_lease_ipv4_host_is_valid(lan_ip,lan_nm))" in overlap_compact and
-        "previous_overlaps_lan=is_same_subnet2(old_ip,lan_ip,old_mask,lan_nm);" in overlap_compact,
+        overlap_assignment >= 0 and
+        overlap_assignment < unknown_assignment < previous_guard < previous_compare < policy_gate and
+        "previous_overlaps_lan==0" in TRANSITION_POLICY.replace(" ", ""),
         f"{name} treats missing or malformed previous lease metadata as unknown, not safe",
     )
     for operation in (
