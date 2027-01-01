@@ -4574,13 +4574,15 @@ struct lan_dhcp_runtime_snapshot {
 	char previous_netmask[16];
 	char previous_domain[256];
 	char previous_gateway[16];
+	char route_mode[32];
+	char dhcp_enabled[32];
 };
 
 static int
 lan_dhcp_runtime_snapshot_copy(struct lan_dhcp_runtime_snapshot *snapshot)
 {
 	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[9];
+	struct rc_wan_nvram_snapshot_field fields[11];
 
 	if (!snapshot) {
 		errno = EINVAL;
@@ -4614,9 +4616,15 @@ lan_dhcp_runtime_snapshot_copy(struct lan_dhcp_runtime_snapshot *snapshot)
 	fields[8].param_name = "lan_gateway_t";
 	fields[8].destination = snapshot->previous_gateway;
 	fields[8].destination_size = sizeof(snapshot->previous_gateway);
+	fields[9].param_name = "wan_route_x";
+	fields[9].destination = snapshot->route_mode;
+	fields[9].destination_size = sizeof(snapshot->route_mode);
+	fields[10].param_name = "dhcp_enable_x";
+	fields[10].destination = snapshot->dhcp_enabled;
+	fields[10].destination_size = sizeof(snapshot->dhcp_enabled);
 
 	return rc_wan_nvram_copy_snapshot(
-		fields, 9, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
+		fields, 11, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
 		lan_dhcp_snapshot_end, &transaction);
 }
 
@@ -4627,39 +4635,17 @@ update_lan_status(int is_auto)
 	struct lan_dhcp_runtime_snapshot snapshot;
 	struct dhcp_lease_nvram_value values[LAN_DHCP_STATUS_METADATA_COUNT];
 	const char *gateway;
-	int is_ap_mode, dhcpd_enabled = 0, ap_mode_status;
-	int dhcpd_read_status = 0;
-	int status, rollback_status = 0;
+	int is_ap_mode, snapshot_ap_mode = 0, dhcpd_enabled = 0;
+	int mode_status, status, rollback_status = 0;
 
 	if (is_auto)
 		return 0;
 
-	ap_mode_status = get_ap_mode_status(&is_ap_mode);
-	if (ap_mode_status != 0) {
-		logmessage(LOGNAME,
-			   "LAN status update aborted because AP/router mode cannot be verified (status=%d)",
-			   ap_mode_status);
-		rc_service_lifecycle_restore_errno(ap_mode_status);
-		return ap_mode_status;
-	}
 	/*
-	 * Runtime gateway metadata depends on whether the router is currently
-	 * serving DHCP. The legacy boolean wrapper maps an NVRAM read error to
-	 * "disabled", which can overwrite a live DHCP gateway with the static LAN
-	 * address. Keep UNKNOWN distinct and abort before taking/publishing state.
+	 * Mode, DHCP enablement and the LAN gateway inputs must describe one
+	 * NVRAM generation. Separate reads here could select a gateway using an
+	 * obsolete AP/router or DHCP-enabled state during a concurrent UI update.
 	 */
-	if (!is_ap_mode) {
-		dhcpd_read_status = is_dhcpd_enabled_status(0, &dhcpd_enabled);
-		if (dhcpd_read_status != 0) {
-			errno = dhcpd_read_status;
-			logmessage(LOGNAME,
-				   "LAN status update aborted because DHCP server state cannot be read (status=%d)",
-				   dhcpd_read_status);
-			rc_service_lifecycle_restore_errno(dhcpd_read_status);
-			return dhcpd_read_status;
-		}
-	}
-
 	status = lan_dhcp_runtime_snapshot_copy(&snapshot);
 	if (status != 0) {
 		logmessage(LOGNAME,
@@ -4679,8 +4665,22 @@ update_lan_status(int is_auto)
 		return EINVAL;
 	}
 
+	mode_status = rc_ap_mode_read_status(
+		1, 0, snapshot.route_mode, &snapshot_ap_mode);
+	status = lan_dhcp_runtime_mode_resolve(
+		mode_status, snapshot_ap_mode, snapshot.dhcp_enabled,
+		&is_ap_mode, &dhcpd_enabled);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "LAN status update cannot resolve mode/DHCP state from coherent NVRAM snapshot (status=%d)",
+			   status);
+		rc_service_lifecycle_restore_errno(status);
+		return status;
+	}
+
 	status = lan_dhcp_runtime_gateway_resolve(
-		is_ap_mode, dhcpd_read_status, dhcpd_enabled,
+		is_ap_mode, 0, dhcpd_enabled,
 		snapshot.ap_gateway, snapshot.dhcp_gateway,
 		snapshot.static_address, &gateway);
 	if (status != 0) {

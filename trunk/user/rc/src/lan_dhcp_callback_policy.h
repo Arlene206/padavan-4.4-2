@@ -448,6 +448,35 @@ lan_dhcp_hosts_refresh_ap_mode_resolve(int mode_status, int is_ap_mode,
  * on router mode, propagate an unknown selector without selecting static data.
  */
 /*
+ * Resolve AP/router mode and the router DHCP selector from the same bounded
+ * NVRAM snapshot as the LAN address/gateway tuple. The DHCP flag deliberately
+ * matches nvram_match(key, "1"): only the exact string "1" enables it.
+ */
+static inline int
+lan_dhcp_runtime_mode_resolve(int mode_read_status, int mode_value,
+                              const char *dhcp_enabled_value,
+                              int *is_ap_mode, int *dhcpd_enabled)
+{
+	if (!is_ap_mode || !dhcpd_enabled)
+		return EINVAL;
+	*is_ap_mode = 0;
+	*dhcpd_enabled = 0;
+	if (mode_read_status != 0)
+		return mode_read_status;
+	if (mode_value != 0 && mode_value != 1)
+		return EINVAL;
+
+	*is_ap_mode = mode_value;
+	if (mode_value)
+		return 0;
+	if (!dhcp_enabled_value)
+		return EINVAL;
+
+	*dhcpd_enabled = strcmp(dhcp_enabled_value, "1") == 0;
+	return 0;
+}
+
+/*
  * Runtime metadata is consumed by route/readiness decisions as well as the
  * callback itself. Empty and 0.0.0.0 mean "no configured next hop"; any
  * supplied address must be canonical usable unicast, not an inet_aton alias

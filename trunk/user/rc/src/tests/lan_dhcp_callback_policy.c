@@ -670,6 +670,49 @@ test_deconfig_resolver_waits_for_static_gateway_route(void)
 
 
 static void
+test_runtime_gateway_mode_uses_coherent_snapshot(void)
+{
+	int is_ap_mode = -1;
+	int dhcpd_enabled = -1;
+
+	/* Router DHCP enablement uses the same exact-value match as DNSMasq. */
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 0, "1", &is_ap_mode, &dhcpd_enabled) == 0);
+	assert(is_ap_mode == 0 && dhcpd_enabled == 1);
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 0, "0", &is_ap_mode, &dhcpd_enabled) == 0);
+	assert(is_ap_mode == 0 && dhcpd_enabled == 0);
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 0, "", &is_ap_mode, &dhcpd_enabled) == 0);
+	assert(is_ap_mode == 0 && dhcpd_enabled == 0);
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 0, "true", &is_ap_mode, &dhcpd_enabled) == 0);
+	assert(is_ap_mode == 0 && dhcpd_enabled == 0);
+
+	/* AP mode uses its independent LAN gateway and needs no router selector. */
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 1, NULL, &is_ap_mode, &dhcpd_enabled) == 0);
+	assert(is_ap_mode == 1 && dhcpd_enabled == 0);
+
+	/* Failed or invalid mode resolution must not publish a partial decision. */
+	is_ap_mode = -1;
+	dhcpd_enabled = -1;
+	assert(lan_dhcp_runtime_mode_resolve(
+		EACCES, 0, "1", &is_ap_mode, &dhcpd_enabled) == EACCES);
+	assert(is_ap_mode == 0 && dhcpd_enabled == 0);
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 2, "1", &is_ap_mode, &dhcpd_enabled) == EINVAL);
+	assert(is_ap_mode == 0 && dhcpd_enabled == 0);
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 0, NULL, &is_ap_mode, &dhcpd_enabled) == EINVAL);
+	assert(is_ap_mode == 0 && dhcpd_enabled == 0);
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 0, "1", NULL, &dhcpd_enabled) == EINVAL);
+	assert(lan_dhcp_runtime_mode_resolve(
+		0, 1, NULL, &is_ap_mode, NULL) == EINVAL);
+}
+
+static void
 test_runtime_gateway_selection_preserves_unknown_dhcp_state(void)
 {
 	const char *gateway = "stale";
@@ -862,6 +905,7 @@ main(void)
 	test_ap_lan_protocol_mode_read_failure_fails_closed();
 	test_host_refresh_treats_unknown_mode_as_ap();
 	test_runtime_metadata_refresh_prepares_atomic_four_key_tuple();
+	test_runtime_gateway_mode_uses_coherent_snapshot();
 	test_runtime_gateway_selection_preserves_unknown_dhcp_state();
 	test_successful_lease_commit_ignores_ancillary_refresh_failure();
 	test_watchdog_and_monitor_notification_failures_are_ancillary();

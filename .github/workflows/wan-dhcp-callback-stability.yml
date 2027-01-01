@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "scripts/check_lan_dhcp_deconfig.py"
+      - "scripts/check_lan_runtime_snapshot.py"
       - "scripts/check_wan_ifname_bounds.py"
       - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/tests/wan_ifname_policy.c"
@@ -128,6 +129,7 @@ on:
   pull_request:
     paths:
       - "scripts/check_lan_dhcp_deconfig.py"
+      - "scripts/check_lan_runtime_snapshot.py"
       - "scripts/check_wan_ifname_bounds.py"
       - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/tests/wan_ifname_policy.c"
@@ -2753,3 +2755,6 @@ jobs:
 
           print("WAN DHCP callback ordering, rollback, IPTV LAN subnet snapshot and static-interface failure contracts: PASS")
           PY
+
+      - name: Verify LAN runtime gateway selectors share one NVRAM generation
+        run: python3 scripts/check_lan_runtime_snapshot.py
