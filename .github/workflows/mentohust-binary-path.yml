@@ -1,0 +1,38 @@
+name: MentoHUST executable path regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/mentohust-binary-path.yml"
+      - "scripts/check_mentohust_binary_path.py"
+      - "scripts/tests/legacy_wrapper_pidfile_safety.sh"
+      - "trunk/user/scripts/tests/auth_client_nvram_read_failure.sh"
+      - "trunk/user/mentohust/Makefile"
+      - "trunk/user/mentohust/scripts/mentohust.sh"
+      - "trunk/user/mentohust/tests/mentohust_restart_preflight.sh"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mentohust-binary-path-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  binary-path-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check MentoHUST shell syntax
+        run: sh -n trunk/user/mentohust/scripts/mentohust.sh
+      - name: Check MentoHUST restart regression syntax
+        run: sh -n trunk/user/mentohust/tests/mentohust_restart_preflight.sh
+      - name: Exercise MentoHUST restart preflight
+        run: sh trunk/user/mentohust/tests/mentohust_restart_preflight.sh
+      - name: Verify installed executable path and process identity
+        run: python3 scripts/check_mentohust_binary_path.py

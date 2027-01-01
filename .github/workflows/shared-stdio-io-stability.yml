@@ -1,0 +1,87 @@
+name: Shared stdio bounded-I/O stability
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/shared/src/shutils_stdio_request_policy.h"
+      - "trunk/user/shared/src/tests/shutils_stdio_request_policy.c"
+      - "trunk/user/shared/src/process_io_retry_policy.h"
+      - "trunk/user/shared/src/shutils_stdio_retry_policy.h"
+      - "trunk/user/shared/src/text_file_compare_policy.h"
+      - "trunk/user/shared/src/tests/text_file_compare_policy.c"
+      - "trunk/user/shared/src/shutils_fd2str_policy.h"
+      - "trunk/user/shared/src/tests/shutils_fd2str_policy.c"
+      - "trunk/user/shared/src/shutils_chomp_policy.h"
+      - "trunk/user/shared/src/tests/shutils_chomp_policy.c"
+      - "trunk/user/shared/src/shutils.h"
+      - "trunk/user/shared/src/tests/shutils_stdio_retry_policy.c"
+      - "scripts/check_shutils_io_retry.py"
+      - ".github/workflows/shared-stdio-io-stability.yml"
+  pull_request:
+    paths:
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/shared/src/shutils_stdio_request_policy.h"
+      - "trunk/user/shared/src/tests/shutils_stdio_request_policy.c"
+      - "trunk/user/shared/src/process_io_retry_policy.h"
+      - "trunk/user/shared/src/shutils_stdio_retry_policy.h"
+      - "trunk/user/shared/src/text_file_compare_policy.h"
+      - "trunk/user/shared/src/tests/text_file_compare_policy.c"
+      - "trunk/user/shared/src/shutils_fd2str_policy.h"
+      - "trunk/user/shared/src/tests/shutils_fd2str_policy.c"
+      - "trunk/user/shared/src/shutils_chomp_policy.h"
+      - "trunk/user/shared/src/tests/shutils_chomp_policy.c"
+      - "trunk/user/shared/src/shutils.h"
+      - "trunk/user/shared/src/tests/shutils_stdio_retry_policy.c"
+      - "scripts/check_shutils_io_retry.py"
+      - ".github/workflows/shared-stdio-io-stability.yml"
+
+jobs:
+  shared-stdio-io:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run retry-progress regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/shutils_stdio_retry_policy.c \
+            -o /tmp/shutils-stdio-retry-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/shutils-stdio-retry-policy
+      - name: Compile and run text-file comparison read-error regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/text_file_compare_policy.c \
+            -o /tmp/text-file-compare-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/text-file-compare-policy
+      - name: Compile and run fd2str short-read continuation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/shutils_fd2str_policy.c \
+            -o /tmp/shutils-fd2str-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/shutils-fd2str-policy
+      - name: Compile and run shared chomp boundary regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/shutils_chomp_policy.c \
+            -o /tmp/shutils-chomp-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/shutils-chomp-policy
+      - name: Compile and run shared stdio request-boundary regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/shutils_stdio_request_policy.c \
+            -o "$RUNNER_TEMP/shutils_stdio_request_policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/shutils_stdio_request_policy"
+      - name: Verify bounded shared stdio integration
+        run: python3 scripts/check_shutils_io_retry.py

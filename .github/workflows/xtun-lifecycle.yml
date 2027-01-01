@@ -1,0 +1,30 @@
+name: xTun lifecycle and rollback regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/xtun-lifecycle.yml"
+      - "trunk/user/xTun/xTun.sh"
+      - "trunk/user/xTun/tests/lifecycle.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/xtun-lifecycle.yml"
+      - "trunk/user/xTun/xTun.sh"
+      - "trunk/user/xTun/tests/lifecycle.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  xtun-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check POSIX shell syntax
+        run: |
+          sh -n trunk/user/xTun/xTun.sh
+          sh -n trunk/user/xTun/tests/lifecycle.sh
+      - name: Test startup failure propagation and rollback
+        run: sh trunk/user/xTun/tests/lifecycle.sh

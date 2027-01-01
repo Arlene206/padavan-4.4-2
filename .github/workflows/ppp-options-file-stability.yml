@@ -1,0 +1,137 @@
+name: PPP options file stability
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ppp-options-file-stability.yml"
+      - "trunk/user/rc/src/ppp_options_file.h"
+      - "trunk/user/rc/src/tests/ppp_options_file.c"
+      - "trunk/user/rc/src/vpn_client.c"
+      - "trunk/user/rc/src/vpn_server.c"
+      - "trunk/user/rc/src/usb_modem.c"
+      - "trunk/user/rc/src/net_ppp.c"
+  pull_request:
+    paths:
+      - ".github/workflows/ppp-options-file-stability.yml"
+      - "trunk/user/rc/src/ppp_options_file.h"
+      - "trunk/user/rc/src/tests/ppp_options_file.c"
+      - "trunk/user/rc/src/vpn_client.c"
+      - "trunk/user/rc/src/vpn_server.c"
+      - "trunk/user/rc/src/usb_modem.c"
+      - "trunk/user/rc/src/net_ppp.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ppp-options-file-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run PPP options cleanup regressions
+        run: |
+          cc -D_GNU_SOURCE -std=gnu99 -Wall -Wextra -Werror \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/ppp_options_file.c \
+            -o /tmp/ppp-options-file-test
+          /tmp/ppp-options-file-test
+      - name: Verify production callers retain cleanup ownership
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path(".")
+          header = (root / "trunk/user/rc/src/ppp_options_file.h").read_text()
+          client = (root / "trunk/user/rc/src/vpn_client.c").read_text()
+          server = (root / "trunk/user/rc/src/vpn_server.c").read_text()
+          modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()
+          net_ppp = (root / "trunk/user/rc/src/net_ppp.c").read_text()
+          test = (root / "trunk/user/rc/src/tests/ppp_options_file.c").read_text()
+          pidfile_header = (root / "trunk/user/shared/src/process_pidfile.h").read_text()
+          pidfile_source = (root / "trunk/user/shared/src/process_pidfile.c").read_text()
+          pidfile_test = (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+
+          assert "PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES" in header
+          assert "ppp_options_file_remove_with" in header
+          assert "unlink_fn(path)" in header
+          assert "ppp_options_file_abort_close" in header
+          finish = header[header.index("ppp_options_file_finish("):]
+          assert "ppp_options_file_remove(path)" in finish
+          for path in ("vpnc_opt",):
+              assert "ppp_options_file_remove(%s)" % path in client
+          for path in ("vpns_opt", "vpns_cfg", "vpns_sec"):
+              assert "ppp_options_file_remove(%s)" % path in server
+          assert "ppp_options_file_remove(call_path)" in modem
+          assert "PPP options cleanup remains pending at '%s'" in client
+          assert "PPP VPN options cleanup remains pending at '%s'" in server
+          assert "PPTP configuration cleanup remains pending at '%s'" in server
+          assert "CHAP secrets cleanup remains pending at '%s'" in server
+          assert "USB modem PPP peer cleanup remains pending at '%s'" in modem
+          assert "ppp_options_test_unlink_eacces_failures = 1U" in test
+          net_ppp_compact = "".join(net_ppp.split())
+          start_identity = net_ppp[
+              net_ppp.index("ppp_wan_pppd_start_identity(void *context"):
+              net_ppp.index("ppp_wan_pppd_start_wait(", net_ppp.index("ppp_wan_pppd_start_identity(void *context"))
+          ]
+          rollback_stop = net_ppp[
+              net_ppp.index("ppp_wan_pppd_start_rollback_stop(void *context"):
+              net_ppp.index("ppp_wan_pppd_start_rollback(void *context", net_ppp.index("ppp_wan_pppd_start_rollback_stop(void *context"))
+          ]
+          start_identity_compact = "".join(start_identity.split())
+          rollback_stop_compact = "".join(rollback_stop.split())
+          assert 'process_pidfile_read_identity_argv2(start->pidfile,"pppd",start->options_file,&identity)' in start_identity_compact
+          assert 'process_pidfile_read_identity(start->pidfile,"pppd",&identity)' not in start_identity_compact
+          assert 'kill_services_with_pidfiles_argv2(NULL,pidfiles,"pppd",start->options_file,0,5,1)' in rollback_stop_compact
+          assert "kill_services_with_pidfiles(" not in rollback_stop_compact
+          assert "pppd_start_context.pidfile = wan_link_pidfile;" in net_ppp
+          assert "pppd_start_context.options_file = options;" in net_ppp
+          mwan_context_start = net_ppp.index("struct ppp_wan_mwan_start_context {")
+          mwan_context_end = net_ppp.index("};", mwan_context_start) + 2
+          mwan_context = net_ppp[mwan_context_start:mwan_context_end]
+          assert "options_file_storage" in mwan_context
+          assert "options_files" in mwan_context
+          mwan_collect_start = net_ppp.index("ppp_wan_mwan_collect_link_pidfiles(struct")
+          mwan_identity_start = net_ppp.index("ppp_wan_mwan_start_identity(void *opaque", mwan_collect_start)
+          mwan_collect = net_ppp[mwan_collect_start:mwan_identity_start]
+          mwan_collect_compact = "".join(mwan_collect.split())
+          assert "context->options_files[context->count]=context->options_file_storage[context->count];" in mwan_collect_compact
+          assert "context->pidfiles[context->count]=context->pidfile_storage[context->count];" in mwan_collect_compact
+          assert mwan_collect_compact.index("context->options_files[context->count]=") < mwan_collect_compact.index("context->count++")
+          mwan_identity_end = net_ppp.index("ppp_wan_pppd_start_rollback_fence", mwan_identity_start)
+          mwan_identity = net_ppp[mwan_identity_start:mwan_identity_end]
+          mwan_identity_compact = "".join(mwan_identity.split())
+          assert 'process_pidfile_read_identity_argv2_set(context->pidfiles,context->options_files,context->count,"pppd",scan_error)' in mwan_identity_compact
+          assert "process_pidfile_read_identity_argv2_set(" in pidfile_header
+          assert "process_pidfile_read_identity_set_internal(" in pidfile_source
+          assert "expected_argv2[i]" in pidfile_source
+          assert "process_pidfile_read_identity_argv2_set_with_ops(" in pidfile_header
+          assert "test_process_pidfile_argv2_identity_set()" in pidfile_test
+          assert "ppp_wan_pppd_start_rollback,\n\t\t\t\t&pppd_start_context" in net_ppp
+          assert 'launch_status = eval("/usr/sbin/pppd", "file", options);' in net_ppp
+          assert "if (ppp_options_file_finish(fp, options) != 0)" in net_ppp
+          invalid_options = net_ppp[net_ppp.index("invalid_options:"):]
+          invalid_options_compact = "".join(invalid_options.split())
+          assert "ppp_options_file_abort_close(&fp,saved_errno,&abort_close_errno)" in invalid_options_compact
+          assert "cannot close PPP options stream after rejecting %s" in invalid_options
+          assert "errno = saved_errno;" in invalid_options
+          assert "ppp_options_file_abort_close" in test
+          invalid_credential = modem[modem.index("invalid_credential:"):]
+          invalid_credential_compact = "".join(invalid_credential.split())
+          assert "ppp_options_file_abort_close(&fp,saved_errno,&abort_close_errno)" in invalid_credential_compact
+          assert "cannot close rejected USB modem PPP credential stream" in invalid_credential
+          assert "ppp_options_file_remove(call_path)" in invalid_credential
+          assert "errno = saved_errno;" in invalid_credential
+          assert "(void)fclose(fp)" not in modem
+          ras_launch_start = modem.index("launch_wan_modem_ras(int unit)")
+          ras_launch = modem[ras_launch_start:modem.index("usb_modem_wan_identity_set_value", ras_launch_start)]
+          assert ras_launch.count("ppp_options_file_remove(call_path)") == 3
+          assert "unlink(call_path)" not in ras_launch
+          assert net_ppp.count("ppp_options_file_remove(options)") == 2
+          assert net_ppp.count("PPP options cleanup remains pending at '%s'") == 2
+          assert "(void)unlink(options)" not in net_ppp
+          assert "PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES + 2U" in test
+          assert "ppp_options_file_abort_close(&fp, saved_errno, &close_errno)" in test
+          assert "assert(close_errno == EBADF)" in test
+          assert "assert(errno == saved_errno)" in test
+          print("PPP options cleanup ownership contract: PASS")
+          PY

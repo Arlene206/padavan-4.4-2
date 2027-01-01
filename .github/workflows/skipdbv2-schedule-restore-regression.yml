@@ -1,0 +1,71 @@
+name: SkipDBv2 Build and Scheduler Restore Regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/skipdbv2-schedule-restore-regression.yml"
+      - "scripts/check_skipdbv2_schedule_restore.py"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_internal.h"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBRecordLinks.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.h"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBPrefix.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBWrite.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_dirty_queue_oom.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.c"
+      - "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/udb_transaction_lifecycle.c"
+      - "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt"
+      - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c"
+  pull_request:
+    paths:
+      - ".github/workflows/skipdbv2-schedule-restore-regression.yml"
+      - "scripts/check_skipdbv2_schedule_restore.py"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_internal.h"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBRecordLinks.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.h"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBPrefix.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBWrite.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_dirty_queue_oom.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.c"
+      - "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/udb_transaction_lifecycle.c"
+      - "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt"
+      - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schedule-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify persisted scheduler restore failure propagation
+        run: python3 scripts/check_skipdbv2_schedule_restore.py
+
+      - name: Install libev development headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libev-dev
+
+      - name: Configure SkipDBv2
+        run: |
+          cmake -S trunk/user/skipdbv2/skipdbv2 -B build/skipdbv2 \
+            -DSKIPDB_BUILD_TESTS=ON
+
+      - name: Build SkipDBv2 and regression fixtures
+        run: cmake --build build/skipdbv2 --parallel 2
+
+      - name: Run SkipDBv2 regression suite
+        run: ctest --test-dir build/skipdbv2 --output-on-failure

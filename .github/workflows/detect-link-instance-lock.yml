@@ -1,0 +1,81 @@
+name: detect_link singleton launch race regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/detect-link-instance-lock.yml"
+      - "trunk/user/rc/src/detect_link.c"
+      - "trunk/user/rc/src/detect_link_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/detect_link_instance_lock_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/detect-link-instance-lock.yml"
+      - "trunk/user/rc/src/detect_link.c"
+      - "trunk/user/rc/src/detect_link_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/detect_link_instance_lock_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  detect-link-instance-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run singleton lock security/concurrency regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/detect_link_instance_lock_policy.c \
+            -o /tmp/detect-link-instance-lock
+          ASAN_OPTIONS=detect_leaks=1 /tmp/detect-link-instance-lock
+      - name: Verify daemon lock precedes topology initialization and PID publication
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/detect_link.c").read_text(encoding="utf-8")
+          policy = Path("trunk/user/rc/src/detect_link_instance_lock_policy.h").read_text(encoding="utf-8")
+          test = Path("trunk/user/rc/src/tests/detect_link_instance_lock_policy.c").read_text(encoding="utf-8")
+          workflow = Path(".github/workflows/detect-link-instance-lock.yml").read_text(encoding="utf-8")
+
+          assert '#include "detect_link_instance_lock_policy.h"' in source
+          assert '#define DL_LOCK_FILE\t\t"/var/run/detect_link.lock"' in source
+          assert "static int dl_instance_lock_fd = -1;" in source
+          daemon = source.index("if (daemon(0, 0) < 0)")
+          acquire = source.index("detect_link_instance_lock_acquire(")
+          conflict = source.index("if (lock_status == EWOULDBLOCK || lock_status == EAGAIN)", acquire)
+          reset = source.index("reset_status = dl_reset_state();", acquire)
+          timer = source.index("timer_status = dl_alarmtimer(DL_POLL_INTERVAL);", reset)
+          publish = source.index('process_pidfile_write(DL_PID_FILE, "detect_link")', timer)
+          assert daemon < acquire < conflict < reset < timer < publish
+          assert "return 0;" in source[conflict:reset]
+          assert "cannot acquire link monitor lock" in source
+          assert "remove(DL_LOCK_FILE)" not in source
+          assert "close(dl_instance_lock_fd)" not in source
+          assert "O_NOFOLLOW" in policy and "O_CLOEXEC" in policy
+          assert "flock_file(fd, LOCK_EX | LOCK_NB)" in policy
+          assert "metadata->st_uid != 0" in policy
+          assert "metadata->st_nlink != 1" in policy
+          assert "(metadata->st_mode & 0077) != 0" in policy
+          for marker in (
+              "test_symlink_is_rejected_before_stat",
+              "test_hardlink_is_rejected_and_descriptor_closed",
+              "test_exclusive_lock_serializes_competing_processes",
+          ):
+              assert marker in test and marker + "();" in test
+
+          required_paths = (
+              ".github/workflows/detect-link-instance-lock.yml",
+              "trunk/user/rc/src/detect_link.c",
+              "trunk/user/rc/src/detect_link_instance_lock_policy.h",
+              "trunk/user/rc/src/tests/detect_link_instance_lock_policy.c",
+          )
+          filters = workflow.split("jobs:", 1)[0]
+          push_filters, pr_filters = filters.split("  pull_request:", 1)
+          for path in required_paths:
+              assert push_filters.count(path) == 1, "push path missing/duplicated: " + path
+              assert pr_filters.count(path) == 1, "pull_request path missing/duplicated: " + path
+          print("detect_link singleton launch ordering/security contract: PASS")
+          PY

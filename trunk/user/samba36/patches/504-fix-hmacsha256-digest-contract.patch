@@ -1,0 +1,17 @@
+--- a/lib/crypto/hmacsha256.h
++++ b/lib/crypto/hmacsha256.h
+@@ -26,6 +26,7 @@
+ #ifndef _HMAC_SHA256_H
++#define _HMAC_SHA256_H
+ 
+ struct HMACSHA256Context {
+         SHA256_CTX ctx;
+         uint8_t k_ipad[65];
+         uint8_t k_opad[65];
+@@ -34,5 +35,5 @@
+ void hmac_sha256_init(const uint8_t *key, size_t key_len, struct HMACSHA256Context *ctx);
+ void hmac_sha256_update(const uint8_t *data, size_t data_len, struct HMACSHA256Context *ctx);
+-void hmac_sha256_final(uint8_t digest[20], struct HMACSHA256Context *ctx);
++void hmac_sha256_final(uint8_t digest[SHA256_DIGEST_LENGTH], struct HMACSHA256Context *ctx);
+ 
+ #endif /* _HMAC_SHA256_H */

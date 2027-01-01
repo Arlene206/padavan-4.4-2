@@ -1,0 +1,57 @@
+name: Shared interface flags signed-short regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/interface-flags-status.yml"
+      - "trunk/user/shared/src/netutils.c"
+      - "trunk/user/shared/src/interface_flags_policy.h"
+      - "trunk/user/shared/src/tests/interface_flags_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/interface-flags-status.yml"
+      - "trunk/user/shared/src/netutils.c"
+      - "trunk/user/shared/src/interface_flags_policy.h"
+      - "trunk/user/shared/src/tests/interface_flags_policy.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  interface-flags-status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run signed-short flag conversion regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Itrunk/user/shared/src \
+            trunk/user/shared/src/tests/interface_flags_policy.c \
+            -o "$RUNNER_TEMP/interface-flags-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/interface-flags-policy"
+      - name: Verify production interface flag adapter
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/shared/src/netutils.c").read_text()
+          policy = Path("trunk/user/shared/src/interface_flags_policy.h").read_text()
+          test = Path("trunk/user/shared/src/tests/interface_flags_policy.c").read_text()
+
+          start = source.index("get_interface_flags(const char *ifname)")
+          brace = source.index("{", start)
+          end = source.index("\n}", brace)
+          body = source[brace:end]
+          assert '#include "interface_flags_policy.h"' in source
+          assert "interface_flags_policy_value(ifr.ifr_flags)" in body
+          assert "iflags == -1" in body
+          assert "iflags = ifr.ifr_flags" not in body
+          assert "(unsigned short)kernel_flags" in policy
+          assert "0x8000U" in test and "0xffffU" in test
+          print("get_interface_flags signed-short adapter: PASS")
+          PY

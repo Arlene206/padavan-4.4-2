@@ -1,0 +1,20 @@
+--- a/source3/registry/reg_perfcount.c
++++ b/source3/registry/reg_perfcount.c
+@@ -942,11 +942,14 @@ static bool _reg_perfcount_init_data_block(struct PERF_DATA_BLOCK *block,
+ 	tm = time(NULL);
+ 	make_systemtime(&(block->SystemTime), gmtime(&tm));
+ 	_reg_perfcount_init_data_block_perf(block, names);
+-	memset(temp, 0, sizeof(*temp));
+-	rpcstr_push((void *)temp, global_myname(), sizeof(temp), STR_TERMINATE);
+-	block->SystemNameLength = (strlen_w(temp) * 2) + 2;
++	TALLOC_FREE(temp);
++	if (rpcstr_push_talloc(mem_ctx, &temp, global_myname()) == -1 ||
++	    !temp) {
++		return False;
++	}
++	block->SystemNameLength = (strlen_w(temp) * sizeof(*temp)) + sizeof(*temp);
+ 	block->data = TALLOC_ZERO_ARRAY(mem_ctx, uint8, block->SystemNameLength + (8 - (block->SystemNameLength % 8)));
+ 	if (block->data == NULL) {
+ 		return False;
+ 	}
+ 	memcpy(block->data, temp, block->SystemNameLength);
