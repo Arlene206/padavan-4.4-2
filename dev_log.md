@@ -1,3 +1,9 @@
+## 2026-12-31 — Correct LAN bridge checker test-variable reference
+
+- Exact LAN bridge run #53091050005 on d315c3ad0a6b4815119c22800b180ab49c596856: GNU89/ASan/UBSan bridge policy binary and preceding wait/rollback contracts passed; check_bridge_init_waits.py failed at line 752 because the test source is loaded as `test`, not `bridge_config_test`.
+- Corrected only the checker to assert the new stale AP/router-mode regression name and invocation in `test`. Production LAN code and the compiled regression are unchanged.
+- Exact-head checker rerun, XY-C1 Build/TRX/artifact and DBDC board builds remain to be checked. No local tests, firmware L3 or router L4 claims.
+
 ## 2026-12-31 — Bind LAN bridge selector reads to the caller's AP/router mode
 
 - Parent main: ff9aa2055773178f00c3d6d48f55bfa3807902e8. Found a stale-mode window in config_bridge(): init_bridge() and RCN_RESTART_SWITCH_CFG select AP/router mode before config_bridge() opens its multicast-selector transaction. That transaction previously read ether_igmp, ether_m2u and mode-specific mr_enable_x/ether_uport but omitted wan_route_x, so a concurrent mode switch could pair the previous caller mode with a different selector generation.

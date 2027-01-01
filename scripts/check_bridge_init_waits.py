@@ -749,8 +749,8 @@ igmp_snapshot = bridge_snapshot_compact.index(
     'status=lan_nvram_snapshot_int_status(&transaction,"ether_igmp",igmp_snoop);'
 )
 assert mode_snapshot < mode_match < igmp_snapshot
-assert "test_bridge_multicast_snapshot_rejects_stale_ap_router_mode" in bridge_config_test
-assert "test_bridge_multicast_snapshot_rejects_stale_ap_router_mode();" in bridge_config_test
+assert "test_bridge_multicast_snapshot_rejects_stale_ap_router_mode" in test
+assert "test_bridge_multicast_snapshot_rejects_stale_ap_router_mode();" in test
 
 
 # PID 1 records init_loopback() as a boot-service status. Preserve the

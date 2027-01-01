@@ -4,29 +4,28 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent main before this LAN bridge consistency slice: ff9aa2055773178f00c3d6d48f55bfa3807902e8. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- Main also contains the firmware-update rollback KMS/DNS convergence slice committed as ff9aa2055773178f00c3d6d48f55bfa3807902e8. Its exact-head CI matrix was queued/in progress at handoff; the current commit's Actions are not yet all green.
-- DHCPv6 IA timer correction is committed at b4a48dfd77a013311a36006051d84e17fbce6465: RFC 8415 invalid nonzero T1>T2 discards only that IA_NA/IA_PD option. Updated exact-head DHCPv6 IA publication workflow #53090141615 on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206 PASS. XY-C1 source build #53090035735 on the earlier source head was still IN_PROGRESS at last observation.
-- New LAN bridge consistency slice: config_bridge() previously accepted caller-selected AP/router mode, then opened a separate NVRAM transaction for bridge selectors without verifying wan_route_x still matched. Boot initialization and RCN_RESTART_SWITCH_CFG can therefore pair a stale mode with the opposite mode's selector generation during concurrent updates. The current atomic slice captures wan_route_x in the same transaction as ether_igmp/ether_m2u and rejects stale caller mode with EAGAIN before bridge operations. It adds GNU89 policy coverage and a source-order contract.
-- The LAN source change requires exact-head LAN bridge regression and fresh XY-C1 Build/TRX/artifact validation; check DBDC board builds if the workflow matrix launches them. Earlier wireless L3 evidence on source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8 does not validate the later DHCPv6 or LAN source. No physical-router L4 result is claimed.
-- Local checkout/host execution is unavailable in this session; do not claim local GNU89/ASan/UBSan execution.
+- Parent main for the LAN bridge source slice: d315c3ad0a6b4815119c22800b180ab49c596856. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- LAN bridge stale-mode guard commit d315c3ad0a6b4815119c22800b180ab49c596856 added same-transaction wan_route_x verification in lan_bridge_multicast_nvram_snapshot() before mode-specific selectors, plus GNU89 policy tests.
+- Exact LAN bridge workflow #53091050005 on d315c3 failed only in check_bridge_init_waits.py at line 752: the new test-name assertion referenced `bridge_config_test`, but this script loads `bridge_init_policy.c` into variable `test`. The GNU89/ASan/UBSan bridge policy binary and all earlier wait/rollback steps passed. The checker-only correction now references `test`; no production code or test logic changes in this follow-up.
+- Exact-head XY-C1 firmware #53091050181, DBDC cross-build #53091050069, and the rest of d315c3 Actions were queued/pending at last check. The earlier XY-C1 #53090035735 on the DHCPv6 source and previous wireless L3 result do not validate the LAN change.
+- DHCPv6 IA publication #53090141615 passed on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206; production DHCPv6 behavior is from b4a48dfd77a013311a36006051d84e17fbce6465. Firmware-update DNS/KMS rollback work was added in ff9aa2055773178f00c3d6d48f55bfa3807902e8 and must retain its exact-head Process/XY-C1 checks.
+- Local checkout/host execution is unavailable; do not claim local GNU89/ASan/UBSan tests. No physical-router L4 result is claimed.
 
 ## Active task
 
-1. Inspect the exact-head LAN bridge regression first. Fix any checker or GNU89/ASan/UBSan failure without weakening the stale-mode guard.
-2. Query exact-head XY-C1 build/TRX/artifact and applicable DBDC Actions. Check the earlier XY-C1 run #53090035735 too, but it does not include this LAN source change.
-3. Check the firmware-update rollback checker/build Actions introduced by ff9aa2055773178f00c3d6d48f55bfa3807902e8. After validations pass, continue to a distinct P1 source-backed network/service issue; do not repeat the completed wireless snapshot or DHCPv6 IA slices.
+1. Check exact-head LAN bridge regression after this checker-variable correction. If it passes, record that the bridge policy binary passed and proceed to XY-C1 Build/TRX/artifact and both DBDC board builds.
+2. If any exact-head check fails, inspect its first failing step/log and fix only the stale contract or real source defect.
+3. Check the firmware-update rollback source contract introduced in ff9aa2055773178f00c3d6d48f55bfa3807902e8 on the latest exact head.
 
 ## Verification boundary
 
-- This LAN child commit changes net_lan.c, bridge_init_policy.c and check_bridge_init_waits.py; its exact-head LAN bridge Actions and firmware L3 are pending until checked.
-- DHCPv6 IA publication #53090141615 passed on a8592cd95f38eb905891ab8a2e46ca5662cc0206; the production behavior is from b4a48dfd77a013311a36006051d84e17fbce6465. XY-C1 #53090035735 was still building when last checked.
-- The wireless firmware L3 result remains limited to exact production source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8: XY-C1 #53086714796 and both DBDC boards #53086715121 passed. This does not validate later DHCPv6, LAN, or firmware-update source changes.
-- Local GNU89/ASan/UBSan execution was NOT RUN in this session; physical-router L4 remains NOT VERIFIED.
+- On d315c3ad0a6b4815119c22800b180ab49c596856, LAN bridge GNU89/ASan/UBSan policy binary PASS; checker failed due a local test-variable naming typo at line 752. The checker correction is the sole code change in this child.
+- LAN firmware L3 remains pending; XY-C1 #53091050181 and DBDC #53091050069 were queued. No new production firmware L3 or L4 claim.
+- DHCPv6 exact-head regression #53090141615 passed on a8592cd95f38eb905891ab8a2e46ca5662cc0206; earlier wireless L3 is only for source 11891a9598396e496bd30b7ade246ca0a44e0ea8.
 
 ## Exact first action for the next GPT
 
-Fetch live main, immutable backup and exact-head push Actions. Inspect the LAN bridge regression, XY-C1 firmware/TRX and any DBDC build first; then inspect the firmware-update rollback source checks. Fix the earliest failing contract without weakening the associated safety invariant.
+Fetch live main and frozen backup, then inspect the corrected LAN bridge Actions on their exact SHA. If PASS, check XY-C1 and both DBDC board builds; otherwise fix the first failing assertion without weakening the stale-mode invariant.
 
 ## Mandatory handoff checkpoint
 
