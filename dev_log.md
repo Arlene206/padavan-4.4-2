@@ -1,3 +1,9 @@
+## 2027-01-01 — Correct process-lifecycle integration checker dispatch for snapshot-aware WAN IP lookup
+
+- Exact Process inventory/lifecycle run #53162371501 on parent `055ff8afb57a15a25eb0ab942605c6ff9ee59d1c` passed every prior integration assertion and failed only when the generic AP-mode return check was also applied to `get_wan_ip4(int only_broadband_wan)`.
+- Inspected the production function: it reads route mode and WAN identity in one NVRAM transaction; all checked read/end failures close the transaction, preserve the errno-style status and return `INADDR_ANY`. The function correctly does not use `ap_mode_status` or return that local.
+- Fixed the checker dispatch so the legacy generic AP-mode assertions exclude this already-special-cased function. This is a checker-only correction; no production code was changed to satisfy a stale test.
+- On exact SHA `4287142a7d4557091ecbd922c6f3753c4abd703e`, WAN route #53162699387, USB modem identity #53162699432, AI handoff #53162699388, workflow-size #53162699303 and the other listed exact-head regressions all PASS. New Process lifecycle run is pending until this commit's exact SHA workflow executes. XY-C1 #53162371426 on ancestor `055ff8a...` remained in progress at last poll; no L3 or hardware result is claimed.
 ## 2027-01-01 — Remove obsolete split-modem expectations from WAN gates
 
 - Exact SHA `055ff8afb57a15a25eb0ab942605c6ff9ee59d1c` confirmed the production WAN modem snapshot tests and firewall aggregate correction; AI handoff #53162371464 and firewall startup #53162371502 PASS.
