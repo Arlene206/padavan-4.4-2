@@ -2,56 +2,44 @@
 
 ## Current repository state
 
-- Last verified live `main` before this checkpoint: `8d6ca4d5120e5be09ed819f33537eff5ac745f2b`. This checkpoint is one consolidated documentation commit on top; fetch live refs at takeover and do not chase this documentation commit with another SHA-only edit.
-- Current product-source baseline: `9ff2de1288b121b2bd2ad6636b2932dcaa62a9a7` — `fix(wan): snapshot MAN gateway route policy coherently`. Commits after that baseline through the pre-checkpoint main are validation/source-contract-only; no additional product-source file changed.
+- Live parent before this implementation slice: `fc8033a4b3a455d5a5abacc1fbb40bd331ee368e`. Fetch live refs at takeover; do not create SHA-only documentation updates.
+- Product-source baseline before this slice: `9ff2de1288b121b2bd2ad6636b2932dcaa62a9a7`, which introduced the coherent MAN route snapshot. This commit adds the same-generation USB modem ownership/transport tuple to WAN startup.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve it byte-for-byte and read-only.
-- Other historical `work/*` refs are not development targets. Continue only on `main`; never create a feature branch or force-push.
-- No local checkout, target cross-toolchain or physical router was available. Remote Actions can perform host tests and XY-C1 builds; do not claim local target compilation or hardware validation.
+- Continue only on `main`; never create a feature branch or force-push. Historical `work/*` refs are not development targets.
+- No local checkout, target cross-toolchain or physical router is available. Host Actions are not target firmware or hardware validation.
 
 ## Active task
 
-### MAN gateway route snapshot and its validation
+### USB modem identity must match the WAN startup snapshot
 
-- Production commit `9ff2de1288b121b2bd2ad6636b2932dcaa62a9a7` added `wan_man_gateway_route_snapshot_read()`. It copies MAN gateway, WAN address/netmask, DNS, WAN protocol, modem identity and DNS mode under one NVRAM transaction, then parses/resolves option state after the transaction. `add_man_gateway_routes()` consumes that snapshot and returns early when required endpoint fields cannot be read.
-- Added/retained policy coverage for coherent MAN DNS-route option resolution in `wan_teardown_policy.h` and `tests/wan_teardown_policy.c`.
-- The follow-up checker-only sequence corrected wrapped C-signature matching, imported the regex dependency, and aligned `check_wan_dns_read_status.py` and the inline WAN route workflow with the transaction-based implementation: `047cf98c5aea691ea2b38127ec76ede80a473f97`, `d97c3e8224312f916ff9de656e686cf75c5cf6f2`, `ce55648344997c83a30ba76b4696bd3760cbecd6`, `43e02791b103eb64abdc34daff40abec2cf10c81`, `10344c9589745ba7569c73be18c21baf50357273`, and `a78682f53f60c815d08fdb593267802d4f39b2fb`.
-- The concurrent follow-up `8d6ca4d5120e5be09ed819f33537eff5ac745f2b` also aligned USB modem identity and process-lifecycle source contracts. Its diff is checker/workflow-only; preserve it.
-- No additional product-source change was made in this validation/continuity slice.
-
-### Current checkpoint task
-
-The AI handoff documentation workflow is failing because the canonical handoff lacked the exact required phrase `Before context exhaustion`, and its recorded main SHA and next task were stale. This is a real CI/continuity defect, not a routine SHA refresh. This consolidated checkpoint repairs the handoff and records the validation milestone in `dev_log.md`; it does not change `REFACTOR_ROADMAP.md` or historical archives.
+- `start_wan_internal()` already captured WAN route mode, protocol, interface, MTU and protocol-specific options through `wan_ipv4_startup_snapshot_read()`.
+- Before this slice, USB modem ownership (`wanN_modem_dev`) was read separately with `get_usb_modem_wan_status()`; the global `modem_type` was then read separately after physical interface setup. A concurrent modem reassignment could combine an earlier WAN interface/protocol tuple with a later modem identity/type, selecting a mismatched RAS/NDIS branch.
+- This commit extends `wan_ipv4_startup_snapshot` under `USE_USB_SUPPORT` to read modem ownership and, only for an active modem, its transport type inside the same NVRAM transaction. `start_wan_internal()` consumes those snapshot fields and no longer performs split identity/type reads.
+- Host regression coverage includes USB-enabled and non-USB builds, modem ownership/type capture, skipping unused type reads for wired WAN, backend failures invalidating the whole snapshot, and strict transport-type parsing.
 
 ## Verification boundary
 
-### Exact route-validation SHA
-
-For `a78682f53f60c815d08fdb593267802d4f39b2fb`:
-- PASS: WAN route operation status #53160465176. Its source-contract and host regression steps completed successfully, including MAN route snapshot and WAN DNS-mode assertions.
-- PASS: workflow file-size guard #53160465237.
-- FAIL: AI handoff documentation #53160465180 because this handoff did not contain `Before context exhaustion`; this checkpoint addresses that exact defect.
-- XY-C1 Firmware Validation #53160465224 was still IN_PROGRESS at last poll. It is an ancestor SHA of the current main, although product source is unchanged after the `9ff2de...` baseline. Do not transfer an artifact result to another SHA or claim L3 before Build, TRX verification and upload have all passed together.
-
-### Exact pre-checkpoint main SHA
-
-For `8d6ca4d5120e5be09ed819f33537eff5ac745f2b`:
-- PASS: USB modem WDM/NDIS physical identity #53160578216.
-- PASS: Service lifecycle ESRCH race #53160578211.
-- PASS: LLTD daemon lifecycle #53160578259.
-- PASS: workflow file-size guard #53160578492.
-- IN_PROGRESS at last poll: Process inventory/lifecycle #53160578251 and HTTPD security #53160578363.
-- FAIL: AI handoff documentation #53160578176 for the same missing handoff phrase; expect a new exact-head run after this checkpoint.
-- No completed XY-C1 Build/TRX/artifact result on this exact pre-checkpoint main SHA was observed. No physical-router L4 result is claimed.
+- XY-C1 validation #53160465224 completed SUCCESS on exact ancestor SHA `a78682f53f60c815d08fdb593267802d4f39b2fb`, but Build XY-C1 / TRX verification / artifact upload were SKIPPED and the job explicitly reported host-only validation. This is not an L3 firmware build result; no physical-router L4 test is claimed.
+- WAN route source/host regression #53160465176 PASS on exact `a78682f...`.
+- Process inventory/lifecycle #53160578251 FAIL on exact `8d6ca4d5120e5be09ed819f33537eff5ac745f2b`: all preceding lifecycle tests passed, but `scripts/check_process_lifecycle_integration.py` line 6890 expected `if (ap_mode_status != 0)` in `get_wan_ip4()`; that function now uses the unified `status` from the same transaction as AP/router mode and WAN identity. Next independent task: align this stale checker assertion after rechecking the live files.
+- AI handoff check #53160746908 FAIL on exact `fc8033a4b3a455d5a5abacc1fbb40bd331ee368e` because the handoff lacked the mandatory `Mandatory handoff checkpoint` heading and exact sentence `The checkpoint is mandatory; a document edit is conditional.`. This checkpoint includes both exact requirements; verify the new exact-head AI handoff run.
+- PASS on exact `8d6ca4d...`: USB modem WDM/NDIS identity #53160578216, service lifecycle ESRCH #53160578211, LLTD daemon lifecycle #53160578259, HTTPD security #53160578363, workflow-size guard #53160578492.
+- PASS on exact parent `fc8033a4b3a455d5a5abacc1fbb40bd331ee368e`: MiniUPnP descriptor #53160746807, NFQUEUE #53160746802, network/lease #53160746760, options parser #53160746743, 802.1X #53160746741, SSDP M-SEARCH #53160746727 and UDP receive framing #53160746723. New-source Actions must be checked separately by exact SHA.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup. Inspect Actions attached to the actual post-checkpoint `main` SHA: verify the new AI handoff documentation run, then reconcile Process inventory #53160578251 and HTTPD #53160578363. For each result, use its exact `head_sha`; inspect complete logs for any failure.
-2. Check whether XY-C1 run #53160465224 completed on `a78682f...`. Claim L3 only if Build, TRX verification and artifact upload all pass for one exact production-input SHA. No L4 claim without an actual router test.
-3. Resume the roadmap's highest remaining P1 caller-backed RC/PID 1, process-lifecycle or network consistency defect. Do not repeat the already completed `get_wan_ifname()` review or reopen the MAN snapshot task absent new evidence. When a concrete defect is proven, change production source, add a deterministic regression and required workflow contract, test, then publish one atomic main commit.
+1. Fetch live `main` and the frozen backup. Check Actions attached to the new exact main SHA, especially WAN IPv4 startup snapshot (both default and `USE_USB_SUPPORT` host binaries), WAN snapshot source checker, firmware input detector, workflow-size guard and AI handoff contract. Inspect full logs for each failure; PENDING does not block independent work.
+2. Fix the independent process-lifecycle checker mismatch at `get_wan_ip4()` after confirming the function/checker on live main; do not alter product source solely to satisfy a stale assertion.
+3. Continue the highest remaining P1 caller-backed RC/PID1 or network consistency defect. Do not repeat completed `get_wan_ifname()` or MAN route snapshot work.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+
+Every GPT must inspect the live repository state and Actions before ending. Before context exhaustion, finish the current safe implementation slice, verify its exact SHA and relevant Actions, and make the next task explicit. If all checkpoint facts and the first action are accurate, leave this file untouched and make no no-op commit.
 
 ## Continuous execution rules
 
-- Before context exhaustion, finish the current safe implementation slice, verify its resulting SHA and Actions, and leave this handoff accurate. Do not start work that cannot be completed safely.
-- Each logical multi-file change must use Git Data APIs to create all blobs, one complete tree, and one commit, then update `main` using the expected parent SHA with a non-forced compare-and-swap. One atomic main commit per logical slice. Preserve unchanged tree entries; never create partial per-file commits.
-- PENDING is not a blocker for independent work. FAIL requires full-log diagnosis. Never claim unperformed tests, CI, firmware artifacts or hardware checks.
+- Each logical multi-file change must use Git Data APIs to create all blobs, one complete tree, and one commit, then update `main` using the expected SHA with a non-forced compare-and-swap. Preserve unchanged tree entries; never create partial per-file commits.
+- PENDING is not a blocker for independent work. FAIL requires full-log diagnosis. Never claim unperformed tests, firmware artifacts or hardware checks.
 - Recover once, then execute. Do not ask the user what to do next or request repeated authorization. Preserve existing handoff/roadmap archives byte-for-byte; do not create routine snapshots or chase documentation-only SHAs.

@@ -4651,7 +4651,7 @@ start_wan_internal(int *remote_service_status_out)
 	int wan_interface_configured = 0;
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
-	int nvram_status, modem_type, ifname_status;
+	int nvram_status, ifname_status;
 	struct wan_ipv4_startup_snapshot startup_snapshot;
 	int wan_start_failure_errno = 0;
 #if defined (USE_IPV6)
@@ -4821,10 +4821,6 @@ start_wan_internal(int *remote_service_status_out)
 #if defined (USE_IPV6)
 		static_ipoe_mtu_status = 0;
 #endif
-#if defined (USE_USB_SUPPORT)
-		int is_usb_modem = 0;
-#endif
-
 		/*
 		 * Read protocol, interface and mode-dependent settings from one
 		 * NVRAM generation; independent reads can mix concurrent updates.
@@ -4886,22 +4882,6 @@ start_wan_internal(int *remote_service_status_out)
 		/* A valid interface is required before remote listeners can be authorized. */
 		wan_interface_configured = 1;
 
-#if defined (USE_USB_SUPPORT)
-		/* Do not configure ordinary PPP/Ethernet when modem identity is unknown. */
-		nvram_status = get_usb_modem_wan_status(unit, &is_usb_modem);
-		if (nvram_status != 0) {
-			wan_start_status = rc_first_service_start_status(
-				wan_start_status, nvram_status);
-			logmessage(LOGNAME,
-				   "aborting WAN setup for unit %d: cannot read USB modem identity (status=%d)",
-				   unit, nvram_status);
-			
-			vlan_result = set_wan_unit_error_status(unit, 1);
-			wan_start_status = rc_first_service_start_status(
-				wan_start_status, vlan_result);
-			continue;
-		}
-#endif
 		
 		/* Read the configured MTU before applying the physical default. */
 		wan_mtu = startup_snapshot.mtu;
@@ -4959,23 +4939,9 @@ start_wan_internal(int *remote_service_status_out)
 		}
 		
 #if defined (USE_USB_SUPPORT)
-		if (is_usb_modem)
+		if (startup_snapshot.modem_devnum != 0)
 		{
-			nvram_status = get_nvram_int_checked_status(
-				"modem_type", &modem_type);
-			if (nvram_status != 0) {
-				wan_start_status = rc_first_service_start_status(
-					wan_start_status, nvram_status);
-				logmessage(LOGNAME,
-					   "aborting USB modem WAN startup: cannot determine modem transport type (status=%d)",
-					   nvram_status);
-				vlan_result = restore_wan_after_firewall_failure(
-					unit, wan_ifname);
-				wan_start_status = rc_first_service_start_status(
-					wan_start_status, vlan_result);
-				continue;
-			}
-			if (modem_type == 3)
+			if (startup_snapshot.modem_type == 3)
 			{
 				errno = 0;
 				vlan_result = launch_wan_usbnet(unit);

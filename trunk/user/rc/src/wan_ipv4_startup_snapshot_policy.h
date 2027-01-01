@@ -5,6 +5,9 @@
 #include <string.h>
 #include "wan_nvram_status_policy.h"
 #include <ap_mode_read_policy.h>
+#if defined (USE_USB_SUPPORT)
+#include <usb_modem_wan_policy.h>
+#endif
 
 #define WAN_IPV4_STARTUP_PROTO_SIZE 32
 #define WAN_IPV4_STARTUP_IFNAME_SIZE 16
@@ -17,6 +20,9 @@ struct wan_ipv4_startup_snapshot {
 	int pppoe_manual_mode;
 	int pppoe_idle_time;
 	int auth_mode;
+	/* USB modem ownership and transport belong to this WAN generation. */
+	int modem_devnum;
+	int modem_type;
 };
 
 /* Capture the selector, interface and mode-dependent values as one NVRAM generation. */
@@ -33,6 +39,9 @@ wan_ipv4_startup_snapshot_read_with(
 	char proto_name[64], ifname_name[64], mtu_name[64], manual_name[64];
 	char pppoe_idle_name[64], auth_mode_name[64];
 	char route_mode[32] = {0};
+#if defined (USE_USB_SUPPORT)
+	char modem_key[32], modem_dev_text[32], modem_type_text[32];
+#endif
 	char mtu_text[16], manual_text[16], pppoe_idle_text[16], auth_mode_text[16];
 	int length, api_result, saved_errno, status, end_status;
 
@@ -73,6 +82,12 @@ wan_ipv4_startup_snapshot_read_with(
 		return errno > 0 ? errno : EIO;
 	if ((size_t)length >= sizeof(auth_mode_name))
 		return ENAMETOOLONG;
+
+#if defined (USE_USB_SUPPORT)
+	length = usb_modem_wan_format_nvram_key(unit, modem_key, sizeof(modem_key));
+	if (length != 0)
+		return length;
+#endif
 
 	errno = 0;
 	api_result = begin_transaction(context);
@@ -130,6 +145,29 @@ wan_ipv4_startup_snapshot_read_with(
 			status = rc_wan_nvram_parse_int_value(
 				auth_mode_text, &candidate.auth_mode);
 	}
+#if defined (USE_USB_SUPPORT)
+	/*
+	 * Modem ownership and transport select the WAN setup branch. Capture both
+	 * with the interface/protocol above so a concurrent modem reassignment
+	 * cannot combine a stale WAN tuple with a newer USB device type.
+	 */
+	if (status == 0 && candidate.ifname[0]) {
+		status = rc_wan_nvram_copy_value(
+			get_value, context, modem_key, modem_dev_text,
+			sizeof(modem_dev_text));
+		if (status == 0)
+			status = usb_modem_wan_parse_devnum_status(
+				1, 0, modem_dev_text, &candidate.modem_devnum);
+		if (status == 0 && candidate.modem_devnum != 0) {
+			status = rc_wan_nvram_copy_value(
+				get_value, context, "modem_type", modem_type_text,
+				sizeof(modem_type_text));
+			if (status == 0)
+				status = rc_wan_nvram_read_int_status(
+					1, 0, modem_type_text, 0, &candidate.modem_type);
+		}
+	}
+#endif
 
 	errno = 0;
 	api_result = end_transaction(context);

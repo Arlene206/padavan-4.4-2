@@ -1,3 +1,11 @@
+## 2027-01-01 — Snapshot USB modem ownership and transport with WAN startup identity
+
+- Found a WAN startup consistency race: `start_wan_internal()` used protocol/interface/MTU from a coherent snapshot, then fetched `wanN_modem_dev` separately and `modem_type` later after interface side effects. A concurrent modem reassignment could mix WAN generations and select a mismatched RAS/NDIS startup branch.
+- This commit captures modem ownership and transport in `wan_ipv4_startup_snapshot` under the same NVRAM transaction and makes `start_wan_internal()` consume only those snapshot fields. Modem identity/type read errors invalidate the whole snapshot before WAN startup side effects.
+- Added USB-enabled and non-USB host regression builds covering modem identity capture, wired mode skipping the transport-type read, both backend read failures, and rejection of malformed transport type. Source contract now rejects the old split reads.
+- Repaired the mandatory handoff checkpoint language after AI handoff run #53160746908 failed on exact parent `fc8033a4b3a455d5a5abacc1fbb40bd331ee368e`; this continuity correction is included in the same engineering milestone.
+- XY-C1 host-validation run #53160465224 completed SUCCESS on ancestor SHA `a78682f...`, but Build/TRX/artifact steps were SKIPPED; no L3 or hardware result is claimed. Process inventory run #53160578251 failed only at a stale `get_wan_ip4()` assertion in its final integration checker; earlier tests passed. The next handoff identifies that checker-only repair as the next independent task.
+- Tests and Actions for the new source commit are pending until its exact SHA runs; no local toolchain or physical router result is claimed.
 ## 2027-01-01 — Reconcile MAN route snapshot checks and repair handoff gate
 
 - Product-source baseline remains `9ff2de1288b121b2bd2ad6636b2932dcaa62a9a7`, which moved MAN gateway/address/netmask/DNS/protocol/modem/DNS-mode selection into one NVRAM transaction. No product-source file changed in this validation/continuity milestone.

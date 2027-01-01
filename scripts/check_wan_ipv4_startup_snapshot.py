@@ -58,11 +58,20 @@ assert "wan_mtu = startup_snapshot.mtu;" in start
 assert start.count("startup_snapshot.pppoe_manual_mode") == 2
 assert "wan_auth_mode = startup_snapshot.auth_mode;" in start
 assert "i_demand = startup_snapshot.pppoe_idle_time;" in start
+assert "startup_snapshot.modem_devnum != 0" in start
+assert "startup_snapshot.modem_type == 3" in start
+assert "get_usb_modem_wan_status(unit, &is_usb_modem)" not in start
+assert 'get_nvram_int_checked_status(\n\t\t\t\t"modem_type", &modem_type)' not in start
 assert 'get_wan_unit_value_int_status(unit,"auth_mode"' not in "".join(start.split())
 assert 'get_wan_unit_value_int_status(unit,"pppoe_idletime"' not in "".join(start.split())
 assert "candidate.pppoe_idle_time" in policy and '"wan%d_pppoe_idletime"' in policy
 assert "test_pppoe_idle_time_failure_invalidates_startup_tuple" in test
 assert "candidate.auth_mode" in policy and '"wan%d_auth_mode"' in policy
+assert "usb_modem_wan_format_nvram_key" in policy
+assert "usb_modem_wan_parse_devnum_status" in policy
+assert "rc_wan_nvram_read_int_status" in policy
+assert "candidate.modem_devnum != 0" in policy
+assert "candidate.modem_type" in policy
 startup_policy_compact = "".join(policy.split())
 assert '#include <ap_mode_read_policy.h>' in policy
 assert '-I$(STAGING_DIR)/include/shared' in rc_makefile
@@ -70,6 +79,7 @@ wan_host_compile = workflow.split(
     "name: Compile and run WAN IPv4 startup snapshot policy regression", 1)[1].split(
     "name:", 1)[0]
 assert "-I trunk/user/shared/src" in wan_host_compile
+assert "-DUSE_USB_SUPPORT" in wan_host_compile
 route_read = 'rc_wan_nvram_copy_value(get_value,context,"wan_route_x",route_mode,sizeof(route_mode))'
 route_parse = "rc_ap_mode_read_status(1,0,route_mode,&candidate.is_ap_mode)"
 assert route_read in startup_policy_compact and route_parse in startup_policy_compact
@@ -82,6 +92,11 @@ assert test.count("'\\\\0'") == 0
 assert "test_ipoe_auth_mode_uses_startup_transaction" in test
 assert "test_ipoe_auth_mode_failure_invalidates_startup_tuple" in test
 assert "test_missing_optional_mode_values_preserve_zero_default" in test
+assert "test_usb_modem_identity_uses_startup_transaction" in test
+assert "test_wired_startup_skips_unused_modem_type" in test
+assert "test_modem_identity_read_failure_discards_startup_tuple" in test
+assert "test_modem_type_read_failure_discards_startup_tuple" in test
+assert "test_invalid_modem_type_discards_startup_tuple" in test
 assert "get_wan_unit_proto_checked_status(unit, &wan_proto)" not in start
 assert not re.search(r'get_wan_unit_value_copy_status\s*\(\s*unit\s*,\s*"ifname"', start)
 assert not re.search(r'get_wan_unit_value_int_status\s*\(\s*unit\s*,\s*"(?:mtu|pppoe_man)"', start)
