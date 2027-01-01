@@ -401,7 +401,7 @@ int  safe_start_xl2tpd_locked(void);
 /* Restore the shared transport for WAN/VPNC clients without restoring the VPN listener. */
 int  safe_start_xl2tpd_clients_locked(void);
 char *safe_pppd_line(const char *line, char *buf, size_t buf_size);
-int  launch_wan_pppd(int unit, int wan_proto);
+int  launch_wan_pppd(int unit, int wan_proto, const char *expected_ifname);
 int  invalidate_wan_ppp_callback_session(void);
 int preset_wan_ppp_routes(char *ppp_ifname, int unit);
 int  ppp_ifindex(char *ifname);

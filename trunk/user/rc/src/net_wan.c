@@ -5094,7 +5094,7 @@ start_wan_internal(int *remote_service_status_out)
 			
 			/* Launch the PPP client only after the options file is finalized. */
 			errno = 0;
-			vlan_result = launch_wan_pppd(unit, wan_proto);
+			vlan_result = launch_wan_pppd(unit, wan_proto, wan_ifname);
 			wan_start_failure_errno = rc_service_start_first_negative_errno(
 				wan_start_status, wan_start_failure_errno, vlan_result, errno);
 			if (vlan_result != 0) {

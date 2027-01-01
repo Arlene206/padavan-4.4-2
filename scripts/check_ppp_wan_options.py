@@ -188,7 +188,10 @@ require("launch_mode->multiwan_enabled" in launch and
         'nvram_match("pppoemwan_enable"' not in launch and
         'nvram_match("wan_l2tpd"' not in launch,
         "PPP lifecycle decisions must reuse the checked immutable launch snapshot")
-wrapper = body(net_ppp, "launch_wan_pppd(int unit, int wan_proto)")
+wrapper = body(net_ppp, "launch_wan_pppd(int unit, int wan_proto, const char *expected_ifname)")
+require("!expected_ifname || !expected_ifname[0]" in wrapper and
+        "errno = EINVAL;" in wrapper,
+        "WAN PPP launch must reject missing expected interface before acquiring the lifecycle lock")
 unit_check = wrapper.index("ppp_wan_launch_unit_status(unit)")
 unit_error = wrapper.index("if (mode_status != 0)", unit_check)
 unit_errno = wrapper.index("errno = mode_status;", unit_error)
@@ -197,7 +200,7 @@ lock_error = wrapper.index("if (lock_fd < 0)", lock_acquire)
 snapshot_read = wrapper.index("ppp_wan_launch_mode_snapshot_read(wan_proto, &launch_mode)")
 snapshot_error = wrapper.index("if (mode_status != 0)", snapshot_read)
 locked_launch = wrapper.index(
-    "result = launch_wan_pppd_locked(unit, wan_proto, &launch_mode)"
+    "result = launch_wan_pppd_locked(unit, wan_proto, expected_ifname, &launch_mode)"
 )
 lock_release = wrapper.index("vpn_server_lifecycle_lock_release(lock_fd)")
 require(unit_check < unit_error < unit_errno < lock_acquire < lock_error <
@@ -209,7 +212,21 @@ require("!launch_mode.multiwan_enabled" not in wrapper,
 require("launch_mode->multiwan_enabled" in launch and launch.count("launch_mode->multiwan_enabled") >= 3,
         "WAN PPP multi-WAN stop/start/rollback must share one selector snapshot")
 
+identity_policy = body(policy, "ppp_wan_option_startup_identity_status(")
+require('expected_protocol = is_pppoe ? "pppoe"' in identity_policy and
+        '(is_pptp ? "pptp" : "l2tp")' in identity_policy and
+        'strcmp(actual_protocol, expected_protocol) != 0' in identity_policy and
+        'strcmp(actual_ifname, expected_ifname) != 0' in identity_policy and
+        "return EAGAIN;" in identity_policy,
+        "PPP option snapshot must reject protocol/interface generation changes")
 snapshot_policy = body(policy, "ppp_wan_option_config_snapshot_read(")
+require('read_text(context, "proto", actual_protocol' in snapshot_policy and
+        'read_text(context, "ifname", actual_ifname' in snapshot_policy and
+        "ppp_wan_option_startup_identity_status(" in snapshot_policy and
+        snapshot_policy.index('read_text(context, "proto"') <
+        snapshot_policy.index('read_text(context, "ifname"') <
+        snapshot_policy.index("ppp_wan_option_values_read("),
+        "PPP identity must be validated before option values in the same transaction")
 require("begin_transaction(context)" in snapshot_policy and
         "ppp_wan_option_values_read(" in snapshot_policy and
         "ppp_wan_option_text_values_read(" in snapshot_policy and
@@ -301,14 +318,21 @@ for name in ("test_pppoe_options","test_pptp_and_l2tp_options",
              "test_launch_mode_invalid_arguments_fail_closed",
              "test_joint_snapshot_keeps_integer_and_text_options_in_one_generation",
              "test_joint_snapshot_read_and_close_failures_clear_both_groups",
+             "test_joint_snapshot_rejects_changed_startup_identity",
              "test_joint_snapshot_begin_failure_and_invalid_mode_do_not_read"):
     require(name in test, "missing PPP option regression: " + name)
 
 push, pr = workflow.split("  pull_request:", 1)
 for path in ("trunk/user/rc/src/ppp_wan_option_policy.h",
              "trunk/user/rc/src/tests/ppp_wan_option_policy.c",
+             "trunk/user/rc/src/rc.h",
+             "trunk/user/rc/src/net_wan.c",
+             "trunk/user/rc/src/net_ppp.c",
              "scripts/check_ppp_wan_options.py"):
     require(path in push and path in pr, "WAN workflow path filter misses " + path)
+require("vlan_result = launch_wan_pppd(unit, wan_proto, wan_ifname);" in net_wan and
+        "int  launch_wan_pppd(int unit, int wan_proto, const char *expected_ifname);" in rc_header,
+        "WAN launch must pass the physical interface selected by the outer snapshot")
 require("Compile and run PPP WAN option checked-read preflight regression" in workflow,
         "missing PPP policy compile/run step")
 require("Check PPP option reads fail closed before session changes" in workflow,

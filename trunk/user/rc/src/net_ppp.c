@@ -1545,6 +1545,7 @@ ppp_wan_pppd_start_rollback(void *context)
 
 static int
 launch_wan_pppd_locked(int unit, int wan_proto,
+		      const char *expected_ifname,
 		      const struct ppp_wan_launch_mode *launch_mode)
 {
 	FILE *fp;
@@ -1574,7 +1575,7 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	char *svcs[] = { NULL, NULL };
 	char *svcs_pppd[] = { "pppd", NULL };
 
-	if (unit < 0 || !launch_mode) {
+	if (unit < 0 || !launch_mode || !expected_ifname || !expected_ifname[0]) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -1624,6 +1625,7 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		(wan_proto == IPV4_WAN_PROTO_PPPOE),
 		(wan_proto == IPV4_WAN_PROTO_PPTP),
 		(wan_proto == IPV4_WAN_PROTO_L2TP),
+		expected_ifname,
 		ppp_wan_option_snapshot_begin,
 		ppp_wan_option_read_int, ppp_wan_option_read_text,
 		ppp_wan_option_snapshot_end, &option_snapshot,
@@ -2171,10 +2173,15 @@ invalid_options:
 	return -1;
 }
 int
-launch_wan_pppd(int unit, int wan_proto)
+launch_wan_pppd(int unit, int wan_proto, const char *expected_ifname)
 {
 	struct ppp_wan_launch_mode launch_mode;
 	int lock_fd, result = -1, saved_errno, mode_status;
+
+	if (!expected_ifname || !expected_ifname[0]) {
+		errno = EINVAL;
+		return -1;
+	}
 
 	mode_status = ppp_wan_launch_unit_status(unit);
 	if (mode_status != 0) {
@@ -2207,7 +2214,7 @@ launch_wan_pppd(int unit, int wan_proto)
 			   "cannot read WAN PPP launch mode snapshot (status=%d)",
 			   saved_errno);
 	} else {
-		result = launch_wan_pppd_locked(unit, wan_proto, &launch_mode);
+		result = launch_wan_pppd_locked(unit, wan_proto, expected_ifname, &launch_mode);
 		saved_errno = errno;
 	}
 

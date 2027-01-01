@@ -1,3 +1,9 @@
+## 2026-12-31 — Reject WAN PPP launch after protocol/interface generation changes
+
+- Physical WAN setup uses an earlier `wanN_proto/ifname` snapshot; PPP options were read later without verifying identity still matched. A GUI edit could combine new PPP settings with an already-configured old link.
+- Added first-read identity validation inside the PPP NVRAM transaction and passed the original `wan_ifname` through the locked launch. Mismatch returns EAGAIN before PPP option reads/session changes.
+- Added changed-protocol/interface tests, transaction closure and output clearing. Exact-SHA verification pending.
+
 ## 2026-12-31 — Synchronize DNSMasq and PPPoE snapshot source contracts
 
 - DNSMasq run #53059470452 on `9ff9928264581887d5de820d82edc0ef343714cd` reached its final source contract, then failed because the embedded Python helper locator searched for a literal backslash-n. Changed it to anchor on the actual `lan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,` signature; lock, resolver staging and rollback assertions remain against the delegated helper.

@@ -22,6 +22,34 @@ typedef int (*ppp_wan_option_read_int_fn)(void *context,
 					  int *value);
 
 /*
+ * WAN startup configures the physical interface from an earlier coherent
+ * snapshot. PPP options are read later; reject identity changes instead of
+ * mixing a new PPP generation with the previously configured physical link.
+ */
+static inline int
+ppp_wan_option_startup_identity_status(
+	int is_pppoe, int is_pptp, int is_l2tp,
+	const char *actual_protocol, const char *actual_ifname,
+	const char *expected_ifname)
+{
+	const char *expected_protocol;
+
+	if ((is_pppoe != 0 && is_pppoe != 1) ||
+	    (is_pptp != 0 && is_pptp != 1) ||
+	    (is_l2tp != 0 && is_l2tp != 1) ||
+	    is_pppoe + is_pptp + is_l2tp != 1 ||
+	    !actual_protocol || !actual_ifname ||
+	    !expected_ifname || !expected_ifname[0])
+		return EINVAL;
+	expected_protocol = is_pppoe ? "pppoe" :
+			     (is_pptp ? "pptp" : "l2tp");
+	if (strcmp(actual_protocol, expected_protocol) != 0 ||
+	    strcmp(actual_ifname, expected_ifname) != 0)
+		return EAGAIN;
+	return 0;
+}
+
+/*
  * Read every integer that affects one PPP option file before stopping a
  * daemon or opening the shared file. Missing NVRAM keys retain the legacy
  * zero default; a backend/parse error aborts the whole snapshot.
@@ -150,6 +178,7 @@ typedef int (*ppp_wan_option_transaction_fn)(void *context);
 static inline int
 ppp_wan_option_config_snapshot_read(
 	int is_pppoe, int is_pptp, int is_l2tp,
+	const char *expected_ifname,
 	ppp_wan_option_transaction_fn begin_transaction,
 	ppp_wan_option_read_int_fn read_int,
 	ppp_wan_option_read_text_fn read_text,
@@ -158,10 +187,12 @@ ppp_wan_option_config_snapshot_read(
 	struct ppp_wan_option_values *option_values,
 	struct ppp_wan_option_text_values *text_values)
 {
+	char actual_protocol[32], actual_ifname[16];
 	int status, end_status;
 
 	if (!option_values || !text_values || !begin_transaction ||
 	    !read_int || !read_text || !end_transaction ||
+	    !expected_ifname || !expected_ifname[0] ||
 	    (is_pppoe != 0 && is_pppoe != 1) ||
 	    (is_pptp != 0 && is_pptp != 1) ||
 	    (is_l2tp != 0 && is_l2tp != 1) ||
@@ -175,15 +206,27 @@ ppp_wan_option_config_snapshot_read(
 
 	memset(option_values, 0, sizeof(*option_values));
 	memset(text_values, 0, sizeof(*text_values));
-	status = begin_transaction(context);
+		status = begin_transaction(context);
 	if (status != 0)
 		goto failed;
 
-	status = ppp_wan_option_values_read(
-		is_pppoe, is_pptp, is_l2tp, read_int, context, option_values);
+	actual_protocol[0] = '\0';
+	actual_ifname[0] = '\0';
+	status = read_text(context, "proto", actual_protocol,
+			   sizeof(actual_protocol));
+	if (status == 0)
+		status = read_text(context, "ifname", actual_ifname,
+				   sizeof(actual_ifname));
+	if (status == 0)
+		status = ppp_wan_option_startup_identity_status(
+			is_pppoe, is_pptp, is_l2tp,
+			actual_protocol, actual_ifname, expected_ifname);
+	if (status == 0)
+		status = ppp_wan_option_values_read(
+			is_pppoe, is_pptp, is_l2tp, read_int, context, option_values);
 	if (status == 0)
 		status = ppp_wan_option_text_values_read(
-			is_pppoe, is_pptp, read_text, context, text_values);
+			is_pppoe, read_text, context, text_values);
 
 	end_status = end_transaction(context);
 	if (status == 0)

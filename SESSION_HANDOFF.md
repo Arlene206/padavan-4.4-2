@@ -8,32 +8,30 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Live `main` base for the current validation-contract correction: `9ff9928264581887d5de820d82edc0ef343714cd`; re-fetch immediately before each ref update.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must not be modified.
-- Exact 9ff DNSMasq lifecycle #53059470452 failed only in the embedded source checker: the helper locator encoded a literal backslash-n, so `net_lan.rindex()` could not find the function definition. This commit anchors on the actual helper signature instead.
-- Exact 9ff AI documentation #53059470496 failed because `REFACTOR_ROADMAP.md` was 131185 bytes against the 131072-byte limit. The roadmap matrix/history is compacted while retaining current status, exact evidence references and L4 boundaries.
-- Exact source `a0b7eaaadf854975118b29bbffe2479a29fb5cf4` added strict DNSMasq WINS selector parsing (only 0/1) and tests for 2, -1 and malformed values. Its GNU89/ASan/UBSan C regression passed in DNSMasq run #53059128333; that run later failed on the stale resolver checker corrected here.
-- PPPoE-MWAN source commit `44492edefcd491baa9a1dd6b3d0715a5553f14f1` replaced eight scalar startup reads with one checked snapshot and regressions for individual key failures plus malformed framing/base64/empty/extra fields. Exact PPPoE lifecycle #53059352105 PASS. Its XY-C1 run #53059352055 passed the shell/policy/test portions, then failed in the stale static checker because it expected scalar `nvram get_checked` calls and omitted the new `base64` preflight dependency; Build/TRX/artifact were skipped. The checker now validates the ordered eight-key snapshot, its decode order and base64 preflight.
-- Exact 9ff Workflow File Size Guard #53059470424 PASS. No Build/TRX/artifact result exists for 44492; no firmware L3 or physical-router L4 is claimed. No local checkout/compiler execution is available.
+- Base for the PPP generation-consistency fix: `9603b8e671094bbb0f6fb957ca30c30305508cb2`. Re-fetch main before writing; use full-tree commit and expected-SHA non-force update.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Exact 9603b DNSMasq #53059885118 PASS; AI handoff docs #53059885185 PASS; size guard #53059885176 PASS; WAN route status #53059885077 PASS.
+- XY-C1 #53059885051 host regressions PASS; Build in progress at last poll, TRX/artifact pending. No L3 claim without all three.
+- PPP race: physical WAN setup uses an earlier `wanN_proto/ifname` snapshot, but PPP option generation did not verify those identity fields in its later transaction. This slice checks both fields first inside the PPP transaction and carries expected interface from startup through the lock; mismatches return EAGAIN before option reads/session side effects.
+- No local compiler execution. Physical-router L4 NOT VERIFIED.
 
 ## Active task
 
-1. Inspect replacement-SHA DNSMasq lifecycle and AI handoff documentation Actions. Confirm resolver wrapper/helper source contract passes and roadmap is below 128 KiB.
-2. Inspect replacement-SHA PPPoE host/WAN checker and XY-C1 Actions. The snapshot runtime tests already passed on 44492; verify the updated source checker and require Build XY-C1, TRX and artifact upload on the same production source SHA before claiming L3.
-3. Continue P1 multi-key WAN/LAN/service startup and rollback review from `REFACTOR_ROADMAP.md`; do not repeat closed AliyunDrive or strict-WINS selector slices.
+1. Inspect exact-head PPP WAN route-status / source checker Actions for this guard.
+2. Inspect exact-head XY-C1 Build/TRX/artifact before claiming L3.
+3. Continue P1 startup/rollback generation-consistency review.
 
 ## Verification boundary
 
-- DNSMasq/WINS exact source `a0b7eaa`: checked-option C regression passed; overall DNSMasq job failed later at stale manual-LAN resolver locator.
-- PPPoE-MWAN exact source `44492e`: dedicated lifecycle #53059352105 PASS; XY host regressions passed through the PPPoE/MWAN snapshot cases, then stale source checker failed. Build/TRX/artifact skipped.
-- Exact 9ff docs #53059470496 failed at roadmap size; workflow-size guard #53059470424 PASS.
-- New validation-contract commit has no result yet. Physical-router L4 remains NOT VERIFIED.
+- 9603b DNSMasq, AI docs, file-size guard and WAN route-status PASS.
+- XY-C1 host tests PASS; build in progress at last poll, no TRX/artifact.
+- New PPP identity guard is not yet committed or CI-verified. Physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head DNSMasq and AI docs push runs. Fix any first new failing assertion, not unrelated production code.
-2. Inspect exact-head XY-C1 and PPPoE/MWAN runs. Require source checks and lifecycle tests PASS; claim L3 only if Build, TRX verification and artifact upload all pass for the same source SHA.
-3. Resume the next distinct P1 consistency defect, with regression, atomic commit and exact-SHA Actions.
+1. Fetch live main; inspect PPP route-status and source-checker Actions.
+2. Inspect exact-head XY-C1; require Build, TRX and artifact upload PASS.
+3. Resume another distinct P1 snapshot/rollback defect.
 
 ## Mandatory handoff checkpoint
 
