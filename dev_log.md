@@ -1,3 +1,11 @@
+## 2027-01-01 — Refresh DHCP WINS state after firmware service teardown
+
+- `stop_services_without_usb_printer(0)` stops `nmbd` while DNSMasq remains active. The DNSMasq renderer advertises the router's local DHCP option 44 only when live process inventory confirms `nmbd`; without a post-stop reload, clients could retain a stale local WINS endpoint during firmware preparation.
+- Consolidated the existing VLMCSD KMS-discovery refresh with the Samba/WINS refresh into one conditional DNSMasq restart. Samba-capable builds always converge after the stop group (including partial-stop failures); VLMCSD-only builds retain the prior active-daemon condition. The refresh result is included in the first-error and firmware-abort gates. A valid external `dhcp_wins_x` value remains independently published by the renderer.
+- Extended the firmware-update source contract to require the new ordering and failure propagation. Exact-head Process lifecycle validation is pending for this commit.
+
+---
+
 ## 2027-01-02 — Align process lifecycle integration checker with idempotent LAN DHCP stop policy
 
 - Exact Process lifecycle run #53217545587 on source commit `29fa5776f9c063621415fa7a5af7683100bca671` failed only because `scripts/check_process_lifecycle_integration.py` still required the pre-refactor raw `signal_errno` capture and literal grace-wait constant. Production code now accepts a missing/exited interface-scoped client as an idempotent stop, fails closed on unknown identity, checks deconfig grace status and preserves the primary errno before no-force termination.
