@@ -4,25 +4,25 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent `main`: `c59084c116462c1413fa188f0b8b5ce541b13140`; this commit fixes a concrete wireless restart race: one band restarted AP, WDS and AP-client through three public wrappers, each of which independently re-read its own `*_mode_x`; a concurrent NVRAM apply could therefore start one radio from mixed mode generations. DBDC restart had the same issue between its primary and peer sequences. Stop-failure restore also repeated independent mode reads.
-- The restart now captures `wl_mode_x`, `rt_mode_x` and the AP/router `wan_route_x` selector in one checked NVRAM transaction before shutdown. The same immutable selector snapshot is passed to AP → WDS → AP-client for primary and peer band startup, and to stop-failure restoration. Transaction begin/read/end and selector validation are covered by GNU89 regression cases; close/read failure clears every output and blocks startup.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; main-only development. PR #1 remains closed/unmerged.
-- Prior VPN transactional selector work remains validated; no VPN source changes in this slice.
+- Parent `main`: `1ec859dec28d31e7fd711c8ed1fdea201948114f`; the wireless restart generation snapshot source change was committed in the preceding SHA. Exact-head Wireless radio state failed because its new test fixture accidentally declared `wireless_start_snapshot_test_context_t` twice; HTTPD Authentication also stopped at its duplicated compile failure. This commit removes only the duplicate declaration; the original mock context and callback logic remain intact.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged. Main-only development, PR #1 closed/unmerged.
+- Production wireless change: `restart_wifi_wl()`/`restart_wifi_rt()` now capture `wl_mode_x`, `rt_mode_x`, and AP/router mode in one NVRAM transaction before stopping radios; AP/WDS/AP-client primary and DBDC peer starts share the captured selectors. Stop-failure restore also uses a single snapshot and aborts fail-closed if it cannot be read.
 
 ## Active task
 
-Validate this atomic wireless restart selector-generation fix on its exact SHA. First inspect Wireless radio state regression and Wireless DBDC build/cross-compile. Then run exact SHA XY-C1 Build, TRX verify and artifact upload; reconcile relevant checks for bridge startup, APCLI/WDS snapshots, rollback and mode selector bounds. Repair actual source/test/checker failures without weakening fail-closed startup. After PASS, resume the remaining network/router-state consumer audit from this branch.
+Validate this compile-fix commit on its exact SHA. First inspect Wireless radio state regression and HTTPD Authentication (the latter previously failed only because it compiles this same test file); confirm the duplicate typedef compile error is gone and all later test steps execute. Then inspect both DBDC board cross-builds and XY-C1 Build/TRX/artifact on the current production SHA. Keep resolving any actual compile/test/source-contract failures.
 
 ## Verification boundary
 
-- The source defect and fix are in THIS COMMIT. Parent `c59084c116462c1413fa188f0b8b5ce541b13140` had no single snapshot shared across the sequential AP/WDS/AP-client restart interfaces; exact parent wireless Action results covered existing bridge init snapshots but did not exercise the restart sequence as a same-generation contract.
-- New workflow adds the formerly uncompiled `wireless_restart_policy.c` GNU89 ASan/UBSan regression and source-ordering checks. These local tests are NOT yet run; exact-head Actions will be the executable evidence.
-- Last verified production base `64320aad1cf9fd8f40ae116a1d026e423154c53b` had XY-C1 Build, TRX verification and artifact upload PASS (artifact 13,091,565 bytes). This commit changes production `net_wifi.c`, so that prior L3 result does NOT cover this new production SHA; rerun the full XY-C1 workflow.
-- Previous wireless radio-state #53078706137 PASS, VPN lifecycle #53080547267 PASS, exact main Firewall Startup #53080690434 PASS, plus exact-main MiniUPnP, HTTPD, 802.1x and AI-handoff passes are recorded in dev_log.md. Local checkout/GNU89/ASan/Python environment remains unavailable; don't claim local test execution. Physical-router L4 remains NOT VERIFIED.
+- Parent `1ec859dec28d31e7fd711c8ed1fdea201948114f` exact Wireless radio state run #53082070204 failed in the new restart snapshot step due to duplicate typedef at lines 1147 and 1167. HTTPD run #53082070210 failed in its wireless restart preflight step on the same duplicate typedef; its earlier checks passed.
+- Parent exact AP/router mode checked-consumer #53082070257 PASS; Wireless 802.1X rollback #53082070341 PASS; MiniUPnP network/lease #53082069953 PASS; MiniUPnP UDP receive framing #53082070215 PASS.
+- Parent DBDC production cross-build #53082070023 and XY-C1 Firmware Validation #53082069944 were pending. Need exact-head runs for current production SHA; prior 64320 firmware build does not cover the net_wifi.c changes.
+- Other Actions pending at last check: AI handoff #53082070253, process fail-closed #53082070264, 802.1X core #53082070170, NVRAM boundary #53082069883, NFQUEUE #53082069985, SSDP #53082069930, Process inventory #53082070011, select bounds #53082070203, USB modem identity #53082069945, watchdog signal #53082069961, restart marker #53082070128, iNIC signal lifecycle #53082070028 and workflow-size guard #53082070288. Reconcile exact SHA.
+- Local C/Python tests NOT RUN because no local checkout and network/DNS unavailable. Exact-head GitHub Actions are the test evidence. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and this commit's push Actions. Inspect the new Wireless radio state source-check and `wireless_restart_policy.c` compile/run first; then inspect Wireless DBDC and XY-C1 Build/TRX/artifact jobs. Confirm restart captures both band modes and `wan_route_x` before the first stop, passes the same mode snapshot to all AP/WDS/APCLI primary/peer steps, and fail-closes rollback when no valid snapshot exists. Fix any causal failures and continue P1 work while independent Actions are pending.
+Fetch live `main` and this commit's Actions. Confirm Wireless radio state passes the new source-contract step and GNU89/ASan/UBSan `wireless_restart_policy.c` binary, and HTTPD Authentication reaches completion. Then inspect DBDC JCG-836PRO/JCG-Q10Pro cross-builds and XY-C1 Build, TRX output, artifact upload. Fix causal failures and continue the next independent P1 task while pending Actions run.
 
 ## Mandatory handoff checkpoint
 

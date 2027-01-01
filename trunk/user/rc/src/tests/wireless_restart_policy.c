@@ -1164,12 +1164,6 @@ wireless_start_snapshot_test_begin(void *opaque)
     return 0;
 }
 
-typedef struct wireless_start_snapshot_test_context {
-    int active, event_count, events[5];
-    int begin_status, wl_status, rt_status, ap_status, end_status;
-    int wl_mode, rt_mode, is_ap_mode;
-} wireless_start_snapshot_test_context_t;
-
 static int
 wireless_start_snapshot_test_read_mode(void *opaque, const char *name,
                                        int *value)

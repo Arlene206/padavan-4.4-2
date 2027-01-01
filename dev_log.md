@@ -1,3 +1,8 @@
+## 2027-01-01 11:25:00 UTC+8 — Remove duplicate wireless restart snapshot test fixture declaration
+
+- Parent `main`: `1ec859dec28d31e7fd711c8ed1fdea201948114f`. Exact Wireless radio state #53082070204 failed in the newly added restart snapshot test step because `wireless_start_snapshot_test_context_t` was defined twice (lines 1147 and 1167). HTTPD Authentication #53082070210 stopped at its same wireless restart preflight step when compiling that test file. Removed the second redundant typedef; the first definition remains before all callbacks.
+- The source-generation snapshot implementation and workflow assertions are unchanged. Exact-head Actions must recompile/run the regression and demonstrate subsequent workflow steps execute. The production change still requires exact SHA DBDC and XY-C1 build/TRX/artifact validation.
+
 ## 2027-01-01 11:22:00 UTC+8 — Share one selector generation across wireless restart startup
 
 - Base `main`: `c59084c116462c1413fa188f0b8b5ce541b13140`. Found a source-level race in `restart_wifi_wl()`/`restart_wifi_rt()`: the sequential AP, WDS and AP-client public start functions each performed their own `*_mode_x` read. A concurrent NVRAM configuration apply between calls could combine mode selectors from different generations; the same split was present in DBDC primary/peer start sequences and stop-failure interface restoration.
