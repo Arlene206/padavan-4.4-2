@@ -1,3 +1,10 @@
+## 2027-01-01 — Use one checked WAN protocol sample during DHCP deconfig
+
+- `udhcpc_deconfig()` previously called `is_ifunit_man()` (which reads the checked WAN protocol) and, when classified MAN, read the same protocol again before deciding whether to preserve the PPTP/L2TP physical underlay. A concurrent protocol change between independent NVRAM reads could combine the earlier MAN classification with a later protocol value, producing inconsistent interface-address and MAN teardown behavior.
+- Replaced the split classification with one `get_wan_unit_proto_checked_status()` result passed to `rc_wan_nvram_manual_underlay_required()`. The same sampled protocol now determines MAN-vs-WAN, PPTP/L2TP underlay preservation, and conntrack/MAN teardown. A failed read remains fail-closed (treat as MAN and preserve the address), matching the existing `is_ifunit_man()` error behavior.
+- Added GNU89 policy cases for PPPoE/PPTP/L2TP, DHCP/static, USB transport, and unreadable protocol (including USB error fail-closed), plus a source-contract assertion that deconfig performs exactly one protocol read and does not call `is_ifunit_man()`.
+- No local compiler/toolchain; new WAN DHCP callback exact-SHA Actions are required.
+
 ## 2027-01-01 — Synchronize inline WAN DHCP workflow teardown-count assertion
 
 - WAN DHCP callback run #53127446883 on `e744c011e4c92b30f799a30e35e9f64d030ed066` failed only at “Verify WAN callback applies interface before publishing lease state”. Its embedded Python checker in `.github/workflows/wan-dhcp-callback-stability.yml` still asserted 11 compact `route_status_accumulate(status,operation_status)` calls in `wan6_down()`; the native privacy cleanup adds two calls, so 13 is correct. The separate `scripts/check_modem_wan_start_status.py` assertion had already been updated to 13.

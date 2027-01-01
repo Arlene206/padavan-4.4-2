@@ -424,6 +424,24 @@ assert (
     < renew_classify < renew_failure < renew_prefix < renew_snapshot
 )
 assert "is_ifunit_man(wan_ifname,unit)" not in renew_compact
+
+# WAN deconfig must derive its MAN/underlay decision and PPTP/L2TP
+# address-preservation rule from one checked protocol sample.
+deconfig = c_function_body(wan, "udhcpc_deconfig(char *wan_ifname, int is_zcip)")
+deconfig_compact = "".join(deconfig.split())
+deconfig_protocol_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto);"
+deconfig_classify = "is_man=rc_wan_nvram_manual_underlay_required("
+assert deconfig_compact.count(deconfig_protocol_read) == 1
+assert "is_ifunit_man(wan_ifname,unit)" not in deconfig_compact
+assert deconfig_classify in deconfig_compact
+assert deconfig_compact.index(deconfig_protocol_read) < deconfig_compact.index(deconfig_classify)
+assert deconfig_compact.index(deconfig_classify) < deconfig_compact.index(
+    "if(is_man&&(proto_status!=0||wan_proto==IPV4_WAN_PROTO_PPTP||wan_proto==IPV4_WAN_PROTO_L2TP))"
+)
+assert "rc_wan_nvram_manual_underlay_required" in nvram_snapshot_policy
+assert "test_manual_underlay_classification_uses_one_protocol_sample" in nvram_snapshot_test
+assert "test_manual_underlay_classification_uses_one_protocol_sample();" in nvram_snapshot_test
+
 assert "refusingDHCPrenewcallback" in renew_compact
 assert "rc_wan_nvram_dhcp_manual_status" in nvram_snapshot_policy
 assert "test_dhcp_renew_manual_namespace_requires_checked_identity" in nvram_snapshot_test

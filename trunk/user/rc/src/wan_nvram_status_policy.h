@@ -89,6 +89,26 @@ rc_wan_nvram_dhcp_manual_status(int modem_status, int modem_unit_id,
 }
 
 
+/*
+ * WAN DHCP deconfig must use one checked protocol sample for both MAN
+ * classification and underlay preservation. A read failure is conservative:
+ * keep the address and route rather than tearing down an unknown PPP underlay.
+ */
+static inline int
+rc_wan_nvram_manual_underlay_required(
+	int protocol_status, int is_usbnet, int wan_proto,
+	int pppoe_proto, int pptp_proto, int l2tp_proto)
+{
+	if (protocol_status != 0)
+		return 1;
+	if (is_usbnet)
+		return 0;
+	return wan_proto == pppoe_proto ||
+		wan_proto == pptp_proto ||
+		wan_proto == l2tp_proto;
+}
+
+
 /* Parse one complete decimal integer without atoi() overflow/prefix loss. */
 static inline int
 rc_wan_nvram_parse_int_value(const char *text, int *value)

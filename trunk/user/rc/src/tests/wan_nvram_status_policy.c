@@ -248,6 +248,29 @@ test_dhcp_renew_manual_namespace_requires_checked_identity(void)
 
 
 static void
+test_manual_underlay_classification_uses_one_protocol_sample(void)
+{
+	/* A checked-read failure must preserve an unknown underlay, even on USB. */
+	assert(rc_wan_nvram_manual_underlay_required(
+		EACCES, 0, 0, 1, 2, 3) == 1);
+	assert(rc_wan_nvram_manual_underlay_required(
+		EIO, 1, 1, 1, 2, 3) == 1);
+
+	assert(rc_wan_nvram_manual_underlay_required(
+		0, 0, 1, 1, 2, 3) == 1);
+	assert(rc_wan_nvram_manual_underlay_required(
+		0, 0, 2, 1, 2, 3) == 1);
+	assert(rc_wan_nvram_manual_underlay_required(
+		0, 0, 3, 1, 2, 3) == 1);
+	assert(rc_wan_nvram_manual_underlay_required(
+		0, 0, 4, 1, 2, 3) == 0);
+	assert(rc_wan_nvram_manual_underlay_required(
+		0, 0, 5, 1, 2, 3) == 0);
+	assert(rc_wan_nvram_manual_underlay_required(
+		0, 1, 1, 1, 2, 3) == 0);
+}
+
+static void
 test_success_ignores_stale_errno(void)
 {
 	assert(rc_wan_nvram_write_status(0, EACCES) == 0);
@@ -3639,6 +3662,7 @@ main(void)
 	test_checked_string_match_rejects_invalid_arguments();
 	test_wisp_active_status_requires_checked_identity();
 	test_dhcp_renew_manual_namespace_requires_checked_identity();
+	test_manual_underlay_classification_uses_one_protocol_sample();
 	test_wan_ip4_lookup_status_preserves_backend_errors();
 	test_success_ignores_stale_errno();
 	test_failure_preserves_errno();

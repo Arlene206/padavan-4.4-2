@@ -1,14 +1,14 @@
-# 2027-01-01 接力状态（WAN IPv6 teardown + 双层 CI 断言修正）
+# 2027-01-01 接力状态（WAN IPv6 清理 / DHCP teardown 一致性）
 
-- 当前 main parent：`e744c011e4c92b30f799a30e35e9f64d030ed066`；WAN IPv6 privacy teardown production/test commit：`50c45159e55ce361f0c0c7e869c4cab8724df886`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
-- WAN IPv6 teardown 修复：native 请求接口及保存的旧 native 接口都清理 `use_tempaddr`，SIT 排除；first-error 聚合保留。C policy test 和 IPv6 service-type / WAN6 rollback exact SHA workflows 在 `50c45159...` 已 PASS。
-- Process inventory #53127447030 on `e744...` IN_PROGRESS；USB modem identity #53127446933 PASS；WAN route status #53127446907 PASS；Firewall Startup #53127446940 PASS；XY-C1 #53127446877 IN_PROGRESS。
-- WAN DHCP callback #53127446883 on `e744...` FAIL：唯一失败步骤 “Verify WAN callback applies interface before publishing lease state”，定位到 `.github/workflows/wan-dhcp-callback-stability.yml` 内联 checker 仍要求 `wan6_down_compact` 聚合次数为 11；production 已增加两个 privacy cleanup，正确值 13。上一层 `scripts/check_modem_wan_start_status.py` 已在 `e744...` 更新为 13，但 workflow 内联断言遗漏。本提交同步为 13；失败是静态断言，不是 GNU89 编译/sanitizer。
-- 本地没有编译器/路由器；无本地编译和设备验证声明。
+- main 当前基线：`8f1b6fa060bdb80fc79e54b8b143ea827111e899`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- WAN IPv6 teardown：native 请求接口和保存的旧 native 接口均清理 `use_tempaddr`，跳过 SIT，保留 first-error。C 回归、IPv6 service-type 和 WAN6 route rollback 在 SHA `50c45159...` PASS。
+- 最近修复：Process inventory stale count 已在 `e744...` 修正；WAN DHCP workflow 内联 stale count 已在 `8f1b6fa...` 修正。SHA `8f1b6fa...`：WAN route status、USB modem identity、Firewall Startup PASS；WAN DHCP #53128162816 QUEUED；继续查 XY-C1/process exact SHA。
+- 本次源码切片：`udhcpc_deconfig()` 曾先由 `is_ifunit_man()` 读取协议决定 MAN，再在 MAN 分支二次读取 `wan_proto` 决定是否保留 PPTP/L2TP underlay。两次独立 NVRAM read 间协议变化可造成分类与地址处理不一致。改成一次 checked read，同一结果决定 MAN 分类、保留条件；失败时 fail-closed，新增 helper/测试。
+- 本地无编译器/路由器；无本地编译和设备验证声明。
 
 ## 下一项
-1. 检查修正后 exact-SHA 的 WAN DHCP callback、Process inventory 和 XY-C1；FAIL 时读首个失败步骤日志。
-2. 继续独立且有源码证据的 P1 缺陷，先补 GNU89 回归再提交。
+1. 检查本次提交 exact-SHA WAN DHCP callback/process/XY-C1 Actions；FAIL 查看首个失败步骤。
+2. 继续独立且有源码证据的 P1 修复，补 GNU89 单测和 checker 后原子提交。
 
 ---
 

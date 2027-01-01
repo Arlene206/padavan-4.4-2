@@ -10216,19 +10216,19 @@ udhcpc_deconfig(char *wan_ifname, int is_zcip)
 	char log_prefix[32], *udhcpc_state;
 
 	unit = get_wan_unit(wan_ifname);
-	is_man = is_ifunit_man(wan_ifname, unit);
+	proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
+	is_man = rc_wan_nvram_manual_underlay_required(
+		proto_status, is_usbnet_interface(wan_ifname), wan_proto,
+		IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP, IPV4_WAN_PROTO_L2TP);
 
 	snprintf(log_prefix, sizeof(log_prefix), "%s %s Client", (is_zcip) ? "ZeroConf" : "DHCP", (is_man) ? "MAN" : "WAN");
 	udhcpc_state = "deconfig";
 
-	if (is_man) {
-		proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
-		if (proto_status != 0) {
-			logmessage(log_prefix,
-				   "cannot verify MAN protocol on %s (status=%d); preserving underlay address",
-				   wan_ifname, proto_status);
-			errno = proto_status;
-		}
+	if (proto_status != 0) {
+		logmessage(log_prefix,
+			   "cannot verify MAN protocol on %s (status=%d); preserving underlay address",
+			   wan_ifname, proto_status);
+		errno = proto_status;
 	}
 
 	if (is_man && (proto_status != 0 ||
