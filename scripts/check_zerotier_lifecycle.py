@@ -97,6 +97,7 @@ wait_body = function_body(script, "zerotier_wait_stopped()")
 kill_body = function_body(script, "kill_z()")
 start_body = function_body(script, "start_zero()")
 prepare_start_body = function_body(script, "zerotier_prepare_start_config()")
+executable_body = function_body(script, "zerotier_require_executable()")
 launch_prepared_body = function_body(script, "zerotier_launch_prepared()")
 stop_body = function_body(script, "stop_zero()")
 planet_body = function_body(script, "zerotier_publish_planet_base64()")
@@ -529,7 +530,16 @@ require('case "$zt_start_snapshot" in' in start_settings_body and
         'startup snapshot command did not request the exact five selectors' in test and
         'startup snapshot did not preserve trailing planet data' in test,
         "snapshot field framing and exact-value regressions must be present")
-require('if ! zerotier_load_start_settings; then' in prepare_start_body and
+require('[ -f "$PROG" ]' in executable_body and
+        '[ -x "$PROG" ]' in executable_body and
+        'return 127' in executable_body and
+        'if zerotier_require_executable; then' in prepare_start_body and
+        prepare_start_body.index('if zerotier_require_executable; then') <
+        prepare_start_body.index('if ! zerotier_load_start_settings; then') and
+        'unavailable executable reached startup NVRAM reads' in test and
+        'unavailable executable signalled the live daemon' in test and
+        'TEST_ZEROTIER_NONEXEC_EXE=' in test and
+        'if ! zerotier_load_start_settings; then' in prepare_start_body and
         'if ! zerotier_read_nat_enabled; then' in prepare_start_body and
         'if ! zerotier_preflight_static_routes; then' in prepare_start_body and
         'if ! zerotier_static_route_state_preflight_cleanup; then' in prepare_start_body and

@@ -2009,7 +2009,24 @@ zero_route() {
 	fi
 	return "$route_status"
 }
+# Process identity uses the executable inode, which remains unchanged when
+# chmod removes execute permission from a still-running image. Refuse to
+# prepare a replacement unless its configured launch image is executable.
+zerotier_require_executable() {
+	if [ -n "$PROG" ] && [ -f "$PROG" ] && [ -x "$PROG" ]; then
+		return 0
+	fi
+	logger -t "zerotier" "ZeroTier executable is missing or not executable: $PROG" || :
+	return 127
+}
+
 zerotier_prepare_start_config() {
+	if zerotier_require_executable; then
+		:
+	else
+		zt_executable_status=$?
+		return "$zt_executable_status"
+	fi
 	if ! zerotier_load_start_settings; then
 		logger -t "zerotier" "无法读取ZeroTier启动配置，取消本次启动"
 		return 1

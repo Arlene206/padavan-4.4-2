@@ -635,6 +635,35 @@ TEST_ZEROTIER_ENABLE_STATE=0
 TEST_NVRAM_MOON_ENABLE_STATE="1"
 TEST_NVRAM_ID_STATE="fedcba9876543210"
 
+# The process identity is inode/argv based and intentionally ignores mode
+# bits. If the installed daemon loses execute permission while still running,
+# reject replacement before reading config or tearing down the healthy daemon.
+TEST_ZEROTIER_ENABLE_STATE=1
+TEST_ZEROTIER_NONEXEC_EXE="$TEST_TMP/non-executable-zerotier-one"
+: > "$TEST_ZEROTIER_NONEXEC_EXE"
+chmod 600 "$TEST_ZEROTIER_NONEXEC_EXE"
+for unavailable_exe in "$TEST_TMP/missing/zerotier-one" "$TEST_ZEROTIER_NONEXEC_EXE"; do
+	PROG="$unavailable_exe"
+	: > "$TEST_NVRAM_SNAPSHOT_LOG"
+	: > "$TEST_KILL_LOG"
+	: > "$TEST_ACTION_LOG"
+	test_proc_reset
+	# Keep a same-name live generation in procfs. For the non-executable
+	# case its inode matches exactly, proving the mode check is independent.
+	test_proc_add 4321 "$TEST_ZEROTIER_EXE" "$unavailable_exe" "$config_path"
+	if start_zero; then
+		fail "start accepted unavailable replacement executable $unavailable_exe"
+	else
+		unavailable_status=$?
+	fi
+	[ "$unavailable_status" -eq 127 ] || fail "unavailable executable returned $unavailable_status instead of 127"
+	[ ! -s "$TEST_NVRAM_SNAPSHOT_LOG" ] || fail "unavailable executable reached startup NVRAM reads"
+	[ ! -s "$TEST_KILL_LOG" ] || fail "unavailable executable signalled the live daemon"
+	[ ! -s "$TEST_ACTION_LOG" ] || fail "unavailable executable changed firewall or route state"
+done
+PROG="$TEST_ZEROTIER_EXE"
+TEST_ZEROTIER_ENABLE_STATE=0
+
 # A failed member read aborts the whole atomic snapshot; no selector is published.
 for setting in zerotier_moonid zerotier_secret zerotiermoon_enable zerotier_planet zerotier_id; do
 	moonid="sentinel-moonid"
