@@ -1,3 +1,12 @@
+## 2027-01-01 — Point Aria2 restart contract assertions at their actual fixture
+
+- Parent main: `6eedb1cb794ee8c33a73a4c05840e9284be03c6a`. Exact Aria2 run #53115711238 passed all shell syntax checks and then failed the Python source checker at the assertion for the restart PASS marker. The checker read `aria2_process_identity.sh` into `test`, but the restart preflight regressions and PASS marker are in `aria2_nvram_read_fail_closed.sh`; all runtime steps were skipped.
+- Added a dedicated `nvram_test` input in `scripts/check_aria2_process_identity.py` and redirected the five restart fixture assertions to it. The restart function order assertion had already advanced successfully after the prior parser-boundary correction.
+- Production source and shell fixtures are unchanged. Exact-head Python checker, Optware lock, checked-NVRAM restart, and process-identity workflow must rerun.
+- Result: THIS COMMIT.
+
+---
+
 ## 2027-01-01 — Make Aria2 restart checker independent of blank-line formatting
 
 - Parent main: `8b2ba5b7fb467fd659095f1dbe2464d79c22d2f5`. Exact run #53115521755 passed all shell syntax checks, then failed the Python source checker with `ValueError: substring not found` at the expected two-newline delimiter after `func_restart()`. The source has an extra blank line before the top-level case dispatch; production source was not implicated and all runtime regression steps were skipped.

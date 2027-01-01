@@ -8,6 +8,9 @@ source = (root / "trunk/user/aria2/aria.sh").read_text(encoding="utf-8")
 test = (root / "trunk/user/aria2/tests/aria2_process_identity.sh").read_text(
     encoding="utf-8"
 )
+nvram_test = (root / "trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh").read_text(
+    encoding="utf-8"
+)
 workflow = (root / ".github/workflows/aria2-process-identity.yml").read_text(
     encoding="utf-8"
 )
@@ -216,11 +219,11 @@ assert 'return "$aria_restart_prepare_status"' in restart_body
 assert 'return "$aria_restart_stop_status"' in restart_body
 dispatch_case = source.index('restart)\n\tfunc_restart\n', source.index('case "$1" in', restart_pos))
 assert dispatch_case >= 0
-assert "Aria2 restart preflights checked NVRAM before stopping and reuses one snapshot: PASS" in test
-assert "check_restart_failure aria_pport 51" in test
-assert "check_restart_failure aria_rport 52" in test
-assert "check_restart_failure http_proto 53" in test
-assert "restart called stop/start after" in test
+assert "Aria2 restart preflights checked NVRAM before stopping and reuses one snapshot: PASS" in nvram_test
+assert "check_restart_failure aria_pport 51" in nvram_test
+assert "check_restart_failure aria_rport 52" in nvram_test
+assert "check_restart_failure http_proto 53" in nvram_test
+assert "restart called stop/start after" in nvram_test
 assert workflow.count('"trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh"') == 2
 assert "sh -n trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh" in workflow
 assert "sh trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh" in workflow

@@ -65,10 +65,11 @@ One complete Git tree and one parent per logical task. Advance main only with `f
 - Rolling log window was restored in `869e4425d50aada9b3fd63d40737f8d10da2adc8`; root `dev_log.md` now retains 112 complete dated records. This source task adds the 113th; do not truncate or rotate before 120.
 
 ## Active task — Aria2 checked-NVRAM restart preflight
-- Main source parent: `8b2ba5b7fb467fd659095f1dbe2464d79c22d2f5`.
-- Aria2 restart now uses `aria_prepare_start_settings()` to capture checked `aria_pport`, `aria_rport`, and `http_proto` before stopping a working daemon, then reuses the snapshot. Failure clears the partial cache and returns before stop/start.
-- Exact run #53115521755 on this SHA: all five `sh -n` checks passed. The Python source-contract check failed before shell regressions with `ValueError: substring not found` at `restart_end = source.index("\\n}\\n\\ncase", restart_pos)`. The source has three newlines between the end of `func_restart()` and the top-level case statement, so this checker boundary was too strict. No production-shell failure was reached.
-- This follow-up locates the function's unindented closing brace directly (`\\n}\\n`), rather than coupling it to the number of blank lines before the dispatch case. All runtime tests remain to be rerun on the new exact SHA.
+- Source parent: `6eedb1cb794ee8c33a73a4c05840e9284be03c6a`; production behavior remains unchanged in this checker follow-up.
+- Aria2 restart snapshots checked `aria_pport`, `aria_rport`, and `http_proto` before stopping a running daemon, then reuses the validated snapshot. Failed preflight clears partial settings and returns before stop/start.
+- Exact run #53115521755 on the parent first failed in Python with a brittle function-end boundary; commit `6eedb1cb794ee8c33a73a4c05840e9284be03c6a` relaxed it and all shell syntax checks then passed.
+- Exact run #53115711238 on `6eedb1...`: all shell syntax checks PASS; the source checker advanced past restart-body parsing but failed because it looked for the new restart regression marker in `aria2_process_identity.sh`. The marker and all `check_restart_failure` cases are actually in the separate `aria2_nvram_read_fail_closed.sh` fixture. The checker already declared that path in workflow path filters but did not load it as a separate input. Runtime test steps were skipped.
+- This correction loads `aria2_nvram_read_fail_closed.sh` explicitly as `nvram_test` and directs the restart assertions to that fixture. Re-run exact-head workflow to close; no local shell/Python tests claimed.
 
 ## First task next
 1. Verify the AI handoff documentation workflow on the log-recovery commit. The exact b48 run #53114445711 and exact 6767 run #53114533059 failed because root `dev_log.md` was reduced to one/two entries; this commit restores the previous 109-entry root log plus three current records, while preserving all 101 archived shards and `docs/dev-log/INDEX.md`.
