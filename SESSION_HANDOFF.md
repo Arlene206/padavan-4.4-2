@@ -1,40 +1,41 @@
 # Cross-session execution mandate
 
-## Current repository state
+## Current engineering baseline
 
-- Live `main`: `3b936f5068b13cf96189255b8dc5fbab4e21ddea`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- This session's atomic code commits: `22958ed` (PID 1 boot LED error propagation), `3d87922` and `8f807d5` (RC LED source-contract corrections), `7fa54e8` (GPIO brightness writes return errors), `1646c37` (USB trigger writes return errors), `384eb2b` (reject missing GPIO writer), `aef17c8` (preserve GPIO LED inventory scan failures), `f59ccf8` and `3b936f5` (repair scanner source-checker signature/diagnostic). All commits updated main using non-forced expected-SHA compare-and-swap. The GPIO LED slice now propagates scan/write failures into PID 1 boot status while preserving compatibility wrappers.
-- Exact `aef17c8` GPIO sysfs/device-tree scan workflow #53195805655 PASS; exact `aef17c8` RC LED NVRAM/boot regression #53195805621 PASS. Exact latest-head `3b936f5` GPIO scan workflow #53195897475 PASS. At the last poll, XY-C1 #53195897525 for `3b936f5` was still running pre-build host checks; XY-C1 #53195805040 and both Wireless DBDC jobs #53195805130 for production source `aef17c8` were still building. These exact runs need follow-up; do not promote PENDING to PASS.
-- The root log was rotated in this checkpoint: 100 old complete records moved verbatim to `docs/dev-log/2027/01/part-102.md`; 20 newest records remain in `dev_log.md`. The archive index records the byte count and Git blob SHA. `REFACTOR_ROADMAP.md` is unchanged because it is close to its 128 KiB hard limit.
-- No local checkout or firmware cross-toolchain is available in this session. No current-source TRX/artifact L3 or physical-router L4 result is claimed.
+- Source baseline: 18ce03a4b04db049e9c1b64bb5519baac742dd8d. This documentation checkpoint is a child commit and changes no production source. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable and read-only.
+- Firewall Startup work: e2d432a added independent RWFS/USB-storage Optware firewall-revoke probes and GNU89 policy tests. 03b60bf and 7c9a551 aligned the Python source contract; 5708aab added positive/extreme-status and empty-list errno cases. Exact Firewall Startup run #53197862869 on 5708aab PASS; HTTPD #53197862760, MiniUPnP #53197862666, AP/router #53197862767, and Process lifecycle inventory #53197862746 also PASS on that exact SHA. Earlier stale-contract failures #53197066085 (e2d432a) and #53197302276 (03b60bf) were corrected; Firewall Startup #53197399442 and HTTPD #53197399395 PASS on 7c9a551.
+- Service lifecycle errno correction: 5969e5091d2c419d19e36e08cce3fd20f85250a4 changes service_lifecycle_probe_targets() to preserve the primary errno across release of its temporary snapshot when exact-identity validation returns UNKNOWN or the second absence confirmation returns CHANGED/FAILED. The old release callback could overwrite EACCES/EAGAIN with its own errno. Test follow-up 18ce03a4b04db049e9c1b64bb5519baac742dd8d makes this deterministic: the injected release callback sets EBUSY while the probe must still report EACCES or EAGAIN. The test workflow uses GNU89, ASan and UBSan.
+- Service lifecycle exact-head validation: #53198028884 on 5969e509 PASS (compile, sanitizer runtime, and inline source contract). On latest source/test head 18ce03a, exact Service lifecycle ESRCH run #53198143190 was IN_PROGRESS at checkpoint. Process inventory/fail-closed #53198143157 was QUEUED; process lifecycle inventory #53198143171 IN_PROGRESS; XY-C1 #53198143183 IN_PROGRESS; AP/router #53198143239, LLTD #53198143159, HTTPD #53198143199, AI docs #53198143200 and workflow-size guard #53198143210 IN_PROGRESS. NVRAM boundary audit #53198143297 was PENDING. Verify exact head_sha when polling.
+- Other firmware checks: XY-C1 #53197862647 completed SUCCESS on 5708aab; its Build XY-C1, TRX verification and artifact steps were part of that run, but later production source changed in 5969e509, so it does not validate current main. Wireless DBDC #53198028794 and XY-C1 #53198028804 were IN_PROGRESS on 5969e509 at last poll; the later test-only 18ce03a correction does not change production source, but check the current exact run set.
+- GPIO and RC LED regressions passed on older recorded SHAs: GPIO scanner #53195805655 on aef17c8 and #53195897475 on 3b936f5; RC LED boot #53195805621 on aef17c8. These are not current-source build evidence.
+- No local checkout/cross-toolchain or physical router is available. No current-main TRX/artifact L3 or hardware L4 result is claimed.
 
 ## Active task
 
-### Exact-SHA validation, then a distinct service/network result-propagation slice
+### Verify service lifecycle snapshot-release errno fix
 
-The checked GPIO LED discovery fix is implemented and its focused host workflows passed. Poll the exact jobs listed above and inspect failed-job logs before further edits. While they are pending, continue an independent, caller-backed P1 review; do not reopen the completed WINS/DHCP/WAN callback identity audits or repeat the completed GPIO LED fixes.
+The first code change is committed at 5969e509; test-contract tightening is committed at 18ce03a. In service_lifecycle_probe_targets(), the current inventory can be ABSENT, then exact-generation validation can return UNKNOWN/EACCES or the second absence confirmation can return CHANGED/EAGAIN. Releasing the temporary snapshot invokes the configured release callback, which may mutate errno. The return enum stayed correct but the errno contract was lost. Both error paths now capture and restore the primary errno around release.
+
+Do not report the 18ce exact-head test as PASS until #53198143190 completes. The earlier #53198028884 PASS on 5969e509 covered the initial implementation and first injected test, but not the strengthened release-callback test added on 18ce03a.
 
 ## Verification boundary
 
-- GPIO scan regression: #53195805655 PASS on `aef17c8`, and #53195897475 PASS on `3b936f5`.
-- RC LED regression: #53195805621 PASS on `aef17c8`; it includes all three GNU89/ASan/UBSan LED policy suites and the source-contract step.
-- Firmware validation: #53195897525 (`3b936f5`) was in progress before the build step; #53195805040 (`aef17c8`) was in the XY-C1 build step; DBDC #53195805130 (`aef17c8`) had both board cross-build jobs in progress. TRX verification and artifact upload were not yet complete in the latest poll. L3 remains unverified until Build, TRX verification and artifact upload all pass on one exact production-source SHA.
-- Hardware L4 is NOT VERIFIED. No local C/Python test execution is claimed; executed host tests above were run by GitHub Actions.
+- 5969e509: Service lifecycle ESRCH regression #53198028884 PASS, including GNU89 compilation, ASan/UBSan execution and workflow source-contract checks.
+- 18ce03a: Service lifecycle ESRCH #53198143190 IN_PROGRESS at checkpoint; Process inventory/fail-closed #53198143157 QUEUED; inventory audit #53198143171 IN_PROGRESS. Poll exact runs and check head_sha.
+- XY-C1 #53197862647 PASS on 5708aab but superseded by production-source changes in 5969e509. XY-C1 #53198028804 and DBDC #53198028794 were IN_PROGRESS on 5969e509. Do not claim current-main L3 until Build XY-C1, TRX verification and artifact upload all succeed on one exact production-source SHA; L4 remains unverified.
+- No local C/Python tests or firmware build are claimed. Completed tests above ran in GitHub Actions.
 
-## Exact first action for the next GPT
+## Exact first action for the next session
 
-1. Fetch current `main` and frozen backup refs once; ensure main is still `3b936f5068b13cf96189255b8dc5fbab4e21ddea` and backup remains unchanged.
-2. Poll #53195897525, #53195805040 and both jobs in #53195805130. Fetch job steps/logs for any failure; only mark the exact SHA that ran.
-3. If all source-dependent checks pass, continue a new, evidence-backed P1 service/network status-propagation defect from `REFACTOR_ROADMAP.md`; make one small source+test change, validate, and commit atomically.
-4. Before context exhaustion, leave the exact first task, source SHA, test results and CI state in this handoff.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session must inspect live refs and relevant exact-SHA Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, do not create a no-op commit.
+1. Fetch live main and the frozen backup refs; use the live main SHA rather than assuming this note is still the tip.
+2. Poll #53198143190 first; if FAIL, inspect its first failing step and job logs. Then poll #53198143157, #53198143171, #53198143183 and current exact-head DBDC/XY runs. Continue independent work while jobs remain pending.
+3. Once the errno regression is green, continue an evidence-backed caller-specific P1 from REFACTOR_ROADMAP.md, preferably a distinct RC/PID1/service-lifecycle or network result-propagation gap. Do not repeat completed WAN/DHCP/WINS identity reviews, GPIO/RC LED work, or the snapshot-release errno paths just fixed.
+4. Keep one logical source/test/checker/workflow change per atomic tree/commit. Build every blob and one complete tree from the exact live main parent; update main non-forced with expected_sha. Never force-push or publish per-file partial commits.
+5. Before the next handoff, record the actual current main SHA, relevant exact-head run IDs/statuses, tested code paths and L3/L4 gaps.
 
 ## Continuous execution rules
 
-- One logical slice, one atomic main commit: create every changed blob, one complete Git tree, and one commit using the current main parent; update `main` with the expected SHA and a non-forced compare-and-swap. Never publish per-file partial commits or force-push.
-- A PENDING Action never blocks independent work. Diagnose FAIL from the job log and continue other safe work.
-- Preserve the frozen backup and historical handoff archives byte-for-byte. Never claim tests, builds, firmware artifacts or hardware checks that were not actually performed.
-- Before context exhaustion, finish the current safe slice and leave the next GPT an accurate first action, exact commit SHA, tests and CI state.
+- Develop on main only. One logical slice, one atomic Git tree and commit, one expected-SHA non-forced ref update.
+- PENDING does not block independent work; diagnose FAIL from the first causal step.
+- Preserve the frozen backup and historical archives byte-for-byte.
+- No local test, cross-build, firmware artifact or hardware result may be claimed unless actually performed.

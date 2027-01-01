@@ -1,3 +1,15 @@
+## 2027-01-02 — Preserve service lifecycle probe errno across snapshot release
+
+- Beijing time: 2027-01-02 04:56 (UTC+8).
+- Found an errno propagation defect in service_lifecycle_probe_targets(): after the current inventory was ABSENT, exact identity validation could return UNKNOWN/EACCES or the second absence confirmation could return CHANGED/EAGAIN. Releasing the temporary snapshot invoked the configured allocator release callback, which could replace the primary operation errno with EBUSY. The result enum remained UNKNOWN/CHANGED, but the errno contract was broken.
+- Source commit: 5969e5091d2c419d19e36e08cce3fd20f85250a4. Both failing branches now capture a normalized primary errno before releasing the snapshot and restore it before returning.
+- Regression follow-up: 18ce03a4b04db049e9c1b64bb5519baac742dd8d. Added a post-TERM UNKNOWN validation case (EACCES despite a release callback that sets EBUSY) and strengthened the existing same-name replacement probe case to assert EAGAIN survives release. Updated the integration checker and exact workflow source contract.
+- Exact 5969e509 Service lifecycle ESRCH run #53198028884 PASS (GNU89 compile, ASan/UBSan runtime, inline source-contract checks). Exact 18ce03a Service lifecycle run #53198143190 was IN_PROGRESS; Process inventory/fail-closed #53198143157 QUEUED; inventory audit #53198143171 and XY-C1 #53198143183 IN_PROGRESS. Poll exact-head results before claiming the strengthened tests passed.
+- Firewall Startup #53197862869, XY-C1 #53197862647, HTTPD #53197862760, AP/router #53197862767, MiniUPnP #53197862666 and Process inventory audit #53197862746 all PASS on 5708aab. These do not validate later service lifecycle production changes.
+- No local checkout/compiler or hardware router was available. Current-main TRX/artifact L3 and router L4 remain unverified.
+
+---
+
 ## 2027-01-01 — Propagate GPIO LED discovery failures into PID 1 boot status
 
 - Parent main: `384eb2b681af93f73f89430c5abfd11b8118e3a7`. `rc_led_control_one()` previously interpreted `search_gpio_led()` returning mask zero as a valid absent-device result, even when `opendir()`, `readdir()` or `closedir()` had failed. PID 1 therefore treated boot LED setup as successful while the LED inventory was unreadable.
