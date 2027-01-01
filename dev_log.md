@@ -1,3 +1,9 @@
+## 2027-01-01 — Remove obsolete split-modem expectations from WAN gates
+
+- Exact SHA `055ff8afb57a15a25eb0ab942605c6ff9ee59d1c` confirmed the production WAN modem snapshot tests and firewall aggregate correction; AI handoff #53162371464 and firewall startup #53162371502 PASS.
+- WAN route #53162371538 failed at the initial-MTU contract's fatal-read table because it still expected the removed standalone `cannot read USB modem identity` branch. The identity read now happens in `wan_ipv4_startup_snapshot_read()`; its failure is covered by the existing `cannot read coherent startup configuration` path. Removed only the obsolete duplicate expectation.
+- USB modem identity #53162371447 failed at a workflow inline assertion that still searched for `get_usb_modem_wan_status()` inside `start_wan_internal()`. Replaced it with ordered assertions for the initial snapshot, physical IFUP, snapshotted modem-device gate and NDIS-type gate; added direct policy/test coverage assertions.
+- Process lifecycle #53162371501 and XY-C1 #53162371426 remained IN_PROGRESS at last poll. No new target-firmware or hardware result is claimed.
 ## 2027-01-01 — Align WAN and firewall source contracts with transactional modem snapshot
 
 - Exact-head Actions on `5b1237501377bf9303c8ab8d1fe1f8d7ab79ad76` exposed three stale checks after the source refactor: WAN DNS checker still searched for the removed post-setup `modem_type` getter; firewall startup expected 55 aggregation sites although moving modem ownership/type into the startup snapshot removed exactly two and current source has 53; handoff checker required the exact `one atomic main commit` phrase.

@@ -1145,12 +1145,22 @@ jobs:
 
 
           startup = body(wan_network, "start_wan_internal(int *remote_service_status_out)")
-          startup_read = startup.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
-          startup_failed = startup.index("if (nvram_status != 0)", startup_read)
-          startup_continue = startup.index("continue;", startup_failed)
+          startup_snapshot_read = startup.index(
+              "wan_ipv4_startup_snapshot_read(0, &startup_snapshot)"
+          )
           startup_ifup = startup.index("interface_status = ifconfig(wan_ifname, IFUP")
-          startup_branch = startup.index("if (is_usb_modem)", startup_read)
-          assert startup_read < startup_failed < startup_continue < startup_ifup < startup_branch
+          startup_modem_gate = startup.index("if (startup_snapshot.modem_devnum != 0)")
+          startup_ndis_gate = startup.index("if (startup_snapshot.modem_type == 3)")
+          assert startup_snapshot_read < startup_ifup < startup_modem_gate < startup_ndis_gate
+          assert "get_usb_modem_wan_status(unit, &is_usb_modem)" not in startup
+          assert 'get_nvram_int_checked_status(\n\t\t\t\t"modem_type", &modem_type)' not in startup
+          startup_policy = (rc / "wan_ipv4_startup_snapshot_policy.h").read_text()
+          startup_test = (rc / "tests/wan_ipv4_startup_snapshot_policy.c").read_text()
+          assert "usb_modem_wan_format_nvram_key" in startup_policy
+          assert "usb_modem_wan_parse_devnum_status" in startup_policy
+          assert "rc_wan_nvram_legacy_int_range_status" in startup_policy
+          assert "candidate.modem_devnum" in startup_policy and "candidate.modem_type" in startup_policy
+          assert "test_usb_modem_identity_uses_startup_transaction" in startup_test
 
           stop = body(wan_network, "stop_wan_locked(void)")
           stop_snapshot = stop.index("rc_wan_nvram_wan_teardown_snapshot_read_with(")

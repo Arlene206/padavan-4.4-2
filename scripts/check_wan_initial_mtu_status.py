@@ -219,7 +219,6 @@ for message, primary in (
     ("cannot read coherent startup configuration", "nvram_status"),
     ("cannot read configured interface name", "ifname_status"),
     ("invalid configured interface name", "ifname_status"),
-    ("cannot read USB modem identity", "nvram_status"),
 ):
     message_at = start_wan.index(message)
     branch_at = start_wan.rfind("if (", 0, message_at)
