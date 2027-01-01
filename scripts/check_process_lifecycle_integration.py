@@ -3350,13 +3350,24 @@ assert switch_vlan_mode < switch_vlan_error < switch_vlan_mutation
 assert "return ap_mode_status;" in switch_vlan_restart[switch_vlan_error:switch_vlan_mutation]
 assert "get_ap_mode()" not in switch_vlan_restart
 
-lan_status_update = c_function_body(net_lan_dhcp, "update_lan_status(int is_auto)")
+lan_status_update = c_function_body(net_lan_dhcp, "update_lan_status_with_startup_identity(int is_auto,")
 lan_status_snapshot = lan_status_update.index(
     "status = lan_dhcp_runtime_snapshot_copy(&snapshot)"
+)
+lan_status_identity = lan_status_update.index(
+    "status = lan_dhcp_runtime_snapshot_matches_startup_interface("
+)
+lan_status_identity_fail_closed = lan_status_update.index(
+    "lan_interface_start_status = status;", lan_status_identity
 )
 lan_status_mode_read = lan_status_update.index(
     "mode_status = rc_ap_mode_read_status("
 )
+lan_status_legacy_wrapper = c_function_body(
+    net_lan_dhcp, "update_lan_status(int is_auto)"
+)
+assert "update_lan_status_with_startup_identity(" in lan_status_legacy_wrapper
+assert "is_auto, NULL, NULL, NULL" in lan_status_legacy_wrapper
 lan_status_mode_resolve = lan_status_update.index(
     "status = lan_dhcp_runtime_mode_resolve("
 )
@@ -3367,7 +3378,8 @@ lan_status_publish = lan_status_update.index(
     "status = lan_dhcp_nvram_state_publish("
 )
 assert (
-    lan_status_snapshot < lan_status_mode_read < lan_status_mode_resolve
+    lan_status_snapshot < lan_status_identity < lan_status_identity_fail_closed
+    < lan_status_mode_read < lan_status_mode_resolve
     < lan_status_gateway < lan_status_publish
 )
 assert "get_ap_mode_status(&is_ap_mode)" not in lan_status_update
