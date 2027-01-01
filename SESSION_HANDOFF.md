@@ -8,32 +8,34 @@ This repository is maintained continuously across ChatGPT conversations. Each se
 
 ## Current repository state
 
-- Main parent for this WAN callback checker correction: 139aae9a630a338d0b831e9581dc32064f0c34b3. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
-- LAN startup snapshots wan_route_x with LAN IP/netmask and AP resolver values, then rejects mismatch with the caller-selected mode before bridge address setup. DNSMasq separately validates wan_route_x inside its DHCPv4/DHCPv6/static-host snapshot transaction.
-- Exact 139aae9 WAN DHCP callback #53064751736 passed C/policy regressions and then failed the embedded Python checker with TypeError because one assertion compared integer source offsets to a string token. This correction uses the token's numeric offset; new exact-head Actions are pending.
-- Exact 139aae9 HTTPD Security #53064751704 PASS, 802.1x #53064751748 PASS, AI handoff #53064751696 PASS.
-- Exact production SHA 8678ecf XY-C1 #53064353255 remains in Build XY-C1 (59/66 steps completed at the last poll); TRX verification and artifact upload pending. Checker-only XY-C1 #53064559039 on 6ac21ce completed host-only; build/TRX/artifact all skipped, so it is not an L3 pass.
-- No local checkout/compiler execution or hardware L4 result claimed.
+- Main parent for the WAN startup AP-mode fence: 25ae69338a8177d3b76625a8ef6cabd699e9a355. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
+- LAN startup snapshots wan_route_x with LAN IP/netmask and AP resolver values, then rejects a stale caller-selected mode before bridge address setup. DNSMasq startup independently validates the selector inside its DHCPv4/DHCPv6/static-host transaction.
+- New P1 WAN gap: init_router caches is_ap_mode before LAN/DNSMasq and later invokes start_wan_internal() based on that earlier branch. Previously WAN startup performed sysctl, callback-link, VLAN/WISP/IPTV, NAT/resolver and route side effects before reading wan_route_x; the WAN IPv4 snapshot did not include route mode.
+- Current atomic repair adds is_ap_mode to wan_ipv4_startup_snapshot, reads wan_route_x first in the same transaction as protocol/interface/MTU/PPP/IPoE settings, and hoists the snapshot read to the start of start_wan_internal(). AP/bridge mode returns EAGAIN before WAN side effects and propagates the failure to the remote-service gate. Missing selector preserves legacy router-mode default; read/close failures invalidate the snapshot.
+- Added policy tests for AP mode skipping WAN-only reads, missing selector default, selector read failure and cleanup. Updated dedicated checker and embedded WAN callback/WAN route source contracts. Actions for this code slice are pending.
+- Exact 139aae9 WAN callback #53064751736 passed C/policy regressions then failed embedded Python checker with TypeError (int source offset compared with string token). Commit 25ae693 corrects that harness expression; exact 25ae Actions not yet polled.
+- Exact 8678ecf DNSMasq lifecycle #53064353122, AP-mode consumer #53064353086, AI docs #53064353063, process inventory #53064353068, NVRAM transaction audit #53064353217 and HTTPD #53064353309 PASS. XY-C1 #53064353255 remained in Build XY-C1; TRX/artifact pending at last poll.
+- No local compile, firmware L3 or hardware L4 claim.
 
 ## Active task
 
-1. Verify exact-head WAN DHCP callback after numeric-offset assertion fix; inspect next failure if any.
-2. Continue polling XY-C1 run #53064353255 on production SHA 8678ecf for Build, TRX and artifact completion.
-3. Continue independent WAN mode-generation audit: start_wan_internal currently relies on init_router's previously cached is_ap_mode and its WAN IPv4 transaction does not include wan_route_x. Add a checked mode selector to the same startup snapshot and ensure AP-mode exits before WAN side effects, with GNU89 regression coverage.
+1. Validate exact-head WAN startup policy/checker, WAN DHCP callback and WAN route Actions for this new AP-mode fence; fix any evidenced compile or source-contract failure.
+2. Poll XY-C1 #53064353255 on production SHA 8678ecf through Build, TRX verification and artifact upload. L3 requires all three PASS on that same SHA.
+3. Continue remaining mode-generation consumer review only after WAN startup fence passes.
 
 ## Verification boundary
 
-- Exact 139aae9 WAN DHCP callback #53064751736: C/policy compile/regressions passed; embedded source checker failed with Python TypeError due comparing source-offset integer to route-field string. This commit corrects that test harness expression only.
-- Exact 139aae9 HTTPD Security #53064751704 PASS, 802.1x #53064751748 PASS, AI handoff #53064751696 PASS.
-- Exact 8678ecf DNSMasq lifecycle #53064353122 PASS, AP-mode consumer #53064353086 PASS, AI handoff #53064353063 PASS, process inventory #53064353068 PASS, NVRAM transaction audit #53064353217 PASS, HTTPD Security #53064353309 PASS.
-- Exact 8678ecf XY-C1 #53064353255: Build running; TRX/artifact pending. No L3 claim.
-- No local tests/compiler or physical hardware L4 validation claimed.
+- Exact 8678ecf DNSMasq lifecycle #53064353122 PASS, AP-mode consumer #53064353086 PASS, AI docs #53064353063 PASS, process inventory #53064353068 PASS, NVRAM audit #53064353217 PASS, HTTPD Security #53064353309 PASS.
+- Exact 139aae9 WAN DHCP callback #53064751736: C/policy regressions passed; Python source checker failed on a type error introduced by its own source-offset assertion. Commit 25ae693 fixes only the checker; no exact 25ae result yet.
+- Exact 139aae9 HTTPD #53064751704 PASS, 802.1x #53064751748 PASS, AI handoff #53064751696 PASS.
+- Exact 8678ecf XY-C1 #53064353255 still had Build XY-C1 in progress and TRX/artifact pending at last poll. No L3 claim.
+- Current WAN AP-mode guard has not run on Actions. No local compile/test or physical router L4 validation claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head WAN DHCP callback for the current numeric-offset fix.
-2. Check exact 8678ecf XY-C1 Build, Verify TRX and artifact steps; report pass only if all same-SHA steps pass.
-3. Implement the WAN startup router-mode fence against wan_route_x as same-generation input, with a policy test that AP mode stops before WAN setup side effects.
+1. Fetch live main and inspect the exact-head WAN IPv4 startup snapshot checker, WAN callback and WAN route runs; retrieve logs for any failed step.
+2. Inspect XY-C1 #53064353255 Build, Verify TRX and artifact steps on 8678ecf; continue other independent work if pending.
+3. After the WAN mode fence passes, continue checking for any remaining delayed service that uses init_router's cached AP/router Boolean.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.

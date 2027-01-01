@@ -1,3 +1,10 @@
+## 2026-12-31 — Fence WAN startup against a stale router-mode caller
+
+- The boot path caches is_ap_mode before LAN/DNSMasq startup and later enters start_wan_internal() using that earlier branch. LAN and DNSMasq now each validate wan_route_x in their own configuration transaction, but start_wan_internal() previously performed TCP sysctl, callback-link, VLAN/WISP/IPTV, NAT/resolver and route setup before it read wan_route_x at all. A concurrent router→AP change could therefore allow stale WAN startup to proceed.
+- Extended wan_ipv4_startup_snapshot with is_ap_mode and read wan_route_x first in the same transaction as WAN protocol/interface/MTU/PPP/IPoE configuration. When bridged, policy returns the AP-mode marker without reading WAN-only keys; when missing, the selector retains legacy router default. Read and transaction-close failures invalidate the whole snapshot.
+- Hoisted the snapshot read to the top of start_wan_internal(), before wan_vars_reset_status handling and every WAN setup side effect. AP mode rejects the stale start with EAGAIN and propagates that status to the remote-service gate, preventing router-only VPN/UPnP listeners from being authorized by the caller's cached false Boolean.
+- Added GNU89 policy cases for AP-mode WAN-key suppression, missing selector defaulting to router, and route-selector read failure closing/clearing the snapshot. Updated the dedicated WAN startup checker and embedded WAN callback/WAN route workflow assertions. No local compiler is available; exact-head Actions are the validation gate.
+
 ## 2026-12-31 — Fix integer/string ordering bug in LAN mode source contract
 
 - Exact 139aae9 WAN DHCP callback #53064751736 passed the compile/policy suite and failed only in the embedded Python checker with `TypeError: '<' not supported between instances of 'int' and 'str'` at line 2252. The new assertion compared source offsets against the route-field token string instead of its offset.

@@ -2422,13 +2422,16 @@ jobs:
           assert apcli_return in apcli_failure_compact
           assert apcli_failure_compact.index("if (vlan_result != 0)") < apcli_failure_compact.index("wan_start_status = rc_first_service_start_status(") < apcli_failure_compact.index(apcli_error) < apcli_failure_compact.index("remove_cb_links(1);") < apcli_failure_compact.index(apcli_abort) < apcli_failure_compact.index(apcli_restore) < apcli_failure_compact.index(apcli_return)
           physical_setup = wan_start[wan_start.index("/* Read the configured MTU before applying the physical default."):wan_start.index("vlan_result = reconnect_apcli(wan_ifname, 0);")]
-          snapshot_read = "nvram_status = wan_ipv4_startup_snapshot_read(unit, &startup_snapshot);"
-          assert snapshot_read in wan_start
-          snapshot_read_at = wan_start.index(snapshot_read)
-          snapshot_failure_at = wan_start.index("if (nvram_status != 0)", snapshot_read_at)
-          snapshot_abort_at = wan_start.index("continue;", snapshot_failure_at)
-          physical_setup_at = wan_start.index("/* Read the configured MTU before applying the physical default.")
-          assert snapshot_read_at < snapshot_failure_at < snapshot_abort_at < physical_setup_at
+          wan_start_compact = "".join(wan_start.split())
+          snapshot_read = "nvram_status=wan_ipv4_startup_snapshot_read(0,&startup_snapshot);"
+          snapshot_failure = "if(nvram_status!=0)"
+          snapshot_abort = "returnwan_start_abort_with_remote_service_status(nvram_status,remote_service_status_out);"
+          ap_mode_gate = "if(startup_snapshot.is_ap_mode)"
+          ap_mode_abort = "returnwan_start_abort_with_remote_service_status(EAGAIN,remote_service_status_out);"
+          reset_gate = "if(wan_vars_reset_status!=0)"
+          security_read = 'get_nvram_int_checked_status("fw_syn_cook"'
+          assert snapshot_read in wan_start_compact
+          assert wan_start_compact.index(snapshot_read) < wan_start_compact.index(snapshot_failure) < wan_start_compact.index(snapshot_abort) < wan_start_compact.index(ap_mode_gate) < wan_start_compact.index(ap_mode_abort) < wan_start_compact.index(reset_gate) < wan_start_compact.index(security_read)
           mtu_snapshot = "wan_mtu = startup_snapshot.mtu;"
           assert mtu_snapshot in physical_setup
           assert 'get_wan_unit_value_int_status(unit, "mtu", &wan_mtu)' not in physical_setup

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "wan_nvram_status_policy.h"
+#include "ap_mode_read_policy.h"
 
 #define WAN_IPV4_STARTUP_PROTO_SIZE 32
 #define WAN_IPV4_STARTUP_IFNAME_SIZE 16
@@ -11,6 +12,7 @@
 struct wan_ipv4_startup_snapshot {
 	char proto[WAN_IPV4_STARTUP_PROTO_SIZE];
 	char ifname[WAN_IPV4_STARTUP_IFNAME_SIZE];
+	int is_ap_mode;
 	int mtu;
 	int pppoe_manual_mode;
 	int pppoe_idle_time;
@@ -30,6 +32,7 @@ wan_ipv4_startup_snapshot_read_with(
 	struct wan_ipv4_startup_snapshot candidate;
 	char proto_name[64], ifname_name[64], mtu_name[64], manual_name[64];
 	char pppoe_idle_name[64], auth_mode_name[64];
+	char route_mode[32] = {0};
 	char mtu_text[16], manual_text[16], pppoe_idle_text[16], auth_mode_text[16];
 	int length, api_result, saved_errno, status, end_status;
 
@@ -78,9 +81,15 @@ wan_ipv4_startup_snapshot_read_with(
 	if (status != 0)
 		return status;
 
+	/* Reject a stale router-mode caller before loading any WAN-only values. */
 	status = rc_wan_nvram_copy_value(
-		get_value, context, proto_name, candidate.proto, sizeof(candidate.proto));
+		get_value, context, "wan_route_x", route_mode, sizeof(route_mode));
 	if (status == 0)
+		status = rc_ap_mode_read_status(1, 0, route_mode, &candidate.is_ap_mode);
+	if (status == 0 && !candidate.is_ap_mode)
+		status = rc_wan_nvram_copy_value(
+			get_value, context, proto_name, candidate.proto, sizeof(candidate.proto));
+	if (status == 0 && !candidate.is_ap_mode)
 		status = rc_wan_nvram_copy_value(
 			get_value, context, ifname_name, candidate.ifname, sizeof(candidate.ifname));
 	if (status == 0 && candidate.ifname[0]) {

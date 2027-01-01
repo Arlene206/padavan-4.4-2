@@ -37,8 +37,20 @@ def body(text, marker):
 
 start = body(source, "start_wan_internal(int *remote_service_status_out)")
 assert '#include "wan_ipv4_startup_snapshot_policy.h"' in source
-assert "wan_ipv4_startup_snapshot_read(unit, &startup_snapshot)" in start
+assert "wan_ipv4_startup_snapshot_read(0, &startup_snapshot)" in start
 assert "wan_ipv4_startup_protocol_parse(" in start
+assert "startup_snapshot.is_ap_mode" in start
+start_compact = "".join(start.split())
+snapshot_read_at = start_compact.index("wan_ipv4_startup_snapshot_read(0,&startup_snapshot)")
+mode_gate_at = start_compact.index("if(startup_snapshot.is_ap_mode)")
+mode_abort_at = start_compact.index(
+    "returnwan_start_abort_with_remote_service_status(EAGAIN,remote_service_status_out)",
+    mode_gate_at)
+reset_gate_at = start_compact.index("if(wan_vars_reset_status!=0)")
+security_read_at = start_compact.index('get_nvram_int_checked_status("fw_syn_cook"')
+assert snapshot_read_at < mode_gate_at < mode_abort_at < reset_gate_at < security_read_at
+assert "test_ap_mode_snapshot_skips_wan_only_values" in test
+assert "test_route_selector_read_failure_closes_and_clears" in test
 assert "startup_snapshot.proto" in start and "startup_snapshot.ifname" in start
 assert "wan_mtu = startup_snapshot.mtu;" in start
 assert start.count("startup_snapshot.pppoe_manual_mode") == 2
@@ -49,6 +61,14 @@ assert 'get_wan_unit_value_int_status(unit,"pppoe_idletime"' not in "".join(star
 assert "candidate.pppoe_idle_time" in policy and '"wan%d_pppoe_idletime"' in policy
 assert "test_pppoe_idle_time_failure_invalidates_startup_tuple" in test
 assert "candidate.auth_mode" in policy and '"wan%d_auth_mode"' in policy
+startup_policy_compact = "".join(policy.split())
+assert '#include "ap_mode_read_policy.h"' in policy
+route_read = 'rc_wan_nvram_copy_value(get_value,context,"wan_route_x",route_mode,sizeof(route_mode))'
+route_parse = "rc_ap_mode_read_status(1,0,route_mode,&candidate.is_ap_mode)"
+assert route_read in startup_policy_compact and route_parse in startup_policy_compact
+assert startup_policy_compact.index(route_read) < startup_policy_compact.index(route_parse)
+assert startup_policy_compact.index(route_parse) < startup_policy_compact.index("proto_name,candidate.proto")
+assert "test_missing_route_selector_preserves_router_default" in test
 assert "test_ipoe_auth_mode_uses_startup_transaction" in test
 assert "test_ipoe_auth_mode_failure_invalidates_startup_tuple" in test
 assert "test_missing_optional_mode_values_preserve_zero_default" in test

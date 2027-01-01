@@ -4484,6 +4484,7 @@ start_wan_internal(int *remote_service_status_out)
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
 	int nvram_status, modem_type, ifname_status;
+	struct wan_ipv4_startup_snapshot startup_snapshot;
 	int wan_start_failure_errno = 0;
 #if defined (USE_IPV6)
 	int ipv6_type_status, ipv6_is_sit;
@@ -4491,6 +4492,25 @@ start_wan_internal(int *remote_service_status_out)
 	int static_ipoe_mtu_status = 0;
 #endif
 	char wan_ifname[16], wan_ifname_nvram[16];
+
+	/* Revalidate router mode before any WAN sysctl, callback, VLAN or route
+	 * side effects. The selector and WAN parameters share one NVRAM generation. */
+	nvram_status = wan_ipv4_startup_snapshot_read(0, &startup_snapshot);
+	if (nvram_status != 0) {
+		errno = nvram_status;
+		logmessage(LOGNAME,
+			   "aborting WAN startup because coherent route/WAN configuration could not be read (status=%d)",
+			   nvram_status);
+		return wan_start_abort_with_remote_service_status(
+			nvram_status, remote_service_status_out);
+	}
+	if (startup_snapshot.is_ap_mode) {
+		errno = EAGAIN;
+		logmessage(LOGNAME,
+			   "aborting stale WAN startup request because NVRAM selects AP/bridge mode");
+		return wan_start_abort_with_remote_service_status(
+			EAGAIN, remote_service_status_out);
+	}
 
 	if (wan_vars_reset_status != 0) {
 		wan_start_status = wan_vars_reset_status;
@@ -4642,13 +4662,11 @@ start_wan_internal(int *remote_service_status_out)
 		 * Read protocol, interface and mode-dependent settings from one
 		 * NVRAM generation; independent reads can mix concurrent updates.
 		 */
-		nvram_status = wan_ipv4_startup_snapshot_read(unit, &startup_snapshot);
-		if (nvram_status == 0)
-			nvram_status = wan_ipv4_startup_protocol_parse(
-				startup_snapshot.proto, IPV4_WAN_PROTO_PPPOE,
-				IPV4_WAN_PROTO_PPTP, IPV4_WAN_PROTO_L2TP,
-				IPV4_WAN_PROTO_IPOE_DHCP,
-				IPV4_WAN_PROTO_IPOE_STATIC, &wan_proto);
+		nvram_status = wan_ipv4_startup_protocol_parse(
+			startup_snapshot.proto, IPV4_WAN_PROTO_PPPOE,
+			IPV4_WAN_PROTO_PPTP, IPV4_WAN_PROTO_L2TP,
+			IPV4_WAN_PROTO_IPOE_DHCP,
+			IPV4_WAN_PROTO_IPOE_STATIC, &wan_proto);
 		if (nvram_status != 0) {
 			wan_start_status = rc_first_service_start_status(
 				wan_start_status, nvram_status);
