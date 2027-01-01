@@ -148,9 +148,29 @@ stop_policy = compact(
     body(POLICY, "firewall_startup_policy_stop_protected_listeners_if_denied(")
 )
 assert "errno=0;status=stop_functions[i]();operation_errno=errno;" in stop_policy
-assert "first_status=status;first_errno=operation_errno;" in stop_policy
-assert "if(first_errno==0)first_errno=first_status>0?first_status:EIO;" in stop_policy
+assert (
+    "first_status=status;first_errno=firewall_startup_policy_listener_stop_error_errno("
+    "status,operation_errno);"
+) in stop_policy
 assert "if(first_status!=0)errno=first_errno;elseerrno=incoming_errno;" in stop_policy
+
+stop_error_errno = compact(
+    body(POLICY, "firewall_startup_policy_listener_stop_error_errno(")
+)
+assert "if(status>0)returnstatus;" in stop_error_errno
+assert "if(status==INT_MIN)returnEIO;" in stop_error_errno
+assert "if(status< -1)return-status;" in stop_error_errno
+assert "returnoperation_errno>0?operation_errno:EIO;" in stop_error_errno
+
+listener_stop_tests = (RC / "tests/firewall_startup_policy.c").read_text()
+for case in (
+    "test_runtime_listener_stop_normalizes_status_before_errno",
+    "runtime_listener_stop_positive_status_with_other_errno",
+    "runtime_listener_stop_negative_errno_without_errno",
+    "runtime_listener_stop_int_min_with_other_errno",
+):
+    assert case in listener_stop_tests, "missing listener status regression: " + case
+assert "test_runtime_listener_stop_normalizes_status_before_errno();" in listener_stop_tests
 
 snapshot_remove = compact(
     body(
