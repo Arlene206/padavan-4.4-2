@@ -51,6 +51,7 @@ assert "wins_before_known!=1||wins_after_known!=1" in "".join(policy.split())
 assert "wins_enabled_before==1||wins_enabled_after==1" in "".join(policy.split())
 for case in (
     "samba_wins_dhcp_refresh_required_for_restart(0,1,1,1,1)==1",
+    "samba_wins_dhcp_refresh_required_for_restart(1,1,1,1,1)==1",
     "samba_wins_dhcp_refresh_required_for_restart(1,1,0,1,1)==1",
     "samba_wins_dhcp_refresh_required_for_restart(0,1,0,1,1)==0",
     "samba_wins_dhcp_refresh_required_for_restart(0,1,0,0,1)==1",

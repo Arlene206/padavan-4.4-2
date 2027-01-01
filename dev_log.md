@@ -1,3 +1,11 @@
+## 2027-01-01 — Tighten WINS/VLMCSD DHCP refresh regression coverage
+
+- Added an explicit stable-WINS-enabled restart case: when `restart_smbd()` restarts Samba while `wins_enable` remains enabled before and after, DNSMasq still must refresh because `nmbd` was restarted. The policy already returns the required refresh; the missing case is now pinned in the C unit test and source checker.
+- Extended the DNSMasq integration checker to verify that PID 1's `RCN_RESTART_NMBD`, `RCN_RESTART_WINS`, and `RCN_RESTART_VLMCSD` paths merge both daemon-operation and DNS refresh results in the required order. It also asserts runtime firewall-revocation DNS refresh errors participate in the returned status, not just diagnostics.
+- Test-only change; no runtime source behavior changed. The Samba share-stability and DNSMasq lifecycle Actions on this exact commit are the required verification.
+
+---
+
 ## 2027-01-01 — Withdraw firmware-update WINS refresh false positive
 
 - Follow-up inspection of `services.c::stop_services_internal()` showed that `stop_services_without_usb_printer(0)` does not stop `nmbd`; the nmbd stop belongs to `stop_services_lan_wan()`, which firmware preparation does not call. Therefore the WINS/DHCP option-44 scenario proposed in commit `46475b8c79de26778460df320d3e62656ecca127` was incorrect.

@@ -81,6 +81,8 @@ int main(void)
 	assert(samba_wins_dhcp_refresh_required(1, 2, 1) == 1);
 	/* restart_smbd() must account for the independent post-stop WINS snapshot. */
 	assert(samba_wins_dhcp_refresh_required_for_restart(0, 1, 1, 1, 1) == 1);
+/* A restart with WINS enabled on both sides still changes nmbd state. */
+assert(samba_wins_dhcp_refresh_required_for_restart(1, 1, 1, 1, 1) == 1);
 	assert(samba_wins_dhcp_refresh_required_for_restart(1, 1, 0, 1, 1) == 1);
 	assert(samba_wins_dhcp_refresh_required_for_restart(0, 1, 0, 1, 1) == 0);
 	assert(samba_wins_dhcp_refresh_required_for_restart(0, 1, 0, 0, 1) == 1);

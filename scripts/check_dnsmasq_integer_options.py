@@ -207,6 +207,25 @@ wins_notify_start = RC_BOOT.index(
 )
 nmbd_notify = RC_BOOT[nmbd_notify_start:wins_notify_start]
 assert nmbd_notify.index("restart_nmbd()") < nmbd_notify.index("restart_dhcpd()")
+assert "action_result = rc_notify_merge_action_result(action_result, restart_nmbd());" in nmbd_notify
+assert "action_result = rc_notify_merge_action_result(action_result, restart_dhcpd());" in nmbd_notify
+
+wins_notify_end = RC_BOOT.index("#endif", wins_notify_start)
+wins_notify = RC_BOOT[wins_notify_start:wins_notify_end]
+assert wins_notify.index("restart_nmbd()") < wins_notify.index("restart_dhcpd()") < wins_notify.index("reapply_vpn_server()")
+assert "action_result = rc_notify_merge_action_result(action_result, restart_nmbd());" in wins_notify
+assert "action_result = rc_notify_merge_action_result(action_result, restart_dhcpd());" in wins_notify
+assert "action_result = rc_notify_merge_action_result(action_result, reapply_vpn_server());" in wins_notify
+
+vlmcsd_notify_start = RC_BOOT.index(
+    "else if (strcmp(entry->d_name, RCN_RESTART_VLMCSD) == 0)"
+)
+vlmcsd_notify_end = RC_BOOT.index("#endif", vlmcsd_notify_start)
+vlmcsd_notify = RC_BOOT[vlmcsd_notify_start:vlmcsd_notify_end]
+assert vlmcsd_notify.index("restart_vlmcsd()") < vlmcsd_notify.index("restart_dhcpd()")
+assert "action_result = rc_notify_merge_action_result(action_result, restart_vlmcsd());" in vlmcsd_notify
+assert "action_result = rc_notify_merge_action_result(action_result, restart_dhcpd());" in vlmcsd_notify
+
 assert "test_vlmcsd_srv_record_requires_live_daemon" in TEST
 assert "test_vlmcsd_srv_record_requires_live_daemon();" in TEST
 vlmcsd_boot = function_body(BOOT_SERVICES, "start_services_once(int is_ap_mode,")
@@ -223,6 +242,11 @@ assert runtime_policy.index(
     "vlmcsd_dns_refresh_status = restart_dhcpd()"
 )
 assert "DNSMasq KMS discovery refresh after listener revocation failed" in runtime_policy
+assert "vlmcsd_dns_refresh_errno" in runtime_policy
+assert "return rc_first_service_start_status(" in runtime_policy
+assert "vlmcsd_dns_refresh_status" in runtime_policy[
+    runtime_policy.index("return rc_first_service_start_status("):
+]
 assert compact.index("srv-host=%s.%s,%s,%d") < compact.index("is_dhcp_used=0;if(i_dhcp_enable){")
 assert '#include "samba_config_mode_policy.h"' in POLICY
 assert snapshot_call < fill_static
