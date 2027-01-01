@@ -6314,7 +6314,141 @@ is_ifunit_man(char *wan_ifname, int unit)
 }
 
 static int
+wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,
+				   int require_protocol, int *modem_unit_id,
+				   int *wan_proto, int *is_manual)
+{
+	struct nvram_transaction transaction;
+	char modem_key[32], ifname_key[64], proto_key[64];
+	char modem_dev_text[32], ifname_text[IFNAMSIZ], proto_text[32];
+	int length, api_result, saved_errno, status, end_status;
+	int modem_devnum = 0, interface_index, is_usbnet;
+	int configured_proto = 0, transaction_started = 0;
+
+	if (!wan_ifname || !wan_ifname[0] || unit < 0 ||
+	    (require_protocol != 0 && require_protocol != 1) ||
+	    !modem_unit_id || !wan_proto || !is_manual) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*modem_unit_id = 0;
+	*wan_proto = 0;
+	*is_manual = 0;
+	modem_dev_text[0] = '\0';
+	ifname_text[0] = '\0';
+	proto_text[0] = '\0';
+
+	status = usb_modem_wan_format_nvram_key(unit, modem_key, sizeof(modem_key));
+	if (status != 0)
+		goto failed;
+	length = snprintf(ifname_key, sizeof(ifname_key), "wan%d_ifname_t", unit);
+	if (length < 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+	if ((size_t)length >= sizeof(ifname_key)) {
+		status = ENAMETOOLONG;
+		goto failed;
+	}
+	length = snprintf(proto_key, sizeof(proto_key), "wan%d_proto", unit);
+	if (length < 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+	if ((size_t)length >= sizeof(proto_key)) {
+		status = ENAMETOOLONG;
+		goto failed;
+	}
+
+	errno = 0;
+	api_result = wan_nvram_transaction_begin_callback(&transaction);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		goto failed;
+	transaction_started = 1;
+
+	status = rc_wan_nvram_copy_value(
+		wan_nvram_transaction_get_callback, &transaction,
+		modem_key, modem_dev_text, sizeof(modem_dev_text));
+	if (status == 0)
+		status = usb_modem_wan_parse_devnum_status(
+			1, 0, modem_dev_text, &modem_devnum);
+
+	interface_index = ppp_ifindex(wan_ifname);
+	is_usbnet = is_usbnet_interface(wan_ifname);
+	if (status == 0 && modem_devnum != 0 &&
+	    interface_index < RAS_PPP_UNIT && is_usbnet)
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			ifname_key, ifname_text, sizeof(ifname_text));
+
+	if (status == 0)
+		status = usb_modem_wan_callback_identity_resolve(
+			wan_ifname, modem_devnum, 0, ifname_text, is_usbnet,
+			interface_index, RAS_PPP_UNIT, 0, 0,
+			IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+			IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+			IPV4_WAN_PROTO_IPOE_STATIC, 0,
+			modem_unit_id, wan_proto, is_manual);
+
+	if (status == 0 && require_protocol && *modem_unit_id == 0) {
+		status = rc_wan_nvram_copy_value(
+			wan_nvram_transaction_get_callback, &transaction,
+			proto_key, proto_text, sizeof(proto_text));
+		if (status == 0)
+			status = wan_ipv4_startup_protocol_parse(
+				proto_text, IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+				IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+				IPV4_WAN_PROTO_IPOE_STATIC, &configured_proto);
+		if (status == 0)
+			status = usb_modem_wan_callback_identity_resolve(
+				wan_ifname, modem_devnum, 0, ifname_text, is_usbnet,
+				interface_index, RAS_PPP_UNIT, 0, configured_proto,
+				IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+				IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+				IPV4_WAN_PROTO_IPOE_STATIC, 1,
+				modem_unit_id, wan_proto, is_manual);
+	}
+
+	errno = 0;
+	api_result = wan_nvram_transaction_end_callback(&transaction);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	transaction_started = 0;
+	if (status == 0)
+		status = end_status;
+	if (status != 0)
+		goto failed;
+	errno = 0;
+	return 0;
+
+failed:
+	if (transaction_started) {
+		errno = 0;
+		api_result = wan_nvram_transaction_end_callback(&transaction);
+		saved_errno = errno;
+		end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+		if (status == 0)
+			status = end_status;
+	}
+	if (status <= 0)
+		status = EIO;
+	*modem_unit_id = 0;
+	*wan_proto = 0;
+	*is_manual = 0;
+	errno = status;
+	return status;
+}
+
+static int
 is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)
+{
+	int wan_proto = 0, is_manual = 0;
+
+	return wan_modem_identity_snapshot_status(
+		wan_ifname, unit, 0, modem_unit_id, &wan_proto, &is_manual);
+}
 {
 	char ifname_temp[IFNAMSIZ];
 	int is_modem, status;
@@ -10515,7 +10649,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	int unit, is_man, is_changed, i_err, lease_dur, dhcp_mtu, overlaps_lan;
 	int has_routes_ms, has_routes_rfc;
 	int mtu_supported, optional_value_valid, previous_optional_value_valid;
-	int wan_proto = 0, modem_unit_id, modem_status, proto_status, route_result, route_metric;
+	int wan_proto = 0, modem_unit_id = 0, identity_status, route_result, route_metric;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
 	int interface_failure_errno = 0;
 	int route_failure_errno = 0;
@@ -10539,30 +10673,14 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	struct wan_dhcp_route_transition_context route_context;
 
 	unit = get_wan_unit(wan_ifname);
-	modem_status = is_ifunit_modem_status(wan_ifname, unit, &modem_unit_id);
-	if (modem_status != 0) {
+	identity_status = wan_modem_identity_snapshot_status(
+		wan_ifname, unit, 1, &modem_unit_id, &wan_proto, &is_man);
+	if (identity_status != 0) {
 		logmessage(LOGNAME,
-			   "refusing DHCP bound callback on %s because USB modem identity cannot be read (status=%d)",
-			   wan_ifname, modem_status);
-		errno = modem_status;
-		return modem_status;
-	}
-	proto_status = 0;
-	if (modem_unit_id) {
-		is_man = 0;
-	} else {
-		proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
-		if (proto_status != 0) {
-			logmessage(LOGNAME,
-				   "refusing DHCP bound callback on %s because WAN protocol cannot be read (status=%d)",
-				   wan_ifname, proto_status);
-			errno = proto_status;
-			return proto_status;
-		}
-		is_man = !is_usbnet_interface(wan_ifname) &&
-			(wan_proto == IPV4_WAN_PROTO_PPPOE ||
-			 wan_proto == IPV4_WAN_PROTO_PPTP ||
-			 wan_proto == IPV4_WAN_PROTO_L2TP);
+			   "refusing DHCP bound callback on %s because WAN identity snapshot cannot be read (status=%d)",
+			   wan_ifname, identity_status);
+		errno = identity_status;
+		return identity_status;
 	}
 	route_setup_status = 0;
 	mtu_status = 0;
@@ -12092,8 +12210,8 @@ udhcpc_renew(char *wan_ifname)
 	const char *dltime_names[1], *dltime_values[1];
 	unsigned int parsed_value;
 	size_t renew_count = 0;
-	int unit, is_man, manual_protocol = 0, resolver_changed = 0;
-	int modem_unit_id = 0, modem_status, proto_status = 0, wan_proto = 0;
+	int unit, is_man, resolver_changed = 0;
+	int modem_unit_id = 0, wan_proto = 0, identity_status;
 	int nvram_status, rollback_status = 0;
 	int lease_snapshot_status, lease_publish_status = 0;
 	int lease_error = 0, route_error = 0, mtu_error = 0, retry_required = 0;
@@ -12104,29 +12222,14 @@ udhcpc_renew(char *wan_ifname)
 	struct wan_dhcp_renew_nvram_state previous_state;
 
 	unit = get_wan_unit(wan_ifname);
-	modem_status = is_ifunit_modem_status(wan_ifname, unit, &modem_unit_id);
-	if (modem_status == 0 && !modem_unit_id) {
-		proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
-		if (proto_status == 0)
-			manual_protocol = !is_usbnet_interface(wan_ifname) &&
-				(wan_proto == IPV4_WAN_PROTO_PPPOE ||
-				 wan_proto == IPV4_WAN_PROTO_PPTP ||
-				 wan_proto == IPV4_WAN_PROTO_L2TP);
-	}
-	nvram_status = rc_wan_nvram_dhcp_manual_status(
-		modem_status, modem_unit_id, proto_status,
-		manual_protocol, &is_man);
-	if (nvram_status != 0) {
-		if (modem_status != 0)
-			logmessage(LOGNAME,
-				   "refusing DHCP renew callback on %s because USB modem identity cannot be read (status=%d)",
-				   wan_ifname, modem_status);
-		else
-			logmessage(LOGNAME,
-				   "refusing DHCP renew callback on %s because WAN protocol cannot be read (status=%d)",
-				   wan_ifname, proto_status);
-		errno = nvram_status;
-		return nvram_status;
+	identity_status = wan_modem_identity_snapshot_status(
+		wan_ifname, unit, 1, &modem_unit_id, &wan_proto, &is_man);
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing DHCP renew callback on %s because WAN identity snapshot cannot be read (status=%d)",
+			   wan_ifname, identity_status);
+		errno = identity_status;
+		return identity_status;
 	}
 	if (is_man) {
 		strcpy(prefix, "wanx_");

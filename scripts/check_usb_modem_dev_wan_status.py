@@ -137,6 +137,67 @@ def main() -> None:
 
     require('#include "modem_wan_start_policy.h"' in net_wan,
             "WAN modem selection must include its static-inline policy implementation")
+
+    identity = function_body(
+        net_wan,
+        "wan_modem_identity_snapshot_status(const char *wan_ifname, int unit,",
+    )
+    compact_identity = "".join(identity.split())
+    begin_at = compact_identity.index("wan_nvram_transaction_begin_callback(&transaction)")
+    modem_at = compact_identity.index(
+        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,modem_key,"
+    )
+    ifname_at = compact_identity.index(
+        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,ifname_key,"
+    )
+    proto_at = compact_identity.index(
+        "rc_wan_nvram_copy_value(wan_nvram_transaction_get_callback,&transaction,proto_key,"
+    )
+    end_at = compact_identity.index("wan_nvram_transaction_end_callback(&transaction)")
+    require(begin_at < modem_at < ifname_at < proto_at < end_at,
+            "WAN DHCP callback identity fields must share one NVRAM transaction")
+    for token in (
+        "usb_modem_wan_format_nvram_key(",
+        "usb_modem_wan_parse_devnum_status(",
+        "wan_ipv4_startup_protocol_parse(",
+        "usb_modem_wan_callback_identity_resolve(",
+        "if (status == 0 && require_protocol && *modem_unit_id == 0)",
+    ):
+        require(token in identity, "WAN DHCP identity snapshot missing " + token)
+
+    modem_classifier = function_body(
+        net_wan, "is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)"
+    )
+    require("wan_modem_identity_snapshot_status(" in modem_classifier and
+            "get_usb_modem_wan_status(" not in modem_classifier and
+            "get_wan_unit_value_copy_status(" not in modem_classifier,
+            "modem classification must use the coherent NVRAM snapshot")
+    bound_callback = function_body(
+        net_wan, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"
+    )
+    renew_callback = function_body(net_wan, "udhcpc_renew(char *wan_ifname)")
+    for callback, name in ((bound_callback, "bound"), (renew_callback, "renew")):
+        require("wan_modem_identity_snapshot_status(" in callback and
+                "is_ifunit_modem_status(" not in callback and
+                "get_wan_unit_proto_checked_status(" not in callback,
+                f"DHCP {name} callback must use one atomic identity snapshot")
+
+    usb_policy = (shared / "usb_modem_wan_policy.h").read_text()
+    usb_test = (rc / "tests/usb_modem_wan_policy.c").read_text()
+    require("usb_modem_wan_callback_identity_resolve(" in usb_policy,
+            "WAN DHCP callback identity resolver must remain a shared pure policy")
+    for case in (
+        "test_dhcp_callback_identity_uses_coherent_modem_ppp_snapshot",
+        "test_dhcp_callback_identity_matches_ndis_snapshot_interface",
+        "test_dhcp_callback_identity_uses_protocol_when_modem_interface_differs",
+        "test_dhcp_callback_identity_propagates_ifname_read_error",
+        "test_dhcp_callback_identity_propagates_protocol_read_error",
+        "test_dhcp_callback_identity_rejects_unknown_protocol",
+        "test_dhcp_callback_identity_skips_protocol_for_non_callback_callers",
+        "test_dhcp_callback_identity_rejects_invalid_selectors",
+    ):
+        require(case + "(void)" in usb_test and case + "();" in usb_test,
+                "missing or unregistered USB modem DHCP identity regression " + case)
     require("modem_wan_select_device_status(" in net_wan,
             "WAN modem selection must use the checked device-priority policy")
     select = function_body(net_wan, "select_usb_modem_to_wan(void)")

@@ -284,6 +284,105 @@ test_debug_flag_uses_checked_integer_parser(void)
 	assert(status == ERANGE && !usb_modem_wan_debug_option_is_enabled(status, debug_value));
 }
 
+
+static void
+test_dhcp_callback_identity_uses_coherent_modem_ppp_snapshot(void)
+{
+	int modem_unit_id = 0, wan_proto = 0, is_manual = 1;
+	const int pppoe = 1, pptp = 2, l2tp = 3, dhcp = 4, static_proto = 5;
+	assert(usb_modem_wan_callback_identity_resolve(
+		"ppp0", 17, 0, "", 0, 10, 10, EIO, 0,
+		pppoe, pptp, l2tp, dhcp, static_proto, 1,
+		&modem_unit_id, &wan_proto, &is_manual) == 0);
+	assert(modem_unit_id == 1 && wan_proto == 0 && is_manual == 0);
+	assert(usb_modem_wan_callback_identity_resolve(
+		"ppp0", 0, 0, "", 0, 10, 10, 0, pppoe,
+		pppoe, pptp, l2tp, dhcp, static_proto, 1,
+		&modem_unit_id, &wan_proto, &is_manual) == 0);
+	assert(modem_unit_id == 0 && wan_proto == pppoe && is_manual == 1);
+}
+
+static void
+test_dhcp_callback_identity_matches_ndis_snapshot_interface(void)
+{
+	int modem_unit_id = 0, wan_proto = 0, is_manual = 1;
+	assert(usb_modem_wan_callback_identity_resolve(
+		"wwan0", 17, 0, "wwan0", 1, -1, 10, 0, 0,
+		1, 2, 3, 4, 5, 1,
+		&modem_unit_id, &wan_proto, &is_manual) == 0);
+	assert(modem_unit_id == 2 && wan_proto == 0 && is_manual == 0);
+}
+
+static void
+test_dhcp_callback_identity_uses_protocol_when_modem_interface_differs(void)
+{
+	int modem_unit_id = 9, wan_proto = 9, is_manual = 9;
+	assert(usb_modem_wan_callback_identity_resolve(
+		"wwan0", 17, 0, "wwan1", 1, -1, 10, 0, 4,
+		1, 2, 3, 4, 5, 1,
+		&modem_unit_id, &wan_proto, &is_manual) == 0);
+	assert(modem_unit_id == 0 && wan_proto == 4 && is_manual == 0);
+}
+
+static void
+test_dhcp_callback_identity_propagates_ifname_read_error(void)
+{
+	int modem_unit_id = 9, wan_proto = 9, is_manual = 9;
+	assert(usb_modem_wan_callback_identity_resolve(
+		"wwan0", 17, EACCES, NULL, 1, -1, 10, 0, 4,
+		1, 2, 3, 4, 5, 1,
+		&modem_unit_id, &wan_proto, &is_manual) == EACCES);
+	assert(modem_unit_id == 0 && wan_proto == 0 && is_manual == 0);
+}
+
+static void
+test_dhcp_callback_identity_propagates_protocol_read_error(void)
+{
+	int modem_unit_id = 9, wan_proto = 9, is_manual = 9;
+	assert(usb_modem_wan_callback_identity_resolve(
+		"eth2", 0, 0, "", 0, -1, 10, EIO, 0,
+		1, 2, 3, 4, 5, 1,
+		&modem_unit_id, &wan_proto, &is_manual) == EIO);
+	assert(modem_unit_id == 0 && wan_proto == 0 && is_manual == 0);
+}
+
+static void
+test_dhcp_callback_identity_rejects_unknown_protocol(void)
+{
+	int modem_unit_id = 9, wan_proto = 9, is_manual = 9;
+	assert(usb_modem_wan_callback_identity_resolve(
+		"eth2", 0, 0, "", 0, -1, 10, 0, 99,
+		1, 2, 3, 4, 5, 1,
+		&modem_unit_id, &wan_proto, &is_manual) == EINVAL);
+	assert(modem_unit_id == 0 && wan_proto == 0 && is_manual == 0);
+}
+
+static void
+test_dhcp_callback_identity_skips_protocol_for_non_callback_callers(void)
+{
+	int modem_unit_id = 9, wan_proto = 9, is_manual = 9;
+	assert(usb_modem_wan_callback_identity_resolve(
+		"eth2", 0, 0, NULL, 0, -1, 10, EIO, 0,
+		1, 2, 3, 4, 5, 0,
+		&modem_unit_id, &wan_proto, &is_manual) == 0);
+	assert(modem_unit_id == 0 && wan_proto == 0 && is_manual == 0);
+}
+
+static void
+test_dhcp_callback_identity_rejects_invalid_selectors(void)
+{
+	int modem_unit_id, wan_proto, is_manual;
+	assert(usb_modem_wan_callback_identity_resolve(
+		"eth2", 0, 0, "", 2, -1, 10, 0, 4,
+		1, 2, 3, 4, 5, 1,
+		&modem_unit_id, &wan_proto, &is_manual) == EINVAL);
+	assert(usb_modem_wan_callback_identity_resolve(
+		"eth2", 0, 0, "", 0, -1, 10, 0, 4,
+		1, 2, 3, 4, 5, 2,
+		&modem_unit_id, &wan_proto, &is_manual) == EINVAL);
+}
+
+
 int
 main(void)
 {
@@ -308,6 +407,14 @@ main(void)
 	test_legacy_boolean_fails_closed_on_identity_read_error();
 	test_interface_presence_distinguishes_absent_from_unknown();
 	test_debug_flag_uses_checked_integer_parser();
+	test_dhcp_callback_identity_uses_coherent_modem_ppp_snapshot();
+	test_dhcp_callback_identity_matches_ndis_snapshot_interface();
+	test_dhcp_callback_identity_uses_protocol_when_modem_interface_differs();
+	test_dhcp_callback_identity_propagates_ifname_read_error();
+	test_dhcp_callback_identity_propagates_protocol_read_error();
+	test_dhcp_callback_identity_rejects_unknown_protocol();
+	test_dhcp_callback_identity_skips_protocol_for_non_callback_callers();
+	test_dhcp_callback_identity_rejects_invalid_selectors();
 	puts("USB modem WAN checked identity read and tri-state interface presence policy regression: PASS");
 	return 0;
 }

@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /*
  * Resolve an interface probe as present, conclusively absent, or unknown.
@@ -88,6 +89,62 @@ usb_modem_wan_devnum_matches_status(int api_result, int saved_errno,
 	*matches = configured_devnum == expected_devnum;
 	return 0;
 }
+
+
+/*
+ * Resolve DHCP callback ownership from values captured in one WAN
+ * configuration generation. A confirmed modem PPP/NDIS interface takes
+ * precedence over WAN protocol; only a non-modem interface may select MAN.
+ */
+static inline int
+usb_modem_wan_callback_identity_resolve(
+	const char *wan_ifname, int modem_devnum,
+	int ifname_status, const char *configured_ifname,
+	int is_usbnet, int ppp_ifindex, int ras_ppp_unit,
+	int protocol_status, int configured_proto,
+	int pppoe_proto, int pptp_proto, int l2tp_proto,
+	int dhcp_proto, int static_proto, int require_protocol,
+	int *modem_unit_id, int *wan_proto, int *is_manual)
+{
+	if (!wan_ifname || !wan_ifname[0] ||
+	    (is_usbnet != 0 && is_usbnet != 1) || ras_ppp_unit <= 0 ||
+	    (require_protocol != 0 && require_protocol != 1) ||
+	    !modem_unit_id || !wan_proto || !is_manual)
+		return EINVAL;
+
+	*modem_unit_id = 0;
+	*wan_proto = 0;
+	*is_manual = 0;
+	if (modem_devnum != 0) {
+		if (ppp_ifindex >= ras_ppp_unit) {
+			*modem_unit_id = 1;
+		} else if (is_usbnet) {
+			if (ifname_status != 0)
+				return ifname_status > 0 ? ifname_status : EIO;
+			if (!configured_ifname)
+				return EIO;
+			if (strcmp(wan_ifname, configured_ifname) == 0)
+				*modem_unit_id = 2;
+		}
+	}
+	if (*modem_unit_id != 0 || !require_protocol)
+		return 0;
+	if (protocol_status != 0)
+		return protocol_status > 0 ? protocol_status : EIO;
+	if (configured_proto != pppoe_proto &&
+	    configured_proto != pptp_proto &&
+	    configured_proto != l2tp_proto &&
+	    configured_proto != dhcp_proto &&
+	    configured_proto != static_proto)
+		return EINVAL;
+	*wan_proto = configured_proto;
+	*is_manual = !is_usbnet &&
+		(configured_proto == pppoe_proto ||
+		 configured_proto == pptp_proto ||
+		 configured_proto == l2tp_proto);
+	return 0;
+}
+
 
 /*
  * Compatibility callers only have a boolean result. On an identity read
