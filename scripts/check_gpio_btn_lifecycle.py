@@ -94,9 +94,16 @@ assert presence_helper.index("*scan_error = snapshot.error;") < presence_helper.
 
 start = function_body(gpio, "int start_gpio_btn(void)")
 existing = start.index("presence = gpio_btn_process_presence(&scan_error);")
-running_gate = start.index("presence == PROCESS_PRESENCE_RUNNING", existing)
-unknown_gate = start.index("presence == PROCESS_PRESENCE_UNKNOWN", running_gate)
+preflight_status = start.index("gpio_btn_start_preflight_scan_status(", existing)
+running_gate = start.index("presence == PROCESS_PRESENCE_RUNNING", preflight_status)
+absent_gate = start.index("presence == PROCESS_PRESENCE_ABSENT", running_gate)
+invalid_state_gate = start.index("presence != PROCESS_PRESENCE_UNKNOWN", absent_gate)
+preflight_wait = start.index("status = gpio_btn_startup_wait();", invalid_state_gate)
 launch = start.index('launch_status = eval("/sbin/gpio_btn");')
+assert (
+    existing < preflight_status < running_gate < absent_gate <
+    invalid_state_gate < preflight_wait < launch
+)
 launch_errno_reset = start.rindex("errno = 0;", 0, launch)
 launch_errno_capture = start.index("launch_errno = errno;", launch)
 launch_error = start.index("if (launch_status != 0)", launch)
@@ -120,7 +127,11 @@ grace_error = start.index("if (status != 0)", grace)
 grace_return = start.index("return status;", grace_error)
 retry = start.index("attempt < GPIO_BTN_START_WAIT_ATTEMPTS", grace_return)
 first_probe = start.index("presence = gpio_btn_process_presence(&scan_error);", retry)
-assert existing < running_gate < unknown_gate < launch < launch_error < grace < grace_error < grace_return < retry < first_probe
+assert (
+    existing < preflight_status < running_gate < absent_gate <
+    invalid_state_gate < preflight_wait < launch < launch_error <
+    grace < grace_error < grace_return < retry < first_probe
+)
 assert 'gpio_btn_start_policy_status(launch_status, presence)' in start
 assert "gpio_btn_start_failure_status(status, start_errno)" in start
 failure_recover = start.index("status = gpio_btn_start_failure_recover(status, start_errno);", launch_error)
