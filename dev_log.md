@@ -1,3 +1,10 @@
+## 2027-01-01 — Preflight SCUTClient restart config and credentials before logout
+
+- Found a service-availability flaw in `trunk/user/scutclient/scripts/scutclient.sh`: `restart` performed logout/stop before `func_start()` loaded its full checked NVRAM configuration and created the private credentials file. A transient read or credential-staging error after teardown could leave the authentication client offline.
+- Added restart-only process-state and complete-config preflight, staged private credentials before stop, and carried the same WAN interface/config/credential snapshot through logout and replacement launch. Start revalidates the private 700/600 credential paths and does not repeat checked NVRAM reads after stop. Normal `start` and standalone `stop` retain their prior paths.
+- Added a regression for checked NVRAM failure (no stop/logout/launch), UNKNOWN inventory (no NVRAM or credential writes), and successful restart while post-stop NVRAM reads are forced to fail. Extended both push/PR SCUT workflow filters, syntax/runtime steps and inline source contract.
+- No local shell execution is available. Exact-head SCUT Actions are the test gate; firmware build and physical-device validation are not claimed.
+
 ## 2027-01-01 — Point Optware restart stub assertion at the controller fixture
 
 - Exact Process-inventory run `#53116047952` on `9daae5a66a09db7ef0eb41aafcc4fedfaf9b8933` passed its preceding process inventory, C/GNU89, ASan/UBSan, scanner and Optware lifecycle regressions, then failed the Python source contract. The new `func_restart()` stub was correctly added to `optware_daemon_controller_lock.sh`, but `check_optware_lifecycle_lock.py` incorrectly searched for it in the separate `optware_lifecycle_lock.sh` fixture.

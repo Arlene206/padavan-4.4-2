@@ -145,6 +145,57 @@ func_wait_credentials_consumed(){
 	done
 	return 0
 }
+scutclient_restart_config_prepared=0
+
+func_credentials_validate(){
+	[ -n "$scutclient_credentials_dir" ] && [ -n "$scutclient_credentials_file" ] || return 1
+	[ "$scutclient_credentials_file" = "$scutclient_credentials_dir/credentials" ] || return 1
+	[ -d "$scutclient_credentials_dir" ] && [ ! -L "$scutclient_credentials_dir" ] || return 1
+	[ -f "$scutclient_credentials_file" ] && [ ! -L "$scutclient_credentials_file" ] || return 1
+	scutclient_validate_dir_mode=$(stat -c '%a' "$scutclient_credentials_dir" 2>/dev/null) || return 1
+	scutclient_validate_file_mode=$(stat -c '%a' "$scutclient_credentials_file" 2>/dev/null) || return 1
+	[ "$scutclient_validate_dir_mode" = 700 ] && [ "$scutclient_validate_file_mode" = 600 ]
+}
+
+func_prepare_restart()
+{
+	# Unknown process state must not cause credential reads or filesystem writes.
+	if pl_process_state "$scutclient_exec"; then
+		process_status=0
+	else
+		process_status=$?
+	fi
+	case "$process_status" in
+		0|1) ;;
+		*)
+			func_log "Daemon state is unknown; refusing restart preflight"
+			return 2
+			;;
+	esac
+	if func_load_nvram_config; then
+		:
+	else
+		config_status=$?
+		return "$config_status"
+	fi
+	# Stage the next launch's private credentials before stopping the current
+	# session. The EXIT trap removes them when a stop/logout failure aborts.
+	if func_credentials_create; then
+		:
+	else
+		credential_status=$?
+		return "$credential_status"
+	fi
+	if func_credentials_validate; then
+		:
+	else
+		func_log "Prepared SCUTClient credentials failed private-file validation"
+		return 1
+	fi
+	scutclient_restart_config_prepared=1
+	return 0
+}
+
 func_start(){
 	if pl_process_state "$scutclient_exec"; then
 		func_log "Daemon is already running"
@@ -157,20 +208,33 @@ func_start(){
 		return 2
 	fi
 #	[ "$(mtk_esw 11)" = "WAN ports link state: 0" ] && func_log "WAN has no link!" && exit 1
-	if func_load_nvram_config; then
-		:
+	if [ "$scutclient_restart_config_prepared" -eq 1 ]; then
+		if func_credentials_validate; then
+			:
+		else
+			func_log "Prepared SCUTClient credentials are no longer private and valid"
+			return 1
+		fi
 	else
-		config_status=$?
-		return "$config_status"
+		if func_load_nvram_config; then
+			:
+		else
+			config_status=$?
+			return "$config_status"
+		fi
 	fi
 	scutclient_debug_arg=
 	scutclient_skip_udp_hb_arg=
 	[ "$scutclient_debug_value" = "1" ] && scutclient_debug_arg="-D"
 	[ "$scutclient_skip_udp_hb_value" = "1" ] && scutclient_skip_udp_hb_arg="-b"
 	echo -n "Starting scutclient:..."
-	if ! func_credentials_create; then
-		echo "[FAILED]"
-		return 1
+	if [ "$scutclient_restart_config_prepared" -eq 1 ]; then
+		:
+	else
+		if ! func_credentials_create; then
+			echo "[FAILED]"
+			return 1
+		fi
 	fi
 	if start-stop-daemon -S -b -x "$scutclient_exec" -- --credentials-file "$scutclient_credentials_file" 8>&- \
 	-i "$scutclient_wan_ifname" \
@@ -242,13 +306,18 @@ func_stop(){
 	echo -n "Stopping scutclient:..."
 	# Resolve the logout interface before stopping the daemon. A transient
 	# NVRAM read error must not leave a stopped client with an unlogged session.
-	if func_read_nvram_checked wan_ifname; then
-		scutclient_wan_ifname=$scut_nvram_value
+	if [ "$scutclient_restart_config_prepared" -eq 1 ]; then
+		# Restart already captured the WAN interface with the full launch snapshot.
+		:
 	else
-		config_status=$?
-		echo "[FAILED]"
-		func_log "Cannot resolve WAN interface for logout; leaving daemon running (status=$config_status)"
-		return "$config_status"
+		if func_read_nvram_checked wan_ifname; then
+			scutclient_wan_ifname=$scut_nvram_value
+		else
+			config_status=$?
+			echo "[FAILED]"
+			func_log "Cannot resolve WAN interface for logout; leaving daemon running (status=$config_status)"
+			return "$config_status"
+		fi
 	fi
 	if pl_stop_named "$scutclient_exec" 3 2; then
 		:
@@ -293,9 +362,13 @@ stop)
 	action_status=$?
 	;;
 restart)
-	if func_stop; then
-		func_start
-		action_status=$?
+	if func_prepare_restart; then
+		if func_stop; then
+			func_start
+			action_status=$?
+		else
+			action_status=$?
+		fi
 	else
 		action_status=$?
 	fi

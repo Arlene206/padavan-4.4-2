@@ -7,6 +7,7 @@ on:
       - ".github/workflows/scutclient-watchcat-safety.yml"
       - "trunk/user/scutclient/scripts/scutclient_watchcat.sh"
       - "trunk/user/scutclient/scripts/scutclient.sh"
+      - "trunk/user/scutclient/tests/scutclient_restart_preflight.sh"
       - "trunk/user/scutclient/scripts/scutclient_status_file.sh"
       - "trunk/user/scripts/tests/scutclient_status_file_atomic.sh"
       - "trunk/user/scripts/tests/scutclient_watchcat_lifecycle.sh"
@@ -17,6 +18,7 @@ on:
       - ".github/workflows/scutclient-watchcat-safety.yml"
       - "trunk/user/scutclient/scripts/scutclient_watchcat.sh"
       - "trunk/user/scutclient/scripts/scutclient.sh"
+      - "trunk/user/scutclient/tests/scutclient_restart_preflight.sh"
       - "trunk/user/scutclient/scripts/scutclient_status_file.sh"
       - "trunk/user/scripts/tests/scutclient_status_file_atomic.sh"
       - "trunk/user/scripts/tests/scutclient_watchcat_lifecycle.sh"
@@ -35,6 +37,7 @@ jobs:
         run: |
           sh -n trunk/user/scutclient/scripts/scutclient_watchcat.sh
           sh -n trunk/user/scutclient/scripts/scutclient.sh
+          sh -n trunk/user/scutclient/tests/scutclient_restart_preflight.sh
           sh -n trunk/user/scutclient/scripts/scutclient_status_file.sh
           sh -n trunk/user/scripts/tests/scutclient_watchcat_lifecycle.sh
           sh -n trunk/user/scripts/tests/scutclient_status_file_atomic.sh
@@ -43,6 +46,8 @@ jobs:
         run: sh trunk/user/scripts/tests/scutclient_watchcat_lifecycle.sh
       - name: Exercise atomic SCUTClient status-hook publication
         run: sh trunk/user/scripts/tests/scutclient_status_file_atomic.sh
+      - name: Exercise SCUTClient restart preflight
+        run: sh trunk/user/scutclient/tests/scutclient_restart_preflight.sh
       - name: Verify fail-closed source contract
         run: |
           python3 - <<'PY'
@@ -107,6 +112,7 @@ jobs:
           assert "failed SCUTClient restart was hidden" in watchcat_test
           assert "SCUTCLIENT_WATCHCAT_AUTH_FLAG" in source
           client_source = Path("trunk/user/scutclient/scripts/scutclient.sh").read_text()
+          restart_test = Path("trunk/user/scutclient/tests/scutclient_restart_preflight.sh").read_text()
           status_writer = Path("trunk/user/scutclient/scripts/scutclient_status_file.sh").read_text()
           status_test = Path("trunk/user/scripts/tests/scutclient_status_file_atomic.sh").read_text()
           assert '-E "${auth_hook:-"/usr/bin/scutclient_status_file.sh 0"}"' in client_source
@@ -149,5 +155,28 @@ jobs:
           assert "group/other-writable authentication marker" in watchcat_test
           assert 'config STAT\n\tbool "stat"\n\tdefault y' in Path("trunk/user/busybox/busybox-1.24.x/coreutils/Config.src").read_text()
           assert 'config FEATURE_STAT_FORMAT\n\tbool "Enable custom formats (-c)"\n\tdefault y' in Path("trunk/user/busybox/busybox-1.24.x/coreutils/Config.src").read_text()
+          prepare_start = client_source.index("func_prepare_restart()")
+          prepare_end = client_source.index("\nfunc_start(){", prepare_start)
+          prepare = client_source[prepare_start:prepare_end]
+          assert prepare.index("pl_process_state") < prepare.index("func_load_nvram_config") < prepare.index("func_credentials_create")
+          assert "scutclient_restart_config_prepared=1" in prepare
+          start_start = client_source.index("func_start(){")
+          start_end = client_source.index("\nfunc_stop(){", start_start)
+          start = client_source[start_start:start_end]
+          assert 'if [ "$scutclient_restart_config_prepared" -eq 1 ]; then' in start
+          assert "func_credentials_validate" in start
+          assert start.index("func_credentials_validate") < start.index("start-stop-daemon")
+          stop_start = client_source.index("func_stop(){")
+          stop_end = client_source.index("\n}", stop_start)
+          stop = client_source[stop_start:stop_end]
+          assert 'if [ "$scutclient_restart_config_prepared" -eq 1 ]; then' in stop
+          restart_start = client_source.rindex("\nrestart)\n")
+          restart = client_source[restart_start:]
+          assert restart.index("func_prepare_restart") < restart.index("func_stop") < restart.index("func_start")
+          assert "SCUTCLIENT_NVRAM_FAIL_KEY=scutclient_password" in restart_test
+          assert "SCUTCLIENT_FAIL_READ_AFTER_STOP=1" in restart_test
+          assert 'unknown > "$STATE_FILE"' in restart_test
+          assert "SCUTClient restart preflight preserves the live session" in restart_test
+          print("SCUTClient restart config/credential preflight and snapshot reuse: PASS")
           print("SCUT watchdog refuses stale/reused PID signals and unknown process identity: PASS")
           PY
