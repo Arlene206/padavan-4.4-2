@@ -91,6 +91,7 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/tests/bridge_init_policy.c"
+      - "trunk/user/shared/src/ap_mode_read_policy.h"
   pull_request:
     paths:
       - "trunk/user/rc/src/rc.c"
@@ -180,6 +181,7 @@ on:
       - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/tests/bridge_init_policy.c"
+      - "trunk/user/shared/src/ap_mode_read_policy.h"
   workflow_dispatch:
 
 jobs:

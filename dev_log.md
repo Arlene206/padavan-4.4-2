@@ -1,3 +1,9 @@
+## 2027-01-01 — Add shared include root to all bridge policy regression workflows
+
+- Parent main: d5c2212f1b52215de693225dfb0949821c0c52a4. Four independent Actions exposed the same harness defect after `bridge_init_policy.c` gained `#include "ap_mode_read_policy.h"`, which resides under `trunk/user/shared/src`: Process Lifecycle #53091909953, Firewall Startup #53091910094, WAN DHCP callback #53091910287 and WAN route status #53091910041 all failed at preprocessing with `ap_mode_read_policy.h: No such file or directory`. The LAN bridge workflow already supplied both include roots.
+- The firewall compile command was corrected in the parent commit `d5c2212f1b52215de693225dfb0949821c0c52a4`. Added the same shared include root to the remaining three compile commands. Updated push/pull-request path filters in all five related workflows so changes to the shared header trigger their regression.
+- This is a workflow/handoff correction only; no production C or test implementation changed. Exact-head Actions are pending. Firmware L3 and physical-router L4 remain unverified.
+
 ## 2027-01-01 — Add shared include path to firewall bridge regression
 
 - Parent main: b05864daaa9701a9f2af5d5fdf5965e280bf3cd3. Exact b058 Firewall Startup run #53091910094 passed its firewall service alias, VPN listener authorization, Adbyby revocation, firewall NVRAM fail-closed, IPTV selector, firewall lifecycle lock, firewall startup policy, closed-inbound-listener and script authorization checks. It then failed compiling bridge_init_policy.c because its new ap_mode_read_policy.h include lives in trunk/user/shared/src, but the firewall workflow only passed -I trunk/user/rc/src.
