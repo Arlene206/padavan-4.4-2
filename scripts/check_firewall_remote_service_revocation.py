@@ -152,6 +152,12 @@ protected_start_status = compact(
 )
 assert "returnstart_allowed==1?0:EACCES;" in protected_start_status
 assert "if(start_allowed==1)return0;" in stop_policy
+runtime_mode_state = compact(
+    body(POLICY, "firewall_startup_policy_runtime_listener_mode_state_after_refresh(")
+)
+assert "if(listeners_allowed==1)returnFIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED;" in runtime_mode_state
+assert "if(listeners_allowed==0)returnFIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;" in runtime_mode_state
+assert "returnFIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;" in runtime_mode_state
 assert "errno=0;status=stop_functions[i]();operation_errno=errno;" in stop_policy
 assert (
     "first_status=status;first_errno=firewall_startup_policy_listener_stop_error_errno("
@@ -178,6 +184,8 @@ for case in (
 assert "test_runtime_listener_stop_normalizes_status_before_errno();" in listener_stop_tests
 assert "test_runtime_listener_stop_noncanonical_allow_status_fails_closed" in listener_stop_tests
 assert "test_runtime_listener_stop_noncanonical_allow_status_fails_closed();" in listener_stop_tests
+assert "test_runtime_listener_mode_state_fails_closed_on_noncanonical_grant" in listener_stop_tests
+assert "test_runtime_listener_mode_state_fails_closed_on_noncanonical_grant();" in listener_stop_tests
 
 snapshot_remove = compact(
     body(

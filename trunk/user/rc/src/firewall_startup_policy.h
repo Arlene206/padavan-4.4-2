@@ -410,9 +410,11 @@ firewall_startup_policy_runtime_listener_mode_state_after_refresh(
 		return FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED;
 	if (current_is_ap_mode != 0)
 		return FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
-	return listeners_allowed ?
-		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED :
-		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
+	if (listeners_allowed == 1)
+		return FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED;
+	if (listeners_allowed == 0)
+		return FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
+	return FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
 }
 
 /*
