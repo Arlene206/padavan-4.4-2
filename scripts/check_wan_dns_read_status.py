@@ -808,21 +808,29 @@ assert wan_start_compact.index(syncookie_read) < wan_start_compact.index("set_tc
 print("WAN SYN-cookie security policy read fails closed before activation: PASS")
 
 
-# USB modem startup must not silently interpret NVRAM read failure as RAS mode.
+# USB modem ownership and transport are part of the coherent WAN startup
+# transaction. They must not be re-read after interface setup has begun.
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
-modem_read = 'get_nvram_int_checked_status("modem_type",&modem_type)'
-require(modem_read in wan_start_compact,
-        "USB modem startup must use checked transport-type reads")
-modem_pos = wan_start_compact.index(modem_read)
-modem_error = wan_start_compact.index("if(nvram_status!=0)", modem_pos)
-modem_branch = wan_start_compact.index("if(modem_type==3)", modem_pos)
-modem_cleanup = wan_start_compact.index("restore_wan_after_firewall_failure(unit,wan_ifname)", modem_error)
-modem_continue = wan_start_compact.index("continue;", modem_cleanup)
-require(modem_pos < modem_error < modem_cleanup < modem_continue < modem_branch,
-        "modem type read failure must restore WAN and skip transport activation")
-assert 'nvram_get_int("modem_type")' not in wan_start_compact
-print("USB modem startup fails closed when transport type is unreadable: PASS")
+snapshot_read = "wan_ipv4_startup_snapshot_read(0, &startup_snapshot)"
+require(snapshot_read in wan_start,
+        "WAN startup must snapshot modem identity with the protocol/interface tuple")
+snapshot_pos = wan_start_compact.index("wan_ipv4_startup_snapshot_read(0,&startup_snapshot)")
+modem_device_pos = wan_start_compact.index("startup_snapshot.modem_devnum")
+modem_type_pos = wan_start_compact.index("startup_snapshot.modem_type")
+require(snapshot_pos < modem_device_pos < modem_type_pos,
+        "modem ownership and transport must be consumed from the initial WAN snapshot")
+require("if(startup_snapshot.modem_devnum!=0)" in wan_start_compact and
+        "if(startup_snapshot.modem_type==3)" in wan_start_compact,
+        "WAN startup must select the USB/NDIS path from snapshotted modem identity")
+for stale_read in (
+    "get_usb_modem_wan_status(unit,&is_usb_modem)",
+    'get_nvram_int_checked_status("modem_type",&modem_type)',
+    'nvram_get_int("modem_type")',
+):
+    require(stale_read not in wan_start_compact,
+            "WAN startup retained a post-snapshot modem identity read: " + stale_read)
+print("USB modem identity and transport are consumed from the coherent WAN startup snapshot: PASS")
 
 # USB modem stop-path and interface selection must not collapse an NVRAM
 # transport-type read error into the legacy RAS default.

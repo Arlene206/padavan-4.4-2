@@ -1,3 +1,10 @@
+## 2027-01-01 — Align WAN and firewall source contracts with transactional modem snapshot
+
+- Exact-head Actions on `5b1237501377bf9303c8ab8d1fe1f8d7ab79ad76` exposed three stale checks after the source refactor: WAN DNS checker still searched for the removed post-setup `modem_type` getter; firewall startup expected 55 aggregation sites although moving modem ownership/type into the startup snapshot removed exactly two and current source has 53; handoff checker required the exact `one atomic main commit` phrase.
+- Confirmed aggregate count against both source snapshots: parent pre-change `fc8033a4...` has 55, current `a0c4209...` has 53. Updated the checker comment and count to reflect the two modem error paths folded into the initial snapshot-failure path.
+- Replaced the WAN DNS checker's stale split-read assertion with checks that modem device and transport are consumed from `wan_ipv4_startup_snapshot` and that no split modem identity/type reads remain in `start_wan_internal()`.
+- The process-lifecycle inventory regression completed PASS on exact current parent `a0c4209dae251e44134cb23bc6c8a6a071991121`; no code change was made to its historical stale assertion. AI handoff run #53162141372 failed on exact parent only because of the missing exact atomic-commit phrase, now corrected in this same validation-contract milestone.
+- Current WAN IPv4 firmware validation #53162141345 and wireless DBDC cross-build #53162141300 were still in progress at the last poll; NVRAM transaction boundary audit #53162141392 also remained in progress. No target firmware artifact or hardware result is claimed.
 ## 2027-01-01 — Snapshot USB modem ownership and transport with WAN startup identity
 
 - Found a WAN startup consistency race: `start_wan_internal()` used protocol/interface/MTU from a coherent snapshot, then fetched `wanN_modem_dev` separately and `modem_type` later after interface side effects. A concurrent modem reassignment could mix WAN generations and select a mismatched RAS/NDIS startup branch.

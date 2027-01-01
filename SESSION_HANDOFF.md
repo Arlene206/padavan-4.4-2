@@ -40,6 +40,6 @@ Every GPT must inspect the live repository state and Actions before ending. Befo
 
 ## Continuous execution rules
 
-- Each logical multi-file change must use Git Data APIs to create all blobs, one complete tree, and one commit, then update `main` using the expected SHA with a non-forced compare-and-swap. Preserve unchanged tree entries; never create partial per-file commits.
+- Each logical task uses **one atomic main commit**: create all blobs, one complete Git tree and one commit, then update `main` using the expected parent SHA with a non-forced compare-and-swap. Never publish per-file partial commits. Preserve unchanged tree entries; never create partial per-file commits.
 - PENDING is not a blocker for independent work. FAIL requires full-log diagnosis. Never claim unperformed tests, firmware artifacts or hardware checks.
 - Recover once, then execute. Do not ask the user what to do next or request repeated authorization. Preserve existing handoff/roadmap archives byte-for-byte; do not create routine snapshots or chase documentation-only SHAs.

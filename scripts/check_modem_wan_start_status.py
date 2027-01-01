@@ -1413,9 +1413,10 @@ assert "wan_start_status = rc_first_service_start_status( wan_start_status, nvra
 assert "vlan_result = set_wan_unit_error_status(unit, 1);" in snapshot_error_block
 assert "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);" in snapshot_error_block
 assert snapshot_read_at < snapshot_error_at < snapshot_continue_at
-# The PPPoE idle-time error is now covered by the checked startup tuple;
-# its former second-stage vlan_result aggregation no longer exists.
-assert len(aggregate_matches) == 55
+# The coherent startup tuple now includes modem ownership and transport
+# as well as PPPoE idle time. Moving both modem reads ahead of interface
+# side effects removed their two former vlan_result error aggregations.
+assert len(aggregate_matches) == 53
 
 # Each checked protocol/interface pair publication failure retains both
 # results: the failed NVRAM write and the physical-WAN recovery attempt.
