@@ -173,6 +173,18 @@ static int test_checked_status_is_fail_closed(void)
 	CHECK(wireless_guest_schedule_resolve(0, 1, 0, 1, NULL) == EINVAL);
 	return 0;
 }
+static int
+test_legacy_snapshot_errors_fail_closed(void)
+{
+	/* A failed checked read must not be interpreted as a missing schedule. */
+	CHECK(wireless_guest_schedule_compat_resolve(EIO, 1) == 0);
+	CHECK(wireless_guest_schedule_compat_resolve(EACCES, 1) == 0);
+	CHECK(wireless_guest_schedule_compat_resolve(ENODATA, 1) == 0);
+	CHECK(wireless_guest_schedule_compat_resolve(0, 1) == 1);
+	CHECK(wireless_guest_schedule_compat_resolve(0, 0) == 0);
+	return 0;
+}
+
 int main(void)
 {
 	CHECK(test_band_schedule_key_mapping() == 0);
@@ -185,6 +197,7 @@ int main(void)
 	CHECK(test_malformed_values_keep_legacy_unrestricted_default() == 0);
 	CHECK(test_enabled_schedule_requires_complete_configuration() == 0);
 	CHECK(test_checked_status_is_fail_closed() == 0);
+	CHECK(test_legacy_snapshot_errors_fail_closed() == 0);
 	puts("checked wireless guest schedule policy: PASS");
 	return 0;
 }

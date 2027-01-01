@@ -220,4 +220,13 @@ wireless_guest_schedule_resolve(int enable_status, int enabled,
 	*allowed = !!schedule_allowed;
 	return 0;
 }
+/* Backend or snapshot-close errors must not become the legacy allow default. */
+static inline int
+wireless_guest_schedule_compat_resolve(int snapshot_status, int schedule_allowed)
+{
+	if (snapshot_status != 0)
+		return 0;
+	return !!schedule_allowed;
+}
+
 #endif

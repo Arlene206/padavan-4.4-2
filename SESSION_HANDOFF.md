@@ -1,15 +1,15 @@
-# 2027-01-01 接力状态（WAN teardown snapshot 协议契约同步）
+# 2027-01-01 接力状态（legacy wireless schedule snapshot）
 
-- main parent：`dd2f0d07c1b0b6d3f1571d6b0a6979be987303c1`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
-- 生产基线：WAN IPv6 native teardown 清理 `use_tempaddr`（`50c45159...`）；WAN DHCP deconfig 用单次 checked proto sample（`949083...`）。
-- `949083...`：WAN DHCP callback #53128619153、Process inventory #53128619214/#53128619298、IPv6 service #53128619273、WAN route #53128619208、WAN sysfs #53128619282 PASS；XY-C1 #53128619047 与 Wireless DBDC #53128619146 尚待最终状态。
-- `dd2f0d0...` exact SHA：10/11 push workflows PASS；WAN teardown #53129342575 FAIL，两个 interface-copy whitespace 检查已通过，随后第 546 行仍要求 `stop_wan_locked()` 在取消 deferred reconnect 后重新调用 `get_wan_unit_proto_checked_status()`。生产从同一 `teardown_snapshot.proto` 解析协议，并在 pause 前完成；这是旧 source contract 未同步，不是生产逻辑测试失败。
-- 当前修复只同步该 workflow 契约：检查 snapshot proto 在 monitor pause 前解析、禁止第二次独立读取、保持 pause→deferred-reconnect clear→保守协议日志→VPN stop 顺序；不改生产 C。
-- 无本地编译器/路由器；不声明本地编译或设备验证。
+- main parent：`29fe8c3ce51c8eaca561cbb409997d29c20ec0e9`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- WAN teardown source-contract 修正链：`b0b4269`、`dd2f0d0`、`29fe8c3`；main `29fe8c3` exact SHA 的 11/11 push workflows 全部 PASS，WAN teardown #53129602985 与 AI handoff 均 PASS。
+- 生产固件 SHA `949083aa53b003f736643635e22fead08aa43722`：相关 WAN DHCP #53128619153、Process inventory #53128619214/#53128619298、IPv6 service #53128619273、WAN route #53128619208、WAN sysfs #53128619282、Wireless radio #53128619191、AI handoff #53128619184 PASS。XY-C1 #53128619047 Build/TRX/artifact PASS（artifact #18397282429，13,094,330 bytes，SHA-256 `ca4465db0a6f72e7e32c1e3f8d214e379d0d5325a897129f75686c5c4afae319`）；DBDC #53128619146 两板 Build PASS（Q10Pro artifact #18397702542，SHA-256 `c307c7fb1ef8a166ede7cdfdffdecdc2e2ee9901e8965f5512157f23fc8cf9b3`；836PRO artifact #18396983439，SHA-256 `7e7cf25e677b018c195bb869da973e1980612085117d6f821d25d2400bc89d67`）。
+- `949083...` 的 WAN teardown #53128619110 是旧 checker 断言失败，已由 checker-only 修正并在后续 `29fe8c3` exact SHA 通过；生产 C 未在 checker 修正中改变。固件 L3 仅对 `949083...` 有效，硬件 L4 未验证。
+- 本任务修复导出的 legacy `timecheck_wifi()`：原实现分别调用三次 `nvram_wlan_get()`，可能跨 generation 拼接日期/时段，并把后端读取错误降成空值；兼容 schedule policy 会将空/坏配置解释为 unrestricted。改为单次 NVRAM transaction，保留成功读取后空/坏配置及系统时钟失败的历史兼容行为，但 transaction/read/close 错误 fail-closed；增加策略回归和 workflow source contract。
+- 无本地 checkout/编译器/路由器；本提交的 C 回归需由 exact-SHA Actions 验证，不声称本地编译或设备验证。
 
 ## 下一项
-1. 检查新 SHA 的 exact-SHA WAN teardown、AI handoff 与其他失败 Actions；跟踪 `949083...` 的 XY-C1 Build/TRX/artifact 及 DBDC 两板。
-2. 继续 P1 源码审查；发现明确缺陷时补 GNU89 回归并小步提交。
+1. 检查本 SHA 的 wireless radio state、Process inventory、AI handoff 和 XY-C1 exact-SHA Actions；若 checker 失败，按 job log 修复。
+2. 继续 P1 RC/PID 1 和 service lifecycle 审查，只处理有具体证据的新问题。
 
 ---
 

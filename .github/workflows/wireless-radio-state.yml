@@ -409,6 +409,36 @@ jobs:
           ).read_text()
           assert "nvram_get_checked(" not in radio
 
+          # The exported legacy helper keeps its historical schedule default
+          # but all configuration values must come from one checked generation.
+          legacy = body(
+              source,
+              "timecheck_wifi(int is_aband, const char *nv_date, const char *nv_time1, const char *nv_time2)"
+          )
+          legacy_compact = "".join(legacy.split())
+          legacy_begin = legacy_compact.index("nvram_transaction_begin(&transaction)")
+          legacy_date = legacy_compact.index(
+              "wireless_guest_schedule_read_value(&transaction,date_key,date,sizeof(date))"
+          )
+          legacy_weekday = legacy_compact.index(
+              "wireless_guest_schedule_read_value(&transaction,weekday_key,weekday_time,sizeof(weekday_time))"
+          )
+          legacy_weekend = legacy_compact.index(
+              "wireless_guest_schedule_read_value(&transaction,weekend_key,weekend_time,sizeof(weekend_time))"
+          )
+          legacy_end = legacy_compact.index("nvram_transaction_end(&transaction)")
+          legacy_finish = legacy_compact.index(
+              "wireless_radio_snapshot_finish_status(read_status,end_status)"
+          )
+          assert legacy_begin < legacy_date < legacy_weekday < legacy_weekend < legacy_end < legacy_finish
+          assert "nvram_wlan_get(" not in legacy
+          assert "wireless_guest_schedule_compat_resolve(" in legacy
+          schedule_policy = (rc / "wireless_guest_schedule_policy.h").read_text()
+          schedule_tests = (rc / "tests/wireless_guest_schedule_policy.c").read_text()
+          assert "wireless_guest_schedule_compat_resolve" in schedule_policy
+          assert "test_legacy_snapshot_errors_fail_closed" in schedule_tests
+          print("Legacy wireless schedule snapshot compatibility contract: PASS")
+
           assert "wireless_radio_snapshot_finish_status" in policy
           assert "test_wireless_radio_snapshot_finish_preserves_first_error" in tests
           print("Wireless multi-key schedule snapshot consistency: PASS")

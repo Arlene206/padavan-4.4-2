@@ -7714,22 +7714,71 @@ manual_change_guest_wl(int radio_on)
 #endif
 }
 
-int 
+int
 timecheck_wifi(int is_aband, const char *nv_date, const char *nv_time1, const char *nv_time2)
 {
+	struct nvram_transaction transaction;
+	const char *prefix = is_aband ? "wl" : "rt";
+	char date_key[64], weekday_key[64], weekend_key[64];
+	char date[8] = {0}, weekday_time[9] = {0}, weekend_time[9] = {0};
+	int key_status, read_status, end_status = 0, snapshot_status;
+	int schedule_allowed;
 	time_t now;
-	struct tm *tm;
-	char *aDate, *aTime1, *aTime2;
+	struct tm *local_time;
 
-	aDate = nvram_wlan_get(is_aband, nv_date);
-	aTime1 = nvram_wlan_get(is_aband, nv_time1);
-	aTime2 = nvram_wlan_get(is_aband, nv_time2);
+	if (!nv_date || !nv_date[0] || !nv_time1 || !nv_time1[0] ||
+	    !nv_time2 || !nv_time2[0])
+		return wireless_guest_schedule_compat_resolve(EINVAL, 1);
+
+	key_status = snprintf(date_key, sizeof(date_key), "%s_%s",
+			      prefix, nv_date);
+	if (key_status < 0 || (size_t)key_status >= sizeof(date_key))
+		return wireless_guest_schedule_compat_resolve(EOVERFLOW, 1);
+	key_status = snprintf(weekday_key, sizeof(weekday_key), "%s_%s",
+			      prefix, nv_time1);
+	if (key_status < 0 || (size_t)key_status >= sizeof(weekday_key))
+		return wireless_guest_schedule_compat_resolve(EOVERFLOW, 1);
+	key_status = snprintf(weekend_key, sizeof(weekend_key), "%s_%s",
+			      prefix, nv_time2);
+	if (key_status < 0 || (size_t)key_status >= sizeof(weekend_key))
+		return wireless_guest_schedule_compat_resolve(EOVERFLOW, 1);
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0)
+		return wireless_guest_schedule_compat_resolve(
+			errno > 0 ? errno : EIO, 1);
+
+	read_status = wireless_guest_schedule_read_value(
+		&transaction, date_key, date, sizeof(date));
+	if (read_status == 0)
+		read_status = wireless_guest_schedule_read_value(
+			&transaction, weekday_key, weekday_time,
+			sizeof(weekday_time));
+	if (read_status == 0)
+		read_status = wireless_guest_schedule_read_value(
+			&transaction, weekend_key, weekend_time,
+			sizeof(weekend_time));
+
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0)
+		end_status = errno > 0 ? errno : EIO;
+	snapshot_status = wireless_radio_snapshot_finish_status(
+		read_status, end_status);
+	if (snapshot_status != 0)
+		return wireless_guest_schedule_compat_resolve(snapshot_status, 1);
+
+	/* Preserve the historical permissive fallback if the system clock fails. */
+	errno = 0;
 	if (time(&now) == (time_t)-1)
 		return 1;
-	tm = localtime(&now);
-	if (!tm)
+	errno = 0;
+	local_time = localtime(&now);
+	if (!local_time)
 		return 1;
-	return wireless_guest_schedule_time_allowed(
-		aDate, aTime1, aTime2, tm->tm_wday, tm->tm_hour, tm->tm_min);
+
+	schedule_allowed = wireless_guest_schedule_time_allowed(
+		date, weekday_time, weekend_time, local_time->tm_wday,
+		local_time->tm_hour, local_time->tm_min);
+	return wireless_guest_schedule_compat_resolve(0, schedule_allowed);
 }
 

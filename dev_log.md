@@ -1,3 +1,9 @@
+## 2027-01-01 — Make legacy wireless schedule reads transactional
+
+- Exported `timecheck_wifi()` read the date, weekday window and weekend window through three independent `nvram_wlan_get()` calls. As the helper is exported in `rc.h`, external callers could observe a mixed NVRAM generation; backend getter failures were also collapsed to empty strings, which the compatibility policy treats as unrestricted.
+- Reworked it to build the same `wl_*`/`rt_*` keys, copy all three values under one NVRAM transaction, and inspect read plus transaction-close status. Backend/snapshot errors now return not-allowed. Successfully read absent/malformed values and system-clock failures retain historical permissive behavior.
+- Added policy regression cases and a workflow source contract enforcing one transaction, ordered reads, and no legacy getter. No local compiler/checkout is available; exact-SHA Actions remain the executable test gate. No firmware L3 or router L4 claim applies to this change.
+
 ## 2027-01-01 — Align WAN teardown protocol contract with the transactional snapshot
 
 - Exact WAN teardown #53129342575 on `dd2f0d07c1b0b6d3f1571d6b0a6979be987303c1` passed both corrected multiline interface-copy checks, then failed at inline checker line 546. It still expected `stop_wan_locked()` to call `get_wan_unit_proto_checked_status()` after deferred-reconnect cancellation.
