@@ -55,6 +55,7 @@
 #include "route_status_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "wan_ipv4_startup_snapshot_policy.h"
+#include "wan_dns_static_snapshot_policy.h"
 #include "wan_vlan_vid_policy.h"
 #include "vlan_interface_policy.h"
 #include "modem_wan_start_policy.h"
@@ -9792,47 +9793,23 @@ get_wan_ether_link_direct(int is_ap_mode)
 static int
 get_wan_dns_static_status(int *is_static)
 {
-	int unit = 0, api_result, saved_errno, status, dns_enabled, wan_proto;
-	int is_usb_modem = 0;
-	char *stored_value = NULL;
+	struct nvram_transaction transaction;
+	int status;
 
 	if (!is_static)
 		return EINVAL;
-	status = get_usb_modem_wan_status(unit, &is_usb_modem);
-	if (status != 0) {
+	*is_static = 0;
+	status = wan_dns_static_snapshot_read_with(
+		0, IPV4_WAN_PROTO_PPPOE, IPV4_WAN_PROTO_PPTP,
+		IPV4_WAN_PROTO_L2TP, IPV4_WAN_PROTO_IPOE_DHCP,
+		IPV4_WAN_PROTO_IPOE_STATIC,
+		wan_nvram_transaction_begin_callback,
+		wan_nvram_transaction_get_callback,
+		wan_nvram_transaction_end_callback,
+		&transaction, is_static);
+	if (status != 0)
 		errno = status;
-		return status;
-	}
-	if (is_usb_modem) {
-		/* The legacy nvram_match() default for an absent key is false. */
-		*is_static = 0;
-		errno = 0;
-		api_result = nvram_get_checked("modem_dnsa", &stored_value);
-		saved_errno = errno;
-		status = rc_wan_nvram_read_status(api_result, saved_errno);
-		if (status != 0)
-			return status;
-		if (api_result == 1 && !stored_value)
-			return EIO;
-		*is_static = (api_result == 1 && strcmp(stored_value, "0") == 0);
-		return 0;
-	}
-
-	status = get_wan_unit_proto_checked_status(unit, &wan_proto);
-	if (status != 0)
-		return status;
-	if (wan_proto == IPV4_WAN_PROTO_IPOE_STATIC) {
-		*is_static = 1;
-		return 0;
-	}
-
-	/* Preserve the legacy fallback: failed/missing integer reads select static DNS. */
-	*is_static = 1;
-	status = get_wan_unit_value_int_status(unit, "dnsenable_x", &dns_enabled);
-	if (status != 0)
-		return status;
-	*is_static = (dns_enabled < 1);
-	return 0;
+	return status;
 }
 
 int
