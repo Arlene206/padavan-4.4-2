@@ -1093,12 +1093,17 @@ def main() -> None:
             if "restart_wifi_wl" in signature else
             "&snapshot_wl_radio_on,&radio_on,&wl_mode_x,&rt_mode_x,&is_ap_mode,"
         )
+        peer_radio = "rt_radio_on" if "restart_wifi_wl" in signature else "wl_radio_on"
+        peer_target = f"{peer_radio}=snapshot_{peer_radio};"
+        snapshot_failure = "if(mode_snapshot_status!=0){"
         require(
             snapshot_call in restart and target_outputs in restart and
             "!!need_reload_conf" in restart and
             "wireless_radio_restart_target_status(" not in restart and
-            restart.index(snapshot_call) < restart.index(f"{stop_name}()"),
-            f"{signature}: capture scheduled targets and selectors before stopping interfaces",
+            peer_target in restart and snapshot_failure in restart and
+            restart.index(snapshot_call) < restart.index(snapshot_failure) <
+            restart.index(peer_target) < restart.index(f"{stop_name}()"),
+            f"{signature}: capture and validate scheduled primary/peer targets before stopping interfaces",
         )
         require(
             "wireless_restart_start_snapshot_status(" in restart and
