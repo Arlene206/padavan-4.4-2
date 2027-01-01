@@ -1,10 +1,10 @@
 # 2027-01-01 接力状态（PPPD child registry OOM）
 
-- main parent: `07292041c91e42ef982325f616f60c21eab7d177`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- SSH preflight/checker synchronization continues through this parent; #53124540449 passed on its exact predecessor. Exact 0729 Actions query returned no runs; do not infer PASS.
-- Fix: `record_child()` incremented `n_children` before malloc. On OOM, no list node existed, producing a phantom count and a possible indefinite shutdown wait. New commit returns an error, SIGKILLs/reaps the exact untracked child with bounded EINTR retries, and unwinds `device_script`, `run_program`, and WINBIND pipe/accounting state.
-- Adds injected C policy tests, source contracts, workflow path filters and sanitizer compile step. No local compiler/toolchain/router is available; no firmware L3 or hardware L4 claim.
-- Next: inspect exact-SHA PPPD/process/SSH Actions; repair the first failing CI contract from its log, then continue independent code defects.
+- main parent: `bc9d734d53301cdfea998fa885ca95836a082f83`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- PPPD OOM fix commit on this parent changes `record_child()` to return status, count only successful list nodes, and SIGKILL/reap an untracked child on allocation failure; call sites unwind device-script accounting, run_program, and WINBIND pipes.
+- A post-write source-check review found the kill-adapter locator encoded a literal backslash-n instead of matching the source newline. This commit makes the locator newline-independent and also checks WINBIND returns NOT_AUTHENTICATED after cleanup.
+- The PPPD sanitizer unit test, source checker and process-lifecycle workflow are wired; exact Actions must be checked on this final SHA. No local compiler/toolchain/router; no firmware L3 / hardware L4 claim.
+- Next: inspect exact-SHA Process lifecycle/PPPD and other affected CI runs; fix first failing contract from logs, then continue independent defects.
 
 ---
 

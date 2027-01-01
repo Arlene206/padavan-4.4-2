@@ -1,3 +1,9 @@
+## 2027-01-01 — Tighten PPPD child-registration source checker
+
+- Corrected a source-checker lookup that encoded a literal backslash-n while the production kill adapter signature spans an actual line break. The check now locates the unique adapter by its function signature fragment.
+- Strengthened WINBIND's source contract to require both all four pipe ends closed and `NOT_AUTHENTICATED` returned after failed child registration.
+- This checker-only follow-up is part of the PPPD OOM task; Actions on the resulting exact SHA are the acceptance gate.
+
 ## 2027-01-01 — PPPD child registry OOM no longer strands phantom children
 
 - `record_child()` incremented `n_children` before allocating its linked-list node. If malloc failed, the child was untracked but the count remained elevated; shutdown could wait for a child the reaper could never find.

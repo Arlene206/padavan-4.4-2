@@ -74,7 +74,7 @@ try:
             "child registry OOM recovery must kill and reap the exact child with bounded waits")
     require("static int pppd_kill_kernel_call" in source and
             "return kill(child, signal_number);" in
-            body(source, "static int\\npppd_kill_kernel_call(pid_t child,"),
+            body(source, "pppd_kill_kernel_call(pid_t child,"),
             "PPPD must route child termination through its production kill adapter")
     device_script = body(source, "device_script(program, in, out, dont_wait)")
     run_program = body(source, "run_program(prog, args, must_exist, done, arg, wait)")
@@ -126,8 +126,9 @@ try:
     failed_end = parent_path.index("return NOT_AUTHENTICATED;", failed_start)
     failed_registration = parent_path[failed_start:failed_end]
     require(all("close(" + fd + ");" in failed_registration for fd in (
-                "child_out[0]", "child_out[1]", "child_in[0]", "child_in[1]")),
-            "WINBIND must close all pipe ends when child registration fails")
+                "child_out[0]", "child_out[1]", "child_in[0]", "child_in[1]")) and
+            "return NOT_AUTHENTICATED;" in parent_path[failed_end:],
+            "WINBIND must close all pipe ends and fail authentication when child registration fails")
     require("wait(" not in winbind and "waitpid(" not in winbind,
             "WINBIND must not reap arbitrary pppd children with wait()/waitpid()")
     require('#include "../../pppd_wait_retry_policy.h"' in pptp_source,
