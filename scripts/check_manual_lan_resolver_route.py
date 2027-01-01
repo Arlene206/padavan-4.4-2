@@ -23,7 +23,7 @@ def function_body(text: str, signature: str) -> str:
 def main() -> None:
     manual = function_body(
         SOURCE,
-        "static int\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,\n\t\t\t    char *gateway_ip, char *dns1_ip, char *dns2_ip)\n{",
+        "static int\nlan_up_manual_with_snapshot(char *lan_ifname, char *lan_dname,",
     )
     manual_wrapper = function_body(
         SOURCE,

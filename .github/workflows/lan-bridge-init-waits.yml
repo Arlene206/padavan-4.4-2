@@ -29,6 +29,9 @@ on:
     paths:
       - ".github/workflows/lan-bridge-init-waits.yml"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/lan_dhcp_callback_policy.h"
+      - "trunk/user/rc/src/tests/lan_dhcp_callback_policy.c"
+      - "scripts/check_lan_runtime_snapshot.py"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/services.c"

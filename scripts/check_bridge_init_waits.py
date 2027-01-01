@@ -934,9 +934,11 @@ manual_final = manual_resolver.rfind("rc_service_lifecycle_restore_errno(status)
 manual_return = manual_resolver.rfind("return status;")
 assert 0 <= manual_final < manual_return
 
-runtime_status = function_body(lan, "update_lan_status(int is_auto)")
+runtime_status = function_body(lan, "update_lan_status_with_startup_identity(int is_auto,")
 for diagnostic, restore, returned in (
     ("cannot snapshot LAN runtime metadata",
+     "rc_service_lifecycle_restore_errno(status);", "return status;"),
+    ("LAN configuration changed after br0 setup; refusing to publish a different runtime identity",
      "rc_service_lifecycle_restore_errno(status);", "return status;"),
     ("cannot resolve mode/DHCP state from coherent NVRAM snapshot",
      "rc_service_lifecycle_restore_errno(status);", "return status;"),
@@ -957,11 +959,17 @@ for selector in (
 ):
     assert selector in runtime_snapshot
 snapshot_at = runtime_status.index("status = lan_dhcp_runtime_snapshot_copy(&snapshot);")
+identity_match_at = runtime_status.index(
+    "status = lan_dhcp_runtime_snapshot_matches_startup_interface("
+)
+identity_fail_closed_at = runtime_status.index(
+    "lan_interface_start_status = status;", identity_match_at
+)
 mode_read_at = runtime_status.index("mode_status = rc_ap_mode_read_status(")
 mode_resolve_at = runtime_status.index("status = lan_dhcp_runtime_mode_resolve(")
 gateway_resolve_at = runtime_status.index("status = lan_dhcp_runtime_gateway_resolve(")
 metadata_publish_at = runtime_status.index("status = lan_dhcp_nvram_state_publish(")
-assert snapshot_at < mode_read_at < mode_resolve_at < gateway_resolve_at < metadata_publish_at
+assert snapshot_at < identity_match_at < identity_fail_closed_at < mode_read_at < mode_resolve_at < gateway_resolve_at < metadata_publish_at
 assert "get_ap_mode_status(" not in runtime_status
 assert "is_dhcpd_enabled_status(" not in runtime_status
 
