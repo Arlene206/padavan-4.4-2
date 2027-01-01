@@ -79,20 +79,14 @@ assert "return handler_status;" in reserved_event
 assert "test_optional_event_signal_failure_classification" in pid1_test
 assert "test_sigusr2_requires_handler_or_successful_block" in pid1_test
 assert "test_sigusr2_requires_handler_or_successful_block();" in pid1_test
-assert "test_sighup_requires_handler_or_successful_block" in pid1_test
-assert "test_sighup_requires_handler_or_successful_block();" in pid1_test
-assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status||!sigusr2_handler_status||!sighup_handler_status)" in setup_compact
+assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status||!sigusr2_handler_status)" in setup_compact
 assert "*sigusr1_status=EIO" in setup_compact
 assert "*sigchld_handler_status=EIO;" in setup_compact
 assert "*optional_signal_status=0;" in setup_compact
 assert "*sigusr2_handler_status=EIO;" in setup_compact
-assert "*sighup_handler_status=EIO;" in setup_compact
 assert "signals_event[i]==SIGUSR2" in setup_compact
 assert "*sigusr2_handler_status=status" in setup_compact
-assert "signals_event[i]==SIGHUP" in setup_compact
-assert "*sighup_handler_status=status" in setup_compact
 assert "*sigusr2_handler_status=mask_status" in setup_compact
-assert "*sighup_handler_status=mask_status" in setup_compact
 assert "first_status=pid1_signal_status_merge(first_status,*sigchld_handler_status)" not in setup_compact
 assert "signals_event_required,ARRAY_SIZE(signals_event_required)" in setup_compact
 assert "pid1_signal_event_failure_is_optional(signals_event[i])" in setup_compact
@@ -110,14 +104,10 @@ assert "handle_sig_fatal((int)signal_state.shutdown_signal);" in main_loop
 assert "signal_state.shutdown_pending && !shutdown_handled" in main_loop
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK);" in main_loop
 main_loop_compact = "".join(main_loop.split())
-assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status,&sighup_handler_status)" in main_loop_compact
+assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)" in main_loop_compact
 assert "pid1_signal_reserved_event_safety_status(sigusr2_handler_status,mask_status)" in main_loop_compact
 assert "signal_status = pid1_signal_status_merge(signal_status, sigusr2_safety_status)" in main_loop
 assert "PID 1 cannot safely handle reserved SIGUSR2" in main_loop
-assert "pid1_signal_reserved_event_safety_status(sighup_handler_status,mask_status)" in main_loop_compact
-assert "signal_status=pid1_signal_status_merge(signal_status,sighup_safety_status)" in main_loop_compact
-assert "PID 1 cannot safely handle reserved SIGHUP" in main_loop
-assert "mask_status=control_signal(SIGHUP,SIG_BLOCK);" in main_loop_compact
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status" in main_loop
 console_mode = body(policy, "pid1_signal_console_shell_async_allowed(")
 assert "return sigchld_handler_status == 0 || reap_polling != 0;" in console_mode

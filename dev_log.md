@@ -1,13 +1,13 @@
-## 2027-01-01 — Protect PID 1 from an unhandled SIGHUP default action
+## 2027-01-01 — Revert the SIGHUP PID 1 false-positive
 
-- Parent main: `3ea2bdf2c6f2066e38dc69131339d01a2c4da179`. Startup recovery and branch verification were completed earlier in this continuation; frozen backup remains untouched.
-- Confirmed a PID 1 signal-safety gap: SIGHUP is classified as an optional no-op event, but only SIGUSR2 had an explicit fallback block. If installing the SIGHUP handler failed, the code tolerated the failure and left SIGHUP's default terminating disposition exposed. This differs from the adjacent SIGUSR2 safety gate.
-- Track the SIGHUP handler installation status independently and require either the no-op handler or a successful SIG_BLOCK. If both protections fail, merge the error into the required signal startup gate so router services do not start with PID 1 vulnerable to SIGHUP termination. A block failure with the handler still installed remains a degraded optional status.
-- Added a focused regression for SIGHUP's handler-or-block contract and extended the PID 1 source checker to validate argument propagation, status capture, block ordering and fatal-gate propagation. Existing SIGUSR2 behavior is unchanged.
-- Pre-commit in-memory source/checker assertions: PASS. A local checkout is not mounted, so the GNU89/ASan/UBSan binary and Python checker have not yet been executed locally; exact-head GitHub Actions remain the required executable verification.
-- Exact main SHA at implementation start: `3ea2bdf2c6f2066e38dc69131339d01a2c4da179`. Result: source/test/checker change prepared; commit and exact-SHA CI verification follow.
+- The previous commit `e1e9e57d260be9d7778076c7fc8bf99dc1af443c` added an SIGHUP handler-status/block gate based on an incorrect assumption that a failed SIGHUP handler installation would expose PID 1 to the default terminating action.
+- Verified the exact checked-in Linux 4.4 target kernel: `kernel/fork.c` sets `SIGNAL_UNKILLABLE` for every `is_child_reaper(pid)` (global init and namespace init); `include/linux/sched.h` defines that flag as “for init: ignore fatal signals”; and `kernel/signal.c` ignores ordinary default-disposition signals for such tasks. In particular, `sig_task_ignored()` returns ignored for `SIGNAL_UNKILLABLE` + `SIG_DFL` (unless forced kernel-only), and `get_signal()` discards non-`sig_kernel_only()` default signals. Source locations in this repository: `trunk/linux-4.4.x/kernel/fork.c` lines 1662–1665, `include/linux/sched.h` line 816, and `kernel/signal.c` lines 68–78 and 2309–2320.
+- Therefore the claimed “ordinary SIGHUP can kill PID 1 when sigaction fails” defect does not exist on the target kernel. Reverted the unnecessary SIGHUP-specific changes to `init.c`, its C test, and the signal source checker. Keep SIGHUP optional; do not add a mask gate without a different reproducible behavioral problem.
+- Exact e1e9 Actions exposed two checker compatibility failures caused by that unnecessary signature change: PID 1 emergency wait run `#53106838950` failed at `scripts/check_pid1_signal_contract.py:147` because it still locates the original four-argument `init_signals()`; the sync-wait regression and signal policy C compilation/test steps passed. mdev security run `#53106838888` failed at `scripts/check_dev_init_boot.py:582` on the same stale four-argument contract, after its C policy regressions passed. Notification queue run `#53106838906` and AI handoff docs run `#53106838922` passed. Correction commit Actions are pending and must be checked on their exact SHA.
+- A local repository checkout is unavailable in this runtime; no local compile/test claim is made. No firmware/TRX or hardware L4 evidence is claimed.
 
 ---
+
 
 ## 2026-12-31 — LAN startup identity and MiniUPnP live-interface continuation
 

@@ -3,30 +3,26 @@
 ## Verified repository state
 
 - Repository: Arlene206/padavan-4.4-2
-- Main at implementation start: 3ea2bdf2c6f2066e38dc69131339d01a2c4da179
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged; do not move it).
-- Startup recovery and branch inventory were completed once earlier in this development pass. Do not repeat the audit unless an expected-SHA update fails or new evidence requires it.
+- Main immediately before this corrective change: e1e9e57d260be9d7778076c7fc8bf99dc1af443c
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged; do not move).
+- Startup recovery and branch inventory were completed once earlier in this development pass. Do not repeat unless an expected-SHA update fails or new evidence requires it.
 
-## New PID 1 defect and fix in this slice
+## SIGHUP review correction
 
-- The existing code treated SIGHUP as an optional no-op signal handler. On sigaction(SIGHUP) failure it recorded only a degraded optional status, but unlike SIGUSR2 it did not block SIGHUP or fail the required signal gate. Because SIGHUP's default disposition terminates PID 1, the failure path could leave PID 1 killable by an ordinary SIGHUP.
-- The implementation now tracks sighup_handler_status, attempts SIG_BLOCK for SIGHUP, and permits startup only if the handler or block protects the process. If both fail, signal_status records the failure. SIGUSR2's existing gate is preserved.
-- Regression and scripts/check_pid1_signal_contract.py cover handler success, block fallback, simultaneous failure, and production wiring. The exact commit SHA and Actions outcome must be filled after the atomic commit and exact-head run.
-- MiniUPnP config-stability exact run #53105650986 on pre-change main SHA 899a5d1780e725d4d224e25e4057c6972a67cdae completed SUCCESS, including both iptables/nftables daemon builds and all regression steps. Other exact-main Actions on that SHA (Workflow File Size Guard, HTTPD security, AI handoff docs) also succeeded.
-- Main then advanced via documentation-only commit 3ea2bdf2c6f2066e38dc69131339d01a2c4da179; its exact-SHA dependent regressions completed successfully.
-- No local firmware/TRX build or physical-router L4 verification is claimed.
+- Commit e1e9e57d260be9d7778076c7fc8bf99dc1af443c temporarily added a new SIGHUP status/block gate. Reassessment of the exact vendored Linux 4.4 source disproved the assumed failure mode: kernel/fork.c sets SIGNAL_UNKILLABLE for every global/container child reaper; include/linux/sched.h documents it as the init fatal-signal guard; kernel/signal.c ignores ordinary default-disposition signals for SIGNAL_UNKILLABLE tasks. An unhandled default SIGHUP therefore does not terminate PID 1 on this target.
+- The corrective change restores the original init.c, PID 1 C regression, and signal checker blobs. The SIGHUP special gate was unnecessary and is removed; no target behavior change is intended.
+- e1e9 exact Actions: PID 1 emergency wait run #53106838950 failed only at scripts/check_pid1_signal_contract.py line 147 because the checker still expected init_signals()'s original four arguments; its synchronous wait C regression and signal-policy compile/test steps passed. mdev security run #53106838888 failed at scripts/check_dev_init_boot.py line 582 on the same stale signature contract, after its C policy tests passed. Notification queue #53106838906 and handoff docs #53106838922 passed. The corrective SHA must be checked independently.
+- Kernel evidence is in the tracked repository itself: trunk/linux-4.4.x/kernel/fork.c around lines 1662–1665, trunk/linux-4.4.x/include/linux/sched.h line 816, and trunk/linux-4.4.x/kernel/signal.c lines 68–78 and 2309–2320.
+- No local compile, firmware/TRX build, or physical-router L4 validation is claimed.
 
 ## First task for the next continuation
 
-Fetch the exact Actions runs for the new PID 1 commit SHA. Inspect every job/step for the pid1-emergency-shutdown-wait regression and dependent checks; fix any failing checker/test instead of treating source inspection as CI. Once this slice is green, continue the remaining P1 process/session/wait audit from the current init.c and policy tests; do not redo the completed LAN/MiniUPnP work or startup recovery.
+Check exact-SHA Actions on the corrective commit. Confirm the PID 1 emergency wait checker and mdev boot checker pass with the restored four-argument init_signals() contract. Then continue the distinct PID 1 process/session/wait audit from the roadmap and existing C policy tests; do not revive the disproven SIGHUP theory or repeat the completed startup recovery/LAN/MiniUPnP reviews.
 
 ## Continuation rules
 
-Keep each logical change atomic. Build one complete Git tree and one commit parented to latest main, then update main only with force=false and expected_sha set to the fetched main SHA. Never modify the frozen backup. Pending Actions do not block independent work.
+Keep each logical change atomic. Build one complete Git tree and commit parented to latest main, then update main only with force=false and expected_sha set to the fetched main SHA. Never modify the frozen backup. Pending Actions do not block independent work.
 
----
-
----
 
 # SESSION HANDOFF — continuation snapshot (2026-12-31)
 
