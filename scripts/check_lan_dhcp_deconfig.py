@@ -1472,7 +1472,7 @@ for operation, diagnostic in (
     assert call_at < record_at < log_at
 
 lan_start_compact = "".join(lan_start.split())
-protocol_field = 'identity_fields[3].param_name="lan_proto_x";'
+protocol_field = 'identity_fields[4].param_name="lan_proto_x";'
 identity_snapshot = 'operation_status=rc_wan_nvram_copy_snapshot(identity_fields,identity_count,lan_dhcp_snapshot_begin,lan_dhcp_snapshot_get,lan_dhcp_snapshot_end,&identity_transaction);'
 protocol_match = 'lan_proto_status=rc_wan_nvram_match_status(0,lan_proto_text,"1",&lan_proto_dhcp);'
 protocol_resolve = 'lan_proto_status=lan_dhcp_ap_mode_resolve(lan_proto_status,lan_proto_dhcp,&lan_proto_dhcp);'

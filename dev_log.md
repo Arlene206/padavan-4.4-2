@@ -1,3 +1,9 @@
+## 2026-12-31 — Complete LAN deconfig checker index migration
+
+- Exact-head e005fcde WAN DHCP callback #53064089104 passed the LAN DHCP runtime/deconfig policy binary, then failed the source checker at line 1482 because its remaining AP protocol field marker still expected identity_fields[3]. The LAN mode fence correctly inserted wan_route_x at index 2, so lan_proto_x is index 4.
+- Updated the last stale protocol-field marker and its ordering contract to index 4. DNSMasq mode-generation fence commit 8678ecf has exact-head DNSMasq lifecycle PASS (#53064353122), AP-mode consumer PASS (#53064353086), AI handoff PASS (#53064353063), and process inventory PASS (#53064353068).
+- Exact-head XY-C1 on 8678ecf #53064353255 remains in progress with Build XY-C1 active; TRX/artifact not yet completed. No L3 claim.
+
 ## 2026-12-31 — Fence DNSMasq startup against stale AP/router mode
 
 - LAN startup now verifies its caller-selected mode against wan_route_x in the LAN identity transaction, but DNSMasq can be started later from the same cached caller Boolean. Its own DHCPv4/DHCPv6/static-host startup transaction previously omitted wan_route_x, leaving a gap where a concurrent mode change after bridge setup could publish dnsmasq configuration using the old mode.
