@@ -56,6 +56,37 @@ test_only_proc_identity_eagain_is_retryable_during_startup(void)
 }
 
 static int
+test_preflight_retries_only_eagain_with_bounded_budget(void)
+{
+	int retry = -1;
+	CHECK(gpio_btn_start_preflight_scan_status(
+		PROCESS_PRESENCE_UNKNOWN, EAGAIN, 0U, 4U, &retry) == EAGAIN);
+	CHECK(retry == 1);
+	CHECK(gpio_btn_start_preflight_scan_status(
+		PROCESS_PRESENCE_UNKNOWN, EAGAIN, 2U, 4U, &retry) == EAGAIN);
+	CHECK(retry == 1);
+	retry = -1;
+	errno = 0;
+	CHECK(gpio_btn_start_preflight_scan_status(
+		PROCESS_PRESENCE_UNKNOWN, EAGAIN, 3U, 4U, &retry) == ETIMEDOUT);
+	CHECK(retry == 0 && errno == ETIMEDOUT);
+	CHECK(gpio_btn_start_preflight_scan_status(
+		PROCESS_PRESENCE_UNKNOWN, EACCES, 0U, 4U, &retry) == EACCES);
+	CHECK(retry == 0 && errno == EACCES);
+	CHECK(gpio_btn_start_preflight_scan_status(
+		PROCESS_PRESENCE_ABSENT, EAGAIN, 0U, 4U, &retry) == 0);
+	CHECK(retry == 0);
+	CHECK(gpio_btn_start_preflight_scan_status(
+		PROCESS_PRESENCE_RUNNING, 0, 0U, 4U, &retry) == 0);
+	CHECK(retry == 0);
+	errno = 0;
+	CHECK(gpio_btn_start_preflight_scan_status(
+		PROCESS_PRESENCE_UNKNOWN, EAGAIN, 0U, 0U, &retry) == EINVAL);
+	CHECK(errno == EINVAL);
+	return 0;
+}
+
+static int
 test_launcher_error_is_preserved(void)
 {
 	CHECK(gpio_btn_start_policy_status(EIO, PROCESS_PRESENCE_UNKNOWN) == EIO);
@@ -236,6 +267,7 @@ main(void)
 	CHECK(test_eval_launcher_exit_status_is_not_errno() == 0);
 	CHECK(test_unknown_inventory_fails_closed() == 0);
 	CHECK(test_only_proc_identity_eagain_is_retryable_during_startup() == 0);
+	CHECK(test_preflight_retries_only_eagain_with_bounded_budget() == 0);
 	CHECK(test_startup_wait_status_preserves_interruption() == 0);
 	CHECK(test_signal_setup_runs_all_required_operations() == 0);
 	CHECK(test_signal_setup_failure_stops_before_daemonization() == 0);

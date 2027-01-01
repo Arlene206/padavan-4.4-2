@@ -2253,6 +2253,11 @@ jobs:
           assert retry < bounded < timeout < failure_recovery
           assert "process_presence_start_retryable_unknown(presence,scan_error)" in "".join(policy.split())
           assert "Only UNKNOWN/EAGAIN is retryable" in policy
+          preflight = body.index("gpio_btn_start_preflight_scan_status(")
+          preflight_wait = body.index("gpio_btn_startup_wait()", preflight)
+          launch = body.index('eval("/sbin/gpio_btn")', preflight_wait)
+          assert preflight < preflight_wait < launch
+          assert "Transient process identity races exhausted preflight checks" in source
           print("GPIO daemon transient procfs identity retry contract: PASS")
           PY
       - name: Compile and run RC DDNS restart result policy regression

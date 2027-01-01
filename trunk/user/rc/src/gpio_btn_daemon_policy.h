@@ -60,6 +60,39 @@ gpio_btn_start_scan_retryable_unknown(enum process_presence presence,
 }
 
 /*
+ * Resolve a preflight inventory observation before launching a detached
+ * daemon. UNKNOWN/EAGAIN gets a bounded wait-and-rescan; all other UNKNOWN
+ * states fail closed. Exhausting the retry budget reports ETIMEDOUT.
+ */
+static inline int
+gpio_btn_start_preflight_scan_status(enum process_presence presence,
+                                     int scan_error,
+                                     unsigned int attempt,
+                                     unsigned int attempts,
+                                     int *retry_out)
+{
+	if (retry_out)
+		*retry_out = 0;
+	if (!retry_out || attempts == 0U || attempt >= attempts) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (presence != PROCESS_PRESENCE_UNKNOWN)
+		return 0;
+	if (!gpio_btn_start_scan_retryable_unknown(presence, scan_error)) {
+		int status = scan_error > 0 ? scan_error : EIO;
+		errno = status;
+		return status;
+	}
+	if (attempt + 1U < attempts) {
+		*retry_out = 1;
+		return EAGAIN;
+	}
+	errno = ETIMEDOUT;
+	return ETIMEDOUT;
+}
+
+/*
  * Detached-start rollback returns its original status. Convert a legacy
  * negative launcher result to the saved errno before diagnostics can replace
  * errno and before PID 1 aggregates the boot result.

@@ -382,20 +382,43 @@ int start_gpio_btn(void)
 	int launch_status;
 	int status;
 	int attempt;
+	int preflight_attempt;
+	int retry_scan;
 	int scan_error;
 	int start_errno;
 	int launch_errno;
 	enum process_presence presence;
 
-	presence = gpio_btn_process_presence(&scan_error);
+	for (preflight_attempt = 0;
+	     preflight_attempt < GPIO_BTN_START_WAIT_ATTEMPTS;
+	     preflight_attempt++) {
+		presence = gpio_btn_process_presence(&scan_error);
+		status = gpio_btn_start_preflight_scan_status(
+			presence, scan_error, (unsigned int)preflight_attempt,
+			GPIO_BTN_START_WAIT_ATTEMPTS, &retry_scan);
+		if (presence != PROCESS_PRESENCE_UNKNOWN)
+			break;
+		if (!retry_scan) {
+			if (status == ETIMEDOUT) {
+				logmessage("gpio_btn",
+					   "Transient process identity races exhausted preflight checks");
+			} else {
+				logmessage("gpio_btn",
+					   "Cannot verify button daemon state; refusing duplicate launch (status=%d)",
+					   status);
+			}
+			return status;
+		}
+		status = gpio_btn_startup_wait();
+		if (status != 0) {
+			logmessage("gpio_btn",
+				   "Cannot complete button daemon preflight retry wait (status=%d)",
+				   status);
+			return status;
+		}
+	}
 	if (presence == PROCESS_PRESENCE_RUNNING)
 		return 0;
-	if (presence == PROCESS_PRESENCE_UNKNOWN) {
-		status = scan_error ? scan_error : EIO;
-		logmessage("gpio_btn", "Cannot verify button daemon state; refusing duplicate launch (status=%d)",
-			   status);
-		return status;
-	}
 
 	errno = 0;
 	launch_status = eval("/sbin/gpio_btn");
