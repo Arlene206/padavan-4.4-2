@@ -1,3 +1,10 @@
+## 2026-12-31 — Preserve AP/router mode snapshot through RT3352 iNIC startup
+
+- In `init_bridge()`, AP/router mode had been selected before bridge setup, but the RT3352 iNIC internal startup queried `wan_route_x` again. That second read could observe a different configuration generation from the topology/guest-bridge decision.
+- Commit `bf71f9018773845a9271c75fa30ba6d59c1af5b6` passes the selected AP/router value through `start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status()` into `start_wifi_ap_rt_internal()`; the internal MII path validates and consumes the supplied snapshot instead of re-reading NVRAM. Standalone wrappers retain checked mode reads.
+- Added fail-closed AP-mode resolver regressions and updated `scripts/check_guest_lan_isolation_status.py` for the new wrapper signatures. Exact-head Actions are recorded in `SESSION_HANDOFF.md`; queued/in-progress checks are not counted as passing.
+- The earlier LAN runtime gateway fix `a406595b188446fd0d9c2732159c1a4a36f2916a` and its stale-checker corrections remain in the current source history. Physical router L4 remains unverified.
+
 ## 2027-01-01 — Snapshot LAN runtime gateway selectors atomically
 
 - Found a cross-generation read in `update_lan_status()`: AP/router mode and router DHCP enablement were read separately from the LAN address, gateway and previous-metadata tuple. A concurrent configuration update could therefore publish a gateway chosen using selectors from a different NVRAM generation.

@@ -4,35 +4,41 @@
 
 This repository is maintained continuously across ChatGPT conversations. Recover once, then execute. Every logical change must be published as one atomic main commit, followed by exact-SHA push Actions validation. Do not stop at analysis or ask the user what to do next.
 
-## Latest checkpoint — 2027-01-01
+## Latest checkpoint — 2026-12-31
 
 ## Current repository state
 
-- This handoff-sync commit descends from latest main source/checker chain: production fix `a406595b188446fd0d9c2732159c1a4a36f2916a`, followed by checker-only correction `d7cfdade62f91d3b8b1b5ef034643d555b41cd56`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch.
-- LAN runtime gateway publication previously read `wan_route_x`, `dhcp_enable_x`, and the LAN/runtime tuple in separate operations. A concurrent mode/DHCP change could mix configuration generations. Source commit `a406595b` now includes both selectors in the same 11-field NVRAM snapshot used by `update_lan_status()`; gateway selection is derived only after that snapshot completes.
-- Added `lan_dhcp_runtime_mode_resolve()` regressions for exact DHCP-enable matching, AP-mode independence, malformed values, invalid mode values and read failures. Added `scripts/check_lan_runtime_snapshot.py` and wired it into the WAN DHCP callback workflow.
-- Exact source-SHA WAN DHCP workflow `#53073720435` on `a406595b` failed at the pre-existing checker `scripts/check_lan_dhcp_deconfig.py:1426`, which still required the removed separate `is_dhcpd_enabled_status()` read. Before that assertion, GNU89/`-Werror`/ASan/UBSan builds and runs for `dhcp_lease_policy.c` and `lan_dhcp_callback_policy.c` passed. This was a stale checker contract, not a regression-test failure.
-- Checker-only commit `d7cfdade` updates the old contract to require `wan_route_x` and `dhcp_enable_x` inside the same runtime snapshot and checks snapshot → mode parse → mode resolve → gateway resolve → metadata publish ordering. At last poll, exact-`d7cfdade` push runs had not yet appeared; do not claim those checks PASS until the runs complete.
-- On `a406595b`, XY-C1 firmware run `#53073720682` was IN_PROGRESS at the last poll. The `d7cfdade` descendant changes only a checker, so that exact production-source build may validate the source slice if Build, TRX verification and artifact upload all PASS. Physical-router L4 remains unverified.
-- Startup recovery and branch/backup checks were completed once. Legacy PR #1 remains closed/unmerged; do not transplant it.
+- Main at handoff creation: `9e96165c5796dfd62e8b041855fe1c3b1edb4d5e`. Latest source commit from this session: `bf71f9018773845a9271c75fa30ba6d59c1af5b6` — `fix(wireless): reuse AP mode snapshot for RT iNIC startup`. Its direct parent was `5f1370e438519e003ff87f51680f8d9669983f81`; this session's expected-SHA non-force update succeeded.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch.
+- The RT3352 iNIC startup path previously re-read `wan_route_x` from inside `start_wifi_ap_rt_internal()` after bridge setup had already selected AP/router mode. The source fix carries the already-validated mode through `init_bridge()` and the RT AP snapshot wrapper; internal startup no longer makes a second mode read. The standalone wrapper still uses a checked read, preserving its independent API semantics.
+- Added `wireless_ap_startup_ap_mode_resolve()` policy coverage for router/AP values, read errors, non-binary mode values and null output. Updated guest-isolation structural checker to assert the bridge-to-RT mode handoff and forbid the internal re-read.
+- The earlier LAN runtime gateway generation issue is also fixed: `a406595b188446fd0d9c2732159c1a4a36f2916a` snapshots `wan_route_x`, `dhcp_enable_x` and LAN gateway metadata together. Checker-only commits `d7cfdade62f91d3b8b1b5ef034643d555b41cd56`, `761d4c6c4aa99538cfb88a5afe641e6aa29398bc`, and `26adceef65d6e5440c70768708852eff85c44964` aligned dependent source-contract checks.
+- Exact-head Actions observed for `bf71f9018773845a9271c75fa30ba6d59c1af5b6`:
+- LAN bridge and wireless settle wait regression #53076144334: success (undefined)
+- Process lifecycle inventory - bf71f9018773845a9271c75fa30ba6d59c1af5b6 #53076144827: success (undefined)
+- iNIC signal lifecycle stability regression #53076144846: success (undefined)
+- AP/router mode checked-consumer regression #53076144402: success (undefined)
+- WAN DHCP callback state stability regression #53076144685: success (undefined)
+- NVRAM transaction boundary audit #53076144904: success (undefined)
+- XY-C1 Firmware Validation #53076144494: failure (undefined)
+- Wireless radio state regression #53076144259: failure (undefined)
+- No physical-router L4 validation is claimed. Firmware L3 is only valid if Build, TRX verification and artifact upload all pass on the same source SHA.
 
 ## Active tasks
 
-1. Check exact-`d7cfdade` push Actions, especially WAN DHCP callback workflow `#`; confirm the corrected legacy checker and new runtime-snapshot checker both pass. Investigate and fix any failure.
-2. Inspect XY-C1 run `#53073720682` on exact production source `a406595b`; only claim firmware L3 if Build, TRX verification and artifact upload pass on that same SHA.
-3. Continue the next distinct P1 source-backed defect; do not repeat the completed PID 1, LAN DHCP callback, WAN sysctl or process-inventory audits without new evidence.
+1. Poll the exact-`bf71f9018773845a9271c75fa30ba6d59c1af5b6` Actions still queued/in progress and inspect every failure log. In particular verify wireless radio state, iNIC lifecycle, bridge wait, DBDC crossbuild, XY-C1 firmware, WAN DHCP callback, process lifecycle and NVRAM transaction audit.
+2. Do not mark source L3 until the matching firmware run passes Build + TRX + artifact upload.
+3. Continue from the first new source-backed defect after CI. The bridge AP/router selector is now explicitly handed through to the RT3352 iNIC path; don't repeat that audit without new evidence.
 
 ## Verification boundary
 
-- Source change `a406595b`: the two LAN policy binaries passed under GNU89/`-Werror`/ASan/UBSan before the stale checker stopped the WAN DHCP callback job. The job's later checks were skipped.
-- Checker correction `d7cfdade`: exact-head Actions were not yet visible at the last poll.
-- No local compilation, no confirmed TRX/artifact result for this production SHA, and no physical-router L4 validation are claimed.
+- Source/test/CI status must be read from the exact-head Actions above; queued or in-progress runs are not PASS.
+- No local compilation result is claimed in this handoff.
+- No physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch exact push Actions for current main and inspect the WAN DHCP callback run. Verify both `scripts/check_lan_dhcp_deconfig.py` and `scripts/check_lan_runtime_snapshot.py` pass; fix the first actual failure.
-2. Check XY-C1 `#53073720682` step-by-step for Build, TRX and uploaded artifact on `a406595b`.
-3. Continue a new source-backed P1 fix, preserving atomic commits and exact-SHA Actions checks.
+Fetch Actions for the current main SHA and for `bf71f9018773845a9271c75fa30ba6d59c1af5b6`, inspect the wireless-radio/iNIC/bridge and firmware jobs, and fix the first actual failure. Preserve concurrent main advances using expected-SHA non-force updates.
 
 ## Mandatory handoff checkpoint
 

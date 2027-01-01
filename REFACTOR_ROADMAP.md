@@ -713,3 +713,11 @@ Detailed pre-dashboard notes through 2026-11-25 are superseded by the consolidat
 | L2 host / Actions | L2 CLOSED — FRP WATCHDOG, BOOT SELECTION, CRON, DISABLED-BOTH CLEANUP, PRIVATE STAGING, BOUNDED STOP, LAUNCH SERIALIZATION | FRP #43399797821 and AI #43399798215 PASS on 7787210e670b74184d0326f1e8e68efa9063c65c. Docs SHA 252f328f48b8e4ee6bf8b9bfdc18ab8bd574311f: AI #43400944647, AliyunDrive #43400944593, AliDDNS #43400944683, AdGuardHome #43400944684, infosvr #43400945908 PASS. | Broad killall, complete readiness and paired-config rollback remain open; no MIPS/L4 claim. |
 | L3 MIPS/uClibc production objects / firmware/TRX | VERIFIED on `760ecfa9d1ff115e62b2df45afb9fda398229ba6`: XY-C1 run [43831778029] passed Build XY-C1, TRX verification and artifact upload. | This proves the early `init_router()` source slice at this SHA; THIS COMMIT changes `services.c` and requires fresh target build. No L4 router behavior is implied. |
 | L4 router/physical hardware | NOT VERIFIED. | Requires target-device boot and subsystem-specific runtime checks. |
+
+
+## 2026-12-31 — Wireless AP/router startup snapshot checkpoint
+
+The RT3352 iNIC internal startup now consumes the AP/router mode selected by bridge initialization rather than re-reading `wan_route_x` after topology selection. Regression coverage checks the fail-closed mode resolver and the guest-isolation source contract. Source commit: `bf71f9018773845a9271c75fa30ba6d59c1af5b6`.
+
+The LAN runtime gateway selection fix remains in place at `a406595b188446fd0d9c2732159c1a4a36f2916a`: AP/router mode, DHCP enablement and LAN runtime metadata are captured in one NVRAM snapshot. Verify exact-SHA Actions before changing firmware/L3 status. Physical-router L4 is NOT VERIFIED.
+
