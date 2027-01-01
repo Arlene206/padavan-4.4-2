@@ -1072,7 +1072,7 @@ def main() -> None:
     # band mode selectors and the AP/router bridge selector. AP, WDS and
     # AP-client cannot independently re-read a newer mode during startup.
     start_snapshot = compact(function_body(
-        source, "wireless_restart_start_snapshot_status(int *wl_mode_x,"
+        source, "wireless_restart_start_snapshot_status(\n\tint wl_radio_on, int rt_radio_on,"
     ))
     require(
         "wireless_restart_start_snapshot_read(" in start_snapshot and
@@ -1085,7 +1085,13 @@ def main() -> None:
         ("restart_wifi_rt(int radio_on, int need_reload_conf)", "stop_wifi_all_rt", ("rt_mode_x", "wl_mode_x")),
     ):
         restart = compact(function_body(source, signature))
-        snapshot_call = "mode_snapshot_status=wireless_restart_start_snapshot_status(&wl_mode_x,&rt_mode_x,&is_ap_mode);"
+        snapshot_call = (
+    "mode_snapshot_status=wireless_restart_start_snapshot_status("
+    + ("radio_on,snapshot_rt_radio_on," if "restart_wifi_wl" in signature
+       else "snapshot_wl_radio_on,radio_on,")
+    + "&wl_mode_x,&rt_mode_x,&is_ap_mode,"
+    "&wl_apcli_snapshot,&rt_apcli_snapshot);"
+)
         require(
             snapshot_call in restart and
             restart.index(snapshot_call) < restart.index(f"{stop_name}()"),
@@ -1130,10 +1136,10 @@ def main() -> None:
         sequences = (
             f"errno=0;start_status={primary_ap}"
             f"if(start_status==0){{errno=0;start_status=start_wifi_wds_{primary_band}_with_mode_snapshot_and_cleanup_status(radio_on,{primary_mode},&startup_cleanup_status);}}"
-            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{primary_band}_with_mode_snapshot_and_cleanup_status(radio_on,{primary_mode},&startup_cleanup_status);}}",
+            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{primary_band}_internal(radio_on,1,{primary_mode},&{primary_band}_apcli_snapshot,&startup_cleanup_status);}}",
             f"errno=0;start_status={peer_ap}"
             f"if(start_status==0){{errno=0;start_status=start_wifi_wds_{peer_band}_with_mode_snapshot_and_cleanup_status({peer_radio},{peer_mode},&startup_cleanup_status);}}"
-            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{peer_band}_with_mode_snapshot_and_cleanup_status({peer_radio},{peer_mode},&startup_cleanup_status);}}",
+            f"if(start_status==0){{errno=0;start_status=start_wifi_apcli_{peer_band}_internal({peer_radio},1,{peer_mode},&{peer_band}_apcli_snapshot,&startup_cleanup_status);}}",
         )
         for sequence in sequences:
             require(sequence in restart,
