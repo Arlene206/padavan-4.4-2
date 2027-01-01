@@ -89,7 +89,7 @@ for token in (
     'get_value(context, "wins_enable", &value)',
     'get_value(context, "vlmcsd_enable", &value)',
     "wins_ipv4_validator(snapshot->dhcp_wins)",
-    "dnsmasq_nvram_integer_boolean_status(",
+    "dnsmasq_nvram_boolean_selector_status(",
     "value, SAMBA_WINS_ENABLE_DEFAULT, &snapshot->wins_enabled",
     "dnsmasq_nvram_integer_range_status(",
     "begin_transaction(context)",
@@ -102,6 +102,13 @@ for token in (
     "memset(snapshot, 0, sizeof(*snapshot))",
 ):
     assert token in snapshot, token
+
+wins_selector = function_body(POLICY, "dnsmasq_nvram_boolean_selector_status(")
+assert "parsed != 0 && parsed != 1" in wins_selector
+assert "*enabled = parsed;" in wins_selector
+assert "test_wins_enable_selector_rejects_non_boolean_values" in TEST
+assert "test_wins_enable_selector_rejects_non_boolean_values();" in TEST
+assert 'invalid_wins_values[] = { "2", "-1", "2x" }' in TEST
 
 for marker in (
     "test_dhcp_snapshot_copies_rotating_cache_as_one_tuple",

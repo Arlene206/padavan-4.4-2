@@ -111,6 +111,34 @@ test_integer_boolean_preserves_nonzero_nvram_get_int_semantics(void)
 }
 
 static void
+test_wins_enable_selector_rejects_non_boolean_values(void)
+{
+	static const char *const invalid_values[] = { "2", "-1", "2x" };
+	unsigned int i;
+	int enabled = 7;
+
+	assert(dnsmasq_nvram_boolean_selector_status(1, 0, "0", 0, &enabled) == 0);
+	assert(enabled == 0);
+	assert(dnsmasq_nvram_boolean_selector_status(1, 0, "1", 0, &enabled) == 0);
+	assert(enabled == 1);
+	assert(dnsmasq_nvram_boolean_selector_status(
+		0, 0, NULL, SAMBA_WINS_ENABLE_DEFAULT, &enabled) == 0);
+	assert(enabled == SAMBA_WINS_ENABLE_DEFAULT);
+
+	for (i = 0; i < sizeof(invalid_values) / sizeof(invalid_values[0]); ++i) {
+		enabled = 7;
+		assert(dnsmasq_nvram_boolean_selector_status(
+			1, 0, invalid_values[i], 0, &enabled) == EINVAL);
+		assert(enabled == 7);
+	}
+
+	enabled = 7;
+	assert(dnsmasq_nvram_boolean_selector_status(
+		-1, EACCES, NULL, 0, &enabled) == EACCES);
+	assert(enabled == 7);
+}
+
+static void
 test_checked_integer_range_options(void)
 {
 	int value = 77;
@@ -586,7 +614,7 @@ test_dhcp_snapshot_captures_feature_selectors_in_one_generation(void)
 	fake_dhcp_nvram_init(&fake);
 	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
 	fake_dhcp_nvram_add(&fake, "dhcp_wins_x", "not-an-ip");
-	fake_dhcp_nvram_add(&fake, "wins_enable", "2");
+	fake_dhcp_nvram_add(&fake, "wins_enable", "1");
 	fake_dhcp_nvram_add(&fake, "vlmcsd_enable", "1");
 	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == 0);
 	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.active);
@@ -684,14 +712,22 @@ test_dhcp_snapshot_feature_selector_errors_close_and_clear(void)
 	struct fake_dhcp_nvram fake;
 	struct dnsmasq_dhcp_config_nvram_snapshot snapshot, zero;
 	memset(&zero, 0, sizeof(zero));
-	fake_dhcp_nvram_init(&fake);
-	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
-	fake_dhcp_nvram_add(&fake, "dhcp_wins_x", "bad-address");
-	fake_dhcp_nvram_add(&fake, "wins_enable", "2x");
-	memset(&snapshot, 0xa5, sizeof(snapshot));
-	assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == EINVAL);
-	assert(fake.end_calls == 1 && !fake.active);
-	assert(memcmp(&snapshot, &zero, sizeof(snapshot)) == 0);
+	{
+		static const char *const invalid_wins_values[] = { "2", "-1", "2x" };
+		unsigned int i;
+
+		for (i = 0; i < sizeof(invalid_wins_values) /
+				 sizeof(invalid_wins_values[0]); ++i) {
+			fake_dhcp_nvram_init(&fake);
+			fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
+			fake_dhcp_nvram_add(&fake, "dhcp_wins_x", "bad-address");
+			fake_dhcp_nvram_add(&fake, "wins_enable", invalid_wins_values[i]);
+			memset(&snapshot, 0xa5, sizeof(snapshot));
+			assert(fake_dhcp_nvram_feature_snapshot(&snapshot, 0, &fake) == EINVAL);
+			assert(fake.end_calls == 1 && !fake.active);
+			assert(memcmp(&snapshot, &zero, sizeof(snapshot)) == 0);
+		}
+	}
 
 	fake_dhcp_nvram_init(&fake);
 	fake_dhcp_nvram_add(&fake, "dhcp_enable_x", "1");
@@ -1294,6 +1330,7 @@ main(void)
 	test_invmatch_backend_errors_preserve_output();
 	test_invmatch_invalid_arguments_are_rejected();
 	test_integer_boolean_preserves_nonzero_nvram_get_int_semantics();
+	test_wins_enable_selector_rejects_non_boolean_values();
 	test_checked_integer_range_options();
 	test_checked_string_option_and_output_preservation();
 	test_missing_keys_use_explicit_legacy_defaults();

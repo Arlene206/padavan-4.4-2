@@ -102,6 +102,32 @@ dnsmasq_nvram_integer_boolean_status(int api_result, int saved_errno,
  * Missing keys retain the caller's historical default, even if it is outside
  * the range for a present value; malformed present values never fall back.
  */
+/*
+ * WINS is shared by DNSMasq and Samba, both of which accept only the
+ * explicit boolean selector values 0 and 1. Keep the legacy integer-truth
+ * helper above for callers whose historical contract is nonzero = enabled.
+ */
+static inline int
+dnsmasq_nvram_boolean_selector_status(int api_result, int saved_errno,
+				      const char *value, int missing_enabled,
+				      int *enabled)
+{
+	int parsed, status;
+
+	if (!enabled || (missing_enabled != 0 && missing_enabled != 1))
+		return EINVAL;
+
+	status = rc_wan_nvram_read_int_status(api_result, saved_errno,
+					      value, missing_enabled, &parsed);
+	if (status != 0)
+		return status;
+	if (parsed != 0 && parsed != 1)
+		return EINVAL;
+
+	*enabled = parsed;
+	return 0;
+}
+
 static inline int
 dnsmasq_nvram_integer_range_status(int api_result, int saved_errno,
 				   const char *text, int missing_value,
@@ -367,7 +393,7 @@ dnsmasq_dhcp_config_nvram_snapshot_read(
 		errno = 0;
 		api_result = get_value(context, "wins_enable", &value);
 		saved_errno = errno;
-		status = dnsmasq_nvram_integer_boolean_status(
+		status = dnsmasq_nvram_boolean_selector_status(
 			api_result, saved_errno, value, SAMBA_WINS_ENABLE_DEFAULT, &snapshot->wins_enabled);
 	}
 	if (status == 0 && read_vlmcsd_mode) {
