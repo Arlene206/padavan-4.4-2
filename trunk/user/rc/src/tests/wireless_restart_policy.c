@@ -1471,6 +1471,57 @@ test_preloaded_apcli_snapshot_is_validated_before_start(void)
            sta_auto != 0;
 }
 
+static int
+test_start_snapshot_begin_failure_does_not_close_unopened_transaction(void)
+{
+    wireless_start_snapshot_test_context_t context;
+    wireless_restart_apcli_start_snapshot_t wl_apcli, rt_apcli;
+    int wl_mode = 9, rt_mode = 9, is_ap_mode = 9;
+
+    memset(&context, 0, sizeof(context));
+    memset(&wl_apcli, 0xa5, sizeof(wl_apcli));
+    memset(&rt_apcli, 0xa5, sizeof(rt_apcli));
+    context.begin_status = EACCES;
+    if (wireless_start_snapshot_test_read(
+            &context, 1, 1, 1, 1, &wl_mode, &rt_mode, &is_ap_mode,
+            &wl_apcli, &rt_apcli) != EACCES)
+        return 1;
+    return context.active || context.event_count != 1 ||
+           context.events[0] != 1 || wl_mode != 0 || rt_mode != 0 ||
+           is_ap_mode != 0 || wl_apcli.valid != 0 || wl_apcli.mode_x != 0 ||
+           wl_apcli.ssid_configured != 0 || wl_apcli.is_wisp != 0 ||
+           wl_apcli.is_ap_mode != 0 || wl_apcli.sta_auto != 0 ||
+           rt_apcli.valid != 0 || rt_apcli.mode_x != 0 ||
+           rt_apcli.ssid_configured != 0 || rt_apcli.is_wisp != 0 ||
+           rt_apcli.is_ap_mode != 0 || rt_apcli.sta_auto != 0;
+}
+
+static int
+test_start_snapshot_mii_skips_router_only_apcli_fields(void)
+{
+    wireless_start_snapshot_test_context_t context;
+    wireless_restart_apcli_start_snapshot_t wl_apcli, rt_apcli;
+    int wl_mode = 9, rt_mode = 9, is_ap_mode = 9;
+
+    memset(&context, 0, sizeof(context));
+    context.wl_mode = 3;
+    context.rt_mode = 4;
+    context.is_ap_mode = 1;
+    context.rt_ssid_configured = 1;
+    context.rt_is_wisp = 1;
+    context.rt_sta_auto = 7;
+    if (wireless_start_snapshot_test_read(
+            &context, 1, 0, 1, 0, &wl_mode, &rt_mode, &is_ap_mode,
+            &wl_apcli, &rt_apcli) != 0)
+        return 1;
+    return context.active || context.event_count != 7 ||
+           wl_mode != 3 || rt_mode != 4 || is_ap_mode != 1 ||
+           wl_apcli.valid != 1 || wl_apcli.ssid_configured != 0 ||
+           rt_apcli.valid != 1 || rt_apcli.mode_x != 4 ||
+           rt_apcli.ssid_configured != 1 || rt_apcli.is_wisp != 1 ||
+           rt_apcli.is_ap_mode != 0 || rt_apcli.sta_auto != 0;
+}
+
 int
 main(void)
 {
@@ -1481,6 +1532,8 @@ main(void)
         test_start_snapshot_apcli_read_failure_closes_and_discards_all_values() ||
         test_start_snapshot_rejects_invalid_mode_before_apcli_reads() ||
         test_preloaded_apcli_snapshot_is_validated_before_start() ||
+        test_start_snapshot_begin_failure_does_not_close_unopened_transaction() ||
+        test_start_snapshot_mii_skips_router_only_apcli_fields() ||
         test_system_status_preserves_wait_status_and_errno() ||
         test_stop_failure_errno_is_normalized_before_recovery() ||
         test_first_failure_errno_is_not_replaced_by_later_cleanup() ||
