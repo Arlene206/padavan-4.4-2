@@ -54,6 +54,7 @@
 #include "iptv_proxy_lifecycle_lock.h"
 #include "route_status_policy.h"
 #include "wan_nvram_status_policy.h"
+#include "ap_mode_read_policy.h"
 #include "wan_ipv4_startup_snapshot_policy.h"
 #include "wan_dns_static_snapshot_policy.h"
 #include "wan_vlan_vid_policy.h"
