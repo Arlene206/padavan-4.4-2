@@ -2575,10 +2575,23 @@ assert "if (should_stop)" in upnp_preflight
 assert "miniupnpd_process_presence(&scan_error)" in upnp_preflight
 assert "PROCESS_PRESENCE_ABSENT" in upnp_preflight
 assert "PROCESS_PRESENCE_RUNNING" in upnp_preflight
-assert "miniupnpd_lan_identity_snapshot(" in upnp_preflight
-assert "ipv4_netmask_is_contiguous(lan_mask)" in upnp_preflight
-assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in upnp_preflight
-assert "miniupnpd_lan_interface_status_error(lan_status)" in upnp_preflight
+assert 'miniupnpd_lan_live_identity_status("restart")' in upnp_preflight
+upnp_live_identity = compact(
+    body(SERVICES_EX_SOURCE, "miniupnpd_lan_live_identity_status(const char *operation)")
+)
+assert "miniupnpd_lan_startup_readiness_status(operation)" in upnp_live_identity
+assert "miniupnpd_lan_identity_snapshot(" in upnp_live_identity
+assert "ipv4_netmask_is_contiguous(lan_mask)" in upnp_live_identity
+assert "miniupnpd_lan_hwaddr_status(lan_hwaddr, lan_mac)" in upnp_live_identity
+assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in upnp_live_identity
+assert "miniupnpd_lan_interface_status_error(lan_status)" in upnp_live_identity
+assert upnp_live_identity.rindex("miniupnpd_lan_startup_readiness_status(operation)") > upnp_live_identity.index("miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)")
+upnp_start = compact(body(SERVICES_EX_SOURCE, "start_upnp_locked(void)"))
+assert 'miniupnpd_lan_live_identity_status("start")' in upnp_start
+upnp_update = compact(body(SERVICES_EX_SOURCE, "update_upnp_locked(int allow_start)"))
+assert 'miniupnpd_lan_live_identity_status("update")' in upnp_update
+upnp_firewall = compact(body(SERVICES_EX_SOURCE, "restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)"))
+assert 'miniupnpd_lan_live_identity_status("firewall restart")' in upnp_firewall
 upnp_restart = compact(body(SERVICES_EX_SOURCE, "restart_upnp(void)"))
 assert "miniupnpd_lifecycle_lock_acquire()" in upnp_restart
 upnp_dispatch = "rc_upnp_restart_run_with_preflight( miniupnpd_restart_preflight_locked, stop_upnp_locked, restart_firewall_locked)"
