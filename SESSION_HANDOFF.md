@@ -1,15 +1,18 @@
-# 2027-01-01 接力状态（WAN teardown snapshot CI）
+# 2027-01-01 接力状态（WAN teardown checker whitespace 修正）
 
-- main parent：`949083aa53b003f736643635e22fead08aa43722`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
-- 生产修复：WAN IPv6 native teardown 清理 `use_tempaddr`（`50c45159...`）；WAN DHCP deconfig 单次 checked proto sample（`949083...`），避免 MAN 分类与 PPTP/L2TP underlay 处理读取不同配置代。
-- `949083...`：WAN DHCP #53128619153、Process inventory #53128619214、IPv6 service #53128619273、WAN route #53128619208、WAN sysfs #53128619282 均 PASS；XY-C1 #53128619047 待回查。
-- WAN teardown #53128619110 仅因内联 checker 仍要求已淘汰的独立 modem/ifname NVRAM getter 而 FAIL；生产已用 transaction snapshot。本提交更新 checker，验证 snapshot 字段、typed parse、fail-closed 顺序，不改生产逻辑。
-- 无本地编译器/路由器；不声明本地构建或设备验证。
+- main parent：`b0b42692850c35ff28bf98766b7fbeb8b5294a3a`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`=`72f4f157a084f8184b9597ca5bf334b8080e5807`，未改。
+- 生产基线：WAN IPv6 native teardown 清理 `use_tempaddr`（`50c45159...`）；WAN DHCP deconfig 单次 checked proto sample（`949083...`）。
+- `949083...`：WAN DHCP #53128619153、Process inventory #53128619214/#53128619298、IPv6 service #53128619273、WAN route #53128619208、WAN sysfs #53128619282 均 PASS。
+- `949083...` 的 XY-C1 #53128619047 与 Wireless DBDC #53128619146 最近仍为 IN_PROGRESS；继续按各自原始 source SHA 查最终 Build/TRX 状态。
+- `b0b4269...` 的 WAN teardown #53129150488 在内联 source contract 第 163 行 FAIL：`wan_ifname_copy()` 的实参另起一行，逐字断言误判。相关 policy binaries 与之前的 source checks 已 PASS；这是 checker 格式敏感，不是生产代码失败。
+- 本提交只把两条接口复制断言改为使用既有的 `stop_compact`，按去空白文本匹配；不改生产 C。精确 SHA 的 WAN teardown Actions 尚待确认。
+- 无本地编译器/路由器；不声明本地编译或设备验证。
 
 ## 下一项
-1. 检查修正后 exact-SHA WAN teardown 与 XY-C1；失败读首个失败步骤。
-2. 继续源码缺陷并补 GNU89 回归和静态契约。
+1. 检查本提交 exact-SHA WAN teardown；继续跟踪 `949083...` 的 XY-C1 / DBDC Build、TRX 和 artifact 结果。
+2. 继续 P1 源码审查；发现可复现缺陷时补回归测试并小步提交。
 
+---
 ---
 
 # 2027-01-01 接力更新（FRP cron fixture 路径格式修正）

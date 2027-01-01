@@ -248,8 +248,8 @@ jobs:
           assert "teardown_snapshot.transport_ifname" in stop
           assert "teardown_snapshot.viptv_ifname" in stop
           assert "teardown_snapshot.proto" in stop
-          assert "wan_ifname_copy(man_ifname" in stop
-          assert "wan_ifname_copy(wan_ifname_temp" in stop
+          assert "wan_ifname_copy(man_ifname" in stop_compact
+          assert "wan_ifname_copy(wan_ifname_temp" in stop_compact
           assert "manual_ifname_is_current_wan" in stop
           assert transport_select in stop
           assert "get_usb_modem_wan_status(unit, &is_usb_modem);" not in stop

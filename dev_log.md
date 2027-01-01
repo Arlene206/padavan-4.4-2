@@ -1,3 +1,9 @@
+## 2027-01-01 — Normalize multiline interface-copy checks in WAN teardown workflow
+
+- Exact WAN teardown run #53129150488 on `b0b42692850c35ff28bf98766b7fbeb8b5294a3a` failed at inline Python source-contract line 163: production formats `wan_ifname_copy()` with its arguments on the next line, while the replacement checker searched for the joined call. The preceding C policy binaries and other source-contract checks passed.
+- Reused the already whitespace-compacted `stop_compact` text for both interface-copy assertions. This is a checker-only correction; no production C changed. Exact-SHA rerun required.
+- XY-C1 #53128619047 and Wireless DBDC #53128619146 for production source `949083...` remained in progress at last poll; Process inventory #53128619298 passed.
+
 ## 2027-01-01 — Align WAN teardown workflow checker with atomic NVRAM snapshot
 
 - WAN interface teardown #53128619110 on `949083aa53b003f736643635e22fead08aa43722` failed at “Compile and verify WAN interface teardown status propagation” because its inline checker still required removed independent calls `get_usb_modem_wan_status()`, `get_wan_modem_is_ndis_status()` and `get_wan_unit_value_copy_status()`. Production `stop_wan_locked()` now reads modem device/type, management/transport names, IPTV interface and protocol with `rc_wan_nvram_wan_teardown_snapshot_read_with()` in one NVRAM transaction, validates/parses, then pauses the monitor. Three earlier policy tests passed; this was a stale source assertion.
