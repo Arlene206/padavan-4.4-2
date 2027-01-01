@@ -1,3 +1,8 @@
+## 2027-01-01 — Sync shared process-inventory checker with SSH preflight signature
+
+- Process inventory run #53124157830 on `5d4749f786c03686d11d1bd10dc5b4d1ffe49800` passed its process/runtime contracts and failed only in `scripts/check_process_lifecycle_integration.py`, which still requested the old `start_sshd_with_mode(int sshd_mode)` definition twice. Updated both source locators to the actual two-argument signature. This is a checker-only correction; no production code changed.
+- The earlier SSH #53123971990 failure likewise reduced to stale restart-call assertions and is corrected in the preceding commit; exact-head follow-ups remain pending.
+
 ## 2027-01-01 — Fix remaining SSH restart source-checker calls
 
 - SSH rollback workflow #53123971990 on `33072c0e532d8311df8cf968a875db371364e4f8` passed policy compilation, rollback/lock/PID tests and the OpenSSH missing/non-executable preservation regression, but the source checker failed because two restart assertions still expected the obsolete one-argument `start_sshd_with_mode` invocation. Updated both to the actual preflight-complete call with flag 1; the normal-start assertions remain flag 0.

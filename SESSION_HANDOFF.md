@@ -1,9 +1,9 @@
-# 2027-01-01 接力状态（SSH checker exact-call 修正）
+# 2027-01-01 接力状态（SSH / process-inventory checker 同步）
 
-- main parent: `5d4749f786c03686d11d1bd10dc5b4d1ffe49800`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- SSH run #53123971990 failed only in source checker: restart call assertions still expected the removed one-argument helper. C policy, rollback, lock, PID identity and OpenSSH preservation shell tests all passed. This commit updates both restart assertions to flag 1; normal start remains flag 0.
-- On SHA `5d4749f...`: PID1 queue #53124157889 and AI docs #53124157894 PASS; process inventory #53124157830 was still checking ZeroTier. Several unrelated MiniUPnP and 802.1x workflows also PASS. No hardware L4 claim.
-- Next: check this commit's SSH and docs exact-head runs; then inspect the remaining process-inventory result and continue another evidenced source fix.
+- main parent `3c41aa7bfe5b9e821d07efe05c00e8a4989adde7`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- SSH #53123971990 failed only because its checker still expected the previous one-argument restart call; #3c41 updates both call assertions to flag 1. C policy and host-key tests were PASS on the predecessor.
+- Process inventory #53124157830 on `5d4749f...` reached and passed WAN/VPN/daemon contracts, then failed the shared integration checker on two remaining one-argument `start_sshd_with_mode` signature lookups. This commit syncs both lookups with the new preflight parameter.
+- On `5d4749f...`, PID1 queue #53124157889 and AI docs #53124157894 PASS; MiniUPnP and 802.1x suites also PASS. Next check exact-head SSH/process/docs Actions. No firmware L3 or hardware L4 claim.
 
 ---
 

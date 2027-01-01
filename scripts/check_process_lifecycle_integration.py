@@ -6055,7 +6055,7 @@ for signature, launch_call, errno_helper in (
     ("start_crond_enabled_unlocked(int timezone_prepared)", "_eval(crond_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(launch_status, errno)"),
     ("start_networkmap_unlocked(int first_call)", "eval(\"/usr/sbin/networkmap\", (first_call) ? \"-w\" : \"\")", "rc_service_eval_failure_errno(launch_status, errno)"),
     ("start_telnetd_unlocked(void)", "eval(\"telnetd\")", "rc_service_eval_failure_errno(start_status, errno)"),
-    ("start_sshd_with_mode(int sshd_mode)", "eval(\"/usr/bin/sshd.sh\", \"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
+    ("start_sshd_with_mode(int sshd_mode, int binary_preflight_done)", "eval(\"/usr/bin/sshd.sh\", \"start\")", "rc_service_eval_failure_errno(start_status, errno)"),
     ("start_frp(void)", "eval(\"/usr/bin/frp.sh\",\"start\")", "rc_service_eval_failure_errno(status, errno)"),
     ("restart_frp(void)", "eval(\"/usr/bin/frp.sh\",\"restart\")", "rc_service_eval_failure_errno(status, errno)"),
     ("start_httpd_locked(int restart_fw)", "_eval(httpd_argv, NULL, 0, NULL)", "rc_service_eval_failure_errno(launch_status, errno)"),
@@ -6198,7 +6198,7 @@ telnetd_launcher = c_function_body(
 )
 assert 'returntelnetd_start_failure_recover(failure_errno,failure_errno,"launcher");' in "".join(telnetd_launcher.split())
 sshd_launcher = c_function_body(
-    launcher_services_source, "start_sshd_with_mode(int sshd_mode)"
+    launcher_services_source, "start_sshd_with_mode(int sshd_mode, int binary_preflight_done)"
 )
 assert 'returnsshd_start_failure_recover(start_errno,"launcher",NULL,NULL);' in "".join(sshd_launcher.split())
 httpd_launcher = c_function_body(
