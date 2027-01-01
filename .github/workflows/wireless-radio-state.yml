@@ -424,8 +424,20 @@ jobs:
           test = (shared / "tests/wlan_ifname_lookup_policy.c").read_text()
 
           def body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -493,8 +505,20 @@ jobs:
           source = (rc / "net_wifi.c").read_text()
 
           def body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -627,8 +651,20 @@ jobs:
           bridge_test = (shared / "tests/bridge_membership_policy.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -3518,8 +3554,20 @@ jobs:
           radio_test = (root / "tests/wireless_radio_policy.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -3857,8 +3905,20 @@ jobs:
           workflow = Path(".github/workflows/wireless-radio-state.yml").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -3996,8 +4056,20 @@ jobs:
           source = Path("trunk/user/rc/src/net_wifi.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -4084,8 +4156,20 @@ jobs:
           test = (root / "tests/wireless_radio_policy.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -4177,8 +4261,20 @@ jobs:
           test = Path("trunk/user/rc/src/tests/wireless_radio_policy.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -4254,8 +4350,20 @@ jobs:
           source = Path("trunk/user/rc/src/net_wifi.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -4295,8 +4403,20 @@ jobs:
           source = Path("trunk/user/rc/src/net_wifi.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -4347,8 +4467,20 @@ jobs:
           tests = Path("trunk/user/rc/src/tests/wireless_radio_policy.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -4459,8 +4591,20 @@ jobs:
           tests = (rc / "tests/wireless_radio_policy.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -4523,8 +4667,20 @@ jobs:
           tests = (rc / "tests/wireless_radio_policy.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
@@ -4633,8 +4789,20 @@ jobs:
           tests = (rc / "tests/wireless_radio_policy.c").read_text()
 
           def body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("missing function: " + signature)
+                  signature_end = start + len(signature)
+                  brace = text.find("{", signature_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  if text.find(";", signature_end, search_end) >= 0:
+                      search_from = signature_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  break
               depth = 0
               for pos in range(brace, len(text)):
                   if text[pos] == "{":
