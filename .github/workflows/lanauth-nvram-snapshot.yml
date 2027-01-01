@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/lanauth-nvram-snapshot.yml"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/tests/auth_kabinet_start_config_policy.c"
+      - "trunk/user/rc/src/auth_kabinet_start_config_policy.h"
       - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
       - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
@@ -26,6 +28,8 @@ on:
     paths:
       - ".github/workflows/lanauth-nvram-snapshot.yml"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/tests/auth_kabinet_start_config_policy.c"
+      - "trunk/user/rc/src/auth_kabinet_start_config_policy.h"
       - "trunk/user/rc/src/eapol_start_config_snapshot_policy.h"
       - "trunk/user/rc/src/tests/eapol_start_config_snapshot_policy.c"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
@@ -63,6 +67,12 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/auth-kabinet-restart-policy"
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/auth_kabinet_start_config_policy.c \
+            -o "$RUNNER_TEMP/auth-kabinet-start-config-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/auth-kabinet-start-config-policy"
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/rc/src \
             trunk/user/rc/src/tests/wan_nvram_status_policy.c \
             -o "$RUNNER_TEMP/wan-nvram-status-policy"
@@ -93,6 +103,8 @@ jobs:
           httpd = Path("trunk/user/httpd/src")
           auth = (rc / "auth.c").read_text()
           restart = (rc / "auth_kabinet_restart_policy.h").read_text()
+          start_config_policy = (rc / "auth_kabinet_start_config_policy.h").read_text()
+          start_config_test = (rc / "tests/auth_kabinet_start_config_policy.c").read_text()
           restart_test = (rc / "tests/auth_kabinet_restart_policy.c").read_text()
           service_status_test = (rc / "tests/service_start_status.c").read_text()
           net_wan = (rc / "net_wan.c").read_text()
@@ -135,6 +147,24 @@ jobs:
           assert positions == sorted(positions)
           assert "test_transaction_begin_failure_preserves_daemon" in restart_test
           assert "test_transaction_end_failure_preserves_daemon" in restart_test
+
+          compact_start_config_policy = "".join(start_config_policy.split())
+          for key in ("wan_route_x", "wan0_proto", "wan0_ifname_t", "wan_auth_mode"):
+              assert '"' + key + '"' in compact_start_config_policy
+          for marker in ("test_selectors_are_read_from_one_transaction_generation",
+                         "test_shared_mode_change_to_eap_skips_lanauth",
+                         "test_ap_and_non_ipoe_modes_skip_lanauth",
+                         "test_invalid_interface_and_mode_fail_closed",
+                         "test_missing_interface_and_read_failure_fail_closed"):
+              assert marker in start_config_test and marker + "()" in start_config_test
+          gateway_validation = body(auth, "auth_kabinet_validate_gateway(void *context, const char *gateway)")
+          assert gateway_validation.index("auth_kabinet_start_config_read_with(") < gateway_validation.index("is_valid_ipv4(gateway)")
+          assert "AUTH_KABINET_RESTART_SKIP_STATUS" in gateway_validation
+          restore_gate = body(net_wan, "start_auth_kabinet_if_configured(void)")
+          assert "get_wan_unit_proto_checked_status(" not in restore_gate
+          assert 'get_wan_unit_value_int_status(0, "auth_mode"' not in restore_gate
+          assert "return start_auth_kabinet();" in restore_gate
+          assert "status == AUTH_KABINET_RESTART_SKIP_STATUS" in restart
 
           lan_auth_start = body(auth, "auth_kabinet_start_service(void *context, const char *gateway,")
           lan_auth_eval = lan_auth_start.index('ret = eval("/usr/sbin/lanauth"')
@@ -253,6 +283,8 @@ jobs:
               "trunk/user/rc/src/auth.c",
               "trunk/user/rc/src/auth_kabinet_restart_policy.h",
               "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c",
+              "trunk/user/rc/src/auth_kabinet_start_config_policy.h",
+              "trunk/user/rc/src/tests/auth_kabinet_start_config_policy.c",
               "trunk/user/httpd/src/web_ex.c",
               "trunk/user/httpd/src/httpd_auth_nvram_policy.h",
               "trunk/user/httpd/src/tests/httpd_auth_nvram_policy.c",

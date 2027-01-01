@@ -33,6 +33,7 @@
 #include "auth_kabinet_restart_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "eapol_start_config_snapshot_policy.h"
+#include "auth_kabinet_start_config_policy.h"
 
 int stop_auth_kabinet(void)
 {
@@ -107,9 +108,24 @@ auth_eapol_nvram_transaction_end(void *context)
 static int
 auth_kabinet_validate_gateway(void *context, const char *gateway)
 {
-	(void)context;
-	/* Empty retains lanauth's historical 10.0.0.1 default. A malformed,
-	 * non-empty value must not silently redirect authentication there. */
+	struct auth_kabinet_start_config config;
+	int status;
+
+	/*
+	 * The shared selector and the following host/password reads must be from
+	 * the same transaction. wan0_auth_mode is only a later runtime copy.
+	 */
+	status = auth_kabinet_start_config_read_with(
+		auth_kabinet_read_value, context, &config);
+	if (status != 0)
+		return status;
+	if (!config.is_configured) {
+		memset(&config, 0, sizeof(config));
+		return AUTH_KABINET_RESTART_SKIP_STATUS;
+	}
+	memset(&config, 0, sizeof(config));
+
+	/* Empty retains lanauth's historical 10.0.0.1 default. */
 	if (!gateway)
 		return EINVAL;
 	if (gateway[0] != '\0' && !is_valid_ipv4(gateway))
@@ -239,6 +255,12 @@ int start_auth_kabinet(void)
 		auth_kabinet_stop_service, auth_kabinet_start_service,
 		&transaction, gateip, sizeof(gateip), passwd, sizeof(passwd),
 		&failure_stage);
+	if (ret == AUTH_KABINET_RESTART_SKIP_STATUS &&
+	    failure_stage == AUTH_KABINET_RESTART_STAGE_READ_GATEWAY) {
+		logmessage("lanauth",
+			   "current WAN configuration does not select LANAUTH; skipping rollback restore");
+		return 0;
+	}
 	if (ret != 0) {
 		switch (failure_stage) {
 		case AUTH_KABINET_RESTART_STAGE_READ_TRANSACTION:

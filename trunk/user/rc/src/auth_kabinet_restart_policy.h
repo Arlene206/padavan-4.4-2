@@ -5,6 +5,8 @@
 #include <string.h>
 #define AUTH_KABINET_GATEWAY_KEY "wan_auth_host"
 #define AUTH_KABINET_PASSWORD_KEY "wan_auth_pass"
+
+#define AUTH_KABINET_RESTART_SKIP_STATUS (-2)
 enum auth_kabinet_restart_stage {
     AUTH_KABINET_RESTART_STAGE_NONE = 0,
     AUTH_KABINET_RESTART_STAGE_READ_TRANSACTION,
@@ -95,7 +97,7 @@ auth_kabinet_restart_with_ops(auth_kabinet_transaction_fn begin_transaction,
 
 end_transaction:
     end_status = end_transaction(context);
-    if (end_status != 0 && status == 0) {
+    if (end_status != 0 && (status == 0 || status == AUTH_KABINET_RESTART_SKIP_STATUS)) {
         status = end_status;
         if (failure_stage)
             *failure_stage = AUTH_KABINET_RESTART_STAGE_READ_TRANSACTION;

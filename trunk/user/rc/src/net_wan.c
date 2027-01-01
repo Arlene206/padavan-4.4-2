@@ -6425,7 +6425,7 @@ start_auth_kabinet_if_configured(void)
 {
 	char wan_ifname[IFNAMSIZ];
 	const char *failed_read = "WAN interface identity";
-	int status, modem_unit_id = 0, wan_proto = 0, auth_mode = 0;
+	int status, modem_unit_id = 0;
 
 	status = get_wan_unit_value_copy_status(
 		0, "ifname_t", wan_ifname, sizeof(wan_ifname));
@@ -6443,24 +6443,11 @@ start_auth_kabinet_if_configured(void)
 	if (modem_unit_id)
 		return 0;
 
-	failed_read = "WAN protocol";
-	status = get_wan_unit_proto_checked_status(0, &wan_proto);
-	if (status != 0)
-		goto read_error;
-	if (wan_proto != IPV4_WAN_PROTO_IPOE_STATIC &&
-	    wan_proto != IPV4_WAN_PROTO_IPOE_DHCP)
-		return 0;
-
-	failed_read = "authentication mode";
-	status = get_wan_unit_value_int_status(0, "auth_mode", &auth_mode);
-	if (status != 0)
-		goto read_error;
-	status = rc_wan_nvram_auth_mode_status(status, auth_mode, &auth_mode);
-	if (status != 0)
-		goto read_error;
-	if (auth_mode != 1)
-		return 0;
-
+	/*
+	 * start_auth_kabinet() reads route mode, protocol, interface and the
+	 * shared wan_auth_mode in the same transaction as its credentials.
+	 * Do not gate rollback on separately sampled wan0_auth_mode/protocol.
+	 */
 	return start_auth_kabinet();
 
 read_error:
