@@ -1176,18 +1176,22 @@ wireless_start_snapshot_test_read_mode(void *opaque, const char *name,
         return EINVAL;
     if (strcmp(name, "wl_mode_x") == 0) {
         event = 2;
-        if (context->wl_status)
-            return context->wl_status;
-        *value = context->wl_mode;
     } else if (strcmp(name, "rt_mode_x") == 0) {
         event = 3;
-        if (context->rt_status)
-            return context->rt_status;
-        *value = context->rt_mode;
     } else {
         return EINVAL;
     }
+    /* Record the attempted read even when the mock injects a failure. */
     context->events[context->event_count++] = event;
+    if (event == 2) {
+        if (context->wl_status)
+            return context->wl_status;
+        *value = context->wl_mode;
+    } else {
+        if (context->rt_status)
+            return context->rt_status;
+        *value = context->rt_mode;
+    }
     return 0;
 }
 

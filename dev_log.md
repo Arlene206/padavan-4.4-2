@@ -1,3 +1,9 @@
+## 2027-01-01 11:26:00 UTC+8 — Record failed snapshot read attempts in wireless test mock
+
+- Parent `f92f61b1f7586f005e90a71efb0d1fd711054488`: duplicate fixture typedef fix compiled successfully and the new source-order checker passed. The policy binary still failed in Wireless radio state #53082181741, HTTPD Authentication #53082181847 and restart-marker #53082181662.
+- Root cause: `wireless_start_snapshot_test_read_mode()` appended its event only after checking the injected status, so the failed `rt_mode_x` read was absent from the test's expected event sequence even though the policy correctly closed the transaction. Changed the mock to record the read attempt before returning the injected error; production code unchanged.
+- Next exact-head Actions must confirm the GNU89 and ASan/UBSan test binary passes and all subsequent workflow checks continue. XY-C1/DBDC production builds are still required for the net_wifi.c source change.
+
 ## 2027-01-01 11:25:00 UTC+8 — Remove duplicate wireless restart snapshot test fixture declaration
 
 - Parent `main`: `1ec859dec28d31e7fd711c8ed1fdea201948114f`. Exact Wireless radio state #53082070204 failed in the newly added restart snapshot test step because `wireless_start_snapshot_test_context_t` was defined twice (lines 1147 and 1167). HTTPD Authentication #53082070210 stopped at its same wireless restart preflight step when compiling that test file. Removed the second redundant typedef; the first definition remains before all callbacks.
