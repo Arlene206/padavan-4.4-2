@@ -4,32 +4,30 @@ Continue repository work as one persistent developer. Each logical task must use
 
 ## Current repository state — 2027-01-01
 
-- Main parent for this checker correction: 72803a83e30ef8bda8dfc418b61379c7e1a34586. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
-- LAN mode consistency fixes remain in net_lan.c: d315c3ad0a6b4815119c22800b180ab49c596856 adds multicast bridge snapshot guarding; b05864daaa9701a9f2af5d5fdf5965e280bf3cd3 validates wan_route_x in the same transaction before router-only switch VLAN programming.
-- Firmware-update KMS DNS convergence remains in ff9aa2055773178f00c3d6d48f55bfa3807902e8; the DNSMasq refresh after VLMCSD stop and abort restoration is fail-closed.
-- The WAN teardown consistency implementation is on main at 72803a83e30ef8bda8dfc418b61379c7e1a34586: stop_wan_locked() snapshots modem identity/type, manual and transport interfaces, IPTV interface and WAN protocol in one NVRAM transaction before side effects. Its GNU89 regression covers cache-backed copies, all field-read failures, missing modem type and transaction-close failure. No local compiler/test runner is available.
-- Exact prior Process Lifecycle push run #53092635675 (head ee3f23faa764286e6cc83713c48e41da7040a203) passed the preceding functional C/process regressions, then failed at step 132 in scripts/check_process_lifecycle_integration.py: the checker still expected the pre-KMS diagnostic UPnP or checked services did not stop, while production now reports the three-term KMS convergence failure. This is a stale source-contract failure, not a product-code test failure.
-- The 72803 exact-head runs were last observed as follows: Process Lifecycle #53093319649 IN_PROGRESS before this checker correction; WAN DHCP callback #53093319710 QUEUED; XY-C1 #53093319521 IN_PROGRESS in dependency setup; DBDC #53093319725 IN_PROGRESS for JCG-Q10Pro with JCG-836PRO queued. A new Process Lifecycle push run is expected for this checker commit.
-- Older b058 validation: XY-C1 #53091910056 completed successfully through the host-only path with Build XY-C1 and TRX steps SKIPPED; DBDC #53091910060 completed successfully on both board jobs. This does not establish XY-C1 firmware L3 for the WAN snapshot change.
+- Main parent for this workflow-checker correction: 58282abe5d60f18490ca7f7ba88e4403dbafd697. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- WAN teardown production/test implementation remains in 72803a83e30ef8bda8dfc418b61379c7e1a34586: stop_wan_locked() captures modem identity/type, manual/transport/IPTV interfaces and WAN protocol in one NVRAM transaction before teardown side effects. The exact WAN callback workflow #53093319710 on that SHA failed at step 36 after earlier regression checks passed.
+- The first WAN failure is a stale source assertion in .github/workflows/wan-dhcp-callback-stability.yml: it still required rc_wan_nvram_copy_value(..., "viptv_ifname", ...) inside stop_wan_locked(), although the new snapshot intentionally removes that separate read. The same checker already requires the snapshot and forbids independent NVRAM getters. This correction replaces the old requirement with explicit snapshot-backed IPTV/protocol checks.
+- Process checker KMS alignment is committed at 58282abe5d60f18490ca7f7ba88e4403dbafd697. Exact Process Lifecycle run #53093575137 on that SHA was PENDING at the last poll; earlier failure #53092635675 on ee3f23f was solely the previous KMS diagnostic expectation.
+- On the 72803 production tree, XY-C1 #53093319521 and DBDC #53093319725 were still IN_PROGRESS at last observation; XY-C1 was progressing through host preflight checks before its production-input detector/build, and both DBDC board jobs had completed setup/preflight with cross-build steps pending. No firmware L3 claim.
+- b058 source validation: XY-C1 #53091910056 completed host-only with Build/TRX SKIPPED; DBDC #53091910060 completed successfully on both boards. Those results do not validate the newer WAN teardown source.
 
 ## Active task
 
-1. Verify the new exact-head Process Lifecycle run after this checker correction. If it fails, inspect its first failed step and job log before editing.
-2. Inspect WAN DHCP callback #53093319710 for the six-field GNU89/ASan/UBSan regression and the inline source contract; fix any first failure before proceeding.
-3. Inspect XY-C1 #53093319521 Build → TRX verification → artifact upload and DBDC #53093319725 both-board results on the 72803 production tree. Record only completed evidence; do not infer L3 from a workflow's overall status.
-4. Resume the roadmap P1 queue with a distinct RC/PID 1 startup-result or service-lifecycle defect after the above gates are reconciled.
+1. Verify this exact-head WAN DHCP callback rerun after the inline source checker correction. Inspect its first failed step and logs before any further edits.
+2. Inspect exact Process Lifecycle #53093575137 on 58282abe5d60f18490ca7f7ba88e4403dbafd697; verify the KMS checker alignment and earlier C regressions.
+3. Inspect XY-C1 #53093319521 Build → TRX verification → artifact upload and DBDC #53093319725 on production tree 72803a83e30ef8bda8dfc418b61379c7e1a34586.
+4. Continue the roadmap P1 startup-result/service-lifecycle queue after these independent CI gates are reconciled.
 
 ## Verification boundary
 
-- This checker correction changes no product C or unit-test implementation. The targeted in-memory source-contract regression against current rc.c passed; the full Python integration checker and GNU89/ASan/UBSan suite were not run locally.
-- Exact ee3 Process Lifecycle #53092635675 failed only at the stale KMS diagnostic assertion, after all preceding C regression steps completed successfully. New exact-head Process Lifecycle validation is pending.
-- The WAN teardown six-field source/test slice is committed at parent 72803a83e30ef8bda8dfc418b61379c7e1a34586; its exact WAN callback Action was queued at last observation. No local test pass is claimed for that C test.
-- XY-C1 source build/TRX/artifact on the 72803 production tree is pending (#53093319521); DBDC both-board cross-build is pending (#53093319725). No new firmware L3 claim. Physical-router L4 remains NOT VERIFIED.
-- The completed b058 DBDC run is evidence for its exact source only; the b058 XY-C1 run followed the host-only path and skipped firmware Build/TRX.
+- The WAN checker correction changes workflow assertions only; production RC and GNU89 regression sources are unchanged. Targeted in-memory checks confirm stop_wan_locked() now reads IPTV/protocol from the transaction snapshot and contains no removed independent getter. No local C compile/ASan/UBSan execution is claimed.
+- WAN DHCP callback #53093319710 on 72803 failed at step 36, inline Python line 1116: stale viptv_ifname getter expectation. Earlier checks in that step, including snapshot assertions, passed; the final correction is pending exact-head Actions.
+- Process Lifecycle exact-head #53093575137 on 58282 was PENDING at last poll. No new Process PASS claim.
+- XY-C1 and DBDC source-bearing validation on 72803 remains pending (#53093319521, #53093319725); no firmware L3 claim. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup, then inspect the new exact-head Process Lifecycle run produced by this checker commit. Confirm the KMS gate source-order contract passes and all preceding regressions execute. Next inspect WAN DHCP callback #53093319710 for the six-field snapshot regression; keep XY-C1/DBDC validation tied to their exact source SHA.
+Fetch live main and the frozen backup. Then inspect the exact-head WAN DHCP callback run triggered by this workflow correction. If it fails, diagnose the earliest failing assertion; after it passes, check Process Lifecycle #53093575137 and the source-bearing XY-C1/DBDC build/TRX/artifact results.
 
 ## Completed work to avoid repeating
 

@@ -1,3 +1,8 @@
+## 2027-01-01 — Align WAN teardown checker with atomic NVRAM snapshot
+
+- Parent main: 58282abe5d60f18490ca7f7ba88e4403dbafd697. Exact WAN DHCP callback run #53093319710 on production commit 72803a83e30ef8bda8dfc418b61379c7e1a34586 failed at step 36, inline Python line 1116, after preceding WAN callback, PPP, LAN and new snapshot assertions executed. The obsolete assertion still required an independent rc_wan_nvram_copy_value() read of viptv_ifname in stop_wan_locked().
+- stop_wan_locked() now sources viptv_ifname and WAN protocol from the six-field transaction snapshot; the same checker already rejects independent getters. Replaced the contradictory old assertion with explicit snapshot field/parser checks and retained the no-independent-read condition.
+- Workflow, handoff and log only; no production RC or C unit-test source changed. Targeted in-memory source-contract validation against current net_wan.c passed. Local GNU89/ASan/UBSan execution is unavailable; exact-head WAN callback rerun and Process Lifecycle #53093575137 remain pending. XY-C1/DBDC validation on the production SHA is still pending; no L3/L4 claim.
 ## 2027-01-01 — Align Process lifecycle checker with firmware KMS DNS stop gate
 
 - Parent main: 72803a83e30ef8bda8dfc418b61379c7e1a34586. Exact prior Process Lifecycle push #53092635675 on ee3f23faa764286e6cc83713c48e41da7040a203 passed the preceding functional process/C regressions, then failed at step 132 in scripts/check_process_lifecycle_integration.py: its firmware stop contract expected the obsolete two-term UPnP/services diagnostic after KMS DNS refresh became a third fail-closed condition.
