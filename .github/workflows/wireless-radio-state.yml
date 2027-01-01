@@ -4590,25 +4590,39 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           button_routes = (
-              ("ez_action_toggle_wifi2(void)", "manual_toggle_radio_rt(-1)"),
-              ("ez_action_toggle_wifi5(void)", "manual_toggle_radio_wl(-1)"),
-              ("ez_action_change_wifi2(void)", "manual_change_radio_rt(-1)"),
-              ("ez_action_change_wifi5(void)", "manual_change_radio_wl(-1)"),
-              ("ez_action_change_guest_wifi2(void)", "manual_change_guest_rt(-1)"),
-              ("ez_action_change_guest_wifi5(void)", "manual_change_guest_wl(-1)"),
+              ("ez_action_toggle_wifi2(void)", "RCN_MANUAL_WIFI_RT_POWER_TOGGLE"),
+              ("ez_action_toggle_wifi5(void)", "RCN_MANUAL_WIFI_WL_POWER_TOGGLE"),
+              ("ez_action_change_wifi2(void)", "RCN_MANUAL_WIFI_RT_ENABLE_TOGGLE"),
+              ("ez_action_change_wifi5(void)", "RCN_MANUAL_WIFI_WL_ENABLE_TOGGLE"),
+              ("ez_action_change_guest_wifi2(void)", "RCN_MANUAL_WIFI_RT_GUEST_TOGGLE"),
+              ("ez_action_change_guest_wifi5(void)", "RCN_MANUAL_WIFI_WL_GUEST_TOGGLE"),
           )
-          for signature, route in button_routes:
+          for signature, event_name in button_routes:
               body = function_body(button, signature)
               compact = "".join(body.split())
-              assert route in compact
+              assert "ez_action_queue_wifi_event(" in compact, signature
+              assert event_name in compact, signature
+              for direct_call in (
+                  "manual_toggle_radio_rt(", "manual_toggle_radio_wl(",
+                  "manual_change_radio_rt(", "manual_change_radio_wl(",
+                  "manual_change_guest_rt(", "manual_change_guest_wl(",
+                  "nvram_wlan_set_int(", "control_guest_rt(", "control_guest_wl(",
+                  "restart_wifi_rt(", "restart_wifi_wl(",
+              ):
+                  assert direct_call not in body, (signature, direct_call)
               for lossy in (
                   "get_enabled_radio_rt(", "get_enabled_radio_wl(",
                   "get_enabled_guest_rt(", "get_enabled_guest_wl(",
                   "is_radio_on_rt(", "is_radio_on_wl(",
-                  "nvram_wlan_set_int(", "control_guest_rt(",
-                  "control_guest_wl(", "restart_wifi_rt(", "restart_wifi_wl(",
               ):
                   assert lossy not in body, (signature, lossy)
+
+          queue_helper = function_body(button, "ez_action_queue_wifi_event(")
+          queue_compact = "".join(queue_helper.split())
+          assert "status=notify_rc_status(event_name);" in queue_compact
+          assert "if(status!=0)" in queue_compact
+          assert "logmessage(" in queue_compact
+          assert "could not queue Wi-Fi action %s for PID 1" in queue_helper
 
           radio_manual = function_body(
               source, "manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)")
