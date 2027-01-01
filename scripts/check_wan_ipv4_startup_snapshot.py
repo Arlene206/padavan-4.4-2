@@ -114,7 +114,8 @@ assert '"wan%d_ifname",unit' in static_snapshot_code
 assert 'fields[4].param_name="wan_route_x";' in static_snapshot_code
 assert "fields[5].param_name=wan_proto_key;" in static_snapshot_code
 assert "fields[6].param_name=wan_ifname_key;" in static_snapshot_code
-assert "field_count=7;" in static_snapshot_code
+# The base snapshot contains seven fields; optional MAN MTU extends it to eight.
+assert "unsignedintfield_count=7,i;" in static_snapshot_code
 assert '"wan%d_man_mtu",unit' in static_snapshot_code
 assert "fields[7].param_name=man_mtu_key;" in static_snapshot_code
 assert "fields[7].destination=man_mtu_text;" in static_snapshot_code

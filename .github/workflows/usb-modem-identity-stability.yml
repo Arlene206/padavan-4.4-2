@@ -1137,11 +1137,16 @@ jobs:
           assert startup_read < startup_failed < startup_continue < startup_ifup < startup_branch
 
           stop = body(wan_network, "stop_wan_locked(void)")
-          stop_read = stop.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
-          stop_failed = stop.index("if (modem_status != 0)", stop_read)
-          stop_return = stop.index("return modem_status;", stop_failed)
-          stop_pause = stop.index("notify_pause_detect_internet()", stop_read)
-          assert stop_read < stop_failed < stop_return < stop_pause
+          stop_snapshot = stop.index("rc_wan_nvram_wan_teardown_snapshot_read_with(")
+          stop_snapshot_failed = stop.index("if (modem_status != 0)", stop_snapshot)
+          stop_snapshot_return = stop.index("return modem_status;", stop_snapshot_failed)
+          stop_modem_parse = stop.index("usb_modem_wan_parse_devnum_status(", stop_snapshot_return)
+          stop_modem_failed = stop.index("if (modem_status != 0)", stop_modem_parse)
+          stop_modem_return = stop.index("return modem_status;", stop_modem_failed)
+          stop_pause = stop.index("notify_pause_detect_internet()", stop_modem_return)
+          assert stop_snapshot < stop_snapshot_failed < stop_snapshot_return < stop_modem_parse < stop_modem_failed < stop_modem_return < stop_pause
+          assert "teardown_snapshot.modem_dev" in stop and "teardown_snapshot.modem_type" in stop
+          assert "get_usb_modem_wan_status(" not in stop
 
           man_add = body(wan_network, "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)")
           assert "get_usb_modem_wan_status(unit, &is_modem_active)" in man_add

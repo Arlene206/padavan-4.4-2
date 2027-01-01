@@ -194,19 +194,33 @@ require("get_wan_dns_static_status(&is_static)" in legacy_dns and
         "legacy DNS selector must retain a compatibility fallback on read errors")
 
 stop_wan = "".join(body(source, "stop_wan_locked(void)").split())
-stop_proto_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
+stop_snapshot_read = (
+    "modem_status=rc_wan_nvram_wan_teardown_snapshot_read_with("
+    "unit,&teardown_snapshot,wan_nvram_transaction_begin_callback,"
+    "wan_nvram_transaction_get_callback,wan_nvram_transaction_end_callback,"
+    "&teardown_transaction)"
+)
+stop_proto_parse = (
+    "proto_status=wan_ipv4_startup_protocol_parse(teardown_snapshot.proto,"
+    "IPV4_WAN_PROTO_PPPOE,IPV4_WAN_PROTO_PPTP,IPV4_WAN_PROTO_L2TP,"
+    "IPV4_WAN_PROTO_IPOE_DHCP,IPV4_WAN_PROTO_IPOE_STATIC,&wan_proto)"
+)
 stop_protocol_aggregate = "stop_status=wan_teardown_first_error_status(stop_status,proto_status,ifdown_status,callback_cleanup_status)"
 stop_callback_cleanup = (
     "callback_cleanup_status=remove_cb_links("
     "wan_teardown_wpacli_callback_remove_allowed(ifdown_status,eapol_stop_status))"
 )
-require(stop_proto_read in stop_wan and
+require(stop_snapshot_read in stop_wan and
+        stop_proto_parse in stop_wan and
+        stop_wan.index(stop_snapshot_read) < stop_wan.index(stop_proto_parse) <
+        stop_wan.index("notify_pause_detect_internet()") and
+        "get_wan_unit_proto_checked_status(" not in stop_wan and
         "if(proto_status!=0)" in stop_wan and
         stop_protocol_aggregate in stop_wan and
         stop_callback_cleanup in stop_wan and
         stop_wan.index(stop_callback_cleanup) < stop_wan.index(stop_protocol_aggregate) and
-        "if((proto_status!=0||wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)" in stop_wan,
-        "WAN stop must retain protocol errors after independent cleanup and use conservative WAN-down cleanup")
+        "if((proto_status!=0||wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)&&manual_ifname_is_current_wan)" in stop_wan,
+        "WAN stop must retain protocol errors from its transactional snapshot and use conservative WAN-down cleanup")
 
 wan_down = "".join(body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static,").split())
 down_proto_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"

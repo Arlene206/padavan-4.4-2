@@ -1225,8 +1225,8 @@ snapshot_helper = "".join(body(WAN_SOURCE, "wan_static_ipv4_snapshot(").split())
 assert '"wan%d_%s",unit,wan_addr_suffix' in snapshot_helper
 assert '"wan%d_%s",unit,wan_mask_suffix' in snapshot_helper
 assert '"wan%d_man_mtu",unit' in snapshot_helper
-assert "fields[4].destination=man_mtu_text;" in snapshot_helper
-assert "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,4,man_mtu)" in snapshot_helper
+assert "fields[7].destination=man_mtu_text;" in snapshot_helper
+assert "rc_wan_nvram_parse_snapshot_int_field(fields,field_count,7,man_mtu)" in snapshot_helper
 launch_wanx = "".join(body(WAN_SOURCE, "launch_wanx(").split())
 
 # launch_wanx is itself a multi-stage boundary: DHCP/ZCIP failure errno must
