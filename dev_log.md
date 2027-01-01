@@ -1,3 +1,25 @@
+## 2027-01-02 — Track notification header dependency in MiniDLNA workflow
+
+- Beijing time: 2027-01-02 03:15 (UTC+8).
+- Base SHA: `4b2df87255413db10faef8c872b34633effef43a`; resulting commit: THIS COMMIT (workflow and canonical recovery-record update; no production C behavior changed).
+- The shared checker scripts/check_rc_service_alias_dispatch.py, invoked by MiniDLNA's first regression step, reads trunk/user/shared/src/notify_rc.h. The workflow already tracked the checker itself but not this header, so a header-only correction could leave the MiniDLNA checker stale and downstream tests unexecuted. Added the header to both push and pull_request path filters; lists remain identical. The workflow file itself is also tracked, so this correction triggers exact-head validation.
+- Fresh validation is required: MiniDLNA #53185634711 on older parent e0127f0 failed before its GNU89/ASan/UBSan and transactional config tests due the stale shared checker; wireless #53186166826 was queued on 4b2df872. No local host test or L3/L4 validation is claimed.
+- Next: verify exact-head wireless and MiniDLNA Actions, then continue the P1 RC/PID 1 startup-result or service-lifecycle defect.
+
+## 2027-01-02 — Align guest isolation source contract with PID 1 notification dispatch
+
+- Beijing time: 2027-01-02 03:13 (UTC+8).
+- Base SHA: `2f1e7eecdf46186d52ec8be9311c4bd42f919b64`; resulting commit: `4b2df87255413db10faef8c872b34633effef43a` (checker-only).
+- Wireless radio-state #53185931312 passed the serialized manual Wi-Fi dispatch checker and preceding radio/guest policy regressions, then failed at scripts/check_guest_lan_isolation_status.py:935: four assertions still expected manual_change_guest_rt/wl() directly in RC CLI aliases. Those aliases now queue RCN_MANUAL_WIFI_*_GUEST_* events for PID 1. The checker now requires each exact event enqueue and prohibits direct mutation; the companion dispatch checker still verifies PID 1's operation and status merge.
+- No production C source changed. Replacement wireless validation #53186166826 was queued on this commit. No local checkout tests, firmware build or hardware test are claimed.
+
+## 2027-01-02 — Separate manual wireless event macro names from replacement values
+
+- Beijing time: 2027-01-02 03:11 (UTC+8).
+- Base SHA: `e0127f01259bc5c34dfaa5562f88363d0fa27eb9`; resulting commit: `2f1e7eecdf46186d52ec8be9311c4bd42f919b64` (four whitespace-only header corrections).
+- The shared PID 1 dispatch checker required a literal space after each event macro identifier, while four token-adjacent #define forms in notify_rc.h failed that contract. Added a visible separator to the four event definitions without changing their replacement strings or runtime semantics.
+- The wireless workflow on this SHA passed the alias dispatch checker but later exposed the independent stale guest-isolation caller assertion; that was corrected in 4b2df872. Exact firmware and hardware validation are not claimed.
+
 ## 2027-01-01 — Serialize manual Wi-Fi and guest transitions through PID 1
 
 - Base SHA: `af76d0242c5a096bca6bb88f74513e59b98d2b1b`; this atomic source commit is the new `main` head.

@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/minidlna-config-stability.yml"
       - "scripts/check_rc_service_alias_dispatch.py"
+      - "trunk/user/shared/src/notify_rc.h"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
@@ -15,6 +16,7 @@ on:
     paths:
       - ".github/workflows/minidlna-config-stability.yml"
       - "scripts/check_rc_service_alias_dispatch.py"
+      - "trunk/user/shared/src/notify_rc.h"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/bridge_init_policy.h"

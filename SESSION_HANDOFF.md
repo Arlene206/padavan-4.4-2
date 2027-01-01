@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Live `main` after this atomic change: THIS COMMIT (parent `06c8590ad710f3303b2e24de352fcf1f17ea73f6`).
+- Live `main` after this atomic workflow/handoff checkpoint: THIS COMMIT (parent `4b2df87255413db10faef8c872b34633effef43a`); manual Wi-Fi/guest dispatch source is `e0127f01259bc5c34dfaa5562f88363d0fa27eb9`, notification macro spacing was corrected in `2f1e7eecdf46186d52ec8be9311c4bd42f919b64`, and the stale guest caller contract was corrected in `4b2df87255413db10faef8c872b34633effef43a`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - The WINS selector-generation fix remains validated: Samba share stability #53181656332 PASS and workflow-size #53181656429 PASS on `f8a9d2fd08ef059bb7e995d97972b421a7c764f8`. Its later failed-hotplug WINS reconciliation fix is on `1752e307a65a8037ed255dc39df4bc23e5d88867`; the follow-up source-contract correction is `06c8590ad710f3303b2e24de352fcf1f17ea73f6`. On exact SHA 06c859, Samba #53183358139, AI docs #53183358106, workflow-size #53183358264, 802.1X #53183358186 and the six MiniUPnP source regressions #53183358220/#53183358158/#53183358155/#53183358270/#53183358096/#53183358198 PASS.
 - Exact 06c859 HTTPD #53183358230 subsequently PASS. On exact SHA b538679, networkmap signal/lifecycle #53183573661 PASS (including the GNU89 ARP snapshot regression and source checker), workflow-size #53183573627 PASS, process lifecycle #53183573753 PASS, HTTPD #53183573601 PASS, 802.1X #53183573623 PASS and six MiniUPnP regressions #53183573619/#53183573626/#53183573653/#53183573655/#53183573658/#53183573687 PASS. AI handoff docs #53183573689 FAIL only because the exact accuracy-checkpoint sentence was missing; this commit restores it. XY-C1 #53183573710 and NVRAM transaction audit #53183573633 were still in progress at last poll. The older XY-C1 firmware validation #53181237335 on product SHA `96f8484a3c6b9e946b1fd769706144b620d25b12` passed Build XY-C1, TRX verification and artifact upload; artifact `18419062395` (13,098,321 bytes). That historical L3 evidence does not transfer to this new source tree.
@@ -15,7 +15,7 @@
 
 - `rc` applets (`radio2_*`/`radio5_*`) and the separate `gpio_btn` process previously called `manual_toggle_radio_*`, `manual_change_radio_*` and guest control functions directly. Those operations can restart a shared wireless driver or change guest bridge/isolation state while PID 1 is processing scheduled radio/guest controls or a full band restart. This created cross-process interleaving outside the serialized notification queue.
 - This change makes every manual radio power/enable/guest action enqueue a dedicated `notify_rc_status()` event. PID 1 performs the existing checked operation and merges its result into the queue's incomplete marker. GPIO actions use the same path. The wireless source-contract workflow verifies all applet aliases, GPIO mappings, event branches and result propagation.
-- Exact-head wireless-radio-state Actions are pending; local host tests are unavailable because the container cannot resolve github.com.
+- The first exact-head wireless run #53185931312 on `2f1e7eecdf46186d52ec8be9311c4bd42f919b64` passed the PID 1 alias dispatch checker and preceding radio/guest policy tests, then failed because `check_guest_lan_isolation_status.py` still expected direct guest mutation in four RC aliases. Commit `4b2df872` updates that caller contract to require the correct queued event and forbid direct mutation. Fresh wireless run #53186166826 was queued on `4b2df872` at last observation. The earlier parent SHA `e0127f0` MiniDLNA run #53185634711 failed at the shared alias check's false literal-space requirement; `2f1e7eec` fixed the four header separators. The MiniDLNA workflow also read `notify_rc.h` without tracking it in its path filter; THIS COMMIT adds the header to push and pull_request triggers so the checker and skipped MiniDLNA host tests rerun. Local tests remain unavailable because there is no checkout/toolchain.
 
 ### Validate the networkmap coherent ARP configuration snapshot
 
@@ -26,13 +26,13 @@
 
 ## Verification boundary
 
-- The exact product/source commit created here must pass the networkmap signal-stability workflow, including the new ASan/UBSan policy test and `scripts/check_networkmap_signals.py`.
+- The manual Wi-Fi/guest source is based on `e0127f01259bc5c34dfaa5562f88363d0fa27eb9`; its macro formatting and guest alias source-contract fixes are at `2f1e7eec` and `4b2df872`. The fresh wireless run must pass the PID 1 dispatch and guest isolation contracts. This commit's MiniDLNA path-filter change must produce an exact-head run that executes the GNU89/ASan/UBSan config regression and transactional config source contract. No current-source L3 or L4 validation is established by these host checks.
 - Existing 96f8484 L3 Build/TRX/artifact success applies only to that older source tree. No current-tree L3 or L4 claim.
 - PENDING does not block independent work. Diagnose any FAIL from its complete job log.
 
 ## Exact first action for the next GPT
 
-1. Check the exact wireless-radio-state Actions for THIS COMMIT, especially the enhanced `check_rc_service_alias_dispatch.py`; diagnose any FAIL from the complete job log and repair with one atomic follow-up.
+1. Check the exact-head wireless-radio-state and MiniDLNA configuration Actions for THIS COMMIT. Confirm the PID 1 guest alias contract and all MiniDLNA sanitizer/config steps execute; inspect complete logs for any FAIL.
 2. Confirm live `main` and the frozen backup ref before the next write; do not repeat bootstrap or completed audits.
 3. Continue a caller-backed P1 service-lifecycle/network-state defect outside the already closed WINS, iNIC, MAN and networkmap slices. Keep the frozen backup unchanged.
 
