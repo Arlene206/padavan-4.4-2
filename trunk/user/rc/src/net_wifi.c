@@ -2706,25 +2706,16 @@ stop_wifi_all_rt(void)
 }
 
 static int
-start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
+start_wifi_ap_wl_internal(int radio_on, int mode_x,
+			  int *cleanup_failure_status_out)
 {
 #if BOARD_HAS_5G_RADIO
 	int all_started = 1;
-	int i_mode_x = 0, mode_status;
+	int i_mode_x = mode_x;
 	int guest_allowed = 0, guest_status, mlme_status;
 	int isolation_status, bridge_status, cleanup_status = 0, m2u_status;
 	int guest_control_status, guest_control_errno;
 	int operation_status, operation_errno;
-
-	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
-	if (mode_status != 0) {
-		errno = mode_status;
-		logmessage(LOGNAME,
-			   "5GHz AP startup aborted: cannot read mode_x (status=%d)",
-			   mode_status);
-		rc_service_lifecycle_restore_errno(mode_status);
-		return -mode_status;
-	}
 
 	/* Verify the guest schedule before changing MLME or bridge state. */
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3) {
@@ -2862,32 +2853,98 @@ isolation_status = restart_guest_lan_isolation();
 	return wireless_radio_startup_result_with_status(
 		all_started, cleanup_status);
 #else
+	(void)mode_x;
 	(void)cleanup_failure_status_out;
 	return 0;
 #endif
 }
 
+static int
+wireless_ap_startup_mode_read_status(const char *band,
+				     const char *key, int *mode_x)
+{
+	int status;
+
+	if (!band || !key || !mode_x)
+		return EINVAL;
+	status = wireless_nvram_get_int_status(key, mode_x);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "%s startup aborted: cannot read mode_x (status=%d)",
+			   band, status);
+		rc_service_lifecycle_restore_errno(status);
+	}
+	return status;
+}
+
+static int
+wireless_ap_startup_mode_snapshot_status(const char *band, int mode_x)
+{
+	int status = wireless_radio_mode_x_status(mode_x);
+
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "%s startup aborted: invalid mode_x snapshot (status=%d)",
+			   band, status);
+		rc_service_lifecycle_restore_errno(status);
+	}
+	return status;
+}
+
 int
 start_wifi_ap_wl(int radio_on)
 {
-	return start_wifi_ap_wl_internal(radio_on, NULL);
+	int mode_x = 0;
+	int status = wireless_ap_startup_mode_read_status(
+		"5GHz AP", "wl_mode_x", &mode_x);
+
+	if (status != 0)
+		return -status;
+	return start_wifi_ap_wl_internal(radio_on, mode_x, NULL);
 }
 
 int
 start_wifi_ap_wl_with_cleanup_status(int radio_on,
 					    int *cleanup_failure_status_out)
 {
+	int mode_x = 0;
+	int status;
+
 	if (!cleanup_failure_status_out)
 		return -EINVAL;
 	*cleanup_failure_status_out = 0;
-	return start_wifi_ap_wl_internal(radio_on, cleanup_failure_status_out);
+	status = wireless_ap_startup_mode_read_status(
+		"5GHz AP", "wl_mode_x", &mode_x);
+	if (status != 0)
+		return -status;
+	return start_wifi_ap_wl_internal(
+		radio_on, mode_x, cleanup_failure_status_out);
+}
+
+int
+start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(
+	int radio_on, int mode_x, int *cleanup_failure_status_out)
+{
+	int status;
+
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	*cleanup_failure_status_out = 0;
+	status = wireless_ap_startup_mode_snapshot_status("5GHz AP", mode_x);
+	if (status != 0)
+		return -status;
+	return start_wifi_ap_wl_internal(
+		radio_on, mode_x, cleanup_failure_status_out);
 }
 
 static int
-start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
+start_wifi_ap_rt_internal(int radio_on, int mode_x,
+			  int *cleanup_failure_status_out)
 {
 	int all_started = 1;
-	int i_mode_x = 0, mode_status;
+	int i_mode_x = mode_x;
 	int guest_allowed = 0;
 	int isolation_status;
 	int cleanup_status = 0;
@@ -2905,21 +2962,6 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int inic_disabled = 0, inic_enabled = 0, policy_status;
 	int is_ap_mode = 0, ap_mode_status;
 #endif
-
-	/*
-	 * The radio mode determines whether AP, WDS and AP-client interfaces are
-	 * attached or detached below. Never interpret a failed NVRAM read as the
-	 * default mode: that can remove the active bridge membership.
-	 */
-	mode_status = wireless_nvram_get_int_status("rt_mode_x", &i_mode_x);
-	if (mode_status != 0) {
-		errno = mode_status;
-		logmessage(LOGNAME,
-			   "2.4GHz radio startup aborted: cannot read mode_x (status=%d)",
-			   mode_status);
-		rc_service_lifecycle_restore_errno(mode_status);
-		return -mode_status;
-	}
 #if defined(USE_RT3352_MII)
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
 	if (ap_mode_status != 0) {
@@ -3207,17 +3249,47 @@ isolation_status = restart_guest_lan_isolation();
 int
 start_wifi_ap_rt(int radio_on)
 {
-	return start_wifi_ap_rt_internal(radio_on, NULL);
+	int mode_x = 0;
+	int status = wireless_ap_startup_mode_read_status(
+		"2.4GHz radio", "rt_mode_x", &mode_x);
+
+	if (status != 0)
+		return -status;
+	return start_wifi_ap_rt_internal(radio_on, mode_x, NULL);
 }
 
 int
 start_wifi_ap_rt_with_cleanup_status(int radio_on,
 					    int *cleanup_failure_status_out)
 {
+	int mode_x = 0;
+	int status;
+
 	if (!cleanup_failure_status_out)
 		return -EINVAL;
 	*cleanup_failure_status_out = 0;
-	return start_wifi_ap_rt_internal(radio_on, cleanup_failure_status_out);
+	status = wireless_ap_startup_mode_read_status(
+		"2.4GHz radio", "rt_mode_x", &mode_x);
+	if (status != 0)
+		return -status;
+	return start_wifi_ap_rt_internal(
+		radio_on, mode_x, cleanup_failure_status_out);
+}
+
+int
+start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(
+	int radio_on, int mode_x, int *cleanup_failure_status_out)
+{
+	int status;
+
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	*cleanup_failure_status_out = 0;
+	status = wireless_ap_startup_mode_snapshot_status("2.4GHz radio", mode_x);
+	if (status != 0)
+		return -status;
+	return start_wifi_ap_rt_internal(
+		radio_on, mode_x, cleanup_failure_status_out);
 }
 
 static int

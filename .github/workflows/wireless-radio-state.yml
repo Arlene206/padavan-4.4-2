@@ -163,13 +163,40 @@ jobs:
           rejected = inic.index("if (mode_read_status != 0)")
           assert parsed < ranged < rejected
 
-          # Main AP startup retains scalar checked mode reads.
-          for signature, key in (
-              ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", "wl_mode_x"),
-              ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "rt_mode_x"),
+          # Bridge startup passes both radios' mode selectors from its checked
+          # preflight snapshot; AP internals must not re-read a newer generation.
+          lan = (rc / "net_lan.c").read_text()
+          bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
+          compact_bridge = "".join(bridge.split())
+          assert "rc_bridge_wireless_state_read(" in bridge
+          assert "rt_mode_x=wireless_state.rt_mode_x;" in compact_bridge
+          assert "wl_mode_x=wireless_state.wl_mode_x;" in compact_bridge
+          assert compact_bridge.count("start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(radio_on,rt_mode_x,") == 2
+          assert compact_bridge.count("start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(radio_on,wl_mode_x,") == 2
+          assert "start_wifi_ap_rt_with_cleanup_status(" not in bridge
+          assert "start_wifi_ap_wl_with_cleanup_status(" not in bridge
+          for signature in (
+              "start_wifi_ap_wl_internal(int radio_on, int mode_x,",
+              "start_wifi_ap_rt_internal(int radio_on, int mode_x,",
           ):
               body = function_body(source, signature)
-              assert f'wireless_nvram_get_int_status("{key}", &i_mode_x)' in body
+              assert "int i_mode_x = mode_x;" in body
+              assert "wireless_nvram_get_int_status(" not in body
+          for signature, band in (
+              ("start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(", "5GHz AP"),
+              ("start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(", "2.4GHz radio"),
+          ):
+              body = function_body(source, signature)
+              assert "wireless_ap_startup_mode_snapshot_status(" in body
+              assert "wireless_radio_mode_x_status(mode_x)" in source
+          for signature, key in (
+              ("start_wifi_ap_wl_with_cleanup_status(", "wl_mode_x"),
+              ("start_wifi_ap_rt_with_cleanup_status(", "rt_mode_x"),
+          ):
+              body = function_body(source, signature)
+              assert f'wireless_ap_startup_mode_read_status(' in body
+              assert f'"{key}"' in body
+          print("Bridge AP startup reuses the captured wireless mode snapshot: PASS")
 
           # Guest activation must read the radio-enable flag and mode selector
           # in one NVRAM generation, never as independent scalar reads.

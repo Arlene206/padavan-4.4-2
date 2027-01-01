@@ -836,9 +836,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	lan_switch_vlan_config_snapshot_t vlan_config_snapshot;
 	int vlan_config_snapshot_valid = 0;
 #endif
-#if !defined(USE_RT3352_MII)
 	int rt_mode_x = 0;
-#endif
 #if BOARD_HAS_5G_RADIO
 	int wl_radio_on = 0;
 	int wl_mode_x = 0;
@@ -894,11 +892,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	/* Checked selector snapshot precedes all switch and interface side effects. */
 	operation_status = rc_bridge_wireless_state_read(
 		&bridge_wireless_nvram_snapshot_ops, &wireless_transaction,
-#if !defined(USE_RT3352_MII)
 		1,
-#else
-		0,
-#endif
 #if BOARD_HAS_5G_RADIO
 		1,
 #else
@@ -914,9 +908,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		return operation_status;
 	}
 	rt_radio_on = wireless_state.rt_radio_on;
-#if !defined(USE_RT3352_MII)
 	rt_mode_x = wireless_state.rt_mode_x;
-#endif
 #if BOARD_HAS_5G_RADIO
 	wl_radio_on = wireless_state.wl_radio_on;
 	wl_mode_x = wireless_state.wl_mode_x;
@@ -1203,8 +1195,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #if BOARD_2G_IN_SOC || defined (BOARD_MT7915_DBDC)
 	if (rt_guest_state_status == 0) {
 		rt_guest_start_attempted = rt_radio_on != 0;
-		rt_ap_start_status = start_wifi_ap_rt_with_cleanup_status(
-			rt_radio_on, &rt_ap_cleanup_status);
+		rt_ap_start_status = start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(
+			rt_radio_on, rt_mode_x, &rt_ap_cleanup_status);
 	} else {
 		rt_ap_start_status = rt_guest_state_status;
 	}
@@ -1247,8 +1239,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #if BOARD_HAS_5G_RADIO
 	if (wl_guest_state_status == 0) {
 		wl_guest_start_attempted = wl_radio_on != 0;
-		wl_ap_start_status = start_wifi_ap_wl_with_cleanup_status(
-			wl_radio_on, &wl_ap_cleanup_status);
+		wl_ap_start_status = start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(
+			wl_radio_on, wl_mode_x, &wl_ap_cleanup_status);
 	} else {
 		wl_ap_start_status = wl_guest_state_status;
 	}
@@ -1293,8 +1285,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #if BOARD_HAS_5G_RADIO
 	if (wl_guest_state_status == 0) {
 		wl_guest_start_attempted = wl_radio_on != 0;
-		wl_ap_start_status = start_wifi_ap_wl_with_cleanup_status(
-			wl_radio_on, &wl_ap_cleanup_status);
+		wl_ap_start_status = start_wifi_ap_wl_with_mode_snapshot_and_cleanup_status(
+			wl_radio_on, wl_mode_x, &wl_ap_cleanup_status);
 	} else {
 		wl_ap_start_status = wl_guest_state_status;
 	}
@@ -1337,8 +1329,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #endif
 	if (rt_guest_state_status == 0) {
 		rt_guest_start_attempted = rt_radio_on != 0;
-		rt_ap_start_status = start_wifi_ap_rt_with_cleanup_status(
-			rt_radio_on, &rt_ap_cleanup_status);
+		rt_ap_start_status = start_wifi_ap_rt_with_mode_snapshot_and_cleanup_status(
+			rt_radio_on, rt_mode_x, &rt_ap_cleanup_status);
 	} else {
 		rt_ap_start_status = rt_guest_state_status;
 	}
