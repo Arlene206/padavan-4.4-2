@@ -99,12 +99,18 @@ jobs:
           assert "miniupnpd_lan_interface_index_status(0, EACCES)" in lan_test
           assert "miniupnpd_lan_interface_index_status(0, 0)" in lan_test
 
+          readiness = function_body(
+              source, "miniupnpd_lan_startup_readiness_status(const char *operation)"
+          )
+          assert "lan_interface_readiness_status()" in readiness
+          assert "rc_lan_interface_failure_status(" in readiness
+          assert "LAN bridge startup identity is not ready" in readiness
+          assert "errno = status;" in readiness
+
           start = function_body(source, "start_upnp_locked(void)")
           service_policy = start.index("miniupnpd_read_stop_policy(&should_stop)")
           authorization = start.index("services_upnp_start_authorization_status()")
-          lan_readiness = start.index(
-              "lan_interface_readiness_status(), 0"
-          )
+          lan_readiness = start.index('miniupnpd_lan_startup_readiness_status("start")')
           process_scan = start.index("miniupnpd_process_presence(&scan_error)")
           running_fast_path = start.index(
               "if (state == PROCESS_PRESENCE_RUNNING)"
@@ -113,8 +119,29 @@ jobs:
               service_policy < authorization < lan_readiness
               < process_scan < running_fast_path
           )
-          assert "LAN bridge startup identity is not ready" in start[lan_readiness:process_scan]
           assert "return lan_identity_status;" in start[lan_readiness:process_scan]
+
+          restart = function_body(source, "miniupnpd_restart_preflight_locked(void)")
+          restart_policy = restart.index("miniupnpd_read_stop_policy(&should_stop)")
+          restart_scan = restart.index("miniupnpd_process_presence(&scan_error)")
+          restart_running = restart.index("if (state != PROCESS_PRESENCE_RUNNING)")
+          restart_readiness = restart.index('miniupnpd_lan_startup_readiness_status("restart")')
+          restart_snapshot = restart.index("miniupnpd_lan_identity_snapshot(")
+          assert (
+              restart_policy < restart_scan < restart_running
+              < restart_readiness < restart_snapshot
+          )
+
+          update = function_body(source, "update_upnp_locked(int allow_start)")
+          update_stop_policy = update.index("if (should_stop)")
+          update_readiness = update.index('miniupnpd_lan_startup_readiness_status("update")')
+          update_lease_check = update.index("check_if_file_exist_status(")
+          update_signal = update.index("miniupnpd_signal_snapshot(")
+          assert (
+              update_stop_policy < update_readiness
+              < update_lease_check < update_signal
+          )
+          assert "process_snapshot_release(&snapshot);" in update[update_readiness:update_lease_check]
 
           snapshot = start.index("miniupnpd_lan_identity_snapshot(")
           validate = start.index("!is_valid_ipv4(lan_addr)")

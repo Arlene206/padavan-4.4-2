@@ -3596,6 +3596,22 @@ miniupnpd_lan_interface_status_error(
  * preflight; an unknown process inventory remains fail-closed.
  */
 static int
+miniupnpd_lan_startup_readiness_status(const char *operation)
+{
+	int status = rc_lan_interface_failure_status(
+		lan_interface_readiness_status(), 0);
+
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd %s aborted: LAN bridge startup identity is not ready (status=%d)",
+			   operation, status);
+	}
+	return status;
+}
+
+
+static int
 miniupnpd_restart_preflight_locked(void)
 {
 	char lan_addr[NVRAM_MAX_VALUE_LEN + 1];
@@ -3631,6 +3647,10 @@ miniupnpd_restart_preflight_locked(void)
 			   status);
 		return status;
 	}
+
+	status = miniupnpd_lan_startup_readiness_status("restart");
+	if (status != 0)
+		return status;
 
 	if ((status = miniupnpd_lan_identity_snapshot(
 		     lan_addr, sizeof(lan_addr),
@@ -3749,15 +3769,9 @@ start_upnp_locked(void)
 	 * Otherwise a stale MiniUPnP instance can make start_upnp() report
 	 * success after LAN address/netmask/route-mode changed underneath it.
 	 */
-	lan_identity_status = rc_lan_interface_failure_status(
-		lan_interface_readiness_status(), 0);
-	if (lan_identity_status != 0) {
-		errno = lan_identity_status;
-		logmessage(LOGNAME,
-			   "miniupnpd start aborted: LAN bridge startup identity is not ready (status=%d)",
-			   lan_identity_status);
+	lan_identity_status = miniupnpd_lan_startup_readiness_status("start");
+	if (lan_identity_status != 0)
 		return lan_identity_status;
-	}
 
 	state = miniupnpd_process_presence(&scan_error);
 	if (state == PROCESS_PRESENCE_RUNNING) {
@@ -4168,6 +4182,13 @@ update_upnp_locked(int allow_start)
 	if (should_stop) {
 		process_snapshot_release(&snapshot);
 		return stop_upnp_locked();
+	}
+
+	service_policy_status = miniupnpd_lan_startup_readiness_status("update");
+	if (service_policy_status != 0) {
+		process_snapshot_release(&snapshot);
+		rc_service_lifecycle_restore_errno(service_policy_status);
+		return service_policy_status;
 	}
 
 	/* Refresh firewall-resident pinholes and replay persistent v4 NAT leases. */
