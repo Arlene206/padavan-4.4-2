@@ -4,30 +4,32 @@ Continue repository work as one persistent developer. Each logical slice uses on
 
 ## Current repository state
 
-- Parent main before the current VLAN-mode guard: 34c73ed51898e05339138608f08e692249488168. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- `config_bridge()` now validates the caller's AP/router mode against `wan_route_x` in the same NVRAM transaction as multicast bridge selectors (source commit d315c3ad0a6b4815119c22800b180ab49c596856). Exact LAN bridge regression #53091213749 passed after checker correction.
-- A second router-mode race was found in `lan_switch_vlan_nvram_snapshot()`: its checked transaction read `wan_stb_x`, VLAN isolation/filter and VLAN ids/priorities/tags but omitted `wan_route_x`, even though it is used by router-only switch VLAN programming after an AP/router decision. A caller could select router mode, then the router selector could flip to AP before the VLAN snapshot, allowing router VLAN programming from a stale mode. This commit now validates `wan_route_x` and `rc_ap_mode_snapshot_matches(0, snapshot_ap_mode)` in that same transaction before reading WAN bridge/VLAN settings; an AP-mode mismatch returns EAGAIN before PHY programming. Added a focused GNU89 policy test and source-order checks.
-- Firmware update rollback/KMS DNS convergence changes live at ff9aa2055773178f00c3d6d48f55bfa3807902e8. `check_storage_safe_remove.py` was adjusted at 6ded678c6029eb507562c2c48ae3e8a55550fd2c. The detect-internet embedded checker and dedicated firmware stop checker were aligned in 34c73ed51898e05339138608f08e692249488168; the prior detect-internet run #53091477763 exposed a second stale gate assertion after the duplicate VPN-release occurrence check was repaired.
-- Exact LAN firmware source L3 needs XY-C1 Build/TRX/artifact and DBDC board checks. XY-C1 #53091376877 and DBDC #53091050069 were still running at last observation. The previous wireless L3 pass is only for source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8; no L3 claim transfers to the later DHCPv6/LAN source. Physical-router L4 is NOT VERIFIED.
-- DHCPv6 IA publication #53090141615 passed on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206; per-IA invalid T1>T2 handling is in b4a48dfd77a013311a36006051d84e17fbce6465. The exact source build at that prior head must be checked separately if not superseded by the current XY-C1 build.
+- Parent main before this CI include-path correction: b05864daaa9701a9f2af5d5fdf5965e280bf3cd3. Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- LAN mode consistency production changes in `net_lan.c` are committed at d315c3ad0a6b4815119c22800b180ab49c596856 (multicast bridge snapshot) and b05864daaa9701a9f2af5d5fdf5965e280bf3cd3 (router-only switch VLAN snapshot). Both fail closed on stale AP/router selector state before bridge/VLAN writes; b058 adds same-transaction `wan_route_x` validation plus GNU89 regression and source-order assertions.
+- Exact b058 Actions: LAN bridge #53091910452 is running; XY-C1 firmware build #53091910056 is running; DBDC builds #53091910060 (both board jobs) are running; process inventory #53091910588 is running. Several other regression checks passed, including detect-internet #53091910406, AI handoff #53091910042, router-mode checked-consumer #53091909928, and wireless radio state #53091910361.
+- One exact-head regression failed: Firewall Startup #53091910094 reached the bridge policy compile step after its firewall-specific contracts passed, then failed because `bridge_init_policy.c` now includes shared header `ap_mode_read_policy.h`, but this workflow compile command supplied only `-I trunk/user/rc/src`. The LAN bridge workflow already supplies both `-I trunk/user/rc/src` and `-I trunk/user/shared/src`. This commit adds the missing shared include path; production source and tests are unchanged.
+- Exact b058 firmware L3 is NOT yet verified: XY-C1 and both DBDC builds remain in progress at last observation. Earlier XY-C1 #53091376877 / DBDC #53091050069 are on older source heads and cannot validate b058. Physical-router L4 remains NOT VERIFIED.
+- DHCPv6 IA publication #53090141615 passed on checker child a8592cd95f38eb905891ab8a2e46ca5662cc0206; the production RFC 8415 per-IA invalid-T1>T2 discard is in b4a48dfd77a013311a36006051d84e17fbce6465. Current XY-C1 build will include the later production source changes if it completes on b058.
+- Firmware-update KMS/DNS convergence and its checker were aligned; detect-internet regression #53091910406 passed on exact b058.
 - Local checkout/host execution is unavailable; do not claim local GNU89/ASan/UBSan execution.
 
 ## Active task
 
-1. Inspect exact-head LAN bridge regression after the switch-VLAN mode guard. Fix any source checker or GNU89/ASan/UBSan failure without weakening EAGAIN fail-closed behavior.
-2. Inspect XY-C1 Build/TRX/artifact and DBDC board build results on the source head that includes DHCPv6 and LAN changes. Capture exact artifact/SHA details before claiming L3.
-3. Check the latest detect-internet and storage-hotplug reruns after KMS DNS checker corrections; fix only real stale assertions or reproduced source defects.
+1. Inspect the new exact-head Firewall Startup run triggered by this include-path correction. Confirm bridge GNU89/ASan/UBSan tests execute instead of failing at preprocessing.
+2. Poll exact b058 LAN bridge #53091910452, XY-C1 #53091910056 and both DBDC jobs in #53091910060. Record artifact IDs and board/trx results before any firmware L3 claim.
+3. Continue investigating independent exact-head CI failures; fix real build/test issues, then return to source development only when the current slice is fully validated.
 
 ## Verification boundary
 
-- Previous LAN bridge regression #53091213749 passed on source commit d315c3ad0a6b4815119c22800b180ab49c596856 (multicast bridge snapshot guard). This commit adds router-mode validation to the separate switch-VLAN snapshot path, so fresh LAN policy and firmware validations are required.
-- Firmware update checker correction in 34c73ed has no production C change; detect-internet still needs a successful exact-head run after the revised KMS abort gate.
-- XY-C1 #53091376877 / DBDC #53091050069 were in progress at last check. No L3 or hardware L4 is claimed for the current source head.
+- LAN workflow on b058 is pending; the previous LAN workflow #53091213749 passed the earlier multicast snapshot change but does not cover the new switch-VLAN snapshot guard.
+- Firewall Startup #53091910094 failed only because its bridge policy test compile lacked `-I trunk/user/shared/src`. This commit changes that workflow command only; exact-head rerun is pending.
+- XY-C1 #53091910056 and DBDC #53091910060 are in progress for b058; no exact-source firmware L3 claim yet. Physical-router L4 remains NOT VERIFIED.
+- Exact b058 detect-internet #53091910406 and AI handoff #53091910042 passed. Several other checks are still queued/in progress.
 - Local GNU89/ASan/UBSan execution was NOT RUN.
 
 ## Exact first action for the next GPT
 
-Fetch live main, frozen backup and exact-head push Actions; inspect the LAN bridge policy regression first, then XY-C1 build/TRX/artifact, DBDC and KMS/detect-internet/storage checks. Resolve the first failure before selecting another source task.
+Fetch live main, immutable backup and exact-head Actions for the include-path correction. Inspect Firewall Startup and LAN bridge regressions, then poll XY-C1/DDBC build/TRX/artifact jobs. Fix the earliest failing exact-head check.
 
 ## Mandatory handoff checkpoint
 

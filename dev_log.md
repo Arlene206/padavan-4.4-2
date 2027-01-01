@@ -1,3 +1,9 @@
+## 2027-01-01 — Add shared include path to firewall bridge regression
+
+- Parent main: b05864daaa9701a9f2af5d5fdf5965e280bf3cd3. Exact b058 Firewall Startup run #53091910094 passed its firewall service alias, VPN listener authorization, Adbyby revocation, firewall NVRAM fail-closed, IPTV selector, firewall lifecycle lock, firewall startup policy, closed-inbound-listener and script authorization checks. It then failed compiling bridge_init_policy.c because its new ap_mode_read_policy.h include lives in trunk/user/shared/src, but the firewall workflow only passed -I trunk/user/rc/src.
+- Added `-I trunk/user/shared/src` to that one gnu89/ASan/UBSan compile command, matching the LAN bridge workflow's include roots. No production or test source was changed.
+- Exact b058 LAN run #53091910452, XY-C1 #53091910056 and DBDC #53091910060 were still in progress. New firewall exact-head rerun is pending; no firmware L3 or router L4 claim.
+
 ## 2026-12-31 — Validate router mode in the switch VLAN snapshot transaction
 
 - Parent main: ${parent}. Traced both `init_bridge()`'s startup override and `switch_config_vlan_internal()`; both use `lan_switch_vlan_nvram_snapshot()` for router-only WAN VLAN/bridge programming. That transaction previously omitted `wan_route_x`, leaving a stale-mode window after callers had selected router mode.
