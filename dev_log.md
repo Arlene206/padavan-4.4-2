@@ -1,3 +1,8 @@
+## 2027-01-01 — Correct FRP cron executable fixture resolver output
+
+- Reviewed the new cron test fixture before its Actions run and caught a test-only escaping error: its resolver's shell `printf` format contained two literal backslashes, which would append the characters `\\n` to the executable path. Corrected both fixture resolvers to emit exactly one newline-delimited path.
+- This is a test-fixture correction only; FRP production code is unchanged. Exact Actions on the resulting SHA remain the gate.
+
 ## 2027-01-01 — Supply executable fixtures to FRP crontab regression
 
 - Exact FRP run `#53122976516` on `a3bb27f9838e91231cd503fbb89e04ac37386ffc` passed shell syntax, archive/extraction regressions and the asynchronous lifecycle suite (including the new executable-preflight matrix after the earlier NVRAM fixture reset).

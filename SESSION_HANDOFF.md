@@ -1,3 +1,18 @@
+# 2027-01-01 接力更新（FRP cron fixture 路径格式修正）
+
+- parent：`b2f9b4eacbe37027cd9056ee4c9a3aede2b3fbb5`。复核上个提交的测试源码时发现两个 resolver 用了双反斜杠 shell printf 格式，结果会在 executable pathname 后附加字面量 `\n`；这会让本应存在的 fixture 被判为不可执行/缺失。
+- 已把 frpc/frps fixture resolver 调整为单反斜杠的 newline 输出。仅改测试夹具，不改生产代码；等待最终 exact-SHA FRP Actions。
+- 上一个 SHA `a3bb27f9838e91231cd503fbb89e04ac37386ffc`：FRP asynchronous startup 步骤 PASS，但 managed crontab 步骤因缺少 binary fixtures 失败；`b2f9b4...` 新增 fixture 后的 Actions 尚未返回。Process inventory #53122976458 (a3bb27...) PASS，不能替代当前 SHA。
+- 无本地 checkout/shell/Python runner；不声称本地测试或设备验证。
+
+## 下一轮第一项
+
+1. 查询当前 cron-fixture 修复 SHA 的 FRP lifecycle exact-head run 和 process inventory。
+2. 继续查询旧 Dropbear #53122609565、ZeroTier #53122211635、FRP predecessor #53122851291 的 XY-C1 最终结果；固件 L3 只按同 SHA Build/TRX/artifact PASS 认定。
+3. FRP 完整 PASS 后继续新的源码缺陷，不重复已完成的 FRP 可执行预检。
+
+---
+
 # 2027-01-01 接力更新（FRP crontab 测试夹具修复）
 
 ## 当前状态
