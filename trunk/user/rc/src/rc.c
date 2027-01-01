@@ -4913,6 +4913,15 @@ init_router(void)
 			   "VPN boot authorization publication failed; keeping remote VPN startup denied (status=%d errno=%d)",
 			   vpn_server_boot_authorization_status,
 			   vpn_server_boot_authorization_errno);
+	/*
+	 * The optional user autostart hook can launch a VPN listener without
+	 * passing through start_vpn_server()'s runtime authorization check.
+	 * Publish failure must therefore also revoke the argument supplied to
+	 * custom startup hooks and the listener preflight stop registry.
+	 */
+	vpn_server_start_allowed =
+		firewall_startup_policy_vpn_autostart_allowed(
+			vpn_server_start_allowed, vpn_server_boot_authorization_status);
 	boot_services_status = rc_service_start_status_with_errno(
 		boot_services_status, vpn_server_boot_authorization_status,
 		vpn_server_boot_authorization_errno);

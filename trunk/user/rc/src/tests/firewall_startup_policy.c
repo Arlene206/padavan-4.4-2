@@ -269,6 +269,16 @@ test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites(void)
 }
 
 static void
+test_vpn_autostart_requires_published_authorization(void)
+{
+	assert(firewall_startup_policy_vpn_autostart_allowed(1, 0));
+	assert(!firewall_startup_policy_vpn_autostart_allowed(0, 0));
+	assert(!firewall_startup_policy_vpn_autostart_allowed(1, EIO));
+	assert(!firewall_startup_policy_vpn_autostart_allowed(1, -EIO));
+	assert(!firewall_startup_policy_vpn_autostart_allowed(2, 0));
+}
+
+static void
 test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall(void)
 {
 	assert(firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, 0));
@@ -724,6 +734,7 @@ main(void)
 	test_runtime_listener_revocation_preserves_first_errno();
 	test_runtime_listener_revocation_restores_errno_on_success();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
+	test_vpn_autostart_requires_published_authorization();
 	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
 	test_remote_listener_start_requires_live_router_mode();
 	test_remote_listener_authorization_publication_failure_still_requires_revoke();

@@ -497,4 +497,16 @@ firewall_startup_policy_vpn_boot_allowed(int is_ap_mode,
 		is_ap_mode, firewall_startup_status, wan_start_status);
 }
 
+/*
+ * User autostart hooks receive a boot-authorization argument and may launch
+ * listeners outside the normal rc service gate. Do not pass "allowed" until
+ * PID 1 has successfully published the runtime authorization marker.
+ */
+static int
+firewall_startup_policy_vpn_autostart_allowed(int boot_allowed,
+                                              int authorization_status)
+{
+	return boot_allowed == 1 && authorization_status == 0;
+}
+
 #endif
