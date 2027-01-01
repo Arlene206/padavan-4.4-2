@@ -1,6 +1,6 @@
 ## 2027-01-01 rolling-window rotation — part-101
 - [part-101.md](2027/01/part-101.md) — 100 complete records preserved verbatim in chronological order, from **2027-01-01 — Correct Aria2 workflow trigger path coverage** through **2027-01-01 — Repair Process lifecycle fixture ordering and assert proc-stat race regressions**; 123446 UTF-8 bytes; Git blob `b4cd31d0e572d560976f05fee7ef365687f4a619`.
-- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `9c37b5243b66dc34873fe99feb548baa457c6405`). The oldest 100 are preserved without rewriting; the newest 20 complete records remain at the root.
+- The cited source blob contained 119 dated records; the MentoHUST entry prepended in the same tree brought the rolling file to 120 before rotation (source blob `9c37b5243b66dc34873fe99feb548baa457c6405`). The oldest 100 are preserved without rewriting; the newest 20 complete records remain at the root.
 
 | `docs/dev-log/2027/01/part-101.md` | 100 | 2027-01-01 — Correct Aria2 workflow trigger path coverage → 2027-01-01 — Repair Process lifecycle fixture ordering and assert proc-stat race regressions | 123446 | `b4cd31d0e572d560976f05fee7ef365687f4a619` |
 

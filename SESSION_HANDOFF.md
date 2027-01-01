@@ -1,3 +1,52 @@
+# 2027-01-01 接力更新（本节优先于下方历史记录）
+
+> 本节记录本轮真实已完成工作。旧接力内容保留作历史背景；遇到冲突时以本节中的 SHA、验证状态和下一项任务为准。
+
+## 当前代码基线
+
+- 本轮启动协议、历史接力记录读取，以及 `main` / 冻结备份分支核验已在本轮开头完成一次；没有重复恢复审计。
+- 开始本轮时冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 指向 `72f4f157a084f8184b9597ca5bf334b8080e5807`。本轮没有对备份分支写入。
+- 最新源码提交（本次接力文档提交的父提交）：`da0cb818e8c3be9ed7239d79b9b206f1ddbc9b45`。本次提交只更新接力文档与开发日志索引，不改变固件源码。
+- 本轮没有在本地执行 shell/Python 或完整固件编译；运行时测试以标明 SHA 的 GitHub Actions 为准。
+
+## 本轮已提交的源码切片
+
+- `3cc995f4d46aa6ea214338f77a17cc8a9dafc4e6`：修正 Aria2 生命周期回归检查器读取的 fixture。
+- `9daae5a66a09db7ef0eb41aafcc4fedfaf9b8933`：修复 Aria2 workflow 路径过滤；NVRAM 回归路径从重复的 push 项移到 pull_request，并将检查器改为分别验证两个触发块。
+- `1976df4711f5b52af46216dfd6464f58651b80c0`：MentoHUST 重启前预检二进制及完整私有配置；补充 NVRAM 故障、UNKNOWN 进程清单、缺失二进制与预生成配置复用回归。
+- `7918d845826b1ff85772cd389cad3daacd971aa7`：修复 MentoHUST Python 检查器的换行定位转义。
+- `6f607e1f280c1af8991e0e85a5eca82004d1af89`：修复 Optware 检查器 fixture 路由，将 controller restart stub 断言指向正确测试文件。
+- `71dc3947568efc744c5a2055936ca93af5e8415d`：SCUTClient 重启前加载完整 checked-NVRAM 配置并准备私有凭据，stop/logout 与新进程启动复用同一快照；补充故障与 UNKNOWN 状态回归。
+- `c5618c459e4a7e8f7ddcdeb788b8c2d15ba5d412`：ttyd 重启前读取、归一化并缓存端口，重启启动阶段不重复读取 NVRAM；补充 checked-read 失败、UNKNOWN 状态和 stop 后二次读取失败回归。
+- `eea1fcd3257786f5f055934fb5d44b760763c8e1`：修复 Process lifecycle 集成检查器缺少 `ttyd_lifecycle_test` fixture 绑定导致的 NameError；无生产源码变更。
+- `76a98a34db985d09b8d1b59993f2406d9cad55cd`：修复 Redsocks 重启路径：缺少配置且没有替代服务器/端口时，不再先停掉旧 daemon 再让 `func_start` 成功空操作；有效配置仍由 `func_start` 完成 stop/start 事务。
+- `da0cb818e8c3be9ed7239d79b9b206f1ddbc9b45`：扩展 Redsocks 回归，增加端口越界与 UNKNOWN 进程清单场景。新增专用 workflow 的文件已存在于默认分支，且本提交修改其监视的测试路径。
+
+## 已确认的 Actions 结果
+
+- Aria2：`#53116047960`，SHA `9daae5a66a09db7ef0eb41aafcc4fedfaf9b8933`，PASS。
+- MentoHUST：`#53116939861`，SHA `7918d845826b1ff85772cd389cad3daacd971aa7`，PASS；包括 restart preflight shell 回归和 Python source contract。
+- Process inventory：`#53117032942`，SHA `6f607e1f280c1af8991e0e85a5eca82004d1af89`，PASS。
+- SCUTClient：`#53117486911`，SHA `71dc3947568efc744c5a2055936ca93af5e8415d`，PASS；包括新增 restart preflight 回归。
+- Process inventory：`#53117487019`，SHA `71dc3947568efc744c5a2055936ca93af5e8415d`，PASS。
+- Process lifecycle run `#53117871051`（SHA `c5618c459e4a7e8f7ddcdeb788b8c2d15ba5d412`）最终因 checker 的未定义变量 `ttyd_lifecycle_test` 失败；ttyd shell regression 与相关源契约步骤此前均 PASS。该失败已在 `eea1fcd...` 中修复，不能把旧 SHA 的整体结果标成 PASS。
+- Process lifecycle run `#53118303942` 是 checker 修复后的验证运行；在当前接力记录形成时尚未取得可引用的最终结论，请下一轮先查询该 run 的最终状态。
+- Process inventory `#53118579719` 和 Redsocks 专用回归 `#53118579802` 均针对 `da0cb818e8c3be9ed7239d79b9b206f1ddbc9b45` 启动；本轮最后可见状态仍在运行，必须查询最终结果后再标记 PASS/FAIL。
+- 新增 Redsocks 测试的断言覆盖缺失配置、符号链接配置、非法 IPv4、越界端口、UNKNOWN 进程状态，以及有效配置下 exactly-once stop/launch。当前不能把尚未确认的运行结果写成 PASS。
+
+## 下一轮第一项任务
+
+1. 先查询 `main` 当前 SHA，然后检查 `#53118303942`、`#53118579719`、`#53118579802` 的最终状态；尤其读取 Redsocks 专用 workflow 的失败 step/log（如有）。
+2. 若 Redsocks 测试 FAIL，按具体失败修复脚本或 fixture，再做一个完整 tree/单 commit/expected-SHA 更新，并检查该新 SHA 的专用 workflow。
+3. 若 Process lifecycle run `#53118303942` 仍 FAIL，读取失败 job log；不要把旧 SHA 结果转移到新 SHA。
+4. 之后继续寻找有源码证据的独立缺陷，保持“修改源码 → 测试 → 原子提交 → exact-SHA Actions”循环。PENDING 时先推进独立任务，不要等待。
+
+## 验证边界
+
+本轮没有新建完整固件镜像，也没有物理路由器验证。历史 L3 镜像证据仅属于此前记录的 `cd71a7c...`（artifact `18390307464`，SHA256 `2badc90b...`），不得视为本轮任一新 SHA 的构建结果。备份分支保持冻结。
+
+---
+
 # SESSION HANDOFF — 2027-01-01 Aria2 restart continuation
 
 ## Current repository state
