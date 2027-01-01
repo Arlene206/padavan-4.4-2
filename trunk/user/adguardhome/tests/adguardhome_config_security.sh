@@ -33,6 +33,12 @@ mode_of() {
 # Source the real production function without executing a service action.
 set -- __test__
 . "$SCRIPT" >/dev/null 2>&1
+# Startup now validates the configured executable before config/redirect work.
+# Provide an explicit host fixture so these tests reach the later failure gates.
+ADG_EXECUTABLE="$TEST_TMP/AdGuardHome"
+: > "$ADG_EXECUTABLE"
+chmod 755 "$ADG_EXECUTABLE"
+export ADG_EXECUTABLE
 # The firmware BusyBox profile disables MKTEMP; shadow the host utility so
 # production paths prove they rely only on the enabled mkdir applet.
 mktemp() { return 127; }
