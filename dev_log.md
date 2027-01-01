@@ -1,3 +1,12 @@
+## 2027-01-02 00:34 UTC+8 — Repair HTTPD LAN snapshot source contract and handoff heading
+
+- Base SHA: cd4dd51fb5ec5e2329b0cff0880fd599a9f5f87f; resulting commit SHA: THIS COMMIT (resolve from live main after atomic push).
+- On exact SHA cd4dd51fb5ec5e2329b0cff0880fd599a9f5f87f, Firewall Startup Stability Regression #53166285262 completed PASS, including the LAN IPv4 transactional snapshot regression and checker. HTTPD Authentication and Security Regression #53166285350 failed only in its final embedded Python source contract: it still searched for the removed independent lan_ipaddr and lan_netmask copy calls in start_firewall_ex_locked(); the production caller now reads both through firewall_lan_ipv4_snapshot_read().
+- Updated the HTTPD contract to verify the transactional caller, preserved invalid-address fallback, contiguous-netmask validation before ip2class(), policy field ordering and regression case invocations. It continues to check independent MAN/WAN address copies before the first network side effect.
+- The exact-head AI handoff documentation contract #53166285256 failed because SESSION_HANDOFF.md used the heading "## Exact first action for next GPT" rather than the required "## Exact first action for the next GPT". Corrected that exact required heading without changing the handoff checkpoint rules.
+- No production source change is included in this checker/doc repair. HTTPD and handoff Actions will be retriggered on the new SHA.
+- The current exact-head firewall workflow passed; target firmware L3 build remains NOT VERIFIED, and L4 hardware validation was NOT RUN.
+
 ## 2027-01-02 00:31 UTC+8 — Update firewall IP snapshot and HTTPD security contracts
 
 - Base SHA: 62a2db97f861f0567bb7b17877b1c2d6f5e2cda0; resulting commit SHA: THIS COMMIT (resolve from live main during next recovery).

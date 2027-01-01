@@ -26,7 +26,7 @@
 - Current checker update has not yet been run by Actions. Exact-head status pending.
 - XY-C1 #53165310394 remained in progress on ancestor SHA 1841415d1e73e031276c742fd4291a57ce21f492 at last check; it does not validate the LAN snapshot commit. No L3/L4 result for 62a2db9.
 
-## Exact first action for next GPT
+## Exact first action for the next GPT
 
 1. Check live main and inspect Firewall Startup Stability Regression plus HTTPD Authentication and Security for this checker-fix commit. Firewall workflow must pass check_firewall_ip_nvram_status.py, run NAT and LAN IPv4 snapshot ASan/UBSan tests, and pass updated Python contracts. HTTPD must pass the transactional NAT callback contract.
 2. After the checkers are green, continue P1 input-consistency review within start_firewall_ex_locked(): assess WAN/MAN interface names, WAN IP/protocol, NAT/DMZ and dependent selectors for tuples consumed together. Avoid revisiting completed boot-policy and LAN/NAT snapshot work without new evidence.
