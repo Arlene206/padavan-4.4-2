@@ -1,3 +1,9 @@
+## 2027-01-01 12:43 UTC+8 — Add exact context-exhaustion checkpoint anchor
+
+- Exact main SHA c25322cd9cd3b3c244c90fa09d365d810315e23f: AI handoff documentation run #53088495566 advanced past the mandatory-checkpoint heading/sentence and Verification boundary checks, then failed because SESSION_HANDOFF.md did not contain the exact phrase `Before context exhaustion`. Added that phrase to the mandatory checkpoint sentence; no production or test source changed.
+- Wireless radio state #53088308859, HTTPD #53088308878, 802.1X #53088308881 and seven MiniUPnP regression workflows all passed on parent de4f111d972e44c03b3071b6e1ada824e7f26744. Exact production firmware L3 remains XY-C1 #53086714796 and DBDC #53086715121 on source SHA 11891a9598396e496bd30b7ade246ca0a44e0ea8; L4 NOT VERIFIED.
+- The updated exact-head AI handoff check is pending. This follow-up fixes the validator's literal contract without weakening the validator or changing firmware code.
+
 ## 2027-01-01 12:40 UTC+8 — Restore mandatory end-of-session handoff checkpoint
 
 - Exact main SHA de4f111d972e44c03b3071b6e1ada824e7f26744: Wireless radio state #53088308859 PASS, HTTPD Authentication #53088308878 PASS, 802.1X #53088308881 PASS, and all seven MiniUPnP regression workflows (#53088308825, #53088308860, #53088308861, #53088308874, #53088308819, #53088308903) PASS.
