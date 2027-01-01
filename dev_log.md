@@ -1,3 +1,14 @@
+## 2027-01-01 — Protect PID 1 from an unhandled SIGHUP default action
+
+- Parent main: `3ea2bdf2c6f2066e38dc69131339d01a2c4da179`. Startup recovery and branch verification were completed earlier in this continuation; frozen backup remains untouched.
+- Confirmed a PID 1 signal-safety gap: SIGHUP is classified as an optional no-op event, but only SIGUSR2 had an explicit fallback block. If installing the SIGHUP handler failed, the code tolerated the failure and left SIGHUP's default terminating disposition exposed. This differs from the adjacent SIGUSR2 safety gate.
+- Track the SIGHUP handler installation status independently and require either the no-op handler or a successful SIG_BLOCK. If both protections fail, merge the error into the required signal startup gate so router services do not start with PID 1 vulnerable to SIGHUP termination. A block failure with the handler still installed remains a degraded optional status.
+- Added a focused regression for SIGHUP's handler-or-block contract and extended the PID 1 source checker to validate argument propagation, status capture, block ordering and fatal-gate propagation. Existing SIGUSR2 behavior is unchanged.
+- Pre-commit in-memory source/checker assertions: PASS. A local checkout is not mounted, so the GNU89/ASan/UBSan binary and Python checker have not yet been executed locally; exact-head GitHub Actions remain the required executable verification.
+- Exact main SHA at implementation start: `3ea2bdf2c6f2066e38dc69131339d01a2c4da179`. Result: source/test/checker change prepared; commit and exact-SHA CI verification follow.
+
+---
+
 ## 2026-12-31 — LAN startup identity and MiniUPnP live-interface continuation
 
 Main at start of documentation snapshot: `03695473f28f8fc33826bf7272e2af0f90bb8606`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -2,37 +2,29 @@
 
 ## Verified repository state
 
-- Repository: `Arlene206/padavan-4.4-2`
-- Main at handoff write: `899a5d1780e725d4d224e25e4057c6972a67cdae`
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not move it).
-- Startup recovery and branch audit were completed once earlier in this development pass. Do not repeat the audit unless a ref update conflict or new evidence requires it.
+- Repository: Arlene206/padavan-4.4-2
+- Main at implementation start: 3ea2bdf2c6f2066e38dc69131339d01a2c4da179
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged; do not move it).
+- Startup recovery and branch inventory were completed once earlier in this development pass. Do not repeat the audit unless an expected-SHA update fails or new evidence requires it.
 
-## Work completed in this continuation
+## New PID 1 defect and fix in this slice
 
-- `cb3bfcbfd24f4c6957ca54b4287b6b3b3238d4c9` — atomically snapshot 2.4/5 GHz 802.1X startup settings in one NVRAM transaction; add policy and C regression.
-- `bab2b98a68ff7335f071436593abc0b7204a31e` — align 802.1X snapshot regression/checker contracts.
-- `7cdfa19a3ec8c6b74c8637786bcdec065c714b46` — correct snapshot key assertions in the radio-state workflow.
-- `561c3f07a315b1b614b267817158297599d42a78` — assert post-AP-recheck snapshot ordering in workflow.
-- `03695473f28f8fc33826bf7272e2af0f90bb8606` — update post-VIF AP recheck locator after the startup flow refactor.
-- `2c84f128b8042e3a68c7e14cf04e655eb247a16b` — align snapshot-backed authenticator and br0 readiness assertions.
-- `40de74bb26ecd311934b15701be97590063b5f9e` — fix compact-string assertion in MiniUPnP restart checker.
-- `b24c98c431b04eb6217215280e682759640fe9a3` — correct the process-presence enum source in the MiniUPnP checker.
-- `899a5d1780e725d4d224e25e4057c6972a67cdae` — follow the extracted MiniUPnP live LAN identity helper in the checker.
-
-## Verified test / CI evidence
-
-- 802.1X coherent-startup regression workflow run `#53104298594`, SHA `bab2b98a68ff7335f071436593abc0b7204a31e`: **PASS**.
-- MiniUPnP config-stability run `#53105650986`, expected SHA `899a5d1780e725d4d224e25e4057c6972a67cdae`: **SUCCESS** (check the run details/logs before asserting a final result).
-- The 802.1X source regression is hosted at `trunk/user/rc/src/tests/wireless_auth_start_snapshot_policy.c`; the production wiring checker is `scripts/check_wireless_auth_start_rollback.py`.
-- No full production firmware/TRX artifact build or physical-router L4 verification is claimed here.
+- The existing code treated SIGHUP as an optional no-op signal handler. On sigaction(SIGHUP) failure it recorded only a degraded optional status, but unlike SIGUSR2 it did not block SIGHUP or fail the required signal gate. Because SIGHUP's default disposition terminates PID 1, the failure path could leave PID 1 killable by an ordinary SIGHUP.
+- The implementation now tracks sighup_handler_status, attempts SIG_BLOCK for SIGHUP, and permits startup only if the handler or block protects the process. If both fail, signal_status records the failure. SIGUSR2's existing gate is preserved.
+- Regression and scripts/check_pid1_signal_contract.py cover handler success, block fallback, simultaneous failure, and production wiring. The exact commit SHA and Actions outcome must be filled after the atomic commit and exact-head run.
+- MiniUPnP config-stability exact run #53105650986 on pre-change main SHA 899a5d1780e725d4d224e25e4057c6972a67cdae completed SUCCESS, including both iptables/nftables daemon builds and all regression steps. Other exact-main Actions on that SHA (Workflow File Size Guard, HTTPD security, AI handoff docs) also succeeded.
+- Main then advanced via documentation-only commit 3ea2bdf2c6f2066e38dc69131339d01a2c4da179; its exact-SHA dependent regressions completed successfully.
+- No local firmware/TRX build or physical-router L4 verification is claimed.
 
 ## First task for the next continuation
 
-Continue the PID 1 child-session/wait review, using the current `init.c`, `pid1_sync_child_wait_policy.h`, `pid1_signal_policy.h`, and their existing C regression tests. Specifically verify the synchronous child-wait fallback and its signal/wakeup semantics; do not change it based only on a theoretical race. Identify a reproducible defect, add a focused regression, then implement the smallest source fix and verify the matching Actions SHA. If no defect is confirmed, move to the next explicitly pending item in `REFACTOR_ROADMAP.md` rather than repeatedly auditing completed work.
+Fetch the exact Actions runs for the new PID 1 commit SHA. Inspect every job/step for the pid1-emergency-shutdown-wait regression and dependent checks; fix any failing checker/test instead of treating source inspection as CI. Once this slice is green, continue the remaining P1 process/session/wait audit from the current init.c and policy tests; do not redo the completed LAN/MiniUPnP work or startup recovery.
 
 ## Continuation rules
 
-Keep commits small and atomic. Build a complete Git tree and commit before updating `main` with `force=false` and `expected_sha` set to the fetched main SHA. On CI failure, inspect the exact failing job log and fix the cause; do not relabel stale-sha results as current PASS.
+Keep each logical change atomic. Build one complete Git tree and one commit parented to latest main, then update main only with force=false and expected_sha set to the fetched main SHA. Never modify the frozen backup. Pending Actions do not block independent work.
+
+---
 
 ---
 

@@ -768,6 +768,20 @@ test_sigusr2_requires_handler_or_successful_block(void)
 
 
 
+static void
+test_sighup_requires_handler_or_successful_block(void)
+{
+	/* SIGHUP also terminates PID 1 under its default disposition. */
+	assert(pid1_signal_event_failure_is_optional(SIGHUP));
+	assert(pid1_signal_reserved_event_safety_status(0, 0) == 0);
+	assert(pid1_signal_reserved_event_safety_status(EIO, 0) == 0);
+	assert(pid1_signal_reserved_event_safety_status(0, EBUSY) == 0);
+	assert(pid1_signal_reserved_event_safety_status(EIO, EBUSY) == EIO);
+	assert(pid1_signal_status_merge(0,
+		pid1_signal_reserved_event_safety_status(EIO, EBUSY)) == EIO);
+}
+
+
 static struct itimerval fake_pid1_alarm_timer;
 static int fake_pid1_get_status;
 static int fake_pid1_get_errno;
@@ -1320,6 +1334,7 @@ main(void)
 	test_console_shell_fork_failure_errno_survives_perror();
 	test_optional_event_signal_failure_classification();
 	test_sigusr2_requires_handler_or_successful_block();
+	test_sighup_requires_handler_or_successful_block();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_alarm_schedule_uses_precise_deadlines();
 	test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder();
