@@ -141,7 +141,7 @@ jobs:
 
           wrapper = function_body("void\nLED_CONTROL(int gpio_led, int flag)")
           assert "(void)rc_led_control_status(gpio_led, flag)" in wrapper
-          led_status = function_body("rc_led_control_status(int gpio_led, int flag)")
+          led_status = function_body("static int\nrc_led_control_status(int gpio_led, int flag)")
           assert "return rc_led_control_one(gpio_led, flag)" in led_status
           assert "rc_led_control_one(LED_WIFI, !flag)" in led_status
           assert "rc_led_control_one(LED_PWR, !flag)" in led_status
