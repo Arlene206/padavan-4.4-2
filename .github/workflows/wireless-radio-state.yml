@@ -163,15 +163,32 @@ jobs:
           rejected = inic.index("if (mode_read_status != 0)")
           assert parsed < ranged < rejected
 
-          # AP and guest controls read their mode through the scalar checked getter.
+          # Main AP startup retains scalar checked mode reads.
           for signature, key in (
               ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", "wl_mode_x"),
               ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "rt_mode_x"),
-              ("control_guest_wl(int guest_on, int manual)", "wl_mode_x"),
-              ("control_guest_rt(int guest_on, int manual)", "rt_mode_x"),
           ):
               body = function_body(source, signature)
               assert f'wireless_nvram_get_int_status("{key}", &i_mode_x)' in body
+
+          # Guest activation must read the radio-enable flag and mode selector
+          # in one NVRAM generation, never as independent scalar reads.
+          guest_policy = (rc / "wireless_guest_isolation_policy.h").read_text()
+          guest_tests = (rc / "tests/wireless_guest_isolation_policy.c").read_text()
+          for signature, band in (
+              ("control_guest_wl(int guest_on, int manual)", 1),
+              ("control_guest_rt(int guest_on, int manual)", 0),
+          ):
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              assert (
+                  f"wireless_guest_activation_snapshot_status({band},&radio_on,&i_mode_x)"
+                  in compact
+              )
+              assert "wireless_nvram_get_int_status(" not in body
+          assert "wireless_guest_activation_snapshot_read_with(" in guest_policy
+          assert "test_guest_activation_radio_and_mode_share_one_snapshot" in guest_tests
+          assert "test_guest_activation_snapshot_failures_discard_partial_state" in guest_tests
 
           # WDS mode/apply/count are intentionally read together in one NVRAM transaction.
           for signature, band in (

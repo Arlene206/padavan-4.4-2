@@ -1,3 +1,10 @@
+## 2027-01-01 10:55 UTC+8 — Align wireless mode checker with guest transaction
+
+- Exact Be34 run `#53070855666` (Wireless radio state regression) failed at step 4, `Verify wireless mode selectors reject values outside 0 through 4`, line 74 of the inline checker. Production guest controls now correctly use `wireless_guest_activation_snapshot_status()` to read radio-enable and mode together, but this older checker still required both guest controls to call `wireless_nvram_get_int_status()` independently. AP startup continues to use the scalar checked getter; only the guest-control expectation was stale.
+- Updated `.github/workflows/wireless-radio-state.yml` so AP startup retains the scalar contract, while guest controls must use the band-specific atomic snapshot and have no independent checked getter. It also requires the transactional helper and both new guest snapshot regression functions.
+- The LAN identity checker fix is in parent `d02976cf453d0e4c401a118d33ac3a8823b1e3a9`; that source's Process workflow is in progress. This correction's exact-head Actions will re-run the wireless and process checks.
+- No local C or shell tests are claimed. L3/TRX/artifact and physical-router L4 remain unverified.
+
 ## 2027-01-01 10:41 UTC+8 — Refresh LAN identity snapshot source contract
 
 - The Process inventory/lifecycle workflow on parent `a610aab6604820f94f5afbb61ff1a79775a284c6` failed at step 134, `Verify LAN startup error propagation through PID 1 and LAN restart`. The source-level regression still expected `identity_fields[2]=lan_domain` and `identity_fields[3]=lan_proto_x`, but `start_lan()` now correctly snapshots `wan_route_x` at index 2 and shifts AP-only `lan_domain`/`lan_proto_x` to indices 3/4. This was a stale checker contract; the source transaction itself already reads IP, mask, route, domain and protocol together before interface activation.

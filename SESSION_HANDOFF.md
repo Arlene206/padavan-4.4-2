@@ -8,32 +8,33 @@ This repository is maintained continuously across ChatGPT conversations. Recover
 
 ## Current repository state
 
-- Pre-checker-fix main `be34b16545d4530955bfd8878adac5f36d55dd56`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and untouched.
-- PID 1 delayed protected-listener dispatch and its regression/checkers are aligned: Process step 5 and optional-listener regression step 87 passed on the corrected source. Shadowsocks direct-launch checker was corrected in `a610aab6604820f94f5afbb61ff1a79775a284c6`.
-- WAN staged-header include fix `7d0a143c835da805554ae4e6fd7d2101847341e7` is included in current main; Build/TRX/artifact still needs exact-SHA confirmation.
-- Guest wireless activation consistency fix `be34b16545d4530955bfd8878adac5f36d55dd56` replaces separate `*_radio_x`/`*_mode_x` reads with one NVRAM transaction for 5GHz/2.4GHz guest AP control, rejects invalid selectors, and adds failure-path regressions.
-- The a610 Process lifecycle run `#53070293671` failed at step 134 due stale source checker expectations for LAN identity snapshot field indices: actual current `start_lan()` uses index 2 `wan_route_x`, 3 `lan_domain`, 4 `lan_proto_x`. This commit updates the workflow contract, including ordering; no production-source change is needed for that failure.
-- Parent be34 exact Process inventory `#53070855869` PASS; Process lifecycle `#53070855647` IN_PROGRESS at last poll; XY-C1 `#53070855778` IN_PROGRESS (job `164337759111`); Wireless radio state regression `#53070855666` FAILED and must be diagnosed from its logs. Several other exact-head workflow checks have already passed.
-- Legacy PR #1 is closed/unmerged. Do not transplant old patches over current main.
+- Pre-wireless-checker-fix main `d02976cf453d0e4c401a118d33ac3a8823b1e3a9`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- PID 1 delayed protected-listener dispatch, Shadowsocks/SmartDNS checkers and optional-listener shell regression are aligned; step 87 passed on prior exact-head runs.
+- The WAN AP-mode staged header include fix `7d0a143c` and guest AP radio/mode transactional snapshot fix `be34b165` are present on main.
+- Process workflow inline checker for LAN field indexing was corrected in `d02976cf453d0e4c401a118d33ac3a8823b1e3a9`: `start_lan()` indexes 2/3/4 are `wan_route_x`, `lan_domain`, and `lan_proto_x`. Earlier a610/be34 runs failed at step 134 only due the stale indices.
+- Be34 Wireless radio state run `#53070855666` failed at step 4 because its static checker still demanded separate scalar mode reads in guest control functions. Production code now uses an atomic band-aware NVRAM snapshot; AP startup still uses scalar checked reads. This commit updates the workflow contract to distinguish those call paths and require guest snapshot regressions.
+- At last inspection, Be34 XY-C1 `#53070855778` was IN_PROGRESS at Build step 60; TRX and artifact upload pending. Be34 Process lifecycle `#53070855647` failed at the stale LAN field contract, now fixed on d029. Exact descendant CI evidence must be checked after this commit.
+- Legacy PR #1 is closed/unmerged; do not transplant historical patches over current main.
 
 ## Active tasks
 
-1. Verify this workflow source-contract correction's exact-head Process run. It must pass step 134 and continue to later checks.
-2. Diagnose and fix Wireless radio state regression `#53070855666` on be34, preserving production policy.
-3. Follow be34 exact-head XY-C1 `#53070855778` through Build, TRX verification and artifact upload; retain the L3 boundary unless all pass on one SHA.
-4. Continue P1 service lifecycle / wireless consistency audit with new caller-backed defects only; do not repeat completed PID 1 dispatch, LAN identity snapshot or WAN include checks.
+1. Verify this wireless checker correction's exact-head Wireless radio state and Process inventory/lifecycle runs.
+2. Verify the d029 Process workflow passes the corrected LAN field contract.
+3. Continue the exact-head XY-C1 job through Build, TRX and artifact upload; keep the L3 boundary unless all succeed on the same SHA.
+4. Continue P1 service-lifecycle and wireless consistency work with new caller-backed defects only.
 
 ## Verification boundary
 
-- Parent `be34b16545d4530955bfd8878adac5f36d55dd56`: Process inventory `#53070855869` PASS; Process lifecycle `#53070855647` IN_PROGRESS at last poll; XY-C1 `#53070855778` IN_PROGRESS; Wireless radio state regression `#53070855666` FAILED.
-- Older a610 Process `#53070293671`: FAILED at step 134 due stale LAN snapshot field index checker. Its source failure is now corrected in the workflow.
-- Local tests/compile not run. No Build/TRX/artifact/L3 or physical-router/L4 success claimed unless exact-head checks show it.
+- Be34 Wireless radio state `#53070855666`: FAILED at step 4 solely because the test expected old separate guest mode reads; fixed in this commit.
+- Be34 Process lifecycle `#53070855647`: FAILED at LAN field-index assertion, corrected on d029.
+- d029 exact Process and XY-C1 runs must be polled. No local compile/test is claimed; no L3/TRX/artifact or physical-router/L4 success is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch this commit's exact-head Process workflow and ensure step 134 now passes.
-2. Fetch the log and steps for Wireless radio state regression `#53070855666`; correct its first causal failure.
-3. Check exact be34 XY-C1 Build/TRX/artifact steps. Do not wait passively; progress independent failures.
+1. Fetch the exact-head Wireless radio state and Process workflow results after this checker fix; inspect their first failure if any.
+2. Confirm d029 Process passes step 134.
+3. Check exact-descendant XY-C1 Build/TRX/artifact stages on one SHA.
+4. Continue a distinct P1 source defect from the roadmap.
 
 ## Mandatory handoff checkpoint
 
