@@ -64,10 +64,10 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
         f"{name} publishes the final lease/route/MTU result after applying the lease",
     )
     overlap = re.search(
-        r"if\\s*\\(\\s*dhcp_wan_bound_overlap_is_rejected_renewal\\s*"
-        r"\\(\\s*overlaps_lan\\s*,\\s*is_renew_mode\\s*,\\s*"
-        r"previous_overlaps_lan\\s*\\)\\s*\\)\\s*"
-        r"\\{(?P<preserve>.*?)\\n\\s*\\}",
+        r"if\s*\(\s*dhcp_wan_bound_overlap_is_rejected_renewal\s*"
+        r"\(\s*overlaps_lan\s*,\s*is_renew_mode\s*,\s*"
+        r"previous_overlaps_lan\s*\)\s*\)\s*"
+        r"\{(?P<preserve>.*?)\n\s*\}",
         body,
         re.S,
     )
