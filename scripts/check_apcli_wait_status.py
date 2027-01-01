@@ -182,7 +182,7 @@ require("rc_wan_apcli_wait_status(-1) == EACCES" in TEST and
         "regression must cover wait failure and missing errno")
 require('#include "service_wait_policy.h"' in WAN,
         "production AP-client polling must use the shared wait policy")
-launch_settle = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+launch_settle = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip,")
 require("service_wait_seconds(2) != 0" in launch_settle and "sleep(2)" not in launch_settle,
         "successful DHCP startup must retain its full two-second settle interval")
 ppp_wait = body(WAN, "wait_ppp_up(char *ppp_ifname, int unit)")

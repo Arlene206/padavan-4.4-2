@@ -1,3 +1,10 @@
+## 2027-01-01 — Fix second stale AP-client launch signature locator
+
+- Parent main: 8665769f940de479a71a04c07a38977e20eb9191. Exact WAN route #53097764083 advanced past the corrected first AP-client helper lookup but failed at check_apcli_wait_status.py line 185 because the DHCP settle-interval assertion still used the old one-line `launch_wanx(..., use_zcip)` signature.
+- Changed the remaining body() locator to use the stable multiline first-line prefix ending `use_zcip,`; the assertion requiring service_wait_seconds(2) and forbidding sleep(2) remains intact. In-memory preflight confirms production signature presence and no old marker remains.
+- Full Python and GNU89/-Werror/ASan/UBSan tests were NOT RUN locally (no checkout/test runner). Exact-head WAN route and dependent Actions pending.
+- Product source is unchanged. DBDC on 4c51 PASS; XY-C1 on the checker-only 6fba SHA completed host checks while Build/TRX/artifact were skipped. Production-source XY-C1 L3 and physical L4 remain NOT VERIFIED. Result: THIS COMMIT; Actions pending.
+
 ## 2027-01-01 — Align AP-client checker with multiline WAN startup signature
 
 - Parent main: c35d96b06c845b56184850977a9316d3f2bf526c. Exact c35 WAN route #53097615366 failed at scripts/check_apcli_wait_status.py line 64, before its AP-client readiness source assertions, because the checker still searched for the old one-line launch_wanx(char *, int, int, int) signature. Current production adds the startup snapshot parameter on a continuation line.

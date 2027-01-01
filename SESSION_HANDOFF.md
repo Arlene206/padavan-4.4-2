@@ -4,30 +4,29 @@ Continue repository work as one persistent developer. Each logical task uses one
 
 ## Current repository state — 2027-01-01
 
-- Main was c35d96b06c845b56184850977a9316d3f2bf526c immediately before this checker correction. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
-- Exact push CI for c35d96b06c845b56184850977a9316d3f2bf526c: WAN route #53097615366 FAIL at scripts/check_apcli_wait_status.py line 64 because the checker still searched for launch_wanx()'s old one-line signature without the startup-snapshot argument. The production signature is multiline and now ends its first declaration line with `use_zcip,`. AI handoff docs #53097615360 PASS; HTTPD #53097615353 PASS; 802.1x #53097615363 PASS; MiniUPnP select #53097615347, options #53097615411, UDP framing #53097615300, text input #53097615407, NFQUEUE #53097615315, M-SEARCH #53097615392 all PASS.
-- This correction changes the AP-client checker anchor to the stable multiline first-line prefix. AP-client policy tests, helper semantics and launch-order assertions remain unchanged.
-- Exact XY-C1 run #53097380623 on checker-only SHA 6fba3b762e265a4f6720709c6ed7e0003822a579 completed host validation successfully, but Build XY-C1, TRX verification and artifact upload were all SKIPPED. Thus XY-C1 L3 for product source 4c51c6ac750b4f7335a1bf43005d61e3f728e44b remains NOT VERIFIED. DBDC #53095400263 on 4c51 passed both JCG boards. Older source 72803 had XY-C1 Build/TRX/artifact PASS, but does not cover 4c51.
-- c35 was a checker-only commit; its XY-C1 workflow did not trigger because its changed paths did not intersect the workflow's firmware-source paths. The next actual product C change in a watched path must obtain Build → TRX → artifact on the exact source SHA.
-- Legacy PR #1 remains closed/unmerged, 17 commits ahead / 16,750 behind common base. Its OpenSSL 3 EVP_MAC/OSSL_PARAM HMAC code needs target OpenSSL/uClibc and secret-handling review before any port.
+- Main was 8665769f940de479a71a04c07a38977e20eb9191 immediately before this follow-up. Frozen archive backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Exact WAN route run #53097764083 on 8665769f940de479a71a04c07a38977e20eb9191 failed in scripts/check_apcli_wait_status.py line 185. The first stale launch_wanx body locator at line 64 had been corrected, but a second one in the later DHCP settle-interval contract still used the old four-argument one-line signature. This follow-up aligns the remaining occurrence with the multiline startup_snapshot signature; it does not relax the DHCP settle test.
+- At SHA c35d96b06c845b56184850977a9316d3f2bf526c, WAN route failed only at that checker locator; AI docs, HTTPD, 802.1x and six MiniUPnP regressions all passed. At SHA 8665769 the WAN route reached the corrected first AP-client assertions and failed only at the remaining second locator.
+- Product source baseline remains 4c51c6ac750b4f7335a1bf43005d61e3f728e44b. DBDC #53095400263 passed both JCG boards. XY-C1 #53097380623 on checker-only SHA 6fba completed host checks, but Build/TRX/artifact were skipped; product-source XY-C1 L3 remains NOT VERIFIED. Older 72803 build evidence is not applicable to 4c51.
+- No production C change in this follow-up; only checker, handoff and log are updated. Legacy PR #1 remains closed/unmerged; its OpenSSL 3 HMAC implementation requires target OpenSSL/uClibc compatibility review before any port.
 
 ## Active task
 
-1. Verify exact-SHA WAN route Actions for this AP-client checker correction. If another stale source locator fails, inspect its first exact log and update the locator without weakening source assertions.
-2. Secure a real XY-C1 firmware Build/TRX/artifact result for product source 4c51c6a or a later product-source commit; do not count host-only checker success.
-3. Resume REFACTOR_ROADMAP P1 PID1 startup-result and service lifecycle/rollback work. Find reproducible source defects and add focused GNU89/-Werror/ASan/UBSan regression tests before each atomic commit.
-4. Review legacy PR #1 CA/HMAC only for independently verified, target-compatible improvements.
+1. Verify exact WAN route Actions for this follow-up; inspect the next first failure and repair a real stale contract without weakening source coverage.
+2. After WAN route checks reconcile, continue REFACTOR_ROADMAP P1 PID1 startup-result/service lifecycle review for a reproducible source defect and regression.
+3. Ensure an exact production-source XY-C1 run includes Build, TRX and artifact before claiming L3 for 4c51 or a descendant. DBDC has passed 4c51 both-board cross-build.
+4. Review legacy PR #1 CA/HMAC changes only for independently validated target-compatible fixes.
 
 ## Verification boundary
 
-- This commit changes scripts/check_apcli_wait_status.py plus SESSION_HANDOFF.md and dev_log.md only. Product C and compiled regressions are unchanged.
-- In-memory preflight confirmed the corrected stable function prefix exists in current net_wan.c and the stale one-line signature is removed. Full Python checker execution and local GNU89/ASan/UBSan were NOT RUN because there is no local checkout/test runner.
-- Exact c35 WAN route failed only at the stale signature locator. The other listed exact c35 Action conclusions above are PASS.
-- DBDC L3 on source 4c51 is PASS for both JCG boards. XY-C1 L3 for 4c51 is NOT VERIFIED; the later 6fba run was host-only with firmware build and TRX skipped. Hardware L4 is NOT VERIFIED.
+- This follow-up changes scripts/check_apcli_wait_status.py, SESSION_HANDOFF.md and dev_log.md; no production C, policy test, or workflow trigger changed.
+- In-memory preflight confirms both launch_wanx body locators now use the stable multiline signature prefix and that prefix is present in current net_wan.c. Full Python checker and GNU89/-Werror/ASan/UBSan tests were NOT RUN locally because no checkout/test runner is available.
+- Exact 8665769 WAN route failure: one remaining stale launch_wanx signature in launch DHCP settle assertion; exact 8665769 other Actions to be recorded when fetched.
+- DBDC L3 for source 4c51 PASS on both JCG boards; XY-C1 L3 for 4c51 NOT VERIFIED. The 6fba run is host-only, and physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen archive. Inspect exact push Actions for this AP-client checker correction; check WAN route first, then other triggered workflows. Once the route checker passes, continue P1 source audit. Do not claim XY-C1 L3 unless a single exact production SHA has Build, TRX verification and artifact upload all successful.
+Fetch main and backup refs. Inspect exact-head WAN route run for this follow-up. Then continue P1 source-level review. Do not claim XY-C1 firmware L3 unless Build, TRX verification and artifact upload all pass on the same production-source SHA.
 
 ## Mandatory handoff checkpoint
 
