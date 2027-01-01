@@ -100,6 +100,22 @@ jobs:
           assert "miniupnpd_lan_interface_index_status(0, 0)" in lan_test
 
           start = function_body(source, "start_upnp_locked(void)")
+          service_policy = start.index("miniupnpd_read_stop_policy(&should_stop)")
+          authorization = start.index("services_upnp_start_authorization_status()")
+          lan_readiness = start.index(
+              "lan_interface_readiness_status(), 0"
+          )
+          process_scan = start.index("miniupnpd_process_presence(&scan_error)")
+          running_fast_path = start.index(
+              "if (state == PROCESS_PRESENCE_RUNNING)"
+          )
+          assert (
+              service_policy < authorization < lan_readiness
+              < process_scan < running_fast_path
+          )
+          assert "LAN bridge startup identity is not ready" in start[lan_readiness:process_scan]
+          assert "return lan_identity_status;" in start[lan_readiness:process_scan]
+
           snapshot = start.index("miniupnpd_lan_identity_snapshot(")
           validate = start.index("!is_valid_ipv4(lan_addr)")
           live_check = start.index("miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)")

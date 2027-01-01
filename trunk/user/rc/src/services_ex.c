@@ -3744,6 +3744,21 @@ start_upnp_locked(void)
 		return service_policy_status;
 	}
 
+	/*
+	 * Validate the br0 generation before the already-running fast path.
+	 * Otherwise a stale MiniUPnP instance can make start_upnp() report
+	 * success after LAN address/netmask/route-mode changed underneath it.
+	 */
+	lan_identity_status = rc_lan_interface_failure_status(
+		lan_interface_readiness_status(), 0);
+	if (lan_identity_status != 0) {
+		errno = lan_identity_status;
+		logmessage(LOGNAME,
+			   "miniupnpd start aborted: LAN bridge startup identity is not ready (status=%d)",
+			   lan_identity_status);
+		return lan_identity_status;
+	}
+
 	state = miniupnpd_process_presence(&scan_error);
 	if (state == PROCESS_PRESENCE_RUNNING) {
 		logmessage(LOGNAME, "miniupnpd is already running; duplicate start skipped");
